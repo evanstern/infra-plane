@@ -56,7 +56,6 @@ export default function PlanPage({ loaderData }: Route.ComponentProps) {
     return () => clearInterval(id);
   }, []);
 
-  const live = plan.status === "pending" || plan.status === "approved";
   const hasLog = applyRequested || plan.status === "applying" || plan.status === "applied";
 
   // Live task log. The stream replays from line 0, so a reopened page shows the whole log.
