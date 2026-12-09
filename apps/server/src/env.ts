@@ -4,6 +4,7 @@ import type {
   AuditService,
   HypervisorPort,
   IdentityPort,
+  InventoryService,
   RecordStorePort,
 } from "@infra-plane/core";
 import type { SessionManager, SessionRecord } from "./auth/session.js";
@@ -16,6 +17,8 @@ export interface AppDeps {
   readonly hypervisor: HypervisorPort;
   readonly audit: AuditService;
   readonly clock: () => Date;
+  /** Shared inventory poll; createApp builds one from the hypervisor when omitted. */
+  readonly inventory?: InventoryService;
   /** UI bridge options; omit to serve the built web app (tests may inject a handler). */
   readonly web?: import("./web.js").WebOptions | false;
 }
@@ -24,6 +27,7 @@ export interface AppDeps {
 export interface AppServices extends AppDeps {
   readonly sessions: SessionManager;
   readonly agentKeys: AgentKeyService;
+  readonly inventory: InventoryService;
 }
 
 export interface AppEnv {

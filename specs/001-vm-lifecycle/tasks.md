@@ -86,7 +86,7 @@ story can start before this phase is done.
 - [x] T036 Scaffold React Router 8 framework mode in `apps/web` (Vite 8, Tailwind 4, shadcn `button card input label table badge`), with `react-router typegen` before type-check
 - [x] T037 Implement the Hono bridge: `apps/web/server.ts` wraps `createRequestHandler`; `apps/server/src/web.ts` serves `build/client` assets, keeps `/auth`, `/api`, `/mcp`, `/healthz` reserved, and passes the load context (research R7)
 - [x] T038 Implement the root loader identity gate and app shell (navigation: Inventory, Plans, Audit, Agent keys; sign-out) in `apps/web/app/root.tsx` and `apps/web/app/shell.tsx`
-- [ ] T039 Implement the dev server: Vite in middleware mode inside the Hono process behind a dev-only dynamic import in `apps/server/src/dev.ts`
+- [x] T039 Implement the dev server: Vite in middleware mode inside the Hono process behind a dev-only dynamic import in `apps/server/src/dev.ts`
 - [x] T040 Build the agent keys page (create with one-time reveal, list, revoke) in `apps/web/app/routes/agent-keys.tsx`
 
 **Checkpoint**: an operator signs in through the fake issuer and sees an empty shell; agent keys can be created and revoked; every call is audited; all three port suites pass on every adapter so far.
@@ -103,19 +103,19 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 ### Tests for User Story 1
 
 - [x] T041 [P] [US1] Run the hypervisor contract suite against the fake hypervisor in `packages/hypervisor-fake/test/contract.test.ts`
-- [ ] T042 [P] [US1] Record Proxmox HTTP fixtures for `/nodes`, `/cluster/resources?type=vm` (with an lxc entry and a template to be filtered), `qemu/{vmid}/status/current` and `qemu/{vmid}/config` using placeholder names and RFC 5737 addresses in `packages/hypervisor-proxmox/test/fixtures/`
-- [ ] T043 [US1] Test inventory staleness: 3 failed polls or 20 s without a good read marks the cache stale and hides actions, in `packages/core/test/inventory.test.ts`
+- [x] T042 [P] [US1] Record Proxmox HTTP fixtures for `/nodes`, `/cluster/resources?type=vm` (with an lxc entry and a template to be filtered), `qemu/{vmid}/status/current` and `qemu/{vmid}/config` using placeholder names and RFC 5737 addresses in `packages/hypervisor-proxmox/test/fixtures/`
+- [x] T043 [US1] Test inventory staleness: 3 failed polls or 20 s without a good read marks the cache stale and hides actions, in `packages/core/test/inventory.test.ts`
 
 ### Implementation for User Story 1
 
 - [x] T044 [P] [US1] Implement the fake hypervisor read side (nodes, VMs, `configDigest`, out-of-band state changes, scripted latency) and the demo CLI `pnpm demo:fake stop|start <name>` in `packages/hypervisor-fake/src/`
-- [ ] T045 [US1] Implement the Proxmox HTTP client (`PVEAPIToken` header, TLS options incl. custom CA, typed error mapping naming missing privileges) in `packages/hypervisor-proxmox/src/client.ts`
-- [ ] T046 [US1] Implement Proxmox `capabilities`, `listNodes`, `listVms` (qemu only, no templates, `disk.used = null`), `getVm` (with config `digest` as `configDigest`) in `packages/hypervisor-proxmox/src/index.ts`; run the read cases of the contract suite against fixtures in `packages/hypervisor-proxmox/test/contract.test.ts`
-- [ ] T047 [US1] Implement the inventory service: shared poll (5 s with subscribers, 60 s idle), cache with `confirmedAt`, diff events, staleness rule, in `packages/core/src/app/inventory.ts`
-- [ ] T048 [US1] Add `GET /api/inventory` and the SSE stream `GET /api/inventory/events` in `apps/server/src/api/inventory.ts`
-- [ ] T049 [US1] Add MCP tools `list_nodes`, `list_vms`, `get_vm` (read-only annotations) in `apps/server/src/mcp/tools/inventory.ts`
-- [ ] T050 [US1] Build the inventory page: nodes with VMs, state badges, CPU, memory, disk size, uptime, live updates through a `clientLoader` SSE subscription, stale banner with last-confirmed time, in `apps/web/app/routes/inventory.tsx`
-- [ ] T051 [US1] Add the opt-in live test `test:live` that runs the full hypervisor contract suite against a real host from `IP_TEST_PVE_*` variables, skipped when unset, in `packages/hypervisor-proxmox/test/live.test.ts`
+- [x] T045 [US1] Implement the Proxmox HTTP client (`PVEAPIToken` header, TLS options incl. custom CA, typed error mapping naming missing privileges) in `packages/hypervisor-proxmox/src/client.ts`
+- [x] T046 [US1] Implement Proxmox `capabilities`, `listNodes`, `listVms` (qemu only, no templates, `disk.used = null`), `getVm` (with config `digest` as `configDigest`) in `packages/hypervisor-proxmox/src/index.ts`; run the read cases of the contract suite against fixtures in `packages/hypervisor-proxmox/test/contract.test.ts`
+- [x] T047 [US1] Implement the inventory service: shared poll (5 s with subscribers, 60 s idle), cache with `confirmedAt`, diff events, staleness rule, in `packages/core/src/app/inventory.ts`
+- [x] T048 [US1] Add `GET /api/inventory` and the SSE stream `GET /api/inventory/events` in `apps/server/src/api/inventory.ts`
+- [x] T049 [US1] Add MCP tools `list_nodes`, `list_vms`, `get_vm` (read-only annotations) in `apps/server/src/mcp/tools/inventory.ts`
+- [x] T050 [US1] Build the inventory page: nodes with VMs, state badges, CPU, memory, disk size, uptime, live updates through a `clientLoader` SSE subscription, stale banner with last-confirmed time, in `apps/web/app/routes/inventory.tsx`
+- [x] T051 [US1] Add the opt-in live test `test:live` that runs the full hypervisor contract suite against a real host from `IP_TEST_PVE_*` variables, skipped when unset, in `packages/hypervisor-proxmox/test/live.test.ts`
 
 **Checkpoint**: US1 works alone: inventory in the UI and over MCP, stale handling, audited reads.
 
@@ -145,7 +145,7 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 - [ ] T062 [US2] Implement `apply_change`: drift check, claim transaction (plan CAS plus target-counter CAS), intent audit, server-side step runner independent of the request, task polling, outcome record, `waitSec` handling, in `packages/core/src/app/apply-change.ts` and `packages/core/src/app/step-runner.ts`
 - [ ] T063 [US2] Implement the start-up recovery for `applying` plans in `packages/core/src/app/recovery.ts` and call it from `apps/server/src/index.ts`
 - [x] T064 [P] [US2] Implement fake hypervisor power actions and tasks (a VM that ignores shutdown, task logs line by line) in `packages/hypervisor-fake/src/actions.ts`
-- [ ] T065 [US2] Implement Proxmox `precheck` (lock busy), `start`, `shutdown` (always `forceStop=0`), `reboot`, `taskStatus` (`OK` and `WARNINGS: N` are success) and `taskLog` (tail by last `n`, drop the empty-log line) in `packages/hypervisor-proxmox/src/actions.ts` and `packages/hypervisor-proxmox/src/tasks.ts`, with fixtures for each endpoint
+- [x] T065 [US2] Implement Proxmox `precheck` (lock busy), `start`, `shutdown` (always `forceStop=0`), `reboot`, `taskStatus` (`OK` and `WARNINGS: N` are success) and `taskLog` (tail by last `n`, drop the empty-log line) in `packages/hypervisor-proxmox/src/actions.ts` and `packages/hypervisor-proxmox/src/tasks.ts`, with fixtures for each endpoint
 - [ ] T066 [US2] Add `POST /api/plans`, `GET /api/plans/:id`, `POST /api/plans/:id/approve`, `POST /api/plans/:id/reject`, `POST /api/plans/:id/apply`, and the task log SSE `GET /api/plans/:id/log` in `apps/server/src/api/plans.ts`
 - [ ] T067 [US2] Add MCP tools `plan_change`, `get_plan`, `apply_change`, `get_task_log`, `list_plans`; confirm no approve or reject tool is registered, in `apps/server/src/mcp/tools/plans.ts` with a test in `apps/server/test/mcp-tools.test.ts`
 - [ ] T068 [US2] Build the plan UI: power action buttons on each VM (hidden when stale or unsupported), plan review page (action, target, observed state, steps, expiry countdown, approve and reject), live task log during apply, in `apps/web/app/routes/plans.$id.tsx` and `apps/web/app/components/vm-actions.tsx`
@@ -162,13 +162,13 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 
 ### Tests for User Story 3
 
-- [ ] T069 [P] [US3] Add Proxmox fixtures for snapshot list (with the `current` pseudo-entry), create, and the `feature?feature=snapshot` precheck, in `packages/hypervisor-proxmox/test/fixtures/snapshots/`
+- [x] T069 [P] [US3] Add Proxmox fixtures for snapshot list (with the `current` pseudo-entry), create, and the `feature?feature=snapshot` precheck, in `packages/hypervisor-proxmox/test/fixtures/snapshots/`
 - [ ] T070 [US3] Gate test: `snapshot.create` follows plan, approve, apply; a duplicate name and an invalid name fail at plan time; a memory snapshot is refused when the VM config holds `amd-sev`, `intel-tdx` or `virtiofs`, in `packages/core/test/snapshot-create.test.ts`
 
 ### Implementation for User Story 3
 
 - [x] T071 [P] [US3] Implement fake hypervisor snapshots (create, list, a VM on storage without snapshot support) in `packages/hypervisor-fake/src/snapshots.ts`
-- [ ] T072 [US3] Implement Proxmox `listSnapshots`, `createSnapshot`, and the snapshot parts of `precheck` (name rule `[a-z][a-z0-9_-]+` up to 40 chars, storage feature check, memory-state blockers) in `packages/hypervisor-proxmox/src/snapshots.ts`
+- [x] T072 [US3] Implement Proxmox `listSnapshots`, `createSnapshot`, and the snapshot parts of `precheck` (name rule `[a-z][a-z0-9_-]+` up to 40 chars, storage feature check, memory-state blockers) in `packages/hypervisor-proxmox/src/snapshots.ts`
 - [ ] T073 [US3] Extend `plan_change` with `snapshot.create` (name, description up to 1,000 chars as data, `includeMemory`) in `packages/core/src/app/plan-change.ts`
 - [ ] T074 [US3] Add `GET /api/vms/:vmid/snapshots` and the MCP tool `list_snapshots` in `apps/server/src/api/snapshots.ts` and `apps/server/src/mcp/tools/snapshots.ts`
 - [ ] T075 [US3] Build the snapshot list and "take snapshot" form on the VM detail page in `apps/web/app/routes/vms.$vmid.tsx`
@@ -186,12 +186,12 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 ### Tests for User Story 4
 
 - [ ] T076 [US4] Gate test: a rollback plan has two steps in order and `destructive = true`; when the safety snapshot fails, step 2 is skipped and the outcome is `failed`; a missing target snapshot at apply time is drift; after success a `ip-safety-<8 hex>` snapshot exists (SC-006), in `packages/core/test/rollback.test.ts`
-- [ ] T077 [P] [US4] Add Proxmox fixtures for rollback (`start=0`) in `packages/hypervisor-proxmox/test/fixtures/rollback/`
+- [x] T077 [P] [US4] Add Proxmox fixtures for rollback (`start=0`) in `packages/hypervisor-proxmox/test/fixtures/rollback/`
 
 ### Implementation for User Story 4
 
 - [x] T078 [US4] Implement fake hypervisor rollback (memory snapshot resumes running; otherwise stopped) in `packages/hypervisor-fake/src/snapshots.ts`
-- [ ] T079 [US4] Implement Proxmox `rollback` (always `start=0`) in `packages/hypervisor-proxmox/src/snapshots.ts`
+- [x] T079 [US4] Implement Proxmox `rollback` (always `start=0`) in `packages/hypervisor-proxmox/src/snapshots.ts`
 - [ ] T080 [US4] Extend `plan_change` with `snapshot.rollback`: safety snapshot step (no memory, random name, description naming plan and target), `snapshotPresent` in the fingerprint, expected result noting a memory snapshot resumes running, in `packages/core/src/app/plan-change.ts`
 - [ ] T081 [US4] Build the destructive approval view: raw action and target, both steps, "current state will be lost except the safety snapshot" warning, in `apps/web/app/routes/plans.$id.tsx`
 

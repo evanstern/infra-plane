@@ -38,6 +38,30 @@ Both checks print only locations, never matched values. Run them before pushing:
 bash scripts/check-denylist.sh
 ```
 
+## Development
+
+`pnpm dev` builds the workspace, then runs the server with Vite in middleware mode: the UI
+hot-reloads (HMR on port 24678) and loaders get the same load context as in production.
+Restart it after editing server code. The dev server supports `IP_HYPERVISOR=fake` only.
+
+A minimal dev environment, with the fake OIDC issuer and an in-memory record store:
+
+```bash
+pnpm install && pnpm typecheck   # builds packages/*/dist, which the issuer CLI runs from
+IP_FAKE_ISSUER_CLIENT_ID=dev IP_FAKE_ISSUER_CLIENT_SECRET=dev-secret \
+  IP_FAKE_ISSUER_REDIRECT_URI=http://localhost:8080/auth/callback \
+  node packages/identity-fake/dist/cli.js &
+export IP_PUBLIC_URL=http://localhost:8080 IP_DATABASE_URL=postgres://unused
+export IP_SESSION_SECRET=dev-session-secret-0123456789abcdef
+export IP_OIDC_ISSUER=http://127.0.0.1:9000 IP_OIDC_CLIENT_ID=dev IP_OIDC_CLIENT_SECRET=dev-secret
+export IP_OIDC_OPERATOR_GROUP=infra-plane-operators IP_OIDC_ALLOW_INSECURE_HTTP=true
+export IP_HYPERVISOR=fake
+IP_DEV_STORE=memory pnpm dev
+```
+
+Sign in as `operator@example.internal`. Leave out `IP_DEV_STORE=memory` to use PostgreSQL at
+`IP_DATABASE_URL` instead (the dev server migrates it on start).
+
 ## License
 
 [MIT](LICENSE).

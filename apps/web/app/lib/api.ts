@@ -53,3 +53,33 @@ export async function revokeAgentKey(id: string, csrf: string | null): Promise<v
     method: "POST",
   });
 }
+
+export interface InventoryNode {
+  id: string;
+  name: string;
+  status: "online" | "offline" | "unknown";
+}
+
+export interface InventoryVm {
+  node: string;
+  vmid: number;
+  name: string;
+  status: "running" | "stopped" | "paused" | "unknown";
+  lock: string | null;
+  cpu: { used: number; count: number };
+  memory: { used: number; max: number };
+  disk: { used: number | null; max: number };
+  uptimeSec: number;
+  observedAt: string;
+}
+
+export interface Inventory {
+  nodes: InventoryNode[];
+  vms: InventoryVm[];
+  confirmedAt: string | null;
+  stale: boolean;
+}
+
+export function getInventory(): Promise<Inventory> {
+  return request<Inventory>("/api/inventory", null);
+}

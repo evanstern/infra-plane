@@ -10,6 +10,7 @@
     "lint": "biome check .",
     "format": "biome format --write .",
     "typecheck": "tsc -b",
+    "dev": "tsc -b && node apps/server/dist/dev.js",
     "test": "vitest run",
     "boundaries": "node scripts/check-boundaries.mjs",
     "check": "pnpm lint && pnpm boundaries && pnpm typecheck && pnpm test"

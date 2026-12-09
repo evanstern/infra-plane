@@ -22,6 +22,7 @@ import { getCookie } from "hono/cookie";
 import { z } from "zod";
 import { SESSION_COOKIE } from "../auth/session.js";
 import type { AppEnv, AppServices } from "../env.js";
+import { registerInventoryTools } from "./tools/inventory.js";
 
 /** Seconds an authInfo stays valid inside one request. Keys never expire; each request re-verifies. */
 const AUTH_INFO_TTL_SEC = 300;
@@ -141,7 +142,7 @@ export const registerAuditedTool = <S extends AnyObjectSchema>(
 };
 
 /** Registers every agent tool. Later tasks add their tools here. */
-export const registerTools = (host: AuditedToolHost, _services: AppServices): void => {
+export const registerTools = (host: AuditedToolHost, services: AppServices): void => {
   registerAuditedTool(
     host,
     "whoami",
@@ -151,6 +152,7 @@ export const registerTools = (host: AuditedToolHost, _services: AppServices): vo
     },
     async (_args, caller) => ({ keyId: caller.keyId, name: caller.keyName }),
   );
+  registerInventoryTools(host, services);
 };
 
 /** Hono handler for every method on /mcp. */

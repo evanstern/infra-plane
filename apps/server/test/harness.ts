@@ -3,10 +3,12 @@
 import {
   type AuditEntry,
   createAuditService,
+  createInventoryService,
   type IdentityPort,
+  type InventoryService,
   type RecordStorePort,
 } from "@infra-plane/core";
-import { createFakeHypervisor } from "@infra-plane/hypervisor-fake";
+import { createFakeHypervisor, type FakeHypervisor } from "@infra-plane/hypervisor-fake";
 import { FAKE_OPERATOR_GROUP, type FakeIssuer, startFakeIssuer } from "@infra-plane/identity-fake";
 import { createOidcIdentity } from "@infra-plane/identity-oidc";
 import { createMemoryStore } from "@infra-plane/store-memory";
@@ -27,6 +29,9 @@ export interface Harness {
   readonly store: RecordStorePort;
   readonly identity: IdentityPort;
   readonly issuer: FakeIssuer;
+  readonly hypervisor: FakeHypervisor;
+  /** The shared inventory service the app serves (poll timers are unref'd; close() stops it). */
+  readonly inventory: InventoryService;
   /** Moves the app clock (sessions, keys, probe cache) forward. */
   advance(ms: number): void;
   setStoreUp(up: boolean): void;
@@ -35,7 +40,9 @@ export interface Harness {
   close(): Promise<void>;
 }
 
-export const startHarness = async (opts: { web?: WebOptions | false } = {}): Promise<Harness> => {
+export const startHarness = async (
+  opts: { web?: WebOptions | false; hypervisor?: FakeHypervisor } = {},
+): Promise<Harness> => {
   const issuer = await startFakeIssuer({
     clients: [
       {
@@ -74,11 +81,14 @@ export const startHarness = async (opts: { web?: WebOptions | false } = {}): Pro
   const clock = () => new Date(Date.now() + offset);
   const audit = createAuditService(store, clock);
 
+  const hypervisor = opts.hypervisor ?? createFakeHypervisor();
+  const inventory = createInventoryService(hypervisor, { clock });
   const app = createApp({
     config,
     store,
     identity,
-    hypervisor: createFakeHypervisor(),
+    hypervisor,
+    inventory,
     audit,
     clock,
     // The UI is off by default so test-only routes added below are reachable; web.test.ts
@@ -96,6 +106,8 @@ export const startHarness = async (opts: { web?: WebOptions | false } = {}): Pro
     store,
     identity,
     issuer,
+    hypervisor,
+    inventory,
     advance: (ms) => {
       offset += ms;
     },
@@ -113,7 +125,10 @@ export const startHarness = async (opts: { web?: WebOptions | false } = {}): Pro
       return out;
     },
     verifyAudit: () => audit.verify(),
-    close: () => issuer.close(),
+    close: async () => {
+      inventory.stop();
+      await issuer.close();
+    },
   };
 };
 

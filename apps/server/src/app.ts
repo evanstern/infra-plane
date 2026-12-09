@@ -4,9 +4,10 @@
 // Credentials are tied to their surface (ADR-0013):
 //   /api   operator session cookie only; any Authorization header → 401, audited.
 //   /mcp   agent key (Bearer) only; a session cookie without a bearer → 401, audited.
-import { createAgentKeyService } from "@infra-plane/core";
+import { createAgentKeyService, createInventoryService } from "@infra-plane/core";
 import { Hono } from "hono";
 import { agentKeyRoutes } from "./api/agent-keys.js";
+import { inventoryRoutes } from "./api/inventory.js";
 import { authRoutes } from "./auth/routes.js";
 import { createSessionManager, requireCsrf, requireSession } from "./auth/session.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
@@ -42,6 +43,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       publicUrl: deps.config.publicUrl,
     }),
     agentKeys: createAgentKeyService(deps.store, deps.clock),
+    inventory: deps.inventory ?? createInventoryService(deps.hypervisor, { clock: deps.clock }),
   };
   const storeUp = storeProbe(deps.store, deps.clock);
   // The hypervisor port has no ping; a node listing is the cheapest real read.
@@ -83,6 +85,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   app.use("/api/*", requireSession, requireCsrf());
 
   app.route("/api/agent-keys", agentKeyRoutes());
+  app.route("/api/inventory", inventoryRoutes());
   app.all("/api/*", (c) => c.json({ error: "not found" }, 404));
 
   app.route("/auth", authRoutes());
