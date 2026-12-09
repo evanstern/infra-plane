@@ -51,4 +51,22 @@ git commit -q --allow-empty -m "fix zz-private-host"
 expect 1 "match in a commit message in range fails" -- env DENYLIST="$DL" BASE="$base" "$script"
 expect 0 "commit messages outside the range are ignored" -- env DENYLIST="$DL" "$script"
 
+# Word boundaries need one regex dialect for files and messages (PCRE).
+WB='\bzz-private-host\b'
+printf 'host = zz-private-host\n' > d.txt
+git add d.txt && git commit -q -m "add d"
+expect 1 "word-boundary pattern matches a whole word in a file" -- env DENYLIST="$WB" "$script"
+git rm -q d.txt && git commit -q -m "remove d"
+
+printf 'host = zz-private-hostname\n' > e.txt
+git add e.txt && git commit -q -m "add e"
+expect 0 "word-boundary pattern ignores a longer word in a file" -- env DENYLIST="$WB" "$script"
+git rm -q e.txt && git commit -q -m "remove e"
+
+expect 1 "word-boundary pattern matches a commit message in range" -- env DENYLIST="$WB" BASE="$base" "$script"
+
+# An unusable pattern must fail closed (exit 3) and never print the pattern.
+expect 3 "invalid pattern fails closed" -- env DENYLIST=$'zz-private-host[' "$script"
+expect 3 "invalid pattern fails closed with a commit range" -- env DENYLIST=$'zz-private-host[' BASE="$base" "$script"
+
 exit "$fail"
