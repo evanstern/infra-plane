@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-09
 
-**Status**: Draft — the proposed families below await operator checkpoint OC-2
+**Status**: Draft — proposed families approved by the operator at OC-2 (2026-12-09), as proposed
 
 **Input**: Backlog TASK-10, a follow-up from TASK-9 (PR #7). The Signal state table
 (`apps/web/app/lib/states.ts`, 28 entries) has no family for three values the UI shows, so those
