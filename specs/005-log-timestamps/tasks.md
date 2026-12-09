@@ -8,11 +8,11 @@
 
 **Goal**: the `task-log` record type exists, and both stores prove they hold it.
 
-- [ ] T001 Add `"task-log"` to `RecordType` in `packages/core/src/ports/record-store.ts`
-- [ ] T002 Create `packages/core/src/domain/task-log.ts`: `TaskLogRecord`, `ServedTaskLogLine`, `ServedTaskLogPage`, `taskLogId(planId, step)` and `TASK_LOG_MAX_LINES = 5000`, per data-model.md
-- [ ] T003 Export the new types and helpers from `packages/core/src/index.ts`
-- [ ] T004 Add a `task-log` round-trip case (`put`, `get`, `compareAndSet`, stale-version conflict) to `packages/core/test/contract/record-store.contract.ts`; run the store-memory and store-postgres contract tests (postgres may skip without a database, so report which ran)
-- [ ] T005 Add unit tests for `taskLogId` (derived from the plan URN's uuid and the step index) in `packages/core/test/`
+- [x] T001 Add `"task-log"` to `RecordType` in `packages/core/src/ports/record-store.ts`
+- [x] T002 Create `packages/core/src/domain/task-log.ts`: `TaskLogRecord`, `ServedTaskLogLine`, `ServedTaskLogPage`, `taskLogId(planId, step)` and `TASK_LOG_MAX_LINES = 5000`, per data-model.md
+- [x] T003 Export the new types and helpers from `packages/core/src/index.ts`
+- [x] T004 Add a `task-log` round-trip case (`put`, `get`, `compareAndSet`, stale-version conflict) to `packages/core/test/contract/record-store.contract.ts`; run the store-memory and store-postgres contract tests (postgres may skip without a database, so report which ran)
+- [x] T005 Add unit tests for `taskLogId` (derived from the plan URN's uuid and the step index) in `packages/core/test/`
 
 **Checkpoint**: `pnpm check` is green with the new type.
 

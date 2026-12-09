@@ -9,6 +9,7 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   audit: ["appendOnly"],
   session: ["conditionalWrite"],
   "agent-key": ["conditionalWrite"],
+  "task-log": ["conditionalWrite"],
 };
 
 /** Refuses a routing table that splits plan/approval/target-counter or lacks capabilities. */

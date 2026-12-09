@@ -20,6 +20,7 @@ const routing = (over: Record<string, { ownerId: string; store: RecordStorePort 
     audit: s,
     session: s,
     "agent-key": s,
+    "task-log": s,
     ...over,
   } as Parameters<typeof checkRecordOwnership>[0];
 };

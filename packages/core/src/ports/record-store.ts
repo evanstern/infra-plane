@@ -2,7 +2,14 @@
 // See specs/001-vm-lifecycle/contracts/record-store-port.md.
 // Adapters throw PortError with codes Exists | VersionConflict | NotFound | Unreachable | Unsupported.
 
-export type RecordType = "plan" | "approval" | "audit" | "session" | "agent-key" | "target-counter";
+export type RecordType =
+  | "plan"
+  | "approval"
+  | "audit"
+  | "session"
+  | "agent-key"
+  | "target-counter"
+  | "task-log";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {
