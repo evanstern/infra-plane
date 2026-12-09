@@ -9,7 +9,9 @@ Proxmox's own source code; those are marked [src].
 
 - **Decision:** Node 26 (Active LTS since 2026-10-28, end of life 2029-04-30), TypeScript 7.0,
   pnpm 12 workspace (ADR-0012).
-- **Why:** it is the newest LTS line, with the longest support window. The operator chose
+- **Why:** it is the newest LTS line, with the longest support window. Fit checked:
+  `@react-router/dev` 8.5 accepts TypeScript `^7` and Node `>=22.22`; `@hono/node-server` 2
+  peers on Hono `^5`; Kysely needs Node `>=22`; the MCP server package needs Node `>=20`. The operator chose
   TypeScript end to end (2026-12-09).
 - **Alternatives:** Node 24 (Maintenance LTS since 2026-10-20, shorter window). Go, which was
   rejected by the operator decision.
@@ -90,8 +92,14 @@ All Proxmox facts below apply to PVE 9.3.
   - **Why the counter:** with two approved reboot plans, the VM is running again after the
     first one applies. The second plan's visible fingerprint still matches. The counter is
     bumped on every apply, so the second plan fails the check, as the spec's edge case requires.
-- **Claim once:** a compare-and-set from `approved` to `applying`, with the counter bump in the
-  same transaction. Exactly one of two concurrent applies wins (FR-012).
+- **Claim once:** one transaction holding two compare-and-sets. The plan moves from
+  `approved` to `applying`, and the target counter moves from the plan's recorded value to the
+  next value. Exactly one of two concurrent applies wins, whether they are the same plan
+  (FR-012) or two plans on the same VM.
+- **Long-running applies:** graceful shutdowns, memory snapshots and rollbacks can take minutes,
+  longer than many MCP clients wait for one tool call. Apply therefore runs on the server,
+  independent of the request. `apply_change` waits at most `waitSec` and then returns
+  `applying`; the agent polls `get_plan`.
 - **Restart:** a plan found in `applying` at start-up gets outcome `unknown` and is never
   retried.
 - **Expiry:** checked on every read and every transition. The default plan lifetime is 15 min.
@@ -175,7 +183,8 @@ The operator's other TypeScript app already solved this, so its findings are car
 
 ## R10 — Persistence
 
-- **Decision:** PostgreSQL 17. The built-in record store uses Kysely (typed query builder) over
+- **Decision:** PostgreSQL 18 (the current major is 19, released 2026-11-19; 18 is chosen for a
+  year of field use, and the image tag is a deployment setting). The built-in record store uses Kysely (typed query builder) over
   `pg`. Migrations are versioned SQL files, run at start-up (ADR-0014).
 - **Why Kysely:** typed queries without an ORM's model layer. The port, not an ORM, defines the
   records.

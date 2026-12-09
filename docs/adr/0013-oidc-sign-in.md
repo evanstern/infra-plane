@@ -29,6 +29,8 @@ password store. Agents need credentials of their own that cannot be used to appr
 5. **No bypass and no built-in account.** Tests and the demo stack sign in against a fake OIDC
    issuer that speaks real OIDC.
 6. Identity is a port with a contract suite (ADR-0005): an OIDC adapter and the fake issuer.
+7. Operator sessions and agent keys are security records of infra-plane itself. They extend
+   ADR-0011's record types but are not transferable: they always stay in the built-in store.
 
 ## Consequences
 

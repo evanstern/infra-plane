@@ -35,7 +35,8 @@ docker compose -f deploy/compose.demo.yaml up --build
 ```
 
 Demo mode starts infra-plane, PostgreSQL, the fake OIDC issuer and the fake hypervisor (two
-nodes, four VMs in mixed states). Open `http://localhost:8080`.
+nodes, four VMs in mixed states: `demo-web` 9001, `demo-db` 9002, `demo-ci` 9003,
+`demo-off` 9004). Open `http://localhost:8080`.
 
 ## 3. Walk the user stories
 
@@ -43,23 +44,24 @@ nodes, four VMs in mixed states). Open `http://localhost:8080`.
    inventory shows two nodes and four VMs within 3 seconds (SC-001).
 2. **Refused user.** Sign out, then sign in as `viewer@example.internal`. Expected: access is
    refused, and the audit log shows the refusal.
-3. **Outside change.** Run `pnpm demo:fake stop vm-102`. Expected: the inventory shows `vm-102`
+3. **Outside change.** Run `pnpm demo:fake stop demo-db`. Expected: the inventory shows `demo-db`
    stopped within 15 seconds, without a reload (SC-002).
 4. **Agent key.** As the operator, create an agent key named `demo-agent`. Copy it once.
 5. **Agent plans a reboot.** Run
-   `pnpm demo:mcp --key <key> plan_change '{"action":"vm.reboot","vmid":101}'`.
+   `pnpm demo:mcp --key <key> plan_change '{"action":"vm.reboot","vmid":9001}'`.
    Expected: a pending plan id. Then run `apply_change` with that id. Expected: refused, "not
    approved".
 6. **Approve and apply.** Approve the plan in the UI, then run `apply_change` again. Expected:
    the task log streams in the UI, the outcome is `succeeded`, and a second `apply_change` is
    refused.
-7. **Drift.** Plan two reboots of `vm-101`, approve both, apply the first, then apply the
-   second. Expected: the second is refused as invalid (drift).
+7. **Drift.** Plan two reboots of `demo-web` (vmid 9001), approve both, apply the first, then
+   apply the second. Expected: the second is refused as invalid (drift). The automated suite
+   also applies both at the same instant and expects exactly one to run.
 8. **Snapshot and rollback.** Plan, approve and apply `snapshot.create` named `before-test`.
    Then plan `snapshot.rollback` to `before-test`. Expected: the approval screen shows two
    steps, the destructive warning and the raw action. After apply, a safety snapshot named
-   `ip-safety-<plan id prefix>` exists (SC-006).
-9. **Audit.** Filter the audit log to `vm-101`. Expected: every call above appears with actor
+   `ip-safety-<8 random hex>` exists (SC-006).
+9. **Audit.** Filter the audit log to `demo-web`. Expected: every call above appears with actor
    and outcome. Run the integrity check. Expected: "chain intact".
 10. **Tamper.** Run `pnpm demo:tamper` (edits one audit row directly in PostgreSQL), then the
     integrity check again. Expected: it reports the first broken entry.

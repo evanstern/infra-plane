@@ -9,6 +9,16 @@ Entities split into two groups:
 
 Every record has a store-independent id: `urn:infra-plane:<type>:<uuidv7>`.
 
+**Ownership rules (ADR-0011):**
+
+- `plan`, `approval` and `target-counter` change together in the approve and claim
+  transactions. They MUST share one owning store; infra-plane refuses to start with a routing
+  table that splits them.
+- `audit` is written outside those transactions (see Audit ordering), so it can move to
+  another store on its own.
+- `session` and `agent-key` are security records of infra-plane itself. They are not in
+  ADR-0011's list of transferable types and always stay in the built-in store (ADR-0013).
+
 ## Live state (hypervisor port)
 
 ### Node
@@ -118,9 +128,16 @@ pending ──approve──▶ approved ──claim (CAS)──▶ applying ─�
 - `pending`, `approved`: live. Every other state is final.
 - **Expiry** is evaluated on read and on every transition: a live plan past `expiresAt`
   becomes `expired`.
-- **Claim** is one conditional write: `approved` and `version = v` and not expired becomes
-  `applying` with `version = v + 1`, and bumps the target counter, in one transaction. Two
-  concurrent applies: exactly one claim succeeds (FR-012).
+- **Claim** is one transaction of two conditional writes:
+  1. The plan moves from `approved` (with `version = v`, not expired) to `applying`, with
+     `version = v + 1`.
+  2. The target counter moves from the value recorded in the plan's fingerprint to that value
+     plus one.
+
+  If either write fails, nothing changes and the plan becomes `invalid` (counter) or the
+  request is refused (plan version). Two applies of one plan: exactly one claim succeeds
+  (FR-012). Two different approved plans on one VM applied at the same instant: exactly one
+  claim succeeds, because both expect the same counter value.
 - The drift check runs immediately before the claim. On mismatch the plan becomes `invalid`
   and no hypervisor call is made.
 - **Restart rule**: at start-up, any plan left in `applying` is marked `applied` with outcome
@@ -128,6 +145,22 @@ pending ──approve──▶ approved ──claim (CAS)──▶ applying ─�
   after checking the live state.
 - Rollback: step 1 (safety snapshot) must end `succeeded` before step 2 starts; otherwise
   step 2 is `skipped` and the outcome is `failed` (FR-013).
+- **Audit ordering, not one transaction.** Audit stays outside the claim transaction, so
+  audit can later move to another store (ADR-0011). After a successful claim and before any
+  hypervisor call, the gate appends an `apply_change` intent entry. If that append fails, the
+  plan ends `applied` with outcome `failed` and no hypervisor call is made. The outcome entry
+  is appended when apply ends.
+
+### Safety snapshot
+
+The first step of every rollback plan creates a snapshot of the current state:
+
+- Name: `ip-safety-` plus 8 random hex characters, unique on the VM.
+- Description: the plan id and the snapshot being rolled back to.
+- Memory state: never included, so the step is fast and works on every VM the adapter can
+  snapshot.
+- Safety snapshots accumulate. Snapshot deletion is out of scope for this slice; the
+  operator removes old ones in the hypervisor's own tools.
 
 ### Approval
 

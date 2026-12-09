@@ -254,7 +254,8 @@ full trail.
 **Agent surface and portability**
 
 - **FR-020**: Every capability in this slice MUST be available both as a UI action and as an agent
-  tool with the same rules, checks and records.
+  tool with the same rules, checks and records. The exceptions are operator-only: approving or
+  rejecting a plan, and managing agent credentials. These have no agent tool.
 - **FR-021**: The system MUST reach the hypervisor only through a hypervisor port, with a contract
   test suite the first adapter passes. The first adapter MUST support Proxmox VE.
 - **FR-022**: The hypervisor port MUST report each adapter's capabilities, and the system MUST hide

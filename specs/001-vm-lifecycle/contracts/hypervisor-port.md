@@ -51,7 +51,8 @@ Adapters throw only these typed errors; the core never sees a vendor error.
 ## Contract suite (both adapters)
 
 1. `listVms` returns only QEMU VMs and excludes templates.
-2. `getVm` on a missing VM returns `null`; on a present VM, its fields match `listVms`.
+2. `getVm` on a missing VM returns `null`. On a present VM, its fields match `listVms`, except
+   `configDigest`, which only `getVm` fills (when the capability is true).
 3. Each action returns a task ref whose status reaches `ok`, and the VM reaches the expected
    state.
 4. `shutdown` on a VM that ignores it ends `failed` and leaves the VM running.

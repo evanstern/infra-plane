@@ -24,12 +24,21 @@ borrow an operator's authority.
 | `list_snapshots` | read | `{ vmid }` | snapshots |
 | `plan_change` | write (plan) | `{ action, vmid, params }` | plan: id, steps, destructive, expiresAt, status |
 | `get_plan` | read | `{ planId }` | plan with trail |
-| `apply_change` | write (apply) | `{ planId }` | final plan: outcome, steps, task refs |
+| `apply_change` | write (apply) | `{ planId, waitSec? }` | plan: status `applying` or final, steps, task refs |
 | `get_task_log` | read | `{ planId, step?, fromLine? }` | log lines and `nextLine` |
+| `list_plans` | read | `{ status?, vmid?, from?, to?, cursor? }` | plans, newest first |
+| `query_audit` | read | `{ from?, to?, actor?, vmid?, outcome?, cursor? }` | audit entries, newest first |
+| `verify_audit` | read | — | `{ intact, firstBrokenSeq? }` |
 
 - `action` is one of `vm.start`, `vm.shutdown`, `vm.reboot`, `snapshot.create`,
   `snapshot.rollback`.
 - **There is no approve or reject tool.** An approval exists only through the UI.
+- **Operator-only operations** have no agent tool: approve, reject, and agent-key management.
+  These are the only exceptions to FR-020.
+- **Apply runs on the server**, independent of the calling request. `apply_change` claims the
+  plan, starts the steps, and returns when the plan reaches a final state or after `waitSec`
+  (default 20, maximum 60), whichever comes first. If the plan is still `applying`, the agent
+  calls `get_plan` until it is final. A dropped connection never cancels or repeats an apply.
 - `apply_change` on an unapproved, expired, rejected, invalid or already-claimed plan returns a
   tool error naming the reason. Each refusal is audited.
 - Tool annotations (`readOnlyHint`, `destructiveHint`) are set for clients, but the server never

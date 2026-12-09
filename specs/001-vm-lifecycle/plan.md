@@ -34,7 +34,7 @@ Research: [research.md](research.md). Design: [data-model.md](data-model.md),
 - Database: Kysely 0.29 over `pg` 8.
 - Validation: zod 4.
 
-**Storage**: PostgreSQL 17, through the record-store port's built-in adapter (ADR-0011)
+**Storage**: PostgreSQL 18, through the record-store port's built-in adapter (ADR-0011)
 
 **Testing**:
 - Unit and contract suites: Vitest 5.
