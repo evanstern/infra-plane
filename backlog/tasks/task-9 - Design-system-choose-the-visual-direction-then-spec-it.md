@@ -4,7 +4,7 @@ title: 'Design system: choose the visual direction, then spec it'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T05:57:00Z'
-updated_date: '2026-12-09T07:04:00Z'
+updated_date: '2026-12-09T07:12:00Z'
 labels: []
 dependencies:
   - TASK-7
@@ -99,4 +99,7 @@ Spec-to-code mapping, settled from artifacts before dispatch:
 - T037 quickstart walk in both themes: run by the orchestrator in the browser pane after the build.
 - T038: docs/wiki/ does not exist; no re-ground.
 Advisor: phase=unscheduled-pre-dispatch served=claude-fable-5-2 outcome=adopted
+
+Build phases 1-2 (T001-T012) done 2026-12-09 at 0cd1cfa: token check PASS (62 pairs, lowest text 4.88:1; rung gaps match ladder-report.md; no ladder value changed), pnpm check and denylist pass. Deviations accepted: biome also excludes generated ladder-report.md and token-check-report.md; apps/server/src/web.ts serves /fonts and /brand (with test); --p-* renamed --pill-*, --bg-danger-soft renamed --bg-warn-soft (amber loss callout); @theme overrides text-sm/base/lg/xl to the round-1 dense scale (visible on TASK-7 pages, per C11); warn hue enforced by a source scan with a file allowlist. One unidentified flaky test failed once in a full run and passed on three reruns.
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
