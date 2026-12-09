@@ -1,131 +1,153 @@
-# Feature Specification: [FEATURE NAME]
+# Feature Specification: Timestamps on live task-log lines
 
-**Feature Branch**: `[###-feature-name]`
+**Feature Branch**: `task-11-log-timestamps`
 
-**Created**: [DATE]
+**Created**: 2026-12-09
 
 **Status**: Draft
 
-**Input**: User description: "$ARGUMENTS"
+**Input**: Backlog TASK-11, a follow-up from TASK-9 (PR #7). FR-016 of
+`specs/002-design-system` asks for log timestamps. The log stream component renders a time
+column when a line carries a time, but the server's task-log line events
+(`GET /api/plans/:id/log`, server-sent events) carry only `{step, n, text}`. The live plan page
+therefore shows no timestamps; only the `/design` gallery does.
+
+## Context
+
+The hypervisor gives no per-line time: the Proxmox task log returns rows `{n, t}` with `t` the
+text. Today the log is read only on demand, by the plan page's event stream and by the MCP tool
+`get_task_log`, straight from the hypervisor. The apply loop already polls the task's status
+until the task ends.
+
+**Decision (operator checkpoint OC-1, 2026-12-09): capture during apply.** The apply loop also
+pulls new log lines on each status poll and stores them with the server's receive time. Live
+viewers, replays and late viewers read the stored lines with their original times. The rejected
+options were stamping on first read (the time would be the first viewer's, not the task's) and
+accepting the gap (amending FR-016).
 
 ## User Scenarios & Testing *(mandatory)*
 
-<!--
-  IMPORTANT: User stories should be PRIORITIZED as user journeys ordered by importance.
-  Each user story/journey must be INDEPENDENTLY TESTABLE - meaning if you implement just ONE of them,
-  you should still have a viable MVP (Minimum Viable Product) that delivers value.
+### User Story 1 - See when each log line arrived while a plan applies (Priority: P1)
 
-  Assign priorities (P1, P2, P3, etc.) to each story, where P1 is the most critical.
-  Think of each story as a standalone slice of functionality that can be:
-  - Developed independently
-  - Tested independently
-  - Deployed independently
-  - Demonstrated to users independently
--->
+The operator approves a plan and watches it apply. Each log line appears with the time the
+server received it from the hypervisor.
 
-### User Story 1 - [Brief Title] (Priority: P1)
+**Why this priority**: timing is how the operator judges whether a long step is progressing or
+stuck.
 
-[Describe this user journey in plain language]
-
-**Why this priority**: [Explain the value and why it has this priority level]
-
-**Independent Test**: [Describe how this can be tested independently - e.g., "Can be fully tested by [specific action] and delivers [specific value]"]
+**Independent Test**: in the demo stack, approve a plan whose task writes several lines over a
+few seconds. The plan page's log shows a time column, and the times increase.
 
 **Acceptance Scenarios**:
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
-2. **Given** [initial state], **When** [action], **Then** [expected outcome]
+1. **Given** a plan applying, **When** the hypervisor task writes a line, **Then** the plan page
+   shows that line with a time no earlier than the step's start and no later than the next status
+   poll after the line was written.
+2. **Given** a plan applying, **When** an agent calls `get_task_log`, **Then** each returned line
+   carries the same time the plan page shows.
 
 ---
 
-### User Story 2 - [Brief Title] (Priority: P2)
+### User Story 2 - A reload or a late viewer sees the original times (Priority: P1)
 
-[Describe this user journey in plain language]
+The operator reloads the plan page during or after the apply, or opens it hours later. The log
+replays with the times the lines were first received, not the time of the replay.
 
-**Why this priority**: [Explain the value and why it has this priority level]
+**Why this priority**: without it, a replayed log claims every line happened at once, which is
+worse than no time at all.
 
-**Independent Test**: [Describe how this can be tested independently]
+**Independent Test**: apply a plan, wait one minute, reload the page. Every line's time is
+earlier than the reload by at least one minute and matches the time shown before the reload.
 
 **Acceptance Scenarios**:
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
+1. **Given** an applied plan, **When** the page is reloaded, **Then** each line shows the time
+   recorded during the apply.
+2. **Given** an applied plan nobody watched, **When** the operator opens it later, **Then** each
+   line shows the time recorded during the apply.
 
 ---
 
-### User Story 3 - [Brief Title] (Priority: P3)
+### User Story 3 - Older plans and capture gaps degrade honestly (Priority: P3)
 
-[Describe this user journey in plain language]
+A plan applied before this change, or a step whose log the server could not capture, still shows
+its log, without times.
 
-**Why this priority**: [Explain the value and why it has this priority level]
+**Why this priority**: history must stay readable; a missing time is shown as missing, never
+invented.
 
-**Independent Test**: [Describe how this can be tested independently]
+**Independent Test**: read the log of a plan whose step has no stored log. The lines come from
+the hypervisor as today, with no time, and the page shows no time column for them.
 
 **Acceptance Scenarios**:
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
-
----
-
-[Add more user stories as needed, each with an assigned priority]
+1. **Given** a step with no stored log and a reachable hypervisor, **When** the log is read,
+   **Then** the lines come from the hypervisor with no time.
+2. **Given** a stored log, **When** it is read, **Then** the hypervisor is not asked for that
+   step's log.
 
 ### Edge Cases
 
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right edge cases.
--->
-
-- What happens when [boundary condition]?
-- How does system handle [error scenario]?
+- A log read fails during the apply: the apply continues, the outcome is unaffected, and the next
+  poll resumes from the last stored line.
+- Lines written between the last status poll and the task's end: the loop drains the log once
+  more after the final status, so the stored log is complete.
+- Several lines received in one poll share that poll's receive time.
+- A very long log: storage per step is capped (default 5,000 lines). Lines past the cap are not
+  stored, the stored log records that it was truncated, and readers show a truncation line.
+- Secrets in log text are redacted before storage, as they are before display today.
+- A server restart mid-apply: the recovery path marks the step unknown as today; lines already
+  stored keep their times.
+- The hypervisor declares no task-log capability: nothing is captured and reads behave as today.
 
 ## Requirements *(mandatory)*
 
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right functional requirements.
--->
-
 ### Functional Requirements
 
-- **FR-001**: System MUST [specific capability, e.g., "allow users to create accounts"]
-- **FR-002**: System MUST [specific capability, e.g., "validate email addresses"]
-- **FR-003**: Users MUST be able to [key interaction, e.g., "reset their password"]
-- **FR-004**: System MUST [data requirement, e.g., "persist user preferences"]
-- **FR-005**: System MUST [behavior, e.g., "log all security events"]
+- **FR-001**: While a step's task runs, the apply loop MUST read new log lines on each status poll
+  and store them with the server's receive time.
+- **FR-002**: After the task reports a final status, the apply loop MUST read the log once more
+  and store any remaining lines before the step is recorded as finished.
+- **FR-003**: A log read or store failure during the apply MUST NOT change the step's status, the
+  plan's outcome or the apply's timing beyond the read itself.
+- **FR-004**: Log text MUST be redacted before it is stored.
+- **FR-005**: The stored log of a step MUST be owned by the same store as the plan it belongs to,
+  under one record per step, and MUST NOT be copied into the plan record.
+- **FR-006**: Reading a step's log MUST return the stored lines with their times when a stored log
+  exists, and MUST fall back to the live hypervisor read, without times, when none exists.
+- **FR-007**: Each task-log line event of the plan page's stream MUST carry `at`, the stored
+  receive time as an ISO 8601 string, when the line has one.
+- **FR-008**: The MCP tool `get_task_log` MUST return `at` on each line that has one.
+- **FR-009**: The plan page MUST show the time column for live and replayed lines.
+- **FR-010**: Per-step storage MUST stop at a cap (default 5,000 lines) and record that the log
+  was truncated; readers MUST surface the truncation.
+- **FR-011**: The hypervisor port's task-log contract MUST stay unchanged; receive time is added in
+  the core, not by adapters.
 
-*Example of marking unclear requirements:*
+### Key Entities
 
-- **FR-006**: System MUST authenticate users via [NEEDS CLARIFICATION: auth method not specified - email/password, SSO, OAuth?]
-- **FR-007**: System MUST retain user data for [NEEDS CLARIFICATION: retention period not specified]
-
-### Key Entities *(include if feature involves data)*
-
-- **[Entity 1]**: [What it represents, key attributes without implementation]
-- **[Entity 2]**: [What it represents, relationships to other entities]
+- **Task log (stored)**: one per plan step that started a task. Holds the plan id, the step index,
+  the ordered lines (line number, redacted text, receive time), the read cursor for the
+  hypervisor, and a truncated flag.
+- **Task log line (served)**: line number, text, optional receive time.
 
 ## Success Criteria *(mandatory)*
 
-<!--
-  ACTION REQUIRED: Define measurable success criteria.
-  These must be technology-agnostic and measurable.
--->
-
 ### Measurable Outcomes
 
-- **SC-001**: [Measurable metric, e.g., "Users can complete account creation in under 2 minutes"]
-- **SC-002**: [Measurable metric, e.g., "System handles 1000 concurrent users without degradation"]
-- **SC-003**: [User satisfaction metric, e.g., "90% of users successfully complete primary task on first attempt"]
-- **SC-004**: [Business metric, e.g., "Reduce support tickets related to [X] by 50%"]
+- **SC-001**: 100% of lines captured during an apply are served with a time, live and after a
+  reload.
+- **SC-002**: Times shown after a reload match the times shown live, to the second.
+- **SC-003**: A capture failure never changes a plan's outcome (covered by a test that fails every
+  log read during an apply).
+- **SC-004**: The time a line shows is at most one status-poll interval after the hypervisor
+  wrote it.
 
 ## Assumptions
 
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right assumptions based on reasonable defaults
-  chosen when the feature description did not specify certain details.
--->
-
-- [Assumption about target users, e.g., "Users have stable internet connectivity"]
-- [Assumption about scope boundaries, e.g., "Mobile support is out of scope for v1"]
-- [Assumption about data/environment, e.g., "Existing authentication system will be reused"]
-- [Dependency on existing system/service, e.g., "Requires access to the existing user profile API"]
+- The time recorded is the server's receive time, not the hypervisor's write time. It lags the
+  write by at most one poll interval. The UI does not label the difference.
+- The built-in PostgreSQL store's generic records table holds the new record type without a
+  schema change; the plan confirms this and adds a migration only if the store needs one.
+- Plans applied before this change keep their logs only in the hypervisor, read live without
+  times.
