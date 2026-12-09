@@ -8,6 +8,15 @@ export type Actor =
   | { readonly kind: "system" };
 
 export type AuditOutcome = "allowed" | "refused" | "succeeded" | "failed" | "unknown";
+export const AUDIT_OUTCOMES: readonly AuditOutcome[] = [
+  "allowed",
+  "refused",
+  "succeeded",
+  "failed",
+  "unknown",
+];
+export const isAuditOutcome = (v: unknown): v is AuditOutcome =>
+  AUDIT_OUTCOMES.includes(v as AuditOutcome);
 export type AuditSurface = "ui" | "mcp" | "system";
 
 /** Every audit field except `hash`; the input to `computeHash`. */
@@ -23,7 +32,26 @@ export interface AuditBody extends StoredRecord {
   readonly outcome: AuditOutcome;
   readonly reason: string | null;
   readonly prevHash: string;
+  /**
+   * Flat actor key for exact-match filtering (see `actorKeyOf`). Absent on entries written
+   * before it existed; hashed like every other field when present.
+   */
+  readonly actorKey?: string;
+  /** Target VM id for exact-match filtering; null when the call names no VM. Absent on old entries. */
+  readonly vmid?: number | null;
 }
+
+/** `operator:<issuer>|<subject>`, `agent:<keyId>`, `system` or `anonymous`. */
+export const actorKeyOf = (actor: Actor): string => {
+  switch (actor.kind) {
+    case "operator":
+      return `operator:${actor.issuer}|${actor.subject}`;
+    case "agent":
+      return `agent:${actor.keyId}`;
+    default:
+      return actor.kind;
+  }
+};
 
 export interface AuditEntry extends AuditBody {
   readonly hash: string;

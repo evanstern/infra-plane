@@ -170,7 +170,7 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 - [x] T071 [P] [US3] Implement fake hypervisor snapshots (create, list, a VM on storage without snapshot support) in `packages/hypervisor-fake/src/snapshots.ts`
 - [x] T072 [US3] Implement Proxmox `listSnapshots`, `createSnapshot`, and the snapshot parts of `precheck` (name rule `[a-z][a-z0-9_-]+` up to 40 chars, storage feature check, memory-state blockers) in `packages/hypervisor-proxmox/src/snapshots.ts`
 - [x] T073 [US3] Extend `plan_change` with `snapshot.create` (name, description up to 1,000 chars as data, `includeMemory`) in `packages/core/src/app/gate.ts`
-- [ ] T074 [US3] Add `GET /api/vms/:vmid/snapshots` and the MCP tool `list_snapshots` in `apps/server/src/api/snapshots.ts` and `apps/server/src/mcp/tools/snapshots.ts`
+- [x] T074 [US3] Add `GET /api/vms/:vmid/snapshots` and the MCP tool `list_snapshots` in `apps/server/src/api/snapshots.ts` and `apps/server/src/mcp/tools/snapshots.ts`
 - [ ] T075 [US3] Build the snapshot list and "take snapshot" form on the VM detail page in `apps/web/app/routes/vms.$vmid.tsx`
 
 **Checkpoint**: US3 works alone on top of US2.
@@ -207,11 +207,11 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 
 ### Tests for User Story 5
 
-- [ ] T082 [US5] Test audit query filters (time range, actor, VM, outcome) and pagination, and that a directly altered row is reported by `verify_audit` (SC-005), in `packages/store-postgres/test/audit-query.test.ts`
+- [x] T082 [US5] Test audit query filters (time range, actor, VM, outcome) and pagination, and that a directly altered row is reported by `verify_audit` (SC-005), in `packages/store-postgres/test/audit-query.test.ts`
 
 ### Implementation for User Story 5
 
-- [ ] T083 [US5] Add `GET /api/audit`, `POST /api/audit/verify`, and MCP tools `query_audit` and `verify_audit` in `apps/server/src/api/audit.ts` and `apps/server/src/mcp/tools/audit.ts`
+- [x] T083 [US5] Add `GET /api/audit`, `POST /api/audit/verify`, and MCP tools `query_audit` and `verify_audit` in `apps/server/src/api/audit.ts` and `apps/server/src/mcp/tools/audit.ts`
 - [ ] T084 [US5] Build the audit page (filters, newest first, link to plan) and the plans list page (status and VM filters) in `apps/web/app/routes/audit.tsx` and `apps/web/app/routes/plans.tsx`
 - [ ] T085 [US5] Add the demo tamper script `pnpm demo:tamper` that edits one audit row through a superuser connection in `scripts/demo-tamper.mjs`
 

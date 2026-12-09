@@ -9,40 +9,13 @@
 // POST /api/plans/:id/apply       { waitSec? }               → PlanJson         (apply_change)
 // GET  /api/plans/:id/log         SSE `line` events, then `end` when the plan is final
 //
-// Every call is audited once by `audited` below: succeeded, refused (a GateError, with its
+// Every call is audited once by `audited` (./audited.ts): succeeded, refused (a GateError, with its
 // reason) or failed. The gate itself audits only the apply lifecycle (intent and outcome).
-import {
-  type Actor,
-  type AuditEntry,
-  type GateError,
-  isFinal,
-  isGateError,
-  type PlanRecord,
-  type PlanStatus,
-} from "@infra-plane/core";
+import { type AuditEntry, isFinal, type PlanRecord, type PlanStatus } from "@infra-plane/core";
 import { type Context, Hono } from "hono";
 import { streamSSE } from "hono/streaming";
-import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { operatorActor } from "../auth/session.js";
 import type { AppEnv } from "../env.js";
-
-const STATUS_OF: Record<GateError["code"], ContentfulStatusCode> = {
-  not_found: 404,
-  bad_input: 422,
-  unsupported: 422,
-  precheck_failed: 422,
-  not_operator: 403,
-  not_pending: 409,
-  stale_version: 409,
-  not_approved: 409,
-  rejected: 409,
-  expired: 409,
-  invalid: 409,
-  already_claimed: 409,
-  already_applied: 409,
-  drift: 409,
-  unreachable: 503,
-};
+import { audited } from "./audited.js";
 
 const LOG_POLL_MS = 1000;
 
@@ -51,47 +24,6 @@ export const planJson = (p: PlanRecord) => ({
   ...p,
   createdAt: p.createdAt instanceof Date ? p.createdAt.toISOString() : p.createdAt,
 });
-
-interface AuditedOpts {
-  readonly target?: Readonly<Record<string, unknown>> | null;
-  readonly planId?: string | null;
-  readonly args?: unknown;
-}
-
-/** Runs one UI operation and writes exactly one audit entry for it. */
-const audited = async (
-  c: Context<AppEnv>,
-  tool: string,
-  opts: AuditedOpts,
-  fn: (actor: Actor) => Promise<Response>,
-): Promise<Response> => {
-  const { audit } = c.get("services");
-  const actor = operatorActor(c.get("session"));
-  const base = {
-    actor,
-    surface: "ui" as const,
-    tool,
-    target: opts.target ?? null,
-    planId: opts.planId ?? null,
-    args: opts.args ?? null,
-  };
-  try {
-    const res = await fn(actor);
-    await audit.record({ ...base, outcome: "succeeded" });
-    return res;
-  } catch (err) {
-    if (isGateError(err)) {
-      await audit.record({ ...base, outcome: "refused", reason: err.message });
-      return c.json({ error: err.code, message: err.message }, STATUS_OF[err.code]);
-    }
-    await audit.record({
-      ...base,
-      outcome: "failed",
-      reason: err instanceof Error ? err.message : "failed",
-    });
-    throw err;
-  }
-};
 
 const body = async (c: Context<AppEnv>): Promise<Record<string, unknown>> => {
   try {
@@ -116,6 +48,18 @@ const PLAN_STATUSES: readonly PlanStatus[] = [
   "applying",
   "applied",
 ];
+
+/** The plan's target for its audit entry, so VM filters find approve/apply calls too. */
+const targetOf = async (
+  c: Context<AppEnv>,
+  id: string,
+): Promise<Readonly<Record<string, unknown>> | null> => {
+  const plan = await c
+    .get("services")
+    .gate.getPlan(id)
+    .catch(() => null);
+  return plan ? { ...plan.target } : null;
+};
 
 export const planRoutes = (): Hono<AppEnv> => {
   const r = new Hono<AppEnv>();
@@ -159,7 +103,7 @@ export const planRoutes = (): Hono<AppEnv> => {
 
   r.get("/:id", async (c) => {
     const id = c.req.param("id");
-    return audited(c, "get_plan", { planId: id }, async () => {
+    return audited(c, "get_plan", { planId: id, target: await targetOf(c, id) }, async () => {
       const { gate, store } = c.get("services");
       const plan = await gate.getPlan(id);
       const approval = plan.approvalId ? await store.get("approval", plan.approvalId) : null;
@@ -178,7 +122,7 @@ export const planRoutes = (): Hono<AppEnv> => {
     return audited(
       c,
       decision,
-      { planId: id, args: { planVersion: b.planVersion } },
+      { planId: id, target: await targetOf(c, id), args: { planVersion: b.planVersion } },
       async (actor) => {
         const session = c.get("session");
         const { gate } = c.get("services");
@@ -197,22 +141,32 @@ export const planRoutes = (): Hono<AppEnv> => {
     const id = c.req.param("id");
     const b = await body(c);
     const waitSec = typeof b.waitSec === "number" ? b.waitSec : undefined;
-    return audited(c, "apply_change", { planId: id, args: { waitSec } }, async (actor) => {
-      const plan = await c
-        .get("services")
-        .gate.applyChange({ actor, surface: "ui" }, id, waitSec === undefined ? {} : { waitSec });
-      return c.json(planJson(plan));
-    });
+    return audited(
+      c,
+      "apply_change",
+      { planId: id, target: await targetOf(c, id), args: { waitSec } },
+      async (actor) => {
+        const plan = await c
+          .get("services")
+          .gate.applyChange({ actor, surface: "ui" }, id, waitSec === undefined ? {} : { waitSec });
+        return c.json(planJson(plan));
+      },
+    );
   });
 
   r.get("/:id/log", async (c) => {
     const id = c.req.param("id");
     const { gate } = c.get("services");
     // Audit the stream open once; a missing plan is refused before the stream starts.
-    const refused = await audited(c, "get_task_log", { planId: id }, async () => {
-      await gate.getPlan(id);
-      return c.body(null, 204);
-    });
+    const refused = await audited(
+      c,
+      "get_task_log",
+      { planId: id, target: await targetOf(c, id) },
+      async () => {
+        await gate.getPlan(id);
+        return c.body(null, 204);
+      },
+    );
     if (refused.status !== 204) return refused;
     return streamSSE(c, async (stream) => {
       const next = new Map<number, number>();

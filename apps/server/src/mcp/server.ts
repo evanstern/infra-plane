@@ -22,8 +22,10 @@ import { getCookie } from "hono/cookie";
 import { z } from "zod";
 import { SESSION_COOKIE } from "../auth/session.js";
 import type { AppEnv, AppServices } from "../env.js";
+import { registerAuditTools } from "./tools/audit.js";
 import { registerInventoryTools } from "./tools/inventory.js";
 import { registerPlanTools } from "./tools/plans.js";
+import { registerSnapshotTools } from "./tools/snapshots.js";
 
 /** Seconds an authInfo stays valid inside one request. Keys never expire; each request re-verifies. */
 const AUTH_INFO_TTL_SEC = 300;
@@ -155,6 +157,8 @@ export const registerTools = (host: AuditedToolHost, services: AppServices): voi
   );
   registerInventoryTools(host, services);
   registerPlanTools(host, services);
+  registerSnapshotTools(host, services);
+  registerAuditTools(host, services);
 };
 
 /** Hono handler for every method on /mcp. */

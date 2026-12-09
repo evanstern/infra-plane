@@ -134,7 +134,10 @@ export function createMemoryStore(): RecordStorePort {
       const from = filter.from?.getTime();
       const to = filter.to?.getTime();
       const where = Object.entries(filter.where ?? {});
-      let rows = sortedOf(type)
+      // Queries order by (createdAt, id) for every type, as the cursor does; sortedOf orders
+      // append-only types by seq, which disagrees within one millisecond and broke paging.
+      let rows = [...table(type).values()]
+        .sort(cmpAsc)
         .reverse()
         .filter((r) => {
           const at = r.createdAt.getTime();

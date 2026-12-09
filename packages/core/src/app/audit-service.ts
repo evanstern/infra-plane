@@ -4,6 +4,7 @@ import {
   type AuditEntry,
   type AuditOutcome,
   type AuditSurface,
+  actorKeyOf,
   type ChainResult,
   computeHash,
   GENESIS_HASH,
@@ -11,7 +12,7 @@ import {
 } from "../domain/audit.js";
 import { newId } from "../domain/ids.js";
 import { redact } from "../domain/redact.js";
-import type { RecordStorePort } from "../ports/record-store.js";
+import type { PageResult, RecordStorePort } from "../ports/record-store.js";
 
 export interface AuditInput {
   readonly actor: Actor;
@@ -28,6 +29,44 @@ export interface AuditService {
   record(input: AuditInput): Promise<AuditEntry>;
   verify(): Promise<ChainResult>;
 }
+
+/** Audit query filters; each is an exact match on a top-level field, never a post-filter. */
+export interface AuditFilter {
+  readonly from?: Date;
+  readonly to?: Date;
+  /** Matches `actorKey` (see actorKeyOf). */
+  readonly actor?: string;
+  readonly vmid?: number;
+  readonly outcome?: AuditOutcome;
+  readonly planId?: string;
+}
+
+/** One page of audit entries, newest first. */
+export const queryAudit = (
+  store: RecordStorePort,
+  filter: AuditFilter,
+  page: { readonly limit: number; readonly cursor?: string },
+): Promise<PageResult<AuditEntry>> => {
+  const where: Record<string, string | number> = {};
+  if (filter.actor !== undefined) where.actorKey = filter.actor;
+  if (filter.vmid !== undefined) where.vmid = filter.vmid;
+  if (filter.outcome !== undefined) where.outcome = filter.outcome;
+  if (filter.planId !== undefined) where.planId = filter.planId;
+  return store.query<AuditEntry>(
+    "audit",
+    {
+      ...(filter.from ? { from: filter.from } : {}),
+      ...(filter.to ? { to: filter.to } : {}),
+      where,
+    },
+    page,
+  );
+};
+
+const vmidOf = (target: Readonly<Record<string, unknown>> | null | undefined): number | null => {
+  const v = target?.vmid;
+  return typeof v === "number" && Number.isInteger(v) ? v : null;
+};
 
 export const createAuditService = (
   store: RecordStorePort,
@@ -51,6 +90,8 @@ export const createAuditService = (
         outcome: input.outcome,
         reason: input.reason ?? null,
         prevHash: prev?.hash ?? GENESIS_HASH,
+        actorKey: actorKeyOf(input.actor),
+        vmid: vmidOf(input.target),
       };
       return { ...base, hash: computeHash(base) };
     }),
