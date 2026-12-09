@@ -25,9 +25,9 @@ run) gates the merge. See [plan.md](plan.md#operator-checkpoints).
 
 **Purpose**: the new packages and tooling every later task builds on.
 
-- [ ] T001 [P] Scaffold packages with `package.json`, `tsconfig.json`, `src/index.ts` and a Vitest project: `packages/llm-openai`, `packages/llm-fake`, `packages/source-akashic`, `packages/source-hypervisor`, `packages/source-fake`; add each to the solution `tsconfig.json`
-- [ ] T002 Add `@modelcontextprotocol/client` 2.5.0 to `packages/source-akashic` only; update `pnpm-lock.yaml`
-- [ ] T003 Extend `scripts/check-boundaries.mjs`: `packages/core` may not import `@modelcontextprotocol/client` or any new adapter package; `source-hypervisor` may import `@infra-plane/core` only
+- [x] T001 [P] Scaffold packages with `package.json`, `tsconfig.json`, `src/index.ts` and a Vitest project: `packages/llm-openai`, `packages/llm-fake`, `packages/source-akashic`, `packages/source-hypervisor`, `packages/source-fake`; add each to the solution `tsconfig.json`
+- [x] T002 Add `@modelcontextprotocol/client` 2.5.0 to `packages/source-akashic` only; update `pnpm-lock.yaml`
+- [x] T003 Extend `scripts/check-boundaries.mjs`: `packages/core` may not import `@modelcontextprotocol/client` or any new adapter package; `source-hypervisor` may import `@infra-plane/core` only
 
 **Checkpoint**: `pnpm check` is green; the boundary check fails on a deliberate import of the MCP client from `packages/core`.
 
