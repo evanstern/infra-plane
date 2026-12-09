@@ -29,7 +29,7 @@ Every record has a store-independent id: `urn:infra-plane:<type>:<uuidv7>`.
 | `lock` | string \| null | Hypervisor operation lock (for example `snapshot`, `backup`) |
 | `cpu` | `{ used: fraction, count }` | |
 | `memory` | `{ used, max }` bytes | |
-| `disk` | `{ used \| null, max }` bytes | `used` is null when the adapter cannot report it |
+| `disk` | `{ used \| null, max }` bytes | `used` is null when the adapter cannot report it (Proxmox: always, research R2) |
 | `uptime` | seconds | 0 when stopped |
 | `configDigest` | string \| null | Adapter's config fingerprint, when the hypervisor offers one |
 | `observedAt` | timestamp | When this reading was taken |
@@ -184,7 +184,7 @@ first `seq` whose hash or link breaks (FR-017).
 
 ## Validation rules (from the spec)
 
-- Snapshot name: the adapter's rule (Proxmox: research R3), and unique on the VM at plan time.
+- Snapshot name: the adapter's rule (Proxmox: `[a-z][a-z0-9_-]+`, at most 40 characters, research R2), and unique on the VM at plan time.
 - Snapshot description: plain text, at most 1,000 characters, stored and rendered as data.
 - Plan TTL: 1 to 120 minutes; default 15 (FR-010).
 - An action whose capability the adapter or the target VM does not support is refused at plan

@@ -4,7 +4,7 @@ title: 'Slice 1: VM inventory and lifecycle actions'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T05:33:00Z'
-updated_date: '2026-12-09T05:35:00Z'
+updated_date: '2026-12-09T05:47:00Z'
 labels:
   - slice
   - hypervisor
@@ -19,3 +19,9 @@ First vertical slice (ADR-0004), chosen 2026-12-09 under TASK-5. Live inventory 
 
 Spec: specs/001-vm-lifecycle
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-09 plan phase: plan.md, research.md (Proxmox VE 9.3 API facts), data-model.md, contracts (hypervisor, record-store, identity ports; agent tools), quickstart.md. Operator decisions recorded as ADR-0012 (TypeScript, one process), ADR-0013 (OIDC operators with explicit group/allow-list; agent keys cannot approve; no break-glass), ADR-0014 (OCI image + Compose). Spec amended: record store down means no service; restart mid-apply records outcome unknown; QEMU only; explicit operator rule.
+<!-- SECTION:NOTES:END -->

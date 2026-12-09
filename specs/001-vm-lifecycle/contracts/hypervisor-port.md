@@ -13,12 +13,12 @@ the contract suite in `packages/core/test/contract/hypervisor.contract.ts`.
 | `listVms()` | — | `Vm[]` | QEMU VMs only; templates excluded |
 | `getVm(ref)` | `VmRef` | `Vm \| null` | Fresh read, used for the drift check |
 | `listSnapshots(ref)` | `VmRef` | `Snapshot[]` | Excludes the hypervisor's "current" pseudo-entry |
-| `precheck(ref, action, params)` | | `{ ok: true } \| { ok: false, reason }` | Per-target support check at plan time (storage type, passthrough devices, name rules) |
+| `precheck(ref, action, params)` | | `{ ok: true } \| { ok: false, reason }` | Per-target check at plan time: storage snapshot support, memory-state blockers, VM lock, name rules |
 | `start(ref)` | | `TaskRef` | |
 | `shutdown(ref, { timeoutSec })` | | `TaskRef` | Graceful only; MUST NOT force-stop (FR-015) |
 | `reboot(ref, { timeoutSec })` | | `TaskRef` | |
 | `createSnapshot(ref, { name, description, includeMemory })` | | `TaskRef` | |
-| `rollback(ref, { name })` | | `TaskRef` | MUST NOT start the VM afterwards unless the plan says so |
+| `rollback(ref, { name })` | | `TaskRef` | MUST NOT start the VM afterwards; a snapshot with memory state resumes running by design, and the plan states this |
 | `taskStatus(taskRef)` | | `{ status: running \| ok \| failed, exitMessage }` | |
 | `taskLog(taskRef, { fromLine })` | | `{ lines: { n, text }[], nextLine }` | Incremental tail |
 
@@ -57,9 +57,11 @@ Adapters throw only these typed errors; the core never sees a vendor error.
 4. `shutdown` on a VM that ignores it ends `failed` and leaves the VM running.
 5. `createSnapshot` then `listSnapshots` shows the snapshot with its description and memory flag.
 6. `rollback` restores the snapshot and leaves the VM stopped when it was taken without memory.
+   With memory, the VM ends running.
 7. `taskLog` returns every line exactly once across repeated calls with `nextLine`.
-8. `precheck` refuses a snapshot name that breaks the name rule, and a memory snapshot when
-   `memoryState` is false.
+8. `precheck` refuses: a snapshot name that breaks the name rule; a memory snapshot when
+   `memoryState` is false or the VM's configuration blocks it; any action on a locked VM; a
+   snapshot on storage without snapshot support.
 9. Every failure surfaces as one of the typed errors above.
 
 The fake adapter runs the suite in CI. The Proxmox adapter runs it in CI against recorded HTTP
