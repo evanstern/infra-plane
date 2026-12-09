@@ -4,7 +4,7 @@ title: 'Design system: choose the visual direction, then spec it'
 status: Done
 assignee: []
 created_date: '2026-12-09T05:57:00Z'
-updated_date: '2026-12-09T07:39:00Z'
+updated_date: '2026-12-09T07:42:00Z'
 labels: []
 dependencies:
   - TASK-7
@@ -115,6 +115,9 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Advisor: phase=unscheduled-pre-pr served=claude-fable-5-2 outcome=adopted
 
 spec-bridge sync: Setup (Shared Infrastructure): 3/3 · Foundational (Blocking Prerequisites): 9/9 · User Story 1 - Read state at a glance (Priority: P1) 🎯 MVP: 4/4 · User Story 2 - Tell operator from agent (Priority: P1): 2/2 · User Story 3 - Approve a destructive plan safely (Priority: P1): 4/4 · User Story 4 - Read raw technical text (Priority: P2): 3/3 · User Story 5 - See live versus last-known data (Priority: P2): 2/2 · User Story 6 - Recognise the product (Priority: P3): 2/2 · Adoption: 5/5 · Polish & Cross-Cutting Concerns: 4/4 — status In Progress → Done
+
+CI fix 2026-12-09: gitleaks (generic-api-key) flagged the placeholder agent-key URN in round-1/fixture.js:70 (commit 7f160a2, history not rewritten). fa529ed adds .gitleaksignore with that one fingerprint.
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
