@@ -4,7 +4,7 @@ title: Give node status, VM lock and agent-key state a design-system family
 status: In Progress
 assignee: []
 created_date: '2026-12-09T07:52:00Z'
-updated_date: '2026-12-09T16:38:00Z'
+updated_date: '2026-12-09T16:40:00Z'
 labels: []
 dependencies: []
 ordinal: 9000
@@ -23,7 +23,7 @@ Spec: specs/004-state-families
 - [ ] #1 states.ts has families for node status, VM lock and agent-key status, each state with an icon, a label and a rung
 - [ ] #2 scripts/check-tokens.mjs passes with the new entries, including the rung-gap and colour-reservation checks
 - [ ] #3 No stock badge remains in apps/web/app/routes; the /design gallery shows the new families in both themes and the greyscale strip
-- [ ] #4 Spec phase: Foundational (Blocking Prerequisites)
+- [x] #4 Spec phase: Foundational (Blocking Prerequisites)
 - [ ] #5 Spec phase: User Story 1 - Read node status at a glance (Priority: P1)
 - [ ] #6 Spec phase: User Story 2 - See which VMs are locked and why (Priority: P1)
 - [ ] #7 Spec phase: User Story 3 - Tell active keys from revoked ones (Priority: P2)
@@ -38,4 +38,7 @@ Worktree deviation (2026-12-09): the harness refused writes under the root's .wo
 OC-2 (2026-12-09): the operator approved the proposed families as written in specs/004 spec.md (Node offline is pale red, and offline joins the reserved danger list; VM lock is locked plus unlocked with a detail prop; Agent key revoked is neutral pale).
 Dispatch grouping (2026-12-09): A = phase 1; B = phases 2-4 (small route edits); C = phase 5; phase 6 is orchestrator verification.
 Advisor: phase=unscheduled-spec-review served=claude-fable-5-2 outcome=adopted
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Dispatch A (phase 1, T001-T006) landed in db1d42a: token check PASS with 35 entries in 10 families; web tests 436 passed.
 <!-- SECTION:NOTES:END -->
