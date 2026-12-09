@@ -52,7 +52,7 @@
 - [x] T019 Append a dated note to `specs/002-design-system/spec.md`: FR-016's live timestamps are delivered by spec 005 (accepted text unchanged)
 - [x] T020 Update any other doc that states the SSE line shape or the `get_task_log` result (see plan.md, Docs)
 - [x] T021 Run `pnpm check`
-- [ ] T022 Run the quickstart and the e2e suite in both colour schemes against the demo stack (orchestrator)
+- [x] T022 Run the quickstart and the e2e suite in both colour schemes against the demo stack (orchestrator)
 
 ## Dependencies
 

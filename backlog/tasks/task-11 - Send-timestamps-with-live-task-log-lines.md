@@ -1,10 +1,10 @@
 ---
 id: TASK-11
 title: Send timestamps with live task-log lines
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-09T07:52:00Z'
-updated_date: '2026-12-09T16:48:00Z'
+updated_date: '2026-12-09T16:55:00Z'
 labels: []
 dependencies: []
 ordinal: 10000
@@ -20,14 +20,14 @@ Spec: specs/005-log-timestamps
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Task-log line events carry the time each line was produced, recorded by the server
-- [ ] #2 The plan page's log stream shows the timestamp column for live and replayed lines
-- [ ] #3 The replayed log after a page reload shows the original times, not the replay time
+- [x] #1 Task-log line events carry the time each line was produced, recorded by the server
+- [x] #2 The plan page's log stream shows the timestamp column for live and replayed lines
+- [x] #3 The replayed log after a page reload shows the original times, not the replay time
 - [x] #4 Spec phase: Foundational (Blocking Prerequisites)
 - [x] #5 Spec phase: User Story 1 - Capture lines with receive times during apply (Priority: P1)
 - [x] #6 Spec phase: User Stories 1–3 - Serve stored times, continue live, fall back (Priority: P1)
 - [x] #7 Spec phase: User Story 2 - The plan page shows times and the truncation note (Priority: P1)
-- [ ] #8 Spec phase: Polish & Cross-Cutting Concerns
+- [x] #8 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -49,4 +49,14 @@ Dispatch phase 3 (T010-T014) landed in a8a08dd: stored-first reads with live con
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Dispatch phases 4-5 (T015-T021) landed in 80462f4: plan-page truncation note; e2e asserts a log-time cell; dated notes on spec 001 contracts (record-store-port, agent-tools) and spec 002 FR-016; pnpm check green. T016 has no route test harness (recorded in tasks.md).
+
+Orchestrator verification 2026-12-09 (T022) on d563843, after merging TASK-10: Playwright 10/10 in light and 10/10 in dark on a rebuilt demo stack; the quickstart asserts a log-time cell after apply. Card ACs verified: (1) SSE line events carry at, the server receive time (server test); (2) the plan page shows the time column (e2e); (3) a replayed stream returns identical at values (server test plans.test.ts). Merge conflict on specs/002 spec.md: both tasks appended a dated note at the end. Kept both notes, TASK-10's first; a trivial resolution, so no advisor consult.
+
+spec-bridge sync: Foundational (Blocking Prerequisites): 5/5 · User Story 1 - Capture lines with receive times during apply (Priority: P1): 5/5 · User Stories 1–3 - Serve stored times, continue live, fall back (Priority: P1): 5/5 · User Story 2 - The plan page shows times and the truncation note (Priority: P1): 3/3 · Polish & Cross-Cutting Concerns: 5/5 — status In Progress → Done
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+All spec tasks complete (Foundational (Blocking Prerequisites): 5/5 · User Story 1 - Capture lines with receive times during apply (Priority: P1): 5/5 · User Stories 1–3 - Serve stored times, continue live, fall back (Priority: P1): 5/5 · User Story 2 - The plan page shows times and the truncation note (Priority: P1): 3/3 · Polish & Cross-Cutting Concerns: 5/5). Derived Done by spec-bridge sync.
+<!-- SECTION:FINAL_SUMMARY:END -->
