@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-09
 
-**Status**: Draft — two open clarifications (see FR-013, FR-021)
+**Status**: Draft — one open clarification (see FR-021)
 
 **Input**: Backlog TASK-13, slice 2 of infra-plane. The operator set the slice order under TASK-5
 on 2026-12-09: VM lifecycle, then cited Q&A, then backup proof. "An operator or agent asks a
@@ -195,9 +195,10 @@ confirm all four appear with actor, time, sources searched, citations and valida
   over MCP. It is the only real document source in this slice (operator decision, 2026-12-09).
   Multi-source fan-out, partial results and fusion MUST still be built and MUST be tested with
   fake source adapters.
-- **FR-013**: Live hypervisor state MUST [NEEDS CLARIFICATION: is live state a source in this
-  slice? Option A: yes, an adapter over the slice-1 hypervisor port, and live state wins when it
-  disagrees with documents (ADR-0007). Option B: no, deferred to a later slice.]
+- **FR-013**: Live hypervisor state MUST be a source in this slice (operator decision,
+  2026-12-09). Its adapter MUST be built on the slice-1 hypervisor port and implement the same
+  `search` and `fetch` calls. Its version MUST be the time the state was read. When live state
+  disagrees with a document, live state MUST win, and the answer MUST say so (ADR-0007).
 
 **Query path (ADR-0007)**
 

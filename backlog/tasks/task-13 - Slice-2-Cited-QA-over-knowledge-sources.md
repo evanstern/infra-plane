@@ -4,7 +4,7 @@ title: 'Slice 2: Cited Q&A over knowledge sources'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T17:43:00Z'
-updated_date: '2026-12-09T17:53:00Z'
+updated_date: '2026-12-09T17:54:00Z'
 labels:
   - slice
   - knowledge
@@ -47,4 +47,6 @@ Spec draft: specs/007-cited-qa/spec.md. Three NEEDS CLARIFICATION items wait on 
 Advisor: phase=unscheduled-pre-spec served=claude-fable-5-2 outcome=adopted
 
 2026-12-09 operator decision FR-012: Akashic is the only real document source in this slice; multi-source paths are tested with fake adapters. Open: FR-013, FR-021.
+
+2026-12-09 operator decision FR-013: live hypervisor state is a source in this slice, built on the slice-1 hypervisor port; it wins over documents. Open: FR-021.
 <!-- SECTION:NOTES:END -->
