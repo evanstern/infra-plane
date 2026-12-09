@@ -4,7 +4,7 @@ title: 'Design system: choose the visual direction, then spec it'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T05:57:00Z'
-updated_date: '2026-12-09T06:30:00Z'
+updated_date: '2026-12-09T06:32:00Z'
 labels: []
 dependencies: []
 ordinal: 9000
@@ -44,7 +44,7 @@ Binding constraints (Phase 2, checked every round):
 - C11 Feel: Linear — dense, calm, precise, keyboard-first.
 
 Operator checkpoint 2026-12-09 (recorded before the work): round-1 mocks are dispatched to the escalation tier (opus-implementer) with a written brief. Operator also approved fetching four OFL-1.1 font packages from npm (Inter, JetBrains Mono, IBM Plex Mono, Geist Mono); only latin woff2 subsets and licence texts are committed under docs/design/design-system/fonts/.
-Advisor consult (unscheduled, pre-round-1): advice adopted (operator asked about tier and font fetch; shared fixture; contrast computed by script). Served model is not visible to this session, so no Advisor: line is written.
+Advisor: phase=unscheduled-pre-round-1 served=claude-fable-5-2 outcome=adopted
 
 Worktree moved 2026-12-09: the harness pins this session to its isolation root, so branch task-9-design-system is now checked out at .claude/worktrees/strange-sammet-ccc753 (the .worktrees/task-9 worktree was removed after pushing). A later session checks out task-9-design-system in its own worktree.
 
@@ -60,4 +60,6 @@ Advisor: phase=unscheduled-implementer-pre-approach served=claude-fable-5-2 outc
 Advisor: phase=unscheduled-implementer-pre-handback served=claude-fable-5-2 outcome=adopted
 
 Decision 2026-12-09: operator chose B Signal with Geist Mono, and chose to decide now, resolving the two round-1 weak spots in the build (widen the dark lightness ladder; amber, not red, for 'what will be lost'). Record: docs/decisions/task-9-design-direction.md.
+Advisor: phase=design-pre-spec served=claude-fable-5-2 outcome=adopted
+Pre-spec review 2026-12-09: a greyscale check of Signal showed most within-family states share the pale rung. Operator chose to add a mid rung (pale / mid / solid) with a CI-checked luminance gap; recorded as required modification 3 in the decision record. Geist Mono confirmed loading in option-b.html?mono=geist.
 <!-- SECTION:NOTES:END -->

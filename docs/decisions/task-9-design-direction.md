@@ -8,6 +8,10 @@ decided-by: operator
 
 # Design system visual direction: Signal, with Geist Mono
 
+This is a product design decision, not an architecture decision, so it is not an ADR
+(`docs/adr/` records architecture). It follows the pdlc design-rounds convention of
+`docs/decisions/<task>-<topic>.md`.
+
 ## Decision
 
 The operator chose **Option B, Signal**, from design round 1, with **Geist Mono** as the
@@ -27,7 +31,7 @@ monospace font. Sans stays Inter.
 - **Warm colours are reserved.** Amber means destructive, and only destructive. Red means
   failure or refusal, and only that.
 - **Actor kind by shape.** An operator is a solid square avatar with an initial. An agent is a
-  hexagon outline with its key name. An anonymous caller is a third, distinct shape with a label.
+  hexagon outline with its key name. An anonymous caller is a dashed circle with the label "anonymous" (confirmed in the round-1 state matrix).
 - **Destructive approval.** A full-width amber band heads the plan. The approve guard has two
   steps: the operator first acknowledges what will be lost, then presses an amber
   "Approve rollback" button.
@@ -46,8 +50,8 @@ monospace font. Sans stays Inter.
 | Citation | supported / unsupported / checking / stale | ring-check / ring-x / spinner / clock | ok / danger / violet / stale |
 | Marker | stale-data / destructive | history / triangle | stale / warn |
 
-Pills on the same rung differ by hue only. The icon shape carries that difference. Every pill
-always shows its icon and its label.
+In round 1, pills on the same rung differ by hue only, and the icon shape carries that
+difference. Required modification 3 changes this. Every pill always shows its icon and its label.
 
 ## Rejected directions
 
@@ -65,11 +69,12 @@ each option's own round-1 risk, which the selection did not overrule.
 ### Rejected monospace fonts
 
 - **JetBrains Mono** and **IBM Plex Mono** were compared in the same pages through the switcher.
-  Geist Mono was chosen. Its geometric forms sit closest to Inter.
+  The operator chose Geist Mono and gave no reason. Geist Mono was confirmed loading and
+  rendering in the Signal page (`option-b.html?mono=geist`) on 2026-12-09.
 
 ## Required modifications (operator, 2026-12-09)
 
-The operator chose to decide now and to resolve two round-1 weak spots in the build, not in a
+The operator chose to decide now and to resolve these round-1 weak spots in the build, not in a
 second round.
 
 1. **Widen the dark-theme lightness ladder.** In round 1, dark-theme pill fills span relative
@@ -79,6 +84,12 @@ second round.
 2. **Keep red for failure only.** In round 1, the "What will be lost" heading on the approval
    screen is red. Loss is a destructive consequence, not a failure, so it uses the amber
    (warn/destructive) family.
+3. **Add a mid rung to the lightness ladder.** A greyscale check of round 1 showed that most
+   states inside one family share the pale rung (VM running / stopped / paused; plan approved /
+   rejected / expired / invalid / applied), so only icon and label separate them. The ladder
+   becomes three steps (pale / mid / solid). States shown side by side in one family must not
+   all sit on one rung. CI checks a numeric minimum luminance gap between rungs in both themes.
+   The operator chose this over accepting icon and label as the within-family separator.
 
 ## Constraints the design must keep satisfying
 
@@ -98,7 +109,9 @@ Restated from the TASK-9 card (Phase 2 grounding). Implementation is checked aga
 - **C7 Destructive approval** (FR-014). Raw action and target, what will be lost, ordered steps
   (safety snapshot, then rollback), drift fingerprint, approver identity, guarded approve.
 - **C8 Raw technical text** (URNs, tool arguments, task-log streams, audit hash-chain results)
-  is set in Geist Mono, weights 400 and 500 only, with tabular and slashed-zero numerals.
+  is set in Geist Mono, with tabular and slashed-zero numerals. (Round 1 used weights 400 and
+  500 only, because IBM Plex Mono shipped only those files. That is not an operator constraint;
+  the spec picks the weights.)
 - **C9 Live vs last-known.** Stale data shows "last confirmed <time>" and offers no write
   actions (FR-006).
 - **C10 Citation chips** show supported, unsupported, checking, and a stale badge (ADR-0010).
