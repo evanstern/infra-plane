@@ -4,7 +4,7 @@ title: Give node status, VM lock and agent-key state a design-system family
 status: In Progress
 assignee: []
 created_date: '2026-12-09T07:52:00Z'
-updated_date: '2026-12-09T16:41:00Z'
+updated_date: '2026-12-09T16:47:00Z'
 labels: []
 dependencies: []
 ordinal: 9000
@@ -47,4 +47,7 @@ Dispatch B (phases 2-4, T007-T011) landed in ff0aff8: no stock Badge left in rou
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Dispatch C (phase 5, T012-T016) landed in 1f855d4: gallery sample row outside the counted #states selector; e2e count 35; README and spec 002 amendment note; pnpm check green.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Orchestrator e2e (2026-12-09, after merging origin/main): 9/10 passed in light and in dark; quickstart.spec.ts:209 still expected the stock badge text Revoked. Carded as T019 and dispatched; landed in 847e620 (asserts data-state=revoked on the Agent key pill).
 <!-- SECTION:NOTES:END -->
