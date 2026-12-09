@@ -56,7 +56,8 @@ describe("PlanCard", () => {
     renderCard({ plan: planApplied as never });
     expect(screen.getByText("Approved by")).toBeTruthy();
     expect(screen.getAllByText("demo-operator").length).toBeGreaterThan(0);
-    expect(screen.getByText("outcome:", { exact: false })).toBeTruthy();
+    // Playwright matches this text on the span's full text content; the e2e walk relies on it.
+    expect(document.body.textContent).toContain("outcome: succeeded");
     expect(screen.queryByRole("button", { name: /^Approve/ })).toBeNull();
   });
 });

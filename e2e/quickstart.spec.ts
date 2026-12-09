@@ -130,7 +130,9 @@ test.describe("quickstart walk", () => {
     const approveButton = page.getByRole("button", { name: "Approve" });
     await expect(approveButton).toBeDisabled();
     await page
-      .getByRole("checkbox", { name: "I understand the VM's current state will be lost." })
+      .getByRole("checkbox", {
+        name: `I understand demo-db (VMID 9002) loses all changes since snapshot ${snap}`,
+      })
       .check();
     await expect(approveButton).toBeEnabled();
     await approve(page);
