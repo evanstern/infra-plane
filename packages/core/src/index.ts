@@ -7,6 +7,7 @@ export * from "./app/qa-freshness.js";
 export * from "./app/qa-judge.js";
 export * from "./app/qa-prompts.js";
 export * from "./app/qa-query.js";
+export * from "./app/qa-review.js";
 export * from "./app/qa-recover.js";
 export * from "./app/startup-checks.js";
 export * from "./app/web-context.js";

@@ -163,11 +163,11 @@ uncited answer.
 
 ### Tests for User Story 4
 
-- [ ] T047 [P] [US4] Test listing and reading: operator sees all conversations, an agent only its key's, turns in order, retracted turns shown as abstentions, in `packages/core/test/qa-review.test.ts`
+- [x] T047 [P] [US4] Test listing and reading: operator sees all conversations, an agent only its key's, turns in order, retracted turns shown as abstentions, in `packages/core/test/qa-review.test.ts`
 
 ### Implementation for User Story 4
 
-- [ ] T048 [US4] Implement list and read operations over the `conversation` and `answer` records in `packages/core/src/app/qa-review.ts`
+- [x] T048 [US4] Implement list and read operations over the `conversation` and `answer` records in `packages/core/src/app/qa-review.ts`
 - [ ] T049 [US4] Implement `GET /api/qa/conversations` and `GET /api/qa/conversations/:id` in `apps/server/src/api/qa.ts`
 - [ ] T050 [US4] Implement the MCP tools `get_answer`, `list_conversations` and `get_conversation` in `apps/server/src/mcp/tools/qa.ts`; test them in `apps/server/test/mcp-qa.test.ts`
 - [ ] T051 [US4] [OC-1] Build the conversation list `apps/web/app/routes/conversations.tsx` and link each entry to `ask.$id.tsx`
