@@ -8,11 +8,11 @@
 
 **Goal**: the self-test describes the fixed behaviour and fails against the current script.
 
-- [ ] T001 [US3] Add the word-boundary file match case (`\bzz-private-host\b` → exit 1) to `scripts/test-check-denylist.sh`
-- [ ] T002 [US3] Add the word-boundary non-match case (`zz-private-hostname` only → exit 0) to `scripts/test-check-denylist.sh`
-- [ ] T003 [US3] Add the word-boundary commit-message case (`BASE` set → exit 1) to `scripts/test-check-denylist.sh`
-- [ ] T004 [US3] Add the invalid-pattern case (`zz-private-host[` → exit 3, no pattern text printed) to `scripts/test-check-denylist.sh`
-- [ ] T005 [US3] Run the self-test against the unchanged script and confirm the new cases fail on macOS (record the failing case names in the commit message)
+- [x] T001 [US3] Add the word-boundary file match case (`\bzz-private-host\b` → exit 1) to `scripts/test-check-denylist.sh`
+- [x] T002 [US3] Add the word-boundary non-match case (`zz-private-hostname` only → exit 0) to `scripts/test-check-denylist.sh`
+- [x] T003 [US3] Add the word-boundary commit-message case (`BASE` set → exit 1) to `scripts/test-check-denylist.sh`
+- [x] T004 [US3] Add the invalid-pattern case (`zz-private-host[` → exit 3, no pattern text printed) to `scripts/test-check-denylist.sh`
+- [x] T005 [US3] Run the self-test against the unchanged script and confirm the new cases fail on macOS (record the failing case names in the commit message)
 
 **Checkpoint**: the self-test fails for the reasons the card names.
 
