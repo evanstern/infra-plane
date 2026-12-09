@@ -16,6 +16,7 @@
       "!.claude",
       "!docs/design/design-system/round-1",
       "!docs/design/design-system/ladder-report.md",
+      "!docs/design/design-system/token-check-report.md",
       "!.handoff"
     ]
   },

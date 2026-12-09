@@ -13,11 +13,12 @@
     "dev": "tsc -b && node apps/server/dist/dev.js",
     "test": "vitest run",
     "boundaries": "node scripts/check-boundaries.mjs",
+    "tokens": "node scripts/check-tokens.mjs",
     "demo:fake": "node scripts/demo-fake.mjs",
     "demo:mcp": "node scripts/demo-mcp.mjs",
     "demo:tamper": "node scripts/demo-tamper.mjs",
     "e2e": "playwright test",
-    "check": "pnpm lint && pnpm boundaries && pnpm typecheck && pnpm --filter @infra-plane/web build && pnpm test"
+    "check": "pnpm lint && pnpm boundaries && pnpm tokens && pnpm typecheck && pnpm --filter @infra-plane/web build && pnpm test"
   },
   "volta": {
     "node": "26.14.0",
