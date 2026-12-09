@@ -1,26 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { AuditRow, IntegrityBanner } from "~/components/ds/audit-row";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "~/components/ui/table";
+import { Table, TableBody, TableHead, TableHeader, TableRow } from "~/components/ui/table";
 import { useCsrf } from "~/components/vm-actions";
-import {
-  type AuditEntry,
-  actorLabel,
-  formatTime,
-  listAudit,
-  planPath,
-  type VerifyResult,
-  verifyAudit,
-} from "~/lib/api";
+import { type AuditEntry, listAudit, type VerifyResult, verifyAudit } from "~/lib/api";
 import type { Route } from "./+types/audit";
 
 export function meta(_: Route.MetaArgs) {
@@ -120,13 +105,7 @@ export default function AuditPage({ loaderData }: Route.ComponentProps) {
         </Button>
       </div>
 
-      {verify ? (
-        <p role="status" className="rounded-md border p-3 text-sm">
-          {verify.intact
-            ? "Chain intact"
-            : `Broken at entry #${verify.firstBrokenSeq}: ${verify.reason}`}
-        </p>
-      ) : null}
+      {verify ? <IntegrityBanner result={verify} /> : null}
 
       <form
         className="flex flex-wrap items-end gap-3"
@@ -194,37 +173,21 @@ export default function AuditPage({ loaderData }: Route.ComponentProps) {
               <TableHead>#</TableHead>
               <TableHead>Time</TableHead>
               <TableHead>Actor</TableHead>
+              <TableHead>Surface</TableHead>
               <TableHead>Tool</TableHead>
               <TableHead>Target</TableHead>
               <TableHead>Outcome</TableHead>
               <TableHead>Plan</TableHead>
+              <TableHead>Hash</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {entries.map((en) => (
-              <TableRow key={en.id}>
-                <TableCell className="font-mono">{en.seq}</TableCell>
-                <TableCell>{formatTime(en.at)}</TableCell>
-                <TableCell>
-                  {actorLabel(en.actor)}{" "}
-                  <span className="text-muted-foreground">({en.surface})</span>
-                </TableCell>
-                <TableCell className="font-mono">{en.tool}</TableCell>
-                <TableCell className="font-mono text-xs">
-                  {en.target ? JSON.stringify(en.target) : "-"}
-                </TableCell>
-                <TableCell>
-                  {en.outcome}
-                  {en.reason ? <span className="text-muted-foreground"> ({en.reason})</span> : null}
-                </TableCell>
-                <TableCell>
-                  {en.planId ? (
-                    <Link to={planPath(en.planId)} className="text-sm underline">
-                      View plan
-                    </Link>
-                  ) : null}
-                </TableCell>
-              </TableRow>
+              <AuditRow
+                key={en.id}
+                entry={en}
+                broken={verify !== null && !verify.intact && en.seq === verify.firstBrokenSeq}
+              />
             ))}
           </TableBody>
         </Table>

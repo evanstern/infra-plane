@@ -95,11 +95,11 @@ spec (SC-001, SC-002, SC-004, SC-005).
 
 **Purpose**: no anchor component ships unused (FR-020), except the citation chip.
 
-- [ ] T030 Move the inventory page onto `status-badge`, `stale-marker` and the mono utility
-- [ ] T031 Move the plan review page onto `plan-card` and `approve-guard`
-- [ ] T032 Move the task-log view onto `log-stream`
-- [ ] T033 Move the audit log and plan history onto `audit-row`, `actor-tag` and the integrity banner
-- [ ] T034 Search `apps/web/app/routes` for stock badges or hand-written state labels; replace any left
+- [x] T030 Move the inventory page onto `status-badge`, `stale-marker` and the mono utility
+- [x] T031 Move the plan review page onto `plan-card` and `approve-guard`
+- [x] T032 Move the task-log view onto `log-stream`
+- [x] T033 Move the audit log and plan history onto `audit-row`, `actor-tag` and the integrity banner
+- [x] T034 Search `apps/web/app/routes` for stock badges or hand-written state labels; replace any left
 
 ---
 
