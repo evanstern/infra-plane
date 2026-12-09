@@ -28,7 +28,7 @@ and no gateway translates them.
 
 ## Consequences
 
-- Citation handling must work model-agnostically (decided in a follow-up ADR).
+- Citation handling must work model-agnostically. ADR-0010 records how.
 - Model choice is deployment configuration.
 
 ## References
