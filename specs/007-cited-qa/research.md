@@ -192,7 +192,7 @@ systems were checked on 2026-12-09 against the live system or the package regist
   `Marker: destructive` uses it.
 - **Gap:** FR-024 needs a fifth chip state, "not verified". US3 needs "version unknown". The
   uncited-sentence flag needs a marker.
-- **Proposal (operator checkpoint OC-1):**
+- **Proposal (operator checkpoint OC-1; approved as proposed, 2026-12-09):**
   - `Citation: not-verified`: icon `CircleHelp`, hue `unknown`, rung `pale`.
   - "version unknown" and "as indexed": labels on the hover card, not new states.
   - `Marker: uncited`: icon `CircleDashed`, hue `unknown`, rung `mid`. Not amber: an uncited

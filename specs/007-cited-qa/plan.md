@@ -101,7 +101,8 @@ opt-in real runs from `IP_TEST_LLM_*` and `IP_TEST_AKASHIC_*`; Playwright for th
   drafted in this PR. **Accepted by the operator, 2026-12-09;** ADR-0007 is marked superseded.
 - **OC-1 (before the UI tasks): the citation states.** R11 proposes `Citation: not-verified`,
   hover-card labels "version unknown" and "as indexed", and `Marker: uncited`, none of them
-  amber. Colour vocabulary is the operator's decision (TASK-10 precedent).
+  amber. Colour vocabulary is the operator's decision (TASK-10 precedent). **Approved by the
+  operator as proposed, 2026-12-09.**
 - **OC-2 (before merge): a real run.** One conversation against the real gateway and Akashic,
   with the result recorded on TASK-13. Fixtures cannot prove the real wire formats or whether a
   real model obeys the live-state rule.
