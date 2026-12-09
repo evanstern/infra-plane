@@ -20,13 +20,13 @@
 
 **Goal**: the scan uses PCRE for both checks and exits 3 on an unusable pattern.
 
-- [ ] T006 [US1] Switch the tracked-file check to `git grep -n -I -i -P`, capturing the exit code explicitly, in `scripts/check-denylist.sh`
-- [ ] T007 [US1] Replace the per-commit message loop with one `git log --format=%H -i -P --grep` range query per pattern in `scripts/check-denylist.sh`
-- [ ] T008 [US2] Record patterns that exit with an evaluation error in either check; after the loop print `pattern #<n> could not be evaluated` per pattern and exit 3 in `scripts/check-denylist.sh`
-- [ ] T009 [US2] Add the PCRE probe before the loop (exit 3 with a named cause) in `scripts/check-denylist.sh`
-- [ ] T010 [US2] Discard all git stderr in both checks so no pattern text reaches the output in `scripts/check-denylist.sh`
-- [ ] T011 Update the header comment: patterns are case-insensitive Perl-compatible regex; exit 3 listed, in `scripts/check-denylist.sh`
-- [ ] T012 Run `bash scripts/test-check-denylist.sh` and confirm every case prints `ok`
+- [x] T006 [US1] Switch the tracked-file check to `git grep -n -I -i -P`, capturing the exit code explicitly, in `scripts/check-denylist.sh`
+- [x] T007 [US1] Replace the per-commit message loop with one `git log --format=%H -i -P --grep` range query per pattern in `scripts/check-denylist.sh`
+- [x] T008 [US2] Record patterns that exit with an evaluation error in either check; after the loop print `pattern #<n> could not be evaluated` per pattern and exit 3 in `scripts/check-denylist.sh`
+- [x] T009 [US2] Add the PCRE probe before the loop (exit 3 with a named cause) in `scripts/check-denylist.sh`
+- [x] T010 [US2] Discard all git stderr in both checks so no pattern text reaches the output in `scripts/check-denylist.sh`
+- [x] T011 Update the header comment: patterns are case-insensitive Perl-compatible regex; exit 3 listed, in `scripts/check-denylist.sh`
+- [x] T012 Run `bash scripts/test-check-denylist.sh` and confirm every case prints `ok`
 
 **Checkpoint**: the self-test passes on macOS; quickstart step 1 holds.
 
