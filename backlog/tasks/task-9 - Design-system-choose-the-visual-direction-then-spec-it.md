@@ -4,7 +4,7 @@ title: 'Design system: choose the visual direction, then spec it'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T05:57:00Z'
-updated_date: '2026-12-09T05:57:00Z'
+updated_date: '2026-12-09T05:59:00Z'
 labels: []
 dependencies: []
 ordinal: 9000
@@ -42,4 +42,7 @@ Binding constraints (Phase 2, checked every round):
 - C9 Live vs last-known: stale marker with 'last confirmed <time>'; no write actions on stale data (FR-006).
 - C10 Citation chips supported/unsupported/checking plus stale badge (ADR-0010).
 - C11 Feel: Linear — dense, calm, precise, keyboard-first.
+
+Operator checkpoint 2026-12-09 (recorded before the work): round-1 mocks are dispatched to the escalation tier (opus-implementer) with a written brief. Operator also approved fetching four OFL-1.1 font packages from npm (Inter, JetBrains Mono, IBM Plex Mono, Geist Mono); only latin woff2 subsets and licence texts are committed under docs/design/design-system/fonts/.
+Advisor consult (unscheduled, pre-round-1): advice adopted (operator asked about tier and font fetch; shared fixture; contrast computed by script). Served model is not visible to this session, so no Advisor: line is written.
 <!-- SECTION:NOTES:END -->
