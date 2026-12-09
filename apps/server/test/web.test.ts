@@ -15,6 +15,8 @@ describe("UI bridge", () => {
   beforeAll(async () => {
     mkdirSync(join(clientRoot, "assets"));
     writeFileSync(join(clientRoot, "assets", "app-abc123.js"), "console.log(1)");
+    mkdirSync(join(clientRoot, "fonts"));
+    writeFileSync(join(clientRoot, "fonts", "demo.woff2"), "font");
     h = await startHarness({
       web: {
         clientRoot,
@@ -37,6 +39,15 @@ describe("UI bridge", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toContain("immutable");
     expect((await h.app.request("/assets/missing.js")).status).toBe(404);
+    expect(calls.length).toBe(before);
+  });
+
+  it("serves public fonts from the client build and never calls the handler", async () => {
+    const before = calls.length;
+    const res = await h.app.request("/fonts/demo.woff2");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toContain("max-age");
+    expect((await h.app.request("/fonts/missing.woff2")).status).toBe(404);
     expect(calls.length).toBe(before);
   });
 

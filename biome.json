@@ -13,7 +13,11 @@
       "!specs",
       "!backlog",
       "!.specify",
-      "!.claude"
+      "!.claude",
+      "!docs/design/design-system/round-1",
+      "!docs/design/design-system/ladder-report.md",
+      "!docs/design/design-system/token-check-report.md",
+      "!.handoff"
     ]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },

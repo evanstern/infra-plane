@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>infra-plane · round 1 · Option A — Graphite</title>
+<style>
+@font-face { font-family: "Inter"; src: url(../fonts/inter-var.woff2) format("woff2"); font-weight: 100 900; font-display: block; }
+@font-face { font-family: "JetBrains Mono"; src: url(../fonts/jetbrains-mono-var.woff2) format("woff2"); font-weight: 100 800; font-display: block; }
+@font-face { font-family: "IBM Plex Mono"; src: url(../fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: "IBM Plex Mono"; src: url(../fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2"); font-weight: 500; font-display: block; }
+@font-face { font-family: "Geist Mono"; src: url(../fonts/geist-mono-var.woff2) format("woff2"); font-weight: 100 900; font-display: block; }
+
+/* Non-colour tokens: fonts, radius, spacing, type scale. Theme-independent. */
+:root {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --text-micro: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --row-h: 32px;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+}
+
+/* Colour tokens: hex only. contrast.mjs parses exactly these two blocks. */
+[data-theme="light"] {
+  --bg: #f5f5f7;
+  --bg-panel: #ffffff;
+  --bg-sidebar: #f3f3f6;
+  --bg-sunken: #f6f6f8;
+  --bg-chip: #f1f2f5;
+  --bg-hover: #f2f3f6;
+  --bg-focus: #eef0fd;
+  --bg-selected: #e9eaf0;
+  --bg-broken: #fdeeec;
+  --bg-danger-soft: #fdf3f2;
+  --bg-input: #ffffff;
+  --bg-button: #ffffff;
+  --bg-primary: #5b57d9;
+  --bg-danger: #c4321f;
+  --bg-disabled: #eceef2;
+  --bg-kbd: #eef0f3;
+  --bg-banner-ok: #eef8f1;
+  --bg-banner-bad: #fdeeec;
+  --fg: #1c1d21;
+  --fg-muted: #5b5f69;
+  --fg-accent: #4a46c8;
+  --fg-on-primary: #ffffff;
+  --fg-on-danger: #ffffff;
+  --fg-danger: #b3261e;
+  --fg-ok: #1b7343;
+  --fg-warn: #8f5400;
+  --fg-disabled: #5f636d;
+  --fg-code-str: #3d39b0;
+  --border: #e3e4e8;
+  --border-strong: #c9ccd3;
+  --ring: #5b57d9;
+  --ic-neutral: #74787f;
+  --ic-accent: #5b57d9;
+  --ic-ok: #1f9254;
+  --ic-warn: #b7730a;
+  --ic-danger: #d1361f;
+  --ic-actor: #1c1d21;
+}
+[data-theme="dark"] {
+  --bg: #0e0f12;
+  --bg-panel: #15161a;
+  --bg-sidebar: #111215;
+  --bg-sunken: #101115;
+  --bg-chip: #1e2025;
+  --bg-hover: #1b1d22;
+  --bg-focus: #1f2140;
+  --bg-selected: #24262c;
+  --bg-broken: #2c1614;
+  --bg-danger-soft: #221312;
+  --bg-input: #101115;
+  --bg-button: #1e2025;
+  --bg-primary: #5652d0;
+  --bg-danger: #b3301f;
+  --bg-disabled: #1e2025;
+  --bg-kbd: #26282e;
+  --bg-banner-ok: #10241a;
+  --bg-banner-bad: #2c1614;
+  --fg: #e6e7eb;
+  --fg-muted: #9b9fab;
+  --fg-accent: #a9a7ff;
+  --fg-on-primary: #ffffff;
+  --fg-on-danger: #ffffff;
+  --fg-danger: #ff8f80;
+  --fg-ok: #6fd69b;
+  --fg-warn: #f0b45a;
+  --fg-disabled: #8d919b;
+  --fg-code-str: #bab8ff;
+  --border: #26282e;
+  --border-strong: #3a3d45;
+  --ring: #7c78f0;
+  --ic-neutral: #8d919b;
+  --ic-accent: #8682f5;
+  --ic-ok: #3fbf78;
+  --ic-warn: #e09a2c;
+  --ic-danger: #f2604c;
+  --ic-actor: #e6e7eb;
+}
+
+/* ---------- page chrome ---------- */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+[data-theme] { background: var(--bg); color: var(--fg); }
+body { font-family: var(--font-sans); font-size: var(--text-base); line-height: 1.45; -webkit-font-smoothing: antialiased; }
+.mono, code, kbd, pre { font-family: var(--font-mono); font-variant-numeric: tabular-nums slashed-zero; }
+.num { font-variant-numeric: tabular-nums; }
+.page-head { max-width: 1240px; margin: 0 auto; padding: var(--space-8) var(--space-6) var(--space-4); display: grid; grid-template-columns: auto 1fr; gap: var(--space-2) var(--space-8); align-items: start; }
+.page-head .opt { font-size: var(--text-sm); color: var(--fg-muted); text-transform: uppercase; letter-spacing: .06em; font-weight: var(--weight-medium); }
+.page-head h1 { margin: 2px 0 0; font-size: var(--text-xl); font-weight: var(--weight-semibold); letter-spacing: -.01em; }
+.page-head p { margin: 0 0 var(--space-1); max-width: 78ch; }
+.page-head .risk { color: var(--fg-muted); }
+.page-head .risk b { color: var(--fg-warn); font-weight: var(--weight-semibold); }
+.toolbar { position: sticky; top: 0; z-index: 20; background: var(--bg-panel); border-bottom: 1px solid var(--border); }
+.toolbar-in { max-width: 1240px; margin: 0 auto; padding: var(--space-2) var(--space-6); display: flex; gap: var(--space-4); align-items: center; flex-wrap: wrap; }
+.toolbar label { color: var(--fg-muted); font-size: var(--text-sm); display: inline-flex; gap: var(--space-2); align-items: center; }
+.toolbar select { font: inherit; font-size: var(--text-sm); color: var(--fg); background: var(--bg-button); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 3px 6px; }
+.toolbar nav { display: flex; gap: var(--space-1); margin-left: auto; flex-wrap: wrap; }
+.toolbar nav a { color: var(--fg-muted); text-decoration: none; font-size: var(--text-sm); padding: 3px 8px; border-radius: var(--radius-sm); }
+.toolbar nav a:hover { color: var(--fg); background: var(--bg-hover); }
+main { max-width: 1240px; min-width: 1180px; margin: 0 auto; padding: var(--space-4) var(--space-6) 80px; }
+.pair { margin-top: var(--space-8); scroll-margin-top: 56px; }
+.pair > h2 { font-size: var(--text-lg); font-weight: var(--weight-semibold); margin: 0 0 var(--space-1); letter-spacing: -.005em; }
+.pair > .lede { color: var(--fg-muted); margin: 0 0 var(--space-3); max-width: 90ch; }
+.frame { border: 1px solid var(--border-strong); border-radius: var(--radius-lg); padding: var(--space-5); margin-top: var(--space-3); position: relative; }
+.frame-tag { position: absolute; top: -9px; left: 14px; font-size: var(--text-micro); font-weight: var(--weight-medium); color: var(--fg-muted); background: var(--bg); padding: 0 6px; text-transform: uppercase; letter-spacing: .06em; }
+[data-show-themes="light"] .frame[data-theme="dark"], [data-show-themes="dark"] .frame[data-theme="light"] { display: none; }
+.micro { font-size: var(--text-micro); color: var(--fg-muted); text-transform: uppercase; letter-spacing: .06em; font-weight: var(--weight-medium); }
+.muted { color: var(--fg-muted); }
+
+/* ---------- primitives (shadcn-shaped) ---------- */
+.ic { flex: none; vertical-align: -2px; }
+.ic .mk { stroke: var(--bg-panel); }
+.badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px 0 6px; border-radius: var(--radius-sm); background: var(--bg-chip); border: 1px solid var(--border); color: var(--fg); font-size: var(--text-sm); font-weight: var(--weight-medium); white-space: nowrap; line-height: 1; }
+.badge .ic { width: 14px; height: 14px; }
+.badge[data-tone="ok"] .ic { color: var(--ic-ok); }
+.badge[data-tone="warn"] .ic { color: var(--ic-warn); }
+.badge[data-tone="danger"] .ic { color: var(--ic-danger); }
+.badge[data-tone="accent"] .ic { color: var(--ic-accent); }
+.badge[data-tone="neutral"] .ic { color: var(--ic-neutral); }
+.badge[data-tone="fg"] .ic { color: var(--ic-actor); }
+.badge[data-emph="danger"] { color: var(--fg-danger); }
+.badge.bare { background: none; border-color: transparent; padding-left: 0; height: 20px; }
+.btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--bg-button); color: var(--fg); font: inherit; font-size: var(--text-base); font-weight: var(--weight-medium); white-space: nowrap; }
+.btn .ic { width: 14px; height: 14px; }
+.btn.primary { background: var(--bg-primary); border-color: var(--bg-primary); color: var(--fg-on-primary); }
+.btn.danger { background: var(--bg-danger); border-color: var(--bg-danger); color: var(--fg-on-danger); }
+.btn.disabled { background: var(--bg-disabled); border-color: var(--border); color: var(--fg-disabled); }
+.btn.ghost { border-color: transparent; background: none; color: var(--fg-muted); }
+kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: var(--radius-xs); background: var(--bg-kbd); color: var(--fg-muted); font-size: var(--text-micro); font-weight: 500; line-height: 1; }
+.btn kbd { margin-left: 2px; }
+.btn.primary kbd, .btn.danger kbd { background: none; border: 1px solid var(--fg-on-primary); color: var(--fg-on-primary); }
+.btn.disabled kbd { background: none; border: 1px solid var(--border-strong); color: var(--fg-disabled); }
+.count { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--bg-primary); color: var(--fg-on-primary); font-size: var(--text-micro); font-weight: var(--weight-semibold); }
+.card { background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px var(--space-4); margin: 0; }
+.kv dt { color: var(--fg-muted); }
+.kv dd { margin: 0; }
+pre.code { margin: 0; padding: var(--space-3); background: var(--bg-sunken); border: 1px solid var(--border); border-radius: var(--radius); font-size: var(--text-sm); line-height: 1.55; color: var(--fg); white-space: pre-wrap; word-break: break-all; }
+.code .s { color: var(--fg-code-str); }
+.code .k { color: var(--fg-muted); }
+
+/* ---------- wordmark ---------- */
+.wm { display: inline-flex; align-items: baseline; font-family: var(--font-sans); font-weight: var(--weight-semibold); letter-spacing: -.025em; color: var(--fg); line-height: 1; }
+.wm-bar { display: inline-block; width: .36em; height: .1em; background: var(--ic-accent); border-radius: .05em; margin: 0 .07em; transform: translateY(-.26em) rotate(-28deg); }
+.wm.sm { font-size: 22px; }
+.wm.lg { font-size: 66px; letter-spacing: -.035em; }
+.wm-grid { display: grid; grid-template-columns: 1fr 2fr 1.4fr; gap: var(--space-6); align-items: end; }
+.wm-grid .cell { display: flex; flex-direction: column; gap: var(--space-3); }
+.wm-chrome { display: flex; align-items: center; gap: var(--space-2); background: var(--bg-sidebar); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-2) var(--space-3); }
+.wm-chrome .wm { font-size: 15px; }
+
+/* ---------- app shell ---------- */
+.shell { display: grid; grid-template-columns: 208px 1fr; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--bg-panel); }
+.side { background: var(--bg-sidebar); border-right: 1px solid var(--border); padding: var(--space-3) var(--space-2); display: flex; flex-direction: column; gap: 2px; }
+.mainpane { min-width: 0; }
+.side .ws { display: flex; align-items: center; gap: var(--space-2); padding: 4px 8px 12px; }
+.side .ws .wm { font-size: 15px; }
+.nav-item { display: flex; align-items: center; gap: var(--space-2); height: 28px; padding: 0 8px; border-radius: var(--radius); color: var(--fg-muted); font-weight: var(--weight-medium); }
+.nav-item .ic { width: 16px; height: 16px; }
+.nav-item.active { background: var(--bg-selected); color: var(--fg); }
+.nav-item .end { margin-left: auto; display: inline-flex; gap: 4px; align-items: center; }
+.side .who { margin-top: auto; padding: 12px 8px 4px; display: flex; gap: var(--space-2); align-items: center; color: var(--fg-muted); font-size: var(--text-sm); border-top: 1px solid var(--border); }
+.topbar { display: flex; align-items: center; gap: var(--space-3); height: 44px; padding: 0 var(--space-4); border-bottom: 1px solid var(--border); }
+.crumb { font-weight: var(--weight-semibold); display: flex; gap: var(--space-2); align-items: center; }
+.crumb .muted { font-weight: 400; }
+.search { display: flex; align-items: center; gap: var(--space-2); width: 320px; height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-input); color: var(--fg-muted); margin-left: auto; }
+.search .end { margin-left: auto; display: flex; gap: 2px; }
+.viewbar { display: flex; align-items: center; gap: var(--space-2); padding: 6px var(--space-4); border-bottom: 1px solid var(--border); color: var(--fg-muted); font-size: var(--text-sm); }
+.viewbar .hints { margin-left: auto; display: flex; gap: var(--space-3); align-items: center; }
+.viewbar .hints span { display: inline-flex; gap: 4px; align-items: center; }
+.chipbtn { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 1px dashed var(--border-strong); border-radius: var(--radius); color: var(--fg-muted); font-size: var(--text-sm); }
+.chipbtn.set { border-style: solid; color: var(--fg); background: var(--bg-chip); }
+
+/* ---------- table (TanStack-shaped) ---------- */
+table.dt { width: 100%; border-collapse: collapse; font-size: var(--text-base); }
+.dt th { text-align: left; font-weight: var(--weight-medium); color: var(--fg-muted); font-size: var(--text-sm); height: 30px; padding: 0 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.dt td { height: var(--row-h); padding: 0 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.dt .r { text-align: right; }
+.dt td.mono { font-size: var(--text-sm); }
+.dt tr.group td { background: var(--bg-sunken); height: 34px; font-size: var(--text-sm); }
+.group-in { display: flex; align-items: center; gap: var(--space-2); }
+.group-in b { font-weight: var(--weight-semibold); }
+.live { display: inline-flex; align-items: center; gap: 5px; color: var(--fg-ok); font-weight: var(--weight-medium); }
+.live i { width: 6px; height: 6px; border-radius: 3px; background: var(--ic-ok); box-shadow: 0 0 0 3px var(--bg-banner-ok); }
+.unreach { display: inline-flex; align-items: center; gap: 5px; color: var(--fg-warn); font-weight: var(--weight-medium); }
+.dt tr.is-hover td { background: var(--bg-hover); }
+.dt tr.is-focus td { background: var(--bg-focus); }
+.dt tr.is-focus { outline: 1px solid var(--ring); outline-offset: -1px; }
+.dt tr.is-focus td:first-child { box-shadow: inset 2px 0 0 var(--ring); }
+.dt tr.stale td { color: var(--fg-muted); }
+.dt tr.stale td.name { font-style: italic; }
+.rowact { display: inline-flex; gap: 2px; visibility: hidden; }
+.dt tr.is-hover .rowact, .dt tr.is-focus .rowact { visibility: visible; }
+.iconbtn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--radius-sm); color: var(--fg-muted); }
+.iconbtn .ic { width: 15px; height: 15px; }
+.name-cell { display: inline-flex; align-items: center; gap: 8px; font-weight: var(--weight-medium); }
+.dt tr.stale .name-cell { font-weight: 400; }
+.statusbar { display: flex; gap: var(--space-4); padding: 6px var(--space-4); color: var(--fg-muted); font-size: var(--text-sm); align-items: center; }
+.statusbar span { display: inline-flex; gap: 4px; align-items: center; }
+
+/* ---------- approval ---------- */
+.appr { display: grid; grid-template-columns: 1fr 300px; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--bg-panel); }
+.appr-main { padding: var(--space-5) var(--space-6); display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
+.appr-side { border-left: 1px solid var(--border); background: var(--bg-sidebar); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); }
+.appr h3 { margin: 0; font-size: var(--text-xl); font-weight: var(--weight-semibold); letter-spacing: -.01em; }
+.appr h4 { margin: 0 0 var(--space-2); font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--fg-muted); }
+.appr .crumb2 { display: flex; gap: var(--space-2); align-items: center; color: var(--fg-muted); font-size: var(--text-sm); }
+.appr .meta { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
+.lost { border: 1px solid var(--border); border-left: 3px solid var(--ic-danger); background: var(--bg-danger-soft); border-radius: var(--radius); padding: var(--space-3) var(--space-4); }
+.lost h4 { color: var(--fg-danger); display: flex; gap: 6px; align-items: center; }
+.lost ul { margin: 0; padding-left: 18px; }
+.lost li { margin: 2px 0; }
+.lost p { margin: var(--space-2) 0 0; color: var(--fg-muted); }
+ol.steps { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); }
+ol.steps li { display: grid; grid-template-columns: 28px 1fr auto; gap: var(--space-2); align-items: center; padding: 10px var(--space-3); border-bottom: 1px solid var(--border); }
+ol.steps li:last-child { border-bottom: 0; }
+ol.steps .n { color: var(--fg-muted); font-family: var(--font-mono); font-size: var(--text-sm); }
+ol.steps .t { font-weight: var(--weight-medium); }
+ol.steps .d { color: var(--fg-muted); font-size: var(--text-sm); }
+.split2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+.fp { font-size: var(--text-sm); }
+.fp dd { font-family: var(--font-mono); }
+.req { display: flex; gap: var(--space-2); align-items: center; }
+.urn { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--fg-muted); word-break: break-all; }
+.countdown { font-family: var(--font-mono); color: var(--fg-warn); font-weight: var(--weight-medium); }
+.guard { border-top: 1px solid var(--border); padding-top: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+.guard label { font-size: var(--text-sm); color: var(--fg-muted); }
+.guard .input { display: flex; align-items: center; height: 30px; padding: 0 8px; border: 1px solid var(--ring); border-radius: var(--radius); background: var(--bg-input); font-family: var(--font-mono); box-shadow: 0 0 0 3px var(--bg-focus); }
+.guard .input .caret { display: inline-block; width: 1px; height: 15px; background: var(--fg); margin-left: 1px; }
+.guard .input .ph { color: var(--fg-muted); margin-left: auto; font-size: var(--text-sm); }
+.guard .acts { display: flex; gap: var(--space-2); }
+.guard .acts .btn { flex: 1; justify-content: center; }
+.approver { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; font-size: var(--text-sm); color: var(--fg-muted); }
+
+/* ---------- task log ---------- */
+.log { margin-top: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--bg-panel); }
+.log-head { display: flex; align-items: center; gap: var(--space-3); padding: 8px var(--space-4); border-bottom: 1px solid var(--border); font-size: var(--text-sm); }
+.log-head b { font-weight: var(--weight-semibold); }
+.log-head .end { margin-left: auto; display: flex; gap: var(--space-3); align-items: center; color: var(--fg-muted); }
+.log-body { background: var(--bg-sunken); font-family: var(--font-mono); font-size: var(--text-sm); line-height: 20px; padding: 6px 0; }
+.log-line { display: grid; grid-template-columns: 44px 72px 1fr; padding: 0 var(--space-4) 0 0; }
+.log-line .ln { text-align: right; padding-right: 12px; color: var(--fg-muted); }
+.log-line .ts { color: var(--fg-muted); }
+.log-line.last { background: var(--bg-hover); }
+.tail { display: flex; align-items: center; gap: 8px; padding: 6px var(--space-4); border-top: 1px solid var(--border); background: var(--bg-sunken); font-family: var(--font-mono); font-size: var(--text-sm); color: var(--fg-muted); }
+.tail .block { display: inline-block; width: 8px; height: 14px; background: var(--ic-accent); }
+.tail .bar { flex: 1; height: 2px; background: var(--border); position: relative; overflow: hidden; }
+.tail .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 30%; background: var(--ic-accent); animation: sweep 1.6s linear infinite; }
+@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+
+/* ---------- audit ---------- */
+.filters { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border); }
+.filters .end { margin-left: auto; display: flex; gap: var(--space-2); }
+.banner { display: flex; align-items: center; gap: var(--space-3); padding: 10px var(--space-4); border-bottom: 1px solid var(--border); font-size: var(--text-base); }
+.banner .ic { width: 16px; height: 16px; }
+.banner.ok { background: var(--bg-banner-ok); color: var(--fg); }
+.banner.ok .ic { color: var(--ic-ok); }
+.banner.ok b { color: var(--fg-ok); }
+.banner.bad { background: var(--bg-banner-bad); color: var(--fg); }
+.banner.bad .ic { color: var(--ic-danger); }
+.banner.bad b { color: var(--fg-danger); }
+.banner code { font-size: var(--text-sm); color: var(--fg-muted); margin-left: auto; }
+.banner .vtag { font-size: var(--text-micro); text-transform: uppercase; letter-spacing: .06em; color: var(--fg-muted); font-weight: var(--weight-medium); min-width: 92px; }
+.dt tr.broken td { background: var(--bg-broken); }
+.dt tr.broken td:first-child { box-shadow: inset 3px 0 0 var(--ic-danger); }
+.dt tr.broken .seq { color: var(--fg-danger); font-weight: 500; }
+.dt tr.after td.hash { text-decoration: line-through; }
+.actor { display: inline-flex; align-items: center; gap: 6px; }
+.actor .ic { width: 15px; height: 15px; }
+.surf { display: inline-block; font-family: var(--font-mono); font-size: var(--text-micro); padding: 1px 5px; border-radius: var(--radius-xs); border: 1px solid var(--border-strong); color: var(--fg-muted); }
+
+/* ---------- cited answer ---------- */
+.ask { display: grid; grid-template-columns: 1fr 360px; gap: var(--space-6); align-items: start; }
+.ask-main { background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-5) var(--space-6); }
+.q { display: flex; gap: var(--space-3); align-items: flex-start; font-size: var(--text-md); font-weight: var(--weight-semibold); padding-bottom: var(--space-4); border-bottom: 1px solid var(--border); }
+.answer-status { display: flex; gap: var(--space-2); align-items: center; color: var(--fg-muted); font-size: var(--text-sm); margin: var(--space-4) 0 var(--space-2); }
+.answer { font-size: var(--text-md); line-height: 1.7; margin: 0; max-width: 66ch; }
+.cite { display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 5px 0 3px; margin: 0 1px; border-radius: var(--radius-xs); border: 1px solid var(--border); background: var(--bg-chip); font-family: var(--font-mono); font-size: var(--text-micro); font-weight: 500; color: var(--fg); vertical-align: 2px; line-height: 1; }
+.cite .ic { width: 12px; height: 12px; }
+.cite[data-s="supported"] .ic { color: var(--ic-ok); }
+.cite[data-s="unsupported"] { color: var(--fg-danger); text-decoration: line-through; }
+.cite[data-s="unsupported"] .ic { color: var(--ic-danger); }
+.cite[data-s="checking"] { border-style: dashed; color: var(--fg-muted); }
+.cite[data-s="checking"] .ic { color: var(--ic-accent); }
+.cite[data-s="stale"] .ic { color: var(--ic-warn); }
+.cite[data-s="stale"] { color: var(--fg-warn); }
+.cite.open { outline: 2px solid var(--ring); outline-offset: 1px; }
+.uncited { text-decoration: underline dotted var(--ic-danger) 2px; text-underline-offset: 4px; }
+.flag { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-sm); color: var(--fg-danger); font-weight: var(--weight-medium); margin-left: 4px; vertical-align: 1px; }
+.flag .ic { width: 13px; height: 13px; }
+.stream-caret { display: inline-block; width: 7px; height: 16px; background: var(--ic-accent); vertical-align: -2px; margin-left: 3px; border-radius: 1px; }
+.sources { margin-top: var(--space-5); border-top: 1px solid var(--border); padding-top: var(--space-3); display: flex; flex-direction: column; }
+.src-st { display: flex; gap: 10px; }
+.src { display: grid; grid-template-columns: 52px 190px 1fr; gap: var(--space-3); align-items: center; padding: 6px 0; font-size: var(--text-sm); border-bottom: 1px solid var(--border); }
+.src:last-child { border-bottom: 0; }
+.src .path { font-family: var(--font-mono); color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hc { background: var(--bg-panel); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); box-shadow: 0 8px 24px -12px var(--border-strong); position: relative; }
+.hc-tag { font-size: var(--text-micro); color: var(--fg-muted); text-transform: uppercase; letter-spacing: .06em; font-weight: var(--weight-medium); display: flex; gap: 6px; align-items: center; }
+.hc-head { display: flex; align-items: center; gap: var(--space-2); }
+.hc blockquote { margin: 0; padding: 8px 10px; background: var(--bg-sunken); border-radius: var(--radius); border: 1px solid var(--border); font-family: var(--font-mono); font-size: var(--text-sm); white-space: pre-wrap; }
+.hc .kv { font-size: var(--text-sm); }
+.hc .kv dd { font-family: var(--font-mono); word-break: break-all; }
+.hc .stale-note { display: flex; gap: 6px; align-items: flex-start; font-size: var(--text-sm); color: var(--fg-warn); }
+.hc a { color: var(--fg-accent); font-weight: var(--weight-medium); text-decoration: none; display: inline-flex; gap: 4px; align-items: center; font-size: var(--text-sm); }
+
+/* ---------- state matrix ---------- */
+.matrix { display: grid; grid-template-columns: 130px 1fr; gap: 10px var(--space-4); align-items: center; }
+.matrix .fam { color: var(--fg-muted); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.matrix .row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
+.matrix .note { color: var(--fg-muted); font-size: var(--text-sm); }
+.gray { filter: grayscale(1); margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px dashed var(--border-strong); }
+.gray .micro { margin-bottom: var(--space-3); }
+
+/* ---------- mono specimen ---------- */
+.spec { display: grid; grid-template-columns: 150px 1fr; gap: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--bg-panel); }
+.spec > div { padding: 9px var(--space-4); border-bottom: 1px solid var(--border); }
+.spec > div:nth-last-child(-n+2) { border-bottom: 0; }
+.spec .lab { color: var(--fg-muted); font-size: var(--text-sm); background: var(--bg-sidebar); }
+.spec .val { font-family: var(--font-mono); font-size: var(--text-sm); word-break: break-all; }
+.spec .val.big { font-size: var(--text-base); }
+.digits { display: inline-grid; grid-template-columns: auto; text-align: right; }
+.dis { font-size: 22px; letter-spacing: .12em; }
+
+/* ---------- embed card (index) ---------- */
+body.embed main { padding: 0; }
+body.embed .frame { padding: var(--space-4); margin: 12px 0 0; }
+.card-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--space-3); }
+</style>
+<script type="application/json" id="contrast-pairs">
+{
+  "text": [
+    ["--fg", "--bg", "page text"],
+    ["--fg", "--bg-panel", "panel text"],
+    ["--fg", "--bg-sidebar", "sidebar text"],
+    ["--fg", "--bg-sunken", "group header, log, code"],
+    ["--fg", "--bg-chip", "badge label"],
+    ["--fg", "--bg-hover", "hovered row"],
+    ["--fg", "--bg-focus", "focused row"],
+    ["--fg", "--bg-selected", "active nav item"],
+    ["--fg", "--bg-broken", "broken audit row"],
+    ["--fg", "--bg-danger-soft", "what-will-be-lost callout"],
+    ["--fg", "--bg-input", "typed guard value"],
+    ["--fg", "--bg-button", "secondary button"],
+    ["--fg", "--bg-banner-ok", "intact banner"],
+    ["--fg", "--bg-banner-bad", "broken banner"],
+    ["--fg-muted", "--bg", "frame tag, lede"],
+    ["--fg-muted", "--bg-panel", "secondary text"],
+    ["--fg-muted", "--bg-sidebar", "nav items, property labels"],
+    ["--fg-muted", "--bg-sunken", "log line numbers and timestamps"],
+    ["--fg-muted", "--bg-chip", "checking citation chip"],
+    ["--fg-muted", "--bg-hover", "hovered row secondary, last log line"],
+    ["--fg-muted", "--bg-focus", "focused row secondary"],
+    ["--fg-muted", "--bg-broken", "broken row secondary"],
+    ["--fg-muted", "--bg-danger-soft", "lost callout footnote"],
+    ["--fg-muted", "--bg-input", "search placeholder"],
+    ["--fg-muted", "--bg-kbd", "kbd hint"],
+    ["--fg-muted", "--bg-banner-ok", "banner raw call"],
+    ["--fg-muted", "--bg-banner-bad", "banner raw call"],
+    ["--fg-accent", "--bg-panel", "links"],
+    ["--fg-on-primary", "--bg-primary", "primary button, count bubble"],
+    ["--fg-on-danger", "--bg-danger", "danger button"],
+    ["--fg-danger", "--bg-panel", "danger text"],
+    ["--fg-danger", "--bg-sidebar", "destructive: yes in property panel"],
+    ["--fg-danger", "--bg-chip", "destructive badge label, unsupported chip"],
+    ["--fg-danger", "--bg-danger-soft", "lost callout heading"],
+    ["--fg-danger", "--bg-broken", "broken seq"],
+    ["--fg-danger", "--bg-banner-bad", "broken banner verdict"],
+    ["--fg-ok", "--bg-banner-ok", "intact banner verdict"],
+    ["--fg-ok", "--bg-sunken", "live indicator"],
+    ["--fg-warn", "--bg-panel", "countdown, risk label"],
+    ["--fg-warn", "--bg-sidebar", "countdown in property panel"],
+    ["--fg-warn", "--bg-sunken", "unreachable node header"],
+    ["--fg-warn", "--bg-chip", "stale citation chip"],
+    ["--fg-warn", "--bg", "risk label in page head"],
+    ["--fg-disabled", "--bg-disabled", "disabled approve button"],
+    ["--fg-code-str", "--bg-sunken", "JSON string values"]
+  ],
+  "graphic": [
+    ["--ic-neutral", "--bg-chip", "neutral state icon"],
+    ["--ic-accent", "--bg-chip", "accent state icon"],
+    ["--ic-ok", "--bg-chip", "ok state icon"],
+    ["--ic-warn", "--bg-chip", "warn state icon"],
+    ["--ic-danger", "--bg-chip", "danger state icon"],
+    ["--ic-actor", "--bg-chip", "actor glyph"],
+    ["--ic-danger", "--bg-panel", "destructive rule, uncited underline"],
+    ["--ring", "--bg-focus", "focus ring on focused row"],
+    ["--ring", "--bg-panel", "focus ring"]
+  ],
+  "statusFills": ["--ic-neutral", "--ic-accent", "--ic-ok", "--ic-warn", "--ic-danger"]
+}
+</script>
+</head>
+<body data-theme="light">
+<header class="page-head" id="page-head"></header>
+<div class="toolbar">
+  <div class="toolbar-in">
+    <label>Mono <select data-mono-switch>
+      <option value="jetbrains">JetBrains Mono</option>
+      <option value="plex">IBM Plex Mono</option>
+      <option value="geist">Geist Mono</option>
+    </select></label>
+    <label>Themes <select data-theme-switch>
+      <option value="both">Light + dark</option>
+      <option value="light">Light only</option>
+      <option value="dark">Dark only</option>
+    </select></label>
+    <nav id="toc"></nav>
+  </div>
+</div>
+<main id="sections"></main>
+
+<script src="fixture.js"></script>
+<script src="common.js"></script>
+<script>
+(function () {
+  var F = window.FIXTURE;
+  var O = F.options.a;
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
+  }
+
+  /* Lucide-style icons, drawn for this mock: 24 viewBox, stroke 2, round caps. */
+  var P = {
+    full: '<circle cx="12" cy="12" r="8" fill="currentColor"/>',
+    ring: '<circle cx="12" cy="12" r="8"/>',
+    dashed: '<circle cx="12" cy="12" r="8" stroke-dasharray="3.2 3"/>',
+    half: '<circle cx="12" cy="12" r="8"/><path d="M12 7 a5 5 0 0 1 0 10 Z" fill="currentColor" stroke="none"/>',
+    threeq: '<circle cx="12" cy="12" r="8"/><path d="M12 7 a5 5 0 1 1 -5 5 H12 Z" fill="currentColor" stroke="none"/>',
+    fullCheck: '<circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/><path d="M8 12 l3 3 l5 -6" class="mk"/>',
+    fullX: '<circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/><path d="M9 9 l6 6 M15 9 l-6 6" class="mk"/>',
+    pause: '<circle cx="12" cy="12" r="8"/><path d="M10 9 v6 M14 9 v6"/>',
+    unknown: '<circle cx="12" cy="12" r="8" stroke-dasharray="3.2 3"/><path d="M10 10 a2 2 0 1 1 2.6 1.9 c-0.4 0.2 -0.6 0.5 -0.6 1.1"/><circle cx="12" cy="15.6" r="0.6" fill="currentColor"/>',
+    ringCheck: '<circle cx="12" cy="12" r="8"/><path d="M8.5 12 l2.5 2.5 l4.5 -5"/>',
+    ringX: '<circle cx="12" cy="12" r="8"/><path d="M9.5 9.5 l5 5 M14.5 9.5 l-5 5"/>',
+    ban: '<circle cx="12" cy="12" r="8"/><path d="M6.4 6.4 l11.2 11.2"/>',
+    ringBang: '<circle cx="12" cy="12" r="8"/><path d="M12 8 v5"/><circle cx="12" cy="16" r="0.6" fill="currentColor"/>',
+    hourglass: '<path d="M7 4 h10 M7 20 h10 M8 4 c0 5 8 5 8 8 c0 3 -8 3 -8 8 M16 4 c0 5 -8 5 -8 8 c0 3 8 3 8 8"/>',
+    skip: '<circle cx="12" cy="12" r="8"/><path d="M8 12 h7 M12 9 l3 3 l-3 3"/>',
+    spinner: '<path d="M12 4 a8 8 0 1 1 -8 8"/>',
+    clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8 v4 l3 2"/>',
+    triangle: '<path d="M10.3 4.2 L2.8 17.5 a2 2 0 0 0 1.7 3 h15 a2 2 0 0 0 1.7 -3 L13.7 4.2 a2 2 0 0 0 -3.4 0 Z"/><path d="M12 9.5 v4"/><circle cx="12" cy="17" r="0.6" fill="currentColor"/>',
+    person: '<circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21 a8 7 0 0 1 16 0 Z" fill="currentColor"/>',
+    bot: '<path d="M8 4 H5 v16 h3 M16 4 h3 v16 h-3"/><circle cx="10" cy="11" r="1" fill="currentColor"/><circle cx="14" cy="11" r="1" fill="currentColor"/><path d="M10 15 h4"/>',
+    anon: '<circle cx="12" cy="8" r="4" stroke-dasharray="2.6 2.2"/><path d="M4 21 a8 7 0 0 1 16 0" stroke-dasharray="2.6 2.2"/>',
+    server: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5 h0 M7 16.5 h0"/>',
+    list: '<path d="M9 6 h11 M9 12 h11 M9 18 h11"/><path d="M4 6 l1 1 l2 -2 M4 12 l1 1 l2 -2"/><circle cx="5" cy="18" r="1"/>',
+    scroll: '<path d="M8 3 h10 a2 2 0 0 1 2 2 v3 h-4"/><path d="M16 8 v11 a2 2 0 0 1 -2 2 H6 a2 2 0 0 1 -2 -2 v-2 h10"/><path d="M8 3 a2 2 0 0 0 -2 2 v12"/><path d="M10 8 h3 M10 12 h3"/>',
+    message: '<path d="M21 12 a8 8 0 0 1 -11.5 7.2 L4 21 l1.8 -5.5 A8 8 0 1 1 21 12 Z"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20 l-4 -4"/>',
+    chevron: '<path d="M6 9 l6 6 l6 -6"/>',
+    chevronR: '<path d="M9 6 l6 6 l-6 6"/>',
+    more: '<circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/>',
+    terminal: '<path d="M4 17 l6 -5 l-6 -5 M12 19 h8"/>',
+    plus: '<path d="M12 5 v14 M5 12 h14"/>',
+    filter: '<path d="M3 5 h18 l-7 8 v6 l-4 -2 v-4 Z"/>',
+    shield: '<path d="M12 3 l8 3 v6 c0 5 -3.5 8 -8 9 c-4.5 -1 -8 -4 -8 -9 V6 Z"/><path d="M9 12 l2 2 l4 -4"/>',
+    shieldX: '<path d="M12 3 l8 3 v6 c0 5 -3.5 8 -8 9 c-4.5 -1 -8 -4 -8 -9 V6 Z"/><path d="M9.5 9.5 l5 5 M14.5 9.5 l-5 5"/>',
+    external: '<path d="M14 4 h6 v6 M20 4 l-9 9"/><path d="M18 14 v5 a1 1 0 0 1 -1 1 H5 a1 1 0 0 1 -1 -1 V7 a1 1 0 0 1 1 -1 h5"/>',
+    flag: '<path d="M5 21 V4 M5 4 h11 l-2 4 l2 4 H5"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8 V6 a2 2 0 0 0 -2 -2 H6 a2 2 0 0 0 -2 2 v8 a2 2 0 0 0 2 2 h2"/>',
+    keyboard: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10 h0 M10 10 h0 M14 10 h0 M18 10 h0 M7 14 h10"/>',
+    history: '<path d="M3 12 a9 9 0 1 0 3 -6.7 L3 8"/><path d="M3 3 v5 h5"/><path d="M12 7 v5 l3 2"/>'
+  };
+  function icon(name, size) {
+    var s = size || 16;
+    return '<svg class="ic" viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + P[name] + '</svg>';
+  }
+
+  /* State vocabulary → icon shape + tone. Shape carries state; tone is secondary. */
+  var STATE = {
+    "VM:running": ["full", "ok"], "VM:stopped": ["ring", "neutral"], "VM:paused": ["pause", "warn"], "VM:unknown": ["unknown", "neutral"],
+    "Plan:pending": ["dashed", "neutral"], "Plan:approved": ["half", "accent"], "Plan:rejected": ["fullX", "danger"],
+    "Plan:expired": ["hourglass", "neutral"], "Plan:invalid": ["ringBang", "warn"], "Plan:applying": ["threeq", "accent"], "Plan:applied": ["fullCheck", "ok"],
+    "Outcome:succeeded": ["fullCheck", "ok"], "Outcome:failed": ["fullX", "danger"], "Outcome:unknown": ["unknown", "neutral"],
+    "Audit outcome:allowed": ["ringCheck", "ok"], "Audit outcome:refused": ["ban", "danger"],
+    "Step:pending": ["dashed", "neutral"], "Step:running": ["half", "accent"], "Step:succeeded": ["fullCheck", "ok"],
+    "Step:failed": ["fullX", "danger"], "Step:skipped": ["skip", "neutral"], "Step:unknown": ["unknown", "neutral"],
+    "Citation:supported": ["ringCheck", "ok"], "Citation:unsupported": ["ringX", "danger"], "Citation:checking": ["spinner", "accent"], "Citation:stale": ["clock", "warn"],
+    "Marker:stale-data": ["history", "warn"], "Marker:destructive": ["triangle", "danger"],
+    "Actor:operator": ["person", "fg"], "Actor:agent": ["bot", "fg"], "Actor:anonymous": ["anon", "neutral"]
+  };
+  function badge(family, state, opts) {
+    opts = opts || {};
+    var m = STATE[family + ":" + state];
+    var label = opts.label || state;
+    var emph = family === "Marker" && state === "destructive" ? ' data-emph="danger"' : "";
+    return '<span class="badge' + (opts.bare ? " bare" : "") + '" data-tone="' + m[1] + '"' + emph + ">" + icon(m[0], 14) + "<span>" + esc(label) + "</span></span>";
+  }
+  function actor(kind, who) {
+    var m = STATE["Actor:" + kind];
+    return '<span class="badge bare" data-tone="' + m[1] + '">' + icon(m[0], 15) + '<span>' + esc(who) + '</span></span>';
+  }
+  function kbd(keys) {
+    return keys.split(" ").map(function (k) { return "<kbd>" + esc(k) + "</kbd>"; }).join("");
+  }
+  function wordmark(size) {
+    return '<span class="wm ' + size + '" role="img" aria-label="infra-plane">infra<span class="wm-bar"></span>plane</span>';
+  }
+  function json(obj) {
+    return esc(JSON.stringify(obj, null, 2)).replace(/&quot;([^&]*)&quot;(\s*:)?/g, function (m, s, colon) {
+      return colon ? '<span class="k">"' + s + '"</span>:' : '<span class="s">"' + s + '"</span>';
+    });
+  }
+
+  /* ---------------- sections: each returns an HTML string ---------------- */
+  function sWordmark() {
+    return '<div class="wm-grid">' +
+      '<div class="cell"><span class="micro">Header · ~16px cap</span>' + wordmark("sm") + '</div>' +
+      '<div class="cell"><span class="micro">Display · ~48px cap</span>' + wordmark("lg") + '</div>' +
+      '<div class="cell"><span class="micro">In chrome</span><div class="wm-chrome">' + wordmark("sm") +
+      '<span class="muted" style="margin-left:auto">' + icon("chevron", 14) + '</span></div>' +
+      '<span class="muted">Lowercase Inter 600, tracking −2.5%. The hyphen is a short bar at −28°, in the accent: a plane taking off.</span></div>' +
+      '</div>';
+  }
+
+  function sideNav() {
+    var h = '<aside class="side"><div class="ws">' + wordmark("sm") + '</div>';
+    var ic = { inventory: "server", plans: "list", audit: "scroll", ask: "message" };
+    F.shell.nav.forEach(function (n) {
+      h += '<div class="nav-item' + (n.active ? " active" : "") + '">' + icon(ic[n.id]) + '<span>' + esc(n.label) + '</span><span class="end">' +
+        (n.count ? '<span class="count">' + n.count + '</span>' : kbd(n.key)) + '</span></div>';
+    });
+    h += '<div class="who">' + actor("operator", F.shell.operator) + '</div></aside>';
+    return h;
+  }
+
+  function vmRow(v, stale) {
+    var cls = [];
+    if (v.vmid === F.focusVmid) cls.push("is-focus");
+    if (v.vmid === F.hoverVmid) cls.push("is-hover");
+    if (stale) cls.push("stale");
+    var state = badge("VM", v.state, { bare: true });
+    var acts = stale ? "" : '<span class="rowact"><span class="iconbtn" title="Open terminal">' + icon("terminal") + '</span><span class="iconbtn" title="More">' + icon("more") + '</span></span>';
+    return '<tr class="' + cls.join(" ") + '">' +
+      '<td class="name"><span class="name-cell">' + (stale ? '<span class="muted" title="' + esc(F.staleNote) + '">' + icon("history", 14) + '</span>' : "") + esc(v.name) + '</span></td>' +
+      '<td class="mono num">' + v.vmid + '</td>' +
+      '<td>' + state + '</td>' +
+      '<td class="r num">' + esc(v.cpu) + '</td>' +
+      '<td class="r num">' + esc(v.mem) + '</td>' +
+      '<td class="r num">' + esc(v.disk) + '</td>' +
+      '<td class="r num">' + esc(v.uptime) + '</td>' +
+      '<td class="mono">' + esc(v.ip) + '</td>' +
+      '<td class="r" style="width:72px">' + acts + '</td></tr>';
+  }
+
+  function sInventory() {
+    var h = '<div class="shell">' + sideNav() + '<div class="mainpane">';
+    h += '<div class="topbar"><div class="crumb">' + icon("server") + 'Inventory <span class="muted">All VMs · ' + F.vms.length + '</span></div>' +
+      '<div class="search">' + icon("search", 14) + '<span>' + esc(F.shell.search) + '</span><span class="end">' + kbd("⌘ K") + '</span></div>' +
+      '<span class="btn">' + badge("Plan", "pending", { bare: true, label: F.shell.pendingPlans + " pending plans" }) + '</span>' +
+      '<span class="btn primary">' + icon("plus") + 'New plan<kbd>C</kbd></span></div>';
+    h += '<div class="viewbar"><span class="chipbtn set">' + icon("server", 13) + 'Group: node</span><span class="chipbtn">' + icon("filter", 13) + 'Filter<kbd>F</kbd></span>' +
+      '<span class="hints"><span>' + kbd("J K") + ' move</span><span>' + kbd("↵") + ' open</span><span>' + kbd("X") + ' select</span><span>' + kbd(".") + ' actions</span></span></div>';
+    h += '<table class="dt"><thead><tr>' + F.columns.map(function (c, i) { return '<th class="' + (i >= 3 && i <= 6 ? "r" : "") + '">' + c + '</th>'; }).join("") + '<th></th></tr></thead>';
+    F.nodes.forEach(function (n) {
+      var vms = F.vms.filter(function (v) { return v.node === n.id; });
+      h += '<tbody><tr class="group"><td colspan="9"><div class="group-in">' + icon("chevron", 14) + icon("server", 14) + '<b>' + n.id + '</b><span class="muted mono">' + n.host + '</span><span class="muted">' + vms.length + ' VMs</span>' +
+        (n.reachable
+          ? '<span class="live" style="margin-left:auto"><i></i>live · read ' + n.lastRead + '</span>'
+          : '<span class="unreach" style="margin-left:auto">' + icon("triangle", 14) + 'Unreachable · ' + esc(F.staleNote) + '</span>') +
+        '</div></td></tr>';
+      vms.forEach(function (v) { h += vmRow(v, !n.reachable); });
+      h += '</tbody>';
+    });
+    h += '</table><div class="statusbar"><span>' + icon("keyboard", 14) + 'Row 1 of 8 focused</span><span>Hover shows row actions; stale rows have none.</span><span style="margin-left:auto">' + kbd("?") + ' shortcuts</span></div>';
+    h += '</div></div>';
+    return h;
+  }
+
+  function sApproval() {
+    var A = F.approval;
+    var h = '<div class="appr"><div class="appr-main">';
+    h += '<div class="crumb2">' + icon("list", 14) + 'Plans ' + icon("chevronR", 12) + '<span class="mono">' + A.shortId + '</span></div>';
+    h += '<div><h3>' + esc(A.title) + '</h3><div class="meta" style="margin-top:10px">' + badge("Plan", A.status) + badge("Marker", "destructive") +
+      '<span class="badge mono">' + icon("terminal", 14) + '<span>' + A.action + '</span></span></div></div>';
+    h += '<div class="lost"><h4>' + icon("triangle", 14) + esc(A.lostHeading) + '</h4><ul>' + A.lost.map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("") + '</ul><p>' + esc(A.keptNote) + '</p></div>';
+    h += '<div><h4>Steps · in order</h4><ol class="steps">' + A.steps.map(function (s) {
+      return '<li><span class="n">' + s.n + '.</span><div><div class="t">' + esc(s.title) + '</div><div class="d">' + esc(s.detail) + '</div></div>' + badge("Step", s.state) + '</li>';
+    }).join("") + '</ol></div>';
+    h += '<div class="split2"><div><h4>Action · raw</h4><pre class="code">' + A.action + '\n' + json({ target: A.target, params: A.params }) + '</pre></div>' +
+      '<div><h4>' + esc(A.fingerprintHeading) + '</h4><dl class="kv fp">' + A.fingerprint.map(function (f) { return '<dt>' + f[0] + '</dt><dd>' + esc(f[1]) + '</dd>'; }).join("") + '</dl><p class="muted" style="font-size:12px;margin:8px 0 0">' + esc(A.fingerprintNote) + '</p></div></div>';
+    h += '</div><aside class="appr-side">';
+    h += '<dl class="kv" style="font-size:12px">' +
+      '<dt>Status</dt><dd>' + badge("Plan", A.status, { bare: true }) + '</dd>' +
+      '<dt>Destructive</dt><dd>' + badge("Marker", "destructive", { bare: true, label: "yes" }) + '</dd>' +
+      '<dt>Requested by</dt><dd>' + actor("agent", A.requestedBy.name) + '<div class="urn">' + A.requestedBy.urn + '</div></dd>' +
+      '<dt>Plan</dt><dd class="urn">' + A.urn + '</dd>' +
+      '<dt>Created</dt><dd class="mono num">' + A.created + '</dd>' +
+      '<dt>Expires</dt><dd><span class="countdown">' + A.countdown + '</span> <span class="muted">at ' + A.expires + '</span></dd>' +
+      '</dl>';
+    h += '<div class="guard"><div class="approver">Approving as ' + actor("operator", A.approver) + '</div>' +
+      '<label>Guard: type the VMID <b class="mono" style="font-weight:500">' + A.target.vmid + '</b> to enable approve</label>' +
+      '<div class="input"><span>90</span><span class="caret"></span><span class="ph">2 of 4</span></div>' +
+      '<div class="acts"><span class="btn">Reject<kbd>R</kbd></span><span class="btn disabled">Approve<kbd>⌘</kbd><kbd>↵</kbd></span></div>' +
+      '<span class="muted" style="font-size:12px">' + esc(A.approverNote) + '</span></div>';
+    h += '</aside></div>';
+    h += taskLog();
+    return h;
+  }
+
+  function taskLog() {
+    var L = F.taskLog;
+    var h = '<div class="log"><div class="log-head">' + icon("terminal", 14) + '<b>Task log</b><span>' + esc(L.title) + '</span><span class="mono muted">' + L.shortId + '</span>' +
+      badge("Plan", L.status, { bare: true }) + '<span class="end"><span>' + esc(L.step) + '</span><span class="iconbtn">' + icon("copy", 14) + '</span></span></div><div class="log-body">';
+    L.lines.forEach(function (l, i) {
+      h += '<div class="log-line' + (i === L.lines.length - 1 ? " last" : "") + '"><span class="ln">' + (i + 1) + '</span><span class="ts">' + l[0] + '</span><span>' + esc(l[1]) + '</span></div>';
+    });
+    h += '</div><div class="tail"><span class="block"></span><span>' + esc(L.tail) + '</span><span class="bar"><i></i></span><span>' + kbd("G G") + ' top</span></div></div>';
+    return h;
+  }
+
+  function auditRow(r) {
+    var B = F.audit.brokenSeq;
+    var cls = r.seq === B ? "broken" : r.seq > B ? "after" : "";
+    var fam = r.outcome === "allowed" || r.outcome === "refused" ? "Audit outcome" : "Outcome";
+    return '<tr class="' + cls + '"><td class="mono num seq">' + r.seq + '</td><td class="mono num">' + r.time + '</td><td>' + actor(r.actor, r.who) + '</td>' +
+      '<td><span class="surf">' + r.surface + '</span></td><td class="mono">' + r.tool + '</td><td class="mono">' + r.target + '</td><td>' + badge(fam, r.outcome, { bare: true }) + '</td>' +
+      '<td class="mono muted">' + (r.plan || "—") + '</td><td class="mono muted hash">' + r.hash + '</td></tr>';
+  }
+
+  function sAudit() {
+    var A = F.audit;
+    var h = '<div class="shell" style="grid-template-columns:1fr"><div>';
+    h += '<div class="topbar"><div class="crumb">' + icon("scroll") + 'Audit <span class="muted">' + A.entries + ' entries</span></div>' +
+      '<div class="search">' + icon("search", 14) + '<span>Search audit…</span><span class="end">' + kbd("/") + '</span></div></div>';
+    h += '<div class="filters">' + A.filters.map(function (f, i) {
+      return '<span class="chipbtn' + (i === 0 ? " set" : "") + '">' + esc(f.label) + ': <b style="font-weight:500">' + esc(f.value) + '</b>' + icon("chevron", 12) + '</span>';
+    }).join("") + '<span class="end"><span class="btn">' + icon("shield", 14) + 'Verify chain<kbd>V</kbd></span></span></div>';
+    h += '<div class="banner ok"><span class="vtag">Variant 1</span>' + icon("shield") + '<b>Chain intact</b><span>' + esc(A.entries) + ' entries verified · ' + A.intact.at + '</span><code>' + A.intact.call + ' → ' + A.intact.result + '</code></div>';
+    h += '<div class="banner bad"><span class="vtag">Variant 2</span>' + icon("shieldX") + '<b>Chain broken at seq ' + A.brokenSeq + '</b><span>Entries from ' + A.brokenSeq + ' onward cannot be trusted.</span><code>' + A.broken.call + ' → ' + A.broken.result + '</code></div>';
+    h += '<table class="dt"><thead><tr>' + A.columns.map(function (c) { return "<th>" + c + "</th>"; }).join("") + '</tr></thead><tbody>' + A.rows.map(auditRow).join("") + '</tbody></table>';
+    h += '<div class="statusbar"><span>Table shows variant 2: seq ' + A.brokenSeq + ' highlighted, later hashes struck through as untrusted.</span><span style="margin-left:auto">' + kbd("J K") + ' move ' + kbd("↵") + ' open entry</span></div>';
+    h += '</div></div>';
+    return h;
+  }
+
+  function citeChip(s, open) {
+    var st = s.stale ? "stale" : s.state;
+    var m = STATE["Citation:" + st];
+    return '<span class="cite' + (open ? " open" : "") + '" data-s="' + st + '">' + icon(m[0], 12) + s.id + '</span>';
+  }
+
+  function sAnswer() {
+    var A = F.answer;
+    var byId = {};
+    A.sources.forEach(function (s) { byId[s.id] = s; });
+    var h = '<div class="ask"><div class="ask-main">';
+    h += '<div class="q">' + icon("person", 16) + '<span>' + esc(A.question) + '</span></div>';
+    h += '<div class="answer-status">' + badge("Citation", "checking", { bare: true, label: A.status }) + '</div><p class="answer">';
+    h += A.sentences.map(function (s, i) {
+      if (s.uncited) return '<span class="uncited">' + esc(s.text) + '</span><span class="flag">' + icon("flag", 13) + esc(A.uncitedFlag) + '</span>';
+      return esc(s.text) + " " + s.cites.map(function (c) { return citeChip(byId[c], c === A.openCite); }).join("");
+    }).join(" ") + '<span class="stream-caret"></span></p>';
+    h += '<div class="sources"><span class="micro" style="margin-bottom:4px">Sources</span>' + A.sources.map(function (s) {
+      var st = s.stale ? "stale" : s.state;
+      return '<div class="src">' + citeChip(s, false) + '<span class="src-st">' + badge("Citation", s.state, { bare: true }) + (s.stale ? badge("Citation", "stale", { bare: true }) : "") + '</span><span class="path">' + esc(s.version) + '</span></div>';
+    }).join("") + '</div></div>';
+    var S = byId[A.openCite];
+    h += '<div class="hc"><span class="hc-tag">' + icon("message", 12) + 'Hover card · open on ' + S.id + '</span>' +
+      '<div class="hc-head">' + citeChip(S, false) + badge("Citation", "supported", { bare: true }) + badge("Citation", "stale") + '</div>' +
+      '<blockquote>' + esc(S.snippet) + '</blockquote>' +
+      '<dl class="kv"><dt>Source</dt><dd>' + esc(S.source) + '</dd><dt>Version</dt><dd>' + esc(S.version) + '</dd><dt>Updated</dt><dd>' + esc(S.updated) + '</dd><dt>HEAD</dt><dd>' + S.head + '</dd></dl>' +
+      '<div class="stale-note">' + icon("clock", 14) + '<span>' + esc(S.staleNote) + '</span></div>' +
+      '<a href="#">Open original ' + icon("external", 13) + '</a></div>';
+    h += '</div>';
+    return h;
+  }
+
+  function matrix() {
+    return '<div class="matrix">' + F.states.map(function (g) {
+      return '<span class="fam">' + g.family + '</span><div class="row">' + g.items.map(function (s) { return badge(g.family, s); }).join("") +
+        (g.note ? '<span class="note">' + esc(g.note) + '</span>' : "") + '</div>';
+    }).join("") + '</div>';
+  }
+  function sStates() {
+    return matrix() + '<div class="gray"><div class="micro">Greyscale strip · filter: grayscale(1)</div>' + matrix() + '</div>';
+  }
+
+  function sMono() {
+    var M = F.mono;
+    var rows = [
+      ["URN", esc(M.urn)],
+      ["SHA-256", esc(M.sha256)],
+      ["Task-log line", esc(M.logLine)],
+      ["Tool call", esc(M.toolCall)],
+      ["Tabular digits", '<span class="digits">' + M.digits.map(function (d) { return "<span>" + d + "</span>"; }).join("") + '</span>'],
+      ["Disambiguation", '<span class="dis">' + esc(M.disambiguation) + '</span>'],
+      ["Disambiguation 12px", esc(M.disambiguation) + "  " + esc("rn m 0O0 1lI1 |Il")],
+      ["13px", '<span class="big">' + esc(M.toolCall) + '</span>']
+    ];
+    return '<div class="spec">' + rows.map(function (r) { return '<div class="lab">' + r[0] + '</div><div class="val">' + r[1] + '</div>'; }).join("") + '</div>' +
+      '<p class="muted" style="font-size:12px;margin:10px 0 0">12px unless marked. Mono uses tabular-nums and slashed-zero where the face supports them. Switch faces in the toolbar.</p>';
+  }
+
+  function card() {
+    var badges = '<div class="card-badges">' + F.sampleBadges.map(function (b) { return badge(b[0], b[1]); }).join("") + '</div>';
+    return '<div class="frame" data-theme="light"><span class="frame-tag">light</span>' + wordmark("sm") + badges + '</div>' +
+      '<div class="frame" data-theme="dark"><span class="frame-tag">dark</span>' + wordmark("sm") + badges + '</div>';
+  }
+
+  var SECTIONS = [
+    { id: "wordmark", title: "1 · Wordmark", lede: "Header size and display size. Inter only; no logo file.", render: sWordmark },
+    { id: "inventory", title: "2 · VM inventory", lede: "Row 9001 has keyboard focus (ring + left rule); row 9005 is hovered (actions revealed). node-b is unreachable: rows are italic, muted, marked stale, with no actions.", render: sInventory },
+    { id: "approval", title: "3 · Destructive rollback approval", lede: "Guard: type the VMID to arm Approve, then ⌘↵. Shown mid-entry. The task log below streams a previous plan.", render: sApproval },
+    { id: "audit", title: "4 · Audit log", lede: "Both integrity variants shown as banners; the table shows the broken variant.", render: sAudit },
+    { id: "answer", title: "5 · Cited answer", lede: "Chips in all four states; the uncited sentence is flagged; the hover card for the stale source is pinned open.", render: sAnswer },
+    { id: "states", title: "6 · State matrix", lede: "Every state as a Badge with icon and label. Shape carries state; colour is the secondary cue.", render: sStates },
+    { id: "mono", title: "7 · Mono specimen", lede: "Table-size mono. Use the toolbar to compare faces.", render: sMono }
+  ];
+
+  window.OPTION = { key: "a", sections: SECTIONS, card: card };
+
+  function boot() {
+    if (window.RoundOne && window.RoundOne.param("embed") === "card") {
+      document.body.classList.add("embed");
+      document.getElementById("page-head").remove();
+      document.querySelector(".toolbar").remove();
+      document.getElementById("sections").innerHTML = card();
+      return;
+    }
+    document.getElementById("page-head").innerHTML =
+      '<div>' + wordmark("sm") + '</div><div><div class="opt">Option ' + O.key + ' · round 1</div><h1>' + O.name + '</h1>' +
+      '<p>' + esc(O.thesis) + '</p><p class="risk"><b>Risk:</b> ' + esc(O.risk) + '</p></div>';
+    document.getElementById("toc").innerHTML = SECTIONS.map(function (s) { return '<a href="#s-' + s.id + '">' + s.title.replace(/^\d+ · /, "") + '</a>'; }).join("") + '<a href="index.html">Overview</a>';
+    document.getElementById("sections").innerHTML = SECTIONS.map(function (s) {
+      var body = s.render();
+      return '<section class="pair" id="s-' + s.id + '"><h2>' + s.title + '</h2><p class="lede">' + esc(s.lede) + '</p>' +
+        '<div class="frame" data-theme="light"><span class="frame-tag">light</span>' + body + '</div>' +
+        '<div class="frame" data-theme="dark"><span class="frame-tag">dark</span>' + body + '</div></section>';
+    }).join("");
+  }
+  if (typeof document !== "undefined" && document.getElementById) boot();
+})();
+</script>
+</body>
+</html>

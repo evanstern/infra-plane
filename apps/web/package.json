@@ -11,9 +11,11 @@
   "dependencies": {
     "@infra-plane/core": "workspace:*",
     "@react-router/node": "8.5.3",
+    "@tanstack/react-virtual": "^3.14.32",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "isbot": "^5.2.5",
+    "lucide-react": "^1.89.0",
     "radix-ui": "^1.8.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -23,8 +25,12 @@
   "devDependencies": {
     "@react-router/dev": "8.5.3",
     "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.14",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "happy-dom": "^21.0.4",
     "tailwindcss": "^4.3.5",
     "vite": "^8.4.1"
   }

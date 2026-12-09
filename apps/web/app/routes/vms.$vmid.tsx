@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { StatusBadge } from "~/components/ds/status-badge";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
@@ -20,7 +21,6 @@ import {
   formatTime,
   getInventory,
   getSnapshots,
-  type InventoryVm,
   type PlanAction,
   planPath,
   type SnapshotList,
@@ -43,7 +43,14 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       snapshotError = e instanceof Error ? e.message : "Unexpected error";
     }
   }
-  return { vm, stale: inventory.stale, snapshots, snapshotError, vmid: params.vmid };
+  return {
+    vm,
+    stale: inventory.stale,
+    confirmedAt: inventory.confirmedAt,
+    snapshots,
+    snapshotError,
+    vmid: params.vmid,
+  };
 }
 clientLoader.hydrate = true as const;
 
@@ -56,14 +63,8 @@ export function HydrateFallback() {
   );
 }
 
-function StateBadge({ status }: { status: InventoryVm["status"] }) {
-  if (status === "running") return <Badge className="bg-green-600 text-white">running</Badge>;
-  if (status === "stopped") return <Badge variant="secondary">stopped</Badge>;
-  return <Badge variant="outline">{status}</Badge>;
-}
-
 export default function VmDetailPage({ loaderData }: Route.ComponentProps) {
-  const { vm, stale, snapshots, snapshotError, vmid } = loaderData;
+  const { vm, stale, confirmedAt, snapshots, snapshotError, vmid } = loaderData;
   const csrf = useCsrf();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -108,9 +109,13 @@ export default function VmDetailPage({ loaderData }: Route.ComponentProps) {
     <section className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold">{vm.name}</h1>
-        <span className="font-mono text-sm text-muted-foreground">VMID {vm.vmid}</span>
+        <span className="mono text-sm text-muted-foreground">VMID {vm.vmid}</span>
         <span className="text-sm text-muted-foreground">on {vm.node}</span>
-        <StateBadge status={vm.status} />
+        <StatusBadge
+          family="VM"
+          state={vm.status}
+          stale={stale ? { confirmedAt, nowMs: Date.now() } : undefined}
+        />
         {vm.lock ? <Badge variant="outline">locked: {vm.lock}</Badge> : null}
         <div className="ml-auto">
           <VmActions vm={vm} stale={stale} showDetails={false} />
@@ -161,7 +166,7 @@ export default function VmDetailPage({ loaderData }: Route.ComponentProps) {
               <TableBody>
                 {snapshots.snapshots.map((s) => (
                   <TableRow key={s.name}>
-                    <TableCell className="font-mono">{s.name}</TableCell>
+                    <TableCell className="mono">{s.name}</TableCell>
                     <TableCell>{formatTime(s.takenAt)}</TableCell>
                     <TableCell className="whitespace-pre-wrap">{s.description}</TableCell>
                     <TableCell>{s.includesMemory ? "yes" : "no"}</TableCell>

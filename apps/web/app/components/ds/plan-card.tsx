@@ -1,0 +1,259 @@
+import { TriangleAlert } from "lucide-react";
+import { Link } from "react-router";
+import { formatTime, type PlanDetail } from "~/lib/api";
+import { useTimeFormat } from "~/lib/format";
+import { cn } from "~/lib/utils";
+import { ActorTag, toActorTag } from "./actor-tag";
+import { ApproveGuard } from "./approve-guard";
+import { StatusBadge } from "./status-badge";
+
+export const ACTION_TEXT: Record<string, string> = {
+  "vm.start": "Start the VM",
+  "vm.shutdown": "Shut the VM down gracefully",
+  "vm.reboot": "Reboot the VM",
+  "snapshot.create": "Take a snapshot of the VM",
+  "snapshot.rollback": "Roll the VM back to a snapshot",
+};
+
+export function formatRemaining(ms: number): string {
+  if (ms <= 0) return "expired";
+  const total = Math.floor(ms / 1000);
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}m ${String(s).padStart(2, "0")}s`;
+}
+
+export function expectedResult(plan: PlanDetail): string {
+  if (plan.expectedResult) return plan.expectedResult;
+  const snap = typeof plan.params.name === "string" ? plan.params.name : "";
+  switch (plan.action) {
+    case "vm.start":
+      return "The VM is running.";
+    case "vm.shutdown":
+      return "The VM is stopped. A VM that ignores the shutdown request fails the plan; no forced stop follows.";
+    case "vm.reboot":
+      return "The VM restarts and is running again.";
+    case "snapshot.create":
+      return `A snapshot named ${snap} exists on the VM.`;
+    case "snapshot.rollback":
+      return `The VM is at the state of snapshot ${snap}. A safety snapshot of the current state exists.`;
+    default:
+      return "";
+  }
+}
+
+/** What a destructive plan costs, in words the approve guard and the loss list share. */
+export function lossOf(plan: PlanDetail): { summary: string; items: string[] } {
+  const snap = typeof plan.params.name === "string" ? plan.params.name : "";
+  if (plan.action === "snapshot.rollback") {
+    return {
+      summary: `all changes since snapshot ${snap}`,
+      items: [
+        `The VM's current state is replaced by snapshot ${snap}.`,
+        "Everything since that snapshot is lost, except the safety snapshot taken first (step 1).",
+      ],
+    };
+  }
+  return {
+    summary: "its current state",
+    items: ["The VM's current state may be lost, except any safety snapshot taken first."],
+  };
+}
+
+const targetLabel = (plan: PlanDetail) => `${plan.target.name} (VMID ${plan.target.vmid})`;
+
+export interface PlanCardProps {
+  plan: PlanDetail;
+  /** The page clock. Passed in so the card never reads the time during a server render. */
+  nowMs: number;
+  busy?: boolean;
+  /** When set, a pending plan shows the approve guard. */
+  onApprove?: (planVersion: number) => void;
+  onReject?: () => void;
+  /** Rendered last inside the card, for example the Apply button. */
+  actions?: React.ReactNode;
+  className?: string;
+}
+
+/**
+ * The plan and approval card (FR-013): status, actor, raw action and target, steps in order,
+ * drift fingerprint, expiry countdown and approver identity. A destructive plan adds the amber
+ * band, the amber loss list and the two-step approve guard. The card never decides: it calls
+ * `onApprove` and `onReject`, and the screen owns the API calls.
+ */
+export function PlanCard({
+  plan,
+  nowMs,
+  busy,
+  onApprove,
+  onReject,
+  actions,
+  className,
+}: PlanCardProps) {
+  const timeFormat = useTimeFormat();
+  const live = plan.status === "pending" || plan.status === "approved";
+  const remaining = Date.parse(plan.expiresAt) - nowMs;
+  const loss = lossOf(plan);
+  const requested = toActorTag(plan.requestedBy);
+  return (
+    <article
+      data-slot="plan-card"
+      data-destructive={plan.destructive ? "true" : undefined}
+      className={cn("overflow-hidden rounded-lg border border-border bg-bg-panel", className)}
+    >
+      {plan.destructive ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-x-4 gap-y-1 bg-pill-warn-bg px-6 py-3 text-pill-warn-fg"
+        >
+          <TriangleAlert aria-hidden="true" className="size-5 shrink-0" />
+          <h2 className="text-md font-bold tracking-widest uppercase">Destructive action</h2>
+          <p className="font-medium">
+            {plan.action} on {plan.target.name}: loses {loss.summary}
+          </p>
+          {live ? (
+            <span className="ml-auto rounded-full border border-pill-warn-fg px-2.5 py-0.5 font-mono font-medium whitespace-nowrap">
+              {nowMs > 0 ? formatRemaining(remaining) : "..."} left
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="flex flex-col gap-5 p-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge
+            family="Plan"
+            state={plan.status}
+            aria-label={`Plan status: ${plan.status}`}
+          />
+          {plan.outcome ? (
+            <span className="inline-flex items-center gap-1.5 text-sm">
+              outcome: <StatusBadge family="Outcome" state={plan.outcome} />
+            </span>
+          ) : null}
+          <span className="text-sm text-fg-muted">Requested by</span>
+          <ActorTag {...requested} />
+          <span className="text-sm text-fg-muted">at {formatTime(plan.createdAt, timeFormat)}</span>
+        </div>
+
+        <section className="flex flex-col gap-1.5 text-sm">
+          <h3 className="text-sm font-semibold text-fg-muted">Target</h3>
+          <p>
+            <span className="font-medium">{plan.target.name}</span>{" "}
+            <Link to={`/vms/${plan.target.vmid}`} className="font-mono underline">
+              VMID {plan.target.vmid}
+            </Link>{" "}
+            on node {plan.target.node}
+          </p>
+          <p className="font-mono text-sm break-all">
+            <span className="font-sans text-fg-muted">Raw action:</span> {plan.action}{" "}
+            {JSON.stringify(plan.params)}
+          </p>
+          <p className="rounded-md bg-bg-sunken p-2 font-medium">
+            Expected result: {expectedResult(plan)}
+          </p>
+          {live ? (
+            <p>
+              Expires {formatTime(plan.expiresAt, timeFormat)}{" "}
+              <span className="font-mono font-medium">
+                ({nowMs > 0 ? formatRemaining(remaining) : "..."} left)
+              </span>
+            </p>
+          ) : null}
+        </section>
+
+        {plan.destructive ? (
+          <section className="rounded-md border border-border border-l-[3px] border-l-ic-warn bg-bg-warn-soft px-4 py-3">
+            <h3 className="flex items-center gap-1.5 text-sm font-semibold text-fg-warn">
+              <TriangleAlert aria-hidden="true" className="size-3.5" />
+              What will be lost
+            </h3>
+            <ul className="mt-1.5 list-disc pl-[18px] text-sm text-fg-warn">
+              {loss.items.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        <section>
+          <h3 className="mb-1.5 text-sm font-semibold text-fg-muted">Steps</h3>
+          <ol className="divide-y divide-border rounded-md border border-border text-sm">
+            {plan.steps.map((step) => (
+              <li
+                key={step.index}
+                className="grid grid-cols-[1fr_auto] items-center gap-2 px-3 py-2.5"
+              >
+                <div className="flex flex-wrap items-center gap-x-2">
+                  <span className="font-medium">Step {step.index + 1}:</span>
+                  <span className="font-mono">{step.kind}</span>
+                  {Object.keys(step.params).length > 0 ? (
+                    <span className="font-mono text-sm break-all text-fg-muted">
+                      {JSON.stringify(step.params)}
+                    </span>
+                  ) : null}
+                  {step.message ? <span className="text-fg-muted">{step.message}</span> : null}
+                </div>
+                <StatusBadge family="Step" state={step.status} />
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section>
+          <h3 className="mb-1.5 text-sm font-semibold text-fg-muted">Drift fingerprint</h3>
+          <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
+            <dt className="text-fg-muted">State</dt>
+            <dd className="font-mono">{plan.fingerprint.status}</dd>
+            <dt className="text-fg-muted">Name</dt>
+            <dd className="font-mono">{plan.fingerprint.name}</dd>
+            <dt className="text-fg-muted">Node</dt>
+            <dd className="font-mono">{plan.fingerprint.node}</dd>
+            <dt className="text-fg-muted">Lock</dt>
+            <dd className="font-mono">{plan.fingerprint.lock ?? "none"}</dd>
+            {plan.fingerprint.snapshotPresent !== null ? (
+              <>
+                <dt className="text-fg-muted">Snapshot present</dt>
+                <dd className="font-mono">{plan.fingerprint.snapshotPresent ? "yes" : "no"}</dd>
+              </>
+            ) : null}
+          </dl>
+          <p className="mt-1.5 text-sm text-fg-muted">
+            Apply is refused if the VM no longer matches this state.
+          </p>
+        </section>
+
+        {plan.approval ? (
+          <section className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-fg-muted">
+              {plan.approval.decision === "approve" ? "Approved" : "Rejected"} by
+            </span>
+            <ActorTag kind="operator" name={plan.approval.operator.displayName} />
+            <span className="text-fg-muted">
+              at {formatTime(plan.approval.decidedAt, timeFormat)}, plan version{" "}
+              {plan.approval.planVersion}
+            </span>
+          </section>
+        ) : null}
+
+        {plan.status === "pending" && onApprove ? (
+          <ApproveGuard
+            destructive={plan.destructive}
+            target={targetLabel(plan)}
+            lossSummary={loss.summary}
+            planVersion={plan.version}
+            status={plan.status}
+            expiresAt={plan.expiresAt}
+            scope={plan.id}
+            approveLabel={plan.destructive ? "Approve rollback" : "Approve"}
+            busy={busy}
+            onApprove={onApprove}
+            onReject={onReject}
+          />
+        ) : null}
+
+        {actions}
+      </div>
+    </article>
+  );
+}

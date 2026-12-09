@@ -1,0 +1,110 @@
+{
+  "text": [
+    ["--fg", "--bg", "page text"],
+    ["--fg", "--bg-panel", "panel text"],
+    ["--fg", "--bg-sidebar", "sidebar text"],
+    ["--fg", "--bg-sunken", "group header, stale rows, log"],
+    ["--fg", "--bg-chip", "plain badge"],
+    ["--fg", "--bg-hover", "hovered row"],
+    ["--fg", "--bg-focus", "focused row"],
+    ["--fg", "--bg-selected", "active nav item"],
+    ["--fg", "--bg-broken", "broken audit row"],
+    ["--fg", "--bg-warn-soft", "what-will-be-lost callout"],
+    ["--fg", "--bg-input", "inputs"],
+    ["--fg", "--bg-button", "secondary button"],
+    ["--fg-muted", "--bg", "frame tag, lede"],
+    ["--fg-muted", "--bg-panel", "secondary text"],
+    ["--fg-muted", "--bg-sidebar", "nav items, property labels"],
+    ["--fg-muted", "--bg-sunken", "stale rows, log line numbers"],
+    ["--fg-muted", "--bg-hover", "hovered row secondary"],
+    ["--fg-muted", "--bg-focus", "focused row secondary"],
+    ["--fg-muted", "--bg-broken", "broken row secondary"],
+    ["--fg-muted", "--bg-warn-soft", "lost callout footnote"],
+    ["--fg-muted", "--bg-input", "search placeholder"],
+    ["--fg-muted", "--bg-kbd", "kbd hint"],
+    ["--fg-accent", "--bg-panel", "links"],
+    ["--fg-on-primary", "--bg-primary", "primary button, count bubble, checkbox"],
+    ["--fg-on-danger", "--bg-danger", "danger button"],
+    ["--fg-danger", "--bg-panel", "danger text, uncited flag"],
+    ["--fg-warn", "--bg-warn-soft", "what-will-be-lost callout heading (amber, not red)"],
+    ["--fg-danger", "--bg-broken", "broken seq"],
+    ["--fg-ok", "--bg-sidebar", "step done label"],
+    ["--fg-ok", "--bg-banner-ok", "live dot label"],
+    ["--fg-warn", "--bg-panel", "countdown, stale note in hover card"],
+    ["--fg-warn", "--bg-sidebar", "countdown in property panel"],
+    ["--fg-warn", "--bg", "risk label in page head"],
+    ["--fg-disabled", "--bg-disabled", "disabled button"],
+    ["--fg-code-str", "--bg-sunken", "JSON string values"],
+    ["--pill-neutral-fg", "--pill-neutral-bg", "pill: neutral (pale)"],
+    ["--pill-ok-fg", "--pill-ok-bg", "pill: ok (pale), intact banner"],
+    ["--pill-info-fg", "--pill-info-bg", "pill: info (pale)"],
+    ["--pill-violet-fg", "--pill-violet-bg", "pill: violet (pale)"],
+    ["--pill-stale-fg", "--pill-stale-bg", "pill: stale (pale, dashed)"],
+    ["--pill-dangerpale-fg", "--pill-dangerpale-bg", "pill: invalid / unreachable (pale red)"],
+    ["--pill-action-fg", "--pill-action-bg", "pill: needs action (solid)"],
+    ["--pill-danger-fg", "--pill-danger-bg", "pill: failure (solid), broken banner"],
+    [
+      "--pill-warn-fg",
+      "--pill-warn-bg",
+      "pill: destructive (solid), destructive band, approve button"
+    ],
+    ["--avatar-fg", "--avatar-bg", "operator avatar initial"],
+    ["--pill-neutral-mid-fg", "--pill-neutral-mid-bg", "pill: neutral (mid)"],
+    ["--pill-ok-mid-fg", "--pill-ok-mid-bg", "pill: ok (mid)"],
+    ["--pill-info-mid-fg", "--pill-info-mid-bg", "pill: info (mid)"],
+    ["--pill-violet-mid-fg", "--pill-violet-mid-bg", "pill: violet (mid)"],
+    ["--fg-ok", "--bg-panel", "two-step guard: step done"]
+  ],
+  "graphic": [
+    ["--ic-actor", "--bg-panel", "agent hexagon"],
+    ["--ic-neutral", "--bg-panel", "anonymous ring"],
+    ["--ic-danger", "--bg-panel", "uncited underline"],
+    ["--ic-warn", "--bg-panel", "lost rule (amber); uncited underline uses danger"],
+    ["--ic-accent", "--bg-sunken", "log tail"],
+    ["--ic-ok", "--bg-banner-ok", "live dot"],
+    ["--pill-border", "--pill-neutral-bg", "dashed pill outline"],
+    ["--ring", "--bg-focus", "focus ring on focused row"],
+    ["--ring", "--bg-panel", "focus ring"],
+    ["--brand-1", "--bg-panel", "wordmark plane 1"],
+    ["--brand-2", "--bg-panel", "wordmark plane 2"],
+    ["--avatar-bg", "--bg-panel", "operator avatar square"],
+    ["--ic-warn", "--bg-warn-soft", "destructive triangle and rule on the loss callout"]
+  ],
+  "rungs": {
+    "pale": [
+      "--pill-neutral-bg",
+      "--pill-ok-bg",
+      "--pill-info-bg",
+      "--pill-violet-bg",
+      "--pill-stale-bg",
+      "--pill-dangerpale-bg"
+    ],
+    "mid": [
+      "--pill-neutral-mid-bg",
+      "--pill-ok-mid-bg",
+      "--pill-info-mid-bg",
+      "--pill-violet-mid-bg"
+    ],
+    "solid": ["--pill-action-bg", "--pill-danger-bg", "--pill-warn-bg"]
+  },
+  "rungGaps": {
+    "adjacent": 1.4,
+    "paleToSolid": 2.5
+  },
+  "reservedHues": {
+    "warn": {
+      "states": ["destructive"],
+      "files": [
+        "apps/web/app/styles/tokens.css",
+        "apps/web/app/lib/states.ts",
+        "apps/web/app/components/ds/status-badge.tsx",
+        "apps/web/app/components/ds/plan-card.tsx",
+        "apps/web/app/components/ds/approve-guard.tsx",
+        "apps/web/app/routes/design.tsx"
+      ]
+    },
+    "danger": {
+      "states": ["failed", "refused", "invalid", "unsupported"]
+    }
+  }
+}

@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { WebLoadContext, WebRequestHandler } from "@infra-plane/core";

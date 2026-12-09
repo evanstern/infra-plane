@@ -12,7 +12,18 @@ import type { AppEnv } from "./env.js";
 import { buildWebLoadContext } from "./web-context.js";
 
 /** Paths the web handler never sees: they belong to the server (or fall through to a 404). */
-export const RESERVED_PREFIXES = ["/api", "/auth", "/mcp", "/healthz", "/assets"] as const;
+export const RESERVED_PREFIXES = [
+  "/api",
+  "/auth",
+  "/mcp",
+  "/healthz",
+  "/assets",
+  "/fonts",
+  "/brand",
+] as const;
+
+/** Unhashed files copied from apps/web/public: self-hosted fonts and the brand SVGs. */
+const PUBLIC_PREFIXES = ["/fonts", "/brand"] as const;
 
 export const isReserved = (path: string): boolean =>
   RESERVED_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
@@ -47,6 +58,16 @@ export const mountWeb = (app: Hono<AppEnv>, opts: WebOptions = {}): void => {
   });
   app.get("/assets/*", serveStatic({ root: clientRoot }));
   app.all("/assets/*", (c) => c.text("not found", 404));
+
+  // Public files keep their names, so they are cached for a day, not forever.
+  for (const prefix of PUBLIC_PREFIXES) {
+    app.get(`${prefix}/*`, async (c, next) => {
+      await next();
+      if (c.res.status === 200) c.res.headers.set("Cache-Control", "public, max-age=86400");
+    });
+    app.get(`${prefix}/*`, serveStatic({ root: clientRoot }));
+    app.all(`${prefix}/*`, (c) => c.text("not found", 404));
+  }
 
   app.all("*", async (c) => {
     if (isReserved(c.req.path)) return c.json({ error: "not found" }, 404);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { Badge } from "~/components/ui/badge";
+import { ActorTag, toActorTag } from "~/components/ds/actor-tag";
+import { StatusBadge } from "~/components/ds/status-badge";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
@@ -12,9 +13,8 @@ import {
   TableHeader,
   TableRow,
 } from "~/components/ui/table";
-import { actorLabel, formatTime, listPlans, PLAN_STATUSES, type Plan, planPath } from "~/lib/api";
+import { formatTime, listPlans, PLAN_STATUSES, type Plan, planPath } from "~/lib/api";
 import type { Route } from "./+types/plans";
-import { statusVariant } from "./plans.$id";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Plans - infra-plane" }];
@@ -130,14 +130,16 @@ export default function PlansPage({ loaderData }: Route.ComponentProps) {
             {plans.map((p) => (
               <TableRow key={p.id}>
                 <TableCell>{formatTime(p.createdAt)}</TableCell>
-                <TableCell className="font-mono">{p.action}</TableCell>
+                <TableCell className="mono">{p.action}</TableCell>
                 <TableCell>
-                  {p.target.name} <span className="font-mono">({p.vmid})</span>
+                  {p.target.name} <span className="mono">({p.vmid})</span>
                 </TableCell>
                 <TableCell>
-                  <Badge variant={statusVariant(p.status)}>{p.status}</Badge>
+                  <StatusBadge family="Plan" state={p.status} />
                 </TableCell>
-                <TableCell>{actorLabel(p.requestedBy)}</TableCell>
+                <TableCell>
+                  <ActorTag {...toActorTag(p.requestedBy)} />
+                </TableCell>
                 <TableCell className="text-right">
                   <Link
                     to={planPath(p.id)}

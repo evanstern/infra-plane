@@ -1,0 +1,191 @@
+# Design system: Signal
+
+Signal is the visual language of the infra-plane web app. The operator chose it in design round 1
+([decision record](../../decisions/task-9-design-direction.md)). The spec is
+[specs/002-design-system](../../../specs/002-design-system/spec.md).
+
+Signal has one thesis: state is legible from across the room.
+
+- **Pills on a lightness ladder.** A pale pill marks a passive state. A mid pill marks a settled
+  state. A solid pill marks a state that needs action or is in flight.
+- **Warm colours are reserved.** Amber means destructive, and only destructive. Red means failure
+  or refusal, and only that.
+- **Shape carries meaning.** Every state pairs an icon with a label. An actor kind differs by
+  shape. Nothing relies on hue alone.
+
+The code lives in `apps/web`. A second consumer would justify a package; none exists yet.
+
+## Files
+
+| Path                                               | Role                                                               |
+| -------------------------------------------------- | ------------------------------------------------------------------ |
+| `apps/web/app/styles/tokens.css`                   | Colour tokens per theme, and the Tailwind `@theme` mapping         |
+| `apps/web/app/styles/fonts.css`                    | `@font-face` for Inter and Geist Mono                              |
+| `apps/web/app/styles/contrast-pairs.json`          | Every declared text and graphic pair, the rungs, the reserved hues |
+| `apps/web/app/lib/states.ts`                       | The state table: single source of truth for status                 |
+| `apps/web/app/lib/theme.ts`                        | Theme resolution, persistence and the pre-paint script             |
+| `apps/web/app/components/ds/`                      | The anchor components                                              |
+| `apps/web/app/routes/design.tsx`                   | The gallery, at `/design`                                          |
+| `apps/web/public/fonts/`, `apps/web/public/brand/` | Self-hosted fonts and the brand SVGs                               |
+| `scripts/check-tokens.mjs`                         | The token check                                                    |
+
+## Tokens
+
+Every colour is a CSS custom property in `tokens.css`. The file holds one hex-only block per theme:
+`[data-theme="light"]` and `[data-theme="dark"]`. Both blocks define the same names.
+
+Tailwind sees each token as a colour named after it. The token `--bg-panel` is `bg-bg-panel`. The
+token `--fg-muted` is `text-fg-muted`. The token `--pill-ok-mid-bg` is `bg-pill-ok-mid-bg`.
+
+| Group    | Tokens                                                                                                        | Use                                          |
+| -------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Surfaces | `--bg`, `--bg-panel`, `--bg-sidebar`, `--bg-sunken`, `--bg-chip`, `--bg-hover`, `--bg-focus`, `--bg-selected` | Page, cards, side areas, logs and stale rows |
+| Text     | `--fg`, `--fg-muted`, `--fg-accent`, `--fg-ok`, `--fg-danger`, `--fg-warn`, `--fg-disabled`                   | Body text and signal text                    |
+| Icons    | `--ic-neutral`, `--ic-accent`, `--ic-ok`, `--ic-warn`, `--ic-danger`, `--ic-actor`                            | Graphics, at 3:1                             |
+| Pills    | `--pill-<hue>-bg` and `--pill-<hue>-fg`, plus `--pill-<hue>-mid-*`                                            | Status pills                                 |
+| Brand    | `--brand-1`, `--brand-2`                                                                                      | The two planes of the wordmark               |
+| Lines    | `--border`, `--border-strong`, `--ring`                                                                       | Rules and the focus ring                     |
+
+Theme-independent tokens (`--space-*`, `--row-h`, radii, the type scale, fonts) sit in `:root` and
+`@theme`. The type scale is Signal's dense one: `text-sm` is 12px, `text-base` is 13px,
+`text-md` is 14px.
+
+Use a colour literal in `tokens.css` only. The token check fails on a literal anywhere else.
+
+shadcn/ui components keep their stock class names. `app.css` maps the shadcn palette names
+(`background`, `primary`, `muted`, and so on) onto Signal tokens.
+
+## Themes
+
+The theme is `light` or `dark`. The operator's choice is `system`, `light` or `dark`.
+
+1. The root loader reads the `ip-theme` cookie and renders `data-theme` on `<html>`.
+2. An inline script in `<head>` runs before paint. It reads `localStorage`, then the cookie,
+   then the system preference, and sets `data-theme`.
+3. The toggle in the app shell cycles the choice. An explicit choice persists in both places. The
+   choice `system` clears them.
+
+Tokens resolve from the nearest `data-theme` element. The gallery relies on this to show both
+themes on one page.
+
+## Status rungs
+
+Each status pill sits on one of three rungs.
+
+| Rung  | Meaning                             | Fill                                    |
+| ----- | ----------------------------------- | --------------------------------------- |
+| pale  | Passive, inactive, terminal-neutral | Light tint, dark text                   |
+| mid   | Healthy or settled                  | Mid-tone in the hue, dark or light text |
+| solid | Needs attention or in flight        | Saturated, white text                   |
+
+The check enforces these gaps in both themes, across every hue pair:
+
+- Adjacent rungs differ by at least 1.4:1 in luminance contrast.
+- Pale and solid differ by at least 2.5:1.
+
+Worst cases today: pale to mid 2.16:1 light and 1.58:1 dark; mid to solid 1.86:1 light and
+1.84:1 dark; pale to solid 4.05:1 light and 2.93:1 dark. The mid rung and the dark solids come from
+[`ladder.json`](ladder.json), derived by [`derive-ladder.py`](derive-ladder.py).
+
+## State table
+
+`lib/states.ts` holds 28 entries. A status pill takes a family and a state, and reads its icon,
+label, hue and rung from the table. The generated [token report](token-check-report.md) lists every
+entry with its pill pair.
+
+| Family        | States                                                           |
+| ------------- | ---------------------------------------------------------------- |
+| VM            | running, stopped, paused, unknown                                |
+| Plan          | pending, approved, rejected, expired, invalid, applying, applied |
+| Outcome       | succeeded, failed, unknown                                       |
+| Audit outcome | allowed, refused                                                 |
+| Step          | pending, running, succeeded, failed, skipped, unknown            |
+| Citation      | supported, unsupported, checking, stale                          |
+| Marker        | stale-data, destructive                                          |
+
+The check enforces four rules on the table:
+
+1. Each family uses at least two rungs.
+2. No rung holds more than three states of one family.
+3. States of one family that share a rung differ in icon.
+4. The `warn` hue appears only on destructive entries. The `danger` hue appears only on failed,
+   refused, invalid and unsupported entries.
+
+A value the table does not know renders as a neutral pill with the raw value as its label. A
+development build logs a warning.
+
+To add a state: add an entry to `states.ts`, add its pill pair to `contrast-pairs.json` if it uses
+a new hue and rung, then run the token check.
+
+## Components
+
+All components are in `apps/web/app/components/ds/`. Import them with `~/components/ds/<name>`.
+
+| Component         | Use                                                                                                                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `StatusBadge`     | `<StatusBadge family="VM" state="running" />`. Add `stale={{ confirmedAt, nowMs }}` for stale data.                                                                                         |
+| `StaleMarker`     | `<StaleMarker confirmedAt={iso} nowMs={now} />`. Shows "last confirmed 5m ago". Add `compact` for the icon only.                                                                            |
+| `ActorTag`        | `<ActorTag kind="operator" name="demo-operator" />`. Kinds: operator (solid square, initial), agent (hexagon outline), anonymous (dashed circle). `toActorTag(apiActor)` maps an API actor. |
+| `PlanCard`        | `<PlanCard plan={plan} nowMs={now} onApprove={fn} onReject={fn} actions={node} />`. A destructive plan adds the amber band, the loss list and the guard.                                    |
+| `ApproveGuard`    | Used by `PlanCard`. A destructive plan needs the acknowledgement checkbox before the amber approve button enables.                                                                          |
+| `LogStream`       | `<LogStream lines={lines} running />`. Windowed. Follows the tail until the operator scrolls up.                                                                                            |
+| `AuditRow`        | A table row for one audit entry. Add `broken` to highlight the first broken row.                                                                                                            |
+| `IntegrityBanner` | `<IntegrityBanner result={verifyResult} />`. Its text is the whole message.                                                                                                                 |
+| `CitationChip`    | An inline citation with a hover card that opens on hover and keyboard focus. No product screen uses it yet.                                                                                 |
+| `Wordmark`        | The planes mark and "infra-plane". Size it with a font size.                                                                                                                                |
+
+Raw technical text (URNs, tool arguments, hashes, logs) takes the `mono` utility. It sets Geist
+Mono with tabular and slashed-zero numerals.
+
+### Approve guard behaviour
+
+1. Step 1 is a checkbox: "I understand <target> loses <loss summary>". Space toggles it.
+2. Step 2 is the amber "Approve rollback" button. It stays disabled until step 1 is done.
+3. The `⌘↵` shortcut approves a non-destructive plan. It does nothing on a destructive plan.
+4. The guard resets when the plan version, status, expiry or route changes.
+5. Approve sends the plan version the operator saw.
+
+The guard is friction in the UI. The gate stays the enforcement point.
+
+## Brand assets
+
+`apps/web/public/brand/` holds `wordmark.svg`, `wordmark-mono.svg`, `mark.svg` and `favicon.svg`.
+The full-colour files follow the system theme through `prefers-color-scheme`. The monochrome file
+takes `currentColor`. The SVG files hold the brand hex values; keep them in step with
+`--brand-1` and `--brand-2`.
+
+## Fonts
+
+Inter and Geist Mono ship as variable woff2 files in `apps/web/public/fonts/` with their OFL-1.1
+licence texts. The server serves `/fonts` and `/brand` from the client build. No font loads from a
+third-party host. A fallback to `ui-sans-serif` and `ui-monospace` keeps the layout usable when a
+file fails to load.
+
+## Check the system
+
+Run the token check from the repository root:
+
+```sh
+node scripts/check-tokens.mjs
+```
+
+It runs in `pnpm check` as `pnpm tokens`. It exits 1 on any failure and rewrites
+[`token-check-report.md`](token-check-report.md). It fails when:
+
+- A declared text pair is below 4.5:1, or a graphic pair is below 3:1, in either theme.
+- A rung gap falls below its minimum in either theme.
+- The state table breaks a rule.
+- An amber token appears in a file outside the allowlist in `contrast-pairs.json`.
+- A colour literal appears outside `tokens.css`, or a `var()` names an undefined token.
+
+When a component uses a new colour pair, add it to `contrast-pairs.json`. When a new file uses an
+amber token, add the file to `reservedHues.warn.files`.
+
+## Gallery
+
+Sign in and open `/design`. The page renders every component and every state in both themes from
+fixture data, and a greyscale strip of the state matrix. The Playwright spec `e2e/gallery.spec.ts`
+screenshots it in both themes and asserts that no request leaves the app's origin.
+
+Serve the round-1 reference mocks with `python3 -m http.server` from this directory. They stay
+unchanged.

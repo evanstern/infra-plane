@@ -1,0 +1,25 @@
+{
+  "light": {
+    "pill-neutral-mid-bg": "#999eaa",
+    "pill-neutral-mid-fg": "#181c28",
+    "pill-ok-mid-bg": "#66ac7d",
+    "pill-ok-mid-fg": "#01220e",
+    "pill-info-mid-bg": "#749afc",
+    "pill-info-mid-fg": "#05036d",
+    "pill-violet-mid-bg": "#a090f3",
+    "pill-violet-mid-fg": "#25015d"
+  },
+  "dark": {
+    "pill-neutral-mid-bg": "#444954",
+    "pill-neutral-mid-fg": "#cbcfd6",
+    "pill-ok-mid-bg": "#07542c",
+    "pill-ok-mid-fg": "#afd8bb",
+    "pill-info-mid-bg": "#2340a1",
+    "pill-info-mid-fg": "#bacffe",
+    "pill-violet-mid-bg": "#4e3798",
+    "pill-violet-mid-fg": "#cec9fe",
+    "pill-action-bg": "#4066e8",
+    "pill-danger-bg": "#ce3c2a",
+    "pill-warn-bg": "#b3571a"
+  }
+}

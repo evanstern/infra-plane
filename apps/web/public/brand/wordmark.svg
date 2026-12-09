@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 24" role="img" aria-label="infra-plane">
+  <style>
+    .p1 { fill: #2f55d4; }
+    .p2 { fill: #b45309; }
+    .t { fill: #171a21; font: 600 24px Inter, ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.6px; }
+    @media (prefers-color-scheme: dark) {
+      .p1 { fill: #6f8ff5; }
+      .p2 { fill: #e8913a; }
+      .t { fill: #e7e9ee; }
+    }
+  </style>
+  <path class="p1" d="M7 3 H25 L19 11 H1 Z"/>
+  <path class="p2" d="M10 13 H27 L21 21 H4 Z"/>
+  <text class="t" x="35" y="12" dominant-baseline="central">infra-plane</text>
+</svg>

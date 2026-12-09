@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>infra-plane</title>
+  <style>
+    .bg { fill: #f4f5f8; }
+    .p1 { fill: #2f55d4; }
+    .p2 { fill: #b45309; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d0f14; }
+      .p1 { fill: #6f8ff5; }
+      .p2 { fill: #e8913a; }
+    }
+  </style>
+  <rect class="bg" width="32" height="32" rx="7"/>
+  <g transform="translate(2 4) scale(1.0)">
+    <path class="p1" d="M7 3 H25 L19 11 H1 Z"/>
+    <path class="p2" d="M10 13 H27 L21 21 H4 Z"/>
+  </g>
+</svg>
