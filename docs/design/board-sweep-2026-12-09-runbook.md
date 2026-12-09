@@ -7,7 +7,7 @@ routine. Direction is decided. The board cards and the merged specs 001 and 002 
 re-litigate them. The plan of record is the board; this file carries only ordering, doctrine
 and the log.
 
-**Status:** signed-off · operator sign-off on lanes: 2026-12-09 (operator, in session; OC-1 and OC-3 answered)
+**Status:** done · 2026-12-09 · operator sign-off on lanes: 2026-12-09 (operator, in session; OC-1, OC-2 and OC-3 answered)
 
 ## Read first (in this order)
 
@@ -144,7 +144,7 @@ Record one `Dispatch: tier=… pinned=… served=…` line on the card per dispa
     - (a) **Capture during apply.** The apply loop also pulls new log lines on each status poll and stores them with the server's receive time. Replays and late viewers read the stored lines with their original times. This needs a record-store change and a migration, and checks against ADR-0011. It is the largest option.
     - (b) **Stamp on first read and store.** This is cheaper, but the time recorded is when someone first viewed the line, not when it was produced. If nobody watched the apply, every line carries the first viewer's time.
     - (c) **Accept the gap.** Amend FR-016 in spec 002 to "timestamps when the source provides them". TASK-11 becomes a spec amendment and drops to haiku.
-- **OC-2 (at TASK-10's spec): review the new families.**
+- **OC-2 (at TASK-10's spec): review the new families.** **Decided 2026-12-09 by the operator: approved as proposed in specs/004.**
   - The spec proposes a family, icon, label and rung for node online, offline and unknown, and for agent-key active and revoked.
   - VM lock is an open-valued tag, not a fixed set (Proxmox lock values include backup, snapshot, migrate and others). The spec states how one "locked" state carries the raw lock name as its label, so the table stays closed.
   - The operator approves the proposal before dispatch, because the colour vocabulary is a design decision.
@@ -171,3 +171,6 @@ Record one `Dispatch: tier=… pinned=… served=…` line on the card per dispa
 | 2026-12-09 | TASK-8  | #8  | 8452531 | 1 dispatch, ~74k subagent tokens        | phases 1-2 grouped into one sonnet dispatch (served claude-sonnet-5-5); self-test 12/12; local scan clean; CI green; Done via spec-bridge sync.                                                                                                                                                                                           |
 | 2026-12-09 | TASK-10 | —   | —       | 3 dispatches, ~228k subagent tokens     | phases 1, 2-4, 5 done (served claude-sonnet-5-5); origin/main merged in; e2e running.                                                                                                                                                                                                                                                     |
 | 2026-12-09 | TASK-11 | —   | —       | 1 dispatch so far, ~88k subagent tokens | phase 1 done (served claude-sonnet-5-5); phase 2 dispatched; T023 added (server routing lists lacked task-log).                                                                                                                                                                                                                           |
+| 2026-12-09 | TASK-10 | #9  | 8c52c4b | 4 dispatches, ~295k subagent tokens     | phases 1, 2-4, 5 plus T019 (e2e finding: a stale "Revoked" assertion), all served by claude-sonnet-5-5; e2e 10/10 in light and dark; CI green; Done via spec-bridge sync.                                                                                                                                                                 |
+| 2026-12-09 | TASK-11 | #10 | 5039df3 | 4 dispatches, ~362k subagent tokens     | phases 1, 2, 3, 4-5, all served by claude-sonnet-5-5; T023 added (server routing lists lacked task-log); spec 002 note conflict resolved by keeping both notes; e2e 10/10 in light and dark after merging TASK-10; CI green; Done via spec-bridge sync.                                                                                   |
+| 2026-12-09 | (sweep) | —   | —       | —                                       | Output gate: TASK-8, 10 and 11 Done via merged PRs #8, #9, #10. Spec markers present. specs/003-005 each hold spec, plan and tasks. CI green on main at 5039df3. No sweep worktrees remain. Status → done.                                                                                                                                |
