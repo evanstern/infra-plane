@@ -172,7 +172,7 @@ skill's own record artifact. The optional top-level `advisor` key in `.claude/mo
 
 **Regenerating is not enough — the agent registry is read at session start.** A newly
 generated definition is invisible to dispatch until the session restarts, and an edited one
-keeps dispatching its *old* pin (observed 2026-08-10: a new tier reported "agent type not
+keeps dispatching its _old_ pin (observed 2026-08-10: a new tier reported "agent type not
 found" while an existing tier dispatched with its pre-regeneration model). After a config
 edit: regenerate, then **restart the session** before trusting any dispatch.
 

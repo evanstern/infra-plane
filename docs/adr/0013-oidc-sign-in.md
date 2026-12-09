@@ -1,4 +1,5 @@
 ---
+
 number: 0013
 title: Operators sign in with OIDC; agents use revocable keys and cannot approve
 date: 2026-12-09

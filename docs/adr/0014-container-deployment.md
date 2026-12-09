@@ -1,4 +1,5 @@
 ---
+
 number: 0014
 title: Ship an OCI image with an example Compose file
 date: 2026-12-09

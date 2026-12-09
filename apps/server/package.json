@@ -1,0 +1,15 @@
+{
+  "name": "@infra-plane/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@infra-plane/core": "workspace:*",
+    "@infra-plane/hypervisor-proxmox": "workspace:*",
+    "@infra-plane/hypervisor-fake": "workspace:*",
+    "@infra-plane/store-postgres": "workspace:*",
+    "@infra-plane/store-memory": "workspace:*",
+    "@infra-plane/identity-oidc": "workspace:*",
+    "@infra-plane/identity-fake": "workspace:*"
+  }
+}

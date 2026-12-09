@@ -1,4 +1,5 @@
 ---
+
 number: 0010
 title: App-owned citations with three-level validation
 date: 2026-12-08
@@ -41,11 +42,11 @@ A valid pointer is therefore not proof of support, even with native citations.
    streams naturally.
 3. **Three levels of validation:**
 
-   | Level | Check | When |
-   |---|---|---|
-   | 1 | Every cited handle was supplied to the model in this turn | Every answer, before display |
-   | 2 | Any quoted text matches the chunk text | Every answer, before display |
-   | 3 | The cited chunk supports the claim, judged by a small model or an NLI model | Every answer, in the background after streaming |
+   | Level | Check                                                                       | When                                            |
+   | ----- | --------------------------------------------------------------------------- | ----------------------------------------------- |
+   | 1     | Every cited handle was supplied to the model in this turn                   | Every answer, before display                    |
+   | 2     | Any quoted text matches the chunk text                                      | Every answer, before display                    |
+   | 3     | The cited chunk supports the claim, judged by a small model or an NLI model | Every answer, in the background after streaming |
 
 4. **Visible results.**
    - Each citation chip shows supported, unsupported or checking.

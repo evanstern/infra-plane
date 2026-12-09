@@ -1,4 +1,5 @@
 ---
+
 number: 0011
 title: One owning store per record type, transferable by handover
 date: 2026-12-09

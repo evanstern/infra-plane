@@ -1,0 +1,19 @@
+{
+  "name": "@infra-plane/identity-fake",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "@infra-plane/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@infra-plane/core": "workspace:*"
+  }
+}

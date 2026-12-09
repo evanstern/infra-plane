@@ -1,4 +1,5 @@
 ---
+
 number: 0004
 title: Deliver in vertical feature slices
 date: 2026-12-08

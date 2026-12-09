@@ -1,0 +1,18 @@
+import { readdirSync } from "node:fs";
+import { defineConfig } from "vitest/config";
+
+// One Vitest project per workspace package. Every project inherits the root config, so
+// workspace packages resolve to their TypeScript source through the custom export condition.
+const roots = [...readdirSync("packages").map((name) => `packages/${name}`), "apps/server"];
+
+export default defineConfig({
+  resolve: { conditions: ["@infra-plane/source"] },
+  ssr: { resolve: { conditions: ["@infra-plane/source"] } },
+  test: {
+    passWithNoTests: true,
+    projects: roots.map((root) => ({
+      extends: true,
+      test: { name: root.split("/").pop(), root, include: ["test/**/*.test.ts"] },
+    })),
+  },
+});

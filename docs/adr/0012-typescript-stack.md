@@ -1,4 +1,5 @@
 ---
+
 number: 0012
 title: TypeScript end to end, one process, one database
 date: 2026-12-09
