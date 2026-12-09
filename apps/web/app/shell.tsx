@@ -1,6 +1,7 @@
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useState } from "react";
 import { NavLink } from "react-router";
+import { Wordmark } from "~/components/ds/wordmark";
 import { Button } from "~/components/ui/button";
 import { applyThemeChoice, nextThemeChoice, type ThemeChoice } from "~/lib/theme";
 import { cn } from "~/lib/utils";
@@ -52,7 +53,7 @@ export function Shell({
     <div className="min-h-screen">
       <header className="border-b">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4">
-          <span className="font-semibold">infra-plane</span>
+          <Wordmark className="text-[15px]" />
           <nav aria-label="Main" className="flex flex-1 items-center gap-1">
             {links.map((link) => (
               <NavLink

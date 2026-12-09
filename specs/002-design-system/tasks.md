@@ -86,8 +86,8 @@ spec (SC-001, SC-002, SC-004, SC-005).
 
 ## Phase 8: User Story 6 - Recognise the product (Priority: P3)
 
-- [ ] T028 [P] [US6] Draw the wordmark SVGs in `apps/web/public/brand/`: full colour, monochrome, planes-only mark, favicon
-- [ ] T029 [US6] Implement `wordmark.tsx` and place it in the shell and the sign-in page; set the favicon
+- [x] T028 [P] [US6] Draw the wordmark SVGs in `apps/web/public/brand/`: full colour, monochrome, planes-only mark, favicon
+- [x] T029 [US6] Implement `wordmark.tsx` and place it in the shell and the sign-in page; set the favicon
 
 ---
 

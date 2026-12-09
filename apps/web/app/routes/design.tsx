@@ -6,6 +6,7 @@ import { LogStream } from "~/components/ds/log-stream";
 import { PlanCard } from "~/components/ds/plan-card";
 import { StaleMarker } from "~/components/ds/stale-marker";
 import { StatusBadge } from "~/components/ds/status-badge";
+import { Wordmark, WordmarkMark } from "~/components/ds/wordmark";
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "~/components/ui/table";
 import { auditEntries, logLines, planApplied, planReboot, planRollback } from "~/lib/fixtures";
 import { type Family, STATES } from "~/lib/states";
@@ -86,71 +87,67 @@ function StateMatrix() {
 function PlanDemos() {
   const [said, setSaid] = useState("");
   return (
-    <>
-      <div className="grid gap-4">
-        <PlanCard
-          plan={planRollback}
-          nowMs={NOW}
-          onApprove={(v) =>
-            setSaid(`Approve called with plan version ${v}. The gallery sends nothing.`)
-          }
-          onReject={() => setSaid("Reject called. The gallery sends nothing.")}
-        />
-        <PlanCard
-          plan={planReboot}
-          nowMs={NOW}
-          onApprove={(v) =>
-            setSaid(`Approve called with plan version ${v}. The gallery sends nothing.`)
-          }
-        />
-        <PlanCard plan={planApplied} nowMs={NOW} />
-        {said ? (
-          <p role="status" className="text-sm text-fg-muted">
-            {said}
-          </p>
-        ) : null}
-      </div>
-    </>
+    <div className="grid gap-4">
+      <PlanCard
+        plan={planRollback}
+        nowMs={NOW}
+        onApprove={(v) =>
+          setSaid(`Approve called with plan version ${v}. The gallery sends nothing.`)
+        }
+        onReject={() => setSaid("Reject called. The gallery sends nothing.")}
+      />
+      <PlanCard
+        plan={planReboot}
+        nowMs={NOW}
+        onApprove={(v) =>
+          setSaid(`Approve called with plan version ${v}. The gallery sends nothing.`)
+        }
+      />
+      <PlanCard plan={planApplied} nowMs={NOW} />
+      {said ? (
+        <p role="status" className="text-sm text-fg-muted">
+          {said}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
 function AuditDemo({ broken }: { broken: boolean }) {
   return (
-    <>
-      <div className="grid gap-3">
-        <IntegrityBanner
-          result={
-            broken
-              ? {
-                  intact: false,
-                  firstBrokenSeq: 43,
-                  reason: "hash does not match the stored chain",
-                }
-              : { intact: true }
-          }
-        />
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>#</TableHead>
-              <TableHead>Time</TableHead>
-              <TableHead>Actor</TableHead>
-              <TableHead>Surface</TableHead>
-              <TableHead>Tool</TableHead>
-              <TableHead>Target</TableHead>
-              <TableHead>Outcome</TableHead>
-              <TableHead>Plan</TableHead>
-              <TableHead>Hash</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {auditEntries.map((entry) => (
-              <AuditRow key={entry.id} entry={entry} broken={broken && entry.seq === 43} />
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-    </>
+    <div className="grid gap-3">
+      <IntegrityBanner
+        result={
+          broken
+            ? {
+                intact: false,
+                firstBrokenSeq: 43,
+                reason: "hash does not match the stored chain",
+              }
+            : { intact: true }
+        }
+      />
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>#</TableHead>
+            <TableHead>Time</TableHead>
+            <TableHead>Actor</TableHead>
+            <TableHead>Surface</TableHead>
+            <TableHead>Tool</TableHead>
+            <TableHead>Target</TableHead>
+            <TableHead>Outcome</TableHead>
+            <TableHead>Plan</TableHead>
+            <TableHead>Hash</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {auditEntries.map((entry) => (
+            <AuditRow key={entry.id} entry={entry} broken={broken && entry.seq === 43} />
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 
@@ -334,6 +331,19 @@ export default function DesignPage() {
         lede="Supported, unsupported, checking and stale. Hover or focus a chip for its card."
       >
         <CitationDemo />
+      </Section>
+
+      <Section
+        id="wordmark"
+        title="Wordmark"
+        lede="The planes mark and the wordmark at three sizes. Static files live in /brand."
+      >
+        <div className="flex flex-wrap items-end gap-8">
+          <Wordmark className="text-[66px]" />
+          <Wordmark className="text-[22px]" />
+          <Wordmark className="text-[15px]" />
+          <WordmarkMark className="text-[40px]" />
+        </div>
       </Section>
 
       <Section
