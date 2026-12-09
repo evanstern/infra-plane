@@ -1,9 +1,10 @@
 ---
 id: TASK-12
 title: 'Task-log capture: live viewers get untimed lines; drain reads one page'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-09T17:05:00Z'
+updated_date: '2026-12-09T17:10:00Z'
 labels:
   - bug
 dependencies: []
@@ -20,6 +21,8 @@ Found 2026-12-09 at the TASK-11 sweep close (advisor review, confirmed on main a
 (2) makeCapture reads one hypervisor page per call. Proxmox pages hold at most 500 lines (LOG_LIMIT). A step that ends with more than one page unread is marked complete, and a complete record never asks the hypervisor again, so the remaining lines are hidden.
 
 Fix direction (for the spec, not decided here): while the step is running, serve only stored lines and never continue live; the drain loops until the hypervisor returns no new lines before it sets complete.
+
+Spec: specs/006-task-log-live-times
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -28,3 +31,9 @@ Fix direction (for the spec, not decided here): while the step is running, serve
 - [ ] #2 The drain reads every remaining page before it marks the stored log complete
 - [ ] #3 Tests cover a running step read mid-capture and a final log longer than one page
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worktree deviation (2026-12-09): the harness refuses writes under the root's .worktrees/, so the task worktree lives at .claude/worktrees/gracious-wright-4f9e90/.worktrees/task-12, cut from origin/main. Operator asked to run TASK-12 on 2026-12-09, after the sweep closed.
+<!-- SECTION:NOTES:END -->
