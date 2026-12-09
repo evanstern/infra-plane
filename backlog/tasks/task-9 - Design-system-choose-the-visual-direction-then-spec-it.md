@@ -4,7 +4,7 @@ title: 'Design system: choose the visual direction, then spec it'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T05:57:00Z'
-updated_date: '2026-12-09T07:00:00Z'
+updated_date: '2026-12-09T07:04:00Z'
 labels: []
 dependencies:
   - TASK-7
@@ -86,4 +86,17 @@ Operator checkpoint 2026-12-09 (before the work): operator directed 'define the 
 Ladder defined 2026-12-09: docs/design/design-system/derive-ladder.py -> ladder.json, ladder-report.md, ladder-preview.html. Mid rung for ok/info/violet/neutral; dark solids raised to L 0.165. Worst-case gaps: pale-mid 2.16 light / 1.58 dark, mid-solid 1.86 / 1.84, pale-solid 4.05 / 2.93; pill text >= 4.88. Decision record addendum; spec 002 T005/T009 point at ladder.json. Design System artifact updated (version 1796799237-b8cb): 8 mid tokens, dark solids, badge/audit/citation previews on the mid rung, README open-work items marked done.
 
 Operator decision 2026-12-09: TASK-9 waits for TASK-7 (PR #6) to merge; no stacked PR. Resume: after PR #6 merges, check out task-9-design-system in a worktree, rebase onto origin/main, then run spec 002 from T001 through a sonnet-implementer lane (pdlc:sweep), and open TASK-9's single PR against main.
+
+Resume 2026-12-09 (PR #6 merged, verified merged=true). The root-guard hook forbids rebases, so origin/main was merged into task-9-design-system instead (merge commit). T001 reads 'rebase'; the implementer corrects that wording in tasks.md and plan.md.
+T001 baseline: pnpm install ok; pnpm check fails at lint only, all diagnostics in docs/design/design-system/round-1/ (reference mocks). Resolution in T001: exclude that folder in biome.json; the mocks stay unchanged.
+Spec-to-code mapping, settled from artifacts before dispatch:
+- Dependencies: plan.md names Lucide, Testing Library and TanStack Virtual as the stack; none is installed. The build adds lucide-react, @tanstack/react-virtual, @testing-library/react, @testing-library/user-event and a DOM environment (happy-dom) for apps/web tests; vitest include widens to test/**/*.test.tsx. TanStack Table is not needed by any task and is not added.
+- T016 gallery auth: root.tsx renders the sign-in card for any route when no operator is signed in; /design inherits that gate.
+- T029 sign-in page = the sign-in card in root.tsx.
+- T032 task-log view = the <pre role=log> block in routes/plans.$id.tsx.
+- T033 audit log = routes/audit.tsx; plan history = routes/plans.tsx and the plan detail page.
+- T035 reuses the signIn helper in e2e/quickstart.spec.ts against the demo stack (playwright.config.ts).
+- T037 quickstart walk in both themes: run by the orchestrator in the browser pane after the build.
+- T038: docs/wiki/ does not exist; no re-ground.
+Advisor: phase=unscheduled-pre-dispatch served=claude-fable-5-2 outcome=adopted
 <!-- SECTION:NOTES:END -->
