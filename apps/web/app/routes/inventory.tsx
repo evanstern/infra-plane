@@ -9,6 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from "~/components/ui/table";
+import { VmActions } from "~/components/vm-actions";
 import { getInventory, type Inventory, type InventoryVm } from "~/lib/api";
 import type { Route } from "./+types/inventory";
 
@@ -61,12 +62,6 @@ function StatusBadge({ status }: { status: InventoryVm["status"] }) {
   }
   if (status === "stopped") return <Badge variant="secondary">stopped</Badge>;
   return <Badge variant="outline">{status}</Badge>;
-}
-
-/** Placeholder for the lifecycle actions of a later task. Renders nothing while data is stale. */
-function VmActions({ stale }: { vm: InventoryVm; stale: boolean }) {
-  if (stale) return null;
-  return null;
 }
 
 function useLiveInventory(initial: Inventory): Inventory {

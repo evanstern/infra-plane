@@ -1,14 +1,167 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import { Badge } from "~/components/ui/badge";
+import { Button } from "~/components/ui/button";
+import { Input } from "~/components/ui/input";
+import { Label } from "~/components/ui/label";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "~/components/ui/table";
+import { actorLabel, formatTime, listPlans, PLAN_STATUSES, type Plan, planPath } from "~/lib/api";
 import type { Route } from "./+types/plans";
+import { statusVariant } from "./plans.$id";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Plans - infra-plane" }];
 }
 
-export default function PlansPage() {
+export async function clientLoader() {
+  return listPlans({});
+}
+clientLoader.hydrate = true as const;
+
+export function HydrateFallback() {
   return (
     <section>
       <h1 className="text-2xl font-semibold">Plans</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Coming in this slice.</p>
+      <p className="mt-2 text-sm text-muted-foreground">Loading...</p>
+    </section>
+  );
+}
+
+export default function PlansPage({ loaderData }: Route.ComponentProps) {
+  const [status, setStatus] = useState("");
+  const [vmid, setVmid] = useState("");
+  const [applied, setApplied] = useState({ status: "", vmid: "" });
+  const [plans, setPlans] = useState<Plan[]>(loaderData.plans);
+  const [cursor, setCursor] = useState<string | null>(loaderData.nextCursor);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setPlans(loaderData.plans);
+    setCursor(loaderData.nextCursor);
+  }, [loaderData]);
+
+  async function run(filter: { status: string; vmid: string }, from: string | null) {
+    setBusy(true);
+    setError(null);
+    try {
+      const page = await listPlans({ ...filter, cursor: from });
+      setPlans((prev) => (from ? [...prev, ...page.plans] : page.plans));
+      setCursor(page.nextCursor);
+      setApplied(filter);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unexpected error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="space-y-4">
+      <h1 className="text-2xl font-semibold">Plans</h1>
+      <form
+        className="flex flex-wrap items-end gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run({ status, vmid }, null);
+        }}
+      >
+        <div className="space-y-1.5">
+          <Label htmlFor="plan-status">Status</Label>
+          <select
+            id="plan-status"
+            className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+          >
+            <option value="">All</option>
+            {PLAN_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="plan-vm">VM</Label>
+          <Input
+            id="plan-vm"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            placeholder="VMID"
+            className="w-28"
+            value={vmid}
+            onChange={(e) => setVmid(e.target.value)}
+          />
+        </div>
+        <Button type="submit" disabled={busy}>
+          Filter
+        </Button>
+      </form>
+
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+
+      {plans.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No plans match.</p>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Created</TableHead>
+              <TableHead>Action</TableHead>
+              <TableHead>VM</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Requested by</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {plans.map((p) => (
+              <TableRow key={p.id}>
+                <TableCell>{formatTime(p.createdAt)}</TableCell>
+                <TableCell className="font-mono">{p.action}</TableCell>
+                <TableCell>
+                  {p.target.name} <span className="font-mono">({p.vmid})</span>
+                </TableCell>
+                <TableCell>
+                  <Badge variant={statusVariant(p.status)}>{p.status}</Badge>
+                </TableCell>
+                <TableCell>{actorLabel(p.requestedBy)}</TableCell>
+                <TableCell className="text-right">
+                  <Link
+                    to={planPath(p.id)}
+                    className="text-sm underline"
+                    aria-label={`Open plan ${p.action} ${p.target.name}`}
+                  >
+                    Open
+                  </Link>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      {cursor ? (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy}
+          onClick={() => void run(applied, cursor)}
+        >
+          Load more
+        </Button>
+      ) : null}
     </section>
   );
 }

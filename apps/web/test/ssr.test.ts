@@ -43,4 +43,12 @@ describe.skipIf(!built)("web SSR bundle", async () => {
     expect(html).toContain('action="/auth/sign-out"');
     expect(html).toContain("csrf-test-token");
   });
+
+  it("renders the shell for every new route", async () => {
+    for (const path of ["/vms/9001", "/plans", "/plans/urn%3Aip%3Aplan%3A1", "/audit"]) {
+      const response = await get(path, context("Ada Operator"));
+      expect(response.status, path).toBe(200);
+      expect(await response.text(), path).toContain("Ada Operator");
+    }
+  });
 });

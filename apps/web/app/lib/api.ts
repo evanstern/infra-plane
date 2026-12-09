@@ -14,7 +14,21 @@ export interface CreatedAgentKey {
   secret: string;
 }
 
-async function request<T>(path: string, csrf: string | null, init: RequestInit = {}): Promise<T> {
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code: string | null,
+  ) {
+    super(message);
+  }
+}
+
+export async function request<T>(
+  path: string,
+  csrf: string | null,
+  init: RequestInit = {},
+): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("accept", "application/json");
   if (init.method && init.method !== "GET") {
@@ -23,14 +37,16 @@ async function request<T>(path: string, csrf: string | null, init: RequestInit =
   const response = await fetch(path, { ...init, headers, credentials: "same-origin" });
   if (!response.ok) {
     let detail = "";
+    let code: string | null = null;
     try {
       const body = (await response.json()) as { error?: unknown; message?: unknown };
       const text = body.message ?? body.error;
       if (typeof text === "string") detail = `: ${text}`;
+      if (typeof body.error === "string") code = body.error;
     } catch {
       // Body was not JSON; the status line is enough.
     }
-    throw new Error(`Request failed (${response.status})${detail}`);
+    throw new ApiError(`Request failed (${response.status})${detail}`, response.status, code);
   }
   return (await response.json()) as T;
 }
@@ -82,4 +98,211 @@ export interface Inventory {
 
 export function getInventory(): Promise<Inventory> {
   return request<Inventory>("/api/inventory", null);
+}
+
+// ---- Plans, snapshots, audit ----
+
+export interface Actor {
+  kind: string;
+  subject?: string;
+  issuer?: string;
+  keyId?: string;
+}
+
+export function actorLabel(actor: Actor | null | undefined): string {
+  if (!actor) return "unknown";
+  if (actor.kind === "agent") return `agent ${actor.keyId ?? ""}`.trim();
+  return `${actor.kind} ${actor.subject ?? ""}`.trim();
+}
+
+export type PlanStatus =
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "expired"
+  | "invalid"
+  | "applying"
+  | "applied";
+export type PlanOutcome = "succeeded" | "failed" | "unknown";
+export type PlanAction =
+  | "vm.start"
+  | "vm.shutdown"
+  | "vm.reboot"
+  | "snapshot.create"
+  | "snapshot.rollback";
+
+export const PLAN_STATUSES: readonly PlanStatus[] = [
+  "pending",
+  "approved",
+  "applying",
+  "applied",
+  "rejected",
+  "expired",
+  "invalid",
+];
+
+export interface PlanStep {
+  index: number;
+  kind: PlanAction;
+  params: Record<string, unknown>;
+  status: string;
+  taskRef: string | null;
+  startedAt: string | null;
+  endedAt: string | null;
+  message: string | null;
+}
+
+export interface Plan {
+  id: string;
+  version: number;
+  createdAt: string;
+  action: PlanAction;
+  target: { adapter: string; node: string; vmid: number; name: string };
+  vmid: number;
+  params: Record<string, unknown>;
+  requestedBy: Actor;
+  fingerprint: {
+    status: string;
+    node: string;
+    name: string;
+    lock: string | null;
+    configDigest: string | null;
+    targetCounter: number;
+    snapshotPresent: boolean | null;
+  };
+  steps: PlanStep[];
+  destructive: boolean;
+  status: PlanStatus;
+  expiresAt: string;
+  updatedAt: string;
+  approvalId: string | null;
+  outcome: PlanOutcome | null;
+  outcomeMessage: string | null;
+  expectedResult?: string;
+}
+
+export interface Approval {
+  decision: "approve" | "reject";
+  operator: { subject: string; issuer: string; displayName: string };
+  planVersion: number;
+  decidedAt: string;
+}
+
+export interface AuditEntry {
+  id: string;
+  seq: number;
+  at: string;
+  actor: Actor;
+  actorKey: string;
+  surface: string;
+  tool: string;
+  target: Record<string, unknown> | null;
+  args: unknown;
+  planId: string | null;
+  outcome: string;
+  reason: string | null;
+  hash: string;
+}
+
+export interface PlanDetail extends Plan {
+  approval: Approval | null;
+  trail: AuditEntry[];
+}
+
+export interface Snapshot {
+  name: string;
+  takenAt: string | null;
+  description: string;
+  includesMemory: boolean;
+  parent: string | null;
+}
+
+export interface SnapshotList {
+  vm: { vmid: number; node: string; name: string };
+  snapshots: Snapshot[];
+}
+
+export const planPath = (id: string): string => `/plans/${encodeURIComponent(id)}`;
+
+export function createPlan(
+  action: PlanAction,
+  vmid: number,
+  params: Record<string, unknown>,
+  csrf: string | null,
+): Promise<Plan> {
+  return request<Plan>("/api/plans", csrf, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action, vmid, params }),
+  });
+}
+
+export function getPlan(id: string): Promise<PlanDetail> {
+  return request<PlanDetail>(`/api/plans/${encodeURIComponent(id)}`, null);
+}
+
+export function decidePlan(
+  id: string,
+  decision: "approve" | "reject",
+  planVersion: number,
+  csrf: string | null,
+): Promise<Plan> {
+  return request<Plan>(`/api/plans/${encodeURIComponent(id)}/${decision}`, csrf, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ planVersion }),
+  });
+}
+
+export function applyPlan(id: string, csrf: string | null): Promise<Plan> {
+  return request<Plan>(`/api/plans/${encodeURIComponent(id)}/apply`, csrf, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({}),
+  });
+}
+
+export function listPlans(filter: {
+  status?: string;
+  vmid?: string;
+  cursor?: string | null;
+}): Promise<{ plans: Plan[]; nextCursor: string | null }> {
+  const q = new URLSearchParams();
+  if (filter.status) q.set("status", filter.status);
+  if (filter.vmid) q.set("vmid", filter.vmid);
+  if (filter.cursor) q.set("cursor", filter.cursor);
+  return request(`/api/plans?${q.toString()}`, null);
+}
+
+export function getSnapshots(vmid: number | string): Promise<SnapshotList> {
+  return request<SnapshotList>(`/api/vms/${encodeURIComponent(String(vmid))}/snapshots`, null);
+}
+
+export interface AuditFilter {
+  from?: string;
+  to?: string;
+  actor?: string;
+  vmid?: string;
+  outcome?: string;
+  cursor?: string | null;
+}
+
+export function listAudit(
+  filter: AuditFilter,
+): Promise<{ entries: AuditEntry[]; nextCursor: string | null }> {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(filter)) if (v) q.set(k, v);
+  return request(`/api/audit?${q.toString()}`, null);
+}
+
+export type VerifyResult =
+  | { intact: true }
+  | { intact: false; firstBrokenSeq: number; reason: string };
+
+export function verifyAudit(csrf: string | null): Promise<VerifyResult> {
+  return request<VerifyResult>("/api/audit/verify", csrf, { method: "POST" });
+}
+
+export function formatTime(value: string | null | undefined): string {
+  return value ? new Date(value).toLocaleString() : "-";
 }
