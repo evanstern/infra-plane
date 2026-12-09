@@ -84,4 +84,26 @@ describe("Q&A wiring", () => {
     expect(qa.llm).toBe(real);
     expect(qa.sources).toEqual([docSource, liveSource]);
   });
+
+  it("selects the scripted demo document source by IP_FAKE_SOURCE, never by default", async () => {
+    expect(buildQaPorts(loadConfig(base), hv).fakeSource).toBeUndefined();
+    const qa = buildQaPorts(
+      loadConfig({ ...base, IP_FAKE_SOURCE: "true", IP_LLM_KIND: "fake" }),
+      hv,
+    );
+    expect(qa.sources.map((s) => s.name)).toEqual(["docs", "hypervisor"]);
+    expect(qa.sources[0]).toBe(qa.fakeSource);
+    const hits = await qa.sources[0]?.search(
+      "Where is the backup runbook?",
+      new Date(Date.now() + 2000),
+    );
+    expect(hits?.map((h) => h.id)).toEqual(["runbook"]);
+    // A question about something else finds nothing in the corpus.
+    expect(
+      await qa.sources[0]?.search(
+        "What is the warranty on the coffee machine?",
+        new Date(Date.now() + 2000),
+      ),
+    ).toEqual([]);
+  });
 });

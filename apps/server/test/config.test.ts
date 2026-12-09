@@ -164,6 +164,32 @@ describe("loadConfig", () => {
       expect(loadConfig({ ...base, IP_LLM_KIND: "fake" }).llm).toEqual({ kind: "fake" });
     });
 
+    it("selects the demo document source only on request, with an optional control port", () => {
+      expect(loadConfig(base).fakeSource).toBeNull();
+      expect(loadConfig({ ...base, IP_FAKE_SOURCE: "true" }).fakeSource).toEqual({
+        controlPort: null,
+      });
+      expect(
+        loadConfig({ ...base, IP_FAKE_SOURCE: "true", IP_FAKE_SOURCE_CONTROL_PORT: "9501" })
+          .fakeSource,
+      ).toEqual({ controlPort: 9501 });
+    });
+
+    it("refuses a source control port without the demo source, and the demo source with Akashic", () => {
+      expect(failure({ ...base, IP_FAKE_SOURCE_CONTROL_PORT: "9501" }).message).toContain(
+        "IP_FAKE_SOURCE_CONTROL_PORT",
+      );
+      expect(
+        failure({ ...base, IP_FAKE_SOURCE: "true", IP_FAKE_SOURCE_CONTROL_PORT: "0" }).message,
+      ).toContain("IP_FAKE_SOURCE_CONTROL_PORT");
+      const both = failure({
+        ...base,
+        IP_FAKE_SOURCE: "true",
+        IP_AKASHIC_URL: "https://akashic.example.internal/mcp",
+      });
+      expect(both.message).toContain("IP_FAKE_SOURCE");
+    });
+
     it("requires URL and model for the openai kind, and defaults the judge to the model", () => {
       const err = failure({ ...base, IP_LLM_KIND: "openai" });
       expect(err.message).toContain("IP_LLM_URL");

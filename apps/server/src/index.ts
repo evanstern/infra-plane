@@ -17,9 +17,11 @@ import {
 } from "@infra-plane/hypervisor-fake";
 import { createProxmoxHypervisor } from "@infra-plane/hypervisor-proxmox";
 import { createOidcIdentity } from "@infra-plane/identity-oidc";
+import { type FakeSourceControl, startFakeSourceControl } from "@infra-plane/source-fake";
 import { createPostgresStore, migrate } from "@infra-plane/store-postgres";
 import { buildDomainServices, createApp } from "./app.js";
 import { type Config, loadConfig } from "./config.js";
+import { buildQaPorts } from "./qa-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
 
 const createHypervisor = (config: Config): HypervisorPort => {
@@ -92,7 +94,25 @@ const main = async (): Promise<void> => {
     );
   }
 
-  const app = createApp({ config, store, identity, hypervisor, audit, clock, inventory, gate });
+  // Demo only: the scripted document source has its own control port (pnpm demo:qa).
+  const qaPorts = buildQaPorts(config, hypervisor);
+  let sourceControl: FakeSourceControl | null = null;
+  if (config.fakeSource?.controlPort && qaPorts.fakeSource) {
+    sourceControl = await startFakeSourceControl(qaPorts.fakeSource, config.fakeSource.controlPort);
+    console.log(`fake document source control listening on :${sourceControl.port}`);
+  }
+
+  const app = createApp({
+    config,
+    store,
+    identity,
+    hypervisor,
+    audit,
+    clock,
+    inventory,
+    gate,
+    qa: qaPorts,
+  });
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
     console.log(`infra-plane listening on :${info.port}`);
   });
@@ -103,6 +123,7 @@ const main = async (): Promise<void> => {
   const shutdown = () => {
     inventory.stop();
     void fakeControl?.close();
+    void sourceControl?.close();
     server.close(() => {
       const grace = new Promise((resolve) => setTimeout(resolve, SHUTDOWN_GRACE_MS).unref());
       void Promise.race([gate.idle(), grace])

@@ -5,10 +5,15 @@
 // (llm-openai, source-akashic, source-hypervisor) and is the default. An omitted factory falls
 // back to the scripted fake, and `IP_LLM_KIND=fake` always selects the fake model.
 import type { ContextSourcePort, HypervisorPort, LlmProviderPort } from "@infra-plane/core";
-import { createFakeLlm } from "@infra-plane/llm-fake";
+import { createDemoLlm, createFakeLlm } from "@infra-plane/llm-fake";
 import { createOpenAiLlm } from "@infra-plane/llm-openai";
 import { createAkashicSource } from "@infra-plane/source-akashic";
-import { createFakeSource } from "@infra-plane/source-fake";
+import {
+  createFakeSource,
+  DEMO_CORPUS,
+  DEMO_SOURCE_NAME,
+  type FakeSource,
+} from "@infra-plane/source-fake";
 import { createHypervisorSource } from "@infra-plane/source-hypervisor";
 import type { Config } from "./config.js";
 
@@ -47,6 +52,8 @@ export interface QaPorts {
   readonly sources: readonly ContextSourcePort[];
   readonly sourceDeadlineMs: number;
   readonly maxTurns: number;
+  /** Demo only: the scripted document source, for its control port. Absent otherwise. */
+  readonly fakeSource?: FakeSource;
 }
 
 export const AKASHIC_SOURCE_NAME = "akashic";
@@ -58,13 +65,18 @@ export const buildQaPorts = (
   factories: QaAdapterFactories = realQaFactories,
 ): QaPorts => {
   let llm: LlmProviderPort | null = null;
-  if (config.llm?.kind === "fake") llm = createFakeLlm();
+  if (config.llm?.kind === "fake") llm = createDemoLlm();
   if (config.llm?.kind === "openai") {
     llm = factories.llmOpenai ? factories.llmOpenai(config.llm) : createFakeLlm();
   }
 
   const sources: ContextSourcePort[] = [];
-  if (config.akashic) {
+  let fakeSource: FakeSource | undefined;
+  if (config.fakeSource) {
+    // Demo only: a scripted document source stands in for Akashic (IP_FAKE_SOURCE).
+    fakeSource = createFakeSource({ name: DEMO_SOURCE_NAME, kind: "document", items: DEMO_CORPUS });
+    sources.push(fakeSource);
+  } else if (config.akashic) {
     sources.push(
       factories.sourceAkashic
         ? factories.sourceAkashic(config.akashic, config.sourceDeadlineMs)
@@ -83,5 +95,6 @@ export const buildQaPorts = (
     sources,
     sourceDeadlineMs: config.sourceDeadlineMs,
     maxTurns: config.qaMaxTurns,
+    ...(fakeSource ? { fakeSource } : {}),
   };
 };

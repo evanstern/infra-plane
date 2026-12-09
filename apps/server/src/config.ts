@@ -43,6 +43,11 @@ export interface Config {
     | null;
   /** The Akashic context source. Null when IP_AKASHIC_URL is unset (the source is disabled). */
   readonly akashic: { readonly url: string; readonly token: string | undefined } | null;
+  /**
+   * Demo only: a scripted fake document source in place of Akashic (IP_FAKE_SOURCE). Null unless
+   * set. `controlPort` is the port of its out-of-band control server, or null for none.
+   */
+  readonly fakeSource: { readonly controlPort: number | null } | null;
   /** Per-source deadline for search and fetch. */
   readonly sourceDeadlineMs: number;
   /** Turn limit per conversation. */
@@ -131,6 +136,13 @@ const schema = z.object({
   IP_LLM_JUDGE_MODEL: optional,
   IP_AKASHIC_URL: optional,
   IP_AKASHIC_TOKEN: optional,
+  IP_FAKE_SOURCE: bool,
+  IP_FAKE_SOURCE_CONTROL_PORT: z.coerce
+    .number({ error: "must be a port number" })
+    .int({ error: "must be a port number" })
+    .min(1, { error: "must be a port number" })
+    .max(65535, { error: "must be a port number" })
+    .optional(),
   IP_SOURCE_DEADLINE_MS: z.coerce
     .number({ error: "must be a whole number from 100 to 60000" })
     .int({ error: "must be a whole number from 100 to 60000" })
@@ -245,6 +257,15 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       akashic = { url: e.IP_AKASHIC_URL, token: e.IP_AKASHIC_TOKEN };
     }
   }
+  let fakeSource: Config["fakeSource"] = null;
+  if (e.IP_FAKE_SOURCE) {
+    if (akashic) {
+      problems.push("IP_FAKE_SOURCE: not allowed together with IP_AKASHIC_URL; choose one");
+    }
+    fakeSource = { controlPort: e.IP_FAKE_SOURCE_CONTROL_PORT ?? null };
+  } else if (e.IP_FAKE_SOURCE_CONTROL_PORT !== undefined) {
+    problems.push("IP_FAKE_SOURCE_CONTROL_PORT: is only allowed with IP_FAKE_SOURCE=true");
+  }
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -265,6 +286,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     hypervisor,
     llm,
     akashic,
+    fakeSource,
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
     qaMaxTurns: e.IP_QA_MAX_TURNS,
   };
