@@ -4,7 +4,7 @@ title: 'Task-log capture: live viewers get untimed lines; drain reads one page'
 status: Done
 assignee: []
 created_date: '2026-12-09T17:05:00Z'
-updated_date: '2026-12-09T17:16:00Z'
+updated_date: '2026-12-09T17:18:00Z'
 labels:
   - bug
 dependencies: []
@@ -49,6 +49,8 @@ Phases 1-2 done (9f01776, 153f608): running steps serve stored lines only; captu
 spec-bridge sync: User Story 1 - A live viewer sees every line with its time (Priority: P1): 3/3 · User Story 2 - A long log is captured to its end (Priority: P1): 3/3 · Polish & Cross-Cutting Concerns: 2/2 — status In Progress → Done
 
 AC 1-3 ticked by the orchestrator: running-step read tests (9f01776) and multi-page capture tests (153f608); e2e green in light and dark.
+
+Merged 2026-12-09 as PR #11 (merge commit 931c864) after CI passed: check, e2e, gitleaks, deny-list. Authority: the operator's 'run TASK-12 now' (2026-12-09), read as covering merge on green; the orchestrator stated this reading in session before merging, and the operator did not object. Run after the sweep runbook closed, so it is logged here, not in the runbook. Worktree and branch removed.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
