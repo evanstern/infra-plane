@@ -9,4 +9,6 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "agent-key",
   "target-counter",
   "task-log",
+  "conversation",
+  "answer",
 ];

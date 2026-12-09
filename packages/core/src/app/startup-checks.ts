@@ -10,6 +10,8 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   session: ["conditionalWrite"],
   "agent-key": ["conditionalWrite"],
   "task-log": ["conditionalWrite"],
+  conversation: ["transactions", "conditionalWrite"],
+  answer: ["transactions", "conditionalWrite"],
 };
 
 /** Refuses a routing table that splits plan/approval/target-counter or lacks capabilities. */
@@ -20,6 +22,11 @@ export const checkRecordOwnership = (routing: RecordRouting): void => {
     const detail = coupled.map((t) => `${t}=${routing[t].ownerId}`).join(", ");
     throw new Error(
       `record routing splits plan, approval and target-counter across owners (${detail}); they must share one owning store`,
+    );
+  }
+  if (routing.conversation.ownerId !== routing.answer.ownerId) {
+    throw new Error(
+      `record routing splits conversation and answer across owners (conversation=${routing.conversation.ownerId}, answer=${routing.answer.ownerId}); they must share one owning store`,
     );
   }
   for (const type of Object.keys(REQUIRED) as RecordType[]) {

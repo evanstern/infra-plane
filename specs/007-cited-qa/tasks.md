@@ -52,8 +52,8 @@ and configuration. No user story can start before this phase is done.
 
 ### Records
 
-- [ ] T010 Add `"conversation"` and `"answer"` to `RecordType` in `packages/core/src/ports/record-store.ts` and to `RECORD_TYPES` in `apps/server/src/record-types.ts`
-- [ ] T011 Write tests, then extend `packages/core/src/app/startup-checks.ts`: `conversation` and `answer` require transactions and conditional writes and must share one owning store, in `packages/core/test/startup-checks.test.ts`
+- [x] T010 Add `"conversation"` and `"answer"` to `RecordType` in `packages/core/src/ports/record-store.ts` and to `RECORD_TYPES` in `apps/server/src/record-types.ts`
+- [x] T011 Write tests, then extend `packages/core/src/app/startup-checks.ts`: `conversation` and `answer` require transactions and conditional writes and must share one owning store, in `packages/core/test/startup-checks.test.ts`
 - [ ] T012 [P] Define the answer and conversation record schemas (version 1) and their zod validators per `data-model.md` in `packages/core/src/domain/answer.ts`
 
 ### Domain primitives (tests first)
