@@ -1,0 +1,128 @@
+// The state table: the single source of truth for every status the UI shows (spec 002, FR-011).
+// Each entry pairs a family and a state with an icon, a label, a hue and a rung.
+// scripts/check-tokens.mjs reads this file and enforces the rules written in plan.md.
+// Keep this file free of runtime imports: the check script loads it directly under Node.
+
+export type Family = "VM" | "Plan" | "Outcome" | "Audit outcome" | "Step" | "Citation" | "Marker";
+
+export type Hue =
+  | "ok"
+  | "neutral"
+  | "violet"
+  | "unknown"
+  | "action"
+  | "info"
+  | "danger"
+  | "stale"
+  | "warn";
+
+/** Pale marks a passive state, mid a settled one, solid a state that needs action or is in flight. */
+export type Rung = "pale" | "mid" | "solid";
+
+/**
+ * A Lucide icon name, or a custom icon from components/ds/icons.tsx. The suffix after the colon
+ * picks a drawing of the same icon: filled or ring. Two states of one family never share a key.
+ */
+export type IconKey =
+  | "Circle:filled"
+  | "Circle:ring"
+  | "CirclePause"
+  | "CircleHelp"
+  | "CircleDashed"
+  | "CircleX:filled"
+  | "CircleX:ring"
+  | "CircleX"
+  | "CircleAlert"
+  | "CircleCheck:filled"
+  | "CircleCheck:ring"
+  | "Hourglass"
+  | "Ban"
+  | "SkipForward"
+  | "LoaderCircle"
+  | "Clock"
+  | "History"
+  | "TriangleAlert"
+  | "HalfCircle"
+  | "ThreeQuarterCircle";
+
+export interface StateEntry {
+  readonly family: Family;
+  readonly state: string;
+  readonly label: string;
+  readonly icon: IconKey;
+  readonly hue: Hue;
+  readonly rung: Rung;
+  /** Draw the pill with a dashed outline: the value is unknown. */
+  readonly dashed?: true;
+}
+
+const entry = (
+  family: Family,
+  state: string,
+  icon: IconKey,
+  hue: Hue,
+  rung: Rung,
+  extra: { label?: string; dashed?: true } = {},
+): StateEntry => ({
+  family,
+  state,
+  label: extra.label ?? state,
+  icon,
+  hue,
+  rung,
+  ...(extra.dashed ? { dashed: true as const } : {}),
+});
+
+export const STATES: readonly StateEntry[] = [
+  entry("VM", "running", "Circle:filled", "ok", "mid"),
+  entry("VM", "stopped", "Circle:ring", "neutral", "pale"),
+  entry("VM", "paused", "CirclePause", "violet", "mid"),
+  entry("VM", "unknown", "CircleHelp", "unknown", "pale", { dashed: true }),
+
+  entry("Plan", "pending", "CircleDashed", "action", "solid"),
+  entry("Plan", "approved", "HalfCircle", "info", "mid"),
+  entry("Plan", "rejected", "CircleX", "neutral", "pale"),
+  entry("Plan", "expired", "Hourglass", "neutral", "pale"),
+  entry("Plan", "invalid", "CircleAlert", "danger", "pale"),
+  entry("Plan", "applying", "ThreeQuarterCircle", "action", "solid"),
+  entry("Plan", "applied", "CircleCheck:filled", "ok", "mid"),
+
+  entry("Outcome", "succeeded", "CircleCheck:filled", "ok", "mid"),
+  entry("Outcome", "failed", "CircleX:filled", "danger", "solid"),
+  entry("Outcome", "unknown", "CircleHelp", "unknown", "pale", { dashed: true }),
+
+  entry("Audit outcome", "allowed", "CircleCheck:ring", "ok", "mid"),
+  entry("Audit outcome", "refused", "Ban", "danger", "solid"),
+
+  entry("Step", "pending", "CircleDashed", "neutral", "pale"),
+  entry("Step", "running", "HalfCircle", "action", "solid"),
+  entry("Step", "succeeded", "CircleCheck:filled", "ok", "mid"),
+  entry("Step", "failed", "CircleX:filled", "danger", "solid"),
+  entry("Step", "skipped", "SkipForward", "neutral", "pale"),
+  entry("Step", "unknown", "CircleHelp", "unknown", "pale", { dashed: true }),
+
+  entry("Citation", "supported", "CircleCheck:ring", "ok", "mid"),
+  entry("Citation", "unsupported", "CircleX:ring", "danger", "solid"),
+  entry("Citation", "checking", "LoaderCircle", "violet", "pale"),
+  entry("Citation", "stale", "Clock", "stale", "pale"),
+
+  entry("Marker", "stale-data", "History", "stale", "pale", { label: "stale data" }),
+  entry("Marker", "destructive", "TriangleAlert", "warn", "solid"),
+];
+
+/**
+ * The pill colour tokens for a hue on a rung, without the `--` prefix and without the `-bg` or
+ * `-fg` suffix. `unknown` borrows the neutral colours and differs by its dashed outline and icon.
+ */
+export function pillToken(hue: Hue, rung: Rung): string {
+  const h = hue === "unknown" ? "neutral" : hue;
+  if (rung === "mid") return `pill-${h}-mid`;
+  if (rung === "pale" && h === "danger") return "pill-dangerpale";
+  return `pill-${h}`;
+}
+
+const index = new Map(STATES.map((s) => [`${s.family}:${s.state}`, s]));
+
+export function findState(family: string, state: string): StateEntry | undefined {
+  return index.get(`${family}:${state}`);
+}
