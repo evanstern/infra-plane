@@ -4,7 +4,7 @@ title: 'Slice 2: Cited Q&A over knowledge sources'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T17:43:00Z'
-updated_date: '2026-12-09T22:13:00Z'
+updated_date: '2026-12-09T22:18:00Z'
 labels:
   - slice
   - knowledge
@@ -39,7 +39,7 @@ Spec: specs/007-cited-qa
 - [x] #1 A Spec Kit spec exists under specs/ and is linked to this card
 - [x] #2 Spec phase: Setup (Shared Infrastructure)
 - [x] #3 Spec phase: Foundational (Blocking Prerequisites)
-- [ ] #4 Spec phase: User Story 1 - Ask a question and get a cited answer (Priority: P1) 🎯 MVP
+- [x] #4 Spec phase: User Story 1 - Ask a question and get a cited answer (Priority: P1) 🎯 MVP
 - [ ] #5 Spec phase: User Story 2 - Abstain instead of guessing (Priority: P1)
 - [ ] #6 Spec phase: User Story 3 - Know when a citation is stale (Priority: P2)
 - [ ] #7 Spec phase: User Story 4 - Review what was asked and cited (Priority: P3)
@@ -87,4 +87,9 @@ Advisor: phase=unscheduled-pre-implementation served=claude-fable-5-2 outcome=ad
 Phase 3 core and surfaces (T020-T024, T028-T034, commits ab43223..7ec9e8a): accepted after one correction. The implementer first marked a citation not-verified at once on a judge failure; spec edge case requires checking until the 45 s judge deadline; fixed in 7ec9e8a. The contract qa-surfaces.md now shows a level-2 failure as unsupported at release, per acceptance scenario 3. Splitter defect fixed (ab43223). Accepted choices: abstain reasons no-hits, sources-down, no-support, all-citations-failed, uncited; no-hits and sources-down make no model call even with carried chunks; the answer record is written once at stream end; audit names qa.ask and ask_question. Open: the qa-abstain test file (T038-T041) is Phase 4 work; shutdown does not wait for judges (the restart sweep covers it); SSE client abort untested.
 
 OC-1 approved by the operator as proposed, 2026-12-09: Citation: not-verified (CircleHelp, unknown, pale); Marker: uncited (CircleDashed, unknown, mid); 'version unknown' and 'as indexed' are hover-card labels. Unblocks T035-T037, T042, T046, T051.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 3 UI (T035-T037, commits b7ed9f0..7dfef62): accepted. Orchestrator checked the demo stack with IP_LLM_KIND=fake: /ask streamed a turn, moved to /ask/<urn>, and showed the late retraction (the fake model's default reply is uncited). The /design not-verified chip and hover card render. The cited path in a browser waits on T052 (demo corpus). e2e/cited-qa.spec.ts is gated on IP_E2E_QA=1 and not run yet; run it after T052. Accepted choices: reload of /ask/:id shows a no-history notice until Phase 6 GET routes; the question box stays enabled and relies on the 409 turn_running message.
+
+spec-bridge sync: Setup (Shared Infrastructure): 3/3 · Foundational (Blocking Prerequisites): 16/16 · User Story 1 - Ask a question and get a cited answer (Priority: P1) 🎯 MVP: 18/18 · User Story 2 - Abstain instead of guessing (Priority: P1): 0/5 · User Story 3 - Know when a citation is stale (Priority: P2): 0/4 · User Story 4 - Review what was asked and cited (Priority: P3): 0/5 · Polish & Cross-Cutting Concerns: 0/8
 <!-- SECTION:NOTES:END -->
