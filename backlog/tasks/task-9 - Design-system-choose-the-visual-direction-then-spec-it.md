@@ -4,7 +4,7 @@ title: 'Design system: choose the visual direction, then spec it'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T05:57:00Z'
-updated_date: '2026-12-09T06:43:00Z'
+updated_date: '2026-12-09T06:54:00Z'
 labels: []
 dependencies:
   - TASK-7
@@ -80,4 +80,8 @@ Spec 002 written against the decision (specs/002-design-system: spec.md, plan.md
 
 Design System artifact populated 2026-12-09 (version 1796798590-cd5d, owner-only): tokens.json (74 Signal tokens, light and dark, round-1 values; mid rung marked to be defined by spec 002 T005/T009), Inter and Geist Mono, wordmark and mark as assets, README brand book, and guidelines plus previews for StatusBadge, ActorTag, PlanApprovalCard, AuditRow, LogStream, CitationChip, and a cover. Previews checked in light and dark before publishing. Placeholder data only.
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Operator checkpoint 2026-12-09 (before the work): operator directed 'define the mid rung values now'. The orchestrator (session model claude-opus-5-5, the escalation tier) derives them by a tracked script as design work, moving spec 002 T005/T009's value-picking ahead of the build. Implementation tasks stay with the build lane.
+
+Ladder defined 2026-12-09: docs/design/design-system/derive-ladder.py -> ladder.json, ladder-report.md, ladder-preview.html. Mid rung for ok/info/violet/neutral; dark solids raised to L 0.165. Worst-case gaps: pale-mid 2.16 light / 1.58 dark, mid-solid 1.86 / 1.84, pale-solid 4.05 / 2.93; pill text >= 4.88. Decision record addendum; spec 002 T005/T009 point at ladder.json. Design System artifact updated (version 1796799237-b8cb): 8 mid tokens, dark solids, badge/audit/citation previews on the mid rung, README open-work items marked done.
 <!-- SECTION:NOTES:END -->
