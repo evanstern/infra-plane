@@ -71,9 +71,9 @@ spec (SC-001, SC-002, SC-004, SC-005).
 
 ## Phase 6: User Story 4 - Read raw technical text (Priority: P2)
 
-- [ ] T023 [P] [US4] Implement `log-stream.tsx`: line numbers, timestamps, tail following that pauses when the operator scrolls up, tail indicator, copy action, windowed rendering
-- [ ] T024 [P] [US4] Implement `audit-row.tsx` and the integrity banner (intact and broken, first broken row highlighted)
-- [ ] T025 [US4] Add a mono utility that applies Geist Mono with `tabular-nums` and `slashed-zero`; use it for URNs, tool arguments, hashes and logs
+- [x] T023 [P] [US4] Implement `log-stream.tsx`: line numbers, timestamps, tail following that pauses when the operator scrolls up, tail indicator, copy action, windowed rendering
+- [x] T024 [P] [US4] Implement `audit-row.tsx` and the integrity banner (intact and broken, first broken row highlighted)
+- [x] T025 [US4] Add a mono utility that applies Geist Mono with `tabular-nums` and `slashed-zero`; use it for URNs, tool arguments, hashes and logs
 
 ---
 

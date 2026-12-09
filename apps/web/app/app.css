@@ -27,7 +27,22 @@
   --color-input: var(--border-strong);
 }
 
+/* Raw technical text (FR-009): Geist Mono with tabular and slashed-zero numerals. Use `mono` for
+   URNs, tool arguments, hashes and logs. Stock `font-mono` and code elements get the same numerals. */
+@utility mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+
 @layer base {
+  .font-mono,
+  code,
+  kbd,
+  pre,
+  samp {
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+
   * {
     @apply border-border outline-ring/50;
   }
