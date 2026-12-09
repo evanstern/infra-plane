@@ -91,6 +91,21 @@ second round.
    all sit on one rung. CI checks a numeric minimum luminance gap between rungs in both themes.
    The operator chose this over accepting icon and label as the within-family separator.
 
+## Addendum 2026-12-09: ladder values defined
+
+The operator asked for the mid rung values before the build. `docs/design/design-system/derive-ladder.py`
+derives them and writes `ladder.json` and `ladder-report.md`; `ladder-preview.html` shows every state
+on its rung in both themes and in greyscale.
+
+- **Mid rung (modification 3):** fills and text for the ok, info, violet and neutral families, each in
+  its family's hue. Light mid fills sit at relative luminance 0.34; dark at 0.066.
+- **Dark solids (modification 1):** action, danger and warn fills raised to luminance 0.165, so the dark
+  ladder widens while white text stays at least 4.5:1.
+- **Pale fills and light solids:** unchanged from round 1.
+- **Checks, worst case across every hue family:** pale to mid 2.16:1 light, 1.58:1 dark; mid to solid
+  1.86:1 light, 1.84:1 dark; pale to solid 4.05:1 light, 2.93:1 dark; text on every fill at least
+  4.88:1. All meet spec 002 FR-003 and FR-005.
+
 ## Constraints the design must keep satisfying
 
 Restated from the TASK-9 card (Phase 2 grounding). Implementation is checked against these.

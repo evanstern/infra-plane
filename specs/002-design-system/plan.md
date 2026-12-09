@@ -112,6 +112,11 @@ scripts/check-tokens.mjs     # port of round-1 contrast.mjs plus rung and reserv
 `apps/web` is the only consumer, and shadcn's own convention places components in the app.
 Extract a package when a second consumer appears.
 
+## Ladder values
+
+The mid rung and the dark solids are defined in `docs/design/design-system/ladder.json`,
+derived by `derive-ladder.py` (decision record, addendum). `tokens.css` uses them as given.
+
 ## State table
 
 `lib/states.ts` holds this table. The token check reads the rung and hue assignments from it.
