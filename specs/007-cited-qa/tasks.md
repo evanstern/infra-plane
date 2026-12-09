@@ -82,11 +82,11 @@ citations from Akashic and live state.
 
 ### Tests for User Story 1
 
-- [ ] T020 [P] [US1] Test the query path: parallel fan-out under deadlines, RRF, top-8 fetch, chunk budget, a slow source abandoned within 200 ms of its deadline, in `packages/core/test/qa-query.test.ts`
-- [ ] T021 [P] [US1] Test turn claiming: turn 1 creates the conversation; a follow-up claims turn N+1; two concurrent follow-ups yield one 409; another actor gets 403; the limit gives 409, in `packages/core/test/qa-claim.test.ts`
-- [ ] T022 [P] [US1] Test the answer stream end to end in the core: sentences released only after levels 1–2, uncited flags, the answer record written through its states, handles continued and carried on a follow-up (SC-007), in `packages/core/test/qa-answer.test.ts`
-- [ ] T023 [P] [US1] Test level 3: verdicts per citation, concurrency 4, deadline turns open citations into not-verified, record updated by compare-and-set, in `packages/core/test/qa-judge.test.ts`
-- [ ] T024 [P] [US1] Test the restart sweep: `streaming` → `failed` and the conversation freed; stale `level3: running` → `deadline`, in `packages/core/test/qa-restart.test.ts`
+- [x] T020 [P] [US1] Test the query path: parallel fan-out under deadlines, RRF, top-8 fetch, chunk budget, a slow source abandoned within 200 ms of its deadline, in `packages/core/test/qa-query.test.ts`
+- [x] T021 [P] [US1] Test turn claiming: turn 1 creates the conversation; a follow-up claims turn N+1; two concurrent follow-ups yield one 409; another actor gets 403; the limit gives 409, in `packages/core/test/qa-claim.test.ts`
+- [x] T022 [P] [US1] Test the answer stream end to end in the core: sentences released only after levels 1–2, uncited flags, the answer record written through its states, handles continued and carried on a follow-up (SC-007), in `packages/core/test/qa-answer.test.ts`
+- [x] T023 [P] [US1] Test level 3: verdicts per citation, concurrency 4, deadline turns open citations into not-verified, record updated by compare-and-set, in `packages/core/test/qa-judge.test.ts`
+- [x] T024 [P] [US1] Test the restart sweep: `streaming` → `failed` and the conversation freed; stale `level3: running` → `deadline`, in `packages/core/test/qa-restart.test.ts`
 
 ### Adapters for User Story 1
 
@@ -96,11 +96,11 @@ citations from Akashic and live state.
 
 ### Implementation for User Story 1
 
-- [ ] T028 [US1] Implement the query path (route to all sources, fan-out, RRF, fetch with the 10-minute cache, chunking; live items never cached) in `packages/core/src/app/qa-query.ts`
-- [ ] T029 [US1] Write the prompts (system rule for `[Sn]` markers, the `live` label and live-wins rule, `NO_SUPPORTED_ANSWER`; judge prompt) in `packages/core/src/app/qa-prompts.ts`
-- [ ] T030 [US1] Implement turn claiming and the answer operation (claim, query, stream, per-sentence release, record states, conversation release) in `packages/core/src/app/qa.ts`
-- [ ] T031 [US1] Implement the level-3 judge (purpose `judge`, concurrency 4, 45 s deadline) in `packages/core/src/app/qa-judge.ts`
-- [ ] T032 [US1] Add the restart sweep to start-up in `packages/core/src/app/startup-checks.ts` or a sibling, called from `apps/server/src/index.ts`
+- [x] T028 [US1] Implement the query path (route to all sources, fan-out, RRF, fetch with the 10-minute cache, chunking; live items never cached) in `packages/core/src/app/qa-query.ts`
+- [x] T029 [US1] Write the prompts (system rule for `[Sn]` markers, the `live` label and live-wins rule, `NO_SUPPORTED_ANSWER`; judge prompt) in `packages/core/src/app/qa-prompts.ts`
+- [x] T030 [US1] Implement turn claiming and the answer operation (claim, query, stream, per-sentence release, record states, conversation release) in `packages/core/src/app/qa.ts`
+- [x] T031 [US1] Implement the level-3 judge (purpose `judge`, concurrency 4, 45 s deadline) in `packages/core/src/app/qa-judge.ts`
+- [x] T032 [US1] Add the restart sweep to start-up in `packages/core/src/app/startup-checks.ts` or a sibling, called from `apps/server/src/index.ts`
 - [ ] T033 [US1] Implement `POST /api/qa/turns` with `streamSSE`, audited through `audited.ts`, with the refusals and events of `contracts/qa-surfaces.md`, in `apps/server/src/api/qa.ts`; test it in `apps/server/test/qa-api.test.ts`
 - [ ] T034 [US1] Implement the MCP tool `ask_question` through `registerAuditedTool` in `apps/server/src/mcp/tools/qa.ts`; register it in `apps/server/src/mcp/server.ts`; test it in `apps/server/test/mcp-qa.test.ts`
 - [ ] T035 [US1] [OC-1] Add the approved citation states (`Citation: not-verified`, `Marker: uncited`) to `apps/web/app/lib/states.ts`; run `pnpm tokens`
