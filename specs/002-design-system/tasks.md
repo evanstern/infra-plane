@@ -55,16 +55,16 @@ spec (SC-001, SC-002, SC-004, SC-005).
 
 ## Phase 4: User Story 2 - Tell operator from agent (Priority: P1)
 
-- [ ] T017 [US2] Write tests first, then implement `actor-tag.tsx`: operator (solid square avatar with initial), agent (hexagon outline with key name), anonymous (dashed circle with label); truncate long names with a tooltip
+- [x] T017 [US2] Write tests first, then implement `actor-tag.tsx`: operator (solid square avatar with initial), agent (hexagon outline with key name), anonymous (dashed circle with label); truncate long names with a tooltip
 - [ ] T018 [US2] Add actor tags to the gallery
 
 ---
 
 ## Phase 5: User Story 3 - Approve a destructive plan safely (Priority: P1)
 
-- [ ] T019 [US3] Write tests first for `approve-guard.tsx`: approve is disabled until acknowledgement; the guard resets on plan version, status, expiry or route change; `⌘↵` does nothing on a destructive plan; no single click or key press approves
-- [ ] T020 [US3] Implement `approve-guard.tsx` per plan.md "Approve guard behaviour"
-- [ ] T021 [US3] Implement `plan-card.tsx`: status, actor tag, raw action and target, ordered steps with step badges, drift fingerprint, expiry countdown, approver identity; for destructive plans the amber band, the amber loss list and the guard
+- [x] T019 [US3] Write tests first for `approve-guard.tsx`: approve is disabled until acknowledgement; the guard resets on plan version, status, expiry or route change; `⌘↵` does nothing on a destructive plan; no single click or key press approves
+- [x] T020 [US3] Implement `approve-guard.tsx` per plan.md "Approve guard behaviour"
+- [x] T021 [US3] Implement `plan-card.tsx`: status, actor tag, raw action and target, ordered steps with step badges, drift fingerprint, expiry countdown, approver identity; for destructive plans the amber band, the amber loss list and the guard
 - [ ] T022 [US3] Add destructive and non-destructive plan cards to the gallery
 
 ---
