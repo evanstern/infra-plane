@@ -571,6 +571,31 @@ export const createGate = (opts: GateOptions): Gate => {
         const r = await hv(() => hypervisor.precheck(vm.ref, check));
         if (!r.ok) throw new GateError("precheck_failed", redactSecrets(r.reason));
       }
+      let expectedResult: string;
+      switch (action) {
+        case "vm.start":
+          expectedResult = "The VM will be running.";
+          break;
+        case "vm.shutdown":
+          expectedResult =
+            "The guest OS is asked to shut down; the VM will be stopped. If the guest ignores the request, the task fails and the VM keeps running.";
+          break;
+        case "vm.reboot":
+          expectedResult = "The guest OS restarts; the VM will be running again.";
+          break;
+        case "snapshot.create":
+          expectedResult = `A snapshot named ${prepared.params.name as string} will exist${prepared.params.includeMemory ? ", including memory state" : ""}.`;
+          break;
+        case "snapshot.rollback": {
+          const target = (await hv(() => hypervisor.listSnapshots(vm.ref))).find(
+            (s) => s.name === prepared.snapshotName,
+          );
+          expectedResult = target?.includesMemory
+            ? `The VM returns to ${prepared.snapshotName} and resumes running (the snapshot holds memory state). Its current state is lost except for the safety snapshot.`
+            : `The VM returns to ${prepared.snapshotName} and will be stopped; start it afterwards. Its current state is lost except for the safety snapshot.`;
+          break;
+        }
+      }
       const counter = await ensureCounter(input.vmid);
       const now = clock();
       const id = newId("plan");
@@ -598,6 +623,7 @@ export const createGate = (opts: GateOptions): Gate => {
         fingerprint: captureFingerprint(vm, counter, prepared.snapshotName === null ? null : true),
         steps,
         destructive: action === "snapshot.rollback",
+        expectedResult,
         status: "pending",
         expiresAt: new Date(now.getTime() + ttl * 60_000).toISOString(),
         updatedAt: now.toISOString(),

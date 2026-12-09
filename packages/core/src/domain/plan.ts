@@ -62,6 +62,8 @@ export interface PlanRecord {
   readonly fingerprint: Fingerprint;
   readonly steps: readonly PlanStep[];
   readonly destructive: boolean;
+  /** What the operator should expect once the plan succeeds (FR-009). */
+  readonly expectedResult: string;
   readonly status: PlanStatus;
   readonly expiresAt: string;
   readonly updatedAt: string;

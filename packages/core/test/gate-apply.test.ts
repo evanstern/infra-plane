@@ -145,6 +145,26 @@ describe("failures and unknowns", () => {
 });
 
 describe("rollback", () => {
+  it("states the expected result: stopped after a disk-only snapshot, running after a memory one (T080)", async () => {
+    const h = makeHarness();
+    h.hv.addSnapshot(101, "disk1");
+    h.hv.addSnapshot(101, "mem1", true);
+    const disk = await h.gate.planChange(opCaller, {
+      action: "snapshot.rollback",
+      vmid: 101,
+      params: { name: "disk1" },
+    });
+    expect(disk.expectedResult).toMatch(/will be stopped/);
+    const mem = await h.gate.planChange(opCaller, {
+      action: "snapshot.rollback",
+      vmid: 101,
+      params: { name: "mem1" },
+    });
+    expect(mem.expectedResult).toMatch(/resumes running/);
+    expect(mem.steps[0]?.params).toMatchObject({ includeMemory: false });
+    expect(String(mem.steps[0]?.params.name)).toMatch(/^ip-safety-[0-9a-f]{8}$/);
+  });
+
   it("runs a safety snapshot first, then the rollback", async () => {
     const h = makeHarness();
     h.hv.addSnapshot(101, "snap1");

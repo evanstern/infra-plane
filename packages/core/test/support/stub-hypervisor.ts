@@ -45,7 +45,7 @@ export interface StubHypervisor extends HypervisorPort {
     patch: Partial<Pick<Vm, "status" | "lock" | "name" | "configDigest">>,
   ): void;
   removeVm(vmid: number): void;
-  addSnapshot(vmid: number, name: string): void;
+  addSnapshot(vmid: number, name: string, includesMemory?: boolean): void;
   /** Script for the next task created by an action call (FIFO). */
   script(...scripts: TaskScript[]): void;
   /** The next call of this action throws. */
@@ -147,13 +147,13 @@ export const createStubHypervisor = (): StubHypervisor => {
     removeVm: (vmid) => {
       vms.delete(vmid);
     },
-    addSnapshot: (vmid, name) => {
+    addSnapshot: (vmid, name, includesMemory = false) => {
       const list = snapshots.get(vmid) ?? [];
       list.push({
         name,
         takenAt: new Date(0),
         description: "",
-        includesMemory: false,
+        includesMemory,
         parent: null,
       });
       snapshots.set(vmid, list);
