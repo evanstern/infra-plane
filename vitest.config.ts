@@ -16,7 +16,13 @@ export default defineConfig({
     passWithNoTests: true,
     projects: roots.map((root) => ({
       extends: true,
-      test: { name: root.split("/").pop(), root, include: ["test/**/*.test.ts"] },
+      test: {
+        name: root.split("/").pop(),
+        root,
+        // The web project renders React components, so it needs a DOM and runs .tsx tests too.
+        include: root === "apps/web" ? ["test/**/*.test.{ts,tsx}"] : ["test/**/*.test.ts"],
+        environment: root === "apps/web" ? "happy-dom" : "node",
+      },
     })),
   },
 });

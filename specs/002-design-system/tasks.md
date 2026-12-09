@@ -3,7 +3,7 @@
 **Input**: [spec.md](spec.md), [plan.md](plan.md), decision record
 [`docs/decisions/task-9-design-direction.md`](../../docs/decisions/task-9-design-direction.md)
 
-**Precondition**: TASK-7 is merged to `main`. Rebase `task-9-design-system` onto `origin/main`
+**Precondition**: TASK-7 is merged to `main`. Merge `origin/main` into `task-9-design-system`
 before T001.
 
 **Tests**: the token check, the guard tests and the gallery screenshots are required by the
@@ -18,9 +18,9 @@ spec (SC-001, SC-002, SC-004, SC-005).
 
 ## Phase 1: Setup (Shared Infrastructure)
 
-- [ ] T001 Rebase onto `origin/main` after TASK-7 merges, and confirm `apps/web` builds and `pnpm check` passes before any change
-- [ ] T002 [P] Copy `inter-var.woff2`, `geist-mono-var.woff2` and their OFL licence texts from `docs/design/design-system/fonts/` to `apps/web/public/fonts/`
-- [ ] T003 [P] Add `@tanstack/react-virtual` to `apps/web` for log windowing
+- [x] T001 Merge `origin/main` into the branch after TASK-7 merges, and confirm `apps/web` builds and `pnpm check` passes before any change
+- [x] T002 [P] Copy `inter-var.woff2`, `geist-mono-var.woff2` and their OFL licence texts from `docs/design/design-system/fonts/` to `apps/web/public/fonts/`
+- [x] T003 [P] Add `@tanstack/react-virtual` to `apps/web` for log windowing
 
 ---
 

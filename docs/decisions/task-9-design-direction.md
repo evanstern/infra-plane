@@ -1,4 +1,5 @@
 ---
+
 task: TASK-9
 title: Design system visual direction — Signal, with Geist Mono
 date: 2026-12-09
@@ -40,15 +41,15 @@ monospace font. Sans stays Inter.
 
 ### State vocabulary (from round 1, binding unless the spec changes it with reason)
 
-| Family | State | Icon | Rung |
-|---|---|---|---|
-| VM | running / stopped / paused / unknown | full / ring / pause / unknown | ok / neutral / violet / unknown |
-| Plan | pending / approved / rejected / expired / invalid / applying / applied | dashed / half / full-x / hourglass / ring-bang / three-quarter / full-check | action / info / neutral / neutral / danger-pale / action / ok |
-| Outcome | succeeded / failed / unknown | full-check / full-x / unknown | ok / danger / unknown |
-| Audit outcome | allowed / refused | ring-check / ban | ok / danger |
-| Step | pending / running / succeeded / failed / skipped / unknown | dashed / half / full-check / full-x / skip / unknown | neutral / action / ok / danger / neutral / unknown |
-| Citation | supported / unsupported / checking / stale | ring-check / ring-x / spinner / clock | ok / danger / violet / stale |
-| Marker | stale-data / destructive | history / triangle | stale / warn |
+| Family        | State                                                                  | Icon                                                                        | Rung                                                          |
+| ------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| VM            | running / stopped / paused / unknown                                   | full / ring / pause / unknown                                               | ok / neutral / violet / unknown                               |
+| Plan          | pending / approved / rejected / expired / invalid / applying / applied | dashed / half / full-x / hourglass / ring-bang / three-quarter / full-check | action / info / neutral / neutral / danger-pale / action / ok |
+| Outcome       | succeeded / failed / unknown                                           | full-check / full-x / unknown                                               | ok / danger / unknown                                         |
+| Audit outcome | allowed / refused                                                      | ring-check / ban                                                            | ok / danger                                                   |
+| Step          | pending / running / succeeded / failed / skipped / unknown             | dashed / half / full-check / full-x / skip / unknown                        | neutral / action / ok / danger / neutral / unknown            |
+| Citation      | supported / unsupported / checking / stale                             | ring-check / ring-x / spinner / clock                                       | ok / danger / violet / stale                                  |
+| Marker        | stale-data / destructive                                               | history / triangle                                                          | stale / warn                                                  |
 
 In round 1, pills on the same rung differ by hue only, and the icon shape carries that
 difference. Required modification 3 changes this. Every pill always shows its icon and its label.

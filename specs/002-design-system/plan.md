@@ -41,8 +41,8 @@ screenshots in both themes, greyscale check, font network check); `scripts/check
 ## Dependency on TASK-7
 
 - TASK-7 owns `apps/web`, the app shell, the routes and ADR-0012. None of it is on `main` yet.
-- Implementation of this spec starts after TASK-7 merges. Rebase `task-9-design-system` onto
-  `origin/main` at that point.
+- Implementation of this spec starts after TASK-7 merges. Merge `origin/main` into
+  `task-9-design-system` at that point.
 - TASK-7 still builds the plan review page (its T068, T081) and the audit pages. If TASK-7 merges
   them with stock shadcn badges, phase 6 below moves them onto the anchor components.
 - Do not edit TASK-7's branch from this task.
