@@ -4,7 +4,7 @@ title: 'Slice 2: Cited Q&A over knowledge sources'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T17:43:00Z'
-updated_date: '2026-12-09T21:33:00Z'
+updated_date: '2026-12-09T21:48:00Z'
 labels:
   - slice
   - knowledge
@@ -81,4 +81,8 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 3 adapters (T025-T027, commits 50a2c6b..cd918a1): accepted. Fetch-deadline case added to the context-source suite. Choices accepted: boundary rule relaxed for source-hypervisor test/ only; hypervisor ids inventory, node/<name>, vm/<node>/<vmid>; links from publicUrl; akashic links use the /blob/<sha>/<path> layout (GitHub/Gitea only); llm-openai retries a connect failure once inside the deadline. Noted defects: test files are not type-checked by tsc -b; contract withDeadline folds rejections into timeout.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Advisor: phase=unscheduled-pre-implementation served=claude-fable-5-2 outcome=adopted
+Phase 3 core and surfaces (T020-T024, T028-T034, commits ab43223..7ec9e8a): accepted after one correction. The implementer first marked a citation not-verified at once on a judge failure; spec edge case requires checking until the 45 s judge deadline; fixed in 7ec9e8a. The contract qa-surfaces.md now shows a level-2 failure as unsupported at release, per acceptance scenario 3. Splitter defect fixed (ab43223). Accepted choices: abstain reasons no-hits, sources-down, no-support, all-citations-failed, uncited; no-hits and sources-down make no model call even with carried chunks; the answer record is written once at stream end; audit names qa.ask and ask_question. Open: the qa-abstain test file (T038-T041) is Phase 4 work; shutdown does not wait for judges (the restart sweep covers it); SSE client abort untested.
 <!-- SECTION:NOTES:END -->
