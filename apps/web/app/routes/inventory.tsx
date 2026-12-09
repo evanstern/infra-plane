@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { StatusBadge } from "~/components/ds/status-badge";
 import { Badge } from "~/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
@@ -10,7 +11,8 @@ import {
   TableRow,
 } from "~/components/ui/table";
 import { VmActions } from "~/components/vm-actions";
-import { getInventory, type Inventory, type InventoryVm } from "~/lib/api";
+import { getInventory, type Inventory } from "~/lib/api";
+import { formatAgo, formatDuration } from "~/lib/format";
 import type { Route } from "./+types/inventory";
 
 export function meta(_: Route.MetaArgs) {
@@ -41,29 +43,6 @@ function formatBytes(bytes: number): string {
   return `${Math.round(bytes / 1024)} KiB`;
 }
 
-function formatDuration(seconds: number): string {
-  if (seconds < 60) return `${seconds}s`;
-  const d = Math.floor(seconds / 86400);
-  const h = Math.floor((seconds % 86400) / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  if (d > 0) return `${d}d ${h}h`;
-  if (h > 0) return `${h}h ${m}m`;
-  return `${m}m`;
-}
-
-function formatAgo(iso: string, nowMs: number): string {
-  const seconds = Math.max(0, Math.round((nowMs - new Date(iso).getTime()) / 1000));
-  return `${formatDuration(seconds)} ago`;
-}
-
-function StatusBadge({ status }: { status: InventoryVm["status"] }) {
-  if (status === "running") {
-    return <Badge className="bg-green-600 text-white">running</Badge>;
-  }
-  if (status === "stopped") return <Badge variant="secondary">stopped</Badge>;
-  return <Badge variant="outline">{status}</Badge>;
-}
-
 function useLiveInventory(initial: Inventory): Inventory {
   const [inventory, setInventory] = useState(initial);
   useEffect(() => {
@@ -88,6 +67,8 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
   }, []);
 
   const { nodes, vms, stale, confirmedAt } = inventory;
+  // The page renders in the browser only, so reading the clock here never reaches a server render.
+  const staleInfo = { confirmedAt, nowMs: nowMs || Date.now() };
   return (
     <section className="space-y-6">
       <h1 className="text-2xl font-semibold">Inventory</h1>
@@ -135,11 +116,20 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
                   </TableHeader>
                   <TableBody>
                     {nodeVms.map((vm) => (
-                      <TableRow key={vm.vmid}>
-                        <TableCell className="font-medium">{vm.name}</TableCell>
-                        <TableCell className="font-mono">{vm.vmid}</TableCell>
+                      <TableRow
+                        key={vm.vmid}
+                        className={stale ? "bg-bg-sunken text-fg-muted" : undefined}
+                      >
+                        <TableCell className={stale ? "italic" : "font-medium"}>
+                          {vm.name}
+                        </TableCell>
+                        <TableCell className="mono">{vm.vmid}</TableCell>
                         <TableCell className="space-x-1">
-                          <StatusBadge status={vm.status} />
+                          <StatusBadge
+                            family="VM"
+                            state={vm.status}
+                            stale={stale ? staleInfo : undefined}
+                          />
                           {vm.lock ? <Badge variant="outline">locked: {vm.lock}</Badge> : null}
                         </TableCell>
                         <TableCell>
