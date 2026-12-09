@@ -42,8 +42,8 @@
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T017 Run the quickstart in the demo stack, both themes (orchestrator)
-- [ ] T018 Run the gallery and quickstart e2e in both colour schemes (orchestrator)
+- [x] T017 Run the quickstart in the demo stack, both themes (orchestrator)
+- [x] T018 Run the gallery and quickstart e2e in both colour schemes (orchestrator)
 
 ## Dependencies
 
