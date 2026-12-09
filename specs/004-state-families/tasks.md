@@ -33,11 +33,11 @@
 
 ## Phase 5: User Story 4 - The gallery shows the new families (Priority: P2)
 
-- [ ] T012 [US4] Add the `locked: backup` sample row and update any count text to 35 entries in 10 families in `apps/web/app/routes/design.tsx`
-- [ ] T013 [P] [US4] Change the state count from 28 to 35 in `e2e/gallery.spec.ts` (do not run e2e)
-- [ ] T014 [P] [US4] Update the entry count, the family table and the `detail` prop in `docs/design/design-system/README.md`
-- [ ] T015 [P] [US4] Append a dated amendment note to `specs/002-design-system/spec.md` (accepted text unchanged)
-- [ ] T016 Run `pnpm check`
+- [x] T012 [US4] Add the `locked: backup` sample row and update any count text to 35 entries in 10 families in `apps/web/app/routes/design.tsx`
+- [x] T013 [P] [US4] Change the state count from 28 to 35 in `e2e/gallery.spec.ts` (do not run e2e)
+- [x] T014 [P] [US4] Update the entry count, the family table and the `detail` prop in `docs/design/design-system/README.md`
+- [x] T015 [P] [US4] Append a dated amendment note to `specs/002-design-system/spec.md` (accepted text unchanged)
+- [x] T016 Run `pnpm check`
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 

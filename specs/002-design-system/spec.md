@@ -258,3 +258,9 @@ The wordmark appears in the app shell, the sign-in page and the favicon, in both
 - The citation chip has no product consumer until the cited-answer slice. It ships in the
   gallery only.
 - Round-1 hex values are a starting point, not final tokens. The mid rung is new.
+
+## Amendment note (2026-12-09)
+
+TASK-10 (spec 004) added the Node, VM lock and Agent key families. The state table now holds 35
+entries in 10 families. The `offline` state joined the reserved danger states. The T034 stock-badge
+exception is closed. The accepted text above is unchanged.
