@@ -124,7 +124,19 @@ export const registerAuditedTool = <S extends AnyObjectSchema>(
       await host.audit.record({ ...base, actor: caller.actor, outcome: "allowed" });
       try {
         const result = await handler(typedArgs, caller);
-        await host.audit.record({ ...base, actor: caller.actor, outcome: "succeeded" });
+        // A tool that creates a plan (plan_change) links its entry to the new plan.
+        const created =
+          base.planId === null &&
+          typeof result.id === "string" &&
+          result.id.startsWith("urn:infra-plane:plan:")
+            ? result.id
+            : null;
+        await host.audit.record({
+          ...base,
+          ...(created ? { planId: created } : {}),
+          actor: caller.actor,
+          outcome: "succeeded",
+        });
         return {
           content: [{ type: "text", text: JSON.stringify(result) }],
           structuredContent: result,

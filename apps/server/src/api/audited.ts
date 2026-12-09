@@ -36,7 +36,8 @@ export const audited = async (
   c: Context<AppEnv>,
   tool: string,
   opts: AuditedOpts,
-  fn: (actor: Actor) => Promise<Response>,
+  /** `produced.planId` lets an operation that creates a plan link its entry to it. */
+  fn: (actor: Actor, produced: { planId?: string }) => Promise<Response>,
 ): Promise<Response> => {
   const { audit } = c.get("services");
   const actor = operatorActor(c.get("session"));
@@ -49,8 +50,13 @@ export const audited = async (
     args: opts.args ?? null,
   };
   try {
-    const res = await fn(actor);
-    await audit.record({ ...base, outcome: "succeeded" });
+    const produced: { planId?: string } = {};
+    const res = await fn(actor, produced);
+    await audit.record({
+      ...base,
+      ...(produced.planId ? { planId: produced.planId } : {}),
+      outcome: "succeeded",
+    });
     return res;
   } catch (err) {
     if (isGateError(err)) {

@@ -118,7 +118,9 @@ describe("UI: plan → approve → apply", () => {
     const view = (await (await api(op, "GET", `/api/plans/${enc(p.body.id)}`)).json()) as PlanBody;
     expect(view.approval?.decision).toBe("approve");
     const tools = (view.trail ?? []).map((t) => t.tool);
-    expect(tools).toEqual(expect.arrayContaining(["apply_change.intent", "apply_change.outcome"]));
+    expect(tools).toEqual(
+      expect.arrayContaining(["plan_change", "apply_change.intent", "apply_change.outcome"]),
+    );
 
     const audits = (await h.audits()).filter((e) => e.planId === p.body.id).map((e) => e.tool);
     // intent precedes outcome
@@ -253,6 +255,10 @@ describe("MCP: agents plan and apply, never approve", () => {
     const planned = await mcp(secret, "plan_change", { action: "vm.reboot", vmid: 9002 });
     expect(planned.isError).toBe(false);
     expect(planned.data.status).toBe("pending");
+    const created = (await h.audits()).filter(
+      (e) => e.tool === "plan_change" && e.outcome === "succeeded",
+    );
+    expect(created.at(-1)?.planId).toBe(planned.data.id);
 
     const early = await mcp(secret, "apply_change", { planId: planned.data.id });
     expect(early.isError).toBe(true);

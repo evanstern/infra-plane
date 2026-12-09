@@ -71,7 +71,7 @@ export const planRoutes = (): Hono<AppEnv> => {
       c,
       "plan_change",
       { target: { vmid }, args: { action: b.action, vmid, params: b.params ?? {} } },
-      async (actor) => {
+      async (actor, produced) => {
         const plan = await c.get("services").gate.planChange(
           { actor, surface: "ui" },
           {
@@ -80,6 +80,7 @@ export const planRoutes = (): Hono<AppEnv> => {
             params: (b.params ?? {}) as Record<string, unknown>,
           },
         );
+        produced.planId = plan.id;
         return c.json(planJson(plan), 201);
       },
     );
