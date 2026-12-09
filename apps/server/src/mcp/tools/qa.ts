@@ -96,4 +96,66 @@ export const registerQaTools = (host: AuditedToolHost, services: AppServices): v
       };
     },
   );
+
+  const refuse = async <T>(run: () => Promise<T>): Promise<T> => {
+    try {
+      return await run();
+    } catch (err) {
+      if (isQaError(err)) throw new ToolRefusal(`${err.code}: ${err.message}`);
+      throw err;
+    }
+  };
+  const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true };
+
+  registerAuditedTool(
+    host,
+    "get_answer",
+    {
+      description:
+        "Reads one stored answer you asked: sentences with [Sn] markers, each citation with its " +
+        "final level-3 result, sources searched and timed out. A retracted or abstained turn " +
+        "returns its abstention and no sentences.",
+      inputSchema: z.object({ answerId: z.string().describe("The answer id.") }),
+      annotations: readOnly,
+      target: (a) => ({ answerId: a.answerId }),
+    },
+    async (args, caller) =>
+      refuse(async () => ({ ...(await services.qaReview.getAnswer(caller.actor, args.answerId)) })),
+  );
+
+  registerAuditedTool(
+    host,
+    "list_conversations",
+    {
+      description:
+        "Lists the conversations your key started, newest first: first question, turn count, " +
+        "last turn time. Pass the returned nextCursor to read the next page.",
+      inputSchema: z.object({ cursor: z.string().optional().describe("Cursor of the next page.") }),
+      annotations: readOnly,
+    },
+    async (args, caller) =>
+      refuse(async () => ({
+        ...(await services.qaReview.listConversations(
+          caller.actor,
+          args.cursor !== undefined ? { cursor: args.cursor } : undefined,
+        )),
+      })),
+  );
+
+  registerAuditedTool(
+    host,
+    "get_conversation",
+    {
+      description:
+        "Reads every turn of a conversation your key started, in order. Refused for another " +
+        "actor's conversation.",
+      inputSchema: z.object({ conversationId: z.string().describe("The conversation id.") }),
+      annotations: readOnly,
+      target: (a) => ({ conversationId: a.conversationId }),
+    },
+    async (args, caller) =>
+      refuse(async () => ({
+        ...(await services.qaReview.getConversation(caller.actor, args.conversationId)),
+      })),
+  );
 };

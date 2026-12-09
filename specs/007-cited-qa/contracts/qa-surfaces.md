@@ -69,11 +69,34 @@ answer. `GET` responses show the abstention for a retracted turn, never its sent
 The `turn` event is sent first, because the turn is claimed and its answer record created before
 the stream starts (data model, "Claiming a turn").
 
-### `GET /api/qa/conversations?cursor=` → list, newest first
+### `GET /api/qa/conversations?cursor=` → `{ items, nextCursor }`, newest started first
 
-Each item: `conversationId`, actor, started, last turn time, turn count, first question.
+Any signed-in operator reads every conversation, agents' included. Pages hold 50 items;
+`nextCursor` is null on the last page. Each item:
 
-### `GET /api/qa/conversations/:id` → the conversation's answer records, in turn order
+```json
+{
+  "conversationId": "urn:infra-plane:conversation:<uuid>",
+  "actor": "the slice-1 Actor that started it",
+  "started": "ISO-8601",
+  "lastTurnAt": "ISO-8601",
+  "turnCount": 2,
+  "firstQuestion": "string, at most 200 characters",
+  "running": false
+}
+```
+
+### `GET /api/qa/conversations/:id` → the conversation and its turns, in turn order
+
+The summary fields above, plus `turns: AnswerView[]`. 404 for an unknown or malformed id.
+`AnswerView` holds `answerId`, `conversationId`, `turn`, `actor`, `asked`, `question`, `state`,
+`sources: { searched, timedOut, failed }`, `sentences: [{ index, text, uncited, citations:
+CitationView[] }]`, `retracted`, `abstain: { reason, searched } | null`, `level3` and
+`finishedAt`. Each citation shows its final level-3 result. A turn that is `retracted` or
+`abstained` returns `sentences: []` and its `abstain`; the withdrawn text is never returned. A
+turn still `streaming` is returned as stored at that moment. Freshness is not included; the hover
+card loads it lazily (below). Both routes are audited as `qa.list_conversations` and
+`qa.get_conversation`.
 
 ### `GET /api/qa/answers/:id/freshness` → current version per cited ref
 
@@ -91,9 +114,9 @@ Each item: `conversationId`, actor, started, last turn time, turn count, first q
 | Tool                 | Input                           | Result                                                                                                                                                            |
 | -------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ask_question`       | `{ question, conversationId? }` | Waits for the answer to finish and levels 1–2, and returns answer text with `[Sn]` markers (or the abstention), citations, `answerId`, `conversationId`, sources searched and timed out. Level 3 is `checking`. |
-| `get_answer`         | `{ answerId }`                  | The stored answer record, including final level-3 results.                                                                                                        |
-| `list_conversations` | `{ cursor? }`                   | The calling key's conversations only.                                                                                                                             |
-| `get_conversation`   | `{ conversationId }`            | All turns; refused for another actor's conversation.                                                                                                              |
+| `get_answer`         | `{ answerId }`                  | The `AnswerView` of the answer, including final level-3 results; refused for another key's answer. A retracted or abstained turn has no sentences.                |
+| `list_conversations` | `{ cursor? }`                   | `{ items, nextCursor }` of the calling key's conversations only, same items as the HTTP list.                                                                     |
+| `get_conversation`   | `{ conversationId }`            | The summary and all turns as `AnswerView`s; refused for another actor's conversation.                                                                             |
 
 Every tool is registered through `registerAuditedTool`. Refusals use `ToolRefusal` with the same
 reasons as the HTTP refusals.

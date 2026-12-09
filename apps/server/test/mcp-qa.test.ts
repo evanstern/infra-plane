@@ -38,7 +38,7 @@ afterAll(async () => {
 });
 
 let rpcId = 0;
-const ask = async (secret: string, args: unknown) => {
+const call = async (secret: string, name: string, args: unknown) => {
   const res = await h.app.request("/mcp", {
     method: "POST",
     headers: {
@@ -50,7 +50,7 @@ const ask = async (secret: string, args: unknown) => {
       jsonrpc: "2.0",
       id: ++rpcId,
       method: "tools/call",
-      params: { name: "ask_question", arguments: args },
+      params: { name, arguments: args },
     }),
   });
   const out = (await res.json()) as {
@@ -67,6 +67,7 @@ const ask = async (secret: string, args: unknown) => {
     text: out.result?.content?.[0]?.text ?? "",
   };
 };
+const ask = (secret: string, args: unknown) => call(secret, "ask_question", args);
 const audits = async (): Promise<AuditEntry[]> =>
   (await h.audits()).filter((a) => a.tool === "ask_question");
 
@@ -226,5 +227,103 @@ describe("ask_question", () => {
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
     });
     expect(res.status).toBe(401);
+  });
+});
+
+describe("review tools", () => {
+  const auditsOf = async (tool: string): Promise<AuditEntry[]> =>
+    (await h.audits()).filter((a) => a.tool === tool);
+  const askSettled = async (secret: string, args: unknown) => {
+    const r = await ask(secret, args);
+    await settledAnswer(h, r.data.answerId);
+    return r;
+  };
+
+  it("get_answer returns the stored answer with its final level-3 results; audited with its target", async () => {
+    const t = await askSettled(secretA, { question: "how long do restores take?" });
+    const before = (await auditsOf("get_answer")).length;
+    const r = await call(secretA, "get_answer", { answerId: t.data.answerId });
+    expect(r.isError).toBe(false);
+    expect(r.data).toMatchObject({
+      answerId: t.data.answerId,
+      state: "answered",
+      level3: "finished",
+    });
+    expect(r.data.sentences[0].citations[0]).toMatchObject({ handle: "S1", level3: "supported" });
+    const mine = (await auditsOf("get_answer")).slice(before);
+    expect(mine.map((a) => a.outcome)).toEqual(["allowed", "succeeded"]);
+    expect(mine[1]).toMatchObject({ surface: "mcp", target: { answerId: t.data.answerId } });
+  });
+
+  it("get_answer refuses another key's answer and an unknown id, audited as refused", async () => {
+    const t = await askSettled(secretA, { question: "how long do restores take?" });
+    const other = await call(secretB, "get_answer", { answerId: t.data.answerId });
+    expect(other.isError).toBe(true);
+    expect(other.text).toContain("forbidden");
+    const missing = await call(secretA, "get_answer", { answerId: "nope" });
+    expect(missing.isError).toBe(true);
+    expect(missing.text).toContain("not_found");
+    expect((await auditsOf("get_answer")).at(-1)).toMatchObject({ outcome: "refused" });
+  });
+
+  it("get_answer shows a retracted turn as an abstention with no sentence text", async () => {
+    fixture.llm.script({ match: "zqreview", deltas: ["Pigs fly [S9]."] });
+    const t = await askSettled(secretA, { question: "restores zqreview" });
+    const r = await call(secretA, "get_answer", { answerId: t.data.answerId });
+    expect(r.data).toMatchObject({
+      state: "abstained",
+      retracted: true,
+      sentences: [],
+      abstain: { reason: "all-citations-failed" },
+    });
+    expect(r.text).not.toContain("Pigs fly");
+  });
+
+  it("list_conversations lists only the calling key's conversations", async () => {
+    const a = await askSettled(secretA, { question: "how long do restores take?" });
+    const b = await askSettled(secretB, { question: "how long do restores take?" });
+    const ra = await call(secretA, "list_conversations", {});
+    const idsA = (ra.data.items as Array<{ conversationId: string }>).map((i) => i.conversationId);
+    expect(idsA).toContain(a.data.conversationId);
+    expect(idsA).not.toContain(b.data.conversationId);
+    const rb = await call(secretB, "list_conversations", {});
+    const idsB = (rb.data.items as Array<{ conversationId: string }>).map((i) => i.conversationId);
+    expect(idsB).toContain(b.data.conversationId);
+    expect(idsB).not.toContain(a.data.conversationId);
+    expect(ra.data.items[0]).toMatchObject({ turnCount: expect.any(Number) });
+    expect(ra.data).toHaveProperty("nextCursor");
+  });
+
+  it("get_conversation returns every turn in order, and refuses another key's conversation", async () => {
+    const t1 = await askSettled(secretA, { question: "how long do restores take?" });
+    const conversationId = t1.data.conversationId as string;
+    await askSettled(secretA, { question: "how long do restores take, again?", conversationId });
+    const r = await call(secretA, "get_conversation", { conversationId });
+    expect(r.isError).toBe(false);
+    expect(r.data.turns.map((t: { turn: number }) => t.turn)).toEqual([1, 2]);
+    expect(r.data.turns[0].sources.searched).toEqual(["docs", "hypervisor"]);
+    const other = await call(secretB, "get_conversation", { conversationId });
+    expect(other.isError).toBe(true);
+    expect(other.text).toContain("forbidden");
+    const entries = await auditsOf("get_conversation");
+    expect(entries.at(-1)).toMatchObject({ outcome: "refused", target: { conversationId } });
+  });
+
+  it("registers the three tools as read-only", async () => {
+    const res = await h.app.request("/mcp", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        authorization: `Bearer ${secretA}`,
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method: "tools/list", params: {} }),
+    });
+    const out = (await res.json()) as {
+      result: { tools: Array<{ name: string; annotations?: { readOnlyHint?: boolean } }> };
+    };
+    for (const name of ["get_answer", "list_conversations", "get_conversation"]) {
+      expect(out.result.tools.find((t) => t.name === name)?.annotations?.readOnlyHint).toBe(true);
+    }
   });
 });
