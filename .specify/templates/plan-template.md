@@ -40,7 +40,18 @@
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-[Gates determined based on constitution file]
+Each gate maps to a principle in `.specify/memory/constitution.md`. Mark each ✅ or record the
+exception in Complexity Tracking.
+
+- [ ] **I. No site data:** no real hostnames, IPs, names or credentials; fixtures use placeholders.
+- [ ] **II. Ports and adapters:** no vendor protocol in core; new ports have a contract test suite
+      and `capabilities()`; no feature depends on one vendor.
+- [ ] **III. Gate writes at the tool:** every write is `plan_change` / `apply_change` with recorded
+      approval, plan expiry, drift invalidation and audit.
+- [ ] **IV. Cite or abstain:** knowledge features query in place, cite handles, run three-level
+      validation, and abstain when unsupported.
+- [ ] **V. Vertical slice:** one task, one spec, one PR; UI, API, MCP tools, writes, audit, tests
+      and docs all land in this slice.
 
 ## Project Structure
 
