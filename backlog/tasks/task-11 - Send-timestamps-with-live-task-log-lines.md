@@ -4,7 +4,7 @@ title: Send timestamps with live task-log lines
 status: In Progress
 assignee: []
 created_date: '2026-12-09T07:52:00Z'
-updated_date: '2026-12-09T16:44:00Z'
+updated_date: '2026-12-09T16:45:00Z'
 labels: []
 dependencies: []
 ordinal: 10000
@@ -24,7 +24,7 @@ Spec: specs/005-log-timestamps
 - [ ] #2 The plan page's log stream shows the timestamp column for live and replayed lines
 - [ ] #3 The replayed log after a page reload shows the original times, not the replay time
 - [x] #4 Spec phase: Foundational (Blocking Prerequisites)
-- [ ] #5 Spec phase: User Story 1 - Capture lines with receive times during apply (Priority: P1)
+- [x] #5 Spec phase: User Story 1 - Capture lines with receive times during apply (Priority: P1)
 - [ ] #6 Spec phase: User Stories 1–3 - Serve stored times, continue live, fall back (Priority: P1)
 - [ ] #7 Spec phase: User Story 2 - The plan page shows times and the truncation note (Priority: P1)
 - [ ] #8 Spec phase: Polish & Cross-Cutting Concerns
@@ -40,4 +40,7 @@ Advisor: phase=unscheduled-spec-review served=claude-fable-5-2 outcome=adopted
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Dispatch phase 1 (T001-T005) landed in 930bf59: both store contract suites ran (postgres via testcontainers) and passed; pnpm check green. Deviations: stored line type named StoredTaskLogLine (TaskLogLine already exists in ports); startup-checks REQUIRED gains task-log: conditionalWrite. Finding: the server's routing lists in apps/server/src/index.ts and dev.ts lack task-log, so start-up would fail; carded into phase 2 as T023.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Dispatch phase 2 (T006-T009, T023) landed in fcf725c: capture during apply with 12 gate tests (including SC-003 and the cap); server record types de-duplicated into apps/server/src/record-types.ts with a routing test; pnpm check green. Deviations recorded in plan.md Implementation notes.
 <!-- SECTION:NOTES:END -->

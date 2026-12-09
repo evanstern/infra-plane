@@ -211,3 +211,15 @@ apps/web/app/routes/plans.$id.tsx              # truncated note
 ## Complexity Tracking
 
 No violations.
+
+## Implementation notes (2026-12-09)
+
+- **Truncation cursor**: when the cap drops lines, `cursor = page.nextLine - dropped`. That is the
+  hypervisor position after the last stored line, so readers continue live from it. Capture stops
+  reading after truncation. This assumes `nextLine` advances by one per returned line, which holds
+  for both adapters.
+- **Extra field**: the record also carries `updatedAt` (ISO 8601), the time of its last write.
+- **Server routing (T023)**: the record-type list was duplicated in `apps/server/src/index.ts` and
+  `dev.ts`. It now lives once in `apps/server/src/record-types.ts`.
+  `apps/server/test/record-types.test.ts` checks it against `checkRecordOwnership`, so a type
+  missing from routing fails a test.
