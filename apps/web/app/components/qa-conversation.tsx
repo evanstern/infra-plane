@@ -1,12 +1,13 @@
-import { type FormEvent, Fragment, useState } from "react";
+import { type FormEvent, Fragment, useCallback, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { CitationChip } from "~/components/ds/citation-chip";
+import { type ChipFreshness, CitationChip } from "~/components/ds/citation-chip";
 import { StatusBadge } from "~/components/ds/status-badge";
 import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
 import { Textarea } from "~/components/ui/textarea";
 import { useCsrf } from "~/components/vm-actions";
 import { ApiError } from "~/lib/api";
+import { loadFreshness } from "~/lib/qa-freshness";
 import { ask, useTurns } from "~/lib/qa-session";
 import type { AbstainReason, SentenceView, TurnState } from "~/lib/qa-stream";
 
@@ -37,8 +38,43 @@ export function refusalText(err: unknown): { text: string; newConversation: bool
   return { text: err instanceof Error ? err.message : "Unexpected error", newConversation: false };
 }
 
+/**
+ * Freshness of one answer's citations, fetched the first time any hover card of the answer opens.
+ * The result is cached per answer for the page session. A failure leaves every chip as it was.
+ */
+function useFreshness(answerId: string | null): {
+  onOpen: () => void;
+  of: (handle: string) => ChipFreshness | null;
+} {
+  const [byHandle, setByHandle] = useState<Awaited<ReturnType<typeof loadFreshness>>>(null);
+  const onOpen = useCallback(() => {
+    if (!answerId || byHandle) return;
+    void loadFreshness(answerId).then((m) => {
+      if (m) setByHandle(m);
+    });
+  }, [answerId, byHandle]);
+  const of = (handle: string): ChipFreshness | null => {
+    const e = byHandle?.get(handle);
+    if (!e) return null;
+    return {
+      state: e.state,
+      cited: e.cited,
+      current: e.current.known ? e.current.version : null,
+      basis: e.versionBasis,
+    };
+  };
+  return { onOpen, of };
+}
+
 /** A sentence with each `[Sn]` marker replaced by its chip. Cited chunks never marked in the text follow. */
-export function SentenceText({ sentence }: { sentence: SentenceView }) {
+export function SentenceText({
+  sentence,
+  answerId = null,
+}: {
+  sentence: SentenceView;
+  answerId?: string | null;
+}) {
+  const fresh = useFreshness(answerId);
   const byHandle = new Map(sentence.citations.map((c) => [c.handle, c]));
   const used = new Set<string>();
   const parts = sentence.text.split(/(\[S\d+\])/);
@@ -57,6 +93,8 @@ export function SentenceText({ sentence }: { sentence: SentenceView }) {
         kind={c.kind}
         updatedAt={c.updatedAt}
         href={c.ref.url ?? undefined}
+        onOpen={answerId ? fresh.onOpen : undefined}
+        freshness={fresh.of(c.handle)}
       />
     );
   };
@@ -105,7 +143,7 @@ export function TurnView({ turn }: { turn: TurnState }) {
       <p className="mt-1 whitespace-pre-wrap font-medium">{turn.question}</p>
       <div className="mt-3 max-w-[66ch] text-md leading-[1.7]" aria-live="polite">
         {turn.sentences.map((s) => (
-          <SentenceText key={s.index} sentence={s} />
+          <SentenceText key={s.index} sentence={s} answerId={turn.answerId} />
         ))}
         {turn.status === "streaming" && turn.sentences.length === 0 && !turn.abstain ? (
           <p className="text-sm text-muted-foreground">Searching sources...</p>

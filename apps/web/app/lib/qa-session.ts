@@ -2,6 +2,7 @@
 // stream survives the move from /ask to /ask/:id. Lives in the browser only; it is never filled
 // on the server. A reload empties it; past turns return with conversation review (spec 007, US4).
 import { useSyncExternalStore } from "react";
+import { resetFreshness } from "./qa-freshness";
 import {
   applyEvent,
   closeTurn,
@@ -82,5 +83,6 @@ const EMPTY: readonly TurnState[] = [];
 /** For tests. */
 export function resetSession(): void {
   state = {};
+  resetFreshness();
   emit();
 }

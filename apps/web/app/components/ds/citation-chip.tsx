@@ -13,6 +13,16 @@ export type CitationState = "supported" | "unsupported" | "checking" | "stale" |
 /** A document is read from an index; a live source is read at the moment of the question. */
 export type CitationKind = "document" | "live";
 
+/** What the freshness call said about this citation (FR-025). Null or omitted: nothing known yet. */
+export interface ChipFreshness {
+  state: "fresh" | "stale" | "unknown" | "as-of";
+  cited: string;
+  /** The source's current version; null when it cannot say. */
+  current: string | null;
+  /** "as-indexed" adds "as indexed" to the current-version line. */
+  basis?: "exact" | "as-indexed" | "live" | null;
+}
+
 export interface CitationChipProps {
   /** The handle the answer text uses, for example "runbook-7#2". */
   handle: string;
@@ -27,6 +37,9 @@ export interface CitationChipProps {
   updatedAt: string;
   /** Link to the original document. */
   href?: string;
+  /** Called each time the hover card opens; the page loads freshness here. */
+  onOpen?: () => void;
+  freshness?: ChipFreshness | null;
   openDelay?: number;
   closeDelay?: number;
   className?: string;
@@ -47,6 +60,8 @@ export function CitationChip({
   kind,
   updatedAt,
   href,
+  onOpen,
+  freshness,
   openDelay = 150,
   closeDelay = 100,
   className,
@@ -65,7 +80,13 @@ export function CitationChip({
     "--mk": `var(--${base}-bg)`,
   } as CSSProperties;
   return (
-    <HoverCard.Root openDelay={openDelay} closeDelay={closeDelay}>
+    <HoverCard.Root
+      openDelay={openDelay}
+      closeDelay={closeDelay}
+      onOpenChange={(open) => {
+        if (open) onOpen?.();
+      }}
+    >
       <HoverCard.Trigger asChild>
         <button
           type="button"
@@ -113,10 +134,29 @@ export function CitationChip({
               {formatTime(updatedAt, timeFormat)}
             </dd>
           </dl>
-          {state === "stale" ? (
-            <p className="flex items-center gap-1.5 text-sm text-fg-muted">
+          {freshness?.state === "stale" || freshness?.state === "unknown" ? (
+            <dl
+              data-slot="citation-freshness"
+              className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 text-sm"
+            >
+              <dt className="text-fg-muted">Current version</dt>
+              <dd className="mono" data-slot="current-version">
+                {freshness.current?.trim() ? freshness.current : "version unknown"}
+                {freshness.basis === "as-indexed" ? " (as indexed)" : ""}
+              </dd>
+            </dl>
+          ) : null}
+          {state === "stale" || freshness?.state === "stale" ? (
+            <p className="flex items-center gap-1.5 text-sm text-fg-muted" data-slot="stale-note">
               <StatusBadge family="Marker" state="stale-data" />
-              The source changed after this answer cited it.
+              {freshness?.state === "stale"
+                ? `The source changed after this answer cited it: ${freshness.cited} then, ${freshness.current} now.`
+                : "The source changed after this answer cited it."}
+            </p>
+          ) : null}
+          {freshness?.state === "as-of" ? (
+            <p className="text-sm text-fg-muted" data-slot="as-of-note">
+              Read live at answer time, as of {freshness.cited}.
             </p>
           ) : null}
           {href ? (
