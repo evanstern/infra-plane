@@ -1,0 +1,148 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyEvent,
+  type CitationView,
+  closeTurn,
+  newTurn,
+  type QaStreamEvent,
+  type SentenceView,
+  SseParser,
+} from "../app/lib/qa-stream";
+
+const frame = (event: string, data: unknown): string =>
+  `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+
+const cite = (handle: string, level3: CitationView["level3"] = "checking"): CitationView => ({
+  handle,
+  source: "demo",
+  title: "Runbook",
+  snippet: "Restart with vm.reboot.",
+  ref: { locator: "runbook-7", version: "v3", url: null },
+  updatedAt: "2026-12-08T09:00:00Z",
+  kind: "document",
+  level1: "pass",
+  level2: "pass",
+  level3,
+});
+
+const sentence = (index: number, handles: string[], uncited = false): SentenceView => ({
+  index,
+  text: `Claim ${index} ${handles.map((h) => `[${h}]`).join("")}.`,
+  citations: handles.map((h) => cite(h)),
+  uncited,
+});
+
+describe("SseParser", () => {
+  it("parses whole frames", () => {
+    const p = new SseParser();
+    const out = p.feed(frame("turn", { answerId: "a1", conversationId: "c1", turn: 1 }));
+    expect(out).toEqual([
+      { type: "turn", data: { answerId: "a1", conversationId: "c1", turn: 1 } },
+    ]);
+  });
+
+  it("joins a frame split across chunks, at any byte", () => {
+    const text = frame("done", { answerId: "a1" });
+    for (let cut = 1; cut < text.length; cut++) {
+      const p = new SseParser();
+      const out = [...p.feed(text.slice(0, cut)), ...p.feed(text.slice(cut))];
+      expect(out).toEqual([{ type: "done", data: { answerId: "a1" } }]);
+    }
+  });
+
+  it("returns several frames from one chunk, in order", () => {
+    const p = new SseParser();
+    const out = p.feed(
+      frame("sentence", sentence(0, ["S1"])) +
+        frame("verdict", {
+          handle: "S1",
+          sentenceIndex: 0,
+          level3: "supported",
+        }),
+    );
+    expect(out.map((e) => e.type)).toEqual(["sentence", "verdict"]);
+  });
+
+  it("accepts CRLF line endings and multi-line data", () => {
+    const p = new SseParser();
+    const out = p.feed('event: done\r\ndata: {"answerId":\r\ndata: "a1"}\r\n\r\n');
+    expect(out).toEqual([{ type: "done", data: { answerId: "a1" } }]);
+  });
+
+  it("drops comments, unknown events and data that is not JSON", () => {
+    const p = new SseParser();
+    const out = p.feed(
+      ": keep-alive\n\nevent: mystery\ndata: {}\n\nevent: done\ndata: not json\n\n" +
+        frame("done", { answerId: "a2" }),
+    );
+    expect(out).toEqual([{ type: "done", data: { answerId: "a2" } }]);
+  });
+});
+
+describe("applyEvent", () => {
+  const run = (events: QaStreamEvent[]) =>
+    events.reduce(applyEvent, newTurn("k", "How do I restart demo-web?"));
+
+  it("builds a turn from its events and settles each chip on its verdict", () => {
+    const t = run([
+      { type: "turn", data: { answerId: "a1", conversationId: "c1", turn: 2 } },
+      { type: "sources", data: { searched: ["demo"], timedOut: ["slow"], failed: [] } },
+      { type: "sentence", data: sentence(0, ["S1"]) },
+      { type: "sentence", data: sentence(1, ["S1", "S2"]) },
+      { type: "verdict", data: { handle: "S1", sentenceIndex: 1, level3: "supported" } },
+      { type: "verdict", data: { handle: "S2", sentenceIndex: 1, level3: "unsupported" } },
+    ]);
+    expect(t.turn).toBe(2);
+    expect(t.timedOut).toEqual(["slow"]);
+    expect(t.sentences[0]?.citations[0]?.level3).toBe("checking");
+    expect(t.sentences[1]?.citations.map((c) => c.level3)).toEqual(["supported", "unsupported"]);
+  });
+
+  it("keeps an uncited flag", () => {
+    const t = run([{ type: "sentence", data: sentence(0, [], true) }]);
+    expect(t.sentences[0]?.uncited).toBe(true);
+  });
+
+  it("retracts every released sentence on a late abstention", () => {
+    const t = run([
+      { type: "sentence", data: sentence(0, ["S1"]) },
+      { type: "sentence", data: sentence(1, ["S2"]) },
+      {
+        type: "abstain",
+        data: { reason: "all-citations-failed", searched: ["demo"], retract: true },
+      },
+    ]);
+    expect(t.sentences).toEqual([]);
+    expect(t.retracted).toBe(2);
+    expect(t.abstain?.reason).toBe("all-citations-failed");
+  });
+
+  it("keeps sentences on an early abstention", () => {
+    const t = run([
+      { type: "abstain", data: { reason: "no-hits", searched: ["demo"], retract: false } },
+    ]);
+    expect(t.abstain?.searched).toEqual(["demo"]);
+    expect(t.retracted).toBe(0);
+  });
+
+  it("records an error event", () => {
+    const t = run([{ type: "error", data: { code: "model-unavailable", message: "down" } }]);
+    expect(t.error?.code).toBe("model-unavailable");
+  });
+
+  it("ends done, and a done turn keeps its verdicts", () => {
+    const t = run([
+      { type: "sentence", data: sentence(0, ["S1"]) },
+      { type: "verdict", data: { handle: "S1", sentenceIndex: 0, level3: "supported" } },
+      { type: "done", data: { answerId: "a1" } },
+    ]);
+    expect(t.status).toBe("done");
+    expect(closeTurn(t)).toBe(t);
+  });
+
+  it("marks a stream that closed early interrupted and its open chips not verified", () => {
+    const t = closeTurn(run([{ type: "sentence", data: sentence(0, ["S1"]) }]));
+    expect(t.status).toBe("interrupted");
+    expect(t.sentences[0]?.citations[0]?.level3).toBe("not-verified");
+  });
+});

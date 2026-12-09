@@ -1,0 +1,179 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  QaConversation,
+  refusalText,
+  SentenceText,
+  TurnView,
+} from "../app/components/qa-conversation";
+import { ApiError } from "../app/lib/api";
+import { resetSession } from "../app/lib/qa-session";
+import { applyEvent, type CitationView, newTurn, type SentenceView } from "../app/lib/qa-stream";
+
+const cite = (handle: string, level3: CitationView["level3"]): CitationView => ({
+  handle,
+  source: "demo",
+  title: "Runbook",
+  snippet: "Restart with vm.reboot.",
+  ref: { locator: "runbook-7", version: null, url: null },
+  updatedAt: "2026-12-08T09:00:00Z",
+  kind: "live",
+  level1: "pass",
+  level2: "pass",
+  level3,
+});
+
+describe("SentenceText", () => {
+  it("replaces each marker with a chip carrying a text label", () => {
+    const s: SentenceView = {
+      index: 0,
+      text: "Reboot the VM [S1] then wait [S2].",
+      citations: [cite("S1", "checking"), cite("S2", "unsupported")],
+      uncited: false,
+    };
+    const { container } = render(<SentenceText sentence={s} />);
+    const chips = container.querySelectorAll("[data-slot=citation-chip]");
+    expect([...chips].map((c) => c.getAttribute("data-state"))).toEqual([
+      "checking",
+      "unsupported",
+    ]);
+    expect(container.textContent).not.toContain("[S1]");
+    expect(screen.getByText("unsupported", { selector: ".sr-only" })).toBeTruthy();
+  });
+
+  it("flags an uncited sentence with a labelled marker, not colour alone", () => {
+    const s: SentenceView = { index: 0, text: "It just works.", citations: [], uncited: true };
+    render(<SentenceText sentence={s} />);
+    expect(screen.getByText("uncited")).toBeTruthy();
+  });
+});
+
+describe("TurnView", () => {
+  it("shows the abstention and the retraction of a late abstain", () => {
+    let t = newTurn("k", "Q?");
+    t = applyEvent(t, {
+      type: "sentence",
+      data: { index: 0, text: "A [S1].", citations: [cite("S1", "checking")], uncited: false },
+    });
+    t = applyEvent(t, {
+      type: "abstain",
+      data: { reason: "all-citations-failed", searched: ["demo"], retract: true },
+    });
+    const { container } = render(<TurnView turn={t} />);
+    expect(container.querySelector("[data-slot=citation-chip]")).toBeNull();
+    expect(container.querySelector("[data-slot=retracted]")?.textContent).toContain("1 sentence");
+    expect(container.querySelector("[data-slot=abstain]")).not.toBeNull();
+    expect(screen.getByText(/Sources searched: demo/)).toBeTruthy();
+  });
+
+  it("updates a chip from checking to supported without remounting", () => {
+    let t = applyEvent(newTurn("k", "Q?"), {
+      type: "sentence",
+      data: { index: 0, text: "A [S1].", citations: [cite("S1", "checking")], uncited: false },
+    });
+    const { container, rerender } = render(<TurnView turn={t} />);
+    expect(container.querySelector("[data-slot=citation-chip]")?.getAttribute("data-state")).toBe(
+      "checking",
+    );
+    t = applyEvent(t, {
+      type: "verdict",
+      data: { handle: "S1", sentenceIndex: 0, level3: "supported" },
+    });
+    rerender(<TurnView turn={t} />);
+    expect(container.querySelector("[data-slot=citation-chip]")?.getAttribute("data-state")).toBe(
+      "supported",
+    );
+  });
+});
+
+describe("refusalText", () => {
+  it("words the two 409 refusals", () => {
+    expect(refusalText(new ApiError("x", 409, "turn_limit")).text).toMatch(/turn limit/);
+    expect(refusalText(new ApiError("x", 409, "turn_limit")).newConversation).toBe(true);
+    expect(refusalText(new ApiError("x", 409, "turn_running")).text).toMatch(/still running/);
+  });
+});
+
+function sse(parts: [string, unknown][]): Response {
+  const body = parts.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join("");
+  return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+}
+
+describe("QaConversation", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetSession();
+  });
+
+  function renderAt(id: string | null) {
+    const router = createMemoryRouter(
+      [
+        { path: "/ask", element: <QaConversation conversationId={null} /> },
+        { path: "/ask/:id", element: <QaConversation conversationId="urn:c:1" /> },
+      ],
+      { initialEntries: [id ? `/ask/${id}` : "/ask"] },
+    );
+    return render(<RouterProvider router={router} />);
+  }
+
+  it("shows the turn-limit refusal with a link to a new conversation", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ error: "turn_limit", message: "limit" }, { status: 409 })),
+    );
+    renderAt("urn:c:1");
+    await userEvent.type(screen.getByLabelText("Ask a follow-up"), "More?");
+    await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+    await waitFor(() => expect(screen.getByText(/turn limit/)).toBeTruthy());
+    expect(screen.getAllByRole("link", { name: "New conversation" }).length).toBeGreaterThan(0);
+  });
+
+  it("shows the running-turn refusal and keeps the typed question", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ error: "turn_running", message: "running" }, { status: 409 }),
+      ),
+    );
+    renderAt("urn:c:1");
+    await userEvent.type(screen.getByLabelText("Ask a follow-up"), "More?");
+    await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+    await waitFor(() => expect(screen.getByText(/still running/)).toBeTruthy());
+    expect((screen.getByLabelText("Ask a follow-up") as HTMLTextAreaElement).value).toBe("More?");
+  });
+
+  it("streams a follow-up into the conversation and settles its chip", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        sse([
+          ["turn", { answerId: "a1", conversationId: "urn:c:1", turn: 2 }],
+          ["sources", { searched: ["demo"], timedOut: [], failed: [] }],
+          [
+            "sentence",
+            {
+              index: 0,
+              text: "Reboot it [S1].",
+              citations: [cite("S1", "checking")],
+              uncited: false,
+            },
+          ],
+          ["verdict", { handle: "S1", sentenceIndex: 0, level3: "supported" }],
+          ["done", { answerId: "a1" }],
+        ]),
+      ),
+    );
+    const { container } = renderAt("urn:c:1");
+    expect(screen.getByText(/History arrives with conversation review/)).toBeTruthy();
+    await userEvent.type(screen.getByLabelText("Ask a follow-up"), "How?");
+    await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+    await waitFor(() =>
+      expect(container.querySelector("[data-slot=citation-chip]")?.getAttribute("data-state")).toBe(
+        "supported",
+      ),
+    );
+    expect(container.querySelector("[data-slot=turn]")?.getAttribute("data-status")).toBe("done");
+  });
+});

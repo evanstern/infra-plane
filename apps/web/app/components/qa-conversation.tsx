@@ -1,0 +1,215 @@
+import { type FormEvent, Fragment, useState } from "react";
+import { Link, useNavigate } from "react-router";
+import { CitationChip } from "~/components/ds/citation-chip";
+import { StatusBadge } from "~/components/ds/status-badge";
+import { Button } from "~/components/ui/button";
+import { Label } from "~/components/ui/label";
+import { Textarea } from "~/components/ui/textarea";
+import { useCsrf } from "~/components/vm-actions";
+import { ApiError } from "~/lib/api";
+import { ask, useTurns } from "~/lib/qa-session";
+import type { AbstainReason, SentenceView, TurnState } from "~/lib/qa-stream";
+
+const MAX_QUESTION = 2000;
+
+const ABSTAIN_TEXT: Record<AbstainReason, string> = {
+  "no-hits": "No source had anything about this question.",
+  "no-support": "The sources searched do not support an answer.",
+  "all-citations-failed": "Every citation the draft answer made failed its checks.",
+  uncited: "The draft answer made claims without citing a source.",
+  "sources-down": "The sources could not be reached.",
+};
+
+/** The text of a refusal that arrives before the stream starts. */
+export function refusalText(err: unknown): { text: string; newConversation: boolean } {
+  if (err instanceof ApiError && err.code === "turn_limit") {
+    return {
+      text: "This conversation reached its turn limit. Start a new conversation to keep asking.",
+      newConversation: true,
+    };
+  }
+  if (err instanceof ApiError && err.code === "turn_running") {
+    return {
+      text: "A turn is still running in this conversation. Wait for it to finish, then ask again.",
+      newConversation: false,
+    };
+  }
+  return { text: err instanceof Error ? err.message : "Unexpected error", newConversation: false };
+}
+
+/** A sentence with each `[Sn]` marker replaced by its chip. Cited chunks never marked in the text follow. */
+export function SentenceText({ sentence }: { sentence: SentenceView }) {
+  const byHandle = new Map(sentence.citations.map((c) => [c.handle, c]));
+  const used = new Set<string>();
+  const parts = sentence.text.split(/(\[S\d+\])/);
+  const chip = (handle: string) => {
+    const c = byHandle.get(handle);
+    if (!c) return null;
+    used.add(handle);
+    return (
+      <CitationChip
+        key={`${handle}-${used.size}`}
+        handle={c.handle}
+        state={c.level3}
+        snippet={c.snippet}
+        source={`${c.source}: ${c.title}`}
+        version={c.ref.version}
+        kind={c.kind}
+        updatedAt={c.updatedAt}
+        href={c.ref.url ?? undefined}
+      />
+    );
+  };
+  return (
+    <span data-slot="sentence" data-index={sentence.index}>
+      {parts.map((part, i) => {
+        const m = /^\[(S\d+)\]$/.exec(part);
+        // biome-ignore lint/suspicious/noArrayIndexKey: the split is positional and never reorders
+        return <Fragment key={i}>{m?.[1] ? chip(m[1]) : part}</Fragment>;
+      })}
+      {sentence.citations.filter((c) => !used.has(c.handle)).map((c) => chip(c.handle))}
+      {sentence.uncited ? (
+        <>
+          {" "}
+          <StatusBadge family="Marker" state="uncited" />
+        </>
+      ) : null}{" "}
+    </span>
+  );
+}
+
+function SourcesLine({ turn }: { turn: TurnState }) {
+  const searched = turn.abstain?.searched.length ? turn.abstain.searched : turn.searched;
+  if (searched.length === 0 && turn.timedOut.length === 0 && turn.failed.length === 0) return null;
+  return (
+    <p className="mt-3 text-xs text-muted-foreground" data-slot="sources">
+      Sources searched: {searched.length ? searched.join(", ") : "none"}
+      {turn.timedOut.length ? `. Timed out: ${turn.timedOut.join(", ")}` : ""}
+      {turn.failed.length ? `. Failed: ${turn.failed.join(", ")}` : ""}
+    </p>
+  );
+}
+
+export function TurnView({ turn }: { turn: TurnState }) {
+  return (
+    <article className="rounded-lg border p-4" data-slot="turn" data-status={turn.status}>
+      <h2 className="text-sm font-medium text-muted-foreground">
+        {turn.turn ? `Question ${turn.turn}` : "Question"}
+      </h2>
+      <p className="mt-1 whitespace-pre-wrap font-medium">{turn.question}</p>
+      <div className="mt-3 max-w-[66ch] text-md leading-[1.7]" aria-live="polite">
+        {turn.sentences.map((s) => (
+          <SentenceText key={s.index} sentence={s} />
+        ))}
+        {turn.status === "streaming" && turn.sentences.length === 0 && !turn.abstain ? (
+          <p className="text-sm text-muted-foreground">Searching sources...</p>
+        ) : null}
+      </div>
+      {turn.retracted > 0 ? (
+        <p role="status" className="mt-2 text-sm font-medium" data-slot="retracted">
+          Retracted: {turn.retracted} {turn.retracted === 1 ? "sentence was" : "sentences were"}{" "}
+          taken back because no citation held up.
+        </p>
+      ) : null}
+      {turn.abstain ? (
+        <p role="status" className="mt-2 text-sm" data-slot="abstain">
+          <span className="font-medium">No answer.</span> {ABSTAIN_TEXT[turn.abstain.reason]}
+        </p>
+      ) : null}
+      {turn.error ? (
+        <p role="alert" className="mt-2 text-sm text-destructive" data-slot="turn-error">
+          {turn.error.code === "model-unavailable"
+            ? "The language model is unavailable."
+            : "The turn failed."}{" "}
+          {turn.error.message}
+        </p>
+      ) : null}
+      {turn.status === "interrupted" ? (
+        <p role="alert" className="mt-2 text-sm text-destructive" data-slot="interrupted">
+          The connection ended before the answer finished. Open citations show as not verified.
+        </p>
+      ) : null}
+      <SourcesLine turn={turn} />
+    </article>
+  );
+}
+
+/** The question box and the turns of one conversation (null: a new one). */
+export function QaConversation({ conversationId }: { conversationId: string | null }) {
+  const csrf = useCsrf();
+  const navigate = useNavigate();
+  const turns = useTurns(conversationId);
+  const [question, setQuestion] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [refusal, setRefusal] = useState<ReturnType<typeof refusalText> | null>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const text = question.trim();
+    if (!text || busy) return;
+    setBusy(true);
+    setRefusal(null);
+    try {
+      const id = await ask(text, conversationId, csrf);
+      setQuestion("");
+      if (id !== conversationId) await navigate(`/ask/${encodeURIComponent(id)}`);
+    } catch (err) {
+      setRefusal(refusalText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section>
+      <h1 className="text-2xl font-semibold">Ask</h1>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Answers cite the sources they draw on. Each citation shows whether it was checked.
+      </p>
+      <div className="mt-4 grid gap-4">
+        {conversationId && turns.length === 0 ? (
+          <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+            Earlier turns of this conversation are not shown after a reload. History arrives with
+            conversation review. A new question here continues the conversation.
+          </p>
+        ) : null}
+        {turns.map((t) => (
+          <TurnView key={t.key} turn={t} />
+        ))}
+      </div>
+      <form onSubmit={(e) => void submit(e)} className="mt-4 grid gap-2">
+        <Label htmlFor="qa-question">{conversationId ? "Ask a follow-up" : "Ask a question"}</Label>
+        <Textarea
+          id="qa-question"
+          value={question}
+          maxLength={MAX_QUESTION}
+          onChange={(e) => setQuestion(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void submit(e);
+          }}
+          placeholder="How do I restart demo-web?"
+        />
+        <div className="flex items-center gap-3">
+          <Button type="submit" disabled={busy || question.trim() === ""}>
+            {busy ? "Asking..." : "Ask"}
+          </Button>
+          {conversationId ? (
+            <Button asChild variant="ghost">
+              <Link to="/ask">New conversation</Link>
+            </Button>
+          ) : null}
+        </div>
+        {refusal ? (
+          <p role="alert" className="text-sm text-destructive" data-slot="refusal">
+            {refusal.text}{" "}
+            {refusal.newConversation ? (
+              <Link to="/ask" className="font-medium underline">
+                New conversation
+              </Link>
+            ) : null}
+          </p>
+        ) : null}
+      </form>
+    </section>
+  );
+}
