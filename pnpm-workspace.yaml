@@ -4,3 +4,8 @@ packages:
 minimumReleaseAgeExclude:
   - "@modelcontextprotocol/core@2.5.0"
   - "@modelcontextprotocol/server@2.5.0"
+# Native build scripts of Testcontainers' optional SSH/gRPC dependencies: not needed, never run.
+allowBuilds:
+  cpu-features: false
+  protobufjs: false
+  ssh2: false
