@@ -10,6 +10,7 @@ export interface QaFixture {
   readonly qa: QaPorts;
   readonly llm: FakeLlm;
   readonly docs: FakeSource;
+  readonly live: FakeSource;
 }
 
 export const qaFixture = (
@@ -43,6 +44,7 @@ export const qaFixture = (
   return {
     llm: fake,
     docs,
+    live,
     qa: {
       llm: "llm" in over ? (over.llm ?? null) : fake,
       sources: [docs, live],

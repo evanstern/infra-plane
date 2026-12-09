@@ -112,6 +112,64 @@ describe("POST /api/qa/turns", () => {
     });
   });
 
+  it("sends a late abstention after the sentences, with retract true and no verdicts", async () => {
+    fixture.llm.script({ match: "zqretract", deltas: ["Pigs fly [S9]."] });
+    const op = await signInOperator();
+    const res = await postTurn(op, { question: "restores zqretract" });
+    const events = parseSse(await res.text());
+    expect(events.map((e) => e.event)).toEqual(["turn", "sources", "sentence", "abstain", "done"]);
+    expect(events[3]?.data).toEqual({
+      reason: "all-citations-failed",
+      searched: ["docs", "hypervisor"],
+      retract: true,
+    });
+    const answerId = events[0]?.data.answerId as string;
+    const rec = await h.store.get<AnswerRecord>("answer", answerId);
+    expect(rec).toMatchObject({
+      state: "abstained",
+      retracted: true,
+      abstainReason: "all-citations-failed",
+    });
+  });
+
+  it("names a timed-out source in the sources event and still answers", async () => {
+    fixture.live.setSlow(true);
+    try {
+      const op = await signInOperator();
+      const res = await postTurn(op, { question: "how long do restores take?" });
+      const events = parseSse(await res.text());
+      expect(events[1]).toMatchObject({
+        event: "sources",
+        data: { searched: ["docs", "hypervisor"], timedOut: ["hypervisor"], failed: [] },
+      });
+      expect(events.map((e) => e.event)).toContain("sentence");
+      expect(events.some((e) => e.event === "abstain")).toBe(false);
+      await settledAnswer(h, events[0]?.data.answerId as string);
+    } finally {
+      fixture.live.setSlow(false);
+    }
+  });
+
+  it("abstains with sources-down when every source failed, naming each as failed", async () => {
+    fixture.docs.setDown(true);
+    fixture.live.setDown(true);
+    try {
+      const op = await signInOperator();
+      const res = await postTurn(op, { question: "how long do restores take?" });
+      const events = parseSse(await res.text());
+      expect(events.map((e) => e.event)).toEqual(["turn", "sources", "abstain", "done"]);
+      expect(events[1]?.data).toEqual({
+        searched: ["docs", "hypervisor"],
+        timedOut: [],
+        failed: ["docs", "hypervisor"],
+      });
+      expect(events[2]?.data).toMatchObject({ reason: "sources-down", retract: false });
+    } finally {
+      fixture.docs.setDown(false);
+      fixture.live.setDown(false);
+    }
+  });
+
   it("sends an error event when the model is down", async () => {
     const down = qaFixture({}, { llm: null });
     const h2 = await startHarness({ qa: down.qa });

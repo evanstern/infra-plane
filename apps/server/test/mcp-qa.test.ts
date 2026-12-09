@@ -121,6 +121,73 @@ describe("ask_question", () => {
     });
   });
 
+  it("returns a late abstention as a retraction: no answer text, sentences or citations", async () => {
+    fixture.llm.script({ match: "zqretract", deltas: ["Pigs fly [S9]."] });
+    const r = await ask(secretA, { question: "restores zqretract" });
+    expect(r.isError).toBe(false);
+    expect(r.data).toMatchObject({
+      state: "abstained",
+      answer: null,
+      sentences: [],
+      citations: [],
+      abstain: {
+        reason: "all-citations-failed",
+        retract: true,
+        searched: ["docs", "hypervisor"],
+      },
+      sources: { searched: ["docs", "hypervisor"], timedOut: [], failed: [] },
+    });
+    const rec = await settledAnswer(h, r.data.answerId);
+    expect(rec).toMatchObject({ abstainReason: "all-citations-failed", retracted: true });
+  });
+
+  it("abstains as uncited, retracted, when the model cites nothing", async () => {
+    fixture.llm.script({ match: "zquncited", deltas: ["Restores are quick."] });
+    const r = await ask(secretA, { question: "restores zquncited" });
+    expect(r.data).toMatchObject({
+      state: "abstained",
+      answer: null,
+      abstain: { reason: "uncited", retract: true },
+      sentences: [],
+      citations: [],
+    });
+  });
+
+  it("abstains with sources-down and names every source as failed; no model call", async () => {
+    const before = fixture.llm.calls.length;
+    fixture.docs.setDown(true);
+    fixture.live.setDown(true);
+    try {
+      const r = await ask(secretA, { question: "how long do restores take?" });
+      expect(r.data).toMatchObject({
+        state: "abstained",
+        answer: null,
+        abstain: { reason: "sources-down", retract: false, searched: ["docs", "hypervisor"] },
+        sources: { searched: ["docs", "hypervisor"], timedOut: [], failed: ["docs", "hypervisor"] },
+      });
+      expect(fixture.llm.calls.length).toBe(before);
+    } finally {
+      fixture.docs.setDown(false);
+      fixture.live.setDown(false);
+    }
+  });
+
+  it("answers from the source that responded and names the one that timed out", async () => {
+    fixture.live.setSlow(true);
+    try {
+      const r = await ask(secretA, { question: "how long do restores take?" });
+      expect(r.data).toMatchObject({
+        state: "answered",
+        abstain: null,
+        sources: { searched: ["docs", "hypervisor"], timedOut: ["hypervisor"], failed: [] },
+      });
+      expect(r.data.citations[0]).toMatchObject({ source: "docs" });
+      await settledAnswer(h, r.data.answerId);
+    } finally {
+      fixture.live.setSlow(false);
+    }
+  });
+
   it("continues a conversation; another key and the turn limit are refused and audited", async () => {
     const t1 = await ask(secretB, { question: "how long do restores take?" });
     const conversationId = t1.data.conversationId as string;
