@@ -1,0 +1,30 @@
+---
+id: TASK-12
+title: 'Task-log capture: live viewers get untimed lines; drain reads one page'
+status: To Do
+assignee: []
+created_date: '2026-12-09T17:05:00Z'
+labels:
+  - bug
+dependencies: []
+ordinal: 11000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Found 2026-12-09 at the TASK-11 sweep close (advisor review, confirmed on main at 5039df3). Two defects in packages/core/src/app/gate.ts.
+
+(1) The plan page's SSE stream polls on its own 1 s timer. While a step is still running, gate.taskLog continues live past the stored lines whenever the record is not complete, and it falls back to a live read before the first capture write. The viewer gets those lines with at: null, and its served cursor moves past them. The lines are never re-served with their stored times. This contradicts spec 005 SC-001 and SC-002 and TASK-11 AC 2 for live viewers. Replays after the apply are correct.
+
+(2) makeCapture reads one hypervisor page per call. Proxmox pages hold at most 500 lines (LOG_LIMIT). A step that ends with more than one page unread is marked complete, and a complete record never asks the hypervisor again, so the remaining lines are hidden.
+
+Fix direction (for the spec, not decided here): while the step is running, serve only stored lines and never continue live; the drain loops until the hypervisor returns no new lines before it sets complete.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A live viewer receives every line with its stored time while the step runs
+- [ ] #2 The drain reads every remaining page before it marks the stored log complete
+- [ ] #3 Tests cover a running step read mid-capture and a final log longer than one page
+<!-- AC:END -->

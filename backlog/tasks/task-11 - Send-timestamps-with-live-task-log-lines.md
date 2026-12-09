@@ -4,7 +4,7 @@ title: Send timestamps with live task-log lines
 status: Done
 assignee: []
 created_date: '2026-12-09T07:52:00Z'
-updated_date: '2026-12-09T16:55:00Z'
+updated_date: '2026-12-09T17:05:00Z'
 labels: []
 dependencies: []
 ordinal: 10000
@@ -53,6 +53,8 @@ Dispatch phases 4-5 (T015-T021) landed in 80462f4: plan-page truncation note; e2
 Orchestrator verification 2026-12-09 (T022) on d563843, after merging TASK-10: Playwright 10/10 in light and 10/10 in dark on a rebuilt demo stack; the quickstart asserts a log-time cell after apply. Card ACs verified: (1) SSE line events carry at, the server receive time (server test); (2) the plan page shows the time column (e2e); (3) a replayed stream returns identical at values (server test plans.test.ts). Merge conflict on specs/002 spec.md: both tasks appended a dated note at the end. Kept both notes, TASK-10's first; a trivial resolution, so no advisor consult.
 
 spec-bridge sync: Foundational (Blocking Prerequisites): 5/5 · User Story 1 - Capture lines with receive times during apply (Priority: P1): 5/5 · User Stories 1–3 - Serve stored times, continue live, fall back (Priority: P1): 5/5 · User Story 2 - The plan page shows times and the truncation note (Priority: P1): 3/3 · Polish & Cross-Cutting Concerns: 5/5 — status In Progress → Done
+
+Post-merge review 2026-12-09: AC 2 holds for replayed lines, but not fully for live viewers. While a step runs, the reader can serve untimed live lines past the stored cursor. The drain also reads one page only. Both are carded as TASK-12; the merged PR #10 stands.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
