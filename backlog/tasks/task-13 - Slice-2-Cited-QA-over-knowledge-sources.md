@@ -4,7 +4,7 @@ title: 'Slice 2: Cited Q&A over knowledge sources'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T17:43:00Z'
-updated_date: '2026-12-09T18:53:00Z'
+updated_date: '2026-12-09T18:59:00Z'
 labels:
   - slice
   - knowledge
@@ -37,8 +37,8 @@ Spec: specs/007-cited-qa
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 A Spec Kit spec exists under specs/ and is linked to this card
-- [ ] #2 Spec phase: Setup (Shared Infrastructure)
-- [ ] #3 Spec phase: Foundational (Blocking Prerequisites)
+- [x] #2 Spec phase: Setup (Shared Infrastructure)
+- [x] #3 Spec phase: Foundational (Blocking Prerequisites)
 - [ ] #4 Spec phase: User Story 1 - Ask a question and get a cited answer (Priority: P1) 🎯 MVP
 - [ ] #5 Spec phase: User Story 2 - Abstain instead of guessing (Priority: P1)
 - [ ] #6 Spec phase: User Story 3 - Know when a citation is stale (Priority: P2)
@@ -70,5 +70,12 @@ Advisor review adopted except one item: the question text stays in qa.ask audit 
 spec-bridge sync: Setup (Shared Infrastructure): 0/3 · Foundational (Blocking Prerequisites): 0/16 · User Story 1 - Ask a question and get a cited answer (Priority: P1) 🎯 MVP: 0/18 · User Story 2 - Abstain instead of guessing (Priority: P1): 0/5 · User Story 3 - Know when a citation is stale (Priority: P2): 0/4 · User Story 4 - Review what was asked and cited (Priority: P3): 0/5 · Polish & Cross-Cutting Concerns: 0/8
 
 T001-T003 (Setup) dispatched, commit 99c702e. pnpm check lint step fails only on Biome formatting of docs/adr/0015 and docs/adr/README.md (from the plan commit); folded into the Foundational dispatch.
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+spec-bridge sync: Setup (Shared Infrastructure): 3/3 · Foundational (Blocking Prerequisites): 16/16 · User Story 1 - Ask a question and get a cited answer (Priority: P1) 🎯 MVP: 0/18 · User Story 2 - Abstain instead of guessing (Priority: P1): 0/5 · User Story 3 - Know when a citation is stale (Priority: P2): 0/4 · User Story 4 - Review what was asked and cited (Priority: P3): 0/5 · Polish & Cross-Cutting Concerns: 0/8
+
+T004-T019 (Foundational) dispatched, commits aa760d2..4c16e47; pnpm check green (580 tests), denylist clean, verified by orchestrator.
+Implementer choices reviewed and accepted: zod 4.6.7 added to packages/core for record schemas (a library, not a vendor SDK; boundary check allows it); IP_LLM_KIND optional, unset means the Q&A surface answers model-unavailable; level 2 passes when a quote is found in any cited chunk of the sentence.
+Defect carried into Phase 3: the sentence splitter leaves a marker written after the terminator ('Claim. [S1] Next.') at the start of the next sentence, which misattributes the citation. Phase 3 attaches leading markers to the previous sentence. Context-source suite does not exercise the fetch deadline; Phase 3 adds that case.
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
