@@ -25,4 +25,4 @@ work is tracked on a [Backlog.md](https://github.com/MrLesk/Backlog.md) board in
 
 ## License
 
-Not yet chosen.
+[MIT](LICENSE).
