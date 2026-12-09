@@ -4,7 +4,7 @@ title: 'Slice 2: Cited Q&A over knowledge sources'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T17:43:00Z'
-updated_date: '2026-12-09T18:11:00Z'
+updated_date: '2026-12-09T18:51:00Z'
 labels:
   - slice
   - knowledge
@@ -37,6 +37,13 @@ Spec: specs/007-cited-qa
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 A Spec Kit spec exists under specs/ and is linked to this card
+- [ ] #2 Spec phase: Setup (Shared Infrastructure)
+- [ ] #3 Spec phase: Foundational (Blocking Prerequisites)
+- [ ] #4 Spec phase: User Story 1 - Ask a question and get a cited answer (Priority: P1) 🎯 MVP
+- [ ] #5 Spec phase: User Story 2 - Abstain instead of guessing (Priority: P1)
+- [ ] #6 Spec phase: User Story 3 - Know when a citation is stale (Priority: P2)
+- [ ] #7 Spec phase: User Story 4 - Review what was asked and cited (Priority: P3)
+- [ ] #8 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -59,4 +66,6 @@ Advisor: phase=unscheduled-plan-review served=claude-fable-5-2 outcome=adopted
 Advisor review adopted except one item: the question text stays in qa.ask audit entries, because constitution principle III requires tool-call arguments in the audit log.
 
 2026-12-09 OC-0: operator accepted ADR-0015; ADR-0007 marked Superseded by 0015.
+
+spec-bridge sync: Setup (Shared Infrastructure): 0/3 · Foundational (Blocking Prerequisites): 0/16 · User Story 1 - Ask a question and get a cited answer (Priority: P1) 🎯 MVP: 0/18 · User Story 2 - Abstain instead of guessing (Priority: P1): 0/5 · User Story 3 - Know when a citation is stale (Priority: P2): 0/4 · User Story 4 - Review what was asked and cited (Priority: P3): 0/5 · Polish & Cross-Cutting Concerns: 0/8
 <!-- SECTION:NOTES:END -->

@@ -5,8 +5,9 @@ runs the fake walk in both themes.
 
 ## 1. Fake walk (no external services)
 
-1. Start the demo stack: `pnpm demo:fake`. It sets `IP_LLM_KIND=fake` and configures one fake
-   document source next to the live source over the fake hypervisor.
+1. Start the demo stack: `docker compose -f deploy/compose.demo.yaml up --build`. It sets
+   `IP_LLM_KIND=fake` and configures one fake document source next to the live source over the
+   fake hypervisor.
 2. Sign in as the fake operator and open **Ask**.
 3. Ask "Which VMs are running on node-a, and where is the backup runbook?".
    - Sentences appear one at a time.
@@ -15,14 +16,14 @@ runs the fake walk in both themes.
 4. Hover a document chip. Check the snippet, source, version, last-updated time and link.
 5. Ask a follow-up: "Is that runbook current?". Check that the answer may cite the earlier
    handle and that new handles continue the numbering.
-6. Advance the fake source's version for the runbook (`pnpm demo:fake -- bump-version runbook`).
+6. Advance the fake source's version for the runbook (`pnpm demo:qa bump-version runbook`).
    Reopen the conversation and check the stale badge names both versions.
 7. Ask "What is the warranty on the coffee machine?". Check the reply abstains and lists the
    sources searched.
-8. Make the fake document source slow (`pnpm demo:fake -- slow-source docs`). Ask again and
+8. Make the fake document source slow (`pnpm demo:qa slow docs`). Ask again and
    check the answer names the source that timed out.
 9. Open **Conversations**. Check both conversations, every turn, and each citation's final state.
-10. Run `pnpm demo:mcp -- ask "Which VMs are stopped?"`. Check the tool result has markers,
+10. Run `IP_AGENT_KEY=<key> pnpm demo:mcp ask_question '{"question":"Which VMs are stopped?"}'`. Check the tool result has markers,
     citations and ids, and that the audit log shows `qa.ask` for the agent key.
 
 ## 2. Real run (operator checkpoint OC-2)
