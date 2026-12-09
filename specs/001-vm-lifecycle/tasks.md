@@ -129,12 +129,12 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 
 ### Tests for User Story 2 (required by Principle III)
 
-- [ ] T052 [P] [US2] Unit-test the plan state machine: every legal and illegal transition, expiry on read, final states, in `packages/core/test/plan-state.test.ts`
-- [ ] T053 [P] [US2] Unit-test the fingerprint: status, node, name, lock, `configDigest`, target counter; a missing VM is drift, in `packages/core/test/fingerprint.test.ts`
-- [ ] T054 [US2] Write the gate refusal matrix (SC-004): apply refused for pending, rejected, expired, invalid, applying, applied; approve refused for agents and for a stale `planVersion`; refusal codes in `packages/core/test/gate-refusals.test.ts`; each refusal audited on both surfaces in `apps/server/test/plans.test.ts` (amended: the gate audits the apply lifecycle, surfaces audit their calls)
-- [ ] T055 [US2] Test concurrency on PostgreSQL: the same plan applied twice at once runs once; two approved plans on one VM applied at once, exactly one runs and the other ends `invalid`, in `packages/store-postgres/test/gate-concurrency.test.ts`
-- [ ] T056 [US2] Test the restart rule: a plan left `applying` becomes `applied` with outcome `unknown`, audited, never retried, in `packages/core/test/restart.test.ts`
-- [ ] T057 [US2] Test audit ordering: when the intent append fails, no hypervisor call is made and the outcome is `failed`, in `packages/core/test/apply-ordering.test.ts`
+- [x] T052 [P] [US2] Unit-test the plan state machine: every legal and illegal transition, expiry on read, final states, in `packages/core/test/plan-state.test.ts`
+- [x] T053 [P] [US2] Unit-test the fingerprint: status, node, name, lock, `configDigest`, target counter; a missing VM is drift, in `packages/core/test/fingerprint.test.ts`
+- [x] T054 [US2] Write the gate refusal matrix (SC-004): apply refused for pending, rejected, expired, invalid, applying, applied; approve refused for agents and for a stale `planVersion`; refusal codes in `packages/core/test/gate-refusals.test.ts`; each refusal audited on both surfaces in `apps/server/test/plans.test.ts` (amended: the gate audits the apply lifecycle, surfaces audit their calls)
+- [x] T055 [US2] Test concurrency on PostgreSQL: the same plan applied twice at once runs once; two approved plans on one VM applied at once, exactly one runs and the other ends `invalid`, in `packages/store-postgres/test/gate-concurrency.test.ts`
+- [x] T056 [US2] Test the restart rule: a plan left `applying` becomes `applied` with outcome `unknown`, audited, never retried, in `packages/core/test/restart.test.ts`
+- [x] T057 [US2] Test audit ordering: when the intent append fails, no hypervisor call is made and the outcome is `failed`, in `packages/core/test/apply-ordering.test.ts`
 
 ### Implementation for User Story 2
 

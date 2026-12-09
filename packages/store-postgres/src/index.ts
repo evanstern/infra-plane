@@ -264,7 +264,20 @@ export function createPostgresStore(opts: { connectionString: string }): RecordS
     },
 
     transact<R>(fn: (tx: RecordTx) => Promise<R>): Promise<R> {
-      return guard(() => inTx((trx) => fn(ops(trx))));
+      // Translate vendor errors raised by the tx operations too: the gate catches PortError codes
+      // (for example Exists on a racing insert) inside its callback, before the outer guard runs.
+      return guard(() =>
+        inTx((trx) => {
+          const raw = ops(trx);
+          const tx: RecordTx = {
+            get: (type, id) => guard(() => raw.get(type, id)),
+            put: (type, record) => guard(() => raw.put(type, record)),
+            compareAndSet: (type, id, expected, next) =>
+              guard(() => raw.compareAndSet(type, id, expected, next)),
+          };
+          return fn(tx);
+        }),
+      );
     },
 
     export(type, cursor): Promise<PageResult<StoredRecord>> {
