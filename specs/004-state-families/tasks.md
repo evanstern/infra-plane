@@ -19,17 +19,17 @@
 
 ## Phase 2: User Story 1 - Read node status at a glance (Priority: P1)
 
-- [ ] T007 [US1] Render the Node pill in the node header of `apps/web/app/routes/inventory.tsx`
+- [x] T007 [US1] Render the Node pill in the node header of `apps/web/app/routes/inventory.tsx`
 
 ## Phase 3: User Story 2 - See which VMs are locked and why (Priority: P1)
 
-- [ ] T008 [US2] Render the VM lock `locked` pill with `detail` in the VM row of `apps/web/app/routes/inventory.tsx` and remove its `Badge` import
-- [ ] T009 [US2] Render `locked` with `detail` or `unlocked` in the header of `apps/web/app/routes/vms.$vmid.tsx` and remove its `Badge` import
+- [x] T008 [US2] Render the VM lock `locked` pill with `detail` in the VM row of `apps/web/app/routes/inventory.tsx` and remove its `Badge` import
+- [x] T009 [US2] Render `locked` with `detail` or `unlocked` in the header of `apps/web/app/routes/vms.$vmid.tsx` and remove its `Badge` import
 
 ## Phase 4: User Story 3 - Tell active keys from revoked ones (Priority: P2)
 
-- [ ] T010 [US3] Render the Agent key pill in the status cell of `apps/web/app/routes/agent-keys.tsx` and remove its `Badge` import
-- [ ] T011 Confirm `grep -rn "components/ui/badge" apps/web/app/routes` returns nothing; run `pnpm check`
+- [x] T010 [US3] Render the Agent key pill in the status cell of `apps/web/app/routes/agent-keys.tsx` and remove its `Badge` import
+- [x] T011 Confirm `grep -rn "components/ui/badge" apps/web/app/routes` returns nothing; run `pnpm check`
 
 ## Phase 5: User Story 4 - The gallery shows the new families (Priority: P2)
 
