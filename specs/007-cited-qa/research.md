@@ -16,10 +16,10 @@ systems were checked on 2026-12-09 against the live system or the package regist
   - A vendor SDK pulls in retries, telemetry hooks and types for features this slice must not use
     (FR-006).
 - **Rejected:** the `openai` npm package (large, and it invites vendor-specific options);
-  LangChain-style frameworks (they own the prompt and citation model, which ADR-0010 keeps
+  LangChain-style frameworks (they own the prompt and the citation model, which ADR-0010 keeps
   in the app).
-- **Capabilities:** the adapter declares `{ streaming: true }` and nothing else. The core reads
-  capabilities but requires none (ADR-0006).
+- **Capabilities:** the adapter declares `{ streaming: true, nativeCitations: false }`. The core
+  reads capabilities but requires none (ADR-0006).
 - **Errors:** connect failure, a non-2xx status or a stream that stops without `[DONE]` raises
   `PortError(Unreachable)` or `PortError(Invalid)`. The core turns either into the
   "model unavailable" reply (spec edge case).
@@ -31,26 +31,32 @@ systems were checked on 2026-12-09 against the live system or the package regist
   with the Streamable HTTP transport and a static bearer token from configuration.
 - **Facts checked against a live Akashic, 2026-12-09:**
   - `search_knowledge(query, top_k, source)` returns `matches[]`, each with `id`, `title`,
-    `snippet`, `score`, `kind`, `category` and `updated_at`. `source: "all"` searches curated
-    notes and indexed repository content together.
-  - `get_knowledge(id)` returns the full `body`, `updated_at`, `scope` (for example
-    `repo:<name>`) and `ref`. Indexed repository entries also carry `attributes.file`,
-    `attributes.line`, `attributes.end_line` and `attributes.last_commit_sha`.
-  - `list_repos()` returns each repository's URL, branch and `last_parsed_rev`.
-- **Mapping to the context-source port (ADR-0007):**
+    `snippet`, `score`, `category`, `updated_at`, and `kind` for indexed entries.
+    `source: "all"` searches curated notes and indexed repository content together.
+  - `get_knowledge(id)` returns `body`, `updated_at`, `scope` and `document_time`. Three shapes
+    were observed:
+    - **Indexed code entry:** `scope: repo:<name>`, `ref: <path>#<symbol>`, and `attributes`
+      with `file`, `line`, `end_line` and `last_commit_sha`.
+    - **Indexed document entry:** `scope: repo:<name>`, `ref: <path>`, and `attributes` with
+      `last_commit_sha` only (no lines). Bodies can be long: one observed body was 25,000
+      characters.
+    - **Curated entry:** `scope: global` or a project scope, no `ref`, no `attributes`. Its
+      only version is `updated_at`.
+  - `list_repos()` returns each repository's name, URL, branch and `last_parsed_rev`.
+- **Mapping to the context-source port (ADR-0015):**
   - `search` → `search_knowledge` with `source: "all"`. Rank is the position in `matches`, not
     `score`, because fusion uses ranks only (FR-017).
   - `fetch` → `get_knowledge`. The reference at version is:
-    - for an indexed repository entry: `repo:<name>`, `file`, lines and `last_commit_sha`. The
-      link to the original is the repository URL from `list_repos` plus file and commit, when
-      the URL is a web URL; otherwise no link.
-    - for a curated entry: the entry id at `updated_at`. No link outside Akashic.
-  - `currentVersion(ref)` → `get_knowledge` again, returning `last_commit_sha` or `updated_at`.
-    A missing entry returns `null` with reason "gone".
+    - **indexed entry:** locator `repo:<name>/<ref>`, version `last_commit_sha`. The link is the
+      repository URL from `list_repos` plus path and commit, when that URL is a web URL;
+      otherwise no link.
+    - **curated entry:** locator `akashic:<id>`, version `updated_at`. No link.
+  - `currentVersion(ref)` → `get_knowledge` again, returning the same field. A missing entry
+    returns `known: false, reason: "gone"`.
+  - `capabilities()`: `{ currentVersion: true, versionBasis: "as-indexed", kind: "document" }`.
 - **Known limit:** staleness is measured against Akashic's index, not the repository's live
-  head. A file changed upstream and not yet re-indexed is not shown stale. ADR-0007's example
-  ("indexed commit against the repository HEAD") would need a version-control adapter. That is
-  out of scope here; the hover text says "as indexed".
+  head. A file changed upstream and not yet re-indexed is not shown stale. ADR-0015 records this
+  and the hover text says "as indexed".
 - **Rejected:** `build_context`. It returns a token-budgeted blend with its own ranking, which
   would hide individual items from fusion and citation.
 
@@ -58,25 +64,37 @@ systems were checked on 2026-12-09 against the live system or the package regist
 
 - **Decision:** a new package `source-hypervisor` implements the context-source port on top of
   `HypervisorPort` from slice 1. It imports `@infra-plane/core` only.
-- **Search:** it reads `listNodes()` and `listVms()` and matches query words against node names,
-  VM names, VM ids and status words. Each matching VM or node is one hit. No match returns no
-  hits, quickly.
-- **Fetch:** it renders one VM (or node) as a short fact sheet: name, node, status, lock, CPU,
-  memory, disk, uptime. The version is the `observedAt` time, and the reference is
-  `live:vm/<node>/<vmid>` or `live:node/<id>`. The link is the VM's page in this UI.
-- **Current version:** always the time of a fresh read. A cited live chunk is therefore always
-  "as of <time>", never stale in the document sense. The hover shows the read time.
+- **Items:** three kinds of item, so both list questions and single-VM questions work:
+  - **Inventory:** one item for the whole inventory, a table with one row per VM (name, node,
+    status, lock, CPU, memory, uptime). It is always the first hit when the question mentions
+    VMs, nodes or a status word ("running", "stopped", "locked"…).
+  - **Node:** one item per node, with its status and the table of its VMs.
+  - **VM:** one item per VM, with its full fact sheet.
+- **Search:** it reads `listNodes()` and `listVms()` once per turn and matches query words
+  against names, VM ids and status words. Inventory first, then matching nodes, then matching
+  VMs. No match returns no hits, quickly.
+- **Chunking:** live items are exempt from the 3-chunks-per-item cap. Each table row is a whole
+  line and never split. One inventory row is about 80 characters, so 100 VMs fit in about seven
+  chunks.
+- **Version:** the read time. The reference is `live:inventory`, `live:node/<id>` or
+  `live:vm/<node>/<vmid>`; the link is the matching page in this UI.
+- **Capabilities:** `{ currentVersion: true, versionBasis: "live", kind: "live" }`. Its current
+  version is always "now", so a live citation shows "as of <time>", never stale.
 - **Live state wins (FR-013):** the system prompt states that chunks labelled `live` describe
-  the running system, and that when they disagree with a document the model must say so and
-  follow live state. Fact sheets are labelled `live` in the prompt.
+  the running system, and that when they disagree with a document the answer must say so and
+  follow live state.
+  - **Tested mechanically:** live chunks are labelled in the prompt; the rule is present in the
+    system prompt; a fake-model scenario that answers from live state passes all checks.
+  - **Not testable with fakes:** whether a real model obeys the rule. Plan checkpoint OC-2
+    covers that on a real run.
 
 ## R4 — Routing
 
 - **Decision:** with two configured sources, the router queries every source on every turn.
   Each source carries optional routing hints in configuration, reserved for later slices.
 - **Why:** FR-014 allows querying every source when routing cannot choose. The live source
-  returns no hits in milliseconds when no name matches, so querying it costs almost nothing.
-  A model-based router would add a model call to the critical path for no gain at two sources.
+  returns no hits in milliseconds when nothing matches, so querying it costs almost nothing. A
+  model-based router would add a model call to the critical path for no gain at two sources.
 - **Revisit when:** a third source is added, or a source's search costs more than its deadline
   budget allows.
 
@@ -85,11 +103,12 @@ systems were checked on 2026-12-09 against the live system or the package regist
 - **Decision:**
   - Reciprocal Rank Fusion with k = 60 over each source's ranked hits.
   - Fetch the top 8 fused hits, in parallel, each under the source's deadline.
-  - Split fetched content into chunks of about 1,200 characters with 200 characters of overlap,
-    on paragraph or line boundaries where possible. Keep at most 3 chunks per item and 16 per
-    turn, choosing the chunks that contain the most query words.
-- **Why:** k = 60 is the value from the original RRF paper and the common default. The budgets
-  keep a turn's prompt well under 16k tokens, which every current gateway model accepts.
+  - Split document content into chunks of about 1,200 characters with 200 characters of overlap,
+    on paragraph or line boundaries where possible. Keep at most 3 chunks per document item,
+    choosing those with the most query words. Live items follow R3.
+  - At most 16 chunks per turn, carried chunks included (data model, next-turn rules).
+- **Why:** k = 60 is the value from the original RRF paper and the common default. The budget
+  keeps a turn's prompt under about 16k tokens, which every current gateway model accepts.
 - **Rejected:** score normalisation across sources (ADR-0007 forbids comparing scores).
 
 ## R6 — Streaming with checks before display
@@ -99,17 +118,22 @@ systems were checked on 2026-12-09 against the live system or the package regist
   - A sentence ends at `.`, `?` or `!` followed by whitespace, at a blank line, or at a list
     item end.
   - Markers match `\[S(\d+)\]` exactly. Any other bracket form is plain text (spec edge case).
-  - Level 1: each handle must be in the turn's supplied set. A failing marker is removed and the
+  - Level 1: each handle must be in the turn's supplied set. A failing marker is removed. The
     sentence is flagged uncited if no valid marker remains.
   - Level 2: text inside double quotes, 12 characters or longer, must occur in a cited chunk
     after whitespace and quote normalisation. A failing quote marks that citation unsupported.
-  - A sentence with no valid marker is flagged uncited, except the abstention line.
+  - A sentence with no valid marker is flagged uncited.
 - **Why:** FR-022 requires both checks before display. Checking per sentence keeps the stream
   visibly live while never showing an unchecked citation.
-- **Abstention:** the system prompt tells the model to reply with the single line
-  `NO_SUPPORTED_ANSWER` when no chunk supports an answer. The server replaces it with the
-  abstention text (FR-026). It also abstains when every citation in the finished answer failed
-  level 1 or 2.
+- **Abstention, early:** the system prompt tells the model to reply with the single line
+  `NO_SUPPORTED_ANSWER` when no chunk supports an answer. The server recognises it before any
+  sentence is released and sends `abstain` (FR-026). No model call is made when no source
+  returned a hit.
+- **Abstention, late:** when the answer ends and every citation in it failed level 1 or level 2,
+  the server sends `abstain` with `retract: true`. Clients remove every sentence of that turn and
+  show the abstention. The answer record keeps the sentences with `retracted: true`.
+- **Uncited answers:** when the answer ends with released sentences but no valid citation at
+  all, it is also retracted (Constitution IV: never present an uncited answer as fact).
 
 ## R7 — Level 3 judge
 
@@ -123,49 +147,58 @@ systems were checked on 2026-12-09 against the live system or the package regist
 
 ## R8 — Conversations
 
-- **Decision:** a conversation is the set of answer records with one `conversationId`. There is
-  no conversation record type (spec Key Entities).
-  - Handles are numbered from the highest handle used so far in the conversation.
+- **Decision:** a `conversation` record holds the owner, the turn counter and the handle counter.
+  Content lives only in `answer` records, one per turn (data model).
+  - A turn is claimed in one transaction across both records (data model, "Claiming a turn").
+  - Handles continue from the conversation's `lastHandle`.
   - Each turn re-supplies every chunk cited in earlier turns, under its original handle, then
     adds the new chunks (FR-021). Earlier answers are given to the model as prior messages with
     their markers kept, but they are never sources.
-  - Only the conversation's first actor may continue it. The turn limit defaults to 10 and is set
-    by `IP_QA_MAX_TURNS`.
-- **Ordering:** a turn is written with compare-and-set on the previous turn's record, so two
-  follow-ups sent at once cannot both become turn N.
+  - Only the conversation's first actor may continue it. The turn limit defaults to 10 and is
+    set by `IP_QA_MAX_TURNS`.
+- **Why a counter record:** `QueryFilter` cannot read "the highest turn" atomically, and
+  compare-and-set on the previous answer cannot reserve turn 1 or stop two turns racing. Slice 1
+  solved the same problem for plans with its `target-counter` record.
 
 ## R9 — Transport to the UI
 
-- **Decision:** `POST /api/qa/turns` starts a turn and answers with a server-sent-events stream
+- **Decision:** `POST /api/qa/turns` claims a turn and answers with a server-sent-events stream
   (Hono's `streamSSE`, as slice 1's task log does). The stream stays open until level 3 ends or
   its deadline passes, then closes. A page loaded later reads the stored answer record.
-- **Events:** `turn` (ids), `sources` (searched, timed out, failed), `sentence` (text, citations
-  with level 1–2 results, uncited flag), `abstain`, `verdict` (level-3 result per citation),
-  `error`, `done`. Contract: [contracts/qa-surfaces.md](contracts/qa-surfaces.md).
+- **Events:** `turn`, `sources`, `sentence`, `abstain`, `error`, `verdict`, `done`. Contract:
+  [contracts/qa-surfaces.md](contracts/qa-surfaces.md).
 
 ## R10 — Records and storage
 
-- **Decision:** add the record type `answer` to the record-store port and to the server's routing
-  table. The built-in store keeps every type in one generic table, so no migration is needed.
-- The answer record is written once when the turn finishes streaming, then updated by
-  compare-and-set when level 3 finishes (FR-028). It stores cited chunk text and references, never
+- **Decision:** add the record types `conversation` and `answer` to the record-store port and
+  to the server's routing table. The built-in store keeps every type in one generic table, so no
+  migration is needed. `startup-checks.ts` requires both types to have transactions and
+  conditional writes, and to share one owning store.
+- The answer record is created when the turn is claimed and updated by compare-and-set as it
+  moves through its states (data model). It stores cited chunk text and references, never
   uncited fetched content (FR-010).
-- Audit: one entry per question, from either actor, written through slice 1's audited paths
-  (`audited.ts` for the API, `registerAuditedTool` for MCP).
-- Cache: fetched items are cached in process memory for 10 minutes, keyed by source and item id.
-  Nothing fetched is written to the store except cited chunks (FR-010).
+- **Audit:** one entry per question, from either actor, through slice 1's audited paths
+  (`audited.ts` for the API, `registerAuditedTool` for MCP). The entry records the arguments,
+  including the question text, as constitution principle III requires (data model).
+- **Cache:** fetched items are cached in process memory for 10 minutes, keyed by source and item
+  id. Live items are never cached.
 
 ## R11 — Design system
 
 - **Fact:** spec 002 already ships a `Citation` state family with four states: supported,
   unsupported, checking, stale. Its FR-017 chip and hover card exist with no consumer until
   this slice.
-- **Gap:** FR-024 needs a fifth state, "not verified", and FR-025 / US3 need "version unknown".
-  The uncited-sentence flag also needs a marker.
-- **Decision for the plan:** propose `Citation: not-verified` (`CircleHelp`, `unknown`, `pale`),
-  a "version unknown" label on the hover card rather than a new state, and `Marker: uncited`
-  (`CircleAlert`, `warn`, `mid`). **Colour vocabulary is the operator's decision** (TASK-10's
-  OC-2 set this precedent), so the proposal is an operator checkpoint before the UI tasks run.
+- **Fact:** spec 002 FR-006 reserves the amber family (`warn`) for destructive markers.
+  `Marker: destructive` uses it.
+- **Gap:** FR-024 needs a fifth chip state, "not verified". US3 needs "version unknown". The
+  uncited-sentence flag needs a marker.
+- **Proposal (operator checkpoint OC-1):**
+  - `Citation: not-verified`: icon `CircleHelp`, hue `unknown`, rung `pale`.
+  - "version unknown" and "as indexed": labels on the hover card, not new states.
+  - `Marker: uncited`: icon `CircleDashed`, hue `unknown`, rung `mid`. Not amber: an uncited
+    sentence is not destructive.
+  - `scripts/check-tokens.mjs` must pass with these entries before the proposal goes to the
+    operator.
 
 ## R12 — Configuration
 
@@ -191,11 +224,14 @@ The live-state source is always on, because the hypervisor connection is always 
 - Contract suites in `packages/core/test/contract/` for both new ports, run by every adapter.
 - `llm-fake`: scripted streams per prompt match, scripted judge verdicts, injectable delay and
   failure.
-- `source-fake`: scripted hits, versions, delays and failures; two instances exercise fan-out,
+- `source-fake`: scripted hits, versions, delays and failures. Two instances exercise fan-out,
   timeouts and fusion (FR-012 decision).
-- `source-akashic`: recorded MCP responses replayed through an in-process MCP server built with
-  `@modelcontextprotocol/server`; an opt-in run against a real endpoint reads
-  `IP_TEST_AKASHIC_*` from the environment only.
-- `llm-openai`: recorded SSE fixtures served by a local HTTP stub; an opt-in run reads
+- `source-akashic`: recorded MCP responses, one per entry shape in R2, replayed through an
+  in-process MCP server built with `@modelcontextprotocol/server`. An opt-in run against a real
+  endpoint reads `IP_TEST_AKASHIC_*` from the environment only.
+- `llm-openai`: recorded SSE fixtures served by a local HTTP stub. An opt-in run reads
   `IP_TEST_LLM_*`.
+- Concurrency: two follow-ups sent at once to one conversation; exactly one claims the turn.
+- Restart: a turn interrupted mid-stream is `failed` after start-up, and the conversation can
+  continue.
 - Playwright: the quickstart walk in both themes, against the fake LLM and fake sources.

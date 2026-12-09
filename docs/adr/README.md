@@ -27,3 +27,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0012](0012-typescript-stack.md)              | TypeScript end to end, one process, one database                          | Accepted |
 | [0013](0013-oidc-sign-in.md)                  | Operators sign in with OIDC; agents use revocable keys and cannot approve | Accepted |
 | [0014](0014-container-deployment.md)          | Ship an OCI image with an example Compose file                            | Accepted |
+| [0015](0015-context-source-port-versions.md)  | Context-source port with capabilities, deadlines and current versions     | Proposed |

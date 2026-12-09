@@ -39,7 +39,7 @@ The same two actors from slice 1 use this slice:
 
 Both can ask questions. Neither can change a source through this slice.
 
-## User Scenarios & Testing _(mandatory)_
+## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Ask a question and get a cited answer (Priority: P1)
 
@@ -162,7 +162,7 @@ showing actor, time, sources searched, citations and validation results.
 - A question contains a credential or other secret: the question is sent to the model as typed.
   The answer record stores it as typed. Redaction is out of scope for this slice.
 
-## Requirements _(mandatory)_
+## Requirements *(mandatory)*
 
 ### Functional Requirements
 
@@ -275,10 +275,11 @@ showing actor, time, sources searched, citations and validation results.
 - **Citation**: a handle plus the span of the answer it supports, with a validation result per
   level.
 - **Answer record**: the per-turn audit trail defined in FR-027. It has a URN (ADR-0011).
-- **Conversation**: an ordered set of turns by one actor. It is the answer records that share a
-  conversation id, not a separate record type.
+- **Conversation**: an ordered set of turns by one actor. Its content is the answer records that
+  share a conversation id. A small conversation record holds only the owner and the turn and
+  handle counters (amended by the plan, data-model.md).
 
-## Success Criteria _(mandatory)_
+## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 

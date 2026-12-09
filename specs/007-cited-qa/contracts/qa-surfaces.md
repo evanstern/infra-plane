@@ -35,7 +35,7 @@ Events, in order:
 | `turn`     | `{ answerId, conversationId, turn }`                                                                    |
 | `sources`  | `{ searched: string[], timedOut: string[], failed: string[] }`                                          |
 | `sentence` | `{ index, text, citations: CitationView[], uncited: boolean }` — once per released sentence             |
-| `abstain`  | `{ reason: "no-hits" \| "no-support" \| "all-citations-failed" \| "sources-down", searched: string[] }` |
+| `abstain`  | `{ reason: "no-hits" \| "no-support" \| "all-citations-failed" \| "uncited" \| "sources-down", searched: string[], retract: boolean }` |
 | `error`    | `{ code: "model-unavailable" \| "internal", message }`                                                  |
 | `verdict`  | `{ handle, sentenceIndex, level3: "supported" \| "unsupported" \| "not-verified" }`                     |
 | `done`     | `{ answerId }` — after level 3 ends or its deadline passes                                              |
@@ -59,6 +59,14 @@ Events, in order:
 
 A citation that fails level 1 never appears in a `sentence` event.
 
+**Late abstention:** `abstain` may arrive after `sentence` events, with `retract: true`, when the
+finished answer has no citation that passed levels 1 and 2 (research R6). The client then removes
+every sentence of that turn and shows the abstention. No `verdict` events follow a retracted
+answer. `GET` responses show the abstention for a retracted turn, never its sentences.
+
+The `turn` event is sent first, because the turn is claimed and its answer record created before
+the stream starts (data model, "Claiming a turn").
+
 ### `GET /api/qa/conversations?cursor=` → list, newest first
 
 Each item: `conversationId`, actor, started, last turn time, turn count, first question.
@@ -73,7 +81,7 @@ Each item: `conversationId`, actor, started, last turn time, turn count, first q
 
 | Tool                 | Input                           | Result                                                                                                                                                            |
 | -------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ask_question`       | `{ question, conversationId? }` | Waits for levels 1–2 and returns answer text with `[Sn]` markers, citations, `answerId`, `conversationId`, sources searched and timed out. Level 3 is `checking`. |
+| `ask_question`       | `{ question, conversationId? }` | Waits for the answer to finish and levels 1–2, and returns answer text with `[Sn]` markers (or the abstention), citations, `answerId`, `conversationId`, sources searched and timed out. Level 3 is `checking`. |
 | `get_answer`         | `{ answerId }`                  | The stored answer record, including final level-3 results.                                                                                                        |
 | `list_conversations` | `{ cursor? }`                   | The calling key's conversations only.                                                                                                                             |
 | `get_conversation`   | `{ conversationId }`            | All turns; refused for another actor's conversation.                                                                                                              |

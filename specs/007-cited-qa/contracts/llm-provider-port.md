@@ -52,6 +52,9 @@ export interface LlmProviderPort {
 - `complete` returns the whole reply.
 - Deadline passing raises `Unreachable` within 500 ms of the deadline.
 - A truncated stream raises `Invalid`.
-- `capabilities().nativeCitations` is false.
+
+A separate slice-2 test in `apps/server` asserts that every configured adapter declares
+`nativeCitations: false`. It is not part of the reusable suite, so a later adapter that offers
+native citations can still pass the contract.
 
 Adapters: `llm-openai` (real), `llm-fake` (scripted).

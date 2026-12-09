@@ -18,8 +18,8 @@ live hypervisor state.
   chunk.
 - App-owned citations (ADR-0010): handles unique per conversation, per-sentence release after
   level 1 and 2 checks, a background level-3 judge, abstention.
-- One new record type, `answer`, one record per turn (ADR-0011). Conversations are answer
-  records that share a conversation id.
+- Two new record types (ADR-0011): `answer`, one per turn, and `conversation`, a counter that
+  reserves turn and handle numbers.
 - Surfaces: a conversation page and a conversation list in the UI, an SSE endpoint, and four MCP
   tools.
 
@@ -62,28 +62,51 @@ opt-in real runs from `IP_TEST_LLM_*` and `IP_TEST_AKASHIC_*`; Playwright for th
 
 ## Constitution Check
 
-_GATE: Must pass before Phase 0 research. Re-checked after Phase 1 design: still passes._
+*GATE: Must pass before Phase 0 research. Re-checked after Phase 1 design: still passes.*
 
 - [x] **I. No site data:** fixtures use `example.internal` hosts, fake repository names and fake
-      VM names. Real runs read credentials from the environment only. The CI data scan runs on
-      the PR.
-- [x] **II. Ports and adapters:** two new ports, each with `capabilities()` or an equivalent
-      declaration, a contract suite, real adapters and a fake. `scripts/check-boundaries.mjs`
-      adds `@modelcontextprotocol/client` to the list the core may not import.
-- [x] **III. Gate writes at the tool:** N/A for new writes. This slice changes nothing outside
-      infra-plane's own records. Every question is audited.
-- [x] **IV. Cite or abstain:** the subject of this slice. Levels 1–2 before display, level 3 in
-      the background, uncited sentences flagged, abstention when nothing supports an answer.
+      VM names. Gateway and Akashic addresses and credentials come from deployment
+      configuration (R12). Real runs read `IP_TEST_*` from the environment only. The CI data scan
+      runs on the PR.
+- [x] **II. Ports and adapters:**
+  - Two new ports, each exposing `capabilities()`: the LLM provider (`streaming`,
+    `nativeCitations`) and the context source (`currentVersion`, `versionBasis`, `kind`).
+  - Each has a contract suite that every adapter passes, real adapters and a fake.
+  - The core degrades when a capability is missing: a source without `currentVersion` shows
+    "version unknown".
+  - No feature depends on one vendor: the baseline LLM adapter is OpenAI-compatible, and no
+    vendor capability is used (FR-006).
+  - `scripts/check-boundaries.mjs` adds `@modelcontextprotocol/client` to the imports the core
+    may not have.
+- [x] **III. Gate writes at the tool:** this slice adds no write outside infra-plane's own
+      records, so no new `plan_change` action. Every tool call, including `ask_question`, is
+      audited with the caller's key and arguments (data model).
+- [x] **IV. Cite or abstain:**
+  - Sources are queried in place. The answer record keeps only the cited chunk text, which the
+    principle requires a handle to map to; nothing uncited is stored (FR-010).
+  - Handles map to source, item id, reference at version and cited text (data model).
+  - Levels 1 and 2 run before display, per sentence; level 3 runs in the background on every
+    answer. Results show on each chip.
+  - The system abstains when nothing supports an answer, and retracts a finished answer whose
+    citations all failed or that has none (R6).
 - [x] **V. Vertical slice:** one task (TASK-13), one spec, one PR. UI, API, MCP tools, records,
-      audit, contract suites, docs and tests land together.
+      audit, contract suites, docs and ADR-0015 land together. No read-only stub stands in for a
+      later write path; this slice has none.
 
 ## Operator checkpoints
 
+- **OC-0 (before the tasks phase): accept ADR-0015.** The source port gains `capabilities()`, a
+  deadline on `fetch` and `currentVersion`, and staleness is measured "as indexed" for indexing
+  engines. This changes ADR-0007's contract, so ADR-0015 supersedes it on acceptance. It is
+  drafted in this PR as Proposed.
 - **OC-1 (before the UI tasks): the citation states.** R11 proposes `Citation: not-verified`,
-  a "version unknown" label on the hover card and `Marker: uncited`. Colour vocabulary is the
-  operator's decision (TASK-10 precedent). Dispatch of the UI tasks waits for approval.
-- **OC-2 (before merge): a real run.** One conversation against the operator's real gateway and
-  Akashic, with the result recorded on TASK-13. Fixtures cannot prove the real wire formats.
+  hover-card labels "version unknown" and "as indexed", and `Marker: uncited`, none of them
+  amber. Colour vocabulary is the operator's decision (TASK-10 precedent).
+- **OC-2 (before merge): a real run.** One conversation against the real gateway and Akashic,
+  with the result recorded on TASK-13. Fixtures cannot prove the real wire formats or whether a
+  real model obeys the live-state rule.
+- **Spec amendment, recorded here:** the conversation needs a small counter record (data model).
+  The spec's Key Entities line is amended to say so.
 
 ## Project Structure
 
@@ -120,10 +143,11 @@ apps/
 ├── server/src/api/qa.ts      # new: SSE turn endpoint, conversations, freshness
 ├── server/src/mcp/tools/qa.ts # new: four tools
 ├── server/src/config.ts      # + R12 variables
-├── server/src/record-types.ts # + "answer"
+├── server/src/record-types.ts # + "conversation", "answer"
 └── web/app/routes/           # + ask.tsx (conversation page), ask.$id.tsx, conversations.tsx
 deploy/compose.demo.yaml      # + fake LLM and fake source settings
-docs/deploy.md                # + gateway and Akashic configuration
+docs/deploy.md                # + gateway and Akashic configuration; warning on secrets in questions
+docs/adr/0015-context-source-port-versions.md # Proposed; supersedes ADR-0007 on acceptance
 ```
 
 **Structure Decision**: one package per adapter, as slice 1. `source-hypervisor` depends on the
@@ -135,7 +159,7 @@ core only, so the live source works with any hypervisor adapter.
 | ----------------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | Five new packages                         | Principle II: a real adapter and a fake per port, mechanical boundaries | Folders in one package cannot keep the MCP client out of the core    |
 | Sentence buffering before display         | FR-022 needs levels 1–2 before anything shows                           | Streaming raw tokens would show citations before they are checked    |
-| `currentVersion` added to the source port | FR-009 and US3 need a source's current version                          | Re-running `fetch` for staleness copies content again and costs more |
+| `capabilities()` and `currentVersion` added to the source port (ADR-0015) | FR-009 and US3 need a source's current version                          | Re-running `fetch` for staleness copies content again and costs more |
 
 ## Dispatch
 

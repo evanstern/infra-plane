@@ -4,7 +4,7 @@ title: 'Slice 2: Cited Q&A over knowledge sources'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T17:43:00Z'
-updated_date: '2026-12-09T17:59:00Z'
+updated_date: '2026-12-09T18:09:00Z'
 labels:
   - slice
   - knowledge
@@ -36,7 +36,7 @@ Spec: specs/007-cited-qa
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A Spec Kit spec exists under specs/ and is linked to this card
+- [x] #1 A Spec Kit spec exists under specs/ and is linked to this card
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -51,4 +51,10 @@ Advisor: phase=unscheduled-pre-spec served=claude-fable-5-2 outcome=adopted
 2026-12-09 operator decision FR-013: live hypervisor state is a source in this slice, built on the slice-1 hypervisor port; it wins over documents. Open: FR-021.
 
 2026-12-09 operator decision FR-021: questions form conversations. Handles stay unique across a conversation; each turn re-supplies earlier cited chunks so ADR-0010 level 1 holds unchanged; one answer record per turn, grouped by conversation id (no new record type). No clarifications remain; next is the plan phase.
+
+2026-12-09 plan phase: plan.md, research.md (Akashic MCP facts checked on code, doc and curated entries), data-model.md, contracts (LLM provider port, context-source port, Q&A surfaces), quickstart.md, ADR-0015 drafted as Proposed (supersedes ADR-0007 on acceptance).
+Operator checkpoints before tasks: OC-0 accept ADR-0015; OC-1 citation states (not-verified, uncited marker; no amber); OC-2 real run before merge.
+Spec amended by plan: a conversation counter record reserves turn and handle numbers.
+Advisor: phase=unscheduled-plan-review served=claude-fable-5-2 outcome=adopted
+Advisor review adopted except one item: the question text stays in qa.ask audit entries, because constitution principle III requires tool-call arguments in the audit log.
 <!-- SECTION:NOTES:END -->

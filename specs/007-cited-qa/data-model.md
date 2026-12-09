@@ -2,25 +2,51 @@
 
 **Spec**: Key Entities, FR-019–FR-029 | **Research**: R5, R8, R10
 
-## Stored: `answer` record (new record type, ADR-0011)
+Two new record types. Both need transactions and conditional writes, and both must share one
+owning store, because a turn is claimed in one transaction across them. `startup-checks.ts`
+gains that rule, as it already has for `plan`, `approval` and `target-counter`.
+
+## Stored: `conversation` record (new type)
+
+The turn counter and owner of one conversation. It holds no question or answer content.
+Id: `urn:infra-plane:conversation:<uuidv7>`.
+
+| Field                  | Type             | Notes                                                       |
+| ---------------------- | ---------------- | ----------------------------------------------------------- |
+| `id`, `version`, `createdAt` | as every `StoredRecord` |                                                   |
+| `actorKey`             | string           | `actorKeyOf(actor)` from slice 1; a top-level string so `query` can filter on it |
+| `actor`                | slice-1 `Actor`  |                                                             |
+| `lastTurn`             | integer ≥ 0      | Highest turn number claimed                                 |
+| `lastHandle`           | integer ≥ 0      | Highest handle number used; next handle is `S<lastHandle+1>` |
+| `runningAnswerId`      | string or null   | Non-null while a turn streams; a second turn is refused (409) |
+| `firstQuestion`        | string           | For the conversation list; truncated to 200 characters      |
+| `lastTurnAt`           | time             | For ordering the list                                       |
+
+The spec's Key Entities line ("not a separate record type") is amended by this plan: the
+conversation needs a counter record to reserve turn numbers safely. Its content still lives only
+in answer records.
+
+## Stored: `answer` record (new type, ADR-0011)
 
 One record per turn. Id: `urn:infra-plane:answer:<uuidv7>`. Schema version 1.
 
-| Field                        | Type                                                         | Notes                                                          |
-| ---------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------- |
-| `id`, `version`, `createdAt` | as every `StoredRecord`                                      | `version` is bumped by the level-3 update                      |
-| `schema`                     | `1`                                                          |                                                                |
-| `conversationId`             | `urn:infra-plane:conversation:<uuid>`                        | An id namespace only; no record of that type exists (R8)       |
-| `turn`                       | integer ≥ 1                                                  | Unique within a conversation, enforced by compare-and-set (R8) |
-| `actor`                      | slice-1 `Actor`                                              | Operator subject or agent key id                               |
-| `question`                   | string                                                       | Stored as typed (spec edge case)                               |
-| `sources`                    | `{ routed[], timedOut[], failed[] }`                         | Source names                                                   |
-| `handles`                    | `HandleEntry[]`                                              | Every handle supplied in this turn, new and carried            |
-| `sentences`                  | `SentenceEntry[]`                                            | The released answer, in order                                  |
-| `outcome`                    | `answered` \| `abstained` \| `model-unavailable` \| `failed` |                                                                |
-| `abstainReason`              | as the `abstain` event, or null                              |                                                                |
-| `level3`                     | `running` \| `finished` \| `deadline`                        |                                                                |
-| `finishedAt`                 | time or null                                                 | When level 3 ended                                             |
+| Field             | Type                                 | Notes                                                                 |
+| ----------------- | ------------------------------------ | --------------------------------------------------------------------- |
+| `id`, `version`, `createdAt` | as every `StoredRecord`   | `version` bumps on each state change                                  |
+| `schema`          | `1`                                  |                                                                       |
+| `conversationId`  | string                               | Top-level, for `query` filtering                                      |
+| `turn`            | integer ≥ 1                          | Top-level, for `query` filtering                                      |
+| `actorKey`        | string                               | Top-level, for `query` filtering                                      |
+| `actor`           | slice-1 `Actor`                      |                                                                       |
+| `question`        | string                               | Stored as typed (spec edge case)                                      |
+| `state`           | `streaming` \| `answered` \| `abstained` \| `model-unavailable` \| `failed` |                                 |
+| `sources`         | `{ routed[], timedOut[], failed[] }` | Source names                                                          |
+| `handles`         | `HandleEntry[]`                      | Every handle supplied in this turn, new and carried                   |
+| `sentences`       | `SentenceEntry[]`                    | Released sentences, in order                                          |
+| `retracted`       | boolean                              | True when a late abstention withdrew released sentences (R6)          |
+| `abstainReason`   | as the `abstain` event, or null      |                                                                       |
+| `level3`          | `pending` \| `running` \| `finished` \| `deadline` |                                         |
+| `finishedAt`      | time or null                         | When level 3 ended                                                    |
 
 `HandleEntry`:
 
@@ -36,44 +62,71 @@ One record per turn. Id: `urn:infra-plane:answer:<uuidv7>`. Schema version 1.
 | `chunkText` | string or null       | Kept only when cited in this turn or an earlier one (FR-010, FR-028) |
 | `carried`   | boolean              | True when first supplied in an earlier turn                          |
 
-`SentenceEntry`:
-
-| Field       | Type              | Notes                                                       |
-| ----------- | ----------------- | ----------------------------------------------------------- |
-| `index`     | integer           |                                                             |
-| `text`      | string            | With valid `[Sn]` markers kept; failed level-1 markers gone |
-| `uncited`   | boolean           |                                                             |
-| `citations` | `CitationEntry[]` |                                                             |
+`SentenceEntry`: `index`, `text` (valid `[Sn]` markers kept), `uncited`, `droppedMarkers`
+(count of level-1 failures), `citations: CitationEntry[]`.
 
 `CitationEntry`: `handle`, `level1: "pass"`, `level2: "pass" | "fail" | "n/a"`,
-`level3: "checking" | "supported" | "unsupported" | "not-verified"`. Level-1 failures are not
-stored as citations; they are counted in `droppedMarkers` on the sentence.
+`level3: "checking" | "supported" | "unsupported" | "not-verified"`.
+
+When `retracted` is true, `sentences` is kept as released, so the record shows what the operator
+briefly saw. Surfaces show the abstention, not the sentences.
+
+### Claiming a turn (R8)
+
+One `transact` call:
+
+1. Read the conversation record, or create it for a new question (turn 1).
+2. Refuse when the actor key differs (403), `runningAnswerId` is set (409), or `lastTurn` equals
+   the limit (409).
+3. Write the answer record with `state: streaming`, `level3: pending` and
+   `turn = lastTurn + 1`.
+4. Compare-and-set the conversation: `lastTurn + 1`, `runningAnswerId`, `lastTurnAt`.
+
+Two follow-ups sent at once cannot both claim turn N: one compare-and-set fails, and that request
+is refused with 409.
 
 ### Lifecycle
 
 ```text
-(turn starts) ──▶ streaming ──put──▶ answer{level3: running}
-                                      │
-                    level 3 finishes ─┤─ compareAndSet ─▶ answer{level3: finished}
-                    deadline passes  ─┘─ compareAndSet ─▶ answer{level3: deadline,
-                                                           open citations → not-verified}
+claim ──▶ answer{streaming, level3: pending}
+   │  stream ends ─────────────▶ answer{answered | abstained | model-unavailable | failed,
+   │                                    level3: running (answered) or finished (others)}
+   │                              conversation{runningAnswerId: null, lastHandle: n}
+   │  level 3 ends ────────────▶ answer{level3: finished}
+   └  level-3 deadline passes ─▶ answer{level3: deadline, open citations → not-verified}
 ```
 
-A server restart while level 3 runs leaves `level3: running`. On start-up, records older than
-the judge deadline in that state move to `deadline` (same rule as slice 1's restart handling).
+**Start-up sweep:** on start-up, an answer still `streaming` becomes `failed`, and its
+conversation's `runningAnswerId` is cleared. An answer with `level3: running` older than the
+judge deadline becomes `deadline`. This follows slice 1's restart rule: record the outcome as
+known, never retry.
 
 ### Next-turn rules (R8)
 
-- New handle numbers start at the highest handle number in the conversation plus one.
-- The next turn carries every handle with at least one citation that passed level 1 in any
-  earlier turn, with its stored `chunkText`.
-- Writing turn N first reads turn N−1 and fails with a conflict if turn N already exists.
+- New handle numbers continue from the conversation's `lastHandle`.
+- The next turn carries every handle cited in any earlier turn that was not retracted, with its
+  stored `chunkText`.
+- Carried chunks are supplied first and count against the 16-chunk turn budget. When carried
+  chunks alone reach 12, the oldest carried chunks are dropped from the prompt (their handles
+  stay reserved and are never reused), so at least 4 slots remain for new chunks.
+
+### Queries
+
+- Conversation list for an operator: `query("conversation", { where: { actorKey } })`, newest
+  first. Agents see only their own key's conversations.
+- A conversation's turns: `query("answer", { where: { conversationId } })`, sorted by `turn`.
 
 ## Stored: audit entries
 
 Unchanged schema from slice 1. New tool and action names: `qa.ask`, `qa.get_answer`,
-`qa.list_conversations`, `qa.get_conversation`. Arguments are recorded as slice 1 records them;
-the question text is included.
+`qa.list_conversations`, `qa.get_conversation`.
+
+Audit entries record the arguments of every tool call, as slice 1 does, so the `qa.ask` entry
+includes the question text. Constitution principle III requires the arguments ("every tool call
+… with the caller's key, the arguments"). The cost: audit entries are append-only and
+hash-chained, so a secret typed into a question can never be removed from the audit log. Slice
+1's `redact.ts` masks secret-named argument keys only, not free text. Redaction of question text
+stays out of scope (spec assumptions); the operator docs warn against typing secrets.
 
 ## Not stored
 

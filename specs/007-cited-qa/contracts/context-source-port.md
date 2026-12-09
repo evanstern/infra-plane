@@ -1,6 +1,6 @@
 # Contract: context-source port
 
-**Decision**: ADR-0007 | **Spec**: FR-008–FR-013 | **Research**: R2, R3
+**Decision**: ADR-0007, as superseded by ADR-0015 (Proposed; operator checkpoint OC-0) | **Spec**: FR-008–FR-013 | **Research**: R2, R3
 
 ```ts
 export interface SourceHit {
@@ -37,9 +37,18 @@ export type CurrentVersion =
       readonly reason: "unsupported" | "gone" | "unreachable";
     };
 
+export interface SourceCapabilities {
+  /** False: currentVersion always returns { known: false, reason: "unsupported" }. */
+  readonly currentVersion: boolean;
+  /** "as-indexed": versions lag the engine's own indexing (ADR-0015). "live": versions are read times. */
+  readonly versionBasis: "exact" | "as-indexed" | "live";
+  readonly kind: "document" | "live";
+}
+
 export interface ContextSourcePort {
   /** Stable name from configuration, shown to the operator. */
   readonly name: string;
+  capabilities(): SourceCapabilities;
   search(query: string, deadline: Date): Promise<SourceHit[]>;
   fetch(id: string, deadline: Date): Promise<SourceItem | null>;
   /** FR-009: the current version of a reference, or why it cannot be known. */
@@ -55,8 +64,8 @@ export interface ContextSourcePort {
 3. `currentVersion` never throws; it returns `known: false` instead.
 4. An adapter copies nothing into durable storage (FR-010).
 
-`currentVersion` extends ADR-0007's two-call contract. ADR-0007 already requires comparing the
-cited version with the source's current version, and this call is how a source answers that.
+`capabilities()`, the `fetch` deadline and `currentVersion` change ADR-0007's two-call contract.
+ADR-0015 records that change and waits for the operator (plan OC-0).
 
 ## Contract suite (`packages/core/test/contract/context-source.ts`)
 
@@ -66,5 +75,8 @@ cited version with the source's current version, and this call is how a source a
 - A source slower than the deadline is abandoned by the caller within 200 ms of it.
 - `currentVersion` of a fetched ref returns `known: true` with the same version, or
   `known: false` with a reason.
+
+- `capabilities()` is stable across calls, and `currentVersion: false` implies every
+  `currentVersion` call returns `reason: "unsupported"`.
 
 Adapters: `source-akashic`, `source-hypervisor` (real); `source-fake` (scripted).
