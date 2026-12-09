@@ -1,0 +1,272 @@
+// POST /api/qa/turns (TASK-13 T033): refusals before the stream, the events, the audit trail.
+import type { AnswerRecord, AuditEntry, ConversationRecord } from "@infra-plane/core";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { type Harness, ORIGIN, signIn, startHarness } from "./harness.js";
+import { parseSse, qaFixture, settledAnswer } from "./qa-support.js";
+
+let h: Harness;
+const fixture = qaFixture({}, { maxTurns: 3 });
+beforeAll(async () => {
+  h = await startHarness({ qa: fixture.qa });
+});
+afterAll(async () => {
+  await h.close();
+});
+
+interface Operator {
+  readonly cookie: string;
+  readonly csrf: string;
+}
+const signInOperator = async (): Promise<Operator> => {
+  const r = await signIn(h, "operator@example.internal");
+  if (!r.cookie) throw new Error("no session cookie");
+  const ctx = await h.app.request("/__test/web-context", {
+    headers: { cookie: `ip_session=${r.cookie}` },
+  });
+  return { cookie: r.cookie, csrf: ((await ctx.json()) as { csrfToken: string }).csrfToken };
+};
+const postTurn = (op: Operator, body: unknown) =>
+  h.app.request("/api/qa/turns", {
+    method: "POST",
+    headers: {
+      cookie: `ip_session=${op.cookie}`,
+      origin: ORIGIN,
+      "x-csrf-token": op.csrf,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+const askAudits = async (): Promise<AuditEntry[]> =>
+  (await h.audits()).filter((a) => a.tool === "qa.ask");
+
+describe("POST /api/qa/turns", () => {
+  it("streams turn, sources, checked sentences, verdicts and done; audits once with the question", async () => {
+    const op = await signInOperator();
+    const before = (await askAudits()).length;
+    const res = await postTurn(op, { question: "how long do restores take?" });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/event-stream");
+    const events = parseSse(await res.text());
+    const names = events.map((e) => e.event);
+    expect(names.slice(0, 2)).toEqual(["turn", "sources"]);
+    expect(names.at(-1)).toBe("done");
+    expect(names.filter((n) => n === "sentence")).toHaveLength(2);
+    expect(names.filter((n) => n === "verdict")).toHaveLength(2);
+    expect(names.indexOf("sentence")).toBeLessThan(names.indexOf("verdict"));
+    const turn = events[0]?.data;
+    expect(turn).toMatchObject({ turn: 1 });
+    expect(events[1]?.data).toEqual({ searched: ["docs", "hypervisor"], timedOut: [], failed: [] });
+    const first = events.find((e) => e.event === "sentence")?.data;
+    expect(first.text).toBe("Restores take ten minutes [S1].");
+    expect(first.citations[0]).toMatchObject({
+      handle: "S1",
+      source: "docs",
+      title: "Restore runbook",
+      kind: "document",
+      level1: "pass",
+      level3: "checking",
+    });
+    expect(first.citations[0].ref.url).toContain("example.internal");
+    expect(events.at(-1)?.data).toEqual({ answerId: turn.answerId });
+
+    const rec = await settledAnswer(h, turn.answerId);
+    expect(rec).toMatchObject({ state: "answered", level3: "finished" });
+    const entries = await askAudits();
+    expect(entries).toHaveLength(before + 1);
+    const entry = entries.at(-1) as AuditEntry;
+    expect(entry).toMatchObject({
+      surface: "ui",
+      outcome: "succeeded",
+      target: { answerId: turn.answerId, conversationId: turn.conversationId },
+    });
+    // Principle III: the question text stays in the arguments.
+    expect(entry.args).toMatchObject({ question: "how long do restores take?" });
+    expect(await h.verifyAudit()).toEqual({ intact: true });
+  });
+
+  it("continues a conversation and carries the handle", async () => {
+    const op = await signInOperator();
+    const t1 = parseSse(
+      await (await postTurn(op, { question: "how long do restores take?" })).text(),
+    );
+    const conversationId = t1[0]?.data.conversationId;
+    const res = await postTurn(op, { question: "restores again", conversationId });
+    expect(res.status).toBe(200);
+    const t2 = parseSse(await res.text());
+    expect(t2[0]?.data).toMatchObject({ turn: 2, conversationId });
+    const rec = await settledAnswer(h, t2[0]?.data.answerId);
+    // The runbook chunk was carried (S1), and this turn's new chunk got a new number.
+    expect(rec.handles.map((x) => [x.handle, x.carried])[0]).toEqual(["S1", true]);
+  });
+
+  it("abstains with an event, not a refusal, when nothing is found", async () => {
+    const op = await signInOperator();
+    const res = await postTurn(op, { question: "zebra migration" });
+    expect(res.status).toBe(200);
+    const events = parseSse(await res.text());
+    expect(events.map((e) => e.event)).toEqual(["turn", "sources", "abstain", "done"]);
+    expect(events[2]?.data).toEqual({
+      reason: "no-hits",
+      searched: ["docs", "hypervisor"],
+      retract: false,
+    });
+  });
+
+  it("sends an error event when the model is down", async () => {
+    const down = qaFixture({}, { llm: null });
+    const h2 = await startHarness({ qa: down.qa });
+    try {
+      const r = await signIn(h2, "operator@example.internal");
+      const ctx = await h2.app.request("/__test/web-context", {
+        headers: { cookie: `ip_session=${r.cookie}` },
+      });
+      const csrf = ((await ctx.json()) as { csrfToken: string }).csrfToken;
+      const res = await h2.app.request("/api/qa/turns", {
+        method: "POST",
+        headers: {
+          cookie: `ip_session=${r.cookie}`,
+          origin: ORIGIN,
+          "x-csrf-token": csrf,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ question: "how long do restores take?" }),
+      });
+      const events = parseSse(await res.text());
+      expect(events.at(-2)).toMatchObject({ event: "error", data: { code: "model-unavailable" } });
+      expect(events.at(-1)?.event).toBe("done");
+    } finally {
+      await h2.close();
+    }
+  });
+});
+
+describe("refusals", () => {
+  const refused = async (reason: RegExp, question: string) => {
+    const entry = (await askAudits()).at(-1) as AuditEntry;
+    expect(entry).toMatchObject({ outcome: "refused" });
+    expect(entry.reason).toMatch(reason);
+    expect(entry.args).toMatchObject({ question });
+  };
+
+  it("400 for an empty or over-long question", async () => {
+    const op = await signInOperator();
+    const empty = await postTurn(op, { question: "  " });
+    expect(empty.status).toBe(400);
+    await refused(/empty/, "  ");
+    const long = "q".repeat(2001);
+    expect((await postTurn(op, { question: long })).status).toBe(400);
+    expect((await postTurn(op, {})).status).toBe(400);
+    expect((await postTurn(op, { question: "x", conversationId: 7 })).status).toBe(400);
+  });
+
+  it("404 for an unknown conversation, audited with the question", async () => {
+    const op = await signInOperator();
+    const res = await postTurn(op, {
+      question: "restores?",
+      conversationId: "urn:infra-plane:conversation:01900000-0000-7000-8000-0000000000aa",
+    });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ error: "not_found" });
+    await refused(/no such conversation/, "restores?");
+  });
+
+  it("403 for another actor's conversation", async () => {
+    const op = await signInOperator();
+    const id = "urn:infra-plane:conversation:01900000-0000-7000-8000-0000000000bb";
+    await h.store.put<ConversationRecord>("conversation", {
+      id,
+      version: 1,
+      createdAt: new Date(),
+      actorKey: "agent:someone-else",
+      actor: { kind: "agent", keyId: "someone-else" },
+      lastTurn: 1,
+      lastHandle: 0,
+      runningAnswerId: null,
+      firstQuestion: "x",
+      lastTurnAt: new Date().toISOString(),
+    });
+    const res = await postTurn(op, { question: "restores?", conversationId: id });
+    expect(res.status).toBe(403);
+    await refused(/another actor/, "restores?");
+  });
+
+  it("409 while a turn runs, and at the turn limit", async () => {
+    const op = await signInOperator();
+    const t1 = parseSse(
+      await (await postTurn(op, { question: "how long do restores take?" })).text(),
+    );
+    const conversationId = t1[0]?.data.conversationId as string;
+    const conv = (await h.store.get<ConversationRecord>(
+      "conversation",
+      conversationId,
+    )) as ConversationRecord;
+    await h.store.compareAndSet("conversation", conversationId, conv.version, {
+      ...conv,
+      version: conv.version + 1,
+      runningAnswerId: "urn:infra-plane:answer:01900000-0000-7000-8000-0000000000cc",
+    });
+    const running = await postTurn(op, { question: "restores?", conversationId });
+    expect(running.status).toBe(409);
+    expect(await running.json()).toMatchObject({ error: "turn_running" });
+    await refused(/still running/, "restores?");
+
+    // Free it again and fill the three-turn limit.
+    const cur = (await h.store.get<ConversationRecord>(
+      "conversation",
+      conversationId,
+    )) as ConversationRecord;
+    await h.store.compareAndSet("conversation", conversationId, cur.version, {
+      ...cur,
+      version: cur.version + 1,
+      runningAnswerId: null,
+    });
+    await (await postTurn(op, { question: "restores 2", conversationId })).text();
+    await (await postTurn(op, { question: "restores 3", conversationId })).text();
+    const limit = await postTurn(op, { question: "restores 4", conversationId });
+    expect(limit.status).toBe(409);
+    expect(await limit.json()).toMatchObject({ error: "turn_limit" });
+    await refused(/limit/, "restores 4");
+  });
+
+  it("needs a session and the CSRF token", async () => {
+    expect(
+      (
+        await h.app.request("/api/qa/turns", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ question: "x" }),
+        })
+      ).status,
+    ).toBe(401);
+    const op = await signInOperator();
+    const res = await h.app.request("/api/qa/turns", {
+      method: "POST",
+      headers: {
+        cookie: `ip_session=${op.cookie}`,
+        origin: ORIGIN,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ question: "x" }),
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it("every turn has exactly one answer record and one audit entry (SC-006)", async () => {
+    const answers: AnswerRecord[] = [];
+    let cursor: string | null = null;
+    do {
+      const page = await h.store.query<AnswerRecord>(
+        "answer",
+        {},
+        { limit: 100, ...(cursor ? { cursor } : {}) },
+      );
+      answers.push(...page.items);
+      cursor = page.nextCursor;
+    } while (cursor);
+    const succeeded = (await askAudits()).filter((a) => a.outcome === "succeeded");
+    expect(succeeded.length).toBe(answers.length);
+    expect(new Set(succeeded.map((a) => (a.target as { answerId: string }).answerId))).toEqual(
+      new Set(answers.map((a) => a.id)),
+    );
+  });
+});

@@ -25,6 +25,7 @@ import type { AppEnv, AppServices } from "../env.js";
 import { registerAuditTools } from "./tools/audit.js";
 import { registerInventoryTools } from "./tools/inventory.js";
 import { registerPlanTools } from "./tools/plans.js";
+import { registerQaTools } from "./tools/qa.js";
 import { registerSnapshotTools } from "./tools/snapshots.js";
 
 /** Seconds an authInfo stays valid inside one request. Keys never expire; each request re-verifies. */
@@ -61,6 +62,10 @@ export interface AuditedToolDef<S extends AnyObjectSchema> {
   readonly annotations?: ToolAnnotations;
   /** Audit `target` for a call, for example { vmid }. */
   readonly target?: (args: z.infer<S>) => Readonly<Record<string, unknown>> | null;
+  /** Audit `target` taken from the result, for ids the call creates (the answer id of a question). */
+  readonly resultTarget?: (
+    result: Record<string, unknown>,
+  ) => Readonly<Record<string, unknown>> | null;
   /** Audit `planId` for a call. */
   readonly planId?: (args: z.infer<S>) => string | null;
 }
@@ -134,6 +139,7 @@ export const registerAuditedTool = <S extends AnyObjectSchema>(
         await host.audit.record({
           ...base,
           ...(created ? { planId: created } : {}),
+          ...(def.resultTarget ? { target: def.resultTarget(result) ?? base.target } : {}),
           actor: caller.actor,
           outcome: "succeeded",
         });
@@ -171,6 +177,7 @@ export const registerTools = (host: AuditedToolHost, services: AppServices): voi
   registerPlanTools(host, services);
   registerSnapshotTools(host, services);
   registerAuditTools(host, services);
+  registerQaTools(host, services);
 };
 
 /** Hono handler for every method on /mcp. */

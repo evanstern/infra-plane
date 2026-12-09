@@ -7,6 +7,7 @@ import {
   createAuditService,
   type HypervisorPort,
   type RecordRouting,
+  recoverQa,
 } from "@infra-plane/core";
 import {
   createFakeHypervisor,
@@ -82,6 +83,14 @@ const main = async (): Promise<void> => {
   const { inventory, gate } = buildDomainServices({ config, store, hypervisor, audit, clock });
   const recovered = await gate.recover();
   if (recovered > 0) console.log(`recovered ${recovered} plan(s) left applying: outcome unknown`);
+
+  // Turns left streaming by a previous process fail; stale level-3 runs close as deadline.
+  const qa = await recoverQa({ store, clock, audit });
+  if (qa.failed + qa.deadline > 0) {
+    console.log(
+      `recovered Q&A: ${qa.failed} streaming answer(s) failed, ${qa.deadline} judge run(s) closed`,
+    );
+  }
 
   const app = createApp({ config, store, identity, hypervisor, audit, clock, inventory, gate });
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {

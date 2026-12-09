@@ -6,6 +6,7 @@ import type {
   HypervisorPort,
   IdentityPort,
   InventoryService,
+  Qa,
   RecordStorePort,
 } from "@infra-plane/core";
 import type { SessionManager, SessionRecord } from "./auth/session.js";
@@ -36,6 +37,8 @@ export interface AppServices extends AppDeps {
   readonly inventory: InventoryService;
   readonly gate: Gate;
   readonly qa: QaPorts;
+  /** The cited Q&A operation over `qa`: owns the fetch cache and the background judge. */
+  readonly qaService: Qa;
 }
 
 export interface AppEnv {

@@ -101,8 +101,8 @@ citations from Akashic and live state.
 - [x] T030 [US1] Implement turn claiming and the answer operation (claim, query, stream, per-sentence release, record states, conversation release) in `packages/core/src/app/qa.ts`
 - [x] T031 [US1] Implement the level-3 judge (purpose `judge`, concurrency 4, 45 s deadline) in `packages/core/src/app/qa-judge.ts`
 - [x] T032 [US1] Add the restart sweep to start-up in `packages/core/src/app/startup-checks.ts` or a sibling, called from `apps/server/src/index.ts`
-- [ ] T033 [US1] Implement `POST /api/qa/turns` with `streamSSE`, audited through `audited.ts`, with the refusals and events of `contracts/qa-surfaces.md`, in `apps/server/src/api/qa.ts`; test it in `apps/server/test/qa-api.test.ts`
-- [ ] T034 [US1] Implement the MCP tool `ask_question` through `registerAuditedTool` in `apps/server/src/mcp/tools/qa.ts`; register it in `apps/server/src/mcp/server.ts`; test it in `apps/server/test/mcp-qa.test.ts`
+- [x] T033 [US1] Implement `POST /api/qa/turns` with `streamSSE`, audited through `audited.ts`, with the refusals and events of `contracts/qa-surfaces.md`, in `apps/server/src/api/qa.ts`; test it in `apps/server/test/qa-api.test.ts`
+- [x] T034 [US1] Implement the MCP tool `ask_question` through `registerAuditedTool` in `apps/server/src/mcp/tools/qa.ts`; register it in `apps/server/src/mcp/server.ts`; test it in `apps/server/test/mcp-qa.test.ts`
 - [ ] T035 [US1] [OC-1] Add the approved citation states (`Citation: not-verified`, `Marker: uncited`) to `apps/web/app/lib/states.ts`; run `pnpm tokens`
 - [ ] T036 [US1] [OC-1] Build the conversation page `apps/web/app/routes/ask.tsx` and `ask.$id.tsx`: question box, streamed sentences with `citation-chip.tsx` chips, uncited markers, follow-ups, turn-limit and running-turn messages; add the routes to `apps/web/app/routes.ts` and the sidebar
 - [ ] T037 [US1] [OC-1] Extend the citation hover card in `apps/web/app/components/ds/citation-chip.tsx` with source, version, last-updated time, link, "as of" for live and "as indexed" for indexing sources

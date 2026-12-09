@@ -8,6 +8,7 @@ import {
   createAgentKeyService,
   createGate,
   createInventoryService,
+  createQa,
   type Gate,
   type InventoryService,
 } from "@infra-plane/core";
@@ -16,6 +17,7 @@ import { agentKeyRoutes } from "./api/agent-keys.js";
 import { auditRoutes } from "./api/audit.js";
 import { inventoryRoutes } from "./api/inventory.js";
 import { planRoutes } from "./api/plans.js";
+import { qaRoutes } from "./api/qa.js";
 import { vmRoutes } from "./api/snapshots.js";
 import { authRoutes } from "./auth/routes.js";
 import { createSessionManager, requireCsrf, requireSession } from "./auth/session.js";
@@ -72,6 +74,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     deps.inventory && deps.gate
       ? { inventory: deps.inventory, gate: deps.gate }
       : buildDomainServices(deps);
+  const qaPorts = deps.qa ?? buildQaPorts(deps.config, deps.hypervisor);
   const services: AppServices = {
     ...deps,
     sessions: createSessionManager({
@@ -82,7 +85,15 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     agentKeys: createAgentKeyService(deps.store, deps.clock),
     inventory: domain.inventory,
     gate: deps.gate ?? domain.gate,
-    qa: deps.qa ?? buildQaPorts(deps.config, deps.hypervisor),
+    qa: qaPorts,
+    qaService: createQa({
+      store: deps.store,
+      llm: qaPorts.llm,
+      sources: qaPorts.sources,
+      sourceDeadlineMs: qaPorts.sourceDeadlineMs,
+      maxTurns: qaPorts.maxTurns,
+      clock: deps.clock,
+    }),
   };
   const storeUp = storeProbe(deps.store, deps.clock);
   // The hypervisor port has no ping; a node listing is the cheapest real read.
@@ -126,6 +137,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   app.route("/api/agent-keys", agentKeyRoutes());
   app.route("/api/inventory", inventoryRoutes());
   app.route("/api/plans", planRoutes());
+  app.route("/api/qa", qaRoutes());
   app.route("/api/vms", vmRoutes());
   app.route("/api/audit", auditRoutes());
   app.all("/api/*", (c) => c.json({ error: "not found" }, 404));
