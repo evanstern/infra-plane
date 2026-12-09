@@ -4,7 +4,7 @@ title: 'Slice 2: Cited Q&A over knowledge sources'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T17:43:00Z'
-updated_date: '2026-12-09T22:56:00Z'
+updated_date: '2026-12-09T23:13:00Z'
 labels:
   - slice
   - knowledge
@@ -107,4 +107,7 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 6 (T047-T051, commits 8d29f01..06c387c): accepted after one correction. Freshness was owner-only, so an operator reviewing an agent's conversation got 403 on freshness; it now follows the review rule (operator reads any answer, an agent only its key's) through one shared assertMayRead, and the contract says so. US4 scenario 1 fields were present; tests added for failed sources and the scenario 2 'Open original' link. Accepted: list ordered by conversation createdAt, newest first (the store cannot sort by lastTurnAt); a past retracted turn shows 'No answer' and the reason without the sentence count; a turn streaming in another tab shows no live updates.
 
 spec-bridge sync: Setup (Shared Infrastructure): 3/3 · Foundational (Blocking Prerequisites): 16/16 · User Story 1 - Ask a question and get a cited answer (Priority: P1) 🎯 MVP: 18/18 · User Story 2 - Abstain instead of guessing (Priority: P1): 5/5 · User Story 3 - Know when a citation is stale (Priority: P2): 4/4 · User Story 4 - Review what was asked and cited (Priority: P3): 5/5 · Polish & Cross-Cutting Concerns: 0/8
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 7 T052-T057 (commits 225e36c..70a5c7e): accepted. Demo stack answers out of the box (IP_LLM_KIND=fake scripted model, IP_FAKE_SOURCE=true docs corpus, control port 127.0.0.1:9501). Implementer ran pnpm e2e against the demo: 12 passed, e2e/qa.spec.ts in both themes; gallery badge count corrected to 37. Orchestrator walked the demo in the browser: cited answer with two supported chips (live and docs); after pnpm demo:qa bump-version runbook, reload loaded history and the hover card showed 'stale data: v1 then, v2 now' with 'as indexed'. Remaining: T058 (final checks recorded in the PR) and T059 (OC-2 real run).
 <!-- SECTION:NOTES:END -->
