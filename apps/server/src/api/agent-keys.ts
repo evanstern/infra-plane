@@ -1,0 +1,99 @@
+// Agent-key management (T031). Operator session only; mounted under /api, so requireSession and
+// requireCsrf already ran. Every call is audited; the raw key never reaches the audit log.
+//
+// GET  /api/agent-keys             → 200 { keys: AgentKeyJson[] }
+// POST /api/agent-keys { name }    → 201 { key: AgentKeyJson, secret }
+// POST /api/agent-keys/:id/revoke  → 200 { key: AgentKeyJson } | 404
+import { AgentKeyNameError, type AgentKeyView } from "@infra-plane/core";
+import { Hono } from "hono";
+import { z } from "zod";
+import { operatorActor } from "../auth/session.js";
+import type { AppEnv } from "../env.js";
+
+export interface AgentKeyJson {
+  readonly id: string;
+  readonly name: string;
+  readonly prefix: string;
+  readonly createdAt: string;
+  readonly lastUsedAt: string | null;
+  readonly revokedAt: string | null;
+}
+
+export const agentKeyJson = (k: AgentKeyView): AgentKeyJson => ({
+  id: k.id,
+  name: k.name,
+  prefix: k.prefix,
+  createdAt: new Date(k.createdAt).toISOString(),
+  lastUsedAt: k.lastUsedAt,
+  revokedAt: k.revokedAt,
+});
+
+const createBody = z.object({ name: z.string().max(100) });
+
+export const agentKeyRoutes = (): Hono<AppEnv> => {
+  const r = new Hono<AppEnv>();
+
+  r.get("/", async (c) => {
+    const { agentKeys, audit } = c.get("services");
+    const keys = await agentKeys.list();
+    await audit.record({
+      actor: operatorActor(c.get("session")),
+      surface: "ui",
+      tool: "agent_key.list",
+      outcome: "succeeded",
+    });
+    return c.json({ keys: keys.map(agentKeyJson) });
+  });
+
+  r.post("/", async (c) => {
+    const { agentKeys, audit } = c.get("services");
+    const session = c.get("session");
+    const actor = operatorActor(session);
+    const parsed = createBody.safeParse(await c.req.json().catch(() => null));
+    const refuse = async (reason: string) => {
+      await audit.record({
+        actor,
+        surface: "ui",
+        tool: "agent_key.create",
+        args: parsed.success ? { name: parsed.data.name } : {},
+        outcome: "refused",
+        reason,
+      });
+      return c.json({ error: reason }, 400);
+    };
+    if (!parsed.success) return refuse("body must be JSON { name: string }");
+    try {
+      const { key, secret } = await agentKeys.create(parsed.data.name, session.subject);
+      await audit.record({
+        actor,
+        surface: "ui",
+        tool: "agent_key.create",
+        target: { agentKeyId: key.id },
+        args: { name: key.name },
+        outcome: "succeeded",
+      });
+      return c.json({ key: agentKeyJson(key), secret }, 201);
+    } catch (err) {
+      if (err instanceof AgentKeyNameError) return refuse(err.message);
+      throw err;
+    }
+  });
+
+  r.post("/:id/revoke", async (c) => {
+    const { agentKeys, audit } = c.get("services");
+    const id = c.req.param("id");
+    const key = await agentKeys.revoke(id);
+    await audit.record({
+      actor: operatorActor(c.get("session")),
+      surface: "ui",
+      tool: "agent_key.revoke",
+      target: { agentKeyId: id },
+      outcome: key ? "succeeded" : "refused",
+      reason: key ? null : "no such agent key",
+    });
+    if (!key) return c.json({ error: "no such agent key" }, 404);
+    return c.json({ key: agentKeyJson(key) });
+  });
+
+  return r;
+};

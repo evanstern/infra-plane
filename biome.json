@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/dist-test",
+      "!**/build",
+      "!**/.react-router",
+      "!**/coverage",
+      "!test-results",
+      "!playwright-report",
+      "!specs",
+      "!backlog",
+      "!.specify",
+      "!.claude"
+    ]
+  },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
+  "linter": { "enabled": true },
+  "css": { "parser": { "tailwindDirectives": true } },
+  "javascript": { "formatter": { "quoteStyle": "double" } }
+}

@@ -1,0 +1,89 @@
+# infra-plane: the application plus PostgreSQL (ADR-0014).
+# Configuration is environment variables and secret files only. See docs/deploy.md.
+#
+# Before the first start:
+#   1. Create the secret files in ${IP_SECRETS_DIR:-./secrets} (docs/deploy.md, "Secrets").
+#   2. Copy deploy/.env.example to deploy/.env and fill in the values.
+#   3. Run: docker compose -f deploy/compose.yaml up -d
+
+name: infra-plane
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: infra_plane
+      POSTGRES_DB: infra_plane
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    volumes:
+      # PostgreSQL 18 images keep their data in a versioned directory below this path.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U infra_plane -d infra_plane"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  app:
+    image: ${IP_IMAGE:?set IP_IMAGE in deploy/.env}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${IP_BIND:-127.0.0.1}:${IP_HOST_PORT:-8080}:8080"
+    environment:
+      IP_PUBLIC_URL: ${IP_PUBLIC_URL:?set IP_PUBLIC_URL in deploy/.env}
+      IP_OIDC_ISSUER: ${IP_OIDC_ISSUER:?set IP_OIDC_ISSUER in deploy/.env}
+      IP_OIDC_CLIENT_ID: ${IP_OIDC_CLIENT_ID:?set IP_OIDC_CLIENT_ID in deploy/.env}
+      IP_OIDC_GROUPS_CLAIM: ${IP_OIDC_GROUPS_CLAIM:-groups}
+      IP_OIDC_OPERATOR_GROUP: ${IP_OIDC_OPERATOR_GROUP:-}
+      IP_OIDC_OPERATOR_SUBJECTS: ${IP_OIDC_OPERATOR_SUBJECTS:-}
+      IP_PLAN_TTL_MINUTES: ${IP_PLAN_TTL_MINUTES:-15}
+      IP_HYPERVISOR: proxmox
+      IP_PVE_URL: ${IP_PVE_URL:?set IP_PVE_URL in deploy/.env}
+      IP_PVE_TOKEN_ID: ${IP_PVE_TOKEN_ID:?set IP_PVE_TOKEN_ID in deploy/.env}
+      # Choose one TLS setting. Mount the CA file and set IP_PVE_CA_FILE, or set insecure TLS.
+      IP_PVE_CA_FILE: ${IP_PVE_CA_FILE:-}
+      IP_PVE_INSECURE_TLS: ${IP_PVE_INSECURE_TLS:-}
+      IP_DATABASE_URL_FILE: /run/secrets/database_url
+      IP_SESSION_SECRET_FILE: /run/secrets/session_secret
+      IP_OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc_client_secret
+      IP_PVE_TOKEN_SECRET_FILE: /run/secrets/pve_token_secret
+    secrets:
+      - database_url
+      - session_secret
+      - oidc_client_secret
+      - pve_token_secret
+    # To trust a private Proxmox CA, add a read-only bind mount and set IP_PVE_CA_FILE to its path:
+    #   volumes:
+    #     - ./pve-ca.pem:/etc/infra-plane/pve-ca.pem:ro
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+secrets:
+  db_password:
+    file: ${IP_SECRETS_DIR:-./secrets}/db_password
+  database_url:
+    file: ${IP_SECRETS_DIR:-./secrets}/database_url
+  session_secret:
+    file: ${IP_SECRETS_DIR:-./secrets}/session_secret
+  oidc_client_secret:
+    file: ${IP_SECRETS_DIR:-./secrets}/oidc_client_secret
+  pve_token_secret:
+    file: ${IP_SECRETS_DIR:-./secrets}/pve_token_secret
+
+volumes:
+  db-data:

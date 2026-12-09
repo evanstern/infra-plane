@@ -1,0 +1,19 @@
+{
+  "name": "@infra-plane/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hono/node-server": "2.1.11",
+    "@infra-plane/core": "workspace:*",
+    "@infra-plane/hypervisor-fake": "workspace:*",
+    "@infra-plane/hypervisor-proxmox": "workspace:*",
+    "@infra-plane/identity-fake": "workspace:*",
+    "@infra-plane/identity-oidc": "workspace:*",
+    "@infra-plane/store-memory": "workspace:*",
+    "@infra-plane/store-postgres": "workspace:*",
+    "@modelcontextprotocol/server": "2.5.0",
+    "hono": "5.0.0",
+    "zod": "4.6.7"
+  }
+}

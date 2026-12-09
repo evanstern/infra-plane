@@ -1,0 +1,192 @@
+# Deploy infra-plane
+
+This guide covers a production deployment with Docker Compose. It also covers the demo stack.
+The image is configured only through `IP_*` environment variables and secret files (ADR-0014).
+
+## Try the demo first
+
+The demo stack needs no real infrastructure. It uses a fake OIDC issuer and a fake hypervisor.
+Every secret in it is public. Never expose it to a network you do not control.
+
+1. Run `docker compose -f deploy/compose.demo.yaml up --build`.
+2. Open `http://localhost:8080`.
+3. Sign in. The fake issuer has no login form. It signs in the user named by `DEMO_USER`.
+4. To sign in as the viewer, run
+   `DEMO_USER=viewer@example.internal docker compose -f deploy/compose.demo.yaml up -d fake-issuer`.
+5. Stop the stack with `docker compose -f deploy/compose.demo.yaml down -v`.
+
+The browser and the app container both reach the issuer at `http://issuer.localhost:9400`.
+The browser resolves `*.localhost` to the loopback address. The app container resolves the same
+name through a network alias on the issuer container. Browsers that do not resolve `*.localhost`
+need an `/etc/hosts` entry that maps `issuer.localhost` to `127.0.0.1`.
+
+## Environment variables
+
+Four variables hold secrets. Each has a `_FILE` form. The `_FILE` form holds the path of a file
+that contains the value. A trailing newline in the file is ignored. Never set both forms.
+
+| Variable                                               | Required       | Meaning                                                                                            |
+| ------------------------------------------------------ | -------------- | -------------------------------------------------------------------------------------------------- |
+| `IP_PORT`                                              | no             | Listening port. Default `8080`.                                                                    |
+| `IP_PUBLIC_URL`                                        | yes            | Origin the browser uses, without a trailing slash. Sets the OIDC redirect URI.                     |
+| `IP_DATABASE_URL` / `IP_DATABASE_URL_FILE`             | yes            | PostgreSQL connection URL. Secret.                                                                 |
+| `IP_SESSION_SECRET` / `IP_SESSION_SECRET_FILE`         | yes            | Random string, at least 32 characters. Secret.                                                     |
+| `IP_OIDC_ISSUER`                                       | yes            | Issuer URL of the identity provider.                                                               |
+| `IP_OIDC_CLIENT_ID`                                    | yes            | OIDC client id.                                                                                    |
+| `IP_OIDC_CLIENT_SECRET` / `IP_OIDC_CLIENT_SECRET_FILE` | yes            | OIDC client secret. Secret.                                                                        |
+| `IP_OIDC_GROUPS_CLAIM`                                 | no             | Name of the groups claim. Default `groups`.                                                        |
+| `IP_OIDC_OPERATOR_GROUP`                               | one of two     | Group whose members are operators.                                                                 |
+| `IP_OIDC_OPERATOR_SUBJECTS`                            | one of two     | Comma-separated subjects that are operators.                                                       |
+| `IP_OIDC_ALLOW_INSECURE_HTTP`                          | no             | Allow a plain-HTTP issuer. Refused when `NODE_ENV=production`.                                     |
+| `IP_PLAN_TTL_MINUTES`                                  | no             | Minutes a plan stays approvable. Whole number, 1 to 120. Default `15`.                             |
+| `IP_HYPERVISOR`                                        | yes            | `proxmox` or `fake`.                                                                               |
+| `IP_PVE_URL`                                           | with `proxmox` | Proxmox API URL, for example `https://pve.example.internal:8006`.                                  |
+| `IP_PVE_TOKEN_ID`                                      | with `proxmox` | Token id, for example `infra-plane@pve!compose`.                                                   |
+| `IP_PVE_TOKEN_SECRET` / `IP_PVE_TOKEN_SECRET_FILE`     | with `proxmox` | Token secret. Secret.                                                                              |
+| `IP_PVE_CA_FILE`                                       | no             | Path of a PEM file that holds the Proxmox CA.                                                      |
+| `IP_PVE_INSECURE_TLS`                                  | no             | Skip Proxmox certificate checks.                                                                   |
+| `IP_FAKE_CONTROL_PORT`                                 | no             | Demo only, with `IP_HYPERVISOR=fake`: port that stops and starts fake VMs. Refused with `proxmox`. |
+
+Set at least one of `IP_OIDC_OPERATOR_GROUP` and `IP_OIDC_OPERATOR_SUBJECTS`. Without one, the
+server refuses to start. A configuration error names the variable and never prints the value.
+
+## Secrets
+
+`deploy/compose.yaml` reads secrets from files. The default directory is `deploy/secrets`.
+Set `IP_SECRETS_DIR` to use another directory. Keep this directory out of version control.
+Run the commands below from the `deploy` directory.
+
+1. Create the directory with `mkdir -m 700 secrets`.
+2. Create `db_password` with `openssl rand -hex 24 > secrets/db_password`.
+3. Create `database_url` with the same password:
+   `printf 'postgres://infra_plane:%s@db:5432/infra_plane' "$(cat secrets/db_password)" > secrets/database_url`.
+4. Create `session_secret` with `openssl rand -hex 32 > secrets/session_secret`.
+5. Create `oidc_client_secret` from the value your identity provider shows.
+6. Create `pve_token_secret` from the value Proxmox shows once.
+7. Run `chmod 600 secrets/*`.
+
+## Start
+
+1. Copy `deploy/.env.example` to `deploy/.env`.
+2. Fill in the non-secret values.
+3. Set `IP_IMAGE` to the release image, for example `ghcr.io/<owner>/infra-plane:<version>`.
+4. Run `docker compose -f deploy/compose.yaml up -d`.
+5. Check `docker compose -f deploy/compose.yaml ps`. Both services must show `healthy`.
+
+The app listens on `127.0.0.1:8080` by default. Put a reverse proxy with TLS in front of it.
+Set `IP_PUBLIC_URL` to the address the proxy serves. Set `IP_BIND` to publish on another address.
+
+## OIDC provider
+
+infra-plane uses the authorization-code flow with PKCE. It stores no passwords.
+
+### Generic steps
+
+1. Create a confidential client. The client must use a client secret.
+2. Set the redirect URI to `<IP_PUBLIC_URL>/auth/callback`.
+3. Allow the scopes `openid`, `profile`, `email` and `groups`.
+4. Create a group for operators, for example `infra-plane-operators`.
+5. Add each operator to the group.
+6. Make the provider put the group names in the ID token claim named by `IP_OIDC_GROUPS_CLAIM`.
+7. Set `IP_OIDC_OPERATOR_GROUP` to the group name.
+8. Set `IP_OIDC_ISSUER` to the exact issuer URL in the provider's discovery document.
+
+Anyone who signs in and is not an operator is refused. The audit log records the refusal.
+
+### Provider notes
+
+- **Pocket ID.** Create an OIDC client. Add the redirect URI. Restrict the client to the
+  operator user group. The `groups` claim carries the group names.
+- **Authelia.** Add a client under `identity_providers.oidc.clients`. Set
+  `authorization_policy` to a policy that requires the operator group. Define a claims policy
+  that adds `groups`, and attach it to the client. Use `client_secret` in its hashed form.
+- **Authentik.** Create an OAuth2/OpenID provider and an application. Use a confidential
+  client. Keep the default `groups` scope mapping. Bind the operator group to the application.
+- **Keycloak.** Create a client with client authentication on and the standard flow on. Add a
+  mapper of type Group Membership. Set the claim name to the value of `IP_OIDC_GROUPS_CLAIM`.
+  Turn off "Full group path", or write the group name with its leading slash.
+
+## Proxmox access
+
+infra-plane needs a role with the five privileges below, and an API token with privilege
+separation. The names are placeholders.
+
+1. Create the role on a Proxmox node:
+   `pveum role add InfraPlane --privs "VM.Audit VM.PowerMgmt VM.Snapshot VM.Snapshot.Rollback Sys.Audit"`.
+2. Create a user: `pveum user add infra-plane@pve`.
+3. Grant the user the role: `pveum acl modify / --users infra-plane@pve --roles InfraPlane`.
+4. Create the token with privilege separation on:
+   `pveum user token add infra-plane@pve compose --privsep 1`.
+5. Copy the secret that the command prints. Proxmox shows it once.
+6. Grant the token the role: `pveum acl modify / --tokens 'infra-plane@pve!compose' --roles InfraPlane`.
+7. Set `IP_PVE_TOKEN_ID` to `infra-plane@pve!compose`.
+
+To limit infra-plane to some VMs, grant the role on `/vms/<vmid>` or on a pool instead of `/`.
+Keep `Sys.Audit` on `/`. infra-plane needs it to read task logs.
+
+### TLS
+
+Choose one setting for the Proxmox certificate.
+
+- **Private CA (preferred).** Mount the CA certificate in PEM form into the app container.
+  Set `IP_PVE_CA_FILE` to its path inside the container.
+- **No verification.** Set `IP_PVE_INSECURE_TLS=true`. Use it only on a network you trust.
+  It exposes the API token to anyone who can intercept the connection.
+
+## Connect an MCP client
+
+Agents use per-agent keys. A key can read and propose. It cannot approve.
+
+1. Sign in to the UI as an operator.
+2. Open the agent keys page.
+3. Create a key and name it after the agent.
+4. Copy the key. The UI shows it once.
+5. Configure the MCP client with the Streamable HTTP endpoint `<IP_PUBLIC_URL>/mcp`.
+6. Send the header `Authorization: Bearer <key>`.
+
+To test a key from a shell, run `IP_AGENT_KEY=<key> pnpm demo:mcp whoami`. Set `IP_URL` when the
+server is not at `http://localhost:8080`. The `--key <key>` form also works. pnpm prints the
+command line, so it shows the key on screen.
+
+Revoke a key on the same page. A revoked key stops working at once.
+
+## Upgrade
+
+1. Read the release notes. They say when a release changes the schema.
+2. Back up the database (see below).
+3. Set `IP_IMAGE` to the new version.
+4. Run `docker compose -f deploy/compose.yaml pull`.
+5. Run `docker compose -f deploy/compose.yaml up -d`.
+
+The server migrates the database before it accepts requests. A failed migration stops start-up.
+A downgrade needs a database restore.
+
+## Back up and restore
+
+Every record lives in the `records` table. Plans, approvals, sessions, agent keys and the audit
+chain share it.
+
+1. Back up with
+   `docker compose -f deploy/compose.yaml exec -T db pg_dump -U infra_plane infra_plane > backup.sql`.
+2. Store the file where infra-plane cannot write to it.
+3. To restore, stop the app: `docker compose -f deploy/compose.yaml stop app`.
+4. Drop and recreate the database, or start from an empty volume.
+5. Load the dump:
+   `docker compose -f deploy/compose.yaml exec -T db psql -U infra_plane infra_plane < backup.sql`.
+6. Start the app: `docker compose -f deploy/compose.yaml start app`.
+7. Run the audit integrity check in the UI. A restored chain must report "chain intact".
+
+A restore returns the database to the dump. Plans created after the dump disappear. Sessions
+and agent keys created after the dump stop working.
+
+## Demo helpers
+
+These commands support the walk-through in `specs/001-vm-lifecycle/quickstart.md`.
+
+- `pnpm demo:mcp --key <key> <tool> '<json>'` calls an MCP tool.
+- `pnpm demo:tamper` edits one audit record in the demo database. It needs the superuser URL in
+  `DATABASE_URL`. The default is the demo stack's URL.
+- `pnpm demo:fake stop|start <vm name>` changes a fake VM out of band. It calls the control
+  port of the fake hypervisor (`IP_FAKE_CONTROL_URL`, default `http://localhost:9500`). The demo
+  stack sets `IP_FAKE_CONTROL_PORT=9500`. The server must start the control port when that
+  variable is set. Until it does, this command fails with a connection error.

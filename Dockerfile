@@ -1,0 +1,34 @@
+# infra-plane image (ADR-0014): one Node process, configured at run time through IP_* variables.
+# Stage 1 builds and prunes the workspace. Stage 2 copies only what runs.
+# Digest pin: node:26-slim as published on 2026-12-09. Update it with each Node patch release.
+ARG NODE_IMAGE=node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389
+
+FROM ${NODE_IMAGE} AS build
+WORKDIR /app
+ENV CI=true
+# Node 26 ships without corepack, so install the pnpm version that package.json pins.
+COPY package.json ./
+RUN npm install --global "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
+COPY . .
+# pnpm skips build scripts of test-only packages (Testcontainers); they are pruned below.
+RUN pnpm install --frozen-lockfile --config.strict-dep-builds=false
+RUN pnpm exec tsc -b && pnpm -r build
+# Drop development dependencies, then copy the runtime files into /out at their repository paths.
+RUN rm -rf node_modules apps/*/node_modules packages/*/node_modules \
+ && pnpm install --frozen-lockfile --prod --config.strict-dep-builds=false
+RUN mkdir /out \
+ && cp -a --parents package.json pnpm-workspace.yaml node_modules \
+      apps/*/package.json apps/*/node_modules apps/server/dist apps/web/build \
+      packages/*/package.json packages/*/node_modules packages/*/dist \
+      packages/store-postgres/migrations /out/
+
+FROM ${NODE_IMAGE} AS runtime
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=build --chown=node:node /out/ ./
+USER node
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.IP_PORT||8080)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+# index.ts migrates the database before it listens; a failed migration stops start-up.
+CMD ["node", "apps/server/dist/index.js"]

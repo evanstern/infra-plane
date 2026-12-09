@@ -1,0 +1,288 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  type HypervisorAction,
+  type HypervisorPort,
+  PortError,
+  type PortErrorCode,
+  type TaskRef,
+  type TaskState,
+  type VmRef,
+} from "../../src/index.js";
+
+export interface HypervisorContractFixtures {
+  running: VmRef;
+  stopped: VmRef;
+  /** Running VM whose graceful shutdown never completes. */
+  ignoresShutdown: VmRef;
+  noSnapshotStorage: VmRef;
+  memoryBlocked: VmRef;
+  locked: VmRef;
+  missing: VmRef;
+}
+
+export interface HypervisorContractHarness {
+  hv: HypervisorPort;
+  fixtures: HypervisorContractFixtures;
+  /** Resolves with the final task state (status is never "running"). */
+  waitForTask(task: TaskRef): Promise<TaskState>;
+  cleanup(): Promise<void>;
+}
+
+export const hypervisorContract = (
+  name: string,
+  setup: () => Promise<HypervisorContractHarness>,
+  opts: { readOnly?: boolean } = {},
+): void => {
+  const write = opts.readOnly ? it.skip : it;
+
+  describe(`hypervisor contract: ${name}`, () => {
+    let h: HypervisorContractHarness;
+    beforeEach(async () => {
+      h = await setup();
+    });
+    afterEach(async () => {
+      await h.cleanup();
+    });
+
+    const expectPortError = async (p: Promise<unknown>, code: PortErrorCode): Promise<void> => {
+      const err = await p.then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(err).toBeInstanceOf(PortError);
+      expect((err as PortError).code).toBe(code);
+    };
+
+    const statusOf = async (ref: VmRef) => (await h.hv.getVm(ref))?.status;
+
+    const runOk = async (task: TaskRef): Promise<void> => {
+      const state = await h.waitForTask(task);
+      expect(state.status).toBe("ok");
+    };
+
+    it("1. listVms returns QEMU VMs with well-formed fields", async () => {
+      const vms = await h.hv.listVms();
+      const keys = vms.map((v) => `${v.ref.node}/${v.ref.vmid}`);
+      expect(new Set(keys).size).toBe(keys.length);
+      for (const ref of [h.fixtures.running, h.fixtures.stopped]) {
+        expect(keys).toContain(`${ref.node}/${ref.vmid}`);
+      }
+      for (const vm of vms) {
+        expect(["running", "stopped", "paused", "unknown"]).toContain(vm.status);
+        expect(vm.configDigest).toBeNull();
+        expect(vm.disk.max).toBeGreaterThanOrEqual(0);
+      }
+    });
+
+    it("2. getVm returns null for a missing VM and matches listVms otherwise", async () => {
+      expect(await h.hv.getVm(h.fixtures.missing)).toBeNull();
+      const vm = await h.hv.getVm(h.fixtures.running);
+      expect(vm).not.toBeNull();
+      const listed = (await h.hv.listVms()).find(
+        (v) => v.ref.vmid === h.fixtures.running.vmid && v.ref.node === h.fixtures.running.node,
+      );
+      expect(listed).toBeDefined();
+      expect(vm?.name).toBe(listed?.name);
+      expect(vm?.status).toBe(listed?.status);
+      expect(vm?.lock).toBe(listed?.lock);
+      expect(vm?.cpu.count).toBe(listed?.cpu.count);
+      expect(vm?.memory.max).toBe(listed?.memory.max);
+      expect(vm?.disk).toEqual(listed?.disk);
+      if (h.hv.capabilities().configDigest) {
+        expect(typeof vm?.configDigest).toBe("string");
+        expect(vm?.configDigest?.length).toBeGreaterThan(0);
+      } else {
+        expect(vm?.configDigest).toBeNull();
+      }
+    });
+
+    write("3. each action reaches ok and the VM reaches the expected state", async () => {
+      const { hv, fixtures } = h;
+      await runOk(await hv.start(fixtures.stopped));
+      expect(await statusOf(fixtures.stopped)).toBe("running");
+      await runOk(await hv.reboot(fixtures.stopped, { timeoutSec: 30 }));
+      expect(await statusOf(fixtures.stopped)).toBe("running");
+      await runOk(await hv.shutdown(fixtures.stopped, { timeoutSec: 30 }));
+      expect(await statusOf(fixtures.stopped)).toBe("stopped");
+      await runOk(
+        await hv.createSnapshot(fixtures.stopped, {
+          name: "contract-a",
+          description: "contract",
+          includeMemory: false,
+        }),
+      );
+      await runOk(await hv.rollback(fixtures.stopped, { name: "contract-a" }));
+      expect(await statusOf(fixtures.stopped)).toBe("stopped");
+    });
+
+    write("4. shutdown on a VM that ignores it ends failed and leaves it running", async () => {
+      const { hv, fixtures } = h;
+      const task = await hv.shutdown(fixtures.ignoresShutdown, { timeoutSec: 5 });
+      const state = await h.waitForTask(task);
+      expect(state.status).toBe("failed");
+      expect(await statusOf(fixtures.ignoresShutdown)).toBe("running");
+    });
+
+    write("5. createSnapshot then listSnapshots shows description and memory flag", async () => {
+      const { hv, fixtures } = h;
+      await runOk(
+        await hv.createSnapshot(fixtures.running, {
+          name: "with-mem",
+          description: "has memory",
+          includeMemory: true,
+        }),
+      );
+      await runOk(
+        await hv.createSnapshot(fixtures.running, {
+          name: "no-mem",
+          description: "no memory",
+          includeMemory: false,
+        }),
+      );
+      const snaps = await hv.listSnapshots(fixtures.running);
+      expect(snaps.map((s) => s.name)).not.toContain("current");
+      const withMem = snaps.find((s) => s.name === "with-mem");
+      const noMem = snaps.find((s) => s.name === "no-mem");
+      expect(withMem?.description).toBe("has memory");
+      expect(withMem?.includesMemory).toBe(true);
+      expect(noMem?.description).toBe("no memory");
+      expect(noMem?.includesMemory).toBe(false);
+    });
+
+    write("6. rollback restores state: stopped without memory, running with memory", async () => {
+      const { hv, fixtures } = h;
+      await runOk(
+        await hv.createSnapshot(fixtures.running, {
+          name: "plain",
+          description: "",
+          includeMemory: false,
+        }),
+      );
+      await runOk(
+        await hv.createSnapshot(fixtures.running, {
+          name: "live",
+          description: "",
+          includeMemory: true,
+        }),
+      );
+      await runOk(await hv.rollback(fixtures.running, { name: "plain" }));
+      expect(await statusOf(fixtures.running)).toBe("stopped");
+      await runOk(await hv.rollback(fixtures.running, { name: "live" }));
+      expect(await statusOf(fixtures.running)).toBe("running");
+    });
+
+    write("7. taskLog returns every line exactly once across repeated calls", async () => {
+      const { hv, fixtures } = h;
+      const task = await hv.start(fixtures.stopped);
+      const seen: number[] = [];
+      let from = 0;
+      for (let i = 0; i < 2000; i++) {
+        const page = await hv.taskLog(task, { fromLine: from });
+        for (const line of page.lines) seen.push(line.n);
+        expect(page.nextLine).toBeGreaterThanOrEqual(from);
+        from = page.nextLine;
+        if ((await hv.taskStatus(task)).status !== "running") break;
+        await new Promise((r) => setTimeout(r, 5));
+      }
+      expect((await h.waitForTask(task)).status).toBe("ok");
+      const last = await hv.taskLog(task, { fromLine: from });
+      for (const line of last.lines) seen.push(line.n);
+      from = last.nextLine;
+      expect(new Set(seen).size).toBe(seen.length);
+      expect([...seen].sort((a, b) => a - b)).toEqual(seen);
+      const full = await hv.taskLog(task, { fromLine: 0 });
+      expect(seen).toEqual(full.lines.map((l) => l.n));
+      expect(from).toBe(full.nextLine);
+      expect((await hv.taskLog(task, { fromLine: from })).lines).toEqual([]);
+    });
+
+    describe("8. precheck refusals", () => {
+      const refuses = async (ref: VmRef, action: HypervisorAction): Promise<void> => {
+        const result = await h.hv.precheck(ref, action);
+        expect(result.ok).toBe(false);
+        if (!result.ok) expect(result.reason.length).toBeGreaterThan(0);
+      };
+      const snap = (n: string, includeMemory = false): HypervisorAction => ({
+        kind: "snapshot.create",
+        name: n,
+        description: "",
+        includeMemory,
+      });
+
+      it("refuses snapshot names that break the name rule", async () => {
+        await refuses(h.fixtures.running, snap("1leading-digit"));
+        await refuses(h.fixtures.running, snap("a".repeat(41)));
+        await refuses(h.fixtures.running, snap("has space"));
+        await refuses(h.fixtures.running, snap(""));
+        expect((await h.hv.precheck(h.fixtures.running, snap("a".repeat(40)))).ok).toBe(true);
+        expect((await h.hv.precheck(h.fixtures.running, snap("good-name_1"))).ok).toBe(true);
+      });
+
+      it("refuses a memory snapshot where the configuration blocks it", async () => {
+        await refuses(h.fixtures.memoryBlocked, snap("mem-snap", true));
+        expect((await h.hv.precheck(h.fixtures.memoryBlocked, snap("plain-snap", false))).ok).toBe(
+          true,
+        );
+      });
+
+      it("refuses every action on a locked VM", async () => {
+        const actions: HypervisorAction[] = [
+          { kind: "vm.start" },
+          { kind: "vm.shutdown" },
+          { kind: "vm.reboot" },
+          snap("locked-snap"),
+          { kind: "snapshot.rollback", name: "whatever" },
+        ];
+        for (const a of actions) await refuses(h.fixtures.locked, a);
+      });
+
+      it("refuses a snapshot on storage without snapshot support", async () => {
+        await refuses(h.fixtures.noSnapshotStorage, snap("no-storage"));
+      });
+    });
+
+    describe("9. failures surface as typed errors", () => {
+      it("getVm on a missing VM is null, but reads of it throw NotFound", async () => {
+        expect(await h.hv.getVm(h.fixtures.missing)).toBeNull();
+        await expectPortError(h.hv.listSnapshots(h.fixtures.missing), "NotFound");
+        await expectPortError(h.hv.precheck(h.fixtures.missing, { kind: "vm.start" }), "NotFound");
+      });
+
+      write("actions on a missing VM throw NotFound", async () => {
+        const { hv, fixtures } = h;
+        await expectPortError(hv.start(fixtures.missing), "NotFound");
+        await expectPortError(hv.shutdown(fixtures.missing, {}), "NotFound");
+        await expectPortError(hv.reboot(fixtures.missing, {}), "NotFound");
+        await expectPortError(
+          hv.createSnapshot(fixtures.missing, {
+            name: "abc",
+            description: "",
+            includeMemory: false,
+          }),
+          "NotFound",
+        );
+        await expectPortError(hv.rollback(fixtures.missing, { name: "abc" }), "NotFound");
+      });
+
+      it("an unknown task throws NotFound", async () => {
+        await expectPortError(h.hv.taskStatus("UPID:does-not-exist"), "NotFound");
+        await expectPortError(h.hv.taskLog("UPID:does-not-exist", { fromLine: 0 }), "NotFound");
+      });
+
+      write("actions on a locked VM throw Conflict", async () => {
+        await expectPortError(h.hv.start(h.fixtures.locked), "Conflict");
+      });
+
+      write("a bad snapshot name throws Invalid", async () => {
+        await expectPortError(
+          h.hv.createSnapshot(h.fixtures.running, {
+            name: "1bad",
+            description: "",
+            includeMemory: false,
+          }),
+          "Invalid",
+        );
+      });
+    });
+  });
+};

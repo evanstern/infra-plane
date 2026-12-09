@@ -1,0 +1,200 @@
+// Server configuration from the environment (T028).
+// Every secret may come from `X_FILE` instead of `X`; setting both is an error.
+// Error messages name the variable and the rule, never the value.
+import { readFileSync } from "node:fs";
+import { z } from "zod";
+
+export interface Config {
+  readonly port: number;
+  /** Origin and base path the browser uses, without a trailing slash. */
+  readonly publicUrl: string;
+  readonly databaseUrl: string;
+  readonly sessionSecret: string;
+  readonly oidc: {
+    readonly issuer: string;
+    readonly clientId: string;
+    readonly clientSecret: string;
+    readonly groupsClaim: string;
+    readonly operatorGroup: string | undefined;
+    readonly operatorSubjects: readonly string[];
+    readonly allowInsecureHttp: boolean;
+  };
+  readonly planTtlMinutes: number;
+  readonly hypervisor:
+    | { readonly kind: "fake" }
+    | {
+        readonly kind: "proxmox";
+        readonly url: string;
+        readonly tokenId: string;
+        readonly tokenSecret: string;
+        readonly caFile: string | undefined;
+        readonly insecureTls: boolean;
+      };
+}
+
+export type Env = Readonly<Record<string, string | undefined>>;
+export type ReadSecretFile = (path: string) => string;
+
+const SECRET_VARS = [
+  "IP_DATABASE_URL",
+  "IP_SESSION_SECRET",
+  "IP_OIDC_CLIENT_SECRET",
+  "IP_PVE_TOKEN_SECRET",
+] as const;
+
+export class ConfigError extends Error {
+  constructor(readonly problems: readonly string[]) {
+    super(`invalid configuration:\n  ${problems.join("\n  ")}`);
+    this.name = "ConfigError";
+  }
+}
+
+const optional = z.string().trim().min(1).optional();
+const bool = z
+  .enum(["true", "false", "1", "0", "yes", "no"], { error: "must be true or false" })
+  .optional()
+  .transform((v) => v === "true" || v === "1" || v === "yes");
+const httpUrl = z
+  .string({ error: "is required" })
+  .trim()
+  .refine((v) => {
+    try {
+      const u = new URL(v);
+      return u.protocol === "http:" || u.protocol === "https:";
+    } catch {
+      return false;
+    }
+  }, "must be an http(s) URL");
+
+const schema = z.object({
+  IP_PORT: z.coerce
+    .number({ error: "must be a port number" })
+    .int({ error: "must be a port number" })
+    .min(1, { error: "must be a port number" })
+    .max(65535, { error: "must be a port number" })
+    .default(8080),
+  IP_PUBLIC_URL: httpUrl,
+  IP_DATABASE_URL: z.string({ error: "is required" }).min(1, { error: "is required" }),
+  IP_SESSION_SECRET: z
+    .string({ error: "is required" })
+    .min(32, { error: "must be at least 32 characters" }),
+  IP_OIDC_ISSUER: httpUrl,
+  IP_OIDC_CLIENT_ID: z.string({ error: "is required" }).trim().min(1, { error: "is required" }),
+  IP_OIDC_CLIENT_SECRET: z.string({ error: "is required" }).min(1, { error: "is required" }),
+  IP_OIDC_GROUPS_CLAIM: z.string().trim().min(1).default("groups"),
+  IP_OIDC_OPERATOR_GROUP: optional,
+  IP_OIDC_OPERATOR_SUBJECTS: z
+    .string()
+    .optional()
+    .transform((v) =>
+      (v ?? "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter((s) => s !== ""),
+    ),
+  IP_OIDC_ALLOW_INSECURE_HTTP: bool,
+  IP_PLAN_TTL_MINUTES: z.coerce
+    .number({ error: "must be a whole number from 1 to 120" })
+    .int({ error: "must be a whole number from 1 to 120" })
+    .min(1, { error: "must be a whole number from 1 to 120" })
+    .max(120, { error: "must be a whole number from 1 to 120" })
+    .default(15),
+  IP_HYPERVISOR: z.enum(["proxmox", "fake"], { error: 'must be "proxmox" or "fake"' }),
+  IP_PVE_URL: optional,
+  IP_PVE_TOKEN_ID: optional,
+  IP_PVE_TOKEN_SECRET: optional,
+  IP_PVE_CA_FILE: optional,
+  IP_PVE_INSECURE_TLS: bool,
+  NODE_ENV: z.string().optional(),
+});
+
+const defaultRead: ReadSecretFile = (path) => readFileSync(path, "utf8");
+
+/** Resolves `X_FILE` into `X`. Problems name variables only. */
+const resolveFiles = (
+  env: Env,
+  read: ReadSecretFile,
+): { values: Record<string, string | undefined>; problems: string[] } => {
+  const values: Record<string, string | undefined> = { ...env };
+  const problems: string[] = [];
+  for (const name of SECRET_VARS) {
+    const fileVar = `${name}_FILE`;
+    const path = env[fileVar];
+    if (path === undefined || path === "") continue;
+    if (env[name] !== undefined && env[name] !== "") {
+      problems.push(`${name}: set either ${name} or ${fileVar}, not both`);
+      continue;
+    }
+    try {
+      // A trailing newline is an artifact of how secret files are written, not part of the secret.
+      values[name] = read(path).replace(/\r?\n$/, "");
+    } catch {
+      problems.push(`${fileVar}: the file cannot be read`);
+    }
+  }
+  return { values, problems };
+};
+
+export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaultRead): Config => {
+  const { values, problems } = resolveFiles(env, read);
+  // Empty strings count as unset, so `X=` in a compose file means "use the default".
+  for (const [k, v] of Object.entries(values)) if (v === "") values[k] = undefined;
+  const parsed = schema.safeParse(values);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const name = String(issue.path[0] ?? "configuration");
+      // issue.message is one of the fixed messages above or zod's generic text; neither holds input.
+      problems.push(`${name}: ${issue.message}`);
+    }
+    throw new ConfigError(problems);
+  }
+  const e = parsed.data;
+
+  if (e.IP_OIDC_OPERATOR_GROUP === undefined && e.IP_OIDC_OPERATOR_SUBJECTS.length === 0) {
+    problems.push(
+      "IP_OIDC_OPERATOR_GROUP / IP_OIDC_OPERATOR_SUBJECTS: set at least one; without them nobody is an operator",
+    );
+  }
+  if (e.IP_OIDC_ALLOW_INSECURE_HTTP && e.NODE_ENV === "production") {
+    problems.push("IP_OIDC_ALLOW_INSECURE_HTTP: not allowed when NODE_ENV=production");
+  }
+  let hypervisor: Config["hypervisor"] = { kind: "fake" };
+  if (e.IP_HYPERVISOR === "proxmox") {
+    const missing = (["IP_PVE_URL", "IP_PVE_TOKEN_ID", "IP_PVE_TOKEN_SECRET"] as const).filter(
+      (k) => e[k] === undefined,
+    );
+    for (const k of missing) problems.push(`${k}: is required when IP_HYPERVISOR=proxmox`);
+    if (e.IP_PVE_URL !== undefined && !httpUrl.safeParse(e.IP_PVE_URL).success) {
+      problems.push("IP_PVE_URL: must be an http(s) URL");
+    }
+    if (e.IP_PVE_URL && e.IP_PVE_TOKEN_ID && e.IP_PVE_TOKEN_SECRET) {
+      hypervisor = {
+        kind: "proxmox",
+        url: e.IP_PVE_URL,
+        tokenId: e.IP_PVE_TOKEN_ID,
+        tokenSecret: e.IP_PVE_TOKEN_SECRET,
+        caFile: e.IP_PVE_CA_FILE,
+        insecureTls: e.IP_PVE_INSECURE_TLS,
+      };
+    }
+  }
+  if (problems.length > 0) throw new ConfigError(problems);
+
+  return {
+    port: e.IP_PORT,
+    publicUrl: e.IP_PUBLIC_URL.replace(/\/+$/, ""),
+    databaseUrl: e.IP_DATABASE_URL,
+    sessionSecret: e.IP_SESSION_SECRET,
+    oidc: {
+      issuer: e.IP_OIDC_ISSUER,
+      clientId: e.IP_OIDC_CLIENT_ID,
+      clientSecret: e.IP_OIDC_CLIENT_SECRET,
+      groupsClaim: e.IP_OIDC_GROUPS_CLAIM,
+      operatorGroup: e.IP_OIDC_OPERATOR_GROUP,
+      operatorSubjects: e.IP_OIDC_OPERATOR_SUBJECTS,
+      allowInsecureHttp: e.IP_OIDC_ALLOW_INSECURE_HTTP,
+    },
+    planTtlMinutes: e.IP_PLAN_TTL_MINUTES,
+    hypervisor,
+  };
+};

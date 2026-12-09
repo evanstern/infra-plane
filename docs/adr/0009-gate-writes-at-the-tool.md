@@ -1,4 +1,5 @@
 ---
+
 number: 0009
 title: Gate every write action at infra-plane's tools
 date: 2026-12-08

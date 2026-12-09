@@ -1,4 +1,5 @@
 ---
+
 number: 0007
 title: The knowledge layer queries sources in place
 date: 2026-12-08

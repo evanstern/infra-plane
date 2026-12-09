@@ -1,4 +1,5 @@
 ---
+
 number: 0005
 title: Ports and adapters for every external system
 date: 2026-12-08

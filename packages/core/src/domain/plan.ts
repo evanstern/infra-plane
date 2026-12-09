@@ -1,0 +1,159 @@
+// Plan records and the plan state machine (data-model "Plan", "Plan state machine").
+//
+//   pending ──approve──▶ approved ──claim──▶ applying ──▶ applied (succeeded | failed | unknown)
+//   pending ──reject──▶ rejected
+//   pending | approved ──past expiresAt──▶ expired
+//   approved ──drift or counter moved at claim──▶ invalid
+//
+// Every timestamp except createdAt is an ISO string: record stores revive only createdAt as a
+// Date, so a Date field would compare as a string on one store and a Date on another.
+import type { Actor } from "./audit.js";
+import type { Fingerprint } from "./fingerprint.js";
+
+export const PLAN_ACTIONS = [
+  "vm.start",
+  "vm.shutdown",
+  "vm.reboot",
+  "snapshot.create",
+  "snapshot.rollback",
+] as const;
+export type PlanAction = (typeof PLAN_ACTIONS)[number];
+
+export type PlanStatus =
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "expired"
+  | "invalid"
+  | "applying"
+  | "applied";
+export type PlanOutcome = "succeeded" | "failed" | "unknown";
+export type StepStatus = "pending" | "running" | "succeeded" | "failed" | "skipped" | "unknown";
+export type StepKind = PlanAction;
+
+export interface PlanStep {
+  readonly index: number;
+  readonly kind: StepKind;
+  readonly params: Readonly<Record<string, unknown>>;
+  readonly status: StepStatus;
+  readonly taskRef: string | null;
+  readonly startedAt: string | null;
+  readonly endedAt: string | null;
+  readonly message: string | null;
+}
+
+export interface PlanTarget {
+  readonly adapter: string;
+  readonly node: string;
+  readonly vmid: number;
+  readonly name: string;
+}
+
+export interface PlanRecord {
+  readonly id: string;
+  readonly version: number;
+  readonly createdAt: Date;
+  readonly action: PlanAction;
+  readonly target: PlanTarget;
+  /** Top-level copy of target.vmid so record-store `where` filters can match it. */
+  readonly vmid: number;
+  readonly params: Readonly<Record<string, unknown>>;
+  readonly requestedBy: Actor;
+  readonly fingerprint: Fingerprint;
+  readonly steps: readonly PlanStep[];
+  readonly destructive: boolean;
+  /** What the operator should expect once the plan succeeds (FR-009). */
+  readonly expectedResult: string;
+  readonly status: PlanStatus;
+  readonly expiresAt: string;
+  readonly updatedAt: string;
+  readonly approvalId: string | null;
+  readonly outcome: PlanOutcome | null;
+  readonly outcomeMessage: string | null;
+  readonly [field: string]: unknown;
+}
+
+const LIVE: ReadonlySet<PlanStatus> = new Set(["pending", "approved"]);
+
+export const isLive = (status: PlanStatus): boolean => LIVE.has(status);
+export const isFinal = (status: PlanStatus): boolean => !LIVE.has(status) && status !== "applying";
+
+/** Expiry is evaluated on read: a live plan past expiresAt is expired. Never touches applying. */
+export const effectiveStatus = (plan: PlanRecord, now: Date): PlanStatus =>
+  isLive(plan.status) && now.getTime() >= Date.parse(plan.expiresAt) ? "expired" : plan.status;
+
+export type GateErrorCode =
+  | "not_found"
+  | "bad_input"
+  | "unsupported"
+  | "precheck_failed"
+  | "not_operator"
+  | "not_pending"
+  | "stale_version"
+  | "not_approved"
+  | "rejected"
+  | "expired"
+  | "invalid"
+  | "already_claimed"
+  | "already_applied"
+  | "drift"
+  | "unreachable";
+
+/** A refusal by the write gate. Surfaces map it to their own refusal (and audit it). */
+export class GateError extends Error {
+  constructor(
+    readonly code: GateErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = "GateError";
+  }
+}
+
+export const isGateError = (e: unknown): e is GateError => e instanceof GateError;
+
+/** Why apply is refused for a plan in this (effective) status; null when apply may proceed. */
+export const applyRefusal = (status: PlanStatus): GateError | null => {
+  switch (status) {
+    case "approved":
+      return null;
+    case "pending":
+      return new GateError("not_approved", "plan is not approved");
+    case "rejected":
+      return new GateError("rejected", "plan was rejected");
+    case "expired":
+      return new GateError("expired", "plan has expired; plan the change again");
+    case "invalid":
+      return new GateError("invalid", "plan is invalid (the target changed); plan again");
+    case "applying":
+      return new GateError("already_claimed", "plan is already being applied");
+    case "applied":
+      return new GateError("already_applied", "plan was already applied");
+  }
+};
+
+/**
+ * Outcome of a finished run. A skipped step means the requested change was not made (a step
+ * runs only after the previous one succeeded, FR-013), so failed or skipped → failed;
+ * all succeeded → succeeded; otherwise (a step whose result is unknown) → unknown.
+ */
+export const outcomeOf = (steps: readonly PlanStep[]): PlanOutcome => {
+  if (steps.some((s) => s.status === "failed" || s.status === "skipped")) return "failed";
+  if (steps.every((s) => s.status === "succeeded")) return "succeeded";
+  return "unknown";
+};
+
+export const newStep = (
+  index: number,
+  kind: StepKind,
+  params: Readonly<Record<string, unknown>>,
+): PlanStep => ({
+  index,
+  kind,
+  params,
+  status: "pending",
+  taskRef: null,
+  startedAt: null,
+  endedAt: null,
+  message: null,
+});

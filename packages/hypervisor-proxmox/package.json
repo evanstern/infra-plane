@@ -1,0 +1,22 @@
+{
+  "name": "@infra-plane/hypervisor-proxmox",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "@infra-plane/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@infra-plane/core": "workspace:*"
+  },
+  "scripts": {
+    "test:live": "cd ../.. && vitest run --project hypervisor-proxmox live"
+  }
+}

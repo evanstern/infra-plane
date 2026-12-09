@@ -1,0 +1,244 @@
+import { useState } from "react";
+import { Link, useNavigate } from "react-router";
+import { Badge } from "~/components/ui/badge";
+import { Button } from "~/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
+import { Input } from "~/components/ui/input";
+import { Label } from "~/components/ui/label";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "~/components/ui/table";
+import { Textarea } from "~/components/ui/textarea";
+import { useCsrf, VmActions } from "~/components/vm-actions";
+import {
+  createPlan,
+  formatTime,
+  getInventory,
+  getSnapshots,
+  type InventoryVm,
+  type PlanAction,
+  planPath,
+  type SnapshotList,
+} from "~/lib/api";
+import type { Route } from "./+types/vms.$vmid";
+
+export function meta({ params }: Route.MetaArgs) {
+  return [{ title: `VM ${params.vmid} - infra-plane` }];
+}
+
+export async function clientLoader({ params }: Route.ClientLoaderArgs) {
+  const inventory = await getInventory();
+  const vm = inventory.vms.find((v) => String(v.vmid) === params.vmid) ?? null;
+  let snapshots: SnapshotList | null = null;
+  let snapshotError: string | null = null;
+  if (vm) {
+    try {
+      snapshots = await getSnapshots(vm.vmid);
+    } catch (e) {
+      snapshotError = e instanceof Error ? e.message : "Unexpected error";
+    }
+  }
+  return { vm, stale: inventory.stale, snapshots, snapshotError, vmid: params.vmid };
+}
+clientLoader.hydrate = true as const;
+
+export function HydrateFallback() {
+  return (
+    <section>
+      <h1 className="text-2xl font-semibold">VM</h1>
+      <p className="mt-2 text-sm text-muted-foreground">Loading...</p>
+    </section>
+  );
+}
+
+function StateBadge({ status }: { status: InventoryVm["status"] }) {
+  if (status === "running") return <Badge className="bg-green-600 text-white">running</Badge>;
+  if (status === "stopped") return <Badge variant="secondary">stopped</Badge>;
+  return <Badge variant="outline">{status}</Badge>;
+}
+
+export default function VmDetailPage({ loaderData }: Route.ComponentProps) {
+  const { vm, stale, snapshots, snapshotError, vmid } = loaderData;
+  const csrf = useCsrf();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [includeMemory, setIncludeMemory] = useState(false);
+
+  if (!vm) {
+    return (
+      <section className="space-y-4">
+        <h1 className="text-2xl font-semibold">VM not found</h1>
+        <p className="text-sm text-muted-foreground">No VM with id {vmid} is in the inventory.</p>
+        <Link to="/" className="text-sm underline">
+          Back to inventory
+        </Link>
+      </section>
+    );
+  }
+  const vmId = vm.vmid;
+
+  async function plan(action: PlanAction, params: Record<string, unknown>) {
+    setBusy(true);
+    setError(null);
+    try {
+      const created = await createPlan(action, vmId, params, csrf);
+      await navigate(planPath(created.id));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unexpected error");
+      setBusy(false);
+    }
+  }
+
+  function onTake(event: React.FormEvent) {
+    event.preventDefault();
+    void plan("snapshot.create", { name, description, includeMemory });
+  }
+
+  const canChange = !stale && !vm.lock;
+
+  return (
+    <section className="space-y-6">
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-semibold">{vm.name}</h1>
+        <span className="font-mono text-sm text-muted-foreground">VMID {vm.vmid}</span>
+        <span className="text-sm text-muted-foreground">on {vm.node}</span>
+        <StateBadge status={vm.status} />
+        {vm.lock ? <Badge variant="outline">locked: {vm.lock}</Badge> : null}
+        <div className="ml-auto">
+          <VmActions vm={vm} stale={stale} showDetails={false} />
+        </div>
+      </div>
+
+      {stale ? (
+        <p
+          role="alert"
+          className="rounded-md border border-destructive p-3 text-sm text-destructive"
+        >
+          Hypervisor unreachable. Changes are disabled until it responds.
+        </p>
+      ) : null}
+      {error ? (
+        <p
+          role="alert"
+          className="rounded-md border border-destructive p-3 text-sm text-destructive"
+        >
+          {error}
+        </p>
+      ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Snapshots</h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {snapshotError ? (
+            <p role="alert" className="text-sm text-destructive">
+              Could not list snapshots. {snapshotError}
+            </p>
+          ) : snapshots && snapshots.snapshots.length === 0 ? (
+            <p className="text-sm text-muted-foreground">This VM has no snapshots.</p>
+          ) : snapshots ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Taken</TableHead>
+                  <TableHead>Description</TableHead>
+                  <TableHead>Memory</TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {snapshots.snapshots.map((s) => (
+                  <TableRow key={s.name}>
+                    <TableCell className="font-mono">{s.name}</TableCell>
+                    <TableCell>{formatTime(s.takenAt)}</TableCell>
+                    <TableCell className="whitespace-pre-wrap">{s.description}</TableCell>
+                    <TableCell>{s.includesMemory ? "yes" : "no"}</TableCell>
+                    <TableCell className="text-right">
+                      {canChange ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          aria-label={`Roll back to ${s.name}`}
+                          onClick={() => void plan("snapshot.rollback", { name: s.name })}
+                        >
+                          Roll back
+                        </Button>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      {canChange ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>New snapshot</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={onTake} className="max-w-lg space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="snapshot-name">Name</Label>
+                <Input
+                  id="snapshot-name"
+                  required
+                  minLength={2}
+                  maxLength={40}
+                  pattern="[a-z][a-z0-9_\-]+"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  aria-describedby="snapshot-name-help"
+                />
+                <p id="snapshot-name-help" className="text-xs text-muted-foreground">
+                  Lowercase letters, digits, - and _. Starts with a letter. Rule: [a-z][a-z0-9_-]+,
+                  at most 40 characters.
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="snapshot-description">Description</Label>
+                <Textarea
+                  id="snapshot-description"
+                  maxLength={1000}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">Optional. At most 1000 characters.</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  id="snapshot-memory"
+                  type="checkbox"
+                  checked={includeMemory}
+                  onChange={(e) => setIncludeMemory(e.target.checked)}
+                />
+                <Label htmlFor="snapshot-memory">Include memory</Label>
+              </div>
+              <Button type="submit" disabled={busy}>
+                Take snapshot
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
+    </section>
+  );
+}
