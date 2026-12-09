@@ -1,5 +1,6 @@
 // Composition root (T032): load config, open and migrate the built-in record store, check record
 // ownership, connect identity and the hypervisor, then listen.
+import { readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import {
   checkRecordOwnership,
@@ -9,6 +10,7 @@ import {
   type RecordType,
 } from "@infra-plane/core";
 import { createFakeHypervisor } from "@infra-plane/hypervisor-fake";
+import { createProxmoxHypervisor } from "@infra-plane/hypervisor-proxmox";
 import { createOidcIdentity } from "@infra-plane/identity-oidc";
 import { createPostgresStore, migrate } from "@infra-plane/store-postgres";
 import { createApp } from "./app.js";
@@ -25,8 +27,14 @@ const RECORD_TYPES: readonly RecordType[] = [
 
 const createHypervisor = (config: Config): HypervisorPort => {
   if (config.hypervisor.kind === "fake") return createFakeHypervisor();
-  // The Proxmox adapter lands in a later task of this slice.
-  throw new Error("IP_HYPERVISOR=proxmox: proxmox adapter not built yet");
+  const pve = config.hypervisor;
+  return createProxmoxHypervisor({
+    baseUrl: pve.url,
+    tokenId: pve.tokenId,
+    tokenSecret: pve.tokenSecret,
+    insecureTls: pve.insecureTls,
+    ...(pve.caFile !== undefined ? { ca: readFileSync(pve.caFile, "utf8") } : {}),
+  });
 };
 
 const main = async (): Promise<void> => {

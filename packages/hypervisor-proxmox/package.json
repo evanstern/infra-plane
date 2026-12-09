@@ -15,5 +15,8 @@
   ],
   "dependencies": {
     "@infra-plane/core": "workspace:*"
+  },
+  "scripts": {
+    "test:live": "cd ../.. && vitest run --project hypervisor-proxmox live"
   }
 }
