@@ -4,7 +4,7 @@ title: Give node status, VM lock and agent-key state a design-system family
 status: In Progress
 assignee: []
 created_date: '2026-12-09T07:52:00Z'
-updated_date: '2026-12-09T16:40:00Z'
+updated_date: '2026-12-09T16:41:00Z'
 labels: []
 dependencies: []
 ordinal: 9000
@@ -27,7 +27,7 @@ Spec: specs/004-state-families
 - [x] #5 Spec phase: User Story 1 - Read node status at a glance (Priority: P1)
 - [x] #6 Spec phase: User Story 2 - See which VMs are locked and why (Priority: P1)
 - [x] #7 Spec phase: User Story 3 - Tell active keys from revoked ones (Priority: P2)
-- [ ] #8 Spec phase: User Story 4 - The gallery shows the new families (Priority: P2)
+- [x] #8 Spec phase: User Story 4 - The gallery shows the new families (Priority: P2)
 - [ ] #9 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
 
@@ -44,4 +44,7 @@ Dispatch A (phase 1, T001-T006) landed in db1d42a: token check PASS with 35 entr
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Dispatch B (phases 2-4, T007-T011) landed in ff0aff8: no stock Badge left in routes; pnpm check green.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Dispatch C (phase 5, T012-T016) landed in 1f855d4: gallery sample row outside the counted #states selector; e2e count 35; README and spec 002 amendment note; pnpm check green.
 <!-- SECTION:NOTES:END -->
