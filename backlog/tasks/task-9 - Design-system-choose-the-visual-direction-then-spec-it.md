@@ -4,7 +4,7 @@ title: 'Design system: choose the visual direction, then spec it'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T05:57:00Z'
-updated_date: '2026-12-09T06:35:00Z'
+updated_date: '2026-12-09T06:43:00Z'
 labels: []
 dependencies:
   - TASK-7
@@ -77,4 +77,7 @@ Advisor: phase=design-pre-spec served=claude-fable-5-2 outcome=adopted
 Pre-spec review 2026-12-09: a greyscale check of Signal showed most within-family states share the pale rung. Operator chose to add a mid rung (pale / mid / solid) with a CI-checked luminance gap; recorded as required modification 3 in the decision record. Geist Mono confirmed loading in option-b.html?mono=geist.
 
 Spec 002 written against the decision (specs/002-design-system: spec.md, plan.md, tasks.md) and linked. Implementation is blocked on TASK-7 merging (apps/web, ADR-0012); dependency recorded. Design system lives in apps/web; a package is deferred until a second consumer exists. Next: after TASK-7 merges, rebase and hand tasks.md to a sonnet-implementer lane (pdlc:sweep).
+
+Design System artifact populated 2026-12-09 (version 1796798590-cd5d, owner-only): tokens.json (74 Signal tokens, light and dark, round-1 values; mid rung marked to be defined by spec 002 T005/T009), Inter and Geist Mono, wordmark and mark as assets, README brand book, and guidelines plus previews for StatusBadge, ActorTag, PlanApprovalCard, AuditRow, LogStream, CitationChip, and a cover. Previews checked in light and dark before publishing. Placeholder data only.
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
