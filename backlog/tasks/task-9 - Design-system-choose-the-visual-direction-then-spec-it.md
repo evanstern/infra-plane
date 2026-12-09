@@ -4,9 +4,10 @@ title: 'Design system: choose the visual direction, then spec it'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T05:57:00Z'
-updated_date: '2026-12-09T06:32:00Z'
+updated_date: '2026-12-09T06:35:00Z'
 labels: []
-dependencies: []
+dependencies:
+  - TASK-7
 ordinal: 9000
 ---
 
@@ -16,13 +17,25 @@ ordinal: 9000
 Choose infra-plane's visual design direction through operator-in-the-loop design rounds (pdlc:design-rounds). Then record the decision and write a Spec Kit spec for building the design system: tokens, Inter and the chosen mono font files, the wordmark, and anchor components (status badge, actor tag, plan/approval card, audit row, log stream, citation chip).
 
 Relationship to TASK-7: TASK-7's PR decides the stack in ADR-0012 (React Router 8, React 19, Tailwind 4, shadcn/ui). This design system builds on that stack and serves TASK-7's surfaces (inventory, approval, audit, task log).
+
+Spec: specs/002-design-system
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Round options are tracked under docs/design/design-system/ and rendered in light and dark
-- [ ] #2 The operator's selection is recorded as a tracked decision record
-- [ ] #3 A Spec Kit spec for the design system is written against the chosen direction and linked to this card
+- [x] #1 Round options are tracked under docs/design/design-system/ and rendered in light and dark
+- [x] #2 The operator's selection is recorded as a tracked decision record
+- [x] #3 A Spec Kit spec for the design system is written against the chosen direction and linked to this card
+- [ ] #4 Spec phase: Setup (Shared Infrastructure)
+- [ ] #5 Spec phase: Foundational (Blocking Prerequisites)
+- [ ] #6 Spec phase: User Story 1 - Read state at a glance (Priority: P1) 🎯 MVP
+- [ ] #7 Spec phase: User Story 2 - Tell operator from agent (Priority: P1)
+- [ ] #8 Spec phase: User Story 3 - Approve a destructive plan safely (Priority: P1)
+- [ ] #9 Spec phase: User Story 4 - Read raw technical text (Priority: P2)
+- [ ] #10 Spec phase: User Story 5 - See live versus last-known data (Priority: P2)
+- [ ] #11 Spec phase: User Story 6 - Recognise the product (Priority: P3)
+- [ ] #12 Spec phase: Adoption
+- [ ] #13 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -62,4 +75,6 @@ Advisor: phase=unscheduled-implementer-pre-handback served=claude-fable-5-2 outc
 Decision 2026-12-09: operator chose B Signal with Geist Mono, and chose to decide now, resolving the two round-1 weak spots in the build (widen the dark lightness ladder; amber, not red, for 'what will be lost'). Record: docs/decisions/task-9-design-direction.md.
 Advisor: phase=design-pre-spec served=claude-fable-5-2 outcome=adopted
 Pre-spec review 2026-12-09: a greyscale check of Signal showed most within-family states share the pale rung. Operator chose to add a mid rung (pale / mid / solid) with a CI-checked luminance gap; recorded as required modification 3 in the decision record. Geist Mono confirmed loading in option-b.html?mono=geist.
+
+Spec 002 written against the decision (specs/002-design-system: spec.md, plan.md, tasks.md) and linked. Implementation is blocked on TASK-7 merging (apps/web, ADR-0012); dependency recorded. Design system lives in apps/web; a package is deferred until a second consumer exists. Next: after TASK-7 merges, rebase and hand tasks.md to a sonnet-implementer lane (pdlc:sweep).
 <!-- SECTION:NOTES:END -->
