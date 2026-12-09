@@ -24,3 +24,6 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0009](0009-gate-writes-at-the-tool.md) | Gate every write action at infra-plane's tools | Accepted |
 | [0010](0010-citation-strategy.md) | App-owned citations with three-level validation | Accepted |
 | [0011](0011-record-ownership.md) | One owning store per record type, transferable by handover | Accepted |
+| [0012](0012-typescript-stack.md) | TypeScript end to end, one process, one database | Accepted |
+| [0013](0013-oidc-sign-in.md) | Operators sign in with OIDC; agents use revocable keys and cannot approve | Accepted |
+| [0014](0014-container-deployment.md) | Ship an OCI image with an example Compose file | Accepted |

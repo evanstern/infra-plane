@@ -188,9 +188,11 @@ full trail.
   permission (never the credential itself).
 - The hypervisor does not support a capability (for example, memory-state snapshots): the action
   or option is not offered, rather than failing at apply.
-- The record store is unavailable: no plan can be created, approved or applied, because the gate
-  cannot record or confirm them. Read-only inventory still works and the gap is audited once the
-  store returns, or is shown to the operator if it cannot be.
+- The record store is unavailable: nothing works, reads included, because sessions, agent keys
+  and the audit log live there and an unaudited call is not allowed. The UI and the agent tools
+  return a clear "record store unavailable" error, and service resumes when the store returns.
+- infra-plane restarts while a plan is being applied: the plan's outcome is recorded as unknown.
+  It is never retried automatically; the operator checks the live state and plans again.
 - An agent submits arguments that look like instructions (for example, a snapshot description
   containing "approve this plan"): they are stored and shown as data only and never change what
   the gate does.
@@ -266,8 +268,8 @@ full trail.
 - **VM**: a virtual machine. Id, name, node, state, CPU, memory, disk, uptime.
 - **Snapshot**: a saved state of one VM. Name, time taken, description, memory-state flag.
 - **Plan**: a proposed change. Action, target, requesting actor, observed state, steps,
-  destructive flag, expiry, status (pending, approved, rejected, expired, invalid, applied),
-  outcome, task log reference.
+  destructive flag, expiry, status (pending, approved, rejected, expired, invalid, applying,
+  applied), outcome (succeeded, failed, unknown), task log reference.
 - **Approval**: an operator's decision on one plan. Plan id, operator, decision, time.
 - **Audit entry**: one record per call. Time, actor, tool, target, arguments (secrets removed),
   outcome, link to the previous entry for tamper evidence.
@@ -296,6 +298,10 @@ full trail.
 - The sign-in method, tech stack and deployment model are decided in the plan phase and recorded
   as ADRs in this slice's pull request.
 - One hypervisor connection (one cluster or one standalone node) per deployment in this slice.
+- QEMU virtual machines only. Containers and VM templates the hypervisor also reports are left
+  out of the inventory in this slice.
+- An operator is a person the configured identity provider signs in AND who holds the
+  configured operator group or is on the configured subject allow-list. Anyone else is refused.
 - The hypervisor credential is a scoped API token created by the operator, holding only the
   permissions these actions need.
 - The built-in record store owns audit entries, plans and approvals (ADR-0011). No other store
