@@ -1,0 +1,37 @@
+---
+id: TASK-13
+title: 'Slice 2: Cited Q&A over knowledge sources'
+status: To Do
+assignee: []
+created_date: '2026-12-09T17:43:00Z'
+labels:
+  - slice
+  - knowledge
+dependencies:
+  - TASK-7
+ordinal: 12000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Second vertical slice (ADR-0004), next in the order the operator set under TASK-5 on 2026-12-09: A VM lifecycle, then B cited Q&A, then C backup proof.
+
+An operator or agent asks a question in plain language. The answer is drawn from knowledge sources queried in place (ADR-0007) and from live state, and every claim cites its source (ADR-0010).
+
+Builds:
+- The LLM provider port (ADR-0006) and its baseline adapter, OpenAI-compatible Chat Completions.
+- The context-source port (search, fetch), with a first adapter for a repository knowledge graph served over MCP (Akashic) and a live-state source built on the slice-1 hypervisor port.
+- The query path: route, parallel fan-out with per-source deadlines, partial results naming timed-out sources, Reciprocal Rank Fusion, fetch the top results.
+- App-owned citations: S-handles, inline [Sn] markers, validation levels 1 and 2 before display, level 3 in the background, chips showing supported, unsupported or checking, stale badges, and abstain when nothing supports an answer.
+- A per-answer audit record of what was cited (ADR-0011), the Q&A screen in the UI, and an MCP tool for the same question path.
+
+Out of scope: native provider citations. Operator decision, 2026-12-09: no native citations in this slice (ADR-0010 item 6 stays deferred). Writes to knowledge sources are also out of scope.
+
+Use placeholders for every site-specific value (ADR-0002).
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A Spec Kit spec exists under specs/ and is linked to this card
+<!-- AC:END -->
