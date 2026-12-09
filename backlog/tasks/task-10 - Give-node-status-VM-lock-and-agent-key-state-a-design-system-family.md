@@ -24,9 +24,9 @@ Spec: specs/004-state-families
 - [ ] #2 scripts/check-tokens.mjs passes with the new entries, including the rung-gap and colour-reservation checks
 - [ ] #3 No stock badge remains in apps/web/app/routes; the /design gallery shows the new families in both themes and the greyscale strip
 - [x] #4 Spec phase: Foundational (Blocking Prerequisites)
-- [ ] #5 Spec phase: User Story 1 - Read node status at a glance (Priority: P1)
-- [ ] #6 Spec phase: User Story 2 - See which VMs are locked and why (Priority: P1)
-- [ ] #7 Spec phase: User Story 3 - Tell active keys from revoked ones (Priority: P2)
+- [x] #5 Spec phase: User Story 1 - Read node status at a glance (Priority: P1)
+- [x] #6 Spec phase: User Story 2 - See which VMs are locked and why (Priority: P1)
+- [x] #7 Spec phase: User Story 3 - Tell active keys from revoked ones (Priority: P2)
 - [ ] #8 Spec phase: User Story 4 - The gallery shows the new families (Priority: P2)
 - [ ] #9 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
@@ -41,4 +41,7 @@ Advisor: phase=unscheduled-spec-review served=claude-fable-5-2 outcome=adopted
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Dispatch A (phase 1, T001-T006) landed in db1d42a: token check PASS with 35 entries in 10 families; web tests 436 passed.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Dispatch B (phases 2-4, T007-T011) landed in ff0aff8: no stock Badge left in routes; pnpm check green.
 <!-- SECTION:NOTES:END -->
