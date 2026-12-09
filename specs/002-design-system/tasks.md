@@ -44,9 +44,9 @@ spec (SC-001, SC-002, SC-004, SC-005).
 
 ## Phase 3: User Story 1 - Read state at a glance (Priority: P1) 🎯 MVP
 
-- [ ] T013 [P] [US1] Draw the half-circle and three-quarter-circle icons on Lucide's 24-unit grid in `apps/web/app/components/ds/icons.tsx`
-- [ ] T014 [US1] Write tests first, then implement `status-badge.tsx`: icon, label and rung from `states.ts`; unknown values render neutral with the raw label and a development warning
-- [ ] T015 [US1] Implement `stale-marker.tsx` and the badge's stale variant with "last confirmed <time>"
+- [x] T013 [P] [US1] Draw the half-circle and three-quarter-circle icons on Lucide's 24-unit grid in `apps/web/app/components/ds/icons.tsx`
+- [x] T014 [US1] Write tests first, then implement `status-badge.tsx`: icon, label and rung from `states.ts`; unknown values render neutral with the raw label and a development warning
+- [x] T015 [US1] Implement `stale-marker.tsx` and the badge's stale variant with "last confirmed <time>"
 - [ ] T016 [US1] Build the gallery route `apps/web/app/routes/design.tsx` (operator sign-in required) showing every state in both themes, plus a greyscale strip
 
 **Checkpoint**: the gallery shows all 28 state entries in both themes and in greyscale.

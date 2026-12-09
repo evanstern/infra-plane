@@ -24,6 +24,7 @@ export default defineConfig({
         // The web project renders React components, so it needs a DOM and runs .tsx tests too.
         include: root === "apps/web" ? ["test/**/*.test.{ts,tsx}"] : ["test/**/*.test.ts"],
         environment: root === "apps/web" ? "happy-dom" : "node",
+        ...(root === "apps/web" ? { setupFiles: ["./test/setup.ts"] } : {}),
       },
     })),
   },
