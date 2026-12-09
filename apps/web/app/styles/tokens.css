@@ -1,0 +1,260 @@
+/* Signal design tokens (spec 002, FR-001 to FR-005).
+
+   Structure:
+   1. :root          non-colour tokens: space, row height, weight (theme independent).
+   2. [data-theme]   one hex-only block per theme. scripts/check-tokens.mjs parses exactly these two.
+   3. @theme inline  exposes every token to Tailwind 4 as a utility, for example `bg-bg-panel`,
+                     `text-fg-muted`, `bg-pill-ok-mid-bg`. Colour utilities keep the token's name.
+   4. @theme         fonts, radii, type scale and shadows.
+
+   Colour literals live in this file only. Values come from round-1 option B and from
+   docs/design/design-system/ladder.json (mid rung, dark solids). The status ladder has three
+   rungs: pale (passive), mid (settled or healthy), solid (needs action or in flight). */
+
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --row-h: 32px;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+}
+
+/* Colour tokens: hex only. Both themes define exactly the same names. */
+[data-theme="light"] {
+  --bg: #f4f5f8;
+  --bg-panel: #ffffff;
+  --bg-sidebar: #f1f2f6;
+  --bg-sunken: #f5f6f9;
+  --bg-chip: #eef0f4;
+  --bg-hover: #f0f2f7;
+  --bg-focus: #e8edfd;
+  --bg-selected: #e4e7f0;
+  --bg-broken: #fde4e1;
+  --bg-warn-soft: #fff4e8;
+  --bg-input: #ffffff;
+  --bg-button: #ffffff;
+  --bg-primary: #2f55d4;
+  --bg-danger: #c42b1c;
+  --bg-disabled: #eceef2;
+  --bg-kbd: #e9ecf2;
+  --bg-banner-ok: #dcf5e5;
+  --bg-banner-bad: #c42b1c;
+  --fg: #171a21;
+  --fg-muted: #555b68;
+  --fg-accent: #2547b8;
+  --fg-on-primary: #ffffff;
+  --fg-on-danger: #ffffff;
+  --fg-danger: #a3221a;
+  --fg-ok: #11613a;
+  --fg-warn: #8a4304;
+  --fg-disabled: #5d6270;
+  --fg-code-str: #2547b8;
+  --border: #e1e4ea;
+  --border-strong: #c6cbd5;
+  --ring: #2f55d4;
+  --ic-neutral: #6f7584;
+  --ic-accent: #2f55d4;
+  --ic-ok: #1a8a4e;
+  --ic-warn: #b45309;
+  --ic-danger: #c42b1c;
+  --ic-actor: #171a21;
+  --avatar-bg: #2b2f3a;
+  --avatar-fg: #ffffff;
+  --brand-1: #2f55d4;
+  --brand-2: #b45309;
+  --pill-border: #737b8c;
+  --pill-neutral-bg: #e9ebf0;
+  --pill-neutral-fg: #3c414d;
+  --pill-ok-bg: #d6f3e1;
+  --pill-ok-fg: #0f5c37;
+  --pill-info-bg: #dde7fd;
+  --pill-info-fg: #1c47ad;
+  --pill-violet-bg: #ebe4fd;
+  --pill-violet-fg: #5530b0;
+  --pill-stale-bg: #e2e9f1;
+  --pill-stale-fg: #304b69;
+  --pill-dangerpale-bg: #fde2de;
+  --pill-dangerpale-fg: #9e2018;
+  --pill-action-bg: #2f55d4;
+  --pill-action-fg: #ffffff;
+  --pill-danger-bg: #c42b1c;
+  --pill-danger-fg: #ffffff;
+  --pill-warn-bg: #b45309;
+  --pill-warn-fg: #ffffff;
+  --pill-neutral-mid-bg: #999eaa;
+  --pill-neutral-mid-fg: #181c28;
+  --pill-ok-mid-bg: #66ac7d;
+  --pill-ok-mid-fg: #01220e;
+  --pill-info-mid-bg: #749afc;
+  --pill-info-mid-fg: #05036d;
+  --pill-violet-mid-bg: #a090f3;
+  --pill-violet-mid-fg: #25015d;
+}
+
+[data-theme="dark"] {
+  --bg: #0d0f14;
+  --bg-panel: #14171d;
+  --bg-sidebar: #101318;
+  --bg-sunken: #0f1217;
+  --bg-chip: #1d2129;
+  --bg-hover: #1a1e26;
+  --bg-focus: #182447;
+  --bg-selected: #232833;
+  --bg-broken: #3a1512;
+  --bg-warn-soft: #2a1a0c;
+  --bg-input: #0f1217;
+  --bg-button: #1d2129;
+  --bg-primary: #3a5fe0;
+  --bg-danger: #c3301f;
+  --bg-disabled: #1d2129;
+  --bg-kbd: #262b35;
+  --bg-banner-ok: #0f2e1f;
+  --bg-banner-bad: #c3301f;
+  --fg: #e7e9ee;
+  --fg-muted: #9aa1b0;
+  --fg-accent: #9dbdff;
+  --fg-on-primary: #ffffff;
+  --fg-on-danger: #ffffff;
+  --fg-danger: #ffa497;
+  --fg-ok: #7ee0a6;
+  --fg-warn: #f5b25c;
+  --fg-disabled: #8e95a3;
+  --fg-code-str: #9dbdff;
+  --border: #252a33;
+  --border-strong: #39404c;
+  --ring: #6f8ff5;
+  --ic-neutral: #8e95a3;
+  --ic-accent: #6f8ff5;
+  --ic-ok: #3fbf78;
+  --ic-warn: #e8913a;
+  --ic-danger: #f2604c;
+  --ic-actor: #e7e9ee;
+  --avatar-bg: #dfe2e9;
+  --avatar-fg: #14171d;
+  --brand-1: #6f8ff5;
+  --brand-2: #e8913a;
+  --pill-border: #6b7385;
+  --pill-neutral-bg: #262a33;
+  --pill-neutral-fg: #cdd1da;
+  --pill-ok-bg: #0f2e1f;
+  --pill-ok-fg: #7ee0a6;
+  --pill-info-bg: #14254a;
+  --pill-info-fg: #a6c2ff;
+  --pill-violet-bg: #261a48;
+  --pill-violet-fg: #c6b4ff;
+  --pill-stale-bg: #1b2836;
+  --pill-stale-fg: #adc4de;
+  --pill-dangerpale-bg: #3a1512;
+  --pill-dangerpale-fg: #ffa497;
+  --pill-action-bg: #4066e8;
+  --pill-action-fg: #ffffff;
+  --pill-danger-bg: #ce3c2a;
+  --pill-danger-fg: #ffffff;
+  --pill-warn-bg: #b3571a;
+  --pill-warn-fg: #ffffff;
+  --pill-neutral-mid-bg: #444954;
+  --pill-neutral-mid-fg: #cbcfd6;
+  --pill-ok-mid-bg: #07542c;
+  --pill-ok-mid-fg: #afd8bb;
+  --pill-info-mid-bg: #2340a1;
+  --pill-info-mid-fg: #bacffe;
+  --pill-violet-mid-bg: #4e3798;
+  --pill-violet-mid-fg: #cec9fe;
+}
+
+@theme inline {
+  --shadow-pop: 0 8px 24px -12px var(--border-strong);
+  --color-bg: var(--bg);
+  --color-bg-panel: var(--bg-panel);
+  --color-bg-sidebar: var(--bg-sidebar);
+  --color-bg-sunken: var(--bg-sunken);
+  --color-bg-chip: var(--bg-chip);
+  --color-bg-hover: var(--bg-hover);
+  --color-bg-focus: var(--bg-focus);
+  --color-bg-selected: var(--bg-selected);
+  --color-bg-broken: var(--bg-broken);
+  --color-bg-warn-soft: var(--bg-warn-soft);
+  --color-bg-input: var(--bg-input);
+  --color-bg-button: var(--bg-button);
+  --color-bg-primary: var(--bg-primary);
+  --color-bg-danger: var(--bg-danger);
+  --color-bg-disabled: var(--bg-disabled);
+  --color-bg-kbd: var(--bg-kbd);
+  --color-bg-banner-ok: var(--bg-banner-ok);
+  --color-bg-banner-bad: var(--bg-banner-bad);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-accent: var(--fg-accent);
+  --color-fg-on-primary: var(--fg-on-primary);
+  --color-fg-on-danger: var(--fg-on-danger);
+  --color-fg-danger: var(--fg-danger);
+  --color-fg-ok: var(--fg-ok);
+  --color-fg-warn: var(--fg-warn);
+  --color-fg-disabled: var(--fg-disabled);
+  --color-fg-code-str: var(--fg-code-str);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-ring: var(--ring);
+  --color-ic-neutral: var(--ic-neutral);
+  --color-ic-accent: var(--ic-accent);
+  --color-ic-ok: var(--ic-ok);
+  --color-ic-warn: var(--ic-warn);
+  --color-ic-danger: var(--ic-danger);
+  --color-ic-actor: var(--ic-actor);
+  --color-avatar-bg: var(--avatar-bg);
+  --color-avatar-fg: var(--avatar-fg);
+  --color-brand-1: var(--brand-1);
+  --color-brand-2: var(--brand-2);
+  --color-pill-border: var(--pill-border);
+  --color-pill-neutral-bg: var(--pill-neutral-bg);
+  --color-pill-neutral-fg: var(--pill-neutral-fg);
+  --color-pill-ok-bg: var(--pill-ok-bg);
+  --color-pill-ok-fg: var(--pill-ok-fg);
+  --color-pill-info-bg: var(--pill-info-bg);
+  --color-pill-info-fg: var(--pill-info-fg);
+  --color-pill-violet-bg: var(--pill-violet-bg);
+  --color-pill-violet-fg: var(--pill-violet-fg);
+  --color-pill-stale-bg: var(--pill-stale-bg);
+  --color-pill-stale-fg: var(--pill-stale-fg);
+  --color-pill-dangerpale-bg: var(--pill-dangerpale-bg);
+  --color-pill-dangerpale-fg: var(--pill-dangerpale-fg);
+  --color-pill-action-bg: var(--pill-action-bg);
+  --color-pill-action-fg: var(--pill-action-fg);
+  --color-pill-danger-bg: var(--pill-danger-bg);
+  --color-pill-danger-fg: var(--pill-danger-fg);
+  --color-pill-warn-bg: var(--pill-warn-bg);
+  --color-pill-warn-fg: var(--pill-warn-fg);
+  --color-pill-neutral-mid-bg: var(--pill-neutral-mid-bg);
+  --color-pill-neutral-mid-fg: var(--pill-neutral-mid-fg);
+  --color-pill-ok-mid-bg: var(--pill-ok-mid-bg);
+  --color-pill-ok-mid-fg: var(--pill-ok-mid-fg);
+  --color-pill-info-mid-bg: var(--pill-info-mid-bg);
+  --color-pill-info-mid-fg: var(--pill-info-mid-fg);
+  --color-pill-violet-mid-bg: var(--pill-violet-mid-bg);
+  --color-pill-violet-mid-fg: var(--pill-violet-mid-fg);
+}
+
+@theme {
+  --font-sans:
+    "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+
+  --text-micro: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+}
