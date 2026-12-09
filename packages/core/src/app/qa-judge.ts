@@ -1,7 +1,7 @@
 // Level-3 judge (research R7, ADR-0010): one judge call per open citation, through the same LLM
 // provider port with purpose "judge", four calls at a time, under one deadline per answer.
-// Citations still open at the deadline become "not-verified". A judge call that fails also
-// leaves "not-verified": a chip never shows supported without a judgment.
+// Citations still open at the deadline become "not-verified". A judge call that fails is not
+// retried and gives no verdict: its chip stays "checking" until the deadline.
 //
 // The answer record is updated by compare-and-set after each verdict.
 import type { AnswerRecord, Level3Verdict } from "../domain/answer.js";
@@ -105,7 +105,10 @@ export const judgeAnswer = async (
     });
   };
 
-  const judgeOne = async (job: (typeof open)[number]): Promise<JudgeVerdictEvent["level3"]> => {
+  /** Null: the call failed, so the citation gets no verdict and stays `checking` to the deadline. */
+  const judgeOne = async (
+    job: (typeof open)[number],
+  ): Promise<JudgeVerdictEvent["level3"] | null> => {
     const chunk = chunkOf.get(job.handle);
     if (!chunk) return "not-verified";
     try {
@@ -117,8 +120,8 @@ export const judgeAnswer = async (
       });
       return parseJudgeVerdict(reply);
     } catch {
-      // Unreachable, over the deadline, or malformed: no judgment, so not verified.
-      return "not-verified";
+      // Unreachable or failed: never retried; the chip waits for the deadline.
+      return null;
     }
   };
 
@@ -128,7 +131,7 @@ export const judgeAnswer = async (
       const job = open[next++];
       if (!job) return;
       const verdict = await judgeOne(job);
-      settle(job.sentenceIndex, job.handle, verdict);
+      if (verdict !== null) settle(job.sentenceIndex, job.handle, verdict);
     }
   };
   const pool = Promise.all(Array.from({ length: Math.min(concurrency, open.length) }, worker)).then(
@@ -139,7 +142,9 @@ export const judgeAnswer = async (
     timer = setTimeout(() => resolve("deadline"), deadlineMs);
   });
   const startedAt = Date.now();
-  const raced = await Promise.race([pool, timeout]);
+  let raced = await Promise.race([pool, timeout]);
+  // A citation whose judge call failed has no verdict: it waits out the deadline (spec edge case).
+  if (raced === "finished" && done.size < open.length) raced = await timeout;
   clearTimeout(timer);
   // Calls abort at the same deadline, so the pool can win the race by a hair: the clock decides.
   const outcome = raced === "finished" && Date.now() - startedAt >= deadlineMs ? "deadline" : raced;

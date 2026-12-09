@@ -53,11 +53,13 @@ Events, in order:
   "kind": "document | live",
   "level1": "pass",
   "level2": "pass | fail | n/a",
-  "level3": "checking"
+  "level3": "checking | unsupported"
 }
 ```
 
-A citation that fails level 1 never appears in a `sentence` event.
+A citation that fails level 1 never appears in a `sentence` event. A citation that fails level 2
+is shown with `level3: "unsupported"` at release and is never sent to the judge; every other
+citation starts at `checking`.
 
 **Late abstention:** `abstain` may arrive after `sentence` events, with `retract: true`, when the
 finished answer has no citation that passed levels 1 and 2 (research R6). The client then removes

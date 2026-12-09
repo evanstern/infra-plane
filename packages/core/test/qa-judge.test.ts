@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { judgeAnswer } from "../src/app/qa-judge.js";
 import { buildJudgeMessages, parseJudgeVerdict } from "../src/app/qa-prompts.js";
 import { ANSWER_SCHEMA_VERSION, type AnswerRecord } from "../src/domain/answer.js";
@@ -128,16 +128,42 @@ describe("judgeAnswer", () => {
     expect(events.sort()).toEqual(["not-verified", "not-verified", "supported"]);
   });
 
-  it("never shows supported when the judge is unreachable", async () => {
-    const { store, rec } = seeded(2);
-    const llm = createStubLlm({
-      judge: () => {
-        throw new PortError("Unreachable", "down");
-      },
-    });
-    const out = await judgeAnswer({ store, llm, clock, deadlineMs: 500 }, rec);
-    expect(levels(out)).toEqual(["not-verified", "not-verified"]);
-    expect(out.level3).toBe("finished");
+  it("leaves a chip at checking until the deadline when the judge call fails", async () => {
+    vi.useFakeTimers();
+    try {
+      const { store, rec } = seeded(2);
+      const llm = createStubLlm({
+        judge: (p) => {
+          if (p.includes("Claim 1")) return "SUPPORTED";
+          throw new PortError("Unreachable", "down");
+        },
+      });
+      const events: string[] = [];
+      let settled = false;
+      const run = judgeAnswer({ store, llm, clock, deadlineMs: 45_000 }, rec, (v) =>
+        events.push(`${v.sentenceIndex}:${v.level3}`),
+      ).then((r) => {
+        settled = true;
+        return r;
+      });
+      await vi.advanceTimersByTimeAsync(44_000);
+      expect(settled).toBe(false);
+      expect(events).toEqual(["0:supported"]);
+      expect(levels((await store.get<AnswerRecord>("answer", rec.id)) as AnswerRecord)).toEqual([
+        "supported",
+        "checking",
+      ]);
+      // Not retried: one call per citation.
+      expect(llm.calls).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(1_001);
+      const out = await run;
+      expect(levels(out)).toEqual(["supported", "not-verified"]);
+      expect(out.level3).toBe("deadline");
+      expect(events).toEqual(["0:supported", "1:not-verified"]);
+      expect(llm.calls).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("retries a compare-and-set that lost to another writer", async () => {
