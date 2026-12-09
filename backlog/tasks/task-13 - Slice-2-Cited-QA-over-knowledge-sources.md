@@ -4,7 +4,7 @@ title: 'Slice 2: Cited Q&A over knowledge sources'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T17:43:00Z'
-updated_date: '2026-12-09T22:36:00Z'
+updated_date: '2026-12-09T22:48:00Z'
 labels:
   - slice
   - knowledge
@@ -41,7 +41,7 @@ Spec: specs/007-cited-qa
 - [x] #3 Spec phase: Foundational (Blocking Prerequisites)
 - [x] #4 Spec phase: User Story 1 - Ask a question and get a cited answer (Priority: P1) 🎯 MVP
 - [x] #5 Spec phase: User Story 2 - Abstain instead of guessing (Priority: P1)
-- [ ] #6 Spec phase: User Story 3 - Know when a citation is stale (Priority: P2)
+- [x] #6 Spec phase: User Story 3 - Know when a citation is stale (Priority: P2)
 - [ ] #7 Spec phase: User Story 4 - Review what was asked and cited (Priority: P3)
 - [ ] #8 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
@@ -97,4 +97,9 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 4 (T038-T042, commits 6d62b20..e093074): accepted. Audit found qa.ts and ask_question already complete; added qa-abstain and qa-partial tests and server tests. Page wording aligned with US2 scenarios 1 and 3; searched, timed-out and failed sources shown on separate lines. The GET-route part of T041 lands with Phase 6.
 
 spec-bridge sync: Setup (Shared Infrastructure): 3/3 · Foundational (Blocking Prerequisites): 16/16 · User Story 1 - Ask a question and get a cited answer (Priority: P1) 🎯 MVP: 18/18 · User Story 2 - Abstain instead of guessing (Priority: P1): 5/5 · User Story 3 - Know when a citation is stale (Priority: P2): 0/4 · User Story 4 - Review what was asked and cited (Priority: P3): 0/5 · Polish & Cross-Cutting Concerns: 0/8
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 5 (T043-T046, commits f182ab9..a37a14c): accepted. Freshness is loaded lazily when a hover card opens, per ADR-0015; the stale badge with both versions and 'version unknown' show in the opened card, and the chip state itself does not change. US3 scenario wording ('the chip shows') read through ADR-0015; showing it on the closed chip would need eager checks and an ADR change. Contract qa-surfaces.md now documents the freshness response (state, versionBasis, unsupported and unreachable reasons).
+
+spec-bridge sync: Setup (Shared Infrastructure): 3/3 · Foundational (Blocking Prerequisites): 16/16 · User Story 1 - Ask a question and get a cited answer (Priority: P1) 🎯 MVP: 18/18 · User Story 2 - Abstain instead of guessing (Priority: P1): 5/5 · User Story 3 - Know when a citation is stale (Priority: P2): 4/4 · User Story 4 - Review what was asked and cited (Priority: P3): 0/5 · Polish & Cross-Cutting Concerns: 0/8
 <!-- SECTION:NOTES:END -->
