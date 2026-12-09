@@ -4,7 +4,7 @@ title: 'Slice 2: Cited Q&A over knowledge sources'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T17:43:00Z'
-updated_date: '2026-12-09T22:18:00Z'
+updated_date: '2026-12-09T22:36:00Z'
 labels:
   - slice
   - knowledge
@@ -40,7 +40,7 @@ Spec: specs/007-cited-qa
 - [x] #2 Spec phase: Setup (Shared Infrastructure)
 - [x] #3 Spec phase: Foundational (Blocking Prerequisites)
 - [x] #4 Spec phase: User Story 1 - Ask a question and get a cited answer (Priority: P1) 🎯 MVP
-- [ ] #5 Spec phase: User Story 2 - Abstain instead of guessing (Priority: P1)
+- [x] #5 Spec phase: User Story 2 - Abstain instead of guessing (Priority: P1)
 - [ ] #6 Spec phase: User Story 3 - Know when a citation is stale (Priority: P2)
 - [ ] #7 Spec phase: User Story 4 - Review what was asked and cited (Priority: P3)
 - [ ] #8 Spec phase: Polish & Cross-Cutting Concerns
@@ -92,4 +92,9 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 3 UI (T035-T037, commits b7ed9f0..7dfef62): accepted. Orchestrator checked the demo stack with IP_LLM_KIND=fake: /ask streamed a turn, moved to /ask/<urn>, and showed the late retraction (the fake model's default reply is uncited). The /design not-verified chip and hover card render. The cited path in a browser waits on T052 (demo corpus). e2e/cited-qa.spec.ts is gated on IP_E2E_QA=1 and not run yet; run it after T052. Accepted choices: reload of /ask/:id shows a no-history notice until Phase 6 GET routes; the question box stays enabled and relies on the 409 turn_running message.
 
 spec-bridge sync: Setup (Shared Infrastructure): 3/3 · Foundational (Blocking Prerequisites): 16/16 · User Story 1 - Ask a question and get a cited answer (Priority: P1) 🎯 MVP: 18/18 · User Story 2 - Abstain instead of guessing (Priority: P1): 0/5 · User Story 3 - Know when a citation is stale (Priority: P2): 0/4 · User Story 4 - Review what was asked and cited (Priority: P3): 0/5 · Polish & Cross-Cutting Concerns: 0/8
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 4 (T038-T042, commits 6d62b20..e093074): accepted. Audit found qa.ts and ask_question already complete; added qa-abstain and qa-partial tests and server tests. Page wording aligned with US2 scenarios 1 and 3; searched, timed-out and failed sources shown on separate lines. The GET-route part of T041 lands with Phase 6.
+
+spec-bridge sync: Setup (Shared Infrastructure): 3/3 · Foundational (Blocking Prerequisites): 16/16 · User Story 1 - Ask a question and get a cited answer (Priority: P1) 🎯 MVP: 18/18 · User Story 2 - Abstain instead of guessing (Priority: P1): 5/5 · User Story 3 - Know when a citation is stale (Priority: P2): 0/4 · User Story 4 - Review what was asked and cited (Priority: P3): 0/5 · Polish & Cross-Cutting Concerns: 0/8
 <!-- SECTION:NOTES:END -->
