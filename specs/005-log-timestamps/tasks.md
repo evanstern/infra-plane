@@ -23,6 +23,7 @@
 - [ ] T006 [US1] Add `taskLogMaxLines` to `GateOptions` (default `TASK_LOG_MAX_LINES`) in `packages/core/src/app/gate.ts`
 - [ ] T007 [US1] Implement `captureLog` in `packages/core/src/app/gate.ts` per plan.md: position paging, one receive time per poll, redaction, the cap and `truncated`, a write only on change, `put` then `compareAndSet`, and errors swallowed
 - [ ] T008 [US1] Call `captureLog` on each poll in `runStep`, and once more after a final status, setting `complete: true` before `setStep`; only when `capabilities().taskLog`
+- [ ] T023 [US1] Add `"task-log"` to the record-type routing lists in `apps/server/src/index.ts` and `apps/server/src/dev.ts`, and cover server start-up with the new type in a server test (found by the phase 1 dispatch: `checkRecordOwnership` requires every `RecordType` to be routed)
 - [ ] T009 [US1] Create `packages/core/test/gate-task-log.test.ts` with capture tests: times come from the injected clock; lines are redacted; the drain stores late lines and sets `complete`; a deadline `unknown` leaves `complete` false; the cap sets `truncated`; every `taskLog` read failing leaves the outcome unchanged (SC-003); no capture without the capability
 
 **Checkpoint**: an apply against the fake hypervisor leaves a complete `task-log` record with timed lines.
