@@ -131,23 +131,23 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 
 - [ ] T052 [P] [US2] Unit-test the plan state machine: every legal and illegal transition, expiry on read, final states, in `packages/core/test/plan-state.test.ts`
 - [ ] T053 [P] [US2] Unit-test the fingerprint: status, node, name, lock, `configDigest`, target counter; a missing VM is drift, in `packages/core/test/fingerprint.test.ts`
-- [ ] T054 [US2] Write the gate refusal matrix (SC-004): apply refused for pending, rejected, expired, invalid, applying, applied; approve refused for agents and for a stale `planVersion`; each refusal audited; in `packages/core/test/gate-refusals.test.ts`
+- [ ] T054 [US2] Write the gate refusal matrix (SC-004): apply refused for pending, rejected, expired, invalid, applying, applied; approve refused for agents and for a stale `planVersion`; refusal codes in `packages/core/test/gate-refusals.test.ts`; each refusal audited on both surfaces in `apps/server/test/plans.test.ts` (amended: the gate audits the apply lifecycle, surfaces audit their calls)
 - [ ] T055 [US2] Test concurrency on PostgreSQL: the same plan applied twice at once runs once; two approved plans on one VM applied at once, exactly one runs and the other ends `invalid`, in `packages/store-postgres/test/gate-concurrency.test.ts`
 - [ ] T056 [US2] Test the restart rule: a plan left `applying` becomes `applied` with outcome `unknown`, audited, never retried, in `packages/core/test/restart.test.ts`
 - [ ] T057 [US2] Test audit ordering: when the intent append fails, no hypervisor call is made and the outcome is `failed`, in `packages/core/test/apply-ordering.test.ts`
 
 ### Implementation for User Story 2
 
-- [ ] T058 [P] [US2] Implement the plan state machine and step model in `packages/core/src/domain/plan.ts`
-- [ ] T059 [P] [US2] Implement fingerprint capture and comparison in `packages/core/src/domain/fingerprint.ts`
-- [ ] T060 [US2] Implement `plan_change` for `vm.start`, `vm.shutdown`, `vm.reboot`: validate input, call `precheck`, capture the fingerprint and target counter, set `expiresAt` from `IP_PLAN_TTL_MINUTES` (1–120, default 15), in `packages/core/src/app/plan-change.ts`
-- [ ] T061 [US2] Implement approve and reject (operator only, `planVersion` check, approval record) in `packages/core/src/app/approve.ts`
-- [ ] T062 [US2] Implement `apply_change`: drift check, claim transaction (plan CAS plus target-counter CAS), intent audit, server-side step runner independent of the request, task polling, outcome record, `waitSec` handling, in `packages/core/src/app/apply-change.ts` and `packages/core/src/app/step-runner.ts`
-- [ ] T063 [US2] Implement the start-up recovery for `applying` plans in `packages/core/src/app/recovery.ts` and call it from `apps/server/src/index.ts`
+- [x] T058 [P] [US2] Implement the plan state machine and step model in `packages/core/src/domain/plan.ts`
+- [x] T059 [P] [US2] Implement fingerprint capture and comparison in `packages/core/src/domain/fingerprint.ts`
+- [x] T060 [US2] Implement `plan_change` for `vm.start`, `vm.shutdown`, `vm.reboot`: validate input, call `precheck`, capture the fingerprint and target counter, set `expiresAt` from `IP_PLAN_TTL_MINUTES` (1–120, default 15), in `packages/core/src/app/gate.ts` (`planChange`; amended: one gate module)
+- [x] T061 [US2] Implement approve and reject (operator only, `planVersion` check, approval record) in `packages/core/src/app/gate.ts` (`approve`, `reject`)
+- [x] T062 [US2] Implement `apply_change`: drift check, claim transaction (plan CAS plus target-counter CAS), intent audit, server-side step runner independent of the request, task polling, outcome record, `waitSec` handling, in `packages/core/src/app/gate.ts` (`applyChange`, step runner)
+- [x] T063 [US2] Implement the start-up recovery for `applying` plans in `packages/core/src/app/gate.ts` (`recover`), called from `apps/server/src/index.ts` and `dev.ts`
 - [x] T064 [P] [US2] Implement fake hypervisor power actions and tasks (a VM that ignores shutdown, task logs line by line) in `packages/hypervisor-fake/src/actions.ts`
 - [x] T065 [US2] Implement Proxmox `precheck` (lock busy), `start`, `shutdown` (always `forceStop=0`), `reboot`, `taskStatus` (`OK` and `WARNINGS: N` are success) and `taskLog` (tail by last `n`, drop the empty-log line) in `packages/hypervisor-proxmox/src/actions.ts` and `packages/hypervisor-proxmox/src/tasks.ts`, with fixtures for each endpoint
-- [ ] T066 [US2] Add `POST /api/plans`, `GET /api/plans/:id`, `POST /api/plans/:id/approve`, `POST /api/plans/:id/reject`, `POST /api/plans/:id/apply`, and the task log SSE `GET /api/plans/:id/log` in `apps/server/src/api/plans.ts`
-- [ ] T067 [US2] Add MCP tools `plan_change`, `get_plan`, `apply_change`, `get_task_log`, `list_plans`; confirm no approve or reject tool is registered, in `apps/server/src/mcp/tools/plans.ts` with a test in `apps/server/test/mcp-tools.test.ts`
+- [x] T066 [US2] Add `POST /api/plans`, `GET /api/plans/:id`, `POST /api/plans/:id/approve`, `POST /api/plans/:id/reject`, `POST /api/plans/:id/apply`, and the task log SSE `GET /api/plans/:id/log` in `apps/server/src/api/plans.ts`
+- [x] T067 [US2] Add MCP tools `plan_change`, `get_plan`, `apply_change`, `get_task_log`, `list_plans`; confirm no approve or reject tool is registered, in `apps/server/src/mcp/tools/plans.ts` with tests in `apps/server/test/plans.test.ts`
 - [ ] T068 [US2] Build the plan UI: power action buttons on each VM (hidden when stale or unsupported), plan review page (action, target, observed state, steps, expiry countdown, approve and reject), live task log during apply, in `apps/web/app/routes/plans.$id.tsx` and `apps/web/app/components/vm-actions.tsx`
 
 **Checkpoint**: US2 works alone on top of US1: an agent plans a reboot, the operator approves, apply streams the log, and every refusal case is refused and audited.
@@ -169,7 +169,7 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 
 - [x] T071 [P] [US3] Implement fake hypervisor snapshots (create, list, a VM on storage without snapshot support) in `packages/hypervisor-fake/src/snapshots.ts`
 - [x] T072 [US3] Implement Proxmox `listSnapshots`, `createSnapshot`, and the snapshot parts of `precheck` (name rule `[a-z][a-z0-9_-]+` up to 40 chars, storage feature check, memory-state blockers) in `packages/hypervisor-proxmox/src/snapshots.ts`
-- [ ] T073 [US3] Extend `plan_change` with `snapshot.create` (name, description up to 1,000 chars as data, `includeMemory`) in `packages/core/src/app/plan-change.ts`
+- [x] T073 [US3] Extend `plan_change` with `snapshot.create` (name, description up to 1,000 chars as data, `includeMemory`) in `packages/core/src/app/gate.ts`
 - [ ] T074 [US3] Add `GET /api/vms/:vmid/snapshots` and the MCP tool `list_snapshots` in `apps/server/src/api/snapshots.ts` and `apps/server/src/mcp/tools/snapshots.ts`
 - [ ] T075 [US3] Build the snapshot list and "take snapshot" form on the VM detail page in `apps/web/app/routes/vms.$vmid.tsx`
 
@@ -192,7 +192,7 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 
 - [x] T078 [US4] Implement fake hypervisor rollback (memory snapshot resumes running; otherwise stopped) in `packages/hypervisor-fake/src/snapshots.ts`
 - [x] T079 [US4] Implement Proxmox `rollback` (always `start=0`) in `packages/hypervisor-proxmox/src/snapshots.ts`
-- [ ] T080 [US4] Extend `plan_change` with `snapshot.rollback`: safety snapshot step (no memory, random name, description naming plan and target), `snapshotPresent` in the fingerprint, expected result noting a memory snapshot resumes running, in `packages/core/src/app/plan-change.ts`
+- [ ] T080 [US4] Extend `plan_change` with `snapshot.rollback`: safety snapshot step (no memory, random name, description naming plan and target), `snapshotPresent` in the fingerprint, expected result noting a memory snapshot resumes running, in `packages/core/src/app/gate.ts`
 - [ ] T081 [US4] Build the destructive approval view: raw action and target, both steps, "current state will be lost except the safety snapshot" warning, in `apps/web/app/routes/plans.$id.tsx`
 
 **Checkpoint**: US4 works on top of US3.
