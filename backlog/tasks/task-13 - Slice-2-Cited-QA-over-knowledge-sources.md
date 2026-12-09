@@ -4,7 +4,7 @@ title: 'Slice 2: Cited Q&A over knowledge sources'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T17:43:00Z'
-updated_date: '2026-12-09T23:13:00Z'
+updated_date: '2026-12-09T23:20:00Z'
 labels:
   - slice
   - knowledge
@@ -110,4 +110,6 @@ spec-bridge sync: Setup (Shared Infrastructure): 3/3 · Foundational (Blocking P
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 7 T052-T057 (commits 225e36c..70a5c7e): accepted. Demo stack answers out of the box (IP_LLM_KIND=fake scripted model, IP_FAKE_SOURCE=true docs corpus, control port 127.0.0.1:9501). Implementer ran pnpm e2e against the demo: 12 passed, e2e/qa.spec.ts in both themes; gallery badge count corrected to 37. Orchestrator walked the demo in the browser: cited answer with two supported chips (live and docs); after pnpm demo:qa bump-version runbook, reload loaded history and the hover card showed 'stale data: v1 then, v2 now' with 'as indexed'. Remaining: T058 (final checks recorded in the PR) and T059 (OC-2 real run).
+
+T058 (orchestrator, 2026-12-09): pnpm check green (833 passed, 4 skipped); check-boundaries clean; check-denylist clean (11 patterns); pnpm e2e against the demo stack 12 passed, including e2e/qa.spec.ts light and dark. Draft PR opened; OC-2 (T059) gates the merge.
 <!-- SECTION:NOTES:END -->
