@@ -105,7 +105,7 @@ spec (SC-001, SC-002, SC-004, SC-005).
 
 ## Phase 10: Polish & Cross-Cutting Concerns
 
-- [ ] T035 Add a Playwright test that screenshots the gallery in both themes and asserts no request leaves the app's origin for fonts (SC-005)
+- [x] T035 Add a Playwright test that screenshots the gallery in both themes and asserts no request leaves the app's origin for fonts (SC-005)
 - [ ] T036 Write `docs/design/design-system/README.md`: tokens, rungs, the state table, each component's use, and how to run the token check
 - [ ] T037 Run `pnpm check`, `bash scripts/check-denylist.sh` and the quickstart walk of spec 001 in both themes
 - [ ] T038 Re-ground: run `/grounding-wiki:wiki-update` if `docs/wiki/` exists by then
