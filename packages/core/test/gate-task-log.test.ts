@@ -27,7 +27,8 @@ describe("task-log capture during apply", () => {
   it("stamps lines with the injected clock, one time per poll", async () => {
     const h = makeHarness();
     h.hv.script({ runs: 2 });
-    growingLog(h, [["a", "b"], ["c"], ["d"]]);
+    // The capture now ends each poll with an empty read, so each poll takes two batches.
+    growingLog(h, [["a", "b"], [], ["c"], [], ["d"]]);
     const p = await planApproved(h, "vm.reboot", 101);
     const done = await h.gate.applyChange(opCaller, p.id);
     expect(done.outcome).toBe("succeeded");
@@ -371,5 +372,95 @@ describe("task-log reads of a running step", () => {
     expect(last.lines.map((l) => [l.text, l.at])).toEqual([["d", "2026-01-01T00:00:01.000Z"]]);
     expect(last.nextLine).toBe(4);
     expect(calls).toEqual([]);
+  });
+});
+
+describe("task-log capture reads every page", () => {
+  /** A log of `all`, served `pageSize` lines at a time; `visibleAfter` reads return nothing. */
+  const pagedLog = (h: Harness, all: string[], pageSize: number, visibleAfter = 0) => {
+    let reads = 0;
+    h.hv.taskLog = async (_t, { fromLine }): Promise<TaskLogPage> => {
+      reads++;
+      const slice = reads <= visibleAfter ? [] : all.slice(fromLine, fromLine + pageSize);
+      return {
+        lines: slice.map((text, i) => ({ n: fromLine + i, text })),
+        nextLine: fromLine + slice.length,
+      };
+    };
+    return { reads: () => reads };
+  };
+
+  it("stores several unread pages of one poll with one receive time", async () => {
+    const h = makeHarness();
+    pagedLog(h, ["a", "b", "c", "d", "e"], 2);
+    const p = await planApproved(h, "vm.reboot", 101);
+    await h.gate.applyChange(opCaller, p.id);
+    const rec = await stored(h, p.id);
+    expect(rec?.lines.map((l) => l.text)).toEqual(["a", "b", "c", "d", "e"]);
+    expect(new Set(rec?.lines.map((l) => l.at)).size).toBe(1);
+    expect(rec?.cursor).toBe(5);
+    expect(rec?.version).toBe(1);
+  });
+
+  it("stores a multi-page final log complete", async () => {
+    const h = makeHarness();
+    h.hv.script({ runs: 1 });
+    const all = ["l1", "l2", "l3", "l4", "l5", "l6", "l7"];
+    pagedLog(h, all, 3, 1); // the first poll (task still running) sees nothing
+    const p = await planApproved(h, "vm.reboot", 101);
+    await h.gate.applyChange(opCaller, p.id);
+    const rec = await stored(h, p.id);
+    expect(rec?.lines.map((l) => l.text)).toEqual(all);
+    expect(rec?.cursor).toBe(7);
+    expect(rec?.complete).toBe(true);
+    expect(rec?.truncated).toBe(false);
+  });
+
+  it("sets truncated with the cursor after the last stored line when the cap lands mid-pages", async () => {
+    const h = makeHarness({ taskLogMaxLines: 3 });
+    pagedLog(h, ["a", "b", "c", "d", "e", "f"], 2);
+    const p = await planApproved(h, "vm.reboot", 101);
+    await h.gate.applyChange(opCaller, p.id);
+    const rec = await stored(h, p.id);
+    expect(rec?.lines.map((l) => l.text)).toEqual(["a", "b", "c"]);
+    expect(rec?.truncated).toBe(true);
+    expect(rec?.cursor).toBe(3);
+    expect(rec?.complete).toBe(true);
+  });
+
+  it("stops the loop when a page does not advance nextLine", async () => {
+    const h = makeHarness();
+    let reads = 0;
+    h.hv.taskLog = async (_t, { fromLine }) => {
+      reads++;
+      return { lines: [{ n: fromLine, text: "x" }], nextLine: fromLine };
+    };
+    const p = await planApproved(h, "vm.reboot", 101);
+    const done = await h.gate.applyChange(opCaller, p.id);
+    expect(done.outcome).toBe("succeeded");
+    expect(reads).toBe(1);
+    const rec = await stored(h, p.id);
+    expect(rec?.lines.map((l) => l.text)).toEqual(["x"]);
+  });
+
+  it("stores nothing from a call whose later page read fails, then retries from the stored position", async () => {
+    const h = makeHarness();
+    h.hv.script({ runs: 1 });
+    const all = ["a", "b", "c", "d"];
+    let call = 0;
+    h.hv.taskLog = async (_t, { fromLine }) => {
+      call++;
+      if (call === 2) throw new Error("blip"); // second page of the first capture call
+      const slice = all.slice(fromLine, fromLine + 2);
+      return {
+        lines: slice.map((text, i) => ({ n: fromLine + i, text })),
+        nextLine: fromLine + slice.length,
+      };
+    };
+    const p = await planApproved(h, "vm.reboot", 101);
+    const done = await h.gate.applyChange(opCaller, p.id);
+    expect(done.outcome).toBe("succeeded");
+    const rec = await stored(h, p.id);
+    expect(rec?.lines.map((l) => l.text)).toEqual(all);
   });
 });

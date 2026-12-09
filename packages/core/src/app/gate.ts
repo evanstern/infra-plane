@@ -115,6 +115,8 @@ export interface Gate {
 
 const SNAPSHOT_NAME = /^[a-z][a-z0-9_-]+$/i;
 const MAX_DESCRIPTION = 1000;
+/** Safety bound on page reads in one task-log capture call. */
+const TASK_LOG_MAX_PAGES_PER_CALL = 100;
 const DEFAULT_WAIT_SEC = 20;
 const MAX_WAIT_SEC = 60;
 /** Hypervisor refusals: the action certainly did not run. Anything else may have landed. */
@@ -403,18 +405,28 @@ export const createGate = (opts: GateOptions): Gate => {
         let lines = rec?.lines ?? [];
         let cursor = rec?.cursor ?? 0;
         let truncated = rec?.truncated ?? false;
-        if (!truncated) {
-          const page = await hypervisor.taskLog(task, { fromLine: next });
-          const at = iso(); // one receive time for every line of this poll
+        // Read pages until the hypervisor has no new line, the cap is reached, a page does not
+        // advance, or the safety bound is hit (FR-002). An error ends the call, storing nothing.
+        let at: string | null = null;
+        let pos = next;
+        for (let pages = 0; !truncated && pages < TASK_LOG_MAX_PAGES_PER_CALL; pages++) {
+          const page = await hypervisor.taskLog(task, { fromLine: pos });
+          at ??= iso(); // one receive time for every line of this call
           const room = Math.max(0, taskLogMaxLines - lines.length);
           const kept = page.lines.slice(0, room);
           const dropped = page.lines.length - kept.length;
           if (kept.length > 0) {
-            lines = [...lines, ...kept.map((l) => ({ n: l.n, text: redactSecrets(l.text), at }))];
+            const stamp = at;
+            lines = [
+              ...lines,
+              ...kept.map((l) => ({ n: l.n, text: redactSecrets(l.text), at: stamp })),
+            ];
           }
           if (dropped > 0) truncated = true;
           // Position after the last stored line, so a reader can continue live from it.
           cursor = page.nextLine - dropped;
+          if (page.lines.length === 0 || page.nextLine <= pos) break;
+          pos = cursor;
         }
         const changed =
           lines.length !== (rec?.lines.length ?? 0) ||

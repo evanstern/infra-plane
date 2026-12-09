@@ -12,9 +12,9 @@
 
 ## Phase 2: User Story 2 - A long log is captured to its end (Priority: P1)
 
-- [ ] T004 [US2] Add failing tests: a poll with several unread pages stores them all; a final log of several pages is stored complete; the cap reached mid-pages sets truncated with the cursor after the last stored line; a page that does not advance stops the loop, in `packages/core/test/gate-task-log.test.ts`
-- [ ] T005 [US2] Replace the single page read in `makeCapture` with the bounded page loop from plan.md, in `packages/core/src/app/gate.ts`
-- [ ] T006 Run `pnpm check`
+- [x] T004 [US2] Add failing tests: a poll with several unread pages stores them all; a final log of several pages is stored complete; the cap reached mid-pages sets truncated with the cursor after the last stored line; a page that does not advance stops the loop, in `packages/core/test/gate-task-log.test.ts`
+- [x] T005 [US2] Replace the single page read in `makeCapture` with the bounded page loop from plan.md, in `packages/core/src/app/gate.ts`
+- [x] T006 Run `pnpm check`
 
 ## Phase 3: Polish & Cross-Cutting Concerns
 
