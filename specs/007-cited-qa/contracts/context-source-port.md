@@ -1,6 +1,6 @@
 # Contract: context-source port
 
-**Decision**: ADR-0007, as superseded by ADR-0015 (Proposed; operator checkpoint OC-0) | **Spec**: FR-008–FR-013 | **Research**: R2, R3
+**Decision**: ADR-0007, as superseded by ADR-0015 (accepted 2026-12-09) | **Spec**: FR-008–FR-013 | **Research**: R2, R3
 
 ```ts
 export interface SourceHit {
@@ -65,7 +65,7 @@ export interface ContextSourcePort {
 4. An adapter copies nothing into durable storage (FR-010).
 
 `capabilities()`, the `fetch` deadline and `currentVersion` change ADR-0007's two-call contract.
-ADR-0015 records that change and waits for the operator (plan OC-0).
+ADR-0015 records that change; the operator accepted it on 2026-12-09.
 
 ## Contract suite (`packages/core/test/contract/context-source.ts`)
 

@@ -4,7 +4,7 @@ title: 'Slice 2: Cited Q&A over knowledge sources'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T17:43:00Z'
-updated_date: '2026-12-09T18:09:00Z'
+updated_date: '2026-12-09T18:11:00Z'
 labels:
   - slice
   - knowledge
@@ -57,4 +57,6 @@ Operator checkpoints before tasks: OC-0 accept ADR-0015; OC-1 citation states (n
 Spec amended by plan: a conversation counter record reserves turn and handle numbers.
 Advisor: phase=unscheduled-plan-review served=claude-fable-5-2 outcome=adopted
 Advisor review adopted except one item: the question text stays in qa.ask audit entries, because constitution principle III requires tool-call arguments in the audit log.
+
+2026-12-09 OC-0: operator accepted ADR-0015; ADR-0007 marked Superseded by 0015.
 <!-- SECTION:NOTES:END -->

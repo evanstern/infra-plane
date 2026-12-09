@@ -98,7 +98,7 @@ opt-in real runs from `IP_TEST_LLM_*` and `IP_TEST_AKASHIC_*`; Playwright for th
 - **OC-0 (before the tasks phase): accept ADR-0015.** The source port gains `capabilities()`, a
   deadline on `fetch` and `currentVersion`, and staleness is measured "as indexed" for indexing
   engines. This changes ADR-0007's contract, so ADR-0015 supersedes it on acceptance. It is
-  drafted in this PR as Proposed.
+  drafted in this PR. **Accepted by the operator, 2026-12-09;** ADR-0007 is marked superseded.
 - **OC-1 (before the UI tasks): the citation states.** R11 proposes `Citation: not-verified`,
   hover-card labels "version unknown" and "as indexed", and `Marker: uncited`, none of them
   amber. Colour vocabulary is the operator's decision (TASK-10 precedent).
@@ -147,7 +147,7 @@ apps/
 └── web/app/routes/           # + ask.tsx (conversation page), ask.$id.tsx, conversations.tsx
 deploy/compose.demo.yaml      # + fake LLM and fake source settings
 docs/deploy.md                # + gateway and Akashic configuration; warning on secrets in questions
-docs/adr/0015-context-source-port-versions.md # Proposed; supersedes ADR-0007 on acceptance
+docs/adr/0015-context-source-port-versions.md # Accepted; supersedes ADR-0007
 ```
 
 **Structure Decision**: one package per adapter, as slice 1. `source-hypervisor` depends on the

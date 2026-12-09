@@ -19,7 +19,7 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0004](0004-vertical-feature-slices.md)       | Deliver in vertical feature slices                                        | Accepted |
 | [0005](0005-ports-and-adapters.md)            | Ports and adapters for every external system                              | Accepted |
 | [0006](0006-llm-provider-port.md)             | LLM access through a provider port, with no vendor lock-in                | Accepted |
-| [0007](0007-query-sources-in-place.md)        | The knowledge layer queries sources in place                              | Accepted |
+| [0007](0007-query-sources-in-place.md)        | The knowledge layer queries sources in place                              | Superseded by 0015 |
 | [0008](0008-agent-runtime-port.md)            | Agent-runtime port in A2A vocabulary                                      | Accepted |
 | [0009](0009-gate-writes-at-the-tool.md)       | Gate every write action at infra-plane's tools                            | Accepted |
 | [0010](0010-citation-strategy.md)             | App-owned citations with three-level validation                           | Accepted |
@@ -27,4 +27,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0012](0012-typescript-stack.md)              | TypeScript end to end, one process, one database                          | Accepted |
 | [0013](0013-oidc-sign-in.md)                  | Operators sign in with OIDC; agents use revocable keys and cannot approve | Accepted |
 | [0014](0014-container-deployment.md)          | Ship an OCI image with an example Compose file                            | Accepted |
-| [0015](0015-context-source-port-versions.md)  | Context-source port with capabilities, deadlines and current versions     | Proposed |
+| [0015](0015-context-source-port-versions.md)  | Context-source port with capabilities, deadlines and current versions     | Accepted |

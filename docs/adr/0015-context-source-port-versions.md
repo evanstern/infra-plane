@@ -2,13 +2,13 @@
 number: 0015
 title: Context-source port with capabilities, deadlines and current versions
 date: 2026-12-09
-status: Proposed
+status: Accepted
 tags: [architecture, knowledge]
 ---
 
 # ADR-0015: Context-source port with capabilities, deadlines and current versions
 
-On acceptance this ADR supersedes ADR-0007. It restates ADR-0007's decision in full and changes
+This ADR supersedes ADR-0007 (accepted by the operator, 2026-12-09). It restates ADR-0007's decision in full and changes
 only the port contract and the staleness rule.
 
 ## Context
