@@ -3,7 +3,17 @@
 // scripts/check-tokens.mjs reads this file and enforces the rules written in plan.md.
 // Keep this file free of runtime imports: the check script loads it directly under Node.
 
-export type Family = "VM" | "Plan" | "Outcome" | "Audit outcome" | "Step" | "Citation" | "Marker";
+export type Family =
+  | "VM"
+  | "Plan"
+  | "Outcome"
+  | "Audit outcome"
+  | "Step"
+  | "Citation"
+  | "Marker"
+  | "Node"
+  | "VM lock"
+  | "Agent key";
 
 export type Hue =
   | "ok"
@@ -43,7 +53,9 @@ export type IconKey =
   | "History"
   | "TriangleAlert"
   | "HalfCircle"
-  | "ThreeQuarterCircle";
+  | "ThreeQuarterCircle"
+  | "Lock"
+  | "LockOpen";
 
 export interface StateEntry {
   readonly family: Family;
@@ -108,6 +120,16 @@ export const STATES: readonly StateEntry[] = [
 
   entry("Marker", "stale-data", "History", "stale", "pale", { label: "stale data" }),
   entry("Marker", "destructive", "TriangleAlert", "warn", "solid"),
+
+  entry("Node", "online", "Circle:filled", "ok", "mid"),
+  entry("Node", "offline", "CircleX:ring", "danger", "pale"),
+  entry("Node", "unknown", "CircleHelp", "unknown", "pale", { dashed: true }),
+
+  entry("VM lock", "locked", "Lock", "violet", "mid"),
+  entry("VM lock", "unlocked", "LockOpen", "neutral", "pale"),
+
+  entry("Agent key", "active", "CircleCheck:ring", "ok", "mid"),
+  entry("Agent key", "revoked", "Ban", "neutral", "pale"),
 ];
 
 /**

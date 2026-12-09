@@ -52,7 +52,7 @@ for (const theme of ["light", "dark"] as const) {
     // Every state in every family shows, in both frames, with its icon and label.
     for (const frame of ["frame-light", "frame-dark"]) {
       const states = page.locator(`#states [data-testid=${frame}] [data-slot=status-badge]`);
-      await expect(states).toHaveCount(28);
+      await expect(states).toHaveCount(35);
     }
     await expect(page.getByTestId("greyscale")).toHaveCount(2);
 

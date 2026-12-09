@@ -38,17 +38,21 @@ export function StatusBadge({
   family,
   state,
   stale,
+  detail,
   className,
   ...rest
 }: {
   family: string;
   state: string;
   stale?: StaleProps;
+  /** Extra text after the label, for example the lock name: renders `label: detail`. */
+  detail?: string;
   className?: string;
   "aria-label"?: string;
 }) {
   const entry = findState(family, state) ?? fallbackEntry(family, state);
   const base = pillToken(entry.hue, entry.rung);
+  const detailText = detail?.trim() ? detail.trim() : undefined;
   const dashed = entry.dashed === true || stale !== undefined;
   const style = {
     backgroundColor: `var(--${base}-bg)`,
@@ -75,7 +79,7 @@ export function StatusBadge({
         {...rest}
       >
         <StateIcon icon={entry.icon} className="size-[13px] shrink-0" />
-        {entry.label}
+        {detailText ? `${entry.label}: ${detailText}` : entry.label}
       </span>
       {stale ? <StaleMarker compact confirmedAt={stale.confirmedAt} nowMs={stale.nowMs} /> : null}
     </span>

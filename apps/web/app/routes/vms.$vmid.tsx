@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { StatusBadge } from "~/components/ds/status-badge";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
@@ -116,7 +115,11 @@ export default function VmDetailPage({ loaderData }: Route.ComponentProps) {
           state={vm.status}
           stale={stale ? { confirmedAt, nowMs: Date.now() } : undefined}
         />
-        {vm.lock ? <Badge variant="outline">locked: {vm.lock}</Badge> : null}
+        {vm.lock ? (
+          <StatusBadge family="VM lock" state="locked" detail={vm.lock} />
+        ) : (
+          <StatusBadge family="VM lock" state="unlocked" />
+        )}
         <div className="ml-auto">
           <VmActions vm={vm} stale={stale} showDetails={false} />
         </div>

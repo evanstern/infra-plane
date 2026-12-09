@@ -263,6 +263,17 @@ export default function DesignPage() {
           <StateMatrix />
         </Section>
 
+        <Section
+          id="state-detail"
+          title="State with detail"
+          lede="The detail prop adds the raw lock name after the label. The state table stays closed."
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            <StatusBadge family="VM lock" state="locked" detail="backup" />
+            <span className="text-sm text-fg-muted">locked, with the lock name backup</span>
+          </div>
+        </Section>
+
         <section id="greyscale" aria-labelledby="greyscale-h" className="space-y-3">
           <div>
             <h2 id="greyscale-h" className="text-lg font-semibold">

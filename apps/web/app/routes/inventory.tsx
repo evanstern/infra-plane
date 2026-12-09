@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { StatusBadge } from "~/components/ds/status-badge";
-import { Badge } from "~/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
   Table,
@@ -93,9 +92,7 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
           <Card key={node.id}>
             <CardHeader className="flex flex-row items-center gap-2">
               <CardTitle>{node.name}</CardTitle>
-              <Badge variant={node.status === "online" ? "secondary" : "outline"}>
-                {node.status}
-              </Badge>
+              <StatusBadge family="Node" state={node.status} />
             </CardHeader>
             <CardContent>
               {nodeVms.length === 0 ? (
@@ -130,7 +127,9 @@ export default function InventoryPage({ loaderData }: Route.ComponentProps) {
                             state={vm.status}
                             stale={stale ? staleInfo : undefined}
                           />
-                          {vm.lock ? <Badge variant="outline">locked: {vm.lock}</Badge> : null}
+                          {vm.lock ? (
+                            <StatusBadge family="VM lock" state="locked" detail={vm.lock} />
+                          ) : null}
                         </TableCell>
                         <TableCell>
                           {vm.status === "running"
