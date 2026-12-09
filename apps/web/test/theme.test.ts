@@ -30,10 +30,10 @@ describe("theme resolution", () => {
     expect(readThemeCookie("ip-theme=purple")).toBe("system");
   });
 
-  it("renders the explicit choice on the server and light otherwise", () => {
+  it("renders the explicit choice on the server and nothing for system", () => {
     expect(serverTheme("dark")).toBe("dark");
     expect(serverTheme("light")).toBe("light");
-    expect(serverTheme("system")).toBe("light");
+    expect(serverTheme("system")).toBeUndefined();
   });
 
   it("persists an explicit choice for a year and clears it for system", () => {
@@ -65,5 +65,15 @@ describe("theme resolution", () => {
     expect(run(null, "", false)).toBe("light");
     expect(run("light", "", true)).toBe("light");
     expect(run(null, "ip-theme=dark", false)).toBe("dark");
+  });
+});
+
+describe("formatTime", () => {
+  it("formats alike everywhere when a time format is pinned", async () => {
+    const { formatTime } = await import("../app/lib/api");
+    expect(formatTime("2026-12-09T12:00:00Z", { locale: "en-US", timeZone: "UTC" })).toBe(
+      "12/9/2026, 12:00:00 PM",
+    );
+    expect(formatTime(null, { locale: "en-US", timeZone: "UTC" })).toBe("-");
   });
 });

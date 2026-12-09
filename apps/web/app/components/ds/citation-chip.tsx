@@ -2,6 +2,7 @@ import { ExternalLink } from "lucide-react";
 import { HoverCard } from "radix-ui";
 import { type CSSProperties, useState } from "react";
 import { formatTime } from "~/lib/api";
+import { useTimeFormat } from "~/lib/format";
 import { findState, pillToken } from "~/lib/states";
 import { cn } from "~/lib/utils";
 import { StateIcon } from "./icons";
@@ -44,6 +45,7 @@ export function CitationChip({
   className,
 }: CitationChipProps) {
   // The hover card renders in a portal, outside any themed frame. It copies the trigger's theme.
+  const timeFormat = useTimeFormat();
   const [theme, setTheme] = useState<string | undefined>(undefined);
   const entry = findState("Citation", state);
   if (!entry) return null;
@@ -99,7 +101,7 @@ export function CitationChip({
             <dt className="text-fg-muted">Version</dt>
             <dd className="mono">{version}</dd>
             <dt className="text-fg-muted">Last updated</dt>
-            <dd className="mono">{formatTime(updatedAt)}</dd>
+            <dd className="mono">{formatTime(updatedAt, timeFormat)}</dd>
           </dl>
           {state === "stale" ? (
             <p className="flex items-center gap-1.5 text-sm text-fg-muted">

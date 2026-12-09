@@ -31,9 +31,12 @@ export function resolveTheme(choice: ThemeChoice, systemPrefersDark: boolean): T
   return choice;
 }
 
-/** The theme the server renders: an explicit choice, else light until the inline script runs. */
-export function serverTheme(choice: ThemeChoice): Theme {
-  return choice === "dark" ? "dark" : "light";
+/**
+ * The `data-theme` React renders: an explicit choice only. For "system" React renders nothing and
+ * the inline script alone sets the attribute, so a hydration recovery can never reset it.
+ */
+export function serverTheme(choice: ThemeChoice): Theme | undefined {
+  return choice === "system" ? undefined : choice;
 }
 
 /** The `Set-Cookie` style value written by the client. "system" clears the explicit choice. */

@@ -2,6 +2,7 @@ import { observeElementRect, useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { formatTime } from "~/lib/api";
+import { useTimeFormat } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
 export interface LogLine {
@@ -47,6 +48,7 @@ export function LogStream({
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [following, setFollowing] = useState(true);
   const [copied, setCopied] = useState(false);
+  const timeFormat = useTimeFormat();
   const hasTime = lines.some((l) => l.at);
 
   const virtualizer = useVirtualizer({
@@ -163,7 +165,9 @@ export function LogStream({
                     {item.index + 1}
                   </span>
                   {hasTime ? (
-                    <span className="text-fg-muted">{line.at ? formatTime(line.at) : ""}</span>
+                    <span className="text-fg-muted">
+                      {line.at ? formatTime(line.at, timeFormat) : ""}
+                    </span>
                   ) : null}
                   <span className="truncate" title={line.text}>
                     {line.step === undefined ? "" : `[step ${line.step + 1}] `}

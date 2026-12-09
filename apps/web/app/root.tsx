@@ -31,7 +31,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  // The loader data is absent when a loader itself fails; the page then renders in light.
+  // React renders data-theme only for an explicit choice. For "system" the inline script alone sets it.
   const data = useRouteLoaderData<typeof loader>("root");
   return (
     // The inline script sets data-theme before paint, so React must not reset it on hydration.

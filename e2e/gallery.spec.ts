@@ -10,11 +10,27 @@ async function signIn(page: Page, returnTo: string): Promise<void> {
   await expect(page.getByRole("heading", { name: "Design system: Signal" })).toBeVisible();
 }
 
+// A hydration mismatch makes React discard the server render and reset the page. It must never
+// happen: it logs a minified React error, and the recovery overrides the pre-paint theme.
+function failOnPageErrors(page: Page): () => string[] {
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+  page.on("console", (msg) => {
+    if (msg.type() !== "error" && msg.type() !== "warning") return;
+    const text = msg.text();
+    if (/hydrat|Minified React error|did not match|#4(18|23|25)\b/i.test(text)) {
+      problems.push(`console ${msg.type()}: ${text}`);
+    }
+  });
+  return () => problems;
+}
+
 for (const theme of ["light", "dark"] as const) {
   test(`gallery renders in the ${theme} theme and loads fonts from its own origin`, async ({
     page,
     baseURL,
   }, testInfo) => {
+    const problems = failOnPageErrors(page);
     const origin = new URL(baseURL ?? "http://localhost:8080").origin;
     const foreign: string[] = [];
     const fontRequests: string[] = [];
@@ -57,9 +73,29 @@ for (const theme of ["light", "dark"] as const) {
     for (const url of fontRequests) expect(new URL(url).origin).toBe(origin);
     expect(foreign, `requests that left ${origin}`).toEqual([]);
 
+    expect(problems()).toEqual([]);
+
     await testInfo.attach(`gallery-${theme}`, {
       body: await page.screenshot({ fullPage: true }),
       contentType: "image/png",
     });
   });
 }
+
+// No stored choice and a dark system preference: the page must start dark, hydrate cleanly, and
+// stay dark after hydration.
+test.describe("system dark preference, no stored choice", () => {
+  test.use({ colorScheme: "dark" });
+
+  test("the gallery hydrates cleanly and keeps data-theme dark", async ({ page }) => {
+    const problems = failOnPageErrors(page);
+    await signIn(page, "/design");
+    expect(await page.evaluate(() => localStorage.getItem("ip-theme"))).toBeNull();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    // Hydration finishes after the first paint: wait for the app to be interactive, then re-check.
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByTestId("theme-toggle")).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    expect(problems()).toEqual([]);
+  });
+});

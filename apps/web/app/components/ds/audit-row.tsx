@@ -2,6 +2,7 @@ import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { Link } from "react-router";
 import { TableCell, TableRow } from "~/components/ui/table";
 import { type AuditEntry, formatTime, planPath, type VerifyResult } from "~/lib/api";
+import { useTimeFormat } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { ActorTag, toActorTag } from "./actor-tag";
 import { StatusBadge } from "./status-badge";
@@ -20,6 +21,7 @@ const truncate = (value: string, max: number) =>
  * could not verify.
  */
 export function AuditRow({ entry, broken = false }: { entry: AuditEntry; broken?: boolean }) {
+  const timeFormat = useTimeFormat();
   return (
     <TableRow
       data-slot="audit-row"
@@ -29,7 +31,7 @@ export function AuditRow({ entry, broken = false }: { entry: AuditEntry; broken?
       <TableCell className={cn("mono", broken && "font-medium text-fg-danger")}>
         {entry.seq}
       </TableCell>
-      <TableCell>{formatTime(entry.at)}</TableCell>
+      <TableCell>{formatTime(entry.at, timeFormat)}</TableCell>
       <TableCell>
         <ActorTag {...toActorTag(entry.actor)} />
       </TableCell>

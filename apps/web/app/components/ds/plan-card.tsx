@@ -1,6 +1,7 @@
 import { TriangleAlert } from "lucide-react";
 import { Link } from "react-router";
 import { formatTime, type PlanDetail } from "~/lib/api";
+import { useTimeFormat } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { ActorTag, toActorTag } from "./actor-tag";
 import { ApproveGuard } from "./approve-guard";
@@ -89,6 +90,7 @@ export function PlanCard({
   actions,
   className,
 }: PlanCardProps) {
+  const timeFormat = useTimeFormat();
   const live = plan.status === "pending" || plan.status === "approved";
   const remaining = Date.parse(plan.expiresAt) - nowMs;
   const loss = lossOf(plan);
@@ -131,7 +133,7 @@ export function PlanCard({
           ) : null}
           <span className="text-sm text-fg-muted">Requested by</span>
           <ActorTag {...requested} />
-          <span className="text-sm text-fg-muted">at {formatTime(plan.createdAt)}</span>
+          <span className="text-sm text-fg-muted">at {formatTime(plan.createdAt, timeFormat)}</span>
         </div>
 
         <section className="flex flex-col gap-1.5 text-sm">
@@ -152,7 +154,7 @@ export function PlanCard({
           </p>
           {live ? (
             <p>
-              Expires {formatTime(plan.expiresAt)}{" "}
+              Expires {formatTime(plan.expiresAt, timeFormat)}{" "}
               <span className="font-mono font-medium">
                 ({nowMs > 0 ? formatRemaining(remaining) : "..."} left)
               </span>
@@ -228,7 +230,8 @@ export function PlanCard({
             </span>
             <ActorTag kind="operator" name={plan.approval.operator.displayName} />
             <span className="text-fg-muted">
-              at {formatTime(plan.approval.decidedAt)}, plan version {plan.approval.planVersion}
+              at {formatTime(plan.approval.decidedAt, timeFormat)}, plan version{" "}
+              {plan.approval.planVersion}
             </span>
           </section>
         ) : null}

@@ -303,6 +303,17 @@ export function verifyAudit(csrf: string | null): Promise<VerifyResult> {
   return request<VerifyResult>("/api/audit/verify", csrf, { method: "POST" });
 }
 
-export function formatTime(value: string | null | undefined): string {
-  return value ? new Date(value).toLocaleString() : "-";
+/** Pins the locale and time zone, so a server render and a browser render format alike. */
+export interface TimeFormat {
+  locale: string;
+  timeZone: string;
+}
+
+/** Local time in the browser's locale, unless a `TimeFormat` pins it (the gallery does). */
+export function formatTime(value: string | null | undefined, format?: TimeFormat): string {
+  if (!value) return "-";
+  const date = new Date(value);
+  return format
+    ? date.toLocaleString(format.locale, { timeZone: format.timeZone })
+    : date.toLocaleString();
 }

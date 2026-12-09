@@ -9,6 +9,7 @@ import { StatusBadge } from "~/components/ds/status-badge";
 import { Wordmark, WordmarkMark } from "~/components/ds/wordmark";
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "~/components/ui/table";
 import { auditEntries, logLines, planApplied, planReboot, planRollback } from "~/lib/fixtures";
+import { TimeFormatContext } from "~/lib/format";
 import { type Family, STATES } from "~/lib/states";
 import type { Route } from "./+types/design";
 
@@ -17,6 +18,9 @@ export function meta(_: Route.MetaArgs) {
 }
 
 // A fixed clock keeps the gallery deterministic: the same screen, every load, in both themes.
+// Server and browser must format times alike, or React reports a hydration mismatch.
+const TIME_FORMAT = { locale: "en-US", timeZone: "UTC" };
+
 const NOW = Date.parse("2026-12-09T12:05:00Z");
 const CONFIRMED = "2026-12-09T11:50:00Z";
 
@@ -241,118 +245,123 @@ function MonoDemo() {
 
 export default function DesignPage() {
   return (
-    <div className="space-y-10 pb-16">
-      <header>
-        <h1 className="text-2xl font-semibold">Design system: Signal</h1>
-        <p className="mt-1 max-w-[78ch] text-fg-muted">
-          Every component and state, in both themes, from fixture data only. A greyscale strip shows
-          that state differs by lightness and shape, not by hue alone.
-        </p>
-      </header>
-
-      <Section
-        id="states"
-        title="State vocabulary"
-        lede="Every family and state from the state table. Each pill shows an icon and a label."
-      >
-        <StateMatrix />
-      </Section>
-
-      <section id="greyscale" aria-labelledby="greyscale-h" className="space-y-3">
-        <div>
-          <h2 id="greyscale-h" className="text-lg font-semibold">
-            Greyscale strip
-          </h2>
-          <p className="text-fg-muted">
-            The same matrix with colour removed. States of one family still differ.
+    <TimeFormatContext value={TIME_FORMAT}>
+      <div className="space-y-10 pb-16">
+        <header>
+          <h1 className="text-2xl font-semibold">Design system: Signal</h1>
+          <p className="mt-1 max-w-[78ch] text-fg-muted">
+            Every component and state, in both themes, from fixture data only. A greyscale strip
+            shows that state differs by lightness and shape, not by hue alone.
           </p>
-        </div>
-        <Themed>
-          <div data-testid="greyscale" className="grayscale">
-            <StateMatrix />
+        </header>
+
+        <Section
+          id="states"
+          title="State vocabulary"
+          lede="Every family and state from the state table. Each pill shows an icon and a label."
+        >
+          <StateMatrix />
+        </Section>
+
+        <section id="greyscale" aria-labelledby="greyscale-h" className="space-y-3">
+          <div>
+            <h2 id="greyscale-h" className="text-lg font-semibold">
+              Greyscale strip
+            </h2>
+            <p className="text-fg-muted">
+              The same matrix with colour removed. States of one family still differ.
+            </p>
           </div>
-        </Themed>
-      </section>
+          <Themed>
+            <div data-testid="greyscale" className="grayscale">
+              <StateMatrix />
+            </div>
+          </Themed>
+        </section>
 
-      <Section
-        id="actors"
-        title="Actor tags"
-        lede="Operator, agent and anonymous differ by shape and label."
-      >
-        <div className="flex flex-wrap items-center gap-6">
-          <ActorTag kind="operator" name="demo-operator" />
-          <ActorTag kind="agent" name="demo-agent" />
-          <ActorTag kind="anonymous" />
-          <ActorTag kind="agent" name="demo-agent-with-an-extremely-long-key-name-that-truncates" />
-        </div>
-      </Section>
+        <Section
+          id="actors"
+          title="Actor tags"
+          lede="Operator, agent and anonymous differ by shape and label."
+        >
+          <div className="flex flex-wrap items-center gap-6">
+            <ActorTag kind="operator" name="demo-operator" />
+            <ActorTag kind="agent" name="demo-agent" />
+            <ActorTag kind="anonymous" />
+            <ActorTag
+              kind="agent"
+              name="demo-agent-with-an-extremely-long-key-name-that-truncates"
+            />
+          </div>
+        </Section>
 
-      <Section
-        id="plans"
-        title="Plan cards and the approve guard"
-        lede="A destructive rollback with the amber band and two-step guard, a one-step reboot, and an applied plan."
-      >
-        <PlanDemos />
-      </Section>
+        <Section
+          id="plans"
+          title="Plan cards and the approve guard"
+          lede="A destructive rollback with the amber band and two-step guard, a one-step reboot, and an applied plan."
+        >
+          <PlanDemos />
+        </Section>
 
-      <Section
-        id="logs"
-        title="Log stream"
-        lede="A running tail and a finished log of two thousand lines, windowed."
-      >
-        <div className="grid gap-4">
-          <LogStream lines={logLines} running title="Task log (running)" />
-          <LogStream lines={longLog} title="Task log (finished)" />
-        </div>
-      </Section>
+        <Section
+          id="logs"
+          title="Log stream"
+          lede="A running tail and a finished log of two thousand lines, windowed."
+        >
+          <div className="grid gap-4">
+            <LogStream lines={logLines} running title="Task log (running)" />
+            <LogStream lines={longLog} title="Task log (finished)" />
+          </div>
+        </Section>
 
-      <Section
-        id="audit"
-        title="Audit rows and the integrity banner"
-        lede="An intact chain, and a broken chain with the first broken row highlighted."
-      >
-        <div className="grid gap-6">
-          <AuditDemo broken={false} />
-          <AuditDemo broken />
-        </div>
-      </Section>
+        <Section
+          id="audit"
+          title="Audit rows and the integrity banner"
+          lede="An intact chain, and a broken chain with the first broken row highlighted."
+        >
+          <div className="grid gap-6">
+            <AuditDemo broken={false} />
+            <AuditDemo broken />
+          </div>
+        </Section>
 
-      <Section
-        id="stale"
-        title="Live versus last known"
-        lede="Stale data carries the marker and the last-confirmed time. A stale row sits on the sunken fill."
-      >
-        <StaleDemo />
-      </Section>
+        <Section
+          id="stale"
+          title="Live versus last known"
+          lede="Stale data carries the marker and the last-confirmed time. A stale row sits on the sunken fill."
+        >
+          <StaleDemo />
+        </Section>
 
-      <Section
-        id="citations"
-        title="Citation chips"
-        lede="Supported, unsupported, checking and stale. Hover or focus a chip for its card."
-      >
-        <CitationDemo />
-      </Section>
+        <Section
+          id="citations"
+          title="Citation chips"
+          lede="Supported, unsupported, checking and stale. Hover or focus a chip for its card."
+        >
+          <CitationDemo />
+        </Section>
 
-      <Section
-        id="wordmark"
-        title="Wordmark"
-        lede="The planes mark and the wordmark at three sizes. Static files live in /brand."
-      >
-        <div className="flex flex-wrap items-end gap-8">
-          <Wordmark className="text-[66px]" />
-          <Wordmark className="text-[22px]" />
-          <Wordmark className="text-[15px]" />
-          <WordmarkMark className="text-[40px]" />
-        </div>
-      </Section>
+        <Section
+          id="wordmark"
+          title="Wordmark"
+          lede="The planes mark and the wordmark at three sizes. Static files live in /brand."
+        >
+          <div className="flex flex-wrap items-end gap-8">
+            <Wordmark className="text-[66px]" />
+            <Wordmark className="text-[22px]" />
+            <Wordmark className="text-[15px]" />
+            <WordmarkMark className="text-[40px]" />
+          </div>
+        </Section>
 
-      <Section
-        id="mono"
-        title="Raw technical text"
-        lede="Geist Mono with tabular, slashed-zero numerals."
-      >
-        <MonoDemo />
-      </Section>
-    </div>
+        <Section
+          id="mono"
+          title="Raw technical text"
+          lede="Geist Mono with tabular, slashed-zero numerals."
+        >
+          <MonoDemo />
+        </Section>
+      </div>
+    </TimeFormatContext>
   );
 }
