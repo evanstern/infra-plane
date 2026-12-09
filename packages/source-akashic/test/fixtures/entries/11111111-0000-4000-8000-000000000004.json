@@ -1,0 +1,9 @@
+{
+  "id": "11111111-0000-4000-8000-000000000004",
+  "title": "Ssh backup notes",
+  "body": "Notes in the ssh-hosted repo.\n",
+  "updated_at": "2026-01-08T07:00:00Z",
+  "scope": "repo:ssh-repo",
+  "ref": "notes/backup.md",
+  "attributes": { "last_commit_sha": "c0ffee0000000000000000000000000000000004" }
+}

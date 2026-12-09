@@ -1,0 +1,15 @@
+{
+  "id": "11111111-0000-4000-8000-000000000001",
+  "title": "run_backup",
+  "body": "run_backup() {\n  tar czf \"$DEST/archive.tgz\" \"$SRC\"\n}\n",
+  "updated_at": "2026-01-10T08:00:00Z",
+  "scope": "repo:sample-repo",
+  "ref": "src/backup.sh#run_backup",
+  "document_time": null,
+  "attributes": {
+    "file": "src/backup.sh",
+    "line": 10,
+    "end_line": 38,
+    "last_commit_sha": "c0ffee0000000000000000000000000000000001"
+  }
+}

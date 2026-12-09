@@ -16,5 +16,9 @@
   "dependencies": {
     "@infra-plane/core": "workspace:*",
     "@modelcontextprotocol/client": "2.5.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/server": "2.5.0",
+    "zod": "4.6.7"
   }
 }

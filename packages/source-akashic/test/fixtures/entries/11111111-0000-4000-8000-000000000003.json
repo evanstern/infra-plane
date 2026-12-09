@@ -1,0 +1,8 @@
+{
+  "id": "11111111-0000-4000-8000-000000000003",
+  "title": "Backup convention",
+  "body": "Keep backups for 30 days. Restore from the newest archive.\n",
+  "updated_at": "2026-01-09T12:30:00Z",
+  "scope": "global",
+  "document_time": "2026-01-09T12:30:00Z"
+}
