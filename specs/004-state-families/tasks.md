@@ -8,12 +8,12 @@
 
 **Goal**: the table, icons, reserved list and badge support the new families; the token check passes.
 
-- [ ] T001 Extend `Family` and `IconKey` and append the seven entries from plan.md in `apps/web/app/lib/states.ts`
-- [ ] T002 [P] Add `"offline"` to `reservedHues.danger.states` in `apps/web/app/styles/contrast-pairs.json`
-- [ ] T003 [P] Map `Lock` and `LockOpen` from `lucide-react` in `apps/web/app/components/ds/icons.tsx`
-- [ ] T004 Add the optional `detail` prop to `apps/web/app/components/ds/status-badge.tsx`
-- [ ] T005 Add unit tests for `detail`, an unseen lock value without a warning, and an empty detail in `apps/web/test/status-badge.test.tsx`
-- [ ] T006 Run `node scripts/check-tokens.mjs` and `pnpm --filter web test`; commit the regenerated `docs/design/design-system/token-check-report.md`
+- [x] T001 Extend `Family` and `IconKey` and append the seven entries from plan.md in `apps/web/app/lib/states.ts`
+- [x] T002 [P] Add `"offline"` to `reservedHues.danger.states` in `apps/web/app/styles/contrast-pairs.json`
+- [x] T003 [P] Map `Lock` and `LockOpen` from `lucide-react` in `apps/web/app/components/ds/icons.tsx`
+- [x] T004 Add the optional `detail` prop to `apps/web/app/components/ds/status-badge.tsx`
+- [x] T005 Add unit tests for `detail`, an unseen lock value without a warning, and an empty detail in `apps/web/test/status-badge.test.tsx`
+- [x] T006 Run `node scripts/check-tokens.mjs` and `pnpm --filter web test`; commit the regenerated `docs/design/design-system/token-check-report.md`
 
 **Checkpoint**: the token check passes with 35 entries in 10 families.
 

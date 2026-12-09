@@ -42,6 +42,28 @@ describe("StatusBadge", () => {
     expect(container.querySelector("[data-slot=status-badge]")?.textContent).toBe("unknown");
   });
 
+  it("renders the detail after the label", () => {
+    const { container } = render(<StatusBadge family="VM lock" state="locked" detail="backup" />);
+    expect(container.querySelector("[data-slot=status-badge]")?.textContent).toBe("locked: backup");
+  });
+
+  it("renders an unseen lock value without a warning", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { container } = render(
+      <StatusBadge family="VM lock" state="locked" detail="snapshot-delete" />,
+    );
+    expect(container.querySelector("[data-slot=status-badge]")?.textContent).toBe(
+      "locked: snapshot-delete",
+    );
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("renders the label alone for an empty detail", () => {
+    const { container } = render(<StatusBadge family="VM lock" state="locked" detail="  " />);
+    expect(container.querySelector("[data-slot=status-badge]")?.textContent).toBe("locked");
+  });
+
   it("accepts an accessible name", () => {
     render(<StatusBadge family="Plan" state="pending" aria-label="Plan status: pending" />);
     expect(screen.getByLabelText("Plan status: pending")).toBeTruthy();
