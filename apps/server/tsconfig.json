@@ -26,6 +26,12 @@
     },
     {
       "path": "../../packages/identity-fake"
+    },
+    {
+      "path": "../../packages/llm-fake"
+    },
+    {
+      "path": "../../packages/source-fake"
     }
   ]
 }

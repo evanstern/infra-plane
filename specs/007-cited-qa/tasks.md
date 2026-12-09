@@ -66,8 +66,8 @@ and configuration. No user story can start before this phase is done.
 
 ### Configuration
 
-- [ ] T018 Write tests, then add the R12 variables to `apps/server/src/config.ts` (`IP_LLM_*`, `IP_AKASHIC_*`, `IP_SOURCE_DEADLINE_MS`, `IP_QA_MAX_TURNS`; `_FILE` for secrets; errors never print values) in `apps/server/test/config.test.ts`
-- [ ] T019 Wire the LLM adapter and the sources (fake or real by configuration; live source always on) into the composition root in `apps/server/src/app.ts`; add a test that every configured LLM adapter declares `nativeCitations: false` in `apps/server/test/qa-wiring.test.ts`
+- [x] T018 Write tests, then add the R12 variables to `apps/server/src/config.ts` (`IP_LLM_*`, `IP_AKASHIC_*`, `IP_SOURCE_DEADLINE_MS`, `IP_QA_MAX_TURNS`; `_FILE` for secrets; errors never print values) in `apps/server/test/config.test.ts`
+- [x] T019 Wire the LLM adapter and the sources (fake or real by configuration; live source always on) into the composition root in `apps/server/src/app.ts`; add a test that every configured LLM adapter declares `nativeCitations: false` in `apps/server/test/qa-wiring.test.ts`
 
 **Checkpoint**: both port suites pass on the fakes; record types are routed and checked at start-up; every domain primitive has passing tests.
 

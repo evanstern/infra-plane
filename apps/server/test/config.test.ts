@@ -150,4 +150,124 @@ describe("loadConfig", () => {
     const err = failure({ ...base, IP_OIDC_ALLOW_INSECURE_HTTP: "true", NODE_ENV: "production" });
     expect(err.message).toContain("IP_OIDC_ALLOW_INSECURE_HTTP");
   });
+
+  describe("cited Q&A variables", () => {
+    it("defaults: no model, no Akashic, 4000 ms, 10 turns", () => {
+      const c = loadConfig(base);
+      expect(c.llm).toBeNull();
+      expect(c.akashic).toBeNull();
+      expect(c.sourceDeadlineMs).toBe(4000);
+      expect(c.qaMaxTurns).toBe(10);
+    });
+
+    it("accepts the fake model with no further settings", () => {
+      expect(loadConfig({ ...base, IP_LLM_KIND: "fake" }).llm).toEqual({ kind: "fake" });
+    });
+
+    it("requires URL and model for the openai kind, and defaults the judge to the model", () => {
+      const err = failure({ ...base, IP_LLM_KIND: "openai" });
+      expect(err.message).toContain("IP_LLM_URL");
+      expect(err.message).toContain("IP_LLM_MODEL");
+      const c = loadConfig({
+        ...base,
+        IP_LLM_KIND: "openai",
+        IP_LLM_URL: "https://llm.example.internal/v1",
+        IP_LLM_MODEL: "model-a",
+        IP_LLM_API_KEY: "llm-key-value",
+      });
+      expect(c.llm).toEqual({
+        kind: "openai",
+        url: "https://llm.example.internal/v1",
+        apiKey: "llm-key-value",
+        model: "model-a",
+        judgeModel: "model-a",
+      });
+      const j = loadConfig({
+        ...base,
+        IP_LLM_KIND: "openai",
+        IP_LLM_URL: "https://llm.example.internal/v1",
+        IP_LLM_MODEL: "model-a",
+        IP_LLM_JUDGE_MODEL: "model-b",
+      });
+      expect(j.llm).toMatchObject({ judgeModel: "model-b", apiKey: undefined });
+    });
+
+    it("rejects an unknown kind and a bad URL without echoing values", () => {
+      const err = failure({ ...base, IP_LLM_KIND: "anthropic-secretish" });
+      expect(err.message).toContain("IP_LLM_KIND");
+      expect(err.message).not.toContain("secretish");
+      const ak = failure({ ...base, IP_AKASHIC_URL: "not-a-url-secretish" });
+      expect(ak.message).toContain("IP_AKASHIC_URL");
+      expect(ak.message).not.toContain("secretish");
+      const bad = failure({
+        ...base,
+        IP_LLM_KIND: "openai",
+        IP_LLM_URL: "nope-secretish",
+        IP_LLM_MODEL: "m",
+      });
+      expect(bad.message).toContain("IP_LLM_URL");
+      expect(bad.message).not.toContain("secretish");
+    });
+
+    it("leaves Akashic disabled when IP_AKASHIC_URL is unset, even with a token", () => {
+      expect(loadConfig({ ...base, IP_AKASHIC_TOKEN: "tok" }).akashic).toBeNull();
+      expect(
+        loadConfig({
+          ...base,
+          IP_AKASHIC_URL: "https://akashic.example.internal/mcp",
+          IP_AKASHIC_TOKEN: "tok",
+        }).akashic,
+      ).toEqual({ url: "https://akashic.example.internal/mcp", token: "tok" });
+    });
+
+    it("reads IP_LLM_API_KEY and IP_AKASHIC_TOKEN from _FILE", () => {
+      const files: Record<string, string> = {
+        "/run/secrets/llm": "llm-from-file\n",
+        "/run/secrets/ak": "ak-from-file\n",
+      };
+      const c = loadConfig(
+        {
+          ...base,
+          IP_LLM_KIND: "openai",
+          IP_LLM_URL: "https://llm.example.internal/v1",
+          IP_LLM_MODEL: "m",
+          IP_LLM_API_KEY_FILE: "/run/secrets/llm",
+          IP_AKASHIC_URL: "https://akashic.example.internal/mcp",
+          IP_AKASHIC_TOKEN_FILE: "/run/secrets/ak",
+        },
+        (p) => files[p] ?? "",
+      );
+      expect(c.llm).toMatchObject({ apiKey: "llm-from-file" });
+      expect(c.akashic?.token).toBe("ak-from-file");
+    });
+
+    it("refuses both X and X_FILE for the new secrets, naming the variable", () => {
+      const err = failure(
+        {
+          ...base,
+          IP_LLM_API_KEY: "a",
+          IP_LLM_API_KEY_FILE: "/f",
+          IP_AKASHIC_TOKEN: "b",
+          IP_AKASHIC_TOKEN_FILE: "/g",
+        },
+        () => "x",
+      );
+      expect(err.message).toContain("IP_LLM_API_KEY");
+      expect(err.message).toContain("IP_AKASHIC_TOKEN");
+    });
+
+    it("bounds the deadline and the turn limit", () => {
+      expect(
+        loadConfig({ ...base, IP_SOURCE_DEADLINE_MS: "250", IP_QA_MAX_TURNS: "3" }),
+      ).toMatchObject({
+        sourceDeadlineMs: 250,
+        qaMaxTurns: 3,
+      });
+      expect(failure({ ...base, IP_SOURCE_DEADLINE_MS: "5" }).message).toContain(
+        "IP_SOURCE_DEADLINE_MS",
+      );
+      expect(failure({ ...base, IP_QA_MAX_TURNS: "0" }).message).toContain("IP_QA_MAX_TURNS");
+      expect(failure({ ...base, IP_QA_MAX_TURNS: "x" }).message).toContain("IP_QA_MAX_TURNS");
+    });
+  });
 });

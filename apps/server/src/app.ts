@@ -22,6 +22,7 @@ import { createSessionManager, requireCsrf, requireSession } from "./auth/sessio
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { mcpHandler } from "./mcp/server.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
+import { buildQaPorts } from "./qa-wiring.js";
 import { mountWeb } from "./web.js";
 
 export type { AppDeps, AppEnv, AppServices } from "./env.js";
@@ -81,6 +82,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     agentKeys: createAgentKeyService(deps.store, deps.clock),
     inventory: domain.inventory,
     gate: deps.gate ?? domain.gate,
+    qa: deps.qa ?? buildQaPorts(deps.config, deps.hypervisor),
   };
   const storeUp = storeProbe(deps.store, deps.clock);
   // The hypervisor port has no ping; a node listing is the cheapest real read.

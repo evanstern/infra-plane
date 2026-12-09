@@ -30,6 +30,23 @@ export interface Config {
         readonly caFile: string | undefined;
         readonly insecureTls: boolean;
       };
+  /** Answering model for cited Q&A. Null when IP_LLM_KIND is unset: Q&A answers "model unavailable". */
+  readonly llm:
+    | { readonly kind: "fake" }
+    | {
+        readonly kind: "openai";
+        readonly url: string;
+        readonly apiKey: string | undefined;
+        readonly model: string;
+        readonly judgeModel: string;
+      }
+    | null;
+  /** The Akashic context source. Null when IP_AKASHIC_URL is unset (the source is disabled). */
+  readonly akashic: { readonly url: string; readonly token: string | undefined } | null;
+  /** Per-source deadline for search and fetch. */
+  readonly sourceDeadlineMs: number;
+  /** Turn limit per conversation. */
+  readonly qaMaxTurns: number;
 }
 
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -40,6 +57,8 @@ const SECRET_VARS = [
   "IP_SESSION_SECRET",
   "IP_OIDC_CLIENT_SECRET",
   "IP_PVE_TOKEN_SECRET",
+  "IP_LLM_API_KEY",
+  "IP_AKASHIC_TOKEN",
 ] as const;
 
 export class ConfigError extends Error {
@@ -105,6 +124,25 @@ const schema = z.object({
   IP_PVE_TOKEN_SECRET: optional,
   IP_PVE_CA_FILE: optional,
   IP_PVE_INSECURE_TLS: bool,
+  IP_LLM_KIND: z.enum(["openai", "fake"], { error: 'must be "openai" or "fake"' }).optional(),
+  IP_LLM_URL: optional,
+  IP_LLM_API_KEY: optional,
+  IP_LLM_MODEL: optional,
+  IP_LLM_JUDGE_MODEL: optional,
+  IP_AKASHIC_URL: optional,
+  IP_AKASHIC_TOKEN: optional,
+  IP_SOURCE_DEADLINE_MS: z.coerce
+    .number({ error: "must be a whole number from 100 to 60000" })
+    .int({ error: "must be a whole number from 100 to 60000" })
+    .min(100, { error: "must be a whole number from 100 to 60000" })
+    .max(60000, { error: "must be a whole number from 100 to 60000" })
+    .default(4000),
+  IP_QA_MAX_TURNS: z.coerce
+    .number({ error: "must be a whole number from 1 to 100" })
+    .int({ error: "must be a whole number from 1 to 100" })
+    .min(1, { error: "must be a whole number from 1 to 100" })
+    .max(100, { error: "must be a whole number from 1 to 100" })
+    .default(10),
   NODE_ENV: z.string().optional(),
 });
 
@@ -178,6 +216,35 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       };
     }
   }
+  let llm: Config["llm"] = null;
+  if (e.IP_LLM_KIND === "fake") llm = { kind: "fake" };
+  if (e.IP_LLM_KIND === "openai") {
+    if (e.IP_LLM_URL === undefined)
+      problems.push("IP_LLM_URL: is required when IP_LLM_KIND=openai");
+    else if (!httpUrl.safeParse(e.IP_LLM_URL).success) {
+      problems.push("IP_LLM_URL: must be an http(s) URL");
+    }
+    if (e.IP_LLM_MODEL === undefined) {
+      problems.push("IP_LLM_MODEL: is required when IP_LLM_KIND=openai");
+    }
+    if (e.IP_LLM_URL && e.IP_LLM_MODEL && httpUrl.safeParse(e.IP_LLM_URL).success) {
+      llm = {
+        kind: "openai",
+        url: e.IP_LLM_URL,
+        apiKey: e.IP_LLM_API_KEY,
+        model: e.IP_LLM_MODEL,
+        judgeModel: e.IP_LLM_JUDGE_MODEL ?? e.IP_LLM_MODEL,
+      };
+    }
+  }
+  let akashic: Config["akashic"] = null;
+  if (e.IP_AKASHIC_URL !== undefined) {
+    if (!httpUrl.safeParse(e.IP_AKASHIC_URL).success) {
+      problems.push("IP_AKASHIC_URL: must be an http(s) URL");
+    } else {
+      akashic = { url: e.IP_AKASHIC_URL, token: e.IP_AKASHIC_TOKEN };
+    }
+  }
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -196,5 +263,9 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     },
     planTtlMinutes: e.IP_PLAN_TTL_MINUTES,
     hypervisor,
+    llm,
+    akashic,
+    sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
+    qaMaxTurns: e.IP_QA_MAX_TURNS,
   };
 };

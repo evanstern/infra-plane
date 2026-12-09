@@ -248,6 +248,12 @@ importers:
       '@infra-plane/identity-oidc':
         specifier: workspace:*
         version: link:../../packages/identity-oidc
+      '@infra-plane/llm-fake':
+        specifier: workspace:*
+        version: link:../../packages/llm-fake
+      '@infra-plane/source-fake':
+        specifier: workspace:*
+        version: link:../../packages/source-fake
       '@infra-plane/store-memory':
         specifier: workspace:*
         version: link:../../packages/store-memory
