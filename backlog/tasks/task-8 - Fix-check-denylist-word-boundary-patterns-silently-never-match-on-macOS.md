@@ -4,7 +4,7 @@ title: 'Fix check-denylist: word-boundary patterns silently never match on macOS
 status: Done
 assignee: []
 created_date: '2026-12-09T05:50:00Z'
-updated_date: '2026-12-09T16:40:00Z'
+updated_date: '2026-12-09T17:39:00Z'
 labels:
   - ci
   - bug
@@ -43,6 +43,8 @@ Phases 1-2 (T001-T012) landed in 4327569 and 20ce2b6; self-test 12/12 ok on macO
 Card ACs 1-3 verified 2026-12-09: self-test 12/12 on macOS and green in CI's Ubuntu denylist job on PR #8 (word-boundary and invalid-pattern cases included).
 
 spec-bridge sync: Self-test first (User Story 3, Priority: P2): 5/5 · One dialect, fail closed (User Stories 1 and 2, Priority: P1): 7/7 · Polish: 2/2 — status In Progress → Done
+
+Private deny-list review under PCRE (spec 003 Assumptions), 2026-12-09, operator with orchestrator; no pattern text recorded. All 11 patterns compile. Patterns #8 and #9 use \b/\d classes, the only ones whose behaviour changed; both verified against matches and near-misses. Finding: #9 missed a separator-less spelling of the values it covers; operator widened it. Local list re-scanned clean on main; DATA_SCAN_DENYLIST secret updated from the edited file (2026-12-09T17:39:36Z). Review complete.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
