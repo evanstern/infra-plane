@@ -7,7 +7,7 @@ infra-plane puts one operator-facing UI, API and MCP server over the systems you
 It covers hypervisors and VMs, container deployments, logs and monitoring, and a knowledge
 layer that answers questions with citations back to the original sources.
 
-**Status:** slice 1 (VM inventory and lifecycle actions) is built. Decisions live in
+**Status:** slice 1 (VM inventory and lifecycle actions) and slice 2 (cited Q&A) are built. Decisions live in
 [`docs/adr/`](docs/adr/); work is tracked on a [Backlog.md](https://github.com/MrLesk/Backlog.md)
 board in `backlog/`.
 
@@ -21,6 +21,20 @@ board in `backlog/`.
   check finds any edited entry.
 - **Sign-in.** Operators sign in through any OIDC provider. Agents use revocable keys.
 
+## What slice 2 does
+
+- **Cited answers.** Ask a question in the UI or over MCP. The answer streams sentence by
+  sentence, and each claim carries a citation chip.
+- **Sources queried in place.** The live hypervisor source and, when configured, Akashic are
+  asked at question time. Nothing is copied into an index.
+- **Checked citations.** Every citation must name a supplied source, and every quote must
+  appear in it. A model judge then checks that the source supports the claim. A chip is
+  _checking_, _supported_, _unsupported_, _not verified_ or _stale_.
+- **Honest gaps.** When no source supports an answer, it abstains and lists the sources it
+  searched. A slow or unreachable source is named.
+- **Review.** Every turn is kept as an answer record. The Conversations page replays them with
+  each citation's final state. Questions are audited with their text.
+
 ## Quickstart
 
 Try it with the fake hypervisor and fake OIDC issuer. Docker is the only requirement.
@@ -29,20 +43,26 @@ Try it with the fake hypervisor and fake OIDC issuer. Docker is the only require
 docker compose -f deploy/compose.demo.yaml up --build
 ```
 
-Open <http://localhost:8080>. The walk-through is in
-[`specs/001-vm-lifecycle/quickstart.md`](specs/001-vm-lifecycle/quickstart.md).
+Open <http://localhost:8080>. The walk-throughs are in
+[`specs/001-vm-lifecycle/quickstart.md`](specs/001-vm-lifecycle/quickstart.md) and
+[`specs/007-cited-qa/quickstart.md`](specs/007-cited-qa/quickstart.md). The demo answers questions
+with a scripted model and document source.
 To run it for real, follow [`docs/deploy.md`](docs/deploy.md).
 
 ## Architecture decisions
 
-Each decision is an ADR in [`docs/adr/`](docs/adr/). The ones that shape slice 1:
+Each decision is an ADR in [`docs/adr/`](docs/adr/). The ones that shape slices 1 and 2:
 
 - [ADR-0005](docs/adr/0005-ports-and-adapters.md): ports and adapters
+- [ADR-0006](docs/adr/0006-llm-provider-port.md): LLM provider port
+- [ADR-0007](docs/adr/0007-query-sources-in-place.md): query sources in place
 - [ADR-0009](docs/adr/0009-gate-writes-at-the-tool.md): gate writes at the tool
+- [ADR-0010](docs/adr/0010-citation-strategy.md): citation strategy
 - [ADR-0011](docs/adr/0011-record-ownership.md): record ownership
 - [ADR-0012](docs/adr/0012-typescript-stack.md): TypeScript stack
 - [ADR-0013](docs/adr/0013-oidc-sign-in.md): OIDC sign-in and agent keys
 - [ADR-0014](docs/adr/0014-container-deployment.md): container image and Compose files
+- [ADR-0015](docs/adr/0015-context-source-port-versions.md): context-source port with capabilities, deadlines and current versions
 
 ## Design principles
 
