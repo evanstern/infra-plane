@@ -8,7 +8,10 @@ import { cn } from "~/lib/utils";
 import { StateIcon } from "./icons";
 import { StatusBadge } from "./status-badge";
 
-export type CitationState = "supported" | "unsupported" | "checking" | "stale";
+export type CitationState = "supported" | "unsupported" | "checking" | "stale" | "not-verified";
+
+/** A document is read from an index; a live source is read at the moment of the question. */
+export type CitationKind = "document" | "live";
 
 export interface CitationChipProps {
   /** The handle the answer text uses, for example "runbook-7#2". */
@@ -16,7 +19,10 @@ export interface CitationChipProps {
   state: CitationState;
   snippet: string;
   source: string;
-  version: string;
+  /** The version the answer cited. Null or empty shows "version unknown" (FR-025). */
+  version: string | null;
+  /** "live" shows the time as "as of"; "document" shows it as "as indexed". Omitted: plain time. */
+  kind?: CitationKind;
   /** ISO time the source was last updated. */
   updatedAt: string;
   /** Link to the original document. */
@@ -30,7 +36,7 @@ export interface CitationChipProps {
  * An inline citation (FR-017, ADR-0010): the handle plus one of four states. Hovering the chip or
  * focusing it with the keyboard opens a card with the snippet, source, version and last-updated
  * time, a stale badge when the source changed, and a link to the original.
- * No product screen consumes this yet; the cited-answer slice will.
+ * The conversation page (specs/007-cited-qa) is its consumer.
  */
 export function CitationChip({
   handle,
@@ -38,6 +44,7 @@ export function CitationChip({
   snippet,
   source,
   version,
+  kind,
   updatedAt,
   href,
   openDelay = 150,
@@ -50,7 +57,7 @@ export function CitationChip({
   const entry = findState("Citation", state);
   if (!entry) return null;
   const base = pillToken(entry.hue, entry.rung);
-  const dashed = state === "checking" || state === "stale";
+  const dashed = entry.dashed === true || state === "checking" || state === "stale";
   const style = {
     backgroundColor: `var(--${base}-bg)`,
     color: `var(--${base}-fg)`,
@@ -79,7 +86,7 @@ export function CitationChip({
         >
           <StateIcon icon={entry.icon} className="size-3 shrink-0" />
           {handle}
-          <span className="sr-only">{state}</span>
+          <span className="sr-only">{entry.label}</span>
         </button>
       </HoverCard.Trigger>
       <HoverCard.Portal>
@@ -99,9 +106,12 @@ export function CitationChip({
             <dt className="text-fg-muted">Source</dt>
             <dd className="mono break-all">{source}</dd>
             <dt className="text-fg-muted">Version</dt>
-            <dd className="mono">{version}</dd>
+            <dd className="mono">{version?.trim() ? version : "version unknown"}</dd>
             <dt className="text-fg-muted">Last updated</dt>
-            <dd className="mono">{formatTime(updatedAt, timeFormat)}</dd>
+            <dd className="mono">
+              {kind === "live" ? "as of " : kind === "document" ? "as indexed " : ""}
+              {formatTime(updatedAt, timeFormat)}
+            </dd>
           </dl>
           {state === "stale" ? (
             <p className="flex items-center gap-1.5 text-sm text-fg-muted">
