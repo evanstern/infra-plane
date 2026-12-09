@@ -77,7 +77,14 @@ Each item: `conversationId`, actor, started, last turn time, turn count, first q
 
 ### `GET /api/qa/answers/:id/freshness` → current version per cited ref
 
-`[{ handle, cited: version, current: CurrentVersion }]`. The hover card calls this lazily.
+`[{ handle, source, state, cited, current: CurrentVersion, versionBasis }]`, where `state` is
+`"fresh" | "stale" | "unknown" | "as-of"`. The hover card calls this lazily.
+
+- Only handles cited in the answer's sentences are checked.
+- Live items get `as-of` without any `currentVersion` call.
+- A source without the `currentVersion` capability gives `unknown` with reason "unsupported".
+- A source that is unconfigured, throws, or misses its deadline gives `unknown` with reason "unreachable".
+- The route answers 403 for another actor and 404 for an unknown id.
 
 ## MCP tools (agent key)
 
