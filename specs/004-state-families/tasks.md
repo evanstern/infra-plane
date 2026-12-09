@@ -29,7 +29,7 @@
 ## Phase 4: User Story 3 - Tell active keys from revoked ones (Priority: P2)
 
 - [x] T010 [US3] Render the Agent key pill in the status cell of `apps/web/app/routes/agent-keys.tsx` and remove its `Badge` import
-- [ ] T019 [US3] Update e2e assertions on the old stock-badge text (`"Revoked"`, `"Active"`, lock or node text) to the new pill labels in `e2e/*.spec.ts` (found by the orchestrator's e2e run: `quickstart.spec.ts:209` expects "Revoked")
+- [x] T019 [US3] Update e2e assertions on the old stock-badge text (`"Revoked"`, `"Active"`, lock or node text) to the new pill labels in `e2e/*.spec.ts` (found by the orchestrator's e2e run: `quickstart.spec.ts:209` expects "Revoked")
 - [x] T011 Confirm `grep -rn "components/ui/badge" apps/web/app/routes` returns nothing; run `pnpm check`
 
 ## Phase 5: User Story 4 - The gallery shows the new families (Priority: P2)
