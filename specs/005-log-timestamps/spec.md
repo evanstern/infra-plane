@@ -83,8 +83,10 @@ the hypervisor as today, with no time, and the page shows no time column for the
 
 1. **Given** a step with no stored log and a reachable hypervisor, **When** the log is read,
    **Then** the lines come from the hypervisor with no time.
-2. **Given** a stored log, **When** it is read, **Then** the hypervisor is not asked for that
-   step's log.
+2. **Given** a stored log marked complete, **When** it is read, **Then** the hypervisor is not
+   asked for that step's log.
+3. **Given** a stored log not marked complete, **When** it is read, **Then** the stored lines come
+   with their times, followed by any newer lines from the hypervisor without times.
 
 ### Edge Cases
 
@@ -106,15 +108,20 @@ the hypervisor as today, with no time, and the page shows no time column for the
 
 - **FR-001**: While a step's task runs, the apply loop MUST read new log lines on each status poll
   and store them with the server's receive time.
-- **FR-002**: After the task reports a final status, the apply loop MUST read the log once more
-  and store any remaining lines before the step is recorded as finished.
+- **FR-002**: After the task reports a final status, the apply loop MUST read the log once more,
+  store any remaining lines, and mark the stored log complete before the step is recorded as
+  finished.
 - **FR-003**: A log read or store failure during the apply MUST NOT change the step's status, the
   plan's outcome or the apply's timing beyond the read itself.
 - **FR-004**: Log text MUST be redacted before it is stored.
-- **FR-005**: The stored log of a step MUST be owned by the same store as the plan it belongs to,
-  under one record per step, and MUST NOT be copied into the plan record.
+- **FR-005**: The stored log MUST be a record type of its own, with its own owning store under
+  the record routing of ADR-0011 and its own required capabilities. It MUST NOT be copied into the
+  plan record.
 - **FR-006**: Reading a step's log MUST return the stored lines with their times when a stored log
-  exists, and MUST fall back to the live hypervisor read, without times, when none exists.
+  exists. When the stored log is not marked complete (the step ended unknown, the server
+  restarted, or the cap was hit), the reader MUST continue past the stored lines with a live
+  hypervisor read, without times, from the stored cursor. When no stored log exists, the reader
+  MUST fall back to the live hypervisor read, without times.
 - **FR-007**: Each task-log line event of the plan page's stream MUST carry `at`, the stored
   receive time as an ISO 8601 string, when the line has one.
 - **FR-008**: The MCP tool `get_task_log` MUST return `at` on each line that has one.
@@ -128,7 +135,7 @@ the hypervisor as today, with no time, and the page shows no time column for the
 
 - **Task log (stored)**: one per plan step that started a task. Holds the plan id, the step index,
   the ordered lines (line number, redacted text, receive time), the read cursor for the
-  hypervisor, and a truncated flag.
+  hypervisor, a complete flag and a truncated flag.
 - **Task log line (served)**: line number, text, optional receive time.
 
 ## Success Criteria *(mandatory)*
