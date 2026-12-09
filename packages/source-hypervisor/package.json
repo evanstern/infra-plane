@@ -15,5 +15,8 @@
   ],
   "dependencies": {
     "@infra-plane/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@infra-plane/hypervisor-fake": "workspace:*"
   }
 }

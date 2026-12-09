@@ -412,6 +412,10 @@ importers:
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../core
+    devDependencies:
+      '@infra-plane/hypervisor-fake':
+        specifier: workspace:*
+        version: link:../hypervisor-fake
 
   packages/store-memory:
     dependencies:

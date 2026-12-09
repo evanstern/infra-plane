@@ -92,7 +92,7 @@ citations from Akashic and live state.
 
 - [x] T025 [P] [US1] Implement `llm-openai`: `fetch` to `/chat/completions`, SSE parser, deadline abort, error mapping per R1; run the LLM contract suite against recorded SSE fixtures served by a local stub, and an opt-in real run from `IP_TEST_LLM_*`, in `packages/llm-openai/src/` and `packages/llm-openai/test/`
 - [ ] T026 [P] [US1] Implement `source-akashic` per R2 (search, fetch for code, document and curated entries, `currentVersion`, link building from `list_repos`); run the context-source suite against recorded responses replayed by an in-process MCP server, and an opt-in real run from `IP_TEST_AKASHIC_*`, in `packages/source-akashic/src/` and `packages/source-akashic/test/`
-- [ ] T027 [P] [US1] Implement `source-hypervisor` per R3 (inventory, node and VM items; word matching; read-time versions); run the context-source suite against it over `hypervisor-fake` in `packages/source-hypervisor/src/` and `packages/source-hypervisor/test/`
+- [x] T027 [P] [US1] Implement `source-hypervisor` per R3 (inventory, node and VM items; word matching; read-time versions); run the context-source suite against it over `hypervisor-fake` in `packages/source-hypervisor/src/` and `packages/source-hypervisor/test/`
 
 ### Implementation for User Story 1
 

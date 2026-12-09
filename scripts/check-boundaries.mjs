@@ -71,6 +71,9 @@ for (const dir of ["src", "test"].map((d) => join(CORE, d))) {
 // and import @infra-plane/core only — no other workspace package, no third-party runtime dependency.
 const SOURCE_HYPERVISOR = "packages/source-hypervisor";
 const isAllowedForSourceHypervisor = (spec) => spec === "@infra-plane/core";
+// Tests alone may also import the test runner and the hypervisor fake: the context-source suite
+// runs over hypervisor-fake (specs/007-cited-qa T027). Source files stay core-only.
+const TEST_ONLY_SOURCE_HYPERVISOR = new Set(["vitest", "@infra-plane/hypervisor-fake"]);
 const hypPkg = JSON.parse(readFileSync(join(SOURCE_HYPERVISOR, "package.json"), "utf8"));
 for (const field of ["dependencies", "peerDependencies", "optionalDependencies"]) {
   for (const name of Object.keys(hypPkg[field] ?? {})) {
@@ -93,7 +96,9 @@ for (const dir of ["src", "test"].map((d) => join(SOURCE_HYPERVISOR, d))) {
       const bare = spec.startsWith("@")
         ? spec.split("/").slice(0, 2).join("/")
         : spec.split("/")[0];
-      if (!isAllowedForSourceHypervisor(bare)) failures.push(`${file} imports ${spec}`);
+      const inTest = dir.endsWith("test");
+      if (!isAllowedForSourceHypervisor(bare) && !(inTest && TEST_ONLY_SOURCE_HYPERVISOR.has(bare)))
+        failures.push(`${file} imports ${spec}`);
     }
   }
 }
