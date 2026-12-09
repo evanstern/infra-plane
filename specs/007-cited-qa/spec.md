@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-09
 
-**Status**: Draft — one open clarification (see FR-021)
+**Status**: Draft
 
 **Input**: Backlog TASK-13, slice 2 of infra-plane. The operator set the slice order under TASK-5
 on 2026-12-09: VM lifecycle, then cited Q&A, then backup proof. "An operator or agent asks a
@@ -72,8 +72,11 @@ version. Repeat through the agent tool and confirm the same answer and citations
 5. **Given** a factual sentence with no citation, **When** the answer is displayed, **Then** the
    sentence is flagged as uncited.
 6. **Given** an agent with a valid credential, **When** it calls the question tool, **Then** it
-   receives the answer text, the citations with their validation state, and the answer record
-   id, and the call is audited.
+   receives the answer text, the citations with their validation state, the answer record id and
+   the conversation id, and the call is audited.
+7. **Given** an answered question, **When** the operator asks a follow-up in the same
+   conversation, **Then** the answer may cite chunks from earlier turns by their original
+   handles, new chunks get new handles, and no handle is reused for a different chunk.
 
 ---
 
@@ -124,20 +127,21 @@ Open the answer again and confirm the stale badge appears with both versions.
 
 ### User Story 4 - Review what was asked and cited (Priority: P3)
 
-The operator opens a list of past questions. Each entry shows who asked, when, which sources were
-searched, which chunks were cited and the final validation state of each citation. The entry is
-the answer record (ADR-0011).
+The operator opens a list of past conversations. Each conversation shows its turns in order. Each
+turn shows who asked, when, which sources were searched, which chunks were cited and the final
+validation state of each citation. Each turn is one answer record (ADR-0011).
 
 **Why this priority**: The answer record is the audit trail for every answer. It also lets the
 operator see whether citation quality is good enough to trust. It is not needed to ask a
 question.
 
-**Independent Test**: Ask three questions as an operator and one as an agent. Open the list and
-confirm all four appear with actor, time, sources searched, citations and validation results.
+**Independent Test**: Hold one conversation of two turns as an operator and one single-turn
+conversation as an agent. Open the list and confirm both conversations appear, with every turn
+showing actor, time, sources searched, citations and validation results.
 
 **Acceptance Scenarios**:
 
-1. **Given** answered questions, **When** the operator opens the list, **Then** each answer shows
+1. **Given** past conversations, **When** the operator opens the list, **Then** each turn shows
    actor, time, sources searched, sources that timed out, citations and each citation's final
    validation state.
 2. **Given** an answer record, **When** the operator opens it, **Then** each citation links to the
@@ -214,13 +218,20 @@ confirm all four appear with actor, time, sources searched, citations and valida
 
 **Citations (ADR-0010)**
 
-- **FR-019**: Every chunk supplied to the model in a turn MUST get a handle (`S1`, `S2`, …). A
-  handle MUST map to the source, the item id, the reference at version and the chunk text.
+- **FR-019**: Every chunk supplied to the model MUST get a handle (`S1`, `S2`, …). A handle MUST
+  map to the source, the item id, the reference at version and the chunk text. A handle MUST be
+  unique within its conversation and MUST never be reused for a different chunk.
 - **FR-020**: The model MUST be instructed to write `[Sn]` after each claim. The system MUST parse
   markers from the stream.
-- **FR-021**: A question MUST be [NEEDS CLARIFICATION: single-turn or a conversation? Option A:
-  each question stands alone, with no follow-ups. Option B: follow-up questions in one
-  conversation, where handles stay unique across its turns.]
+- **FR-021**: Questions MUST belong to a conversation (operator decision, 2026-12-09). A new
+  question starts a conversation. A follow-up names the conversation it continues.
+  - Each turn MUST supply the model with its new chunks plus every chunk cited in earlier turns,
+    under their original handles. Level 1 then holds as ADR-0010 states it: every cited handle
+    was supplied in this turn.
+  - Only the actor who started a conversation MUST be able to continue it.
+  - A conversation MUST end after a configured number of turns. The default is 10.
+  - Each follow-up MUST run the full query path again. Earlier answers MUST NOT count as
+    sources.
 - **FR-022**: Before display, the system MUST check that every cited handle was supplied in this
   turn (level 1) and that any quoted text matches the chunk text (level 2).
 - **FR-023**: After streaming, the system MUST judge in the background whether each cited chunk
@@ -234,7 +245,8 @@ confirm all four appear with actor, time, sources searched, citations and valida
 
 **Records (ADR-0011)**
 
-- **FR-027**: Every answer MUST produce an answer record: actor, time, question, sources routed,
+- **FR-027**: Every turn MUST produce one answer record: conversation id, turn number, actor,
+  time, question, sources routed,
   sources that timed out or failed, handles supplied, citations, and each citation's validation
   result at every level.
 - **FR-028**: The answer record MUST be updated when level 3 finishes. It MUST NOT store fetched
@@ -244,9 +256,10 @@ confirm all four appear with actor, time, sources searched, citations and valida
 
 **Surfaces**
 
-- **FR-030**: The UI MUST offer a question page that streams the answer with chips, and a list of
-  past answer records.
-- **FR-031**: The MCP server MUST offer a question tool and an answer-record read tool, with the
+- **FR-030**: The UI MUST offer a conversation page that streams each answer with chips and
+  accepts follow-ups, and a list of past conversations.
+- **FR-031**: The MCP server MUST offer a question tool, which takes an optional conversation id
+  for a follow-up, and a read tool for answer records and conversations. Both MUST return the
   same results as the UI.
 - **FR-032**: The UI MUST use the design system (specs/002) for chips and states, including a
   state family for supported, unsupported, checking, not verified and stale.
@@ -257,11 +270,13 @@ confirm all four appear with actor, time, sources searched, citations and valida
   has a name, a deadline and routing hints.
 - **Hit**: one search result from a source: id, title, optional snippet, rank.
 - **Chunk**: a piece of fetched content supplied to the model, with its handle.
-- **Handle**: `Sn`, unique within an answer, mapping to source, item id, reference at version and
+- **Handle**: `Sn`, unique within a conversation, mapping to source, item id, reference at version and
   chunk text.
 - **Citation**: a handle plus the span of the answer it supports, with a validation result per
   level.
-- **Answer record**: the per-answer audit trail defined in FR-027. It has a URN (ADR-0011).
+- **Answer record**: the per-turn audit trail defined in FR-027. It has a URN (ADR-0011).
+- **Conversation**: an ordered set of turns by one actor. It is the answer records that share a
+  conversation id, not a separate record type.
 
 ## Success Criteria _(mandatory)_
 
@@ -275,8 +290,8 @@ confirm all four appear with actor, time, sources searched, citations and valida
 - **SC-004**: A question no source can answer gets an abstention 100% of the time in the test
   suite. No uncited answer is presented as fact.
 - **SC-005**: One timed-out source never blocks an answer from the others beyond its own deadline.
-- **SC-006**: Every question, from either actor, has exactly one answer record and one audit
-  entry.
+- **SC-006**: Every turn, from either actor, has exactly one answer record and one audit entry.
+- **SC-007**: No handle in any conversation in the test suite maps to two different chunks.
 
 ## Assumptions
 
@@ -288,3 +303,5 @@ confirm all four appear with actor, time, sources searched, citations and valida
 - Writes to knowledge sources (ADR-0011 item 8, lessons and decisions) are out of scope.
 - Redaction of secrets typed into questions is out of scope.
 - Native provider citations are out of scope (operator decision, 2026-12-09).
+- Sharing a conversation with another actor, and resuming one after its turn limit, are out of
+  scope.

@@ -4,7 +4,7 @@ title: 'Slice 2: Cited Q&A over knowledge sources'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T17:43:00Z'
-updated_date: '2026-12-09T17:54:00Z'
+updated_date: '2026-12-09T17:59:00Z'
 labels:
   - slice
   - knowledge
@@ -49,4 +49,6 @@ Advisor: phase=unscheduled-pre-spec served=claude-fable-5-2 outcome=adopted
 2026-12-09 operator decision FR-012: Akashic is the only real document source in this slice; multi-source paths are tested with fake adapters. Open: FR-013, FR-021.
 
 2026-12-09 operator decision FR-013: live hypervisor state is a source in this slice, built on the slice-1 hypervisor port; it wins over documents. Open: FR-021.
+
+2026-12-09 operator decision FR-021: questions form conversations. Handles stay unique across a conversation; each turn re-supplies earlier cited chunks so ADR-0010 level 1 holds unchanged; one answer record per turn, grouped by conversation id (no new record type). No clarifications remain; next is the plan phase.
 <!-- SECTION:NOTES:END -->
