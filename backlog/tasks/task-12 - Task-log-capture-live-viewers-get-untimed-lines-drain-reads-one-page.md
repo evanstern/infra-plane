@@ -4,7 +4,7 @@ title: 'Task-log capture: live viewers get untimed lines; drain reads one page'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T17:05:00Z'
-updated_date: '2026-12-09T17:10:00Z'
+updated_date: '2026-12-09T17:11:00Z'
 labels:
   - bug
 dependencies: []
@@ -30,10 +30,15 @@ Spec: specs/006-task-log-live-times
 - [ ] #1 A live viewer receives every line with its stored time while the step runs
 - [ ] #2 The drain reads every remaining page before it marks the stored log complete
 - [ ] #3 Tests cover a running step read mid-capture and a final log longer than one page
+- [ ] #4 Spec phase: User Story 1 - A live viewer sees every line with its time (Priority: P1)
+- [ ] #5 Spec phase: User Story 2 - A long log is captured to its end (Priority: P1)
+- [ ] #6 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Worktree deviation (2026-12-09): the harness refuses writes under the root's .worktrees/, so the task worktree lives at .claude/worktrees/gracious-wright-4f9e90/.worktrees/task-12, cut from origin/main. Operator asked to run TASK-12 on 2026-12-09, after the sweep closed.
+
+Dispatch grouping (2026-12-09): phases 1 and 2 run as one sonnet-implementer dispatch; both edit gate.ts and the same test file. Phase 3 belongs to the orchestrator.
 <!-- SECTION:NOTES:END -->
