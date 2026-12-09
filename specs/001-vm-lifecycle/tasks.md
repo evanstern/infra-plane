@@ -148,7 +148,7 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 - [x] T065 [US2] Implement Proxmox `precheck` (lock busy), `start`, `shutdown` (always `forceStop=0`), `reboot`, `taskStatus` (`OK` and `WARNINGS: N` are success) and `taskLog` (tail by last `n`, drop the empty-log line) in `packages/hypervisor-proxmox/src/actions.ts` and `packages/hypervisor-proxmox/src/tasks.ts`, with fixtures for each endpoint
 - [x] T066 [US2] Add `POST /api/plans`, `GET /api/plans/:id`, `POST /api/plans/:id/approve`, `POST /api/plans/:id/reject`, `POST /api/plans/:id/apply`, and the task log SSE `GET /api/plans/:id/log` in `apps/server/src/api/plans.ts`
 - [x] T067 [US2] Add MCP tools `plan_change`, `get_plan`, `apply_change`, `get_task_log`, `list_plans`; confirm no approve or reject tool is registered, in `apps/server/src/mcp/tools/plans.ts` with tests in `apps/server/test/plans.test.ts`
-- [ ] T068 [US2] Build the plan UI: power action buttons on each VM (hidden when stale or unsupported), plan review page (action, target, observed state, steps, expiry countdown, approve and reject), live task log during apply, in `apps/web/app/routes/plans.$id.tsx` and `apps/web/app/components/vm-actions.tsx`
+- [x] T068 [US2] Build the plan UI: power action buttons on each VM (hidden when stale or unsupported), plan review page (action, target, observed state, steps, expiry countdown, approve and reject), live task log during apply, in `apps/web/app/routes/plans.$id.tsx` and `apps/web/app/components/vm-actions.tsx`
 
 **Checkpoint**: US2 works alone on top of US1: an agent plans a reboot, the operator approves, apply streams the log, and every refusal case is refused and audited.
 
@@ -163,7 +163,7 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 ### Tests for User Story 3
 
 - [x] T069 [P] [US3] Add Proxmox fixtures for snapshot list (with the `current` pseudo-entry), create, and the `feature?feature=snapshot` precheck, in `packages/hypervisor-proxmox/test/fixtures/snapshots/`
-- [ ] T070 [US3] Gate test: `snapshot.create` follows plan, approve, apply; a duplicate name and an invalid name fail at plan time; a memory snapshot is refused when the VM config holds `amd-sev`, `intel-tdx` or `virtiofs`, in `packages/core/test/snapshot-create.test.ts`
+- [x] T070 [US3] Gate test: `snapshot.create` follows plan, approve, apply; a duplicate name and an invalid name fail at plan time; a memory snapshot is refused when the VM config holds `amd-sev`, `intel-tdx` or `virtiofs`, in `packages/core/test/gate-apply.test.ts` and `gate-refusals.test.ts`; memory blockers in the hypervisor contract suite (amended paths)
 
 ### Implementation for User Story 3
 
@@ -171,7 +171,7 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 - [x] T072 [US3] Implement Proxmox `listSnapshots`, `createSnapshot`, and the snapshot parts of `precheck` (name rule `[a-z][a-z0-9_-]+` up to 40 chars, storage feature check, memory-state blockers) in `packages/hypervisor-proxmox/src/snapshots.ts`
 - [x] T073 [US3] Extend `plan_change` with `snapshot.create` (name, description up to 1,000 chars as data, `includeMemory`) in `packages/core/src/app/gate.ts`
 - [x] T074 [US3] Add `GET /api/vms/:vmid/snapshots` and the MCP tool `list_snapshots` in `apps/server/src/api/snapshots.ts` and `apps/server/src/mcp/tools/snapshots.ts`
-- [ ] T075 [US3] Build the snapshot list and "take snapshot" form on the VM detail page in `apps/web/app/routes/vms.$vmid.tsx`
+- [x] T075 [US3] Build the snapshot list and "take snapshot" form on the VM detail page in `apps/web/app/routes/vms.$vmid.tsx`
 
 **Checkpoint**: US3 works alone on top of US2.
 
@@ -185,7 +185,7 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 
 ### Tests for User Story 4
 
-- [ ] T076 [US4] Gate test: a rollback plan has two steps in order and `destructive = true`; when the safety snapshot fails, step 2 is skipped and the outcome is `failed`; a missing target snapshot at apply time is drift; after success a `ip-safety-<8 hex>` snapshot exists (SC-006), in `packages/core/test/rollback.test.ts`
+- [x] T076 [US4] Gate test: a rollback plan has two steps in order and `destructive = true`; when the safety snapshot fails, step 2 is skipped and the outcome is `failed`; a missing target snapshot at apply time is drift; after success a `ip-safety-<8 hex>` snapshot exists (SC-006), in `packages/core/test/gate-apply.test.ts` and `gate-refusals.test.ts` (amended paths); verified live on the demo stack
 - [x] T077 [P] [US4] Add Proxmox fixtures for rollback (`start=0`) in `packages/hypervisor-proxmox/test/fixtures/rollback/`
 
 ### Implementation for User Story 4
@@ -193,7 +193,7 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 - [x] T078 [US4] Implement fake hypervisor rollback (memory snapshot resumes running; otherwise stopped) in `packages/hypervisor-fake/src/snapshots.ts`
 - [x] T079 [US4] Implement Proxmox `rollback` (always `start=0`) in `packages/hypervisor-proxmox/src/snapshots.ts`
 - [x] T080 [US4] Extend `plan_change` with `snapshot.rollback`: safety snapshot step (no memory, random name, description naming plan and target), `snapshotPresent` in the fingerprint, expected result noting a memory snapshot resumes running, in `packages/core/src/app/gate.ts`
-- [ ] T081 [US4] Build the destructive approval view: raw action and target, both steps, "current state will be lost except the safety snapshot" warning, in `apps/web/app/routes/plans.$id.tsx`
+- [x] T081 [US4] Build the destructive approval view: raw action and target, both steps, "current state will be lost except the safety snapshot" warning, in `apps/web/app/routes/plans.$id.tsx`
 
 **Checkpoint**: US4 works on top of US3.
 
@@ -212,7 +212,7 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 ### Implementation for User Story 5
 
 - [x] T083 [US5] Add `GET /api/audit`, `POST /api/audit/verify`, and MCP tools `query_audit` and `verify_audit` in `apps/server/src/api/audit.ts` and `apps/server/src/mcp/tools/audit.ts`
-- [ ] T084 [US5] Build the audit page (filters, newest first, link to plan) and the plans list page (status and VM filters) in `apps/web/app/routes/audit.tsx` and `apps/web/app/routes/plans.tsx`
+- [x] T084 [US5] Build the audit page (filters, newest first, link to plan) and the plans list page (status and VM filters) in `apps/web/app/routes/audit.tsx` and `apps/web/app/routes/plans.tsx`
 - [x] T085 [US5] Add the demo tamper script `pnpm demo:tamper` that edits one audit row through a superuser connection in `scripts/demo-tamper.mjs`
 
 **Checkpoint**: all five stories work; the quickstart walk passes by hand.
