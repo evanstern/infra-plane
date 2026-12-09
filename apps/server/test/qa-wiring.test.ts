@@ -47,6 +47,28 @@ describe("Q&A wiring", () => {
     }
   });
 
+  it("selects the real adapters by default when the configuration names them", async () => {
+    const qa = buildQaPorts(loadConfig({ ...openai, ...akashic }), hv);
+    expect(qa.llm).not.toBeNull();
+    expect(qa.llm?.capabilities()).toEqual({ streaming: true, nativeCitations: false });
+    const [doc, live] = qa.sources;
+    expect(doc?.name).toBe("akashic");
+    expect(doc?.capabilities().versionBasis).toBe("as-indexed");
+    expect(live?.name).toBe("hypervisor");
+    expect(live?.capabilities().versionBasis).toBe("live");
+    // The live source links to this UI by the configured public URL.
+    const vm = await live?.fetch("vm/node-a/9001", new Date(Date.now() + 2000));
+    expect(vm?.ref.url).toBe("http://localhost:8080/vms/9001");
+  });
+
+  it("keeps the fakes as the fallback when no real factory is supplied", () => {
+    const qa = buildQaPorts(loadConfig({ ...openai, ...akashic }), hv, {});
+    expect(qa.llm).not.toBeNull();
+    expect(qa.sources.map((s) => s.capabilities().versionBasis)).toEqual(["exact", "live"]);
+    const fakeKind = buildQaPorts(loadConfig({ ...base, IP_LLM_KIND: "fake" }), hv);
+    expect(fakeKind.llm).not.toBeNull();
+  });
+
   it("uses a real adapter factory when one is supplied", () => {
     const real = createFakeLlm();
     const liveSource = createFakeSource({ name: "hypervisor", kind: "live" });

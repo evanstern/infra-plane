@@ -32,6 +32,15 @@
     },
     {
       "path": "../../packages/source-fake"
+    },
+    {
+      "path": "../../packages/llm-openai"
+    },
+    {
+      "path": "../../packages/source-akashic"
+    },
+    {
+      "path": "../../packages/source-hypervisor"
     }
   ]
 }

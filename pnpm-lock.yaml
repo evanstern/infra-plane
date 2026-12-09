@@ -251,9 +251,18 @@ importers:
       '@infra-plane/llm-fake':
         specifier: workspace:*
         version: link:../../packages/llm-fake
+      '@infra-plane/llm-openai':
+        specifier: workspace:*
+        version: link:../../packages/llm-openai
+      '@infra-plane/source-akashic':
+        specifier: workspace:*
+        version: link:../../packages/source-akashic
       '@infra-plane/source-fake':
         specifier: workspace:*
         version: link:../../packages/source-fake
+      '@infra-plane/source-hypervisor':
+        specifier: workspace:*
+        version: link:../../packages/source-hypervisor
       '@infra-plane/store-memory':
         specifier: workspace:*
         version: link:../../packages/store-memory
