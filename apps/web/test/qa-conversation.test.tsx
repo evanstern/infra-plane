@@ -68,6 +68,86 @@ describe("TurnView", () => {
     expect(screen.getByText(/Sources searched: demo/)).toBeTruthy();
   });
 
+  it("names an early abstention and the searched, timed-out and failed sources apart", () => {
+    let t = newTurn("k", "Q?");
+    t = applyEvent(t, {
+      type: "sources",
+      data: {
+        searched: ["docs", "hypervisor", "wiki"],
+        timedOut: ["wiki"],
+        failed: ["hypervisor"],
+      },
+    });
+    t = applyEvent(t, {
+      type: "abstain",
+      data: { reason: "no-hits", searched: ["docs", "hypervisor", "wiki"], retract: false },
+    });
+    const { container } = render(<TurnView turn={t} />);
+    expect(container.querySelector("[data-slot=abstain]")?.textContent).toContain(
+      "No source supports an answer",
+    );
+    expect(container.querySelector("[data-slot=retracted]")).toBeNull();
+    expect(container.querySelector("[data-slot=sources-searched]")?.textContent).toBe(
+      "Sources searched: docs, hypervisor, wiki",
+    );
+    expect(container.querySelector("[data-slot=sources-timed-out]")?.textContent).toBe(
+      "Did not respond in time: wiki",
+    );
+    expect(container.querySelector("[data-slot=sources-failed]")?.textContent).toBe(
+      "Could not be reached: hypervisor",
+    );
+  });
+
+  it("words each abstain reason and uses no destructive colour for it", () => {
+    const reasons = {
+      "no-hits": /No source supports/,
+      "no-support": /do not support an answer/,
+      "all-citations-failed": /citation.*failed/,
+      uncited: /without citing/,
+      "sources-down": /No source could be reached/,
+    } as const;
+    for (const [reason, pattern] of Object.entries(reasons)) {
+      let t = newTurn("k", "Q?");
+      t = applyEvent(t, {
+        type: "abstain",
+        data: { reason: reason as keyof typeof reasons, searched: ["docs"], retract: false },
+      });
+      const { container, unmount } = render(<TurnView turn={t} />);
+      const el = container.querySelector("[data-slot=abstain]");
+      expect(el?.textContent).toMatch(pattern);
+      expect(el?.className).not.toContain("destructive");
+      unmount();
+    }
+  });
+
+  it("omits the timed-out and failed lines when every source answered", () => {
+    let t = newTurn("k", "Q?");
+    t = applyEvent(t, {
+      type: "sources",
+      data: { searched: ["docs"], timedOut: [], failed: [] },
+    });
+    const { container } = render(<TurnView turn={t} />);
+    expect(container.querySelector("[data-slot=sources-searched]")).not.toBeNull();
+    expect(container.querySelector("[data-slot=sources-timed-out]")).toBeNull();
+    expect(container.querySelector("[data-slot=sources-failed]")).toBeNull();
+  });
+
+  it("keeps the sources of a partial answer visible next to its sentences", () => {
+    let t = newTurn("k", "Q?");
+    t = applyEvent(t, {
+      type: "sources",
+      data: { searched: ["docs", "wiki"], timedOut: ["wiki"], failed: [] },
+    });
+    t = applyEvent(t, {
+      type: "sentence",
+      data: { index: 0, text: "A [S1].", citations: [cite("S1", "checking")], uncited: false },
+    });
+    const { container } = render(<TurnView turn={t} />);
+    expect(container.querySelector("[data-slot=citation-chip]")).not.toBeNull();
+    expect(container.querySelector("[data-slot=abstain]")).toBeNull();
+    expect(container.querySelector("[data-slot=sources-timed-out]")?.textContent).toContain("wiki");
+  });
+
   it("updates a chip from checking to supported without remounting", () => {
     let t = applyEvent(newTurn("k", "Q?"), {
       type: "sentence",

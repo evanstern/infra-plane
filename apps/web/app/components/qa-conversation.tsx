@@ -13,11 +13,11 @@ import type { AbstainReason, SentenceView, TurnState } from "~/lib/qa-stream";
 const MAX_QUESTION = 2000;
 
 const ABSTAIN_TEXT: Record<AbstainReason, string> = {
-  "no-hits": "No source had anything about this question.",
+  "no-hits": "No source supports an answer to this question.",
   "no-support": "The sources searched do not support an answer.",
   "all-citations-failed": "Every citation the draft answer made failed its checks.",
   uncited: "The draft answer made claims without citing a source.",
-  "sources-down": "The sources could not be reached.",
+  "sources-down": "No source could be reached, so no model was asked.",
 };
 
 /** The text of a refusal that arrives before the stream starts. */
@@ -82,11 +82,17 @@ function SourcesLine({ turn }: { turn: TurnState }) {
   const searched = turn.abstain?.searched.length ? turn.abstain.searched : turn.searched;
   if (searched.length === 0 && turn.timedOut.length === 0 && turn.failed.length === 0) return null;
   return (
-    <p className="mt-3 text-xs text-muted-foreground" data-slot="sources">
-      Sources searched: {searched.length ? searched.join(", ") : "none"}
-      {turn.timedOut.length ? `. Timed out: ${turn.timedOut.join(", ")}` : ""}
-      {turn.failed.length ? `. Failed: ${turn.failed.join(", ")}` : ""}
-    </p>
+    <div className="mt-3 space-y-0.5 text-xs text-muted-foreground" data-slot="sources">
+      <p data-slot="sources-searched">
+        Sources searched: {searched.length ? searched.join(", ") : "none"}
+      </p>
+      {turn.timedOut.length ? (
+        <p data-slot="sources-timed-out">Did not respond in time: {turn.timedOut.join(", ")}</p>
+      ) : null}
+      {turn.failed.length ? (
+        <p data-slot="sources-failed">Could not be reached: {turn.failed.join(", ")}</p>
+      ) : null}
+    </div>
   );
 }
 
