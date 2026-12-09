@@ -3,7 +3,11 @@ import { defineConfig } from "vitest/config";
 
 // One Vitest project per workspace package. Every project inherits the root config, so
 // workspace packages resolve to their TypeScript source through the custom export condition.
-const roots = [...readdirSync("packages").map((name) => `packages/${name}`), "apps/server"];
+const roots = [
+  ...readdirSync("packages").map((name) => `packages/${name}`),
+  "apps/server",
+  "apps/web",
+];
 
 export default defineConfig({
   resolve: { conditions: ["@infra-plane/source"] },

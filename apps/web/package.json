@@ -9,6 +9,7 @@
     "typecheck": "react-router typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@infra-plane/core": "workspace:*",
     "@react-router/node": "8.5.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
