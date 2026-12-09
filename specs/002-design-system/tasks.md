@@ -79,7 +79,7 @@ spec (SC-001, SC-002, SC-004, SC-005).
 
 ## Phase 7: User Story 5 - See live versus last-known data (Priority: P2)
 
-- [ ] T026 [US5] Implement `citation-chip.tsx` in four states, with a Radix hover card that also opens on keyboard focus (snippet, source, version, last-updated, stale badge, link to the original)
+- [x] T026 [US5] Implement `citation-chip.tsx` in four states, with a Radix hover card that also opens on keyboard focus (snippet, source, version, last-updated, stale badge, link to the original)
 - [ ] T027 [US5] Add the citation chips to the gallery with the round-1 fixture answer
 
 ---
