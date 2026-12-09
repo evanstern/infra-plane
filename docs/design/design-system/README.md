@@ -89,7 +89,7 @@ Worst cases today: pale to mid 2.16:1 light and 1.58:1 dark; mid to solid 1.86:1
 
 ## State table
 
-`lib/states.ts` holds 28 entries. A status pill takes a family and a state, and reads its icon,
+`lib/states.ts` holds 35 entries. A status pill takes a family and a state, and reads its icon,
 label, hue and rung from the table. The generated [token report](token-check-report.md) lists every
 entry with its pill pair.
 
@@ -102,6 +102,9 @@ entry with its pill pair.
 | Step          | pending, running, succeeded, failed, skipped, unknown            |
 | Citation      | supported, unsupported, checking, stale                          |
 | Marker        | stale-data, destructive                                          |
+| Node          | online, offline, unknown                                         |
+| VM lock       | locked, unlocked                                                 |
+| Agent key     | active, revoked                                                  |
 
 The check enforces four rules on the table:
 
@@ -110,6 +113,10 @@ The check enforces four rules on the table:
 3. States of one family that share a rung differ in icon.
 4. The `warn` hue appears only on destructive entries. The `danger` hue appears only on failed,
    refused, invalid and unsupported entries.
+
+`StatusBadge` takes an optional `detail` prop. The pill then renders `label: detail`. Pass the raw lock
+name as `detail`, for example `<StatusBadge family="VM lock" state="locked" detail="backup" />`. The
+table stays closed because the lock name is never a state.
 
 A value the table does not know renders as a neutral pill with the raw value as its label. A
 development build logs a warning.

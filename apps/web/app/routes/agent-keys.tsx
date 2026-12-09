@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouteLoaderData } from "react-router";
-import { Badge } from "~/components/ui/badge";
+import { StatusBadge } from "~/components/ds/status-badge";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
@@ -180,11 +180,10 @@ export default function AgentKeysPage() {
                     <TableCell>{formatTime(key.createdAt)}</TableCell>
                     <TableCell>{formatTime(key.lastUsedAt)}</TableCell>
                     <TableCell>
-                      {key.revokedAt ? (
-                        <Badge variant="destructive">Revoked</Badge>
-                      ) : (
-                        <Badge variant="secondary">Active</Badge>
-                      )}
+                      <StatusBadge
+                        family="Agent key"
+                        state={key.revokedAt ? "revoked" : "active"}
+                      />
                     </TableCell>
                     <TableCell className="text-right">
                       {key.revokedAt ? null : (

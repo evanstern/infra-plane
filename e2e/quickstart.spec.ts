@@ -206,7 +206,9 @@ test.describe("quickstart walk", () => {
 
     await page.goto("/agent-keys");
     await row(page, keyName).getByRole("button", { name: "Revoke" }).click();
-    await expect(row(page, keyName)).toContainText("Revoked");
+    await expect(
+      row(page, keyName).locator('[data-slot=status-badge][data-family="Agent key"]'),
+    ).toHaveAttribute("data-state", "revoked");
   });
 });
 
