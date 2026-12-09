@@ -63,6 +63,7 @@ verify the served model from the first dispatch's transcript before any sibling 
 Record one `Dispatch: tier=… pinned=… served=…` line on the card per dispatch.
 
 **Dispatch rules:**
+
 - **One fresh implementer per `tasks.md` phase.** Group small adjacent phases only as a recorded call. The phase handoff is the spec dir, the tasks.md ticks and the branch's commits. Nothing passes between phases through chat. TASK-9's single long-lived agent grew past 340k tokens; this rule prevents that.
 - **Update the task's execution-log row at each dispatch boundary,** for example `phases: 1-2 done, 3 dispatched`.
 - **Every dispatch prompt carries a turn-hygiene block:**
@@ -75,6 +76,7 @@ Record one `Dispatch: tier=… pinned=… served=…` line on the card per dispa
 - **Implementers do not run e2e.** Only the orchestrator runs the demo stack, and one branch at a time. All branches share one compose project and port 8080, so parallel `up` and `down -v` runs destroy each other.
 
 **Spec authoring:**
+
 - The orchestrator writes each spec set with the `speckit-specify`, `speckit-plan` and `speckit-tasks` skills, inside the task worktree, on top of the claim commit.
 - `.specify/scripts/bash/create-new-feature.sh` makes no git calls (verified 2026-12-09), so it does not switch branches. Pass `--number NNN` so it uses the claimed number.
 
@@ -159,6 +161,6 @@ Record one `Dispatch: tier=… pinned=… served=…` line on the card per dispa
 
 ## Execution log
 
-| date | task | PR | merge | tokens/cost (best-effort) | notes |
-|------|------|----|-------|---------------------------|-------|
-| 2026-12-09 | (sweep) | — | — | — | Runbook drafted. Advisor: phase=unscheduled-sweep-lanes served=claude-fable-5-2 outcome=adopted |
+| date       | task    | PR  | merge | tokens/cost (best-effort) | notes                                                                                           |
+| ---------- | ------- | --- | ----- | ------------------------- | ----------------------------------------------------------------------------------------------- |
+| 2026-12-09 | (sweep) | —   | —     | —                         | Runbook drafted. Advisor: phase=unscheduled-sweep-lanes served=claude-fable-5-2 outcome=adopted |
