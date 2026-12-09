@@ -32,11 +32,11 @@
 
 **Goal**: reads return stored lines with `at`, continue live past an incomplete or truncated log, and fall back with no record; SSE and MCP carry `at`.
 
-- [ ] T010 [US2] Change `gate.taskLog` to return `ServedTaskLogPage` per plan.md (stored by position; continue live when not complete or truncated; fall back with `at: null` when no record) in `packages/core/src/app/gate.ts`
-- [ ] T011 [US2] Add read tests to `packages/core/test/gate-task-log.test.ts`: a complete record never calls the hypervisor; an incomplete record serves stored lines then live lines across the served cursor; no record falls back untimed; paging from a mid-log `fromLine` works
-- [ ] T012 [US1] Add `at` (omitted when null) to the SSE `line` event, and emit one `truncated` event per step, in `apps/server/src/api/plans.ts`
-- [ ] T013 [US1] Return `at` and `truncated` from `get_task_log` and update its description in `apps/server/src/mcp/tools/plans.ts`
-- [ ] T014 [US2] Add server tests in `apps/server/test/plans.test.ts`: SSE line events carry `at`; a second stream after the apply (a replay) carries the same `at` values; `get_task_log` returns `at`
+- [x] T010 [US2] Change `gate.taskLog` to return `ServedTaskLogPage` per plan.md (stored by position; continue live when not complete or truncated; fall back with `at: null` when no record) in `packages/core/src/app/gate.ts`
+- [x] T011 [US2] Add read tests to `packages/core/test/gate-task-log.test.ts`: a complete record never calls the hypervisor; an incomplete record serves stored lines then live lines across the served cursor; no record falls back untimed; paging from a mid-log `fromLine` works
+- [x] T012 [US1] Add `at` (omitted when null) to the SSE `line` event, and emit one `truncated` event per step, in `apps/server/src/api/plans.ts`
+- [x] T013 [US1] Return `at` and `truncated` from `get_task_log` and update its description in `apps/server/src/mcp/tools/plans.ts`
+- [x] T014 [US2] Add server tests in `apps/server/test/plans.test.ts`: SSE line events carry `at`; a second stream after the apply (a replay) carries the same `at` values; `get_task_log` returns `at`
 
 **Checkpoint**: quickstart steps 1 and 4 hold in tests.
 

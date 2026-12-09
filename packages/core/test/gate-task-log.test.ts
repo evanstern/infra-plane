@@ -189,3 +189,95 @@ describe("task-log capture during apply", () => {
     expect(await stored(h, p.id)).toBeNull();
   });
 });
+
+describe("task-log reads", () => {
+  /** Applies a reboot that stores `a b c`, then lets the test rewrite the record. */
+  const applied = async () => {
+    const h = makeHarness();
+    h.hv.script({ runs: 1 });
+    growingLog(h, [["a", "b"], ["c"], []]);
+    const p = await planApproved(h, "vm.reboot", 101);
+    await h.gate.applyChange(opCaller, p.id);
+    const rec = (await stored(h, p.id)) as TaskLogRecord;
+    return { h, p, rec };
+  };
+  const rewrite = async (h: Harness, rec: TaskLogRecord, patch: Partial<TaskLogRecord>) => {
+    const next = { ...rec, ...patch, version: rec.version + 1 } as TaskLogRecord;
+    await h.store.compareAndSet("task-log", rec.id, rec.version, next);
+  };
+  const countReads = (h: Harness, all: string[]) => {
+    const calls: number[] = [];
+    h.hv.taskLog = async (_t, { fromLine }) => {
+      calls.push(fromLine);
+      return {
+        lines: all.slice(fromLine).map((text, i) => ({ n: fromLine + i, text })),
+        nextLine: all.length,
+      };
+    };
+    return calls;
+  };
+
+  it("serves a complete record with its times and never calls the hypervisor", async () => {
+    const { h, p, rec } = await applied();
+    const calls = countReads(h, ["x"]);
+    const page = await h.gate.taskLog(p.id, { fromLine: 0 });
+    expect(page.lines.map((l) => [l.text, l.at])).toEqual(rec.lines.map((l) => [l.text, l.at]));
+    expect(page.lines.every((l) => l.at !== null)).toBe(true);
+    expect(page.nextLine).toBe(3);
+    expect(page.truncated).toBe(false);
+    const end = await h.gate.taskLog(p.id, { fromLine: 3 });
+    expect(end).toEqual({ lines: [], nextLine: 3, truncated: false });
+    expect(calls).toEqual([]);
+  });
+
+  it("pages from a mid-log fromLine", async () => {
+    const { h, p } = await applied();
+    const page = await h.gate.taskLog(p.id, { fromLine: 1 });
+    expect(page.lines.map((l) => l.text)).toEqual(["b", "c"]);
+    expect(page.nextLine).toBe(3);
+  });
+
+  it("continues live past the stored lines of an incomplete record", async () => {
+    const { h, p, rec } = await applied();
+    await rewrite(h, rec, { complete: false });
+    const calls = countReads(h, ["a", "b", "c", "d", "e"]);
+    const stored3 = await h.gate.taskLog(p.id, { fromLine: 0 });
+    expect(stored3.lines.map((l) => l.text)).toEqual(["a", "b", "c"]);
+    expect(calls).toEqual([]);
+    const live = await h.gate.taskLog(p.id, { fromLine: stored3.nextLine });
+    expect(calls).toEqual([3]);
+    expect(live.lines.map((l) => [l.text, l.at])).toEqual([
+      ["d", null],
+      ["e", null],
+    ]);
+    expect(live.nextLine).toBe(5);
+    // The served cursor maps back to the hypervisor position.
+    await h.gate.taskLog(p.id, { fromLine: 4 });
+    expect(calls).toEqual([3, 4]);
+  });
+
+  it("continues live from the stored cursor of a truncated record", async () => {
+    const { h, p, rec } = await applied();
+    await rewrite(h, rec, { truncated: true, complete: true });
+    const calls = countReads(h, ["a", "b", "c", "d"]);
+    const live = await h.gate.taskLog(p.id, { fromLine: 3 });
+    expect(calls).toEqual([3]);
+    expect(live.lines.map((l) => [l.text, l.at])).toEqual([["d", null]]);
+    expect(live.truncated).toBe(true);
+  });
+
+  it("falls back to an untimed live read when no record exists", async () => {
+    const h = makeHarness();
+    h.hv.caps = { ...h.hv.caps, taskLog: false };
+    h.hv.taskLog = async () => ({ lines: [{ n: 0, text: "live password=hunter2" }], nextLine: 1 });
+    const p = await planApproved(h, "vm.reboot", 101);
+    await h.gate.applyChange(opCaller, p.id);
+    expect(await stored(h, p.id)).toBeNull();
+    const page = await h.gate.taskLog(p.id, { fromLine: 0 });
+    expect(page.lines).toHaveLength(1);
+    expect(page.lines[0]?.at).toBeNull();
+    expect(page.lines[0]?.text).not.toContain("hunter2");
+    expect(page.nextLine).toBe(1);
+    expect(page.truncated).toBe(false);
+  });
+});

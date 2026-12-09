@@ -27,16 +27,14 @@ import {
   type PlanStep,
 } from "../domain/plan.js";
 import { redactSecrets } from "../domain/redact.js";
-import { TASK_LOG_MAX_LINES, type TaskLogRecord, taskLogId } from "../domain/task-log.js";
+import {
+  type ServedTaskLogPage,
+  TASK_LOG_MAX_LINES,
+  type TaskLogRecord,
+  taskLogId,
+} from "../domain/task-log.js";
 import { isPortError } from "../ports/errors.js";
-import type {
-  HypervisorAction,
-  HypervisorPort,
-  TaskLogPage,
-  TaskRef,
-  Vm,
-  VmRef,
-} from "../ports/hypervisor.js";
+import type { HypervisorAction, HypervisorPort, TaskRef, Vm, VmRef } from "../ports/hypervisor.js";
 import type { RecordStorePort, StoredRecord } from "../ports/record-store.js";
 import type { AuditService } from "./audit-service.js";
 
@@ -108,7 +106,7 @@ export interface Gate {
   approve(actor: Actor, displayName: string, id: string, planVersion: number): Promise<PlanRecord>;
   reject(actor: Actor, displayName: string, id: string, planVersion: number): Promise<PlanRecord>;
   applyChange(caller: GateCaller, id: string, opts?: { waitSec?: number }): Promise<PlanRecord>;
-  taskLog(id: string, opts?: { step?: number; fromLine?: number }): Promise<TaskLogPage>;
+  taskLog(id: string, opts?: { step?: number; fromLine?: number }): Promise<ServedTaskLogPage>;
   /** Start-up recovery: plans left applying become applied / unknown. Returns how many. */
   recover(): Promise<number>;
   /** Resolves when every step runner started by this gate has finished (tests, shutdown). */
@@ -863,11 +861,29 @@ export const createGate = (opts: GateOptions): Gate => {
         logOpts.step === undefined
           ? withTask[withTask.length - 1]
           : plan.steps.find((s) => s.index === logOpts.step);
-      if (!step || step.taskRef === null) return { lines: [], nextLine: fromLine };
-      const page = await hv(() => hypervisor.taskLog(step.taskRef as string, { fromLine }));
+      if (!step || step.taskRef === null) {
+        return { lines: [], nextLine: fromLine, truncated: false };
+      }
+      const taskRef = step.taskRef;
+      const live = async (from: number) => {
+        const page = await hv(() => hypervisor.taskLog(taskRef, { fromLine: from }));
+        return {
+          lines: page.lines.map((l) => ({ n: l.n, text: redactSecrets(l.text), at: null })),
+          nextLine: page.nextLine,
+        };
+      };
+      const rec = await store.get<TaskLogRecord>("task-log", taskLogId(plan.id, step.index));
+      if (!rec) return { ...(await live(fromLine)), truncated: false };
+      // Served cursor space: stored lines by position, then live lines past the stored cursor.
+      const stored = rec.lines.slice(fromLine).map((l) => ({ n: l.n, text: l.text, at: l.at }));
+      if (stored.length > 0 || (rec.complete && !rec.truncated)) {
+        return { lines: stored, nextLine: fromLine + stored.length, truncated: rec.truncated };
+      }
+      const page = await live(rec.cursor + (fromLine - rec.lines.length));
       return {
-        lines: page.lines.map((l) => ({ n: l.n, text: redactSecrets(l.text) })),
-        nextLine: page.nextLine,
+        lines: page.lines,
+        nextLine: rec.lines.length + (page.nextLine - rec.cursor),
+        truncated: rec.truncated,
       };
     },
 
