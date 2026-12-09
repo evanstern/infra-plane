@@ -41,34 +41,34 @@ story can start before this phase is done.
 
 ### Ports and contract suites (tests first)
 
-- [ ] T009 [P] Define the hypervisor port types and typed errors (`Unreachable`, `NotFound`, `Forbidden`, `Conflict`, `Invalid`) in `packages/core/src/ports/hypervisor.ts` per `contracts/hypervisor-port.md`
-- [ ] T010 [P] Define the record-store port (`capabilities`, `put`, `get`, `query`, `append`, `transact`, `compareAndSet`, `export`, `import`) in `packages/core/src/ports/record-store.ts` per `contracts/record-store-port.md`
-- [ ] T011 [P] Define the identity port (`beginSignIn`, `completeSignIn`, `isOperator`, `signOutUrl`, `capabilities`) in `packages/core/src/ports/identity.ts` per `contracts/identity-port.md`
-- [ ] T012 [P] Write the record-store contract suite (cases 1–8 of `contracts/record-store-port.md`) as an exported function taking an adapter factory in `packages/core/test/contract/record-store.contract.ts`
-- [ ] T013 [P] Write the hypervisor contract suite (cases 1–9 of `contracts/hypervisor-port.md`) in `packages/core/test/contract/hypervisor.contract.ts`
-- [ ] T014 [P] Write the identity contract suite (cases 1–4 of `contracts/identity-port.md`) in `packages/core/test/contract/identity.contract.ts`
+- [x] T009 [P] Define the hypervisor port types and typed errors (`Unreachable`, `NotFound`, `Forbidden`, `Conflict`, `Invalid`) in `packages/core/src/ports/hypervisor.ts` per `contracts/hypervisor-port.md`
+- [x] T010 [P] Define the record-store port (`capabilities`, `put`, `get`, `query`, `append`, `transact`, `compareAndSet`, `export`, `import`) in `packages/core/src/ports/record-store.ts` per `contracts/record-store-port.md`
+- [x] T011 [P] Define the identity port (`beginSignIn`, `completeSignIn`, `isOperator`, `signOutUrl`, `capabilities`) in `packages/core/src/ports/identity.ts` per `contracts/identity-port.md`
+- [x] T012 [P] Write the record-store contract suite (cases 1–8 of `contracts/record-store-port.md`) as an exported function taking an adapter factory in `packages/core/test/contract/record-store.contract.ts`
+- [x] T013 [P] Write the hypervisor contract suite (cases 1–9 of `contracts/hypervisor-port.md`) in `packages/core/test/contract/hypervisor.contract.ts`
+- [x] T014 [P] Write the identity contract suite (cases 1–4 of `contracts/identity-port.md`) in `packages/core/test/contract/identity.contract.ts`
 
 ### Record store adapters
 
-- [ ] T015 [P] Implement the in-memory record store and run the record-store contract suite against it in `packages/store-memory/src/index.ts` and `packages/store-memory/test/contract.test.ts`
-- [ ] T016 Write PostgreSQL migrations for `plans`, `approvals`, `audit_entries`, `sessions`, `agent_keys`, `target_counters` (with `version` columns and append-only audit enforced by a trigger that rejects UPDATE and DELETE) in `packages/store-postgres/migrations/0001_init.sql`
-- [ ] T017 Implement the PostgreSQL record store with Kysely over `pg`, including `append` under `pg_advisory_xact_lock` and `compareAndSet` on `version`, in `packages/store-postgres/src/index.ts`
-- [ ] T018 Run the record-store contract suite against PostgreSQL via Testcontainers in `packages/store-postgres/test/contract.test.ts`
-- [ ] T019 Implement the start-up migration runner (stops start-up on failure) in `packages/store-postgres/src/migrate.ts`
+- [x] T015 [P] Implement the in-memory record store and run the record-store contract suite against it in `packages/store-memory/src/index.ts` and `packages/store-memory/test/contract.test.ts`
+- [x] T016 Write PostgreSQL migrations for `plans`, `approvals`, `audit_entries`, `sessions`, `agent_keys`, `target_counters` (with `version` columns and append-only audit enforced by a trigger that rejects UPDATE and DELETE) in `packages/store-postgres/migrations/0001_init.sql`
+- [x] T017 Implement the PostgreSQL record store with Kysely over `pg`, including `append` under `pg_advisory_xact_lock` and `compareAndSet` on `version`, in `packages/store-postgres/src/index.ts`
+- [x] T018 Run the record-store contract suite against PostgreSQL via Testcontainers in `packages/store-postgres/test/contract.test.ts`
+- [x] T019 Implement the start-up migration runner (stops start-up on failure) in `packages/store-postgres/src/migrate.ts`
 
 ### Domain primitives
 
-- [ ] T020 [P] Unit-test then implement URN ids (`urn:infra-plane:<type>:<uuidv7>`) in `packages/core/src/domain/ids.ts` and `packages/core/test/ids.test.ts`
-- [ ] T021 [P] Unit-test then implement argument redaction (secret key list replaced with `"[redacted]"`) in `packages/core/src/domain/redact.ts` and `packages/core/test/redact.test.ts`
-- [ ] T022 Unit-test then implement the audit chain: canonical JSON (sorted keys), SHA-256 `hash` over fields plus `prevHash`, genesis value, and `verifyChain` reporting the first broken `seq` in `packages/core/src/domain/audit.ts` and `packages/core/test/audit.test.ts`
-- [ ] T023 Implement the audit service (`record(actor, surface, tool, target, args, planId, outcome, reason)` via `append`) in `packages/core/src/app/audit-service.ts`; test 50 concurrent appends keep the chain intact in `packages/core/test/audit-service.test.ts`
-- [ ] T024 Implement the start-up ownership check: refuse to start when `plan`, `approval` and `target-counter` have different owners, or an owner lacks a required capability, in `packages/core/src/app/startup-checks.ts` with tests in `packages/core/test/startup-checks.test.ts`
+- [x] T020 [P] Unit-test then implement URN ids (`urn:infra-plane:<type>:<uuidv7>`) in `packages/core/src/domain/ids.ts` and `packages/core/test/ids.test.ts`
+- [x] T021 [P] Unit-test then implement argument redaction (secret key list replaced with `"[redacted]"`) in `packages/core/src/domain/redact.ts` and `packages/core/test/redact.test.ts`
+- [x] T022 Unit-test then implement the audit chain: canonical JSON (sorted keys), SHA-256 `hash` over fields plus `prevHash`, genesis value, and `verifyChain` reporting the first broken `seq` in `packages/core/src/domain/audit.ts` and `packages/core/test/audit.test.ts`
+- [x] T023 Implement the audit service (`record(actor, surface, tool, target, args, planId, outcome, reason)` via `append`) in `packages/core/src/app/audit-service.ts`; test 50 concurrent appends keep the chain intact in `packages/core/test/audit-service.test.ts`
+- [x] T024 Implement the start-up ownership check: refuse to start when `plan`, `approval` and `target-counter` have different owners, or an owner lacks a required capability, in `packages/core/src/app/startup-checks.ts` with tests in `packages/core/test/startup-checks.test.ts`
 
 ### Identity
 
-- [ ] T025 [P] Implement the fake OIDC issuer (discovery, JWKS, authorize, token; fixed users `operator@example.internal` in group `infra-plane-operators`, `viewer@example.internal` in no group) in `packages/identity-fake/src/issuer.ts`; record in the PR whether it uses `oidc-provider` or is hand-written (research R9)
-- [ ] T026 Implement the OIDC adapter with `openid-client` 6 (authorization code + PKCE, state and nonce in a signed short-lived cookie, operator rule from `IP_OIDC_OPERATOR_GROUP` / `IP_OIDC_OPERATOR_SUBJECTS`) in `packages/identity-oidc/src/index.ts`
-- [ ] T027 Run the identity contract suite against the OIDC adapter talking to the fake issuer in `packages/identity-oidc/test/contract.test.ts`
+- [x] T025 [P] Implement the fake OIDC issuer (discovery, JWKS, authorize, token; fixed users `operator@example.internal` in group `infra-plane-operators`, `viewer@example.internal` in no group) in `packages/identity-fake/src/issuer.ts`; record in the PR whether it uses `oidc-provider` or is hand-written (research R9)
+- [x] T026 Implement the OIDC adapter with `openid-client` 6 (authorization code + PKCE, state and nonce in a signed short-lived cookie, operator rule from `IP_OIDC_OPERATOR_GROUP` / `IP_OIDC_OPERATOR_SUBJECTS`) in `packages/identity-oidc/src/index.ts`
+- [x] T027 Run the identity contract suite against the OIDC adapter talking to the fake issuer in `packages/identity-oidc/test/contract.test.ts`
 
 ### Server shell
 
@@ -102,13 +102,13 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 
 ### Tests for User Story 1
 
-- [ ] T041 [P] [US1] Run the hypervisor contract suite against the fake hypervisor in `packages/hypervisor-fake/test/contract.test.ts`
+- [x] T041 [P] [US1] Run the hypervisor contract suite against the fake hypervisor in `packages/hypervisor-fake/test/contract.test.ts`
 - [ ] T042 [P] [US1] Record Proxmox HTTP fixtures for `/nodes`, `/cluster/resources?type=vm` (with an lxc entry and a template to be filtered), `qemu/{vmid}/status/current` and `qemu/{vmid}/config` using placeholder names and RFC 5737 addresses in `packages/hypervisor-proxmox/test/fixtures/`
 - [ ] T043 [US1] Test inventory staleness: 3 failed polls or 20 s without a good read marks the cache stale and hides actions, in `packages/core/test/inventory.test.ts`
 
 ### Implementation for User Story 1
 
-- [ ] T044 [P] [US1] Implement the fake hypervisor read side (nodes, VMs, `configDigest`, out-of-band state changes, scripted latency) and the demo CLI `pnpm demo:fake stop|start <name>` in `packages/hypervisor-fake/src/`
+- [x] T044 [P] [US1] Implement the fake hypervisor read side (nodes, VMs, `configDigest`, out-of-band state changes, scripted latency) and the demo CLI `pnpm demo:fake stop|start <name>` in `packages/hypervisor-fake/src/`
 - [ ] T045 [US1] Implement the Proxmox HTTP client (`PVEAPIToken` header, TLS options incl. custom CA, typed error mapping naming missing privileges) in `packages/hypervisor-proxmox/src/client.ts`
 - [ ] T046 [US1] Implement Proxmox `capabilities`, `listNodes`, `listVms` (qemu only, no templates, `disk.used = null`), `getVm` (with config `digest` as `configDigest`) in `packages/hypervisor-proxmox/src/index.ts`; run the read cases of the contract suite against fixtures in `packages/hypervisor-proxmox/test/contract.test.ts`
 - [ ] T047 [US1] Implement the inventory service: shared poll (5 s with subscribers, 60 s idle), cache with `confirmedAt`, diff events, staleness rule, in `packages/core/src/app/inventory.ts`
@@ -144,7 +144,7 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 - [ ] T061 [US2] Implement approve and reject (operator only, `planVersion` check, approval record) in `packages/core/src/app/approve.ts`
 - [ ] T062 [US2] Implement `apply_change`: drift check, claim transaction (plan CAS plus target-counter CAS), intent audit, server-side step runner independent of the request, task polling, outcome record, `waitSec` handling, in `packages/core/src/app/apply-change.ts` and `packages/core/src/app/step-runner.ts`
 - [ ] T063 [US2] Implement the start-up recovery for `applying` plans in `packages/core/src/app/recovery.ts` and call it from `apps/server/src/index.ts`
-- [ ] T064 [P] [US2] Implement fake hypervisor power actions and tasks (a VM that ignores shutdown, task logs line by line) in `packages/hypervisor-fake/src/actions.ts`
+- [x] T064 [P] [US2] Implement fake hypervisor power actions and tasks (a VM that ignores shutdown, task logs line by line) in `packages/hypervisor-fake/src/actions.ts`
 - [ ] T065 [US2] Implement Proxmox `precheck` (lock busy), `start`, `shutdown` (always `forceStop=0`), `reboot`, `taskStatus` (`OK` and `WARNINGS: N` are success) and `taskLog` (tail by last `n`, drop the empty-log line) in `packages/hypervisor-proxmox/src/actions.ts` and `packages/hypervisor-proxmox/src/tasks.ts`, with fixtures for each endpoint
 - [ ] T066 [US2] Add `POST /api/plans`, `GET /api/plans/:id`, `POST /api/plans/:id/approve`, `POST /api/plans/:id/reject`, `POST /api/plans/:id/apply`, and the task log SSE `GET /api/plans/:id/log` in `apps/server/src/api/plans.ts`
 - [ ] T067 [US2] Add MCP tools `plan_change`, `get_plan`, `apply_change`, `get_task_log`, `list_plans`; confirm no approve or reject tool is registered, in `apps/server/src/mcp/tools/plans.ts` with a test in `apps/server/test/mcp-tools.test.ts`
@@ -167,7 +167,7 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 
 ### Implementation for User Story 3
 
-- [ ] T071 [P] [US3] Implement fake hypervisor snapshots (create, list, a VM on storage without snapshot support) in `packages/hypervisor-fake/src/snapshots.ts`
+- [x] T071 [P] [US3] Implement fake hypervisor snapshots (create, list, a VM on storage without snapshot support) in `packages/hypervisor-fake/src/snapshots.ts`
 - [ ] T072 [US3] Implement Proxmox `listSnapshots`, `createSnapshot`, and the snapshot parts of `precheck` (name rule `[a-z][a-z0-9_-]+` up to 40 chars, storage feature check, memory-state blockers) in `packages/hypervisor-proxmox/src/snapshots.ts`
 - [ ] T073 [US3] Extend `plan_change` with `snapshot.create` (name, description up to 1,000 chars as data, `includeMemory`) in `packages/core/src/app/plan-change.ts`
 - [ ] T074 [US3] Add `GET /api/vms/:vmid/snapshots` and the MCP tool `list_snapshots` in `apps/server/src/api/snapshots.ts` and `apps/server/src/mcp/tools/snapshots.ts`
@@ -190,7 +190,7 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 
 ### Implementation for User Story 4
 
-- [ ] T078 [US4] Implement fake hypervisor rollback (memory snapshot resumes running; otherwise stopped) in `packages/hypervisor-fake/src/snapshots.ts`
+- [x] T078 [US4] Implement fake hypervisor rollback (memory snapshot resumes running; otherwise stopped) in `packages/hypervisor-fake/src/snapshots.ts`
 - [ ] T079 [US4] Implement Proxmox `rollback` (always `start=0`) in `packages/hypervisor-proxmox/src/snapshots.ts`
 - [ ] T080 [US4] Extend `plan_change` with `snapshot.rollback`: safety snapshot step (no memory, random name, description naming plan and target), `snapshotPresent` in the fingerprint, expected result noting a memory snapshot resumes running, in `packages/core/src/app/plan-change.ts`
 - [ ] T081 [US4] Build the destructive approval view: raw action and target, both steps, "current state will be lost except the safety snapshot" warning, in `apps/web/app/routes/plans.$id.tsx`

@@ -280,6 +280,10 @@ importers:
       openid-client:
         specifier: 6.9.1
         version: 6.9.1
+    devDependencies:
+      '@infra-plane/identity-fake':
+        specifier: workspace:*
+        version: link:../identity-fake
 
   packages/store-memory:
     dependencies:
