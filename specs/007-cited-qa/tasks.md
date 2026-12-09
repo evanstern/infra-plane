@@ -54,15 +54,15 @@ and configuration. No user story can start before this phase is done.
 
 - [x] T010 Add `"conversation"` and `"answer"` to `RecordType` in `packages/core/src/ports/record-store.ts` and to `RECORD_TYPES` in `apps/server/src/record-types.ts`
 - [x] T011 Write tests, then extend `packages/core/src/app/startup-checks.ts`: `conversation` and `answer` require transactions and conditional writes and must share one owning store, in `packages/core/test/startup-checks.test.ts`
-- [ ] T012 [P] Define the answer and conversation record schemas (version 1) and their zod validators per `data-model.md` in `packages/core/src/domain/answer.ts`
+- [x] T012 [P] Define the answer and conversation record schemas (version 1) and their zod validators per `data-model.md` in `packages/core/src/domain/answer.ts`
 
 ### Domain primitives (tests first)
 
-- [ ] T013 [P] Unit-test then implement Reciprocal Rank Fusion (k = 60, ranks only) in `packages/core/test/rrf.test.ts` and `packages/core/src/domain/rrf.ts`
-- [ ] T014 [P] Unit-test then implement chunking (about 1,200 characters, 200 overlap, paragraph and line boundaries, 3 per document item ranked by query-word count; live items whole-row and uncapped) in `packages/core/test/chunk.test.ts` and `packages/core/src/domain/chunk.ts`
-- [ ] T015 [P] Unit-test then implement handle allocation (continue from `lastHandle`, never reuse, carry cited handles, 16-chunk budget with at most 12 carried) in `packages/core/test/handles.test.ts` and `packages/core/src/domain/handles.ts`
-- [ ] T016 [P] Unit-test then implement the sentence splitter and marker parser (exact `[Sn]` only; malformed forms stay text) in `packages/core/test/sentences.test.ts` and `packages/core/src/domain/sentences.ts`
-- [ ] T017 Unit-test then implement levels 1 and 2 per sentence (drop unsupplied markers, flag uncited, quote match of 12+ characters after normalisation) in `packages/core/test/citation-checks.test.ts` and `packages/core/src/domain/citation-checks.ts`
+- [x] T013 [P] Unit-test then implement Reciprocal Rank Fusion (k = 60, ranks only) in `packages/core/test/rrf.test.ts` and `packages/core/src/domain/rrf.ts`
+- [x] T014 [P] Unit-test then implement chunking (about 1,200 characters, 200 overlap, paragraph and line boundaries, 3 per document item ranked by query-word count; live items whole-row and uncapped) in `packages/core/test/chunk.test.ts` and `packages/core/src/domain/chunk.ts`
+- [x] T015 [P] Unit-test then implement handle allocation (continue from `lastHandle`, never reuse, carry cited handles, 16-chunk budget with at most 12 carried) in `packages/core/test/handles.test.ts` and `packages/core/src/domain/handles.ts`
+- [x] T016 [P] Unit-test then implement the sentence splitter and marker parser (exact `[Sn]` only; malformed forms stay text) in `packages/core/test/sentences.test.ts` and `packages/core/src/domain/sentences.ts`
+- [x] T017 Unit-test then implement levels 1 and 2 per sentence (drop unsupplied markers, flag uncited, quote match of 12+ characters after normalisation) in `packages/core/test/citation-checks.test.ts` and `packages/core/src/domain/citation-checks.ts`
 
 ### Configuration
 
