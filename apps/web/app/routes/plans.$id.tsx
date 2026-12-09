@@ -36,6 +36,7 @@ export default function PlanPage({ loaderData }: Route.ComponentProps) {
   const [applyRequested, setApplyRequested] = useState(false);
   const [nowMs, setNowMs] = useState(0);
   const [lines, setLines] = useState<LogLine[]>([]);
+  const [truncatedAfter, setTruncatedAfter] = useState<number[]>([]);
   const planId = loaderData.id;
 
   useEffect(() => {
@@ -62,10 +63,15 @@ export default function PlanPage({ loaderData }: Route.ComponentProps) {
   useEffect(() => {
     if (!hasLog) return;
     setLines([]);
+    setTruncatedAfter([]);
     const source = new EventSource(`/api/plans/${encodeURIComponent(planId)}/log`);
     source.addEventListener("line", (event) => {
       const line = JSON.parse((event as MessageEvent<string>).data) as LogLine;
       setLines((prev) => [...prev, line]);
+    });
+    source.addEventListener("truncated", (event) => {
+      const { after } = JSON.parse((event as MessageEvent<string>).data) as { after: number };
+      setTruncatedAfter((prev) => (prev.includes(after) ? prev : [...prev, after]));
     });
     source.addEventListener("end", () => {
       source.close();
@@ -164,7 +170,14 @@ export default function PlanPage({ loaderData }: Route.ComponentProps) {
       />
 
       {hasLog ? (
-        <LogStream lines={lines} running={plan.status === "applying" || applyRequested} />
+        <div className="space-y-2">
+          <LogStream lines={lines} running={plan.status === "applying" || applyRequested} />
+          {truncatedAfter.map((after) => (
+            <p key={after} data-slot="log-truncated-note" className="text-sm text-fg-muted">
+              Times stop after line {after}; later lines come straight from the hypervisor.
+            </p>
+          ))}
+        </div>
       ) : null}
 
       {plan.outcome ? (

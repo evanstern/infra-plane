@@ -65,3 +65,10 @@ borrow an operator's authority.
 | `GET /healthz` | liveness; reports record-store and hypervisor reachability |
 
 State-changing `/api` calls require a same-origin request with a CSRF token bound to the session.
+
+## Amendment note (2026-12-09)
+
+Spec 005 changes two shapes (`specs/005-log-timestamps/contracts/task-log-read.md`). `get_task_log`
+also returns `at` (the server receive time, or null) on each line and a `truncated` flag. The
+`GET /api/plans/:id/log` stream adds `at` to each `line` event and sends one `truncated` event
+`{step, after}` per truncated step. The text above is unchanged.

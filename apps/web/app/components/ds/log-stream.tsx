@@ -165,7 +165,7 @@ export function LogStream({
                     {item.index + 1}
                   </span>
                   {hasTime ? (
-                    <span className="text-fg-muted">
+                    <span data-slot="log-time" className="text-fg-muted">
                       {line.at ? formatTime(line.at, timeFormat) : ""}
                     </span>
                   ) : null}

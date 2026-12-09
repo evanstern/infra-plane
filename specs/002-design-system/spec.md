@@ -258,3 +258,8 @@ The wordmark appears in the app shell, the sign-in page and the favicon, in both
 - The citation chip has no product consumer until the cited-answer slice. It ships in the
   gallery only.
 - Round-1 hex values are a starting point, not final tokens. The mid rung is new.
+
+## Note (2026-12-09)
+
+FR-016's live log timestamps are delivered by spec 005 (`specs/005-log-timestamps/`): the server
+captures a receive time for each line during apply. The text above is unchanged.

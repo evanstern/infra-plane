@@ -42,16 +42,16 @@
 
 ## Phase 4: User Story 2 - The plan page shows times and the truncation note (Priority: P1)
 
-- [ ] T015 [US2] Listen for the `truncated` event and render the muted note under the log in `apps/web/app/routes/plans.$id.tsx`
-- [ ] T016 [US2] Add a web unit test for the truncation note if the route has a test harness; otherwise record why in the report
-- [ ] T017 [US2] Assert that the task log shows at least one time cell after apply in `e2e/quickstart.spec.ts` (do not run e2e)
+- [x] T015 [US2] Listen for the `truncated` event and render the muted note under the log in `apps/web/app/routes/plans.$id.tsx`
+- [x] T016 [US2] Add a web unit test for the truncation note if the route has a test harness; otherwise record why in the report (No route test harness exists: `apps/web/test` holds component tests only, and none mounts a route with an EventSource.)
+- [x] T017 [US2] Assert that the task log shows at least one time cell after apply in `e2e/quickstart.spec.ts` (do not run e2e)
 
 ## Phase 5: Polish & Cross-Cutting Concerns
 
-- [ ] T018 Append a dated amendment note to `specs/001-vm-lifecycle/contracts/record-store-port.md` pointing to `specs/005-log-timestamps/contracts/record-store-task-log.md` (accepted text unchanged)
-- [ ] T019 Append a dated note to `specs/002-design-system/spec.md`: FR-016's live timestamps are delivered by spec 005 (accepted text unchanged)
-- [ ] T020 Update any other doc that states the SSE line shape or the `get_task_log` result (see plan.md, Docs)
-- [ ] T021 Run `pnpm check`
+- [x] T018 Append a dated amendment note to `specs/001-vm-lifecycle/contracts/record-store-port.md` pointing to `specs/005-log-timestamps/contracts/record-store-task-log.md` (accepted text unchanged)
+- [x] T019 Append a dated note to `specs/002-design-system/spec.md`: FR-016's live timestamps are delivered by spec 005 (accepted text unchanged)
+- [x] T020 Update any other doc that states the SSE line shape or the `get_task_log` result (see plan.md, Docs)
+- [x] T021 Run `pnpm check`
 - [ ] T022 Run the quickstart and the e2e suite in both colour schemes against the demo stack (orchestrator)
 
 ## Dependencies

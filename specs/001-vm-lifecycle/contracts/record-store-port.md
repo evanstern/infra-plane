@@ -43,3 +43,8 @@ infra-plane refuses to start if the configured owner of a type lacks a required 
 6. `append`-only types reject `put`-style updates and deletes.
 7. `query` filters by time range and attribute and pages without duplicates or gaps.
 8. `export` then `import` into an empty store reproduces count and content hashes.
+
+## Amendment note (2026-12-09)
+
+Spec 005 adds the `task-log` record type. It needs only `put` and `compareAndSet`. See
+`specs/005-log-timestamps/contracts/record-store-task-log.md`. The text above is unchanged.
