@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-09
 
-**Status**: Draft — three open clarifications (see FR-012, FR-013, FR-021)
+**Status**: Draft — two open clarifications (see FR-013, FR-021)
 
 **Input**: Backlog TASK-13, slice 2 of infra-plane. The operator set the slice order under TASK-5
 on 2026-12-09: VM lifecycle, then cited Q&A, then backup proof. "An operator or agent asks a
@@ -191,10 +191,10 @@ confirm all four appear with actor, time, sources searched, citations and valida
 - **FR-010**: The system MUST copy no source content into durable storage. It MAY keep a cache
   that expires within one hour.
 - **FR-011**: A fake source adapter MUST exist for tests, with scripted hits, versions and delays.
-- **FR-012**: The first real source adapters MUST be [NEEDS CLARIFICATION: which sources ship in
-  this slice? Option A: Akashic only (repository knowledge graph over MCP). Option B: Akashic
-  plus a second, independent source, so fusion and partial results run against two real
-  engines.]
+- **FR-012**: The first real source adapter MUST be Akashic, a repository knowledge graph served
+  over MCP. It is the only real document source in this slice (operator decision, 2026-12-09).
+  Multi-source fan-out, partial results and fusion MUST still be built and MUST be tested with
+  fake source adapters.
 - **FR-013**: Live hypervisor state MUST [NEEDS CLARIFICATION: is live state a source in this
   slice? Option A: yes, an adapter over the slice-1 hypervisor port, and live state wins when it
   disagrees with documents (ADR-0007). Option B: no, deferred to a later slice.]

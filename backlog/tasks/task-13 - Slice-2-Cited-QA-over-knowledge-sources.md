@@ -4,7 +4,7 @@ title: 'Slice 2: Cited Q&A over knowledge sources'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T17:43:00Z'
-updated_date: '2026-12-09T17:45:00Z'
+updated_date: '2026-12-09T17:53:00Z'
 labels:
   - slice
   - knowledge
@@ -45,4 +45,6 @@ Spec: specs/007-cited-qa
 2026-12-09 claim: branch task-13-cited-qa. Worktree cut from origin/main and moved under the session worktree's .worktrees/ (harness write guard refuses the root's .worktrees/); deviation from the runbook path.
 Spec draft: specs/007-cited-qa/spec.md. Three NEEDS CLARIFICATION items wait on the operator: FR-012 first source set, FR-013 live state as a source, FR-021 single-turn or conversation.
 Advisor: phase=unscheduled-pre-spec served=claude-fable-5-2 outcome=adopted
+
+2026-12-09 operator decision FR-012: Akashic is the only real document source in this slice; multi-source paths are tested with fake adapters. Open: FR-013, FR-021.
 <!-- SECTION:NOTES:END -->
