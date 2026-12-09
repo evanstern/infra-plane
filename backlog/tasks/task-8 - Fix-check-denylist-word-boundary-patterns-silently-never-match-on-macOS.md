@@ -4,7 +4,7 @@ title: 'Fix check-denylist: word-boundary patterns silently never match on macOS
 status: In Progress
 assignee: []
 created_date: '2026-12-09T05:50:00Z'
-updated_date: '2026-12-09T16:13:00Z'
+updated_date: '2026-12-09T16:21:00Z'
 labels:
   - ci
   - bug
@@ -25,4 +25,15 @@ Spec: specs/003-denylist-pcre
 - [ ] #1 check-denylist.sh gives the same result on macOS and Linux for word-boundary patterns
 - [ ] #2 An invalid pattern fails the scan instead of passing
 - [ ] #3 The self-test covers both cases
+- [ ] #4 Spec phase: Self-test first (User Story 3, Priority: P2)
+- [ ] #5 Spec phase: One dialect, fail closed (User Stories 1 and 2, Priority: P1)
+- [ ] #6 Spec phase: Polish
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worktree deviation (2026-12-09): the harness refused writes under the root's .worktrees/, so the task worktree lives in the orchestrator session's isolation root at .claude/worktrees/gracious-wright-4f9e90/.worktrees/task-8 (moved with git worktree move). Branch and base are unchanged.
+Dispatch grouping (2026-12-09): tasks.md phases 1 and 2 run as one sonnet-implementer dispatch; both touch the same two small scripts. Phase 3 is orchestrator verification.
+Advisor: phase=unscheduled-spec-review served=claude-fable-5-2 outcome=adopted
+<!-- SECTION:NOTES:END -->
