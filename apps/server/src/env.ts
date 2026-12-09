@@ -16,6 +16,8 @@ export interface AppDeps {
   readonly hypervisor: HypervisorPort;
   readonly audit: AuditService;
   readonly clock: () => Date;
+  /** UI bridge options; omit to serve the built web app (tests may inject a handler). */
+  readonly web?: import("./web.js").WebOptions | false;
 }
 
 /** Services createApp derives from AppDeps, shared by every route. */

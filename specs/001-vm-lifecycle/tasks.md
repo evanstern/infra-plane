@@ -72,22 +72,22 @@ story can start before this phase is done.
 
 ### Server shell
 
-- [ ] T028 Implement config loading with zod: every `IP_*` variable, `*_FILE` secret variants, start-up failure naming the missing variable (never its value) in `apps/server/src/config.ts` with tests in `apps/server/test/config.test.ts`
-- [ ] T029 Implement operator sessions (random id, hashed in the store, `HttpOnly; Secure; SameSite=Lax`, 12 h lifetime, 1 h idle) and the CSRF token plus `Origin` check for state-changing `/api` calls in `apps/server/src/auth/session.ts`
-- [ ] T030 Implement `/auth/sign-in`, `/auth/callback`, `/auth/sign-out`; refuse and audit non-operators in `apps/server/src/auth/routes.ts`
-- [ ] T031 Implement agent keys: create (shown once, stores SHA-256 and 8-char prefix), list, revoke, and bearer verification in `packages/core/src/app/agent-keys.ts` and `apps/server/src/api/agent-keys.ts`
-- [ ] T032 Build the Hono app composition root: wire adapters to ports from config, mount `/auth`, `/api` (session only, rejects bearer keys), `/mcp` (bearer only, rejects session cookies), `/healthz`, and run start-up checks plus migrations before listening in `apps/server/src/app.ts` and `apps/server/src/index.ts`
-- [ ] T033 Mount the MCP server (`@modelcontextprotocol/server`, `WebStandardStreamableHTTPServerTransport`) at `/mcp` with bearer auth putting the key id into `authInfo`, and an audit wrapper so every tool call is recorded allowed or refused, in `apps/server/src/mcp/server.ts`
-- [ ] T034 Return a clear "record store unavailable" error from `/api`, `/mcp` and the UI when the store is unreachable, and report it in `/healthz`, in `apps/server/src/middleware/store-guard.ts`
-- [ ] T035 Test surface separation: a session cookie on `/mcp` and a bearer key on `/api` are refused and audited; an unauthenticated call is refused and audited as `anonymous`, in `apps/server/test/surfaces.test.ts`
+- [x] T028 Implement config loading with zod: every `IP_*` variable, `*_FILE` secret variants, start-up failure naming the missing variable (never its value) in `apps/server/src/config.ts` with tests in `apps/server/test/config.test.ts`
+- [x] T029 Implement operator sessions (random id, hashed in the store, `HttpOnly; Secure; SameSite=Lax`, 12 h lifetime, 1 h idle) and the CSRF token plus `Origin` check for state-changing `/api` calls in `apps/server/src/auth/session.ts`
+- [x] T030 Implement `/auth/sign-in`, `/auth/callback`, `/auth/sign-out`; refuse and audit non-operators in `apps/server/src/auth/routes.ts`
+- [x] T031 Implement agent keys: create (shown once, stores SHA-256 and 8-char prefix), list, revoke, and bearer verification in `packages/core/src/app/agent-keys.ts` and `apps/server/src/api/agent-keys.ts`
+- [x] T032 Build the Hono app composition root: wire adapters to ports from config, mount `/auth`, `/api` (session only, rejects bearer keys), `/mcp` (bearer only, rejects session cookies), `/healthz`, and run start-up checks plus migrations before listening in `apps/server/src/app.ts` and `apps/server/src/index.ts`
+- [x] T033 Mount the MCP server (`@modelcontextprotocol/server`, `WebStandardStreamableHTTPServerTransport`) at `/mcp` with bearer auth putting the key id into `authInfo`, and an audit wrapper so every tool call is recorded allowed or refused, in `apps/server/src/mcp/server.ts`
+- [x] T034 Return a clear "record store unavailable" error from `/api`, `/mcp` and the UI when the store is unreachable, and report it in `/healthz`, in `apps/server/src/middleware/store-guard.ts`
+- [x] T035 Test surface separation: a session cookie on `/mcp` and a bearer key on `/api` are refused and audited; an unauthenticated call is refused and audited as `anonymous`, in `apps/server/test/surfaces.test.ts`
 
 ### UI shell
 
-- [ ] T036 Scaffold React Router 8 framework mode in `apps/web` (Vite 8, Tailwind 4, shadcn `button card input label table badge`), with `react-router typegen` before type-check
-- [ ] T037 Implement the Hono bridge: `apps/web/server.ts` wraps `createRequestHandler`; `apps/server/src/web.ts` serves `build/client` assets, keeps `/auth`, `/api`, `/mcp`, `/healthz` reserved, and passes the load context (research R7)
-- [ ] T038 Implement the root loader identity gate and app shell (navigation: Inventory, Plans, Audit, Agent keys; sign-out) in `apps/web/app/root.tsx` and `apps/web/app/shell.tsx`
+- [x] T036 Scaffold React Router 8 framework mode in `apps/web` (Vite 8, Tailwind 4, shadcn `button card input label table badge`), with `react-router typegen` before type-check
+- [x] T037 Implement the Hono bridge: `apps/web/server.ts` wraps `createRequestHandler`; `apps/server/src/web.ts` serves `build/client` assets, keeps `/auth`, `/api`, `/mcp`, `/healthz` reserved, and passes the load context (research R7)
+- [x] T038 Implement the root loader identity gate and app shell (navigation: Inventory, Plans, Audit, Agent keys; sign-out) in `apps/web/app/root.tsx` and `apps/web/app/shell.tsx`
 - [ ] T039 Implement the dev server: Vite in middleware mode inside the Hono process behind a dev-only dynamic import in `apps/server/src/dev.ts`
-- [ ] T040 Build the agent keys page (create with one-time reveal, list, revoke) in `apps/web/app/routes/agent-keys.tsx`
+- [x] T040 Build the agent keys page (create with one-time reveal, list, revoke) in `apps/web/app/routes/agent-keys.tsx`
 
 **Checkpoint**: an operator signs in through the fake issuer and sees an empty shell; agent keys can be created and revoked; every call is audited; all three port suites pass on every adapter so far.
 

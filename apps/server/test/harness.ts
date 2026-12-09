@@ -14,6 +14,7 @@ import type { Hono } from "hono";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { AppEnv } from "../src/env.js";
+import type { WebOptions } from "../src/web.js";
 import { buildWebLoadContext } from "../src/web-context.js";
 
 export const PUBLIC_URL = "http://localhost:8080";
@@ -34,7 +35,7 @@ export interface Harness {
   close(): Promise<void>;
 }
 
-export const startHarness = async (): Promise<Harness> => {
+export const startHarness = async (opts: { web?: WebOptions | false } = {}): Promise<Harness> => {
   const issuer = await startFakeIssuer({
     clients: [
       {
@@ -80,6 +81,9 @@ export const startHarness = async (): Promise<Harness> => {
     hypervisor: createFakeHypervisor(),
     audit,
     clock,
+    // The UI is off by default so test-only routes added below are reachable; web.test.ts
+    // turns it on with an injected handler.
+    web: opts.web ?? false,
   });
   // A probe route standing in for the UI bridge (T037): exercises buildWebLoadContext.
   app.get("/__test/web-context", async (c) => {

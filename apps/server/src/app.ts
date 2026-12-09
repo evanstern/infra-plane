@@ -12,6 +12,7 @@ import { createSessionManager, requireCsrf, requireSession } from "./auth/sessio
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { mcpHandler } from "./mcp/server.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
+import { mountWeb } from "./web.js";
 
 export type { AppDeps, AppEnv, AppServices } from "./env.js";
 
@@ -87,6 +88,9 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   app.route("/auth", authRoutes());
 
   app.all("/mcp", mcpHandler);
+
+  // Everything else is the UI (assets, then React Router pages). Mounted last.
+  if (deps.web !== false) mountWeb(app, deps.web ?? {});
 
   return app;
 };
