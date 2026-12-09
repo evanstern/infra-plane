@@ -23,6 +23,7 @@ import { z } from "zod";
 import { SESSION_COOKIE } from "../auth/session.js";
 import type { AppEnv, AppServices } from "../env.js";
 import { registerInventoryTools } from "./tools/inventory.js";
+import { registerPlanTools } from "./tools/plans.js";
 
 /** Seconds an authInfo stays valid inside one request. Keys never expire; each request re-verifies. */
 const AUTH_INFO_TTL_SEC = 300;
@@ -153,6 +154,7 @@ export const registerTools = (host: AuditedToolHost, services: AppServices): voi
     async (_args, caller) => ({ keyId: caller.keyId, name: caller.keyName }),
   );
   registerInventoryTools(host, services);
+  registerPlanTools(host, services);
 };
 
 /** Hono handler for every method on /mcp. */

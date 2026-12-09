@@ -25,7 +25,7 @@ import { createFakeHypervisor } from "@infra-plane/hypervisor-fake";
 import { createOidcIdentity } from "@infra-plane/identity-oidc";
 import { createMemoryStore } from "@infra-plane/store-memory";
 import { createPostgresStore, migrate } from "@infra-plane/store-postgres";
-import { createApp } from "./app.js";
+import { buildDomainServices, createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 
 const HMR_PORT = 24678;
@@ -108,6 +108,8 @@ const main = async (): Promise<void> => {
     return handler(request, context);
   };
 
+  const { inventory, gate } = buildDomainServices({ config, store, hypervisor, audit, clock });
+  await gate.recover();
   const app = createApp({
     config,
     store,
@@ -115,6 +117,8 @@ const main = async (): Promise<void> => {
     hypervisor,
     audit,
     clock,
+    inventory,
+    gate,
     web: { loadHandler: async () => web },
   });
   const hono = getRequestListener(app.fetch);

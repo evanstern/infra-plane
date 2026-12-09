@@ -40,3 +40,14 @@ const walk = (value: unknown, path: Set<object>): unknown => {
 
 /** Deep copy with secret-keyed values replaced by "[redacted]". */
 export const redact = (value: unknown): unknown => walk(value, new Set());
+
+const SECRET_PATTERNS: readonly RegExp[] = [
+  /PVEAPIToken=[^\s"']+/gi,
+  /\bBearer\s+[A-Za-z0-9._~+/=-]+/g,
+  /\bipk_[A-Za-z0-9]+_[A-Za-z0-9]+/g,
+  /\b(password|secret|token)=[^\s&"']+/gi,
+];
+
+/** Free text (hypervisor messages, task logs) with credential-shaped substrings replaced. */
+export const redactSecrets = (text: string): string =>
+  SECRET_PATTERNS.reduce((t, re) => t.replace(re, "[redacted]"), text);

@@ -3,7 +3,9 @@
 import {
   type AuditEntry,
   createAuditService,
+  createGate,
   createInventoryService,
+  type Gate,
   type IdentityPort,
   type InventoryService,
   type RecordStorePort,
@@ -32,6 +34,8 @@ export interface Harness {
   readonly hypervisor: FakeHypervisor;
   /** The shared inventory service the app serves (poll timers are unref'd; close() stops it). */
   readonly inventory: InventoryService;
+  /** The write gate (task polls every 10 ms). */
+  readonly gate: Gate;
   /** Moves the app clock (sessions, keys, probe cache) forward. */
   advance(ms: number): void;
   setStoreUp(up: boolean): void;
@@ -83,12 +87,24 @@ export const startHarness = async (
 
   const hypervisor = opts.hypervisor ?? createFakeHypervisor();
   const inventory = createInventoryService(hypervisor, { clock });
+  const gate = createGate({
+    store,
+    hypervisor,
+    audit,
+    clock,
+    adapter: "fake",
+    pollMs: 10,
+    onApplied: () => {
+      void inventory.refreshNow().catch(() => undefined);
+    },
+  });
   const app = createApp({
     config,
     store,
     identity,
     hypervisor,
     inventory,
+    gate,
     audit,
     clock,
     // The UI is off by default so test-only routes added below are reachable; web.test.ts
@@ -108,6 +124,7 @@ export const startHarness = async (
     issuer,
     hypervisor,
     inventory,
+    gate,
     advance: (ms) => {
       offset += ms;
     },
@@ -126,6 +143,7 @@ export const startHarness = async (
     },
     verifyAudit: () => audit.verify(),
     close: async () => {
+      await gate.idle();
       inventory.stop();
       await issuer.close();
     },

@@ -1,0 +1,833 @@
+// The write gate (constitution Principle III, ADR-0009; data-model "Plan state machine").
+//
+//   planChange  validate → capability → precheck → fingerprint (getVm) → pending plan
+//   approve     operator only, planVersion must match, plan + approval in one transaction
+//   applyChange refuse by status → fresh drift check → claim transaction → intent audit →
+//               server-side step runner → returns when final or after waitSec
+//   recover     at start-up, every plan left applying becomes applied / unknown, never retried
+//
+// Audit split: each surface (MCP wrapper, UI routes) audits its own calls and refusals; the gate
+// audits only the apply lifecycle (intent, outcome, recovery), so nothing is audited twice.
+// Audit is never written inside a transaction (ADR-0011: audit may move to another store).
+import { randomBytes } from "node:crypto";
+import type { Actor } from "../domain/audit.js";
+import { captureFingerprint, driftFields, type Fingerprint } from "../domain/fingerprint.js";
+import { newId } from "../domain/ids.js";
+import {
+  applyRefusal,
+  effectiveStatus,
+  GateError,
+  isLive,
+  newStep,
+  outcomeOf,
+  PLAN_ACTIONS,
+  type PlanAction,
+  type PlanRecord,
+  type PlanStatus,
+  type PlanStep,
+} from "../domain/plan.js";
+import { redactSecrets } from "../domain/redact.js";
+import { isPortError } from "../ports/errors.js";
+import type {
+  HypervisorAction,
+  HypervisorPort,
+  TaskLogPage,
+  TaskRef,
+  Vm,
+  VmRef,
+} from "../ports/hypervisor.js";
+import type { RecordStorePort, StoredRecord } from "../ports/record-store.js";
+import type { AuditService } from "./audit-service.js";
+
+export type OperatorActor = Extract<Actor, { kind: "operator" }>;
+
+export interface ApprovalRecord extends StoredRecord {
+  readonly planId: string;
+  readonly decision: "approve" | "reject";
+  readonly operator: {
+    readonly subject: string;
+    readonly issuer: string;
+    readonly displayName: string;
+  };
+  readonly planVersion: number;
+  readonly decidedAt: string;
+}
+
+interface TargetCounterRecord extends StoredRecord {
+  readonly target: { readonly adapter: string; readonly vmid: number };
+  readonly value: number;
+}
+
+export interface GateCaller {
+  readonly actor: Actor;
+  readonly surface: "ui" | "mcp";
+}
+
+export interface PlanChangeInput {
+  readonly action: string;
+  readonly vmid: number;
+  readonly params?: Readonly<Record<string, unknown>>;
+}
+
+export interface ListPlansFilter {
+  readonly status?: PlanStatus;
+  readonly vmid?: number;
+  readonly from?: Date;
+  readonly to?: Date;
+}
+
+export interface GateOptions {
+  readonly store: RecordStorePort;
+  readonly hypervisor: HypervisorPort;
+  readonly audit: AuditService;
+  readonly clock?: () => Date;
+  /** Adapter name recorded in plan targets and counter ids (for example "proxmox"). */
+  readonly adapter: string;
+  /** Plan time to live in minutes, 1–120 (FR-010). Default 15. */
+  readonly planTtlMinutes?: number;
+  /** Task-status poll interval. Default 1000 ms. */
+  readonly pollMs?: number;
+  /** A step whose task is not final by then ends unknown. Default 15 min. */
+  readonly stepDeadlineMs?: number;
+  /** Injected for tests; defaults to a real timer. */
+  readonly sleep?: (ms: number) => Promise<void>;
+  /** Called after every apply ends (for example to refresh the inventory). */
+  readonly onApplied?: (plan: PlanRecord) => void;
+}
+
+export interface Gate {
+  planChange(caller: GateCaller, input: PlanChangeInput): Promise<PlanRecord>;
+  getPlan(id: string): Promise<PlanRecord>;
+  listPlans(
+    filter: ListPlansFilter,
+    page: { limit: number; cursor?: string },
+  ): Promise<{ items: PlanRecord[]; nextCursor: string | null }>;
+  approve(actor: Actor, displayName: string, id: string, planVersion: number): Promise<PlanRecord>;
+  reject(actor: Actor, displayName: string, id: string, planVersion: number): Promise<PlanRecord>;
+  applyChange(caller: GateCaller, id: string, opts?: { waitSec?: number }): Promise<PlanRecord>;
+  taskLog(id: string, opts?: { step?: number; fromLine?: number }): Promise<TaskLogPage>;
+  /** Start-up recovery: plans left applying become applied / unknown. Returns how many. */
+  recover(): Promise<number>;
+  /** Resolves when every step runner started by this gate has finished (tests, shutdown). */
+  idle(): Promise<void>;
+}
+
+const SNAPSHOT_NAME = /^[a-z][a-z0-9_-]+$/i;
+const MAX_DESCRIPTION = 1000;
+const DEFAULT_WAIT_SEC = 20;
+const MAX_WAIT_SEC = 60;
+/** Hypervisor refusals: the action certainly did not run. Anything else may have landed. */
+const DEFINITE_FAILURES = new Set([
+  "Conflict",
+  "Forbidden",
+  "Invalid",
+  "NotFound",
+  "Unsupported",
+  "Exists",
+]);
+
+const counterId = (adapter: string, vmid: number): string =>
+  `urn:infra-plane:target-counter:${encodeURIComponent(adapter)}:${vmid}`;
+
+const errText = (e: unknown): string =>
+  redactSecrets(e instanceof Error ? e.message : String(e)).slice(0, 500);
+
+const realSleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    const t = setTimeout(resolve, ms);
+    t.unref?.();
+  });
+
+/** Thrown inside the claim transaction to say which conditional write lost. */
+class ClaimLost extends Error {
+  constructor(readonly which: "plan" | "counter") {
+    super(`claim lost on ${which}`);
+  }
+}
+
+export const createGate = (opts: GateOptions): Gate => {
+  const { store, hypervisor, audit, adapter } = opts;
+  const clock = opts.clock ?? (() => new Date());
+  const ttl = opts.planTtlMinutes ?? 15;
+  if (!Number.isInteger(ttl) || ttl < 1 || ttl > 120) {
+    throw new Error("planTtlMinutes must be an integer from 1 to 120");
+  }
+  const pollMs = opts.pollMs ?? 1000;
+  const stepDeadlineMs = opts.stepDeadlineMs ?? 15 * 60_000;
+  const sleep = opts.sleep ?? realSleep;
+  const running = new Map<string, Promise<void>>();
+  const iso = () => clock().toISOString();
+
+  // ---- record helpers -------------------------------------------------------------------
+
+  const load = async (id: string): Promise<PlanRecord> => {
+    const plan = await store.get<PlanRecord & StoredRecord>("plan", id);
+    if (!plan) throw new GateError("not_found", "no such plan");
+    return plan;
+  };
+
+  /** Read-modify-CAS with retry; only the step runner and transitions write plans. */
+  const update = async (
+    id: string,
+    fn: (p: PlanRecord) => Partial<PlanRecord> | null,
+  ): Promise<PlanRecord> => {
+    for (let attempt = 0; ; attempt++) {
+      const cur = await load(id);
+      const change = fn(cur);
+      if (change === null) return cur;
+      const next = { ...cur, ...change, version: cur.version + 1, updatedAt: iso() } as PlanRecord;
+      try {
+        await store.compareAndSet("plan", id, cur.version, next as PlanRecord & StoredRecord);
+        return next;
+      } catch (e) {
+        if (isPortError(e) && e.code === "VersionConflict" && attempt < 5) continue;
+        throw e;
+      }
+    }
+  };
+
+  /** Persists expiry for a live plan past expiresAt (best effort) and returns the view. */
+  const withExpiry = async (plan: PlanRecord): Promise<PlanRecord> => {
+    if (effectiveStatus(plan, clock()) !== "expired" || plan.status === "expired") return plan;
+    try {
+      return await update(plan.id, (p) =>
+        isLive(p.status) && effectiveStatus(p, clock()) === "expired"
+          ? { status: "expired" }
+          : null,
+      );
+    } catch {
+      return { ...plan, status: "expired" };
+    }
+  };
+
+  const readCounter = async (vmid: number): Promise<number> => {
+    const c = await store.get<TargetCounterRecord>("target-counter", counterId(adapter, vmid));
+    return c ? c.value : 0;
+  };
+
+  /** Creates the counter row at plan time so the claim is always a pure compare-and-set. */
+  const ensureCounter = async (vmid: number): Promise<number> => {
+    const id = counterId(adapter, vmid);
+    const existing = await store.get<TargetCounterRecord>("target-counter", id);
+    if (existing) return existing.value;
+    try {
+      await store.put<TargetCounterRecord>("target-counter", {
+        id,
+        version: 1,
+        createdAt: clock(),
+        target: { adapter, vmid },
+        value: 0,
+      });
+    } catch (e) {
+      if (!(isPortError(e) && e.code === "Exists")) throw e;
+    }
+    return readCounter(vmid);
+  };
+
+  const hv = async <T>(fn: () => Promise<T>): Promise<T> => {
+    try {
+      return await fn();
+    } catch (e) {
+      if (isPortError(e) && e.code === "Unreachable") {
+        throw new GateError("unreachable", "hypervisor unreachable; try again");
+      }
+      throw e;
+    }
+  };
+
+  const locate = async (vmid: number): Promise<Vm> => {
+    const listed = (await hv(() => hypervisor.listVms())).find((v) => v.ref.vmid === vmid);
+    if (!listed) throw new GateError("not_found", `no such VM: ${vmid}`);
+    // The fingerprint always comes from getVm (see domain/fingerprint.ts).
+    const vm = await hv(() => hypervisor.getVm(listed.ref));
+    if (!vm) throw new GateError("not_found", `no such VM: ${vmid}`);
+    return vm;
+  };
+
+  const snapshotExists = async (ref: VmRef, name: string): Promise<boolean> =>
+    (await hv(() => hypervisor.listSnapshots(ref))).some((s) => s.name === name);
+
+  // ---- input validation -----------------------------------------------------------------
+
+  const timeoutParam = (params: Readonly<Record<string, unknown>>): { timeoutSec?: number } => {
+    const t = params.timeoutSec;
+    if (t === undefined) return {};
+    if (typeof t !== "number" || !Number.isInteger(t) || t < 1 || t > 600) {
+      throw new GateError("bad_input", "timeoutSec must be an integer from 1 to 600");
+    }
+    return { timeoutSec: t };
+  };
+
+  const snapshotName = (v: unknown, field = "name"): string => {
+    if (typeof v !== "string" || !SNAPSHOT_NAME.test(v) || v.length > 40) {
+      throw new GateError(
+        "bad_input",
+        `${field} must start with a letter, use letters, digits, - or _, at most 40 characters`,
+      );
+    }
+    return v;
+  };
+
+  interface Prepared {
+    readonly params: Record<string, unknown>;
+    readonly steps: { kind: PlanAction; params: Record<string, unknown> }[];
+    readonly checks: HypervisorAction[];
+    readonly snapshotName: string | null;
+  }
+
+  const prepare = (action: PlanAction, raw: Readonly<Record<string, unknown>>): Prepared => {
+    switch (action) {
+      case "vm.start":
+        return {
+          params: {},
+          steps: [{ kind: action, params: {} }],
+          checks: [{ kind: action }],
+          snapshotName: null,
+        };
+      case "vm.shutdown":
+      case "vm.reboot": {
+        const p = timeoutParam(raw);
+        return {
+          params: p,
+          steps: [{ kind: action, params: p }],
+          checks: [{ kind: action, ...p }],
+          snapshotName: null,
+        };
+      }
+      case "snapshot.create": {
+        const name = snapshotName(raw.name);
+        const description = raw.description ?? "";
+        if (typeof description !== "string" || description.length > MAX_DESCRIPTION) {
+          throw new GateError(
+            "bad_input",
+            `description must be text of at most ${MAX_DESCRIPTION} characters`,
+          );
+        }
+        const includeMemory = raw.includeMemory ?? false;
+        if (typeof includeMemory !== "boolean") {
+          throw new GateError("bad_input", "includeMemory must be true or false");
+        }
+        const p = { name, description, includeMemory };
+        return {
+          params: p,
+          steps: [{ kind: action, params: p }],
+          checks: [{ kind: action, ...p }],
+          snapshotName: null,
+        };
+      }
+      case "snapshot.rollback": {
+        const name = snapshotName(raw.name);
+        const safety = {
+          name: `ip-safety-${randomBytes(4).toString("hex")}`,
+          description: "",
+          includeMemory: false,
+        };
+        return {
+          params: { name },
+          steps: [
+            { kind: "snapshot.create", params: safety },
+            { kind: "snapshot.rollback", params: { name } },
+          ],
+          checks: [
+            { kind: "snapshot.create", ...safety },
+            { kind: "snapshot.rollback", name },
+          ],
+          snapshotName: name,
+        };
+      }
+    }
+  };
+
+  const supported = (action: PlanAction): boolean => {
+    const caps = hypervisor.capabilities();
+    switch (action) {
+      case "vm.start":
+        return caps.power.start;
+      case "vm.shutdown":
+        return caps.power.shutdown;
+      case "vm.reboot":
+        return caps.power.reboot;
+      case "snapshot.create":
+        return caps.snapshots.create;
+      case "snapshot.rollback":
+        return caps.snapshots.rollback && caps.snapshots.create;
+    }
+  };
+
+  // ---- step runner ------------------------------------------------------------------------
+
+  const callStep = (ref: VmRef, step: PlanStep): Promise<TaskRef> => {
+    const p = step.params as Record<string, unknown>;
+    switch (step.kind) {
+      case "vm.start":
+        return hypervisor.start(ref);
+      case "vm.shutdown":
+        return hypervisor.shutdown(
+          ref,
+          p.timeoutSec === undefined ? {} : { timeoutSec: p.timeoutSec as number },
+        );
+      case "vm.reboot":
+        return hypervisor.reboot(
+          ref,
+          p.timeoutSec === undefined ? {} : { timeoutSec: p.timeoutSec as number },
+        );
+      case "snapshot.create":
+        return hypervisor.createSnapshot(ref, {
+          name: p.name as string,
+          description: p.description as string,
+          includeMemory: p.includeMemory as boolean,
+        });
+      case "snapshot.rollback":
+        return hypervisor.rollback(ref, { name: p.name as string });
+    }
+  };
+
+  const setStep = (id: string, index: number, change: Partial<PlanStep>) =>
+    update(id, (p) => ({
+      steps: p.steps.map((s) => (s.index === index ? { ...s, ...change } : s)),
+    }));
+
+  /** Runs one step to a final status. Never retries the action call itself. */
+  const runStep = async (plan: PlanRecord, step: PlanStep): Promise<PlanStep["status"]> => {
+    const ref: VmRef = { node: plan.target.node, vmid: plan.target.vmid };
+    await setStep(plan.id, step.index, { status: "running", startedAt: iso() });
+    let task: TaskRef;
+    try {
+      task = await callStep(ref, step);
+    } catch (e) {
+      // A refusal means it did not run; a timeout or lost connection means it may have.
+      const status = isPortError(e) && DEFINITE_FAILURES.has(e.code) ? "failed" : "unknown";
+      await setStep(plan.id, step.index, { status, endedAt: iso(), message: errText(e) });
+      return status;
+    }
+    await setStep(plan.id, step.index, { taskRef: task });
+    const deadline = clock().getTime() + stepDeadlineMs;
+    let lastError: string | null = null;
+    while (clock().getTime() < deadline) {
+      try {
+        const st = await hypervisor.taskStatus(task);
+        if (st.status !== "running") {
+          const status = st.status === "ok" ? "succeeded" : "failed";
+          await setStep(plan.id, step.index, {
+            status,
+            endedAt: iso(),
+            message: st.exitMessage === null ? null : redactSecrets(st.exitMessage),
+          });
+          return status;
+        }
+      } catch (e) {
+        lastError = errText(e); // status polling is a read; keep trying until the deadline
+      }
+      await sleep(pollMs);
+    }
+    await setStep(plan.id, step.index, {
+      status: "unknown",
+      endedAt: iso(),
+      message: `task did not finish in time${lastError ? ` (${lastError})` : ""}`,
+    });
+    return "unknown";
+  };
+
+  const finish = async (caller: GateCaller, planId: string, fallbackMessage: string | null) => {
+    const done = await update(planId, (p) => {
+      const steps = p.steps.map((s) =>
+        s.status === "pending" ? { ...s, status: "skipped" as const } : s,
+      );
+      const outcome = outcomeOf(steps);
+      const last = [...steps].reverse().find((s) => s.message !== null);
+      return {
+        steps,
+        status: "applied",
+        outcome,
+        outcomeMessage: fallbackMessage ?? last?.message ?? null,
+      };
+    });
+    await audit
+      .record({
+        actor: caller.actor,
+        surface: caller.surface,
+        tool: "apply_change.outcome",
+        target: { ...done.target },
+        planId,
+        outcome: done.outcome ?? "unknown",
+        reason: done.outcomeMessage,
+      })
+      .catch(() => undefined); // the plan record already holds the outcome
+    try {
+      opts.onApplied?.(done);
+    } catch {
+      // a listener never affects the apply
+    }
+  };
+
+  const runPlan = async (caller: GateCaller, plan: PlanRecord): Promise<void> => {
+    try {
+      for (const step of plan.steps) {
+        const status = await runStep(plan, step);
+        if (status !== "succeeded") break; // later steps stay pending → skipped
+      }
+      await finish(caller, plan.id, null);
+    } catch (e) {
+      // Never leave a plan applying because of an internal error: record unknown.
+      await update(plan.id, (p) => ({
+        steps: p.steps.map((s) =>
+          s.status === "running"
+            ? { ...s, status: "unknown" as const, endedAt: iso() }
+            : s.status === "pending"
+              ? { ...s, status: "skipped" as const }
+              : s,
+        ),
+        status: "applied",
+        outcome: "unknown",
+        outcomeMessage: `internal error during apply: ${errText(e)}`,
+      })).catch(() => undefined);
+    }
+  };
+
+  // ---- operations -------------------------------------------------------------------------
+
+  const decide = async (
+    decision: "approve" | "reject",
+    actor: Actor,
+    displayName: string,
+    id: string,
+    planVersion: number,
+  ): Promise<PlanRecord> => {
+    if (actor.kind !== "operator") {
+      throw new GateError("not_operator", "only an operator can approve or reject a plan");
+    }
+    const plan = await withExpiry(await load(id));
+    if (plan.status === "expired") throw new GateError("expired", "plan has expired");
+    if (plan.status !== "pending") {
+      throw new GateError("not_pending", `plan is ${plan.status}, not pending`);
+    }
+    if (plan.version !== planVersion) {
+      throw new GateError("stale_version", "the plan changed since it was shown; reload it");
+    }
+    const approval: ApprovalRecord = {
+      id: newId("approval"),
+      version: 1,
+      createdAt: clock(),
+      planId: id,
+      decision,
+      operator: { subject: actor.subject, issuer: actor.issuer, displayName },
+      planVersion,
+      decidedAt: iso(),
+    };
+    const next = {
+      ...plan,
+      status: decision === "approve" ? "approved" : "rejected",
+      approvalId: approval.id,
+      version: plan.version + 1,
+      updatedAt: iso(),
+    } as PlanRecord;
+    try {
+      await store.transact(async (tx) => {
+        await tx.compareAndSet("plan", id, planVersion, next as PlanRecord & StoredRecord);
+        await tx.put("approval", approval);
+      });
+    } catch (e) {
+      if (isPortError(e) && e.code === "VersionConflict") {
+        throw new GateError("stale_version", "the plan changed since it was shown; reload it");
+      }
+      throw e;
+    }
+    return next;
+  };
+
+  const gate: Gate = {
+    async planChange(caller, input) {
+      if (!(PLAN_ACTIONS as readonly string[]).includes(input.action)) {
+        throw new GateError("bad_input", `action must be one of ${PLAN_ACTIONS.join(", ")}`);
+      }
+      const action = input.action as PlanAction;
+      if (!Number.isInteger(input.vmid) || input.vmid < 1) {
+        throw new GateError("bad_input", "vmid must be a positive integer");
+      }
+      if (!supported(action)) {
+        throw new GateError("unsupported", `${action} is not supported by the ${adapter} adapter`);
+      }
+      const prepared = prepare(action, input.params ?? {});
+      const vm = await locate(input.vmid);
+      if (
+        prepared.snapshotName !== null &&
+        !(await snapshotExists(vm.ref, prepared.snapshotName))
+      ) {
+        throw new GateError(
+          "precheck_failed",
+          `no snapshot named ${prepared.snapshotName} on this VM`,
+        );
+      }
+      if (
+        action === "snapshot.create" &&
+        (await snapshotExists(vm.ref, prepared.params.name as string))
+      ) {
+        throw new GateError(
+          "precheck_failed",
+          `a snapshot named ${prepared.params.name} already exists`,
+        );
+      }
+      for (const check of prepared.checks) {
+        const r = await hv(() => hypervisor.precheck(vm.ref, check));
+        if (!r.ok) throw new GateError("precheck_failed", redactSecrets(r.reason));
+      }
+      const counter = await ensureCounter(input.vmid);
+      const now = clock();
+      const id = newId("plan");
+      const steps = prepared.steps.map((s, i) =>
+        newStep(
+          i,
+          s.kind,
+          s.kind === "snapshot.create" && action === "snapshot.rollback"
+            ? {
+                ...s.params,
+                description: `infra-plane ${id}: before rollback to ${prepared.snapshotName}`,
+              }
+            : s.params,
+        ),
+      );
+      const plan: PlanRecord = {
+        id,
+        version: 1,
+        createdAt: now,
+        action,
+        target: { adapter, node: vm.ref.node, vmid: vm.ref.vmid, name: vm.name },
+        vmid: vm.ref.vmid,
+        params: prepared.params,
+        requestedBy: caller.actor,
+        fingerprint: captureFingerprint(vm, counter, prepared.snapshotName === null ? null : true),
+        steps,
+        destructive: action === "snapshot.rollback",
+        status: "pending",
+        expiresAt: new Date(now.getTime() + ttl * 60_000).toISOString(),
+        updatedAt: now.toISOString(),
+        approvalId: null,
+        outcome: null,
+        outcomeMessage: null,
+      };
+      await store.put("plan", plan as PlanRecord & StoredRecord);
+      return plan;
+    },
+
+    async getPlan(id) {
+      return withExpiry(await load(id));
+    },
+
+    async listPlans(filter, page) {
+      // Live statuses and expired depend on the clock, so they are filtered after the query.
+      const byStored = filter.status && !["pending", "approved", "expired"].includes(filter.status);
+      const where: Record<string, string | number> = {};
+      if (filter.vmid !== undefined) where.vmid = filter.vmid;
+      if (byStored && filter.status) where.status = filter.status;
+      const res = await store.query<PlanRecord & StoredRecord>(
+        "plan",
+        {
+          ...(filter.from ? { from: filter.from } : {}),
+          ...(filter.to ? { to: filter.to } : {}),
+          where,
+        },
+        page,
+      );
+      const now = clock();
+      const items = res.items
+        .map((p) => ({ ...p, status: effectiveStatus(p, now) }) as PlanRecord)
+        .filter((p) => !filter.status || p.status === filter.status);
+      return { items, nextCursor: res.nextCursor };
+    },
+
+    approve: (actor, displayName, id, planVersion) =>
+      decide("approve", actor, displayName, id, planVersion),
+    reject: (actor, displayName, id, planVersion) =>
+      decide("reject", actor, displayName, id, planVersion),
+
+    async applyChange(caller, id, applyOpts = {}) {
+      const waitSec = Math.min(Math.max(applyOpts.waitSec ?? DEFAULT_WAIT_SEC, 0), MAX_WAIT_SEC);
+      const plan = await withExpiry(await load(id));
+      const refusal = applyRefusal(plan.status);
+      if (refusal) throw refusal;
+
+      // Fresh drift check immediately before the claim (no hypervisor write yet).
+      const ref: VmRef = { node: plan.target.node, vmid: plan.target.vmid };
+      const vm = await hv(() => hypervisor.getVm(ref));
+      let current: Fingerprint | null = null;
+      if (vm) {
+        const snap =
+          plan.fingerprint.snapshotPresent === null
+            ? null
+            : await snapshotExists(ref, plan.params.name as string);
+        current = captureFingerprint(vm, await readCounter(plan.vmid), snap);
+      }
+      const drift = driftFields(plan.fingerprint, current);
+      if (drift.length > 0) {
+        const message = `the target changed since the plan was made (${drift.join(", ")})`;
+        await update(id, (p) =>
+          p.status === "approved" ? { status: "invalid", outcomeMessage: message } : null,
+        );
+        throw new GateError("drift", message);
+      }
+
+      // Claim: plan approved→applying and target counter n→n+1, in one transaction.
+      const cid = counterId(adapter, plan.vmid);
+      let claimed: PlanRecord;
+      try {
+        claimed = await store.transact(async (tx) => {
+          const p = await tx.get<PlanRecord & StoredRecord>("plan", id);
+          if (!p || p.version !== plan.version || effectiveStatus(p, clock()) !== "approved") {
+            throw new ClaimLost("plan");
+          }
+          const next = {
+            ...p,
+            status: "applying",
+            version: p.version + 1,
+            updatedAt: iso(),
+          } as PlanRecord;
+          try {
+            await tx.compareAndSet("plan", id, p.version, next as PlanRecord & StoredRecord);
+          } catch (e) {
+            if (isPortError(e) && e.code === "VersionConflict") throw new ClaimLost("plan");
+            throw e;
+          }
+          const c = await tx.get<TargetCounterRecord>("target-counter", cid);
+          const expected = plan.fingerprint.targetCounter;
+          if ((c ? c.value : 0) !== expected) throw new ClaimLost("counter");
+          try {
+            if (c) {
+              await tx.compareAndSet("target-counter", cid, c.version, {
+                ...c,
+                value: expected + 1,
+                version: c.version + 1,
+              });
+            } else {
+              await tx.put<TargetCounterRecord>("target-counter", {
+                id: cid,
+                version: 1,
+                createdAt: clock(),
+                target: { adapter, vmid: plan.vmid },
+                value: expected + 1,
+              });
+            }
+          } catch (e) {
+            if (isPortError(e) && (e.code === "VersionConflict" || e.code === "Exists")) {
+              throw new ClaimLost("counter");
+            }
+            throw e;
+          }
+          return next;
+        });
+      } catch (e) {
+        if (!(e instanceof ClaimLost)) throw e;
+        if (e.which === "counter") {
+          const message = "another change was applied to this VM since the plan was made";
+          await update(id, (p) =>
+            p.status === "approved" ? { status: "invalid", outcomeMessage: message } : null,
+          );
+          throw new GateError("invalid", message);
+        }
+        const now = await withExpiry(await load(id));
+        throw (
+          applyRefusal(now.status) ??
+          new GateError("already_claimed", "plan is already being applied")
+        );
+      }
+
+      // Intent entry before any hypervisor call; without it, no change is made.
+      try {
+        await audit.record({
+          actor: caller.actor,
+          surface: caller.surface,
+          tool: "apply_change.intent",
+          target: { ...claimed.target },
+          args: { action: claimed.action, params: claimed.params },
+          planId: id,
+          outcome: "allowed",
+        });
+      } catch {
+        return update(id, (p) => ({
+          steps: p.steps.map((s) => ({ ...s, status: "skipped" as const })),
+          status: "applied",
+          outcome: "failed",
+          outcomeMessage: "the audit log was unavailable; no change was made",
+        }));
+      }
+
+      const run = runPlan(caller, claimed).finally(() => running.delete(id));
+      running.set(id, run);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([
+        run,
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, waitSec * 1000);
+          timer.unref?.();
+        }),
+      ]);
+      clearTimeout(timer);
+      return load(id);
+    },
+
+    async taskLog(id, logOpts = {}) {
+      const plan = await load(id);
+      const fromLine = logOpts.fromLine ?? 0;
+      const withTask = plan.steps.filter((s) => s.taskRef !== null);
+      const step =
+        logOpts.step === undefined
+          ? withTask[withTask.length - 1]
+          : plan.steps.find((s) => s.index === logOpts.step);
+      if (!step || step.taskRef === null) return { lines: [], nextLine: fromLine };
+      const page = await hv(() => hypervisor.taskLog(step.taskRef as string, { fromLine }));
+      return {
+        lines: page.lines.map((l) => ({ n: l.n, text: redactSecrets(l.text) })),
+        nextLine: page.nextLine,
+      };
+    },
+
+    async recover() {
+      let count = 0;
+      let cursor: string | undefined;
+      do {
+        const page = await store.query<PlanRecord & StoredRecord>(
+          "plan",
+          { where: { status: "applying" } },
+          { limit: 100, ...(cursor ? { cursor } : {}) },
+        );
+        for (const p of page.items) {
+          const done = await update(p.id, (cur) =>
+            cur.status !== "applying"
+              ? null
+              : {
+                  steps: cur.steps.map((s) =>
+                    s.status === "running"
+                      ? { ...s, status: "unknown" as const }
+                      : s.status === "pending"
+                        ? { ...s, status: "skipped" as const }
+                        : s,
+                  ),
+                  status: "applied",
+                  outcome: "unknown",
+                  outcomeMessage:
+                    "infra-plane restarted while this plan was applying; check the VM and plan again",
+                },
+          );
+          if (done.status === "applied" && done.outcome === "unknown") {
+            count++;
+            await audit.record({
+              actor: { kind: "system" },
+              surface: "system",
+              tool: "gate.recover",
+              target: { ...done.target },
+              planId: done.id,
+              outcome: "unknown",
+              reason: done.outcomeMessage,
+            });
+          }
+        }
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor);
+      return count;
+    },
+
+    async idle() {
+      while (running.size > 0) await Promise.allSettled([...running.values()]);
+    },
+  };
+  return gate;
+};

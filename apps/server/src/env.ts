@@ -2,6 +2,7 @@
 import type {
   AgentKeyService,
   AuditService,
+  Gate,
   HypervisorPort,
   IdentityPort,
   InventoryService,
@@ -19,6 +20,8 @@ export interface AppDeps {
   readonly clock: () => Date;
   /** Shared inventory poll; createApp builds one from the hypervisor when omitted. */
   readonly inventory?: InventoryService;
+  /** Write gate; createApp builds one when omitted (start-up builds it to run recovery first). */
+  readonly gate?: Gate;
   /** UI bridge options; omit to serve the built web app (tests may inject a handler). */
   readonly web?: import("./web.js").WebOptions | false;
 }
@@ -28,6 +31,7 @@ export interface AppServices extends AppDeps {
   readonly sessions: SessionManager;
   readonly agentKeys: AgentKeyService;
   readonly inventory: InventoryService;
+  readonly gate: Gate;
 }
 
 export interface AppEnv {

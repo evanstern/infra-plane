@@ -4,10 +4,17 @@
 // Credentials are tied to their surface (ADR-0013):
 //   /api   operator session cookie only; any Authorization header → 401, audited.
 //   /mcp   agent key (Bearer) only; a session cookie without a bearer → 401, audited.
-import { createAgentKeyService, createInventoryService } from "@infra-plane/core";
+import {
+  createAgentKeyService,
+  createGate,
+  createInventoryService,
+  type Gate,
+  type InventoryService,
+} from "@infra-plane/core";
 import { Hono } from "hono";
 import { agentKeyRoutes } from "./api/agent-keys.js";
 import { inventoryRoutes } from "./api/inventory.js";
+import { planRoutes } from "./api/plans.js";
 import { authRoutes } from "./auth/routes.js";
 import { createSessionManager, requireCsrf, requireSession } from "./auth/session.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
@@ -34,7 +41,34 @@ const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T> =>
     );
   });
 
+/**
+ * The inventory poll and the write gate, wired together: every finished apply refreshes the
+ * inventory. Start-up calls this itself so it can run gate.recover() before listening.
+ */
+export const buildDomainServices = (
+  deps: Pick<AppDeps, "config" | "store" | "hypervisor" | "audit" | "clock" | "inventory">,
+): { inventory: InventoryService; gate: Gate } => {
+  const inventory =
+    deps.inventory ?? createInventoryService(deps.hypervisor, { clock: deps.clock });
+  const gate = createGate({
+    store: deps.store,
+    hypervisor: deps.hypervisor,
+    audit: deps.audit,
+    clock: deps.clock,
+    adapter: deps.config.hypervisor.kind,
+    planTtlMinutes: deps.config.planTtlMinutes,
+    onApplied: () => {
+      void inventory.refreshNow().catch(() => undefined);
+    },
+  });
+  return { inventory, gate };
+};
+
 export const createApp = (deps: AppDeps): Hono<AppEnv> => {
+  const domain =
+    deps.inventory && deps.gate
+      ? { inventory: deps.inventory, gate: deps.gate }
+      : buildDomainServices(deps);
   const services: AppServices = {
     ...deps,
     sessions: createSessionManager({
@@ -43,7 +77,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       publicUrl: deps.config.publicUrl,
     }),
     agentKeys: createAgentKeyService(deps.store, deps.clock),
-    inventory: deps.inventory ?? createInventoryService(deps.hypervisor, { clock: deps.clock }),
+    inventory: domain.inventory,
+    gate: deps.gate ?? domain.gate,
   };
   const storeUp = storeProbe(deps.store, deps.clock);
   // The hypervisor port has no ping; a node listing is the cheapest real read.
@@ -86,6 +121,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
 
   app.route("/api/agent-keys", agentKeyRoutes());
   app.route("/api/inventory", inventoryRoutes());
+  app.route("/api/plans", planRoutes());
   app.all("/api/*", (c) => c.json({ error: "not found" }, 404));
 
   app.route("/auth", authRoutes());

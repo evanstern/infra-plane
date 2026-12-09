@@ -13,7 +13,7 @@ import { createFakeHypervisor } from "@infra-plane/hypervisor-fake";
 import { createProxmoxHypervisor } from "@infra-plane/hypervisor-proxmox";
 import { createOidcIdentity } from "@infra-plane/identity-oidc";
 import { createPostgresStore, migrate } from "@infra-plane/store-postgres";
-import { createApp } from "./app.js";
+import { buildDomainServices, createApp } from "./app.js";
 import { type Config, loadConfig } from "./config.js";
 
 const RECORD_TYPES: readonly RecordType[] = [
@@ -66,14 +66,26 @@ const main = async (): Promise<void> => {
   });
   const audit = createAuditService(store, clock);
 
-  const app = createApp({ config, store, identity, hypervisor, audit, clock });
+  // Plans left applying by a previous process are closed as unknown, never retried (FR-014).
+  const { inventory, gate } = buildDomainServices({ config, store, hypervisor, audit, clock });
+  const recovered = await gate.recover();
+  if (recovered > 0) console.log(`recovered ${recovered} plan(s) left applying: outcome unknown`);
+
+  const app = createApp({ config, store, identity, hypervisor, audit, clock, inventory, gate });
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
     console.log(`infra-plane listening on :${info.port}`);
   });
 
+  // Give running applies a short grace period; anything still applying is recovered as
+  // unknown at the next start.
+  const SHUTDOWN_GRACE_MS = 10_000;
   const shutdown = () => {
+    inventory.stop();
     server.close(() => {
-      void store.close().finally(() => process.exit(0));
+      const grace = new Promise((resolve) => setTimeout(resolve, SHUTDOWN_GRACE_MS).unref());
+      void Promise.race([gate.idle(), grace])
+        .then(() => store.close())
+        .finally(() => process.exit(0));
     });
   };
   process.on("SIGTERM", shutdown);
