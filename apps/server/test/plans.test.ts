@@ -141,6 +141,29 @@ describe("UI: plan → approve → apply", () => {
     expect(text).toContain("event: line");
     expect(text).toContain("event: end");
   });
+
+  it("carries receive times on line events, identical on replay", async () => {
+    const op = await signInOperator();
+    const p = await plan(op, "vm.reboot", 9002);
+    await approve(op, p.body);
+    await apply(op, p.body.id);
+    const lineEvents = async () => {
+      const res = await api(op, "GET", `/api/plans/${enc(p.body.id)}/log`);
+      const out: { step: number; n: number; text: string; at?: string }[] = [];
+      for (const block of (await res.text()).split("\n\n")) {
+        if (!block.includes("event: line")) continue;
+        const data = block.split("\n").find((l) => l.startsWith("data:"));
+        if (data) out.push(JSON.parse(data.slice(5)));
+      }
+      return out;
+    };
+    const first = await lineEvents();
+    expect(first.length).toBeGreaterThan(0);
+    for (const l of first) expect(l.at).toMatch(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/);
+    const second = await lineEvents();
+    expect(second.map((l) => l.at)).toEqual(first.map((l) => l.at));
+    expect(second).toEqual(first);
+  });
 });
 
 describe("UI refusals are refused and audited", () => {
@@ -275,6 +298,14 @@ describe("MCP: agents plan and apply, never approve", () => {
 
     const log = await mcp(secret, "get_task_log", { planId: planned.data.id });
     expect(log.isError).toBe(false);
+    const logged = log.data as unknown as {
+      lines: { n: number; text: string; at: string | null }[];
+      nextLine: number;
+      truncated: boolean;
+    };
+    expect(logged.lines.length).toBeGreaterThan(0);
+    for (const l of logged.lines) expect(typeof l.at).toBe("string");
+    expect(logged.truncated).toBe(false);
 
     const listed = await mcp(secret, "list_plans", { vmid: 9002, status: "applied" });
     expect(

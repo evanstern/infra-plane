@@ -108,6 +108,7 @@ export const registerPlanTools = (host: AuditedToolHost, services: AppServices):
     {
       description:
         "Reads the hypervisor task log of a plan's step (default: the latest step that started). " +
+        "Lines captured during apply carry at, the server's receive time; later lines have at null. " +
         "Pass nextLine back as fromLine to read on.",
       inputSchema: z.object({
         planId: z.string().min(1),
@@ -124,7 +125,7 @@ export const registerPlanTools = (host: AuditedToolHost, services: AppServices):
           ...(fromLine !== undefined ? { fromLine } : {}),
         }),
       );
-      return { lines: page.lines, nextLine: page.nextLine };
+      return { lines: page.lines, nextLine: page.nextLine, truncated: page.truncated };
     },
   );
 

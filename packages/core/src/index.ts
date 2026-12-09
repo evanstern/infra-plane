@@ -9,4 +9,5 @@ export * from "./domain/fingerprint.js";
 export * from "./domain/ids.js";
 export * from "./domain/plan.js";
 export * from "./domain/redact.js";
+export * from "./domain/task-log.js";
 export * from "./ports/index.js";

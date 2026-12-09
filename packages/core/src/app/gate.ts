@@ -27,15 +27,14 @@ import {
   type PlanStep,
 } from "../domain/plan.js";
 import { redactSecrets } from "../domain/redact.js";
+import {
+  type ServedTaskLogPage,
+  TASK_LOG_MAX_LINES,
+  type TaskLogRecord,
+  taskLogId,
+} from "../domain/task-log.js";
 import { isPortError } from "../ports/errors.js";
-import type {
-  HypervisorAction,
-  HypervisorPort,
-  TaskLogPage,
-  TaskRef,
-  Vm,
-  VmRef,
-} from "../ports/hypervisor.js";
+import type { HypervisorAction, HypervisorPort, TaskRef, Vm, VmRef } from "../ports/hypervisor.js";
 import type { RecordStorePort, StoredRecord } from "../ports/record-store.js";
 import type { AuditService } from "./audit-service.js";
 
@@ -91,6 +90,8 @@ export interface GateOptions {
   readonly stepDeadlineMs?: number;
   /** Injected for tests; defaults to a real timer. */
   readonly sleep?: (ms: number) => Promise<void>;
+  /** Cap on stored task-log lines per step. Default TASK_LOG_MAX_LINES. */
+  readonly taskLogMaxLines?: number;
   /** Called after every apply ends (for example to refresh the inventory). */
   readonly onApplied?: (plan: PlanRecord) => void;
 }
@@ -105,7 +106,7 @@ export interface Gate {
   approve(actor: Actor, displayName: string, id: string, planVersion: number): Promise<PlanRecord>;
   reject(actor: Actor, displayName: string, id: string, planVersion: number): Promise<PlanRecord>;
   applyChange(caller: GateCaller, id: string, opts?: { waitSec?: number }): Promise<PlanRecord>;
-  taskLog(id: string, opts?: { step?: number; fromLine?: number }): Promise<TaskLogPage>;
+  taskLog(id: string, opts?: { step?: number; fromLine?: number }): Promise<ServedTaskLogPage>;
   /** Start-up recovery: plans left applying become applied / unknown. Returns how many. */
   recover(): Promise<number>;
   /** Resolves when every step runner started by this gate has finished (tests, shutdown). */
@@ -155,6 +156,7 @@ export const createGate = (opts: GateOptions): Gate => {
   const pollMs = opts.pollMs ?? 1000;
   const stepDeadlineMs = opts.stepDeadlineMs ?? 15 * 60_000;
   const sleep = opts.sleep ?? realSleep;
+  const taskLogMaxLines = opts.taskLogMaxLines ?? TASK_LOG_MAX_LINES;
   const running = new Map<string, Promise<void>>();
   const iso = () => clock().toISOString();
 
@@ -387,6 +389,65 @@ export const createGate = (opts: GateOptions): Gate => {
       steps: p.steps.map((s) => (s.index === index ? { ...s, ...change } : s)),
     }));
 
+  /**
+   * Captures the task log of one step with receive times (FR-002, FR-003). Holds the stored
+   * record and the hypervisor position. Every error is swallowed: capture never changes an
+   * apply's status or outcome, and the next call retries from the last stored position.
+   */
+  const makeCapture = (plan: PlanRecord, step: PlanStep, task: TaskRef) => {
+    let rec: TaskLogRecord | null = null;
+    let next = 0;
+    return async (final: boolean): Promise<void> => {
+      try {
+        if (!hypervisor.capabilities().taskLog) return;
+        let lines = rec?.lines ?? [];
+        let cursor = rec?.cursor ?? 0;
+        let truncated = rec?.truncated ?? false;
+        if (!truncated) {
+          const page = await hypervisor.taskLog(task, { fromLine: next });
+          const at = iso(); // one receive time for every line of this poll
+          const room = Math.max(0, taskLogMaxLines - lines.length);
+          const kept = page.lines.slice(0, room);
+          const dropped = page.lines.length - kept.length;
+          if (kept.length > 0) {
+            lines = [...lines, ...kept.map((l) => ({ n: l.n, text: redactSecrets(l.text), at }))];
+          }
+          if (dropped > 0) truncated = true;
+          // Position after the last stored line, so a reader can continue live from it.
+          cursor = page.nextLine - dropped;
+        }
+        const changed =
+          lines.length !== (rec?.lines.length ?? 0) ||
+          truncated !== (rec?.truncated ?? false) ||
+          (final && !rec?.complete);
+        if (!changed) {
+          next = cursor;
+          return;
+        }
+        const now = clock();
+        const out: TaskLogRecord = {
+          id: rec?.id ?? taskLogId(plan.id, step.index),
+          version: (rec?.version ?? 0) + 1,
+          createdAt: rec?.createdAt ?? now,
+          updatedAt: now.toISOString(),
+          planId: plan.id,
+          step: step.index,
+          taskRef: task,
+          lines,
+          cursor,
+          complete: final || (rec?.complete ?? false),
+          truncated,
+        };
+        if (rec) await store.compareAndSet("task-log", out.id, rec.version, out);
+        else await store.put("task-log", out);
+        rec = out;
+        next = cursor;
+      } catch {
+        // swallowed on purpose
+      }
+    };
+  };
+
   /** Runs one step to a final status. Never retries the action call itself. */
   const runStep = async (plan: PlanRecord, step: PlanStep): Promise<PlanStep["status"]> => {
     const ref: VmRef = { node: plan.target.node, vmid: plan.target.vmid };
@@ -401,11 +462,13 @@ export const createGate = (opts: GateOptions): Gate => {
       return status;
     }
     await setStep(plan.id, step.index, { taskRef: task });
+    const capture = makeCapture(plan, step, task);
     const deadline = clock().getTime() + stepDeadlineMs;
     let lastError: string | null = null;
     while (clock().getTime() < deadline) {
       try {
         const st = await hypervisor.taskStatus(task);
+        await capture(st.status !== "running");
         if (st.status !== "running") {
           const status = st.status === "ok" ? "succeeded" : "failed";
           await setStep(plan.id, step.index, {
@@ -798,11 +861,29 @@ export const createGate = (opts: GateOptions): Gate => {
         logOpts.step === undefined
           ? withTask[withTask.length - 1]
           : plan.steps.find((s) => s.index === logOpts.step);
-      if (!step || step.taskRef === null) return { lines: [], nextLine: fromLine };
-      const page = await hv(() => hypervisor.taskLog(step.taskRef as string, { fromLine }));
+      if (!step || step.taskRef === null) {
+        return { lines: [], nextLine: fromLine, truncated: false };
+      }
+      const taskRef = step.taskRef;
+      const live = async (from: number) => {
+        const page = await hv(() => hypervisor.taskLog(taskRef, { fromLine: from }));
+        return {
+          lines: page.lines.map((l) => ({ n: l.n, text: redactSecrets(l.text), at: null })),
+          nextLine: page.nextLine,
+        };
+      };
+      const rec = await store.get<TaskLogRecord>("task-log", taskLogId(plan.id, step.index));
+      if (!rec) return { ...(await live(fromLine)), truncated: false };
+      // Served cursor space: stored lines by position, then live lines past the stored cursor.
+      const stored = rec.lines.slice(fromLine).map((l) => ({ n: l.n, text: l.text, at: l.at }));
+      if (stored.length > 0 || (rec.complete && !rec.truncated)) {
+        return { lines: stored, nextLine: fromLine + stored.length, truncated: rec.truncated };
+      }
+      const page = await live(rec.cursor + (fromLine - rec.lines.length));
       return {
-        lines: page.lines.map((l) => ({ n: l.n, text: redactSecrets(l.text) })),
-        nextLine: page.nextLine,
+        lines: page.lines,
+        nextLine: rec.lines.length + (page.nextLine - rec.cursor),
+        truncated: rec.truncated,
       };
     },
 

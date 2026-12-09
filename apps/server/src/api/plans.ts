@@ -171,6 +171,8 @@ export const planRoutes = (): Hono<AppEnv> => {
     if (refused.status !== 204) return refused;
     return streamSSE(c, async (stream) => {
       const next = new Map<number, number>();
+      const timed = new Map<number, number>(); // stored (timed) lines served per step
+      const truncatedSent = new Set<number>();
       let aborted = false;
       stream.onAbort(() => {
         aborted = true;
@@ -184,11 +186,24 @@ export const planRoutes = (): Hono<AppEnv> => {
             const from = next.get(step.index) ?? 0;
             const page = await gate
               .taskLog(id, { step: step.index, fromLine: from })
-              .catch(() => ({ lines: [], nextLine: from }));
+              .catch(() => ({ lines: [], nextLine: from, truncated: false }));
             for (const line of page.lines) {
               await stream.writeSSE({
                 event: "line",
-                data: JSON.stringify({ step: step.index, n: line.n, text: line.text }),
+                data: JSON.stringify({
+                  step: step.index,
+                  n: line.n,
+                  text: line.text,
+                  ...(line.at === null ? {} : { at: line.at }),
+                }),
+              });
+              if (line.at !== null) timed.set(step.index, (timed.get(step.index) ?? 0) + 1);
+            }
+            if (page.truncated && !truncatedSent.has(step.index)) {
+              truncatedSent.add(step.index);
+              await stream.writeSSE({
+                event: "truncated",
+                data: JSON.stringify({ step: step.index, after: timed.get(step.index) ?? 0 }),
               });
             }
             next.set(step.index, page.nextLine);

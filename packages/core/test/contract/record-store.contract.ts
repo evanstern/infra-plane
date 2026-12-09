@@ -315,5 +315,36 @@ export function recordStoreContract(name: string, makeStore: () => Promise<Made>
         await target.cleanup();
       }
     });
+
+    it("9. task-log records round-trip, and compareAndSet enforces the version", async () => {
+      const id = "urn:infra-plane:task-log:00000000-0000-7000-8000-000000000001:0";
+      const first = {
+        id,
+        version: 1,
+        createdAt: new Date(T0),
+        planId: "urn:infra-plane:plan:00000000-0000-7000-8000-000000000001",
+        step: 0,
+        taskRef: "task-ref-1",
+        lines: [{ n: 0, text: "line zero", at: "2026-01-01T00:00:01.000Z" }],
+        cursor: 1,
+        complete: false,
+        truncated: false,
+      };
+      await store.put("task-log", first);
+      expect(await store.get("task-log", id)).toEqual(first);
+      const second = {
+        ...first,
+        version: 2,
+        lines: [...first.lines, { n: 1, text: "line one", at: "2026-01-01T00:00:02.000Z" }],
+        cursor: 2,
+        complete: true,
+      };
+      await store.compareAndSet("task-log", id, 1, second);
+      expect(await store.get("task-log", id)).toEqual(second);
+      await expect(
+        store.compareAndSet("task-log", id, 1, { ...second, version: 3 }),
+      ).rejects.toMatchObject({ code: "VersionConflict" });
+      expect((await store.get<StoredRecord>("task-log", id))?.version).toBe(2);
+    });
   });
 }

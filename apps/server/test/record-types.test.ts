@@ -1,0 +1,15 @@
+import { checkRecordOwnership, type RecordRouting } from "@infra-plane/core";
+import { createMemoryStore } from "@infra-plane/store-memory";
+import { describe, expect, it } from "vitest";
+import { RECORD_TYPES } from "../src/record-types.js";
+
+describe("server record routing", () => {
+  it("routes every record type, so start-up ownership checks pass", () => {
+    const store = createMemoryStore();
+    const routing = Object.fromEntries(
+      RECORD_TYPES.map((t) => [t, { ownerId: "builtin-memory", store }]),
+    ) as RecordRouting;
+    expect(RECORD_TYPES).toContain("task-log");
+    expect(() => checkRecordOwnership(routing)).not.toThrow();
+  });
+});

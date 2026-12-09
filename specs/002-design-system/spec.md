@@ -264,3 +264,8 @@ The wordmark appears in the app shell, the sign-in page and the favicon, in both
 TASK-10 (spec 004) added the Node, VM lock and Agent key families. The state table now holds 35
 entries in 10 families. The `offline` state joined the reserved danger states. The T034 stock-badge
 exception is closed. The accepted text above is unchanged.
+
+## Note (2026-12-09)
+
+FR-016's live log timestamps are delivered by spec 005 (`specs/005-log-timestamps/`): the server
+captures a receive time for each line during apply. The text above is unchanged.

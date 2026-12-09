@@ -101,7 +101,9 @@ test.describe("quickstart walk", () => {
     await expect(page.getByText("Expected result:").first()).toBeVisible();
     await approve(page);
     await applyInBrowser(page);
-    await expect(page.getByRole("log", { name: "Task log" })).toBeVisible();
+    const taskLog = page.getByRole("log", { name: "Task log" });
+    await expect(taskLog).toBeVisible();
+    await expect(taskLog.locator('[data-slot="log-time"]').first()).toHaveText(/\d/);
     await expect(page.getByRole("button", { name: "Apply" })).toHaveCount(0);
   });
 
