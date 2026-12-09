@@ -19,6 +19,10 @@ export const parseMarkers = (text: string): Marker[] =>
     end: (m.index ?? 0) + m[0].length,
   }));
 
+const LEADING_MARKER = /^\[S\d+\]/;
+/** A prefix that could still grow into a marker once more text arrives. */
+const MARKER_PREFIX = /^\[(?:S\d*)?$/;
+
 const LIST_START = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/;
 /** A prefix that could still grow into a list marker once more text arrives. */
 const LIST_PREFIX = /^[ \t]*(?:[-*+]|\d+[.)]?)?$/;
@@ -38,9 +42,22 @@ const cut = (buf: string, final: boolean): Cut | null => {
   for (let i = lead ? lead[0].length : 0; i < buf.length; i++) {
     const ch = buf[i] as string;
     if (ch === "." || ch === "?" || ch === "!") {
-      const next = buf[i + 1];
-      if (next === undefined) return null;
-      if (/\s/.test(next)) return { sentence: buf.slice(0, i + 1), rest: buf.slice(i + 1) };
+      // Markers written straight after the terminator ("Claim.[S1] Next") stay with it.
+      let j = i + 1;
+      for (;;) {
+        const next = buf[j];
+        if (next === undefined) return null;
+        if (/\s/.test(next)) return { sentence: buf.slice(0, j), rest: buf.slice(j) };
+        const tail = buf.slice(j);
+        const full = LEADING_MARKER.exec(tail);
+        if (full) {
+          j += full[0].length;
+          continue;
+        }
+        // "[", "[S" or "[S12" may still become a marker: wait for more text.
+        if (MARKER_PREFIX.test(tail)) return null;
+        break;
+      }
     } else if (ch === "\n") {
       const after = buf.slice(i + 1);
       if (/^[ \t]*\n/.test(after)) return { sentence: buf.slice(0, i), rest: after };
@@ -54,6 +71,29 @@ const cut = (buf: string, final: boolean): Cut | null => {
     }
   }
   return null;
+};
+
+interface Taken {
+  /** Markers pulled off the front, each preceded by one space. */
+  readonly markers: string;
+  readonly rest: string;
+}
+
+/** Moves markers that lead `rest` onto the sentence before. Null: more text is needed to decide. */
+const takeLeadingMarkers = (rest: string, final: boolean): Taken | null => {
+  let markers = "";
+  let tail = rest;
+  for (;;) {
+    const body = tail.replace(/^\s+/, "");
+    const m = LEADING_MARKER.exec(body);
+    if (m) {
+      markers += ` ${m[0]}`;
+      tail = body.slice(m[0].length);
+      continue;
+    }
+    if (!final && (body === "" || MARKER_PREFIX.test(body))) return null;
+    return { markers, rest: tail };
+  }
 };
 
 export interface SentenceSplitter {
@@ -72,8 +112,13 @@ export const createSentenceSplitter = (): SentenceSplitter => {
       if (buf === "") break;
       const c = cut(buf, final);
       if (!c) break;
-      buf = c.rest;
-      const s = c.sentence.trim();
+      // Markers that lead what follows belong to this sentence ("Claim. [S1] Next."). They may
+      // arrive in a later chunk, so the sentence waits until non-marker text, or the end of
+      // the stream, shows that no marker is coming.
+      const t = takeLeadingMarkers(c.rest, final);
+      if (t === null) break;
+      buf = t.rest;
+      const s = `${c.sentence.trim()}${t.markers}`;
       if (s !== "") out.push(s);
     }
     return out;

@@ -48,6 +48,70 @@ describe("splitSentences", () => {
   });
 });
 
+describe("markers written after the terminator", () => {
+  it("belong to the previous sentence", () => {
+    expect(splitSentences("Claim. [S1] Next. [S2][S3] Last")).toEqual([
+      "Claim. [S1]",
+      "Next. [S2] [S3]",
+      "Last",
+    ]);
+  });
+  it("attach when no whitespace separates them from the terminator", () => {
+    expect(splitSentences("Claim.[S1] Next.[S2] Last")).toEqual([
+      "Claim.[S1]",
+      "Next.[S2]",
+      "Last",
+    ]);
+  });
+  it("attach across a line break and a question mark", () => {
+    expect(splitSentences("Is it up? [S1]\nYes! [S2]\n\nDone")).toEqual([
+      "Is it up? [S1]",
+      "Yes! [S2]",
+      "Done",
+    ]);
+  });
+  it("leave a malformed bracket form with the next sentence", () => {
+    expect(splitSentences("Claim. [S 1] Next. [s2] Last")).toEqual([
+      "Claim.",
+      "[S 1] Next.",
+      "[s2] Last",
+    ]);
+  });
+  it("keep a leading marker on the first sentence of the stream", () => {
+    expect(splitSentences("[S1] First. Second")).toEqual(["[S1] First.", "Second"]);
+  });
+  it("hold a finished sentence until a later chunk shows no marker is coming", () => {
+    const s = createSentenceSplitter();
+    expect(s.push("Claim.")).toEqual([]);
+    expect(s.push(" ")).toEqual([]);
+    expect(s.push("[")).toEqual([]);
+    expect(s.push("S1")).toEqual([]);
+    expect(s.push("] Next")).toEqual(["Claim. [S1]"]);
+    expect(s.push(". More")).toEqual(["Next."]);
+    expect(s.flush()).toEqual(["More"]);
+  });
+  it("release the held sentence at the end of the stream", () => {
+    const s = createSentenceSplitter();
+    expect(s.push("Claim. [S")).toEqual([]);
+    expect(s.flush()).toEqual(["Claim.", "[S"]);
+    const t = createSentenceSplitter();
+    expect(t.push("Claim. ")).toEqual([]);
+    expect(t.flush()).toEqual(["Claim."]);
+  });
+  it("gives the same result however the text is chunked", () => {
+    const text = "Claim. [S1] Next. [S2][S3] Odd. [S 1] Raw.[S4] Q? [S5]\n- a [S6]\n- b. [S7]\nEnd";
+    const whole = splitSentences(text);
+    expect(whole[0]).toBe("Claim. [S1]");
+    for (const size of [1, 2, 3, 7]) {
+      const s = createSentenceSplitter();
+      const out: string[] = [];
+      for (let i = 0; i < text.length; i += size) out.push(...s.push(text.slice(i, i + size)));
+      out.push(...s.flush());
+      expect(out).toEqual(whole);
+    }
+  });
+});
+
 describe("createSentenceSplitter (streaming)", () => {
   it("holds a sentence until the end is known", () => {
     const s = createSentenceSplitter();
