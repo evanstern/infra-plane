@@ -4,7 +4,7 @@ title: Send timestamps with live task-log lines
 status: In Progress
 assignee: []
 created_date: '2026-12-09T07:52:00Z'
-updated_date: '2026-12-09T16:45:00Z'
+updated_date: '2026-12-09T16:47:00Z'
 labels: []
 dependencies: []
 ordinal: 10000
@@ -25,7 +25,7 @@ Spec: specs/005-log-timestamps
 - [ ] #3 The replayed log after a page reload shows the original times, not the replay time
 - [x] #4 Spec phase: Foundational (Blocking Prerequisites)
 - [x] #5 Spec phase: User Story 1 - Capture lines with receive times during apply (Priority: P1)
-- [ ] #6 Spec phase: User Stories 1–3 - Serve stored times, continue live, fall back (Priority: P1)
+- [x] #6 Spec phase: User Stories 1–3 - Serve stored times, continue live, fall back (Priority: P1)
 - [ ] #7 Spec phase: User Story 2 - The plan page shows times and the truncation note (Priority: P1)
 - [ ] #8 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
@@ -43,4 +43,7 @@ Dispatch phase 1 (T001-T005) landed in 930bf59: both store contract suites ran (
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Dispatch phase 2 (T006-T009, T023) landed in fcf725c: capture during apply with 12 gate tests (including SC-003 and the cap); server record types de-duplicated into apps/server/src/record-types.ts with a routing test; pnpm check green. Deviations recorded in plan.md Implementation notes.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Dispatch phase 3 (T010-T014) landed in a8a08dd: stored-first reads with live continuation; SSE and MCP carry at; replay test proves identical times; pnpm check green. Notes: the SSE truncated event's 'after' counts timed lines (no stored count on the page); the truncated SSE event has no server test (needs more than 5,000 lines), and the gate read tests cover a truncated record.
 <!-- SECTION:NOTES:END -->
