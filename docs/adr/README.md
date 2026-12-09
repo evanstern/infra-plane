@@ -22,3 +22,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0007](0007-query-sources-in-place.md) | The knowledge layer queries sources in place | Accepted |
 | [0008](0008-agent-runtime-port.md) | Agent-runtime port in A2A vocabulary | Accepted |
 | [0009](0009-gate-writes-at-the-tool.md) | Gate every write action at infra-plane's tools | Accepted |
+| [0010](0010-citation-strategy.md) | App-owned citations with three-level validation | Accepted |
