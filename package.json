@@ -1,0 +1,33 @@
+{
+  "name": "infra-plane",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.28.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "typecheck": "tsc -b",
+    "dev": "tsc -b && node apps/server/dist/dev.js",
+    "test": "vitest run",
+    "boundaries": "node scripts/check-boundaries.mjs",
+    "demo:fake": "node scripts/demo-fake.mjs",
+    "demo:mcp": "node scripts/demo-mcp.mjs",
+    "demo:tamper": "node scripts/demo-tamper.mjs",
+    "e2e": "playwright test",
+    "check": "pnpm lint && pnpm boundaries && pnpm typecheck && pnpm --filter @infra-plane/web build && pnpm test"
+  },
+  "volta": {
+    "node": "26.14.0",
+    "pnpm": "12.28.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@playwright/test": "1.65.2",
+    "@types/node": "^26.6.11",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

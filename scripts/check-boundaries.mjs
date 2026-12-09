@@ -1,0 +1,76 @@
+#!/usr/bin/env node
+// check-boundaries.mjs — enforce ADR-0005 / ADR-0012: the core imports no adapter and no vendor SDK.
+// Fails when packages/core declares a forbidden dependency or a core source file imports one.
+
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+const CORE = "packages/core";
+const FORBIDDEN = [
+  /^@infra-plane\/(?!core$)/, // any other workspace package (adapters, apps)
+  /^pg$/,
+  /^pg-/,
+  /^kysely/,
+  /^openid-client$/,
+  /^oidc-provider$/,
+  /^hono$/,
+  /^@hono\//,
+  /^@modelcontextprotocol\//,
+  /^react/,
+  /^@react-router\//,
+  /^undici$/,
+  /^proxmox/,
+];
+const isForbidden = (spec) => FORBIDDEN.some((re) => re.test(spec));
+
+const failures = [];
+
+const pkg = JSON.parse(readFileSync(join(CORE, "package.json"), "utf8"));
+for (const field of [
+  "dependencies",
+  "devDependencies",
+  "peerDependencies",
+  "optionalDependencies",
+]) {
+  for (const name of Object.keys(pkg[field] ?? {})) {
+    if (isForbidden(name)) failures.push(`${CORE}/package.json ${field} declares ${name}`);
+  }
+}
+
+function* walk(dir) {
+  for (const entry of readdirSync(dir)) {
+    const path = join(dir, entry);
+    if (statSync(path).isDirectory()) yield* walk(path);
+    else if (/\.(ts|tsx|mts|js|mjs)$/.test(entry)) yield path;
+  }
+}
+
+const IMPORT =
+  /(?:import|export)\s[^'"]*?from\s*["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)|import\s*["']([^"']+)["']/g;
+for (const dir of ["src", "test"].map((d) => join(CORE, d))) {
+  let files;
+  try {
+    files = [...walk(dir)];
+  } catch {
+    continue;
+  }
+  for (const file of files) {
+    const text = readFileSync(file, "utf8");
+    for (const m of text.matchAll(IMPORT)) {
+      const spec = m[1] ?? m[2] ?? m[3];
+      const bare = spec.startsWith("@")
+        ? spec.split("/").slice(0, 2).join("/")
+        : spec.split("/")[0];
+      if (isForbidden(bare)) failures.push(`${file} imports ${spec}`);
+    }
+  }
+}
+
+if (failures.length) {
+  for (const f of failures) console.error(`boundary violation: ${f}`);
+  console.error(
+    "check-boundaries: FAILED — the core must not depend on adapters or vendor SDKs (ADR-0005).",
+  );
+  process.exit(1);
+}
+console.log("check-boundaries: clean.");

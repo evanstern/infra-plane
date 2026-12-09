@@ -1,4 +1,5 @@
 ---
+
 number: 0006
 title: LLM access through a provider port, with no vendor lock-in
 date: 2026-12-08

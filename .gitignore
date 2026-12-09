@@ -13,3 +13,17 @@ CLAUDE.local.md
 # OS / editor
 .DS_Store
 *.swp
+
+# Node workspace
+node_modules/
+dist/
+dist-test/
+build/
+.react-router/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# Compose secrets (never committed)
+deploy/secrets/

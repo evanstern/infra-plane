@@ -1,4 +1,5 @@
 ---
+
 number: 0002
 title: Public repository with no site-specific or personal data
 date: 2026-12-08

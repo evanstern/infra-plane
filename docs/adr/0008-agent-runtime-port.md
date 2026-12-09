@@ -1,4 +1,5 @@
 ---
+
 number: 0008
 title: Agent-runtime port in A2A vocabulary
 date: 2026-12-08

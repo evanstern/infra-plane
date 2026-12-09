@@ -31,8 +31,10 @@ jobs:
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Self-test
         run: bash scripts/test-gitleaks.sh
-      - name: Scan full history
-        run: gitleaks git . --no-banner --redact --verbose --exit-code 1
+      - name: Scan full history of the checked-out commit
+        # HEAD only: checkout fetches every branch, and another branch's findings must fail that
+        # branch's own check, not this one. On a PR, HEAD is the merge commit (main + the PR).
+        run: gitleaks git . --log-opts="HEAD" --no-banner --redact --verbose --exit-code 1
 
   denylist:
     name: site and personal data (deny-list)

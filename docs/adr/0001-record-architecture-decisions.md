@@ -1,4 +1,5 @@
 ---
+
 number: 0001
 title: Record architecture decisions
 date: 2026-12-08

@@ -1,0 +1,22 @@
+{
+  "name": "@infra-plane/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "@infra-plane/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./test/contract": {
+      "@infra-plane/source": "./test/contract/index.ts",
+      "types": "./dist-test/contract/index.d.ts",
+      "default": "./dist-test/contract/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {}
+}

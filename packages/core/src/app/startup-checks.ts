@@ -1,0 +1,34 @@
+import type { RecordStorePort, RecordType, StoreCapabilities } from "../ports/record-store.js";
+
+export type RecordRouting = Record<RecordType, { ownerId: string; store: RecordStorePort }>;
+
+const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
+  plan: ["transactions", "conditionalWrite"],
+  approval: ["transactions", "conditionalWrite"],
+  "target-counter": ["transactions", "conditionalWrite"],
+  audit: ["appendOnly"],
+  session: ["conditionalWrite"],
+  "agent-key": ["conditionalWrite"],
+};
+
+/** Refuses a routing table that splits plan/approval/target-counter or lacks capabilities. */
+export const checkRecordOwnership = (routing: RecordRouting): void => {
+  const coupled = ["plan", "approval", "target-counter"] as const;
+  const owners = new Set(coupled.map((t) => routing[t].ownerId));
+  if (owners.size > 1) {
+    const detail = coupled.map((t) => `${t}=${routing[t].ownerId}`).join(", ");
+    throw new Error(
+      `record routing splits plan, approval and target-counter across owners (${detail}); they must share one owning store`,
+    );
+  }
+  for (const type of Object.keys(REQUIRED) as RecordType[]) {
+    const { ownerId, store } = routing[type];
+    const caps = store.capabilities(type);
+    const missing = REQUIRED[type].filter((c) => !caps[c]);
+    if (missing.length > 0) {
+      throw new Error(
+        `record owner "${ownerId}" for ${type} lacks required capabilities: ${missing.join(", ")}`,
+      );
+    }
+  }
+};

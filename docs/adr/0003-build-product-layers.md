@@ -1,4 +1,5 @@
 ---
+
 number: 0003
 title: Build the product layers; reuse low-level infrastructure
 date: 2026-12-08
