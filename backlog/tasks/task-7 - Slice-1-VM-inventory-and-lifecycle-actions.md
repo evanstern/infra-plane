@@ -1,10 +1,10 @@
 ---
 id: TASK-7
 title: 'Slice 1: VM inventory and lifecycle actions'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-09T05:33:00Z'
-updated_date: '2026-12-09T06:50:00Z'
+updated_date: '2026-12-09T07:00:00Z'
 labels:
   - slice
   - hypervisor
@@ -44,4 +44,12 @@ Spec: specs/001-vm-lifecycle
 2026-12-09 implementation complete except T093 (results recorded in the PR): 92/93 tasks. pnpm check 325 tests pass; Playwright quickstart walk (7 tests) passes on the demo stack; live browser walk of reboot, snapshot, rollback and audit tamper detection on the container image. Bugs fixed on the way: append-only ordering (false chain breaks), Postgres tx errors not mapped to port errors, memory-store query paging, plan_change entries not linked to their plan. Not verified: Proxmox adapter against a real host (live suite is opt-in), provider-specific notes in docs/deploy.md, release workflow. Known gap: audit tail truncation is not detected.
 
 2026-12-09: PR #6 opened (https://github.com/evanstern/infra-plane/pull/6) with the T093 check results. 93/93 tasks.
+
+2026-12-09: PR #6 merged (merged=true via GitHub API).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Slice 1 merged in PR #6 (merge commit 6d55287). Live VM inventory, gated power and snapshot actions (plan, operator approval, apply) on the UI and as MCP tools, a tamper-evident audit log with review and integrity check, Proxmox VE adapter plus fakes, Postgres and memory record stores, OIDC sign-in with agent keys, OCI image with Compose files and a release workflow. ADR-0012/0013/0014 ratified. 93/93 spec tasks. CI green: check (325 tests), Playwright quickstart walk, gitleaks, deny-list. Open follow-ups: Proxmox adapter not yet run against a real host (opt-in live suite); provider notes in docs/deploy.md untested; release workflow not yet run; audit tail truncation not detected; safety snapshots accumulate.
+<!-- SECTION:FINAL_SUMMARY:END -->
