@@ -32,7 +32,7 @@
 
 ## Phase 3: Polish
 
-- [ ] T013 Run `bash scripts/check-denylist.sh` against the operator's local deny-list (orchestrator only; a new hit goes to the operator)
+- [x] T013 Run `bash scripts/check-denylist.sh` against the operator's local deny-list (orchestrator only; a new hit goes to the operator)
 - [ ] T014 Confirm CI's `denylist` job passes on the PR (self-test and real scan on Ubuntu)
 
 ## Dependencies
