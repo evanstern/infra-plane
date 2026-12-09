@@ -5,7 +5,8 @@ The image is configured only through `IP_*` environment variables and secret fil
 
 ## Try the demo first
 
-The demo stack needs no real infrastructure. It uses a fake OIDC issuer and a fake hypervisor.
+The demo stack needs no real infrastructure. It uses a fake OIDC issuer, a fake hypervisor, a
+scripted fake model and a scripted fake document source.
 Every secret in it is public. Never expose it to a network you do not control.
 
 1. Run `docker compose -f deploy/compose.demo.yaml up --build`.
@@ -22,33 +23,58 @@ need an `/etc/hosts` entry that maps `issuer.localhost` to `127.0.0.1`.
 
 ## Environment variables
 
-Four variables hold secrets. Each has a `_FILE` form. The `_FILE` form holds the path of a file
+Six variables hold secrets. Each has a `_FILE` form. The `_FILE` form holds the path of a file
 that contains the value. A trailing newline in the file is ignored. Never set both forms.
 
-| Variable                                               | Required       | Meaning                                                                                            |
-| ------------------------------------------------------ | -------------- | -------------------------------------------------------------------------------------------------- |
-| `IP_PORT`                                              | no             | Listening port. Default `8080`.                                                                    |
-| `IP_PUBLIC_URL`                                        | yes            | Origin the browser uses, without a trailing slash. Sets the OIDC redirect URI.                     |
-| `IP_DATABASE_URL` / `IP_DATABASE_URL_FILE`             | yes            | PostgreSQL connection URL. Secret.                                                                 |
-| `IP_SESSION_SECRET` / `IP_SESSION_SECRET_FILE`         | yes            | Random string, at least 32 characters. Secret.                                                     |
-| `IP_OIDC_ISSUER`                                       | yes            | Issuer URL of the identity provider.                                                               |
-| `IP_OIDC_CLIENT_ID`                                    | yes            | OIDC client id.                                                                                    |
-| `IP_OIDC_CLIENT_SECRET` / `IP_OIDC_CLIENT_SECRET_FILE` | yes            | OIDC client secret. Secret.                                                                        |
-| `IP_OIDC_GROUPS_CLAIM`                                 | no             | Name of the groups claim. Default `groups`.                                                        |
-| `IP_OIDC_OPERATOR_GROUP`                               | one of two     | Group whose members are operators.                                                                 |
-| `IP_OIDC_OPERATOR_SUBJECTS`                            | one of two     | Comma-separated subjects that are operators.                                                       |
-| `IP_OIDC_ALLOW_INSECURE_HTTP`                          | no             | Allow a plain-HTTP issuer. Refused when `NODE_ENV=production`.                                     |
-| `IP_PLAN_TTL_MINUTES`                                  | no             | Minutes a plan stays approvable. Whole number, 1 to 120. Default `15`.                             |
-| `IP_HYPERVISOR`                                        | yes            | `proxmox` or `fake`.                                                                               |
-| `IP_PVE_URL`                                           | with `proxmox` | Proxmox API URL, for example `https://pve.example.internal:8006`.                                  |
-| `IP_PVE_TOKEN_ID`                                      | with `proxmox` | Token id, for example `infra-plane@pve!compose`.                                                   |
-| `IP_PVE_TOKEN_SECRET` / `IP_PVE_TOKEN_SECRET_FILE`     | with `proxmox` | Token secret. Secret.                                                                              |
-| `IP_PVE_CA_FILE`                                       | no             | Path of a PEM file that holds the Proxmox CA.                                                      |
-| `IP_PVE_INSECURE_TLS`                                  | no             | Skip Proxmox certificate checks.                                                                   |
-| `IP_FAKE_CONTROL_PORT`                                 | no             | Demo only, with `IP_HYPERVISOR=fake`: port that stops and starts fake VMs. Refused with `proxmox`. |
+| Variable                                               | Required       | Meaning                                                                                               |
+| ------------------------------------------------------ | -------------- | ----------------------------------------------------------------------------------------------------- |
+| `IP_PORT`                                              | no             | Listening port. Default `8080`.                                                                       |
+| `IP_PUBLIC_URL`                                        | yes            | Origin the browser uses, without a trailing slash. Sets the OIDC redirect URI.                        |
+| `IP_DATABASE_URL` / `IP_DATABASE_URL_FILE`             | yes            | PostgreSQL connection URL. Secret.                                                                    |
+| `IP_SESSION_SECRET` / `IP_SESSION_SECRET_FILE`         | yes            | Random string, at least 32 characters. Secret.                                                        |
+| `IP_OIDC_ISSUER`                                       | yes            | Issuer URL of the identity provider.                                                                  |
+| `IP_OIDC_CLIENT_ID`                                    | yes            | OIDC client id.                                                                                       |
+| `IP_OIDC_CLIENT_SECRET` / `IP_OIDC_CLIENT_SECRET_FILE` | yes            | OIDC client secret. Secret.                                                                           |
+| `IP_OIDC_GROUPS_CLAIM`                                 | no             | Name of the groups claim. Default `groups`.                                                           |
+| `IP_OIDC_OPERATOR_GROUP`                               | one of two     | Group whose members are operators.                                                                    |
+| `IP_OIDC_OPERATOR_SUBJECTS`                            | one of two     | Comma-separated subjects that are operators.                                                          |
+| `IP_OIDC_ALLOW_INSECURE_HTTP`                          | no             | Allow a plain-HTTP issuer. Refused when `NODE_ENV=production`.                                        |
+| `IP_PLAN_TTL_MINUTES`                                  | no             | Minutes a plan stays approvable. Whole number, 1 to 120. Default `15`.                                |
+| `IP_HYPERVISOR`                                        | yes            | `proxmox` or `fake`.                                                                                  |
+| `IP_PVE_URL`                                           | with `proxmox` | Proxmox API URL, for example `https://pve.example.internal:8006`.                                     |
+| `IP_PVE_TOKEN_ID`                                      | with `proxmox` | Token id, for example `infra-plane@pve!compose`.                                                      |
+| `IP_PVE_TOKEN_SECRET` / `IP_PVE_TOKEN_SECRET_FILE`     | with `proxmox` | Token secret. Secret.                                                                                 |
+| `IP_PVE_CA_FILE`                                       | no             | Path of a PEM file that holds the Proxmox CA.                                                         |
+| `IP_PVE_INSECURE_TLS`                                  | no             | Skip Proxmox certificate checks.                                                                      |
+| `IP_FAKE_CONTROL_PORT`                                 | no             | Demo only, with `IP_HYPERVISOR=fake`: port that stops and starts fake VMs. Refused with `proxmox`.    |
+| `IP_LLM_KIND`                                          | no             | `openai` or `fake`. Unset: the Ask page answers "model unavailable". `fake` is demo only.             |
+| `IP_LLM_URL`                                           | with `openai`  | Base URL of the OpenAI-compatible gateway, for example `https://llm.example.internal/v1`.             |
+| `IP_LLM_API_KEY` / `IP_LLM_API_KEY_FILE`               | no             | Gateway credential. Secret.                                                                           |
+| `IP_LLM_MODEL`                                         | with `openai`  | Answering model name.                                                                                 |
+| `IP_LLM_JUDGE_MODEL`                                   | no             | Model that checks citations (level 3). Default: the answering model.                                  |
+| `IP_AKASHIC_URL`                                       | no             | Akashic MCP endpoint. Unset: the Akashic source is off. The live source is always on.                 |
+| `IP_AKASHIC_TOKEN` / `IP_AKASHIC_TOKEN_FILE`           | no             | Akashic bearer token. Secret.                                                                         |
+| `IP_SOURCE_DEADLINE_MS`                                | no             | Deadline for each source call, 100 to 60000. Default `4000`. A source that misses it is named.        |
+| `IP_QA_MAX_TURNS`                                      | no             | Turn limit per conversation, 1 to 100. Default `10`.                                                  |
+| `IP_FAKE_SOURCE`                                       | no             | Demo only: a scripted document source named `docs` instead of Akashic. Refused with `IP_AKASHIC_URL`. |
+| `IP_FAKE_SOURCE_CONTROL_PORT`                          | no             | Demo only, with `IP_FAKE_SOURCE=true`: port that changes the fake source (`pnpm demo:qa`).            |
 
 Set at least one of `IP_OIDC_OPERATOR_GROUP` and `IP_OIDC_OPERATOR_SUBJECTS`. Without one, the
 server refuses to start. A configuration error names the variable and never prints the value.
+
+## Cited Q&A
+
+The Ask page and the `ask_question` MCP tool answer questions with citations to their sources.
+Set `IP_LLM_KIND=openai`, `IP_LLM_URL` and `IP_LLM_MODEL` to turn on answers. Put the gateway key
+in `IP_LLM_API_KEY_FILE`. Set `IP_LLM_JUDGE_MODEL` to use a different model for citation checks.
+Set `IP_AKASHIC_URL` and `IP_AKASHIC_TOKEN_FILE` to add Akashic as a source.
+
+Each source call and each answer has a deadline. `IP_SOURCE_DEADLINE_MS` sets the source deadline.
+A conversation stops accepting questions after `IP_QA_MAX_TURNS` turns.
+
+> **Warning: question text is kept in the audit log for good.** Every question is written to the
+> hash-chained audit log with its text. The chain has no delete and no edit. Tell operators and
+> agent owners. Do not ask questions that contain secrets or personal data.
 
 ## Secrets
 
@@ -181,12 +207,15 @@ and agent keys created after the dump stop working.
 
 ## Demo helpers
 
-These commands support the walk-through in `specs/001-vm-lifecycle/quickstart.md`.
+These commands support the walk-throughs in `specs/001-vm-lifecycle/quickstart.md` and
+`specs/007-cited-qa/quickstart.md`.
 
+- `pnpm demo:qa bump-version <item>` advances a document of the fake source, for example
+  `runbook`. `pnpm demo:qa slow|down|up docs` degrades or restores the fake source. The command
+  calls `IP_FAKE_SOURCE_CONTROL_URL` (default `http://localhost:9501`).
 - `pnpm demo:mcp --key <key> <tool> '<json>'` calls an MCP tool.
 - `pnpm demo:tamper` edits one audit record in the demo database. It needs the superuser URL in
   `DATABASE_URL`. The default is the demo stack's URL.
 - `pnpm demo:fake stop|start <vm name>` changes a fake VM out of band. It calls the control
   port of the fake hypervisor (`IP_FAKE_CONTROL_URL`, default `http://localhost:9500`). The demo
-  stack sets `IP_FAKE_CONTROL_PORT=9500`. The server must start the control port when that
-  variable is set. Until it does, this command fails with a connection error.
+  stack sets `IP_FAKE_CONTROL_PORT=9500`.
