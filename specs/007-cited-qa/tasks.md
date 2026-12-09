@@ -143,12 +143,12 @@ uncited answer.
 
 ### Tests for User Story 3
 
-- [ ] T043 [P] [US3] Test freshness: same version → fresh; different → stale with both versions; `known: false` → version unknown; live → as-of, in `packages/core/test/qa-freshness.test.ts`
+- [x] T043 [P] [US3] Test freshness: same version → fresh; different → stale with both versions; `known: false` → version unknown; live → as-of, in `packages/core/test/qa-freshness.test.ts`
 
 ### Implementation for User Story 3
 
-- [ ] T044 [US3] Implement the freshness operation (one `currentVersion` call per cited ref, under the source deadline) in `packages/core/src/app/qa-freshness.ts`
-- [ ] T045 [US3] Implement `GET /api/qa/answers/:id/freshness` in `apps/server/src/api/qa.ts`; test it in `apps/server/test/qa-api.test.ts`
+- [x] T044 [US3] Implement the freshness operation (one `currentVersion` call per cited ref, under the source deadline) in `packages/core/src/app/qa-freshness.ts`
+- [x] T045 [US3] Implement `GET /api/qa/answers/:id/freshness` in `apps/server/src/api/qa.ts`; test it in `apps/server/test/qa-api.test.ts`
 - [ ] T046 [US3] [OC-1] Load freshness lazily when a hover card opens and show the stale badge or "version unknown" in `apps/web/app/components/ds/citation-chip.tsx`
 
 **Checkpoint**: US3 works on top of US1.

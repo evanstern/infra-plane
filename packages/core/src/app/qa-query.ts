@@ -75,10 +75,10 @@ export interface QueryOptions {
   readonly cache: FetchCache;
 }
 
-class DeadlineMissed extends Error {}
+export class DeadlineMissed extends Error {}
 
 /** Rejects with DeadlineMissed `ms` from now; the slow call is abandoned, not cancelled. */
-const withDeadline = <T>(call: () => Promise<T>, ms: number): Promise<T> =>
+export const withDeadline = <T>(call: () => Promise<T>, ms: number): Promise<T> =>
   new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(new DeadlineMissed()), ms);
     Promise.resolve()

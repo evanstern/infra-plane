@@ -6,6 +6,9 @@
 //   claimed and its answer record created first, so the `turn` event opens the stream. Events
 //   follow contracts/qa-surfaces.md; the stream closes after `done`, once level 3 has ended.
 //
+// GET /api/qa/answers/:id/freshness → [{ handle, source, state, cited, current, versionBasis }]
+//   Audited as `qa.freshness`. 403 for another actor's answer, 404 for an unknown id.
+//
 // The question is audited once as `qa.ask`, with its text in the arguments (principle III), and the
 // entry names the answer record. A client that disconnects does not stop the turn.
 import { QaError, type QaEvent } from "@infra-plane/core";
@@ -79,6 +82,15 @@ export const qaRoutes = (): Hono<AppEnv> => {
           await chain;
         });
       },
+    );
+  });
+
+  // The hover card calls this lazily, once per answer. Owner only: another actor gets 403.
+  r.get("/answers/:id/freshness", (c) => {
+    const { qaService } = c.get("services");
+    const id = c.req.param("id");
+    return audited(c, "qa.freshness", { target: { answerId: id } }, async (actor) =>
+      c.json(await qaService.freshness(actor, id)),
     );
   });
 

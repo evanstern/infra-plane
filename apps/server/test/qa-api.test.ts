@@ -328,3 +328,108 @@ describe("refusals", () => {
     );
   });
 });
+
+describe("GET /api/qa/answers/:id/freshness", () => {
+  const getFreshness = (op: Operator, id: string) =>
+    h.app.request(`/api/qa/answers/${encodeURIComponent(id)}/freshness`, {
+      headers: { cookie: `ip_session=${op.cookie}` },
+    });
+  const freshAudits = async (): Promise<AuditEntry[]> =>
+    (await h.audits()).filter((a) => a.tool === "qa.freshness");
+  const ask = async (op: Operator): Promise<string> => {
+    const events = parseSse(
+      await (await postTurn(op, { question: "how long do restores take?" })).text(),
+    );
+    const answerId = events[0]?.data.answerId as string;
+    await settledAnswer(h, answerId);
+    return answerId;
+  };
+
+  it("is fresh, then stale with both versions after the source moves on; audits each call", async () => {
+    const op = await signInOperator();
+    const answerId = await ask(op);
+    const before = (await freshAudits()).length;
+    const fresh = await getFreshness(op, answerId);
+    expect(fresh.status).toBe(200);
+    expect(await fresh.json()).toEqual([
+      {
+        handle: "S1",
+        source: "docs",
+        state: "fresh",
+        cited: "v1",
+        current: { known: true, version: "v1" },
+        versionBasis: "exact",
+      },
+    ]);
+    fixture.docs.bumpVersion("runbook");
+    try {
+      const stale = (await (await getFreshness(op, answerId)).json()) as Array<
+        Record<string, unknown>
+      >;
+      expect(stale[0]).toMatchObject({
+        state: "stale",
+        cited: "v1",
+        current: { known: true, version: "v2" },
+      });
+    } finally {
+      fixture.docs.bumpVersion("runbook"); // keep later tests independent of v1
+    }
+    const entries = await freshAudits();
+    expect(entries).toHaveLength(before + 2);
+    expect(entries.at(-1)).toMatchObject({
+      surface: "ui",
+      outcome: "succeeded",
+      target: { answerId },
+    });
+    expect(await h.verifyAudit()).toEqual({ intact: true });
+  });
+
+  it("shows version unknown when the source is down, without failing the call", async () => {
+    const op = await signInOperator();
+    const answerId = await ask(op);
+    fixture.docs.setDown(true);
+    try {
+      const res = await getFreshness(op, answerId);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as Array<Record<string, unknown>>;
+      expect(body[0]).toMatchObject({ state: "unknown", current: { known: false } });
+    } finally {
+      fixture.docs.setDown(false);
+    }
+  });
+
+  it("404 for an unknown or malformed id, audited as refused", async () => {
+    const op = await signInOperator();
+    const missing = await getFreshness(
+      op,
+      "urn:infra-plane:answer:01900000-0000-7000-8000-0000000000ee",
+    );
+    expect(missing.status).toBe(404);
+    expect((await getFreshness(op, "nope")).status).toBe(404);
+    expect(await freshAudits().then((a) => a.at(-1))).toMatchObject({ outcome: "refused" });
+  });
+
+  it("403 for another actor's answer", async () => {
+    const op = await signInOperator();
+    const id = "urn:infra-plane:answer:01900000-0000-7000-8000-0000000000ef";
+    const mine = (await h.store.get<AnswerRecord>("answer", await ask(op))) as AnswerRecord;
+    await h.store.put<AnswerRecord>("answer", {
+      ...mine,
+      id,
+      version: 1,
+      actorKey: "agent:someone-else",
+      actor: { kind: "agent", keyId: "someone-else" },
+    });
+    const res = await getFreshness(op, id);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "forbidden" });
+    expect(await freshAudits().then((a) => a.at(-1))).toMatchObject({
+      outcome: "refused",
+      reason: expect.stringMatching(/another actor/),
+    });
+  });
+
+  it("needs a session", async () => {
+    expect((await h.app.request("/api/qa/answers/x/freshness")).status).toBe(401);
+  });
+});

@@ -3,6 +3,7 @@ export * from "./app/audit-service.js";
 export * from "./app/gate.js";
 export * from "./app/inventory.js";
 export * from "./app/qa.js";
+export * from "./app/qa-freshness.js";
 export * from "./app/qa-judge.js";
 export * from "./app/qa-prompts.js";
 export * from "./app/qa-query.js";

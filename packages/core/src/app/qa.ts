@@ -30,6 +30,7 @@ import type { ContextSourcePort } from "../ports/context-source.js";
 import { isPortError } from "../ports/errors.js";
 import type { LlmProviderPort } from "../ports/llm-provider.js";
 import type { RecordStorePort } from "../ports/record-store.js";
+import { answerFreshness, type FreshnessEntry } from "./qa-freshness.js";
 import { JUDGE_CONCURRENCY, JUDGE_DEADLINE_MS, judgeAnswer } from "./qa-judge.js";
 import {
   buildAnswerMessages,
@@ -145,6 +146,8 @@ export interface Qa {
     input: { readonly question: string; readonly conversationId?: string | null },
   ): Promise<TurnClaim>;
   run(claim: TurnClaim, emit?: QaEmit): Promise<TurnResult>;
+  /** Freshness of each cited reference of one answer. The caller's own answer only. */
+  freshness(actor: Actor, answerId: string): Promise<FreshnessEntry[]>;
   /** Resolves when every background judge started so far has settled. */
   idle(): Promise<void>;
 }
@@ -575,9 +578,23 @@ export const createQa = (opts: QaOptions): Qa => {
     }
   };
 
+  const freshness: Qa["freshness"] = async (actor, answerId) => {
+    if (parseId(answerId)?.type !== "answer") throw new QaError("not_found", "no such answer");
+    const answer = await store.get<AnswerRecord>("answer", answerId);
+    if (!answer) throw new QaError("not_found", "no such answer");
+    if (answer.actorKey !== actorKeyOf(actor)) {
+      throw new QaError("forbidden", "the answer belongs to another actor");
+    }
+    return answerFreshness(
+      { sources: opts.sources, deadlineMs: opts.sourceDeadlineMs, clock },
+      answer,
+    );
+  };
+
   return {
     claim,
     run,
+    freshness,
     async idle() {
       while (inflight.size > 0) await Promise.allSettled([...inflight]);
     },
