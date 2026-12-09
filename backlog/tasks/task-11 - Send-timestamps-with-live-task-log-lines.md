@@ -4,7 +4,7 @@ title: Send timestamps with live task-log lines
 status: In Progress
 assignee: []
 created_date: '2026-12-09T07:52:00Z'
-updated_date: '2026-12-09T16:13:00Z'
+updated_date: '2026-12-09T16:41:00Z'
 labels: []
 dependencies: []
 ordinal: 10000
@@ -23,4 +23,18 @@ Spec: specs/005-log-timestamps
 - [ ] #1 Task-log line events carry the time each line was produced, recorded by the server
 - [ ] #2 The plan page's log stream shows the timestamp column for live and replayed lines
 - [ ] #3 The replayed log after a page reload shows the original times, not the replay time
+- [ ] #4 Spec phase: Foundational (Blocking Prerequisites)
+- [ ] #5 Spec phase: User Story 1 - Capture lines with receive times during apply (Priority: P1)
+- [ ] #6 Spec phase: User Stories 1–3 - Serve stored times, continue live, fall back (Priority: P1)
+- [ ] #7 Spec phase: User Story 2 - The plan page shows times and the truncation note (Priority: P1)
+- [ ] #8 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Worktree deviation (2026-12-09): the harness refused writes under the root's .worktrees/, so the task worktree lives in the orchestrator session's isolation root at .claude/worktrees/gracious-wright-4f9e90/.worktrees/task-11 (moved with git worktree move). Branch and base are unchanged.
+OC-1 (2026-12-09, operator): (a) capture during apply. ADR check recorded in specs/005 plan.md: ADR-0005 and ADR-0011 compliant; task-log is a new record type owned by the built-in store, following the slice-1 precedent (session, agent-key, target-counter); no superseding ADR and no migration.
+Dispatch grouping (2026-12-09): one dispatch each for phases 1, 2 and 3; phases 4-5 (T015-T021) grouped; T022 is orchestrator e2e.
+Advisor: phase=unscheduled-spec-review served=claude-fable-5-2 outcome=adopted
+<!-- SECTION:NOTES:END -->
