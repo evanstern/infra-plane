@@ -1,0 +1,24 @@
+# Architecture Decision Records
+
+Each file records one decision: its context, the decision, and its consequences.
+
+## Format
+
+- File name: `NNNN-<kebab-slug>.md`, numbered in order.
+- Frontmatter: `number`, `title`, `date`, `status` (Proposed, Accepted, Superseded by NNNN), `tags`.
+- Sections: Context, Decision, Consequences, References.
+- Never rewrite an accepted ADR. Supersede it with a new one and update the old status line.
+
+## Index
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
+| [0002](0002-public-repo-no-site-data.md) | Public repository with no site-specific or personal data | Accepted |
+| [0003](0003-build-product-layers.md) | Build the product layers; reuse low-level infrastructure | Accepted |
+| [0004](0004-vertical-feature-slices.md) | Deliver in vertical feature slices | Accepted |
+| [0005](0005-ports-and-adapters.md) | Ports and adapters for every external system | Accepted |
+| [0006](0006-llm-provider-port.md) | LLM access through a provider port, with no vendor lock-in | Accepted |
+| [0007](0007-query-sources-in-place.md) | The knowledge layer queries sources in place | Accepted |
+| [0008](0008-agent-runtime-port.md) | Agent-runtime port in A2A vocabulary | Accepted |
+| [0009](0009-gate-writes-at-the-tool.md) | Gate every write action at infra-plane's tools | Accepted |

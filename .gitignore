@@ -1,0 +1,15 @@
+# Worktrees (all feature work happens in .worktrees/<name>)
+.worktrees/
+
+# PDLC handoff transport
+.handoff/
+
+# Local-only context (never published)
+CLAUDE.local.md
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+*.swp
