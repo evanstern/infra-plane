@@ -1,5 +1,6 @@
 export * from "./app/audit-service.js";
 export * from "./app/startup-checks.js";
+export * from "./app/web-context.js";
 export * from "./domain/audit.js";
 export * from "./domain/ids.js";
 export * from "./domain/redact.js";
