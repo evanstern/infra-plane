@@ -21,14 +21,14 @@ each phase and MUST fail before the implementation they cover exists.
 
 **Purpose**: the workspace, tooling and CI that every later task builds on.
 
-- [ ] T001 Create the pnpm workspace: root `package.json` (`packageManager` pnpm 12, `engines.node` >=26), `pnpm-workspace.yaml` listing `packages/*` and `apps/*`, and `.nvmrc` (26)
-- [ ] T002 Add root TypeScript 7 config `tsconfig.base.json` (strict, `moduleResolution: bundler`, `verbatimModuleSyntax`) and a solution `tsconfig.json` referencing every package
-- [ ] T003 [P] Add Biome config `biome.json` (lint and format; Tailwind directives on) and root scripts `lint`, `typecheck`, `test`, `check` in `package.json`
-- [ ] T004 [P] Add Vitest 5 workspace config `vitest.workspace.ts` with per-package projects
-- [ ] T005 [P] Scaffold empty packages with `package.json`, `tsconfig.json` and `src/index.ts`: `packages/core`, `packages/hypervisor-proxmox`, `packages/hypervisor-fake`, `packages/store-postgres`, `packages/store-memory`, `packages/identity-oidc`, `packages/identity-fake`, `apps/server`, `apps/web`
-- [ ] T006 Write `scripts/check-boundaries.mjs`: fail when `packages/core` declares or imports any adapter package or vendor SDK (`pg`, `kysely`, `openid-client`, `hono`, `@modelcontextprotocol/*`, `react*`); wire it into `pnpm check`
-- [ ] T007 Add CI workflow `.github/workflows/ci.yml` running `pnpm install --frozen-lockfile` and `pnpm check` on Node 26 (pinned action SHAs, `permissions: contents: read`)
-- [ ] T008 [P] Update `.gitignore` for `node_modules/`, `dist/`, `build/`, `.react-router/`, `coverage/`, `playwright-report/`
+- [x] T001 Create the pnpm workspace: root `package.json` (`packageManager` pnpm 12, `engines.node` >=26), `pnpm-workspace.yaml` listing `packages/*` and `apps/*`, and `.nvmrc` (26)
+- [x] T002 Add root TypeScript 7 config `tsconfig.base.json` (strict, `moduleResolution: bundler`, `verbatimModuleSyntax`) and a solution `tsconfig.json` referencing every package
+- [x] T003 [P] Add Biome config `biome.json` (lint and format; Tailwind directives on) and root scripts `lint`, `typecheck`, `test`, `check` in `package.json`
+- [x] T004 [P] Add Vitest 5 workspace config `vitest.workspace.ts` with per-package projects
+- [x] T005 [P] Scaffold empty packages with `package.json`, `tsconfig.json` and `src/index.ts`: `packages/core`, `packages/hypervisor-proxmox`, `packages/hypervisor-fake`, `packages/store-postgres`, `packages/store-memory`, `packages/identity-oidc`, `packages/identity-fake`, `apps/server`, `apps/web`
+- [x] T006 Write `scripts/check-boundaries.mjs`: fail when `packages/core` declares or imports any adapter package or vendor SDK (`pg`, `kysely`, `openid-client`, `hono`, `@modelcontextprotocol/*`, `react*`); wire it into `pnpm check`
+- [x] T007 Add CI workflow `.github/workflows/ci.yml` running `pnpm install --frozen-lockfile` and `pnpm check` on Node 26 (pinned action SHAs, `permissions: contents: read`)
+- [x] T008 [P] Update `.gitignore` for `node_modules/`, `dist/`, `build/`, `.react-router/`, `coverage/`, `playwright-report/`
 
 **Checkpoint**: `pnpm check` runs green on an empty workspace; the boundary check fails on a deliberate bad import.
 
