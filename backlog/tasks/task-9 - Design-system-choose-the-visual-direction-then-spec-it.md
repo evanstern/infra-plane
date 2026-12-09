@@ -4,7 +4,7 @@ title: 'Design system: choose the visual direction, then spec it'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T05:57:00Z'
-updated_date: '2026-12-09T07:12:00Z'
+updated_date: '2026-12-09T07:31:00Z'
 labels: []
 dependencies:
   - TASK-7
@@ -26,16 +26,16 @@ Spec: specs/002-design-system
 - [x] #1 Round options are tracked under docs/design/design-system/ and rendered in light and dark
 - [x] #2 The operator's selection is recorded as a tracked decision record
 - [x] #3 A Spec Kit spec for the design system is written against the chosen direction and linked to this card
-- [ ] #4 Spec phase: Setup (Shared Infrastructure)
-- [ ] #5 Spec phase: Foundational (Blocking Prerequisites)
-- [ ] #6 Spec phase: User Story 1 - Read state at a glance (Priority: P1) 🎯 MVP
-- [ ] #7 Spec phase: User Story 2 - Tell operator from agent (Priority: P1)
-- [ ] #8 Spec phase: User Story 3 - Approve a destructive plan safely (Priority: P1)
-- [ ] #9 Spec phase: User Story 4 - Read raw technical text (Priority: P2)
-- [ ] #10 Spec phase: User Story 5 - See live versus last-known data (Priority: P2)
-- [ ] #11 Spec phase: User Story 6 - Recognise the product (Priority: P3)
-- [ ] #12 Spec phase: Adoption
-- [ ] #13 Spec phase: Polish & Cross-Cutting Concerns
+- [x] #4 Spec phase: Setup (Shared Infrastructure)
+- [x] #5 Spec phase: Foundational (Blocking Prerequisites)
+- [x] #6 Spec phase: User Story 1 - Read state at a glance (Priority: P1) 🎯 MVP
+- [x] #7 Spec phase: User Story 2 - Tell operator from agent (Priority: P1)
+- [x] #8 Spec phase: User Story 3 - Approve a destructive plan safely (Priority: P1)
+- [x] #9 Spec phase: User Story 4 - Read raw technical text (Priority: P2)
+- [x] #10 Spec phase: User Story 5 - See live versus last-known data (Priority: P2)
+- [x] #11 Spec phase: User Story 6 - Recognise the product (Priority: P3)
+- [x] #12 Spec phase: Adoption
+- [x] #13 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -101,5 +101,9 @@ Spec-to-code mapping, settled from artifacts before dispatch:
 Advisor: phase=unscheduled-pre-dispatch served=claude-fable-5-2 outcome=adopted
 
 Build phases 1-2 (T001-T012) done 2026-12-09 at 0cd1cfa: token check PASS (62 pairs, lowest text 4.88:1; rung gaps match ladder-report.md; no ladder value changed), pnpm check and denylist pass. Deviations accepted: biome also excludes generated ladder-report.md and token-check-report.md; apps/server/src/web.ts serves /fonts and /brand (with test); --p-* renamed --pill-*, --bg-danger-soft renamed --bg-warn-soft (amber loss callout); @theme overrides text-sm/base/lg/xl to the round-1 dense scale (visible on TASK-7 pages, per C11); warn hue enforced by a source scan with a file allowlist. One unidentified flaky test failed once in a full run and passed on three reruns.
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Build phases 3-10 (T013-T036) done 2026-12-09 by the same sonnet-implementer dispatch (continued via SendMessage). Orchestrator checks: pnpm check green (421 tests); token check PASS; denylist clean; quickstart e2e 9/9 in light and 9/9 with colorScheme dark (T037 walk). Walk found a defect: /design hydration mismatch (React #418, server formatted gallery times in UTC) reset data-theme to light for dark-system visitors; fixed in ae0ffac (pinned gallery time format; React renders data-theme only for an explicit choice; gallery e2e fails on page errors and asserts dark under a dark system preference); re-verified in the browser pane. T038 N/A (no docs/wiki).
+Open for the operator (raised in the PR): (1) three stock badges remain with no state-table family (node online/offline, VM lock, agent key Active/Revoked); (2) live task-log lines carry no timestamp from the server, so FR-016's timestamp column shows only in the gallery; (3) e2e/quickstart.spec.ts destructive-rollback selector now uses the guard's acknowledgement wording.
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
