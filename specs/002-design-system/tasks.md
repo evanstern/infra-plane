@@ -34,9 +34,9 @@ spec (SC-001, SC-002, SC-004, SC-005).
 - [x] T007 Write `apps/web/app/lib/states.ts` with the state table from plan.md (family, state, icon, label, hue, rung)
 - [x] T008 Port round-1 `contrast.mjs` to `scripts/check-tokens.mjs`; add the rung-gap check (1.4:1 adjacent, 2.5:1 pale to solid, both themes), the colour-reservation check, the state-table rules, and the stray-literal check; add it to `pnpm check`
 - [x] T009 Run `scripts/check-tokens.mjs` against the ladder values; change a value only if a check fails, and record why; commit its report
-- [ ] T010 Implement theme resolution in `apps/web/app/lib/theme.ts`: system default, persisted explicit choice, a cookie read by the root loader, and an inline script that sets `data-theme` before paint
-- [ ] T011 Add a theme toggle to the app shell in `apps/web/app/shell.tsx`
-- [ ] T012 Replace the shadcn default palette in `apps/web/app/app.css` with the tokens; confirm stock shadcn components still render in both themes
+- [x] T010 Implement theme resolution in `apps/web/app/lib/theme.ts`: system default, persisted explicit choice, a cookie read by the root loader, and an inline script that sets `data-theme` before paint
+- [x] T011 Add a theme toggle to the app shell in `apps/web/app/shell.tsx`
+- [x] T012 Replace the shadcn default palette in `apps/web/app/app.css` with the tokens; confirm stock shadcn components still render in both themes
 
 **Checkpoint**: both themes render; the token check passes; fonts load from the app's own origin.
 
