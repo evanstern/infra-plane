@@ -1,0 +1,348 @@
+import { useState } from "react";
+import { ActorTag } from "~/components/ds/actor-tag";
+import { AuditRow, IntegrityBanner } from "~/components/ds/audit-row";
+import { CitationChip, type CitationState } from "~/components/ds/citation-chip";
+import { LogStream } from "~/components/ds/log-stream";
+import { PlanCard } from "~/components/ds/plan-card";
+import { StaleMarker } from "~/components/ds/stale-marker";
+import { StatusBadge } from "~/components/ds/status-badge";
+import { Table, TableBody, TableHead, TableHeader, TableRow } from "~/components/ui/table";
+import { auditEntries, logLines, planApplied, planReboot, planRollback } from "~/lib/fixtures";
+import { type Family, STATES } from "~/lib/states";
+import type { Route } from "./+types/design";
+
+export function meta(_: Route.MetaArgs) {
+  return [{ title: "Design system - infra-plane" }];
+}
+
+// A fixed clock keeps the gallery deterministic: the same screen, every load, in both themes.
+const NOW = Date.parse("2026-12-09T12:05:00Z");
+const CONFIRMED = "2026-12-09T11:50:00Z";
+
+const FAMILIES = [...new Set(STATES.map((s) => s.family))] as Family[];
+
+/** Renders its children once per theme. Tokens resolve from the nearest `data-theme`. */
+function Themed({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="grid gap-4">
+      {(["light", "dark"] as const).map((theme) => (
+        <div
+          key={theme}
+          data-theme={theme}
+          data-testid={`frame-${theme}`}
+          className="relative rounded-lg border border-border-strong bg-bg p-5 text-fg"
+        >
+          <span className="absolute -top-2.5 left-3.5 bg-bg px-1.5 text-micro font-medium tracking-wider text-fg-muted uppercase">
+            {theme}
+          </span>
+          {children}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Section({
+  id,
+  title,
+  lede,
+  children,
+}: {
+  id: string;
+  title: string;
+  lede: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section id={id} aria-labelledby={`${id}-h`} className="space-y-3">
+      <div>
+        <h2 id={`${id}-h`} className="text-lg font-semibold">
+          {title}
+        </h2>
+        <p className="text-fg-muted">{lede}</p>
+      </div>
+      <Themed>{children}</Themed>
+    </section>
+  );
+}
+
+function StateMatrix() {
+  return (
+    <div className="grid grid-cols-[130px_1fr] items-center gap-x-4 gap-y-2.5">
+      {FAMILIES.map((family) => (
+        <div key={family} className="contents">
+          <div className="text-sm font-medium text-fg-muted">{family}</div>
+          <div className="flex flex-wrap items-center gap-2">
+            {STATES.filter((s) => s.family === family).map((s) => (
+              <StatusBadge key={s.state} family={family} state={s.state} />
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PlanDemos() {
+  const [said, setSaid] = useState("");
+  return (
+    <>
+      <div className="grid gap-4">
+        <PlanCard
+          plan={planRollback}
+          nowMs={NOW}
+          onApprove={(v) =>
+            setSaid(`Approve called with plan version ${v}. The gallery sends nothing.`)
+          }
+          onReject={() => setSaid("Reject called. The gallery sends nothing.")}
+        />
+        <PlanCard
+          plan={planReboot}
+          nowMs={NOW}
+          onApprove={(v) =>
+            setSaid(`Approve called with plan version ${v}. The gallery sends nothing.`)
+          }
+        />
+        <PlanCard plan={planApplied} nowMs={NOW} />
+        {said ? (
+          <p role="status" className="text-sm text-fg-muted">
+            {said}
+          </p>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+function AuditDemo({ broken }: { broken: boolean }) {
+  return (
+    <>
+      <div className="grid gap-3">
+        <IntegrityBanner
+          result={
+            broken
+              ? {
+                  intact: false,
+                  firstBrokenSeq: 43,
+                  reason: "hash does not match the stored chain",
+                }
+              : { intact: true }
+          }
+        />
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>#</TableHead>
+              <TableHead>Time</TableHead>
+              <TableHead>Actor</TableHead>
+              <TableHead>Surface</TableHead>
+              <TableHead>Tool</TableHead>
+              <TableHead>Target</TableHead>
+              <TableHead>Outcome</TableHead>
+              <TableHead>Plan</TableHead>
+              <TableHead>Hash</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {auditEntries.map((entry) => (
+              <AuditRow key={entry.id} entry={entry} broken={broken && entry.seq === 43} />
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </>
+  );
+}
+
+const longLog = Array.from({ length: 2000 }, (_, i) => ({
+  step: i < 1000 ? 0 : 1,
+  n: i % 1000,
+  text: `demo-vm 9002 progress ${i} of 2000, node-a, 198.51.100.${(i % 200) + 10}`,
+  at: new Date(Date.parse("2026-12-09T12:00:00Z") + i * 1000).toISOString(),
+}));
+
+const CITATIONS: { state: CitationState; handle: string; text: string }[] = [
+  {
+    state: "supported",
+    handle: "demo-runbook#1",
+    text: "A reboot restarts the VM and it is running again",
+  },
+  { state: "unsupported", handle: "demo-runbook#9", text: "the guest agent restarts first" },
+  { state: "checking", handle: "demo-net#1", text: "the 203.0.113.0/24 pool is unrelated" },
+  { state: "stale", handle: "demo-runbook#2", text: "a rollback replaces the current state" },
+];
+
+function CitationDemo() {
+  return (
+    <p className="max-w-[66ch] text-md leading-[1.7]">
+      {CITATIONS.map((c, i) => (
+        <span key={c.handle}>
+          {c.text}{" "}
+          <CitationChip
+            handle={c.handle}
+            state={c.state}
+            snippet={`Excerpt from ${c.handle}: restart demo-web with vm.reboot after a config change.`}
+            source="runbooks/demo-web.md"
+            version={`v${14 - i}`}
+            updatedAt="2026-12-08T09:00:00Z"
+            href="https://docs.example.internal/runbooks/demo-web"
+          />
+          {i < CITATIONS.length - 1 ? "; " : "."}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+function StaleDemo() {
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <StatusBadge family="VM" state="running" stale={{ confirmedAt: CONFIRMED, nowMs: NOW }} />
+        <StatusBadge family="VM" state="stopped" stale={{ confirmedAt: null, nowMs: NOW }} />
+        <StaleMarker confirmedAt={CONFIRMED} nowMs={NOW} />
+        <StatusBadge family="Marker" state="stale-data" />
+      </div>
+      <div className="rounded-md border border-border">
+        <div className="flex items-center gap-3 border-b border-border bg-bg-sunken px-3 py-2 text-fg-muted italic">
+          <span>demo-web</span>
+          <span className="mono not-italic">9001</span>
+          <StatusBadge family="VM" state="running" stale={{ confirmedAt: CONFIRMED, nowMs: NOW }} />
+          <span className="not-italic">no write actions while stale</span>
+        </div>
+        <div className="flex items-center gap-3 px-3 py-2">
+          <span className="font-medium">demo-db</span>
+          <span className="mono">9002</span>
+          <StatusBadge family="VM" state="running" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MonoDemo() {
+  const rows: [string, string][] = [
+    ["URN", "urn:infra-plane:vm:fake:node-a:9002"],
+    ["Hash", "2ac4a9e07b31d5f268a0b9c7d1e3f45a6b0000"],
+    [
+      "Tool call",
+      'plan_change {"action":"snapshot.rollback","vmid":9002,"params":{"name":"before-upgrade"}}',
+    ],
+    ["Digits", "0123456789 0O 1lI 9001 9002"],
+  ];
+  return (
+    <dl className="grid grid-cols-[110px_1fr] gap-y-2 text-sm">
+      {rows.map(([k, v]) => (
+        <div key={k} className="contents">
+          <dt className="text-fg-muted">{k}</dt>
+          <dd className="mono break-all">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export default function DesignPage() {
+  return (
+    <div className="space-y-10 pb-16">
+      <header>
+        <h1 className="text-2xl font-semibold">Design system: Signal</h1>
+        <p className="mt-1 max-w-[78ch] text-fg-muted">
+          Every component and state, in both themes, from fixture data only. A greyscale strip shows
+          that state differs by lightness and shape, not by hue alone.
+        </p>
+      </header>
+
+      <Section
+        id="states"
+        title="State vocabulary"
+        lede="Every family and state from the state table. Each pill shows an icon and a label."
+      >
+        <StateMatrix />
+      </Section>
+
+      <section id="greyscale" aria-labelledby="greyscale-h" className="space-y-3">
+        <div>
+          <h2 id="greyscale-h" className="text-lg font-semibold">
+            Greyscale strip
+          </h2>
+          <p className="text-fg-muted">
+            The same matrix with colour removed. States of one family still differ.
+          </p>
+        </div>
+        <Themed>
+          <div data-testid="greyscale" className="grayscale">
+            <StateMatrix />
+          </div>
+        </Themed>
+      </section>
+
+      <Section
+        id="actors"
+        title="Actor tags"
+        lede="Operator, agent and anonymous differ by shape and label."
+      >
+        <div className="flex flex-wrap items-center gap-6">
+          <ActorTag kind="operator" name="demo-operator" />
+          <ActorTag kind="agent" name="demo-agent" />
+          <ActorTag kind="anonymous" />
+          <ActorTag kind="agent" name="demo-agent-with-an-extremely-long-key-name-that-truncates" />
+        </div>
+      </Section>
+
+      <Section
+        id="plans"
+        title="Plan cards and the approve guard"
+        lede="A destructive rollback with the amber band and two-step guard, a one-step reboot, and an applied plan."
+      >
+        <PlanDemos />
+      </Section>
+
+      <Section
+        id="logs"
+        title="Log stream"
+        lede="A running tail and a finished log of two thousand lines, windowed."
+      >
+        <div className="grid gap-4">
+          <LogStream lines={logLines} running title="Task log (running)" />
+          <LogStream lines={longLog} title="Task log (finished)" />
+        </div>
+      </Section>
+
+      <Section
+        id="audit"
+        title="Audit rows and the integrity banner"
+        lede="An intact chain, and a broken chain with the first broken row highlighted."
+      >
+        <div className="grid gap-6">
+          <AuditDemo broken={false} />
+          <AuditDemo broken />
+        </div>
+      </Section>
+
+      <Section
+        id="stale"
+        title="Live versus last known"
+        lede="Stale data carries the marker and the last-confirmed time. A stale row sits on the sunken fill."
+      >
+        <StaleDemo />
+      </Section>
+
+      <Section
+        id="citations"
+        title="Citation chips"
+        lede="Supported, unsupported, checking and stale. Hover or focus a chip for its card."
+      >
+        <CitationDemo />
+      </Section>
+
+      <Section
+        id="mono"
+        title="Raw technical text"
+        lede="Geist Mono with tabular, slashed-zero numerals."
+      >
+        <MonoDemo />
+      </Section>
+    </div>
+  );
+}

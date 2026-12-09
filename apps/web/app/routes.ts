@@ -7,4 +7,5 @@ export default [
   route("plans/:id", "routes/plans.$id.tsx"),
   route("audit", "routes/audit.tsx"),
   route("agent-keys", "routes/agent-keys.tsx"),
+  route("design", "routes/design.tsx"),
 ] satisfies RouteConfig;

@@ -47,7 +47,7 @@ spec (SC-001, SC-002, SC-004, SC-005).
 - [x] T013 [P] [US1] Draw the half-circle and three-quarter-circle icons on Lucide's 24-unit grid in `apps/web/app/components/ds/icons.tsx`
 - [x] T014 [US1] Write tests first, then implement `status-badge.tsx`: icon, label and rung from `states.ts`; unknown values render neutral with the raw label and a development warning
 - [x] T015 [US1] Implement `stale-marker.tsx` and the badge's stale variant with "last confirmed <time>"
-- [ ] T016 [US1] Build the gallery route `apps/web/app/routes/design.tsx` (operator sign-in required) showing every state in both themes, plus a greyscale strip
+- [x] T016 [US1] Build the gallery route `apps/web/app/routes/design.tsx` (operator sign-in required) showing every state in both themes, plus a greyscale strip
 
 **Checkpoint**: the gallery shows all 28 state entries in both themes and in greyscale.
 
@@ -56,7 +56,7 @@ spec (SC-001, SC-002, SC-004, SC-005).
 ## Phase 4: User Story 2 - Tell operator from agent (Priority: P1)
 
 - [x] T017 [US2] Write tests first, then implement `actor-tag.tsx`: operator (solid square avatar with initial), agent (hexagon outline with key name), anonymous (dashed circle with label); truncate long names with a tooltip
-- [ ] T018 [US2] Add actor tags to the gallery
+- [x] T018 [US2] Add actor tags to the gallery
 
 ---
 
@@ -65,7 +65,7 @@ spec (SC-001, SC-002, SC-004, SC-005).
 - [x] T019 [US3] Write tests first for `approve-guard.tsx`: approve is disabled until acknowledgement; the guard resets on plan version, status, expiry or route change; `⌘↵` does nothing on a destructive plan; no single click or key press approves
 - [x] T020 [US3] Implement `approve-guard.tsx` per plan.md "Approve guard behaviour"
 - [x] T021 [US3] Implement `plan-card.tsx`: status, actor tag, raw action and target, ordered steps with step badges, drift fingerprint, expiry countdown, approver identity; for destructive plans the amber band, the amber loss list and the guard
-- [ ] T022 [US3] Add destructive and non-destructive plan cards to the gallery
+- [x] T022 [US3] Add destructive and non-destructive plan cards to the gallery
 
 ---
 
@@ -80,7 +80,7 @@ spec (SC-001, SC-002, SC-004, SC-005).
 ## Phase 7: User Story 5 - See live versus last-known data (Priority: P2)
 
 - [x] T026 [US5] Implement `citation-chip.tsx` in four states, with a Radix hover card that also opens on keyboard focus (snippet, source, version, last-updated, stale badge, link to the original)
-- [ ] T027 [US5] Add the citation chips to the gallery with the round-1 fixture answer
+- [x] T027 [US5] Add the citation chips to the gallery with the round-1 fixture answer
 
 ---
 
