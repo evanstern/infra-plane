@@ -180,7 +180,7 @@ uncited answer.
 
 - [x] T052 [P] Add the fake LLM and a fake document source to `deploy/compose.demo.yaml`, with a scripted demo corpus using placeholder names only
 - [x] T053 [P] Add the demo helper `pnpm demo:qa <bump-version|slow|down|up> <item or source>` talking to the fake source's control port in `scripts/demo-qa.mjs`
-- [ ] T054 Write the Playwright walk of quickstart section 1 in both themes in `e2e/qa.spec.ts`, and run it in CI
+- [x] T054 Write the Playwright walk of quickstart section 1 in both themes in `e2e/qa.spec.ts`, and run it in CI
 - [ ] T055 [P] Update `docs/deploy.md`: gateway and Akashic variables, the judge model, deadlines, the turn limit, and a warning that question text is kept in the audit log for good
 - [ ] T056 [P] Update `README.md` with what slice 2 does and add ADR-0015 to its ADR list
 - [x] T057 Run the first-token check for SC-001 (fake model and sources with configured network delay) in `apps/server/test/perf-qa.test.ts`
