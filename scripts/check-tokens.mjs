@@ -106,6 +106,30 @@ for (const t of THEMES) {
     );
   }
 }
+// With no data-theme attribute the light tokens apply, and the dark tokens under a dark system
+// preference. The light fallback rides the light block's selector; the dark fallback is a copy
+// of the dark block, and must stay identical to it.
+if (!/:root:not\(\[data-theme\]\)\s*,\s*\[data-theme="light"\]\s*\{/.test(css)) {
+  fail(
+    "the light block must also match :root:not([data-theme]) so an unthemed page gets light tokens",
+  );
+}
+{
+  const fb = css.match(
+    /@media \(prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-theme\]\)\s*\{([^}]*)\}\s*\}/,
+  );
+  if (!fb) {
+    fail(
+      "tokens.css has no dark fallback under @media (prefers-color-scheme: dark) for :root:not([data-theme])",
+    );
+  } else {
+    const copy = parseDecls(fb[1]);
+    const same =
+      Object.keys(copy).length === Object.keys(tok.dark).length &&
+      Object.entries(tok.dark).every(([k, v]) => copy[k] === v);
+    if (!same) fail('the attribute-less dark fallback differs from the [data-theme="dark"] block');
+  }
+}
 const hasTok = (t, k) => typeof tok[t][k] === "string" && hexToRgb(tok[t][k]) !== null;
 
 // ---------- 2. declared pairs ----------

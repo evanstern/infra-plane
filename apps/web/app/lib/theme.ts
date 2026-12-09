@@ -52,9 +52,11 @@ export function nextThemeChoice(choice: ThemeChoice): ThemeChoice {
 
 /**
  * Runs in <head> before paint. It prefers localStorage, then the cookie, then the system
- * preference. It must stay a self-contained string: no imports, no closures.
+ * preference, and every read is guarded: blocked storage, a blocked cookie or a missing
+ * matchMedia each fall through to the next source. The attribute is always set, to light as the
+ * last resort. It must stay a self-contained string: no imports, no closures.
  */
-export const themeInitScript = `(function(){try{var k="${THEME_KEY}";var c=localStorage.getItem(k);if(c!=="light"&&c!=="dark"){var m=document.cookie.match(/(?:^|; )${THEME_COOKIE}=(light|dark)/);c=m?m[1]:"system"}var d=c==="dark"||(c==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.setAttribute("data-theme",d?"dark":"light")}catch(e){}})();`;
+export const themeInitScript = `(function(){var r=document.documentElement;try{var c="system";try{var s=localStorage.getItem("${THEME_KEY}");if(s==="light"||s==="dark")c=s}catch(e){}if(c==="system"){try{var m=document.cookie.match(/(?:^|; )${THEME_COOKIE}=(light|dark)/);if(m)c=m[1]}catch(e){}}var d=c==="dark";if(c==="system"){try{d=window.matchMedia("(prefers-color-scheme: dark)").matches}catch(e){}}r.setAttribute("data-theme",d?"dark":"light")}catch(e){r.setAttribute("data-theme","light")}})();`;
 
 /** Applies and persists a choice. Browser only. */
 export function applyThemeChoice(choice: ThemeChoice): Theme {

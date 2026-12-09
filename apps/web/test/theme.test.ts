@@ -1,3 +1,6 @@
+// @vitest-environment node
+
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   nextThemeChoice,
@@ -75,5 +78,71 @@ describe("formatTime", () => {
       "12/9/2026, 12:00:00 PM",
     );
     expect(formatTime(null, { locale: "en-US", timeZone: "UTC" })).toBe("-");
+  });
+});
+
+describe("the init script never leaves data-theme unset", () => {
+  const run = (opts: {
+    storage: () => string | null;
+    cookie?: () => string;
+    media?: () => { matches: boolean };
+  }) => {
+    const attrs: Record<string, string> = {};
+    const doc = {
+      documentElement: { setAttribute: (k: string, v: string) => (attrs[k] = v) },
+      get cookie() {
+        return opts.cookie ? opts.cookie() : "";
+      },
+    };
+    new Function("localStorage", "document", "window", themeInitScript)(
+      { getItem: opts.storage },
+      doc,
+      { matchMedia: opts.media ?? (() => ({ matches: false })) },
+    );
+    return attrs["data-theme"];
+  };
+  const blocked = () => {
+    throw new Error("storage blocked");
+  };
+
+  it("falls back to the cookie when storage throws", () => {
+    expect(run({ storage: blocked, cookie: () => "a=1; ip-theme=dark" })).toBe("dark");
+  });
+
+  it("falls back to the system preference when storage and the cookie are unusable", () => {
+    expect(run({ storage: blocked, cookie: blocked, media: () => ({ matches: true }) })).toBe(
+      "dark",
+    );
+    expect(run({ storage: blocked, cookie: blocked })).toBe("light");
+  });
+
+  it("falls back to light when every source throws", () => {
+    const throws = () => {
+      throw new Error("no matchMedia");
+    };
+    expect(run({ storage: blocked, cookie: blocked, media: throws })).toBe("light");
+  });
+});
+
+describe("tokens.css with no data-theme attribute", () => {
+  const css = readFileSync(new URL("../app/styles/tokens.css", import.meta.url), "utf8");
+  const decls = (body: string) =>
+    Object.fromEntries(
+      [...body.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2]]),
+    );
+
+  it("gives an unthemed page the light tokens", () => {
+    expect(css).toMatch(/:root:not\(\[data-theme\]\),\s*\[data-theme="light"\]\s*\{/);
+  });
+
+  it("gives an unthemed page the dark tokens under a dark system preference", () => {
+    const dark = css.match(/\[data-theme="dark"\]\s*\{([^}]*)\}/);
+    const fallback = css.match(
+      /@media \(prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-theme\]\)\s*\{([^}]*)\}/,
+    );
+    expect(dark).not.toBeNull();
+    expect(fallback).not.toBeNull();
+    expect(decls(fallback?.[1] ?? "")).toEqual(decls(dark?.[1] ?? ""));
+    expect(Object.keys(decls(dark?.[1] ?? "")).length).toBeGreaterThan(60);
   });
 });

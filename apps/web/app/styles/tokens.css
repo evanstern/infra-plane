@@ -25,6 +25,10 @@
 }
 
 /* Colour tokens: hex only. Both themes define exactly the same names. */
+/* With no data-theme attribute (the pre-paint script failed, or JavaScript is off) the light
+   tokens apply, and the dark tokens apply under a dark system preference. The attribute-less
+   dark block below must repeat the dark block: scripts/check-tokens.mjs verifies it does. */
+:root:not([data-theme]),
 [data-theme="light"] {
   --bg: #f4f5f8;
   --bg-panel: #ffffff;
@@ -165,6 +169,79 @@
   --pill-info-mid-fg: #bacffe;
   --pill-violet-mid-bg: #4e3798;
   --pill-violet-mid-fg: #cec9fe;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --bg: #0d0f14;
+    --bg-panel: #14171d;
+    --bg-sidebar: #101318;
+    --bg-sunken: #0f1217;
+    --bg-chip: #1d2129;
+    --bg-hover: #1a1e26;
+    --bg-focus: #182447;
+    --bg-selected: #232833;
+    --bg-broken: #3a1512;
+    --bg-warn-soft: #2a1a0c;
+    --bg-input: #0f1217;
+    --bg-button: #1d2129;
+    --bg-primary: #3a5fe0;
+    --bg-danger: #c3301f;
+    --bg-disabled: #1d2129;
+    --bg-kbd: #262b35;
+    --bg-banner-ok: #0f2e1f;
+    --bg-banner-bad: #c3301f;
+    --fg: #e7e9ee;
+    --fg-muted: #9aa1b0;
+    --fg-accent: #9dbdff;
+    --fg-on-primary: #ffffff;
+    --fg-on-danger: #ffffff;
+    --fg-danger: #ffa497;
+    --fg-ok: #7ee0a6;
+    --fg-warn: #f5b25c;
+    --fg-disabled: #8e95a3;
+    --fg-code-str: #9dbdff;
+    --border: #252a33;
+    --border-strong: #39404c;
+    --ring: #6f8ff5;
+    --ic-neutral: #8e95a3;
+    --ic-accent: #6f8ff5;
+    --ic-ok: #3fbf78;
+    --ic-warn: #e8913a;
+    --ic-danger: #f2604c;
+    --ic-actor: #e7e9ee;
+    --avatar-bg: #dfe2e9;
+    --avatar-fg: #14171d;
+    --brand-1: #6f8ff5;
+    --brand-2: #e8913a;
+    --pill-border: #6b7385;
+    --pill-neutral-bg: #262a33;
+    --pill-neutral-fg: #cdd1da;
+    --pill-ok-bg: #0f2e1f;
+    --pill-ok-fg: #7ee0a6;
+    --pill-info-bg: #14254a;
+    --pill-info-fg: #a6c2ff;
+    --pill-violet-bg: #261a48;
+    --pill-violet-fg: #c6b4ff;
+    --pill-stale-bg: #1b2836;
+    --pill-stale-fg: #adc4de;
+    --pill-dangerpale-bg: #3a1512;
+    --pill-dangerpale-fg: #ffa497;
+    --pill-action-bg: #4066e8;
+    --pill-action-fg: #ffffff;
+    --pill-danger-bg: #ce3c2a;
+    --pill-danger-fg: #ffffff;
+    --pill-warn-bg: #b3571a;
+    --pill-warn-fg: #ffffff;
+    --pill-neutral-mid-bg: #444954;
+    --pill-neutral-mid-fg: #cbcfd6;
+    --pill-ok-mid-bg: #07542c;
+    --pill-ok-mid-fg: #afd8bb;
+    --pill-info-mid-bg: #2340a1;
+    --pill-info-mid-fg: #bacffe;
+    --pill-violet-mid-bg: #4e3798;
+    --pill-violet-mid-fg: #cec9fe;
+  }
 }
 
 @theme inline {
