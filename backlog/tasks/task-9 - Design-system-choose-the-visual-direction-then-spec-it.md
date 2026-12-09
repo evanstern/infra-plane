@@ -4,7 +4,7 @@ title: 'Design system: choose the visual direction, then spec it'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T05:57:00Z'
-updated_date: '2026-12-09T05:59:00Z'
+updated_date: '2026-12-09T06:23:00Z'
 labels: []
 dependencies: []
 ordinal: 9000
@@ -45,4 +45,17 @@ Binding constraints (Phase 2, checked every round):
 
 Operator checkpoint 2026-12-09 (recorded before the work): round-1 mocks are dispatched to the escalation tier (opus-implementer) with a written brief. Operator also approved fetching four OFL-1.1 font packages from npm (Inter, JetBrains Mono, IBM Plex Mono, Geist Mono); only latin woff2 subsets and licence texts are committed under docs/design/design-system/fonts/.
 Advisor consult (unscheduled, pre-round-1): advice adopted (operator asked about tier and font fetch; shared fixture; contrast computed by script). Served model is not visible to this session, so no Advisor: line is written.
+
+Worktree moved 2026-12-09: the harness pins this session to its isolation root, so branch task-9-design-system is now checked out at .claude/worktrees/strange-sammet-ccc753 (the .worktrees/task-9 worktree was removed after pushing). A later session checks out task-9-design-system in its own worktree.
+
+Round 1 (2026-12-09): three directions under docs/design/design-system/round-1/ (index.html overview; option-a/b/c.html). Same fixture (fixture.js), same seven sections, light and dark each, mono switcher (JetBrains Mono / IBM Plex Mono / Geist Mono). Serve with: cd docs/design/design-system && python3 -m http.server 8791 (file:// does not run the page scripts).
+- A Graphite: Linear-faithful calm; state by icon shape (ring/dashed/half/full circles), one indigo accent. Approve guard: type the VMID, then Cmd-Enter. Risk: destructive plans may not feel different enough.
+- B Signal: tinted pills on a lightness ladder (pale = passive, solid = needs action); amber only for destructive, red only for failure; full-width destructive band. Approve guard: two-step (acknowledge loss, then amber approve). Risk: busy tables; colour does more work than Linear.
+- C Console: mono-forward, bracketed tags, op:/agent: sigils, near-black dark. Approve guard: hold-to-confirm 1.5 s. Risk: terminal skin, least approachable.
+Checks: contrast.mjs passes every declared pair in both themes (lowest text ratio 5.02); no http(s) URLs; IPs only RFC 5737; hosts only example.internal; check-denylist clean.
+Gaps flagged: B's dark pill ladder is compressed (fill L 0.015-0.145); A's stale rows rely on group header + glyph, not a per-badge stale label; data model has states the brief omitted (audit allowed/refused, step skipped/running, anonymous actor) and the matrix now shows them.
+Asked of the operator: pick a direction (or a named hybrid) and a mono font.
+Dispatch: tier=opus pinned=claude-opus-5-5 served=claude-opus-5-5
+Advisor: phase=unscheduled-implementer-pre-approach served=claude-fable-5-2 outcome=adopted
+Advisor: phase=unscheduled-implementer-pre-handback served=claude-fable-5-2 outcome=adopted
 <!-- SECTION:NOTES:END -->
