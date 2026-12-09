@@ -1,0 +1,143 @@
+import { PortError } from "@infra-plane/core";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createOpenAiLlm } from "../src/index.js";
+import { parseSse } from "../src/sse.js";
+import { type Stub, startStub } from "./stub.js";
+
+const msg = (content: string) => [{ role: "user" as const, content }];
+const req = (content: string, purpose: "answer" | "judge" = "answer", ms = 5000) => ({
+  purpose,
+  maxTokens: 64,
+  messages: msg(content),
+  deadline: new Date(Date.now() + ms),
+});
+const bytes = (...parts: string[]) =>
+  (async function* () {
+    for (const p of parts) yield new TextEncoder().encode(p);
+  })();
+const collect = async (it: AsyncIterable<string>) => {
+  const out: string[] = [];
+  for await (const x of it) out.push(x);
+  return out;
+};
+const codeOf = async (fn: () => Promise<unknown>) => {
+  try {
+    await fn();
+  } catch (e) {
+    return e instanceof PortError ? e.code : "other";
+  }
+  return "none";
+};
+
+describe("parseSse", () => {
+  it("handles CRLF, split chunks, comments, multi-line data and a missing final blank line", async () => {
+    const out = await collect(
+      parseSse(bytes("data: a\r\n\r\n: c\r\ndata: b", "1\r\ndata: b2\r\n\r\nda", "ta: z\r\n")),
+    );
+    expect(out).toEqual(["a", "b1\nb2", "z"]);
+  });
+
+  it("handles a CR line ending split from its LF", async () => {
+    expect(await collect(parseSse(bytes("data: a\r", "\n\r", "\ndata: b\n\n")))).toEqual([
+      "a",
+      "b",
+    ]);
+  });
+
+  it("decodes a multi-byte character split across chunks", async () => {
+    const all = new TextEncoder().encode("data: é\n\n");
+    const body = (async function* () {
+      yield all.slice(0, 7);
+      yield all.slice(7);
+    })();
+    expect(await collect(parseSse(body))).toEqual(["é"]);
+  });
+});
+
+describe("openai adapter", () => {
+  let stub: Stub;
+  beforeAll(async () => {
+    stub = await startStub();
+  });
+  afterAll(() => stub.close());
+
+  const make = (extra: Partial<Parameters<typeof createOpenAiLlm>[0]> = {}) =>
+    createOpenAiLlm({
+      baseUrl: `${stub.baseUrl}/`,
+      apiKey: "test-key",
+      model: "model-a",
+      ...extra,
+    });
+
+  it("declares streaming and no native citations", () => {
+    expect(make().capabilities()).toEqual({ streaming: true, nativeCitations: false });
+  });
+
+  it("sends the bearer key, the answering model and stream flags; omits auth without a key", async () => {
+    stub.seen.length = 0;
+    await collect(make().stream(req("NORMAL")));
+    await make({ apiKey: undefined }).complete(req("NORMAL"));
+    expect(stub.seen[0]?.headers.authorization).toBe("Bearer test-key");
+    expect(stub.seen[0]?.body).toMatchObject({ model: "model-a", stream: true, max_tokens: 64 });
+    expect(stub.seen[1]?.headers.authorization).toBeUndefined();
+    expect(stub.seen[1]?.body.stream).toBe(false);
+  });
+
+  it("maps the judge purpose to the judge model, defaulting to the answering model", async () => {
+    stub.seen.length = 0;
+    await make({ judgeModel: "judge-m" }).complete(req("NORMAL", "judge"));
+    await make().complete(req("NORMAL", "judge"));
+    expect(stub.seen.map((s) => s.body.model)).toEqual(["judge-m", "model-a"]);
+  });
+
+  it("maps a non-2xx status to Unreachable without leaking the body", async () => {
+    const err = await make()
+      .complete(req("ERROR"))
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(PortError);
+    expect((err as PortError).code).toBe("Unreachable");
+    expect((err as PortError).message).not.toContain("synthetic failure");
+    expect(await codeOf(() => collect(make().stream(req("ERROR"))))).toBe("Unreachable");
+  });
+
+  it("maps a refused connection to Unreachable", async () => {
+    const dead = createOpenAiLlm({ baseUrl: "http://127.0.0.1:1/v1", model: "m" });
+    expect(await codeOf(() => dead.complete(req("NORMAL")))).toBe("Unreachable");
+  });
+
+  it("maps a malformed stream event and a reply without content to Invalid", async () => {
+    expect(await codeOf(() => collect(make().stream(req("MALFORMED"))))).toBe("Invalid");
+    expect(await codeOf(() => make().complete(req("TRUNC")))).toBe("Invalid");
+  });
+
+  it("raises Unreachable at once for a deadline already passed", async () => {
+    expect(await codeOf(() => make().complete(req("NORMAL", "answer", -1)))).toBe("Unreachable");
+  });
+
+  it("bounds a stalled non-streamed call by the deadline", async () => {
+    const r = req("STALL", "answer", 100);
+    expect(await codeOf(() => make().complete(r))).toBe("Unreachable");
+    expect(Date.now() - r.deadline.getTime()).toBeLessThan(500);
+  });
+});
+
+// Opt-in real run: IP_TEST_LLM_URL, IP_TEST_LLM_MODEL, optional IP_TEST_LLM_API_KEY.
+const realUrl = process.env.IP_TEST_LLM_URL;
+const realModel = process.env.IP_TEST_LLM_MODEL;
+describe.skipIf(!realUrl || !realModel)("openai adapter against a real gateway", () => {
+  it("streams and completes a short reply", async () => {
+    const llm = createOpenAiLlm({
+      baseUrl: realUrl as string,
+      apiKey: process.env.IP_TEST_LLM_API_KEY,
+      model: realModel as string,
+    });
+    const r = {
+      purpose: "answer" as const,
+      maxTokens: 32,
+      messages: [{ role: "user" as const, content: "Reply with the single word: ok" }],
+      deadline: new Date(Date.now() + 60_000),
+    };
+    expect((await collect(llm.stream(r))).join("").length).toBeGreaterThan(0);
+    expect((await llm.complete(r)).length).toBeGreaterThan(0);
+  });
+});

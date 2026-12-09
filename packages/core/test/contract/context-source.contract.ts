@@ -8,7 +8,7 @@ export interface SourceContractHarness {
   readonly query: string;
   /** An id that does not exist. */
   readonly unknownId: string;
-  /** Makes search stall past any deadline. The caller's abandonment is what the suite measures. */
+  /** Makes search and fetch stall past any deadline. The caller's abandonment is what the suite measures. */
   makeSlow(): void;
   cleanup(): Promise<void>;
 }
@@ -34,8 +34,12 @@ export const contextSourceContract = (
 ) => {
   describe(`ContextSourcePort contract: ${name}`, () => {
     let h: SourceContractHarness;
+    let knownId = "";
     beforeAll(async () => {
       h = await setup();
+      // Resolved before any test calls makeSlow, so the slow-fetch case has a real id.
+      const [hit] = await h.port.search(h.query, future(2000));
+      knownId = hit?.id ?? "";
     });
     afterAll(async () => {
       await h?.cleanup();
@@ -91,6 +95,16 @@ export const contextSourceContract = (
       h.makeSlow();
       const deadline = future(100);
       const out = await withDeadline(h.port.search(h.query, deadline), deadline);
+      const lateBy = Date.now() - deadline.getTime();
+      expect(out).toBe("timeout");
+      expect(lateBy).toBeLessThan(200);
+    });
+
+    it("a slow fetch is abandoned by the caller within 200 ms of the deadline", async () => {
+      expect(knownId).not.toBe("");
+      h.makeSlow();
+      const deadline = future(100);
+      const out = await withDeadline(h.port.fetch(knownId, deadline), deadline);
       const lateBy = Date.now() - deadline.getTime();
       expect(out).toBe("timeout");
       expect(lateBy).toBeLessThan(200);
