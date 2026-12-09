@@ -4,7 +4,7 @@ title: 'Design system: choose the visual direction, then spec it'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T05:57:00Z'
-updated_date: '2026-12-09T06:23:00Z'
+updated_date: '2026-12-09T06:30:00Z'
 labels: []
 dependencies: []
 ordinal: 9000
@@ -58,4 +58,6 @@ Asked of the operator: pick a direction (or a named hybrid) and a mono font.
 Dispatch: tier=opus pinned=claude-opus-5-5 served=claude-opus-5-5
 Advisor: phase=unscheduled-implementer-pre-approach served=claude-fable-5-2 outcome=adopted
 Advisor: phase=unscheduled-implementer-pre-handback served=claude-fable-5-2 outcome=adopted
+
+Decision 2026-12-09: operator chose B Signal with Geist Mono, and chose to decide now, resolving the two round-1 weak spots in the build (widen the dark lightness ladder; amber, not red, for 'what will be lost'). Record: docs/decisions/task-9-design-direction.md.
 <!-- SECTION:NOTES:END -->
