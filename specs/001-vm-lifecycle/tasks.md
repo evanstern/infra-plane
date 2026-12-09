@@ -224,7 +224,7 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 - [x] T086 Write the multi-stage `Dockerfile` (Node 26, non-root user, production deps only, `HEALTHCHECK` on `/healthz`) and a release workflow publishing amd64 and arm64 images to GHCR in `.github/workflows/release.yml`
 - [x] T087 [P] Write `deploy/compose.yaml` (app + PostgreSQL 18, secrets as files) and `deploy/compose.demo.yaml` (+ fake issuer + fake hypervisor with VMs `demo-web` 9001, `demo-db` 9002, `demo-ci` 9003, `demo-off` 9004)
 - [x] T088 [P] Add the demo MCP client `pnpm demo:mcp --key <key> <tool> <json>` in `scripts/demo-mcp.mjs`
-- [ ] T089 Write the Playwright end-to-end walk of quickstart section 3 against `compose.demo.yaml` in `e2e/quickstart.spec.ts`, and run it in CI
+- [x] T089 Write the Playwright end-to-end walk of quickstart section 3 against `compose.demo.yaml` in `e2e/quickstart.spec.ts`, and run it in CI
 - [x] T090 [P] Write `docs/deploy.md`: environment variables, OIDC provider setup with an operator group, the Proxmox custom role (`VM.Audit VM.PowerMgmt VM.Snapshot VM.Snapshot.Rollback Sys.Audit`) and token, connecting an MCP client with a bearer key, upgrade and restore notes
 - [x] T091 [P] Update `README.md` with what slice 1 does, the quickstart pointer and the ADR list
 - [x] T092 Run the performance check for SC-001 (100 VMs across 5 fake nodes, inventory under 3 s) in `apps/server/test/perf-inventory.test.ts`

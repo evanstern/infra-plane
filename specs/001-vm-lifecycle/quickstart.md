@@ -40,15 +40,20 @@ nodes, four VMs in mixed states: `demo-web` 9001, `demo-db` 9002, `demo-ci` 9003
 
 ## 3. Walk the user stories
 
-1. **Sign in.** Sign in as `operator@example.internal` at the fake issuer. Expected: the
-   inventory shows two nodes and four VMs within 3 seconds (SC-001).
-2. **Refused user.** Sign out, then sign in as `viewer@example.internal`. Expected: access is
-   refused, and the audit log shows the refusal.
+1. **Sign in.** Open `http://localhost:8080` and select "Sign in". The fake issuer has no
+   login form: it signs in the user that `DEMO_USER` names, by default
+   `operator@example.internal`. Expected: the inventory shows two nodes and four VMs within
+   3 seconds (SC-001).
+2. **Refused user.** Sign out. Restart the issuer as the viewer:
+   `DEMO_USER=viewer@example.internal docker compose -f deploy/compose.demo.yaml up -d fake-issuer`.
+   Sign in again. Expected: access is refused, and the audit log shows the refusal. Restart the
+   issuer without `DEMO_USER` to continue as the operator. (The e2e walk does not cover this step.)
 3. **Outside change.** Run `pnpm demo:fake stop demo-db`. Expected: the inventory shows `demo-db`
    stopped within 15 seconds, without a reload (SC-002).
 4. **Agent key.** As the operator, create an agent key named `demo-agent`. Copy it once.
 5. **Agent plans a reboot.** Run
-   `pnpm demo:mcp --key <key> plan_change '{"action":"vm.reboot","vmid":9001}'`.
+   `IP_AGENT_KEY=<key> pnpm demo:mcp plan_change '{"action":"vm.reboot","vmid":9001}'`.
+   Pass the key in the environment: pnpm echoes `--key` on screen.
    Expected: a pending plan id. Then run `apply_change` with that id. Expected: refused, "not
    approved".
 6. **Approve and apply.** Approve the plan in the UI, then run `apply_change` again. Expected:

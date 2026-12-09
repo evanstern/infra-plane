@@ -16,6 +16,7 @@
     "demo:fake": "node scripts/demo-fake.mjs",
     "demo:mcp": "node scripts/demo-mcp.mjs",
     "demo:tamper": "node scripts/demo-tamper.mjs",
+    "e2e": "playwright test",
     "check": "pnpm lint && pnpm boundaries && pnpm typecheck && pnpm test"
   },
   "volta": {
@@ -24,6 +25,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
+    "@playwright/test": "1.65.2",
     "@types/node": "^26.6.11",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
