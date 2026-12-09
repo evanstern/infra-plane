@@ -1,0 +1,45 @@
+---
+id: TASK-9
+title: 'Design system: choose the visual direction, then spec it'
+status: In Progress
+assignee: []
+created_date: '2026-12-09T05:57:00Z'
+updated_date: '2026-12-09T05:57:00Z'
+labels: []
+dependencies: []
+ordinal: 9000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Choose infra-plane's visual design direction through operator-in-the-loop design rounds (pdlc:design-rounds). Then record the decision and write a Spec Kit spec for building the design system: tokens, Inter and the chosen mono font files, the wordmark, and anchor components (status badge, actor tag, plan/approval card, audit row, log stream, citation chip).
+
+Relationship to TASK-7: TASK-7's PR decides the stack in ADR-0012 (React Router 8, React 19, Tailwind 4, shadcn/ui). This design system builds on that stack and serves TASK-7's surfaces (inventory, approval, audit, task log).
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Round options are tracked under docs/design/design-system/ and rendered in light and dark
+- [ ] #2 The operator's selection is recorded as a tracked decision record
+- [ ] #3 A Spec Kit spec for the design system is written against the chosen direction and linked to this card
+<!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Long-running design worktree: .worktrees/task-9, branch task-9-design-system. A later session resumes here; read these notes, docs/design/design-system/, and the decision record.
+
+Binding constraints (Phase 2, checked every round):
+- C1 No site data (ADR-0002, Principle I): mocks use example.internal, RFC 5737 addresses (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24), demo-* VM names.
+- C2 Fonts self-hosted, no font CDN at run time. Sans: Inter. Mono: pick one of JetBrains Mono, IBM Plex Mono, Geist Mono.
+- C3 Stack fixed by TASK-7 plan (ADR-0012 in TASK-7's PR): React Router 8, React 19, Tailwind 4 @theme CSS-variable tokens, shadcn/ui (Radix), Lucide icons, TanStack Table.
+- C4 Light and dark themes from day one. Text contrast >= 4.5:1 in both.
+- C5 ~20 status states (VM state 4, plan status 7, outcome 3, citation 4, stale, destructive): differ in lightness, not hue alone; each pairs with an icon or a label.
+- C6 Actor kind (operator vs agent) visible on every record; only operators approve (FR-003).
+- C7 Destructive approval (FR-014): raw action and target, what will be lost, ordered steps (safety snapshot, then rollback).
+- C8 Raw technical text: URNs, tool arguments, live task-log streams, audit hash-chain results.
+- C9 Live vs last-known: stale marker with 'last confirmed <time>'; no write actions on stale data (FR-006).
+- C10 Citation chips supported/unsupported/checking plus stale badge (ADR-0010).
+- C11 Feel: Linear — dense, calm, precise, keyboard-first.
+<!-- SECTION:NOTES:END -->
