@@ -4,7 +4,7 @@ title: 'Slice 2: Cited Q&A over knowledge sources'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T17:43:00Z'
-updated_date: '2026-12-09T18:59:00Z'
+updated_date: '2026-12-09T21:33:00Z'
 labels:
   - slice
   - knowledge
@@ -78,4 +78,7 @@ T004-T019 (Foundational) dispatched, commits aa760d2..4c16e47; pnpm check green 
 Implementer choices reviewed and accepted: zod 4.6.7 added to packages/core for record schemas (a library, not a vendor SDK; boundary check allows it); IP_LLM_KIND optional, unset means the Q&A surface answers model-unavailable; level 2 passes when a quote is found in any cited chunk of the sentence.
 Defect carried into Phase 3: the sentence splitter leaves a marker written after the terminator ('Claim. [S1] Next.') at the start of the next sentence, which misattributes the citation. Phase 3 attaches leading markers to the previous sentence. Context-source suite does not exercise the fetch deadline; Phase 3 adds that case.
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 3 adapters (T025-T027, commits 50a2c6b..cd918a1): accepted. Fetch-deadline case added to the context-source suite. Choices accepted: boundary rule relaxed for source-hypervisor test/ only; hypervisor ids inventory, node/<name>, vm/<node>/<vmid>; links from publicUrl; akashic links use the /blob/<sha>/<path> layout (GitHub/Gitea only); llm-openai retries a connect failure once inside the deadline. Noted defects: test files are not type-checked by tsc -b; contract withDeadline folds rejections into timeout.
 <!-- SECTION:NOTES:END -->
