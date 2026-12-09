@@ -158,3 +158,10 @@ the hypervisor as today, with no time, and the page shows no time column for the
   schema change; the plan confirms this and adds a migration only if the store needs one.
 - Plans applied before this change keep their logs only in the hypervisor, read live without
   times.
+
+## Amendment note (2026-12-09)
+
+Spec 006 (`specs/006-task-log-live-times/`) closes two gaps in this spec's delivery. While a step
+runs, reads now serve stored, timed lines only, so a live viewer never receives an untimed line.
+The capture now reads every hypervisor page before it marks a log complete. The accepted text
+above is unchanged.

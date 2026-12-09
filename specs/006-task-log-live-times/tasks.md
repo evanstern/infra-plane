@@ -19,7 +19,7 @@
 ## Phase 3: Polish & Cross-Cutting Concerns
 
 - [ ] T007 Run the e2e suite in both colour schemes against a fresh demo stack (orchestrator)
-- [ ] T008 Append a dated note to `specs/005-log-timestamps/spec.md` saying spec 006 closes the live-viewer and multi-page gaps (accepted text unchanged)
+- [x] T008 Append a dated note to `specs/005-log-timestamps/spec.md` saying spec 006 closes the live-viewer and multi-page gaps (accepted text unchanged)
 
 ## Dependencies
 

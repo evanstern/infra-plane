@@ -4,7 +4,7 @@ title: 'Task-log capture: live viewers get untimed lines; drain reads one page'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T17:05:00Z'
-updated_date: '2026-12-09T17:11:00Z'
+updated_date: '2026-12-09T17:14:00Z'
 labels:
   - bug
 dependencies: []
@@ -41,4 +41,8 @@ Spec: specs/006-task-log-live-times
 Worktree deviation (2026-12-09): the harness refuses writes under the root's .worktrees/, so the task worktree lives at .claude/worktrees/gracious-wright-4f9e90/.worktrees/task-12, cut from origin/main. Operator asked to run TASK-12 on 2026-12-09, after the sweep closed.
 
 Dispatch grouping (2026-12-09): phases 1 and 2 run as one sonnet-implementer dispatch; both edit gate.ts and the same test file. Phase 3 belongs to the orchestrator.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Phases 1-2 done (9f01776, 153f608): running steps serve stored lines only; capture reads pages until no new line, cap, a non-advancing page, or 100 pages. pnpm check green (469 passed). One spec 005 test stub adjusted for the extra empty-page read; assertions unchanged.
 <!-- SECTION:NOTES:END -->
