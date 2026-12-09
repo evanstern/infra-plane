@@ -120,14 +120,16 @@ uncited answer.
 
 ### Tests for User Story 2
 
-- [ ] T038 [P] [US2] Test each abstain reason: `no-hits` (no model call), `no-support` (`NO_SUPPORTED_ANSWER`), `all-citations-failed` and `uncited` (late, with `retract: true`), `sources-down`, in `packages/core/test/qa-abstain.test.ts`
-- [ ] T039 [P] [US2] Test that a timed-out source is named in `sources` and the answer uses the others (SC-005), in `packages/core/test/qa-partial.test.ts`
+- [x] T038 [P] [US2] Test each abstain reason: `no-hits` (no model call), `no-support` (`NO_SUPPORTED_ANSWER`), `all-citations-failed` and `uncited` (late, with `retract: true`), `sources-down`, in `packages/core/test/qa-abstain.test.ts`
+- [x] T039 [P] [US2] Test that a timed-out source is named in `sources` and the answer uses the others (SC-005), in `packages/core/test/qa-partial.test.ts`
 
 ### Implementation for User Story 2
 
-- [ ] T040 [US2] Implement early and late abstention and retraction in `packages/core/src/app/qa.ts`; record `retracted` and `abstainReason`
-- [ ] T041 [US2] Return abstentions and retractions from `ask_question` and the GET routes in `apps/server/src/mcp/tools/qa.ts` and `apps/server/src/api/qa.ts`
-- [ ] T042 [US2] [OC-1] Show abstentions, retraction and the searched and timed-out source list on the conversation page in `apps/web/app/routes/ask.$id.tsx`
+- [x] T040 [US2] Implement early and late abstention and retraction in `packages/core/src/app/qa.ts`; record `retracted` and `abstainReason`
+  - Audit result: Phase 3 already implemented every reason, both timings, `retract`, and the stored `retracted` and `abstainReason`. No code change was needed. T038 and T039 now test it.
+- [x] T041 [US2] Return abstentions and retractions from `ask_question` and the GET routes in `apps/server/src/mcp/tools/qa.ts` and `apps/server/src/api/qa.ts`
+  - Done for `ask_question` and `POST /api/qa/turns`. The GET routes do not exist yet; their abstention and retraction output lands with Phase 6 (T047+).
+- [x] T042 [US2] [OC-1] Show abstentions, retraction and the searched and timed-out source list on the conversation page in `apps/web/app/routes/ask.$id.tsx`
 
 **Checkpoint**: US2 works on top of US1; no test path shows an uncited answer as fact (SC-004).
 
