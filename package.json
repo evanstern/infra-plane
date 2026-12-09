@@ -17,7 +17,7 @@
     "demo:mcp": "node scripts/demo-mcp.mjs",
     "demo:tamper": "node scripts/demo-tamper.mjs",
     "e2e": "playwright test",
-    "check": "pnpm lint && pnpm boundaries && pnpm typecheck && pnpm test"
+    "check": "pnpm lint && pnpm boundaries && pnpm typecheck && pnpm --filter @infra-plane/web build && pnpm test"
   },
   "volta": {
     "node": "26.14.0",

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { WebLoadContext, WebRequestHandler } from "@infra-plane/core";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 // Runs against the built bundle (`pnpm --filter @infra-plane/web build`); skipped when absent.
 const bundlePath = fileURLToPath(new URL("../build/server/index.js", import.meta.url));
@@ -15,11 +15,15 @@ function context(operator: string | null): WebLoadContext {
   };
 }
 
-describe.skipIf(!built)("web SSR bundle", async () => {
-  const { createWebHandler } = (await import(bundlePath)) as {
-    createWebHandler: () => WebRequestHandler;
-  };
-  const handle = createWebHandler();
+describe.skipIf(!built)("web SSR bundle", () => {
+  // Imported in beforeAll, never at collection time: a skipped suite must not load the bundle.
+  let handle: WebRequestHandler;
+  beforeAll(async () => {
+    const { createWebHandler } = (await import(bundlePath)) as {
+      createWebHandler: () => WebRequestHandler;
+    };
+    handle = createWebHandler();
+  });
   const get = (path: string, ctx: WebLoadContext) =>
     handle(new Request(`http://localhost${path}`), ctx);
 
