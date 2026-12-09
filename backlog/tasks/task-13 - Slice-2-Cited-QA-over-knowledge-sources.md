@@ -4,7 +4,7 @@ title: 'Slice 2: Cited Q&A over knowledge sources'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T17:43:00Z'
-updated_date: '2026-12-09T18:51:00Z'
+updated_date: '2026-12-09T18:53:00Z'
 labels:
   - slice
   - knowledge
@@ -68,4 +68,7 @@ Advisor review adopted except one item: the question text stays in qa.ask audit 
 2026-12-09 OC-0: operator accepted ADR-0015; ADR-0007 marked Superseded by 0015.
 
 spec-bridge sync: Setup (Shared Infrastructure): 0/3 · Foundational (Blocking Prerequisites): 0/16 · User Story 1 - Ask a question and get a cited answer (Priority: P1) 🎯 MVP: 0/18 · User Story 2 - Abstain instead of guessing (Priority: P1): 0/5 · User Story 3 - Know when a citation is stale (Priority: P2): 0/4 · User Story 4 - Review what was asked and cited (Priority: P3): 0/5 · Polish & Cross-Cutting Concerns: 0/8
+
+T001-T003 (Setup) dispatched, commit 99c702e. pnpm check lint step fails only on Biome formatting of docs/adr/0015 and docs/adr/README.md (from the plan commit); folded into the Foundational dispatch.
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
