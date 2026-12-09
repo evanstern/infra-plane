@@ -19,7 +19,11 @@ const answer = (over: Partial<AnswerView>): AnswerView => ({
   asked: "2026-12-08T09:00:00Z",
   question: "How long do restores take?",
   state: "answered",
-  sources: { searched: ["docs", "hypervisor"], timedOut: ["hypervisor"], failed: [] },
+  sources: {
+    searched: ["docs", "hypervisor", "wiki"],
+    timedOut: ["hypervisor"],
+    failed: ["wiki"],
+  },
   sentences: [
     {
       index: 0,
@@ -31,7 +35,11 @@ const answer = (over: Partial<AnswerView>): AnswerView => ({
           source: "docs",
           title: "Runbook",
           snippet: "Restores take ten minutes.",
-          ref: { locator: "runbook", version: "v1", url: null },
+          ref: {
+            locator: "runbook",
+            version: "v1",
+            url: "https://docs.example.internal/runbook?v=v1",
+          },
           updatedAt: "2026-12-08T09:00:00Z",
           kind: "document",
           level1: "pass",
@@ -110,9 +118,28 @@ describe("conversation history", () => {
     expect(turns[0]?.querySelector("[data-slot=sources-timed-out]")?.textContent).toContain(
       "hypervisor",
     );
+    expect(turns[0]?.querySelector("[data-slot=sources-failed]")?.textContent).toContain("wiki");
+    expect(turns[0]?.querySelector("[data-slot=sources-searched]")?.textContent).toContain("docs");
     // The retracted turn shows the abstention and no sentence text.
     expect(turns[1]?.querySelector("[data-slot=abstain]")?.textContent).toContain("No answer.");
     expect(turns[1]?.textContent).not.toContain("Restores take ten minutes");
+  });
+
+  it("links a past citation to the original at the cited version through its hover card", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: unknown, init?: RequestInit) =>
+        isHistory(input, init)
+          ? Response.json(conversation([answer({})]))
+          : Response.json([], { status: 200 }),
+      ),
+    );
+    const { container } = renderPage();
+    await waitFor(() => expect(container.querySelectorAll("[data-slot=turn]")).toHaveLength(1));
+    await userEvent.hover(screen.getByRole("button", { name: /S1|Runbook/ }));
+    const link = await screen.findByRole("link", { name: /Open original/ });
+    expect(link.getAttribute("href")).toBe("https://docs.example.internal/runbook?v=v1");
+    expect(document.body.textContent).toContain("v1");
   });
 
   it("appends a new streamed turn after the past ones", async () => {
