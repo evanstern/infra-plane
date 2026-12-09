@@ -101,7 +101,15 @@ export function createMemoryStore(): RecordStorePort {
     compareAndSet: async (type, id, expected, next) => doCas(type, id, expected, next),
   };
 
-  const sortedOf = (type: RecordType): StoredRecord[] => [...table(type).values()].sort(cmpAsc);
+  // Append-only types are ordered by append order (their sequence), never by timestamp:
+  // two entries appended in the same millisecond must keep the order they were written in.
+  const appendOrder = new Map<string, number>();
+  let appendCounter = 0;
+  const orderOf = (r: StoredRecord): number => appendOrder.get(`${r.id}`) ?? -1;
+  const sortedOf = (type: RecordType): StoredRecord[] =>
+    APPEND_ONLY.has(type)
+      ? [...table(type).values()].sort((a, b) => orderOf(a) - orderOf(b))
+      : [...table(type).values()].sort(cmpAsc);
 
   return {
     capabilities(type): StoreCapabilities {
@@ -160,6 +168,7 @@ export function createMemoryStore(): RecordStorePort {
         const t = table(type);
         if (t.has(next.id)) throw new PortError("Exists", `${type} ${next.id} already exists`);
         t.set(next.id, structuredClone(next));
+        appendOrder.set(next.id, appendCounter++);
         return structuredClone(next);
       });
     },
@@ -179,6 +188,19 @@ export function createMemoryStore(): RecordStorePort {
     async export(type, cursor): Promise<PageResult<StoredRecord>> {
       const size = 100;
       let rows = sortedOf(type);
+      if (APPEND_ONLY.has(type)) {
+        const after = cursor === null ? -1 : Number(Buffer.from(cursor, "base64url").toString());
+        rows = rows.filter((r) => orderOf(r) > after);
+        const slice = rows.slice(0, size);
+        const last = slice[slice.length - 1];
+        return {
+          items: slice.map((r) => structuredClone(r)),
+          nextCursor:
+            rows.length > size && last
+              ? Buffer.from(String(orderOf(last))).toString("base64url")
+              : null,
+        };
+      }
       if (cursor) {
         const c = decodeCursor(cursor);
         rows = rows.filter((r) => {
@@ -200,6 +222,7 @@ export function createMemoryStore(): RecordStorePort {
         for (const r of records) {
           if (APPEND_ONLY.has(type) && t.has(r.id)) continue;
           t.set(r.id, structuredClone(r));
+          if (APPEND_ONLY.has(type)) appendOrder.set(r.id, appendCounter++);
         }
         return { count: records.length, contentHash: contentHash(records) };
       });

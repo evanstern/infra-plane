@@ -269,6 +269,28 @@ export function createPostgresStore(opts: { connectionString: string }): RecordS
 
     export(type, cursor): Promise<PageResult<StoredRecord>> {
       return guard(async () => {
+        // Append-only types export in sequence order, never by timestamp (entries appended
+        // in the same millisecond must keep their written order).
+        if (APPEND_ONLY.has(type)) {
+          const after = cursor === null ? -1 : Number(Buffer.from(cursor, "base64url").toString());
+          const rows = await exec()
+            .selectFrom("records")
+            .selectAll()
+            .where("type", "=", type)
+            .where(sql<boolean>`seq > ${after}`)
+            .orderBy("seq", "asc")
+            .limit(EXPORT_PAGE + 1)
+            .execute();
+          const items = rows.slice(0, EXPORT_PAGE);
+          const last = items[items.length - 1];
+          return {
+            items: items.map((r) => toRecord(r)),
+            nextCursor:
+              rows.length > EXPORT_PAGE && last
+                ? Buffer.from(String(last.seq)).toString("base64url")
+                : null,
+          };
+        }
         let q = exec().selectFrom("records").selectAll().where("type", "=", type);
         if (cursor) {
           const c = decodeCursor(cursor);

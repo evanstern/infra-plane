@@ -71,14 +71,7 @@ export const startHarness = async (): Promise<Harness> => {
 
   let offset = 0;
   const clock = () => new Date(Date.now() + offset);
-  // The memory store orders audit entries by (createdAt, id), and ids are random within one
-  // millisecond, so the audit clock must be strictly increasing (see the report on store order).
-  let lastAudit = 0;
-  const auditClock = () => {
-    lastAudit = Math.max(clock().getTime(), lastAudit + 1);
-    return new Date(lastAudit);
-  };
-  const audit = createAuditService(store, auditClock);
+  const audit = createAuditService(store, clock);
 
   const app = createApp({
     config,

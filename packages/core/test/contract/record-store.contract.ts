@@ -158,6 +158,38 @@ export function recordStoreContract(name: string, makeStore: () => Promise<Made>
       });
     });
 
+    it("5b. append-only order is append order, not timestamp or id order, across export pages", async () => {
+      // Every entry shares one timestamp, and ids sort in REVERSE append order, so a store that
+      // orders by (createdAt, id) hands build() the wrong prev and exports out of order.
+      const sameInstant = new Date(T0);
+      const total = 150;
+      for (let i = 0; i < total; i++) {
+        await store.append<AuditRec>("audit", (prev) => {
+          const seq = prev ? prev.seq + 1 : 0;
+          expect(seq).toBe(i);
+          const prevHash = prev ? prev.hash : GENESIS;
+          const id = `z-${String(10_000 - i).padStart(6, "0")}`;
+          const payload = `entry-${i}`;
+          return {
+            id,
+            version: 1,
+            createdAt: sameInstant,
+            seq,
+            payload,
+            prevHash,
+            hash: auditHash({ id, seq, payload, prevHash }),
+          };
+        });
+      }
+      const all = (await exportAll(store, "audit")) as AuditRec[];
+      expect(all.map((e) => e.seq)).toEqual(Array.from({ length: total }, (_, i) => i));
+      let prevHash = GENESIS;
+      for (const entry of all) {
+        expect(entry.prevHash).toBe(prevHash);
+        prevHash = entry.hash;
+      }
+    });
+
     it("6. append-only types reject put-style updates and deletes", async () => {
       expect(store.capabilities("audit").appendOnly).toBe(true);
       const first = await store.append<AuditRec>("audit", (prev) => ({
