@@ -13,6 +13,9 @@
     "dev": "tsc -b && node apps/server/dist/dev.js",
     "test": "vitest run",
     "boundaries": "node scripts/check-boundaries.mjs",
+    "demo:fake": "node scripts/demo-fake.mjs",
+    "demo:mcp": "node scripts/demo-mcp.mjs",
+    "demo:tamper": "node scripts/demo-tamper.mjs",
     "check": "pnpm lint && pnpm boundaries && pnpm typecheck && pnpm test"
   },
   "volta": {

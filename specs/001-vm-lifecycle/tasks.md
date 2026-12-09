@@ -213,7 +213,7 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 
 - [x] T083 [US5] Add `GET /api/audit`, `POST /api/audit/verify`, and MCP tools `query_audit` and `verify_audit` in `apps/server/src/api/audit.ts` and `apps/server/src/mcp/tools/audit.ts`
 - [ ] T084 [US5] Build the audit page (filters, newest first, link to plan) and the plans list page (status and VM filters) in `apps/web/app/routes/audit.tsx` and `apps/web/app/routes/plans.tsx`
-- [ ] T085 [US5] Add the demo tamper script `pnpm demo:tamper` that edits one audit row through a superuser connection in `scripts/demo-tamper.mjs`
+- [x] T085 [US5] Add the demo tamper script `pnpm demo:tamper` that edits one audit row through a superuser connection in `scripts/demo-tamper.mjs`
 
 **Checkpoint**: all five stories work; the quickstart walk passes by hand.
 
@@ -221,13 +221,13 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T086 Write the multi-stage `Dockerfile` (Node 26, non-root user, production deps only, `HEALTHCHECK` on `/healthz`) and a release workflow publishing amd64 and arm64 images to GHCR in `.github/workflows/release.yml`
-- [ ] T087 [P] Write `deploy/compose.yaml` (app + PostgreSQL 18, secrets as files) and `deploy/compose.demo.yaml` (+ fake issuer + fake hypervisor with VMs `demo-web` 9001, `demo-db` 9002, `demo-ci` 9003, `demo-off` 9004)
-- [ ] T088 [P] Add the demo MCP client `pnpm demo:mcp --key <key> <tool> <json>` in `scripts/demo-mcp.mjs`
+- [x] T086 Write the multi-stage `Dockerfile` (Node 26, non-root user, production deps only, `HEALTHCHECK` on `/healthz`) and a release workflow publishing amd64 and arm64 images to GHCR in `.github/workflows/release.yml`
+- [x] T087 [P] Write `deploy/compose.yaml` (app + PostgreSQL 18, secrets as files) and `deploy/compose.demo.yaml` (+ fake issuer + fake hypervisor with VMs `demo-web` 9001, `demo-db` 9002, `demo-ci` 9003, `demo-off` 9004)
+- [x] T088 [P] Add the demo MCP client `pnpm demo:mcp --key <key> <tool> <json>` in `scripts/demo-mcp.mjs`
 - [ ] T089 Write the Playwright end-to-end walk of quickstart section 3 against `compose.demo.yaml` in `e2e/quickstart.spec.ts`, and run it in CI
-- [ ] T090 [P] Write `docs/deploy.md`: environment variables, OIDC provider setup with an operator group, the Proxmox custom role (`VM.Audit VM.PowerMgmt VM.Snapshot VM.Snapshot.Rollback Sys.Audit`) and token, connecting an MCP client with a bearer key, upgrade and restore notes
-- [ ] T091 [P] Update `README.md` with what slice 1 does, the quickstart pointer and the ADR list
-- [ ] T092 Run the performance check for SC-001 (100 VMs across 5 fake nodes, inventory under 3 s) in `apps/server/test/perf-inventory.test.ts`
+- [x] T090 [P] Write `docs/deploy.md`: environment variables, OIDC provider setup with an operator group, the Proxmox custom role (`VM.Audit VM.PowerMgmt VM.Snapshot VM.Snapshot.Rollback Sys.Audit`) and token, connecting an MCP client with a bearer key, upgrade and restore notes
+- [x] T091 [P] Update `README.md` with what slice 1 does, the quickstart pointer and the ADR list
+- [x] T092 Run the performance check for SC-001 (100 VMs across 5 fake nodes, inventory under 3 s) in `apps/server/test/perf-inventory.test.ts`
 - [ ] T093 Run `pnpm check`, the e2e walk, `bash scripts/check-denylist.sh` and the boundary check; record results in the PR
 
 ---

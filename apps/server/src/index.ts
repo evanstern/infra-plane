@@ -9,7 +9,12 @@ import {
   type RecordRouting,
   type RecordType,
 } from "@infra-plane/core";
-import { createFakeHypervisor } from "@infra-plane/hypervisor-fake";
+import {
+  createFakeHypervisor,
+  type FakeControl,
+  type FakeHypervisor,
+  startFakeControl,
+} from "@infra-plane/hypervisor-fake";
 import { createProxmoxHypervisor } from "@infra-plane/hypervisor-proxmox";
 import { createOidcIdentity } from "@infra-plane/identity-oidc";
 import { createPostgresStore, migrate } from "@infra-plane/store-postgres";
@@ -26,7 +31,7 @@ const RECORD_TYPES: readonly RecordType[] = [
 ];
 
 const createHypervisor = (config: Config): HypervisorPort => {
-  if (config.hypervisor.kind === "fake") return createFakeHypervisor();
+  if (config.hypervisor.kind === "fake") return createFakeHypervisor() as FakeHypervisor;
   const pve = config.hypervisor;
   return createProxmoxHypervisor({
     baseUrl: pve.url,
@@ -43,6 +48,22 @@ const main = async (): Promise<void> => {
 
   // Fail on the hypervisor setting before touching the database.
   const hypervisor = createHypervisor(config);
+
+  // Demo only: an HTTP port that stops and starts fake VMs "out of band" (quickstart step 3).
+  // It exists only with IP_HYPERVISOR=fake; with a real hypervisor the variable is refused.
+  const controlPort = process.env.IP_FAKE_CONTROL_PORT;
+  let fakeControl: FakeControl | null = null;
+  if (controlPort) {
+    if (config.hypervisor.kind !== "fake") {
+      throw new Error("IP_FAKE_CONTROL_PORT is only allowed with IP_HYPERVISOR=fake");
+    }
+    const port = Number(controlPort);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new Error("IP_FAKE_CONTROL_PORT must be a port number");
+    }
+    fakeControl = await startFakeControl(hypervisor as FakeHypervisor, port);
+    console.log(`fake hypervisor control listening on :${fakeControl.port}`);
+  }
 
   await migrate(config.databaseUrl);
   const store = createPostgresStore({ connectionString: config.databaseUrl });
@@ -81,6 +102,7 @@ const main = async (): Promise<void> => {
   const SHUTDOWN_GRACE_MS = 10_000;
   const shutdown = () => {
     inventory.stop();
+    void fakeControl?.close();
     server.close(() => {
       const grace = new Promise((resolve) => setTimeout(resolve, SHUTDOWN_GRACE_MS).unref());
       void Promise.race([gate.idle(), grace])
