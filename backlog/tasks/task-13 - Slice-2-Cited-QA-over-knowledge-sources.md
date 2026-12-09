@@ -1,9 +1,10 @@
 ---
 id: TASK-13
 title: 'Slice 2: Cited Q&A over knowledge sources'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-09T17:43:00Z'
+updated_date: '2026-12-09T17:45:00Z'
 labels:
   - slice
   - knowledge
@@ -29,9 +30,19 @@ Builds:
 Out of scope: native provider citations. Operator decision, 2026-12-09: no native citations in this slice (ADR-0010 item 6 stays deferred). Writes to knowledge sources are also out of scope.
 
 Use placeholders for every site-specific value (ADR-0002).
+
+Spec: specs/007-cited-qa
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 A Spec Kit spec exists under specs/ and is linked to this card
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-09 claim: branch task-13-cited-qa. Worktree cut from origin/main and moved under the session worktree's .worktrees/ (harness write guard refuses the root's .worktrees/); deviation from the runbook path.
+Spec draft: specs/007-cited-qa/spec.md. Three NEEDS CLARIFICATION items wait on the operator: FR-012 first source set, FR-013 live state as a source, FR-021 single-turn or conversation.
+Advisor: phase=unscheduled-pre-spec served=claude-fable-5-2 outcome=adopted
+<!-- SECTION:NOTES:END -->
