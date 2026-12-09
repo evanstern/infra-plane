@@ -12,7 +12,7 @@ live hypervisor state.
 
 - Two new ports in the core, each with a contract suite, real adapters and a fake:
   - LLM provider (ADR-0006): `llm-openai` (plain `fetch`, Chat Completions) and `llm-fake`.
-  - Context source (ADR-0007): `source-akashic` (MCP client), `source-hypervisor` (over the
+  - Context source (ADR-0015): `source-akashic` (MCP client), `source-hypervisor` (over the
     slice-1 hypervisor port) and `source-fake`.
 - A query path in the core: query every source in parallel under deadlines, RRF fusion, fetch,
   chunk.
