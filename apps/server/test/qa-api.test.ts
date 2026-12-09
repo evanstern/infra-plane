@@ -409,7 +409,7 @@ describe("GET /api/qa/answers/:id/freshness", () => {
     expect(await freshAudits().then((a) => a.at(-1))).toMatchObject({ outcome: "refused" });
   });
 
-  it("403 for another actor's answer", async () => {
+  it("lets an operator read the freshness of an agent's answer", async () => {
     const op = await signInOperator();
     const id = "urn:infra-plane:answer:01900000-0000-7000-8000-0000000000ef";
     const mine = (await h.store.get<AnswerRecord>("answer", await ask(op))) as AnswerRecord;
@@ -421,12 +421,9 @@ describe("GET /api/qa/answers/:id/freshness", () => {
       actor: { kind: "agent", keyId: "someone-else" },
     });
     const res = await getFreshness(op, id);
-    expect(res.status).toBe(403);
-    expect(await res.json()).toMatchObject({ error: "forbidden" });
-    expect(await freshAudits().then((a) => a.at(-1))).toMatchObject({
-      outcome: "refused",
-      reason: expect.stringMatching(/another actor/),
-    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject([{ handle: "S1", state: "fresh" }]);
+    expect(await freshAudits().then((a) => a.at(-1))).toMatchObject({ outcome: "succeeded" });
   });
 
   it("needs a session", async () => {

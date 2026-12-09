@@ -107,7 +107,7 @@ card loads it lazily (below). Both routes are audited as `qa.list_conversations`
 - Live items get `as-of` without any `currentVersion` call.
 - A source without the `currentVersion` capability gives `unknown` with reason "unsupported".
 - A source that is unconfigured, throws, or misses its deadline gives `unknown` with reason "unreachable".
-- The route answers 403 for another actor and 404 for an unknown id.
+- Visibility is the review rule: an operator reads the freshness of any answer, an agent only of answers under its own key, every other actor is refused (403). Unknown id: 404.
 
 ## MCP tools (agent key)
 

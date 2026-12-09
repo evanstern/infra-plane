@@ -18,7 +18,7 @@ import type {
 import { type Actor, actorKeyOf } from "../domain/audit.js";
 import { parseId } from "../domain/ids.js";
 import type { RecordStorePort } from "../ports/record-store.js";
-import { type CitationView, citationView, QaError } from "./qa.js";
+import { assertMayRead, type CitationView, citationView, QaError } from "./qa.js";
 
 export const CONVERSATION_PAGE_SIZE = 50;
 const ANSWER_PAGE_SIZE = 100;
@@ -135,12 +135,6 @@ export const answerView = (a: AnswerRecord): AnswerView => {
 };
 
 export const createQaReview = (store: RecordStorePort): QaReview => {
-  const mayRead = (actor: Actor, ownerKey: string, what: string): void => {
-    if (actor.kind === "operator") return;
-    if (actor.kind === "agent" && actorKeyOf(actor) === ownerKey) return;
-    throw new QaError("forbidden", `the ${what} belongs to another actor`);
-  };
-
   const listConversations: QaReview["listConversations"] = async (actor, page = {}) => {
     if (actor.kind !== "operator" && actor.kind !== "agent") {
       throw new QaError("forbidden", "only an operator or an agent can review conversations");
@@ -161,7 +155,7 @@ export const createQaReview = (store: RecordStorePort): QaReview => {
     }
     const conversation = await store.get<ConversationRecord>("conversation", conversationId);
     if (!conversation) throw new QaError("not_found", "no such conversation");
-    mayRead(actor, conversation.actorKey, "conversation");
+    assertMayRead(actor, conversation.actorKey, "conversation");
     const answers: AnswerRecord[] = [];
     let cursor: string | undefined;
     do {
@@ -181,7 +175,7 @@ export const createQaReview = (store: RecordStorePort): QaReview => {
     if (parseId(answerId)?.type !== "answer") throw new QaError("not_found", "no such answer");
     const answer = await store.get<AnswerRecord>("answer", answerId);
     if (!answer) throw new QaError("not_found", "no such answer");
-    mayRead(actor, answer.actorKey, "answer");
+    assertMayRead(actor, answer.actorKey, "answer");
     return answerView(answer);
   };
 

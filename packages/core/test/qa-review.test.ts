@@ -205,3 +205,18 @@ describe("getAnswer", () => {
     ).rejects.toMatchObject({ code: "not_found" });
   });
 });
+
+describe("freshness visibility", () => {
+  it("follows the review rule: operator any answer, agent its own, others refused", async () => {
+    const { h } = setup();
+    const t = await ask(h, "when do backups run?", { actor: agent });
+    await t.level3;
+    const id = t.claim.answer.id;
+    expect((await h.qa.freshness(agent, id)).length).toBeGreaterThan(0);
+    expect((await h.qa.freshness(operator, id)).length).toBeGreaterThan(0);
+    await expect(h.qa.freshness(otherAgent, id)).rejects.toMatchObject({ code: "forbidden" });
+    await expect(h.qa.freshness({ kind: "anonymous" }, id)).rejects.toMatchObject({
+      code: "forbidden",
+    });
+  });
+});

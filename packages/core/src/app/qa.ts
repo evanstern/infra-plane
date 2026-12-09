@@ -57,6 +57,16 @@ export class QaError extends Error {
   }
 }
 
+/**
+ * Who may read an answer or conversation (review rule, spec US4): any operator, an agent only
+ * for its own key's records, nobody else. Shared by review and freshness.
+ */
+export const assertMayRead = (actor: Actor, ownerKey: string, what: string): void => {
+  if (actor.kind === "operator") return;
+  if (actor.kind === "agent" && actorKeyOf(actor) === ownerKey) return;
+  throw new QaError("forbidden", `the ${what} belongs to another actor`);
+};
+
 export const isQaError = (err: unknown): err is QaError => err instanceof QaError;
 
 export interface CitationView {
@@ -146,7 +156,7 @@ export interface Qa {
     input: { readonly question: string; readonly conversationId?: string | null },
   ): Promise<TurnClaim>;
   run(claim: TurnClaim, emit?: QaEmit): Promise<TurnResult>;
-  /** Freshness of each cited reference of one answer. The caller's own answer only. */
+  /** Freshness of each cited reference of one answer. Same visibility as review. */
   freshness(actor: Actor, answerId: string): Promise<FreshnessEntry[]>;
   /** Resolves when every background judge started so far has settled. */
   idle(): Promise<void>;
@@ -582,9 +592,7 @@ export const createQa = (opts: QaOptions): Qa => {
     if (parseId(answerId)?.type !== "answer") throw new QaError("not_found", "no such answer");
     const answer = await store.get<AnswerRecord>("answer", answerId);
     if (!answer) throw new QaError("not_found", "no such answer");
-    if (answer.actorKey !== actorKeyOf(actor)) {
-      throw new QaError("forbidden", "the answer belongs to another actor");
-    }
+    assertMayRead(actor, answer.actorKey, "answer");
     return answerFreshness(
       { sources: opts.sources, deadlineMs: opts.sourceDeadlineMs, clock },
       answer,

@@ -7,7 +7,7 @@
 //   follow contracts/qa-surfaces.md; the stream closes after `done`, once level 3 has ended.
 //
 // GET /api/qa/answers/:id/freshness → [{ handle, source, state, cited, current, versionBasis }]
-//   Audited as `qa.freshness`. 403 for another actor's answer, 404 for an unknown id.
+//   Audited as `qa.freshness`. 404 for an unknown id.
 //
 // GET /api/qa/conversations?cursor= → { items, nextCursor }, newest first. Audited as
 //   `qa.list_conversations`.
@@ -89,7 +89,7 @@ export const qaRoutes = (): Hono<AppEnv> => {
     );
   });
 
-  // The hover card calls this lazily, once per answer. Owner only: another actor gets 403.
+  // The hover card calls this lazily, once per answer. Same visibility as review: an operator reads any answer.
   r.get("/answers/:id/freshness", (c) => {
     const { qaService } = c.get("services");
     const id = c.req.param("id");
