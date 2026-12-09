@@ -11,7 +11,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "migrations"
   ],
   "dependencies": {
     "@infra-plane/core": "workspace:*",
