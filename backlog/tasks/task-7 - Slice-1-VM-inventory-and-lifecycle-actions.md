@@ -4,7 +4,7 @@ title: 'Slice 1: VM inventory and lifecycle actions'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T05:33:00Z'
-updated_date: '2026-12-09T06:49:00Z'
+updated_date: '2026-12-09T06:50:00Z'
 labels:
   - slice
   - hypervisor
@@ -29,7 +29,7 @@ Spec: specs/001-vm-lifecycle
 - [x] #5 Spec phase: User Story 3 - Take and list snapshots (Priority: P2)
 - [x] #6 Spec phase: User Story 4 - Roll back safely (Priority: P2)
 - [x] #7 Spec phase: User Story 5 - Review what happened (Priority: P3)
-- [ ] #8 Spec phase: Polish & Cross-Cutting Concerns
+- [x] #8 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -42,4 +42,6 @@ Spec: specs/001-vm-lifecycle
 2026-12-09 implementation: Phase 1 done; Phase 2 done except T039 (dev mode). 44/93 tasks. Verified end to end on PostgreSQL 18 + fake OIDC issuer (sign-in, rendered shell, agent key via API). Fixed: append-only records now ordered by append sequence (false audit-chain breaks), contract case 5b.
 
 2026-12-09 implementation complete except T093 (results recorded in the PR): 92/93 tasks. pnpm check 325 tests pass; Playwright quickstart walk (7 tests) passes on the demo stack; live browser walk of reboot, snapshot, rollback and audit tamper detection on the container image. Bugs fixed on the way: append-only ordering (false chain breaks), Postgres tx errors not mapped to port errors, memory-store query paging, plan_change entries not linked to their plan. Not verified: Proxmox adapter against a real host (live suite is opt-in), provider-specific notes in docs/deploy.md, release workflow. Known gap: audit tail truncation is not detected.
+
+2026-12-09: PR #6 opened (https://github.com/evanstern/infra-plane/pull/6) with the T093 check results. 93/93 tasks.
 <!-- SECTION:NOTES:END -->

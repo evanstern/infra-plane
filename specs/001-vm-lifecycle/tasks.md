@@ -228,7 +228,7 @@ VM out of band and see it change within 15 s; call `list_vms` with an agent key.
 - [x] T090 [P] Write `docs/deploy.md`: environment variables, OIDC provider setup with an operator group, the Proxmox custom role (`VM.Audit VM.PowerMgmt VM.Snapshot VM.Snapshot.Rollback Sys.Audit`) and token, connecting an MCP client with a bearer key, upgrade and restore notes
 - [x] T091 [P] Update `README.md` with what slice 1 does, the quickstart pointer and the ADR list
 - [x] T092 Run the performance check for SC-001 (100 VMs across 5 fake nodes, inventory under 3 s) in `apps/server/test/perf-inventory.test.ts`
-- [ ] T093 Run `pnpm check`, the e2e walk, `bash scripts/check-denylist.sh` and the boundary check; record results in the PR
+- [x] T093 Run `pnpm check`, the e2e walk, `bash scripts/check-denylist.sh` and the boundary check; record results in the PR
 
 ---
 
