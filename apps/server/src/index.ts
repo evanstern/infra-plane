@@ -7,7 +7,6 @@ import {
   createAuditService,
   type HypervisorPort,
   type RecordRouting,
-  type RecordType,
 } from "@infra-plane/core";
 import {
   createFakeHypervisor,
@@ -20,15 +19,7 @@ import { createOidcIdentity } from "@infra-plane/identity-oidc";
 import { createPostgresStore, migrate } from "@infra-plane/store-postgres";
 import { buildDomainServices, createApp } from "./app.js";
 import { type Config, loadConfig } from "./config.js";
-
-const RECORD_TYPES: readonly RecordType[] = [
-  "plan",
-  "approval",
-  "audit",
-  "session",
-  "agent-key",
-  "target-counter",
-];
+import { RECORD_TYPES } from "./record-types.js";
 
 const createHypervisor = (config: Config): HypervisorPort => {
   if (config.hypervisor.kind === "fake") return createFakeHypervisor() as FakeHypervisor;

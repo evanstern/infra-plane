@@ -1,0 +1,12 @@
+import type { RecordType } from "@infra-plane/core";
+
+/** Every record type the server routes to the built-in store (ADR-0011, ADR-0013). */
+export const RECORD_TYPES: readonly RecordType[] = [
+  "plan",
+  "approval",
+  "audit",
+  "session",
+  "agent-key",
+  "target-counter",
+  "task-log",
+];

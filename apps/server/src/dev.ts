@@ -17,7 +17,6 @@ import {
   createAuditService,
   type RecordRouting,
   type RecordStorePort,
-  type RecordType,
   type WebLoadContext,
   type WebRequestHandler,
 } from "@infra-plane/core";
@@ -27,20 +26,12 @@ import { createMemoryStore } from "@infra-plane/store-memory";
 import { createPostgresStore, migrate } from "@infra-plane/store-postgres";
 import { buildDomainServices, createApp } from "./app.js";
 import { loadConfig } from "./config.js";
+import { RECORD_TYPES } from "./record-types.js";
 
 const HMR_PORT = 24678;
 const DEV_RESERVED = ["/api", "/auth", "/mcp", "/healthz"] as const;
 const isDevReserved = (path: string): boolean =>
   DEV_RESERVED.some((p) => path === p || path.startsWith(`${p}/`));
-
-const RECORD_TYPES: readonly RecordType[] = [
-  "plan",
-  "approval",
-  "audit",
-  "session",
-  "agent-key",
-  "target-counter",
-];
 
 // The slice of Vite's API this file uses; the real types stay out of the server package.
 interface ViteDevServer {
