@@ -422,7 +422,7 @@ describe("GET /api/qa/answers/:id/freshness", () => {
     });
     const res = await getFreshness(op, id);
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject([{ handle: "S1", state: "fresh" }]);
+    expect(await res.json()).toMatchObject([{ handle: "S1", source: "docs" }]);
     expect(await freshAudits().then((a) => a.at(-1))).toMatchObject({ outcome: "succeeded" });
   });
 
