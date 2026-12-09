@@ -23,6 +23,21 @@ work is tracked on a [Backlog.md](https://github.com/MrLesk/Backlog.md) board in
 - **No personal data in this repository.** Site-specific values live in deployment
   configuration and in the knowledge sources that feed the system, never in the code.
 
+## Data checks
+
+CI blocks secrets and site-specific or personal data (ADR-0002):
+
+- **secrets:** [gitleaks](https://github.com/gitleaks/gitleaks) scans the full history.
+- **deny-list:** `scripts/check-denylist.sh` matches tracked files and PR commit messages
+  against a private pattern list held in the `DATA_SCAN_DENYLIST` repository secret. The list
+  is never committed. Locally, the script reads `~/.config/infra-plane/denylist`.
+
+Both checks print only locations, never matched values. Run them before pushing:
+
+```bash
+bash scripts/check-denylist.sh
+```
+
 ## License
 
 [MIT](LICENSE).

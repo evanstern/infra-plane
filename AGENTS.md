@@ -228,6 +228,7 @@ Features are specified with GitHub Spec Kit (`specify`) under `specs/NNN-<featur
 - **Public repository; no personal data.** Never commit hostnames, IPs, names, credentials,
   or any site-specific value. Site context lives in deployment configuration and in the
   knowledge sources the system reads. Use placeholders such as `example.internal`.
+  Run `bash scripts/check-denylist.sh` before pushing; CI runs it and gitleaks on every PR.
 - **Decisions are ADRs.** Architecture decisions live in `docs/adr/NNNN-<slug>.md`
   (format in `docs/adr/README.md`). A decision that changes an ADR supersedes it with a
   new ADR; never rewrite an accepted one.
