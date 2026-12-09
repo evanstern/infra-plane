@@ -6,9 +6,9 @@
 
 ## Phase 1: User Story 1 - A live viewer sees every line with its time (Priority: P1)
 
-- [ ] T001 [US1] Add failing tests: a running step whose record lags returns no lines and the same cursor without reading the hypervisor; a running step with no record returns an empty page without reading the hypervisor; a reader polling faster than the capture receives only timed lines, none skipped or repeated, in `packages/core/test/gate-task-log.test.ts`
-- [ ] T002 [US1] Serve stored lines only for a running step when the task-log capability is declared, in `gate.taskLog` in `packages/core/src/app/gate.ts`
-- [ ] T003 [US1] Adjust any spec 005 test that asserted live continuation for a running step, and confirm the finished-step cases (US3) pass unchanged
+- [x] T001 [US1] Add failing tests: a running step whose record lags returns no lines and the same cursor without reading the hypervisor; a running step with no record returns an empty page without reading the hypervisor; a reader polling faster than the capture receives only timed lines, none skipped or repeated, in `packages/core/test/gate-task-log.test.ts`
+- [x] T002 [US1] Serve stored lines only for a running step when the task-log capability is declared, in `gate.taskLog` in `packages/core/src/app/gate.ts`
+- [x] T003 [US1] Adjust any spec 005 test that asserted live continuation for a running step, and confirm the finished-step cases (US3) pass unchanged
 
 ## Phase 2: User Story 2 - A long log is captured to its end (Priority: P1)
 

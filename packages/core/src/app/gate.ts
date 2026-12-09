@@ -873,6 +873,13 @@ export const createGate = (opts: GateOptions): Gate => {
         };
       };
       const rec = await store.get<TaskLogRecord>("task-log", taskLogId(plan.id, step.index));
+      // A running step is being captured: serve stored (timed) lines only, so a reader never
+      // sees an untimed live line that the capture would later store with a time (FR-001).
+      if (step.status === "running" && hypervisor.capabilities().taskLog) {
+        if (!rec) return { lines: [], nextLine: fromLine, truncated: false };
+        const timed = rec.lines.slice(fromLine).map((l) => ({ n: l.n, text: l.text, at: l.at }));
+        return { lines: timed, nextLine: fromLine + timed.length, truncated: rec.truncated };
+      }
       if (!rec) return { ...(await live(fromLine)), truncated: false };
       // Served cursor space: stored lines by position, then live lines past the stored cursor.
       const stored = rec.lines.slice(fromLine).map((l) => ({ n: l.n, text: l.text, at: l.at }));
