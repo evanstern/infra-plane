@@ -40,15 +40,15 @@ and configuration. No user story can start before this phase is done.
 
 ### Ports and contract suites (tests first)
 
-- [ ] T004 [P] Define the LLM provider port (`capabilities`, `stream`, `complete`, `ChatMessage`, `CompletionRequest`) in `packages/core/src/ports/llm-provider.ts` per `contracts/llm-provider-port.md`; export it from `packages/core/src/ports/index.ts`
-- [ ] T005 [P] Define the context-source port (`capabilities`, `search`, `fetch`, `currentVersion` and their types) in `packages/core/src/ports/context-source.ts` per `contracts/context-source-port.md`; export it
-- [ ] T006 [P] Write the LLM provider contract suite as an exported function taking an adapter factory in `packages/core/test/contract/llm-provider.contract.ts`; export it from `packages/core/test/contract/index.ts`
-- [ ] T007 [P] Write the context-source contract suite in `packages/core/test/contract/context-source.contract.ts`; export it
+- [x] T004 [P] Define the LLM provider port (`capabilities`, `stream`, `complete`, `ChatMessage`, `CompletionRequest`) in `packages/core/src/ports/llm-provider.ts` per `contracts/llm-provider-port.md`; export it from `packages/core/src/ports/index.ts`
+- [x] T005 [P] Define the context-source port (`capabilities`, `search`, `fetch`, `currentVersion` and their types) in `packages/core/src/ports/context-source.ts` per `contracts/context-source-port.md`; export it
+- [x] T006 [P] Write the LLM provider contract suite as an exported function taking an adapter factory in `packages/core/test/contract/llm-provider.contract.ts`; export it from `packages/core/test/contract/index.ts`
+- [x] T007 [P] Write the context-source contract suite in `packages/core/test/contract/context-source.contract.ts`; export it
 
 ### Fakes
 
-- [ ] T008 [P] Implement `llm-fake`: scripted streams chosen by prompt match, scripted judge verdicts, injectable delay, truncation and failure; run the LLM contract suite against it in `packages/llm-fake/test/contract.test.ts`
-- [ ] T009 [P] Implement `source-fake`: scripted hits, items, versions, delays and failures, plus a control port (bump an item's version, make the source slow or down) like `hypervisor-fake`'s; run the context-source contract suite against it in `packages/source-fake/test/contract.test.ts`
+- [x] T008 [P] Implement `llm-fake`: scripted streams chosen by prompt match, scripted judge verdicts, injectable delay, truncation and failure; run the LLM contract suite against it in `packages/llm-fake/test/contract.test.ts`
+- [x] T009 [P] Implement `source-fake`: scripted hits, items, versions, delays and failures, plus a control port (bump an item's version, make the source slow or down) like `hypervisor-fake`'s; run the context-source contract suite against it in `packages/source-fake/test/contract.test.ts`
 
 ### Records
 
