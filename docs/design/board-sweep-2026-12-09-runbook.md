@@ -7,7 +7,7 @@ routine. Direction is decided. The board cards and the merged specs 001 and 002 
 re-litigate them. The plan of record is the board; this file carries only ordering, doctrine
 and the log.
 
-**Status:** draft · operator sign-off on lanes: pending
+**Status:** signed-off · operator sign-off on lanes: 2026-12-09 (operator, in session; OC-1 and OC-3 answered)
 
 ## Read first (in this order)
 
@@ -135,7 +135,7 @@ Record one `Dispatch: tier=… pinned=… served=…` line on the card per dispa
 
 ## Operator checkpoints (do not proceed silently)
 
-- **OC-1 (before TASK-11's spec): which timestamp does a live log line show?** Verified 2026-12-09:
+- **OC-1 (before TASK-11's spec): which timestamp does a live log line show?** **Decided 2026-12-09 by the operator: (a) capture during apply.** Verified 2026-12-09:
   - `TaskLogLine` is `{n, text}`.
   - The Proxmox adapter maps `/tasks/{upid}/log` rows `{n, t}` and has no per-line time.
   - The log is read only on demand, by the SSE handler in `apps/server/src/api/plans.ts` and the MCP tool `get_task_log`.
@@ -148,7 +148,7 @@ Record one `Dispatch: tier=… pinned=… served=…` line on the card per dispa
   - The spec proposes a family, icon, label and rung for node online, offline and unknown, and for agent-key active and revoked.
   - VM lock is an open-valued tag, not a fixed set (Proxmox lock values include backup, snapshot, migrate and others). The spec states how one "locked" state carries the raw lock name as its label, so the table stays closed.
   - The operator approves the proposal before dispatch, because the colour vocabulary is a design decision.
-- **OC-3 (sign-off): merge authority.** The orchestrator merges each sweep PR with a merge commit once CI is green and the per-task artifacts check true. It does not ask again per PR. This holds only if the operator signs this line.
+- **OC-3 (sign-off): merge authority.** The orchestrator merges each sweep PR with a merge commit once CI is green and the per-task artifacts check true. It does not ask again per PR. This holds only if the operator signs this line. **Signed by the operator 2026-12-09.**
 - **Tier escalations and lane amendments.** Amend this file, record why, and tell the operator.
 
 ## Done means
@@ -161,6 +161,7 @@ Record one `Dispatch: tier=… pinned=… served=…` line on the card per dispa
 
 ## Execution log
 
-| date       | task    | PR  | merge | tokens/cost (best-effort) | notes                                                                                           |
-| ---------- | ------- | --- | ----- | ------------------------- | ----------------------------------------------------------------------------------------------- |
-| 2026-12-09 | (sweep) | —   | —     | —                         | Runbook drafted. Advisor: phase=unscheduled-sweep-lanes served=claude-fable-5-2 outcome=adopted |
+| date       | task    | PR  | merge | tokens/cost (best-effort) | notes                                                                                                                         |
+| ---------- | ------- | --- | ----- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-09 | (sweep) | —   | —     | —                         | Runbook drafted. Advisor: phase=unscheduled-sweep-lanes served=claude-fable-5-2 outcome=adopted                               |
+| 2026-12-09 | (sweep) | —   | —     | —                         | Operator signed off lanes; OC-1 = (a) capture during apply; OC-3 merge authority granted; execution moves to a fresh session. |
