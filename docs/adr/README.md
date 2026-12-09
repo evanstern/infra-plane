@@ -23,3 +23,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0008](0008-agent-runtime-port.md) | Agent-runtime port in A2A vocabulary | Accepted |
 | [0009](0009-gate-writes-at-the-tool.md) | Gate every write action at infra-plane's tools | Accepted |
 | [0010](0010-citation-strategy.md) | App-owned citations with three-level validation | Accepted |
+| [0011](0011-record-ownership.md) | One owning store per record type, transferable by handover | Accepted |
