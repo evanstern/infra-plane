@@ -1,9 +1,10 @@
 ---
 id: TASK-7
 title: 'Slice 1: VM inventory and lifecycle actions'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-09T05:33:00Z'
+updated_date: '2026-12-09T05:35:00Z'
 labels:
   - slice
   - hypervisor
@@ -15,4 +16,6 @@ ordinal: 7000
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
 First vertical slice (ADR-0004), chosen 2026-12-09 under TASK-5. Live inventory from the hypervisor (node, VMs, state, CPU, RAM, disk, uptime) and a live task log per VM. Start, graceful shutdown and reboot. Snapshot create, list and rollback; a rollback plan first snapshots the current state. Every write goes through plan_change and apply_change (ADR-0009). Everything is available in the UI and as MCP tools, with audit and plan records (ADR-0011). The first hypervisor adapter is Proxmox VE. Builds the shared foundations: API, UI shell, sign-in, MCP server, record store, audit and the write gate. Tech stack, sign-in and deployment are decided as ADRs in this slice's PR.
+
+Spec: specs/001-vm-lifecycle
 <!-- SECTION:DESCRIPTION:END -->
