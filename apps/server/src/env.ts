@@ -7,6 +7,7 @@ import type {
   IdentityPort,
   InventoryService,
   Qa,
+  QaReview,
   RecordStorePort,
 } from "@infra-plane/core";
 import type { SessionManager, SessionRecord } from "./auth/session.js";
@@ -39,6 +40,8 @@ export interface AppServices extends AppDeps {
   readonly qa: QaPorts;
   /** The cited Q&A operation over `qa`: owns the fetch cache and the background judge. */
   readonly qaService: Qa;
+  /** Read-only review of past conversations and answers. */
+  readonly qaReview: QaReview;
 }
 
 export interface AppEnv {

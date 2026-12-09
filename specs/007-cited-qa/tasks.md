@@ -128,7 +128,7 @@ uncited answer.
 - [x] T040 [US2] Implement early and late abstention and retraction in `packages/core/src/app/qa.ts`; record `retracted` and `abstainReason`
   - Audit result: Phase 3 already implemented every reason, both timings, `retract`, and the stored `retracted` and `abstainReason`. No code change was needed. T038 and T039 now test it.
 - [x] T041 [US2] Return abstentions and retractions from `ask_question` and the GET routes in `apps/server/src/mcp/tools/qa.ts` and `apps/server/src/api/qa.ts`
-  - Done for `ask_question` and `POST /api/qa/turns`. The GET routes do not exist yet; their abstention and retraction output lands with Phase 6 (T047+).
+  - Done for `ask_question` and `POST /api/qa/turns`. The GET routes return abstentions and retractions too (T049, T050).
 - [x] T042 [US2] [OC-1] Show abstentions, retraction and the searched and timed-out source list on the conversation page in `apps/web/app/routes/ask.$id.tsx`
 
 **Checkpoint**: US2 works on top of US1; no test path shows an uncited answer as fact (SC-004).
@@ -168,7 +168,7 @@ uncited answer.
 ### Implementation for User Story 4
 
 - [x] T048 [US4] Implement list and read operations over the `conversation` and `answer` records in `packages/core/src/app/qa-review.ts`
-- [ ] T049 [US4] Implement `GET /api/qa/conversations` and `GET /api/qa/conversations/:id` in `apps/server/src/api/qa.ts`
+- [x] T049 [US4] Implement `GET /api/qa/conversations` and `GET /api/qa/conversations/:id` in `apps/server/src/api/qa.ts`
 - [ ] T050 [US4] Implement the MCP tools `get_answer`, `list_conversations` and `get_conversation` in `apps/server/src/mcp/tools/qa.ts`; test them in `apps/server/test/mcp-qa.test.ts`
 - [ ] T051 [US4] [OC-1] Build the conversation list `apps/web/app/routes/conversations.tsx` and link each entry to `ask.$id.tsx`
 

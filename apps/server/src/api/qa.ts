@@ -9,6 +9,10 @@
 // GET /api/qa/answers/:id/freshness → [{ handle, source, state, cited, current, versionBasis }]
 //   Audited as `qa.freshness`. 403 for another actor's answer, 404 for an unknown id.
 //
+// GET /api/qa/conversations?cursor= → { items, nextCursor }, newest first. Audited as
+//   `qa.list_conversations`.
+// GET /api/qa/conversations/:id → the conversation and its turns in order. `qa.get_conversation`.
+//
 // The question is audited once as `qa.ask`, with its text in the arguments (principle III), and the
 // entry names the answer record. A client that disconnects does not stop the turn.
 import { QaError, type QaEvent } from "@infra-plane/core";
@@ -91,6 +95,28 @@ export const qaRoutes = (): Hono<AppEnv> => {
     const id = c.req.param("id");
     return audited(c, "qa.freshness", { target: { answerId: id } }, async (actor) =>
       c.json(await qaService.freshness(actor, id)),
+    );
+  });
+
+  // Review (TASK-13 T049). Any operator reads every conversation. Retracted and abstained turns
+  // come back as abstentions, never as the sentences they withdrew.
+  r.get("/conversations", (c) => {
+    const { qaReview } = c.get("services");
+    const cursor = c.req.query("cursor");
+    return audited(
+      c,
+      "qa.list_conversations",
+      { args: { cursor: cursor ?? null } },
+      async (actor) =>
+        c.json(await qaReview.listConversations(actor, cursor ? { cursor } : undefined)),
+    );
+  });
+
+  r.get("/conversations/:id", (c) => {
+    const { qaReview } = c.get("services");
+    const id = c.req.param("id");
+    return audited(c, "qa.get_conversation", { target: { conversationId: id } }, async (actor) =>
+      c.json(await qaReview.getConversation(actor, id)),
     );
   });
 

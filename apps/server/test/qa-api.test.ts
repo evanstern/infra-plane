@@ -433,3 +433,147 @@ describe("GET /api/qa/answers/:id/freshness", () => {
     expect((await h.app.request("/api/qa/answers/x/freshness")).status).toBe(401);
   });
 });
+
+describe("GET /api/qa/conversations", () => {
+  const getJson = (op: Operator, path: string) =>
+    h.app.request(path, { headers: { cookie: `ip_session=${op.cookie}` } });
+  const reviewAudits = async (tool: string): Promise<AuditEntry[]> =>
+    (await h.audits()).filter((a) => a.tool === tool);
+  const askTurn = async (op: Operator, question: string, conversationId: string | null = null) => {
+    const events = parseSse(await (await postTurn(op, { question, conversationId })).text());
+    const turn = events[0]?.data as { answerId: string; conversationId: string };
+    await settledAnswer(h, turn.answerId);
+    return turn;
+  };
+  // A conversation an agent started, written straight into the store.
+  const seedAgentConversation = async (op: Operator): Promise<string> => {
+    const turn = await askTurn(op, "how long do restores take?");
+    const conv = (await h.store.get<ConversationRecord>(
+      "conversation",
+      turn.conversationId,
+    )) as ConversationRecord;
+    const ans = (await h.store.get<AnswerRecord>("answer", turn.answerId)) as AnswerRecord;
+    const actor = { kind: "agent", keyId: "agent-seeded" } as const;
+    const convId = "urn:infra-plane:conversation:01900000-0000-7000-8000-0000000000a1";
+    await h.store.put<ConversationRecord>("conversation", {
+      ...conv,
+      id: convId,
+      version: 1,
+      actorKey: "agent:agent-seeded",
+      actor,
+      firstQuestion: "an agent asked this",
+    });
+    await h.store.put<AnswerRecord>("answer", {
+      ...ans,
+      id: "urn:infra-plane:answer:01900000-0000-7000-8000-0000000000a1",
+      version: 1,
+      conversationId: convId,
+      actorKey: "agent:agent-seeded",
+      actor,
+      question: "an agent asked this",
+    });
+    return convId;
+  };
+
+  it("lists every conversation, an agent's too, newest first, and audits the call", async () => {
+    const op = await signInOperator();
+    const own = await askTurn(op, "how long do restores take?");
+    const agentConv = await seedAgentConversation(op);
+    const before = (await reviewAudits("qa.list_conversations")).length;
+    const res = await getJson(op, "/api/qa/conversations");
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      items: Array<{ conversationId: string; firstQuestion: string; turnCount: number }>;
+      nextCursor: string | null;
+    };
+    const ids = body.items.map((i) => i.conversationId);
+    expect(ids).toContain(own.conversationId);
+    expect(ids).toContain(agentConv);
+    expect(body.items.find((i) => i.conversationId === agentConv)).toMatchObject({
+      firstQuestion: "an agent asked this",
+      turnCount: 1,
+    });
+    const entries = await reviewAudits("qa.list_conversations");
+    expect(entries).toHaveLength(before + 1);
+    expect(entries.at(-1)).toMatchObject({ surface: "ui", outcome: "succeeded" });
+  });
+
+  it("returns a conversation's turns in order with final citation states", async () => {
+    const op = await signInOperator();
+    const t1 = await askTurn(op, "how long do restores take?");
+    await askTurn(op, "how long do restores take?", t1.conversationId);
+    const res = await getJson(op, `/api/qa/conversations/${encodeURIComponent(t1.conversationId)}`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      turnCount: number;
+      turns: Array<{
+        turn: number;
+        state: string;
+        sentences: Array<{ text: string; citations: Array<Record<string, unknown>> }>;
+        sources: { searched: string[] };
+      }>;
+    };
+    expect(body.turnCount).toBe(2);
+    expect(body.turns.map((t) => t.turn)).toEqual([1, 2]);
+    expect(body.turns[0]).toMatchObject({ state: "answered" });
+    expect(body.turns[0]?.sources.searched).toEqual(["docs", "hypervisor"]);
+    const cite = body.turns[0]?.sentences[0]?.citations[0];
+    expect(cite).toMatchObject({ handle: "S1", source: "docs", level1: "pass" });
+    expect(cite?.level3).toBe("supported");
+    expect((await reviewAudits("qa.get_conversation")).at(-1)).toMatchObject({
+      outcome: "succeeded",
+      target: { conversationId: t1.conversationId },
+    });
+  });
+
+  it("returns an abstention for an early abstain and for a retracted turn, with no sentence text", async () => {
+    const op = await signInOperator();
+    const early = await askTurn(op, "zebra");
+    const earlyBody = (await (
+      await getJson(op, `/api/qa/conversations/${encodeURIComponent(early.conversationId)}`)
+    ).json()) as { turns: Array<Record<string, unknown>> };
+    expect(earlyBody.turns[0]).toMatchObject({
+      state: "abstained",
+      retracted: false,
+      abstain: { reason: "no-hits" },
+      sentences: [],
+    });
+
+    const t = await askTurn(op, "how long do restores take?");
+    const rec = (await h.store.get<AnswerRecord>("answer", t.answerId)) as AnswerRecord;
+    expect(rec.sentences.length).toBeGreaterThan(0);
+    await h.store.compareAndSet<AnswerRecord>("answer", rec.id, rec.version, {
+      ...rec,
+      version: rec.version + 1,
+      state: "abstained",
+      retracted: true,
+      abstainReason: "all-citations-failed",
+    });
+    const res = await getJson(op, `/api/qa/conversations/${encodeURIComponent(t.conversationId)}`);
+    const text = await res.text();
+    expect(JSON.parse(text).turns[0]).toMatchObject({
+      retracted: true,
+      abstain: { reason: "all-citations-failed" },
+      sentences: [],
+    });
+    for (const s of rec.sentences) expect(text).not.toContain(s.text);
+  });
+
+  it("404 for an unknown or malformed id, audited as refused", async () => {
+    const op = await signInOperator();
+    const missing = await getJson(
+      op,
+      "/api/qa/conversations/urn:infra-plane:conversation:01900000-0000-7000-8000-0000000000ee",
+    );
+    expect(missing.status).toBe(404);
+    expect((await getJson(op, "/api/qa/conversations/nope")).status).toBe(404);
+    expect((await reviewAudits("qa.get_conversation")).at(-1)).toMatchObject({
+      outcome: "refused",
+    });
+  });
+
+  it("needs a session", async () => {
+    expect((await h.app.request("/api/qa/conversations")).status).toBe(401);
+    expect((await h.app.request("/api/qa/conversations/x")).status).toBe(401);
+  });
+});

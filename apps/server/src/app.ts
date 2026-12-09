@@ -9,6 +9,7 @@ import {
   createGate,
   createInventoryService,
   createQa,
+  createQaReview,
   type Gate,
   type InventoryService,
 } from "@infra-plane/core";
@@ -86,6 +87,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     inventory: domain.inventory,
     gate: deps.gate ?? domain.gate,
     qa: qaPorts,
+    qaReview: createQaReview(deps.store),
     qaService: createQa({
       store: deps.store,
       llm: qaPorts.llm,
