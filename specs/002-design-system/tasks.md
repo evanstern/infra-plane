@@ -99,7 +99,7 @@ spec (SC-001, SC-002, SC-004, SC-005).
 - [x] T031 Move the plan review page onto `plan-card` and `approve-guard`
 - [x] T032 Move the task-log view onto `log-stream`
 - [x] T033 Move the audit log and plan history onto `audit-row`, `actor-tag` and the integrity banner
-- [x] T034 Search `apps/web/app/routes` for stock badges or hand-written state labels; replace any left
+- [x] T034 Search `apps/web/app/routes` for stock badges or hand-written state labels; replace any left (exception 2026-12-09: node online/offline, VM lock and agent-key Active/Revoked keep stock badges; the state table has no family for them — operator decision in the PR)
 
 ---
 

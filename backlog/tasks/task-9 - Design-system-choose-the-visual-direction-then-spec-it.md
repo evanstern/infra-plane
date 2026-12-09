@@ -4,7 +4,7 @@ title: 'Design system: choose the visual direction, then spec it'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T05:57:00Z'
-updated_date: '2026-12-09T07:31:00Z'
+updated_date: '2026-12-09T07:39:00Z'
 labels: []
 dependencies:
   - TASK-7
@@ -106,4 +106,11 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Build phases 3-10 (T013-T036) done 2026-12-09 by the same sonnet-implementer dispatch (continued via SendMessage). Orchestrator checks: pnpm check green (421 tests); token check PASS; denylist clean; quickstart e2e 9/9 in light and 9/9 with colorScheme dark (T037 walk). Walk found a defect: /design hydration mismatch (React #418, server formatted gallery times in UTC) reset data-theme to light for dark-system visitors; fixed in ae0ffac (pinned gallery time format; React renders data-theme only for an explicit choice; gallery e2e fails on page errors and asserts dark under a dark system preference); re-verified in the browser pane. T038 N/A (no docs/wiki).
 Open for the operator (raised in the PR): (1) three stock badges remain with no state-table family (node online/offline, VM lock, agent key Active/Revoked); (2) live task-log lines carry no timestamp from the server, so FR-016's timestamp column shows only in the gallery; (3) e2e/quickstart.spec.ts destructive-rollback selector now uses the guard's acknowledgement wording.
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Final fix 2026-12-09: cb4b866 + 3ad24e4 — pre-paint script never leaves data-theme unset; tokens.css falls back to light (or dark under prefers-color-scheme) when no attribute is present; check-tokens.mjs enforces the fallback. Orchestrator re-verified at HEAD 3ad24e4 (local Node 22; repo wants 26, CI is authoritative): pnpm check green, 426 passed / 2 skipped; token check PASS; denylist clean; full e2e 10/10 default scheme and 10/10 dark scheme, each on a freshly built demo stack.
+Caveat on AC #9 (US4): FR-016 asks for log timestamps. LogStream renders them, but the server's live task-log events carry no time, so the live plan page shows none. Recorded as an operator decision in the PR.
+T034 ticked with a recorded exception (three stock badges without a state-table family).
+The lane ran as one direct sonnet dispatch (continued by message), not through a pdlc:sweep runbook.
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Advisor: phase=unscheduled-pre-pr served=claude-fable-5-2 outcome=adopted
 <!-- SECTION:NOTES:END -->
