@@ -5,29 +5,37 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useRouteLoaderData,
 } from "react-router";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
 import { webContext } from "~/context";
 import type { Route } from "./+types/root";
 import "./app.css";
+import { readThemeCookie, serverTheme, themeInitScript } from "./lib/theme";
 import { Shell } from "./shell";
 
-export async function loader({ context }: Route.LoaderArgs) {
+export async function loader({ context, request }: Route.LoaderArgs) {
   const web = context.get(webContext);
   const [operator, csrf] = await Promise.all([web.identity(), web.csrfToken()]);
   return {
     operator: operator ? { displayName: operator.displayName } : null,
     csrf,
+    theme: readThemeCookie(request.headers.get("cookie")),
   };
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
+  // The loader data is absent when a loader itself fails; the page then renders in light.
+  const data = useRouteLoaderData<typeof loader>("root");
   return (
-    <html lang="en">
+    // The inline script sets data-theme before paint, so React must not reset it on hydration.
+    <html lang="en" data-theme={serverTheme(data?.theme ?? "system")} suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a constant script that React text escaping would break */}
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <Meta />
         <Links />
       </head>
@@ -59,7 +67,11 @@ export default function App({ loaderData }: Route.ComponentProps) {
     );
   }
   return (
-    <Shell displayName={loaderData.operator.displayName} csrf={loaderData.csrf}>
+    <Shell
+      displayName={loaderData.operator.displayName}
+      csrf={loaderData.csrf}
+      theme={loaderData.theme}
+    >
       <Outlet />
     </Shell>
   );

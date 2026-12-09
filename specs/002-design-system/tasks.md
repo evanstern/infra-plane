@@ -28,12 +28,12 @@ spec (SC-001, SC-002, SC-004, SC-005).
 
 **Purpose**: tokens, fonts, themes, the state table and the token check. Every story needs them.
 
-- [ ] T004 Write `apps/web/app/styles/fonts.css` with `@font-face` for Inter and Geist Mono, `font-display: swap`, and `ui-sans-serif` / `ui-monospace` fallbacks
-- [ ] T005 Write `apps/web/app/styles/tokens.css`: light and dark `[data-theme]` blocks, using round-1 option B values with the ladder values in `docs/design/design-system/ladder.json` (mid rung, dark solids); map every token through Tailwind 4 `@theme`
-- [ ] T006 Write `apps/web/app/styles/contrast-pairs.json` declaring every text pair (4.5:1) and graphic pair (3:1) the components use
-- [ ] T007 Write `apps/web/app/lib/states.ts` with the state table from plan.md (family, state, icon, label, hue, rung)
-- [ ] T008 Port round-1 `contrast.mjs` to `scripts/check-tokens.mjs`; add the rung-gap check (1.4:1 adjacent, 2.5:1 pale to solid, both themes), the colour-reservation check, the state-table rules, and the stray-literal check; add it to `pnpm check`
-- [ ] T009 Run `scripts/check-tokens.mjs` against the ladder values; change a value only if a check fails, and record why; commit its report
+- [x] T004 Write `apps/web/app/styles/fonts.css` with `@font-face` for Inter and Geist Mono, `font-display: swap`, and `ui-sans-serif` / `ui-monospace` fallbacks
+- [x] T005 Write `apps/web/app/styles/tokens.css`: light and dark `[data-theme]` blocks, using round-1 option B values with the ladder values in `docs/design/design-system/ladder.json` (mid rung, dark solids); map every token through Tailwind 4 `@theme`
+- [x] T006 Write `apps/web/app/styles/contrast-pairs.json` declaring every text pair (4.5:1) and graphic pair (3:1) the components use
+- [x] T007 Write `apps/web/app/lib/states.ts` with the state table from plan.md (family, state, icon, label, hue, rung)
+- [x] T008 Port round-1 `contrast.mjs` to `scripts/check-tokens.mjs`; add the rung-gap check (1.4:1 adjacent, 2.5:1 pale to solid, both themes), the colour-reservation check, the state-table rules, and the stray-literal check; add it to `pnpm check`
+- [x] T009 Run `scripts/check-tokens.mjs` against the ladder values; change a value only if a check fails, and record why; commit its report
 - [ ] T010 Implement theme resolution in `apps/web/app/lib/theme.ts`: system default, persisted explicit choice, a cookie read by the root loader, and an inline script that sets `data-theme` before paint
 - [ ] T011 Add a theme toggle to the app shell in `apps/web/app/shell.tsx`
 - [ ] T012 Replace the shadcn default palette in `apps/web/app/app.css` with the tokens; confirm stock shadcn components still render in both themes

@@ -16,6 +16,8 @@ export default defineConfig({
     passWithNoTests: true,
     projects: roots.map((root) => ({
       extends: true,
+      // The web app imports through the `~/` alias that its tsconfig declares.
+      ...(root === "apps/web" ? { resolve: { tsconfigPaths: true } } : {}),
       test: {
         name: root.split("/").pop(),
         root,
