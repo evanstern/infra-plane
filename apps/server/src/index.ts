@@ -1,1 +1,79 @@
-export {};
+// Composition root (T032): load config, open and migrate the built-in record store, check record
+// ownership, connect identity and the hypervisor, then listen.
+import { serve } from "@hono/node-server";
+import {
+  checkRecordOwnership,
+  createAuditService,
+  type HypervisorPort,
+  type RecordRouting,
+  type RecordType,
+} from "@infra-plane/core";
+import { createFakeHypervisor } from "@infra-plane/hypervisor-fake";
+import { createOidcIdentity } from "@infra-plane/identity-oidc";
+import { createPostgresStore, migrate } from "@infra-plane/store-postgres";
+import { createApp } from "./app.js";
+import { type Config, loadConfig } from "./config.js";
+
+const RECORD_TYPES: readonly RecordType[] = [
+  "plan",
+  "approval",
+  "audit",
+  "session",
+  "agent-key",
+  "target-counter",
+];
+
+const createHypervisor = (config: Config): HypervisorPort => {
+  if (config.hypervisor.kind === "fake") return createFakeHypervisor();
+  // The Proxmox adapter lands in a later task of this slice.
+  throw new Error("IP_HYPERVISOR=proxmox: proxmox adapter not built yet");
+};
+
+const main = async (): Promise<void> => {
+  const config = loadConfig();
+  const clock = () => new Date();
+
+  // Fail on the hypervisor setting before touching the database.
+  const hypervisor = createHypervisor(config);
+
+  await migrate(config.databaseUrl);
+  const store = createPostgresStore({ connectionString: config.databaseUrl });
+  // Slice 1 routes every record type to the built-in store (ADR-0011, ADR-0013).
+  const routing = Object.fromEntries(
+    RECORD_TYPES.map((t) => [t, { ownerId: "builtin-postgres", store }]),
+  ) as RecordRouting;
+  checkRecordOwnership(routing);
+
+  const identity = await createOidcIdentity({
+    issuerUrl: config.oidc.issuer,
+    clientId: config.oidc.clientId,
+    clientSecret: config.oidc.clientSecret,
+    redirectUri: `${config.publicUrl}/auth/callback`,
+    groupsClaim: config.oidc.groupsClaim,
+    operatorSubjects: config.oidc.operatorSubjects,
+    allowInsecureHttp: config.oidc.allowInsecureHttp,
+    ...(config.oidc.operatorGroup !== undefined
+      ? { operatorGroup: config.oidc.operatorGroup }
+      : {}),
+  });
+  const audit = createAuditService(store, clock);
+
+  const app = createApp({ config, store, identity, hypervisor, audit, clock });
+  const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
+    console.log(`infra-plane listening on :${info.port}`);
+  });
+
+  const shutdown = () => {
+    server.close(() => {
+      void store.close().finally(() => process.exit(0));
+    });
+  };
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
+};
+
+main().catch((err: unknown) => {
+  // Config errors name variables only; other start-up errors carry no secret values either.
+  console.error(err instanceof Error ? err.message : err);
+  process.exit(1);
+});

@@ -1,0 +1,35 @@
+// Shared Hono environment: the dependencies createApp wires, and per-request variables.
+import type {
+  AgentKeyService,
+  AuditService,
+  HypervisorPort,
+  IdentityPort,
+  RecordStorePort,
+} from "@infra-plane/core";
+import type { SessionManager, SessionRecord } from "./auth/session.js";
+import type { Config } from "./config.js";
+
+export interface AppDeps {
+  readonly config: Config;
+  readonly store: RecordStorePort;
+  readonly identity: IdentityPort;
+  readonly hypervisor: HypervisorPort;
+  readonly audit: AuditService;
+  readonly clock: () => Date;
+}
+
+/** Services createApp derives from AppDeps, shared by every route. */
+export interface AppServices extends AppDeps {
+  readonly sessions: SessionManager;
+  readonly agentKeys: AgentKeyService;
+}
+
+export interface AppEnv {
+  Variables: {
+    services: AppServices;
+    /** Set by requireSession on /api and /auth/sign-out. */
+    session: SessionRecord;
+    /** Memoised session lookup for page requests (see web-context.ts). */
+    sessionLookup: Promise<SessionRecord | null>;
+  };
+}

@@ -1,0 +1,162 @@
+// Test harness: createApp over the in-memory store, the fake hypervisor and the REAL OIDC adapter
+// against the fake issuer. Only localhost and example.internal appear here.
+import {
+  type AuditEntry,
+  createAuditService,
+  type IdentityPort,
+  type RecordStorePort,
+} from "@infra-plane/core";
+import { createFakeHypervisor } from "@infra-plane/hypervisor-fake";
+import { FAKE_OPERATOR_GROUP, type FakeIssuer, startFakeIssuer } from "@infra-plane/identity-fake";
+import { createOidcIdentity } from "@infra-plane/identity-oidc";
+import { createMemoryStore } from "@infra-plane/store-memory";
+import type { Hono } from "hono";
+import { createApp } from "../src/app.js";
+import { loadConfig } from "../src/config.js";
+import type { AppEnv } from "../src/env.js";
+import { buildWebLoadContext } from "../src/web-context.js";
+
+export const PUBLIC_URL = "http://localhost:8080";
+export const ORIGIN = PUBLIC_URL;
+const CLIENT_ID = "infra-plane-test";
+const CLIENT_SECRET = "test-client-secret";
+
+export interface Harness {
+  readonly app: Hono<AppEnv>;
+  readonly store: RecordStorePort;
+  readonly identity: IdentityPort;
+  readonly issuer: FakeIssuer;
+  /** Moves the app clock (sessions, keys, probe cache) forward. */
+  advance(ms: number): void;
+  setStoreUp(up: boolean): void;
+  audits(): Promise<AuditEntry[]>;
+  verifyAudit(): ReturnType<ReturnType<typeof createAuditService>["verify"]>;
+  close(): Promise<void>;
+}
+
+export const startHarness = async (): Promise<Harness> => {
+  const issuer = await startFakeIssuer({
+    clients: [
+      {
+        clientId: CLIENT_ID,
+        clientSecret: CLIENT_SECRET,
+        redirectUris: [`${PUBLIC_URL}/auth/callback`],
+        postLogoutRedirectUris: [`${PUBLIC_URL}/`],
+      },
+    ],
+  });
+  const config = loadConfig({
+    IP_PUBLIC_URL: PUBLIC_URL,
+    IP_DATABASE_URL: "postgres://unused@localhost/unused",
+    IP_SESSION_SECRET: "test-session-secret-0123456789abcdef",
+    IP_OIDC_ISSUER: issuer.issuer,
+    IP_OIDC_CLIENT_ID: CLIENT_ID,
+    IP_OIDC_CLIENT_SECRET: CLIENT_SECRET,
+    IP_OIDC_OPERATOR_GROUP: FAKE_OPERATOR_GROUP,
+    IP_OIDC_ALLOW_INSECURE_HTTP: "true",
+    IP_HYPERVISOR: "fake",
+  });
+  const identity = await createOidcIdentity({
+    issuerUrl: config.oidc.issuer,
+    clientId: config.oidc.clientId,
+    clientSecret: config.oidc.clientSecret,
+    redirectUri: `${config.publicUrl}/auth/callback`,
+    operatorGroup: FAKE_OPERATOR_GROUP,
+    allowInsecureHttp: true,
+  });
+
+  const memory = createMemoryStore();
+  let storeUp = true;
+  const store: RecordStorePort = { ...memory, ping: async () => storeUp };
+
+  let offset = 0;
+  const clock = () => new Date(Date.now() + offset);
+  // The memory store orders audit entries by (createdAt, id), and ids are random within one
+  // millisecond, so the audit clock must be strictly increasing (see the report on store order).
+  let lastAudit = 0;
+  const auditClock = () => {
+    lastAudit = Math.max(clock().getTime(), lastAudit + 1);
+    return new Date(lastAudit);
+  };
+  const audit = createAuditService(store, auditClock);
+
+  const app = createApp({
+    config,
+    store,
+    identity,
+    hypervisor: createFakeHypervisor(),
+    audit,
+    clock,
+  });
+  // A probe route standing in for the UI bridge (T037): exercises buildWebLoadContext.
+  app.get("/__test/web-context", async (c) => {
+    const ctx = buildWebLoadContext(c);
+    return c.json({ identity: await ctx.identity(), csrfToken: await ctx.csrfToken() });
+  });
+
+  return {
+    app,
+    store,
+    identity,
+    issuer,
+    advance: (ms) => {
+      offset += ms;
+    },
+    setStoreUp: (up) => {
+      storeUp = up;
+    },
+    audits: async () => {
+      const out: AuditEntry[] = [];
+      let cursor: string | null = null;
+      do {
+        const page = await memory.export("audit", cursor);
+        out.push(...(page.items as AuditEntry[]));
+        cursor = page.nextCursor;
+      } while (cursor !== null);
+      return out;
+    },
+    verifyAudit: () => audit.verify(),
+    close: () => issuer.close(),
+  };
+};
+
+/** Name=value pairs from a response's Set-Cookie headers (an empty value means deleted). */
+export const setCookies = (res: Response): Record<string, string> => {
+  const out: Record<string, string> = {};
+  for (const line of res.headers.getSetCookie()) {
+    const [pair] = line.split(";");
+    const eq = pair?.indexOf("=") ?? -1;
+    if (pair && eq > 0) out[pair.slice(0, eq)] = pair.slice(eq + 1);
+  }
+  return out;
+};
+
+export interface SignIn {
+  readonly status: number;
+  readonly location: string | null;
+  readonly cookie: string | undefined;
+  readonly setCookieHeaders: string[];
+  readonly body: string;
+}
+
+/** Drives the browser's part of the flow: sign-in → issuer (login_hint) → callback. */
+export const signIn = async (h: Harness, loginHint: string, returnTo = "/vms"): Promise<SignIn> => {
+  const start = await h.app.request(`/auth/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
+  if (start.status !== 302) throw new Error(`sign-in start returned ${start.status}`);
+  const signinCookie = setCookies(start).ip_signin;
+  const authorize = new URL(start.headers.get("location") ?? "");
+  authorize.searchParams.set("login_hint", loginHint);
+  const atIssuer = await fetch(authorize, { redirect: "manual" });
+  if (atIssuer.status !== 302) throw new Error(`issuer returned ${atIssuer.status}`);
+  const callback = new URL(atIssuer.headers.get("location") ?? "");
+  const res = await h.app.request(`${callback.pathname}${callback.search}`, {
+    headers: { cookie: `ip_signin=${signinCookie}` },
+  });
+  return {
+    status: res.status,
+    location: res.headers.get("location"),
+    cookie: setCookies(res).ip_session,
+    setCookieHeaders: res.headers.getSetCookie(),
+    body: await res.text(),
+  };
+};

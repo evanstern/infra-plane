@@ -1,0 +1,92 @@
+// The Hono application (T032). createApp wires routes over injected ports so tests can build it
+// with the in-memory store, the fake hypervisor and a real OIDC adapter against the fake issuer.
+//
+// Credentials are tied to their surface (ADR-0013):
+//   /api   operator session cookie only; any Authorization header → 401, audited.
+//   /mcp   agent key (Bearer) only; a session cookie without a bearer → 401, audited.
+import { createAgentKeyService } from "@infra-plane/core";
+import { Hono } from "hono";
+import { agentKeyRoutes } from "./api/agent-keys.js";
+import { authRoutes } from "./auth/routes.js";
+import { createSessionManager, requireCsrf, requireSession } from "./auth/session.js";
+import type { AppDeps, AppEnv, AppServices } from "./env.js";
+import { mcpHandler } from "./mcp/server.js";
+import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
+
+export type { AppDeps, AppEnv, AppServices } from "./env.js";
+
+const HYPERVISOR_PROBE_TIMEOUT_MS = 2000;
+
+const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error("timeout")), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      (e: unknown) => {
+        clearTimeout(t);
+        reject(e);
+      },
+    );
+  });
+
+export const createApp = (deps: AppDeps): Hono<AppEnv> => {
+  const services: AppServices = {
+    ...deps,
+    sessions: createSessionManager({
+      store: deps.store,
+      clock: deps.clock,
+      publicUrl: deps.config.publicUrl,
+    }),
+    agentKeys: createAgentKeyService(deps.store, deps.clock),
+  };
+  const storeUp = storeProbe(deps.store, deps.clock);
+  // The hypervisor port has no ping; a node listing is the cheapest real read.
+  const hypervisorUp = cachedProbe(async () => {
+    await withTimeout(deps.hypervisor.listNodes(), HYPERVISOR_PROBE_TIMEOUT_MS);
+    return true;
+  }, deps.clock);
+
+  const app = new Hono<AppEnv>();
+
+  app.use("*", async (c, next) => {
+    c.set("services", services);
+    await next();
+  });
+
+  // Liveness: always 200 while the process answers; the body reports each dependency.
+  app.get("/healthz", async (c) => {
+    const [store, hypervisor] = await Promise.all([storeUp(), hypervisorUp()]);
+    return c.json({ ok: store && hypervisor, store, hypervisor });
+  });
+
+  // Everything else needs the record store: sessions, keys and audit all live there.
+  const guard = storeGuard(storeUp);
+  app.use("*", async (c, next) => (c.req.path === "/healthz" ? next() : guard(c, next)));
+
+  app.use("/api/*", async (c, next) => {
+    if (c.req.header("authorization") !== undefined) {
+      await services.audit.record({
+        actor: { kind: "anonymous" },
+        surface: "ui",
+        tool: `${c.req.method} ${c.req.path}`,
+        outcome: "refused",
+        reason: "Authorization headers (agent keys) are not accepted on /api",
+      });
+      return c.json({ error: "agent keys are not accepted on /api; sign in as an operator" }, 401);
+    }
+    await next();
+  });
+  app.use("/api/*", requireSession, requireCsrf());
+
+  app.route("/api/agent-keys", agentKeyRoutes());
+  app.all("/api/*", (c) => c.json({ error: "not found" }, 404));
+
+  app.route("/auth", authRoutes());
+
+  app.all("/mcp", mcpHandler);
+
+  return app;
+};
