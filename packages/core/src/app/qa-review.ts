@@ -7,13 +7,13 @@
 // A turn that is retracted or abstained shows its abstention, never its sentences: a retracted
 // answer keeps the text the operator briefly saw in the record, and these views do not repeat it.
 // A turn still `streaming` is shown as stored at that moment.
-import {
-  type AbstainReason,
-  type AnswerRecord,
-  type AnswerState,
-  type ConversationRecord,
-  type HandleEntry,
-  type Level3State,
+import type {
+  AbstainReason,
+  AnswerRecord,
+  AnswerState,
+  ConversationRecord,
+  HandleEntry,
+  Level3State,
 } from "../domain/answer.js";
 import { type Actor, actorKeyOf } from "../domain/audit.js";
 import { parseId } from "../domain/ids.js";

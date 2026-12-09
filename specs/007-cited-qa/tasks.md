@@ -170,7 +170,7 @@ uncited answer.
 - [x] T048 [US4] Implement list and read operations over the `conversation` and `answer` records in `packages/core/src/app/qa-review.ts`
 - [x] T049 [US4] Implement `GET /api/qa/conversations` and `GET /api/qa/conversations/:id` in `apps/server/src/api/qa.ts`
 - [x] T050 [US4] Implement the MCP tools `get_answer`, `list_conversations` and `get_conversation` in `apps/server/src/mcp/tools/qa.ts`; test them in `apps/server/test/mcp-qa.test.ts`
-- [ ] T051 [US4] [OC-1] Build the conversation list `apps/web/app/routes/conversations.tsx` and link each entry to `ask.$id.tsx`
+- [x] T051 [US4] [OC-1] Build the conversation list `apps/web/app/routes/conversations.tsx` and link each entry to `ask.$id.tsx`
 
 **Checkpoint**: all four stories work; the quickstart fake walk passes by hand.
 

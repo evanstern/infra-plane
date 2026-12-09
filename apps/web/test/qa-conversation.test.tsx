@@ -176,6 +176,21 @@ describe("refusalText", () => {
   });
 });
 
+/** The stored conversation a reload fetches; here with no earlier turns. */
+const emptyHistory = (): Response =>
+  Response.json({
+    conversationId: "urn:c:1",
+    actor: { kind: "operator", subject: "op" },
+    started: "2026-12-08T09:00:00Z",
+    lastTurnAt: "2026-12-08T09:00:00Z",
+    turnCount: 0,
+    firstQuestion: "",
+    running: false,
+    turns: [],
+  });
+const isHistory = (input: unknown, init?: RequestInit): boolean =>
+  (init?.method ?? "GET") === "GET" && String(input).includes("/api/qa/conversations/");
+
 function sse(parts: [string, unknown][]): Response {
   const body = parts.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join("");
   return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
@@ -201,7 +216,11 @@ describe("QaConversation", () => {
   it("shows the turn-limit refusal with a link to a new conversation", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => Response.json({ error: "turn_limit", message: "limit" }, { status: 409 })),
+      vi.fn(async (input: unknown, init?: RequestInit) =>
+        isHistory(input, init)
+          ? emptyHistory()
+          : Response.json({ error: "turn_limit", message: "limit" }, { status: 409 }),
+      ),
     );
     renderAt("urn:c:1");
     await userEvent.type(screen.getByLabelText("Ask a follow-up"), "More?");
@@ -213,8 +232,10 @@ describe("QaConversation", () => {
   it("shows the running-turn refusal and keeps the typed question", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () =>
-        Response.json({ error: "turn_running", message: "running" }, { status: 409 }),
+      vi.fn(async (input: unknown, init?: RequestInit) =>
+        isHistory(input, init)
+          ? emptyHistory()
+          : Response.json({ error: "turn_running", message: "running" }, { status: 409 }),
       ),
     );
     renderAt("urn:c:1");
@@ -227,26 +248,28 @@ describe("QaConversation", () => {
   it("streams a follow-up into the conversation and settles its chip", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () =>
-        sse([
-          ["turn", { answerId: "a1", conversationId: "urn:c:1", turn: 2 }],
-          ["sources", { searched: ["demo"], timedOut: [], failed: [] }],
-          [
-            "sentence",
-            {
-              index: 0,
-              text: "Reboot it [S1].",
-              citations: [cite("S1", "checking")],
-              uncited: false,
-            },
-          ],
-          ["verdict", { handle: "S1", sentenceIndex: 0, level3: "supported" }],
-          ["done", { answerId: "a1" }],
-        ]),
+      vi.fn(async (input: unknown, init?: RequestInit) =>
+        isHistory(input, init)
+          ? emptyHistory()
+          : sse([
+              ["turn", { answerId: "a1", conversationId: "urn:c:1", turn: 2 }],
+              ["sources", { searched: ["demo"], timedOut: [], failed: [] }],
+              [
+                "sentence",
+                {
+                  index: 0,
+                  text: "Reboot it [S1].",
+                  citations: [cite("S1", "checking")],
+                  uncited: false,
+                },
+              ],
+              ["verdict", { handle: "S1", sentenceIndex: 0, level3: "supported" }],
+              ["done", { answerId: "a1" }],
+            ]),
       ),
     );
     const { container } = renderAt("urn:c:1");
-    expect(screen.getByText(/History arrives with conversation review/)).toBeTruthy();
+    expect(screen.queryByText(/History arrives with conversation review/)).toBeNull();
     await userEvent.type(screen.getByLabelText("Ask a follow-up"), "How?");
     await userEvent.click(screen.getByRole("button", { name: "Ask" }));
     await waitFor(() =>

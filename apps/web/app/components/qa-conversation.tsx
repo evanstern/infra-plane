@@ -1,4 +1,4 @@
-import { type FormEvent, Fragment, useCallback, useState } from "react";
+import { type FormEvent, Fragment, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { type ChipFreshness, CitationChip } from "~/components/ds/citation-chip";
 import { StatusBadge } from "~/components/ds/status-badge";
@@ -8,7 +8,7 @@ import { Textarea } from "~/components/ui/textarea";
 import { useCsrf } from "~/components/vm-actions";
 import { ApiError } from "~/lib/api";
 import { loadFreshness } from "~/lib/qa-freshness";
-import { ask, useTurns } from "~/lib/qa-session";
+import { ask, loadHistory, useHistory, useTurns } from "~/lib/qa-session";
 import type { AbstainReason, SentenceView, TurnState } from "~/lib/qa-stream";
 
 const MAX_QUESTION = 2000;
@@ -183,9 +183,15 @@ export function QaConversation({ conversationId }: { conversationId: string | nu
   const csrf = useCsrf();
   const navigate = useNavigate();
   const turns = useTurns(conversationId);
+  const historyStatus = useHistory(conversationId);
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<ReturnType<typeof refusalText> | null>(null);
+
+  // Earlier turns come from the server on every visit. Turns streamed in this page session stay.
+  useEffect(() => {
+    if (conversationId) void loadHistory(conversationId);
+  }, [conversationId]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -211,10 +217,14 @@ export function QaConversation({ conversationId }: { conversationId: string | nu
         Answers cite the sources they draw on. Each citation shows whether it was checked.
       </p>
       <div className="mt-4 grid gap-4">
-        {conversationId && turns.length === 0 ? (
-          <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-            Earlier turns of this conversation are not shown after a reload. History arrives with
-            conversation review. A new question here continues the conversation.
+        {conversationId && historyStatus === "loading" && turns.length === 0 ? (
+          <p className="text-sm text-muted-foreground" data-slot="history-loading">
+            Loading earlier turns...
+          </p>
+        ) : null}
+        {conversationId && historyStatus === "error" ? (
+          <p role="alert" className="text-sm text-destructive" data-slot="history-error">
+            Earlier turns of this conversation could not be loaded. You can still ask a follow-up.
           </p>
         ) : null}
         {turns.map((t) => (
