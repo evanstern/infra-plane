@@ -4,7 +4,7 @@ title: 'Design system: choose the visual direction, then spec it'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T05:57:00Z'
-updated_date: '2026-12-09T06:54:00Z'
+updated_date: '2026-12-09T07:00:00Z'
 labels: []
 dependencies:
   - TASK-7
@@ -84,4 +84,6 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Operator checkpoint 2026-12-09 (before the work): operator directed 'define the mid rung values now'. The orchestrator (session model claude-opus-5-5, the escalation tier) derives them by a tracked script as design work, moving spec 002 T005/T009's value-picking ahead of the build. Implementation tasks stay with the build lane.
 
 Ladder defined 2026-12-09: docs/design/design-system/derive-ladder.py -> ladder.json, ladder-report.md, ladder-preview.html. Mid rung for ok/info/violet/neutral; dark solids raised to L 0.165. Worst-case gaps: pale-mid 2.16 light / 1.58 dark, mid-solid 1.86 / 1.84, pale-solid 4.05 / 2.93; pill text >= 4.88. Decision record addendum; spec 002 T005/T009 point at ladder.json. Design System artifact updated (version 1796799237-b8cb): 8 mid tokens, dark solids, badge/audit/citation previews on the mid rung, README open-work items marked done.
+
+Operator decision 2026-12-09: TASK-9 waits for TASK-7 (PR #6) to merge; no stacked PR. Resume: after PR #6 merges, check out task-9-design-system in a worktree, rebase onto origin/main, then run spec 002 from T001 through a sonnet-implementer lane (pdlc:sweep), and open TASK-9's single PR against main.
 <!-- SECTION:NOTES:END -->
