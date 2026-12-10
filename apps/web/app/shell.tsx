@@ -57,9 +57,9 @@ export function Shell({
   return (
     <div className={fill ? "flex h-dvh flex-col" : "min-h-screen"}>
       <header className="flex-none border-b">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4">
-          <Wordmark className="text-[15px]" />
-          <nav aria-label="Main" className="flex flex-1 items-center gap-1">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:gap-6">
+          <Wordmark className="shrink-0 text-[15px] whitespace-nowrap" />
+          <nav aria-label="Main" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
             {links.map((link) => (
               <NavLink
                 key={link.to}
@@ -67,7 +67,7 @@ export function Shell({
                 end={link.end}
                 className={({ isActive }) =>
                   cn(
-                    "rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                    "shrink-0 rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap text-muted-foreground hover:bg-accent hover:text-accent-foreground",
                     isActive && "bg-accent text-accent-foreground",
                   )
                 }
@@ -77,7 +77,7 @@ export function Shell({
             ))}
           </nav>
           <ThemeToggle initial={theme} />
-          <span className="text-sm text-muted-foreground">{displayName}</span>
+          <span className="text-sm text-muted-foreground max-sm:sr-only">{displayName}</span>
           <form method="post" action="/auth/sign-out">
             <input type="hidden" name="csrf" value={csrf ?? ""} />
             <Button type="submit" variant="outline" size="sm">

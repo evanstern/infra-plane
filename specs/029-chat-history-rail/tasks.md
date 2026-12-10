@@ -14,18 +14,18 @@
 
 ## Phase 2: User Story 3 - Built from shared patterns (Priority: P2)
 
-- [ ] T006 [US3] Conversation, Message and Prompt Input patterns in `packages/ui/src/components/ai/` with tests; boundary rule for `packages/ui`, proven to bite
+- [x] T006 [US3] Conversation, Message and Prompt Input patterns in `packages/ui/src/components/ai/` with tests; boundary rule for `packages/ui`, proven to bite
 
 ## Phase 3: User Story 2 - The History rail layout (Priority: P1)
 
-- [ ] T007 [US2] `ConversationRail` and `AnswerSources` in `packages/ui` with tests (rail list, current marker, error, count pills, zero counts hidden)
-- [ ] T008 [US2] Compose the screen in the History rail layout from the patterns; rail data, refresh on a new conversation, narrow dialog; tests
-- [ ] T009 [US2] Gallery section for the chat patterns
+- [x] T007 [US2] `ConversationRail` and `AnswerSources` in `packages/ui` with tests (rail list, current marker, error, count pills, zero counts hidden)
+- [x] T008 [US2] Compose the screen in the History rail layout from the patterns; rail data, refresh on a new conversation, narrow dialog; tests
+- [x] T009 [US2] Gallery section for the chat patterns
 
 ## Phase 4: Polish & Cross-Cutting Concerns
 
-- [ ] T010 SSR check: `/ask` renders on the server and hydrates with no mismatch (`ssr.test.ts` extended)
-- [ ] T011 Docs and comments per plan.md
+- [x] T010 SSR check: `/ask` renders on the server and hydrates with no mismatch (`ssr.test.ts` extended)
+- [x] T011 Docs and comments per plan.md
 - [ ] T012 Run `pnpm check --continue` and `pnpm format`; screenshots at 1440 and 390 px, light and dark, by the route plan.md allows; list every changed test and fixture
 
 ## Dependencies

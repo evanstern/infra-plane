@@ -377,9 +377,9 @@ export function QaConversation({
   }
 
   return (
-    <section className="flex h-full min-h-0 min-w-0 flex-col">
-      <header className="flex-none border-b bg-bg px-4 py-3">
-        <div className="mx-auto flex w-full max-w-2xl items-start gap-3">
+    <section className="flex h-full min-h-0 min-w-0 flex-col bg-bg-panel">
+      <header className="flex-none border-b py-3">
+        <div className="mx-auto flex w-full max-w-2xl items-start gap-3 px-4">
           {railToggle}
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold">Ask</h1>
@@ -398,8 +398,8 @@ export function QaConversation({
           )}
         </div>
       </Conversation>
-      <div className="flex-none border-t bg-bg px-4 py-3">
-        <PromptInput onSubmit={(e) => void submit(e)} className="mx-auto w-full max-w-2xl">
+      <div className="flex-none border-t py-3">
+        <PromptInput onSubmit={(e) => void submit(e)} className="mx-auto w-full max-w-2xl px-4">
           <Label htmlFor="qa-question">
             {conversationId ? "Ask a follow-up" : "Ask a question"}
           </Label>
@@ -409,11 +409,11 @@ export function QaConversation({
             maxLength={MAX_QUESTION}
             onChange={(e) => setQuestion(e.target.value)}
             aria-describedby="qa-question-hint"
-            className="field-sizing-content max-h-40 min-h-14"
+            className="field-sizing-content max-h-40 min-h-14 resize-none"
             placeholder="How do I restart demo-web?"
           />
           <PromptInputFooter>
-            <p id="qa-question-hint" className="text-sm text-muted-foreground">
+            <p id="qa-question-hint" className="text-sm text-muted-foreground max-sm:sr-only">
               Ctrl or Cmd+Enter to send
             </p>
             <PromptInputTools>

@@ -262,7 +262,7 @@ function ChatDemo({ state }: { state: "answered" | "streaming" }) {
           )}
         />
       </div>
-      <div className="flex min-h-0 min-w-0 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-col bg-bg-panel">
         <Conversation label={`Conversation, ${state}`}>
           <div className="mx-auto w-full max-w-2xl px-4 py-4">
             <Message from="assistant">
@@ -272,12 +272,15 @@ function ChatDemo({ state }: { state: "answered" | "streaming" }) {
             </Message>
           </div>
         </Conversation>
-        <div className="flex-none border-t bg-bg px-4 py-3">
-          <PromptInput className="mx-auto w-full max-w-2xl" onSubmit={(e) => e.preventDefault()}>
+        <div className="flex-none border-t py-3">
+          <PromptInput
+            className="mx-auto w-full max-w-2xl px-4"
+            onSubmit={(e) => e.preventDefault()}
+          >
             <Label htmlFor={fieldId}>Ask a follow-up</Label>
             <PromptInputTextarea
               id={fieldId}
-              className="field-sizing-content max-h-40 min-h-14"
+              className="field-sizing-content max-h-40 min-h-14 resize-none"
               placeholder="How do I restart vm-example-01?"
             />
             <PromptInputFooter>
