@@ -118,7 +118,7 @@ function PlanView({
       await decidePlan(planId, decision, version, csrf);
       await reload();
     } catch (e) {
-      if (e instanceof ApiError && (e.code === "stale_version" || e.status === 409)) {
+      if (e instanceof ApiError && (e.code === "stale-version" || e.status === 409)) {
         await reload();
         setNotice(
           "This plan changed while you were reviewing it. Review it again before deciding.",

@@ -1,4 +1,5 @@
 // Browser-side client for the agent-key endpoints. Response shapes follow the server contract.
+import { type ErrorCode, errorEnvelopeSchema } from "@infra-plane/contracts";
 
 export interface AgentKey {
   id: string;
@@ -18,10 +19,26 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
-    readonly code: string | null,
+    readonly code: ErrorCode | null,
   ) {
     super(message);
   }
+}
+
+/**
+ * Reads the error envelope from a non-2xx response. A body that is not an envelope (not JSON, or
+ * another shape) gives a null code and a null message; the status line is then all there is.
+ */
+export async function readErrorEnvelope(
+  response: Response,
+): Promise<{ code: ErrorCode | null; message: string | null }> {
+  try {
+    const parsed = errorEnvelopeSchema.safeParse(await response.json());
+    if (parsed.success) return { code: parsed.data.error.code, message: parsed.data.error.message };
+  } catch {
+    // Body was not JSON; the status line is enough.
+  }
+  return { code: null, message: null };
 }
 
 export async function request<T>(
@@ -36,16 +53,8 @@ export async function request<T>(
   }
   const response = await fetch(path, { ...init, headers, credentials: "same-origin" });
   if (!response.ok) {
-    let detail = "";
-    let code: string | null = null;
-    try {
-      const body = (await response.json()) as { error?: unknown; message?: unknown };
-      const text = body.message ?? body.error;
-      if (typeof text === "string") detail = `: ${text}`;
-      if (typeof body.error === "string") code = body.error;
-    } catch {
-      // Body was not JSON; the status line is enough.
-    }
+    const { code, message } = await readErrorEnvelope(response);
+    const detail = message === null ? "" : `: ${message}`;
     throw new ApiError(`Request failed (${response.status})${detail}`, response.status, code);
   }
   return (await response.json()) as T;

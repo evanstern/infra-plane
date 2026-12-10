@@ -16,7 +16,7 @@ describe("loadSignedIn", () => {
 
   it("returns SIGNED_OUT for an ApiError with status 401", async () => {
     const result = await loadSignedIn(async () => {
-      throw new ApiError("Request failed (401): sign-in required", 401, "unauthenticated");
+      throw new ApiError("Request failed (401): Sign-in is required.", 401, "unauthenticated");
     });
     expect(result).toBe(SIGNED_OUT);
     expect(isSignedOut(result)).toBe(true);

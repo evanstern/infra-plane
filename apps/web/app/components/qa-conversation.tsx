@@ -28,13 +28,13 @@ const ABSTAIN_TEXT: Record<AbstainReason, string> = {
 
 /** The text of a refusal that arrives before the stream starts. */
 export function refusalText(err: unknown): { text: string; newConversation: boolean } {
-  if (err instanceof ApiError && err.code === "turn_limit") {
+  if (err instanceof ApiError && err.code === "turn-limit") {
     return {
       text: "This conversation reached its turn limit. Start a new conversation to keep asking.",
       newConversation: true,
     };
   }
-  if (err instanceof ApiError && err.code === "turn_running") {
+  if (err instanceof ApiError && err.code === "turn-running") {
     return {
       text: "A turn is still running in this conversation. Wait for it to finish, then ask again.",
       newConversation: false,

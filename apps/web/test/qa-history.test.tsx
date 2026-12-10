@@ -200,7 +200,9 @@ describe("conversation history", () => {
   it("says earlier turns could not load and still allows a follow-up", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => Response.json({ error: "not_found", message: "x" }, { status: 404 })),
+      vi.fn(async () =>
+        Response.json({ error: { code: "not-found", message: "x" } }, { status: 404 }),
+      ),
     );
     renderPage();
     await waitFor(() =>

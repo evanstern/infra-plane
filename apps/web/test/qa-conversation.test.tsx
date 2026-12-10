@@ -286,9 +286,9 @@ describe("TurnView", () => {
 
 describe("refusalText", () => {
   it("words the two 409 refusals", () => {
-    expect(refusalText(new ApiError("x", 409, "turn_limit")).text).toMatch(/turn limit/);
-    expect(refusalText(new ApiError("x", 409, "turn_limit")).newConversation).toBe(true);
-    expect(refusalText(new ApiError("x", 409, "turn_running")).text).toMatch(/still running/);
+    expect(refusalText(new ApiError("x", 409, "turn-limit")).text).toMatch(/turn limit/);
+    expect(refusalText(new ApiError("x", 409, "turn-limit")).newConversation).toBe(true);
+    expect(refusalText(new ApiError("x", 409, "turn-running")).text).toMatch(/still running/);
   });
 });
 
@@ -335,7 +335,7 @@ describe("QaConversation", () => {
       vi.fn(async (input: unknown, init?: RequestInit) =>
         isHistory(input, init)
           ? emptyHistory()
-          : Response.json({ error: "turn_limit", message: "limit" }, { status: 409 }),
+          : Response.json({ error: { code: "turn-limit", message: "limit" } }, { status: 409 }),
       ),
     );
     renderAt("urn:c:1");
@@ -351,7 +351,7 @@ describe("QaConversation", () => {
       vi.fn(async (input: unknown, init?: RequestInit) =>
         isHistory(input, init)
           ? emptyHistory()
-          : Response.json({ error: "turn_running", message: "running" }, { status: 409 }),
+          : Response.json({ error: { code: "turn-running", message: "running" } }, { status: 409 }),
       ),
     );
     renderAt("urn:c:1");

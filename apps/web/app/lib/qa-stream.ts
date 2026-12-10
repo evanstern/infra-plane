@@ -1,7 +1,7 @@
 // Browser-side client for POST /api/qa/turns (specs/007-cited-qa/contracts/qa-surfaces.md).
 // Three parts: an SSE parser, a reducer that folds the events into one turn, and the fetch call.
 // The parser and the reducer are pure, so tests need no network.
-import { ApiError } from "./api";
+import { ApiError, readErrorEnvelope } from "./api";
 
 export type Level3 = "checking" | "supported" | "unsupported" | "not-verified";
 
@@ -223,7 +223,7 @@ export function closeTurn(turn: TurnState): TurnState {
 /**
  * Posts a question and reads the event stream. Resolves when the stream closes. Rejects with an
  * ApiError for a refusal that arrives before the stream starts (400, 403, 404, 409, 503); its
- * `code` is the server's error code, such as `turn_limit` or `turn_running`.
+ * `code` is the registry error code, such as `turn-limit` or `turn-running`.
  */
 export async function streamTurn(
   input: { question: string; conversationId: string | null },
@@ -243,16 +243,8 @@ export async function streamTurn(
     body: JSON.stringify(input),
   });
   if (!response.ok) {
-    let message = `Request failed (${response.status})`;
-    let code: string | null = null;
-    try {
-      const body = (await response.json()) as { error?: unknown; message?: unknown };
-      if (typeof body.message === "string") message = body.message;
-      if (typeof body.error === "string") code = body.error;
-    } catch {
-      // Not JSON; the status line is enough.
-    }
-    throw new ApiError(message, response.status, code);
+    const { code, message } = await readErrorEnvelope(response);
+    throw new ApiError(message ?? `Request failed (${response.status})`, response.status, code);
   }
   if (!response.body) throw new ApiError("The answer stream is unavailable", 502, null);
   const reader = response.body.getReader();
