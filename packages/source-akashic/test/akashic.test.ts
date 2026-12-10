@@ -150,7 +150,10 @@ describe("source-akashic", () => {
 const realUrl = process.env.IP_TEST_AKASHIC_URL;
 describe.skipIf(!realUrl)("source-akashic against a real Akashic", () => {
   it("searches and fetches the first hit", async () => {
-    const src = createAkashicSource({ url: realUrl, token: process.env.IP_TEST_AKASHIC_TOKEN });
+    const src = createAkashicSource({
+      url: realUrl ?? "",
+      token: process.env.IP_TEST_AKASHIC_TOKEN,
+    });
     const hits = await src.search(process.env.IP_TEST_AKASHIC_QUERY ?? "backup", soon());
     expect(hits.length).toBeGreaterThan(0);
     const item = await src.fetch((hits[0] as { id: string }).id, soon());
