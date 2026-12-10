@@ -11,9 +11,9 @@
 - [x] T003 [US1] `git mv` the primitives, design-system components, helpers, token styles and contrast pairs; cut `theme.css` out of `app.css`; make imports inside the package relative
 - [x] T004 [US1] Repoint every import in `apps/web` to `@infra-plane/ui`; update `app.css` with the imports and the Tailwind `@source` line; move dependencies between manifests
 - [x] T005 [US1] Move the component tests into `packages/ui/test`; confirm the summed test count matches T001
-- [ ] T006 [US1] Update `scripts/check-tokens.mjs`, `scripts/check-boundaries.mjs` and their `turbo.json` inputs; prove SC-004's two faults bite
-- [ ] T007 [US1] Build the web app; compare the client CSS rule set with the T001 copy; confirm the server bundle contains the UI code and `ssr.test.ts` passes
-- [ ] T008 [US1] Update paths in `docs/design/design-system/*.md`
+- [x] T006 [US1] Update `scripts/check-tokens.mjs`, `scripts/check-boundaries.mjs` and their `turbo.json` inputs; prove SC-004's two faults bite
+- [x] T007 [US1] Build the web app; compare the client CSS rule set with the T001 copy; confirm the server bundle contains the UI code and `ssr.test.ts` passes
+- [x] T008 [US1] Update paths in `docs/design/design-system/*.md`
 
 ## Phase 2: User Story 2 - Shared configuration lives in `packages/config` (Priority: P2)
 

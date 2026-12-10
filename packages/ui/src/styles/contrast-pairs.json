@@ -95,11 +95,11 @@
     "warn": {
       "states": ["destructive"],
       "files": [
-        "apps/web/app/styles/tokens.css",
-        "apps/web/app/lib/states.ts",
-        "apps/web/app/components/ds/status-badge.tsx",
-        "apps/web/app/components/ds/plan-card.tsx",
-        "apps/web/app/components/ds/approve-guard.tsx",
+        "packages/ui/src/styles/tokens.css",
+        "packages/ui/src/lib/states.ts",
+        "packages/ui/src/components/ds/status-badge.tsx",
+        "packages/ui/src/components/ds/plan-card.tsx",
+        "packages/ui/src/components/ds/approve-guard.tsx",
         "apps/web/app/routes/design.tsx"
       ]
     },

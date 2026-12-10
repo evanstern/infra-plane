@@ -17,6 +17,11 @@
       "inputs": ["$TURBO_DEFAULT$", "!test/**", "!vitest.config.ts"],
       "outputs": ["build/**"]
     },
+    "@infra-plane/ui#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!test/**", "!vitest.config.ts"],
+      "outputs": []
+    },
     "typecheck": {
       "dependsOn": ["^build"],
       "inputs": [
@@ -72,12 +77,15 @@
         "packages/contracts/test/**",
         "packages/source-hypervisor/package.json",
         "packages/source-hypervisor/src/**",
-        "packages/source-hypervisor/test/**"
+        "packages/source-hypervisor/test/**",
+        "packages/ui/package.json",
+        "packages/ui/src/**",
+        "packages/ui/test/**"
       ],
       "outputs": []
     },
     "//#tokens": {
-      "inputs": ["scripts/check-tokens.mjs", "apps/web/app/**"],
+      "inputs": ["scripts/check-tokens.mjs", "apps/web/app/**", "packages/ui/src/**"],
       "outputs": ["docs/design/design-system/token-check-report.md"]
     }
   }
