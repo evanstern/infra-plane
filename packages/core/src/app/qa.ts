@@ -451,6 +451,7 @@ export const createQa = (opts: QaOptions): Qa => {
         lastHandle,
         carried: [...carriedByHandle.values()],
         newChunks: q.chunks,
+        isLive: (n) => n.kind === "live",
       });
       lastHandle = alloc.lastHandle;
       handles.push(
