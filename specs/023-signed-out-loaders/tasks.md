@@ -19,7 +19,7 @@
 
 ## Phase 3: Verify (orchestrator)
 
-- [ ] T008 Rebuild the demo stack from this branch; `e2e/signed-out.spec.ts` and the full e2e suite pass
+- [x] T008 Rebuild the demo stack from this branch; `e2e/signed-out.spec.ts` and the full e2e suite pass
 
 ## Dependencies
 
