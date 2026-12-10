@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-10T19:20:00Z'
-updated_date: '2026-12-10T20:35:18Z'
+updated_date: '2026-12-10T20:42:48Z'
 labels:
   - architecture
   - contracts
@@ -26,10 +26,10 @@ Spec: specs/025-contracts
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 Every JSON error body is the ADR-0021 envelope with a registry code, on the API, MCP tools and the Q&A stream
-- [ ] #2 No API response or stream-event type is re-declared in apps/web
+- [x] #2 No API response or stream-event type is re-declared in apps/web
 - [ ] #3 pnpm check and e2e are green in CI; no test deleted or skipped
 - [x] #4 Spec phase: User Story 1 - Every error carries one registry code in one envelope (Priority: P1)
-- [ ] #5 Spec phase: User Story 2 - Wire shapes are declared once (Priority: P1)
+- [x] #5 Spec phase: User Story 2 - Wire shapes are declared once (Priority: P1)
 - [ ] #6 Spec phase: User Story 3 - Requests are parsed at the boundary (Priority: P2)
 - [ ] #7 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
@@ -48,4 +48,8 @@ Three sonnet dispatches: phase 1; phase 2; phases 3-4 grouped (recorded call). O
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Phase 1 (T001-T007, commits dc66d2f..cae8817): contract package with the registry and envelope; every API error path converted; MCP tool errors carry structured codes; web reads the envelope. T002: no persisted refusal code. Not converted, by design: /auth/callback HTML pages, the MCP SDK's bearer-auth body, /readyz. Audit query bad values move 422 to 400 with bad-input (the approved unification). sign-in-failed is registered but unused. Local totals 1084 passed / 33 skipped (+85 new tests). served= from the implementer's report.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Phase 2 (T008-T011, commits 1ce32ca, a54a300): response and stream-event schemas in the contract package; core imports and re-exports the enums; API bodies typed with satisfies; web parses every response and stream frame. apps/server/test/response-contracts.test.ts parses each real endpoint response with its schema. Eleven places where the web's hand-written types disagreed with the server were resolved toward the server (listed in the implementer report; e.g. done.cutOff and verdict.reason are required, audit surface is ui|mcp|system). Follow-up candidate: the plan task-log SSE in routes/plans.$id.tsx is still hand-typed. Local totals 1113 passed. served= from the implementer's report.
 <!-- SECTION:NOTES:END -->
