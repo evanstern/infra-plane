@@ -8,7 +8,7 @@ routine. Direction is decided. The board cards and the operator decisions of 202
 live suite") win; do not re-litigate them. The plan of record is the board; this file
 carries only ordering, doctrine and the log.
 
-**Status:** draft · operator sign-off on lanes: pending
+**Status:** signed-off · operator sign-off on lanes: 2026-12-09 (operator, in session; OC-1 answered)
 
 ## Read first (in this order)
 
@@ -113,7 +113,7 @@ Pass `--number NNN` to `create-new-feature.sh`.
 
 ## Operator checkpoints (do not proceed silently)
 
-- **OC-1 (sign-off): merge authority.** The orchestrator merges each sweep PR with a merge commit once CI is green and the per-task artifacts check true. It does not ask again per PR. This holds only if the operator signs this line. **Signed: pending.**
+- **OC-1 (sign-off): merge authority.** The orchestrator merges each sweep PR with a merge commit once CI is green and the per-task artifacts check true. It does not ask again per PR. This holds only if the operator signs this line. **Signed by the operator 2026-12-09.**
 - **OC-2 (after TASK-14's first main push): GHCR visibility.** The first image publishes as a new package, probably private. The operator sets it public in GitHub's package settings. The orchestrator then proves an anonymous `docker pull` of `:main` before ticking the AC.
 - **OC-3 (before TASK-15's run): Proxmox access.** The operator:
   - creates the InfraPlane role and a privilege-separated token per `docs/deploy.md`;
@@ -138,3 +138,4 @@ Pass `--number NNN` to `create-new-feature.sh`.
 | date       | task    | PR | merge | tokens/cost (best-effort) | notes |
 | ---------- | ------- | -- | ----- | ------------------------- | ----- |
 | 2026-12-09 | (sweep) | —  | —     | —                         | Runbook drafted. |
+| 2026-12-09 | (sweep) | —  | —     | —                         | Operator signed off lanes as drafted; OC-1 merge authority granted. |
