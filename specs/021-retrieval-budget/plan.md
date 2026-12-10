@@ -49,14 +49,20 @@ Post-design re-check: PASS.
 - **`domain/answer.ts`**: add
   `budgetSkipped: z.array(z.object({ source: z.string(), itemId: z.string(), kind: z.enum(["document","live"]) })).default([])`
   to `answerRecordSchema`. Add `budgetSkipped: []` wherever a new answer record is built.
+  Grep the repo for `cutOff:` to find `AnswerRecord` literals in tests (core, server, web) that
+  may need the field for type-checking.
 - **`app/qa.ts`**:
-  - Before `allocateHandles`, remove from `q.chunks` any chunk whose `(source, itemId, text)`
-    equals a carried handle's `(source, itemId, chunkText)`.
+  - Dedupe against the carried chunks the allocation keeps, not every carried chunk. Either
+    split the carry-cap step out of `allocateHandles` (compute kept carried first, then dedupe,
+    then allocate), or pass a `sameAs(carried, chunk)` predicate into `allocateHandles` so it
+    filters new chunks after choosing the kept carried set. Identity: same `source`, `itemId`,
+    `ref.version` and text (`chunkText`), document chunks only.
   - After allocation, compute `budgetSkipped` from `alloc.skipped`: one entry per distinct
     `(source, itemId)`, in rank order. Write it in the record patch with the handles, so it lands
     on every exit path that stores the record after allocation.
-- **Live-wins test**: script a turn whose document source returns "vm-1 has 4 GB" and whose live
-  source returns "vm-1 has 8 GB". Capture the `messages` passed to the fake LLM's `stream`.
+- **Live-wins test**: script a turn whose document source returns "vm-1 has 4 GB", plus at least
+  16 more document chunks ranked above the live chunk, and whose live source returns "vm-1 has
+  8 GB". Capture the `messages` passed to the fake LLM's `stream`.
   Assert the system rule text from `qa-prompts.ts` is present, and both chunks appear with their
   `live` and `document` labels.
 - **Spec 007 notes**: "Amended 2026-12-10 by spec 021 (TASK-24)" after FR-013 in `spec.md`, and

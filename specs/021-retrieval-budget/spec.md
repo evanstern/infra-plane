@@ -43,6 +43,8 @@ chunks last.
 
 1. **Given** chunks the budget skips, **Then** the answer record's new `budgetSkipped` field
    lists each one as `{ source, itemId, kind }`, one entry per item (not per chunk), in rank order.
+   An item with some chunks added and some skipped is listed too: the entry means "at least one
+   chunk of this item was skipped".
 2. **Given** nothing skipped, **Then** `budgetSkipped` is `[]`.
 3. **Given** a record written before this field existed, **Then** it reads as `[]` (schema
    default; records are parsed on read since spec 018).
@@ -54,10 +56,16 @@ A chunk cited in an earlier turn can come back from this turn's query and get a 
 
 **Acceptance Scenarios**:
 
-1. **Given** a carried chunk and a new chunk with the same `source`, `itemId` and text, **Then**
-   the new chunk is not added, and the carried chunk keeps its handle.
-2. **Given** a new chunk from the same item with different text, **Then** it is added as today.
-3. **Given** a duplicate removed, **Then** it uses no budget slot.
+1. **Given** a carried chunk kept in the prompt and a new document chunk with the same `source`,
+   `itemId`, `ref.version` and text, **Then** the new chunk is not added, and the carried chunk
+   keeps its handle.
+2. **Given** a carried chunk dropped by the carry cap (12) and the same chunk returned again,
+   **Then** the new chunk is allocated as usual: dedupe runs against kept carried chunks only, so
+   no chunk is lost.
+3. **Given** a live chunk equal to a carried one, **Then** it is not deduplicated: a re-read live
+   chunk carries a new as-of time.
+4. **Given** a new chunk from the same item with different text, **Then** it is added as today.
+5. **Given** a duplicate removed, **Then** it uses no budget slot.
 
 ### User Story 4 - The live-wins rule is tested (Priority: P2)
 
@@ -66,8 +74,9 @@ A chunk cited in an earlier turn can come back from this turn's query and get a 
 **Acceptance Scenarios**:
 
 1. **Given** a document chunk and a live chunk that disagree (for example a VM's memory size),
-   **When** a turn runs, **Then** the model's prompt holds both chunks with their `live` and
-   `document` labels and the rule that a live source wins.
+   and 16 or more document chunks ranked above the live chunk, **When** a turn runs, **Then** the
+   model's prompt holds both disagreeing chunks with their `live` and `document` labels and the
+   rule that a live source wins. Under budget pressure this fails before the reservation.
 
 ## Requirements *(mandatory)*
 
@@ -78,8 +87,8 @@ A chunk cited in an earlier turn can come back from this turn's query and get a 
 - **FR-002**: `added` MUST stay in input rank order; `skipped` MUST hold every new chunk not added.
 - **FR-003**: The answer record MUST gain `budgetSkipped: { source, itemId, kind }[]`, default
   `[]`, filled from `alloc.skipped` with one entry per item. `ANSWER_SCHEMA_VERSION` stays 1.
-- **FR-004**: New chunks equal to a carried chunk (same `source`, `itemId` and text) MUST be
-  removed before allocation.
+- **FR-004**: New document chunks equal to a carried chunk the allocation keeps (same `source`,
+  `itemId`, `ref.version` and text) MUST be removed. Live chunks are never deduplicated.
 - **FR-005**: A test MUST show a disagreeing document and live chunk both reach the prompt with
   their labels and the live-wins rule.
 - **FR-006**: Spec 007 gets dated notes on FR-013 (the reservation) and in the data model
