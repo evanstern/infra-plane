@@ -27,18 +27,18 @@ per decision is written from this record.
 
 ## Summary
 
-| #   | Proposal                    | Today                                                             | Verdict                                                      |
-| --- | --------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------ |
-| 1a  | AI SDK UI                   | Hand-written SSE client and reducer (`apps/web/app/lib/qa-stream.ts`) | Adopt on the client. Keep the LLM port; see D1.          |
-| 1b  | AI Elements                 | Hand-built `qa-conversation.tsx` and `ds/citation-chip.tsx`       | Adopt as the base, restyled to Signal. See D2.               |
-| 2   | React Router 8, SSR         | Already true: `react-router` 8.5.3, served by the Hono process    | No change. Already ADR-0012.                                 |
-| 3   | API framework               | Already Hono 5                                                    | Keep Hono. No new decision.                                  |
-| 4   | shadcn/ui and Tailwind      | Already true: `components.json` (new-york, Radix), Tailwind 4     | No change in kind. The components move to a shared package.  |
-| 5a  | Turborepo                   | pnpm workspace, root `tsc -b`, root Vitest, no task runner        | Adopt. See D3.                                               |
-| 5b  | Separate apps               | `apps/server` (API, MCP, auth, wiring) and `apps/web`             | Adopt as packages. One process or several is Q1.             |
-| 5c  | Shared packages             | `packages/core` and eleven adapter packages; no ui or contracts   | Adopt. See D4.                                               |
-| 6   | zod throughout              | zod 4 in `core`, `server`, `source-akashic`; web types are hand-mirrored | Adopt, at trust boundaries. See D5.                   |
-| 7   | Shared error codes          | Three unrelated vocabularies                                      | Adopt one public registry. See D6.                           |
+| #   | Proposal               | Today                                                                    | Verdict                                                     |
+| --- | ---------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| 1a  | AI SDK UI              | Hand-written SSE client and reducer (`apps/web/app/lib/qa-stream.ts`)    | Adopt on the client. Keep the LLM port; see D1.             |
+| 1b  | AI Elements            | Hand-built `qa-conversation.tsx` and `ds/citation-chip.tsx`              | Adopt as the base, restyled to Signal. See D2.              |
+| 2   | React Router 8, SSR    | Already true: `react-router` 8.5.3, served by the Hono process           | No change. Already ADR-0012.                                |
+| 3   | API framework          | Already Hono 5                                                           | Keep Hono. No new decision.                                 |
+| 4   | shadcn/ui and Tailwind | Already true: `components.json` (new-york, Radix), Tailwind 4            | No change in kind. The components move to a shared package. |
+| 5a  | Turborepo              | pnpm workspace, root `tsc -b`, root Vitest, no task runner               | Adopt. See D3.                                              |
+| 5b  | Separate apps          | `apps/server` (API, MCP, auth, wiring) and `apps/web`                    | Adopt as packages. One process or several is Q1.            |
+| 5c  | Shared packages        | `packages/core` and eleven adapter packages; no ui or contracts          | Adopt. See D4.                                              |
+| 6   | zod throughout         | zod 4 in `core`, `server`, `source-akashic`; web types are hand-mirrored | Adopt, at trust boundaries. See D5.                         |
+| 7   | Shared error codes     | Three unrelated vocabularies                                             | Adopt one public registry. See D6.                          |
 
 More of the proposal is already in place than it may appear. The real changes are four: the chat
 client and stream format (D1, D2), the task runner (D3), the package layout (D4), and one
@@ -77,15 +77,15 @@ runs in the browser and takes a URL.
 `POST /api/qa/turns` keeps its semantics (specs/007-cited-qa/contracts/qa-surfaces.md) and
 changes its wire format:
 
-| Today's event | UI message stream chunk                                                       |
-| ------------- | ----------------------------------------------------------------------------- |
+| Today's event | UI message stream chunk                                                                   |
+| ------------- | ----------------------------------------------------------------------------------------- |
 | `turn`        | `start` with `messageId` set to the answer id; conversation and turn in `messageMetadata` |
-| `sources`     | `data-sources`                                                                |
-| `sentence`    | `data-sentence`, with the sentence index as its id                            |
-| `verdict`     | the same `data-sentence` id, sent again with the citation's level 3 filled in |
-| `abstain`     | `data-abstain`                                                                |
-| `error`       | `error`, whose text carries a shared error code (D6)                          |
-| `done`        | `finish`, with `cutOff` in `messageMetadata`                                  |
+| `sources`     | `data-sources`                                                                            |
+| `sentence`    | `data-sentence`, with the sentence index as its id                                        |
+| `verdict`     | the same `data-sentence` id, sent again with the citation's level 3 filled in             |
+| `abstain`     | `data-abstain`                                                                            |
+| `error`       | `error`, whose text carries a shared error code (D6)                                      |
+| `done`        | `finish`, with `cutOff` in `messageMetadata`                                              |
 
 Whether answer prose also travels as `text-*` chunks is left to the spec. Levels 1 and 2 run
 before a sentence is displayed (ADR-0010), so the sentence is the natural unit.
@@ -120,14 +120,14 @@ Each pattern exists in Base UI, Radix UI and React Aria variants.
 
 Patterns that map onto infra-plane:
 
-| Pattern                    | Use here                                                              |
-| -------------------------- | --------------------------------------------------------------------- |
-| Chat, Message              | The conversation thread and one turn                                  |
-| Prompt Input               | The question field                                                    |
-| Inline Citation, Sources   | The base of the citation chip and the searched-sources line           |
-| Confirmation               | Approve or deny before a tool runs: the ADR-0009 gate, in chat        |
-| Plan, Task, Tool           | Lifecycle plans and their steps, when actions arrive in chat          |
-| Reasoning                  | Not used until a model's reasoning is exposed                         |
+| Pattern                  | Use here                                                       |
+| ------------------------ | -------------------------------------------------------------- |
+| Chat, Message            | The conversation thread and one turn                           |
+| Prompt Input             | The question field                                             |
+| Inline Citation, Sources | The base of the citation chip and the searched-sources line    |
+| Confirmation             | Approve or deny before a tool runs: the ADR-0009 gate, in chat |
+| Plan, Task, Tool         | Lifecycle plans and their steps, when actions arrive in chat   |
+| Reasoning                | Not used until a model's reasoning is exposed                  |
 
 ### What matters for infra-plane
 
@@ -225,14 +225,14 @@ deployment ADRs, and the migration grows by a deployment task.
 zod schemas are the single definition of every shape that crosses a trust boundary. Types are
 inferred from them and never written twice.
 
-| Boundary                                         | Rule                                                    |
-| ------------------------------------------------ | ------------------------------------------------------- |
-| HTTP request bodies, params and queries          | Parsed in the API before any operation runs             |
-| HTTP responses and stream chunks                 | Built from contract schemas; the web client parses them (`useChat` data-part schemas for the stream) |
-| MCP tool inputs and outputs                      | The same contract schemas the API uses                  |
-| Environment configuration                        | Parsed once at start-up, as today                       |
-| Responses from external systems                  | Parsed in the adapter before they reach the core        |
-| Calls between packages inside the process        | Typed, not re-parsed                                    |
+| Boundary                                  | Rule                                                                                                 |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| HTTP request bodies, params and queries   | Parsed in the API before any operation runs                                                          |
+| HTTP responses and stream chunks          | Built from contract schemas; the web client parses them (`useChat` data-part schemas for the stream) |
+| MCP tool inputs and outputs               | The same contract schemas the API uses                                                               |
+| Environment configuration                 | Parsed once at start-up, as today                                                                    |
+| Responses from external systems           | Parsed in the adapter before they reach the core                                                     |
+| Calls between packages inside the process | Typed, not re-parsed                                                                                 |
 
 The last row matters. "Throughout" means every boundary, not every function call.
 
@@ -260,21 +260,21 @@ Three vocabularies that do not know about each other:
 
 ## Questions for the operator
 
-| #   | Question                                                                    | Recommendation                          |
-| --- | --------------------------------------------------------------------------- | --------------------------------------- |
-| Q1  | Do separate apps run as one process and one image, or as separate services? | One process, one image                  |
-| Q2  | Does the AI SDK stay on the UI side, with the LLM port (ADR-0006) unchanged? | Yes                                    |
-| Q3  | Does the API stay on Hono?                                                  | Yes; no reason to move                  |
-| Q4  | Are the AI Elements patterns copied in their Radix variant, matching today's primitives? | Yes                       |
+| #   | Question                                                                                 | Recommendation         |
+| --- | ---------------------------------------------------------------------------------------- | ---------------------- |
+| Q1  | Do separate apps run as one process and one image, or as separate services?              | One process, one image |
+| Q2  | Does the AI SDK stay on the UI side, with the LLM port (ADR-0006) unchanged?             | Yes                    |
+| Q3  | Does the API stay on Hono?                                                               | Yes; no reason to move |
+| Q4  | Are the AI Elements patterns copied in their Radix variant, matching today's primitives? | Yes                    |
 
 ## ADRs to write once the questions are answered
 
-| ADR  | Title                                                              | Relation to accepted ADRs                          |
-| ---- | ------------------------------------------------------------------ | -------------------------------------------------- |
-| 0018 | Chat client on AI SDK UI and the UI message stream protocol        | Builds on 0006 and 0010; changes neither           |
-| 0019 | Chat components from AI Elements patterns in a shared UI package   | Builds on the TASK-9 direction                     |
-| 0020 | Turborepo workspace with separate apps and shared packages         | Amends 0012 if Q1 is one process; supersedes it otherwise |
-| 0021 | One contract package: zod schemas and shared error codes           | Builds on 0005 and 0012                            |
+| ADR  | Title                                                            | Relation to accepted ADRs                                 |
+| ---- | ---------------------------------------------------------------- | --------------------------------------------------------- |
+| 0018 | Chat client on AI SDK UI and the UI message stream protocol      | Builds on 0006 and 0010; changes neither                  |
+| 0019 | Chat components from AI Elements patterns in a shared UI package | Builds on the TASK-9 direction                            |
+| 0020 | Turborepo workspace with separate apps and shared packages       | Amends 0012 if Q1 is one process; supersedes it otherwise |
+| 0021 | One contract package: zod schemas and shared error codes         | Builds on 0005 and 0012                                   |
 
 ## Migration, in dependency order
 
