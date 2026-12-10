@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T05:24:00Z'
+updated_date: '2026-12-10T05:27:00Z'
 labels:
   - debt
   - cited-qa
@@ -52,4 +52,7 @@ Spec 022 amended before dispatch: a refused Akashic degrades the turn like any s
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Dispatch 1 = phase 1, T001-T005. Commits 8c09f9e, 77ef019 (T005), b766ae9. Red runs: openai 5 failed; core Forbidden test failed (internal / 'The turn failed.'); akashic 3 failed. The refused-Akashic turn test passed before the change (characterization: runQuery already catches every source error). SDK on 401 (@modelcontextprotocol/client 2.5.0, static token, no onUnauthorized): throws UnauthorizedError at once, no auth flow or retry; 403 throws SdkHttpError status 403. Deviations: named concrete types OpenAiLlm and AkashicSource with probe required (factories make it optional in phase 2); the Akashic refusal is tested at connect only (mid-session needs an MCP handshake stub; call() maps it but is untested); startDeadline's parameter widened to avoid a cast.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Dispatch 2 = phases 2-3, T006-T012 (recorded grouping). Commits ea2297a, cb65d79, 19e4d49, 944ccfd. Red runs: config 2 failed; readyz 9 of 9 failed. T007 replaced the fake-fallback wiring test (it no longer compiles with required factories). New apps/server/src/readiness.ts: 2 s deadline enforced by the probe's Date deadline and a setTimeout race; 30 s cache; single-flight. /readyz is session-free, following the /healthz precedent. QaPorts.probes is a required field (test fixture gained probes: {}). deploy/compose.yaml gained IP_QA_JUDGE_MAX_TOKENS; the other Q&A rows were already passed through.
 <!-- SECTION:NOTES:END -->
