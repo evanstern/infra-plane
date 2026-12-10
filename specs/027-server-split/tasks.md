@@ -12,7 +12,7 @@
 - [x] T004 [US1] `git mv` the MCP server and tools into `apps/mcp`; declare `McpServices` and `McpEnv`; export `createMcpHandler`
 - [x] T005 [US1] Reduce `apps/server/src/app.ts` to composition per plan.md "Handlers"; add the type-level check that `AppServices` satisfies both interfaces; move dependencies between manifests
 - [x] T006 [US1] Update the `Dockerfile` copy list, scripts, `docs/deploy.md` and source comments that name moved paths
-- [ ] T007 [US1] Run `pnpm check --continue`; confirm test totals equal T001 and that no existing assertion changed
+- [x] T007 [US1] Run `pnpm check --continue`; confirm test totals equal T001 and that no existing assertion changed
 
 ## Phase 2: User Story 2 - The boundaries are enforced (Priority: P1)
 
@@ -20,8 +20,8 @@
 
 ## Phase 3: Polish & Cross-Cutting Concerns
 
-- [ ] T009 Produce the SC-004 evidence: for each moved file, the diff against its old path, classified as import-only or listed with a reason
-- [ ] T010 Run `pnpm format` and confirm the tree is unchanged
+- [x] T009 Produce the SC-004 evidence: for each moved file, the diff against its old path, classified as import-only or listed with a reason
+- [x] T010 Run `pnpm format` and confirm the tree is unchanged
 
 ## Dependencies
 
