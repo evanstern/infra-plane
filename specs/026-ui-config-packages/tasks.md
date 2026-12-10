@@ -17,9 +17,9 @@
 
 ## Phase 2: User Story 2 - Shared configuration lives in `packages/config` (Priority: P2)
 
-- [ ] T009 [US2] Create `packages/config` and move the shared TypeScript, Vitest and Biome settings into it
-- [ ] T010 [US2] Repoint every package's `tsconfig.json`, `tsconfig.test.json` and `vitest.config.ts`; root Biome files extend the shared rules
-- [ ] T011 [US2] Update `turbo.json` inputs; prove a change to the shared TypeScript settings re-runs every package's `build` and `typecheck`; verify the `tsc -b` build-info behaviour
+- [x] T009 [US2] Create `packages/config` and move the shared TypeScript, Vitest and Biome settings into it
+- [x] T010 [US2] Repoint every package's `tsconfig.json`, `tsconfig.test.json` and `vitest.config.ts`; root Biome files extend the shared rules
+- [x] T011 [US2] Update `turbo.json` inputs; prove a change to the shared TypeScript settings re-runs every package's `build` and `typecheck`; verify the `tsc -b` build-info behaviour
 
 ## Phase 3: Polish & Cross-Cutting Concerns
 
