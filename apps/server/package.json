@@ -30,6 +30,7 @@
     "lint": "biome check ."
   },
   "devDependencies": {
-    "@infra-plane/config": "workspace:*"
+    "@infra-plane/config": "workspace:*",
+    "ai": "7.1.4"
   }
 }
