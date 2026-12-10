@@ -10,9 +10,9 @@ The publish run itself is verified by the orchestrator after merge (plan.md, Ver
 **Goal**: `release.yml` publishes `main` and `sha-<short>` on pushes to main, keeps tag releases
 unchanged, and never lets an older run overwrite `main`.
 
-- [ ] T001 [US1] In `.github/workflows/release.yml`, add `branches: [main]` and `workflow_dispatch` to the triggers, and add `concurrency: { group: release-${{ github.ref }}, cancel-in-progress: false }` (plan.md D1)
-- [ ] T002 [US1] In `.github/workflows/release.yml`, replace the metadata-action `tags` with the plan.md D1 set: `main` gated on the default branch, `sha-` short gated on branch refs, the two semver patterns, and `latest` gated on `v*` tags; update the header comment to name both channels
-- [ ] T003 [US1] Check the workflow parses: `npx --yes @action-validator/cli .github/workflows/release.yml` if it runs offline, else a YAML parse with `node -e` and a manual read of each `enable` expression against plan.md D1; record which check ran in the commit message
+- [x] T001 [US1] In `.github/workflows/release.yml`, add `branches: [main]` and `workflow_dispatch` to the triggers, and add `concurrency: { group: release-${{ github.ref }}, cancel-in-progress: false }` (plan.md D1)
+- [x] T002 [US1] In `.github/workflows/release.yml`, replace the metadata-action `tags` with the plan.md D1 set: `main` gated on the default branch, `sha-` short gated on branch refs, the two semver patterns, and `latest` gated on `v*` tags; update the header comment to name both channels
+- [x] T003 [US1] Check the workflow parses: `npx --yes @action-validator/cli .github/workflows/release.yml` if it runs offline, else a YAML parse with `node -e` and a manual read of each `enable` expression against plan.md D1; record which check ran in the commit message
 
 **Checkpoint**: the workflow file matches plan.md D1; no other workflow changed.
 
