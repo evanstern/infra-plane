@@ -3,9 +3,10 @@ id: TASK-20
 title: >-
   Q&A stream lifecycle: SSE heartbeat, shutdown waits for judges, client-abort
   test
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
+updated_date: '2026-12-10T04:20:00Z'
 labels:
   - debt
   - cited-qa
@@ -20,6 +21,8 @@ ordinal: 19000
 Findings F6, F7 and F29. POST /api/qa/turns sends no heartbeat (apps/server/src/api/qa.ts:66) while inventory does every 15 s (apps/server/src/api/inventory.ts:102). Shutdown waits on gate.idle() only (apps/server/src/index.ts:123); qa.idle() (packages/core/src/app/qa.ts:622) is never called. A mid-stream client abort is untested (apps/server/src/api/qa.ts:82).
 
 Source: refactor triage of TASK-13 (range 84af032..b26bd55). Report: docs/reviews/team-review-gifted-chatelet-d35479-2026-12-10-03-06-34.md. Triage record: docs/reviews/refactor-triage-gifted-chatelet-d35479-2026-12-10-03-06-34.md.
+
+Spec: specs/014-qa-stream-lifecycle
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -28,3 +31,9 @@ Source: refactor triage of TASK-13 (range 84af032..b26bd55). Report: docs/review
 - [ ] #2 Shutdown races qa idle with the grace period before closing the store
 - [ ] #3 A test aborts a Q&A stream mid-answer and proves the turn completes and is recorded
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Claimed 2026-12-10 by the Q&A debt sweep (docs/design/qa-debt-sweep-2026-12-10-runbook.md), Lane 2. Worktree nested under the session worktree.
+<!-- SECTION:NOTES:END -->
