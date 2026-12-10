@@ -66,6 +66,25 @@ borrow an operator's authority.
 
 State-changing `/api` calls require a same-origin request with a CSRF token bound to the session.
 
+## Errors (amended 2026-12-10 by spec 025, TASK-32)
+
+Every HTTP error body is `{ "error": { "code", "message", "details"? } }`. `code` is one of the
+registry's kebab-case codes (`packages/contracts`, ADR-0021), and the status is the registry's
+status for it. The write gate's refusals use the registry spellings: `not-operator`, `not-found`,
+`bad-input`, `unsupported`, `precheck-failed`, `not-pending`, `stale-version`, `not-approved`,
+`rejected`, `expired`, `invalid`, `already-claimed`, `already-applied`, `drift`, `unreachable`.
+They replace the earlier snake_case codes (`not_operator`, `stale_version`, and so on).
+
+- `bad-input` is status 400, not 422. It covers a body, path parameter or query that does not
+  match the request schema (`details.issues` lists the paths and messages, never the values) and
+  the gate's own input rules.
+- A refusal that names a rule (`unsupported`, `precheck-failed`) stays 422; the others keep the
+  registry status (`not-pending`, `stale-version` and the apply refusals are 409).
+- A tool error carries the same code as structured content `{ error: { code, message } }` beside
+  its text. The `unauthenticated` tool error keeps its text.
+- `plan_change` and `get_vm`/`list_snapshots` take the same request schemas as the HTTP routes
+  (`planChangeRequestSchema`, `vmRefRequestSchema`).
+
 ## Amendment note (2026-12-09)
 
 Spec 005 changes two shapes (`specs/005-log-timestamps/contracts/task-log-read.md`). `get_task_log`
