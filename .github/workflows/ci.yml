@@ -21,6 +21,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      - run: bash scripts/check-compose.sh
 
   # Browser walk of the quickstart against the demo stack (fake hypervisor, fake issuer).
   e2e:

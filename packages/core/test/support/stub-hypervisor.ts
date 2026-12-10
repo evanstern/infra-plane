@@ -174,5 +174,5 @@ export const createStubHypervisor = (): StubHypervisor => {
   return stub;
 };
 
-export const portError = (code: PortErrorCode, message = code): PortError =>
+export const portError = (code: PortErrorCode, message: string = code): PortError =>
   new PortError(code, message);
