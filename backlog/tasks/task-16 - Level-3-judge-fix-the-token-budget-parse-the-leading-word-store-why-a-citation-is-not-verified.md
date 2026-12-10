@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T03:57:00Z'
+updated_date: '2026-12-10T03:59:00Z'
 labels:
   - debt
   - cited-qa
@@ -51,4 +51,8 @@ Advisor review adopted before dispatch: deadline-aborted throws count as deadlin
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch 1 = phases 1-2 (recorded grouping: Phase 2 small and disjoint). Commits d2433a2, 66511c5. Core + llm-openai tests 387 passed; tsc clean. A throw at or after the judge deadline (5 ms slack) records deadline, not call-failed; both cases tested.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Dispatch 2 = phase 3 (f723b36). IP_QA_JUDGE_MAX_TOKENS (16-4096, default 256) wired through QaPorts.judgeMaxTokens (required); MCP get_answer and the review API carry level3Reason; ask_question returns null while checking. pnpm check green.
 <!-- SECTION:NOTES:END -->
