@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T03:39:00Z'
+updated_date: '2026-12-10T03:45:00Z'
 labels:
   - debt
   - cited-qa
@@ -32,6 +32,11 @@ Spec: specs/011-judge-budget-reason
 - [ ] #3 Each citation stores a level-3 reason: parse, call-failed, deadline or missing-chunk
 - [ ] #4 An empty judge reply counts as not-verified with reason parse, without an Invalid error
 - [ ] #5 Spec 007 R7 and data-model are amended; a real-gateway replay is recorded on the card
+- [ ] #6 Spec phase: Core — reason type, budget, parse, producers (US1, US2, US3 core side)
+- [ ] #7 Spec phase: OpenAI adapter — empty reply, max_tokens finish (US4)
+- [ ] #8 Spec phase: Server — config, wiring, MCP (US1, US3)
+- [ ] #9 Spec phase: Web — the chip shows the reason (US3)
+- [ ] #10 Spec phase: Spec 007 amendments and polish
 <!-- AC:END -->
 
 ## Implementation Notes

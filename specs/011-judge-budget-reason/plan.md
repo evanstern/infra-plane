@@ -115,9 +115,9 @@ to the citation views they build.
 
 ### OpenAI adapter (`packages/llm-openai/src/adapter.ts`)
 
-- `complete`: read `choices[0]`; if `choices` is not an array or has no first element, raise
-  `Invalid` as today. Otherwise `content` is `""` when it is `null`, missing or not a string...
-  except a non-string non-null value (for example an object) stays `Invalid`. Return the string.
+- `complete`: read `choices[0]`. If `choices` is not an array or has no first element, raise
+  `Invalid` as today. If `message.content` is a string, return it (including `""`). If it is
+  `null` or missing, return `""`. Any other type (for example an object) still raises `Invalid`.
 - `stream`: `finishReason === "length" || finishReason === "max_tokens"` → `"length"`.
 
 ### Server config (`apps/server/src/config.ts`, wiring)
