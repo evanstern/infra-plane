@@ -1,0 +1,37 @@
+---
+id: TASK-14
+title: >-
+  Publish an image on every merge to main and complete the production Compose
+  file
+status: To Do
+assignee: []
+created_date: '2026-12-10T03:23:00Z'
+updated_date: '2026-12-10T03:24:00Z'
+labels:
+  - deployment
+  - ci
+dependencies: []
+priority: high
+ordinal: 13000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Goal: let a homelab host track main continuously (operator decision 2026-12-09: pull timer on the host, see the homelab board). Today release.yml publishes only on v* tags and has never run; GHCR has no package. deploy/compose.yaml passes no IP_LLM_*, IP_AKASHIC_*, IP_SOURCE_DEADLINE_MS or IP_QA_MAX_TURNS, and hard-codes IP_HYPERVISOR=proxmox, so slice 2 cannot run from it. A new ADR records the main-branch image channel, because ADR-0014 names releases only.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A new ADR records the main-branch image channel and its tags, and states how it relates to ADR-0014
+- [ ] #2 Each push to main publishes a multi-arch image tagged main and sha-<short> to GHCR; version tags still publish as before
+- [ ] #3 The GHCR package is public and an anonymous docker pull of :main succeeds (operator flips visibility if needed)
+- [ ] #4 deploy/compose.yaml passes every slice-2 variable (LLM, judge model, Akashic URL and token file, source deadline, max turns) and takes IP_HYPERVISOR from the environment
+- [ ] #5 deploy/.env.example and docs/deploy.md cover the new variables; the check-denylist and gitleaks gates pass
+<!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Consumer: homelab board TASK-138 (production stack) and TASK-137 (pull timer) depend on this.
+<!-- SECTION:NOTES:END -->
