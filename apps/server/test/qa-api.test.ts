@@ -1,6 +1,7 @@
 // POST /api/qa/turns (TASK-13 T033): refusals before the stream, the events, the audit trail.
 import type { AnswerRecord, AuditEntry, ConversationRecord, PageResult } from "@infra-plane/core";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { HEARTBEAT_MS } from "../src/api/sse.js";
 import { type Harness, ORIGIN, signIn, startHarness } from "./harness.js";
 import { parseSse, qaFixture, settledAnswer } from "./qa-support.js";
 
@@ -238,6 +239,79 @@ describe("POST /api/qa/turns", () => {
     } finally {
       await h2.close();
     }
+  });
+});
+
+describe("stream lifecycle", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("writes a heartbeat comment while the stream is quiet, and stops it after done", async () => {
+    fixture.llm.script({
+      match: "zqquiet",
+      deltas: ["Restores take ten minutes [S1]."],
+      delayMs: 250,
+    });
+    // Only the interval is faked, so the stream's own timing stays real.
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const op = await signInOperator();
+    const res = await postTurn(op, { question: "restores zqquiet" });
+    const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    const first = await reader.read();
+    text += decoder.decode(first.value);
+    expect(text).toContain("event: turn");
+    expect(text).not.toContain(": heartbeat");
+    vi.advanceTimersByTime(HEARTBEAT_MS);
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      text += decoder.decode(chunk.value);
+    }
+    expect(text).toContain(": heartbeat\n\n");
+    // The heartbeat never splits an event: every block is a comment or a whole event.
+    for (const block of text.split("\n\n").filter((b) => b.trim() !== "")) {
+      expect(block.startsWith(":") || /^event: .*\ndata: /.test(block)).toBe(true);
+    }
+    expect(text.trimEnd().split("\n\n").at(-1)).toMatch(/^event: done/);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("finishes the turn, records it and audits it once when the client leaves mid-answer", async () => {
+    fixture.llm.script({
+      match: "zqabort",
+      deltas: ["Restores take ten minutes [S1]. ", "The runbook says ten minutes [S1]."],
+      delayMs: 100,
+    });
+    const op = await signInOperator();
+    const before = (await askAudits()).length;
+    const res = await postTurn(op, { question: "restores zqabort" });
+    const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    while (!text.includes("event: sentence")) {
+      const chunk = await reader.read();
+      if (chunk.done) throw new Error("stream ended before the first sentence");
+      text += decoder.decode(chunk.value);
+    }
+    await reader.cancel();
+    const turn = parseSse(text)[0]?.data;
+    const rec = await settledAnswer(h, turn.answerId);
+    expect(rec.state).toBe("answered");
+    expect(["finished", "deadline"]).toContain(rec.level3);
+    const conv = (await h.store.get<ConversationRecord>(
+      "conversation",
+      turn.conversationId,
+    )) as ConversationRecord;
+    expect(conv.runningAnswerId).toBeNull();
+    const entries = (await askAudits()).slice(before);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      outcome: "succeeded",
+      target: { answerId: turn.answerId },
+    });
   });
 });
 
