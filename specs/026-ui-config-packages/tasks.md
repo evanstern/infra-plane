@@ -23,7 +23,7 @@
 
 ## Phase 3: Polish & Cross-Cutting Concerns
 
-- [ ] T012 Run `pnpm check --continue`, `pnpm format`, and compare the Biome file count and test totals with T001; list every file added or removed
+- [x] T012 Run `pnpm check --continue`, `pnpm format`, and compare the Biome file count and test totals with T001; list every file added or removed
 
 ## Dependencies
 
