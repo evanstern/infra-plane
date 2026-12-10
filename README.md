@@ -63,6 +63,7 @@ Each decision is an ADR in [`docs/adr/`](docs/adr/). The ones that shape slices 
 - [ADR-0013](docs/adr/0013-oidc-sign-in.md): OIDC sign-in and agent keys
 - [ADR-0014](docs/adr/0014-container-deployment.md): container image and Compose files
 - [ADR-0015](docs/adr/0015-context-source-port-versions.md): context-source port with capabilities, deadlines and current versions
+- [ADR-0016](docs/adr/0016-main-branch-image-channel.md): image channel that follows `main`
 
 ## Design principles
 

@@ -40,7 +40,7 @@ that contains the value. A trailing newline in the file is ignored. Never set bo
 | `IP_OIDC_OPERATOR_SUBJECTS`                            | one of two     | Comma-separated subjects that are operators.                                                          |
 | `IP_OIDC_ALLOW_INSECURE_HTTP`                          | no             | Allow a plain-HTTP issuer. Refused when `NODE_ENV=production`.                                        |
 | `IP_PLAN_TTL_MINUTES`                                  | no             | Minutes a plan stays approvable. Whole number, 1 to 120. Default `15`.                                |
-| `IP_HYPERVISOR`                                        | yes            | `proxmox` or `fake`.                                                                                  |
+| `IP_HYPERVISOR`                                        | no             | `proxmox` or `fake`. Default `proxmox`.                                                               |
 | `IP_PVE_URL`                                           | with `proxmox` | Proxmox API URL, for example `https://pve.example.internal:8006`.                                     |
 | `IP_PVE_TOKEN_ID`                                      | with `proxmox` | Token id, for example `infra-plane@pve!compose`.                                                      |
 | `IP_PVE_TOKEN_SECRET` / `IP_PVE_TOKEN_SECRET_FILE`     | with `proxmox` | Token secret. Secret.                                                                                 |
@@ -91,11 +91,46 @@ Run the commands below from the `deploy` directory.
 6. Create `pve_token_secret` from the value Proxmox shows once.
 7. Run `chmod 600 secrets/*`.
 
+Two more secret files are optional. Create each only when you use its feature.
+
+- Create `llm_api_key` from the gateway credential. Set `IP_LLM_API_KEY_FILE=/run/infra-plane/secrets/llm_api_key` in `deploy/.env`.
+- Create `akashic_token` from the Akashic bearer token. Set `IP_AKASHIC_TOKEN_FILE=/run/infra-plane/secrets/akashic_token` in `deploy/.env`.
+
+Compose mounts the secrets directory read-only at `/run/infra-plane/secrets`. Leave both variables unset to run without these files.
+
+To run with `IP_HYPERVISOR=fake`, create `pve_token_secret` as an empty file. Compose still requires the file.
+
+## Image channels
+
+infra-plane publishes two image channels to the GitHub container registry. Set `IP_IMAGE` to pick one.
+
+| Channel | Tags                                                   | Moves when                     | Stability                  |
+| ------- | ------------------------------------------------------ | ------------------------------ | -------------------------- |
+| Release | `<major>.<minor>.<patch>`, `<major>.<minor>`, `latest` | A maintainer pushes a `v*` tag | Stable. Use it by default. |
+| Main    | `main`, `sha-<short commit>`                           | A pull request merges          | Unreleased code.           |
+
+Pin a release tag for a stable host. Use `main` only when you accept unreleased code.
+Use a `sha-` tag to pin one known build of `main`.
+
+The server migrates its database at start-up. The migration has no downgrade.
+
+1. Back up the database before every pull of `main`.
+2. Verify the backup. See "Back up and restore".
+3. If the server fails to start after a migration, restore the backup.
+4. Do not roll back to an older image. An older image may not read the migrated database.
+
+### Check an anonymous pull
+
+1. Run `docker logout ghcr.io`.
+2. Run `docker pull ghcr.io/<owner>/infra-plane:main`.
+3. If the pull fails with an authorization error, the package is still private.
+4. Ask the package owner to set the package visibility to public.
+
 ## Start
 
 1. Copy `deploy/.env.example` to `deploy/.env`.
 2. Fill in the non-secret values.
-3. Set `IP_IMAGE` to the release image, for example `ghcr.io/<owner>/infra-plane:<version>`.
+3. Set `IP_IMAGE` to a release image, for example `ghcr.io/<owner>/infra-plane:<version>`. Use `:main` only as "Image channels" describes.
 4. Run `docker compose -f deploy/compose.yaml up -d`.
 5. Check `docker compose -f deploy/compose.yaml ps`. Both services must show `healthy`.
 
@@ -180,12 +215,14 @@ Revoke a key on the same page. A revoked key stops working at once.
 
 1. Read the release notes. They say when a release changes the schema.
 2. Back up the database (see below).
-3. Set `IP_IMAGE` to the new version.
+3. Set `IP_IMAGE` to the new version. On the `main` channel, keep `:main`.
 4. Run `docker compose -f deploy/compose.yaml pull`.
 5. Run `docker compose -f deploy/compose.yaml up -d`.
 
+On the `main` channel, repeat these steps for every pull. Never skip the backup.
+
 The server migrates the database before it accepts requests. A failed migration stops start-up.
-A downgrade needs a database restore.
+A downgrade needs a database restore, not an older image.
 
 ## Back up and restore
 
