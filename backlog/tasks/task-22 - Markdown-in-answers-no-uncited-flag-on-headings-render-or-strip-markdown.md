@@ -4,7 +4,7 @@ title: 'Markdown in answers: no uncited flag on headings, render or strip markdo
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T04:20:00Z'
+updated_date: '2026-12-10T04:23:00Z'
 labels:
   - debt
   - cited-qa
@@ -28,10 +28,15 @@ Spec: specs/016-answer-markdown
 - [ ] #1 Heading-only and bold-only lines are not flagged uncited
 - [ ] #2 Answer text shows no raw markdown markers
 - [ ] #3 Tests cover a bold heading, a markdown heading and an abbreviation such as e.g.
+- [ ] #4 Spec phase: Core and server — headings, abbreviations, the heading flag (US1, US3)
+- [ ] #5 Spec phase: Web — render the safe subset (US1, US2)
+- [ ] #6 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Claimed 2026-12-10 by the Q&A debt sweep (docs/design/qa-debt-sweep-2026-12-10-runbook.md), Lane 2. Worktree nested under the session worktree.
+
+OC-2 decided 2026-12-10 by the operator (asked in the sweep session): render a safe subset — bold, inline code and lists render; headings become plain section labels and are never flagged uncited; no raw HTML and no links from model text.
 <!-- SECTION:NOTES:END -->
