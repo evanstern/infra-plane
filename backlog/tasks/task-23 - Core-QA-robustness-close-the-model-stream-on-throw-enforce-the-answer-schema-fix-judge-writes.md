@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T04:46:00Z'
+updated_date: '2026-12-10T04:49:00Z'
 labels:
   - debt
   - cited-qa
@@ -34,6 +34,8 @@ Spec: specs/018-core-qa-robustness
 - [ ] #2 Answer records are parsed on read with defaults applied, or the version is bumped with a note
 - [ ] #3 The judge retry reapplies only its own fields and uses the injected clock
 - [ ] #4 No Biome warnings in the Q&A files; one shared pageAll helper
+- [ ] #5 Spec phase: Stream cleanup and parse on read (US1, US2)
+- [ ] #6 Spec phase: Judge writes, lint, notes (US3, US4)
 <!-- AC:END -->
 
 ## Implementation Notes
