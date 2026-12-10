@@ -18,5 +18,11 @@
   },
   "devDependencies": {
     "@infra-plane/hypervisor-fake": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "lint": "biome check ."
   }
 }

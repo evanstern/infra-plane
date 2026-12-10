@@ -12,7 +12,8 @@ RUN npm install --global "pnpm@$(node -p "require('./package.json').packageManag
 COPY . .
 # pnpm skips build scripts of test-only packages (Testcontainers); they are pruned below.
 RUN pnpm install --frozen-lockfile --config.strict-dep-builds=false
-RUN pnpm exec tsc -b && pnpm -r build
+# One task graph for the whole workspace: every package builds with tsc -b, the web app with react-router build.
+RUN pnpm exec turbo run build
 # Drop development dependencies, then copy the runtime files into /out at their repository paths.
 RUN rm -rf node_modules apps/*/node_modules packages/*/node_modules \
  && pnpm install --frozen-lockfile --prod --config.strict-dep-builds=false

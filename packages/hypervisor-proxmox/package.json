@@ -17,6 +17,10 @@
     "@infra-plane/core": "workspace:*"
   },
   "scripts": {
-    "test:live": "cd ../.. && vitest run --project hypervisor-proxmox live"
+    "build": "tsc -b",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "lint": "biome check .",
+    "test:live": "vitest run live"
   }
 }

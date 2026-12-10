@@ -23,5 +23,11 @@
     "@infra-plane/hypervisor-fake": "workspace:*",
     "@testcontainers/postgresql": "12.2.2",
     "@types/pg": "^8.23.1"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "lint": "biome check ."
   }
 }

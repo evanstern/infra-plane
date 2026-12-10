@@ -8,6 +8,7 @@
       "!**/build",
       "!**/.react-router",
       "!**/coverage",
+      "!**/.turbo",
       "!test-results",
       "!playwright-report",
       "!specs",
