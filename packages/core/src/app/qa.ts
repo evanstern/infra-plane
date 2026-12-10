@@ -549,9 +549,21 @@ export const createQa = (opts: QaOptions): Qa => {
 
       let streamError: unknown = null;
       let cutOff = false;
+      let finished = false;
+      let chunks: ReturnType<LlmProviderPort["stream"]> | null = null;
+      // Close the model stream; an error from the close never changes the turn's outcome.
+      const closeStream = async (): Promise<void> => {
+        if (finished || chunks === null) return;
+        finished = true;
+        try {
+          await chunks.return({ stopReason: "stop" });
+        } catch {
+          // Ignored on purpose.
+        }
+      };
       try {
         const deadline = new Date(clock().getTime() + answerDeadlineMs);
-        const chunks = opts.llm.stream({
+        chunks = opts.llm.stream({
           purpose: "answer",
           messages,
           maxTokens: ANSWER_MAX_TOKENS,
@@ -561,6 +573,7 @@ export const createQa = (opts: QaOptions): Qa => {
         for (;;) {
           const step = await chunks.next();
           if (step.done) {
+            finished = true;
             cutOff = step.value?.stopReason === "length";
             break;
           }
@@ -573,13 +586,15 @@ export const createQa = (opts: QaOptions): Qa => {
             }
           }
           if (stop) {
-            await chunks.return({ stopReason: "stop" });
+            await closeStream();
             break;
           }
         }
         if (!noSupport) for (const s of splitter.flush()) release(s);
       } catch (err) {
         streamError = err;
+      } finally {
+        await closeStream();
       }
 
       if (streamError !== null) {
