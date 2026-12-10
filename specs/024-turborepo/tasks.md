@@ -26,8 +26,8 @@
 
 ## Phase 4: Polish & Cross-Cutting Concerns
 
-- [ ] T012 Prove the check bites: introduce each of the five faults of spec.md User Story 1 in turn, confirm `pnpm check` exits nonzero, remove it, and record the five results in the final report (no commit of the faults)
-- [ ] T013 Confirm `git diff --stat origin/main` shows no file under any `src/` or `apps/web/app/` (FR-010), and that `pnpm format` leaves the tree unchanged
+- [x] T012 Prove the check bites: introduce each of the five faults of spec.md User Story 1 in turn, confirm `pnpm check` exits nonzero, remove it, and record the five results in the final report (no commit of the faults)
+- [x] T013 Confirm `git diff --stat origin/main` shows no file under any `src/` or `apps/web/app/` (FR-010), and that `pnpm format` leaves the tree unchanged
 
 ## Dependencies
 
