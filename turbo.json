@@ -38,6 +38,13 @@
       "env": ["DATABASE_URL", "IP_FAKE_CONTROL_URL", "IP_TEST_*"],
       "passThroughEnv": ["CI", "DOCKER_*", "TESTCONTAINERS_*", "TESTCONTAINERS*", "XDG_RUNTIME_DIR"]
     },
+    "@infra-plane/web#test": {
+      "dependsOn": ["build", "^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
+      "outputs": [],
+      "env": ["DATABASE_URL", "IP_FAKE_CONTROL_URL", "IP_TEST_*"],
+      "passThroughEnv": ["CI", "DOCKER_*", "TESTCONTAINERS_*", "TESTCONTAINERS*", "XDG_RUNTIME_DIR"]
+    },
     "lint": {
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/biome.json"],
       "outputs": []
