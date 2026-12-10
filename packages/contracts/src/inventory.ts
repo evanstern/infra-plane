@@ -1,6 +1,6 @@
 // Inventory and snapshots on the wire (GET /api/inventory, its SSE events, GET /api/vms/:vmid/snapshots).
 import { z } from "zod";
-import { vmStatusSchema } from "./plans.js";
+import { vmidSchema, vmStatusSchema } from "./plans.js";
 
 export const NODE_STATUSES = ["online", "offline", "unknown"] as const;
 export const nodeStatusSchema = z.enum(NODE_STATUSES);
@@ -50,3 +50,16 @@ export const snapshotListSchema = z.object({
   snapshots: z.array(snapshotSchema),
 });
 export type SnapshotListView = z.infer<typeof snapshotListSchema>;
+
+/** The VM a tool reads or lists snapshots of. */
+export const vmRefRequestSchema = z.object({ vmid: vmidSchema });
+export type VmRefRequest = z.infer<typeof vmRefRequestSchema>;
+
+/** `:vmid` of GET /api/vms/:vmid/snapshots: digits in the path, a positive integer out. */
+export const vmidParamSchema = z.object({
+  vmid: z
+    .string()
+    .regex(/^\d+$/, "vmid must be a positive integer")
+    .transform(Number)
+    .pipe(vmidSchema),
+});

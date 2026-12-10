@@ -6,6 +6,7 @@ import type { Context } from "hono";
 import { operatorActor } from "../auth/session.js";
 import type { AppEnv } from "../env.js";
 import { sendError } from "../errors.js";
+import { isInputError } from "./input.js";
 
 export interface AuditedOpts {
   readonly target?: Readonly<Record<string, unknown>> | null;
@@ -45,6 +46,10 @@ export const audited = async (
     });
     return res;
   } catch (err) {
+    if (isInputError(err)) {
+      await audit.record({ ...base, outcome: "refused", reason: err.message });
+      return sendError(c, "bad-input", err.message, err.details);
+    }
     if (isGateError(err)) {
       await audit.record({ ...base, outcome: "refused", reason: err.message });
       return sendError(c, err.code, err.message);

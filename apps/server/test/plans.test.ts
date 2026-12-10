@@ -237,7 +237,7 @@ describe("UI refusals are refused and audited", () => {
   it("bad input and unknown VMs at plan time", async () => {
     const op = await signInOperator();
     expect((await plan(op, "vm.explode", 9001)).status).toBe(400); // bad-input is 400 in the registry
-    await refusedWith("plan_change", /action must be one of/);
+    await refusedWith("plan_change", /action: Invalid option/); // the boundary schema names the field
     expect((await plan(op, "vm.start", 4242)).status).toBe(404);
     expect((await plan(op, "vm.start", 9001)).status).toBe(422); // already running: precheck
     await refusedWith("plan_change", /.+/);

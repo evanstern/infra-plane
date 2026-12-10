@@ -6,6 +6,7 @@ import { isPortError, type PortError } from "@infra-plane/core";
 import type { Context, ErrorHandler, NotFoundHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { AppEnv } from "./env.js";
+import { isInputError } from "./api/input.js";
 
 /** Answers the registry status with the envelope body. `message` defaults to the code's sentence. */
 export const sendError = (
@@ -41,6 +42,7 @@ export const portErrorCode = (err: PortError): ErrorCode => {
  */
 export const onError: ErrorHandler<AppEnv> = (err, c) => {
   if (err instanceof HTTPException) return err.getResponse();
+  if (isInputError(err)) return sendError(c, "bad-input", err.message, err.details);
   console.error(err);
   return sendError(c, isPortError(err) ? portErrorCode(err) : "internal");
 };

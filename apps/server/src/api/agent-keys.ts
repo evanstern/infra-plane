@@ -4,19 +4,22 @@
 // GET  /api/agent-keys             → 200 { keys: AgentKeyJson[] }
 // POST /api/agent-keys { name }    → 201 { key: AgentKeyJson, secret }
 // POST /api/agent-keys/:id/revoke  → 200 { key: AgentKeyJson } | 404 not-found
-import type {
-  AgentKeyList,
-  AgentKeyView,
-  CreatedAgentKey,
-  DeepReadonly,
-  RevokedAgentKey,
+import {
+  type AgentKeyList,
+  type AgentKeyView,
+  agentKeyIdParamSchema,
+  type CreateAgentKeyRequest,
+  type CreatedAgentKey,
+  createAgentKeyRequestSchema,
+  type DeepReadonly,
+  type RevokedAgentKey,
 } from "@infra-plane/contracts";
 import { AgentKeyNameError, type AgentKeyView as CoreAgentKeyView } from "@infra-plane/core";
 import { Hono } from "hono";
-import { z } from "zod";
 import { operatorActor } from "../auth/session.js";
 import type { AppEnv } from "../env.js";
 import { sendError } from "../errors.js";
+import { type InputError, isInputError, parseInput, readBody } from "./input.js";
 
 export type AgentKeyJson = DeepReadonly<AgentKeyView>;
 
@@ -29,8 +32,6 @@ export const agentKeyJson = (k: CoreAgentKeyView) =>
     lastUsedAt: k.lastUsedAt,
     revokedAt: k.revokedAt,
   }) satisfies AgentKeyJson;
-
-const createBody = z.object({ name: z.string().max(100) });
 
 export const agentKeyRoutes = (): Hono<AppEnv> => {
   const r = new Hono<AppEnv>();
@@ -51,21 +52,29 @@ export const agentKeyRoutes = (): Hono<AppEnv> => {
     const { agentKeys, audit } = c.get("services");
     const session = c.get("session");
     const actor = operatorActor(session);
-    const parsed = createBody.safeParse(await c.req.json().catch(() => null));
-    const refuse = async (reason: string) => {
+    const raw = await readBody(c);
+    let input: CreateAgentKeyRequest | null = null;
+    let inputError: InputError | undefined;
+    try {
+      input = parseInput(createAgentKeyRequestSchema, raw);
+    } catch (err) {
+      if (!isInputError(err)) throw err;
+      inputError = err;
+    }
+    const refuse = async (reason: string, details?: unknown) => {
       await audit.record({
         actor,
         surface: "ui",
         tool: "agent_key.create",
-        args: parsed.success ? { name: parsed.data.name } : {},
+        args: input ? { name: input.name } : {},
         outcome: "refused",
         reason,
       });
-      return sendError(c, "bad-input", reason);
+      return sendError(c, "bad-input", reason, details);
     };
-    if (!parsed.success) return refuse("body must be JSON { name: string }");
+    if (!input) return refuse("body must be JSON { name: string }", inputError?.details);
     try {
-      const { key, secret } = await agentKeys.create(parsed.data.name, session.subject);
+      const { key, secret } = await agentKeys.create(input.name, session.subject);
       await audit.record({
         actor,
         surface: "ui",
@@ -86,7 +95,7 @@ export const agentKeyRoutes = (): Hono<AppEnv> => {
 
   r.post("/:id/revoke", async (c) => {
     const { agentKeys, audit } = c.get("services");
-    const id = c.req.param("id");
+    const { id } = parseInput(agentKeyIdParamSchema, c.req.param());
     const key = await agentKeys.revoke(id);
     await audit.record({
       actor: operatorActor(c.get("session")),

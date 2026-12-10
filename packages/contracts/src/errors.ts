@@ -82,3 +82,13 @@ export const errorEnvelope = (
     ...(details !== undefined ? { details } : {}),
   },
 });
+
+/** The paths and messages of a zod failure, for an envelope's `details`. Never carries input values. */
+export const issueDetails = (error: {
+  issues: readonly { path: readonly PropertyKey[]; message: string }[];
+}): { issues: { path: (string | number)[]; message: string }[] } => ({
+  issues: error.issues.map((i) => ({
+    path: i.path.map((p) => (typeof p === "number" ? p : String(p))),
+    message: i.message,
+  })),
+});

@@ -43,3 +43,15 @@ export const verifyResultSchema = z.discriminatedUnion("intact", [
   z.object({ intact: z.literal(false), firstBrokenSeq: z.number(), reason: z.string() }),
 ]);
 export type VerifyResult = z.infer<typeof verifyResultSchema>;
+
+/** GET /api/audit. Query values are strings; the audit service checks their values. */
+export const auditQuerySchema = z.object({
+  from: z.string().optional(),
+  to: z.string().optional(),
+  actor: z.string().optional(),
+  vmid: z.string().optional(),
+  outcome: z.string().optional(),
+  planId: z.string().optional(),
+  cursor: z.string().optional(),
+});
+export type AuditQueryRequest = z.infer<typeof auditQuerySchema>;

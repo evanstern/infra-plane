@@ -7,7 +7,13 @@
 // Filters are exact matches the record store applies (actor → actorKey, vmid, outcome, planId)
 // plus a createdAt range; nothing is post-filtered. Reading the audit log is itself audited.
 // The MCP tools query_audit and verify_audit share parseAuditQuery and runAuditQuery.
-import type { AuditEntryView, AuditPage, DeepReadonly, VerifyResult } from "@infra-plane/contracts";
+import {
+  type AuditEntryView,
+  type AuditPage,
+  auditQuerySchema,
+  type DeepReadonly,
+  type VerifyResult,
+} from "@infra-plane/contracts";
 import {
   AUDIT_OUTCOMES,
   type AuditEntry,
@@ -21,6 +27,7 @@ import {
 import { Hono } from "hono";
 import type { AppEnv, AppServices } from "../env.js";
 import { audited } from "./audited.js";
+import { parseInput } from "./input.js";
 
 /** Entries per page. */
 export const AUDIT_PAGE_SIZE = 50;
@@ -124,7 +131,9 @@ export const auditRoutes = (): Hono<AppEnv> => {
   r.get("/", async (c) => {
     const raw = c.req.query();
     return audited(c, "query_audit", { args: raw }, async () =>
-      c.json(await runAuditQuery(c.get("services"), parseAuditQuery(raw))),
+      c.json(
+        await runAuditQuery(c.get("services"), parseAuditQuery(parseInput(auditQuerySchema, raw))),
+      ),
     );
   });
 

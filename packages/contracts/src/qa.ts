@@ -201,3 +201,19 @@ export const freshnessEntrySchema = z.object({
 export type FreshnessEntry = z.infer<typeof freshnessEntrySchema>;
 
 export const freshnessResponseSchema = z.array(freshnessEntrySchema);
+
+// ---- Requests -------------------------------------------------------------------------------
+
+/** POST /api/qa/turns and the ask_question tool. The service checks the question's length. */
+export const askRequestSchema = z.object({
+  question: z.string(),
+  conversationId: z.string().nullish(),
+});
+export type AskRequest = z.infer<typeof askRequestSchema>;
+
+/** `:id` of /api/qa/answers/:id/freshness and /api/qa/conversations/:id. */
+export const qaIdParamSchema = z.object({ id: z.string().min(1) });
+
+/** GET /api/qa/conversations and the list_conversations tool. */
+export const listConversationsQuerySchema = z.object({ cursor: z.string().optional() });
+export type ListConversationsQuery = z.infer<typeof listConversationsQuerySchema>;

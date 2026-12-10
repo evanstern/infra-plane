@@ -120,3 +120,37 @@ export const planPageSchema = z.object({
   nextCursor: z.string().nullable(),
 });
 export type PlanPage = z.infer<typeof planPageSchema>;
+
+// ---- Requests -------------------------------------------------------------------------------
+// Parsed at the API boundary before any operation runs (FR-012); the MCP tools reuse them (FR-013).
+// Shape only: the write gate keeps its own rules (capability, params, precheck, status).
+
+export const planIdSchema = z.string().min(1);
+export const vmidSchema = z.number().int().positive();
+
+/** POST /api/plans and the plan_change tool. */
+export const planChangeRequestSchema = z.object({
+  action: planActionSchema,
+  vmid: vmidSchema,
+  params: params.nullish(),
+});
+export type PlanChangeRequest = z.infer<typeof planChangeRequestSchema>;
+
+/** `:id` of /api/plans/:id and its verbs. */
+export const planIdParamSchema = z.object({ id: planIdSchema });
+
+/** POST /api/plans/:id/approve and /reject. */
+export const planDecisionRequestSchema = z.object({ planVersion: z.number() });
+export type PlanDecisionRequest = z.infer<typeof planDecisionRequestSchema>;
+
+/** POST /api/plans/:id/apply. The body may be empty; the gate clamps `waitSec`. */
+export const planApplyRequestSchema = z.object({ waitSec: z.number().optional() });
+export type PlanApplyRequest = z.infer<typeof planApplyRequestSchema>;
+
+/** GET /api/plans. Query values are strings; an unknown status or a non-integer vmid is ignored, as before. */
+export const planListQuerySchema = z.object({
+  status: z.string().optional(),
+  vmid: z.string().optional(),
+  cursor: z.string().optional(),
+});
+export type PlanListQuery = z.infer<typeof planListQuerySchema>;

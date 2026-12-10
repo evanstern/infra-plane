@@ -23,8 +23,8 @@
 
 ## Phase 3: User Story 3 - Requests are parsed at the boundary (Priority: P2)
 
-- [ ] T012 [US3] Write failing malformed-input tests per route, then parse every body, parameter and query in `apps/server/src/api` with a contract schema, answering 400 `bad-input`
-- [ ] T013 [US3] MCP tool inputs that match an API request import the contract schema
+- [x] T012 [US3] Write failing malformed-input tests per route, then parse every body, parameter and query in `apps/server/src/api` with a contract schema, answering 400 `bad-input`
+- [x] T013 [US3] MCP tool inputs that match an API request import the contract schema
 
 ## Phase 4: Polish & Cross-Cutting Concerns
 
