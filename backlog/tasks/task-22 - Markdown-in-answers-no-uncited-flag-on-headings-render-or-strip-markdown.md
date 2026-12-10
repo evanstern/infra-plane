@@ -4,7 +4,7 @@ title: 'Markdown in answers: no uncited flag on headings, render or strip markdo
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T04:25:00Z'
+updated_date: '2026-12-10T04:28:00Z'
 labels:
   - debt
   - cited-qa
@@ -43,4 +43,8 @@ OC-2 decided 2026-12-10 by the operator (asked in the sweep session): render a s
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch 1 = phase 1 (112b4a1, 6638adf); 33 tests ran red first. Two judgement calls accepted by the orchestrator. (1) A headings-only answer abstains no-support with retract true when a heading was already released, because its sentence events were already sent. (2) A '#' line carrying a marker also ends at its newline, as an ordinary sentence. Old records read heading as false.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Dispatch 2 = phase 2 plus T007-T008 (recorded grouping). Commits b986b3e, 1ee07a2. New tests ran red first. renderInline in apps/web/app/lib/inline-markdown.ts returns React nodes and no HTML; a link renders as its text only. Headings render as data-slot=section-label; list items as data-slot=list-item. Spec 007 notes added after FR-024, SentenceEntry, and after the events table (not mid-table).
 <!-- SECTION:NOTES:END -->
