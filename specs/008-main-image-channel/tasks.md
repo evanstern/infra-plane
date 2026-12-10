@@ -43,8 +43,8 @@ new settings and the backup-before-pull rule.
 
 ## Phase 4: Polish & Cross-Cutting Concerns
 
-- [ ] T012 Run `pnpm check`, `bash scripts/check-denylist.sh` and `bash scripts/check-compose.sh`; fix any finding
-- [ ] T013 Read every changed file for site data (host names, addresses, account names) and replace any with placeholders
+- [x] T012 Run `pnpm check`, `bash scripts/check-denylist.sh` and `bash scripts/check-compose.sh`; fix any finding
+- [x] T013 Read every changed file for site data (host names, addresses, account names) and replace any with placeholders
 
 ## Dependencies
 
