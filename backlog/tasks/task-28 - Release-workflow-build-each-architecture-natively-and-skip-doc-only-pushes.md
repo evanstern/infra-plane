@@ -4,7 +4,7 @@ title: 'Release workflow: build each architecture natively and skip doc-only pus
 status: Done
 assignee: []
 created_date: '2026-12-10T04:53:00Z'
-updated_date: '2026-12-10T04:57:00Z'
+updated_date: '2026-12-10T05:05:00Z'
 labels:
   - ci
   - deployment
@@ -28,7 +28,7 @@ Spec: specs/020-native-arch-release
 - [x] #3 Each architecture keeps its own gha cache scope
 - [x] #4 A push to main that changes only backlog/**, docs/**, specs/** or **/*.md does not run the release workflow; tag pushes always run
 - [x] #5 A new ADR records the paths-ignore change to ADR-0016's one-image-per-merge rule, and docs/deploy.md describes it
-- [ ] #6 After merge, a run on main publishes a multi-arch :main (imagetools inspect shows linux/amd64 and linux/arm64) and its wall time is recorded
+- [x] #6 After merge, a run on main publishes a multi-arch :main (imagetools inspect shows linux/amd64 and linux/arm64) and its wall time is recorded
 - [x] #7 Spec phase: User Story 1 - A merge to main publishes both architectures quickly (Priority: P1)
 - [x] #8 Spec phase: User Story 2 - Doc-only pushes do not rebuild (Priority: P1)
 - [x] #9 Spec phase: Paperwork
@@ -49,6 +49,8 @@ Implementer validators: actionlint (go run, clean after an SC2046 disable on the
 spec-bridge sync: User Story 1: 3/3 · User Story 2: 1/1 · Paperwork: 2/2 · Polish: 1/1 — status In Progress → Done
 
 AC #6 (a multi-arch :main from a post-merge run, with its wall time) can be proven only after merge. The orchestrator verifies it and ticks it in the next board: sync commit. The same run proves TASK-14 AC #2.
+
+Post-merge proof (2026-12-10): release run 48476355919 on merge commit a3cc42e. Attempt 1 failed in 13 s on a transient ghcr.io login EOF before any build step; attempt 2 succeeded. Wall time 2 min 20 s, first job start 05:02:32Z to merge end 05:04:52Z, queue wait excluded, cold gha cache (arm64 build 1 min 19 s, amd64 1 min 59 s, merge 18 s). Old QEMU run 48466875249 ran more than 75 minutes before it was cancelled. docker buildx imagetools inspect ghcr.io/evanstern/infra-plane:main lists linux/amd64 and linux/arm64 (plus two attestation manifests); both carry revision label a3cc42e; sha-a3cc42e resolves to the same index.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
