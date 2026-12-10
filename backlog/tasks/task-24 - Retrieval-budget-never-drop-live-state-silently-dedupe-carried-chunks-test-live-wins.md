@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T05:16:00Z'
+updated_date: '2026-12-10T05:18:00Z'
 labels:
   - debt
   - cited-qa
@@ -31,6 +31,8 @@ Spec: specs/021-retrieval-budget
 - [ ] #1 Live-state chunks are never dropped by the chunk budget, or a drop is recorded
 - [ ] #2 A chunk already carried keeps its handle and is not re-added
 - [ ] #3 A test covers a document disagreeing with live state
+- [ ] #4 Spec phase: Live reservation and the skipped record (US1, US2)
+- [ ] #5 Spec phase: Carried dedupe, live-wins test, notes (US3, US4)
 <!-- AC:END -->
 
 ## Implementation Notes
