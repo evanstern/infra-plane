@@ -1,9 +1,11 @@
 ---
 id: TASK-35
 title: Q&A endpoint emits the UI message stream protocol
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-10T19:20:02Z'
+updated_date: '2026-12-10T21:34:18Z'
 labels:
   - qa
   - server
@@ -19,3 +21,27 @@ ordinal: 34000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 ADR-0018. POST /api/qa/turns keeps its semantics and emits the AI SDK UI message stream (mapping table in the ADR) from an emitter in the API app; the core keeps its domain events and MCP parity (spec 017) holds; spec 014 lifecycle behaviour is re-proved; errors carry shared codes. Decision record: docs/decisions/task-30-chat-stack-and-monorepo.md.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 POST /api/qa/turns emits the UI message stream (v1 header, data frames, [DONE]) from an emitter in apps/api; core events and MCP parity unchanged
+- [ ] #2 The AI SDK's own reader accepts the composed app's stream for an answered turn with a late verdict, an abstained turn and a failing model
+- [ ] #3 Web conversation tests keep every assertion; spec 014 lifecycle tests pass; MCP Q&A tests untouched
+- [ ] #4 pnpm check and e2e green in CI with e2e specs unchanged
+- [ ] #5 Spec phase: User Story 1 - The stream is a valid UI message stream (Priority: P1)
+- [ ] #6 Spec phase: User Story 2 - The chat screen is unchanged (Priority: P1)
+- [ ] #7 Spec phase: User Story 3 - The stream's lifecycle is unchanged (Priority: P1)
+- [ ] #8 Spec phase: Polish & Cross-Cutting Concerns
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec: specs/028-qa-ui-message-stream. One grouped sonnet dispatch (T001-T010): the wire format changes on both ends at once, so the tree is not green between phases. Orchestrator reviews, records the Dispatch line, opens one PR, merges when the four CI checks are green (runbook OC-2). OC-4: sentence-level data parts only; stop and ask if anything needs text-* chunks.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Spec: specs/028-qa-ui-message-stream
+<!-- SECTION:NOTES:END -->
