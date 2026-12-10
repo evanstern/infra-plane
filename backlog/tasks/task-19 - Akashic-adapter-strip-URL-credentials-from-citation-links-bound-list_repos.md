@@ -4,7 +4,7 @@ title: 'Akashic adapter: strip URL credentials from citation links, bound list_r
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T03:39:00Z'
+updated_date: '2026-12-10T03:42:00Z'
 labels:
   - debt
   - cited-qa
@@ -28,6 +28,8 @@ Spec: specs/013-akashic-url-hardening
 - [ ] #1 Citation URLs never contain a username or password; a test covers a credentialed clone URL
 - [ ] #2 list_repos has its own short deadline and a cached failure, so a stalled call cannot exhaust a fetch deadline
 - [ ] #3 Tests cover both
+- [ ] #4 Spec phase: User Story 1 - A citation link never carries a credential (Priority: P1)
+- [ ] #5 Spec phase: User Story 2 - A stalled `list_repos` cannot exhaust a fetch (Priority: P1)
 <!-- AC:END -->
 
 ## Implementation Notes
