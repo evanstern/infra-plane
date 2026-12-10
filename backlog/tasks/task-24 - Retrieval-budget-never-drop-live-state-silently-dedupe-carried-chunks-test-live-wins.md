@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T05:24:00Z'
+updated_date: '2026-12-10T05:27:00Z'
 labels:
   - debt
   - cited-qa
@@ -47,4 +47,7 @@ Spec 021 amended before dispatch: dedupe runs against the kept carried chunks on
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Dispatch 1 = phase 1, T001-T004. Commits 4cf802b, 7577ebd. Red runs: handles.test.ts 4 failed (scenario 3 passes unchanged by design); qa-budget.test.ts 3 failed. Deviations: an isLive callback instead of a kind constraint (existing tests use kind-less chunks); isLive wired into qa.ts in the first commit so the reservation is live in the real path (the implementer amended its own unpushed commit); budgetSkipped rides in sourcesPatch() so every finalize path stores it; the pressure test ranks the live item last via search rank 20. budgetSkipped: [] added to three test literals.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Dispatch 2 = phase 2, T005-T009. Commits a662737, efdb01a. Shape: an optional sameAs predicate in allocateHandles, filtering after the carry cap, so only kept carried chunks suppress a new one; removed duplicates are not counted as skipped. Red runs: qa-dedupe 2 of 3 failed (the live guard passed by design). Live-wins test fails with the reservation reverted (checked, restored). Consequential test changes, both from FR-004: qa-answer's 'at least 4 new' assertion removed (0 new is now correct); qa-demo's follow-up test now asserts one carried runbook handle with no re-add, not a higher new handle.
 <!-- SECTION:NOTES:END -->
