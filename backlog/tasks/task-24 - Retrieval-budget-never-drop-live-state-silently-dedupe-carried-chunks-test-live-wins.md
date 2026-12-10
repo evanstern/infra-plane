@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T05:27:00Z'
+updated_date: '2026-12-10T05:31:00Z'
 labels:
   - debt
   - cited-qa
@@ -50,4 +50,7 @@ Dispatch 1 = phase 1, T001-T004. Commits 4cf802b, 7577ebd. Red runs: handles.tes
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Dispatch 2 = phase 2, T005-T009. Commits a662737, efdb01a. Shape: an optional sameAs predicate in allocateHandles, filtering after the carry cap, so only kept carried chunks suppress a new one; removed duplicates are not counted as skipped. Red runs: qa-dedupe 2 of 3 failed (the live guard passed by design). Live-wins test fails with the reservation reverted (checked, restored). Consequential test changes, both from FR-004: qa-answer's 'at least 4 new' assertion removed (0 new is now correct); qa-demo's follow-up test now asserts one carried runbook handle with no re-add, not a higher new handle.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Dispatch 3 = e2e step 5 fix (orchestrator found it: e2e light and dark failed 2/12 at qa.spec.ts:91, toBeGreaterThan(2) received 1). Cause: the follow-up no longer re-adds the runbook chunk under a new number (FR-004), which the old assertion required. Spec 007 quickstart step 5 says new handles continue the numbering; it does not require one. Commits ddb3566, 43b0b3a (the orchestrator caught a distinct-handles assertion that would fail, since the demo cites the carried handle twice, and returned it to the implementer): step 5 now asserts the follow-up cites only the carried runbook handle, and any new handle is numbered above the earlier ones. demo.ts comment only.
 <!-- SECTION:NOTES:END -->
