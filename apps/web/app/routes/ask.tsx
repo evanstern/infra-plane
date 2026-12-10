@@ -1,4 +1,4 @@
-import { QaConversation } from "~/components/qa-conversation";
+import { AskScreen } from "~/components/ask-screen";
 import type { Route } from "./+types/ask";
 
 export function meta(_: Route.MetaArgs) {
@@ -6,5 +6,5 @@ export function meta(_: Route.MetaArgs) {
 }
 
 export default function AskPage() {
-  return <QaConversation conversationId={null} />;
+  return <AskScreen conversationId={null} />;
 }

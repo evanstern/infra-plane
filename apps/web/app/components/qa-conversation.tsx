@@ -1,13 +1,22 @@
 import { useChat } from "@ai-sdk/react";
+import { Conversation } from "@infra-plane/ui/components/ai/conversation";
+import {
+  PromptInput,
+  PromptInputFooter,
+  PromptInputSubmit,
+  PromptInputTextarea,
+  PromptInputTools,
+} from "@infra-plane/ui/components/ai/prompt-input";
+import { AnswerSources } from "@infra-plane/ui/components/ds/answer-sources";
 import { type ChipFreshness, CitationChip } from "@infra-plane/ui/components/ds/citation-chip";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Button } from "@infra-plane/ui/components/ui/button";
 import { Label } from "@infra-plane/ui/components/ui/label";
-import { Textarea } from "@infra-plane/ui/components/ui/textarea";
 import {
   type FormEvent,
   Fragment,
   memo,
+  type ReactNode,
   useCallback,
   useEffect,
   useMemo,
@@ -24,6 +33,7 @@ import { reasonText } from "~/lib/qa-reason-text";
 import { loadHistory, stopHistory, useHistory, usePastTurns } from "~/lib/qa-session";
 import {
   type AbstainReason,
+  citationSummary,
   mergeTurns,
   type SentenceView,
   stableTurns,
@@ -195,6 +205,10 @@ function SourcesLine({ turn }: { turn: TurnState }) {
 
 export const TurnView = memo(function TurnView({ turn }: { turn: TurnState }) {
   const freshness = useFreshness(turn.answerId);
+  const summary = citationSummary(
+    turn.sentences,
+    (handle) => freshness.of(handle)?.state === "stale",
+  );
   return (
     <article className="rounded-lg border p-4" data-slot="turn" data-status={turn.status}>
       <h2 className="text-sm font-medium text-muted-foreground">
@@ -240,6 +254,7 @@ export const TurnView = memo(function TurnView({ turn }: { turn: TurnState }) {
           The connection ended before the answer finished. Open citations show as not verified.
         </p>
       ) : null}
+      <AnswerSources sources={summary.sources} counts={summary.counts} />
       <SourcesLine turn={turn} />
       {/* One persistent node: mounted with the turn so a screen reader hears the text change. */}
       <p role="status" className="sr-only" data-slot="turn-announce">
@@ -259,7 +274,7 @@ function Turns({
 }) {
   const historyStatus = useHistory(conversationId);
   return (
-    <div className="mt-4 grid gap-4">
+    <div className="grid gap-4 pt-4">
       {conversationId && historyStatus === "loading" && turns.length === 0 ? (
         <p className="text-sm text-muted-foreground" data-slot="history-loading">
           Loading earlier turns...
@@ -305,8 +320,22 @@ function LiveTurns({
   return <Turns turns={turns} conversationId={conversationId} />;
 }
 
-/** The question box and the turns of one conversation (null: a new one). */
-export function QaConversation({ conversationId }: { conversationId: string | null }) {
+/**
+ * The conversation column of the Ask screen: the heading, the turns in a scroll area that follows
+ * the stream while the reader is at the bottom, and the prompt docked below. `null` is a new
+ * conversation. The History rail lives beside it, in `AskScreen`.
+ */
+export function QaConversation({
+  conversationId,
+  railToggle,
+  onTurnClaimed,
+}: {
+  conversationId: string | null;
+  /** Shown beside the heading on a narrow screen: the button that opens the rail. */
+  railToggle?: ReactNode;
+  /** Called with the conversation id once the server has claimed a turn. */
+  onTurnClaimed?: (conversationId: string) => void;
+}) {
   const csrf = useCsrf();
   const navigate = useNavigate();
   const past = usePastTurns(conversationId);
@@ -338,6 +367,7 @@ export function QaConversation({ conversationId }: { conversationId: string | nu
       const id = chat.conversationId ?? conversationId;
       setAsked(chat);
       setQuestion("");
+      if (id) onTurnClaimed?.(id);
       if (id && id !== conversationId) await navigate(`/ask/${encodeURIComponent(id)}`);
     } catch (err) {
       setRefusal(refusalText(err));
@@ -347,49 +377,68 @@ export function QaConversation({ conversationId }: { conversationId: string | nu
   }
 
   return (
-    <section>
-      <h1 className="text-2xl font-semibold">Ask</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Answers cite the sources they draw on. Each citation shows whether it was checked.
-      </p>
-      {entry ? (
-        <LiveTurns entry={entry} past={past} conversationId={conversationId} />
-      ) : (
-        <Turns turns={past} conversationId={conversationId} />
-      )}
-      <form onSubmit={(e) => void submit(e)} className="mt-4 grid gap-2">
-        <Label htmlFor="qa-question">{conversationId ? "Ask a follow-up" : "Ask a question"}</Label>
-        <Textarea
-          id="qa-question"
-          value={question}
-          maxLength={MAX_QUESTION}
-          onChange={(e) => setQuestion(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void submit(e);
-          }}
-          placeholder="How do I restart demo-web?"
-        />
-        <div className="flex items-center gap-3">
-          <Button type="submit" disabled={busy || question.trim() === ""}>
-            {busy ? "Asking..." : "Ask"}
-          </Button>
-          {conversationId ? (
-            <Button asChild variant="ghost">
-              <Link to="/ask">New conversation</Link>
-            </Button>
-          ) : null}
+    <section className="flex h-full min-h-0 min-w-0 flex-col">
+      <header className="flex-none border-b bg-bg px-4 py-3">
+        <div className="mx-auto flex w-full max-w-2xl items-start gap-3">
+          {railToggle}
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold">Ask</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Answers cite the sources they draw on. Each citation shows whether it was checked.
+            </p>
+          </div>
         </div>
-        {refusal ? (
-          <p role="alert" className="text-sm text-destructive" data-slot="refusal">
-            {refusal.text}{" "}
-            {refusal.newConversation ? (
-              <Link to="/ask" className="font-medium underline">
-                New conversation
-              </Link>
-            ) : null}
-          </p>
-        ) : null}
-      </form>
+      </header>
+      <Conversation label="Conversation">
+        <div className="mx-auto w-full max-w-2xl px-4 pb-4">
+          {entry ? (
+            <LiveTurns entry={entry} past={past} conversationId={conversationId} />
+          ) : (
+            <Turns turns={past} conversationId={conversationId} />
+          )}
+        </div>
+      </Conversation>
+      <div className="flex-none border-t bg-bg px-4 py-3">
+        <PromptInput onSubmit={(e) => void submit(e)} className="mx-auto w-full max-w-2xl">
+          <Label htmlFor="qa-question">
+            {conversationId ? "Ask a follow-up" : "Ask a question"}
+          </Label>
+          <PromptInputTextarea
+            id="qa-question"
+            value={question}
+            maxLength={MAX_QUESTION}
+            onChange={(e) => setQuestion(e.target.value)}
+            aria-describedby="qa-question-hint"
+            className="field-sizing-content max-h-40 min-h-14"
+            placeholder="How do I restart demo-web?"
+          />
+          <PromptInputFooter>
+            <p id="qa-question-hint" className="text-sm text-muted-foreground">
+              Ctrl or Cmd+Enter to send
+            </p>
+            <PromptInputTools>
+              {conversationId ? (
+                <Button asChild variant="ghost">
+                  <Link to="/ask">New conversation</Link>
+                </Button>
+              ) : null}
+              <PromptInputSubmit disabled={busy || question.trim() === ""}>
+                {busy ? "Asking..." : "Ask"}
+              </PromptInputSubmit>
+            </PromptInputTools>
+          </PromptInputFooter>
+          {refusal ? (
+            <p role="alert" className="text-sm text-destructive" data-slot="refusal">
+              {refusal.text}{" "}
+              {refusal.newConversation ? (
+                <Link to="/ask" className="font-medium underline">
+                  New conversation
+                </Link>
+              ) : null}
+            </p>
+          ) : null}
+        </PromptInput>
+      </div>
     </section>
   );
 }

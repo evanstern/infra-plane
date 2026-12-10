@@ -207,3 +207,32 @@ export function mergeTurns(
     (a, b) => order(a) - order(b),
   );
 }
+
+/** The state a citation counts as in the summary under an answer. */
+export type SummaryState = "supported" | "unsupported" | "checking" | "stale" | "not-verified";
+
+/**
+ * What the line under an answer shows (spec 029 FR-006): the titles of the sources it cites, and
+ * the citations counted by state. A citation counts once however many sentences carry it. It counts
+ * as stale when the source's freshness is known to have moved and its verdict is supported; the
+ * freshness is only known once a card of the answer has been opened. Pure.
+ */
+export function citationSummary(
+  sentences: readonly SentenceView[],
+  isStale: (handle: string) => boolean = () => false,
+): { sources: string[]; counts: Partial<Record<SummaryState, number>> } {
+  const seen = new Set<string>();
+  const sources: string[] = [];
+  const counts: Partial<Record<SummaryState, number>> = {};
+  for (const s of sentences) {
+    for (const c of s.citations) {
+      if (seen.has(c.handle)) continue;
+      seen.add(c.handle);
+      if (c.title && !sources.includes(c.title)) sources.push(c.title);
+      const state: SummaryState =
+        c.level3 === "supported" && isStale(c.handle) ? "stale" : c.level3;
+      counts[state] = (counts[state] ?? 0) + 1;
+    }
+  }
+  return { sources, counts };
+}

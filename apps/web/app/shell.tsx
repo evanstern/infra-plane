@@ -3,7 +3,7 @@ import { Button } from "@infra-plane/ui/components/ui/button";
 import { cn } from "@infra-plane/ui/lib/utils";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useState } from "react";
-import { NavLink } from "react-router";
+import { NavLink, useLocation } from "react-router";
 import { applyThemeChoice, nextThemeChoice, type ThemeChoice } from "~/lib/theme";
 
 const links = [
@@ -51,9 +51,12 @@ export function Shell({
   theme: ThemeChoice;
   children: React.ReactNode;
 }) {
+  // The Ask screen fills the window under the header: rail, conversation and a docked prompt.
+  const { pathname } = useLocation();
+  const fill = pathname === "/ask" || pathname.startsWith("/ask/");
   return (
-    <div className="min-h-screen">
-      <header className="border-b">
+    <div className={fill ? "flex h-dvh flex-col" : "min-h-screen"}>
+      <header className="flex-none border-b">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4">
           <Wordmark className="text-[15px]" />
           <nav aria-label="Main" className="flex flex-1 items-center gap-1">
@@ -83,7 +86,11 @@ export function Shell({
           </form>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl p-4">{children}</main>
+      {fill ? (
+        <main className="min-h-0 flex-1">{children}</main>
+      ) : (
+        <main className="mx-auto max-w-6xl p-4">{children}</main>
+      )}
     </div>
   );
 }
