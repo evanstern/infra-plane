@@ -6,8 +6,8 @@
 
 ## Phase 1: Auth errors and probes in the adapters (US1)
 
-- [ ] T001 [US1] Add failing tests: the OpenAI adapter maps 401 and 403 to `Forbidden` without retry, other statuses stay `Unreachable`; its `probe` hits `GET /models` and maps 200, 401 and 500
-- [ ] T002 [US1] Implement the OpenAI changes per plan.md; T001 passes
+- [x] T001 [US1] Add failing tests: the OpenAI adapter maps 401 and 403 to `Forbidden` without retry, other statuses stay `Unreachable`; its `probe` hits `GET /models` and maps 200, 401 and 500
+- [x] T002 [US1] Implement the OpenAI changes per plan.md; T001 passes
 - [ ] T003 [US1] Add failing tests with a local HTTP stub answering 401 and 403: the Akashic adapter maps a refused token to `Forbidden` (no auth-flow loop); its `probe` calls `list_repos`; a turn with a refused Akashic lists it under failed sources and continues
 - [ ] T004 [US1] Implement the Akashic changes per plan.md; T003 passes
 - [ ] T005 [US1] Add a failing core test: a `Forbidden` model call ends `model-unavailable` with the credentials message; implement it in `qa.ts`

@@ -23,12 +23,22 @@ export interface OpenAiLlmOptions {
 
 const CAPABILITIES: LlmCapabilities = { streaming: true, nativeCitations: false };
 
+/** The adapter's concrete type: the core port plus a readiness probe (not part of the port). */
+export type OpenAiLlm = LlmProviderPort & {
+  /** `GET <base>/models`. Resolves when the gateway answers OK; throws a `PortError` otherwise. */
+  probe(deadline: Date): Promise<void>;
+};
+
+const refused = (status: number) =>
+  new PortError("Forbidden", `model gateway refused the credentials (status ${status})`);
+
 const isAbort = (err: unknown): boolean =>
   err instanceof Error && (err.name === "AbortError" || err.name === "TimeoutError");
 
-export const createOpenAiLlm = (options: OpenAiLlmOptions): LlmProviderPort => {
+export const createOpenAiLlm = (options: OpenAiLlmOptions): OpenAiLlm => {
   const doFetch = options.fetch ?? fetch;
-  const endpoint = `${options.baseUrl.replace(/\/+$/, "")}/chat/completions`;
+  const base = options.baseUrl.replace(/\/+$/, "");
+  const endpoint = `${base}/chat/completions`;
 
   const modelFor = (req: CompletionRequest): string =>
     req.purpose === "judge" ? (options.judgeModel ?? options.model) : options.model;
@@ -39,7 +49,7 @@ export const createOpenAiLlm = (options: OpenAiLlmOptions): LlmProviderPort => {
   });
 
   /** Aborts when the request deadline passes. `expired()` tells a deadline abort from other failures. */
-  const startDeadline = (req: CompletionRequest) => {
+  const startDeadline = (req: { readonly deadline: Date }) => {
     const controller = new AbortController();
     const ms = req.deadline.getTime() - Date.now();
     let fired = ms <= 0;
@@ -85,6 +95,7 @@ export const createOpenAiLlm = (options: OpenAiLlmOptions): LlmProviderPort => {
         });
         if (!res.ok) {
           await res.body?.cancel().catch(() => undefined);
+          if (res.status === 401 || res.status === 403) throw refused(res.status);
           throw new PortError("Unreachable", `model gateway answered status ${res.status}`);
         }
         return res;
@@ -107,6 +118,31 @@ export const createOpenAiLlm = (options: OpenAiLlmOptions): LlmProviderPort => {
 
   return {
     capabilities: () => CAPABILITIES,
+
+    async probe(deadline) {
+      const d = startDeadline({ deadline });
+      try {
+        if (d.expired()) throw deadlineError();
+        let res: Response;
+        try {
+          res = await doFetch(`${base}/models`, {
+            method: "GET",
+            headers: headers(),
+            signal: d.signal,
+          });
+        } catch (err) {
+          if (d.expired() || isAbort(err)) throw deadlineError();
+          throw new PortError("Unreachable", "model gateway is unreachable", { cause: err });
+        }
+        await res.body?.cancel().catch(() => undefined);
+        if (res.status === 401 || res.status === 403) throw refused(res.status);
+        if (!res.ok) {
+          throw new PortError("Unreachable", `model gateway answered status ${res.status}`);
+        }
+      } finally {
+        d.stop();
+      }
+    },
 
     async *stream(req) {
       const d = startDeadline(req);
