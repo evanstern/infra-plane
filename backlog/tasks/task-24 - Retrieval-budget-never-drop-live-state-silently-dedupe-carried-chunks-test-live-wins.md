@@ -1,0 +1,31 @@
+---
+id: TASK-24
+title: >-
+  Retrieval budget: never drop live state silently, dedupe carried chunks, test
+  live-wins
+status: To Do
+assignee: []
+created_date: '2026-12-10T03:29:00Z'
+labels:
+  - debt
+  - cited-qa
+dependencies:
+  - TASK-23
+priority: medium
+ordinal: 23000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Findings F14 and F26c (FR-013 drift). alloc.skipped is discarded (packages/core/src/app/qa.ts:431), so a low-ranked live chunk can be dropped without trace. Live-state-wins exists only in the prompt (packages/core/src/app/qa-prompts.ts:13) and is untested. Carried chunks can be re-added under new handles (packages/core/src/app/qa.ts:431).
+
+Source: refactor triage of TASK-13 (range 84af032..b26bd55). Report: docs/reviews/team-review-gifted-chatelet-d35479-2026-12-10-03-06-34.md. Triage record: docs/reviews/refactor-triage-gifted-chatelet-d35479-2026-12-10-03-06-34.md.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Live-state chunks are never dropped by the chunk budget, or a drop is recorded
+- [ ] #2 A chunk already carried keeps its handle and is not re-added
+- [ ] #3 A test covers a document disagreeing with live state
+<!-- AC:END -->
