@@ -13,6 +13,7 @@ import type { AppEnv, AppServices } from "../env.js";
 import { HEARTBEAT_MS } from "./sse.js";
 
 export { HEARTBEAT_MS };
+
 /** A read older than this is refreshed before it is served (the active poll interval). */
 const FRESH_MS = 5_000;
 
