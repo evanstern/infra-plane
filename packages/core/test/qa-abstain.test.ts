@@ -156,3 +156,51 @@ describe("abstain reasons", () => {
     expect(result.answer).toMatchObject({ abstainReason: null, retracted: false });
   });
 });
+
+describe("cutOff on abstention (spec 015, FR-003)", () => {
+  it("late no-support after a length stop records cutOff on the answer and the result", async () => {
+    const h = makeQa({
+      answer: () => ["Backups run nightly [S1].\n\nNO_SUPPORTED_ANSWER"],
+      stopReason: "length",
+    });
+    const { result, claim } = await ask(h, "backups nightly");
+    expect(result.answer).toMatchObject({ state: "abstained", cutOff: true });
+    expect(await readAnswer(h, claim.answer.id)).toMatchObject({
+      abstainReason: "no-support",
+      cutOff: true,
+    });
+  });
+
+  it("uncited after a length stop records cutOff", async () => {
+    const h = makeQa({ answer: () => ["Backups happen. They are nightly."], stopReason: "length" });
+    const { claim } = await ask(h, "backups nightly");
+    expect(await readAnswer(h, claim.answer.id)).toMatchObject({
+      abstainReason: "uncited",
+      cutOff: true,
+    });
+  });
+
+  it("all-citations-failed after a length stop records cutOff", async () => {
+    const h = makeQa({ answer: () => ["Pigs fly [S9]."], stopReason: "length" });
+    const { claim } = await ask(h, "backups nightly");
+    expect(await readAnswer(h, claim.answer.id)).toMatchObject({
+      abstainReason: "all-citations-failed",
+      cutOff: true,
+    });
+  });
+
+  it("an empty reply cut off at the limit records cutOff", async () => {
+    const h = makeQa({ answer: () => [], stopReason: "length" });
+    const { claim } = await ask(h, "backups nightly");
+    expect(await readAnswer(h, claim.answer.id)).toMatchObject({
+      abstainReason: "no-support",
+      cutOff: true,
+    });
+  });
+
+  it("a normal end that abstains leaves cutOff false", async () => {
+    const h = makeQa({ answer: () => ["Backups happen. They are nightly."] });
+    const { claim } = await ask(h, "backups nightly");
+    expect(await readAnswer(h, claim.answer.id)).toMatchObject({ cutOff: false });
+  });
+});
