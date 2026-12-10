@@ -94,6 +94,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       sources: qaPorts.sources,
       sourceDeadlineMs: qaPorts.sourceDeadlineMs,
       maxTurns: qaPorts.maxTurns,
+      judgeMaxTokens: qaPorts.judgeMaxTokens,
       clock: deps.clock,
     }),
   };

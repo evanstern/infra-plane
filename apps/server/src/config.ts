@@ -52,6 +52,7 @@ export interface Config {
   readonly sourceDeadlineMs: number;
   /** Turn limit per conversation. */
   readonly qaMaxTurns: number;
+  readonly qaJudgeMaxTokens: number;
 }
 
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -155,6 +156,12 @@ const schema = z.object({
     .min(1, { error: "must be a whole number from 1 to 100" })
     .max(100, { error: "must be a whole number from 1 to 100" })
     .default(10),
+  IP_QA_JUDGE_MAX_TOKENS: z.coerce
+    .number({ error: "must be a whole number from 16 to 4096" })
+    .int({ error: "must be a whole number from 16 to 4096" })
+    .min(16, { error: "must be a whole number from 16 to 4096" })
+    .max(4096, { error: "must be a whole number from 16 to 4096" })
+    .default(256),
   NODE_ENV: z.string().optional(),
 });
 
@@ -289,5 +296,6 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     fakeSource,
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
     qaMaxTurns: e.IP_QA_MAX_TURNS,
+    qaJudgeMaxTokens: e.IP_QA_JUDGE_MAX_TOKENS,
   };
 };

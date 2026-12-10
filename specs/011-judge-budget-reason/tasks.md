@@ -20,9 +20,9 @@
 
 ## Phase 3: Server — config, wiring, MCP (US1, US3)
 
-- [ ] T009 Add failing tests: `IP_QA_JUDGE_MAX_TOKENS` default 256, accepts 64, rejects 8 and 5000 and "abc" (`apps/server/test/config.test.ts`); the stream's `verdict` event and the review API carry the reason (`apps/server/test/qa-api.test.ts`); the MCP Q&A tool returns `level3Reason` (`apps/server/test/mcp-qa.test.ts`)
-- [ ] T010 Add `IP_QA_JUDGE_MAX_TOKENS` to `apps/server/src/config.ts` and pass it to `createQa`; add `level3Reason` in `apps/server/src/mcp/tools/qa.ts`; tests pass and `pnpm typecheck` passes for every package except `apps/web`
-- [ ] T011 Document `IP_QA_JUDGE_MAX_TOKENS` in `docs/deploy.md`
+- [x] T009 Add failing tests: `IP_QA_JUDGE_MAX_TOKENS` default 256, accepts 64, rejects 8 and 5000 and "abc" (`apps/server/test/config.test.ts`); the stream's `verdict` event and the review API carry the reason (`apps/server/test/qa-api.test.ts`); the MCP Q&A tool returns `level3Reason` (`apps/server/test/mcp-qa.test.ts`)
+- [x] T010 Add `IP_QA_JUDGE_MAX_TOKENS` to `apps/server/src/config.ts` and pass it to `createQa`; add `level3Reason` in `apps/server/src/mcp/tools/qa.ts`; tests pass and `pnpm typecheck` passes for every package except `apps/web`
+- [x] T011 Document `IP_QA_JUDGE_MAX_TOKENS` in `docs/deploy.md`
 
 ## Phase 4: Web — the chip shows the reason (US3)
 

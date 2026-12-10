@@ -295,5 +295,17 @@ describe("loadConfig", () => {
       expect(failure({ ...base, IP_QA_MAX_TURNS: "0" }).message).toContain("IP_QA_MAX_TURNS");
       expect(failure({ ...base, IP_QA_MAX_TURNS: "x" }).message).toContain("IP_QA_MAX_TURNS");
     });
+
+    it("bounds the judge token budget", () => {
+      expect(loadConfig(base)).toMatchObject({ qaJudgeMaxTokens: 256 });
+      expect(loadConfig({ ...base, IP_QA_JUDGE_MAX_TOKENS: "64" })).toMatchObject({
+        qaJudgeMaxTokens: 64,
+      });
+      for (const v of ["8", "5000", "abc"]) {
+        expect(failure({ ...base, IP_QA_JUDGE_MAX_TOKENS: v }).message).toContain(
+          "IP_QA_JUDGE_MAX_TOKENS",
+        );
+      }
+    });
   });
 });
