@@ -1,10 +1,10 @@
+import { Wordmark } from "@infra-plane/ui/components/ds/wordmark";
+import { Button } from "@infra-plane/ui/components/ui/button";
+import { cn } from "@infra-plane/ui/lib/utils";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useState } from "react";
 import { NavLink } from "react-router";
-import { Wordmark } from "~/components/ds/wordmark";
-import { Button } from "~/components/ui/button";
 import { applyThemeChoice, nextThemeChoice, type ThemeChoice } from "~/lib/theme";
-import { cn } from "~/lib/utils";
 
 const links = [
   { to: "/", label: "Inventory", end: true },

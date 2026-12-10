@@ -6,11 +6,11 @@
 
 ## Phase 1: User Story 1 - The web app renders from `packages/ui` (Priority: P1)
 
-- [ ] T001 [US1] Record the baselines per plan.md "Before anything moves": built client CSS copy, per-package test counts, Biome file count
-- [ ] T002 [US1] Create `packages/ui` (manifest, tsconfig, Vitest config, shadcn `components.json`) and wire it into the workspace
-- [ ] T003 [US1] `git mv` the primitives, design-system components, helpers, token styles and contrast pairs; cut `theme.css` out of `app.css`; make imports inside the package relative
-- [ ] T004 [US1] Repoint every import in `apps/web` to `@infra-plane/ui`; update `app.css` with the imports and the Tailwind `@source` line; move dependencies between manifests
-- [ ] T005 [US1] Move the component tests into `packages/ui/test`; confirm the summed test count matches T001
+- [x] T001 [US1] Record the baselines per plan.md "Before anything moves": built client CSS copy, per-package test counts, Biome file count
+- [x] T002 [US1] Create `packages/ui` (manifest, tsconfig, Vitest config, shadcn `components.json`) and wire it into the workspace
+- [x] T003 [US1] `git mv` the primitives, design-system components, helpers, token styles and contrast pairs; cut `theme.css` out of `app.css`; make imports inside the package relative
+- [x] T004 [US1] Repoint every import in `apps/web` to `@infra-plane/ui`; update `app.css` with the imports and the Tailwind `@source` line; move dependencies between manifests
+- [x] T005 [US1] Move the component tests into `packages/ui/test`; confirm the summed test count matches T001
 - [ ] T006 [US1] Update `scripts/check-tokens.mjs`, `scripts/check-boundaries.mjs` and their `turbo.json` inputs; prove SC-004's two faults bite
 - [ ] T007 [US1] Build the web app; compare the client CSS rule set with the T001 copy; confirm the server bundle contains the UI code and `ssr.test.ts` passes
 - [ ] T008 [US1] Update paths in `docs/design/design-system/*.md`

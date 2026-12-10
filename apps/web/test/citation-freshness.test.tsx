@@ -1,7 +1,7 @@
+import { CitationChip } from "@infra-plane/ui/components/ds/citation-chip";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CitationChip } from "../app/components/ds/citation-chip";
 import { SentenceText } from "../app/components/qa-conversation";
 import { resetFreshness } from "../app/lib/qa-freshness";
 import type { SentenceView } from "../app/lib/qa-stream";

@@ -1,52 +1,7 @@
 @import "tailwindcss";
 @import "./styles/fonts.css";
-@import "./styles/tokens.css";
+@import "@infra-plane/ui/styles/tokens.css";
+@import "@infra-plane/ui/styles/theme.css";
 
-/* The dark variant follows the theme attribute, not the system preference. */
-@custom-variant dark (&:is([data-theme="dark"] *));
-
-/* shadcn/ui palette names, mapped onto the Signal tokens in styles/tokens.css. The stock
-   components keep their class names (bg-primary, text-muted-foreground, ...) and render in
-   both themes. Colours, fonts, radii and the type scale come from tokens.css. */
-@theme inline {
-  --color-background: var(--bg);
-  --color-foreground: var(--fg);
-  --color-card: var(--bg-panel);
-  --color-card-foreground: var(--fg);
-  --color-popover: var(--bg-panel);
-  --color-popover-foreground: var(--fg);
-  --color-primary: var(--bg-primary);
-  --color-primary-foreground: var(--fg-on-primary);
-  --color-secondary: var(--bg-chip);
-  --color-secondary-foreground: var(--fg);
-  --color-muted: var(--bg-sunken);
-  --color-muted-foreground: var(--fg-muted);
-  --color-accent: var(--bg-hover);
-  --color-accent-foreground: var(--fg);
-  --color-destructive: var(--bg-danger);
-  --color-input: var(--border-strong);
-}
-
-/* Raw technical text (FR-009): Geist Mono with tabular and slashed-zero numerals. Use `mono` for
-   URNs, tool arguments, hashes and logs. Stock `font-mono` and code elements get the same numerals. */
-@utility mono {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums slashed-zero;
-}
-
-@layer base {
-  .font-mono,
-  code,
-  kbd,
-  pre,
-  samp {
-    font-variant-numeric: tabular-nums slashed-zero;
-  }
-
-  * {
-    @apply border-border outline-ring/50;
-  }
-  body {
-    @apply bg-background text-foreground font-sans text-base antialiased;
-  }
-}
+/* Tailwind scans the UI package for the classes its components use. */
+@source "../../../packages/ui/src";

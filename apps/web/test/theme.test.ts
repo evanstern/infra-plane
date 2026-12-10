@@ -125,7 +125,10 @@ describe("the init script never leaves data-theme unset", () => {
 });
 
 describe("tokens.css with no data-theme attribute", () => {
-  const css = readFileSync(new URL("../app/styles/tokens.css", import.meta.url), "utf8");
+  const css = readFileSync(
+    new URL("../../../packages/ui/src/styles/tokens.css", import.meta.url),
+    "utf8",
+  );
   const decls = (body: string) =>
     Object.fromEntries(
       [...body.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2]]),

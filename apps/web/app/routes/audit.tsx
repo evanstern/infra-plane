@@ -1,10 +1,16 @@
+import { AuditRow, IntegrityBanner } from "@infra-plane/ui/components/ds/audit-row";
+import { Button } from "@infra-plane/ui/components/ui/button";
+import { Input } from "@infra-plane/ui/components/ui/input";
+import { Label } from "@infra-plane/ui/components/ui/label";
+import {
+  Table,
+  TableBody,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@infra-plane/ui/components/ui/table";
 import { useEffect, useState } from "react";
-import { AuditRow, IntegrityBanner } from "~/components/ds/audit-row";
 import { SignInCard } from "~/components/sign-in-card";
-import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
-import { Table, TableBody, TableHead, TableHeader, TableRow } from "~/components/ui/table";
 import { useCsrf } from "~/components/vm-actions";
 import {
   type AuditEntry,

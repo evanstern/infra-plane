@@ -1,11 +1,17 @@
+import { AuditRow } from "@infra-plane/ui/components/ds/audit-row";
+import { type LogLine, LogStream } from "@infra-plane/ui/components/ds/log-stream";
+import { ACTION_TEXT, PlanCard } from "@infra-plane/ui/components/ds/plan-card";
+import { Button } from "@infra-plane/ui/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@infra-plane/ui/components/ui/table";
 import { useCallback, useEffect, useState } from "react";
-import { AuditRow } from "~/components/ds/audit-row";
-import { type LogLine, LogStream } from "~/components/ds/log-stream";
-import { ACTION_TEXT, PlanCard } from "~/components/ds/plan-card";
 import { SignInCard } from "~/components/sign-in-card";
-import { Button } from "~/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
-import { Table, TableBody, TableHead, TableHeader, TableRow } from "~/components/ui/table";
 import { useCsrf } from "~/components/vm-actions";
 import {
   ApiError,

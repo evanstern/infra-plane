@@ -1,11 +1,8 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router";
-import { ActorTag, toActorTag } from "~/components/ds/actor-tag";
-import { StatusBadge } from "~/components/ds/status-badge";
-import { SignInCard } from "~/components/sign-in-card";
-import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
+import { ActorTag, toActorTag } from "@infra-plane/ui/components/ds/actor-tag";
+import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
+import { Button } from "@infra-plane/ui/components/ui/button";
+import { Input } from "@infra-plane/ui/components/ui/input";
+import { Label } from "@infra-plane/ui/components/ui/label";
 import {
   Table,
   TableBody,
@@ -13,7 +10,10 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "~/components/ui/table";
+} from "@infra-plane/ui/components/ui/table";
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import { SignInCard } from "~/components/sign-in-card";
 import {
   formatTime,
   isSignedOut,
