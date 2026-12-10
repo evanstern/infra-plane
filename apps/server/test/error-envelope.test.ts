@@ -61,7 +61,7 @@ const expectEnvelope = async (res: Response, code: ErrorCode) => {
 const planBody = { action: "vm.start", vmid: 9004 };
 
 describe("every failing path answers one envelope", () => {
-  const paths: [string, () => Promise<Response>, ErrorCode][] = [
+  const paths: [string, () => Response | Promise<Response>, ErrorCode][] = [
     ["no session", () => h.app.request("/api/agent-keys"), "unauthenticated"],
     [
       "agent key on /api",

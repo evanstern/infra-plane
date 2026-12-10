@@ -75,7 +75,9 @@ if (!res.ok || !body.result) {
 }
 
 const { result } = body;
-const toolText = result.content?.map((c) => (c.type === "text" ? c.text : `[${c.type}]`)).join("\n");
+const toolText = result.content
+  ?.map((c) => (c.type === "text" ? c.text : `[${c.type}]`))
+  .join("\n");
 // A tool error carries the registry code as structuredContent { error: { code, message } } (spec 025);
 // print its readable text, which names the code, rather than the structured envelope.
 const out = result.isError ? toolText : (result.structuredContent ?? toolText);
