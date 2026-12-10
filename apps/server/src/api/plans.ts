@@ -11,43 +11,36 @@
 //
 // Every call is audited once by `audited` (./audited.ts): succeeded, refused (a GateError, with its
 // reason) or failed. The gate itself audits only the apply lifecycle (intent and outcome).
-import { type AuditEntry, isFinal, type PlanRecord, type PlanStatus } from "@infra-plane/core";
+import {
+  type DeepReadonly,
+  type PlanDetailView,
+  type PlanPage,
+  type PlanView,
+  planApplyRequestSchema,
+  planChangeRequestSchema,
+  planDecisionRequestSchema,
+  planIdParamSchema,
+  planListQuerySchema,
+  planStatusSchema,
+} from "@infra-plane/contracts";
+import { type ApprovalRecord, type AuditEntry, isFinal, type PlanRecord } from "@infra-plane/core";
 import { type Context, Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { AppEnv } from "../env.js";
+import { auditEntryJson } from "./audit.js";
 import { audited } from "./audited.js";
+import { asRecord, parseInput, readBody } from "./input.js";
 
 const LOG_POLL_MS = 1000;
 
 /** JSON view of a plan. Dates are already ISO strings except createdAt. */
-export const planJson = (p: PlanRecord) => ({
-  ...p,
-  createdAt: p.createdAt instanceof Date ? p.createdAt.toISOString() : p.createdAt,
-});
+export const planJson = (p: PlanRecord) =>
+  ({
+    ...p,
+    createdAt: p.createdAt instanceof Date ? p.createdAt.toISOString() : p.createdAt,
+  }) satisfies DeepReadonly<PlanView>;
 
-const body = async (c: Context<AppEnv>): Promise<Record<string, unknown>> => {
-  try {
-    const b = (await c.req.json()) as unknown;
-    return b !== null && typeof b === "object" && !Array.isArray(b)
-      ? (b as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
-};
-
-const planVersionOf = (b: Record<string, unknown>): number =>
-  typeof b.planVersion === "number" ? b.planVersion : Number.NaN;
-
-const PLAN_STATUSES: readonly PlanStatus[] = [
-  "pending",
-  "approved",
-  "rejected",
-  "expired",
-  "invalid",
-  "applying",
-  "applied",
-];
+const isoOf = (d: unknown): string => (d instanceof Date ? d.toISOString() : String(d));
 
 /** The plan's target for its audit entry, so VM filters find approve/apply calls too. */
 const targetOf = async (
@@ -65,73 +58,90 @@ export const planRoutes = (): Hono<AppEnv> => {
   const r = new Hono<AppEnv>();
 
   r.post("/", async (c) => {
-    const b = await body(c);
+    const raw = await readBody(c);
+    const b = asRecord(raw);
     const vmid = typeof b.vmid === "number" ? b.vmid : Number.NaN;
     return audited(
       c,
       "plan_change",
       { target: { vmid }, args: { action: b.action, vmid, params: b.params ?? {} } },
       async (actor, produced) => {
-        const plan = await c.get("services").gate.planChange(
-          { actor, surface: "ui" },
-          {
-            action: String(b.action),
-            vmid,
-            params: (b.params ?? {}) as Record<string, unknown>,
-          },
-        );
+        const input = parseInput(planChangeRequestSchema, raw);
+        const plan = await c
+          .get("services")
+          .gate.planChange(
+            { actor, surface: "ui" },
+            { action: input.action, vmid: input.vmid, params: input.params ?? {} },
+          );
         produced.planId = plan.id;
-        return c.json(planJson(plan), 201);
+        return c.json(planJson(plan) satisfies DeepReadonly<PlanView>, 201);
       },
     );
   });
 
   r.get("/", async (c) => {
     const q = c.req.query();
-    const status = PLAN_STATUSES.find((s) => s === q.status);
-    const vmid = q.vmid === undefined ? undefined : Number(q.vmid);
     return audited(c, "list_plans", { args: q }, async () => {
+      const query = parseInput(planListQuerySchema, q);
+      const status = planStatusSchema.safeParse(query.status).data;
+      const vmid = query.vmid === undefined ? undefined : Number(query.vmid);
       const res = await c.get("services").gate.listPlans(
         {
           ...(status ? { status } : {}),
           ...(vmid !== undefined && Number.isInteger(vmid) ? { vmid } : {}),
         },
-        { limit: 50, ...(q.cursor ? { cursor: q.cursor } : {}) },
+        { limit: 50, ...(query.cursor ? { cursor: query.cursor } : {}) },
       );
-      return c.json({ plans: res.items.map(planJson), nextCursor: res.nextCursor });
+      return c.json({
+        plans: res.items.map(planJson),
+        nextCursor: res.nextCursor,
+      } satisfies DeepReadonly<PlanPage>);
     });
   });
 
   r.get("/:id", async (c) => {
     const id = c.req.param("id");
     return audited(c, "get_plan", { planId: id, target: await targetOf(c, id) }, async () => {
+      parseInput(planIdParamSchema, c.req.param());
       const { gate, store } = c.get("services");
       const plan = await gate.getPlan(id);
-      const approval = plan.approvalId ? await store.get("approval", plan.approvalId) : null;
+      const approval = plan.approvalId
+        ? await store.get<ApprovalRecord>("approval", plan.approvalId)
+        : null;
       const trail = await store.query<AuditEntry>(
         "audit",
         { where: { planId: id } },
         { limit: 100 },
       );
-      return c.json({ ...planJson(plan), approval, trail: trail.items });
+      return c.json({
+        ...planJson(plan),
+        approval: approval ? { ...approval, createdAt: isoOf(approval.createdAt) } : null,
+        trail: trail.items.map(auditEntryJson),
+      } satisfies DeepReadonly<PlanDetailView>);
     });
   });
 
   const decide = (decision: "approve" | "reject") => async (c: Context<AppEnv>) => {
     const id = c.req.param("id") as string;
-    const b = await body(c);
+    const raw = await readBody(c);
     return audited(
       c,
       decision,
-      { planId: id, target: await targetOf(c, id), args: { planVersion: b.planVersion } },
+      {
+        planId: id,
+        target: await targetOf(c, id),
+        args: { planVersion: asRecord(raw).planVersion },
+      },
       async (actor) => {
+        parseInput(planIdParamSchema, c.req.param());
+        const { planVersion } = parseInput(planDecisionRequestSchema, raw);
         const session = c.get("session");
         const { gate } = c.get("services");
         const plan =
           decision === "approve"
-            ? await gate.approve(actor, session.displayName, id, planVersionOf(b))
-            : await gate.reject(actor, session.displayName, id, planVersionOf(b));
-        return c.json(planJson(plan));
+            ? await gate.approve(actor, session.displayName, id, planVersion)
+            : await gate.reject(actor, session.displayName, id, planVersion);
+        return c.json(planJson(plan) satisfies DeepReadonly<PlanView>);
       },
     );
   };
@@ -140,17 +150,24 @@ export const planRoutes = (): Hono<AppEnv> => {
 
   r.post("/:id/apply", async (c) => {
     const id = c.req.param("id");
-    const b = await body(c);
-    const waitSec = typeof b.waitSec === "number" ? b.waitSec : undefined;
+    const raw = await readBody(c);
     return audited(
       c,
       "apply_change",
-      { planId: id, target: await targetOf(c, id), args: { waitSec } },
+      {
+        planId: id,
+        target: await targetOf(c, id),
+        args: {
+          waitSec: typeof asRecord(raw).waitSec === "number" ? asRecord(raw).waitSec : undefined,
+        },
+      },
       async (actor) => {
+        parseInput(planIdParamSchema, c.req.param());
+        const { waitSec } = parseInput(planApplyRequestSchema, raw);
         const plan = await c
           .get("services")
           .gate.applyChange({ actor, surface: "ui" }, id, waitSec === undefined ? {} : { waitSec });
-        return c.json(planJson(plan));
+        return c.json(planJson(plan) satisfies DeepReadonly<PlanView>);
       },
     );
   });
@@ -164,6 +181,7 @@ export const planRoutes = (): Hono<AppEnv> => {
       "get_task_log",
       { planId: id, target: await targetOf(c, id) },
       async () => {
+        parseInput(planIdParamSchema, c.req.param());
         await gate.getPlan(id);
         return c.body(null, 204);
       },

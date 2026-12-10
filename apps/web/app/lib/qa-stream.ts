@@ -1,72 +1,26 @@
 // Browser-side client for POST /api/qa/turns (specs/007-cited-qa/contracts/qa-surfaces.md).
 // Three parts: an SSE parser, a reducer that folds the events into one turn, and the fetch call.
 // The parser and the reducer are pure, so tests need no network.
-import { ApiError } from "./api";
+import {
+  type AbstainReason,
+  type CitationView,
+  type Level3Reason,
+  type Level3Verdict,
+  type QaStreamEvent,
+  qaStreamEventSchema,
+  type SentenceView,
+  type StreamErrorCode,
+} from "@infra-plane/contracts";
+import { ApiError, readErrorEnvelope } from "./api";
 
-export type Level3 = "checking" | "supported" | "unsupported" | "not-verified";
-
-/** Why level 3 ended not verified; mirrors core's `Level3Reason` (specs/011-judge-budget-reason). */
-export type Level3Reason =
-  | "parse"
-  | "call-failed"
-  | "deadline"
-  | "missing-chunk"
-  | "stopped"
-  | "interrupted";
-
-export interface CitationView {
-  handle: string;
-  source: string;
-  title: string;
-  snippet: string;
-  ref: { locator: string; version: string | null; url: string | null };
-  updatedAt: string;
-  kind: "document" | "live";
-  level1: "pass";
-  level2: "pass" | "fail" | "n/a";
-  level3: Level3;
-  /** Required (FR-011): null unless level 3 ended not verified. */
-  level3Reason: Level3Reason | null;
-}
-
-export interface SentenceView {
-  index: number;
-  text: string;
-  citations: CitationView[];
-  uncited: boolean;
-  /** True for a section label; it makes no claim and carries no citations (spec 016). */
-  heading: boolean;
-}
-
-export type AbstainReason =
-  | "no-hits"
-  | "no-support"
-  | "all-citations-failed"
-  | "uncited"
-  | "sources-down";
-
-export type QaStreamEvent =
-  | { type: "turn"; data: { answerId: string; conversationId: string; turn: number } }
-  | { type: "sources"; data: { searched: string[]; timedOut: string[]; failed: string[] } }
-  | { type: "sentence"; data: SentenceView }
-  | { type: "abstain"; data: { reason: AbstainReason; searched: string[]; retract: boolean } }
-  | { type: "error"; data: { code: "model-unavailable" | "internal"; message: string } }
-  | {
-      type: "verdict";
-      data: {
-        handle: string;
-        sentenceIndex: number;
-        level3: Exclude<Level3, "checking">;
-        reason: Level3Reason | null;
-      };
-    }
-  | { type: "done"; data: { answerId: string; cutOff?: boolean } };
-
-const EVENT_TYPES = new Set(["turn", "sources", "sentence", "abstain", "error", "verdict", "done"]);
+export type { AbstainReason, CitationView, Level3Reason, QaStreamEvent, SentenceView };
+/** A citation's level-3 state: the verdicts, `checking` while the judge runs. */
+export type Level3 = Level3Verdict;
 
 /**
  * An incremental server-sent-events parser. Feed it text as it arrives; it returns the events the
- * text completed. Unknown event names and data that is not JSON are dropped.
+ * text completed. A frame with an unknown event name, data that is not JSON, or data that fails
+ * its contract schema is dropped.
  */
 export class SseParser {
   private buffer = "";
@@ -97,12 +51,16 @@ function parseFrame(frame: string): QaStreamEvent | null {
     if (field === "event") name = value;
     else if (field === "data") data.push(value);
   }
-  if (!EVENT_TYPES.has(name) || data.length === 0) return null;
+  if (data.length === 0) return null;
+  let payload: unknown;
   try {
-    return { type: name, data: JSON.parse(data.join("\n")) } as QaStreamEvent;
+    payload = JSON.parse(data.join("\n"));
   } catch {
     return null;
   }
+  // An unknown event name, or a payload that fails its schema, is dropped.
+  const parsed = qaStreamEventSchema.safeParse({ type: name, data: payload });
+  return parsed.success ? parsed.data : null;
 }
 
 /** One question and its answer, as the page shows it. */
@@ -119,7 +77,7 @@ export interface TurnState {
   abstain: { reason: AbstainReason; searched: string[] } | null;
   /** How many released sentences a late abstention took back. */
   retracted: number;
-  error: { code: string; message: string } | null;
+  error: { code: StreamErrorCode; message: string } | null;
   /** The model stopped at the answer length limit (FR-033). */
   cutOff: boolean;
   /**
@@ -223,7 +181,7 @@ export function closeTurn(turn: TurnState): TurnState {
 /**
  * Posts a question and reads the event stream. Resolves when the stream closes. Rejects with an
  * ApiError for a refusal that arrives before the stream starts (400, 403, 404, 409, 503); its
- * `code` is the server's error code, such as `turn_limit` or `turn_running`.
+ * `code` is the registry error code, such as `turn-limit` or `turn-running`.
  */
 export async function streamTurn(
   input: { question: string; conversationId: string | null },
@@ -243,16 +201,8 @@ export async function streamTurn(
     body: JSON.stringify(input),
   });
   if (!response.ok) {
-    let message = `Request failed (${response.status})`;
-    let code: string | null = null;
-    try {
-      const body = (await response.json()) as { error?: unknown; message?: unknown };
-      if (typeof body.message === "string") message = body.message;
-      if (typeof body.error === "string") code = body.error;
-    } catch {
-      // Not JSON; the status line is enough.
-    }
-    throw new ApiError(message, response.status, code);
+    const { code, message } = await readErrorEnvelope(response);
+    throw new ApiError(message ?? `Request failed (${response.status})`, response.status, code);
   }
   if (!response.body) throw new ApiError("The answer stream is unavailable", 502, null);
   const reader = response.body.getReader();

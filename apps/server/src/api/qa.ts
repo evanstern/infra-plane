@@ -15,46 +15,36 @@
 //
 // The question is audited once as `qa.ask`, with its text in the arguments (principle III), and the
 // entry names the answer record. A client that disconnects does not stop the turn.
-import { QaError, type QaEvent } from "@infra-plane/core";
-import { type Context, Hono } from "hono";
+import {
+  askRequestSchema,
+  type ConversationPage,
+  type ConversationView,
+  type DeepReadonly,
+  type FreshnessEntry,
+  listConversationsQuerySchema,
+  qaIdParamSchema,
+} from "@infra-plane/contracts";
+import type { QaEvent } from "@infra-plane/core";
+import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { AppEnv } from "../env.js";
 import { audited } from "./audited.js";
+import { asRecord, parseInput, readBody } from "./input.js";
 import { HEARTBEAT_MS } from "./sse.js";
-
-const body = async (c: Context<AppEnv>): Promise<Record<string, unknown>> => {
-  try {
-    const b = (await c.req.json()) as unknown;
-    return b !== null && typeof b === "object" && !Array.isArray(b)
-      ? (b as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
-};
 
 export const qaRoutes = (): Hono<AppEnv> => {
   const r = new Hono<AppEnv>();
 
   r.post("/turns", async (c) => {
     const { qaService } = c.get("services");
-    const b = await body(c);
+    const raw = await readBody(c);
+    const b = asRecord(raw);
     return audited(
       c,
       "qa.ask",
       { args: { question: b.question ?? null, conversationId: b.conversationId ?? null } },
       async (actor, produced) => {
-        const { question, conversationId } = b;
-        if (typeof question !== "string") {
-          throw new QaError("bad_input", "question must be a string");
-        }
-        if (
-          conversationId !== undefined &&
-          conversationId !== null &&
-          typeof conversationId !== "string"
-        ) {
-          throw new QaError("bad_input", "conversationId must be a string or null");
-        }
+        const { question, conversationId } = parseInput(askRequestSchema, raw);
         const claim = await qaService.claim(actor, {
           question,
           conversationId: conversationId ?? null,
@@ -109,9 +99,12 @@ export const qaRoutes = (): Hono<AppEnv> => {
   r.get("/answers/:id/freshness", (c) => {
     const { qaService } = c.get("services");
     const id = c.req.param("id");
-    return audited(c, "qa.freshness", { target: { answerId: id } }, async (actor) =>
-      c.json(await qaService.freshness(actor, id)),
-    );
+    return audited(c, "qa.freshness", { target: { answerId: id } }, async (actor) => {
+      parseInput(qaIdParamSchema, c.req.param());
+      return c.json(
+        (await qaService.freshness(actor, id)) satisfies DeepReadonly<FreshnessEntry[]>,
+      );
+    });
   });
 
   // Review (TASK-13 T049). Any operator reads every conversation. Retracted and abstained turns
@@ -123,17 +116,27 @@ export const qaRoutes = (): Hono<AppEnv> => {
       c,
       "qa.list_conversations",
       { args: { cursor: cursor ?? null } },
-      async (actor) =>
-        c.json(await qaReview.listConversations(actor, cursor ? { cursor } : undefined)),
+      async (actor) => {
+        const query = parseInput(listConversationsQuerySchema, c.req.query());
+        return c.json(
+          (await qaReview.listConversations(
+            actor,
+            query.cursor ? { cursor: query.cursor } : undefined,
+          )) satisfies DeepReadonly<ConversationPage>,
+        );
+      },
     );
   });
 
   r.get("/conversations/:id", (c) => {
     const { qaReview } = c.get("services");
     const id = c.req.param("id");
-    return audited(c, "qa.get_conversation", { target: { conversationId: id } }, async (actor) =>
-      c.json(await qaReview.getConversation(actor, id)),
-    );
+    return audited(c, "qa.get_conversation", { target: { conversationId: id } }, async (actor) => {
+      parseInput(qaIdParamSchema, c.req.param());
+      return c.json(
+        (await qaReview.getConversation(actor, id)) satisfies DeepReadonly<ConversationView>,
+      );
+    });
   });
 
   return r;

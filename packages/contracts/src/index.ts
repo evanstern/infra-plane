@@ -1,0 +1,10 @@
+// The contract package (ADR-0021): zod schemas, inferred types and the error registry for every
+// wire surface. Depends on zod and nothing else.
+export * from "./actor.js";
+export * from "./agent-keys.js";
+export * from "./audit.js";
+export * from "./errors.js";
+export * from "./inventory.js";
+export * from "./plans.js";
+export * from "./qa.js";
+export * from "./util.js";

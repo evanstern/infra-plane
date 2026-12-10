@@ -1,44 +1,41 @@
 // Snapshot listing (T074). Operator session only; mounted under /api.
 //
 // GET /api/vms/:vmid/snapshots → 200 SnapshotsJson, newest first   (list_snapshots)
-//   unknown vmid → 404 not_found; hypervisor unreachable → 503 unreachable; bad vmid → 422.
+//   unknown vmid → 404 not-found; hypervisor unreachable → 503 unreachable; bad vmid → 400 bad-input.
 //
 // The VM's node comes from the shared inventory. The MCP tool list_snapshots serves the same body
 // through listVmSnapshots.
+import {
+  type DeepReadonly,
+  type SnapshotListView,
+  type SnapshotView,
+  vmidParamSchema,
+} from "@infra-plane/contracts";
 import { GateError, isPortError, type Snapshot } from "@infra-plane/core";
 import { Hono } from "hono";
 import type { AppEnv, AppServices } from "../env.js";
 import { audited } from "./audited.js";
+import { parseInput } from "./input.js";
 import { currentInventory } from "./inventory.js";
 
-export interface SnapshotJson {
-  readonly name: string;
-  readonly takenAt: string;
-  readonly description: string;
-  readonly includesMemory: boolean;
-  readonly parent: string | null;
-}
+export type SnapshotsJson = DeepReadonly<SnapshotListView>;
 
-export interface SnapshotsJson {
-  readonly vm: { readonly vmid: number; readonly node: string; readonly name: string };
-  readonly snapshots: readonly SnapshotJson[];
-}
+const snapshotJson = (s: Snapshot) =>
+  ({
+    name: s.name,
+    takenAt: s.takenAt.toISOString(),
+    description: s.description,
+    includesMemory: s.includesMemory,
+    parent: s.parent,
+  }) satisfies DeepReadonly<SnapshotView>;
 
-const snapshotJson = (s: Snapshot): SnapshotJson => ({
-  name: s.name,
-  takenAt: s.takenAt.toISOString(),
-  description: s.description,
-  includesMemory: s.includesMemory,
-  parent: s.parent,
-});
-
-/** Lists a VM's snapshots, newest first. Throws GateError not_found | unreachable | bad_input. */
+/** Lists a VM's snapshots, newest first. Throws GateError not-found | unreachable | bad-input. */
 export const listVmSnapshots = async (
   services: AppServices,
   vmid: number,
 ): Promise<SnapshotsJson> => {
   if (!Number.isInteger(vmid) || vmid <= 0) {
-    throw new GateError("bad_input", "vmid must be a positive integer");
+    throw new GateError("bad-input", "vmid must be a positive integer");
   }
   const inv = await currentInventory(services);
   const vm = inv.vms.find((v) => v.ref.vmid === vmid);
@@ -47,7 +44,7 @@ export const listVmSnapshots = async (
     if (inv.stale || inv.confirmedAt === null) {
       throw new GateError("unreachable", "hypervisor unreachable; try again");
     }
-    throw new GateError("not_found", `no such VM: ${vmid}`);
+    throw new GateError("not-found", `no such VM: ${vmid}`);
   }
   let snapshots: Snapshot[];
   try {
@@ -56,7 +53,7 @@ export const listVmSnapshots = async (
     if (isPortError(err, "Unreachable")) {
       throw new GateError("unreachable", "hypervisor unreachable; try again");
     }
-    if (isPortError(err, "NotFound")) throw new GateError("not_found", `no such VM: ${vmid}`);
+    if (isPortError(err, "NotFound")) throw new GateError("not-found", `no such VM: ${vmid}`);
     throw err;
   }
   return {
@@ -75,9 +72,10 @@ export const vmRoutes = (): Hono<AppEnv> => {
   r.get("/:vmid/snapshots", async (c) => {
     const raw = c.req.param("vmid");
     const vmid = /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
-    return audited(c, "list_snapshots", { target: { vmid }, args: { vmid: raw } }, async () =>
-      c.json(await listVmSnapshots(c.get("services"), vmid)),
-    );
+    return audited(c, "list_snapshots", { target: { vmid }, args: { vmid: raw } }, async () => {
+      const param = parseInput(vmidParamSchema, c.req.param());
+      return c.json(await listVmSnapshots(c.get("services"), param.vmid));
+    });
   });
 
   return r;

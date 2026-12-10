@@ -112,7 +112,7 @@ describe("citation freshness in the hover card", () => {
     let n = 0;
     const f = stubFetch(() =>
       ++n === 1
-        ? json({ error: "boom" }, 500)
+        ? json({ error: { code: "internal", message: "boom" } }, 500)
         : json([entry("S1", { state: "stale", current: { known: true, version: "v9" } })]),
     );
     render(<SentenceText sentence={sentence} answerId="ans-5" />);

@@ -11,6 +11,7 @@
     "lint": "biome check ."
   },
   "dependencies": {
+    "@infra-plane/contracts": "workspace:*",
     "@infra-plane/core": "workspace:*",
     "@react-router/node": "8.5.3",
     "@tanstack/react-virtual": "^3.14.32",

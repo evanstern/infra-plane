@@ -23,7 +23,7 @@ const cite = (handle: string, level3: CitationView["level3"]): CitationView => (
   source: "demo",
   title: "Runbook",
   snippet: "Restart with vm.reboot.",
-  ref: { locator: "runbook-7", version: null, url: null },
+  ref: { locator: "runbook-7", version: "2026-12-08T09:00:00Z", url: null },
   updatedAt: "2026-12-08T09:00:00Z",
   kind: "live",
   level1: "pass",
@@ -137,7 +137,7 @@ describe("TurnView", () => {
       },
     });
     const plain = render(
-      <TurnView turn={applyEvent(t, { type: "done", data: { answerId: "a" } })} />,
+      <TurnView turn={applyEvent(t, { type: "done", data: { answerId: "a", cutOff: false } })} />,
     );
     expect(plain.container.querySelector("[data-slot=cut-off]")).toBeNull();
     plain.unmount();
@@ -286,9 +286,9 @@ describe("TurnView", () => {
 
 describe("refusalText", () => {
   it("words the two 409 refusals", () => {
-    expect(refusalText(new ApiError("x", 409, "turn_limit")).text).toMatch(/turn limit/);
-    expect(refusalText(new ApiError("x", 409, "turn_limit")).newConversation).toBe(true);
-    expect(refusalText(new ApiError("x", 409, "turn_running")).text).toMatch(/still running/);
+    expect(refusalText(new ApiError("x", 409, "turn-limit")).text).toMatch(/turn limit/);
+    expect(refusalText(new ApiError("x", 409, "turn-limit")).newConversation).toBe(true);
+    expect(refusalText(new ApiError("x", 409, "turn-running")).text).toMatch(/still running/);
   });
 });
 
@@ -335,7 +335,7 @@ describe("QaConversation", () => {
       vi.fn(async (input: unknown, init?: RequestInit) =>
         isHistory(input, init)
           ? emptyHistory()
-          : Response.json({ error: "turn_limit", message: "limit" }, { status: 409 }),
+          : Response.json({ error: { code: "turn-limit", message: "limit" } }, { status: 409 }),
       ),
     );
     renderAt("urn:c:1");
@@ -351,7 +351,7 @@ describe("QaConversation", () => {
       vi.fn(async (input: unknown, init?: RequestInit) =>
         isHistory(input, init)
           ? emptyHistory()
-          : Response.json({ error: "turn_running", message: "running" }, { status: 409 }),
+          : Response.json({ error: { code: "turn-running", message: "running" } }, { status: 409 }),
       ),
     );
     renderAt("urn:c:1");
@@ -381,7 +381,7 @@ describe("QaConversation", () => {
                 },
               ],
               ["verdict", { handle: "S1", sentenceIndex: 0, level3: "supported", reason: null }],
-              ["done", { answerId: "a1" }],
+              ["done", { answerId: "a1", cutOff: false }],
             ]),
       ),
     );
@@ -499,13 +499,21 @@ describe("TurnView live regions (TASK-25 T003)", () => {
     expect(announce(streaming.container)?.textContent).toBe("");
     streaming.rerender(
       <TurnView
-        turn={applyEvent(sentence(newTurn("k", "Q?")), { type: "done", data: { answerId: "a" } })}
+        turn={applyEvent(sentence(newTurn("k", "Q?")), {
+          type: "done",
+          data: { answerId: "a", cutOff: false },
+        })}
       />,
     );
     expect(announce(streaming.container)?.textContent).toBe("Answer finished.");
     streaming.unmount();
     const empty = render(
-      <TurnView turn={applyEvent(newTurn("k", "Q?"), { type: "done", data: { answerId: "a" } })} />,
+      <TurnView
+        turn={applyEvent(newTurn("k", "Q?"), {
+          type: "done",
+          data: { answerId: "a", cutOff: false },
+        })}
+      />,
     );
     expect(announce(empty.container)?.textContent).toBe("");
   });

@@ -4,26 +4,12 @@
 // distinct reference, in parallel, each under the source deadline. Never throws: a source that is
 // missing, slow or failing gives `unknown`. Live items are read at answer time, so they are never
 // stale: they get `as-of` and no call is made.
+import type { FreshnessEntry, FreshnessState } from "@infra-plane/contracts";
 import type { AnswerRecord } from "../domain/answer.js";
 import type { ContextSourcePort, CurrentVersion } from "../ports/context-source.js";
 import { withDeadline } from "./qa-query.js";
 
-/**
- * fresh: same version. stale: the source moved on. unknown: the source cannot say.
- * as-of: a live item, read at the cited time.
- */
-export type FreshnessState = "fresh" | "stale" | "unknown" | "as-of";
-
-export interface FreshnessEntry {
-  readonly handle: string;
-  readonly source: string;
-  readonly state: FreshnessState;
-  /** The version at citation time. */
-  readonly cited: string;
-  readonly current: CurrentVersion;
-  /** "as-indexed" sources lag their own indexing; the card says so. Null: source not configured. */
-  readonly versionBasis: "exact" | "as-indexed" | "live" | null;
-}
+export type { FreshnessEntry, FreshnessState };
 
 export interface FreshnessOptions {
   readonly sources: readonly ContextSourcePort[];

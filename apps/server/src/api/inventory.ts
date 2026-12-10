@@ -5,7 +5,8 @@
 //                              a comment heartbeat every 15 s keeps proxies from closing it.
 // The read is audited as `inventory.read`; a stream open is audited once as `inventory.watch`
 // (never per message).
-import type { HvNode, InventorySnapshot, Vm } from "@infra-plane/core";
+import type { DeepReadonly, Inventory, InventoryVm } from "@infra-plane/contracts";
+import type { InventorySnapshot, Vm } from "@infra-plane/core";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { operatorActor } from "../auth/session.js";
@@ -17,45 +18,30 @@ export { HEARTBEAT_MS };
 /** A read older than this is refreshed before it is served (the active poll interval). */
 const FRESH_MS = 5_000;
 
-export interface VmJson {
-  readonly node: string;
-  readonly vmid: number;
-  readonly name: string;
-  readonly status: Vm["status"];
-  readonly lock: string | null;
-  readonly cpu: Vm["cpu"];
-  readonly memory: Vm["memory"];
-  readonly disk: Vm["disk"];
-  readonly uptimeSec: number;
-  readonly observedAt: string;
-}
+export type VmJson = DeepReadonly<InventoryVm>;
+export type InventoryJson = DeepReadonly<Inventory>;
 
-export interface InventoryJson {
-  readonly nodes: readonly HvNode[];
-  readonly vms: readonly VmJson[];
-  readonly confirmedAt: string | null;
-  readonly stale: boolean;
-}
+export const vmJson = (vm: Vm) =>
+  ({
+    node: vm.ref.node,
+    vmid: vm.ref.vmid,
+    name: vm.name,
+    status: vm.status,
+    lock: vm.lock,
+    cpu: vm.cpu,
+    memory: vm.memory,
+    disk: vm.disk,
+    uptimeSec: vm.uptimeSec,
+    observedAt: vm.observedAt.toISOString(),
+  }) satisfies VmJson;
 
-export const vmJson = (vm: Vm): VmJson => ({
-  node: vm.ref.node,
-  vmid: vm.ref.vmid,
-  name: vm.name,
-  status: vm.status,
-  lock: vm.lock,
-  cpu: vm.cpu,
-  memory: vm.memory,
-  disk: vm.disk,
-  uptimeSec: vm.uptimeSec,
-  observedAt: vm.observedAt.toISOString(),
-});
-
-export const inventoryJson = (s: InventorySnapshot): InventoryJson => ({
-  nodes: s.nodes,
-  vms: s.vms.map(vmJson),
-  confirmedAt: s.confirmedAt ? s.confirmedAt.toISOString() : null,
-  stale: s.stale,
-});
+export const inventoryJson = (s: InventorySnapshot) =>
+  ({
+    nodes: s.nodes,
+    vms: s.vms.map(vmJson),
+    confirmedAt: s.confirmedAt ? s.confirmedAt.toISOString() : null,
+    stale: s.stale,
+  }) satisfies InventoryJson;
 
 /** Starts the shared poll on first use and returns a snapshot no older than one active interval. */
 export const currentInventory = async (services: AppServices): Promise<InventorySnapshot> => {

@@ -9,6 +9,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import type { WebRequestHandler } from "@infra-plane/core";
 import type { Hono } from "hono";
 import type { AppEnv } from "./env.js";
+import { sendError } from "./errors.js";
 import { buildWebLoadContext } from "./web-context.js";
 
 /** Paths the web handler never sees: they belong to the server (or fall through to a 404). */
@@ -71,7 +72,7 @@ export const mountWeb = (app: Hono<AppEnv>, opts: WebOptions = {}): void => {
   }
 
   app.all("*", async (c) => {
-    if (isReserved(c.req.path)) return c.json({ error: "not found" }, 404);
+    if (isReserved(c.req.path)) return sendError(c, "not-found");
     handler ??= load().catch((err: unknown) => {
       handler = null; // retry on the next request (for example after a build finishes)
       throw err;

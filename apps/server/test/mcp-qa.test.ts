@@ -258,7 +258,7 @@ describe("ask_question", () => {
 
     const limit = await ask(secretB, { question: "restores third", conversationId });
     expect(limit.isError).toBe(true);
-    expect(limit.text).toContain("turn_limit");
+    expect(limit.text).toContain("turn-limit");
 
     const refusals = (await audits()).filter((a) => a.outcome === "refused");
     expect(refusals.map((a) => a.reason)).toEqual([
@@ -271,7 +271,7 @@ describe("ask_question", () => {
   it("refuses an empty question and a missing key", async () => {
     const r = await ask(secretA, { question: " " });
     expect(r.isError).toBe(true);
-    expect(r.text).toContain("bad_input");
+    expect(r.text).toContain("bad-input");
     const res = await h.app.request("/mcp", {
       method: "POST",
       headers: {
@@ -316,7 +316,7 @@ describe("review tools", () => {
     expect(other.text).toContain("forbidden");
     const missing = await call(secretA, "get_answer", { answerId: "nope" });
     expect(missing.isError).toBe(true);
-    expect(missing.text).toContain("not_found");
+    expect(missing.text).toContain("not-found");
     expect((await auditsOf("get_answer")).at(-1)).toMatchObject({ outcome: "refused" });
   });
 
@@ -459,6 +459,6 @@ describe("get_answer_freshness", () => {
     expect((await freshAudits()).at(-1)).toMatchObject({ outcome: "refused" });
     const missing = await fresh(secretA, { answerId: "nope" });
     expect(missing.isError).toBe(true);
-    expect(missing.text).toContain("not_found");
+    expect(missing.text).toContain("not-found");
   });
 });

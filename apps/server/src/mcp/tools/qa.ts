@@ -2,10 +2,11 @@
 // pass levels 1 and 2, then returns; level 3 keeps running in the background, so every citation
 // reads `checking` here. The call is audited with its arguments, question text included, and the
 // succeeded entry names the answer record.
+import { askRequestSchema, listConversationsQuerySchema } from "@infra-plane/contracts";
 import { citationView, isQaError, type QaEvent } from "@infra-plane/core";
 import { z } from "zod";
 import type { AppServices } from "../../env.js";
-import { type AuditedToolHost, registerAuditedTool, ToolRefusal } from "../server.js";
+import { type AuditedToolHost, refusalOf, registerAuditedTool } from "../server.js";
 
 export const registerQaTools = (host: AuditedToolHost, services: AppServices): void => {
   registerAuditedTool(
@@ -16,12 +17,15 @@ export const registerQaTools = (host: AuditedToolHost, services: AppServices): v
         "Asks a question in plain language. Answers from the knowledge sources and live state with " +
         "[Sn] citation markers, or abstains. Pass conversationId to continue a conversation you " +
         "started. Level-3 verdicts are `checking` here and finish later (see the stored answer).",
-      inputSchema: z.object({
-        question: z.string().describe("The question, 1 to 2000 characters."),
-        conversationId: z.string().optional().describe("Continue this conversation."),
+      inputSchema: askRequestSchema.extend({
+        question: askRequestSchema.shape.question.describe("The question, 1 to 2000 characters."),
+        conversationId: askRequestSchema.shape.conversationId.describe(
+          "Continue this conversation.",
+        ),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-      target: (a) => (a.conversationId !== undefined ? { conversationId: a.conversationId } : null),
+      target: (a) =>
+        typeof a.conversationId === "string" ? { conversationId: a.conversationId } : null,
       resultTarget: (r) => ({
         answerId: r.answerId as string,
         conversationId: r.conversationId as string,
@@ -36,7 +40,7 @@ export const registerQaTools = (host: AuditedToolHost, services: AppServices): v
           conversationId: args.conversationId ?? null,
         });
       } catch (err) {
-        if (isQaError(err)) throw new ToolRefusal(`${err.code}: ${err.message}`);
+        if (isQaError(err)) throw refusalOf(err);
         throw err;
       }
       const events: QaEvent[] = [];
@@ -94,7 +98,7 @@ export const registerQaTools = (host: AuditedToolHost, services: AppServices): v
     try {
       return await run();
     } catch (err) {
-      if (isQaError(err)) throw new ToolRefusal(`${err.code}: ${err.message}`);
+      if (isQaError(err)) throw refusalOf(err);
       throw err;
     }
   };
@@ -140,7 +144,9 @@ export const registerQaTools = (host: AuditedToolHost, services: AppServices): v
       description:
         "Lists the conversations your key started, newest first: first question, turn count, " +
         "last turn time. Pass the returned nextCursor to read the next page.",
-      inputSchema: z.object({ cursor: z.string().optional().describe("Cursor of the next page.") }),
+      inputSchema: listConversationsQuerySchema.extend({
+        cursor: listConversationsQuerySchema.shape.cursor.describe("Cursor of the next page."),
+      }),
       annotations: readOnly,
     },
     async (args, caller) =>

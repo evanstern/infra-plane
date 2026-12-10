@@ -236,6 +236,9 @@ importers:
       '@hono/node-server':
         specifier: 2.1.11
         version: 2.1.11(hono@5.0.0)
+      '@infra-plane/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -284,6 +287,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@infra-plane/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -352,8 +358,17 @@ importers:
         specifier: ^8.4.1
         version: 8.4.1(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)
 
+  packages/contracts:
+    dependencies:
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   packages/core:
     dependencies:
+      '@infra-plane/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       zod:
         specifier: 4.6.7
         version: 4.6.7

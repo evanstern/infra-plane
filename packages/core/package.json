@@ -19,6 +19,7 @@
     "dist"
   ],
   "dependencies": {
+    "@infra-plane/contracts": "workspace:*",
     "zod": "4.6.7"
   },
   "scripts": {

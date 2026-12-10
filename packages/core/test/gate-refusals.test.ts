@@ -25,10 +25,10 @@ const pending = (h: Harness, action = "vm.reboot", vmid = 101, params?: Record<s
   h.gate.planChange(opCaller, { action, vmid, ...(params ? { params } : {}) });
 
 describe("apply refusals by status", () => {
-  it("pending → not_approved", async () => {
+  it("pending → not-approved", async () => {
     const h = makeHarness();
     const p = await pending(h);
-    expect(await codeOf(h.gate.applyChange(opCaller, p.id))).toBe("not_approved");
+    expect(await codeOf(h.gate.applyChange(opCaller, p.id))).toBe("not-approved");
   });
 
   it("rejected → rejected", async () => {
@@ -57,67 +57,67 @@ describe("apply refusals by status", () => {
     expect(await codeOf(h.gate.applyChange(opCaller, p.id))).toBe("invalid");
   });
 
-  it("applying → already_claimed", async () => {
+  it("applying → already-claimed", async () => {
     const h = makeHarness();
     const release = h.hv.hold();
     const p = await planApproved(h, "vm.reboot", 101);
     const first = await h.gate.applyChange(opCaller, p.id, { waitSec: 0 });
     expect(first.status).toBe("applying");
-    expect(await codeOf(h.gate.applyChange(opCaller, p.id))).toBe("already_claimed");
+    expect(await codeOf(h.gate.applyChange(opCaller, p.id))).toBe("already-claimed");
     release();
     await h.gate.idle();
   });
 
-  it("applied → already_applied", async () => {
+  it("applied → already-applied", async () => {
     const h = makeHarness();
     const p = await planApproved(h, "vm.reboot", 101);
     expect((await h.gate.applyChange(opCaller, p.id)).status).toBe("applied");
-    expect(await codeOf(h.gate.applyChange(opCaller, p.id))).toBe("already_applied");
+    expect(await codeOf(h.gate.applyChange(opCaller, p.id))).toBe("already-applied");
     expect(h.hv.calls).toHaveLength(1);
   });
 
-  it("unknown plan → not_found", async () => {
+  it("unknown plan → not-found", async () => {
     const h = makeHarness();
     expect(await codeOf(h.gate.applyChange(opCaller, "urn:infra-plane:plan:nope"))).toBe(
-      "not_found",
+      "not-found",
     );
   });
 });
 
 describe("approve / reject refusals", () => {
-  it.each(["approve", "reject"] as const)("%s by an agent → not_operator", async (verb) => {
+  it.each(["approve", "reject"] as const)("%s by an agent → not-operator", async (verb) => {
     const h = makeHarness();
     const p = await pending(h);
-    expect(await codeOf(h.gate[verb](agent, "Agent", p.id, p.version))).toBe("not_operator");
+    expect(await codeOf(h.gate[verb](agent, "Agent", p.id, p.version))).toBe("not-operator");
     expect((await h.gate.getPlan(p.id)).status).toBe("pending");
     const anon = await codeOf(h.gate[verb]({ kind: "anonymous" }, "x", p.id, p.version));
-    expect(anon).toBe("not_operator");
+    expect(anon).toBe("not-operator");
   });
 
   it.each(["approve", "reject"] as const)(
-    "%s with a stale planVersion → stale_version",
+    "%s with a stale planVersion → stale-version",
     async (verb) => {
       const h = makeHarness();
       const p = await pending(h);
-      expect(await codeOf(h.gate[verb](operator, "Op", p.id, p.version + 1))).toBe("stale_version");
-      expect(await codeOf(h.gate[verb](operator, "Op", p.id, p.version - 1))).toBe("stale_version");
+      expect(await codeOf(h.gate[verb](operator, "Op", p.id, p.version + 1))).toBe("stale-version");
+      expect(await codeOf(h.gate[verb](operator, "Op", p.id, p.version - 1))).toBe("stale-version");
       expect((await h.gate.getPlan(p.id)).status).toBe("pending");
       expect(await h.store.query("approval", {}, { limit: 10 })).toMatchObject({ items: [] });
     },
   );
 
   it.each(["approve", "reject"] as const)(
-    "%s of a non-pending plan → not_pending",
+    "%s of a non-pending plan → not-pending",
     async (verb) => {
       const h = makeHarness();
       const approved = await planApproved(h, "vm.reboot", 101);
       expect(await codeOf(h.gate[verb](operator, "Op", approved.id, approved.version))).toBe(
-        "not_pending",
+        "not-pending",
       );
       const rej = await pending(h, "vm.reboot", 102);
       const rejected = await h.gate.reject(operator, "Op", rej.id, rej.version);
       expect(await codeOf(h.gate[verb](operator, "Op", rejected.id, rejected.version))).toBe(
-        "not_pending",
+        "not-pending",
       );
     },
   );
@@ -141,31 +141,31 @@ describe("approve / reject refusals", () => {
 
 describe("planChange refusals", () => {
   const cases: [string, (h: Harness) => Promise<unknown>, string][] = [
-    ["bad action", (h) => pending(h, "vm.destroy"), "bad_input"],
-    ["bad vmid (zero)", (h) => pending(h, "vm.start", 0), "bad_input"],
-    ["bad vmid (fraction)", (h) => pending(h, "vm.start", 1.5), "bad_input"],
-    ["unknown VM", (h) => pending(h, "vm.reboot", 999), "not_found"],
-    ["bad timeoutSec", (h) => pending(h, "vm.reboot", 101, { timeoutSec: 0 }), "bad_input"],
-    ["bad snapshot name", (h) => pending(h, "snapshot.create", 101, { name: "1bad" }), "bad_input"],
+    ["bad action", (h) => pending(h, "vm.destroy"), "bad-input"],
+    ["bad vmid (zero)", (h) => pending(h, "vm.start", 0), "bad-input"],
+    ["bad vmid (fraction)", (h) => pending(h, "vm.start", 1.5), "bad-input"],
+    ["unknown VM", (h) => pending(h, "vm.reboot", 999), "not-found"],
+    ["bad timeoutSec", (h) => pending(h, "vm.reboot", 101, { timeoutSec: 0 }), "bad-input"],
+    ["bad snapshot name", (h) => pending(h, "snapshot.create", 101, { name: "1bad" }), "bad-input"],
     [
       "snapshot name too long",
       (h) => pending(h, "snapshot.create", 101, { name: `a${"b".repeat(40)}` }),
-      "bad_input",
+      "bad-input",
     ],
     [
       "description over 1000",
       (h) => pending(h, "snapshot.create", 101, { name: "snap1", description: "x".repeat(1001) }),
-      "bad_input",
+      "bad-input",
     ],
     [
       "includeMemory not boolean",
       (h) => pending(h, "snapshot.create", 101, { name: "snap1", includeMemory: "yes" }),
-      "bad_input",
+      "bad-input",
     ],
     [
       "rollback to a missing snapshot",
       (h) => pending(h, "snapshot.rollback", 101, { name: "nope" }),
-      "precheck_failed",
+      "precheck-failed",
     ],
     [
       "duplicate snapshot name",
@@ -173,7 +173,7 @@ describe("planChange refusals", () => {
         h.hv.addSnapshot(101, "snap1");
         return pending(h, "snapshot.create", 101, { name: "snap1" });
       },
-      "precheck_failed",
+      "precheck-failed",
     ],
   ];
   it.each(cases)("%s", async (_n, run, code) => {
@@ -198,7 +198,7 @@ describe("planChange refusals", () => {
     const h = makeHarness();
     h.hv.precheckResult = () => ({ ok: false, reason: "VM is locked (backup)" });
     await expect(pending(h)).rejects.toMatchObject({
-      code: "precheck_failed",
+      code: "precheck-failed",
       message: "VM is locked (backup)",
     });
   });

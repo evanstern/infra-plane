@@ -10,7 +10,7 @@ import { resetSession, stopHistory } from "../app/lib/qa-session";
 import { ConversationList } from "../app/routes/conversations";
 
 const ID = "urn:infra-plane:conversation:c1";
-const op = { kind: "operator", subject: "op-1" };
+const op = { kind: "operator" as const, subject: "op-1", issuer: "https://idp.example.internal" };
 
 const answer = (over: Partial<AnswerView>): AnswerView => ({
   answerId: "a1",
@@ -200,7 +200,9 @@ describe("conversation history", () => {
   it("says earlier turns could not load and still allows a follow-up", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => Response.json({ error: "not_found", message: "x" }, { status: 404 })),
+      vi.fn(async () =>
+        Response.json({ error: { code: "not-found", message: "x" } }, { status: 404 }),
+      ),
     );
     renderPage();
     await waitFor(() =>

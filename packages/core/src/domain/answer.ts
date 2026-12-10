@@ -2,47 +2,41 @@
 //
 // Like plan records, every timestamp except createdAt is an ISO string: record stores revive
 // only createdAt as a Date.
+import {
+  ABSTAIN_REASONS,
+  type AbstainReason,
+  ANSWER_STATES,
+  type AnswerState,
+  actorSchema,
+  LEVEL3_REASONS,
+  LEVEL3_STATES,
+  LEVEL3_VERDICTS,
+  type Level3Reason,
+  type Level3State,
+  type Level3Verdict,
+  sourceRefSchema,
+} from "@infra-plane/contracts";
 import { z } from "zod";
 
 export const ANSWER_SCHEMA_VERSION = 1 as const;
 
-export const ANSWER_STATES = [
-  "streaming",
-  "answered",
-  "abstained",
-  "model-unavailable",
-  "failed",
-] as const;
-export const ABSTAIN_REASONS = [
-  "no-hits",
-  "no-support",
-  "all-citations-failed",
-  "uncited",
-  "sources-down",
-] as const;
-export const LEVEL3_STATES = ["pending", "running", "finished", "deadline"] as const;
-export const LEVEL3_VERDICTS = ["checking", "supported", "unsupported", "not-verified"] as const;
-
-export type AnswerState = (typeof ANSWER_STATES)[number];
-export type AbstainReason = (typeof ABSTAIN_REASONS)[number];
-export type Level3State = (typeof LEVEL3_STATES)[number];
-export type Level3Verdict = (typeof LEVEL3_VERDICTS)[number];
+export {
+  ABSTAIN_REASONS,
+  type AbstainReason,
+  ANSWER_STATES,
+  type AnswerState,
+  LEVEL3_REASONS,
+  LEVEL3_STATES,
+  LEVEL3_VERDICTS,
+  type Level3Reason,
+  type Level3State,
+  type Level3Verdict,
+};
 
 const iso = z.iso.datetime({ offset: true });
 const nonNegInt = z.number().int().min(0);
 
-export const actorSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("operator"), subject: z.string(), issuer: z.string() }),
-  z.object({ kind: z.literal("agent"), keyId: z.string() }),
-  z.object({ kind: z.literal("anonymous") }),
-  z.object({ kind: z.literal("system") }),
-]);
-
-export const sourceRefSchema = z.object({
-  locator: z.string(),
-  version: z.string(),
-  url: z.string().nullable(),
-});
+export { actorSchema, sourceRefSchema };
 
 /** `S<n>` with n >= 1. */
 export const handleSchema = z.string().regex(/^S[1-9]\d*$/);
@@ -76,17 +70,6 @@ export const handleEntrySchema = z.object({
   carried: z.boolean(),
 });
 export type HandleEntry = z.infer<typeof handleEntrySchema>;
-
-/** Why a citation ended level 3 as `not-verified` (spec 011). */
-export const LEVEL3_REASONS = [
-  "parse",
-  "call-failed",
-  "deadline",
-  "missing-chunk",
-  "stopped",
-  "interrupted",
-] as const;
-export type Level3Reason = (typeof LEVEL3_REASONS)[number];
 
 export const citationEntrySchema = z.object({
   handle: handleSchema,

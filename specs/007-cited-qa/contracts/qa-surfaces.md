@@ -18,15 +18,17 @@ Request body:
 }
 ```
 
-Refusals (plain JSON, before the stream starts):
+Refusals (JSON error envelope, before the stream starts). The body is `{ "error": { "code",
+"message", "details"? } }`; the code is from the registry (`packages/contracts`, ADR-0021) and
+the status is the registry's status for it:
 
-| Status | When                                                          |
-| ------ | ------------------------------------------------------------- |
-| 400    | Question empty or too long                                    |
-| 403    | The conversation belongs to another actor                     |
-| 404    | Unknown conversation                                          |
-| 409    | The conversation reached its turn limit, or a turn is running |
-| 503    | Record store unavailable (slice 1 rule: no service)           |
+| Status | Code                                    | When                                                          |
+| ------ | --------------------------------------- | ------------------------------------------------------------- |
+| 400    | `bad-input`                             | Question empty or too long, or the body does not match the request schema (`details.issues` lists paths and messages) |
+| 403    | `forbidden`                             | The conversation belongs to another actor                     |
+| 404    | `not-found`                             | Unknown conversation                                          |
+| 409    | `turn-limit`, `turn-running`            | The conversation reached its turn limit, or a turn is running |
+| 503    | `store-unavailable`                     | Record store unavailable (slice 1 rule: no service)           |
 
 Events, in order:
 
@@ -134,4 +136,12 @@ card loads it lazily (below). Both routes are audited as `qa.list_conversations`
 > `citationView` as the SSE stream and the review API.
 
 Every tool is registered through `registerAuditedTool`. Refusals use `ToolRefusal` with the same
-reasons as the HTTP refusals.
+registry codes as the HTTP refusals; the tool error's text stays readable and its structured
+content is `{ error: { code, message } }`.
+
+> **Amended 2026-12-10 by spec 025 (TASK-32):** every error body is the envelope above, with
+> kebab-case registry codes in place of the earlier snake_case ones (`turn_limit` is
+> `turn-limit`, `turn_running` is `turn-running`, `not_found` is `not-found`, `bad_input` is
+> `bad-input`); a malformed request is `bad-input` with status 400. The stream's `error` event
+> and its two codes are unchanged. The request body is parsed with the contract package's
+> `askRequestSchema`, which `ask_question` also uses.

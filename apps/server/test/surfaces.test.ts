@@ -370,7 +370,7 @@ describe("store guard and health", () => {
         await h.app.request("/"),
       ]) {
         expect(res.status).toBe(503);
-        expect(await res.json()).toEqual({ error: "record store unavailable" });
+        expect(await res.json()).toMatchObject({ error: { code: "store-unavailable" } });
       }
       const health = await h.app.request("/healthz");
       expect(health.status).toBe(200);

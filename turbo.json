@@ -67,6 +67,9 @@
         "packages/core/package.json",
         "packages/core/src/**",
         "packages/core/test/**",
+        "packages/contracts/package.json",
+        "packages/contracts/src/**",
+        "packages/contracts/test/**",
         "packages/source-hypervisor/package.json",
         "packages/source-hypervisor/src/**",
         "packages/source-hypervisor/test/**"

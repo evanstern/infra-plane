@@ -4,11 +4,12 @@
 // There is deliberately NO approve or reject tool: an approval exists only through the UI, and
 // the gate refuses a non-operator actor even if one were added (defence in depth).
 // A GateError becomes a ToolRefusal, so the audited wrapper records it as `refused`.
-import { isGateError, PLAN_ACTIONS, type PlanRecord } from "@infra-plane/core";
+import { planChangeRequestSchema, planIdSchema } from "@infra-plane/contracts";
+import { isGateError, type PlanRecord } from "@infra-plane/core";
 import { z } from "zod";
 import { planJson } from "../../api/plans.js";
 import type { AppServices } from "../../env.js";
-import { type AuditedToolHost, registerAuditedTool, ToolRefusal } from "../server.js";
+import { type AuditedToolHost, refusalOf, registerAuditedTool } from "../server.js";
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true } as const;
 
@@ -17,7 +18,7 @@ const gated = async <T>(fn: () => Promise<T>): Promise<T> => {
   try {
     return await fn();
   } catch (err) {
-    if (isGateError(err)) throw new ToolRefusal(`${err.code}: ${err.message}`);
+    if (isGateError(err)) throw refusalOf(err);
     throw err;
   }
 };
@@ -44,10 +45,12 @@ export const registerPlanTools = (host: AuditedToolHost, services: AppServices):
         "and apply_change runs it. Actions: vm.start, vm.shutdown ({timeoutSec?}), vm.reboot " +
         "({timeoutSec?}), snapshot.create ({name, description?, includeMemory?}), " +
         "snapshot.rollback ({name}; takes a safety snapshot first). Plans expire.",
-      inputSchema: z.object({
-        action: z.enum(PLAN_ACTIONS),
-        vmid: z.number().int().positive(),
-        params: z.record(z.string(), z.unknown()).optional(),
+      inputSchema: planChangeRequestSchema.extend({
+        action: planChangeRequestSchema.shape.action.describe("The change to plan."),
+        vmid: planChangeRequestSchema.shape.vmid.describe("The VM's id."),
+        params: planChangeRequestSchema.shape.params.describe(
+          "Action parameters; see the tool description.",
+        ),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
       target: (a) => ({ vmid: a.vmid }),
@@ -68,7 +71,7 @@ export const registerPlanTools = (host: AuditedToolHost, services: AppServices):
     "get_plan",
     {
       description: "Reads a plan: status, steps with task refs, outcome and expiry.",
-      inputSchema: z.object({ planId: z.string().min(1) }),
+      inputSchema: z.object({ planId: planIdSchema }),
       annotations: READ_ONLY,
       planId: (a) => a.planId,
     },
@@ -84,7 +87,7 @@ export const registerPlanTools = (host: AuditedToolHost, services: AppServices):
         "applied plans, and when the VM changed since planning. Runs on the server: returns when " +
         "the plan is final or after waitSec (default 20, max 60); if still applying, poll get_plan.",
       inputSchema: z.object({
-        planId: z.string().min(1),
+        planId: planIdSchema,
         waitSec: z.number().int().min(0).max(60).optional(),
       }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
@@ -111,7 +114,7 @@ export const registerPlanTools = (host: AuditedToolHost, services: AppServices):
         "Lines captured during apply carry at, the server's receive time; later lines have at null. " +
         "Pass nextLine back as fromLine to read on.",
       inputSchema: z.object({
-        planId: z.string().min(1),
+        planId: planIdSchema,
         step: z.number().int().min(0).optional(),
         fromLine: z.number().int().min(0).optional(),
       }),

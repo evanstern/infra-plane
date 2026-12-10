@@ -5,7 +5,8 @@
 // Every tool is registered through registerAuditedTool, which writes an `allowed` entry when an
 // authenticated call is dispatched (and skips the handler if that write fails), then one outcome
 // entry: `succeeded`, `refused` (handler threw ToolRefusal) or `failed`.
-import type { Actor, AuditService } from "@infra-plane/core";
+import { defaultMessage, type ErrorCode, errorEnvelope } from "@infra-plane/contracts";
+import { type Actor, type AuditService, isPortError, type PortError } from "@infra-plane/core";
 import {
   type AuthInfo,
   type CallToolResult,
@@ -43,13 +44,47 @@ export interface AuditedToolHost {
   readonly audit: AuditService;
 }
 
-/** Thrown by a tool handler to refuse the call; the message becomes the tool error and audit reason. */
+/**
+ * Thrown by a tool handler to refuse the call; the message becomes the tool error text and the
+ * audit reason, and `code` (a registry code) rides in the tool error's structured content.
+ */
 export class ToolRefusal extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly code: ErrorCode,
+    /** The human sentence for the structured content; defaults to the message. */
+    readonly detail: string = message,
+  ) {
     super(message);
     this.name = "ToolRefusal";
   }
 }
+
+/** A gate or Q&A refusal as a tool refusal: the same registry code the HTTP API reports. */
+export const refusalOf = (err: {
+  readonly code: ErrorCode;
+  readonly message: string;
+}): ToolRefusal => new ToolRefusal(`${err.code}: ${err.message}`, err.code, err.message);
+
+/** The registry code for a PortError that escapes a tool (FR-006: this surface's own mapping). */
+export const portErrorToolCode = (err: PortError): ErrorCode => {
+  switch (err.code) {
+    case "Unreachable":
+      return "unreachable";
+    case "NotFound":
+      return "not-found";
+    case "Forbidden":
+      return "forbidden";
+    case "Invalid":
+      return "bad-input";
+    case "Conflict":
+    case "Exists":
+    case "VersionConflict":
+      return "stale-version";
+    case "Unsupported":
+      return "unsupported";
+  }
+};
 
 // biome-ignore lint/suspicious/noExplicitAny: any zod object shape is acceptable here
 type AnyObjectSchema = z.ZodObject<any>;
@@ -83,9 +118,11 @@ const callerOf = (authInfo: AuthInfo | undefined): ToolCaller | null => {
   return { keyId, keyName, actor: { kind: "agent", keyId } };
 };
 
-const toolError = (message: string): CallToolResult => ({
+/** The tool error: readable text as before, plus `{ error: { code, message } }` as structured content. */
+const toolError = (text: string, code: ErrorCode, message?: string): CallToolResult => ({
   isError: true,
-  content: [{ type: "text", text: message }],
+  content: [{ type: "text", text }],
+  structuredContent: errorEnvelope(code, message),
 });
 
 export const registerAuditedTool = <S extends AnyObjectSchema>(
@@ -123,7 +160,7 @@ export const registerAuditedTool = <S extends AnyObjectSchema>(
           outcome: "refused",
           reason: "no agent key on the call",
         });
-        return toolError("unauthenticated");
+        return toolError("unauthenticated", "unauthenticated");
       }
       // Intent first: if the audit log cannot take it, the tool does not run.
       await host.audit.record({ ...base, actor: caller.actor, outcome: "allowed" });
@@ -156,7 +193,10 @@ export const registerAuditedTool = <S extends AnyObjectSchema>(
           outcome: refused ? "refused" : "failed",
           reason,
         });
-        return toolError(refused ? reason : `${name} failed: ${reason}`);
+        if (err instanceof ToolRefusal) return toolError(reason, err.code, err.detail);
+        // An unexpected failure keeps its text; the structured message is the code's fixed sentence.
+        const code = isPortError(err) ? portErrorToolCode(err) : "internal";
+        return toolError(`${name} failed: ${reason}`, code, defaultMessage(code));
       }
     },
   );
@@ -196,9 +236,14 @@ export const mcpHandler = async (c: Context<AppEnv>): Promise<Response> => {
   const authorization = c.req.header("authorization");
   if (!authorization && getCookie(c, SESSION_COOKIE) !== undefined) {
     await refuse("operator session cookies are not accepted on /mcp; use an agent key");
-    return c.json({ error: "agent key required; session cookies are not accepted" }, 401, {
-      "WWW-Authenticate": 'Bearer error="invalid_request"',
-    });
+    return c.json(
+      errorEnvelope(
+        "unauthenticated",
+        "An agent key is required; session cookies are not accepted.",
+      ),
+      401,
+      { "WWW-Authenticate": 'Bearer error="invalid_request"' },
+    );
   }
 
   const gate = requireBearerAuth({

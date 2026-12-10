@@ -36,7 +36,7 @@ interface SnapshotsBody {
     includesMemory: boolean;
     parent: string | null;
   }[];
-  error?: string;
+  error?: { code: string; message: string };
 }
 interface AuditJson {
   id: string;
@@ -53,8 +53,7 @@ interface AuditJson {
 interface AuditBody {
   entries: AuditJson[];
   nextCursor: string | null;
-  error?: string;
-  message?: string;
+  error?: { code: string; message: string };
 }
 
 const signInOperator = async (on: Harness): Promise<Operator> => {
@@ -162,7 +161,7 @@ describe("snapshots", () => {
   it("refuses an unknown VM with 404 and audits the refusal", async () => {
     const { status, body } = await getJson<SnapshotsBody>("/api/vms/4242/snapshots");
     expect(status).toBe(404);
-    expect(body.error).toBe("not_found");
+    expect(body.error?.code).toBe("not-found");
     expect(await lastAudit("list_snapshots")).toMatchObject({
       outcome: "refused",
       vmid: 4242,
@@ -182,7 +181,7 @@ describe("snapshots", () => {
 
     const unknown = await mcp("list_snapshots", { vmid: 4242 });
     expect(unknown.isError).toBe(true);
-    expect(unknown.text).toContain("not_found");
+    expect(unknown.text).toContain("not-found");
     expect(await lastAudit("list_snapshots")).toMatchObject({ surface: "mcp", outcome: "refused" });
   });
 
@@ -200,7 +199,7 @@ describe("snapshots", () => {
       const o = await signInOperator(down);
       const res = await api(o, "GET", "/api/vms/9001/snapshots");
       expect(res.status).toBe(503);
-      expect(((await res.json()) as { error: string }).error).toBe("unreachable");
+      expect(((await res.json()) as { error: { code: string } }).error.code).toBe("unreachable");
       const entry = (await down.audits()).filter((a) => a.tool === "list_snapshots").at(-1);
       expect(entry?.outcome).toBe("refused");
     } finally {
@@ -300,24 +299,24 @@ describe("audit review", () => {
     });
   });
 
-  it("refuses a bad outcome value with 422 and audits the refusal", async () => {
+  it("refuses a bad outcome value with 400 and audits the refusal", async () => {
     const bad = await getJson<AuditBody>("/api/audit?outcome=exploded");
-    expect(bad.status).toBe(422);
-    expect(bad.body.error).toBe("bad_input");
-    expect(bad.body.message).toContain("outcome");
+    expect(bad.status).toBe(400);
+    expect(bad.body.error?.code).toBe("bad-input");
+    expect(bad.body.error?.message).toContain("outcome");
     expect(await lastAudit("query_audit")).toMatchObject({
       surface: "ui",
       outcome: "refused",
       reason: expect.stringContaining("outcome"),
     });
 
-    expect((await getJson<AuditBody>("/api/audit?vmid=abc")).status).toBe(422);
-    expect((await getJson<AuditBody>("/api/audit?from=yesterday")).status).toBe(422);
-    expect((await getJson<AuditBody>("/api/audit?cursor=garbage")).status).toBe(422);
+    expect((await getJson<AuditBody>("/api/audit?vmid=abc")).status).toBe(400);
+    expect((await getJson<AuditBody>("/api/audit?from=yesterday")).status).toBe(400);
+    expect((await getJson<AuditBody>("/api/audit?cursor=garbage")).status).toBe(400);
 
     const tool = await mcp("query_audit", { outcome: "exploded" });
     expect(tool.isError).toBe(true);
-    expect(tool.text).toContain("bad_input");
+    expect(tool.text).toContain("bad-input");
     expect(await lastAudit("query_audit")).toMatchObject({ surface: "mcp", outcome: "refused" });
   });
 

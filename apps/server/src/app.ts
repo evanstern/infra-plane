@@ -24,6 +24,7 @@ import { vmRoutes } from "./api/snapshots.js";
 import { authRoutes } from "./auth/routes.js";
 import { createSessionManager, requireCsrf, requireSession } from "./auth/session.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
+import { notFound, onError, sendError } from "./errors.js";
 import { mcpHandler } from "./mcp/server.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
@@ -117,6 +118,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   }, deps.clock);
 
   const app = new Hono<AppEnv>();
+  app.onError(onError);
+  app.notFound(notFound);
 
   app.use("*", async (c, next) => {
     c.set("services", services);
@@ -152,7 +155,11 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         outcome: "refused",
         reason: "Authorization headers (agent keys) are not accepted on /api",
       });
-      return c.json({ error: "agent keys are not accepted on /api; sign in as an operator" }, 401);
+      return sendError(
+        c,
+        "unauthenticated",
+        "Agent keys are not accepted on /api; sign in as an operator.",
+      );
     }
     await next();
   });
@@ -164,7 +171,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   app.route("/api/qa", qaRoutes());
   app.route("/api/vms", vmRoutes());
   app.route("/api/audit", auditRoutes());
-  app.all("/api/*", (c) => c.json({ error: "not found" }, 404));
+  app.all("/api/*", notFound);
 
   app.route("/auth", authRoutes());
 

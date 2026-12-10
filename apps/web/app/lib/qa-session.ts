@@ -33,7 +33,7 @@ function update(conversationId: string, key: string, fn: (t: TurnState) => TurnS
 /**
  * Asks a question. Resolves with the conversation id once the server has claimed the turn (the
  * `turn` event); the answer then keeps streaming into the store. Rejects with an ApiError on a
- * refusal, such as `turn_limit` or `turn_running`, and with an Error when the stream ends before
+ * refusal, such as `turn-limit` or `turn-running`, and with an Error when the stream ends before
  * the `turn` event.
  */
 export function ask(

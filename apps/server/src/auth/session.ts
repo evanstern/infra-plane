@@ -20,6 +20,7 @@ import {
 import type { Context, MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { AppEnv } from "../env.js";
+import { sendError } from "../errors.js";
 
 export const SESSION_COOKIE = "ip_session";
 export const SESSION_LIFETIME_MS = 12 * 60 * 60 * 1000;
@@ -197,7 +198,7 @@ export const requireSession: MiddlewareHandler<AppEnv> = async (c, next) => {
       outcome: "refused",
       reason: "no operator session",
     });
-    return c.json({ error: "sign-in required" }, 401);
+    return sendError(c, "unauthenticated");
   }
   c.set("session", session);
   await next();
@@ -235,7 +236,7 @@ export const requireCsrf =
         outcome: "refused",
         reason,
       });
-      return c.json({ error: "CSRF check failed" }, 403);
+      return sendError(c, "csrf-failed");
     }
     await next();
   };

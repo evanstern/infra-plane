@@ -166,7 +166,7 @@ export const createGate = (opts: GateOptions): Gate => {
 
   const load = async (id: string): Promise<PlanRecord> => {
     const plan = await store.get<PlanRecord & StoredRecord>("plan", id);
-    if (!plan) throw new GateError("not_found", "no such plan");
+    if (!plan) throw new GateError("not-found", "no such plan");
     return plan;
   };
 
@@ -241,10 +241,10 @@ export const createGate = (opts: GateOptions): Gate => {
 
   const locate = async (vmid: number): Promise<Vm> => {
     const listed = (await hv(() => hypervisor.listVms())).find((v) => v.ref.vmid === vmid);
-    if (!listed) throw new GateError("not_found", `no such VM: ${vmid}`);
+    if (!listed) throw new GateError("not-found", `no such VM: ${vmid}`);
     // The fingerprint always comes from getVm (see domain/fingerprint.ts).
     const vm = await hv(() => hypervisor.getVm(listed.ref));
-    if (!vm) throw new GateError("not_found", `no such VM: ${vmid}`);
+    if (!vm) throw new GateError("not-found", `no such VM: ${vmid}`);
     return vm;
   };
 
@@ -257,7 +257,7 @@ export const createGate = (opts: GateOptions): Gate => {
     const t = params.timeoutSec;
     if (t === undefined) return {};
     if (typeof t !== "number" || !Number.isInteger(t) || t < 1 || t > 600) {
-      throw new GateError("bad_input", "timeoutSec must be an integer from 1 to 600");
+      throw new GateError("bad-input", "timeoutSec must be an integer from 1 to 600");
     }
     return { timeoutSec: t };
   };
@@ -265,7 +265,7 @@ export const createGate = (opts: GateOptions): Gate => {
   const snapshotName = (v: unknown, field = "name"): string => {
     if (typeof v !== "string" || !SNAPSHOT_NAME.test(v) || v.length > 40) {
       throw new GateError(
-        "bad_input",
+        "bad-input",
         `${field} must start with a letter, use letters, digits, - or _, at most 40 characters`,
       );
     }
@@ -303,13 +303,13 @@ export const createGate = (opts: GateOptions): Gate => {
         const description = raw.description ?? "";
         if (typeof description !== "string" || description.length > MAX_DESCRIPTION) {
           throw new GateError(
-            "bad_input",
+            "bad-input",
             `description must be text of at most ${MAX_DESCRIPTION} characters`,
           );
         }
         const includeMemory = raw.includeMemory ?? false;
         if (typeof includeMemory !== "boolean") {
-          throw new GateError("bad_input", "includeMemory must be true or false");
+          throw new GateError("bad-input", "includeMemory must be true or false");
         }
         const p = { name, description, includeMemory };
         return {
@@ -569,15 +569,15 @@ export const createGate = (opts: GateOptions): Gate => {
     planVersion: number,
   ): Promise<PlanRecord> => {
     if (actor.kind !== "operator") {
-      throw new GateError("not_operator", "only an operator can approve or reject a plan");
+      throw new GateError("not-operator", "only an operator can approve or reject a plan");
     }
     const plan = await withExpiry(await load(id));
     if (plan.status === "expired") throw new GateError("expired", "plan has expired");
     if (plan.status !== "pending") {
-      throw new GateError("not_pending", `plan is ${plan.status}, not pending`);
+      throw new GateError("not-pending", `plan is ${plan.status}, not pending`);
     }
     if (plan.version !== planVersion) {
-      throw new GateError("stale_version", "the plan changed since it was shown; reload it");
+      throw new GateError("stale-version", "the plan changed since it was shown; reload it");
     }
     const approval: ApprovalRecord = {
       id: newId("approval"),
@@ -603,7 +603,7 @@ export const createGate = (opts: GateOptions): Gate => {
       });
     } catch (e) {
       if (isPortError(e) && e.code === "VersionConflict") {
-        throw new GateError("stale_version", "the plan changed since it was shown; reload it");
+        throw new GateError("stale-version", "the plan changed since it was shown; reload it");
       }
       throw e;
     }
@@ -613,11 +613,11 @@ export const createGate = (opts: GateOptions): Gate => {
   const gate: Gate = {
     async planChange(caller, input) {
       if (!(PLAN_ACTIONS as readonly string[]).includes(input.action)) {
-        throw new GateError("bad_input", `action must be one of ${PLAN_ACTIONS.join(", ")}`);
+        throw new GateError("bad-input", `action must be one of ${PLAN_ACTIONS.join(", ")}`);
       }
       const action = input.action as PlanAction;
       if (!Number.isInteger(input.vmid) || input.vmid < 1) {
-        throw new GateError("bad_input", "vmid must be a positive integer");
+        throw new GateError("bad-input", "vmid must be a positive integer");
       }
       if (!supported(action)) {
         throw new GateError("unsupported", `${action} is not supported by the ${adapter} adapter`);
@@ -629,7 +629,7 @@ export const createGate = (opts: GateOptions): Gate => {
         !(await snapshotExists(vm.ref, prepared.snapshotName))
       ) {
         throw new GateError(
-          "precheck_failed",
+          "precheck-failed",
           `no snapshot named ${prepared.snapshotName} on this VM`,
         );
       }
@@ -638,13 +638,13 @@ export const createGate = (opts: GateOptions): Gate => {
         (await snapshotExists(vm.ref, prepared.params.name as string))
       ) {
         throw new GateError(
-          "precheck_failed",
+          "precheck-failed",
           `a snapshot named ${prepared.params.name} already exists`,
         );
       }
       for (const check of prepared.checks) {
         const r = await hv(() => hypervisor.precheck(vm.ref, check));
-        if (!r.ok) throw new GateError("precheck_failed", redactSecrets(r.reason));
+        if (!r.ok) throw new GateError("precheck-failed", redactSecrets(r.reason));
       }
       let expectedResult: string;
       switch (action) {
@@ -827,7 +827,7 @@ export const createGate = (opts: GateOptions): Gate => {
         const now = await withExpiry(await load(id));
         throw (
           applyRefusal(now.status) ??
-          new GateError("already_claimed", "plan is already being applied")
+          new GateError("already-claimed", "plan is already being applied")
         );
       }
 

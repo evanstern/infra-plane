@@ -341,7 +341,7 @@ describe("refusals", () => {
       conversationId: "urn:infra-plane:conversation:01900000-0000-7000-8000-0000000000aa",
     });
     expect(res.status).toBe(404);
-    expect(await res.json()).toMatchObject({ error: "not_found" });
+    expect(await res.json()).toMatchObject({ error: { code: "not-found" } });
     await refused(/no such conversation/, "restores?");
   });
 
@@ -382,7 +382,7 @@ describe("refusals", () => {
     });
     const running = await postTurn(op, { question: "restores?", conversationId });
     expect(running.status).toBe(409);
-    expect(await running.json()).toMatchObject({ error: "turn_running" });
+    expect(await running.json()).toMatchObject({ error: { code: "turn-running" } });
     await refused(/still running/, "restores?");
 
     // Free it again and fill the three-turn limit.
@@ -399,7 +399,7 @@ describe("refusals", () => {
     await (await postTurn(op, { question: "restores 3", conversationId })).text();
     const limit = await postTurn(op, { question: "restores 4", conversationId });
     expect(limit.status).toBe(409);
-    expect(await limit.json()).toMatchObject({ error: "turn_limit" });
+    expect(await limit.json()).toMatchObject({ error: { code: "turn-limit" } });
     await refused(/limit/, "restores 4");
   });
 

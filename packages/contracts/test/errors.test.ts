@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import {
+  ERROR_CODES,
+  type ErrorCode,
+  errorCodeSchema,
+  errorEnvelope,
+  errorEnvelopeSchema,
+  isRetryable,
+  statusOf,
+} from "../src/index.js";
+
+// The operator-approved registry (specs/025-contracts/spec.md).
+const APPROVED: Record<string, readonly [number, boolean]> = {
+  unauthenticated: [401, false],
+  "csrf-failed": [403, false],
+  "not-operator": [403, false],
+  forbidden: [403, false],
+  "not-found": [404, false],
+  "bad-input": [400, false],
+  unsupported: [422, false],
+  "precheck-failed": [422, false],
+  "not-pending": [409, false],
+  "stale-version": [409, false],
+  "not-approved": [409, false],
+  rejected: [409, false],
+  expired: [409, false],
+  invalid: [409, false],
+  "already-claimed": [409, false],
+  "already-applied": [409, false],
+  drift: [409, false],
+  "turn-limit": [409, false],
+  "turn-running": [409, true],
+  "sign-in-failed": [502, false],
+  unreachable: [503, true],
+  "store-unavailable": [503, true],
+  "model-unavailable": [503, true],
+  internal: [500, false],
+};
+
+describe("error registry", () => {
+  it("holds exactly the approved codes", () => {
+    expect(Object.keys(ERROR_CODES).sort()).toEqual(Object.keys(APPROVED).sort());
+    expect(errorCodeSchema.options.slice().sort()).toEqual(Object.keys(APPROVED).sort());
+  });
+
+  it.each(Object.entries(APPROVED))("%s has status and retryable flag", (code, [status, retry]) => {
+    expect(statusOf(code as ErrorCode)).toBe(status);
+    expect(isRetryable(code as ErrorCode)).toBe(retry);
+  });
+
+  it.each(Object.keys(APPROVED))("%s has a non-empty fixed message", (code) => {
+    expect(ERROR_CODES[code as ErrorCode].message.length).toBeGreaterThan(0);
+  });
+});
+
+describe("error envelope", () => {
+  it("round-trips through its schema", () => {
+    const env = errorEnvelope("stale-version", "changed", { field: "x" });
+    expect(errorEnvelopeSchema.parse(JSON.parse(JSON.stringify(env)))).toEqual(env);
+  });
+
+  it("defaults the message and omits absent details", () => {
+    expect(errorEnvelope("internal")).toEqual({
+      error: { code: "internal", message: ERROR_CODES.internal.message },
+    });
+  });
+
+  it("rejects a code outside the registry", () => {
+    expect(
+      errorEnvelopeSchema.safeParse({ error: { code: "not_found", message: "x" } }).success,
+    ).toBe(false);
+    expect(errorEnvelopeSchema.safeParse({ error: "not found" }).success).toBe(false);
+  });
+});

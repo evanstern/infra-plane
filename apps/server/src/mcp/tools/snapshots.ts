@@ -1,10 +1,10 @@
 // Read-only snapshot tool (T074): list_snapshots. Same body as GET /api/vms/:vmid/snapshots.
 // A GateError (unknown VM, hypervisor unreachable) becomes a ToolRefusal, audited as `refused`.
+import { vmRefRequestSchema } from "@infra-plane/contracts";
 import { isGateError } from "@infra-plane/core";
-import { z } from "zod";
 import { listVmSnapshots } from "../../api/snapshots.js";
 import type { AppServices } from "../../env.js";
-import { type AuditedToolHost, registerAuditedTool, ToolRefusal } from "../server.js";
+import { type AuditedToolHost, refusalOf, registerAuditedTool } from "../server.js";
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true } as const;
 
@@ -15,7 +15,7 @@ export const registerSnapshotTools = (host: AuditedToolHost, services: AppServic
     {
       description:
         "Lists a VM's snapshots, newest first: name, takenAt, description, includesMemory, parent.",
-      inputSchema: z.object({ vmid: z.number().int().positive() }),
+      inputSchema: vmRefRequestSchema,
       annotations: READ_ONLY,
       target: (a) => ({ vmid: a.vmid }),
     },
@@ -23,7 +23,7 @@ export const registerSnapshotTools = (host: AuditedToolHost, services: AppServic
       try {
         return { ...(await listVmSnapshots(services, vmid)) };
       } catch (err) {
-        if (isGateError(err)) throw new ToolRefusal(`${err.code}: ${err.message}`);
+        if (isGateError(err)) throw refusalOf(err);
         throw err;
       }
     },

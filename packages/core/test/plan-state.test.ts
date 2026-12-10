@@ -48,12 +48,12 @@ describe("effectiveStatus", () => {
 describe("applyRefusal", () => {
   const expected: Record<PlanStatus, string | null> = {
     approved: null,
-    pending: "not_approved",
+    pending: "not-approved",
     rejected: "rejected",
     expired: "expired",
     invalid: "invalid",
-    applying: "already_claimed",
-    applied: "already_applied",
+    applying: "already-claimed",
+    applied: "already-applied",
   };
   it.each(ALL)("%s", (status) => {
     const r = applyRefusal(status);

@@ -44,11 +44,11 @@ describe("SseParser", () => {
   });
 
   it("joins a frame split across chunks, at any byte", () => {
-    const text = frame("done", { answerId: "a1" });
+    const text = frame("done", { answerId: "a1", cutOff: false });
     for (let cut = 1; cut < text.length; cut++) {
       const p = new SseParser();
       const out = [...p.feed(text.slice(0, cut)), ...p.feed(text.slice(cut))];
-      expect(out).toEqual([{ type: "done", data: { answerId: "a1" } }]);
+      expect(out).toEqual([{ type: "done", data: { answerId: "a1", cutOff: false } }]);
     }
   });
 
@@ -60,6 +60,7 @@ describe("SseParser", () => {
           handle: "S1",
           sentenceIndex: 0,
           level3: "supported",
+          reason: null,
         }),
     );
     expect(out.map((e) => e.type)).toEqual(["sentence", "verdict"]);
@@ -67,17 +68,29 @@ describe("SseParser", () => {
 
   it("accepts CRLF line endings and multi-line data", () => {
     const p = new SseParser();
-    const out = p.feed('event: done\r\ndata: {"answerId":\r\ndata: "a1"}\r\n\r\n');
-    expect(out).toEqual([{ type: "done", data: { answerId: "a1" } }]);
+    const out = p.feed('event: done\r\ndata: {"answerId":\r\ndata: "a1","cutOff":false}\r\n\r\n');
+    expect(out).toEqual([{ type: "done", data: { answerId: "a1", cutOff: false } }]);
   });
 
   it("drops comments, unknown events and data that is not JSON", () => {
     const p = new SseParser();
     const out = p.feed(
       ": keep-alive\n\nevent: mystery\ndata: {}\n\nevent: done\ndata: not json\n\n" +
-        frame("done", { answerId: "a2" }),
+        frame("done", { answerId: "a2", cutOff: false }),
     );
-    expect(out).toEqual([{ type: "done", data: { answerId: "a2" } }]);
+    expect(out).toEqual([{ type: "done", data: { answerId: "a2", cutOff: false } }]);
+  });
+
+  it("drops a frame whose data fails its contract schema, and keeps the ones around it", () => {
+    const p = new SseParser();
+    const out = p.feed(
+      frame("turn", { answerId: "a1", conversationId: "c1", turn: 1 }) +
+        frame("abstain", { reason: "because", searched: [], retract: false }) +
+        frame("done", { answerId: "a1" }) +
+        frame("error", { code: "forbidden", message: "x" }) +
+        frame("done", { answerId: "a1", cutOff: false }),
+    );
+    expect(out.map((e) => e.type)).toEqual(["turn", "done"]);
   });
 });
 
@@ -145,7 +158,7 @@ describe("applyEvent", () => {
         type: "verdict",
         data: { handle: "S1", sentenceIndex: 0, level3: "supported", reason: null },
       },
-      { type: "done", data: { answerId: "a1" } },
+      { type: "done", data: { answerId: "a1", cutOff: false } },
     ]);
     expect(t.status).toBe("done");
     expect(closeTurn(t)).toBe(t);
@@ -182,7 +195,7 @@ describe("applyEvent", () => {
         type: "verdict",
         data: { handle: "S1", sentenceIndex: 0, level3: "not-verified", reason: "parse" },
       },
-      { type: "done", data: { answerId: "a1" } },
+      { type: "done", data: { answerId: "a1", cutOff: false } },
     ]);
     expect(t.sentences[0]?.citations[0]?.level3Reason).toBe("parse");
   });

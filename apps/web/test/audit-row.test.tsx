@@ -23,7 +23,7 @@ describe("AuditRow", () => {
     const { container } = row(1);
     expect(screen.getByText("42")).toBeTruthy();
     expect(container.querySelector("[data-kind=operator]")).not.toBeNull();
-    expect(screen.getByText("web")).toBeTruthy();
+    expect(screen.getByText("ui")).toBeTruthy();
     expect(screen.getByText("approve_plan")).toBeTruthy();
     expect(container.querySelector("[data-family=Outcome][data-state=succeeded]")).not.toBeNull();
     expect(screen.getByRole("link").textContent).toBe("plan-demo-0001");

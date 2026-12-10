@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { AUDIT_OUTCOMES, type AuditOutcome, type AuditSurface } from "@infra-plane/contracts";
 import type { StoredRecord } from "../ports/record-store.js";
 
 export type Actor =
@@ -7,17 +8,9 @@ export type Actor =
   | { readonly kind: "anonymous" }
   | { readonly kind: "system" };
 
-export type AuditOutcome = "allowed" | "refused" | "succeeded" | "failed" | "unknown";
-export const AUDIT_OUTCOMES: readonly AuditOutcome[] = [
-  "allowed",
-  "refused",
-  "succeeded",
-  "failed",
-  "unknown",
-];
+export { AUDIT_OUTCOMES, type AuditOutcome, type AuditSurface };
 export const isAuditOutcome = (v: unknown): v is AuditOutcome =>
-  AUDIT_OUTCOMES.includes(v as AuditOutcome);
-export type AuditSurface = "ui" | "mcp" | "system";
+  (AUDIT_OUTCOMES as readonly unknown[]).includes(v);
 
 /** Every audit field except `hash`; the input to `computeHash`. */
 export interface AuditBody extends StoredRecord {
