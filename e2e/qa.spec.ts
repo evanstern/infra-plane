@@ -93,8 +93,8 @@ for (const theme of ["light", "dark"] as const) {
       const earlierMax = Math.max(...earlierHandles);
       const newHandles = handles.map(Number).filter((h) => !earlierHandles.includes(h));
       expect(newHandles.every((h) => h > earlierMax)).toBe(true);
-      // No second handle for the carried chunk: every chip in the follow-up is a distinct handle.
-      expect(new Set(handles).size).toBe(handles.length);
+      // The runbook is not re-added under a new number: the follow-up cites only the carried handle.
+      expect([...new Set(handles.map((h) => `S${h}`))]).toEqual([docHandle]);
       await expectAllSupported(page, 1, handles.length);
 
       // Step 6: advance the runbook; reopening shows the stale note with both versions.
