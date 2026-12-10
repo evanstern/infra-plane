@@ -36,6 +36,7 @@ const answerSeed = (over: Partial<AnswerRecord>): AnswerRecord => ({
       ],
     },
   ],
+  cutOff: false,
   retracted: false,
   abstainReason: null,
   level3: "running",

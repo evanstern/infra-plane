@@ -1,5 +1,5 @@
 // POST /api/qa/turns (TASK-13 T033): refusals before the stream, the events, the audit trail.
-import type { AnswerRecord, AuditEntry, ConversationRecord } from "@infra-plane/core";
+import type { AnswerRecord, AuditEntry, ConversationRecord, PageResult } from "@infra-plane/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Harness, ORIGIN, signIn, startHarness } from "./harness.js";
 import { parseSse, qaFixture, settledAnswer } from "./qa-support.js";
@@ -329,7 +329,7 @@ describe("refusals", () => {
     const answers: AnswerRecord[] = [];
     let cursor: string | null = null;
     do {
-      const page = await h.store.query<AnswerRecord>(
+      const page: PageResult<AnswerRecord> = await h.store.query<AnswerRecord>(
         "answer",
         {},
         { limit: 100, ...(cursor ? { cursor } : {}) },
