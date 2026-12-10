@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T03:49:00Z'
+updated_date: '2026-12-10T03:57:00Z'
 labels:
   - debt
   - cited-qa
@@ -47,4 +47,8 @@ Claimed 2026-12-10 by the Q&A debt sweep (docs/design/qa-debt-sweep-2026-12-10-r
 Advisor: phase=unscheduled-spec-011-review served=claude-fable-5-2 outcome=adopted
 
 Advisor review adopted before dispatch: deadline-aborted throws count as deadline, not call-failed; Phase 1 gate scoped to core (server compiles from Phase 3); web citation type's reason is required; invariant worded for old records; LLM port contract gains an empty-reply note (FR-012). deploy/ examples left out (compose.yaml is TASK-14's; no example lists Q&A variables): recheck after TASK-14 merges. Spec 010, 011 and 013 were hand-authored to the speckit template shape rather than run through the speckit skills; artifacts complete.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Dispatch 1 = phases 1-2 (recorded grouping: Phase 2 small and disjoint). Commits d2433a2, 66511c5. Core + llm-openai tests 387 passed; tsc clean. A throw at or after the judge deadline (5 ms slack) records deadline, not call-failed; both cases tested.
 <!-- SECTION:NOTES:END -->
