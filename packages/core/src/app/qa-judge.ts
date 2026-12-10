@@ -58,7 +58,8 @@ export const judgeAnswer = async (
   let rec = answer;
 
   // Writes `mutate(rec)` with compare-and-set. A conflict means another writer bumped the
-  // version; the fields this task owns are re-applied on top of the stored version.
+  // version; `mutate` is re-applied on top of the stored record, so a field this task does not
+  // own keeps the other writer's value.
   const write = async (mutate: (r: AnswerRecord) => AnswerRecord): Promise<void> => {
     for (let attempt = 0; ; attempt++) {
       const next = { ...mutate(rec), version: rec.version + 1 };
@@ -70,7 +71,7 @@ export const judgeAnswer = async (
         if (!isPortError(e, "VersionConflict") || attempt >= 3) throw e;
         const cur = await getAnswerRecord(deps.store, rec.id);
         if (!cur) throw e;
-        rec = { ...rec, version: cur.version };
+        rec = cur;
       }
     }
   };
@@ -166,13 +167,13 @@ export const judgeAnswer = async (
   const timeout = new Promise<"deadline">((resolve) => {
     timer = setTimeout(() => resolve("deadline"), deadlineMs);
   });
-  const startedAt = Date.now();
+  const startedAt = deps.clock().getTime();
   let raced = await Promise.race([pool, timeout]);
   // A citation whose judge call failed has no verdict: it waits out the deadline (spec edge case).
   if (raced === "finished" && done.size < open.length) raced = await timeout;
   clearTimeout(timer);
   // Calls abort at the same deadline, so the pool can win the race by a hair: the clock decides.
-  const outcome = raced === "finished" && Date.now() - startedAt >= deadlineMs ? "deadline" : raced;
+  const outcome = raced === "finished" && deps.clock().getTime() - startedAt >= deadlineMs ? "deadline" : raced;
 
   if (outcome === "deadline") {
     // Verdicts already queued stay; everything still open becomes not-verified.
