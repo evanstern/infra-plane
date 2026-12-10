@@ -143,6 +143,50 @@ describe("loadConfig", () => {
     expect(c.hypervisor).toMatchObject({ kind: "proxmox", insecureTls: true });
   });
 
+  describe("IP_PVE_TOKEN_SECRET whitespace", () => {
+    const pve: Env = {
+      ...base,
+      IP_HYPERVISOR: "proxmox",
+      IP_PVE_URL: "https://pve.example.internal:8006",
+      IP_PVE_TOKEN_ID: "ip@pve!ip",
+    };
+
+    it.each([
+      ["a trailing space", "pve-secret "],
+      ["a trailing newline", "pve-secret\n"],
+      ["a leading space", " pve-secret"],
+      ["an internal space", "pve secret"],
+      ["an internal tab", "pve\tsecret"],
+      ["only whitespace", "   "],
+    ])("refuses %s in the environment form, without printing the value", (_name, value) => {
+      const err = failure({ ...pve, IP_PVE_TOKEN_SECRET: value });
+      expect(err.problems).toContain("IP_PVE_TOKEN_SECRET: must not contain whitespace");
+      expect(err.message).not.toContain("pve-secret");
+    });
+
+    it("refuses whitespace in the _FILE form, but drops one trailing newline", () => {
+      const env = { ...pve, IP_PVE_TOKEN_SECRET_FILE: "/run/secrets/pve" };
+      const err = failure(env, () => "pve-secret \n");
+      expect(err.problems).toContain("IP_PVE_TOKEN_SECRET: must not contain whitespace");
+      expect(err.message).not.toContain("pve-secret");
+      expect(failure(env, () => "pve secret\n").problems).toContain(
+        "IP_PVE_TOKEN_SECRET: must not contain whitespace",
+      );
+      for (const content of ["pve-secret\n", "pve-secret\r\n", "pve-secret"]) {
+        expect(loadConfig(env, () => content).hypervisor).toMatchObject({
+          kind: "proxmox",
+          tokenSecret: "pve-secret",
+        });
+      }
+    });
+
+    it("does not apply when the hypervisor is fake", () => {
+      expect(loadConfig({ ...base, IP_PVE_TOKEN_SECRET: "a b" }).hypervisor).toEqual({
+        kind: "fake",
+      });
+    });
+  });
+
   it("refuses insecure OIDC in production", () => {
     expect(
       loadConfig({ ...base, IP_OIDC_ALLOW_INSECURE_HTTP: "true" }).oidc.allowInsecureHttp,
