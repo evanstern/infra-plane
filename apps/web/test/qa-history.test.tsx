@@ -46,6 +46,7 @@ const answer = (over: Partial<AnswerView>): AnswerView => ({
           level1: "pass",
           level2: "pass",
           level3: "supported",
+          level3Reason: null,
         },
       ],
     },
@@ -124,6 +125,31 @@ describe("conversation history", () => {
     // The retracted turn shows the abstention and no sentence text.
     expect(turns[1]?.querySelector("[data-slot=abstain]")?.textContent).toContain("No answer.");
     expect(turns[1]?.textContent).not.toContain("Restores take ten minutes");
+  });
+
+  it("shows the stored reason of a not-verified past citation in its hover card", async () => {
+    const stored = answer({});
+    const first = stored.sentences[0];
+    const cite = first?.citations[0];
+    if (!first || !cite) throw new Error("fixture has no citation");
+    stored.sentences = [
+      {
+        ...first,
+        citations: [{ ...cite, level3: "not-verified", level3Reason: "missing-chunk" }],
+      },
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: unknown, init?: RequestInit) =>
+        isHistory(input, init)
+          ? Response.json(conversation([stored]))
+          : Response.json([], { status: 200 }),
+      ),
+    );
+    const { container } = renderPage();
+    await waitFor(() => expect(container.querySelectorAll("[data-slot=turn]")).toHaveLength(1));
+    await userEvent.hover(screen.getByRole("button", { name: /S1|Runbook/ }));
+    expect(await screen.findByText("Not verified: the source excerpt was not kept")).toBeTruthy();
   });
 
   it("links a past citation to the original at the cited version through its hover card", async () => {

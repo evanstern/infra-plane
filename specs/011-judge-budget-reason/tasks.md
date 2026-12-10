@@ -26,8 +26,8 @@
 
 ## Phase 4: Web — the chip shows the reason (US3)
 
-- [ ] T012 Add failing tests in `apps/web/test/`: the stream fold stores `reason` from a `verdict` event; `settleOpen` sets `interrupted`; a not-verified chip with a reason renders "Not verified: <text>" in its hover card; a reloaded turn shows the stored reason
-- [ ] T013 Implement per plan.md in `apps/web/app/lib/{qa-stream,qa-review}.ts`, a reason-text map in `apps/web/app/lib/`, `apps/web/app/components/ds/citation-chip.tsx` and `apps/web/app/components/qa-conversation.tsx`; tests pass
+- [x] T012 Add failing tests in `apps/web/test/`: the stream fold stores `reason` from a `verdict` event; `settleOpen` sets `interrupted`; a not-verified chip with a reason renders "Not verified: <text>" in its hover card; a reloaded turn shows the stored reason
+- [x] T013 Implement per plan.md in `apps/web/app/lib/{qa-stream,qa-review}.ts`, a reason-text map in `apps/web/app/lib/`, `apps/web/app/components/ds/citation-chip.tsx` and `apps/web/app/components/qa-conversation.tsx`; tests pass
 
 ## Phase 5: Spec 007 amendments and polish
 

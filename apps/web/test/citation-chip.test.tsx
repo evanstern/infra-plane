@@ -96,4 +96,25 @@ describe("CitationChip hover card (TASK-13 T037)", () => {
     await waitFor(() => expect(screen.getByText(base.snippet)).toBeTruthy());
     expect(screen.queryByRole("link")).toBeNull();
   });
+
+  it("shows why a not-verified citation was not verified in its hover card", async () => {
+    render(
+      <CitationChip {...base} state="not-verified" reason="the check did not finish in time" />,
+    );
+    await userEvent.hover(screen.getByRole("button", { name: /demo-runbook#1/ }));
+    await waitFor(() =>
+      expect(screen.getByText("Not verified: the check did not finish in time")).toBeTruthy(),
+    );
+  });
+
+  it("shows no reason line without a reason, or for another state", async () => {
+    const { rerender } = render(<CitationChip {...base} state="not-verified" />);
+    await userEvent.hover(screen.getByRole("button", { name: /demo-runbook#1/ }));
+    await waitFor(() => expect(screen.getByText(base.snippet)).toBeTruthy());
+    expect(document.body.textContent).not.toContain("Not verified:");
+    rerender(
+      <CitationChip {...base} state="supported" reason="the check did not finish in time" />,
+    );
+    expect(document.body.textContent).not.toContain("Not verified:");
+  });
 });
