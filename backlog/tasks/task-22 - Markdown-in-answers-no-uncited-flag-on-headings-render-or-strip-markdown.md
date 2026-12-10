@@ -1,9 +1,10 @@
 ---
 id: TASK-22
 title: 'Markdown in answers: no uncited flag on headings, render or strip markdown'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
+updated_date: '2026-12-10T04:20:00Z'
 labels:
   - debt
   - cited-qa
@@ -18,6 +19,8 @@ ordinal: 21000
 Finding F10 (FR-024 drift). Heading-only and bold-only lines become uncited sentences (packages/core/src/domain/citation-checks.ts:74). The UI renders raw ** (apps/web/app/components/qa-conversation.tsx:80). The plain-sentences prompt rule is not enforced (packages/core/src/app/qa-prompts.ts:16).
 
 Source: refactor triage of TASK-13 (range 84af032..b26bd55). Report: docs/reviews/team-review-gifted-chatelet-d35479-2026-12-10-03-06-34.md. Triage record: docs/reviews/refactor-triage-gifted-chatelet-d35479-2026-12-10-03-06-34.md.
+
+Spec: specs/016-answer-markdown
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -26,3 +29,9 @@ Source: refactor triage of TASK-13 (range 84af032..b26bd55). Report: docs/review
 - [ ] #2 Answer text shows no raw markdown markers
 - [ ] #3 Tests cover a bold heading, a markdown heading and an abbreviation such as e.g.
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Claimed 2026-12-10 by the Q&A debt sweep (docs/design/qa-debt-sweep-2026-12-10-runbook.md), Lane 2. Worktree nested under the session worktree.
+<!-- SECTION:NOTES:END -->
