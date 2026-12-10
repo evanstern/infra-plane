@@ -1,11 +1,13 @@
 // Cited Q&A wiring (TASK-13, T019): picks the LLM adapter and the context sources from
 // configuration. The core sees only the two ports (ADR-0005, ADR-0006, ADR-0015).
 //
-// `QaAdapterFactories` is the typed seam. `realQaFactories` plugs in the real adapters
-// (llm-openai, source-akashic, source-hypervisor) and is the default. An omitted factory falls
-// back to the scripted fake, and `IP_LLM_KIND=fake` always selects the fake model.
+// `QaAdapterFactories` is the typed seam. Every factory is required: there is no fake fallback,
+// so a missing adapter is a compile error, never a silently scripted answer. `realQaFactories`
+// plugs in the real adapters (llm-openai, source-akashic, source-hypervisor) and is the default.
+// Only `IP_LLM_KIND=fake` and `IP_FAKE_SOURCE` select fakes, and config refuses both in production.
+// The readiness probes come from the real adapters that were built (`probes`).
 import type { ContextSourcePort, HypervisorPort, LlmProviderPort } from "@infra-plane/core";
-import { createDemoLlm, createFakeLlm } from "@infra-plane/llm-fake";
+import { createDemoLlm } from "@infra-plane/llm-fake";
 import { createOpenAiLlm } from "@infra-plane/llm-openai";
 import { createAkashicSource } from "@infra-plane/source-akashic";
 import {
@@ -20,14 +22,22 @@ import type { Config } from "./config.js";
 export type OpenAiLlmConfig = Extract<NonNullable<Config["llm"]>, { kind: "openai" }>;
 export type AkashicSourceConfig = NonNullable<Config["akashic"]>;
 
-/** Factories for the real adapters. Each is optional until its package exists. */
+/** A readiness check: resolves when the dependency answers, throws a `PortError` otherwise. */
+export type Probe = (deadline: Date) => Promise<void>;
+
+/** A model adapter, with the readiness probe the real one has (test fakes omit it). */
+export type LlmAdapter = LlmProviderPort & { probe?: Probe };
+/** A source adapter, with the readiness probe the real one has (test fakes omit it). */
+export type SourceAdapter = ContextSourcePort & { probe?: Probe };
+
+/** Factories for the adapters. All are required. */
 export interface QaAdapterFactories {
-  llmOpenai?: (config: OpenAiLlmConfig) => LlmProviderPort;
-  sourceAkashic?: (config: AkashicSourceConfig, deadlineMs: number) => ContextSourcePort;
-  sourceHypervisor?: (
+  llmOpenai: (config: OpenAiLlmConfig) => LlmAdapter;
+  sourceAkashic: (config: AkashicSourceConfig, deadlineMs: number) => SourceAdapter;
+  sourceHypervisor: (
     hypervisor: HypervisorPort,
     options: { readonly uiBaseUrl: string },
-  ) => ContextSourcePort;
+  ) => SourceAdapter;
 }
 
 /** The real adapters, selected by configuration. */
@@ -45,6 +55,12 @@ export const realQaFactories: QaAdapterFactories = {
     createHypervisorSource(hv, { name: LIVE_SOURCE_NAME, uiBaseUrl: o.uiBaseUrl }),
 };
 
+/** Readiness probes of the real adapters in use; a key is absent when that dependency is not real. */
+export interface QaProbes {
+  readonly gateway?: Probe;
+  readonly akashic?: Probe;
+}
+
 export interface QaPorts {
   /** Null when no model is configured: the Q&A surface answers "model unavailable". */
   readonly llm: LlmProviderPort | null;
@@ -56,6 +72,8 @@ export interface QaPorts {
   readonly judgeMaxTokens: number;
   /** Demo only: the scripted document source, for its control port. Absent otherwise. */
   readonly fakeSource?: FakeSource;
+  /** Probes behind `/readyz`. */
+  readonly probes: QaProbes;
 }
 
 export const AKASHIC_SOURCE_NAME = "akashic";
@@ -67,30 +85,28 @@ export const buildQaPorts = (
   factories: QaAdapterFactories = realQaFactories,
 ): QaPorts => {
   let llm: LlmProviderPort | null = null;
+  let gateway: Probe | undefined;
   if (config.llm?.kind === "fake") llm = createDemoLlm();
   if (config.llm?.kind === "openai") {
-    llm = factories.llmOpenai ? factories.llmOpenai(config.llm) : createFakeLlm();
+    const adapter = factories.llmOpenai(config.llm);
+    llm = adapter;
+    gateway = adapter.probe?.bind(adapter);
   }
 
   const sources: ContextSourcePort[] = [];
   let fakeSource: FakeSource | undefined;
+  let akashic: Probe | undefined;
   if (config.fakeSource) {
     // Demo only: a scripted document source stands in for Akashic (IP_FAKE_SOURCE).
     fakeSource = createFakeSource({ name: DEMO_SOURCE_NAME, kind: "document", items: DEMO_CORPUS });
     sources.push(fakeSource);
   } else if (config.akashic) {
-    sources.push(
-      factories.sourceAkashic
-        ? factories.sourceAkashic(config.akashic, config.sourceDeadlineMs)
-        : createFakeSource({ name: AKASHIC_SOURCE_NAME, kind: "document" }),
-    );
+    const adapter = factories.sourceAkashic(config.akashic, config.sourceDeadlineMs);
+    sources.push(adapter);
+    akashic = adapter.probe?.bind(adapter);
   }
   // The hypervisor connection is always configured, so the live-state source is always on.
-  sources.push(
-    factories.sourceHypervisor
-      ? factories.sourceHypervisor(hypervisor, { uiBaseUrl: config.publicUrl })
-      : createFakeSource({ name: LIVE_SOURCE_NAME, kind: "live" }),
-  );
+  sources.push(factories.sourceHypervisor(hypervisor, { uiBaseUrl: config.publicUrl }));
 
   return {
     llm,
@@ -99,5 +115,9 @@ export const buildQaPorts = (
     maxTurns: config.qaMaxTurns,
     judgeMaxTokens: config.qaJudgeMaxTokens,
     ...(fakeSource ? { fakeSource } : {}),
+    probes: {
+      ...(gateway ? { gateway } : {}),
+      ...(akashic ? { akashic } : {}),
+    },
   };
 };

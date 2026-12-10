@@ -62,12 +62,48 @@ describe("Q&A wiring", () => {
     expect(vm?.ref.url).toBe("http://localhost:8080/vms/9001");
   });
 
-  it("keeps the fakes as the fallback when no real factory is supplied", () => {
-    const qa = buildQaPorts(loadConfig({ ...openai, ...akashic }), hv, {});
-    expect(qa.llm).not.toBeNull();
-    expect(qa.sources.map((s) => s.capabilities().versionBasis)).toEqual(["exact", "live"]);
-    const fakeKind = buildQaPorts(loadConfig({ ...base, IP_LLM_KIND: "fake" }), hv);
-    expect(fakeKind.llm).not.toBeNull();
+  it("returns the probes of the real adapters it built, and none for fakes or unset", () => {
+    expect(buildQaPorts(loadConfig(base), hv).probes).toEqual({});
+    expect(buildQaPorts(loadConfig({ ...base, IP_LLM_KIND: "fake" }), hv).probes).toEqual({});
+    const real = buildQaPorts(loadConfig({ ...openai, ...akashic }), hv);
+    expect(typeof real.probes.gateway).toBe("function");
+    expect(typeof real.probes.akashic).toBe("function");
+    const gatewayOnly = buildQaPorts(loadConfig(openai), hv);
+    expect(typeof gatewayOnly.probes.gateway).toBe("function");
+    expect(gatewayOnly.probes.akashic).toBeUndefined();
+    const demo = buildQaPorts(
+      loadConfig({ ...base, IP_FAKE_SOURCE: "true", IP_LLM_KIND: "fake" }),
+      hv,
+    );
+    expect(demo.probes).toEqual({});
+  });
+
+  it("takes the probes from the factories' adapters, and tolerates adapters without one", async () => {
+    const calls: string[] = [];
+    const llm = Object.assign(createFakeLlm(), {
+      probe: async () => {
+        calls.push("gateway");
+      },
+    });
+    const doc = Object.assign(createFakeSource({ name: "akashic" }), {
+      probe: async () => {
+        calls.push("akashic");
+      },
+    });
+    const qa = buildQaPorts(loadConfig({ ...openai, ...akashic }), hv, {
+      llmOpenai: () => llm,
+      sourceAkashic: () => doc,
+      sourceHypervisor: () => createFakeSource({ name: "hypervisor", kind: "live" }),
+    });
+    await qa.probes.gateway?.(new Date());
+    await qa.probes.akashic?.(new Date());
+    expect(calls).toEqual(["gateway", "akashic"]);
+    const bare = buildQaPorts(loadConfig({ ...openai, ...akashic }), hv, {
+      llmOpenai: () => createFakeLlm(),
+      sourceAkashic: () => createFakeSource({ name: "akashic" }),
+      sourceHypervisor: () => createFakeSource({ name: "hypervisor", kind: "live" }),
+    });
+    expect(bare.probes).toEqual({});
   });
 
   it("uses a real adapter factory when one is supplied", () => {

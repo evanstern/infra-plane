@@ -51,6 +51,7 @@ export const qaFixture = (
       sourceDeadlineMs: 500,
       maxTurns: over.maxTurns ?? 10,
       judgeMaxTokens: 256,
+      probes: {},
     },
   };
 };
