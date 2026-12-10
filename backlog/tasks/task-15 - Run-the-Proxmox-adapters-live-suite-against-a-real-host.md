@@ -4,7 +4,7 @@ title: Run the Proxmox adapter's live suite against a real host
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:23:00Z'
-updated_date: '2026-12-10T03:31:00Z'
+updated_date: '2026-12-10T03:34:00Z'
 labels:
   - proxmox
   - verification
@@ -27,6 +27,10 @@ Spec: specs/009-proxmox-live-run
 - [ ] #2 The live suite runs against the real host; destructive steps (shutdown, rollback) target only a throwaway VM named by the operator
 - [ ] #3 Results are recorded in this task's notes with the commit tested; each failure is fixed here or carded
 - [ ] #4 TLS choice (private CA file or insecure TLS) is recorded for the production deploy
+- [ ] #5 Spec phase: Setup (operator checkpoint OC-3)
+- [ ] #6 Spec phase: User Story 1 - Prove the adapter reads a real host (Priority: P1)
+- [ ] #7 Spec phase: User Story 2 - Prove the gated actions on a throwaway VM (Priority: P1)
+- [ ] #8 Spec phase: User Story 3 - Record what the run proved (Priority: P2)
 <!-- AC:END -->
 
 ## Implementation Notes
