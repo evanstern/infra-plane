@@ -38,6 +38,7 @@ const answerSeed = (over: Partial<AnswerRecord>): AnswerRecord => ({
     },
   ],
   cutOff: false,
+  budgetSkipped: [],
   retracted: false,
   abstainReason: null,
   level3: "running",

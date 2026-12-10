@@ -88,6 +88,11 @@ One record per turn. Id: `urn:infra-plane:answer:<uuidv7>`. Schema version 1.
 > event reports the record's value. A stream that fails (`model-unavailable`, `failed`) has no stop
 > reason, so `cutOff` stays `false` there.
 
+> **Amended 2026-12-10 by spec 021 (TASK-24):** the `answer` record carries
+> `budgetSkipped: { source, itemId, kind }[]`, default `[]`: one entry per item with at least one
+> chunk the turn budget skipped, in rank order. Up to 4 chunk slots are reserved for live-state
+> chunks (FR-013). `ANSWER_SCHEMA_VERSION` stays 1; a record without the field reads as `[]`.
+
 When `retracted` is true, `sentences` is kept as released, so the record shows what the operator
 briefly saw. Surfaces show the abstention, not the sentences.
 

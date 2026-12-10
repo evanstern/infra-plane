@@ -252,10 +252,10 @@ describe("handles across turns", () => {
     });
     const r3 = await qa.run(claim3);
     const handles = r3.answer.handles;
-    // 16-chunk budget: at most 12 carried, so at least 4 slots stay for new chunks.
+    // 16-chunk budget: at most 12 carried. Chunks that repeat a kept carried chunk are not
+    // re-added (spec 021), so the new count depends on what the query returns again.
     expect(handles.filter((x) => x.carried).length).toBeLessThanOrEqual(12);
     expect(handles.length).toBeLessThanOrEqual(16);
-    expect(handles.filter((x) => !x.carried).length).toBeGreaterThanOrEqual(4);
     expect(new Set(handles.map((x) => x.handle)).size).toBe(handles.length);
     await r3.level3;
   });
