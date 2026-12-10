@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T05:16:00Z'
+updated_date: '2026-12-10T05:18:00Z'
 labels:
   - debt
   - cited-qa
@@ -35,6 +35,9 @@ Spec: specs/022-qa-config-hardening
 - [ ] #3 Docs state that IP_LLM_URL is the API base and the adapter appends /chat/completions
 - [ ] #4 Q&A factories are required; IP_LLM_KIND=fake and IP_FAKE_SOURCE are refused when NODE_ENV=production
 - [ ] #5 docs/deploy.md documents that qa.ask records acceptance, and lists the IP_TEST_* gates
+- [ ] #6 Spec phase: Auth errors and probes in the adapters (US1)
+- [ ] #7 Spec phase: Server — config, wiring, readiness (US2, US3)
+- [ ] #8 Spec phase: Docs and gates (US4)
 <!-- AC:END -->
 
 ## Implementation Notes
