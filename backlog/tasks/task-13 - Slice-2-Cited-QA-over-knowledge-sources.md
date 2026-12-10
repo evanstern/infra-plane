@@ -4,7 +4,7 @@ title: 'Slice 2: Cited Q&A over knowledge sources'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T17:43:00Z'
-updated_date: '2026-12-10T02:47:00Z'
+updated_date: '2026-12-10T02:49:00Z'
 labels:
   - slice
   - knowledge
@@ -120,4 +120,6 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 OC-2 run 2 (2026-12-09, after 4b8e34e): real gateway, answering+judge model cc/claude-opus-5-5 (gateway reports served=claude-opus-5-5); real Akashic over MCP; fake hypervisor. Step 3 PASS: sentences streamed, chips checking->final, live-state chips cite the hypervisor; answer flagged docs-vs-live disagreement. Step 4 PASS with note: hover card shows snippet, source (akashic: Service deployment), version (commit sha), 'as indexed' time; NO link because that repo's Akashic remote is SSH (git@...), and webBase() only links http(s) remotes (designed). Step 5 PASS: follow-up reused earlier handles S9/S10, new handles continued at S17. Step 9 PASS: Conversations lists all 3 conversations; reopened conversation shows both turns, final chip states (17 supported, 18 not-verified, 0 checking). Findings: (a) stream without [DONE] fixed in 4b8e34e; (b) follow-up answer ended mid-section, consistent with hitting ANSWER_MAX_TOKENS=1500 (finish_reason=length) with no notice to the reader; spec silent — operator decision pending; (c) not-verified rate ~50% on real data (level-3 judge on paraphrase and code excerpts) — observation for refactor triage; (d) markdown headings in answers render as 'uncited' sentences — observation; (e) IP_LLM_URL must be the API base (/v1).
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+OC-2 run 3 (2026-12-09, after 32ae86d / T060, FR-033): same real gateway (served=claude-opus-5-5) and real Akashic. Old conversation (pre-cutOff records) reloads cleanly — schema default reads them as cutOff=false. The follow-up that was cut off at 1500 tokens now completes (2842 chars vs ~1900), ends on a full sentence, all chips final (0 checking), no cut-off notice (correct: stop reason was not length). The cut-off notice path itself is covered by tests (llm-openai, core, server SSE/MCP, web), not by a real-gateway run. OC-2 PASSED. T059 ticked.
 <!-- SECTION:NOTES:END -->
