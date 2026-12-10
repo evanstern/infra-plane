@@ -52,7 +52,7 @@ describe("/readyz", () => {
     });
     const res = await h.app.request("/readyz");
     expect(res.status).toBe(503);
-    expect((await res.json()).checks.gateway).toBe("unreachable");
+    expect(await res.json()).toMatchObject({ checks: { gateway: "unreachable" } });
   });
 
   it("reports not-configured for an absent probe and never counts it against readiness", async () => {

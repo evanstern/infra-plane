@@ -63,6 +63,7 @@ services:
       IP_AKASHIC_URL: ${IP_AKASHIC_URL:-}
       IP_SOURCE_DEADLINE_MS: ${IP_SOURCE_DEADLINE_MS:-}
       IP_QA_MAX_TURNS: ${IP_QA_MAX_TURNS:-}
+      IP_QA_JUDGE_MAX_TOKENS: ${IP_QA_JUDGE_MAX_TOKENS:-}
       # Optional secret files. Set each to /run/infra-plane/secrets/<file> only when the file exists.
       IP_LLM_API_KEY_FILE: ${IP_LLM_API_KEY_FILE:-}
       IP_AKASHIC_TOKEN_FILE: ${IP_AKASHIC_TOKEN_FILE:-}

@@ -14,16 +14,16 @@
 
 ## Phase 2: Server — config, wiring, readiness (US2, US3)
 
-- [ ] T006 [US3] Add failing config tests for the three refusals; implement them in `config.ts`
-- [ ] T007 [US3] Make the factories required and return probes from `buildQaPorts`; update wiring tests
-- [ ] T008 [US2] Add failing `/readyz` tests: status codes, the four check words, `not-configured`, the 30 s cache, single-flight on a cold cache, the hang deadline, no session needed, no URL in the body
-- [ ] T009 [US2] Implement `/readyz` per plan.md; reserve the path in `web.ts` and `dev.ts`; T008 passes
+- [x] T006 [US3] Add failing config tests for the three refusals; implement them in `config.ts`
+- [x] T007 [US3] Make the factories required and return probes from `buildQaPorts`; update wiring tests
+- [x] T008 [US2] Add failing `/readyz` tests: status codes, the four check words, `not-configured`, the 30 s cache, single-flight on a cold cache, the hang deadline, no session needed, no URL in the body
+- [x] T009 [US2] Implement `/readyz` per plan.md; reserve the path in `web.ts` and `dev.ts`; T008 passes
 
 ## Phase 3: Docs and gates (US4)
 
-- [ ] T010 [US4] Update `docs/deploy.md` and `deploy/compose.yaml` per plan.md
-- [ ] T011 Add the dated notes to the spec 007 contracts
-- [ ] T012 Run `pnpm check`, `bash scripts/check-compose.sh` and `bash scripts/check-denylist.sh`
+- [x] T010 [US4] Update `docs/deploy.md` and `deploy/compose.yaml` per plan.md
+- [x] T011 Add the dated notes to the spec 007 contracts
+- [x] T012 Run `pnpm check`, `bash scripts/check-compose.sh` and `bash scripts/check-denylist.sh`
 - [ ] T013 E2E in light and dark against a fresh demo stack (orchestrator)
 - [ ] T014 `/readyz` against the real-services overlay reports `ok` for both, check words only (orchestrator)
 
