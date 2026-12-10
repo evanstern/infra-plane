@@ -33,7 +33,8 @@ function update(conversationId: string, key: string, fn: (t: TurnState) => TurnS
 /**
  * Asks a question. Resolves with the conversation id once the server has claimed the turn (the
  * `turn` event); the answer then keeps streaming into the store. Rejects with an ApiError on a
- * refusal, such as `turn_limit` or `turn_running`.
+ * refusal, such as `turn_limit` or `turn_running`, and with an Error when the stream ends before
+ * the `turn` event.
  */
 export function ask(
   question: string,
@@ -43,6 +44,7 @@ export function ask(
   const key = `turn-${++counter}`;
   return new Promise<string>((resolve, reject) => {
     let id: string | null = null;
+    let rejected = false;
     const onEvent = (e: QaStreamEvent): void => {
       if (e.type === "turn") {
         id = e.data.conversationId;
@@ -56,11 +58,16 @@ export function ask(
     };
     streamTurn({ question, conversationId }, csrf, onEvent)
       .catch((err: unknown) => {
-        if (!id) reject(err);
+        if (!id) {
+          rejected = true;
+          reject(err);
+        }
         // After the turn event the stream ended badly: the close below marks the turn interrupted.
       })
       .finally(() => {
         if (id) update(id, key, closeTurn);
+        else if (!rejected)
+          reject(new Error("The stream ended before the server claimed the turn."));
       });
   });
 }
