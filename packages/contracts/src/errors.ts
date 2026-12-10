@@ -1,0 +1,84 @@
+// The one public error-code registry (ADR-0021, spec 025): stable kebab-case codes, each with an
+// HTTP status, a retryable flag and a fixed default message. Messages carry no site data (ADR-0002).
+import { z } from "zod";
+
+export const ERROR_CODES = {
+  unauthenticated: { status: 401, retryable: false, message: "Sign-in is required." },
+  "csrf-failed": { status: 403, retryable: false, message: "The request failed the CSRF check." },
+  "not-operator": { status: 403, retryable: false, message: "Only an operator may do this." },
+  forbidden: { status: 403, retryable: false, message: "This is not allowed." },
+  "not-found": { status: 404, retryable: false, message: "Not found." },
+  "bad-input": { status: 400, retryable: false, message: "The request is not valid." },
+  unsupported: { status: 422, retryable: false, message: "This is not supported." },
+  "precheck-failed": { status: 422, retryable: false, message: "A precondition failed." },
+  "not-pending": { status: 409, retryable: false, message: "The plan is not pending." },
+  "stale-version": {
+    status: 409,
+    retryable: false,
+    message: "The record changed; reload and try again.",
+  },
+  "not-approved": { status: 409, retryable: false, message: "The plan is not approved." },
+  rejected: { status: 409, retryable: false, message: "The plan was rejected." },
+  expired: { status: 409, retryable: false, message: "The plan has expired." },
+  invalid: { status: 409, retryable: false, message: "The plan is no longer valid." },
+  "already-claimed": {
+    status: 409,
+    retryable: false,
+    message: "The plan is already being applied.",
+  },
+  "already-applied": { status: 409, retryable: false, message: "The plan was already applied." },
+  drift: { status: 409, retryable: false, message: "The target changed since the plan was made." },
+  "turn-limit": {
+    status: 409,
+    retryable: false,
+    message: "The conversation has reached its turn limit.",
+  },
+  "turn-running": {
+    status: 409,
+    retryable: true,
+    message: "A turn is still running in this conversation.",
+  },
+  "sign-in-failed": { status: 502, retryable: false, message: "Sign-in failed." },
+  unreachable: { status: 503, retryable: true, message: "A dependency could not be reached." },
+  "store-unavailable": {
+    status: 503,
+    retryable: true,
+    message: "The record store is unavailable.",
+  },
+  "model-unavailable": { status: 503, retryable: true, message: "The model is unavailable." },
+  internal: { status: 500, retryable: false, message: "Something went wrong." },
+} as const satisfies Record<
+  string,
+  { readonly status: number; readonly retryable: boolean; readonly message: string }
+>;
+
+export type ErrorCode = keyof typeof ERROR_CODES;
+
+export const errorCodeSchema = z.enum(Object.keys(ERROR_CODES) as [ErrorCode, ...ErrorCode[]]);
+
+export const errorEnvelopeSchema = z.object({
+  error: z.object({
+    code: errorCodeSchema,
+    message: z.string(),
+    details: z.unknown().optional(),
+  }),
+});
+export type ErrorEnvelope = z.infer<typeof errorEnvelopeSchema>;
+
+export const statusOf = (code: ErrorCode): (typeof ERROR_CODES)[ErrorCode]["status"] =>
+  ERROR_CODES[code].status;
+export const isRetryable = (code: ErrorCode): boolean => ERROR_CODES[code].retryable;
+export const defaultMessage = (code: ErrorCode): string => ERROR_CODES[code].message;
+
+/** Builds the one JSON error body. `message` defaults to the code's fixed sentence. */
+export const errorEnvelope = (
+  code: ErrorCode,
+  message?: string,
+  details?: unknown,
+): ErrorEnvelope => ({
+  error: {
+    code,
+    message: message ?? ERROR_CODES[code].message,
+    ...(details !== undefined ? { details } : {}),
+  },
+});

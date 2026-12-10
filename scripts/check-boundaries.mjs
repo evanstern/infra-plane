@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 const CORE = "packages/core";
 const FORBIDDEN = [
-  /^@infra-plane\/(?!core$)/, // any other workspace package (adapters, apps)
+  /^@infra-plane\/(?!core$|contracts$)/, // any other workspace package (adapters, apps); the zod-only contract package is allowed (ADR-0021)
   /^pg$/,
   /^pg-/,
   /^kysely/,
