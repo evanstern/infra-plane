@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:23:00Z'
-updated_date: '2026-12-10T03:28:00Z'
+updated_date: '2026-12-10T03:31:00Z'
 labels:
   - deployment
   - ci
@@ -30,6 +30,10 @@ Spec: specs/008-main-image-channel
 - [ ] #3 The GHCR package is public and an anonymous docker pull of :main succeeds (operator flips visibility if needed)
 - [ ] #4 deploy/compose.yaml passes every slice-2 variable (LLM, judge model, Akashic URL and token file, source deadline, max turns) and takes IP_HYPERVISOR from the environment
 - [ ] #5 deploy/.env.example and docs/deploy.md cover the new variables; the check-denylist and gitleaks gates pass
+- [ ] #6 Spec phase: User Story 1 - Publish an image on every merge to main (Priority: P1)
+- [ ] #7 Spec phase: User Story 2 - The production Compose file runs every built feature (Priority: P1)
+- [ ] #8 Spec phase: User Story 3 - The operator knows what each channel costs (Priority: P2)
+- [ ] #9 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
 
 ## Implementation Notes
