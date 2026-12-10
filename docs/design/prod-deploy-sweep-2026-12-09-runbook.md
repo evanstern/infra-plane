@@ -135,7 +135,11 @@ Pass `--number NNN` to `create-new-feature.sh`.
 
 ## Execution log
 
-| date       | task    | PR  | merge | tokens/cost (best-effort) | notes                                                               |
-| ---------- | ------- | --- | ----- | ------------------------- | ------------------------------------------------------------------- |
-| 2026-12-09 | (sweep) | —   | —     | —                         | Runbook drafted.                                                    |
-| 2026-12-09 | (sweep) | —   | —     | —                         | Operator signed off lanes as drafted; OC-1 merge authority granted. |
+| date       | task    | PR  | merge   | tokens/cost (best-effort)                  | notes                                                                                                                                                                            |
+| ---------- | ------- | --- | ------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-09 | (sweep) | —   | —       | —                                          | Runbook drafted.                                                                                                                                                                 |
+| 2026-12-09 | (sweep) | —   | —       | —                                          | Operator signed off lanes as drafted; OC-1 merge authority granted.                                                                                                              |
+| 2026-12-09 | TASK-14 | #13 | 1322f56 | 2 sonnet dispatches, ~185k subagent tokens | `:main` channel and complete Compose file (ADR-0016). ACs #2/#3 proven post-merge by release run 48476355919, after TASK-28.                                                     |
+| 2026-12-10 | TASK-28 | #22 | —       | separate session                           | Native amd64/arm64 release builds and doc-only paths-ignore (ADR-0017). The first emulated `:main` build ran over an hour and was cancelled; native builds take about 2 minutes. |
+| 2026-12-10 | TASK-29 | #27 | fbfabca | separate session                           | Found on the first production visit: a signed-out `/` rendered the 401 error page. Live in production via the homelab pull timer on 2026-12-10.                                  |
+| 2026-12-10 | TASK-15 | —   | —       | —                                          | Waits on the operator's Proxmox token, throwaway VM and TLS choice (OC-3), then approval to run (OC-4). The homelab-side switch is tracked separately.                           |
