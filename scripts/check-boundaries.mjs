@@ -103,10 +103,49 @@ for (const dir of ["src", "test"].map((d) => join(SOURCE_HYPERVISOR, d))) {
   }
 }
 
+// ADR-0021: the contract package is zod and nothing else. It declares no dependency but zod, and
+// no source file imports anything but zod and relative paths; tests may also import vitest.
+const CONTRACTS = "packages/contracts";
+const isAllowedForContracts = (spec) => spec === "zod";
+const TEST_ONLY_CONTRACTS = new Set(["vitest"]);
+const contractsPkg = JSON.parse(readFileSync(join(CONTRACTS, "package.json"), "utf8"));
+for (const field of [
+  "dependencies",
+  "devDependencies",
+  "peerDependencies",
+  "optionalDependencies",
+]) {
+  for (const name of Object.keys(contractsPkg[field] ?? {})) {
+    if (!isAllowedForContracts(name))
+      failures.push(`${CONTRACTS}/package.json ${field} declares ${name}`);
+  }
+}
+for (const dir of ["src", "test"].map((d) => join(CONTRACTS, d))) {
+  let files;
+  try {
+    files = [...walk(dir)];
+  } catch {
+    continue;
+  }
+  for (const file of files) {
+    const text = readFileSync(file, "utf8");
+    for (const m of text.matchAll(IMPORT)) {
+      const spec = m[1] ?? m[2] ?? m[3];
+      if (spec.startsWith(".")) continue;
+      const bare = spec.startsWith("@")
+        ? spec.split("/").slice(0, 2).join("/")
+        : spec.split("/")[0];
+      const inTest = dir.endsWith("test");
+      if (!isAllowedForContracts(bare) && !(inTest && TEST_ONLY_CONTRACTS.has(bare)))
+        failures.push(`${file} imports ${spec}`);
+    }
+  }
+}
+
 if (failures.length) {
   for (const f of failures) console.error(`boundary violation: ${f}`);
   console.error(
-    "check-boundaries: FAILED — the core must not depend on adapters or vendor SDKs (ADR-0005); source-hypervisor may use only the core (ADR-0015).",
+    "check-boundaries: FAILED — the core must not depend on adapters or vendor SDKs (ADR-0005) and may import only the contract package from the workspace; source-hypervisor may use only the core (ADR-0015); the contract package may use only zod (ADR-0021).",
   );
   process.exit(1);
 }
