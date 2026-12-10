@@ -4,7 +4,7 @@ title: 'Slice 2: Cited Q&A over knowledge sources'
 status: In Progress
 assignee: []
 created_date: '2026-12-09T17:43:00Z'
-updated_date: '2026-12-10T02:37:00Z'
+updated_date: '2026-12-10T02:38:00Z'
 labels:
   - slice
   - knowledge
@@ -114,4 +114,6 @@ Phase 7 T052-T057 (commits 225e36c..70a5c7e): accepted. Demo stack answers out o
 T058 (orchestrator, 2026-12-09): pnpm check green (833 passed, 4 skipped); check-boundaries clean; check-denylist clean (11 patterns); pnpm e2e against the demo stack 12 passed, including e2e/qa.spec.ts light and dark. Draft PR opened; OC-2 (T059) gates the merge.
 
 OC-2 run 1 (2026-12-09): real gateway (OpenAI-compatible, model cc/claude-opus-5-5, served claude-opus-5-5 per response) + real Akashic over MCP + fake hypervisor. Retrieval OK: both sources searched; the answer cited Akashic docs and live state with [Sn] markers. Wire-format surprise: the gateway ends a streamed reply WITHOUT the 'data: [DONE]' line; the last event carries finish_reason=stop plus usage, then the connection closes. llm-openai rejects a stream without [DONE] ('a stream that ended without [DONE]'), so the turn ended 'model unavailable' and every chip went not-verified. Non-streaming (judge) call is fine. Fix needed: treat a stream that closes after a choice with non-null finish_reason as complete. Config surprise: IP_LLM_URL must be the API base (/v1), not a dashboard URL.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
