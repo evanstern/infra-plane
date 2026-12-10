@@ -1,4 +1,4 @@
-// Record-store guard (T034): while store.ping() fails, every request except /healthz gets
+// Record-store guard (T034): while store.ping() fails, every request except /healthz and /readyz gets
 // 503 { error: "record store unavailable" }. The ping result is cached for at most 2 s, on
 // the injected clock, and concurrent requests share one in-flight ping.
 import type { RecordStorePort } from "@infra-plane/core";

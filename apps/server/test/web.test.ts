@@ -51,7 +51,7 @@ describe("UI bridge", () => {
     expect(calls.length).toBe(before);
   });
 
-  it.each(["/api/nope", "/auth/nope", "/mcp/nope", "/healthz/nope"])(
+  it.each(["/api/nope", "/auth/nope", "/mcp/nope", "/healthz/nope", "/readyz/nope"])(
     "reserved path %s never reaches the handler",
     async (path) => {
       const before = calls.length;

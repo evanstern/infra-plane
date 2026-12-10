@@ -17,6 +17,7 @@ export const RESERVED_PREFIXES = [
   "/auth",
   "/mcp",
   "/healthz",
+  "/readyz",
   "/assets",
   "/fonts",
   "/brand",
