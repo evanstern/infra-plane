@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-10T19:20:03Z'
-updated_date: '2026-12-10T23:03:36Z'
+updated_date: '2026-12-10T23:22:11Z'
 labels:
   - qa
   - web
@@ -25,14 +25,14 @@ ADR-0018 and ADR-0019. Design rounds first (layout is the operator's pick), then
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The Ask screen runs on useChat with a transport to the API; qa-stream.ts is removed; every current behaviour and marker kept
-- [ ] #2 History rail layout per docs/decisions/task-36-chat-layout.md: rail, conversation, docked prompt, sources line and count pills, narrow dialog
-- [ ] #3 Conversation, Message and Prompt Input are AI Elements patterns in packages/ui; the citation chip is unchanged (spec 019)
+- [x] #1 The Ask screen runs on useChat with a transport to the API; qa-stream.ts is removed; every current behaviour and marker kept
+- [x] #2 History rail layout per docs/decisions/task-36-chat-layout.md: rail, conversation, docked prompt, sources line and count pills, narrow dialog
+- [x] #3 Conversation, Message and Prompt Input are AI Elements patterns in packages/ui; the citation chip is unchanged (spec 019)
 - [ ] #4 pnpm check and e2e green in CI with e2e/qa.spec.ts unchanged
-- [ ] #5 Spec phase: User Story 1 - Ask and read a cited answer, on the new client (Priority: P1)
-- [ ] #6 Spec phase: User Story 3 - Built from shared patterns (Priority: P2)
-- [ ] #7 Spec phase: User Story 2 - The History rail layout (Priority: P1)
-- [ ] #8 Spec phase: Polish & Cross-Cutting Concerns
+- [x] #5 Spec phase: User Story 1 - Ask and read a cited answer, on the new client (Priority: P1)
+- [x] #6 Spec phase: User Story 3 - Built from shared patterns (Priority: P2)
+- [x] #7 Spec phase: User Story 2 - The History rail layout (Priority: P1)
+- [x] #8 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -53,4 +53,10 @@ Round 1 built (commit a244b10): docs/design/chat/round-1/ option-a/b/c.html and 
 Round 1 decided 2026-12-10: operator chose C, History rail (decision card). Record: docs/decisions/task-36-chat-layout.md.
 
 Spec: specs/029-chat-history-rail
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Three sonnet dispatches in all: round 1 pages; phase 1 (T001-T005, useChat state under the old screen); phases 2-4 (T006-T012, patterns, History rail layout, gallery, SSR). served= is each implementer's self-report. Pins: ai 7.1.4 and @ai-sdk/react 4.0.200 in apps/web; two version-pinned minimumReleaseAgeExclude entries added (@ai-sdk/react@4.0.200, @ai-sdk/mcp@2.0.114) for the operator to accept in review. AI Elements registry was blocked by the network (403), so the patterns were written by hand to the documented anatomy. Local: pnpm check 78/79 (store-postgres needs Docker). Real-build screenshots taken against the in-memory harness. Merge is the operator's: the sweep's merge authority does not cover TASK-36.
 <!-- SECTION:NOTES:END -->
