@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { StatusBadge } from "~/components/ds/status-badge";
+import { SignInCard } from "~/components/sign-in-card";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
@@ -20,8 +21,11 @@ import {
   formatTime,
   getInventory,
   getSnapshots,
+  isSignedOut,
+  loadSignedIn,
   type PlanAction,
   planPath,
+  type SignedOut,
   type SnapshotList,
 } from "~/lib/api";
 import type { Route } from "./+types/vms.$vmid";
@@ -31,25 +35,27 @@ export function meta({ params }: Route.MetaArgs) {
 }
 
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
-  const inventory = await getInventory();
-  const vm = inventory.vms.find((v) => String(v.vmid) === params.vmid) ?? null;
-  let snapshots: SnapshotList | null = null;
-  let snapshotError: string | null = null;
-  if (vm) {
-    try {
-      snapshots = await getSnapshots(vm.vmid);
-    } catch (e) {
-      snapshotError = e instanceof Error ? e.message : "Unexpected error";
+  return loadSignedIn(async () => {
+    const inventory = await getInventory();
+    const vm = inventory.vms.find((v) => String(v.vmid) === params.vmid) ?? null;
+    let snapshots: SnapshotList | null = null;
+    let snapshotError: string | null = null;
+    if (vm) {
+      try {
+        snapshots = await getSnapshots(vm.vmid);
+      } catch (e) {
+        snapshotError = e instanceof Error ? e.message : "Unexpected error";
+      }
     }
-  }
-  return {
-    vm,
-    stale: inventory.stale,
-    confirmedAt: inventory.confirmedAt,
-    snapshots,
-    snapshotError,
-    vmid: params.vmid,
-  };
+    return {
+      vm,
+      stale: inventory.stale,
+      confirmedAt: inventory.confirmedAt,
+      snapshots,
+      snapshotError,
+      vmid: params.vmid,
+    };
+  });
 }
 clientLoader.hydrate = true as const;
 
@@ -63,6 +69,15 @@ export function HydrateFallback() {
 }
 
 export default function VmDetailPage({ loaderData }: Route.ComponentProps) {
+  if (isSignedOut(loaderData)) return <SignInCard />;
+  return <VmDetailView loaderData={loaderData} />;
+}
+
+function VmDetailView({
+  loaderData,
+}: {
+  loaderData: Exclude<Route.ComponentProps["loaderData"], SignedOut>;
+}) {
   const { vm, stale, confirmedAt, snapshots, snapshotError, vmid } = loaderData;
   const csrf = useCsrf();
   const navigate = useNavigate();

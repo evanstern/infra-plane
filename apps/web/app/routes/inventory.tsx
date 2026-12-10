@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { StatusBadge } from "~/components/ds/status-badge";
+import { SignInCard } from "~/components/sign-in-card";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
   Table,
@@ -10,7 +11,7 @@ import {
   TableRow,
 } from "~/components/ui/table";
 import { VmActions } from "~/components/vm-actions";
-import { getInventory, type Inventory } from "~/lib/api";
+import { getInventory, type Inventory, isSignedOut, loadSignedIn, type SignedOut } from "~/lib/api";
 import { formatAgo, formatDuration } from "~/lib/format";
 import type { Route } from "./+types/inventory";
 
@@ -20,8 +21,8 @@ export function meta(_: Route.MetaArgs) {
 
 // The page loads in the browser only: the server renders HydrateFallback, and the live event
 // stream opens in an effect, so the server render never touches EventSource or window.
-export async function clientLoader(): Promise<Inventory> {
-  return getInventory();
+export async function clientLoader() {
+  return loadSignedIn(() => getInventory());
 }
 clientLoader.hydrate = true as const;
 
@@ -57,6 +58,15 @@ function useLiveInventory(initial: Inventory): Inventory {
 }
 
 export default function InventoryPage({ loaderData }: Route.ComponentProps) {
+  if (isSignedOut(loaderData)) return <SignInCard />;
+  return <InventoryView loaderData={loaderData} />;
+}
+
+function InventoryView({
+  loaderData,
+}: {
+  loaderData: Exclude<Route.ComponentProps["loaderData"], SignedOut>;
+}) {
   const inventory = useLiveInventory(loaderData);
   const [nowMs, setNowMs] = useState(0);
   useEffect(() => {
