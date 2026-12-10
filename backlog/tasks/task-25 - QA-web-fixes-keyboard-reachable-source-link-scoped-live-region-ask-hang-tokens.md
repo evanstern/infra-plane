@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T04:46:00Z'
+updated_date: '2026-12-10T04:49:00Z'
 labels:
   - debt
   - cited-qa
@@ -33,6 +33,9 @@ Spec: specs/019-qa-web-fixes
 - [ ] #2 Only status lines are live regions; verdict changes do not re-announce the answer
 - [ ] #3 ask() rejects when the stream ends without a turn event; a test covers it
 - [ ] #4 Q&A components use design tokens, and freshness is fetched once per answer
+- [ ] #5 Spec phase: Keyboard popover and live regions (US1, US2)
+- [ ] #6 Spec phase: ask() hang, freshness once, tokens (US3, US4)
+- [ ] #7 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
 
 ## Implementation Notes
