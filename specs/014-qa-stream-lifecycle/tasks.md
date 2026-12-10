@@ -6,8 +6,8 @@
 
 ## Phase 1: User Story 1 - A quiet stream stays open (Priority: P1)
 
-- [ ] T001 [US1] Add failing tests: a quiet Q&A stream receives `: heartbeat` comments at the interval; no heartbeat after `done`, in `apps/server/test/qa-api.test.ts`
-- [ ] T002 [US1] Share `HEARTBEAT_MS` and add the heartbeat to the `/turns` stream per plan.md in `apps/server/src/api/{qa,inventory}.ts`; tests pass
+- [x] T001 [US1] Add failing tests: a quiet Q&A stream receives `: heartbeat` comments at the interval; no heartbeat after `done`, in `apps/server/test/qa-api.test.ts`
+- [x] T002 [US1] Share `HEARTBEAT_MS` and add the heartbeat to the `/turns` stream per plan.md in `apps/server/src/api/{qa,inventory}.ts`; tests pass
 
 ## Phase 2: User Story 2 - Shutdown lets judges finish (Priority: P1)
 
