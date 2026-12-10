@@ -7,6 +7,7 @@
 //
 // Every timestamp except createdAt is an ISO string: record stores revive only createdAt as a
 // Date, so a Date field would compare as a string on one store and a Date on another.
+import type { ErrorCode } from "@infra-plane/contracts";
 import type { Actor } from "./audit.js";
 import type { Fingerprint } from "./fingerprint.js";
 
@@ -82,22 +83,24 @@ export const isFinal = (status: PlanStatus): boolean => !LIVE.has(status) && sta
 export const effectiveStatus = (plan: PlanRecord, now: Date): PlanStatus =>
   isLive(plan.status) && now.getTime() >= Date.parse(plan.expiresAt) ? "expired" : plan.status;
 
-export type GateErrorCode =
-  | "not_found"
-  | "bad_input"
+export type GateErrorCode = Extract<
+  ErrorCode,
+  | "not-found"
+  | "bad-input"
   | "unsupported"
-  | "precheck_failed"
-  | "not_operator"
-  | "not_pending"
-  | "stale_version"
-  | "not_approved"
+  | "precheck-failed"
+  | "not-operator"
+  | "not-pending"
+  | "stale-version"
+  | "not-approved"
   | "rejected"
   | "expired"
   | "invalid"
-  | "already_claimed"
-  | "already_applied"
+  | "already-claimed"
+  | "already-applied"
   | "drift"
-  | "unreachable";
+  | "unreachable"
+>;
 
 /** A refusal by the write gate. Surfaces map it to their own refusal (and audit it). */
 export class GateError extends Error {
@@ -118,7 +121,7 @@ export const applyRefusal = (status: PlanStatus): GateError | null => {
     case "approved":
       return null;
     case "pending":
-      return new GateError("not_approved", "plan is not approved");
+      return new GateError("not-approved", "plan is not approved");
     case "rejected":
       return new GateError("rejected", "plan was rejected");
     case "expired":
@@ -126,9 +129,9 @@ export const applyRefusal = (status: PlanStatus): GateError | null => {
     case "invalid":
       return new GateError("invalid", "plan is invalid (the target changed); plan again");
     case "applying":
-      return new GateError("already_claimed", "plan is already being applied");
+      return new GateError("already-claimed", "plan is already being applied");
     case "applied":
-      return new GateError("already_applied", "plan was already applied");
+      return new GateError("already-applied", "plan was already applied");
   }
 };
 

@@ -6,9 +6,9 @@
 
 ## Phase 1: User Story 1 - Every error carries one registry code in one envelope (Priority: P1)
 
-- [ ] T001 [US1] Create `packages/contracts` per plan.md "Package layout" with `errors.ts`, its tests, workspace wiring and root `tsconfig.json` reference
-- [ ] T002 [US1] Search for persisted refusal codes in record schemas and store adapters; stop and report if any exists
-- [ ] T003 [US1] Rename the gate and Q&A refusal codes to the registry spellings in `packages/core`, deriving their types from `ErrorCode`; update every use and test across the repository
+- [x] T001 [US1] Create `packages/contracts` per plan.md "Package layout" with `errors.ts`, its tests, workspace wiring and root `tsconfig.json` reference
+- [x] T002 [US1] Search for persisted refusal codes in record schemas and store adapters; stop and report if any exists
+- [x] T003 [US1] Rename the gate and Q&A refusal codes to the registry spellings in `packages/core`, deriving their types from `ErrorCode`; update every use and test across the repository
 - [ ] T004 [US1] Write the failing table-driven envelope test in `apps/server/test`, then add `sendError`, the port-error mapping, `onError` and `notFound`, and convert every error body in `apps/server/src` (auth, CSRF, store guard, agent keys, audited routes, web handler); delete `STATUS_OF` and `QA_STATUS`
 - [ ] T005 [US1] MCP: `toolError` carries the registry code as structured content; refusals and port errors map to codes
 - [ ] T006 [US1] Web: `request` and the stream's error reader read the envelope; code comparisons use the new spellings; tests updated

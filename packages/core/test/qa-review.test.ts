@@ -130,14 +130,14 @@ describe("getConversation", () => {
   it("refuses an unknown or malformed id", async () => {
     const { review } = setup();
     await expect(review.getConversation(operator, "nope")).rejects.toMatchObject({
-      code: "not_found",
+      code: "not-found",
     });
     await expect(
       review.getConversation(
         operator,
         "urn:infra-plane:conversation:01900000-0000-7000-8000-0000000000ff",
       ),
-    ).rejects.toMatchObject({ code: "not_found" });
+    ).rejects.toMatchObject({ code: "not-found" });
   });
 
   it("shows a retracted turn as an abstention and exposes none of its sentence text", async () => {
@@ -199,10 +199,10 @@ describe("getAnswer", () => {
     expect(await review.getAnswer(agent, id)).toMatchObject({ answerId: id, turn: 1 });
     expect(await review.getAnswer(operator, id)).toMatchObject({ answerId: id });
     await expect(review.getAnswer(otherAgent, id)).rejects.toMatchObject({ code: "forbidden" });
-    await expect(review.getAnswer(operator, "bad")).rejects.toMatchObject({ code: "not_found" });
+    await expect(review.getAnswer(operator, "bad")).rejects.toMatchObject({ code: "not-found" });
     await expect(
       review.getAnswer(operator, "urn:infra-plane:answer:01900000-0000-7000-8000-0000000000ff"),
-    ).rejects.toMatchObject({ code: "not_found" });
+    ).rejects.toMatchObject({ code: "not-found" });
   });
 });
 

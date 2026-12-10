@@ -60,7 +60,7 @@ describe("claiming a turn", () => {
     const c = await h.qa.claim(operator, { question: "one" });
     expect(
       await code(h.qa.claim(operator, { question: "two", conversationId: c.conversation.id })),
-    ).toBe("turn_running");
+    ).toBe("turn-running");
   });
 
   it("two concurrent follow-ups yield exactly one claim", async () => {
@@ -71,7 +71,7 @@ describe("claiming a turn", () => {
       code(h.qa.claim(operator, { question: "a", conversationId: id })),
       code(h.qa.claim(operator, { question: "b", conversationId: id })),
     ]);
-    expect(results.sort()).toEqual(["ok", "turn_running"]);
+    expect(results.sort()).toEqual(["ok", "turn-running"]);
   });
 
   it("maps a lost compare-and-set to a running-turn refusal", async () => {
@@ -83,7 +83,7 @@ describe("claiming a turn", () => {
       await code(
         h.qa.claim(operator, { question: "x", conversationId: first.claim.conversation.id }),
       ),
-    ).toBe("turn_running");
+    ).toBe("turn-running");
     h.store.transact = real;
   });
 
@@ -106,9 +106,9 @@ describe("claiming a turn", () => {
           conversationId: "urn:infra-plane:conversation:01900000-0000-7000-8000-000000000000",
         }),
       ),
-    ).toBe("not_found");
+    ).toBe("not-found");
     expect(await code(h.qa.claim(operator, { question: "x", conversationId: "nonsense" }))).toBe(
-      "not_found",
+      "not-found",
     );
   });
 
@@ -118,7 +118,7 @@ describe("claiming a turn", () => {
     const id = t1.claim.conversation.id;
     await ask(h, "backups again", { conversationId: id });
     expect(await code(h.qa.claim(operator, { question: "third", conversationId: id }))).toBe(
-      "turn_limit",
+      "turn-limit",
     );
     const conv = await h.store.get<ConversationRecord>("conversation", id);
     expect(conv?.lastTurn).toBe(2);
@@ -127,8 +127,8 @@ describe("claiming a turn", () => {
 
   it("refuses empty and over-long questions (400)", async () => {
     const h = makeQa();
-    expect(await code(h.qa.claim(operator, { question: "   " }))).toBe("bad_input");
-    expect(await code(h.qa.claim(operator, { question: "q".repeat(2001) }))).toBe("bad_input");
+    expect(await code(h.qa.claim(operator, { question: "   " }))).toBe("bad-input");
+    expect(await code(h.qa.claim(operator, { question: "q".repeat(2001) }))).toBe("bad-input");
     expect(await code(h.qa.claim(operator, { question: "q".repeat(2000) }))).toBe("ok");
   });
 

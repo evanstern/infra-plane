@@ -10,6 +10,7 @@
 //
 // Every exit path of `run` frees the conversation: a model failure gives `model-unavailable`,
 // anything else gives `failed`.
+import type { ErrorCode } from "@infra-plane/contracts";
 import {
   type AbstainReason,
   ANSWER_SCHEMA_VERSION,
@@ -42,13 +43,19 @@ import {
 import { createFetchCache, type FetchCache, type QueryChunk, runQuery } from "./qa-query.js";
 import { getAnswerRecord, pageAnswers } from "./qa-records.js";
 
+/** The codes the stream's `error` event carries; all are registry codes. */
+export type StreamErrorCode = Extract<ErrorCode, "model-unavailable" | "internal">;
+
 export const MAX_QUESTION_LENGTH = 2000;
 export const ANSWER_DEADLINE_MS = 120_000;
 const ANSWER_MAX_TOKENS = 4000;
 const SNIPPET_LENGTH = 300;
 
-/** A refusal the surfaces map to a status: 400, 403, 404, 409 (409 for both conflict codes). */
-export type QaErrorCode = "bad_input" | "forbidden" | "not_found" | "turn_running" | "turn_limit";
+/** A refusal the surfaces map to a registry code (and so to a status: 400, 403, 404, 409). */
+export type QaErrorCode = Extract<
+  ErrorCode,
+  "bad-input" | "forbidden" | "not-found" | "turn-running" | "turn-limit"
+>;
 
 export class QaError extends Error {
   readonly code: QaErrorCode;
@@ -112,7 +119,7 @@ export type QaEvent =
     }
   | {
       readonly type: "error";
-      readonly data: { code: "model-unavailable" | "internal"; message: string };
+      readonly data: { code: StreamErrorCode; message: string };
     }
   | {
       readonly type: "verdict";
@@ -204,11 +211,11 @@ export const createQa = (opts: QaOptions): Qa => {
   const claim: Qa["claim"] = async (actor, input) => {
     const { question } = input;
     if (typeof question !== "string" || question.trim() === "") {
-      throw new QaError("bad_input", "the question is empty");
+      throw new QaError("bad-input", "the question is empty");
     }
     if (question.length > MAX_QUESTION_LENGTH) {
       throw new QaError(
-        "bad_input",
+        "bad-input",
         `the question is longer than ${MAX_QUESTION_LENGTH} characters`,
       );
     }
@@ -218,7 +225,7 @@ export const createQa = (opts: QaOptions): Qa => {
     const actorKey = actorKeyOf(actor);
     const conversationId = input.conversationId ?? null;
     if (conversationId !== null && parseId(conversationId)?.type !== "conversation") {
-      throw new QaError("not_found", "no such conversation");
+      throw new QaError("not-found", "no such conversation");
     }
     try {
       return await store.transact(async (tx) => {
@@ -241,16 +248,16 @@ export const createQa = (opts: QaOptions): Qa => {
           await tx.put("conversation", conversation);
         } else {
           const cur = await tx.get<ConversationRecord>("conversation", conversationId);
-          if (!cur) throw new QaError("not_found", "no such conversation");
+          if (!cur) throw new QaError("not-found", "no such conversation");
           if (cur.actorKey !== actorKey) {
             throw new QaError("forbidden", "the conversation belongs to another actor");
           }
           if (cur.runningAnswerId !== null) {
-            throw new QaError("turn_running", "a turn is still running in this conversation");
+            throw new QaError("turn-running", "a turn is still running in this conversation");
           }
           if (cur.lastTurn >= opts.maxTurns) {
             throw new QaError(
-              "turn_limit",
+              "turn-limit",
               `the conversation reached its ${opts.maxTurns}-turn limit`,
             );
           }
@@ -290,7 +297,7 @@ export const createQa = (opts: QaOptions): Qa => {
     } catch (err) {
       // Two follow-ups at once: the second compare-and-set loses.
       if (isPortError(err, "VersionConflict") || isPortError(err, "Exists")) {
-        throw new QaError("turn_running", "a turn is still running in this conversation");
+        throw new QaError("turn-running", "a turn is still running in this conversation");
       }
       throw err;
     }
@@ -379,7 +386,7 @@ export const createQa = (opts: QaOptions): Qa => {
 
     const stopped = async (
       state: Extract<AnswerState, "model-unavailable" | "failed">,
-      code: "model-unavailable" | "internal",
+      code: StreamErrorCode,
       message: string,
     ): Promise<TurnResult> => {
       // Released sentences stay as released; their open citations will never be judged.
@@ -686,9 +693,9 @@ export const createQa = (opts: QaOptions): Qa => {
   };
 
   const freshness: Qa["freshness"] = async (actor, answerId) => {
-    if (parseId(answerId)?.type !== "answer") throw new QaError("not_found", "no such answer");
+    if (parseId(answerId)?.type !== "answer") throw new QaError("not-found", "no such answer");
     const answer = await getAnswerRecord(store, answerId);
-    if (!answer) throw new QaError("not_found", "no such answer");
+    if (!answer) throw new QaError("not-found", "no such answer");
     assertMayRead(actor, answer.actorKey, "answer");
     return answerFreshness(
       { sources: opts.sources, deadlineMs: opts.sourceDeadlineMs, clock },

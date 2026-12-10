@@ -133,7 +133,7 @@ describe("write gate on PostgreSQL", () => {
     ]);
     const refusals = res.map(code).filter((c) => c !== null);
     expect(res.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    expect(["already_claimed", "already_applied"]).toContain(refusals[0]);
+    expect(["already-claimed", "already-applied"]).toContain(refusals[0]);
     await rig.gate.idle();
     expect(rig.reboots()).toBe(1);
     const final = await rig.gate.getPlan(p.id);
@@ -205,7 +205,7 @@ describe("write gate on PostgreSQL", () => {
       rig.gate.approve(operator, "Op", p.id, p.version),
     ]);
     expect(res.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    expect(res.map(code).filter((c) => c !== null)[0]).toMatch(/^(stale_version|not_pending)$/);
+    expect(res.map(code).filter((c) => c !== null)[0]).toMatch(/^(stale-version|not-pending)$/);
 
     const plan = await rig.gate.getPlan(p.id);
     const approvals = await rig.store.query<ApprovalRecord>(
@@ -222,7 +222,7 @@ describe("write gate on PostgreSQL", () => {
   it("(e) a refused approve writes no approval row", async () => {
     const p = await rig.gate.planChange(caller, { action: "vm.reboot", vmid: 9001 });
     await expect(rig.gate.approve(operator, "Op", p.id, p.version + 5)).rejects.toMatchObject({
-      code: "stale_version",
+      code: "stale-version",
     });
     const approvals = await rig.store.query("approval", {}, { limit: 10 });
     expect(approvals.items).toHaveLength(0);

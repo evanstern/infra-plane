@@ -158,10 +158,10 @@ export const createQaReview = (store: RecordStorePort): QaReview => {
 
   const getConversation: QaReview["getConversation"] = async (actor, conversationId) => {
     if (parseId(conversationId)?.type !== "conversation") {
-      throw new QaError("not_found", "no such conversation");
+      throw new QaError("not-found", "no such conversation");
     }
     const conversation = await store.get<ConversationRecord>("conversation", conversationId);
-    if (!conversation) throw new QaError("not_found", "no such conversation");
+    if (!conversation) throw new QaError("not-found", "no such conversation");
     assertMayRead(actor, conversation.actorKey, "conversation");
     const answers = await pageAnswers(store, { conversationId }, { limit: ANSWER_PAGE_SIZE });
     answers.sort((a, b) => a.turn - b.turn);
@@ -169,9 +169,9 @@ export const createQaReview = (store: RecordStorePort): QaReview => {
   };
 
   const getAnswer: QaReview["getAnswer"] = async (actor, answerId) => {
-    if (parseId(answerId)?.type !== "answer") throw new QaError("not_found", "no such answer");
+    if (parseId(answerId)?.type !== "answer") throw new QaError("not-found", "no such answer");
     const answer = await getAnswerRecord(store, answerId);
-    if (!answer) throw new QaError("not_found", "no such answer");
+    if (!answer) throw new QaError("not-found", "no such answer");
     assertMayRead(actor, answer.actorKey, "answer");
     return answerView(answer);
   };
