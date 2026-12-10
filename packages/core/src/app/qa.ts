@@ -1,0 +1,627 @@
+// The cited Q&A operation (TASK-13; spec FR-001 to FR-029; research R4 to R10; data-model.md).
+//
+// Two steps, so a surface can refuse before it streams:
+//   claim(actor, input)  one transaction: the conversation and the `streaming` answer record,
+//                        or a QaError (400/403/404/409 on the surfaces).
+//   run(claim, emit)     query, stream, release each sentence after levels 1 and 2, write the
+//                        answer record, free the conversation, and start level 3 in the
+//                        background. It resolves when the answer is final for levels 1 and 2;
+//                        `level3` settles when the judge finishes or its deadline passes.
+//
+// Every exit path of `run` frees the conversation: a model failure gives `model-unavailable`,
+// anything else gives `failed`.
+import {
+  type AbstainReason,
+  ANSWER_SCHEMA_VERSION,
+  type AnswerRecord,
+  type AnswerState,
+  type CitationEntry,
+  type ConversationRecord,
+  type HandleEntry,
+  type SentenceEntry,
+  truncateQuestion,
+} from "../domain/answer.js";
+import { type Actor, actorKeyOf } from "../domain/audit.js";
+import { checkSentence } from "../domain/citation-checks.js";
+import { allocateHandles } from "../domain/handles.js";
+import { newId, parseId } from "../domain/ids.js";
+import { createSentenceSplitter } from "../domain/sentences.js";
+import type { ContextSourcePort } from "../ports/context-source.js";
+import { isPortError } from "../ports/errors.js";
+import type { LlmProviderPort } from "../ports/llm-provider.js";
+import type { RecordStorePort } from "../ports/record-store.js";
+import { answerFreshness, type FreshnessEntry } from "./qa-freshness.js";
+import { JUDGE_CONCURRENCY, JUDGE_DEADLINE_MS, judgeAnswer } from "./qa-judge.js";
+import {
+  buildAnswerMessages,
+  NO_SUPPORTED_ANSWER,
+  type PriorTurn,
+  type PromptChunk,
+} from "./qa-prompts.js";
+import { createFetchCache, type FetchCache, type QueryChunk, runQuery } from "./qa-query.js";
+
+export const MAX_QUESTION_LENGTH = 2000;
+export const ANSWER_DEADLINE_MS = 120_000;
+const ANSWER_MAX_TOKENS = 4000;
+const SNIPPET_LENGTH = 300;
+
+/** A refusal the surfaces map to a status: 400, 403, 404, 409 (409 for both conflict codes). */
+export type QaErrorCode = "bad_input" | "forbidden" | "not_found" | "turn_running" | "turn_limit";
+
+export class QaError extends Error {
+  readonly code: QaErrorCode;
+  constructor(code: QaErrorCode, message: string) {
+    super(message);
+    this.name = "QaError";
+    this.code = code;
+  }
+}
+
+/**
+ * Who may read an answer or conversation (review rule, spec US4): any operator, an agent only
+ * for its own key's records, nobody else. Shared by review and freshness.
+ */
+export const assertMayRead = (actor: Actor, ownerKey: string, what: string): void => {
+  if (actor.kind === "operator") return;
+  if (actor.kind === "agent" && actorKeyOf(actor) === ownerKey) return;
+  throw new QaError("forbidden", `the ${what} belongs to another actor`);
+};
+
+export const isQaError = (err: unknown): err is QaError => err instanceof QaError;
+
+export interface CitationView {
+  readonly handle: string;
+  readonly source: string;
+  readonly title: string;
+  readonly snippet: string;
+  readonly ref: { readonly locator: string; readonly version: string; readonly url: string | null };
+  readonly updatedAt: string;
+  readonly kind: "document" | "live";
+  readonly level1: "pass";
+  readonly level2: "pass" | "fail" | "n/a";
+  readonly level3: CitationEntry["level3"];
+}
+
+/** The events of contracts/qa-surfaces.md, as typed values. */
+export type QaEvent =
+  | {
+      readonly type: "turn";
+      readonly data: { answerId: string; conversationId: string; turn: number };
+    }
+  | {
+      readonly type: "sources";
+      readonly data: { searched: string[]; timedOut: string[]; failed: string[] };
+    }
+  | {
+      readonly type: "sentence";
+      readonly data: {
+        index: number;
+        text: string;
+        citations: CitationView[];
+        uncited: boolean;
+      };
+    }
+  | {
+      readonly type: "abstain";
+      readonly data: { reason: AbstainReason; searched: string[]; retract: boolean };
+    }
+  | {
+      readonly type: "error";
+      readonly data: { code: "model-unavailable" | "internal"; message: string };
+    }
+  | {
+      readonly type: "verdict";
+      readonly data: {
+        handle: string;
+        sentenceIndex: number;
+        level3: "supported" | "unsupported" | "not-verified";
+      };
+    }
+  | { readonly type: "done"; readonly data: { answerId: string; cutOff: boolean } };
+
+export type QaEmit = (event: QaEvent) => void;
+
+export interface QaOptions {
+  readonly store: RecordStorePort;
+  /** Null: no model configured; every turn ends `model-unavailable`. */
+  readonly llm: LlmProviderPort | null;
+  readonly sources: readonly ContextSourcePort[];
+  readonly sourceDeadlineMs: number;
+  readonly maxTurns: number;
+  readonly clock: () => Date;
+  /** Deadline for one streamed answer. */
+  readonly answerDeadlineMs?: number;
+  readonly judgeDeadlineMs?: number;
+  readonly judgeConcurrency?: number;
+  readonly cache?: FetchCache;
+}
+
+export interface TurnClaim {
+  readonly actor: Actor;
+  readonly conversation: ConversationRecord;
+  /** The new `streaming` answer record. */
+  readonly answer: AnswerRecord;
+}
+
+export interface TurnResult {
+  /** The record once levels 1 and 2 are done (level 3 `running` or already `finished`). */
+  readonly answer: AnswerRecord;
+  /** Settles with the final record when level 3 ends or its deadline passes. Never rejects. */
+  readonly level3: Promise<AnswerRecord>;
+}
+
+export interface Qa {
+  claim(
+    actor: Actor,
+    input: { readonly question: string; readonly conversationId?: string | null },
+  ): Promise<TurnClaim>;
+  run(claim: TurnClaim, emit?: QaEmit): Promise<TurnResult>;
+  /** Freshness of each cited reference of one answer. Same visibility as review. */
+  freshness(actor: Actor, answerId: string): Promise<FreshnessEntry[]>;
+  /** Resolves when every background judge started so far has settled. */
+  idle(): Promise<void>;
+}
+
+const NOOP: QaEmit = () => undefined;
+
+export const citationView = (h: HandleEntry, c: CitationEntry): CitationView => ({
+  handle: h.handle,
+  source: h.source,
+  title: h.title,
+  snippet: (h.chunkText ?? "").slice(0, SNIPPET_LENGTH),
+  ref: h.ref,
+  updatedAt: h.updatedAt,
+  kind: h.kind,
+  level1: c.level1,
+  level2: c.level2,
+  level3: c.level3,
+});
+
+export const createQa = (opts: QaOptions): Qa => {
+  const { store, clock } = opts;
+  const cache = opts.cache ?? createFetchCache(clock);
+  const answerDeadlineMs = opts.answerDeadlineMs ?? ANSWER_DEADLINE_MS;
+  const judgeDeadlineMs = opts.judgeDeadlineMs ?? JUDGE_DEADLINE_MS;
+  const inflight = new Set<Promise<unknown>>();
+  const iso = (): string => clock().toISOString();
+
+  const claim: Qa["claim"] = async (actor, input) => {
+    const { question } = input;
+    if (typeof question !== "string" || question.trim() === "") {
+      throw new QaError("bad_input", "the question is empty");
+    }
+    if (question.length > MAX_QUESTION_LENGTH) {
+      throw new QaError(
+        "bad_input",
+        `the question is longer than ${MAX_QUESTION_LENGTH} characters`,
+      );
+    }
+    if (actor.kind !== "operator" && actor.kind !== "agent") {
+      throw new QaError("forbidden", "only an operator or an agent can ask");
+    }
+    const actorKey = actorKeyOf(actor);
+    const conversationId = input.conversationId ?? null;
+    if (conversationId !== null && parseId(conversationId)?.type !== "conversation") {
+      throw new QaError("not_found", "no such conversation");
+    }
+    try {
+      return await store.transact(async (tx) => {
+        const at = clock();
+        const answerId = newId("answer");
+        let conversation: ConversationRecord;
+        if (conversationId === null) {
+          conversation = {
+            id: newId("conversation"),
+            version: 1,
+            createdAt: at,
+            actorKey,
+            actor,
+            lastTurn: 1,
+            lastHandle: 0,
+            runningAnswerId: answerId,
+            firstQuestion: truncateQuestion(question),
+            lastTurnAt: at.toISOString(),
+          };
+          await tx.put("conversation", conversation);
+        } else {
+          const cur = await tx.get<ConversationRecord>("conversation", conversationId);
+          if (!cur) throw new QaError("not_found", "no such conversation");
+          if (cur.actorKey !== actorKey) {
+            throw new QaError("forbidden", "the conversation belongs to another actor");
+          }
+          if (cur.runningAnswerId !== null) {
+            throw new QaError("turn_running", "a turn is still running in this conversation");
+          }
+          if (cur.lastTurn >= opts.maxTurns) {
+            throw new QaError(
+              "turn_limit",
+              `the conversation reached its ${opts.maxTurns}-turn limit`,
+            );
+          }
+          conversation = {
+            ...cur,
+            version: cur.version + 1,
+            lastTurn: cur.lastTurn + 1,
+            runningAnswerId: answerId,
+            lastTurnAt: at.toISOString(),
+          };
+          await tx.compareAndSet("conversation", cur.id, cur.version, conversation);
+        }
+        const answer: AnswerRecord = {
+          id: answerId,
+          version: 1,
+          createdAt: at,
+          schema: ANSWER_SCHEMA_VERSION,
+          conversationId: conversation.id,
+          turn: conversation.lastTurn,
+          actorKey,
+          actor,
+          question,
+          state: "streaming",
+          sources: { routed: [], timedOut: [], failed: [] },
+          handles: [],
+          sentences: [],
+          retracted: false,
+          abstainReason: null,
+          level3: "pending",
+          finishedAt: null,
+          cutOff: false,
+        };
+        await tx.put("answer", answer);
+        return { actor, conversation, answer };
+      });
+    } catch (err) {
+      // Two follow-ups at once: the second compare-and-set loses.
+      if (isPortError(err, "VersionConflict") || isPortError(err, "Exists")) {
+        throw new QaError("turn_running", "a turn is still running in this conversation");
+      }
+      throw err;
+    }
+  };
+
+  /** Answers of earlier turns, in turn order. */
+  const loadEarlier = async (c: TurnClaim): Promise<AnswerRecord[]> => {
+    const out: AnswerRecord[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await store.query<AnswerRecord>(
+        "answer",
+        { where: { conversationId: c.conversation.id } },
+        cursor === undefined ? { limit: 100 } : { limit: 100, cursor },
+      );
+      out.push(...page.items);
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor !== undefined);
+    return out.filter((a) => a.id !== c.answer.id).sort((a, b) => a.turn - b.turn);
+  };
+
+  const run: Qa["run"] = async (c, emit = NOOP) => {
+    const send: QaEmit = (e) => {
+      try {
+        emit(e);
+      } catch {
+        // A broken client must not stop the turn.
+      }
+    };
+    let rec = c.answer;
+    let lastHandle = c.conversation.lastHandle;
+
+    /** One transaction: the answer record to its next state, the conversation freed. */
+    const finalize = async (patch: Partial<AnswerRecord>): Promise<void> => {
+      await store.transact(async (tx) => {
+        const cur = (await tx.get<AnswerRecord>("answer", rec.id)) ?? rec;
+        const next = { ...rec, ...patch, version: cur.version + 1 };
+        await tx.compareAndSet("answer", rec.id, cur.version, next);
+        const conv = await tx.get<ConversationRecord>("conversation", c.conversation.id);
+        if (conv && conv.runningAnswerId === rec.id) {
+          await tx.compareAndSet("conversation", conv.id, conv.version, {
+            ...conv,
+            version: conv.version + 1,
+            runningAnswerId: null,
+            lastHandle: Math.max(conv.lastHandle, lastHandle),
+          });
+        }
+        rec = next;
+      });
+    };
+
+    const closed = (level3Done = true): Partial<AnswerRecord> =>
+      level3Done ? { level3: "finished", finishedAt: iso() } : {};
+
+    send({
+      type: "turn",
+      data: { answerId: rec.id, conversationId: rec.conversationId, turn: rec.turn },
+    });
+
+    const handles: HandleEntry[] = [];
+    const sentences: SentenceEntry[] = [];
+    let routed: string[] = [];
+    let timedOut: string[] = [];
+    let failed: string[] = [];
+    const sourcesPatch = (): Partial<AnswerRecord> => ({ sources: { routed, timedOut, failed } });
+
+    /** New handles keep their text only when cited; carried ones always keep it (FR-010). */
+    const finalHandles = (): HandleEntry[] => {
+      const cited = new Set(sentences.flatMap((s) => s.citations.map((x) => x.handle)));
+      return handles.map((h) => (h.carried || cited.has(h.handle) ? h : { ...h, chunkText: null }));
+    };
+
+    const abstain = async (reason: AbstainReason, retract: boolean): Promise<TurnResult> => {
+      await finalize({
+        ...sourcesPatch(),
+        handles: finalHandles(),
+        sentences,
+        state: "abstained",
+        retracted: retract,
+        abstainReason: reason,
+        ...closed(),
+      });
+      send({ type: "abstain", data: { reason, searched: routed, retract } });
+      return { answer: rec, level3: Promise.resolve(rec) };
+    };
+
+    const stopped = async (
+      state: Extract<AnswerState, "model-unavailable" | "failed">,
+      code: "model-unavailable" | "internal",
+      message: string,
+    ): Promise<TurnResult> => {
+      // Released sentences stay as released; their open citations will never be judged.
+      const settled = sentences.map((s) => ({
+        ...s,
+        citations: s.citations.map((x) =>
+          x.level3 === "checking" ? { ...x, level3: "not-verified" as const } : x,
+        ),
+      }));
+      for (const s of sentences) {
+        for (const x of s.citations) {
+          if (x.level3 === "checking") {
+            send({
+              type: "verdict",
+              data: { handle: x.handle, sentenceIndex: s.index, level3: "not-verified" },
+            });
+          }
+        }
+      }
+      await finalize({
+        ...sourcesPatch(),
+        handles: finalHandles(),
+        sentences: settled,
+        state,
+        ...closed(),
+      });
+      send({ type: "error", data: { code, message } });
+      return { answer: rec, level3: Promise.resolve(rec) };
+    };
+
+    try {
+      const earlier = await loadEarlier(c);
+      // Handles cited in an earlier turn that was not retracted, with their stored text.
+      const carriedByHandle = new Map<string, HandleEntry>();
+      for (const a of earlier) {
+        if (a.retracted) continue;
+        for (const h of a.handles) {
+          if (h.chunkText !== null && !carriedByHandle.has(h.handle))
+            carriedByHandle.set(h.handle, h);
+        }
+      }
+      const history: PriorTurn[] = earlier
+        .filter((a) => a.state === "answered" && !a.retracted)
+        .map((a) => ({ question: a.question, answer: a.sentences.map((s) => s.text).join(" ") }));
+
+      const q = await runQuery(
+        {
+          sources: opts.sources,
+          deadlineMs: opts.sourceDeadlineMs,
+          clock,
+          cache,
+        },
+        rec.question,
+      );
+      routed = [...q.routed];
+      timedOut = [...q.timedOut];
+      failed = [...q.failed];
+      send({ type: "sources", data: { searched: routed, timedOut, failed } });
+
+      if (q.chunks.length === 0) {
+        // No model call. Every source down is a different fact from a source set with no answer.
+        const down = routed.every((n) => timedOut.includes(n) || failed.includes(n));
+        return await abstain(down && routed.length > 0 ? "sources-down" : "no-hits", false);
+      }
+
+      const alloc = allocateHandles<HandleEntry, QueryChunk>({
+        lastHandle,
+        carried: [...carriedByHandle.values()],
+        newChunks: q.chunks,
+      });
+      lastHandle = alloc.lastHandle;
+      handles.push(
+        ...alloc.carried.map((h) => ({ ...h, carried: true })),
+        ...alloc.added.map(
+          (n): HandleEntry => ({
+            handle: n.handle,
+            source: n.source,
+            itemId: n.itemId,
+            ref: n.ref,
+            updatedAt: n.updatedAt,
+            kind: n.kind,
+            title: n.title,
+            chunkText: n.text,
+            carried: false,
+          }),
+        ),
+      );
+
+      if (!opts.llm) {
+        const names = handles.map((h) => `${h.title} (${h.source})`).join("; ");
+        return await stopped(
+          "model-unavailable",
+          "model-unavailable",
+          `The model is unavailable. Retrieved sources without an answer: ${names}`,
+        );
+      }
+
+      const supplied = new Map(handles.map((h) => [h.handle, h.chunkText]));
+      const handleOf = new Map(handles.map((h) => [h.handle, h]));
+      const promptChunks: PromptChunk[] = handles.map((h) => ({
+        handle: h.handle,
+        source: h.source,
+        title: h.title,
+        kind: h.kind,
+        version: h.ref.version,
+        text: h.chunkText ?? "",
+      }));
+      const messages = buildAnswerMessages({
+        question: rec.question,
+        chunks: promptChunks,
+        history,
+      });
+
+      const splitter = createSentenceSplitter();
+      let noSupport = false;
+      const release = (text: string): void => {
+        if (noSupport) return;
+        if (text.includes(NO_SUPPORTED_ANSWER)) {
+          noSupport = true;
+          return;
+        }
+        const checked = checkSentence(text, supplied);
+        if (checked.text.trim() === "") return;
+        const entry: SentenceEntry = {
+          index: sentences.length,
+          text: checked.text,
+          uncited: checked.uncited,
+          droppedMarkers: checked.droppedMarkers,
+          // A quote that fails level 2 marks its citation unsupported before display.
+          citations: checked.citations.map((x) => ({
+            ...x,
+            level3: x.level2 === "fail" ? ("unsupported" as const) : ("checking" as const),
+          })),
+        };
+        sentences.push(entry);
+        send({
+          type: "sentence",
+          data: {
+            index: entry.index,
+            text: entry.text,
+            uncited: entry.uncited,
+            citations: entry.citations.flatMap((x) => {
+              const h = handleOf.get(x.handle);
+              return h ? [citationView(h, x)] : [];
+            }),
+          },
+        });
+      };
+
+      let streamError: unknown = null;
+      let cutOff = false;
+      try {
+        const deadline = new Date(clock().getTime() + answerDeadlineMs);
+        const chunks = opts.llm.stream({
+          purpose: "answer",
+          messages,
+          maxTokens: ANSWER_MAX_TOKENS,
+          deadline,
+        });
+        // Manual loop: the generator's return value says how the model stopped (FR-033).
+        for (;;) {
+          const step = await chunks.next();
+          if (step.done) {
+            cutOff = step.value?.stopReason === "length";
+            break;
+          }
+          let stop = false;
+          for (const s of splitter.push(step.value)) {
+            release(s);
+            if (noSupport) {
+              stop = true;
+              break;
+            }
+          }
+          if (stop) {
+            await chunks.return({ stopReason: "stop" });
+            break;
+          }
+        }
+        if (!noSupport) for (const s of splitter.flush()) release(s);
+      } catch (err) {
+        streamError = err;
+      }
+
+      if (streamError !== null) {
+        const unavailable =
+          isPortError(streamError, "Unreachable") || isPortError(streamError, "Invalid");
+        return await stopped(
+          unavailable ? "model-unavailable" : "failed",
+          unavailable ? "model-unavailable" : "internal",
+          unavailable ? "The model is unavailable." : "The turn failed.",
+        );
+      }
+
+      // Early abstention: the model said so before any sentence was released, or said nothing.
+      if (sentences.length === 0) return await abstain("no-support", false);
+      // Late abstention: the answer is withdrawn (R6).
+      if (noSupport) return await abstain("no-support", true);
+      const passing = sentences.some((s) => s.citations.some((x) => x.level2 !== "fail"));
+      if (!passing) {
+        const attempted = sentences.some((s) => s.droppedMarkers > 0 || s.citations.length > 0);
+        return await abstain(attempted ? "all-citations-failed" : "uncited", true);
+      }
+
+      const open = sentences.some((s) => s.citations.some((x) => x.level3 === "checking"));
+      await finalize({
+        ...sourcesPatch(),
+        handles: finalHandles(),
+        sentences,
+        state: "answered",
+        cutOff,
+        ...(open ? { level3: "running" as const } : closed()),
+      });
+      const answered = rec;
+      if (!open) return { answer: answered, level3: Promise.resolve(answered) };
+      const llm = opts.llm;
+      const level3 = judgeAnswer(
+        {
+          store,
+          llm,
+          clock,
+          deadlineMs: judgeDeadlineMs,
+          concurrency: opts.judgeConcurrency ?? JUDGE_CONCURRENCY,
+        },
+        answered,
+        (v) => send({ type: "verdict", data: v }),
+      ).catch(() => answered);
+      inflight.add(level3);
+      void level3.finally(() => inflight.delete(level3));
+      return { answer: answered, level3 };
+    } catch {
+      // Anything unexpected: record `failed` and free the conversation. A store that is down
+      // leaves the turn for the start-up sweep.
+      try {
+        return await stopped("failed", "internal", "The turn failed.");
+      } catch {
+        send({ type: "error", data: { code: "internal", message: "The turn failed." } });
+        return { answer: rec, level3: Promise.resolve(rec) };
+      }
+    }
+  };
+
+  const freshness: Qa["freshness"] = async (actor, answerId) => {
+    if (parseId(answerId)?.type !== "answer") throw new QaError("not_found", "no such answer");
+    const answer = await store.get<AnswerRecord>("answer", answerId);
+    if (!answer) throw new QaError("not_found", "no such answer");
+    assertMayRead(actor, answer.actorKey, "answer");
+    return answerFreshness(
+      { sources: opts.sources, deadlineMs: opts.sourceDeadlineMs, clock },
+      answer,
+    );
+  };
+
+  return {
+    claim,
+    run,
+    freshness,
+    async idle() {
+      while (inflight.size > 0) await Promise.allSettled([...inflight]);
+    },
+  };
+};

@@ -18,6 +18,7 @@ import type { Hono } from "hono";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { AppEnv } from "../src/env.js";
+import type { QaPorts } from "../src/qa-wiring.js";
 import type { WebOptions } from "../src/web.js";
 import { buildWebLoadContext } from "../src/web-context.js";
 
@@ -45,7 +46,7 @@ export interface Harness {
 }
 
 export const startHarness = async (
-  opts: { web?: WebOptions | false; hypervisor?: FakeHypervisor } = {},
+  opts: { web?: WebOptions | false; hypervisor?: FakeHypervisor; qa?: QaPorts } = {},
 ): Promise<Harness> => {
   const issuer = await startFakeIssuer({
     clients: [
@@ -107,6 +108,7 @@ export const startHarness = async (
     gate,
     audit,
     clock,
+    ...(opts.qa ? { qa: opts.qa } : {}),
     // The UI is off by default so test-only routes added below are reachable; web.test.ts
     // turns it on with an injected handler.
     web: opts.web ?? false,

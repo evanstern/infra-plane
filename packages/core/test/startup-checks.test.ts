@@ -21,6 +21,8 @@ const routing = (over: Record<string, { ownerId: string; store: RecordStorePort 
     session: s,
     "agent-key": s,
     "task-log": s,
+    conversation: s,
+    answer: s,
     ...over,
   } as Parameters<typeof checkRecordOwnership>[0];
 };
@@ -53,9 +55,27 @@ describe("checkRecordOwnership", () => {
     ["audit", { appendOnly: false }, /audit.*appendOnly/],
     ["session", { conditionalWrite: false }, /session.*conditionalWrite/],
     ["agent-key", { conditionalWrite: false }, /agent-key.*conditionalWrite/],
+    ["conversation", { transactions: false }, /conversation.*transactions/],
+    ["conversation", { conditionalWrite: false }, /conversation.*conditionalWrite/],
+    ["answer", { transactions: false }, /answer.*transactions/],
+    ["answer", { conditionalWrite: false }, /answer.*conditionalWrite/],
   ] as const)("refuses %s without required capability", (type, caps, re) => {
     const bad = { ownerId: "builtin", store: storeWith(caps) };
     const table = routing({ [type]: bad });
     expect(() => checkRecordOwnership(table)).toThrow(re);
+  });
+
+  it("refuses a split of conversation and answer", () => {
+    const other = { ownerId: "other", store: storeWith({}) };
+    expect(() => checkRecordOwnership(routing({ answer: other }))).toThrow(
+      /conversation and answer.*share one owning store/,
+    );
+  });
+
+  it("allows conversation and answer in a different store from plan", () => {
+    const other = { ownerId: "other", store: storeWith({}) };
+    expect(() =>
+      checkRecordOwnership(routing({ conversation: other, answer: other })),
+    ).not.toThrow();
   });
 });

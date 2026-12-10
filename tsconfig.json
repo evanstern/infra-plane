@@ -23,6 +23,21 @@
       "path": "packages/identity-fake"
     },
     {
+      "path": "packages/llm-openai"
+    },
+    {
+      "path": "packages/llm-fake"
+    },
+    {
+      "path": "packages/source-akashic"
+    },
+    {
+      "path": "packages/source-hypervisor"
+    },
+    {
+      "path": "packages/source-fake"
+    },
+    {
       "path": "apps/server"
     }
   ]

@@ -6,10 +6,13 @@ import type {
   HypervisorPort,
   IdentityPort,
   InventoryService,
+  Qa,
+  QaReview,
   RecordStorePort,
 } from "@infra-plane/core";
 import type { SessionManager, SessionRecord } from "./auth/session.js";
 import type { Config } from "./config.js";
+import type { QaPorts } from "./qa-wiring.js";
 
 export interface AppDeps {
   readonly config: Config;
@@ -22,6 +25,8 @@ export interface AppDeps {
   readonly inventory?: InventoryService;
   /** Write gate; createApp builds one when omitted (start-up builds it to run recovery first). */
   readonly gate?: Gate;
+  /** Cited Q&A ports; createApp builds them from the configuration when omitted. */
+  readonly qa?: QaPorts;
   /** UI bridge options; omit to serve the built web app (tests may inject a handler). */
   readonly web?: import("./web.js").WebOptions | false;
 }
@@ -32,6 +37,11 @@ export interface AppServices extends AppDeps {
   readonly agentKeys: AgentKeyService;
   readonly inventory: InventoryService;
   readonly gate: Gate;
+  readonly qa: QaPorts;
+  /** The cited Q&A operation over `qa`: owns the fetch cache and the background judge. */
+  readonly qaService: Qa;
+  /** Read-only review of past conversations and answers. */
+  readonly qaReview: QaReview;
 }
 
 export interface AppEnv {

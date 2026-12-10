@@ -117,9 +117,14 @@ export const STATES: readonly StateEntry[] = [
   entry("Citation", "unsupported", "CircleX:ring", "danger", "solid"),
   entry("Citation", "checking", "LoaderCircle", "violet", "pale"),
   entry("Citation", "stale", "Clock", "stale", "pale"),
+  entry("Citation", "not-verified", "CircleHelp", "unknown", "pale", {
+    label: "not verified",
+    dashed: true,
+  }),
 
   entry("Marker", "stale-data", "History", "stale", "pale", { label: "stale data" }),
   entry("Marker", "destructive", "TriangleAlert", "warn", "solid"),
+  entry("Marker", "uncited", "CircleDashed", "unknown", "mid", { dashed: true }),
 
   entry("Node", "online", "Circle:filled", "ok", "mid"),
   entry("Node", "offline", "CircleX:ring", "danger", "pale"),

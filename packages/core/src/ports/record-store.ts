@@ -9,7 +9,9 @@ export type RecordType =
   | "session"
   | "agent-key"
   | "target-counter"
-  | "task-log";
+  | "task-log"
+  | "conversation"
+  | "answer";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {

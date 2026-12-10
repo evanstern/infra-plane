@@ -15,7 +15,8 @@ const FORBIDDEN = [
   /^oidc-provider$/,
   /^hono$/,
   /^@hono\//,
-  /^@modelcontextprotocol\//,
+  /^@modelcontextprotocol\//, // includes @modelcontextprotocol/client (ADR-0015: source-akashic only)
+  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake)$/, // new adapters, named explicitly
   /^react/,
   /^@react-router\//,
   /^undici$/,
@@ -66,10 +67,46 @@ for (const dir of ["src", "test"].map((d) => join(CORE, d))) {
   }
 }
 
+// ADR-0015: the hypervisor context source is a pure adapter over the core port. It may declare
+// and import @infra-plane/core only — no other workspace package, no third-party runtime dependency.
+const SOURCE_HYPERVISOR = "packages/source-hypervisor";
+const isAllowedForSourceHypervisor = (spec) => spec === "@infra-plane/core";
+// Tests alone may also import the test runner and the hypervisor fake: the context-source suite
+// runs over hypervisor-fake (specs/007-cited-qa T027). Source files stay core-only.
+const TEST_ONLY_SOURCE_HYPERVISOR = new Set(["vitest", "@infra-plane/hypervisor-fake"]);
+const hypPkg = JSON.parse(readFileSync(join(SOURCE_HYPERVISOR, "package.json"), "utf8"));
+for (const field of ["dependencies", "peerDependencies", "optionalDependencies"]) {
+  for (const name of Object.keys(hypPkg[field] ?? {})) {
+    if (!isAllowedForSourceHypervisor(name))
+      failures.push(`${SOURCE_HYPERVISOR}/package.json ${field} declares ${name}`);
+  }
+}
+for (const dir of ["src", "test"].map((d) => join(SOURCE_HYPERVISOR, d))) {
+  let files;
+  try {
+    files = [...walk(dir)];
+  } catch {
+    continue;
+  }
+  for (const file of files) {
+    const text = readFileSync(file, "utf8");
+    for (const m of text.matchAll(IMPORT)) {
+      const spec = m[1] ?? m[2] ?? m[3];
+      if (spec.startsWith(".") || spec.startsWith("node:")) continue;
+      const bare = spec.startsWith("@")
+        ? spec.split("/").slice(0, 2).join("/")
+        : spec.split("/")[0];
+      const inTest = dir.endsWith("test");
+      if (!isAllowedForSourceHypervisor(bare) && !(inTest && TEST_ONLY_SOURCE_HYPERVISOR.has(bare)))
+        failures.push(`${file} imports ${spec}`);
+    }
+  }
+}
+
 if (failures.length) {
   for (const f of failures) console.error(`boundary violation: ${f}`);
   console.error(
-    "check-boundaries: FAILED — the core must not depend on adapters or vendor SDKs (ADR-0005).",
+    "check-boundaries: FAILED — the core must not depend on adapters or vendor SDKs (ADR-0005); source-hypervisor may use only the core (ADR-0015).",
   );
   process.exit(1);
 }

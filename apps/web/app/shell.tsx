@@ -8,6 +8,8 @@ import { cn } from "~/lib/utils";
 
 const links = [
   { to: "/", label: "Inventory", end: true },
+  { to: "/ask", label: "Ask", end: false },
+  { to: "/conversations", label: "Conversations", end: false },
   { to: "/plans", label: "Plans", end: false },
   { to: "/audit", label: "Audit", end: false },
   { to: "/agent-keys", label: "Agent keys", end: false },

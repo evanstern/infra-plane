@@ -64,3 +64,36 @@ describe("CitationChip", () => {
     expect(document.querySelector("[data-slot=status-badge][data-state=stale]")).toBeNull();
   });
 });
+
+describe("CitationChip hover card (TASK-13 T037)", () => {
+  it("renders the not-verified state on the pale rung with a text label", () => {
+    const { container } = render(<CitationChip {...base} state="not-verified" />);
+    const chip = container.querySelector("[data-slot=citation-chip]");
+    expect(chip?.getAttribute("data-state")).toBe("not-verified");
+    expect(chip?.getAttribute("data-rung")).toBe("pale");
+    expect(screen.getByText("not verified", { selector: ".sr-only" })).toBeTruthy();
+  });
+
+  it("shows 'version unknown' when no version is known", async () => {
+    render(<CitationChip {...base} version={null} />);
+    await userEvent.hover(screen.getByRole("button", { name: /demo-runbook#1/ }));
+    await waitFor(() => expect(screen.getByText("version unknown")).toBeTruthy());
+  });
+
+  it("labels the time 'as of' for a live source and 'as indexed' for a document", async () => {
+    const { unmount } = render(<CitationChip {...base} kind="live" />);
+    await userEvent.hover(screen.getByRole("button", { name: /demo-runbook#1/ }));
+    await waitFor(() => expect(screen.getByText(/^as of /)).toBeTruthy());
+    unmount();
+    render(<CitationChip {...base} kind="document" />);
+    await userEvent.hover(screen.getByRole("button", { name: /demo-runbook#1/ }));
+    await waitFor(() => expect(screen.getByText(/^as indexed /)).toBeTruthy());
+  });
+
+  it("omits the link when the source has none", async () => {
+    render(<CitationChip {...base} href={undefined} />);
+    await userEvent.hover(screen.getByRole("button", { name: /demo-runbook#1/ }));
+    await waitFor(() => expect(screen.getByText(base.snippet)).toBeTruthy());
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+});

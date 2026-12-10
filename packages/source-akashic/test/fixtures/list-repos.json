@@ -1,0 +1,18 @@
+{
+  "repos": [
+    {
+      "name": "sample-repo",
+      "url": "https://git.example.internal/team/sample-repo.git",
+      "branch": "main",
+      "last_parsed_rev": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "scope_prefix": "repo:sample-repo"
+    },
+    {
+      "name": "ssh-repo",
+      "url": "git@git.example.internal:team/ssh-repo.git",
+      "branch": "main",
+      "last_parsed_rev": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "scope_prefix": "repo:ssh-repo"
+    }
+  ]
+}

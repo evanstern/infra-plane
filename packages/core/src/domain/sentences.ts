@@ -1,0 +1,145 @@
+// Sentence splitter and citation-marker parser (research R6).
+//
+// A sentence ends at `.`, `?` or `!` followed by whitespace, at a blank line, or at a list-item
+// end. Markers match `\[S(\d+)\]` exactly; every other bracket form is plain text.
+
+export const MARKER_PATTERN = "\\[S(\\d+)\\]";
+
+export interface Marker {
+  /** `S<digits>`, exactly as written. */
+  readonly handle: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+export const parseMarkers = (text: string): Marker[] =>
+  [...text.matchAll(new RegExp(MARKER_PATTERN, "g"))].map((m) => ({
+    handle: `S${m[1]}`,
+    start: m.index ?? 0,
+    end: (m.index ?? 0) + m[0].length,
+  }));
+
+const LEADING_MARKER = /^\[S\d+\]/;
+/** A prefix that could still grow into a marker once more text arrives. */
+const MARKER_PREFIX = /^\[(?:S\d*)?$/;
+
+const LIST_START = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/;
+/** A prefix that could still grow into a list marker once more text arrives. */
+const LIST_PREFIX = /^[ \t]*(?:[-*+]|\d+[.)]?)?$/;
+
+interface Cut {
+  /** Text of the finished sentence, untrimmed. */
+  readonly sentence: string;
+  /** Buffer after the cut. */
+  readonly rest: string;
+}
+
+/** Finds the first sentence end in `buf`, or null when more text is needed. */
+const cut = (buf: string, final: boolean): Cut | null => {
+  const lead = LIST_START.exec(buf);
+  const listItem = lead !== null;
+  // A leading "1." is a list marker, not a sentence end.
+  for (let i = lead ? lead[0].length : 0; i < buf.length; i++) {
+    const ch = buf[i] as string;
+    if (ch === "." || ch === "?" || ch === "!") {
+      // Markers written straight after the terminator ("Claim.[S1] Next") stay with it.
+      let j = i + 1;
+      for (;;) {
+        const next = buf[j];
+        if (next === undefined) return null;
+        if (/\s/.test(next)) return { sentence: buf.slice(0, j), rest: buf.slice(j) };
+        const tail = buf.slice(j);
+        const full = LEADING_MARKER.exec(tail);
+        if (full) {
+          j += full[0].length;
+          continue;
+        }
+        // "[", "[S" or "[S12" may still become a marker: wait for more text.
+        if (MARKER_PREFIX.test(tail)) return null;
+        break;
+      }
+    } else if (ch === "\n") {
+      const after = buf.slice(i + 1);
+      if (/^[ \t]*\n/.test(after)) return { sentence: buf.slice(0, i), rest: after };
+      if (listItem) return { sentence: buf.slice(0, i), rest: after };
+      if (after === "" || /^[ \t]*$/.test(after)) {
+        if (!final) return null;
+        continue;
+      }
+      if (LIST_START.test(after)) return { sentence: buf.slice(0, i), rest: after };
+      if (!final && LIST_PREFIX.test(after)) return null;
+    }
+  }
+  return null;
+};
+
+interface Taken {
+  /** Markers pulled off the front, each preceded by one space. */
+  readonly markers: string;
+  readonly rest: string;
+}
+
+/** Moves markers that lead `rest` onto the sentence before. Null: more text is needed to decide. */
+const takeLeadingMarkers = (rest: string, final: boolean): Taken | null => {
+  let markers = "";
+  let tail = rest;
+  for (;;) {
+    const body = tail.replace(/^\s+/, "");
+    const m = LEADING_MARKER.exec(body);
+    if (m) {
+      markers += ` ${m[0]}`;
+      tail = body.slice(m[0].length);
+      continue;
+    }
+    if (!final && (body === "" || MARKER_PREFIX.test(body))) return null;
+    return { markers, rest: tail };
+  }
+};
+
+export interface SentenceSplitter {
+  /** Adds streamed text and returns the sentences it completed. */
+  push(delta: string): string[];
+  /** Returns the unfinished remainder, if any, once the stream has ended. */
+  flush(): string[];
+}
+
+export const createSentenceSplitter = (): SentenceSplitter => {
+  let buf = "";
+  const drain = (final: boolean): string[] => {
+    const out: string[] = [];
+    for (;;) {
+      buf = buf.replace(/^\s+/, "");
+      if (buf === "") break;
+      const c = cut(buf, final);
+      if (!c) break;
+      // Markers that lead what follows belong to this sentence ("Claim. [S1] Next."). They may
+      // arrive in a later chunk, so the sentence waits until non-marker text, or the end of
+      // the stream, shows that no marker is coming.
+      const t = takeLeadingMarkers(c.rest, final);
+      if (t === null) break;
+      buf = t.rest;
+      const s = `${c.sentence.trim()}${t.markers}`;
+      if (s !== "") out.push(s);
+    }
+    return out;
+  };
+  return {
+    push(delta) {
+      buf += delta;
+      return drain(false);
+    },
+    flush() {
+      const out = drain(true);
+      const rest = buf.trim();
+      buf = "";
+      if (rest !== "") out.push(rest);
+      return out;
+    },
+  };
+};
+
+/** Splits complete text; the streaming splitter in one call. */
+export const splitSentences = (text: string): string[] => {
+  const s = createSentenceSplitter();
+  return [...s.push(text), ...s.flush()];
+};

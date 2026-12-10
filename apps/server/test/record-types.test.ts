@@ -10,6 +10,8 @@ describe("server record routing", () => {
       RECORD_TYPES.map((t) => [t, { ownerId: "builtin-memory", store }]),
     ) as RecordRouting;
     expect(RECORD_TYPES).toContain("task-log");
+    expect(RECORD_TYPES).toContain("conversation");
+    expect(RECORD_TYPES).toContain("answer");
     expect(() => checkRecordOwnership(routing)).not.toThrow();
   });
 });

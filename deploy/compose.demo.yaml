@@ -1,4 +1,5 @@
-# DEMO ONLY. Evaluation stack: fake OIDC issuer, fake hypervisor, throwaway secrets.
+# DEMO ONLY. Evaluation stack: fake OIDC issuer, fake hypervisor, fake model and document source,
+# throwaway secrets.
 # Never expose this stack to a network you do not control. Every value below is public.
 #
 #   docker compose -f deploy/compose.demo.yaml up --build
@@ -73,6 +74,8 @@ services:
       # Out-of-band control of the fake hypervisor (pnpm demo:fake). Needs IP_FAKE_CONTROL_PORT
       # support in apps/server/src/index.ts; see docs/deploy.md.
       - "127.0.0.1:9500:9500"
+      # Out-of-band control of the fake document source (pnpm demo:qa).
+      - "127.0.0.1:9501:9501"
     environment:
       # The image sets NODE_ENV=production, which forbids plain-HTTP OIDC. The demo needs it.
       NODE_ENV: development
@@ -86,3 +89,8 @@ services:
       IP_OIDC_ALLOW_INSECURE_HTTP: "true"
       IP_HYPERVISOR: fake
       IP_FAKE_CONTROL_PORT: "9500"
+      # Cited Q&A without a real model or knowledge source: the scripted demo model, and a
+      # scripted document source with a placeholder corpus, next to the live hypervisor source.
+      IP_LLM_KIND: fake
+      IP_FAKE_SOURCE: "true"
+      IP_FAKE_SOURCE_CONTROL_PORT: "9501"

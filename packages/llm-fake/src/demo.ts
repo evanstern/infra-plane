@@ -1,0 +1,185 @@
+// The scripted demo model (demo stack, IP_LLM_KIND=fake). It reads the sources out of the prompt
+// and writes a cited answer from them, so the handle numbers always match what was supplied.
+// Judge calls get a word-overlap verdict. No network, no randomness.
+import {
+  type LlmCapabilities,
+  type LlmProviderPort,
+  type LlmStreamEnd,
+  PortError,
+} from "@infra-plane/core";
+
+export interface DemoLlmOptions {
+  /** Pause before each answer sentence, so sentences arrive one at a time. Default 400. */
+  readonly answerDelayMs?: number;
+  /** Pause before each judge verdict, so chips show "checking" first. Default 250. */
+  readonly judgeDelayMs?: number;
+}
+
+interface PromptSource {
+  readonly handle: string;
+  readonly kind: "document" | "live";
+  readonly title: string;
+  readonly text: string;
+}
+
+const HEADER =
+  /^\[(S\d+)\] kind=(document|live) source=\S+ title=("(?:[^"\\]|\\.)*") version=\S*\n([\s\S]*)$/;
+
+/** Sources and question out of the user message built by the core's answer prompt. */
+const readPrompt = (user: string): { sources: PromptSource[]; question: string } => {
+  const split = user.lastIndexOf("\n\nQuestion: ");
+  const question = split >= 0 ? user.slice(split + "\n\nQuestion: ".length) : user;
+  const body = split >= 0 ? user.slice(0, split).replace(/^Sources:\n\n/, "") : "";
+  const sources: PromptSource[] = [];
+  for (const block of body.split(/\n\n(?=\[S\d+\] kind=)/)) {
+    const m = HEADER.exec(block);
+    if (!m) continue;
+    sources.push({
+      handle: m[1] as string,
+      kind: m[2] as "document" | "live",
+      title: JSON.parse(m[3] as string) as string,
+      text: m[4] as string,
+    });
+  }
+  return { sources, question };
+};
+
+const num = (handle: string): number => Number(handle.slice(1));
+const list = (names: readonly string[]): string =>
+  names.length <= 1
+    ? (names[0] ?? "")
+    : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+
+/** Rows of the live inventory: "name | vmid 1 | node node-a | status running | ...". */
+const liveRows = (s: PromptSource): { name: string; node: string; status: string }[] =>
+  s.text.split("\n").flatMap((line) => {
+    const node = /\| node (\S+) \|/.exec(line)?.[1];
+    const status = /\| status (\S+) \|/.exec(line)?.[1];
+    const name = line.split(" | ")[0]?.trim();
+    return node && status && name ? [{ name, node, status }] : [];
+  });
+
+const firstSentence = (text: string): string =>
+  (text.split(/(?<=\.)\s/)[0] ?? text).trim().replace(/\.$/, "");
+const lastSentence = (text: string): string =>
+  (
+    text
+      .trim()
+      .split(/(?<=\.)\s/)
+      .pop() ?? text
+  )
+    .trim()
+    .replace(/\.$/, "");
+
+/** The sentences of the answer, markers included. Null: the model declines. */
+export const demoAnswer = (question: string, sources: readonly PromptSource[]): string[] | null => {
+  const q = question.toLowerCase();
+  const docs = sources
+    .filter((s) => s.kind === "document")
+    .sort((a, b) => num(a.handle) - num(b.handle));
+  const live = sources.filter((s) => s.kind === "live");
+
+  // Declines although sources were found.
+  if (/\bowner\b|\bowns\b/.test(q)) return null;
+
+  // A claim the cited source does not support: level 3 marks it unsupported.
+  if (/\bgpu\b/.test(q) && sources[0]) {
+    return [`demo-web has a dedicated GPU attached [${sources[0].handle}].`];
+  }
+
+  // A follow-up about the earlier runbook: cites the carried handle (lowest number) and the
+  // newest handle of the same document.
+  if (/\bcurrent\b/.test(q) && docs.length > 0) {
+    const first = docs[0] as PromptSource;
+    const last = docs[docs.length - 1] as PromptSource;
+    return [
+      `The runbook says "${lastSentence(first.text)}" [${first.handle}].`,
+      `Backups run nightly at 02:00 [${last.handle}].`,
+    ];
+  }
+
+  const out: string[] = [];
+  const status = /\b(running|stopped|paused)\b/.exec(q)?.[1];
+  const node = /\bnode-[a-z0-9]+\b/.exec(q)?.[0];
+  if (status) {
+    const seen = new Set<string>();
+    let cite: string | null = null;
+    for (const s of live) {
+      for (const r of liveRows(s)) {
+        if (r.status !== status || (node && r.node !== node) || seen.has(r.name)) continue;
+        seen.add(r.name);
+        cite ??= s.handle;
+      }
+    }
+    if (cite && seen.size > 0) {
+      const names = [...seen];
+      out.push(
+        `${list(names)} ${names.length === 1 ? "is" : "are"} ${status}${node ? ` on ${node}` : ""} [${cite}].`,
+      );
+    }
+  }
+  const doc = docs[0];
+  if (doc) out.push(`${firstSentence(doc.text)} [${doc.handle}].`);
+  if (out.length === 0 && live[0]) {
+    const line = live[0].text.split("\n")[0] ?? "";
+    if (line) out.push(`${line.replace(/\.$/, "")} [${live[0].handle}].`);
+  }
+  return out.length > 0 ? out : null;
+};
+
+const STOP = new Set(["the", "and", "are", "was", "for", "has", "with", "that", "its"]);
+const tokens = (s: string): string[] =>
+  (s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => w.length >= 3 && !STOP.has(w));
+
+/** SUPPORTED when at least 60% of the claim's words occur in the excerpt. */
+export const demoVerdict = (claim: string, excerpt: string): "SUPPORTED" | "UNSUPPORTED" => {
+  const have = new Set(tokens(excerpt));
+  const want = tokens(claim);
+  if (want.length === 0) return "SUPPORTED";
+  return want.filter((w) => have.has(w)).length / want.length >= 0.6 ? "SUPPORTED" : "UNSUPPORTED";
+};
+
+const pause = (ms: number, deadline: Date): Promise<void> =>
+  new Promise((resolve, reject) => {
+    const remaining = deadline.getTime() - Date.now();
+    if (remaining <= 0 || ms >= remaining) {
+      setTimeout(() => reject(new PortError("Unreachable", "deadline passed")), remaining);
+      return;
+    }
+    setTimeout(resolve, ms);
+  });
+
+export const createDemoLlm = (options: DemoLlmOptions = {}): LlmProviderPort => {
+  const answerDelay = options.answerDelayMs ?? 400;
+  const judgeDelay = options.judgeDelayMs ?? 250;
+  const capabilities: LlmCapabilities = { streaming: true, nativeCitations: false };
+
+  async function* run(
+    req: Parameters<LlmProviderPort["stream"]>[0],
+  ): AsyncGenerator<string, LlmStreamEnd, void> {
+    const user = req.messages[req.messages.length - 1]?.content ?? "";
+    if (req.purpose === "judge") {
+      const m = /^Claim:\n([\s\S]*)\n\nExcerpt:\n([\s\S]*)$/.exec(user);
+      await pause(judgeDelay, req.deadline);
+      yield m ? demoVerdict(m[1] as string, m[2] as string) : "UNSUPPORTED";
+      return { stopReason: "stop" };
+    }
+    const { sources, question } = readPrompt(user);
+    const sentences = demoAnswer(question, sources) ?? ["NO_SUPPORTED_ANSWER"];
+    for (const s of sentences) {
+      await pause(answerDelay, req.deadline);
+      yield `${s} `;
+    }
+    return { stopReason: "stop" };
+  }
+
+  return {
+    capabilities: () => capabilities,
+    stream: (req) => run(req),
+    async complete(req) {
+      let out = "";
+      for await (const d of run(req)) out += d;
+      return out;
+    },
+  };
+};

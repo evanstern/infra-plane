@@ -3,7 +3,7 @@
 number: 0007
 title: The knowledge layer queries sources in place
 date: 2026-12-08
-status: Accepted
+status: Superseded by 0015
 tags: [architecture, knowledge]
 ---
 

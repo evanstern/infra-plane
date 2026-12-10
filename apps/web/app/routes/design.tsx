@@ -171,6 +171,7 @@ const CITATIONS: { state: CitationState; handle: string; text: string }[] = [
   { state: "unsupported", handle: "demo-runbook#9", text: "the guest agent restarts first" },
   { state: "checking", handle: "demo-net#1", text: "the 203.0.113.0/24 pool is unrelated" },
   { state: "stale", handle: "demo-runbook#2", text: "a rollback replaces the current state" },
+  { state: "not-verified", handle: "demo-runbook#3", text: "the judge did not finish in time" },
 ];
 
 function CitationDemo() {

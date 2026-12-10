@@ -1,0 +1,190 @@
+// OpenAI-compatible chat-completions adapter (research R1, ADR-0006): plain `fetch`, no vendor
+// SDK. It never logs or returns the credential, and never logs prompt or reply text.
+import {
+  type CompletionRequest,
+  type LlmCapabilities,
+  type LlmProviderPort,
+  type LlmStreamEnd,
+  PortError,
+} from "@infra-plane/core";
+import { parseSse } from "./sse.js";
+
+export interface OpenAiLlmOptions {
+  /** Gateway base URL, for example `https://llm.example.internal/v1`. */
+  readonly baseUrl: string;
+  readonly apiKey?: string | undefined;
+  /** Answering model. */
+  readonly model: string;
+  /** Level-3 judge model. Defaults to the answering model. */
+  readonly judgeModel?: string | undefined;
+  /** Injectable for tests. Defaults to the global `fetch`. */
+  readonly fetch?: typeof fetch;
+}
+
+const CAPABILITIES: LlmCapabilities = { streaming: true, nativeCitations: false };
+
+const isAbort = (err: unknown): boolean =>
+  err instanceof Error && (err.name === "AbortError" || err.name === "TimeoutError");
+
+export const createOpenAiLlm = (options: OpenAiLlmOptions): LlmProviderPort => {
+  const doFetch = options.fetch ?? fetch;
+  const endpoint = `${options.baseUrl.replace(/\/+$/, "")}/chat/completions`;
+
+  const modelFor = (req: CompletionRequest): string =>
+    req.purpose === "judge" ? (options.judgeModel ?? options.model) : options.model;
+
+  const headers = (): Record<string, string> => ({
+    "content-type": "application/json",
+    ...(options.apiKey ? { authorization: `Bearer ${options.apiKey}` } : {}),
+  });
+
+  /** Aborts when the request deadline passes. `expired()` tells a deadline abort from other failures. */
+  const startDeadline = (req: CompletionRequest) => {
+    const controller = new AbortController();
+    const ms = req.deadline.getTime() - Date.now();
+    let fired = ms <= 0;
+    if (fired) controller.abort();
+    const timer = fired
+      ? undefined
+      : setTimeout(() => {
+          fired = true;
+          controller.abort();
+        }, ms);
+    return {
+      signal: controller.signal,
+      expired: () => fired,
+      stop: () => {
+        if (timer) clearTimeout(timer);
+      },
+    };
+  };
+
+  const deadlineError = () => new PortError("Unreachable", "model request passed its deadline");
+
+  /** POST with at most one retry of a connect failure, only while inside the deadline. */
+  const post = async (
+    req: CompletionRequest,
+    stream: boolean,
+    d: ReturnType<typeof startDeadline>,
+  ): Promise<Response> => {
+    const body = JSON.stringify({
+      model: modelFor(req),
+      messages: req.messages,
+      max_tokens: req.maxTokens,
+      stream,
+    });
+    let lastErr: unknown;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (d.expired()) throw deadlineError();
+      try {
+        const res = await doFetch(endpoint, {
+          method: "POST",
+          headers: headers(),
+          body,
+          signal: d.signal,
+        });
+        if (!res.ok) {
+          await res.body?.cancel().catch(() => undefined);
+          throw new PortError("Unreachable", `model gateway answered status ${res.status}`);
+        }
+        return res;
+      } catch (err) {
+        if (err instanceof PortError) throw err;
+        if (d.expired() || isAbort(err)) throw deadlineError();
+        lastErr = err;
+      }
+    }
+    throw new PortError("Unreachable", "model gateway is unreachable", { cause: lastErr });
+  };
+
+  const bodyChunks = (res: Response): AsyncIterable<Uint8Array> => {
+    if (!res.body) throw new PortError("Invalid", "model gateway sent no response body");
+    return res.body as unknown as AsyncIterable<Uint8Array>;
+  };
+
+  const invalid = (what: string, cause?: unknown) =>
+    new PortError("Invalid", `model gateway sent ${what}`, cause === undefined ? {} : { cause });
+
+  return {
+    capabilities: () => CAPABILITIES,
+
+    async *stream(req) {
+      const d = startDeadline(req);
+      try {
+        const res = await post(req, true, d);
+        let done = false;
+        let finished = false;
+        let finishReason: string | undefined;
+        try {
+          for await (const payload of parseSse(bodyChunks(res))) {
+            if (payload === "[DONE]") {
+              done = true;
+              break;
+            }
+            let json: unknown;
+            try {
+              json = JSON.parse(payload);
+            } catch (err) {
+              throw invalid("a malformed stream event", err);
+            }
+            const obj = json as {
+              error?: unknown;
+              choices?: { delta?: { content?: unknown }; finish_reason?: unknown }[];
+              usage?: unknown;
+            };
+            if (obj?.error !== undefined) throw invalid("a stream error event");
+            if (!Array.isArray(obj?.choices)) {
+              // A usage-only chunk (some gateways send one after the finish) is not an error.
+              if (obj?.usage !== undefined && obj.usage !== null) continue;
+              throw invalid("a stream event without choices");
+            }
+            const delta = obj.choices[0]?.delta?.content;
+            if (typeof delta === "string" && delta !== "") yield delta;
+            const reason = obj.choices[0]?.finish_reason;
+            if (typeof reason === "string") {
+              finished = true;
+              finishReason = reason;
+            }
+          }
+        } catch (err) {
+          if (err instanceof PortError) throw err;
+          if (d.expired() || isAbort(err)) throw deadlineError();
+          throw new PortError("Unreachable", "model stream failed", { cause: err });
+        }
+        // A gateway may close after the finish_reason event without sending [DONE].
+        if (!done && !finished) throw invalid("a stream that ended without [DONE]");
+        const end: LlmStreamEnd = {
+          stopReason:
+            finishReason === "length"
+              ? "length"
+              : finishReason === "stop" || finishReason === undefined
+                ? "stop"
+                : "other",
+        };
+        return end;
+      } finally {
+        d.stop();
+      }
+    },
+
+    async complete(req) {
+      const d = startDeadline(req);
+      try {
+        const res = await post(req, false, d);
+        let json: unknown;
+        try {
+          json = await res.json();
+        } catch (err) {
+          if (d.expired() || isAbort(err)) throw deadlineError();
+          throw invalid("a malformed reply", err);
+        }
+        const content = (json as { choices?: { message?: { content?: unknown } }[] })?.choices?.[0]
+          ?.message?.content;
+        if (typeof content !== "string") throw invalid("a reply without content");
+        return content;
+      } finally {
+        d.stop();
+      }
+    },
+  };
+};

@@ -1,0 +1,39 @@
+{
+  "matches": [
+    {
+      "id": "11111111-0000-4000-8000-000000000001",
+      "title": "run_backup",
+      "snippet": "run_backup() { tar czf ...",
+      "score": 12.4,
+      "category": "code",
+      "kind": "code",
+      "updated_at": "2026-01-10T08:00:00Z"
+    },
+    {
+      "id": "11111111-0000-4000-8000-000000000002",
+      "title": "Backup guide",
+      "snippet": "# Backup guide  Nightly backups run at two.",
+      "score": 10.1,
+      "category": "docs",
+      "kind": "doc",
+      "updated_at": "2026-01-10T08:00:00Z"
+    },
+    {
+      "id": "11111111-0000-4000-8000-000000000003",
+      "title": "Backup convention",
+      "snippet": "Keep backups for 30 days.",
+      "score": 9.7,
+      "category": "notes",
+      "updated_at": "2026-01-09T12:30:00Z"
+    },
+    {
+      "id": "11111111-0000-4000-8000-000000000004",
+      "title": "Ssh backup notes",
+      "snippet": "Notes in the ssh-hosted repo.",
+      "score": 3.2,
+      "category": "docs",
+      "kind": "doc",
+      "updated_at": "2026-01-08T07:00:00Z"
+    }
+  ]
+}
