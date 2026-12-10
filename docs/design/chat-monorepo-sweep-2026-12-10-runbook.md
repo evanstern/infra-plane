@@ -159,7 +159,7 @@ merged.
 | Task    | Spec | Branch state | Dispatch                                                    | PR  | Merged     | Notes                                        |
 | ------- | ---- | ------------ | ----------------------------------------------------------- | --- | ---------- | -------------------------------------------- |
 | TASK-31 | 024  | merged       | sonnet (phases 1-4, grouped), haiku x2 (review fix, CI fix) | #29 | 2026-12-10 | CI totals equal main: 1028 passed, 4 skipped |
-| TASK-32 | 025  | not started  |                                                             |     |            |                                              |
+| TASK-32 | 025 | spec written, phase 1 dispatched | | | | OC-5 answered: list approved, kebab-case |
 | TASK-33 | 026  | not started  |                                                             |     |            |                                              |
 | TASK-34 | 027  | not started  |                                                             |     |            |                                              |
 | TASK-35 | 028  | not started  |                                                             |     |            |                                              |

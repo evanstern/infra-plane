@@ -1,9 +1,11 @@
 ---
 id: TASK-32
 title: 'Create packages/contracts: zod schemas, error registry and envelope'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-10T19:20:00Z'
+updated_date: '2026-12-10T20:28:22Z'
 labels:
   - architecture
   - contracts
@@ -17,4 +19,29 @@ ordinal: 31000
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
 ADR-0021. One leaf package depending only on zod: wire schemas for the API, the Q&A stream and MCP tools; the public error-code registry and HTTP error envelope; abstain and level-3 reason enums. The web app stops mirroring core types by hand; the boundary check allows core to import contracts only. Decision record: docs/decisions/task-30-chat-stack-and-monorepo.md.
+
+Spec: specs/025-contracts
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Every JSON error body is the ADR-0021 envelope with a registry code, on the API, MCP tools and the Q&A stream
+- [ ] #2 No API response or stream-event type is re-declared in apps/web
+- [ ] #3 pnpm check and e2e are green in CI; no test deleted or skipped
+- [ ] #4 Spec phase: User Story 1 - Every error carries one registry code in one envelope (Priority: P1)
+- [ ] #5 Spec phase: User Story 2 - Wire shapes are declared once (Priority: P1)
+- [ ] #6 Spec phase: User Story 3 - Requests are parsed at the boundary (Priority: P2)
+- [ ] #7 Spec phase: Polish & Cross-Cutting Concerns
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Three sonnet dispatches: phase 1; phase 2; phases 3-4 grouped (recorded call). Orchestrator reviews after each.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-10: claimed under the sweep runbook. OC-5 answered: the operator approved the 24-code registry and chose 'Approve, rename to kebab-case' on a decision card (bad-input moves from 422 to 400 on plan endpoints).
+<!-- SECTION:NOTES:END -->
