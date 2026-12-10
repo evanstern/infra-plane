@@ -4,7 +4,7 @@ title: Bring the LLM and context-source contracts up to date with the code
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T04:28:00Z'
+updated_date: '2026-12-10T04:31:00Z'
 labels:
   - debt
   - cited-qa
@@ -39,4 +39,7 @@ Spec: specs/015-contract-catch-up
 
 <!-- SECTION:NOTES:BEGIN -->
 Claimed 2026-12-10 by the Q&A debt sweep (docs/design/qa-debt-sweep-2026-12-10-runbook.md), Lane 2. Worktree nested under the session worktree.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Implementer (T001-T008, ~113k tokens, 49 assistant turns on claude-sonnet-5-5): commits c206c9b, fd45cb7, 6dea71a. T004 proof by temporary breaks (reverted): llm-openai ignoring finish_reason length and requiring [DONE] each failed its new test; source-fake rejecting when slow failed both slow tests with rejected!=timeout. T005 red run: 4 qa-abstain failures before T006. Deviation: real source adapters (hypervisor, akashic) reject Unreachable at the deadline they are given, legal under the contract, so the slow tests give the adapter a far (30 s) deadline and the caller a 100 ms one; no adapter code changed. Only abstain() gained cutOff; the early NO_SUPPORTED_ANSWER path records false because the loop closes the stream with stop.
 <!-- SECTION:NOTES:END -->
