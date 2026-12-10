@@ -15,14 +15,21 @@ export interface SourceContractHarness {
 
 const future = (ms: number) => new Date(Date.now() + ms);
 
-/** The caller side of rule 1: race a source call against the deadline and abandon it. */
-export const withDeadline = async <T>(p: Promise<T>, deadline: Date): Promise<T | "timeout"> => {
+/**
+ * The caller side of rule 1: race a source call against the deadline and abandon it.
+ * "timeout" means the deadline fired; "rejected" means the call failed first, which is
+ * not an abandonment and fails the slow-source tests.
+ */
+export const withDeadline = async <T>(
+  p: Promise<T>,
+  deadline: Date,
+): Promise<T | "timeout" | "rejected"> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<"timeout">((resolve) => {
     timer = setTimeout(() => resolve("timeout"), Math.max(0, deadline.getTime() - Date.now()));
   });
   try {
-    return await Promise.race([p.catch(() => "timeout" as const), timeout]);
+    return await Promise.race([p.catch(() => "rejected" as const), timeout]);
   } finally {
     clearTimeout(timer);
   }
@@ -94,7 +101,9 @@ export const contextSourceContract = (
     it("a slow source is abandoned by the caller within 200 ms of the deadline", async () => {
       h.makeSlow();
       const deadline = future(100);
-      const out = await withDeadline(h.port.search(h.query, deadline), deadline);
+      // The adapter gets a far deadline, so only a source that fails on its own can settle first.
+      const adapterDeadline = future(30_000);
+      const out = await withDeadline(h.port.search(h.query, adapterDeadline), deadline);
       const lateBy = Date.now() - deadline.getTime();
       expect(out).toBe("timeout");
       expect(lateBy).toBeLessThan(200);
@@ -104,7 +113,9 @@ export const contextSourceContract = (
       expect(knownId).not.toBe("");
       h.makeSlow();
       const deadline = future(100);
-      const out = await withDeadline(h.port.fetch(knownId, deadline), deadline);
+      // The adapter gets a far deadline, so only a source that fails on its own can settle first.
+      const adapterDeadline = future(30_000);
+      const out = await withDeadline(h.port.fetch(knownId, adapterDeadline), deadline);
       const lateBy = Date.now() - deadline.getTime();
       expect(out).toBe("timeout");
       expect(lateBy).toBeLessThan(200);

@@ -78,6 +78,12 @@ One record per turn. Id: `urn:infra-plane:answer:<uuidv7>`. Schema version 1.
 > sets a non-null reason. Records written before this change may hold a `not-verified` citation with
 > no reason.
 
+> **Amended 2026-12-10 by spec 015 (TASK-21):** the `answer` record carries `cutOff: boolean` (FR-033), true when the model's stream ended with
+> `stopReason: "length"`. It is recorded on every path that follows a completed stream: `answered`,
+> and `abstained` for early and late `no-support`, `uncited` and `all-citations-failed`; the `done`
+> event reports the record's value. A stream that fails (`model-unavailable`, `failed`) has no stop
+> reason, so `cutOff` stays `false` there.
+
 When `retracted` is true, `sentences` is kept as released, so the record shows what the operator
 briefly saw. Surfaces show the abstention, not the sentences.
 

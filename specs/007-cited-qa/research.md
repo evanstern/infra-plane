@@ -24,6 +24,12 @@ systems were checked on 2026-12-09 against the live system or the package regist
   `PortError(Unreachable)` or `PortError(Invalid)`. The core turns either into the
   "model unavailable" reply (spec edge case).
 
+> **Amended 2026-12-10 by spec 015 (TASK-21):** the end-of-stream rule is: a stream ends normally at `data: [DONE]` or after a chunk that carries a
+> `finish_reason`; it is `Invalid` only when it ends with neither. A real gateway may close after the
+> finish reason without sending `[DONE]`. `stream` returns an `LlmStreamEnd` whose `stopReason` is
+> `"stop"` (finish reason `stop`, or none before `[DONE]`), `"length"` (`length` or `max_tokens`) or
+> `"other"` (any other finish reason).
+
 ## R2 — Akashic adapter: MCP client over Streamable HTTP
 
 - **Decision:** a new package `source-akashic` uses `@modelcontextprotocol/client` 2.5.0 (the

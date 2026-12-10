@@ -361,7 +361,12 @@ export const createQa = (opts: QaOptions): Qa => {
       return handles.map((h) => (h.carried || cited.has(h.handle) ? h : { ...h, chunkText: null }));
     };
 
-    const abstain = async (reason: AbstainReason, retract: boolean): Promise<TurnResult> => {
+    /** `cutOff` is true only when the stream ended at the length limit (FR-033); a failed stream has none. */
+    const abstain = async (
+      reason: AbstainReason,
+      retract: boolean,
+      cutOff = false,
+    ): Promise<TurnResult> => {
       await finalize({
         ...sourcesPatch(),
         handles: finalHandles(),
@@ -369,6 +374,7 @@ export const createQa = (opts: QaOptions): Qa => {
         state: "abstained",
         retracted: retract,
         abstainReason: reason,
+        cutOff,
         ...closed(),
       });
       send({ type: "abstain", data: { reason, searched: routed, retract } });
@@ -589,13 +595,13 @@ export const createQa = (opts: QaOptions): Qa => {
       // Early abstention: the model said so before any sentence was released, or said nothing.
       // Headings make no claim: an answer of only headings abstains like an empty one (spec 016).
       const claims = sentences.filter((s) => !s.heading);
-      if (claims.length === 0) return await abstain("no-support", sentences.length > 0);
+      if (claims.length === 0) return await abstain("no-support", sentences.length > 0, cutOff);
       // Late abstention: the answer is withdrawn (R6).
-      if (noSupport) return await abstain("no-support", true);
+      if (noSupport) return await abstain("no-support", true, cutOff);
       const passing = claims.some((s) => s.citations.some((x) => x.level2 !== "fail"));
       if (!passing) {
         const attempted = claims.some((s) => s.droppedMarkers > 0 || s.citations.length > 0);
-        return await abstain(attempted ? "all-citations-failed" : "uncited", true);
+        return await abstain(attempted ? "all-citations-failed" : "uncited", true, cutOff);
       }
 
       const open = sentences.some((s) => s.citations.some((x) => x.level3 === "checking"));

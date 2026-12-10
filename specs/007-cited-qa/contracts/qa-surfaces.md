@@ -127,5 +127,11 @@ card loads it lazily (below). Both routes are audited as `qa.list_conversations`
 | `list_conversations` | `{ cursor? }`                   | `{ items, nextCursor }` of the calling key's conversations only, same items as the HTTP list.                                                                     |
 | `get_conversation`   | `{ conversationId }`            | The summary and all turns as `AnswerView`s; refused for another actor's conversation.                                                                             |
 
+> **Amended 2026-12-10 by spec 017 (TASK-27):** a fifth tool, `get_answer_freshness`
+> `{ answerId }`, returns `{ items: FreshnessEntry[] }`, the same entries as the freshness route;
+> it is read-only, audited with the answer id, and refused for another key's answer (forbidden) or
+> an unknown id (not found). The `ask_question` citations are `CitationView`s, built by the same
+> `citationView` as the SSE stream and the review API.
+
 Every tool is registered through `registerAuditedTool`. Refusals use `ToolRefusal` with the same
 reasons as the HTTP refusals.
