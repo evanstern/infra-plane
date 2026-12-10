@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T04:53:00Z'
+updated_date: '2026-12-10T04:56:00Z'
 labels:
   - debt
   - cited-qa
@@ -45,4 +45,7 @@ Claimed 2026-12-10 by the Q&A debt sweep (docs/design/qa-debt-sweep-2026-12-10-r
 
 Advisor: phase=unscheduled-spec-018-019-review served=claude-fable-5-2 outcome=adopted
 Spec 018 amended before dispatch: recovery skips and counts schema-invalid records (other reads throw), server start-up log reports the count (apps/server/src/index.ts, one line beyond the runbook footprint); hand-rolled stream seam for the cleanup tests; frozen-clock behaviour stated; orchestrator e2e added (T010). New helper module qa-records.ts. The PR opens only after TASK-25 merges, to hold the lane's merge order.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Dispatch 1 = phase 1, T001-T004 (~120k tokens). Commits 3428a44, 1b359e2, 018c6ab (runbook biome format; identical to main's 2554d48 fix). Red runs: T001 2 of 4 failed (throw after start, throwing return()); the no-support and normal-end tests passed already (characterization). T003 5 of 7 failed. Round-trip passed with no schema change. Deviations: qa-judge.ts's single get goes through getAnswerRecord (FR-002 covers every qa*.ts read); recovery counts invalid once per record id across both queries; the throw test uses a rejecting next() (plan seam).
 <!-- SECTION:NOTES:END -->
