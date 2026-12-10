@@ -73,6 +73,7 @@ export const registerQaTools = (host: AuditedToolHost, services: AppServices): v
         conversationId: answer.conversationId,
         turn: answer.turn,
         state: answer.state,
+        cutOff: answer.cutOff === true,
         // A retracted answer shows its abstention, never its sentences.
         answer: answer.state === "answered" ? answer.sentences.map((s) => s.text).join(" ") : null,
         sentences: answer.retracted

@@ -82,7 +82,10 @@ export const qaRoutes = (): Hono<AppEnv> => {
           // The turn runs to its end whether or not the client stays.
           const result = await qaService.run(claim, send);
           await result.level3;
-          send({ type: "done", data: { answerId: claim.answer.id } });
+          send({
+            type: "done",
+            data: { answerId: claim.answer.id, cutOff: result.answer.cutOff === true },
+          });
           await chain;
         });
       },

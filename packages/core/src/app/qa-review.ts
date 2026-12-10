@@ -65,6 +65,8 @@ export interface AnswerView {
   } | null;
   readonly level3: Level3State;
   readonly finishedAt: string | null;
+  /** True when the model stopped at the answer length limit (FR-033). */
+  readonly cutOff: boolean;
 }
 
 export interface ConversationView extends ConversationSummary {
@@ -131,6 +133,8 @@ export const answerView = (a: AnswerRecord): AnswerView => {
         : null,
     level3: a.level3,
     finishedAt: a.finishedAt,
+    // Records written before FR-033 have no flag.
+    cutOff: a.cutOff === true,
   };
 };
 

@@ -140,6 +140,12 @@ describe("applyEvent", () => {
     expect(closeTurn(t)).toBe(t);
   });
 
+  it("records cutOff from done, and defaults to false", () => {
+    const cut = run([{ type: "done", data: { answerId: "a1", cutOff: true } }]);
+    expect(cut.cutOff).toBe(true);
+    expect(run([{ type: "done", data: { answerId: "a1", cutOff: false } }]).cutOff).toBe(false);
+  });
+
   it("marks a stream that closed early interrupted and its open chips not verified", () => {
     const t = closeTurn(run([{ type: "sentence", data: sentence(0, ["S1"]) }]));
     expect(t.status).toBe("interrupted");

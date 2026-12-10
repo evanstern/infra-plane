@@ -131,6 +131,30 @@ describe("openai adapter", () => {
     expect((await collect(make().stream(req(`SSE:${body}`)))).join("")).toBe("Hi");
   });
 
+  const drainEnd = async (g: AsyncGenerator<string, { stopReason: string }, void>) => {
+    for (;;) {
+      const step = await g.next();
+      if (step.done) return step.value;
+    }
+  };
+
+  it("returns stopReason length for finish_reason length", async () => {
+    const body = `${chunk("Hi")}${chunk("", "length")}data: [DONE]\\n\\n`;
+    expect(await drainEnd(make().stream(req(`SSE:${body}`)))).toEqual({ stopReason: "length" });
+  });
+
+  it("returns stopReason stop for finish_reason stop, with or without [DONE]", async () => {
+    const withDone = `${chunk("Hi")}${chunk("", "stop")}data: [DONE]\\n\\n`;
+    expect(await drainEnd(make().stream(req(`SSE:${withDone}`)))).toEqual({ stopReason: "stop" });
+    const without = `${chunk("Hi")}${chunk("", "stop")}`;
+    expect(await drainEnd(make().stream(req(`SSE:${without}`)))).toEqual({ stopReason: "stop" });
+  });
+
+  it("returns stopReason other for an unrecognised finish_reason", async () => {
+    const body = `${chunk("Hi")}${chunk("", "content_filter")}data: [DONE]\\n\\n`;
+    expect(await drainEnd(make().stream(req(`SSE:${body}`)))).toEqual({ stopReason: "other" });
+  });
+
   it("raises Unreachable at once for a deadline already passed", async () => {
     expect(await codeOf(() => make().complete(req("NORMAL", "answer", -1)))).toBe("Unreachable");
   });

@@ -42,7 +42,7 @@ export type QaStreamEvent =
       type: "verdict";
       data: { handle: string; sentenceIndex: number; level3: Exclude<Level3, "checking"> };
     }
-  | { type: "done"; data: { answerId: string } };
+  | { type: "done"; data: { answerId: string; cutOff?: boolean } };
 
 const EVENT_TYPES = new Set(["turn", "sources", "sentence", "abstain", "error", "verdict", "done"]);
 
@@ -102,6 +102,8 @@ export interface TurnState {
   /** How many released sentences a late abstention took back. */
   retracted: number;
   error: { code: string; message: string } | null;
+  /** The model stopped at the answer length limit (FR-033). */
+  cutOff: boolean;
   /**
    * streaming: events still arrive. done: the stream ended with `done`. interrupted: it ended
    * without `done`.
@@ -122,6 +124,7 @@ export function newTurn(key: string, question: string): TurnState {
     abstain: null,
     retracted: 0,
     error: null,
+    cutOff: false,
     status: "streaming",
   };
 }
@@ -184,7 +187,7 @@ export function applyEvent(turn: TurnState, e: QaStreamEvent): TurnState {
         ),
       };
     case "done":
-      return { ...settleOpen(turn), status: "done" };
+      return { ...settleOpen(turn), cutOff: e.data.cutOff === true, status: "done" };
   }
 }
 

@@ -43,6 +43,21 @@ describe("the answer stream", () => {
     expect(conv).toMatchObject({ runningAnswerId: null, lastHandle: 1, lastTurn: 1 });
   });
 
+  it("marks the answer cut off when the model stops at the length limit", async () => {
+    const h = makeQa({ answer: () => ["Backups run nightly [S1]. "], stopReason: "length" });
+    const { result, claim, level3 } = await ask(h, "when do backups run nightly");
+    expect(result.answer).toMatchObject({ state: "answered", cutOff: true });
+    await level3;
+    expect(await readAnswer(h, claim.answer.id)).toMatchObject({ cutOff: true });
+  });
+
+  it("does not mark a normal end as cut off", async () => {
+    const h = makeQa({ answer: () => ["Backups run nightly [S1]. "] });
+    const { result, level3 } = await ask(h, "when do backups run nightly");
+    expect(result.answer.cutOff).toBe(false);
+    expect((await level3).cutOff).toBe(false);
+  });
+
   it("keeps a marker that arrives in a later chunk with its sentence", async () => {
     const h = makeQa({
       answer: () => ["Backups run nightly.", " [S", "1]", " Restores are fast [S1]."],

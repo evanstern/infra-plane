@@ -67,7 +67,7 @@ describe("POST /api/qa/turns", () => {
       level3: "checking",
     });
     expect(first.citations[0].ref.url).toContain("example.internal");
-    expect(events.at(-1)?.data).toEqual({ answerId: turn.answerId });
+    expect(events.at(-1)?.data).toEqual({ answerId: turn.answerId, cutOff: false });
 
     const rec = await settledAnswer(h, turn.answerId);
     expect(rec).toMatchObject({ state: "answered", level3: "finished" });
@@ -82,6 +82,22 @@ describe("POST /api/qa/turns", () => {
     // Principle III: the question text stays in the arguments.
     expect(entry.args).toMatchObject({ question: "how long do restores take?" });
     expect(await h.verifyAudit()).toEqual({ intact: true });
+  });
+
+  it("sends cutOff true in done when the model stops at the length limit", async () => {
+    fixture.llm.script({
+      match: "truncated",
+      deltas: ["Restores take ten minutes ", "[S1]."],
+      stopReason: "length",
+    });
+    const op = await signInOperator();
+    const events = parseSse(
+      await (await postTurn(op, { question: "how long do restores take, truncated?" })).text(),
+    );
+    expect(events.at(-1)?.event).toBe("done");
+    expect(events.at(-1)?.data).toMatchObject({ cutOff: true });
+    const rec = await settledAnswer(h, events[0]?.data.answerId);
+    expect(rec.cutOff).toBe(true);
   });
 
   it("continues a conversation and carries the handle", async () => {

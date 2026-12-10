@@ -1,7 +1,12 @@
 // The scripted demo model (demo stack, IP_LLM_KIND=fake). It reads the sources out of the prompt
 // and writes a cited answer from them, so the handle numbers always match what was supplied.
 // Judge calls get a word-overlap verdict. No network, no randomness.
-import { type LlmCapabilities, type LlmProviderPort, PortError } from "@infra-plane/core";
+import {
+  type LlmCapabilities,
+  type LlmProviderPort,
+  type LlmStreamEnd,
+  PortError,
+} from "@infra-plane/core";
 
 export interface DemoLlmOptions {
   /** Pause before each answer sentence, so sentences arrive one at a time. Default 400. */
@@ -149,13 +154,15 @@ export const createDemoLlm = (options: DemoLlmOptions = {}): LlmProviderPort => 
   const judgeDelay = options.judgeDelayMs ?? 250;
   const capabilities: LlmCapabilities = { streaming: true, nativeCitations: false };
 
-  async function* run(req: Parameters<LlmProviderPort["stream"]>[0]): AsyncGenerator<string> {
+  async function* run(
+    req: Parameters<LlmProviderPort["stream"]>[0],
+  ): AsyncGenerator<string, LlmStreamEnd, void> {
     const user = req.messages[req.messages.length - 1]?.content ?? "";
     if (req.purpose === "judge") {
       const m = /^Claim:\n([\s\S]*)\n\nExcerpt:\n([\s\S]*)$/.exec(user);
       await pause(judgeDelay, req.deadline);
       yield m ? demoVerdict(m[1] as string, m[2] as string) : "UNSUPPORTED";
-      return;
+      return { stopReason: "stop" };
     }
     const { sources, question } = readPrompt(user);
     const sentences = demoAnswer(question, sources) ?? ["NO_SUPPORTED_ANSWER"];
@@ -163,6 +170,7 @@ export const createDemoLlm = (options: DemoLlmOptions = {}): LlmProviderPort => 
       await pause(answerDelay, req.deadline);
       yield `${s} `;
     }
+    return { stopReason: "stop" };
   }
 
   return {

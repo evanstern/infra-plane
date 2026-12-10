@@ -34,6 +34,7 @@ export interface AnswerView {
   abstain: { reason: AbstainReason; searched: string[] } | null;
   level3: "pending" | "running" | "finished" | "deadline";
   finishedAt: string | null;
+  cutOff: boolean;
 }
 
 export interface ConversationView extends ConversationSummary {
@@ -73,6 +74,7 @@ export function turnFromAnswer(a: AnswerView): TurnState {
         : a.state === "failed"
           ? { code: "internal", message: "" }
           : null,
+    cutOff: a.cutOff === true,
     // A turn still streaming on the server has no stream here; it shows as it was stored.
     status: a.state === "streaming" ? "streaming" : "done",
   };

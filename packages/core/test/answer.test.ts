@@ -33,6 +33,10 @@ describe("answer schemas", () => {
   it("accepts a fresh streaming answer", () => {
     expect(answerRecordSchema.safeParse(answer()).success).toBe(true);
   });
+  it("reads a record written before FR-033 as not cut off", () => {
+    const parsed = answerRecordSchema.parse(answer());
+    expect(parsed.cutOff).toBe(false);
+  });
   it("rejects an unknown state, a turn of 0 and a wrong schema version", () => {
     expect(answerRecordSchema.safeParse({ ...answer(), state: "done" }).success).toBe(false);
     expect(answerRecordSchema.safeParse({ ...answer(), turn: 0 }).success).toBe(false);

@@ -2,6 +2,7 @@ import {
   type CompletionRequest,
   type LlmCapabilities,
   type LlmProviderPort,
+  type LlmStreamEnd,
   PortError,
 } from "@infra-plane/core";
 
@@ -15,6 +16,8 @@ export interface FakeReply {
   readonly delayMs?: number;
   /** End the stream after the deltas without the end-of-stream signal (PortError Invalid). */
   readonly truncate?: boolean;
+  /** How the stream ends. Default "stop"; "length" models a model that hit the token limit. */
+  readonly stopReason?: LlmStreamEnd["stopReason"];
   /** Fail before any delta with this PortError code. */
   readonly fail?: "Unreachable" | "Invalid";
   /** Stall forever (until the deadline), before any delta. */
@@ -79,7 +82,7 @@ export const createFakeLlm = (options: FakeLlmOptions = {}): FakeLlm => {
       : { match: "", deltas: options.fallbackAnswer ?? ["I do not know."] };
   };
 
-  async function* run(req: CompletionRequest): AsyncGenerator<string> {
+  async function* run(req: CompletionRequest): AsyncGenerator<string, LlmStreamEnd, void> {
     calls.push(req);
     const reply = pick(req);
     if (reply.fail) throw new PortError(reply.fail, "scripted failure");
@@ -92,6 +95,7 @@ export const createFakeLlm = (options: FakeLlmOptions = {}): FakeLlm => {
       yield delta;
     }
     if (reply.truncate) throw new PortError("Invalid", "stream ended without end-of-stream");
+    return { stopReason: reply.stopReason ?? "stop" };
   }
 
   return {

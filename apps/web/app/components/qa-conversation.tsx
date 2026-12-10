@@ -149,6 +149,11 @@ export function TurnView({ turn }: { turn: TurnState }) {
           <p className="text-sm text-muted-foreground">Searching sources...</p>
         ) : null}
       </div>
+      {turn.cutOff && turn.sentences.length > 0 ? (
+        <p role="status" className="mt-2 text-sm text-muted-foreground" data-slot="cut-off">
+          This answer was cut off at the length limit. Ask a follow-up to continue.
+        </p>
+      ) : null}
       {turn.retracted > 0 ? (
         <p role="status" className="mt-2 text-sm font-medium" data-slot="retracted">
           Retracted: {turn.retracted} {turn.retracted === 1 ? "sentence was" : "sentences were"}{" "}

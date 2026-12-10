@@ -17,6 +17,7 @@ const answer = (over: Partial<AnswerView>): AnswerView => ({
   turn: 1,
   actor: op,
   asked: "2026-12-08T09:00:00Z",
+  cutOff: false,
   question: "How long do restores take?",
   state: "answered",
   sources: {

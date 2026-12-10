@@ -21,10 +21,18 @@ export interface LlmCapabilities {
   readonly nativeCitations: boolean;
 }
 
+/** How a stream ended. `length`: the model stopped at `maxTokens`, so the text is cut off. */
+export interface LlmStreamEnd {
+  readonly stopReason: "stop" | "length" | "other";
+}
+
 export interface LlmProviderPort {
   capabilities(): LlmCapabilities;
-  /** Yields text deltas in order. Ends normally only after the provider's end-of-stream. */
-  stream(req: CompletionRequest): AsyncIterable<string>;
+  /**
+   * Yields text deltas in order. Ends normally only after the provider's end-of-stream, and
+   * then returns how the model stopped (FR-033).
+   */
+  stream(req: CompletionRequest): AsyncGenerator<string, LlmStreamEnd, void>;
   /** One complete reply, for short calls such as the level-3 judge. */
   complete(req: CompletionRequest): Promise<string>;
 }

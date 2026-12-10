@@ -42,7 +42,7 @@ import { createFetchCache, type FetchCache, type QueryChunk, runQuery } from "./
 
 export const MAX_QUESTION_LENGTH = 2000;
 export const ANSWER_DEADLINE_MS = 120_000;
-const ANSWER_MAX_TOKENS = 1500;
+const ANSWER_MAX_TOKENS = 4000;
 const SNIPPET_LENGTH = 300;
 
 /** A refusal the surfaces map to a status: 400, 403, 404, 409 (409 for both conflict codes). */
@@ -117,7 +117,7 @@ export type QaEvent =
         level3: "supported" | "unsupported" | "not-verified";
       };
     }
-  | { readonly type: "done"; readonly data: { answerId: string } };
+  | { readonly type: "done"; readonly data: { answerId: string; cutOff: boolean } };
 
 export type QaEmit = (event: QaEvent) => void;
 
@@ -265,6 +265,7 @@ export const createQa = (opts: QaOptions): Qa => {
           abstainReason: null,
           level3: "pending",
           finishedAt: null,
+          cutOff: false,
         };
         await tx.put("answer", answer);
         return { actor, conversation, answer };
@@ -512,6 +513,7 @@ export const createQa = (opts: QaOptions): Qa => {
       };
 
       let streamError: unknown = null;
+      let cutOff = false;
       try {
         const deadline = new Date(clock().getTime() + answerDeadlineMs);
         const chunks = opts.llm.stream({
@@ -520,10 +522,24 @@ export const createQa = (opts: QaOptions): Qa => {
           maxTokens: ANSWER_MAX_TOKENS,
           deadline,
         });
-        outer: for await (const delta of chunks) {
-          for (const s of splitter.push(delta)) {
+        // Manual loop: the generator's return value says how the model stopped (FR-033).
+        for (;;) {
+          const step = await chunks.next();
+          if (step.done) {
+            cutOff = step.value?.stopReason === "length";
+            break;
+          }
+          let stop = false;
+          for (const s of splitter.push(step.value)) {
             release(s);
-            if (noSupport) break outer;
+            if (noSupport) {
+              stop = true;
+              break;
+            }
+          }
+          if (stop) {
+            await chunks.return({ stopReason: "stop" });
+            break;
           }
         }
         if (!noSupport) for (const s of splitter.flush()) release(s);
@@ -557,6 +573,7 @@ export const createQa = (opts: QaOptions): Qa => {
         handles: finalHandles(),
         sentences,
         state: "answered",
+        cutOff,
         ...(open ? { level3: "running" as const } : closed()),
       });
       const answered = rec;

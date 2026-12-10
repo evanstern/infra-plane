@@ -4,6 +4,7 @@ import type {
   ChatMessage,
   CompletionRequest,
   LlmProviderPort,
+  LlmStreamEnd,
 } from "../../src/ports/llm-provider.js";
 
 export interface StubLlmOptions {
@@ -16,6 +17,8 @@ export interface StubLlmOptions {
   /** Reply of a judge call. Receives the user message (claim and excerpt). */
   judge?: (prompt: string) => string | Promise<string>;
   deltaDelayMs?: number;
+  /** How an answer stream ends. Default "stop". */
+  stopReason?: LlmStreamEnd["stopReason"];
 }
 
 export interface StubLlm extends LlmProviderPort {
@@ -48,7 +51,7 @@ export const createStubLlm = (opts: StubLlmOptions = {}): StubLlm => {
       );
     });
 
-  async function* stream(req: CompletionRequest): AsyncGenerator<string> {
+  async function* stream(req: CompletionRequest): AsyncGenerator<string, LlmStreamEnd, void> {
     calls.push(req);
     if (opts.failAnswer) throw new PortError(opts.failAnswer, "scripted");
     for (const d of opts.answer?.(req.messages) ?? ["NO_SUPPORTED_ANSWER"]) {
@@ -56,6 +59,7 @@ export const createStubLlm = (opts: StubLlmOptions = {}): StubLlm => {
       yield d;
     }
     if (opts.failAfter) throw new PortError(opts.failAfter, "scripted");
+    return { stopReason: opts.stopReason ?? "stop" };
   }
 
   return {

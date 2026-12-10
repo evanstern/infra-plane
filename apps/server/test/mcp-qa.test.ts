@@ -89,6 +89,7 @@ describe("ask_question", () => {
     expect(r.data.sources).toEqual({ searched: ["docs", "hypervisor"], timedOut: [], failed: [] });
     expect(r.data.abstain).toBeNull();
     expect(r.data.turn).toBe(1);
+    expect(r.data.cutOff).toBe(false);
     // The judge finishes in the background.
     const rec = await settledAnswer(h, r.data.answerId);
     expect(rec.level3).toBe("finished");
@@ -96,6 +97,20 @@ describe("ask_question", () => {
       "supported",
       "supported",
     ]);
+  });
+
+  it("returns cutOff true when the model stops at the length limit, and get_answer agrees", async () => {
+    fixture.llm.script({
+      match: "truncated",
+      deltas: ["Restores take ten minutes ", "[S1]."],
+      stopReason: "length",
+    });
+    const r = await ask(secretA, { question: "how long do restores take, truncated?" });
+    expect(r.isError).toBe(false);
+    expect(r.data.cutOff).toBe(true);
+    await settledAnswer(h, r.data.answerId);
+    const g = await call(secretA, "get_answer", { answerId: r.data.answerId });
+    expect(g.data.cutOff).toBe(true);
   });
 
   it("audits intent and outcome with the question text and the answer id", async () => {

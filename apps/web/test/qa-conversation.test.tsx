@@ -51,6 +51,25 @@ describe("SentenceText", () => {
 });
 
 describe("TurnView", () => {
+  it("shows the cut-off notice under a cut-off answer, and not otherwise", () => {
+    let t = newTurn("k", "Q?");
+    t = applyEvent(t, {
+      type: "sentence",
+      data: { index: 0, text: "A [S1].", citations: [cite("S1", "checking")], uncited: false },
+    });
+    const plain = render(
+      <TurnView turn={applyEvent(t, { type: "done", data: { answerId: "a" } })} />,
+    );
+    expect(plain.container.querySelector("[data-slot=cut-off]")).toBeNull();
+    plain.unmount();
+    const cut = render(
+      <TurnView turn={applyEvent(t, { type: "done", data: { answerId: "a", cutOff: true } })} />,
+    );
+    expect(cut.container.querySelector("[data-slot=cut-off]")?.textContent).toBe(
+      "This answer was cut off at the length limit. Ask a follow-up to continue.",
+    );
+  });
+
   it("shows the abstention and the retraction of a late abstain", () => {
     let t = newTurn("k", "Q?");
     t = applyEvent(t, {

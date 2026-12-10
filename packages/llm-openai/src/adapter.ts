@@ -4,6 +4,7 @@ import {
   type CompletionRequest,
   type LlmCapabilities,
   type LlmProviderPort,
+  type LlmStreamEnd,
   PortError,
 } from "@infra-plane/core";
 import { parseSse } from "./sse.js";
@@ -113,6 +114,7 @@ export const createOpenAiLlm = (options: OpenAiLlmOptions): LlmProviderPort => {
         const res = await post(req, true, d);
         let done = false;
         let finished = false;
+        let finishReason: string | undefined;
         try {
           for await (const payload of parseSse(bodyChunks(res))) {
             if (payload === "[DONE]") {
@@ -138,7 +140,11 @@ export const createOpenAiLlm = (options: OpenAiLlmOptions): LlmProviderPort => {
             }
             const delta = obj.choices[0]?.delta?.content;
             if (typeof delta === "string" && delta !== "") yield delta;
-            if (typeof obj.choices[0]?.finish_reason === "string") finished = true;
+            const reason = obj.choices[0]?.finish_reason;
+            if (typeof reason === "string") {
+              finished = true;
+              finishReason = reason;
+            }
           }
         } catch (err) {
           if (err instanceof PortError) throw err;
@@ -147,6 +153,15 @@ export const createOpenAiLlm = (options: OpenAiLlmOptions): LlmProviderPort => {
         }
         // A gateway may close after the finish_reason event without sending [DONE].
         if (!done && !finished) throw invalid("a stream that ended without [DONE]");
+        const end: LlmStreamEnd = {
+          stopReason:
+            finishReason === "length"
+              ? "length"
+              : finishReason === "stop" || finishReason === undefined
+                ? "stop"
+                : "other",
+        };
+        return end;
       } finally {
         d.stop();
       }

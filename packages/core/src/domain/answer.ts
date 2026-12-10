@@ -120,6 +120,11 @@ export const answerRecordSchema = z.object({
   level3: z.enum(LEVEL3_STATES),
   /** When level 3 ended. */
   finishedAt: iso.nullable(),
+  /**
+   * True when the model stopped at the answer length limit (FR-033). Records written before
+   * this field existed read as false.
+   */
+  cutOff: z.boolean().default(false),
 });
 export type AnswerRecord = z.infer<typeof answerRecordSchema>;
 
