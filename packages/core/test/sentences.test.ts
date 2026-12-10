@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createSentenceSplitter, parseMarkers, splitSentences } from "../src/domain/sentences.js";
+import {
+  createSentenceSplitter,
+  isHeadingLine,
+  parseMarkers,
+  splitSentences,
+  stripHeading,
+} from "../src/domain/sentences.js";
 
 describe("parseMarkers", () => {
   it("finds exact [Sn] markers with positions", () => {
@@ -133,5 +139,78 @@ describe("createSentenceSplitter (streaming)", () => {
   });
   it("flush on empty returns nothing", () => {
     expect(createSentenceSplitter().flush()).toEqual([]);
+  });
+});
+
+describe("headings and abbreviations (spec 016)", () => {
+  it("ends a markdown heading at its newline without a blank line", () => {
+    expect(splitSentences("## Backups\nBackups run nightly [S1].")).toEqual([
+      "## Backups",
+      "Backups run nightly [S1].",
+    ]);
+  });
+  it("ends a bold heading at its newline", () => {
+    expect(splitSentences("**Backups:**\nBackups run nightly [S1].")).toEqual([
+      "**Backups:**",
+      "Backups run nightly [S1].",
+    ]);
+  });
+  it("does not release a heading before its line ends", () => {
+    const s = createSentenceSplitter();
+    expect(s.push("## Back")).toEqual([]);
+    expect(s.push("ups")).toEqual([]);
+    expect(s.push("\nBackups run")).toEqual(["## Backups"]);
+    expect(s.push(" nightly [S1]. ")).toEqual(["Backups run nightly [S1]."]);
+  });
+  it("leaves a marker on the line after a heading with the next sentence", () => {
+    expect(splitSentences("## Backups\n[S1] Backups run nightly.")).toEqual([
+      "## Backups",
+      "[S1] Backups run nightly.",
+    ]);
+  });
+  it("treats a heading that carries a marker as an ordinary sentence", () => {
+    expect(splitSentences("## Backups [S1]\nBackups run nightly [S1].")).toEqual([
+      "## Backups [S1]",
+      "Backups run nightly [S1].",
+    ]);
+  });
+  it.each(["e.g.", "i.e.", "cf.", "vs.", "E.G.", "Vs."])("does not split after %s", (abbr) => {
+    expect(splitSentences(`Use a tool, ${abbr} restic, for backups [S1]. Next one.`)).toEqual([
+      `Use a tool, ${abbr} restic, for backups [S1].`,
+      "Next one.",
+    ]);
+  });
+});
+
+describe("isHeadingLine and stripHeading", () => {
+  it.each([
+    "## Backups",
+    "# A",
+    "###### Deep",
+    "**Backups**",
+    "**Backups:**",
+    "**Backups**:",
+    "__Backups__",
+    "  ## Indented  ",
+  ])("detects %s", (line) => {
+    expect(isHeadingLine(line)).toBe(true);
+  });
+  it.each([
+    "####### Seven",
+    "#NoSpace",
+    "**Nightly** backups run.",
+    "**A** b. **C**",
+    "## Backups [S1]",
+    "**Backups** [S1]",
+    "Plain sentence.",
+    "",
+  ])("rejects %s", (line) => {
+    expect(isHeadingLine(line)).toBe(false);
+  });
+  it("strips the heading markers", () => {
+    expect(stripHeading("## Backups")).toBe("Backups");
+    expect(stripHeading("**Backups:**")).toBe("Backups:");
+    expect(stripHeading("__Backups__")).toBe("Backups");
+    expect(stripHeading("###  Backups  ")).toBe("Backups");
   });
 });

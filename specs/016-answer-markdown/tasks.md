@@ -6,8 +6,8 @@
 
 ## Phase 1: Core and server — headings, abbreviations, the heading flag (US1, US3)
 
-- [ ] T001 Add failing tests in `packages/core/test/sentences.test.ts`: a markdown heading and a bold heading end at their newline without a blank line; a heading streamed in pieces is not released early; `e.g.`, `i.e.`, `cf.`, `vs.` do not split
-- [ ] T002 Add failing tests in `packages/core/test/{qa-answer,qa-abstain}.test.ts`: heading entries are not uncited and have no citations; a heading with a marker is an ordinary sentence; a headings-only answer abstains `no-support`; the `sentence` event carries `heading`
+- [x] T001 Add failing tests in `packages/core/test/sentences.test.ts`: a markdown heading and a bold heading end at their newline without a blank line; a heading streamed in pieces is not released early; `e.g.`, `i.e.`, `cf.`, `vs.` do not split
+- [x] T002 Add failing tests in `packages/core/test/{qa-answer,qa-abstain}.test.ts`: heading entries are not uncited and have no citations; a heading with a marker is an ordinary sentence; a headings-only answer abstains `no-support`; the `sentence` event carries `heading`
 - [ ] T003 Implement the splitter changes and `isHeadingLine` / `stripHeading` in `packages/core/src/domain/sentences.ts`; add `SentenceEntry.heading` in `packages/core/src/domain/answer.ts`
 - [ ] T004 Build heading entries, carry `heading` on the event and views, and make abstention ignore headings in `packages/core/src/app/{qa,qa-review}.ts`; add `heading` to `apps/server/src/mcp/tools/qa.ts`; core and server tests pass
 
