@@ -24,6 +24,12 @@ systems were checked on 2026-12-09 against the live system or the package regist
   `PortError(Unreachable)` or `PortError(Invalid)`. The core turns either into the
   "model unavailable" reply (spec edge case).
 
+> **Amended 2026-12-10 by spec 015 (TASK-21):** the end-of-stream rule is: a stream ends normally at `data: [DONE]` or after a chunk that carries a
+> `finish_reason`; it is `Invalid` only when it ends with neither. A real gateway may close after the
+> finish reason without sending `[DONE]`. `stream` returns an `LlmStreamEnd` whose `stopReason` is
+> `"stop"` (finish reason `stop`, or none before `[DONE]`), `"length"` (`length` or `max_tokens`) or
+> `"other"` (any other finish reason).
+
 ## R2 — Akashic adapter: MCP client over Streamable HTTP
 
 - **Decision:** a new package `source-akashic` uses `@modelcontextprotocol/client` 2.5.0 (the
@@ -144,6 +150,12 @@ systems were checked on 2026-12-09 against the live system or the package regist
 - Concurrency is 4 calls per answer. A judge deadline of 45 seconds per answer meets SC-003's
   60 seconds. Citations still open at the deadline become "not verified".
 - **Rejected:** an NLI model. It needs a second runtime; the spec's assumptions defer it.
+
+> **Amended 2026-12-10 by spec 011 (TASK-16):** the judge's token budget is 256 by default and set by `IP_QA_JUDGE_MAX_TOKENS` (16 to 4096).
+> The verdict is read from the leading word of the reply, so a reply that adds text after
+> `SUPPORTED` or `UNSUPPORTED` still counts. A citation that ends not verified stores why, as one of
+> `parse`, `call-failed`, `deadline`, `missing-chunk`, `stopped` or `interrupted`. A reply with no
+> leading verdict word is `parse`. The 45-second deadline and the verdicts are unchanged.
 
 ## R8 — Conversations
 

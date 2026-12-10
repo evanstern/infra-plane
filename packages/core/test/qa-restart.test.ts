@@ -30,12 +30,15 @@ const answerSeed = (over: Partial<AnswerRecord>): AnswerRecord => ({
       text: "A [S1].",
       uncited: false,
       droppedMarkers: 0,
+      heading: false,
       citations: [
-        { handle: "S1", level1: "pass", level2: "n/a", level3: "checking" },
-        { handle: "S2", level1: "pass", level2: "n/a", level3: "supported" },
+        { handle: "S1", level1: "pass", level2: "n/a", level3: "checking", level3Reason: null },
+        { handle: "S2", level1: "pass", level2: "n/a", level3: "supported", level3Reason: null },
       ],
     },
   ],
+  cutOff: false,
+  budgetSkipped: [],
   retracted: false,
   abstainReason: null,
   level3: "running",
@@ -50,7 +53,7 @@ describe("recoverQa", () => {
     // The process "dies" here: the turn never runs. A restart sweeps.
     const audit = createAuditService(h.store, () => NOW);
     const out = await recoverQa({ store: h.store, clock: () => NOW, audit });
-    expect(out).toEqual({ failed: 1, deadline: 0 });
+    expect(out).toEqual({ failed: 1, deadline: 0, invalid: 0 });
     expect(await readAnswer(h, claim.answer.id)).toMatchObject({
       state: "failed",
       level3: "finished",
@@ -71,21 +74,39 @@ describe("recoverQa", () => {
   it("turns a stale level-3 run into deadline and open citations into not-verified", async () => {
     const store = createMiniStore();
     store.seed("answer", answerSeed({}));
-    const out = await recoverQa({ store, clock: () => NOW, judgeDeadlineMs: 45_000 });
-    expect(out).toEqual({ failed: 0, deadline: 1 });
+    const out = await recoverQa({ store, clock: () => NOW });
+    expect(out).toEqual({ failed: 0, deadline: 1, invalid: 0 });
     const rec = await store.get<AnswerRecord>("answer", answerSeed({}).id);
     expect(rec).toMatchObject({ level3: "deadline", state: "answered", version: 3 });
     expect(rec?.sentences[0]?.citations.map((c) => c.level3)).toEqual([
       "not-verified",
       "supported",
     ]);
+    expect(rec?.sentences[0]?.citations.map((c) => c.level3Reason)).toEqual(["interrupted", null]);
   });
 
-  it("leaves a level-3 run younger than the judge deadline", async () => {
+  it("settles a level-3 run created one second before the sweep, whatever its age", async () => {
     const store = createMiniStore();
-    store.seed("answer", answerSeed({ createdAt: new Date(NOW.getTime() - 10_000) }));
-    const out = await recoverQa({ store, clock: () => NOW, judgeDeadlineMs: 45_000 });
-    expect(out).toEqual({ failed: 0, deadline: 0 });
+    store.seed("answer", answerSeed({ createdAt: new Date(NOW.getTime() - 1_000) }));
+    const out = await recoverQa({ store, clock: () => NOW });
+    expect(out).toEqual({ failed: 0, deadline: 1, invalid: 0 });
+    const rec = await store.get<AnswerRecord>("answer", answerSeed({}).id);
+    expect(rec).toMatchObject({ level3: "deadline" });
+    expect(rec?.sentences[0]?.citations.map((c) => c.level3Reason)).toEqual(["interrupted", null]);
+  });
+
+  it("settles the checking citations of a streaming answer it fails", async () => {
+    const store = createMiniStore();
+    store.seed("answer", answerSeed({ state: "streaming" }));
+    const out = await recoverQa({ store, clock: () => NOW });
+    expect(out).toEqual({ failed: 1, deadline: 0, invalid: 0 });
+    const rec = await store.get<AnswerRecord>("answer", answerSeed({}).id);
+    expect(rec).toMatchObject({ state: "failed", level3: "finished" });
+    expect(rec?.sentences[0]?.citations.map((c) => c.level3)).toEqual([
+      "not-verified",
+      "supported",
+    ]);
+    expect(rec?.sentences[0]?.citations.map((c) => c.level3Reason)).toEqual(["interrupted", null]);
   });
 
   it("is a no-op the second time and leaves finished answers alone", async () => {
@@ -95,7 +116,15 @@ describe("recoverQa", () => {
       "answer",
       answerSeed({ id: "urn:infra-plane:answer:01900000-0000-7000-8000-000000000002" }),
     );
-    expect(await recoverQa({ store, clock: () => NOW })).toEqual({ failed: 0, deadline: 1 });
-    expect(await recoverQa({ store, clock: () => NOW })).toEqual({ failed: 0, deadline: 0 });
+    expect(await recoverQa({ store, clock: () => NOW })).toEqual({
+      failed: 0,
+      deadline: 1,
+      invalid: 0,
+    });
+    expect(await recoverQa({ store, clock: () => NOW })).toEqual({
+      failed: 0,
+      deadline: 0,
+      invalid: 0,
+    });
   });
 });

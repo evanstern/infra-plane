@@ -279,6 +279,47 @@ describe("loadConfig", () => {
       expect(bad.message).not.toContain("secretish");
     });
 
+    it("refuses the fake model and the demo document source in production", () => {
+      const model = failure({ ...base, NODE_ENV: "production", IP_LLM_KIND: "fake" });
+      expect(model.message).toContain("IP_LLM_KIND");
+      expect(model.message).toContain("NODE_ENV=production");
+      const source = failure({ ...base, NODE_ENV: "production", IP_FAKE_SOURCE: "true" });
+      expect(source.message).toContain("IP_FAKE_SOURCE");
+      expect(source.message).toContain("NODE_ENV=production");
+      // A false value is not a fake source, and development keeps both.
+      expect(
+        loadConfig({ ...base, NODE_ENV: "production", IP_FAKE_SOURCE: "false" }).fakeSource,
+      ).toBeNull();
+      const dev = loadConfig({
+        ...base,
+        NODE_ENV: "development",
+        IP_LLM_KIND: "fake",
+        IP_FAKE_SOURCE: "true",
+      });
+      expect(dev.llm).toEqual({ kind: "fake" });
+      expect(dev.fakeSource).not.toBeNull();
+    });
+
+    it("refuses an IP_LLM_URL that ends in /chat/completions, trailing slash tolerated", () => {
+      for (const url of [
+        "https://llm.example.internal/v1/chat/completions",
+        "https://llm.example.internal/v1/chat/completions/",
+      ]) {
+        const err = failure({ ...base, IP_LLM_KIND: "openai", IP_LLM_URL: url, IP_LLM_MODEL: "m" });
+        expect(err.message).toContain("IP_LLM_URL");
+        expect(err.message).toContain("API base");
+        expect(err.message).toContain("/chat/completions");
+      }
+      expect(
+        loadConfig({
+          ...base,
+          IP_LLM_KIND: "openai",
+          IP_LLM_URL: "https://llm.example.internal/v1/",
+          IP_LLM_MODEL: "m",
+        }).llm,
+      ).toMatchObject({ kind: "openai" });
+    });
+
     it("leaves Akashic disabled when IP_AKASHIC_URL is unset, even with a token", () => {
       expect(loadConfig({ ...base, IP_AKASHIC_TOKEN: "tok" }).akashic).toBeNull();
       expect(
@@ -338,6 +379,18 @@ describe("loadConfig", () => {
       );
       expect(failure({ ...base, IP_QA_MAX_TURNS: "0" }).message).toContain("IP_QA_MAX_TURNS");
       expect(failure({ ...base, IP_QA_MAX_TURNS: "x" }).message).toContain("IP_QA_MAX_TURNS");
+    });
+
+    it("bounds the judge token budget", () => {
+      expect(loadConfig(base)).toMatchObject({ qaJudgeMaxTokens: 256 });
+      expect(loadConfig({ ...base, IP_QA_JUDGE_MAX_TOKENS: "64" })).toMatchObject({
+        qaJudgeMaxTokens: 64,
+      });
+      for (const v of ["8", "5000", "abc"]) {
+        expect(failure({ ...base, IP_QA_JUDGE_MAX_TOKENS: v }).message).toContain(
+          "IP_QA_JUDGE_MAX_TOKENS",
+        );
+      }
     });
   });
 });

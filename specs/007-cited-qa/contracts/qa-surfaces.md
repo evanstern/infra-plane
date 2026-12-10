@@ -40,6 +40,10 @@ Events, in order:
 | `verdict`  | `{ handle, sentenceIndex, level3: "supported" \| "unsupported" \| "not-verified" }`                     |
 | `done`     | `{ answerId, cutOff }` — after level 3 ends or its deadline passes; `cutOff` is true when the model stopped at the length limit (FR-033) |
 
+> **Amended 2026-12-10 by spec 016 (TASK-22):** the `sentence` event also carries `heading:
+> boolean`. `text` may contain the rendered markdown subset (bold, inline code, list markers,
+> link text).
+
 `CitationView`:
 
 ```json
@@ -60,6 +64,11 @@ Events, in order:
 A citation that fails level 1 never appears in a `sentence` event. A citation that fails level 2
 is shown with `level3: "unsupported"` at release and is never sent to the judge; every other
 citation starts at `checking`.
+
+> **Amended 2026-12-10 by spec 011 (TASK-16):** the `verdict` event data gains `reason`: `"parse" | "call-failed" | "deadline" | "missing-chunk" | "stopped" | "interrupted" | null`,
+> non-null when `level3` is `not-verified`. `CitationView` gains `level3Reason` with the same values,
+> `null` unless `level3` is `not-verified`. Citations read from records written before this change
+> carry `level3Reason: null`.
 
 **Late abstention:** `abstain` may arrive after `sentence` events, with `retract: true`, when the
 finished answer has no citation that passed levels 1 and 2 (research R6). The client then removes
@@ -117,6 +126,12 @@ card loads it lazily (below). Both routes are audited as `qa.list_conversations`
 | `get_answer`         | `{ answerId }`                  | The `AnswerView` of the answer, including final level-3 results; refused for another key's answer. A retracted or abstained turn has no sentences.                |
 | `list_conversations` | `{ cursor? }`                   | `{ items, nextCursor }` of the calling key's conversations only, same items as the HTTP list.                                                                     |
 | `get_conversation`   | `{ conversationId }`            | The summary and all turns as `AnswerView`s; refused for another actor's conversation.                                                                             |
+
+> **Amended 2026-12-10 by spec 017 (TASK-27):** a fifth tool, `get_answer_freshness`
+> `{ answerId }`, returns `{ items: FreshnessEntry[] }`, the same entries as the freshness route;
+> it is read-only, audited with the answer id, and refused for another key's answer (forbidden) or
+> an unknown id (not found). The `ask_question` citations are `CitationView`s, built by the same
+> `citationView` as the SSE stream and the review API.
 
 Every tool is registered through `registerAuditedTool`. Refusals use `ToolRefusal` with the same
 reasons as the HTTP refusals.

@@ -77,7 +77,9 @@ for (const theme of ["light", "dark"] as const) {
       );
       await page.mouse.move(0, 0);
 
-      // Step 5: the follow-up stays in the conversation, cites the earlier handle, numbers on.
+      // Step 5: the follow-up stays in the conversation and cites the earlier handle. Spec 021
+      // FR-004: the document chunk is not re-added under a second handle, so a new handle is not
+      // required; any new handle must continue the numbering above the earlier turn's handles.
       await ask(page, "Ask a follow-up", "Is that runbook current?");
       await expect(page.locator("[data-slot=turn]")).toHaveCount(2);
       expect(page.url()).toBe(conversationUrl);
@@ -85,10 +87,14 @@ for (const theme of ["light", "dark"] as const) {
       const followUp = turn(page, 1).locator("[data-slot=citation-chip]");
       const handles = (await followUp.allTextContents()).map((t) => t.match(/^S(\d+)/)?.[1] ?? "");
       expect(handles.map((h) => `S${h}`)).toContain(docHandle);
-      const earlierMax = Math.max(
-        ...(await chips.allTextContents()).map((t) => Number(t.match(/^S(\d+)/)?.[1])),
+      const earlierHandles = (await chips.allTextContents()).map((t) =>
+        Number(t.match(/^S(\d+)/)?.[1]),
       );
-      expect(Math.max(...handles.map(Number))).toBeGreaterThan(earlierMax);
+      const earlierMax = Math.max(...earlierHandles);
+      const newHandles = handles.map(Number).filter((h) => !earlierHandles.includes(h));
+      expect(newHandles.every((h) => h > earlierMax)).toBe(true);
+      // The runbook is not re-added under a new number: the follow-up cites only the carried handle.
+      expect([...new Set(handles.map((h) => `S${h}`))]).toEqual([docHandle]);
       await expectAllSupported(page, 1, handles.length);
 
       // Step 6: advance the runbook; reopening shows the stale note with both versions.

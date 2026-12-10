@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { ActorTag, toActorTag } from "~/components/ds/actor-tag";
 import { StatusBadge } from "~/components/ds/status-badge";
+import { SignInCard } from "~/components/sign-in-card";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
@@ -13,7 +14,16 @@ import {
   TableHeader,
   TableRow,
 } from "~/components/ui/table";
-import { formatTime, listPlans, PLAN_STATUSES, type Plan, planPath } from "~/lib/api";
+import {
+  formatTime,
+  isSignedOut,
+  listPlans,
+  loadSignedIn,
+  PLAN_STATUSES,
+  type Plan,
+  planPath,
+  type SignedOut,
+} from "~/lib/api";
 import type { Route } from "./+types/plans";
 
 export function meta(_: Route.MetaArgs) {
@@ -21,7 +31,7 @@ export function meta(_: Route.MetaArgs) {
 }
 
 export async function clientLoader() {
-  return listPlans({});
+  return loadSignedIn(() => listPlans({}));
 }
 clientLoader.hydrate = true as const;
 
@@ -35,6 +45,15 @@ export function HydrateFallback() {
 }
 
 export default function PlansPage({ loaderData }: Route.ComponentProps) {
+  if (isSignedOut(loaderData)) return <SignInCard />;
+  return <PlansView loaderData={loaderData} />;
+}
+
+function PlansView({
+  loaderData,
+}: {
+  loaderData: Exclude<Route.ComponentProps["loaderData"], SignedOut>;
+}) {
   const [status, setStatus] = useState("");
   const [vmid, setVmid] = useState("");
   const [applied, setApplied] = useState({ status: "", vmid: "" });

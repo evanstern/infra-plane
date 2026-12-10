@@ -1,11 +1,12 @@
 // US4: a reload loads the conversation from the server and shows its past turns.
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { act } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QaConversation } from "../app/components/qa-conversation";
 import type { AnswerView, ConversationSummary } from "../app/lib/qa-review";
-import { resetSession } from "../app/lib/qa-session";
+import { resetSession, stopHistory } from "../app/lib/qa-session";
 import { ConversationList } from "../app/routes/conversations";
 
 const ID = "urn:infra-plane:conversation:c1";
@@ -30,6 +31,7 @@ const answer = (over: Partial<AnswerView>): AnswerView => ({
       index: 0,
       text: "Restores take ten minutes [S1].",
       uncited: false,
+      heading: false,
       citations: [
         {
           handle: "S1",
@@ -46,6 +48,7 @@ const answer = (over: Partial<AnswerView>): AnswerView => ({
           level1: "pass",
           level2: "pass",
           level3: "supported",
+          level3Reason: null,
         },
       ],
     },
@@ -126,6 +129,31 @@ describe("conversation history", () => {
     expect(turns[1]?.textContent).not.toContain("Restores take ten minutes");
   });
 
+  it("shows the stored reason of a not-verified past citation in its hover card", async () => {
+    const stored = answer({});
+    const first = stored.sentences[0];
+    const cite = first?.citations[0];
+    if (!first || !cite) throw new Error("fixture has no citation");
+    stored.sentences = [
+      {
+        ...first,
+        citations: [{ ...cite, level3: "not-verified", level3Reason: "missing-chunk" }],
+      },
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: unknown, init?: RequestInit) =>
+        isHistory(input, init)
+          ? Response.json(conversation([stored]))
+          : Response.json([], { status: 200 }),
+      ),
+    );
+    const { container } = renderPage();
+    await waitFor(() => expect(container.querySelectorAll("[data-slot=turn]")).toHaveLength(1));
+    await userEvent.hover(screen.getByRole("button", { name: /S1|Runbook/ }));
+    expect(await screen.findByText("Not verified: the source excerpt was not kept")).toBeTruthy();
+  });
+
   it("links a past citation to the original at the cited version through its hover card", async () => {
     vi.stubGlobal(
       "fetch",
@@ -179,6 +207,79 @@ describe("conversation history", () => {
       expect(screen.getByRole("alert").textContent).toMatch(/could not be loaded/),
     );
     expect(screen.getByLabelText("Ask a follow-up")).toBeTruthy();
+  });
+});
+
+describe("history polling", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    resetSession();
+  });
+
+  const checking = (): AnswerView => {
+    const a = answer({ level3: "running", finishedAt: null });
+    const first = a.sentences[0];
+    const cite = first?.citations[0];
+    if (!first || !cite) throw new Error("fixture has no citation");
+    a.sentences = [{ ...first, citations: [{ ...cite, level3: "checking" }] }];
+    return a;
+  };
+
+  function stubSequence(responses: AnswerView[]) {
+    let calls = 0;
+    const fetchMock = vi.fn(async (input: unknown, init?: RequestInit) => {
+      if (!isHistory(input, init)) return Response.json([], { status: 200 });
+      const a = responses[Math.min(calls, responses.length - 1)] ?? answer({});
+      calls += 1;
+      return Response.json(conversation([a]));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return () => fetchMock.mock.calls.filter(([i, n]) => isHistory(i, n)).length;
+  }
+
+  const tick = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+  it("refetches after 3 s while a past turn is not final, and stops once final", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const count = stubSequence([checking(), answer({})]);
+    const { container } = renderPage();
+    await waitFor(() => expect(count()).toBe(1));
+    await waitFor(() =>
+      expect(container.querySelector("[data-slot=citation-chip]")?.getAttribute("data-state")).toBe(
+        "checking",
+      ),
+    );
+    await tick(2900);
+    expect(count()).toBe(1);
+    await tick(200);
+    await waitFor(() => expect(count()).toBe(2));
+    await waitFor(() =>
+      expect(container.querySelector("[data-slot=citation-chip]")?.getAttribute("data-state")).toBe(
+        "supported",
+      ),
+    );
+    await tick(10_000);
+    expect(count()).toBe(2);
+  });
+
+  it("stops polling when stopHistory is called", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const count = stubSequence([checking()]);
+    renderPage();
+    await waitFor(() => expect(count()).toBe(1));
+    act(() => stopHistory(ID));
+    await tick(10_000);
+    expect(count()).toBe(1);
+  });
+
+  it("stops after 40 refetches", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const count = stubSequence([checking()]);
+    renderPage();
+    await waitFor(() => expect(count()).toBe(1));
+    for (let i = 0; i < 45; i++) await tick(3000);
+    expect(count()).toBe(41);
   });
 });
 

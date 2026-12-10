@@ -80,3 +80,8 @@ ADR-0015 records that change; the operator accepted it on 2026-12-09.
   `currentVersion` call returns `reason: "unsupported"`.
 
 Adapters: `source-akashic`, `source-hypervisor` (real); `source-fake` (scripted).
+
+> **Amended 2026-12-10 by spec 022 (TASK-26).** An HTTP 401 or 403 from the context source (Akashic) maps to
+> `PortError("Forbidden")`, not `Unreachable`. The core lists the source under failed sources and the turn
+> continues. The concrete adapter also exports a readiness `probe`, which
+> is not part of this port.

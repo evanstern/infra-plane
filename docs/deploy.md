@@ -26,38 +26,39 @@ need an `/etc/hosts` entry that maps `issuer.localhost` to `127.0.0.1`.
 Six variables hold secrets. Each has a `_FILE` form. The `_FILE` form holds the path of a file
 that contains the value. A trailing newline in the file is ignored. Never set both forms.
 
-| Variable                                               | Required       | Meaning                                                                                               |
-| ------------------------------------------------------ | -------------- | ----------------------------------------------------------------------------------------------------- |
-| `IP_PORT`                                              | no             | Listening port. Default `8080`.                                                                       |
-| `IP_PUBLIC_URL`                                        | yes            | Origin the browser uses, without a trailing slash. Sets the OIDC redirect URI.                        |
-| `IP_DATABASE_URL` / `IP_DATABASE_URL_FILE`             | yes            | PostgreSQL connection URL. Secret.                                                                    |
-| `IP_SESSION_SECRET` / `IP_SESSION_SECRET_FILE`         | yes            | Random string, at least 32 characters. Secret.                                                        |
-| `IP_OIDC_ISSUER`                                       | yes            | Issuer URL of the identity provider.                                                                  |
-| `IP_OIDC_CLIENT_ID`                                    | yes            | OIDC client id.                                                                                       |
-| `IP_OIDC_CLIENT_SECRET` / `IP_OIDC_CLIENT_SECRET_FILE` | yes            | OIDC client secret. Secret.                                                                           |
-| `IP_OIDC_GROUPS_CLAIM`                                 | no             | Name of the groups claim. Default `groups`.                                                           |
-| `IP_OIDC_OPERATOR_GROUP`                               | one of two     | Group whose members are operators.                                                                    |
-| `IP_OIDC_OPERATOR_SUBJECTS`                            | one of two     | Comma-separated subjects that are operators.                                                          |
-| `IP_OIDC_ALLOW_INSECURE_HTTP`                          | no             | Allow a plain-HTTP issuer. Refused when `NODE_ENV=production`.                                        |
-| `IP_PLAN_TTL_MINUTES`                                  | no             | Minutes a plan stays approvable. Whole number, 1 to 120. Default `15`.                                |
-| `IP_HYPERVISOR`                                        | yes            | `proxmox` or `fake`.                                                                                  |
-| `IP_PVE_URL`                                           | with `proxmox` | Proxmox API URL, for example `https://pve.example.internal:8006`.                                     |
-| `IP_PVE_TOKEN_ID`                                      | with `proxmox` | Token id, for example `infra-plane@pve!compose`.                                                      |
-| `IP_PVE_TOKEN_SECRET` / `IP_PVE_TOKEN_SECRET_FILE`     | with `proxmox` | Token secret. Secret. Must not contain whitespace.                                                    |
-| `IP_PVE_CA_FILE`                                       | no             | Path of a PEM file that holds the Proxmox CA.                                                         |
-| `IP_PVE_INSECURE_TLS`                                  | no             | Skip Proxmox certificate checks.                                                                      |
-| `IP_FAKE_CONTROL_PORT`                                 | no             | Demo only, with `IP_HYPERVISOR=fake`: port that stops and starts fake VMs. Refused with `proxmox`.    |
-| `IP_LLM_KIND`                                          | no             | `openai` or `fake`. Unset: the Ask page answers "model unavailable". `fake` is demo only.             |
-| `IP_LLM_URL`                                           | with `openai`  | Base URL of the OpenAI-compatible gateway, for example `https://llm.example.internal/v1`.             |
-| `IP_LLM_API_KEY` / `IP_LLM_API_KEY_FILE`               | no             | Gateway credential. Secret.                                                                           |
-| `IP_LLM_MODEL`                                         | with `openai`  | Answering model name.                                                                                 |
-| `IP_LLM_JUDGE_MODEL`                                   | no             | Model that checks citations (level 3). Default: the answering model.                                  |
-| `IP_AKASHIC_URL`                                       | no             | Akashic MCP endpoint. Unset: the Akashic source is off. The live source is always on.                 |
-| `IP_AKASHIC_TOKEN` / `IP_AKASHIC_TOKEN_FILE`           | no             | Akashic bearer token. Secret.                                                                         |
-| `IP_SOURCE_DEADLINE_MS`                                | no             | Deadline for each source call, 100 to 60000. Default `4000`. A source that misses it is named.        |
-| `IP_QA_MAX_TURNS`                                      | no             | Turn limit per conversation, 1 to 100. Default `10`.                                                  |
-| `IP_FAKE_SOURCE`                                       | no             | Demo only: a scripted document source named `docs` instead of Akashic. Refused with `IP_AKASHIC_URL`. |
-| `IP_FAKE_SOURCE_CONTROL_PORT`                          | no             | Demo only, with `IP_FAKE_SOURCE=true`: port that changes the fake source (`pnpm demo:qa`).            |
+| Variable                                               | Required       | Meaning                                                                                                                                                                               |
+| ------------------------------------------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IP_PORT`                                              | no             | Listening port. Default `8080`.                                                                                                                                                       |
+| `IP_PUBLIC_URL`                                        | yes            | Origin the browser uses, without a trailing slash. Sets the OIDC redirect URI.                                                                                                        |
+| `IP_DATABASE_URL` / `IP_DATABASE_URL_FILE`             | yes            | PostgreSQL connection URL. Secret.                                                                                                                                                    |
+| `IP_SESSION_SECRET` / `IP_SESSION_SECRET_FILE`         | yes            | Random string, at least 32 characters. Secret.                                                                                                                                        |
+| `IP_OIDC_ISSUER`                                       | yes            | Issuer URL of the identity provider.                                                                                                                                                  |
+| `IP_OIDC_CLIENT_ID`                                    | yes            | OIDC client id.                                                                                                                                                                       |
+| `IP_OIDC_CLIENT_SECRET` / `IP_OIDC_CLIENT_SECRET_FILE` | yes            | OIDC client secret. Secret.                                                                                                                                                           |
+| `IP_OIDC_GROUPS_CLAIM`                                 | no             | Name of the groups claim. Default `groups`.                                                                                                                                           |
+| `IP_OIDC_OPERATOR_GROUP`                               | one of two     | Group whose members are operators.                                                                                                                                                    |
+| `IP_OIDC_OPERATOR_SUBJECTS`                            | one of two     | Comma-separated subjects that are operators.                                                                                                                                          |
+| `IP_OIDC_ALLOW_INSECURE_HTTP`                          | no             | Allow a plain-HTTP issuer. Refused when `NODE_ENV=production`.                                                                                                                        |
+| `IP_PLAN_TTL_MINUTES`                                  | no             | Minutes a plan stays approvable. Whole number, 1 to 120. Default `15`.                                                                                                                |
+| `IP_HYPERVISOR`                                        | no             | `proxmox` or `fake`. Default `proxmox`.                                                                                                                                               |
+| `IP_PVE_URL`                                           | with `proxmox` | Proxmox API URL, for example `https://pve.example.internal:8006`.                                                                                                                     |
+| `IP_PVE_TOKEN_ID`                                      | with `proxmox` | Token id, for example `infra-plane@pve!compose`.                                                                                                                                      |
+| `IP_PVE_TOKEN_SECRET` / `IP_PVE_TOKEN_SECRET_FILE`     | with `proxmox` | Token secret. Secret. Must not contain whitespace.                                                                                                                                    |
+| `IP_PVE_CA_FILE`                                       | no             | Path of a PEM file that holds the Proxmox CA.                                                                                                                                         |
+| `IP_PVE_INSECURE_TLS`                                  | no             | Skip Proxmox certificate checks.                                                                                                                                                      |
+| `IP_FAKE_CONTROL_PORT`                                 | no             | Demo only, with `IP_HYPERVISOR=fake`: port that stops and starts fake VMs. Refused with `proxmox`.                                                                                    |
+| `IP_LLM_KIND`                                          | no             | `openai` or `fake`. Unset: the Ask page answers "model unavailable". `fake` is demo only.                                                                                             |
+| `IP_LLM_URL`                                           | with `openai`  | API base of the OpenAI-compatible gateway, for example `https://llm.example.internal/v1`. The adapter appends `/chat/completions`. Refused if it already ends in `/chat/completions`. |
+| `IP_LLM_API_KEY` / `IP_LLM_API_KEY_FILE`               | no             | Gateway credential. Secret.                                                                                                                                                           |
+| `IP_LLM_MODEL`                                         | with `openai`  | Answering model name.                                                                                                                                                                 |
+| `IP_LLM_JUDGE_MODEL`                                   | no             | Model that checks citations (level 3). Default: the answering model.                                                                                                                  |
+| `IP_QA_JUDGE_MAX_TOKENS`                               | no             | Token budget for each citation check (level 3), 16 to 4096. Default `256`.                                                                                                            |
+| `IP_AKASHIC_URL`                                       | no             | Akashic MCP endpoint. Unset: the Akashic source is off. The live source is always on.                                                                                                 |
+| `IP_AKASHIC_TOKEN` / `IP_AKASHIC_TOKEN_FILE`           | no             | Akashic bearer token. Secret.                                                                                                                                                         |
+| `IP_SOURCE_DEADLINE_MS`                                | no             | Deadline for each source call, 100 to 60000. Default `4000`. A source that misses it is named.                                                                                        |
+| `IP_QA_MAX_TURNS`                                      | no             | Turn limit per conversation, 1 to 100. Default `10`.                                                                                                                                  |
+| `IP_FAKE_SOURCE`                                       | no             | Demo only: a scripted document source named `docs` instead of Akashic. Refused with `IP_AKASHIC_URL`.                                                                                 |
+| `IP_FAKE_SOURCE_CONTROL_PORT`                          | no             | Demo only, with `IP_FAKE_SOURCE=true`: port that changes the fake source (`pnpm demo:qa`).                                                                                            |
 
 Set at least one of `IP_OIDC_OPERATOR_GROUP` and `IP_OIDC_OPERATOR_SUBJECTS`. Without one, the
 server refuses to start. A configuration error names the variable and never prints the value.
@@ -65,12 +66,21 @@ server refuses to start. A configuration error names the variable and never prin
 ## Cited Q&A
 
 The Ask page and the `ask_question` MCP tool answer questions with citations to their sources.
-Set `IP_LLM_KIND=openai`, `IP_LLM_URL` and `IP_LLM_MODEL` to turn on answers. Put the gateway key
+Set `IP_LLM_KIND=openai`, `IP_LLM_URL` and `IP_LLM_MODEL` to turn on answers. `IP_LLM_URL` is the
+API base, for example `https://llm.example.internal/v1`. The adapter appends `/chat/completions`.
+Do not put `/chat/completions` in the URL: the server refuses to start. Put the gateway key
 in `IP_LLM_API_KEY_FILE`. Set `IP_LLM_JUDGE_MODEL` to use a different model for citation checks.
 Set `IP_AKASHIC_URL` and `IP_AKASHIC_TOKEN_FILE` to add Akashic as a source.
 
 Each source call and each answer has a deadline. `IP_SOURCE_DEADLINE_MS` sets the source deadline.
 A conversation stops accepting questions after `IP_QA_MAX_TURNS` turns.
+
+The audit log records `qa.ask` as `succeeded` when the server accepts the turn. It does not wait
+for the answer to finish. A model or source failure later in the turn shows on the turn, not in
+that audit entry.
+
+`IP_LLM_KIND=fake` and `IP_FAKE_SOURCE` are demo settings. The server refuses both when
+`NODE_ENV=production`.
 
 > **Warning: question text is kept in the audit log for good.** Every question is written to the
 > hash-chained audit log with its text. The chain has no delete and no edit. Tell operators and
@@ -91,13 +101,63 @@ Run the commands below from the `deploy` directory.
 6. Create `pve_token_secret` from the value Proxmox shows once.
 7. Run `chmod 600 secrets/*`.
 
+Two more secret files are optional. Create each only when you use its feature.
+
+- Create `llm_api_key` from the gateway credential. Set `IP_LLM_API_KEY_FILE=/run/infra-plane/secrets/llm_api_key` in `deploy/.env`.
+- Create `akashic_token` from the Akashic bearer token. Set `IP_AKASHIC_TOKEN_FILE=/run/infra-plane/secrets/akashic_token` in `deploy/.env`.
+
+Compose mounts the secrets directory read-only at `/run/infra-plane/secrets`. Leave both variables unset to run without these files.
+
+To run with `IP_HYPERVISOR=fake`, create `pve_token_secret` as an empty file. Compose still requires the file.
+
+## Image channels
+
+infra-plane publishes two image channels to the GitHub container registry. Set `IP_IMAGE` to pick one.
+
+| Channel | Tags                                                   | Moves when                          | Stability                  |
+| ------- | ------------------------------------------------------ | ----------------------------------- | -------------------------- |
+| Release | `<major>.<minor>.<patch>`, `<major>.<minor>`, `latest` | A maintainer pushes a `v*` tag      | Stable. Use it by default. |
+| Main    | `main`, `sha-<short commit>`                           | A merge changes code or build files | Unreleased code.           |
+
+Pin a release tag for a stable host. Use `main` only when you accept unreleased code.
+Use a `sha-` tag to pin one known build of `main`.
+A merge that changes only `backlog/`, `docs/`, `specs/` or Markdown files publishes no image.
+Not every merge commit has a `sha-` tag.
+
+The server migrates its database at start-up. The migration has no downgrade.
+
+1. Back up the database before every pull of `main`.
+2. Verify the backup. See "Back up and restore".
+3. If the server fails to start after a migration, restore the backup.
+4. Do not roll back to an older image. An older image may not read the migrated database.
+
+### Check an anonymous pull
+
+1. Run `docker logout ghcr.io`.
+2. Run `docker pull ghcr.io/<owner>/infra-plane:main`.
+3. If the pull fails with an authorization error, the package is still private.
+4. Ask the package owner to set the package visibility to public.
+
 ## Start
 
 1. Copy `deploy/.env.example` to `deploy/.env`.
 2. Fill in the non-secret values.
-3. Set `IP_IMAGE` to the release image, for example `ghcr.io/<owner>/infra-plane:<version>`.
+3. Set `IP_IMAGE` to a release image, for example `ghcr.io/<owner>/infra-plane:<version>`. Use `:main` only as "Image channels" describes.
 4. Run `docker compose -f deploy/compose.yaml up -d`.
 5. Check `docker compose -f deploy/compose.yaml ps`. Both services must show `healthy`.
+
+### Health and readiness
+
+The container health check calls `/healthz`. It reports the record store and the hypervisor.
+
+`/readyz` reports the model gateway and Akashic. Call it from a monitor, not from the container
+health check. It needs no sign-in. It probes the gateway with `GET <IP_LLM_URL>/models` and Akashic
+with `list_repos`. Each probe has a 2 second deadline. The server caches the result for 30 seconds.
+
+The body is `{"ready": true, "checks": {"gateway": "ok", "akashic": "ok"}}`. Each check is `ok`,
+`unreachable`, `unauthorized` or `not-configured`. `unauthorized` means the dependency refused the
+credential. A check that is `not-configured` does not count against readiness. The status is `200`
+when every configured check is `ok`, and `503` otherwise. The body holds no URL, host or key.
 
 The app listens on `127.0.0.1:8080` by default. Put a reverse proxy with TLS in front of it.
 Set `IP_PUBLIC_URL` to the address the proxy serves. Set `IP_BIND` to publish on another address.
@@ -180,12 +240,14 @@ Revoke a key on the same page. A revoked key stops working at once.
 
 1. Read the release notes. They say when a release changes the schema.
 2. Back up the database (see below).
-3. Set `IP_IMAGE` to the new version.
+3. Set `IP_IMAGE` to the new version. On the `main` channel, keep `:main`.
 4. Run `docker compose -f deploy/compose.yaml pull`.
 5. Run `docker compose -f deploy/compose.yaml up -d`.
 
+On the `main` channel, repeat these steps for every pull. Never skip the backup.
+
 The server migrates the database before it accepts requests. A failed migration stops start-up.
-A downgrade needs a database restore.
+A downgrade needs a database restore, not an older image.
 
 ## Back up and restore
 
@@ -204,6 +266,22 @@ chain share it.
 
 A restore returns the database to the dump. Plans created after the dump disappear. Sessions
 and agent keys created after the dump stop working.
+
+## Live adapter tests
+
+Three test files run against real services. Each runs only when its variables are set. Leave them
+unset in CI.
+
+| Variable                                                                                  | Test file                                       | Meaning                                                             |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------- |
+| `IP_TEST_LLM_URL`, `IP_TEST_LLM_MODEL`                                                    | `packages/llm-openai/test/openai.test.ts`       | Gateway API base and model. Both are required.                      |
+| `IP_TEST_LLM_API_KEY`                                                                     | `packages/llm-openai/test/openai.test.ts`       | Gateway credential. Optional.                                       |
+| `IP_TEST_AKASHIC_URL`                                                                     | `packages/source-akashic/test/akashic.test.ts`  | Akashic MCP endpoint. Required.                                     |
+| `IP_TEST_AKASHIC_TOKEN`, `IP_TEST_AKASHIC_QUERY`                                          | `packages/source-akashic/test/akashic.test.ts`  | Bearer token and search query (default `backup`). Both optional.    |
+| `IP_TEST_PVE_URL`, `IP_TEST_PVE_TOKEN_ID`, `IP_TEST_PVE_TOKEN_SECRET`, `IP_TEST_PVE_VMID` | `packages/hypervisor-proxmox/test/live.test.ts` | Proxmox endpoint, API token and the test VM. All four are required. |
+| `IP_TEST_PVE_NODE`, `IP_TEST_PVE_CA_FILE`, `IP_TEST_PVE_INSECURE_TLS`                     | `packages/hypervisor-proxmox/test/live.test.ts` | Node name, CA file, and `true` to skip TLS checks. All optional.    |
+
+Warning: the Proxmox test reboots `IP_TEST_PVE_VMID`, snapshots it and rolls back. Use a spare VM.
 
 ## Demo helpers
 

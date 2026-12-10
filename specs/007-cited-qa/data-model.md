@@ -30,6 +30,10 @@ in answer records.
 
 One record per turn. Id: `urn:infra-plane:answer:<uuidv7>`. Schema version 1.
 
+> Amended 2026-12-10 by spec 018 (TASK-23): answer records are parsed on read, so schema defaults
+> fill fields an older record lacks. The schema version stays 1. Start-up recovery skips a record
+> that fails the schema and counts it.
+
 | Field             | Type                                 | Notes                                                                 |
 | ----------------- | ------------------------------------ | --------------------------------------------------------------------- |
 | `id`, `version`, `createdAt` | as every `StoredRecord`   | `version` bumps on each state change                                  |
@@ -65,8 +69,29 @@ One record per turn. Id: `urn:infra-plane:answer:<uuidv7>`. Schema version 1.
 `SentenceEntry`: `index`, `text` (valid `[Sn]` markers kept), `uncited`, `droppedMarkers`
 (count of level-1 failures), `citations: CitationEntry[]`.
 
+> **Amended 2026-12-10 by spec 016 (TASK-22):** `SentenceEntry` gains `heading: boolean`
+> (default false). A heading entry has no citations, is never uncited, and has its markers
+> stripped.
+
 `CitationEntry`: `handle`, `level1: "pass"`, `level2: "pass" | "fail" | "n/a"`,
 `level3: "checking" | "supported" | "unsupported" | "not-verified"`.
+
+> **Amended 2026-12-10 by spec 011 (TASK-16):** `CitationEntry` gains `level3Reason: "parse" | "call-failed" | "deadline" | "missing-chunk" | "stopped" | "interrupted" | null`.
+> It is required in the type; the schema defaults a missing value to `null`. Invariant: the reason is
+> non-null only when `level3` is `not-verified`, and every new write of a `not-verified` citation
+> sets a non-null reason. Records written before this change may hold a `not-verified` citation with
+> no reason.
+
+> **Amended 2026-12-10 by spec 015 (TASK-21):** the `answer` record carries `cutOff: boolean` (FR-033), true when the model's stream ended with
+> `stopReason: "length"`. It is recorded on every path that follows a completed stream: `answered`,
+> and `abstained` for early and late `no-support`, `uncited` and `all-citations-failed`; the `done`
+> event reports the record's value. A stream that fails (`model-unavailable`, `failed`) has no stop
+> reason, so `cutOff` stays `false` there.
+
+> **Amended 2026-12-10 by spec 021 (TASK-24):** the `answer` record carries
+> `budgetSkipped: { source, itemId, kind }[]`, default `[]`: one entry per item with at least one
+> chunk the turn budget skipped, in rank order. Up to 4 chunk slots are reserved for live-state
+> chunks (FR-013). `ANSWER_SCHEMA_VERSION` stays 1; a record without the field reads as `[]`.
 
 When `retracted` is true, `sentences` is kept as released, so the record shows what the operator
 briefly saw. Surfaces show the abstention, not the sentences.
@@ -100,6 +125,8 @@ claim ──▶ answer{streaming, level3: pending}
 conversation's `runningAnswerId` is cleared. An answer with `level3: running` older than the
 judge deadline becomes `deadline`. This follows slice 1's restart rule: record the outcome as
 known, never retry.
+
+> **Amended 2026-12-10 by spec 012 (TASK-17):** the sweep settles every running level 3 regardless of age, and settles the checking citations of streaming answers it fails; open citations become not-verified with reason interrupted (spec 011).
 
 ### Next-turn rules (R8)
 

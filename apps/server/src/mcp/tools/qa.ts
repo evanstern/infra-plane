@@ -2,7 +2,7 @@
 // pass levels 1 and 2, then returns; level 3 keeps running in the background, so every citation
 // reads `checking` here. The call is audited with its arguments, question text included, and the
 // succeeded entry names the answer record.
-import { isQaError, type QaEvent } from "@infra-plane/core";
+import { citationView, isQaError, type QaEvent } from "@infra-plane/core";
 import { z } from "zod";
 import type { AppServices } from "../../env.js";
 import { type AuditedToolHost, registerAuditedTool, ToolRefusal } from "../server.js";
@@ -52,20 +52,7 @@ export const registerQaTools = (host: AuditedToolHost, services: AppServices): v
               const h = handles.get(c.handle);
               if (!h || seen.has(c.handle)) return [];
               seen.add(c.handle);
-              return [
-                {
-                  handle: c.handle,
-                  source: h.source,
-                  title: h.title,
-                  snippet: (h.chunkText ?? "").slice(0, 300),
-                  ref: h.ref,
-                  updatedAt: h.updatedAt,
-                  kind: h.kind,
-                  level1: c.level1,
-                  level2: c.level2,
-                  level3: c.level3,
-                },
-              ];
+              return [citationView(h, c)];
             }),
           );
       return {
@@ -78,7 +65,12 @@ export const registerQaTools = (host: AuditedToolHost, services: AppServices): v
         answer: answer.state === "answered" ? answer.sentences.map((s) => s.text).join(" ") : null,
         sentences: answer.retracted
           ? []
-          : answer.sentences.map((s) => ({ index: s.index, text: s.text, uncited: s.uncited })),
+          : answer.sentences.map((s) => ({
+              index: s.index,
+              text: s.text,
+              uncited: s.uncited,
+              heading: s.heading === true,
+            })),
         citations,
         abstain:
           abstain?.type === "abstain"
@@ -122,6 +114,23 @@ export const registerQaTools = (host: AuditedToolHost, services: AppServices): v
     },
     async (args, caller) =>
       refuse(async () => ({ ...(await services.qaReview.getAnswer(caller.actor, args.answerId)) })),
+  );
+
+  registerAuditedTool(
+    host,
+    "get_answer_freshness",
+    {
+      description:
+        "Reads the freshness of each cited reference of one answer you asked: fresh, stale " +
+        "(with the cited and current versions), unknown, or as-of for live state.",
+      inputSchema: z.object({ answerId: z.string().describe("The answer id.") }),
+      annotations: readOnly,
+      target: (a) => ({ answerId: a.answerId }),
+    },
+    async (args, caller) =>
+      refuse(async () => ({
+        items: await services.qaService.freshness(caller.actor, args.answerId),
+      })),
   );
 
   registerAuditedTool(

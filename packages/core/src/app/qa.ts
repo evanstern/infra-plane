@@ -18,6 +18,7 @@ import {
   type CitationEntry,
   type ConversationRecord,
   type HandleEntry,
+  type Level3Reason,
   type SentenceEntry,
   truncateQuestion,
 } from "../domain/answer.js";
@@ -25,7 +26,7 @@ import { type Actor, actorKeyOf } from "../domain/audit.js";
 import { checkSentence } from "../domain/citation-checks.js";
 import { allocateHandles } from "../domain/handles.js";
 import { newId, parseId } from "../domain/ids.js";
-import { createSentenceSplitter } from "../domain/sentences.js";
+import { createSentenceSplitter, isHeadingLine, stripHeading } from "../domain/sentences.js";
 import type { ContextSourcePort } from "../ports/context-source.js";
 import { isPortError } from "../ports/errors.js";
 import type { LlmProviderPort } from "../ports/llm-provider.js";
@@ -39,6 +40,7 @@ import {
   type PromptChunk,
 } from "./qa-prompts.js";
 import { createFetchCache, type FetchCache, type QueryChunk, runQuery } from "./qa-query.js";
+import { getAnswerRecord, pageAnswers } from "./qa-records.js";
 
 export const MAX_QUESTION_LENGTH = 2000;
 export const ANSWER_DEADLINE_MS = 120_000;
@@ -80,6 +82,8 @@ export interface CitationView {
   readonly level1: "pass";
   readonly level2: "pass" | "fail" | "n/a";
   readonly level3: CitationEntry["level3"];
+  /** Why level 3 ended not-verified; null otherwise. */
+  readonly level3Reason: Level3Reason | null;
 }
 
 /** The events of contracts/qa-surfaces.md, as typed values. */
@@ -99,6 +103,7 @@ export type QaEvent =
         text: string;
         citations: CitationView[];
         uncited: boolean;
+        heading: boolean;
       };
     }
   | {
@@ -115,6 +120,7 @@ export type QaEvent =
         handle: string;
         sentenceIndex: number;
         level3: "supported" | "unsupported" | "not-verified";
+        reason: Level3Reason | null;
       };
     }
   | { readonly type: "done"; readonly data: { answerId: string; cutOff: boolean } };
@@ -133,7 +139,15 @@ export interface QaOptions {
   readonly answerDeadlineMs?: number;
   readonly judgeDeadlineMs?: number;
   readonly judgeConcurrency?: number;
+  /** Token budget of one judge call. Default `JUDGE_MAX_TOKENS`. */
+  readonly judgeMaxTokens?: number;
   readonly cache?: FetchCache;
+  /**
+   * Called once when the background level-3 judge stops on an error. Carries the answer id and a
+   * port error code (or "unknown"), never question, sentence or chunk text. A throwing hook is
+   * ignored.
+   */
+  readonly onJudgeError?: (e: { answerId: string; code: string }) => void;
 }
 
 export interface TurnClaim {
@@ -175,6 +189,8 @@ export const citationView = (h: HandleEntry, c: CitationEntry): CitationView => 
   level1: c.level1,
   level2: c.level2,
   level3: c.level3,
+  // Records written before spec 011 have no reason.
+  level3Reason: c.level3Reason ?? null,
 });
 
 export const createQa = (opts: QaOptions): Qa => {
@@ -266,6 +282,7 @@ export const createQa = (opts: QaOptions): Qa => {
           level3: "pending",
           finishedAt: null,
           cutOff: false,
+          budgetSkipped: [],
         };
         await tx.put("answer", answer);
         return { actor, conversation, answer };
@@ -281,17 +298,7 @@ export const createQa = (opts: QaOptions): Qa => {
 
   /** Answers of earlier turns, in turn order. */
   const loadEarlier = async (c: TurnClaim): Promise<AnswerRecord[]> => {
-    const out: AnswerRecord[] = [];
-    let cursor: string | undefined;
-    do {
-      const page = await store.query<AnswerRecord>(
-        "answer",
-        { where: { conversationId: c.conversation.id } },
-        cursor === undefined ? { limit: 100 } : { limit: 100, cursor },
-      );
-      out.push(...page.items);
-      cursor = page.nextCursor ?? undefined;
-    } while (cursor !== undefined);
+    const out = await pageAnswers(store, { conversationId: c.conversation.id });
     return out.filter((a) => a.id !== c.answer.id).sort((a, b) => a.turn - b.turn);
   };
 
@@ -309,7 +316,7 @@ export const createQa = (opts: QaOptions): Qa => {
     /** One transaction: the answer record to its next state, the conversation freed. */
     const finalize = async (patch: Partial<AnswerRecord>): Promise<void> => {
       await store.transact(async (tx) => {
-        const cur = (await tx.get<AnswerRecord>("answer", rec.id)) ?? rec;
+        const cur = (await getAnswerRecord(tx, rec.id)) ?? rec;
         const next = { ...rec, ...patch, version: cur.version + 1 };
         await tx.compareAndSet("answer", rec.id, cur.version, next);
         const conv = await tx.get<ConversationRecord>("conversation", c.conversation.id);
@@ -338,7 +345,11 @@ export const createQa = (opts: QaOptions): Qa => {
     let routed: string[] = [];
     let timedOut: string[] = [];
     let failed: string[] = [];
-    const sourcesPatch = (): Partial<AnswerRecord> => ({ sources: { routed, timedOut, failed } });
+    let budgetSkipped: AnswerRecord["budgetSkipped"] = [];
+    const sourcesPatch = (): Partial<AnswerRecord> => ({
+      sources: { routed, timedOut, failed },
+      budgetSkipped,
+    });
 
     /** New handles keep their text only when cited; carried ones always keep it (FR-010). */
     const finalHandles = (): HandleEntry[] => {
@@ -346,7 +357,12 @@ export const createQa = (opts: QaOptions): Qa => {
       return handles.map((h) => (h.carried || cited.has(h.handle) ? h : { ...h, chunkText: null }));
     };
 
-    const abstain = async (reason: AbstainReason, retract: boolean): Promise<TurnResult> => {
+    /** `cutOff` is true only when the stream ended at the length limit (FR-033); a failed stream has none. */
+    const abstain = async (
+      reason: AbstainReason,
+      retract: boolean,
+      cutOff = false,
+    ): Promise<TurnResult> => {
       await finalize({
         ...sourcesPatch(),
         handles: finalHandles(),
@@ -354,6 +370,7 @@ export const createQa = (opts: QaOptions): Qa => {
         state: "abstained",
         retracted: retract,
         abstainReason: reason,
+        cutOff,
         ...closed(),
       });
       send({ type: "abstain", data: { reason, searched: routed, retract } });
@@ -369,7 +386,9 @@ export const createQa = (opts: QaOptions): Qa => {
       const settled = sentences.map((s) => ({
         ...s,
         citations: s.citations.map((x) =>
-          x.level3 === "checking" ? { ...x, level3: "not-verified" as const } : x,
+          x.level3 === "checking"
+            ? { ...x, level3: "not-verified" as const, level3Reason: "stopped" as const }
+            : x,
         ),
       }));
       for (const s of sentences) {
@@ -377,7 +396,12 @@ export const createQa = (opts: QaOptions): Qa => {
           if (x.level3 === "checking") {
             send({
               type: "verdict",
-              data: { handle: x.handle, sentenceIndex: s.index, level3: "not-verified" },
+              data: {
+                handle: x.handle,
+                sentenceIndex: s.index,
+                level3: "not-verified",
+                reason: "stopped",
+              },
             });
           }
         }
@@ -432,8 +456,24 @@ export const createQa = (opts: QaOptions): Qa => {
         lastHandle,
         carried: [...carriedByHandle.values()],
         newChunks: q.chunks,
+        isLive: (n) => n.kind === "live",
+        // A live chunk is never a duplicate: a re-read carries a new as-of time.
+        sameAs: (h, n) =>
+          n.kind === "document" &&
+          h.source === n.source &&
+          h.itemId === n.itemId &&
+          h.ref.version === n.ref.version &&
+          h.chunkText === n.text,
       });
       lastHandle = alloc.lastHandle;
+      // One entry per item the budget skipped, in rank order (spec 021).
+      const seen = new Set<string>();
+      budgetSkipped = alloc.skipped.flatMap((n) => {
+        const key = `${n.source}\u0000${n.itemId}`;
+        if (seen.has(key)) return [];
+        seen.add(key);
+        return [{ source: n.source, itemId: n.itemId, kind: n.kind }];
+      });
       handles.push(
         ...alloc.carried.map((h) => ({ ...h, carried: true })),
         ...alloc.added.map(
@@ -484,17 +524,23 @@ export const createQa = (opts: QaOptions): Qa => {
           noSupport = true;
           return;
         }
-        const checked = checkSentence(text, supplied);
+        // A heading makes no claim: a label with no citations, never flagged uncited.
+        const heading = isHeadingLine(text);
+        const checked = heading
+          ? { text: stripHeading(text), uncited: false, droppedMarkers: 0, citations: [] }
+          : checkSentence(text, supplied);
         if (checked.text.trim() === "") return;
         const entry: SentenceEntry = {
           index: sentences.length,
           text: checked.text,
           uncited: checked.uncited,
           droppedMarkers: checked.droppedMarkers,
+          heading,
           // A quote that fails level 2 marks its citation unsupported before display.
           citations: checked.citations.map((x) => ({
             ...x,
             level3: x.level2 === "fail" ? ("unsupported" as const) : ("checking" as const),
+            level3Reason: null,
           })),
         };
         sentences.push(entry);
@@ -504,6 +550,7 @@ export const createQa = (opts: QaOptions): Qa => {
             index: entry.index,
             text: entry.text,
             uncited: entry.uncited,
+            heading: entry.heading,
             citations: entry.citations.flatMap((x) => {
               const h = handleOf.get(x.handle);
               return h ? [citationView(h, x)] : [];
@@ -514,9 +561,21 @@ export const createQa = (opts: QaOptions): Qa => {
 
       let streamError: unknown = null;
       let cutOff = false;
+      let finished = false;
+      let chunks: ReturnType<LlmProviderPort["stream"]> | null = null;
+      // Close the model stream; an error from the close never changes the turn's outcome.
+      const closeStream = async (): Promise<void> => {
+        if (finished || chunks === null) return;
+        finished = true;
+        try {
+          await chunks.return({ stopReason: "stop" });
+        } catch {
+          // Ignored on purpose.
+        }
+      };
       try {
         const deadline = new Date(clock().getTime() + answerDeadlineMs);
-        const chunks = opts.llm.stream({
+        chunks = opts.llm.stream({
           purpose: "answer",
           messages,
           maxTokens: ANSWER_MAX_TOKENS,
@@ -526,6 +585,7 @@ export const createQa = (opts: QaOptions): Qa => {
         for (;;) {
           const step = await chunks.next();
           if (step.done) {
+            finished = true;
             cutOff = step.value?.stopReason === "length";
             break;
           }
@@ -538,16 +598,26 @@ export const createQa = (opts: QaOptions): Qa => {
             }
           }
           if (stop) {
-            await chunks.return({ stopReason: "stop" });
+            await closeStream();
             break;
           }
         }
         if (!noSupport) for (const s of splitter.flush()) release(s);
       } catch (err) {
         streamError = err;
+      } finally {
+        await closeStream();
       }
 
       if (streamError !== null) {
+        // A refused credential is a configuration fault, not an outage: say so (spec 022).
+        if (isPortError(streamError, "Forbidden")) {
+          return await stopped(
+            "model-unavailable",
+            "model-unavailable",
+            "The model gateway refused its credentials. Check IP_LLM_API_KEY.",
+          );
+        }
         const unavailable =
           isPortError(streamError, "Unreachable") || isPortError(streamError, "Invalid");
         return await stopped(
@@ -558,13 +628,15 @@ export const createQa = (opts: QaOptions): Qa => {
       }
 
       // Early abstention: the model said so before any sentence was released, or said nothing.
-      if (sentences.length === 0) return await abstain("no-support", false);
+      // Headings make no claim: an answer of only headings abstains like an empty one (spec 016).
+      const claims = sentences.filter((s) => !s.heading);
+      if (claims.length === 0) return await abstain("no-support", sentences.length > 0, cutOff);
       // Late abstention: the answer is withdrawn (R6).
-      if (noSupport) return await abstain("no-support", true);
-      const passing = sentences.some((s) => s.citations.some((x) => x.level2 !== "fail"));
+      if (noSupport) return await abstain("no-support", true, cutOff);
+      const passing = claims.some((s) => s.citations.some((x) => x.level2 !== "fail"));
       if (!passing) {
-        const attempted = sentences.some((s) => s.droppedMarkers > 0 || s.citations.length > 0);
-        return await abstain(attempted ? "all-citations-failed" : "uncited", true);
+        const attempted = claims.some((s) => s.droppedMarkers > 0 || s.citations.length > 0);
+        return await abstain(attempted ? "all-citations-failed" : "uncited", true, cutOff);
       }
 
       const open = sentences.some((s) => s.citations.some((x) => x.level3 === "checking"));
@@ -586,10 +658,18 @@ export const createQa = (opts: QaOptions): Qa => {
           clock,
           deadlineMs: judgeDeadlineMs,
           concurrency: opts.judgeConcurrency ?? JUDGE_CONCURRENCY,
+          ...(opts.judgeMaxTokens === undefined ? {} : { maxTokens: opts.judgeMaxTokens }),
         },
         answered,
         (v) => send({ type: "verdict", data: v }),
-      ).catch(() => answered);
+      ).catch((e: unknown) => {
+        try {
+          opts.onJudgeError?.({ answerId: answered.id, code: isPortError(e) ? e.code : "unknown" });
+        } catch {
+          // A failing hook must not break the turn.
+        }
+        return answered;
+      });
       inflight.add(level3);
       void level3.finally(() => inflight.delete(level3));
       return { answer: answered, level3 };
@@ -607,7 +687,7 @@ export const createQa = (opts: QaOptions): Qa => {
 
   const freshness: Qa["freshness"] = async (actor, answerId) => {
     if (parseId(answerId)?.type !== "answer") throw new QaError("not_found", "no such answer");
-    const answer = await store.get<AnswerRecord>("answer", answerId);
+    const answer = await getAnswerRecord(store, answerId);
     if (!answer) throw new QaError("not_found", "no such answer");
     assertMayRead(actor, answer.actorKey, "answer");
     return answerFreshness(

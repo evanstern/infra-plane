@@ -53,6 +53,16 @@ export const startStub = async (): Promise<Stub> => {
         res.end(last.slice(4).replaceAll("\\n", "\n"));
         return;
       }
+      if (last.startsWith("JSON:")) {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(last.slice(5));
+        return;
+      }
+      if (body.stream && (last === "LENGTH" || last === "NODONE")) {
+        res.writeHead(200, { "content-type": "text/event-stream" });
+        res.end(fixture(last === "LENGTH" ? "length.sse" : "no-done.sse"));
+        return;
+      }
       if (!body.stream) {
         res.writeHead(200, { "content-type": "application/json" });
         res.end(last === "TRUNC" ? '{"choices":[]}' : fixture("normal.json"));

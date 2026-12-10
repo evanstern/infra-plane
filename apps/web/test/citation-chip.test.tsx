@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CitationChip, type CitationChipProps } from "../app/components/ds/citation-chip";
 
 const base: CitationChipProps = {
@@ -43,23 +43,16 @@ describe("CitationChip", () => {
     );
   });
 
-  it("opens the hover card on keyboard focus", async () => {
-    render(<CitationChip {...base} />);
-    await userEvent.tab();
-    expect(document.activeElement?.getAttribute("data-slot")).toBe("citation-chip");
-    await waitFor(() => expect(screen.getByText(base.snippet)).toBeTruthy());
-  });
-
   it("shows a stale badge in the card when the source changed", async () => {
     render(<CitationChip {...base} state="stale" />);
-    await userEvent.tab();
+    await userEvent.hover(screen.getByRole("button", { name: /demo-runbook#1/ }));
     await waitFor(() => expect(screen.getByText(base.snippet)).toBeTruthy());
     expect(document.querySelector("[data-slot=status-badge][data-state=stale]")).not.toBeNull();
   });
 
   it("shows no stale badge for a supported citation", async () => {
     render(<CitationChip {...base} />);
-    await userEvent.tab();
+    await userEvent.hover(screen.getByRole("button", { name: /demo-runbook#1/ }));
     await waitFor(() => expect(screen.getByText(base.snippet)).toBeTruthy());
     expect(document.querySelector("[data-slot=status-badge][data-state=stale]")).toBeNull();
   });
@@ -95,5 +88,96 @@ describe("CitationChip hover card (TASK-13 T037)", () => {
     await userEvent.hover(screen.getByRole("button", { name: /demo-runbook#1/ }));
     await waitFor(() => expect(screen.getByText(base.snippet)).toBeTruthy());
     expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("shows why a not-verified citation was not verified in its hover card", async () => {
+    render(
+      <CitationChip {...base} state="not-verified" reason="the check did not finish in time" />,
+    );
+    await userEvent.hover(screen.getByRole("button", { name: /demo-runbook#1/ }));
+    await waitFor(() =>
+      expect(screen.getByText("Not verified: the check did not finish in time")).toBeTruthy(),
+    );
+  });
+
+  it("shows no reason line without a reason, or for another state", async () => {
+    const { rerender } = render(<CitationChip {...base} state="not-verified" />);
+    await userEvent.hover(screen.getByRole("button", { name: /demo-runbook#1/ }));
+    await waitFor(() => expect(screen.getByText(base.snippet)).toBeTruthy());
+    expect(document.body.textContent).not.toContain("Not verified:");
+    rerender(
+      <CitationChip {...base} state="supported" reason="the check did not finish in time" />,
+    );
+    expect(document.body.textContent).not.toContain("Not verified:");
+  });
+});
+
+describe("CitationChip keyboard popover (TASK-25 T001, OC-6)", () => {
+  const chipButton = () => screen.getByRole("button", { name: /demo-runbook#1/ });
+
+  it("opens no card on keyboard focus alone", async () => {
+    render(<CitationChip {...base} />);
+    await userEvent.tab();
+    expect(document.activeElement?.getAttribute("data-slot")).toBe("citation-chip");
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText(base.snippet)).toBeNull();
+  });
+
+  it.each([["{Enter}"], [" "]])("opens a labelled modal popover on %j", async (key) => {
+    render(<CitationChip {...base} />);
+    await userEvent.tab();
+    await userEvent.keyboard(key);
+    const dialog = await screen.findByRole("dialog", { name: "Citation demo-runbook#1 details" });
+    expect(dialog.getAttribute("data-slot")).toBe("citation-popover");
+    expect(within(dialog).getByText(base.snippet)).toBeTruthy();
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+  });
+
+  it("opens the popover on click", async () => {
+    render(<CitationChip {...base} />);
+    await userEvent.click(chipButton());
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+
+  it("keeps Tab inside the popover and reaches Open original", async () => {
+    render(<CitationChip {...base} />);
+    await userEvent.tab();
+    await userEvent.keyboard("{Enter}");
+    const dialog = await screen.findByRole("dialog");
+    const link = within(dialog).getByRole("link", { name: /Open original/ });
+    for (let i = 0; i < 4; i++) {
+      await userEvent.tab();
+      expect(dialog.contains(document.activeElement)).toBe(true);
+      if (document.activeElement === link) break;
+    }
+    expect(document.activeElement).toBe(link);
+  });
+
+  it("closes on Escape, returns focus to the chip and reopens no card", async () => {
+    render(<CitationChip {...base} />);
+    await userEvent.tab();
+    await userEvent.keyboard("{Enter}");
+    await screen.findByRole("dialog");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(chipButton());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText(base.snippet)).toBeNull();
+  });
+
+  it("calls onOpen when the popover opens", async () => {
+    const onOpen = vi.fn();
+    render(<CitationChip {...base} onOpen={onOpen} />);
+    await userEvent.tab();
+    await userEvent.keyboard("{Enter}");
+    await screen.findByRole("dialog");
+    expect(onOpen).toHaveBeenCalled();
+  });
+
+  it("still opens the hover card on hover, with no dialog", async () => {
+    render(<CitationChip {...base} />);
+    await userEvent.hover(chipButton());
+    await waitFor(() => expect(screen.getByText(base.snippet)).toBeTruthy());
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

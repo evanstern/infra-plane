@@ -143,6 +143,31 @@ describe("openai adapter", () => {
     expect(await drainEnd(make().stream(req(`SSE:${body}`)))).toEqual({ stopReason: "length" });
   });
 
+  it("returns stopReason length for finish_reason max_tokens", async () => {
+    const body = `${chunk("Hi")}${chunk("", "max_tokens")}data: [DONE]\\n\\n`;
+    expect(await drainEnd(make().stream(req(`SSE:${body}`)))).toEqual({ stopReason: "length" });
+  });
+
+  it.each([
+    ["null content", '{"choices":[{"message":{"role":"assistant","content":null}}]}'],
+    ["missing content", '{"choices":[{"message":{"role":"assistant"}}]}'],
+    ["empty content", '{"choices":[{"message":{"role":"assistant","content":""}}]}'],
+  ])("complete resolves an empty string for %s", async (_name, json) => {
+    expect(await make().complete(req(`JSON:${json}`, "judge"))).toBe("");
+  });
+
+  it("complete still raises Invalid for no choice, or content of another type", async () => {
+    expect(await codeOf(() => make().complete(req('JSON:{"choices":[]}', "judge")))).toBe(
+      "Invalid",
+    );
+    expect(await codeOf(() => make().complete(req("JSON:{}", "judge")))).toBe("Invalid");
+    expect(
+      await codeOf(() =>
+        make().complete(req('JSON:{"choices":[{"message":{"content":{"a":1}}}]}', "judge")),
+      ),
+    ).toBe("Invalid");
+  });
+
   it("returns stopReason stop for finish_reason stop, with or without [DONE]", async () => {
     const withDone = `${chunk("Hi")}${chunk("", "stop")}data: [DONE]\\n\\n`;
     expect(await drainEnd(make().stream(req(`SSE:${withDone}`)))).toEqual({ stopReason: "stop" });
@@ -184,5 +209,83 @@ describe.skipIf(!realUrl || !realModel)("openai adapter against a real gateway",
     };
     expect((await collect(llm.stream(r))).join("").length).toBeGreaterThan(0);
     expect((await llm.complete(r)).length).toBeGreaterThan(0);
+  });
+});
+
+describe("openai adapter auth refusals and probe", () => {
+  const stubFetch = (status: number, calls: { url: string; auth: string | null }[] = []) =>
+    (async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push({
+        url: String(url),
+        auth: new Headers(init?.headers).get("authorization"),
+      });
+      return new Response(status === 200 ? "{}" : "nope", { status });
+    }) as typeof fetch;
+  const make = (fetchFn: typeof fetch) =>
+    createOpenAiLlm({
+      baseUrl: "https://llm.example.internal/v1/",
+      apiKey: "test-key",
+      model: "m",
+      fetch: fetchFn,
+    });
+  const refusal = async (fn: () => Promise<unknown>) => {
+    try {
+      await fn();
+    } catch (e) {
+      return e instanceof PortError ? e : new Error("not a PortError");
+    }
+    return undefined;
+  };
+
+  it.each([401, 403])(
+    "maps %i to Forbidden without retry, on complete and stream",
+    async (status) => {
+      const calls: { url: string; auth: string | null }[] = [];
+      const llm = make(stubFetch(status, calls));
+      const e1 = await refusal(() => llm.complete(req("hi")));
+      expect(e1).toBeInstanceOf(PortError);
+      expect((e1 as PortError).code).toBe("Forbidden");
+      expect(e1?.message).toContain(String(status));
+      expect(e1?.message).toContain("credentials");
+      expect(calls).toHaveLength(1);
+      const e2 = await refusal(() => collect(llm.stream(req("hi"))));
+      expect((e2 as PortError).code).toBe("Forbidden");
+      expect(calls).toHaveLength(2);
+    },
+  );
+
+  it("keeps other statuses Unreachable", async () => {
+    for (const status of [404, 429, 500, 502]) {
+      expect(await codeOf(() => make(stubFetch(status)).complete(req("hi")))).toBe("Unreachable");
+    }
+  });
+
+  it("probe calls GET <base>/models with the bearer key and resolves on 200", async () => {
+    const calls: { url: string; auth: string | null }[] = [];
+    await make(stubFetch(200, calls)).probe(new Date(Date.now() + 2000));
+    expect(calls).toEqual([
+      { url: "https://llm.example.internal/v1/models", auth: "Bearer test-key" },
+    ]);
+  });
+
+  it("probe maps 401 and 403 to Forbidden, other failures to Unreachable", async () => {
+    const at = () => new Date(Date.now() + 2000);
+    expect(await codeOf(() => make(stubFetch(401)).probe(at()))).toBe("Forbidden");
+    expect(await codeOf(() => make(stubFetch(403)).probe(at()))).toBe("Forbidden");
+    expect(await codeOf(() => make(stubFetch(500)).probe(at()))).toBe("Unreachable");
+    const down = (async () => {
+      throw new TypeError("fetch failed");
+    }) as typeof fetch;
+    expect(await codeOf(() => make(down).probe(at()))).toBe("Unreachable");
+  });
+
+  it("probe ends at its deadline when the gateway hangs", async () => {
+    const hang = ((_u: unknown, init?: RequestInit) =>
+      new Promise((_r, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("x", "AbortError")));
+      })) as typeof fetch;
+    const t0 = Date.now();
+    expect(await codeOf(() => make(hang).probe(new Date(Date.now() + 100)))).toBe("Unreachable");
+    expect(Date.now() - t0).toBeLessThan(1500);
   });
 });

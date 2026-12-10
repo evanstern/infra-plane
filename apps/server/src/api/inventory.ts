@@ -10,9 +10,10 @@ import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { operatorActor } from "../auth/session.js";
 import type { AppEnv, AppServices } from "../env.js";
+import { HEARTBEAT_MS } from "./sse.js";
 
-/** Heartbeat comment interval for the event stream. */
-export const HEARTBEAT_MS = 15_000;
+export { HEARTBEAT_MS };
+
 /** A read older than this is refreshed before it is served (the active poll interval). */
 const FRESH_MS = 5_000;
 

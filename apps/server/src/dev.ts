@@ -2,7 +2,7 @@
 // UI hot-reloads and loaders still get the real per-request load context.
 //
 // Routing, on one node:http server:
-//   /api /auth /mcp /healthz → Hono
+//   /api /auth /mcp /healthz /readyz → Hono
 //   anything else            → Vite middlewares (modules, HMR assets), then Hono's web handler,
 //                              which loads `server.ts` through Vite's SSR loader on each request.
 // HMR runs its own WebSocket on port 24678. Vite is imported dynamically and only here, so no
@@ -29,7 +29,7 @@ import { loadConfig } from "./config.js";
 import { RECORD_TYPES } from "./record-types.js";
 
 const HMR_PORT = 24678;
-const DEV_RESERVED = ["/api", "/auth", "/mcp", "/healthz"] as const;
+const DEV_RESERVED = ["/api", "/auth", "/mcp", "/healthz", "/readyz"] as const;
 const isDevReserved = (path: string): boolean =>
   DEV_RESERVED.some((p) => path === p || path.startsWith(`${p}/`));
 

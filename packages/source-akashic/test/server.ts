@@ -12,6 +12,10 @@ export interface Replay {
   /** A fresh client-side transport connected to the replay server. */
   transport(): Transport;
   setSlow(slow: boolean): void;
+  /** Makes only `list_repos` answer normally, stall, or fail. */
+  setListRepos(mode: "ok" | "stall" | "fail"): void;
+  /** Replaces the `list_repos` payload. */
+  setRepos(payload: unknown): void;
   /** Overrides the version of an entry, as a re-index would. */
   reindex(id: string, patch: Record<string, unknown>): void;
   readonly calls: { tool: string; args: unknown }[];
@@ -25,9 +29,10 @@ export const startReplay = async (): Promise<Replay> => {
     entries.set(e.id as string, e);
   }
   const search = read("search-backup.json") as { matches: { id: string }[] };
-  const repos = read("list-repos.json");
+  let repos = read("list-repos.json");
   const calls: Replay["calls"] = [];
   let slow = false;
+  let listMode: "ok" | "stall" | "fail" = "ok";
   const stall = () => new Promise<void>((r) => setTimeout(r, 60_000).unref());
 
   const servers: McpServer[] = [];
@@ -35,6 +40,12 @@ export const startReplay = async (): Promise<Replay> => {
     calls,
     setSlow: (s) => {
       slow = s;
+    },
+    setListRepos: (m) => {
+      listMode = m;
+    },
+    setRepos: (payload) => {
+      repos = payload;
     },
     reindex: (id, patch) => {
       const e = entries.get(id);
@@ -79,6 +90,10 @@ export const startReplay = async (): Promise<Replay> => {
       );
       server.registerTool("list_repos", { inputSchema: z.object({}) }, async () => {
         calls.push({ tool: "list_repos", args: {} });
+        if (listMode === "stall") await stall();
+        if (listMode === "fail") {
+          return { isError: true, content: [{ type: "text" as const, text: "list_repos failed" }] };
+        }
         return text(repos);
       });
       const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();

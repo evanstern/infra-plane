@@ -13,8 +13,10 @@ import {
 } from "@infra-plane/core";
 import {
   Client,
+  SdkHttpError,
   StreamableHTTPClientTransport,
   type Transport,
+  UnauthorizedError,
 } from "@modelcontextprotocol/client";
 
 export interface AkashicSourceOptions {
@@ -57,21 +59,56 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-/** A repository URL that can host web links. SSH and other forms give no link. */
-const webBase = (url: string | null): string | null => {
-  if (!url || !/^https?:\/\//i.test(url)) return null;
-  return url.replace(/\.git$/i, "").replace(/\/+$/, "");
+/**
+ * A repository URL that can host web links. Only protocol, host (with port) and path are kept:
+ * userinfo, query and fragment never reach a stored citation URL. SSH, unparsable and other
+ * forms give no link.
+ */
+const webBase = (raw: string | null): string | null => {
+  if (!raw) return null;
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+  const path = u.pathname.replace(/\.git$/i, "").replace(/\/+$/, "");
+  return `${u.protocol}//${u.host}${path}`;
 };
 
 const LOCATOR_INDEX_MAX = 5000;
 const REPO_TTL_MS = 5 * 60_000;
+const REPO_FAIL_TTL_MS = 30_000;
+const LIST_REPOS_MS = 2_000;
 
-export const createAkashicSource = (options: AkashicSourceOptions): ContextSourcePort => {
+/**
+ * An HTTP 401 or 403 from the Akashic endpoint, as the MCP client reports it: a static token
+ * provider has no re-auth hook, so a 401 surfaces as `UnauthorizedError` (no retry loop) and a 403
+ * as an `SdkHttpError` carrying the status. Null when the failure is anything else.
+ */
+const refusedStatus = (err: unknown): 401 | 403 | null => {
+  if (err instanceof UnauthorizedError) return 401;
+  if (err instanceof SdkHttpError && (err.status === 401 || err.status === 403)) return err.status;
+  return null;
+};
+
+const refused = (status: 401 | 403, cause: unknown) =>
+  new PortError("Forbidden", `akashic refused the token (status ${status})`, { cause });
+
+/** The adapter's concrete type: the core port plus a readiness probe (not part of the port). */
+export type AkashicSource = ContextSourcePort & {
+  /** Calls `list_repos`. Resolves when Akashic answers; throws a `PortError` otherwise. */
+  probe(deadline: Date): Promise<void>;
+};
+
+export const createAkashicSource = (options: AkashicSourceOptions): AkashicSource => {
   const clock = options.clock ?? Date.now;
   const topK = options.topK ?? 10;
   let client: Client | null = null;
   let connecting: Promise<Client> | null = null;
-  let repos: { at: number; byName: Map<string, RepoInfo> } | null = null;
+  let repos: { at: number; ttl: number; byName: Map<string, RepoInfo> } | null = null;
+  let reposLoading: Promise<Map<string, RepoInfo>> | null = null;
   const locatorIds = new Map<string, string>();
 
   const makeTransport = (): Transport => {
@@ -90,6 +127,8 @@ export const createAkashicSource = (options: AkashicSourceOptions): ContextSourc
       try {
         await c.connect(makeTransport());
       } catch (err) {
+        const status = refusedStatus(err);
+        if (status !== null) throw refused(status, err);
         throw new PortError("Unreachable", "akashic is unreachable", { cause: err });
       }
       c.onclose = () => {
@@ -138,26 +177,36 @@ export const createAkashicSource = (options: AkashicSourceOptions): ContextSourc
     } catch (err) {
       if (err instanceof PortError || err instanceof ToolFailure) throw err;
       if (signal.aborted) throw new PortError("Unreachable", "akashic call passed its deadline");
+      const status = refusedStatus(err);
+      if (status !== null) throw refused(status, err);
       throw new PortError("Unreachable", `akashic ${name} failed`, { cause: err });
     }
   };
 
-  const repoUrls = async (deadline: Date): Promise<Map<string, RepoInfo>> => {
-    if (repos && clock() - repos.at < REPO_TTL_MS) return repos.byName;
-    const byName = new Map<string, RepoInfo>();
-    try {
-      const raw = await call("list_repos", {}, deadline);
-      const list = Array.isArray(raw) ? raw : isRecord(raw) ? raw.repos : null;
-      if (Array.isArray(list)) {
-        for (const r of list) {
-          if (isRecord(r) && str(r.name)) byName.set(str(r.name) as string, { url: str(r.url) });
+  /** Never rejects: `list_repos` has its own short deadline, and a failure is cached briefly. */
+  const repoUrls = (deadline: Date): Promise<Map<string, RepoInfo>> => {
+    if (repos && clock() - repos.at < repos.ttl) return Promise.resolve(repos.byName);
+    reposLoading ??= (async () => {
+      const own = new Date(Math.min(deadline.getTime(), clock() + LIST_REPOS_MS));
+      const byName = new Map<string, RepoInfo>();
+      try {
+        const raw = await call("list_repos", {}, own);
+        const list = Array.isArray(raw) ? raw : isRecord(raw) ? raw.repos : null;
+        if (Array.isArray(list)) {
+          for (const r of list) {
+            if (isRecord(r) && str(r.name)) byName.set(str(r.name) as string, { url: str(r.url) });
+          }
         }
+        repos = { at: clock(), ttl: REPO_TTL_MS, byName };
+      } catch {
+        // Links are a nicety: without them the item still carries its locator and version.
+        repos = { at: clock(), ttl: REPO_FAIL_TTL_MS, byName };
       }
-      repos = { at: clock(), byName };
-    } catch {
-      // Links are a nicety: without them the item still carries its locator and version.
-    }
-    return byName;
+      return byName;
+    })().finally(() => {
+      reposLoading = null;
+    });
+    return reposLoading;
   };
 
   const toEntry = async (id: string, raw: unknown, deadline: Date): Promise<Entry> => {
@@ -235,6 +284,15 @@ export const createAkashicSource = (options: AkashicSourceOptions): ContextSourc
   return {
     name: options.name ?? "akashic",
     capabilities: () => CAPABILITIES,
+
+    async probe(deadline): Promise<void> {
+      try {
+        await call("list_repos", {}, deadline);
+      } catch (err) {
+        if (err instanceof ToolFailure) throw new PortError("Invalid", "akashic list_repos failed");
+        throw err;
+      }
+    },
 
     async search(query, deadline): Promise<SourceHit[]> {
       let raw: unknown;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { QaEvent } from "../src/app/qa.js";
 import type { AnswerRecord, ConversationRecord } from "../src/domain/answer.js";
+import { PortError } from "../src/ports/errors.js";
 import { ask, makeQa, operator, readAnswer, typesOf } from "./support/qa-harness.js";
 
 const sentenceEvents = (events: readonly QaEvent[]) =>
@@ -25,6 +26,7 @@ describe("the answer stream", () => {
       level1: "pass",
       level2: "n/a",
       level3: "checking",
+      level3Reason: null,
     });
     expect(s[1]?.citations[0]).toMatchObject({ level2: "pass" });
     expect(result.answer).toMatchObject({ state: "answered", level3: "running" });
@@ -41,6 +43,23 @@ describe("the answer stream", () => {
     // The conversation is free again, with the handle counter moved on.
     const conv = await h.store.get<ConversationRecord>("conversation", claim.conversation.id);
     expect(conv).toMatchObject({ runningAnswerId: null, lastHandle: 1, lastTurn: 1 });
+  });
+
+  it("uses the default judge budget, or the one given", async () => {
+    const a = makeQa({ answer: () => ["Backups run nightly [S1]. "] });
+    await (await ask(a, "when do backups run nightly")).level3;
+    expect(a.llm.calls.filter((c) => c.purpose === "judge").map((c) => c.maxTokens)).toEqual([256]);
+    const b = makeQa({ answer: () => ["Backups run nightly [S1]. "] }, { judgeMaxTokens: 64 });
+    await (await ask(b, "when do backups run nightly")).level3;
+    expect(b.llm.calls.filter((c) => c.purpose === "judge").map((c) => c.maxTokens)).toEqual([64]);
+  });
+
+  it("carries a null reason for supported verdicts on the verdict event and the view", async () => {
+    const h = makeQa({ answer: () => ["Backups run nightly [S1]. "] });
+    const { events, level3 } = await ask(h, "when do backups run nightly");
+    await level3;
+    const v = events.filter((e) => e.type === "verdict");
+    expect(v[0]).toMatchObject({ data: { level3: "supported", reason: null } });
   });
 
   it("marks the answer cut off when the model stops at the length limit", async () => {
@@ -233,10 +252,10 @@ describe("handles across turns", () => {
     });
     const r3 = await qa.run(claim3);
     const handles = r3.answer.handles;
-    // 16-chunk budget: at most 12 carried, so at least 4 slots stay for new chunks.
+    // 16-chunk budget: at most 12 carried. Chunks that repeat a kept carried chunk are not
+    // re-added (spec 021), so the new count depends on what the query returns again.
     expect(handles.filter((x) => x.carried).length).toBeLessThanOrEqual(12);
     expect(handles.length).toBeLessThanOrEqual(16);
-    expect(handles.filter((x) => !x.carried).length).toBeGreaterThanOrEqual(4);
     expect(new Set(handles.map((x) => x.handle)).size).toBe(handles.length);
     await r3.level3;
   });
@@ -328,6 +347,28 @@ describe("model failure", () => {
     expect(next.answer.turn).toBe(2);
   });
 
+  it("a Forbidden model call ends model-unavailable and names the credentials", async () => {
+    const h = makeQa({ failAnswer: "Forbidden" });
+    const { events, result } = await ask(h, "backups nightly");
+    expect(events.at(-1)).toMatchObject({
+      type: "error",
+      data: { code: "model-unavailable", message: expect.stringContaining("IP_LLM_API_KEY") },
+    });
+    expect(events.at(-1)).toMatchObject({
+      data: { message: expect.stringContaining("refused its credentials") },
+    });
+    expect(result.answer.state).toBe("model-unavailable");
+  });
+
+  it("a Forbidden source degrades like any failed source and the turn continues", async () => {
+    const h = makeQa();
+    h.docs.down = true;
+    h.docs.downCode = "Forbidden";
+    const { events, result } = await ask(h, "backups nightly");
+    expect(events[1]).toMatchObject({ data: { failed: ["docs"] } });
+    expect(result.answer.sources.failed).toEqual(["docs"]);
+  });
+
   it("model-unavailable with no model configured, naming the retrieved sources", async () => {
     const h = makeQa({}, { llm: null });
     const { events, result } = await ask(h, "backups nightly");
@@ -345,7 +386,10 @@ describe("model failure", () => {
     const { events, result } = await ask(h, "backups nightly");
     expect(result.answer.state).toBe("model-unavailable");
     expect(result.answer.sentences[0]?.citations[0]?.level3).toBe("not-verified");
-    expect(events.filter((e) => e.type === "verdict")).toHaveLength(1);
+    expect(result.answer.sentences[0]?.citations[0]?.level3Reason).toBe("stopped");
+    const verdicts = events.filter((e) => e.type === "verdict");
+    expect(verdicts).toHaveLength(1);
+    expect(verdicts[0]).toMatchObject({ data: { level3: "not-verified", reason: "stopped" } });
   });
 
   it("an unexpected error records failed and frees the conversation", async () => {
@@ -358,5 +402,96 @@ describe("model failure", () => {
     expect(events.at(-1)).toMatchObject({ data: { code: "internal" } });
     const conv = await h.store.get<ConversationRecord>("conversation", claim.conversation.id);
     expect(conv?.runningAnswerId).toBeNull();
+  });
+});
+
+describe("onJudgeError", () => {
+  const failVerdictWrites = (h: ReturnType<typeof makeQa>) => {
+    const real = h.store.compareAndSet.bind(h.store);
+    const isAnswer = (r: unknown): r is AnswerRecord =>
+      typeof r === "object" && r !== null && "sentences" in r;
+    h.store.compareAndSet = async (kind, id, version, next) => {
+      if (
+        isAnswer(next) &&
+        next.state === "answered" &&
+        next.sentences.some((s) => s.citations.some((c) => c.level3 !== "checking"))
+      ) {
+        throw new PortError("Unreachable", "store down");
+      }
+      return real(kind, id, version, next);
+    };
+  };
+
+  it("is called once with the answer id and code when the judge store write fails", async () => {
+    const calls: { answerId: string; code: string }[] = [];
+    const h = makeQa(
+      { answer: () => ["Backups run nightly [S1]. "] },
+      { onJudgeError: (e) => calls.push(e) },
+    );
+    failVerdictWrites(h);
+    const { result } = await ask(h, "backups nightly");
+    await result.level3;
+    expect(calls).toEqual([{ answerId: result.answer.id, code: "Unreachable" }]);
+  });
+
+  it("does not break the turn when the hook throws", async () => {
+    const h = makeQa(
+      { answer: () => ["Backups run nightly [S1]. "] },
+      {
+        onJudgeError: () => {
+          throw new Error("hook broke");
+        },
+      },
+    );
+    failVerdictWrites(h);
+    const { result } = await ask(h, "backups nightly");
+    await expect(result.level3).resolves.toMatchObject({ id: result.answer.id });
+  });
+});
+
+describe("heading entries (spec 016)", () => {
+  it("releases a heading as a label: no citations, not uncited, markers stripped", async () => {
+    const h = makeQa({ answer: () => ["## Backups\nBackups run nightly [S1]. "] });
+    const { events, claim, level3 } = await ask(h, "when do backups run nightly");
+    const s = sentenceEvents(events);
+    expect(s[0]).toMatchObject({
+      index: 0,
+      text: "Backups",
+      heading: true,
+      uncited: false,
+      citations: [],
+    });
+    expect(s[1]).toMatchObject({ index: 1, heading: false, uncited: false });
+    await level3;
+    const rec = await readAnswer(h, claim.answer.id);
+    expect(rec.sentences[0]).toMatchObject({
+      text: "Backups",
+      heading: true,
+      uncited: false,
+      droppedMarkers: 0,
+      citations: [],
+    });
+    expect(rec.sentences[1]).toMatchObject({ heading: false });
+    expect(rec.state).toBe("answered");
+  });
+
+  it("treats a bold-only line as a heading", async () => {
+    const h = makeQa({ answer: () => ["**Backups:**\nBackups run nightly [S1]. "] });
+    const { events } = await ask(h, "when do backups run nightly");
+    expect(sentenceEvents(events)[0]).toMatchObject({ text: "Backups:", heading: true });
+  });
+
+  it("treats a heading that carries a marker as an ordinary sentence", async () => {
+    const h = makeQa({ answer: () => ["## Backups [S1]\nBackups run nightly [S1]. "] });
+    const { events } = await ask(h, "when do backups run nightly");
+    const s = sentenceEvents(events);
+    expect(s[0]).toMatchObject({ heading: false, uncited: false });
+    expect(s[0]?.citations).toHaveLength(1);
+  });
+
+  it("does not split after e.g.", async () => {
+    const h = makeQa({ answer: () => ["Use a tool, e.g. restic, for backups [S1]. "] });
+    const { events } = await ask(h, "when do backups run nightly");
+    expect(sentenceEvents(events)).toHaveLength(1);
   });
 });

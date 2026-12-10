@@ -64,9 +64,13 @@ export const buildJudgeMessages = (claim: string, chunkText: string): ChatMessag
 
 export type JudgeVerdict = "supported" | "unsupported" | "not-verified";
 
-/** One word, any case, light punctuation allowed. Anything else counts as not verified (R7). */
+/**
+ * The first word decides, any case, after optional whitespace and quote or emphasis marks, and
+ * followed by end of text or a non-letter (R7, spec 011). Anything else counts as not verified;
+ * the judge records that as reason `parse`.
+ */
 export const parseJudgeVerdict = (reply: string): JudgeVerdict => {
-  const m = /^[\s"'`*]*(supported|unsupported)[\s.!"'`*]*$/i.exec(reply);
+  const m = /^[\s"'`*_]*(unsupported|supported)(?![a-z])/i.exec(reply);
   if (!m) return "not-verified";
   return (m[1] as string).toLowerCase() === "supported" ? "supported" : "unsupported";
 };

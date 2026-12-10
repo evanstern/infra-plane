@@ -5,6 +5,15 @@ import { ApiError } from "./api";
 
 export type Level3 = "checking" | "supported" | "unsupported" | "not-verified";
 
+/** Why level 3 ended not verified; mirrors core's `Level3Reason` (specs/011-judge-budget-reason). */
+export type Level3Reason =
+  | "parse"
+  | "call-failed"
+  | "deadline"
+  | "missing-chunk"
+  | "stopped"
+  | "interrupted";
+
 export interface CitationView {
   handle: string;
   source: string;
@@ -16,6 +25,8 @@ export interface CitationView {
   level1: "pass";
   level2: "pass" | "fail" | "n/a";
   level3: Level3;
+  /** Required (FR-011): null unless level 3 ended not verified. */
+  level3Reason: Level3Reason | null;
 }
 
 export interface SentenceView {
@@ -23,6 +34,8 @@ export interface SentenceView {
   text: string;
   citations: CitationView[];
   uncited: boolean;
+  /** True for a section label; it makes no claim and carries no citations (spec 016). */
+  heading: boolean;
 }
 
 export type AbstainReason =
@@ -40,7 +53,12 @@ export type QaStreamEvent =
   | { type: "error"; data: { code: "model-unavailable" | "internal"; message: string } }
   | {
       type: "verdict";
-      data: { handle: string; sentenceIndex: number; level3: Exclude<Level3, "checking"> };
+      data: {
+        handle: string;
+        sentenceIndex: number;
+        level3: Exclude<Level3, "checking">;
+        reason: Level3Reason | null;
+      };
     }
   | { type: "done"; data: { answerId: string; cutOff?: boolean } };
 
@@ -109,6 +127,8 @@ export interface TurnState {
    * without `done`.
    */
   status: "streaming" | "done" | "interrupted";
+  /** Level-3 phase of a turn loaded from the server; unset for a turn streamed in this page. */
+  level3?: "pending" | "running" | "finished" | "deadline";
 }
 
 export function newTurn(key: string, question: string): TurnState {
@@ -136,7 +156,9 @@ function settleOpen(turn: TurnState): TurnState {
     sentences: turn.sentences.map((s) => ({
       ...s,
       citations: s.citations.map((c) =>
-        c.level3 === "checking" ? { ...c, level3: "not-verified" as const } : c,
+        c.level3 === "checking"
+          ? { ...c, level3: "not-verified" as const, level3Reason: "interrupted" as const }
+          : c,
       ),
     })),
   };
@@ -180,7 +202,9 @@ export function applyEvent(turn: TurnState, e: QaStreamEvent): TurnState {
             ? {
                 ...s,
                 citations: s.citations.map((c) =>
-                  c.handle === e.data.handle ? { ...c, level3: e.data.level3 } : c,
+                  c.handle === e.data.handle
+                    ? { ...c, level3: e.data.level3, level3Reason: e.data.reason ?? null }
+                    : c,
                 ),
               }
             : s,

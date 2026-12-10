@@ -77,11 +77,24 @@ export const handleEntrySchema = z.object({
 });
 export type HandleEntry = z.infer<typeof handleEntrySchema>;
 
+/** Why a citation ended level 3 as `not-verified` (spec 011). */
+export const LEVEL3_REASONS = [
+  "parse",
+  "call-failed",
+  "deadline",
+  "missing-chunk",
+  "stopped",
+  "interrupted",
+] as const;
+export type Level3Reason = (typeof LEVEL3_REASONS)[number];
+
 export const citationEntrySchema = z.object({
   handle: handleSchema,
   level1: z.literal("pass"),
   level2: z.enum(["pass", "fail", "n/a"]),
   level3: z.enum(LEVEL3_VERDICTS),
+  /** Why level 3 ended not-verified; null otherwise. Records written before this field read as null. */
+  level3Reason: z.enum(LEVEL3_REASONS).nullable().default(null),
 });
 export type CitationEntry = z.infer<typeof citationEntrySchema>;
 
@@ -93,6 +106,8 @@ export const sentenceEntrySchema = z.object({
   /** Count of level-1 failures. */
   droppedMarkers: nonNegInt,
   citations: z.array(citationEntrySchema),
+  /** A section label that makes no claim (spec 016). Records written before this read as false. */
+  heading: z.boolean().default(false),
 });
 export type SentenceEntry = z.infer<typeof sentenceEntrySchema>;
 
@@ -125,8 +140,35 @@ export const answerRecordSchema = z.object({
    * this field existed read as false.
    */
   cutOff: z.boolean().default(false),
+  /**
+   * Items the turn's chunk budget left out: one entry per item, in rank order, listed even when
+   * some of its chunks were added (spec 021). Records written before this field read as [].
+   */
+  budgetSkipped: z
+    .array(z.object({ source: z.string(), itemId: z.string(), kind: z.enum(["document", "live"]) }))
+    .default([]),
 });
 export type AnswerRecord = z.infer<typeof answerRecordSchema>;
+
+const idOf = (raw: unknown): string => {
+  if (typeof raw === "object" && raw !== null && "id" in raw && typeof raw.id === "string") {
+    return raw.id;
+  }
+  return "(no id)";
+};
+
+/**
+ * Parses a stored answer record, applying the schema's defaults (spec 018, FR-002). Throws an
+ * error that names the record id when the record fails the schema.
+ */
+export const parseAnswerRecord = (raw: unknown): AnswerRecord => {
+  const parsed = answerRecordSchema.safeParse(raw);
+  if (parsed.success) return parsed.data;
+  const issues = parsed.error.issues
+    .map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`)
+    .join("; ");
+  throw new Error(`answer record ${idOf(raw)} failed its schema: ${issues}`);
+};
 
 export const FIRST_QUESTION_MAX = 200;
 export const truncateQuestion = (q: string): string => q.slice(0, FIRST_QUESTION_MAX);

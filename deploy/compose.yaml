@@ -1,4 +1,5 @@
 # infra-plane: the application plus PostgreSQL (ADR-0014).
+# IP_IMAGE picks the channel: a release tag (stable) or :main (ADR-0016).
 # Configuration is environment variables and secret files only. See docs/deploy.md.
 #
 # Before the first start:
@@ -44,7 +45,7 @@ services:
       IP_OIDC_OPERATOR_GROUP: ${IP_OIDC_OPERATOR_GROUP:-}
       IP_OIDC_OPERATOR_SUBJECTS: ${IP_OIDC_OPERATOR_SUBJECTS:-}
       IP_PLAN_TTL_MINUTES: ${IP_PLAN_TTL_MINUTES:-15}
-      IP_HYPERVISOR: proxmox
+      IP_HYPERVISOR: ${IP_HYPERVISOR:-proxmox}
       IP_PVE_URL: ${IP_PVE_URL:?set IP_PVE_URL in deploy/.env}
       IP_PVE_TOKEN_ID: ${IP_PVE_TOKEN_ID:?set IP_PVE_TOKEN_ID in deploy/.env}
       # Choose one TLS setting. Mount the CA file and set IP_PVE_CA_FILE, or set insecure TLS.
@@ -54,14 +55,31 @@ services:
       IP_SESSION_SECRET_FILE: /run/secrets/session_secret
       IP_OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc_client_secret
       IP_PVE_TOKEN_SECRET_FILE: /run/secrets/pve_token_secret
+      # Cited Q&A (slice 2). Each is optional; an empty value means the app's own default.
+      IP_LLM_KIND: ${IP_LLM_KIND:-}
+      IP_LLM_URL: ${IP_LLM_URL:-}
+      IP_LLM_MODEL: ${IP_LLM_MODEL:-}
+      IP_LLM_JUDGE_MODEL: ${IP_LLM_JUDGE_MODEL:-}
+      IP_AKASHIC_URL: ${IP_AKASHIC_URL:-}
+      IP_SOURCE_DEADLINE_MS: ${IP_SOURCE_DEADLINE_MS:-}
+      IP_QA_MAX_TURNS: ${IP_QA_MAX_TURNS:-}
+      IP_QA_JUDGE_MAX_TOKENS: ${IP_QA_JUDGE_MAX_TOKENS:-}
+      # Optional secret files. Set each to /run/infra-plane/secrets/<file> only when the file exists.
+      IP_LLM_API_KEY_FILE: ${IP_LLM_API_KEY_FILE:-}
+      IP_AKASHIC_TOKEN_FILE: ${IP_AKASHIC_TOKEN_FILE:-}
     secrets:
       - database_url
       - session_secret
       - oidc_client_secret
       - pve_token_secret
-    # To trust a private Proxmox CA, add a read-only bind mount and set IP_PVE_CA_FILE to its path:
-    #   volumes:
-    #     - ./pve-ca.pem:/etc/infra-plane/pve-ca.pem:ro
+    volumes:
+      # Optional secrets (gateway key, Akashic token) use this mount, not `secrets:`: a Compose
+      # secret whose file is missing fails the whole stack, and these files exist only when
+      # their feature is configured. The app already holds database_url, so the mount adds
+      # no new exposure.
+      - ${IP_SECRETS_DIR:-./secrets}:/run/infra-plane/secrets:ro
+      # To trust a private Proxmox CA, add a read-only bind mount and set IP_PVE_CA_FILE to its path:
+      #   - ./pve-ca.pem:/etc/infra-plane/pve-ca.pem:ro
     healthcheck:
       test:
         - CMD

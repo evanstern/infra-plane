@@ -9,8 +9,14 @@ import {
   TurnView,
 } from "../app/components/qa-conversation";
 import { ApiError } from "../app/lib/api";
+import * as freshness from "../app/lib/qa-freshness";
 import { resetSession } from "../app/lib/qa-session";
 import { applyEvent, type CitationView, newTurn, type SentenceView } from "../app/lib/qa-stream";
+
+vi.mock("../app/lib/qa-freshness", async (orig) => {
+  const actual = await orig<typeof import("../app/lib/qa-freshness")>();
+  return { ...actual, loadFreshness: vi.fn(actual.loadFreshness) };
+});
 
 const cite = (handle: string, level3: CitationView["level3"]): CitationView => ({
   handle,
@@ -23,6 +29,7 @@ const cite = (handle: string, level3: CitationView["level3"]): CitationView => (
   level1: "pass",
   level2: "pass",
   level3,
+  level3Reason: null,
 });
 
 describe("SentenceText", () => {
@@ -32,6 +39,7 @@ describe("SentenceText", () => {
       text: "Reboot the VM [S1] then wait [S2].",
       citations: [cite("S1", "checking"), cite("S2", "unsupported")],
       uncited: false,
+      heading: false,
     };
     const { container } = render(<SentenceText sentence={s} />);
     const chips = container.querySelectorAll("[data-slot=citation-chip]");
@@ -44,9 +52,74 @@ describe("SentenceText", () => {
   });
 
   it("flags an uncited sentence with a labelled marker, not colour alone", () => {
-    const s: SentenceView = { index: 0, text: "It just works.", citations: [], uncited: true };
+    const s: SentenceView = {
+      index: 0,
+      text: "It just works.",
+      citations: [],
+      uncited: true,
+      heading: false,
+    };
     render(<SentenceText sentence={s} />);
     expect(screen.getByText("uncited")).toBeTruthy();
+  });
+
+  it("renders a heading as a section label with no uncited badge", () => {
+    const s: SentenceView = {
+      index: 0,
+      text: "Restart steps",
+      citations: [],
+      uncited: false,
+      heading: true,
+    };
+    const { container } = render(<SentenceText sentence={s} />);
+    const label = container.querySelector("[data-slot=section-label]");
+    expect(label?.textContent).toContain("Restart steps");
+    expect(screen.queryByText("uncited")).toBeNull();
+  });
+
+  it("renders bold and code beside a chip", () => {
+    const s: SentenceView = {
+      index: 0,
+      text: "Run **now** `vm.reboot` [S1].",
+      citations: [cite("S1", "checking")],
+      uncited: false,
+      heading: false,
+    };
+    const { container } = render(<SentenceText sentence={s} />);
+    expect(container.querySelector("strong")?.textContent).toBe("now");
+    expect(container.querySelector("code")?.textContent).toBe("vm.reboot");
+    expect(container.querySelectorAll("[data-slot=citation-chip]").length).toBe(1);
+    expect(container.textContent).not.toContain("**");
+  });
+
+  it("renders a list item without its raw marker", () => {
+    const s: SentenceView = {
+      index: 0,
+      text: "- Stop the VM [S1].",
+      citations: [cite("S1", "checking")],
+      uncited: false,
+      heading: false,
+    };
+    const { container } = render(<SentenceText sentence={s} />);
+    const item = container.querySelector("[data-slot=list-item]");
+    expect(item).toBeTruthy();
+    expect(item?.textContent).toContain("Stop the VM");
+    expect(item?.textContent?.trimStart().startsWith("- ")).toBe(false);
+    expect(container.textContent).not.toContain("- Stop");
+  });
+
+  it("keeps the number of a numbered list item", () => {
+    const s: SentenceView = {
+      index: 0,
+      text: "2. Wait.",
+      citations: [],
+      uncited: true,
+      heading: false,
+    };
+    const { container } = render(<SentenceText sentence={s} />);
+    const item = container.querySelector("[data-slot=list-item]");
+    expect(item?.textContent).toContain("2.");
+    expect(item?.textContent).toContain("Wait.");
   });
 });
 
@@ -55,7 +128,13 @@ describe("TurnView", () => {
     let t = newTurn("k", "Q?");
     t = applyEvent(t, {
       type: "sentence",
-      data: { index: 0, text: "A [S1].", citations: [cite("S1", "checking")], uncited: false },
+      data: {
+        index: 0,
+        text: "A [S1].",
+        citations: [cite("S1", "checking")],
+        uncited: false,
+        heading: false,
+      },
     });
     const plain = render(
       <TurnView turn={applyEvent(t, { type: "done", data: { answerId: "a" } })} />,
@@ -74,7 +153,13 @@ describe("TurnView", () => {
     let t = newTurn("k", "Q?");
     t = applyEvent(t, {
       type: "sentence",
-      data: { index: 0, text: "A [S1].", citations: [cite("S1", "checking")], uncited: false },
+      data: {
+        index: 0,
+        text: "A [S1].",
+        citations: [cite("S1", "checking")],
+        uncited: false,
+        heading: false,
+      },
     });
     t = applyEvent(t, {
       type: "abstain",
@@ -159,7 +244,13 @@ describe("TurnView", () => {
     });
     t = applyEvent(t, {
       type: "sentence",
-      data: { index: 0, text: "A [S1].", citations: [cite("S1", "checking")], uncited: false },
+      data: {
+        index: 0,
+        text: "A [S1].",
+        citations: [cite("S1", "checking")],
+        uncited: false,
+        heading: false,
+      },
     });
     const { container } = render(<TurnView turn={t} />);
     expect(container.querySelector("[data-slot=citation-chip]")).not.toBeNull();
@@ -170,7 +261,13 @@ describe("TurnView", () => {
   it("updates a chip from checking to supported without remounting", () => {
     let t = applyEvent(newTurn("k", "Q?"), {
       type: "sentence",
-      data: { index: 0, text: "A [S1].", citations: [cite("S1", "checking")], uncited: false },
+      data: {
+        index: 0,
+        text: "A [S1].",
+        citations: [cite("S1", "checking")],
+        uncited: false,
+        heading: false,
+      },
     });
     const { container, rerender } = render(<TurnView turn={t} />);
     expect(container.querySelector("[data-slot=citation-chip]")?.getAttribute("data-state")).toBe(
@@ -178,7 +275,7 @@ describe("TurnView", () => {
     );
     t = applyEvent(t, {
       type: "verdict",
-      data: { handle: "S1", sentenceIndex: 0, level3: "supported" },
+      data: { handle: "S1", sentenceIndex: 0, level3: "supported", reason: null },
     });
     rerender(<TurnView turn={t} />);
     expect(container.querySelector("[data-slot=citation-chip]")?.getAttribute("data-state")).toBe(
@@ -280,9 +377,10 @@ describe("QaConversation", () => {
                   text: "Reboot it [S1].",
                   citations: [cite("S1", "checking")],
                   uncited: false,
+                  heading: false,
                 },
               ],
-              ["verdict", { handle: "S1", sentenceIndex: 0, level3: "supported" }],
+              ["verdict", { handle: "S1", sentenceIndex: 0, level3: "supported", reason: null }],
               ["done", { answerId: "a1" }],
             ]),
       ),
@@ -297,5 +395,137 @@ describe("QaConversation", () => {
       ),
     );
     expect(container.querySelector("[data-slot=turn]")?.getAttribute("data-status")).toBe("done");
+  });
+
+  it("rejects when the stream ends before a turn event, and leaves the busy state (TASK-25 T005)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: unknown, init?: RequestInit) =>
+        isHistory(input, init)
+          ? emptyHistory()
+          : sse([["sources", { searched: ["demo"], timedOut: [], failed: [] }]]),
+      ),
+    );
+    renderAt("urn:c:1");
+    await userEvent.type(screen.getByLabelText("Ask a follow-up"), "How?");
+    await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+    await waitFor(() =>
+      expect(screen.getByText("The stream ended before the server claimed the turn.")).toBeTruthy(),
+    );
+    expect(screen.getByRole("button", { name: "Ask" })).toBeTruthy();
+    expect((screen.getByLabelText("Ask a follow-up") as HTMLTextAreaElement).value).toBe("How?");
+  });
+});
+
+describe("TurnView freshness (TASK-25 T007)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    freshness.resetFreshness();
+    vi.mocked(freshness.loadFreshness).mockClear();
+  });
+
+  it("loads freshness once for two chips in two sentences of one answer", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json(
+          ["S1", "S2"].map((handle) => ({
+            handle,
+            source: "demo",
+            state: "fresh",
+            cited: "v1",
+            current: { known: true, version: "v1" },
+            versionBasis: "exact",
+          })),
+        ),
+      ),
+    );
+    let turn = newTurn("k", "Q?");
+    turn = { ...turn, answerId: "ans-1" };
+    for (const [i, h] of ["S1", "S2"].entries()) {
+      turn = applyEvent(turn, {
+        type: "sentence",
+        data: {
+          index: i,
+          text: `Claim ${h} [${h}].`,
+          citations: [{ ...cite(h, "supported"), snippet: `Snippet of ${h}.` }],
+          uncited: false,
+          heading: false,
+        },
+      });
+    }
+    render(<TurnView turn={turn} />);
+    await userEvent.hover(screen.getByRole("button", { name: /S1/ }));
+    await waitFor(() => expect(freshness.loadFreshness).toHaveBeenCalledTimes(1));
+    await userEvent.unhover(screen.getByRole("button", { name: /S1/ }));
+    await userEvent.hover(screen.getByRole("button", { name: /S2/ }));
+    await waitFor(() => expect(screen.getByText("Snippet of S2.")).toBeTruthy());
+    expect(freshness.loadFreshness).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("TurnView live regions (TASK-25 T003)", () => {
+  const sentence = (t: ReturnType<typeof newTurn>) =>
+    applyEvent(t, {
+      type: "sentence",
+      data: {
+        index: 0,
+        text: "A [S1].",
+        citations: [cite("S1", "checking")],
+        uncited: false,
+        heading: false,
+      },
+    });
+  const live = (el: Element) =>
+    el.closest("[aria-live], [role=status], [role=alert], [role=log]") !== null;
+
+  it("does not make the answer container a live region", () => {
+    const { container } = render(<TurnView turn={sentence(newTurn("k", "Q?"))} />);
+    const answer = container.querySelector("[data-slot=citation-chip]")?.closest("div");
+    expect(answer).not.toBeNull();
+    expect(answer?.closest("[data-slot=turn]")?.querySelector("[aria-live]")).toBeNull();
+    expect(live(answer as Element)).toBe(false);
+  });
+
+  it("marks the searching line role=status", () => {
+    render(<TurnView turn={newTurn("k", "Q?")} />);
+    expect(screen.getByText("Searching sources...").getAttribute("role")).toBe("status");
+  });
+
+  it("announces 'Answer finished.' once, only after a final status with sentences", () => {
+    const announce = (c: HTMLElement) => c.querySelector("[data-slot=turn-announce]");
+    const streaming = render(<TurnView turn={sentence(newTurn("k", "Q?"))} />);
+    expect(announce(streaming.container)?.getAttribute("role")).toBe("status");
+    expect(announce(streaming.container)?.textContent).toBe("");
+    streaming.rerender(
+      <TurnView
+        turn={applyEvent(sentence(newTurn("k", "Q?")), { type: "done", data: { answerId: "a" } })}
+      />,
+    );
+    expect(announce(streaming.container)?.textContent).toBe("Answer finished.");
+    streaming.unmount();
+    const empty = render(
+      <TurnView turn={applyEvent(newTurn("k", "Q?"), { type: "done", data: { answerId: "a" } })} />,
+    );
+    expect(announce(empty.container)?.textContent).toBe("");
+  });
+
+  it("changes no live region when a chip verdict changes", () => {
+    const t = sentence(newTurn("k", "Q?"));
+    const { container, rerender } = render(<TurnView turn={t} />);
+    const regions = () =>
+      [...container.querySelectorAll("[role=status], [role=alert], [aria-live]")].map(
+        (e) => e.textContent,
+      );
+    const before = regions();
+    rerender(
+      <TurnView
+        turn={applyEvent(t, {
+          type: "verdict",
+          data: { sentenceIndex: 0, handle: "S1", level3: "unsupported", reason: null },
+        })}
+      />,
+    );
+    expect(regions()).toEqual(before);
   });
 });

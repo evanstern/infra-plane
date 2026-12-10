@@ -51,6 +51,24 @@ export async function request<T>(
   return (await response.json()) as T;
 }
 
+/** What a route loader returns when the API says no one is signed in (HTTP 401). */
+export const SIGNED_OUT = { signedOut: true } as const;
+export type SignedOut = typeof SIGNED_OUT;
+
+export function isSignedOut(value: unknown): value is SignedOut {
+  return value === SIGNED_OUT;
+}
+
+/** Runs a route loader's API calls. A 401 becomes SIGNED_OUT; every other error is rethrown. */
+export async function loadSignedIn<T>(load: () => Promise<T>): Promise<T | SignedOut> {
+  try {
+    return await load();
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) return SIGNED_OUT;
+    throw e;
+  }
+}
+
 export async function listAgentKeys(): Promise<AgentKey[]> {
   const body = await request<{ keys: AgentKey[] }>("/api/agent-keys", null);
   return body.keys;

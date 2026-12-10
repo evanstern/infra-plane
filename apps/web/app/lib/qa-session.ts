@@ -3,7 +3,7 @@
 // on the server. A reload empties it; `loadHistory` brings the stored turns back (spec 007, US4).
 import { useSyncExternalStore } from "react";
 import { resetFreshness } from "./qa-freshness";
-import { getConversation, PAST_KEY, turnFromAnswer } from "./qa-review";
+import { getConversation, isFinal, PAST_KEY, turnFromAnswer } from "./qa-review";
 import {
   applyEvent,
   closeTurn,
@@ -33,7 +33,8 @@ function update(conversationId: string, key: string, fn: (t: TurnState) => TurnS
 /**
  * Asks a question. Resolves with the conversation id once the server has claimed the turn (the
  * `turn` event); the answer then keeps streaming into the store. Rejects with an ApiError on a
- * refusal, such as `turn_limit` or `turn_running`.
+ * refusal, such as `turn_limit` or `turn_running`, and with an Error when the stream ends before
+ * the `turn` event.
  */
 export function ask(
   question: string,
@@ -43,6 +44,7 @@ export function ask(
   const key = `turn-${++counter}`;
   return new Promise<string>((resolve, reject) => {
     let id: string | null = null;
+    let rejected = false;
     const onEvent = (e: QaStreamEvent): void => {
       if (e.type === "turn") {
         id = e.data.conversationId;
@@ -56,11 +58,16 @@ export function ask(
     };
     streamTurn({ question, conversationId }, csrf, onEvent)
       .catch((err: unknown) => {
-        if (!id) reject(err);
+        if (!id) {
+          rejected = true;
+          reject(err);
+        }
         // After the turn event the stream ended badly: the close below marks the turn interrupted.
       })
       .finally(() => {
         if (id) update(id, key, closeTurn);
+        else if (!rejected)
+          reject(new Error("The stream ended before the server claimed the turn."));
       });
   });
 }
@@ -69,21 +76,34 @@ export type HistoryStatus = "loading" | "ready" | "error";
 let history: Readonly<Record<string, HistoryStatus>> = {};
 const loading = new Map<string, Promise<void>>();
 
-/**
- * Loads a conversation's stored turns and merges them with the turns streamed in this page
- * session. A streamed turn wins over its stored copy (same answer id), so a turn that is still
- * streaming keeps its live state. Resolves when the merge is done; never rejects.
- */
-export function loadHistory(conversationId: string): Promise<void> {
+const POLL_MS = 3000;
+const POLL_MAX = 40;
+const watching = new Set<string>();
+const pollTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const pollCounts = new Map<string, number>();
+
+/** Stops polling a conversation. Call it when the page leaves the conversation. */
+export function stopHistory(conversationId: string): void {
+  watching.delete(conversationId);
+  const t = pollTimers.get(conversationId);
+  if (t !== undefined) clearTimeout(t);
+  pollTimers.delete(conversationId);
+  pollCounts.delete(conversationId);
+}
+
+function fetchHistory(conversationId: string, poll: boolean): Promise<void> {
   const running = loading.get(conversationId);
   if (running) return running;
-  history = { ...history, [conversationId]: "loading" };
-  emit();
+  if (!poll) {
+    history = { ...history, [conversationId]: "loading" };
+    emit();
+  }
   const p = getConversation(conversationId).then(
     (conversation) => {
       const live = (state[conversationId] ?? []).filter((t) => !t.key.startsWith(PAST_KEY));
       const liveIds = new Set(live.map((t) => t.answerId));
-      const past = conversation.turns.filter((a) => !liveIds.has(a.answerId)).map(turnFromAnswer);
+      const fetched = conversation.turns.filter((a) => !liveIds.has(a.answerId));
+      const past = fetched.map(turnFromAnswer);
       const order = (t: TurnState): number => t.turn ?? Number.MAX_SAFE_INTEGER;
       state = {
         ...state,
@@ -91,15 +111,40 @@ export function loadHistory(conversationId: string): Promise<void> {
       };
       history = { ...history, [conversationId]: "ready" };
       emit();
+      const count = pollCounts.get(conversationId) ?? 0;
+      if (watching.has(conversationId) && !fetched.every(isFinal) && count < POLL_MAX) {
+        pollTimers.set(
+          conversationId,
+          setTimeout(() => {
+            pollTimers.delete(conversationId);
+            pollCounts.set(conversationId, count + 1);
+            void fetchHistory(conversationId, true);
+          }, POLL_MS),
+        );
+      }
     },
     () => {
-      history = { ...history, [conversationId]: "error" };
-      emit();
+      if (!poll) {
+        history = { ...history, [conversationId]: "error" };
+        emit();
+      }
     },
   );
   const done = p.finally(() => loading.delete(conversationId));
   loading.set(conversationId, done);
   return done;
+}
+
+/**
+ * Loads a conversation's stored turns and merges them with the turns streamed in this page
+ * session. A streamed turn wins over its stored copy (same answer id), so a turn that is still
+ * streaming keeps its live state. While a stored turn is not final, it refetches every 3 s, up
+ * to 40 times, until `stopHistory`. Resolves when the first merge is done; never rejects.
+ */
+export function loadHistory(conversationId: string): Promise<void> {
+  if (!watching.has(conversationId)) pollCounts.set(conversationId, 0);
+  watching.add(conversationId);
+  return fetchHistory(conversationId, false);
 }
 
 export function useHistory(conversationId: string | null): HistoryStatus | null {
@@ -132,6 +177,10 @@ export function resetSession(): void {
   state = {};
   history = {};
   loading.clear();
+  for (const t of pollTimers.values()) clearTimeout(t);
+  pollTimers.clear();
+  pollCounts.clear();
+  watching.clear();
   resetFreshness();
   emit();
 }

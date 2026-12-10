@@ -52,6 +52,7 @@ export interface Config {
   readonly sourceDeadlineMs: number;
   /** Turn limit per conversation. */
   readonly qaMaxTurns: number;
+  readonly qaJudgeMaxTokens: number;
 }
 
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -156,8 +157,23 @@ const schema = z.object({
     .min(1, { error: "must be a whole number from 1 to 100" })
     .max(100, { error: "must be a whole number from 1 to 100" })
     .default(10),
+  IP_QA_JUDGE_MAX_TOKENS: z.coerce
+    .number({ error: "must be a whole number from 16 to 4096" })
+    .int({ error: "must be a whole number from 16 to 4096" })
+    .min(16, { error: "must be a whole number from 16 to 4096" })
+    .max(4096, { error: "must be a whole number from 16 to 4096" })
+    .default(256),
   NODE_ENV: z.string().optional(),
 });
+
+/** True when the URL path ends in `/chat/completions` (a trailing slash is tolerated). */
+const endsInChatCompletions = (url: string): boolean => {
+  try {
+    return /\/chat\/completions\/*$/.test(new URL(url).pathname);
+  } catch {
+    return false;
+  }
+};
 
 const defaultRead: ReadSecretFile = (path) => readFileSync(path, "utf8");
 
@@ -233,17 +249,31 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     }
   }
   let llm: Config["llm"] = null;
-  if (e.IP_LLM_KIND === "fake") llm = { kind: "fake" };
+  if (e.IP_LLM_KIND === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_LLM_KIND: fake is not allowed when NODE_ENV=production");
+    }
+    llm = { kind: "fake" };
+  }
   if (e.IP_LLM_KIND === "openai") {
     if (e.IP_LLM_URL === undefined)
       problems.push("IP_LLM_URL: is required when IP_LLM_KIND=openai");
     else if (!httpUrl.safeParse(e.IP_LLM_URL).success) {
       problems.push("IP_LLM_URL: must be an http(s) URL");
+    } else if (endsInChatCompletions(e.IP_LLM_URL)) {
+      problems.push(
+        "IP_LLM_URL: must be the API base (for example https://llm.example.internal/v1); the adapter appends /chat/completions",
+      );
     }
     if (e.IP_LLM_MODEL === undefined) {
       problems.push("IP_LLM_MODEL: is required when IP_LLM_KIND=openai");
     }
-    if (e.IP_LLM_URL && e.IP_LLM_MODEL && httpUrl.safeParse(e.IP_LLM_URL).success) {
+    if (
+      e.IP_LLM_URL &&
+      e.IP_LLM_MODEL &&
+      httpUrl.safeParse(e.IP_LLM_URL).success &&
+      !endsInChatCompletions(e.IP_LLM_URL)
+    ) {
       llm = {
         kind: "openai",
         url: e.IP_LLM_URL,
@@ -263,6 +293,9 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   }
   let fakeSource: Config["fakeSource"] = null;
   if (e.IP_FAKE_SOURCE) {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_FAKE_SOURCE: not allowed when NODE_ENV=production");
+    }
     if (akashic) {
       problems.push("IP_FAKE_SOURCE: not allowed together with IP_AKASHIC_URL; choose one");
     }
@@ -293,5 +326,6 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     fakeSource,
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
     qaMaxTurns: e.IP_QA_MAX_TURNS,
+    qaJudgeMaxTokens: e.IP_QA_JUDGE_MAX_TOKENS,
   };
 };

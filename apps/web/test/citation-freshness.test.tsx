@@ -10,6 +10,7 @@ const sentence: SentenceView = {
   index: 0,
   text: "Restores take ten minutes [S1] and nightly [S2].",
   uncited: false,
+  heading: false,
   citations: ["S1", "S2"].map((handle) => ({
     handle,
     source: "docs",
@@ -21,6 +22,7 @@ const sentence: SentenceView = {
     level1: "pass" as const,
     level2: "pass" as const,
     level3: "supported" as const,
+    level3Reason: null,
   })),
 };
 
@@ -35,7 +37,7 @@ const entry = (handle: string, over: Record<string, unknown>) => ({
 });
 
 const stubFetch = (impl: () => Promise<Response>) => {
-  const f = vi.fn(impl);
+  const f = vi.fn<typeof fetch>(impl);
   vi.stubGlobal("fetch", f);
   return f;
 };

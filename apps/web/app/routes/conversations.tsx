@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { ActorTag, toActorTag } from "~/components/ds/actor-tag";
+import { SignInCard } from "~/components/sign-in-card";
 import { Button } from "~/components/ui/button";
 import {
   Table,
@@ -10,7 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "~/components/ui/table";
-import { formatTime } from "~/lib/api";
+import { formatTime, isSignedOut, loadSignedIn, type SignedOut } from "~/lib/api";
 import { type ConversationSummary, listConversations } from "~/lib/qa-review";
 import type { Route } from "./+types/conversations";
 
@@ -19,7 +20,7 @@ export function meta(_: Route.MetaArgs) {
 }
 
 export async function clientLoader() {
-  return listConversations();
+  return loadSignedIn(() => listConversations());
 }
 clientLoader.hydrate = true as const;
 
@@ -92,6 +93,15 @@ export function ConversationList({
 }
 
 export default function ConversationsPage({ loaderData }: Route.ComponentProps) {
+  if (isSignedOut(loaderData)) return <SignInCard />;
+  return <ConversationsView loaderData={loaderData} />;
+}
+
+function ConversationsView({
+  loaderData,
+}: {
+  loaderData: Exclude<Route.ComponentProps["loaderData"], SignedOut>;
+}) {
   const [items, setItems] = useState<ConversationSummary[]>(loaderData.items);
   const [cursor, setCursor] = useState<string | null>(loaderData.nextCursor);
   const [error, setError] = useState<string | null>(null);

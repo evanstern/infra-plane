@@ -7,11 +7,16 @@ import { Label } from "~/components/ui/label";
 import { Textarea } from "~/components/ui/textarea";
 import { useCsrf } from "~/components/vm-actions";
 import { ApiError } from "~/lib/api";
+import { renderInline } from "~/lib/inline-markdown";
 import { loadFreshness } from "~/lib/qa-freshness";
-import { ask, loadHistory, useHistory, useTurns } from "~/lib/qa-session";
+import { reasonText } from "~/lib/qa-reason-text";
+import { ask, loadHistory, stopHistory, useHistory, useTurns } from "~/lib/qa-session";
 import type { AbstainReason, SentenceView, TurnState } from "~/lib/qa-stream";
 
 const MAX_QUESTION = 2000;
+
+/** A leading list marker: a bullet or a number. Group 1 is the marker. */
+const LIST_MARKER = /^([-*+]|\d+[.)])\s+/;
 
 const ABSTAIN_TEXT: Record<AbstainReason, string> = {
   "no-hits": "No source supports an answer to this question.",
@@ -70,14 +75,20 @@ function useFreshness(answerId: string | null): {
 export function SentenceText({
   sentence,
   answerId = null,
+  freshness,
 }: {
   sentence: SentenceView;
   answerId?: string | null;
+  /** The answer's freshness, lifted by `TurnView` so one fetch serves every sentence. */
+  freshness?: ReturnType<typeof useFreshness>;
 }) {
-  const fresh = useFreshness(answerId);
+  const own = useFreshness(freshness ? null : answerId);
+  const fresh = freshness ?? own;
   const byHandle = new Map(sentence.citations.map((c) => [c.handle, c]));
   const used = new Set<string>();
-  const parts = sentence.text.split(/(\[S\d+\])/);
+  const lead = sentence.heading ? null : LIST_MARKER.exec(sentence.text);
+  const body = lead ? sentence.text.slice(lead[0].length) : sentence.text;
+  const parts = body.split(/(\[S\d+\])/);
   const chip = (handle: string) => {
     const c = byHandle.get(handle);
     if (!c) return null;
@@ -95,23 +106,53 @@ export function SentenceText({
         href={c.ref.url ?? undefined}
         onOpen={answerId ? fresh.onOpen : undefined}
         freshness={fresh.of(c.handle)}
+        reason={reasonText(c.level3Reason)}
       />
     );
   };
-  return (
-    <span data-slot="sentence" data-index={sentence.index}>
+  const content = (
+    <>
       {parts.map((part, i) => {
         const m = /^\[(S\d+)\]$/.exec(part);
         // biome-ignore lint/suspicious/noArrayIndexKey: the split is positional and never reorders
-        return <Fragment key={i}>{m?.[1] ? chip(m[1]) : part}</Fragment>;
+        return <Fragment key={i}>{m?.[1] ? chip(m[1]) : renderInline(part)}</Fragment>;
       })}
       {sentence.citations.filter((c) => !used.has(c.handle)).map((c) => chip(c.handle))}
-      {sentence.uncited ? (
+      {sentence.uncited && !sentence.heading ? (
         <>
           {" "}
           <StatusBadge family="Marker" state="uncited" />
         </>
-      ) : null}{" "}
+      ) : null}
+    </>
+  );
+  if (sentence.heading) {
+    return (
+      <span
+        data-slot="section-label"
+        data-index={sentence.index}
+        className="mt-3 block text-sm font-semibold text-muted-foreground"
+      >
+        {content}
+      </span>
+    );
+  }
+  if (lead) {
+    const bullet = /^\d/.test(lead[1] ?? "") ? (lead[1] ?? "") : "\u2022";
+    return (
+      <span data-slot="sentence" data-index={sentence.index}>
+        <span data-slot="list-item" className="flex gap-2 pl-2">
+          <span aria-hidden="true" className="shrink-0 text-muted-foreground">
+            {bullet}
+          </span>
+          <span>{content}</span>
+        </span>
+      </span>
+    );
+  }
+  return (
+    <span data-slot="sentence" data-index={sentence.index}>
+      {content}{" "}
     </span>
   );
 }
@@ -135,18 +176,21 @@ function SourcesLine({ turn }: { turn: TurnState }) {
 }
 
 export function TurnView({ turn }: { turn: TurnState }) {
+  const freshness = useFreshness(turn.answerId);
   return (
     <article className="rounded-lg border p-4" data-slot="turn" data-status={turn.status}>
       <h2 className="text-sm font-medium text-muted-foreground">
         {turn.turn ? `Question ${turn.turn}` : "Question"}
       </h2>
       <p className="mt-1 whitespace-pre-wrap font-medium">{turn.question}</p>
-      <div className="mt-3 max-w-[66ch] text-md leading-[1.7]" aria-live="polite">
+      <div className="mt-3 max-w-answer text-md leading-answer">
         {turn.sentences.map((s) => (
-          <SentenceText key={s.index} sentence={s} answerId={turn.answerId} />
+          <SentenceText key={s.index} sentence={s} answerId={turn.answerId} freshness={freshness} />
         ))}
         {turn.status === "streaming" && turn.sentences.length === 0 && !turn.abstain ? (
-          <p className="text-sm text-muted-foreground">Searching sources...</p>
+          <p role="status" className="text-sm text-muted-foreground">
+            Searching sources...
+          </p>
         ) : null}
       </div>
       {turn.cutOff && turn.sentences.length > 0 ? (
@@ -179,6 +223,10 @@ export function TurnView({ turn }: { turn: TurnState }) {
         </p>
       ) : null}
       <SourcesLine turn={turn} />
+      {/* One persistent node: mounted with the turn so a screen reader hears the text change. */}
+      <p role="status" className="sr-only" data-slot="turn-announce">
+        {turn.status !== "streaming" && turn.sentences.length > 0 ? "Answer finished." : ""}
+      </p>
     </article>
   );
 }
@@ -195,7 +243,9 @@ export function QaConversation({ conversationId }: { conversationId: string | nu
 
   // Earlier turns come from the server on every visit. Turns streamed in this page session stay.
   useEffect(() => {
-    if (conversationId) void loadHistory(conversationId);
+    if (!conversationId) return;
+    void loadHistory(conversationId);
+    return () => stopHistory(conversationId);
   }, [conversationId]);
 
   async function submit(e: FormEvent) {

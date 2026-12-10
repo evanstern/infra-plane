@@ -19,6 +19,7 @@ import { type Actor, actorKeyOf } from "../domain/audit.js";
 import { parseId } from "../domain/ids.js";
 import type { RecordStorePort } from "../ports/record-store.js";
 import { assertMayRead, type CitationView, citationView, QaError } from "./qa.js";
+import { getAnswerRecord, pageAnswers } from "./qa-records.js";
 
 export const CONVERSATION_PAGE_SIZE = 50;
 const ANSWER_PAGE_SIZE = 100;
@@ -28,6 +29,8 @@ export interface ReviewSentence {
   readonly text: string;
   readonly citations: CitationView[];
   readonly uncited: boolean;
+  /** A section label that makes no claim (spec 016). */
+  readonly heading: boolean;
 }
 
 export interface ConversationSummary {
@@ -107,6 +110,7 @@ export const answerView = (a: AnswerRecord): AnswerView => {
         index: s.index,
         text: s.text,
         uncited: s.uncited,
+        heading: s.heading,
         citations: s.citations.flatMap((c) => {
           const h = handles.get(c.handle);
           return h ? [citationView(h, c)] : [];
@@ -133,8 +137,7 @@ export const answerView = (a: AnswerRecord): AnswerView => {
         : null,
     level3: a.level3,
     finishedAt: a.finishedAt,
-    // Records written before FR-033 have no flag.
-    cutOff: a.cutOff === true,
+    cutOff: a.cutOff,
   };
 };
 
@@ -160,24 +163,14 @@ export const createQaReview = (store: RecordStorePort): QaReview => {
     const conversation = await store.get<ConversationRecord>("conversation", conversationId);
     if (!conversation) throw new QaError("not_found", "no such conversation");
     assertMayRead(actor, conversation.actorKey, "conversation");
-    const answers: AnswerRecord[] = [];
-    let cursor: string | undefined;
-    do {
-      const page = await store.query<AnswerRecord>(
-        "answer",
-        { where: { conversationId } },
-        cursor === undefined ? { limit: ANSWER_PAGE_SIZE } : { limit: ANSWER_PAGE_SIZE, cursor },
-      );
-      answers.push(...page.items);
-      cursor = page.nextCursor ?? undefined;
-    } while (cursor !== undefined);
+    const answers = await pageAnswers(store, { conversationId }, { limit: ANSWER_PAGE_SIZE });
     answers.sort((a, b) => a.turn - b.turn);
     return { ...summaryOf(conversation), turns: answers.map(answerView) };
   };
 
   const getAnswer: QaReview["getAnswer"] = async (actor, answerId) => {
     if (parseId(answerId)?.type !== "answer") throw new QaError("not_found", "no such answer");
-    const answer = await store.get<AnswerRecord>("answer", answerId);
+    const answer = await getAnswerRecord(store, answerId);
     if (!answer) throw new QaError("not_found", "no such answer");
     assertMayRead(actor, answer.actorKey, "answer");
     return answerView(answer);

@@ -2,12 +2,19 @@
 import type { AuditEntry } from "@infra-plane/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Harness, ORIGIN, signIn, startHarness } from "./harness.js";
-import { qaFixture, settledAnswer } from "./qa-support.js";
+import { parseSse, qaFixture, settledAnswer } from "./qa-support.js";
 
 let h: Harness;
 let secretA: string;
 let secretB: string;
+let opCookie: string;
+let opCsrf: string;
 const fixture = qaFixture({}, { maxTurns: 2 });
+// Chunk text longer than the 300-character citation snippet: every citation in this file is cut.
+fixture.docs.bumpVersion(
+  "runbook",
+  `Restores take ten minutes to complete. ${"Padding words fill the chunk. ".repeat(40)}`,
+);
 beforeAll(async () => {
   h = await startHarness({ qa: fixture.qa });
   const r = await signIn(h, "operator@example.internal");
@@ -15,6 +22,8 @@ beforeAll(async () => {
     headers: { cookie: `ip_session=${r.cookie}` },
   });
   const csrf = ((await ctx.json()) as { csrfToken: string }).csrfToken;
+  opCookie = r.cookie ?? "";
+  opCsrf = csrf;
   const mint = async (name: string) =>
     (
       (await (
@@ -111,6 +120,36 @@ describe("ask_question", () => {
     await settledAnswer(h, r.data.answerId);
     const g = await call(secretA, "get_answer", { answerId: r.data.answerId });
     expect(g.data.cutOff).toBe(true);
+  });
+
+  it("returns level3Reason: null while checking, and the stored reason from get_answer", async () => {
+    fixture.llm.script({ match: "zqreason", deltas: ["Reasons exist here [S1]."] });
+    fixture.llm.script({ match: "Reasons exist here", deltas: ["maybe"] }, "judge");
+    const r = await ask(secretA, { question: "restores zqreason" });
+    expect(r.isError).toBe(false);
+    expect(r.data.citations[0]).toMatchObject({ level3: "checking", level3Reason: null });
+    await settledAnswer(h, r.data.answerId);
+    const g = await call(secretA, "get_answer", { answerId: r.data.answerId });
+    expect(g.data.sentences[0].citations[0]).toMatchObject({
+      level3: "not-verified",
+      level3Reason: "parse",
+    });
+  });
+
+  it("carries the heading flag on the sentences, in ask_question and get_answer (spec 016)", async () => {
+    fixture.llm.script({
+      match: "zqheading",
+      deltas: ["## Restores\nRestores take ten minutes [S1]."],
+    });
+    const r = await ask(secretA, { question: "restores zqheading" });
+    expect(r.isError).toBe(false);
+    expect(r.data.sentences).toMatchObject([
+      { text: "Restores", uncited: false, heading: true },
+      { uncited: false, heading: false },
+    ]);
+    await settledAnswer(h, r.data.answerId);
+    const g = await call(secretA, "get_answer", { answerId: r.data.answerId });
+    expect(g.data.sentences.map((s: { heading: boolean }) => s.heading)).toEqual([true, false]);
   });
 
   it("audits intent and outcome with the question text and the answer id", async () => {
@@ -340,5 +379,86 @@ describe("review tools", () => {
     for (const name of ["get_answer", "list_conversations", "get_conversation"]) {
       expect(out.result.tools.find((t) => t.name === name)?.annotations?.readOnlyHint).toBe(true);
     }
+  });
+});
+
+describe("citation parity with the SSE stream", () => {
+  const sseCitations = async (question: string) => {
+    const res = await h.app.request("/api/qa/turns", {
+      method: "POST",
+      headers: {
+        cookie: `ip_session=${opCookie}`,
+        origin: ORIGIN,
+        "x-csrf-token": opCsrf,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ question }),
+    });
+    const events = parseSse(await res.text());
+    const answerId = events[0]?.data.answerId as string;
+    await settledAnswer(h, answerId);
+    const seen = new Set<string>();
+    const out: Array<Record<string, unknown>> = [];
+    for (const e of events.filter((x) => x.event === "sentence")) {
+      for (const c of e.data.citations as Array<{ handle: string }>) {
+        if (seen.has(c.handle)) continue;
+        seen.add(c.handle);
+        out.push(c);
+      }
+    }
+    return out;
+  };
+
+  it("MCP citations equal the SSE CitationViews for the same turn, snippet cut at the view limit", async () => {
+    const mcp = await ask(secretA, { question: "how long do restores take?" });
+    await settledAnswer(h, mcp.data.answerId);
+    const sse = await sseCitations("how long do restores take?");
+    expect(sse.length).toBeGreaterThan(0);
+    expect(mcp.data.citations).toEqual(sse);
+    // The view's limit applies to both: the chunk is longer than 300 characters.
+    expect(String(sse[0]?.snippet)).toHaveLength(300);
+  });
+});
+
+describe("get_answer_freshness", () => {
+  const fresh = async (secret: string, args: unknown) => call(secret, "get_answer_freshness", args);
+  const freshAudits = async (): Promise<AuditEntry[]> =>
+    (await h.audits()).filter((a) => a.tool === "get_answer_freshness");
+
+  it("is fresh for the agent's own answer, then stale after a version bump; audited with its target", async () => {
+    const t = await ask(secretA, { question: "how long do restores take?" });
+    await settledAnswer(h, t.data.answerId);
+    const before = (await freshAudits()).length;
+    const r = await fresh(secretA, { answerId: t.data.answerId });
+    expect(r.isError).toBe(false);
+    expect(r.data.items).toEqual([
+      {
+        handle: "S1",
+        source: "docs",
+        state: "fresh",
+        cited: expect.any(String),
+        current: { known: true, version: expect.any(String) },
+        versionBasis: "exact",
+      },
+    ]);
+    fixture.docs.bumpVersion("runbook");
+    const stale = await fresh(secretA, { answerId: t.data.answerId });
+    expect(stale.data.items[0]).toMatchObject({ state: "stale", current: { known: true } });
+    expect(stale.data.items[0].cited).not.toBe(stale.data.items[0].current.version);
+    const mine = (await freshAudits()).slice(before);
+    expect(mine.map((a) => a.outcome)).toEqual(["allowed", "succeeded", "allowed", "succeeded"]);
+    expect(mine[1]).toMatchObject({ surface: "mcp", target: { answerId: t.data.answerId } });
+  });
+
+  it("refuses another key's answer (audited) and an unknown id", async () => {
+    const t = await ask(secretA, { question: "how long do restores take?" });
+    await settledAnswer(h, t.data.answerId);
+    const other = await fresh(secretB, { answerId: t.data.answerId });
+    expect(other.isError).toBe(true);
+    expect(other.text).toContain("forbidden");
+    expect((await freshAudits()).at(-1)).toMatchObject({ outcome: "refused" });
+    const missing = await fresh(secretA, { answerId: "nope" });
+    expect(missing.isError).toBe(true);
+    expect(missing.text).toContain("not_found");
   });
 });
