@@ -1,6 +1,7 @@
 # Cited Q&A debt: TASK-16 to TASK-27 — sweep runbook (2026-12-10)
 
 **You (the session reading this) are the ORCHESTRATOR** for the tasks below.
+
 - Run each task through the project's full PDLC: spec, link, worktree, delegated implementation, PR, merge.
 - Parallelize within lanes, merge serially, and treat merge conflicts as routine.
 - Direction is decided, so do not re-litigate it. These sources win:
@@ -32,24 +33,27 @@
 - **Queued (this runbook's scope):** TASK-18, 16, 17, 19 · TASK-20, 21, 22, 27 · TASK-23, 25 · TASK-24, 26.
 - **Spec numbers:** 008 and 009 are held by the other sweep. Planned numbers:
 
-  | Task | Spec | Task | Spec | Task | Spec |
-  |---|---|---|---|---|---|
-  | TASK-18 | 010 | TASK-20 | 014 | TASK-23 | 018 |
-  | TASK-16 | 011 | TASK-21 | 015 | TASK-25 | 019 |
-  | TASK-17 | 012 | TASK-22 | 016 | TASK-24 | 020 |
-  | TASK-19 | 013 | TASK-27 | 017 | TASK-26 | 021 |
+  | Task    | Spec | Task    | Spec | Task    | Spec |
+  | ------- | ---- | ------- | ---- | ------- | ---- |
+  | TASK-18 | 010  | TASK-20 | 014  | TASK-23 | 018  |
+  | TASK-16 | 011  | TASK-21 | 015  | TASK-25 | 019  |
+  | TASK-17 | 012  | TASK-22 | 016  | TASK-24 | 020  |
+  | TASK-19 | 013  | TASK-27 | 017  | TASK-26 | 021  |
 
   Check each number against `origin/main` before claiming it, and renumber on a collision.
 
 ## Execution lanes (dependency-ordered; parallelize within a lane)
 
-**Footprint hotspots drive the lanes.** `packages/core/src/app/qa.ts` is touched by TASK-17, 21, 23, 24 and 27. `qa-judge.ts` is touched by 16 and 23, and `qa-recover.ts` by 17 and 23. `packages/llm-openai/src/adapter.ts` is touched by 16, 21 and 26. The web files `qa-conversation.tsx` and `qa-session.ts` are touched by 17, 22 and 25. The server files `index.ts` and `app.ts` are touched by 20 and 26. `docs/deploy.md` is touched by 26 and by TASK-14 (other sweep).
+**Footprint hotspots drive the lanes.** `packages/core/src/app/qa.ts` is touched by TASK-17, 21, 23, 24 and 27. `qa-judge.ts` is touched by 16 and 23, and `qa-recover.ts` by 17 and 23. `packages/llm-openai/src/adapter.ts` is touched by 16, 21 and 26. The web files `qa-conversation.tsx` and `qa-session.ts` are touched by 17, 22 and 25. The server files `index.ts` and `app.ts` are touched by 20 and 26. `apps/server/src/config.ts`, `docs/deploy.md` and the `deploy/` env and compose examples are touched by 16 and 26, and by TASK-14 (other sweep).
 
 **Lane 1. Start immediately, in parallel. Merge in this order:** TASK-18, TASK-19, TASK-16, TASK-17.
+
+TASK-17's spec is written in parallel, but its implementation dispatch waits until TASK-16 merges.
 
 - **TASK-18 (sonnet · model claude-sonnet-5-5, fallback claude-sonnet-5).**
   - Scope: type-check test files in `pnpm check`. F4.
   - Footprint: `tsconfig*.json` (root and per package), `package.json` `check`/`typecheck` scripts, `apps/web` typecheck, and type fixes across test files of every package.
+  - Size, measured 2026-12-10 with the workspace built: 26 type errors in 17 package and server test files, plus 1 in `apps/web/test`.
   - Justification: the card settles the target, and the fixes are mechanical.
   - Merges first. It touches test files everywhere, so every later branch merges it in early.
 - **TASK-19 (sonnet · model claude-sonnet-5-5, fallback claude-sonnet-5).**
@@ -62,7 +66,16 @@
     - `packages/core/src/app/{qa-judge,qa-prompts}.ts` and `packages/core/src/domain/answer.ts`;
     - `packages/llm-openai/src/adapter.ts` (empty reply, non-standard finish reasons);
     - `apps/web` chip text, if the reason is shown;
+    - `apps/server/src/config.ts`, `docs/deploy.md` and the `deploy/` env and compose examples, for the configurable budget;
     - amendments to spec 007 R7 and data-model.
+  - The not-verified reason is a contract that later tasks consume. TASK-16's spec lists every producer:
+    - judge parse;
+    - failed call;
+    - deadline;
+    - missing chunk;
+    - startup recovery (TASK-17);
+    - the web's interrupted-stream settle.
+  - The reason is a required field in the type, so a producer that omits it fails to compile.
   - Justification: the replay evidence and the card settle the design.
   - Operator checkpoint OC-1 resolves the one open call.
 - **TASK-17 (sonnet · model claude-sonnet-5-5, fallback claude-sonnet-5).**
@@ -72,6 +85,7 @@
     - `apps/web/app/lib/{qa-review,qa-session}.ts`;
     - a data-model amendment in spec 007.
   - Justification: the triage decided the behaviour; the spec amendment records it.
+  - Its implementation consumes TASK-16's reason field, so it dispatches only after TASK-16 merges.
 
 **Lane 2. Start once Lane 1's TASK-16 and TASK-17 have merged. Merge in this order:** TASK-20, TASK-27, TASK-22, TASK-21.
 
@@ -92,16 +106,18 @@
   - Scope: the LLM and context-source contracts catch up with the code. F8, F9.
   - Footprint:
     - `specs/007-cited-qa/contracts/llm-provider-port.md` and `research.md` R1;
-    - `packages/core/test/contract/*`;
+    - `packages/core/test/contract/*`, and the contract-test harnesses in the adapter packages (`llm-*`, `source-*`), which a stricter suite can fail;
     - the `cutOff` path in `packages/core/src/app/qa.ts`.
   - It needs TASK-16's finish-reason mapping. Merges last in the lane.
 
-**Lane 3. Start once TASK-16, TASK-17 and TASK-22 have merged. Merge in this order:** TASK-25, TASK-23.
+**Lane 3. Start TASK-25 once TASK-17 and TASK-22 have merged. Start TASK-23 once TASK-16, TASK-17 and TASK-21 have merged. Merge in this order:** TASK-25, TASK-23.
+
+TASK-23 waits for TASK-21 because both edit the answer loop in `qa.ts`: TASK-21 the cut-off path, TASK-23 the generator cleanup.
 
 - **TASK-25 (sonnet · model claude-sonnet-5-5, fallback claude-sonnet-5).**
   - Scope: Q&A web fixes: a keyboard-reachable source link, a scoped live region, the `ask()` hang, tokens, and freshness once per answer. F15, F16, F25, F26d.
   - Footprint: `apps/web/app/components/{ds/citation-chip,qa-conversation}.tsx`, `apps/web/app/lib/qa-session.ts` and web tests.
-  - Justification: the design system and FR-025 fix the target.
+  - Justification: the design system and FR-025 fix the target. Operator checkpoint OC-6 settles the chip's keyboard interaction.
   - Rides behind TASK-17 and TASK-22 because they share the conversation component and the session hook.
 - **TASK-23 (sonnet · model claude-sonnet-5-5, fallback claude-sonnet-5).**
   - Scope: core robustness:
@@ -116,7 +132,7 @@
 
 **Lane 4, the tail. Start once TASK-23 has merged (TASK-24) and once TASK-16, 19 and 20 have merged (TASK-26).**
 
-TASK-24 is the least urgent drift fix. TASK-26 waits for TASK-14 (other sweep) to merge `docs/deploy.md`.
+TASK-24 is the least urgent drift fix. TASK-26 prefers to start after TASK-14 (other sweep) merges `docs/deploy.md`. The wait is soft: if TASK-14 has not merged when TASK-26 is otherwise ready, start anyway and merge `origin/main` in when it lands.
 
 - **TASK-24 (sonnet · model claude-sonnet-5-5, fallback claude-sonnet-5).**
   - Scope: retrieval budget: never drop live state silently, dedupe carried chunks, and test live-wins. F14, F26c.
@@ -137,6 +153,7 @@ TASK-24 is the least urgent drift fix. TASK-26 waits for TASK-14 (other sweep) t
   - Operator checkpoint OC-4 settles the readiness-probe shape.
 
 **Tiers.** Tiers and model IDs come from `.claude/model-tiers.json`. `tiers.mjs --root . --check` exited 0 on 2026-12-10.
+
 - Every task runs at `defaultTier` (sonnet). Escalating to opus is an operator checkpoint recorded before dispatch.
 - Dispatch by naming the `sonnet-implementer` agent, and pass `model: sonnet` as well.
 - Verify the served model from the first dispatch's transcript before any sibling dispatch.
@@ -217,7 +234,8 @@ TASK-24 is the least urgent drift fix. TASK-26 waits for TASK-14 (other sweep) t
   - PRs land with a merge commit: `gh pr merge --merge --match-head-commit <sha>`.
   - Never squash, never force-push.
 - **Worktrees:**
-  - Cut each at `.worktrees/task-<N>` under this session's worktree, from `origin/main`: `git worktree add .worktrees/task-<N> -b task-<N>-<slug> origin/main`.
+  - Cut each at `.worktrees/task-<N>` under the orchestrating session's own worktree, from `origin/main`: `git worktree add .worktrees/task-<N> -b task-<N>-<slug> origin/main`.
+  - At a session handoff, push every task branch and remove its worktree. The resuming session re-adds it under its own worktree with `git worktree add .worktrees/task-<N> task-<N>-<slug>`.
   - The root checkout is read-only and stays on `main`, fast-forwarded.
   - Run board and spec commands inside the task worktree, because board edits ride the task branch.
 - **Claim before work:**
@@ -241,8 +259,12 @@ TASK-24 is the least urgent drift fix. TASK-26 waits for TASK-14 (other sweep) t
   - Its own session fixed it in b4d5103, and main is clean again.
 - **OC-1 (at TASK-16's spec): show the not-verified reason in the UI, or keep it in the record only.**
   - The orchestrator proposes:
-    - a default judge budget of 64;
+    - a default judge budget of 256, configurable;
     - the reason in the hover card, as "not verified: <reason>".
+  - Evidence from a real-gateway replay on 2026-12-10:
+    - At 8 tokens, every reply was cut off.
+    - At 64 tokens, the replies completed but one used 59 tokens.
+    - At 256 tokens, every reply was a full word; the largest used 75 tokens.
   - After TASK-16 merges, the real-gateway counts decide whether native provider citations are revisited. That is the deferred-item trigger in the operator's local notes.
 - **OC-2 (at TASK-22's spec): render markdown, or strip it.**
   - The orchestrator proposes rendering a safe subset (bold, inline code, lists) and stripping headings into section labels.
@@ -251,6 +273,9 @@ TASK-24 is the least urgent drift fix. TASK-26 waits for TASK-14 (other sweep) t
 - **OC-4 (at TASK-26's spec): the readiness-check shape.**
   - The orchestrator proposes a separate `/readyz` that probes the gateway (`GET /models`) and Akashic (`list_repos`) with a short deadline, cached for 30 s.
   - The container health check keeps using the cheap `/healthz`, so a gateway outage never restarts the container.
+- **OC-6 (at TASK-25's spec): the chip's keyboard interaction.**
+  - The orchestrator proposes that Enter or Space on a chip opens a focus-trapped popover with the source link, and Escape returns focus to the chip.
+  - Hover keeps its current behaviour.
 - **OC-5 (sign-off): merge authority.**
   - The orchestrator merges each sweep PR with a merge commit once CI is green and the per-task artifacts check true. It does not ask again per PR.
   - This holds only if the operator grants it at sign-off.
@@ -268,6 +293,7 @@ TASK-24 is the least urgent drift fix. TASK-26 waits for TASK-14 (other sweep) t
 
 ## Execution log
 
-| date | task | PR | merge | tokens/cost (best-effort) | notes |
-|------|------|----|-------|---------------------------|-------|
-| 2026-12-10 | (sweep) | — | — | — | Runbook drafted from the TASK-13 refactor triage. tiers check exit 0. |
+| date       | task    | PR  | merge | tokens/cost (best-effort) | notes                                                                                                                                                                                                                                                                                                |
+| ---------- | ------- | --- | ----- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-10 | (sweep) | —   | —     | —                         | Runbook drafted from the TASK-13 refactor triage. tiers check exit 0.                                                                                                                                                                                                                                |
+| 2026-12-10 | (sweep) | —   | —     | —                         | Advisor: phase=unscheduled-sweep-lanes served=claude-fable-5-2 outcome=adopted. TASK-23 now waits for TASK-21; the reason-field contract is in TASK-16; footprints completed; TASK-18 size measured; board dependencies updated; OC-6 added; judge budget proposal raised to 256 on replay evidence. |
