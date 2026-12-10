@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T04:53:00Z'
+updated_date: '2026-12-10T04:56:00Z'
 labels:
   - debt
   - cited-qa
@@ -47,4 +47,7 @@ OC-6 decided 2026-12-10 by the operator (asked in the sweep session): Enter or S
 
 Advisor: phase=unscheduled-spec-018-019-review served=claude-fable-5-2 outcome=adopted
 Spec 019 amended before dispatch: hover card opens on pointer only (focus and Escape-return open nothing); popover labelled; one persistent sr-only status per turn announces 'Answer finished.'; grid-cols-[max-content_1fr] named as a second token exception; SentenceText gains an optional freshness prop; submit's busy reset checked; e2e only hovers chips. Recorded deviation from F25's wording: inline styles keep var() token references (the status-badge pattern), not colour literals. tokens.css @theme is a footprint addition.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Dispatch 1 = phase 1, T001-T004 (~96k tokens). Commits dc9f1a9, ff4ca28. Red runs: T001 7 failed before T002; T003 4 failed before T004. Deviations: the old 'opens on keyboard focus' chip test removed (OC-6 forbids it) and two stale-badge tests switched from Tab to hover; CitationCard plus a shared CARD_CLASS; the align-[2px] comment landed early. pnpm check failed only on the runbook's biome format, which came from main (fixed on main at 2554d48).
 <!-- SECTION:NOTES:END -->
