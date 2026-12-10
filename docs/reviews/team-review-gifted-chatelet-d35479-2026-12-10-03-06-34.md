@@ -7,6 +7,7 @@
 **Intent record:** `specs/007-cited-qa/` (spec, plan, research, contracts, tasks) and ADR-0010, 0011, 0015. Missing: no sweep runbook covers TASK-13, and the repo has no `docs/wiki/`. The drift pass is therefore against the spec and the ADRs only.
 
 **TL;DR:** The slice is well built where it matters most:
+
 - a careful streaming sentence splitter;
 - pure level-1 and level-2 checks;
 - an atomic turn claim;
@@ -14,6 +15,7 @@
 - thin, contract-tested adapters.
 
 The one thing to worry about is that **the trust signals are noisy**:
+
 - "Not verified" mostly means "the judge reply failed to parse, or the call failed", not "unverified". The record does not keep the cause, so the roughly 50% not-verified rate from OC-2 cannot be diagnosed (F1).
 - "Uncited" fires on markdown headings (F10).
 - A citation can stick at "checking" (F2, F3).
