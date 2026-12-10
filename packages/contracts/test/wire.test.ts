@@ -7,6 +7,7 @@ import {
   auditEntrySchema,
   conversationViewSchema,
   createdAgentKeySchema,
+  formatStreamError,
   freshnessResponseSchema,
   inventorySchema,
   LEVEL3_REASONS,
@@ -14,9 +15,12 @@ import {
   LEVEL3_VERDICTS,
   PLAN_ACTIONS,
   PLAN_STATUSES,
+  parseStreamError,
   planDetailSchema,
   planSchema,
-  qaStreamEventSchema,
+  qaDataPartSchemas,
+  qaMessageMetadataSchema,
+  qaStreamChunkSchema,
   snapshotListSchema,
   verifyResultSchema,
 } from "../src/index.js";
@@ -42,18 +46,18 @@ const sentence = {
   heading: false,
 };
 
-// One recorded example per stream event (specs/007-cited-qa/contracts/qa-surfaces.md).
-const EVENTS = [
-  { type: "turn", data: { answerId: "a1", conversationId: "c1", turn: 1 } },
-  { type: "sources", data: { searched: ["docs"], timedOut: [], failed: [] } },
-  { type: "sentence", data: sentence },
-  { type: "abstain", data: { reason: "no-support", searched: ["docs"], retract: true } },
-  { type: "error", data: { code: "model-unavailable", message: "The model is unavailable." } },
+// One recorded example per chunk of the answer stream (spec 028, ADR-0018).
+const CHUNKS = [
+  { type: "start", messageId: "a1", messageMetadata: { conversationId: "c1", turn: 1 } },
+  { type: "data-sources", id: "sources", data: { searched: ["docs"], timedOut: [], failed: [] } },
+  { type: "data-sentence", id: "s0", data: sentence },
   {
-    type: "verdict",
-    data: { handle: "S1", sentenceIndex: 0, level3: "not-verified", reason: "deadline" },
+    type: "data-abstain",
+    id: "abstain",
+    data: { reason: "no-support", searched: ["docs"], retract: true },
   },
-  { type: "done", data: { answerId: "a1", cutOff: false } },
+  { type: "error", errorText: "model-unavailable: The model is unavailable." },
+  { type: "finish", messageMetadata: { cutOff: false } },
 ];
 
 describe("the enums", () => {
@@ -74,41 +78,69 @@ describe("the enums", () => {
   });
 });
 
-describe("stream events", () => {
-  it.each(EVENTS)("accepts a recorded $type event", (event) => {
-    expect(qaStreamEventSchema.safeParse(event).success).toBe(true);
+describe("stream chunks", () => {
+  it.each(CHUNKS)("accepts a recorded $type chunk", (chunk) => {
+    expect(qaStreamChunkSchema.safeParse(chunk).success).toBe(true);
   });
 
   const malformed: [string, unknown][] = [
-    ["unknown event name", { type: "bogus", data: {} }],
-    ["turn without its answer id", { type: "turn", data: { conversationId: "c1", turn: 1 } }],
+    ["unknown chunk type", { type: "bogus" }],
+    ["a text chunk, which this stream never sends", { type: "text-delta", id: "t", delta: "x" }],
+    ["start without its message id", { type: "start", messageMetadata: { turn: 1 } }],
     [
       "sources with a non-list",
-      { type: "sources", data: { searched: "docs", timedOut: [], failed: [] } },
+      { type: "data-sources", id: "sources", data: { searched: "docs", timedOut: [], failed: [] } },
     ],
     [
       "sentence with a bad citation",
-      { type: "sentence", data: { ...sentence, citations: [{ handle: "S1" }] } },
+      { type: "data-sentence", id: "s0", data: { ...sentence, citations: [{ handle: "S1" }] } },
     ],
     [
       "abstain with an unknown reason",
-      { type: "abstain", data: { reason: "because", searched: [], retract: false } },
-    ],
-    [
-      "error with a code outside the stream's two",
-      { type: "error", data: { code: "forbidden", message: "x" } },
-    ],
-    [
-      "verdict that is still checking",
       {
-        type: "verdict",
-        data: { handle: "S1", sentenceIndex: 0, level3: "checking", reason: null },
+        type: "data-abstain",
+        id: "abstain",
+        data: { reason: "because", searched: [], retract: false },
       },
     ],
-    ["done without cutOff", { type: "done", data: { answerId: "a1" } }],
+    ["error without its text", { type: "error" }],
+    [
+      "start without its conversation id",
+      { type: "start", messageId: "a1", messageMetadata: { turn: 1 } },
+    ],
+    ["finish without cutOff", { type: "finish", messageMetadata: {} }],
+    ["finish with a mistyped cutOff", { type: "finish", messageMetadata: { cutOff: "no" } }],
   ];
-  it.each(malformed)("rejects %s", (_name, event) => {
-    expect(qaStreamEventSchema.safeParse(event).success).toBe(false);
+  it.each(malformed)("rejects %s", (_name, chunk) => {
+    expect(qaStreamChunkSchema.safeParse(chunk).success).toBe(false);
+  });
+
+  it("accepts metadata with any subset of its fields", () => {
+    expect(qaMessageMetadataSchema.safeParse({}).success).toBe(true);
+    expect(qaMessageMetadataSchema.safeParse({ cutOff: true }).success).toBe(true);
+    expect(qaMessageMetadataSchema.safeParse({ turn: "1" }).success).toBe(false);
+  });
+
+  it("describes each data part with a schema", () => {
+    expect(Object.keys(qaDataPartSchemas).sort()).toEqual(["abstain", "sentence", "sources"]);
+  });
+});
+
+describe("stream error text", () => {
+  it("round-trips a registry code and its message", () => {
+    for (const code of ["model-unavailable", "internal"] as const) {
+      const text = formatStreamError(code, "Something: with a colon.");
+      expect(text).toBe(`${code}: Something: with a colon.`);
+      expect(parseStreamError(text)).toEqual({ code, message: "Something: with a colon." });
+    }
+  });
+
+  it("reads a code outside the registry, or no code, as internal", () => {
+    expect(parseStreamError("forbidden: no")).toEqual({
+      code: "internal",
+      message: "forbidden: no",
+    });
+    expect(parseStreamError("plain")).toEqual({ code: "internal", message: "plain" });
   });
 });
 

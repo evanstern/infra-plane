@@ -11,10 +11,13 @@
 // Every exit path of `run` frees the conversation: a model failure gives `model-unavailable`,
 // anything else gives `failed`.
 import type {
+  AbstainEventData,
   CitationView,
   StreamErrorCode as ContractStreamErrorCode,
   ErrorCode,
-  QaStreamEvent,
+  Level3Reason,
+  SentenceView,
+  SourcesEventData,
 } from "@infra-plane/contracts";
 import {
   type AbstainReason,
@@ -84,8 +87,27 @@ export const isQaError = (err: unknown): err is QaError => err instanceof QaErro
 
 export type { CitationView };
 
-/** The events of contracts/qa-surfaces.md, as typed values. */
-export type QaEvent = QaStreamEvent;
+/**
+ * The domain events `run` emits, as typed values. The surfaces turn them into their own wire
+ * format: the UI's answer stream maps them to UI message stream chunks (spec 028); the MCP tool
+ * folds them into its result. The shape is the core's own and does not depend on any wire format.
+ */
+export type QaEvent =
+  | { type: "turn"; data: { answerId: string; conversationId: string; turn: number } }
+  | { type: "sources"; data: SourcesEventData }
+  | { type: "sentence"; data: SentenceView }
+  | { type: "abstain"; data: AbstainEventData }
+  | { type: "error"; data: { code: ContractStreamErrorCode; message: string } }
+  | {
+      type: "verdict";
+      data: {
+        handle: string;
+        sentenceIndex: number;
+        level3: "supported" | "unsupported" | "not-verified";
+        reason: Level3Reason | null;
+      };
+    }
+  | { type: "done"; data: { answerId: string; cutOff: boolean } };
 
 export type QaEmit = (event: QaEvent) => void;
 
