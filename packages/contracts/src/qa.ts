@@ -78,57 +78,86 @@ export type SentenceView = z.infer<typeof sentenceViewSchema>;
 export const streamErrorCodeSchema = z.enum(["model-unavailable", "internal"]);
 export type StreamErrorCode = z.infer<typeof streamErrorCodeSchema>;
 
-export const turnEventDataSchema = z.object({
-  answerId: z.string(),
-  conversationId: z.string(),
-  turn: z.number(),
-});
 export const sourcesEventDataSchema = z.object({
   searched: z.array(z.string()),
   timedOut: z.array(z.string()),
   failed: z.array(z.string()),
 });
+export type SourcesEventData = z.infer<typeof sourcesEventDataSchema>;
 export const abstainEventDataSchema = z.object({
   reason: abstainReasonSchema,
   searched: z.array(z.string()),
   retract: z.boolean(),
 });
-export const errorEventDataSchema = z.object({
-  code: streamErrorCodeSchema,
-  message: z.string(),
-});
-export const verdictEventDataSchema = z.object({
-  handle: z.string(),
-  sentenceIndex: z.number(),
-  level3: level3VerdictSchema.exclude(["checking"]),
-  reason: level3ReasonSchema.nullable(),
-});
-export const doneEventDataSchema = z.object({
-  answerId: z.string(),
-  cutOff: z.boolean(),
-});
+export type AbstainEventData = z.infer<typeof abstainEventDataSchema>;
 
-/** One frame of `POST /api/qa/turns`: the SSE event name as `type`, its JSON payload as `data`. */
-export const qaStreamEventSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("turn"), data: turnEventDataSchema }),
-  z.object({ type: z.literal("sources"), data: sourcesEventDataSchema }),
-  z.object({ type: z.literal("sentence"), data: sentenceViewSchema }),
-  z.object({ type: z.literal("abstain"), data: abstainEventDataSchema }),
-  z.object({ type: z.literal("error"), data: errorEventDataSchema }),
-  z.object({ type: z.literal("verdict"), data: verdictEventDataSchema }),
-  z.object({ type: z.literal("done"), data: doneEventDataSchema }),
+// ---- The answer stream: AI SDK UI message stream protocol v1 (spec 028, ADR-0018) ----
+// `POST /api/qa/turns` sends these chunks as SSE `data:` lines. Only the chunks below are sent:
+// no text, source, tool or reasoning chunk. Zod only; no AI SDK import (ADR-0021).
+
+/**
+ * The message metadata. It arrives in two chunks, `start` (conversation id and turn number) and
+ * `finish` (cutOff), and the client merges them; every field is optional for that reason.
+ */
+export const qaMessageMetadataSchema = z.object({
+  conversationId: z.string().optional(),
+  turn: z.number().optional(),
+  cutOff: z.boolean().optional(),
+});
+export type QaMessageMetadata = z.infer<typeof qaMessageMetadataSchema>;
+
+/** The payload schema of each data part, keyed by part name (`data-<name>` on the wire). */
+export const qaDataPartSchemas = {
+  sources: sourcesEventDataSchema,
+  sentence: sentenceViewSchema,
+  abstain: abstainEventDataSchema,
+};
+/** The data parts as a type map, for the AI SDK's `UIMessage` generics. */
+export type QaDataParts = {
+  sources: SourcesEventData;
+  sentence: SentenceView;
+  abstain: AbstainEventData;
+};
+
+export const qaStreamChunkSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("start"),
+    messageId: z.string(),
+    messageMetadata: qaMessageMetadataSchema.required({ conversationId: true, turn: true }),
+  }),
+  z.object({
+    type: z.literal("data-sources"),
+    id: z.literal("sources"),
+    data: sourcesEventDataSchema,
+  }),
+  z.object({ type: z.literal("data-sentence"), id: z.string(), data: sentenceViewSchema }),
+  z.object({
+    type: z.literal("data-abstain"),
+    id: z.literal("abstain"),
+    data: abstainEventDataSchema,
+  }),
+  z.object({ type: z.literal("error"), errorText: z.string() }),
+  z.object({
+    type: z.literal("finish"),
+    messageMetadata: qaMessageMetadataSchema.required({ cutOff: true }),
+  }),
 ]);
-export type QaStreamEvent = z.infer<typeof qaStreamEventSchema>;
-export type QaStreamEventType = QaStreamEvent["type"];
-export const QA_STREAM_EVENT_TYPES: readonly QaStreamEventType[] = [
-  "turn",
-  "sources",
-  "sentence",
-  "abstain",
-  "error",
-  "verdict",
-  "done",
-];
+export type QaStreamChunk = z.infer<typeof qaStreamChunkSchema>;
+export type QaStreamChunkType = QaStreamChunk["type"];
+
+/** The `errorText` of an `error` chunk: `<code>: <message>`, both from the registry. */
+export const formatStreamError = (code: StreamErrorCode, message: string): string =>
+  `${code}: ${message}`;
+
+/** Reads `formatStreamError` back. A code outside the registry reads as `internal`. */
+export const parseStreamError = (text: string): { code: StreamErrorCode; message: string } => {
+  const sep = text.indexOf(": ");
+  if (sep > 0) {
+    const code = streamErrorCodeSchema.safeParse(text.slice(0, sep));
+    if (code.success) return { code: code.data, message: text.slice(sep + 2) };
+  }
+  return { code: "internal", message: text };
+};
 
 // ---- Review: GET /api/qa/conversations, GET /api/qa/conversations/:id ----
 

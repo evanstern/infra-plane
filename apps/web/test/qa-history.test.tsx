@@ -8,6 +8,7 @@ import { QaConversation } from "../app/components/qa-conversation";
 import type { AnswerView, ConversationSummary } from "../app/lib/qa-review";
 import { resetSession, stopHistory } from "../app/lib/qa-session";
 import { ConversationList } from "../app/routes/conversations";
+import { DONE_FRAME, wireFrames } from "./qa-wire";
 
 const ID = "urn:infra-plane:conversation:c1";
 const op = { kind: "operator" as const, subject: "op-1", issuer: "https://idp.example.internal" };
@@ -172,13 +173,12 @@ describe("conversation history", () => {
   });
 
   it("appends a new streamed turn after the past ones", async () => {
-    const sse = [
-      ["turn", { answerId: "a3", conversationId: ID, turn: 2 }],
-      ["sources", { searched: ["docs"], timedOut: [], failed: [] }],
-      ["done", { answerId: "a3" }],
-    ]
-      .map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`)
-      .join("");
+    const sse =
+      wireFrames([
+        ["turn", { answerId: "a3", conversationId: ID, turn: 2 }],
+        ["sources", { searched: ["docs"], timedOut: [], failed: [] }],
+        ["done", { answerId: "a3" }],
+      ]) + DONE_FRAME;
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: unknown, init?: RequestInit) =>

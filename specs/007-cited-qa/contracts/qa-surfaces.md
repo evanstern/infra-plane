@@ -30,7 +30,30 @@ the status is the registry's status for it:
 | 409    | `turn-limit`, `turn-running`            | The conversation reached its turn limit, or a turn is running |
 | 503    | `store-unavailable`                     | Record store unavailable (slice 1 rule: no service)           |
 
-Events, in order:
+> **Amended 2026-12-10 by spec 028 (TASK-35, ADR-0018):** the response body is the AI SDK UI
+> message stream protocol, version 1, not named server-sent events. Every frame is a `data:` line
+> with no event name, holding one JSON chunk; the last frame is `data: [DONE]`; the response carries
+> the header `x-vercel-ai-ui-message-stream: v1`. Refusals before the stream, the audit entry, the
+> heartbeat comment line (`: heartbeat`, which a reader ignores) and the order of the turn are
+> unchanged. The core's events and the MCP tools are unchanged; the table of events below is the
+> core's vocabulary, and the next table is how each is sent. Everywhere the text below says "event",
+> read the chunk in that table.
+>
+> | Core event | Chunk sent |
+> | ---------- | ---------- |
+> | `turn`     | `{ "type": "start", "messageId": <answerId>, "messageMetadata": { "conversationId", "turn" } }` |
+> | `sources`  | `{ "type": "data-sources", "id": "sources", "data": <sources data> }` |
+> | `sentence` | `{ "type": "data-sentence", "id": "s<index>", "data": <sentence view> }` |
+> | `verdict`  | the `data-sentence` chunk of that sentence again, same `id`, with that citation's `level3` and `level3Reason` filled in; a client replaces the earlier part. Not sent for a retracted turn. |
+> | `abstain`  | `{ "type": "data-abstain", "id": "abstain", "data": <abstain data> }` |
+> | `error`    | `{ "type": "error", "errorText": "<code>: <message>" }`, a registry code (`model-unavailable` or `internal`) and its message |
+> | `done`     | `{ "type": "finish", "messageMetadata": { "cutOff" } }`, the last chunk, then `data: [DONE]` |
+>
+> No `text-*`, `source-*`, `tool-*` or `reasoning-*` chunk is sent: sentences are the unit and
+> citations ride the data parts (ADR-0010). The chunk schemas are in `packages/contracts`
+> (`qaStreamChunkSchema`, `qaMessageMetadataSchema`, `qaDataPartSchemas`).
+
+Events, in order (the core's vocabulary):
 
 | Event      | Data                                                                                                    |
 | ---------- | ------------------------------------------------------------------------------------------------------- |

@@ -3,8 +3,11 @@
 //
 // POST /api/qa/turns  { question, conversationId? }  → text/event-stream
 //   Refusals are plain JSON before the stream starts: 400, 403, 404, 409 (QaError). The turn is
-//   claimed and its answer record created first, so the `turn` event opens the stream. Events
-//   follow contracts/qa-surfaces.md; the stream closes after `done`, once level 3 has ended.
+//   claimed and its answer record created first, so the `start` chunk opens the stream. The body
+//   is the AI SDK UI message stream protocol v1 (spec 028, ADR-0018): SSE `data:` frames holding
+//   one JSON chunk each, `data: [DONE]` last, and the header `x-vercel-ai-ui-message-stream: v1`.
+//   The chunks are built by qa-stream.ts from the core's events and follow
+//   contracts/qa-surfaces.md; the `finish` chunk is last, once level 3 has ended.
 //
 // GET /api/qa/answers/:id/freshness → [{ handle, source, state, cited, current, versionBasis }]
 //   Audited as `qa.freshness`. 404 for an unknown id.
@@ -30,6 +33,12 @@ import { streamSSE } from "hono/streaming";
 import type { ApiEnv } from "../env.js";
 import { audited } from "./audited.js";
 import { asRecord, parseInput, readBody } from "./input.js";
+import {
+  createQaStreamEmitter,
+  STREAM_DONE_FRAME,
+  UI_MESSAGE_STREAM_HEADER,
+  UI_MESSAGE_STREAM_VERSION,
+} from "./qa-stream.js";
 import { HEARTBEAT_MS } from "./sse.js";
 
 export const qaRoutes = (): Hono<ApiEnv> => {
@@ -54,21 +63,24 @@ export const qaRoutes = (): Hono<ApiEnv> => {
           conversationId: claim.conversation.id,
           turn: claim.answer.turn,
         };
+        c.header(UI_MESSAGE_STREAM_HEADER, UI_MESSAGE_STREAM_VERSION);
         return streamSSE(c, async (stream) => {
+          const emitter = createQaStreamEmitter();
           let open = true;
           stream.onAbort(() => {
             open = false;
           });
-          // Writes are chained so events reach the client in order.
+          // Writes are chained so chunks reach the client in order. A frame has no event name.
           let chain: Promise<unknown> = Promise.resolve();
-          const send = (e: QaEvent): void => {
+          const write = (data: string): void => {
             chain = chain
-              .then(() =>
-                open ? stream.writeSSE({ event: e.type, data: JSON.stringify(e.data) }) : undefined,
-              )
+              .then(() => (open ? stream.writeSSE({ data }) : undefined))
               .catch(() => {
                 open = false;
               });
+          };
+          const send = (e: QaEvent): void => {
+            for (const chunk of emitter.chunksFor(e)) write(JSON.stringify(chunk));
           };
           // A quiet stream (the judge can take 45 s) writes a comment so a proxy keeps it open.
           const heartbeat = setInterval(() => {
@@ -82,10 +94,8 @@ export const qaRoutes = (): Hono<ApiEnv> => {
             // The turn runs to its end whether or not the client stays.
             const result = await qaService.run(claim, send);
             await result.level3;
-            send({
-              type: "done",
-              data: { answerId: claim.answer.id, cutOff: result.answer.cutOff === true },
-            });
+            write(JSON.stringify(emitter.finish(result.answer.cutOff === true)));
+            write(STREAM_DONE_FRAME);
             await chain;
           } finally {
             clearInterval(heartbeat);

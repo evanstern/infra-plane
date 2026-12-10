@@ -21,6 +21,8 @@ const FORBIDDEN = [
   /^@react-router\//,
   /^undici$/,
   /^proxmox/,
+  /^ai$/, // the AI SDK is a presentation detail of apps/api (spec 028, ADR-0018)
+  /^@ai-sdk\//,
 ];
 const isForbidden = (spec) => FORBIDDEN.some((re) => re.test(spec));
 
@@ -113,6 +115,9 @@ for (const dir of ["src", "test"].map((d) => join(SOURCE_HYPERVISOR, d))) {
 // ADR-0021: the contract package is zod and nothing else. It declares no dependency but zod, and
 // no source file imports anything but zod and relative paths; tests may also import vitest.
 const CONTRACTS = "packages/contracts";
+// Spec 028 names the AI SDK (`ai`, `@ai-sdk/*`) in particular; the zod-only rule already bars it,
+// and the message says why.
+const isAiSdk = (spec) => spec === "ai" || spec.startsWith("@ai-sdk/");
 const isAllowedForContracts = (spec) => spec === "zod";
 const TEST_ONLY_CONTRACTS = new Set(["vitest"]);
 const contractsPkg = JSON.parse(readFileSync(join(CONTRACTS, "package.json"), "utf8"));
@@ -125,7 +130,9 @@ for (const field of [
   for (const name of Object.keys(contractsPkg[field] ?? {})) {
     if (isConfigDevDependency(field, name)) continue;
     if (!isAllowedForContracts(name))
-      failures.push(`${CONTRACTS}/package.json ${field} declares ${name}`);
+      failures.push(
+        `${CONTRACTS}/package.json ${field} declares ${name}${isAiSdk(name) ? " (the AI SDK is not allowed here, spec 028)" : ""}`,
+      );
   }
 }
 for (const dir of ["src", "test"].map((d) => join(CONTRACTS, d))) {
@@ -145,7 +152,9 @@ for (const dir of ["src", "test"].map((d) => join(CONTRACTS, d))) {
         : spec.split("/")[0];
       const inTest = dir.endsWith("test");
       if (!isAllowedForContracts(bare) && !(inTest && TEST_ONLY_CONTRACTS.has(bare)))
-        failures.push(`${file} imports ${spec}`);
+        failures.push(
+          `${file} imports ${spec}${isAiSdk(bare) ? " (the AI SDK is not allowed here, spec 028)" : ""}`,
+        );
     }
   }
 }

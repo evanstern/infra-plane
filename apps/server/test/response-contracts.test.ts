@@ -1,4 +1,4 @@
-// FR-009 / FR-011: every API success body and every Q&A stream event the server sends parses with
+// FR-009 / FR-011: every API success body and every Q&A stream chunk the server sends parses with
 // its contract schema. The schemas are what the web client validates with, so a schema stricter
 // than the server's real output would break the running UI.
 import {
@@ -12,14 +12,14 @@ import {
   planDetailSchema,
   planPageSchema,
   planSchema,
-  qaStreamEventSchema,
+  qaStreamChunkSchema,
   revokedAgentKeySchema,
   snapshotListSchema,
   verifyResultSchema,
 } from "@infra-plane/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Harness, ORIGIN, signIn, startHarness } from "./harness.js";
-import { parseSse, qaFixture, settledAnswer } from "./qa-support.js";
+import { parseChunks, parseSse, qaFixture, settledAnswer } from "./qa-support.js";
 
 let h: Harness;
 let cookie: string;
@@ -155,16 +155,20 @@ describe("success bodies parse with their contract schema", () => {
   it("Q&A: every stream event, conversations, one conversation, freshness", async () => {
     const res = await api("POST", "/api/qa/turns", { question: "how long do restores take?" });
     expect(res.status).toBe(200);
-    const events = parseSse(await res.text());
+    const text = await res.text();
+    const chunks = parseChunks(text);
     const seen = new Set<string>();
-    for (const e of events) {
-      seen.add(e.event);
-      expectParses(qaStreamEventSchema, { type: e.event, data: e.data });
+    for (const c of chunks) {
+      seen.add(c.type);
+      expectParses(qaStreamChunkSchema, c);
     }
     expect([...seen]).toEqual(
-      expect.arrayContaining(["turn", "sources", "sentence", "verdict", "done"]),
+      expect.arrayContaining(["start", "data-sources", "data-sentence", "finish"]),
     );
-    const turn = events[0]?.data;
+    // A late verdict re-sends its sentence: some sentence id arrives twice.
+    const ids = chunks.flatMap((c) => (c.type === "data-sentence" ? [c.id] : []));
+    expect(new Set(ids).size).toBeLessThan(ids.length);
+    const turn = parseSse(text)[0]?.data;
     await settledAnswer(h, turn.answerId);
 
     expectParses(
@@ -181,12 +185,12 @@ describe("success bodies parse with their contract schema", () => {
     expectParses(conversationViewSchema, conv);
   });
 
-  it("Q&A: the abstain and error events parse", async () => {
+  it("Q&A: the abstain chunk parses", async () => {
     const res = await api("POST", "/api/qa/turns", {
       question: "zzzz nothing matches this at all",
     });
-    const events = parseSse(await res.text());
-    for (const e of events) expectParses(qaStreamEventSchema, { type: e.event, data: e.data });
-    expect(events.map((e) => e.event)).toContain("abstain");
+    const chunks = parseChunks(await res.text());
+    for (const c of chunks) expectParses(qaStreamChunkSchema, c);
+    expect(chunks.map((c) => c.type)).toContain("data-abstain");
   });
 });

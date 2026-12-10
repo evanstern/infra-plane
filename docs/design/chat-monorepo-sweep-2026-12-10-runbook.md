@@ -162,4 +162,4 @@ merged.
 | TASK-32 | 025  | merged       | sonnet x3 (phase 1; phase 2; phases 3-4 grouped)            | #31 | 2026-12-10 | OC-5 answered: list approved, kebab-case. CI: 1155 passed, 4 skipped. Follow-up TASK-37 |
 | TASK-33 | 026  | merged       | sonnet x2 (phase 1; phases 2-3 grouped)                     | #32 | 2026-12-10 | built CSS byte-identical. CI: 1166 passed, 4 skipped                                    |
 | TASK-34 | 027  | merged       | sonnet (phases 1-3, grouped), haiku (review test)           | #33 | 2026-12-10 | shared read models moved to core. CI: 1167 passed, 4 skipped                            |
-| TASK-35 | 028  | not started  |                                                             |     |            |                                                                                         |
+| TASK-35 | 028  | merged       | sonnet (T001-T010, grouped)                                 | #34 | 2026-12-10 | OC-4 held: no text chunks needed. CI: 1193 passed, 4 skipped                            |
