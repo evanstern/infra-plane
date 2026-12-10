@@ -284,6 +284,10 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../../packages/config
 
   apps/web:
     dependencies:
@@ -315,6 +319,9 @@ importers:
         specifier: 8.5.3
         version: 8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@react-router/dev':
         specifier: 8.5.3
         version: 8.5.3(react-router@8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2)(vite@8.4.1(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
@@ -346,11 +353,17 @@ importers:
         specifier: ^8.4.1
         version: 8.4.1(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)
 
+  packages/config: {}
+
   packages/contracts:
     dependencies:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
 
   packages/core:
     dependencies:
@@ -360,18 +373,30 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
 
   packages/hypervisor-fake:
     dependencies:
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
 
   packages/hypervisor-proxmox:
     dependencies:
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
 
   packages/identity-fake:
     dependencies:
@@ -381,6 +406,10 @@ importers:
       jose:
         specifier: ^6.3.0
         version: 6.3.0
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
 
   packages/identity-oidc:
     dependencies:
@@ -391,6 +420,9 @@ importers:
         specifier: 6.9.1
         version: 6.9.1
     devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
       '@infra-plane/identity-fake':
         specifier: workspace:*
         version: link:../identity-fake
@@ -400,12 +432,20 @@ importers:
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
 
   packages/llm-openai:
     dependencies:
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
 
   packages/source-akashic:
     dependencies:
@@ -416,6 +456,9 @@ importers:
         specifier: 2.5.0
         version: 2.5.0
     devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
       '@modelcontextprotocol/server':
         specifier: 2.5.0
         version: 2.5.0
@@ -428,6 +471,10 @@ importers:
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
 
   packages/source-hypervisor:
     dependencies:
@@ -435,6 +482,9 @@ importers:
         specifier: workspace:*
         version: link:../core
     devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
       '@infra-plane/hypervisor-fake':
         specifier: workspace:*
         version: link:../hypervisor-fake
@@ -444,6 +494,10 @@ importers:
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
 
   packages/store-postgres:
     dependencies:
@@ -457,6 +511,9 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
     devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
       '@infra-plane/hypervisor-fake':
         specifier: workspace:*
         version: link:../hypervisor-fake
@@ -500,6 +557,9 @@ importers:
         specifier: ^3.7.3
         version: 3.7.3
     devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
       '@testing-library/dom':
         specifier: ^10.4.2
         version: 10.4.2

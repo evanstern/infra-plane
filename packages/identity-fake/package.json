@@ -22,5 +22,8 @@
     "typecheck": "tsc -p tsconfig.test.json",
     "test": "vitest run",
     "lint": "biome check ."
+  },
+  "devDependencies": {
+    "@infra-plane/config": "workspace:*"
   }
 }

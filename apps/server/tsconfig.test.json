@@ -1,4 +1,4 @@
 {
-  "extends": "../../tsconfig.test.base.json",
+  "extends": "@infra-plane/config/tsconfig/test.json",
   "include": ["src/**/*.ts", "test/**/*.ts"]
 }

@@ -22,5 +22,8 @@
     "test": "vitest run",
     "lint": "biome check .",
     "test:live": "vitest run live"
+  },
+  "devDependencies": {
+    "@infra-plane/config": "workspace:*"
   }
 }

@@ -26,6 +26,12 @@ const isForbidden = (spec) => FORBIDDEN.some((re) => re.test(spec));
 
 const failures = [];
 
+// The shared settings package (@infra-plane/config, ADR-0020) holds TypeScript, Vitest and Biome
+// settings, never code a package imports at run time. Every package lists it as a devDependency
+// so `extends` resolves; that one declaration is exempt. A source or test import of it is not.
+const isConfigDevDependency = (field, name) =>
+  field === "devDependencies" && name === "@infra-plane/config";
+
 const pkg = JSON.parse(readFileSync(join(CORE, "package.json"), "utf8"));
 for (const field of [
   "dependencies",
@@ -34,6 +40,7 @@ for (const field of [
   "optionalDependencies",
 ]) {
   for (const name of Object.keys(pkg[field] ?? {})) {
+    if (isConfigDevDependency(field, name)) continue;
     if (isForbidden(name)) failures.push(`${CORE}/package.json ${field} declares ${name}`);
   }
 }
@@ -116,6 +123,7 @@ for (const field of [
   "optionalDependencies",
 ]) {
   for (const name of Object.keys(contractsPkg[field] ?? {})) {
+    if (isConfigDevDependency(field, name)) continue;
     if (!isAllowedForContracts(name))
       failures.push(`${CONTRACTS}/package.json ${field} declares ${name}`);
   }
@@ -157,6 +165,7 @@ for (const field of [
   "optionalDependencies",
 ]) {
   for (const name of Object.keys(uiPkg[field] ?? {})) {
+    if (isConfigDevDependency(field, name)) continue;
     if (!isAllowedForUi(name)) failures.push(`${UI}/package.json ${field} declares ${name}`);
   }
 }
