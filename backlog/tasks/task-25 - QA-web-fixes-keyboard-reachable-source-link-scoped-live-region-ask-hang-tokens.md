@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T04:56:00Z'
+updated_date: '2026-12-10T04:59:00Z'
 labels:
   - debt
   - cited-qa
@@ -50,4 +50,7 @@ Spec 019 amended before dispatch: hover card opens on pointer only (focus and Es
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Dispatch 1 = phase 1, T001-T004 (~96k tokens). Commits dc9f1a9, ff4ca28. Red runs: T001 7 failed before T002; T003 4 failed before T004. Deviations: the old 'opens on keyboard focus' chip test removed (OC-6 forbids it) and two stale-badge tests switched from Tab to hover; CitationCard plus a shared CARD_CLASS; the align-[2px] comment landed early. pnpm check failed only on the runbook's biome format, which came from main (fixed on main at 2554d48).
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Dispatch 2 = phase 2 plus T009, T005-T009. Commits 0d53b3c, 63a0426. Red runs: T005 failed before the fix (re-confirmed by reverting qa-session.ts); T007 failed with 2 loadFreshness calls instead of 1. Built CSS checked: h-4.5=18px, gap-0.75=3px, w-85=340px, max-w-card=90vw, max-w-answer=66ch, leading-answer=1.7. Both tests were written before either fix, so the T005 test rides 63a0426. pnpm check exit 0 (967 passed, 4 skipped).
 <!-- SECTION:NOTES:END -->
