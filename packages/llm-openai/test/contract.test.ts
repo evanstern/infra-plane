@@ -15,6 +15,12 @@ llmProviderContract("openai (recorded SSE fixtures)", async () => {
       expectedDeltas: ["Hello ", "world ", "[S1]."],
       expectedText: "Hello world [S1].",
       stalled: () => ({ ...base, messages: msg("STALL"), deadline: new Date(Date.now() + 100) }),
+      lengthCut: { ...base, messages: msg("LENGTH"), deadline: new Date(Date.now() + 60_000) },
+      finishedWithoutDone: {
+        ...base,
+        messages: msg("NODONE"),
+        deadline: new Date(Date.now() + 60_000),
+      },
       truncated: { ...base, messages: msg("TRUNC"), deadline: new Date(Date.now() + 60_000) },
     },
     cleanup: () => stub.close(),

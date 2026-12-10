@@ -6,9 +6,9 @@
 
 ## Phase 1: Contract suites (US2, US4)
 
-- [ ] T001 [US2] Add `lengthCut` and `finishedWithoutDone` to `LlmContractHarness` and the stopReason / finish-without-end assertions in `packages/core/test/contract/llm-provider.contract.ts`
-- [ ] T002 [US2] Provide the new requests in `packages/llm-openai/test/contract.test.ts` (fixtures) and `packages/llm-fake/test/contract.test.ts`; both pass
-- [ ] T003 [US4] Make `withDeadline` distinguish rejection from timeout in `packages/core/test/contract/context-source.contract.ts`; run the three source adapters and fix any harness whose slow mode rejects
+- [x] T001 [US2] Add `lengthCut` and `finishedWithoutDone` to `LlmContractHarness` and the stopReason / finish-without-end assertions in `packages/core/test/contract/llm-provider.contract.ts`
+- [x] T002 [US2] Provide the new requests in `packages/llm-openai/test/contract.test.ts` (fixtures) and `packages/llm-fake/test/contract.test.ts`; both pass
+- [x] T003 [US4] Make `withDeadline` distinguish rejection from timeout in `packages/core/test/contract/context-source.contract.ts`; run the three source adapters and fix any harness whose slow mode rejects
 - [ ] T004 Prove the suites bite: temporarily break one LLM harness (ignore the finish reason) and one source harness (reject when slow), confirm failures, revert (record in the report; no commit)
 
 ## Phase 2: cutOff on abstention (US3)

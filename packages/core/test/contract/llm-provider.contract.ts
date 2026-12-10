@@ -1,6 +1,11 @@
 // Contract suite for LlmProviderPort (specs/007-cited-qa/contracts/llm-provider-port.md).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type CompletionRequest, type LlmProviderPort, PortError } from "../../src/index.js";
+import {
+  type CompletionRequest,
+  type LlmProviderPort,
+  type LlmStreamEnd,
+  PortError,
+} from "../../src/index.js";
 
 export interface LlmContractHarness {
   readonly port: LlmProviderPort;
@@ -14,6 +19,13 @@ export interface LlmContractHarness {
     readonly stalled: () => CompletionRequest;
     /** The provider ends the stream without the end-of-stream signal. */
     readonly truncated: CompletionRequest;
+    /** The provider stops at the length limit: streams `expectedDeltas`, then a length finish. */
+    readonly lengthCut: CompletionRequest;
+    /**
+     * The provider sends a normal finish reason, then closes without the end-of-stream signal.
+     * Streams `expectedDeltas`. (For an adapter with no such signal, this is a normal end.)
+     */
+    readonly finishedWithoutDone: CompletionRequest;
   };
   cleanup(): Promise<void>;
 }
@@ -22,6 +34,18 @@ const drain = async (it: AsyncIterable<string>): Promise<string[]> => {
   const out: string[] = [];
   for await (const d of it) out.push(d);
   return out;
+};
+
+/** Drains a stream and returns the deltas together with the generator's return value. */
+const drainWithEnd = async (
+  gen: AsyncGenerator<string, LlmStreamEnd, void>,
+): Promise<{ deltas: string[]; end: LlmStreamEnd }> => {
+  const deltas: string[] = [];
+  for (;;) {
+    const r = await gen.next();
+    if (r.done) return { deltas, end: r.value };
+    deltas.push(r.value);
+  }
 };
 
 const thrown = async (fn: () => Promise<unknown>): Promise<unknown> =>
@@ -43,6 +67,23 @@ export const llmProviderContract = (name: string, setup: () => Promise<LlmContra
     it("streams deltas in order and ends", async () => {
       const deltas = await drain(h.port.stream(h.requests.normal));
       expect(deltas).toEqual([...h.requests.expectedDeltas]);
+    });
+
+    it("a normal stream returns stopReason stop", async () => {
+      const { end } = await drainWithEnd(h.port.stream(h.requests.normal));
+      expect(end.stopReason).toBe("stop");
+    });
+
+    it("a stream stopped at the length limit returns stopReason length", async () => {
+      const { deltas, end } = await drainWithEnd(h.port.stream(h.requests.lengthCut));
+      expect(deltas).toEqual([...h.requests.expectedDeltas]);
+      expect(end.stopReason).toBe("length");
+    });
+
+    it("a stream with a finish reason but no end signal ends normally with the full text", async () => {
+      const { deltas, end } = await drainWithEnd(h.port.stream(h.requests.finishedWithoutDone));
+      expect(deltas.join("")).toBe(h.requests.expectedText);
+      expect(end.stopReason).toBe("stop");
     });
 
     it("complete returns the whole reply", async () => {
