@@ -3,9 +3,10 @@ id: TASK-24
 title: >-
   Retrieval budget: never drop live state silently, dedupe carried chunks, test
   live-wins
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
+updated_date: '2026-12-10T05:16:00Z'
 labels:
   - debt
   - cited-qa
@@ -21,6 +22,8 @@ ordinal: 23000
 Findings F14 and F26c (FR-013 drift). alloc.skipped is discarded (packages/core/src/app/qa.ts:431), so a low-ranked live chunk can be dropped without trace. Live-state-wins exists only in the prompt (packages/core/src/app/qa-prompts.ts:13) and is untested. Carried chunks can be re-added under new handles (packages/core/src/app/qa.ts:431).
 
 Source: refactor triage of TASK-13 (range 84af032..b26bd55). Report: docs/reviews/team-review-gifted-chatelet-d35479-2026-12-10-03-06-34.md. Triage record: docs/reviews/refactor-triage-gifted-chatelet-d35479-2026-12-10-03-06-34.md.
+
+Spec: specs/021-retrieval-budget
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -29,3 +32,9 @@ Source: refactor triage of TASK-13 (range 84af032..b26bd55). Report: docs/review
 - [ ] #2 A chunk already carried keeps its handle and is not re-added
 - [ ] #3 A test covers a document disagreeing with live state
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Claimed 2026-12-10 by the Q&A debt sweep (docs/design/qa-debt-sweep-2026-12-10-runbook.md), Lane 4. Worktree nested under the session worktree.
+<!-- SECTION:NOTES:END -->
