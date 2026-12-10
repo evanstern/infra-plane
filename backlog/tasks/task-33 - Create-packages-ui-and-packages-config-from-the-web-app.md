@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-10T19:20:01Z'
-updated_date: '2026-12-10T21:14:59Z'
+updated_date: '2026-12-10T21:15:28Z'
 labels:
   - architecture
   - web
@@ -53,6 +53,8 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phases 2-3 grouped (T009-T012, commits 7db67de..4aa831e): packages/config holds tsconfig/base.json, tsconfig/test.json, vitest/shared.ts and biome/base.json; every package extends them through a workspace devDependency. tsc --showConfig byte-identical before and after for a library and the server; Biome and Vitest counts unchanged apart from the files this task adds. Turbo invalidation proven for the TypeScript, Vitest and Biome files (17 of 17 packages each). Deviations: root biome.json includes '**/*' instead of '**' (same file counts); the boundary check exempts the single @infra-plane/config devDependency in core, contracts and ui (a source import of it is still a violation). served= from the implementer's report.
 
 CI on f6b93be: check, e2e, gitleaks and deny-list green; 1166 passed, 4 skipped (main before this task: 1155 passed, 4 skipped). e2e specs unchanged.
+
+The CI total rose from 1155 to 1166 because TASK-15 (PR #30) merged into main meanwhile and CI tests the merge: hypervisor-proxmox +3, server +8, all from TASK-15. Per-package counts otherwise match main. origin/main merged into the branch.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
