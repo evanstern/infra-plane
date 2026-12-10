@@ -68,6 +68,12 @@ One record per turn. Id: `urn:infra-plane:answer:<uuidv7>`. Schema version 1.
 `CitationEntry`: `handle`, `level1: "pass"`, `level2: "pass" | "fail" | "n/a"`,
 `level3: "checking" | "supported" | "unsupported" | "not-verified"`.
 
+> **Amended 2026-12-10 by spec 011 (TASK-16):** `CitationEntry` gains `level3Reason: "parse" | "call-failed" | "deadline" | "missing-chunk" | "stopped" | "interrupted" | null`.
+> It is required in the type; the schema defaults a missing value to `null`. Invariant: the reason is
+> non-null only when `level3` is `not-verified`, and every new write of a `not-verified` citation
+> sets a non-null reason. Records written before this change may hold a `not-verified` citation with
+> no reason.
+
 When `retracted` is true, `sentences` is kept as released, so the record shows what the operator
 briefly saw. Surfaces show the abstention, not the sentences.
 

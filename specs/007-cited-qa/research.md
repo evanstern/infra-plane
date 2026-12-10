@@ -145,6 +145,12 @@ systems were checked on 2026-12-09 against the live system or the package regist
   60 seconds. Citations still open at the deadline become "not verified".
 - **Rejected:** an NLI model. It needs a second runtime; the spec's assumptions defer it.
 
+> **Amended 2026-12-10 by spec 011 (TASK-16):** the judge's token budget is 256 by default and set by `IP_QA_JUDGE_MAX_TOKENS` (16 to 4096).
+> The verdict is read from the leading word of the reply, so a reply that adds text after
+> `SUPPORTED` or `UNSUPPORTED` still counts. A citation that ends not verified stores why, as one of
+> `parse`, `call-failed`, `deadline`, `missing-chunk`, `stopped` or `interrupted`. A reply with no
+> leading verdict word is `parse`. The 45-second deadline and the verdicts are unchanged.
+
 ## R8 — Conversations
 
 - **Decision:** a `conversation` record holds the owner, the turn counter and the handle counter.
