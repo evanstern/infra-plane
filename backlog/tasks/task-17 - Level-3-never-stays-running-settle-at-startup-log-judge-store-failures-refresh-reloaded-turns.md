@@ -3,10 +3,10 @@ id: TASK-17
 title: >-
   Level 3 never stays running: settle at startup, log judge store failures,
   refresh reloaded turns
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T03:36:00Z'
+updated_date: '2026-12-10T03:39:00Z'
 labels:
   - debt
   - cited-qa
@@ -22,6 +22,8 @@ ordinal: 16000
 Findings F2 and F3. A judge store failure is swallowed with no log (packages/core/src/app/qa.ts:592). The startup sweep skips answers younger than 45 s although nothing in a fresh process judges them (packages/core/src/app/qa-recover.ts:89); data-model.md specifies this gap. In the UI, a reloaded turn stored as streaming or with checking chips never refreshes (apps/web/app/lib/qa-review.ts:79).
 
 Source: refactor triage of TASK-13 (range 84af032..b26bd55). Report: docs/reviews/team-review-gifted-chatelet-d35479-2026-12-10-03-06-34.md. Triage record: docs/reviews/refactor-triage-gifted-chatelet-d35479-2026-12-10-03-06-34.md.
+
+Spec: specs/012-level3-settle
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -31,3 +33,9 @@ Source: refactor triage of TASK-13 (range 84af032..b26bd55). Report: docs/review
 - [ ] #3 A reloaded page polls an answer while any chip shows checking or the turn is streaming, and stops when final
 - [ ] #4 Tests cover the young-answer restart and the reload poll
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Claimed 2026-12-10 by the Q&A debt sweep (docs/design/qa-debt-sweep-2026-12-10-runbook.md), Lane 1. Worktree nested under the session worktree.
+<!-- SECTION:NOTES:END -->
