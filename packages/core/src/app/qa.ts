@@ -40,6 +40,7 @@ import {
   type PromptChunk,
 } from "./qa-prompts.js";
 import { createFetchCache, type FetchCache, type QueryChunk, runQuery } from "./qa-query.js";
+import { getAnswerRecord, pageAnswers } from "./qa-records.js";
 
 export const MAX_QUESTION_LENGTH = 2000;
 export const ANSWER_DEADLINE_MS = 120_000;
@@ -296,17 +297,7 @@ export const createQa = (opts: QaOptions): Qa => {
 
   /** Answers of earlier turns, in turn order. */
   const loadEarlier = async (c: TurnClaim): Promise<AnswerRecord[]> => {
-    const out: AnswerRecord[] = [];
-    let cursor: string | undefined;
-    do {
-      const page = await store.query<AnswerRecord>(
-        "answer",
-        { where: { conversationId: c.conversation.id } },
-        cursor === undefined ? { limit: 100 } : { limit: 100, cursor },
-      );
-      out.push(...page.items);
-      cursor = page.nextCursor ?? undefined;
-    } while (cursor !== undefined);
+    const out = await pageAnswers(store, { conversationId: c.conversation.id });
     return out.filter((a) => a.id !== c.answer.id).sort((a, b) => a.turn - b.turn);
   };
 
@@ -324,7 +315,7 @@ export const createQa = (opts: QaOptions): Qa => {
     /** One transaction: the answer record to its next state, the conversation freed. */
     const finalize = async (patch: Partial<AnswerRecord>): Promise<void> => {
       await store.transact(async (tx) => {
-        const cur = (await tx.get<AnswerRecord>("answer", rec.id)) ?? rec;
+        const cur = (await getAnswerRecord(tx, rec.id)) ?? rec;
         const next = { ...rec, ...patch, version: cur.version + 1 };
         await tx.compareAndSet("answer", rec.id, cur.version, next);
         const conv = await tx.get<ConversationRecord>("conversation", c.conversation.id);
@@ -549,9 +540,21 @@ export const createQa = (opts: QaOptions): Qa => {
 
       let streamError: unknown = null;
       let cutOff = false;
+      let finished = false;
+      let chunks: ReturnType<LlmProviderPort["stream"]> | null = null;
+      // Close the model stream; an error from the close never changes the turn's outcome.
+      const closeStream = async (): Promise<void> => {
+        if (finished || chunks === null) return;
+        finished = true;
+        try {
+          await chunks.return({ stopReason: "stop" });
+        } catch {
+          // Ignored on purpose.
+        }
+      };
       try {
         const deadline = new Date(clock().getTime() + answerDeadlineMs);
-        const chunks = opts.llm.stream({
+        chunks = opts.llm.stream({
           purpose: "answer",
           messages,
           maxTokens: ANSWER_MAX_TOKENS,
@@ -561,6 +564,7 @@ export const createQa = (opts: QaOptions): Qa => {
         for (;;) {
           const step = await chunks.next();
           if (step.done) {
+            finished = true;
             cutOff = step.value?.stopReason === "length";
             break;
           }
@@ -573,13 +577,15 @@ export const createQa = (opts: QaOptions): Qa => {
             }
           }
           if (stop) {
-            await chunks.return({ stopReason: "stop" });
+            await closeStream();
             break;
           }
         }
         if (!noSupport) for (const s of splitter.flush()) release(s);
       } catch (err) {
         streamError = err;
+      } finally {
+        await closeStream();
       }
 
       if (streamError !== null) {
@@ -652,7 +658,7 @@ export const createQa = (opts: QaOptions): Qa => {
 
   const freshness: Qa["freshness"] = async (actor, answerId) => {
     if (parseId(answerId)?.type !== "answer") throw new QaError("not_found", "no such answer");
-    const answer = await store.get<AnswerRecord>("answer", answerId);
+    const answer = await getAnswerRecord(store, answerId);
     if (!answer) throw new QaError("not_found", "no such answer");
     assertMayRead(actor, answer.actorKey, "answer");
     return answerFreshness(

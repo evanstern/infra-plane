@@ -143,6 +143,26 @@ export const answerRecordSchema = z.object({
 });
 export type AnswerRecord = z.infer<typeof answerRecordSchema>;
 
+const idOf = (raw: unknown): string => {
+  if (typeof raw === "object" && raw !== null && "id" in raw && typeof raw.id === "string") {
+    return raw.id;
+  }
+  return "(no id)";
+};
+
+/**
+ * Parses a stored answer record, applying the schema's defaults (spec 018, FR-002). Throws an
+ * error that names the record id when the record fails the schema.
+ */
+export const parseAnswerRecord = (raw: unknown): AnswerRecord => {
+  const parsed = answerRecordSchema.safeParse(raw);
+  if (parsed.success) return parsed.data;
+  const issues = parsed.error.issues
+    .map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`)
+    .join("; ");
+  throw new Error(`answer record ${idOf(raw)} failed its schema: ${issues}`);
+};
+
 export const FIRST_QUESTION_MAX = 200;
 export const truncateQuestion = (q: string): string => q.slice(0, FIRST_QUESTION_MAX);
 

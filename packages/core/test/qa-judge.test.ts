@@ -249,6 +249,41 @@ describe("judgeAnswer", () => {
     expect((await store.get<AnswerRecord>("answer", rec.id))?.level3).toBe("finished");
   });
 
+  it("keeps a conflicting writer's change to a field the judge does not own", async () => {
+    const { store, rec } = seeded(1);
+    const llm = createStubLlm({
+      judge: async () => {
+        // Another writer changes `state` and bumps the version while the judge call is in flight.
+        const cur = await store.get<AnswerRecord>("answer", rec.id);
+        if (cur)
+          await store.compareAndSet("answer", rec.id, cur.version, {
+            ...cur,
+            state: "failed",
+            version: cur.version + 1,
+          });
+        return "SUPPORTED";
+      },
+    });
+    const out = await judgeAnswer({ store, llm, clock, deadlineMs: 500 }, rec);
+    const stored = await store.get<AnswerRecord>("answer", rec.id);
+    expect(stored?.state).toBe("failed");
+    expect(out.state).toBe("failed");
+    expect(stored && levels(stored)).toEqual(["supported"]);
+    expect(stored?.level3).toBe("finished");
+  });
+
+  it("decides the deadline from the injected clock", async () => {
+    const { store, rec } = seeded(1);
+    const llm = createStubLlm({ judge: () => "SUPPORTED" });
+    const base = new Date("2026-01-01T00:00:00.000Z").getTime();
+    let calls = 0;
+    // Reads: deadline, start; every later read is past the deadline.
+    const jumping = () => new Date(base + (++calls <= 2 ? 0 : 10_000));
+    const out = await judgeAnswer({ store, llm, clock: jumping, deadlineMs: 500 }, rec);
+    expect(levels(out)).toEqual(["supported"]);
+    expect(out.level3).toBe("deadline");
+  });
+
   it("closes level 3 at once when nothing is open", async () => {
     const { store, rec } = seeded(0);
     const llm = createStubLlm();

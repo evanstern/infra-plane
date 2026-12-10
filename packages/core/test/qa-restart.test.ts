@@ -52,7 +52,7 @@ describe("recoverQa", () => {
     // The process "dies" here: the turn never runs. A restart sweeps.
     const audit = createAuditService(h.store, () => NOW);
     const out = await recoverQa({ store: h.store, clock: () => NOW, audit });
-    expect(out).toEqual({ failed: 1, deadline: 0 });
+    expect(out).toEqual({ failed: 1, deadline: 0, invalid: 0 });
     expect(await readAnswer(h, claim.answer.id)).toMatchObject({
       state: "failed",
       level3: "finished",
@@ -74,7 +74,7 @@ describe("recoverQa", () => {
     const store = createMiniStore();
     store.seed("answer", answerSeed({}));
     const out = await recoverQa({ store, clock: () => NOW });
-    expect(out).toEqual({ failed: 0, deadline: 1 });
+    expect(out).toEqual({ failed: 0, deadline: 1, invalid: 0 });
     const rec = await store.get<AnswerRecord>("answer", answerSeed({}).id);
     expect(rec).toMatchObject({ level3: "deadline", state: "answered", version: 3 });
     expect(rec?.sentences[0]?.citations.map((c) => c.level3)).toEqual([
@@ -88,7 +88,7 @@ describe("recoverQa", () => {
     const store = createMiniStore();
     store.seed("answer", answerSeed({ createdAt: new Date(NOW.getTime() - 1_000) }));
     const out = await recoverQa({ store, clock: () => NOW });
-    expect(out).toEqual({ failed: 0, deadline: 1 });
+    expect(out).toEqual({ failed: 0, deadline: 1, invalid: 0 });
     const rec = await store.get<AnswerRecord>("answer", answerSeed({}).id);
     expect(rec).toMatchObject({ level3: "deadline" });
     expect(rec?.sentences[0]?.citations.map((c) => c.level3Reason)).toEqual(["interrupted", null]);
@@ -98,7 +98,7 @@ describe("recoverQa", () => {
     const store = createMiniStore();
     store.seed("answer", answerSeed({ state: "streaming" }));
     const out = await recoverQa({ store, clock: () => NOW });
-    expect(out).toEqual({ failed: 1, deadline: 0 });
+    expect(out).toEqual({ failed: 1, deadline: 0, invalid: 0 });
     const rec = await store.get<AnswerRecord>("answer", answerSeed({}).id);
     expect(rec).toMatchObject({ state: "failed", level3: "finished" });
     expect(rec?.sentences[0]?.citations.map((c) => c.level3)).toEqual([
@@ -115,7 +115,15 @@ describe("recoverQa", () => {
       "answer",
       answerSeed({ id: "urn:infra-plane:answer:01900000-0000-7000-8000-000000000002" }),
     );
-    expect(await recoverQa({ store, clock: () => NOW })).toEqual({ failed: 0, deadline: 1 });
-    expect(await recoverQa({ store, clock: () => NOW })).toEqual({ failed: 0, deadline: 0 });
+    expect(await recoverQa({ store, clock: () => NOW })).toEqual({
+      failed: 0,
+      deadline: 1,
+      invalid: 0,
+    });
+    expect(await recoverQa({ store, clock: () => NOW })).toEqual({
+      failed: 0,
+      deadline: 0,
+      invalid: 0,
+    });
   });
 });

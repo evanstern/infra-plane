@@ -89,9 +89,9 @@ const main = async (): Promise<void> => {
 
   // Turns left streaming by a previous process fail; stale level-3 runs close as deadline.
   const qa = await recoverQa({ store, clock, audit });
-  if (qa.failed + qa.deadline > 0) {
+  if (qa.failed + qa.deadline + qa.invalid > 0) {
     console.log(
-      `recovered Q&A: ${qa.failed} streaming answer(s) failed, ${qa.deadline} judge run(s) closed`,
+      `recovered Q&A: ${qa.failed} streaming answer(s) failed, ${qa.deadline} judge run(s) closed, ${qa.invalid} invalid record(s) skipped`,
     );
   }
 

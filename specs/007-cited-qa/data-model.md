@@ -30,6 +30,10 @@ in answer records.
 
 One record per turn. Id: `urn:infra-plane:answer:<uuidv7>`. Schema version 1.
 
+> Amended 2026-12-10 by spec 018 (TASK-23): answer records are parsed on read, so schema defaults
+> fill fields an older record lacks. The schema version stays 1. Start-up recovery skips a record
+> that fails the schema and counts it.
+
 | Field             | Type                                 | Notes                                                                 |
 | ----------------- | ------------------------------------ | --------------------------------------------------------------------- |
 | `id`, `version`, `createdAt` | as every `StoredRecord`   | `version` bumps on each state change                                  |
