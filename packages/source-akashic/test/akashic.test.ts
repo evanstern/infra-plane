@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { PortError } from "@infra-plane/core";
 import { describe, expect, it } from "vitest";
 import { createAkashicSource } from "../src/index.js";
 import { startReplay } from "./server.js";
@@ -240,6 +241,54 @@ describe("source-akashic", () => {
     expect(seen[0]).toBe("Bearer test-token");
     server.closeAllConnections();
     await new Promise((r) => server.close(r));
+  });
+
+  describe.each([401, 403])("a refused token (HTTP %i)", (status) => {
+    const stub = async () => {
+      const seen: string[] = [];
+      const server = createServer((req, res) => {
+        seen.push(`${req.method} ${req.headers.authorization ?? ""}`);
+        res.writeHead(status, { "www-authenticate": 'Bearer realm="x"' }).end("denied");
+      });
+      await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+      const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`;
+      return {
+        url,
+        seen,
+        close: async () => {
+          server.closeAllConnections();
+          await new Promise((r) => server.close(r));
+        },
+      };
+    };
+
+    it("maps to Forbidden on search, fetch and probe, once per connect, never a loop", async () => {
+      const s = await stub();
+      const src = createAkashicSource({ url: s.url, token: "bad-token" });
+      const t0 = Date.now();
+      await expect(src.search("backup", soon())).rejects.toMatchObject({
+        code: "Forbidden",
+        message: expect.stringContaining(String(status)),
+      });
+      await expect(src.fetch(ID(1), soon())).rejects.toMatchObject({ code: "Forbidden" });
+      await expect(src.probe(soon())).rejects.toMatchObject({ code: "Forbidden" });
+      expect(Date.now() - t0).toBeLessThan(2500);
+      expect(s.seen.length).toBeLessThanOrEqual(9);
+      expect(s.seen.every((l) => l.endsWith("Bearer bad-token") || l.startsWith("GET"))).toBe(true);
+      await s.close();
+    });
+  });
+
+  it("probe calls list_repos and resolves; a failing list_repos throws a PortError", async () => {
+    const { src, replay } = await make();
+    await src.probe(soon());
+    expect(replay.calls.at(-1)).toMatchObject({ tool: "list_repos" });
+    // The link-base failure cache must not hide a probe: a second probe calls again.
+    await src.probe(soon());
+    expect(replay.calls.filter((c) => c.tool === "list_repos")).toHaveLength(2);
+    replay.setListRepos("fail");
+    await expect(src.probe(soon())).rejects.toBeInstanceOf(PortError);
+    await replay.close();
   });
 });
 
