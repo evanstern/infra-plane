@@ -1,11 +1,11 @@
 ---
 id: TASK-32
 title: 'Create packages/contracts: zod schemas, error registry and envelope'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-10T19:20:00Z'
-updated_date: '2026-12-10T20:48:32Z'
+updated_date: '2026-12-10T20:52:28Z'
 labels:
   - architecture
   - contracts
@@ -27,7 +27,7 @@ Spec: specs/025-contracts
 <!-- AC:BEGIN -->
 - [x] #1 Every JSON error body is the ADR-0021 envelope with a registry code, on the API, MCP tools and the Q&A stream
 - [x] #2 No API response or stream-event type is re-declared in apps/web
-- [ ] #3 pnpm check and e2e are green in CI; no test deleted or skipped
+- [x] #3 pnpm check and e2e are green in CI; no test deleted or skipped
 - [x] #4 Spec phase: User Story 1 - Every error carries one registry code in one envelope (Priority: P1)
 - [x] #5 Spec phase: User Story 2 - Wire shapes are declared once (Priority: P1)
 - [x] #6 Spec phase: User Story 3 - Requests are parsed at the boundary (Priority: P2)
@@ -56,4 +56,12 @@ Phase 2 (T008-T011, commits 1ce32ca, a54a300): response and stream-event schemas
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Phases 3-4 grouped (T012-T016, commits f3b29d0..dd916d5): every API body, param and query parsed with a contract schema through api/input.ts (400 bad-input, issue paths in details, still audited as refused); MCP tools share schemas where the input matches (plan_change, get_vm, list_snapshots, ask_question, list_conversations; others left separate where sharing would narrow a surface); boundary check covers the contract package (three faults proven to bite); spec 007 and 001 contract documents amended. Behaviour changes for requests: approve/reject without a numeric planVersion, apply with a non-number waitSec or a non-JSON body now answer 400 bad-input instead of a gate code or being ignored. Local totals 1126 passed. served= from the implementer's report.
+
+CI on 5a5ed02: check, e2e, gitleaks and deny-list green; 1155 passed, 4 skipped (main before this task: 1028 passed, 4 skipped; the increase is the new contract, envelope, response-contract and request-parsing tests). Follow-up carded as TASK-37.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+packages/contracts (zod only) now holds the 24-code error registry, the error envelope, and schemas for every API response, request and Q&A stream event (spec 025, ADR-0021). The API, MCP tools and stream emit registry codes in one envelope; refusal codes are kebab-case; bad-input is 400 everywhere. The core imports the shared enums; the web parses every response and stream frame and no longer mirrors types. Requests are parsed at the boundary. The boundary check enforces that contracts imports only zod. No stored record changed; the Q&A wire format is unchanged.
+<!-- SECTION:FINAL_SUMMARY:END -->
