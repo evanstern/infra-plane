@@ -16,13 +16,13 @@
 
 ## Phase 3: User Story 3 - A reloaded page catches up (Priority: P1)
 
-- [ ] T005 [US3] Add failing tests in `apps/web/test/qa-history.test.tsx` with fake timers: a not-final past turn triggers a refetch after 3 s; a final refetch stops polling; `stopHistory` stops polling; 40 refetches stop polling
-- [ ] T006 [US3] Implement `isFinal`, the poll and `stopHistory` per plan.md in `apps/web/app/lib/{qa-review,qa-session}.ts` and the effect cleanup in `apps/web/app/components/qa-conversation.tsx`; tests pass
+- [x] T005 [US3] Add failing tests in `apps/web/test/qa-history.test.tsx` with fake timers: a not-final past turn triggers a refetch after 3 s; a final refetch stops polling; `stopHistory` stops polling; 40 refetches stop polling
+- [x] T006 [US3] Implement `isFinal`, the poll and `stopHistory` per plan.md in `apps/web/app/lib/{qa-review,qa-session}.ts` and the effect cleanup in `apps/web/app/components/qa-conversation.tsx`; tests pass
 
 ## Phase 4: Polish & Cross-Cutting Concerns
 
-- [ ] T007 Append the dated amendment note to `specs/007-cited-qa/data-model.md`
-- [ ] T008 Run `pnpm check` and `bash scripts/check-denylist.sh`
+- [x] T007 Append the dated amendment note to `specs/007-cited-qa/data-model.md`
+- [x] T008 Run `pnpm check` and `bash scripts/check-denylist.sh`
 - [ ] T009 E2E in light and dark against a fresh demo stack (orchestrator)
 
 ## Dependencies

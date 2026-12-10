@@ -107,6 +107,8 @@ conversation's `runningAnswerId` is cleared. An answer with `level3: running` ol
 judge deadline becomes `deadline`. This follows slice 1's restart rule: record the outcome as
 known, never retry.
 
+> **Amended 2026-12-10 by spec 012 (TASK-17):** the sweep settles every running level 3 regardless of age, and settles the checking citations of streaming answers it fails; open citations become not-verified with reason interrupted (spec 011).
+
 ### Next-turn rules (R8)
 
 - New handle numbers continue from the conversation's `lastHandle`.
