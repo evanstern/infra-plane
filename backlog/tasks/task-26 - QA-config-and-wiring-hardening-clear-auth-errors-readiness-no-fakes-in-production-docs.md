@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T05:18:00Z'
+updated_date: '2026-12-10T05:21:00Z'
 labels:
   - debt
   - cited-qa
@@ -46,4 +46,7 @@ Spec: specs/022-qa-config-hardening
 Claimed 2026-12-10 by the Q&A debt sweep (docs/design/qa-debt-sweep-2026-12-10-runbook.md), Lane 4. Worktree nested under the session worktree.
 
 OC-4 decided 2026-12-10 by the operator (asked in the sweep session): a separate /readyz probes the gateway (GET /models) and Akashic (list_repos) with a short deadline, cached 30 s; the container health check keeps the cheap /healthz. Spec number 022: renumbered after TASK-28 took 020.
+
+Advisor: phase=unscheduled-spec-021-022-review served=claude-fable-5-2 outcome=adopted
+Spec 022 amended before dispatch: a refused Akashic degrades the turn like any source failure (runQuery catches every source error) and shows as unauthorized only in /readyz; /readyz probes are single-flight; it is session-free, following the /healthz precedent; the Akashic auth test uses an HTTP stub (the MCP replay cannot return a status); probe is optional on factory return types; IP_FAKE_SOURCE refused when enabled; deploy/compose.yaml gains IP_QA_JUDGE_MAX_TOKENS (the deploy/ example recheck carried from Lanes 1-2); orchestrator task T014 runs /readyz against the real services. Merge order: after TASK-24.
 <!-- SECTION:NOTES:END -->

@@ -32,6 +32,9 @@ gateway.
 3. **Given** a turn whose model call is refused, **Then** the turn ends `model-unavailable`, and
    its error message says the gateway refused its credentials and names `IP_LLM_API_KEY`.
 4. **Given** any other non-OK status, **Then** behaviour is unchanged (`Unreachable`).
+5. **Given** Akashic refuses the token during a turn, **Then** the turn degrades as for any source
+   failure: `runQuery` catches it, Akashic is listed under "Could not be reached", and the turn
+   continues with the other sources. `/readyz` is where the refusal shows as `unauthorized`.
 
 ### User Story 2 - An operator can see whether dependencies are reachable (Priority: P1)
 
@@ -44,12 +47,16 @@ There is no readiness check (F17).
    `unauthorized` or `not-configured`.
 2. **Given** every configured dependency is `ok`, **Then** the status is 200; otherwise 503.
    `not-configured` does not count against readiness.
-3. **Given** two requests within 30 s, **Then** the dependencies are probed once.
+3. **Given** two requests within 30 s, **Then** the dependencies are probed once. **Given**
+   concurrent requests on a cold cache, **Then** they share one in-flight probe (single-flight).
 4. **Given** a probe that hangs, **Then** `/readyz` answers within its probe deadline (2 s) plus
    a small margin, with `unreachable`.
-5. **Given** `/readyz`, **Then** it needs no session (like `/healthz`), and its body holds no
-   URL, host, key or error text.
-6. **Given** the container health check, **Then** it still calls `/healthz` only.
+5. **Given** `/readyz`, **Then** it needs no session, following the `/healthz` precedent, and its
+   body holds no URL, host, key or error text.
+6. **Given** the real gateway and Akashic (the operator's real-services overlay), **Then**
+   `/readyz` reports `ok` for both. If the gateway does not serve `GET /models`, OC-4's probe
+   shape goes back to the operator before merge.
+7. **Given** the container health check, **Then** it still calls `/healthz` only.
 
 ### User Story 3 - Misconfiguration fails at start-up (Priority: P1)
 
@@ -57,7 +64,8 @@ There is no readiness check (F17).
 
 1. **Given** `NODE_ENV=production` and `IP_LLM_KIND=fake`, **Then** `loadConfig` refuses with a
    problem naming `IP_LLM_KIND`.
-2. **Given** `NODE_ENV=production` and `IP_FAKE_SOURCE` set, **Then** `loadConfig` refuses with a
+2. **Given** `NODE_ENV=production` and `IP_FAKE_SOURCE` enabled (parsed true, not merely
+   present), **Then** `loadConfig` refuses with a
    problem naming `IP_FAKE_SOURCE`.
 3. **Given** `IP_LLM_URL` ending in `/chat/completions`, **Then** `loadConfig` refuses with a
    problem saying the value is the API base and the adapter appends `/chat/completions`.
@@ -74,7 +82,10 @@ There is no readiness check (F17).
 2. **Given** `docs/deploy.md`, **Then** it documents `/readyz` beside `/healthz`.
 3. **Given** `docs/deploy.md`, **Then** it says `qa.ask` is audited as `succeeded` when the turn is
    accepted, not when the answer finishes (F26e).
-4. **Given** `docs/deploy.md`, **Then** it lists the opt-in `IP_TEST_*` gates for the live
+4. **Given** `deploy/compose.yaml`, **Then** it passes every Q&A variable `docs/deploy.md` lists
+   through to the container, including `IP_QA_JUDGE_MAX_TOKENS` (missing today; the recheck left
+   open in Lanes 1 and 2).
+5. **Given** `docs/deploy.md`, **Then** it lists the opt-in `IP_TEST_*` gates for the live
    adapter tests (`IP_TEST_LLM_*`, `IP_TEST_AKASHIC_*`, and any others the test files read).
 
 ## Requirements *(mandatory)*
@@ -91,7 +102,8 @@ There is no readiness check (F17).
   store guard, with results cached 30 s and a 2 s probe deadline.
 - **FR-005**: `loadConfig` MUST refuse the three misconfigurations in US3.
 - **FR-006**: `QaAdapterFactories` fields MUST be required.
-- **FR-007**: `docs/deploy.md` MUST cover US4.
+- **FR-007**: `docs/deploy.md` and `deploy/compose.yaml` MUST cover US4.
+- **FR-009**: `/readyz` probes MUST be single-flight: concurrent requests share one in-flight run.
 - **FR-008**: Spec 007's `llm-provider-port.md` and context-source contract get dated notes:
   401/403 map to `Forbidden`.
 
