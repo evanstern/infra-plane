@@ -334,4 +334,8 @@
   --text-md: 14px;
   --text-lg: 16px;
   --text-xl: 20px;
+
+  --container-card: 90vw;
+  --container-answer: 66ch;
+  --leading-answer: 1.7;
 }
