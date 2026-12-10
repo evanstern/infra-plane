@@ -41,4 +41,6 @@ Spec: specs/022-qa-config-hardening
 
 <!-- SECTION:NOTES:BEGIN -->
 Claimed 2026-12-10 by the Q&A debt sweep (docs/design/qa-debt-sweep-2026-12-10-runbook.md), Lane 4. Worktree nested under the session worktree.
+
+OC-4 decided 2026-12-10 by the operator (asked in the sweep session): a separate /readyz probes the gateway (GET /models) and Akashic (list_repos) with a short deadline, cached 30 s; the container health check keeps the cheap /healthz. Spec number 022: renumbered after TASK-28 took 020.
 <!-- SECTION:NOTES:END -->
