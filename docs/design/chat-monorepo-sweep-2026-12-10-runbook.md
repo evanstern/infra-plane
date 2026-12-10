@@ -9,7 +9,7 @@
   - the cards TASK-31 to TASK-36.
 - The plan of record is the board. This file carries only ordering, doctrine and the log.
 
-**Status:** awaiting operator sign-off
+**Status:** in progress · operator sign-off on the runbook: 2026-12-10 (operator, decision card: "Sign off, Claude merges when green"; OC-1 and OC-2 answered)
 
 ## Read first (in this order)
 
