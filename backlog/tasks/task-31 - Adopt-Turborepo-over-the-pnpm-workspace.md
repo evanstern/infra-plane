@@ -1,11 +1,11 @@
 ---
 id: TASK-31
 title: Adopt Turborepo over the pnpm workspace
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-10T19:19:59Z'
-updated_date: '2026-12-10T20:06:50Z'
+updated_date: '2026-12-10T20:10:43Z'
 labels:
   - architecture
   - tooling
@@ -24,10 +24,10 @@ Spec: specs/024-turborepo
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 pnpm check runs through turbo run and passes in CI with every gate it runs today
-- [ ] #2 Test totals are unchanged against main (local without a container runtime: 996 passed, 36 skipped; CI totals compared run to run)
+- [x] #1 pnpm check runs through turbo run and passes in CI with every gate it runs today
+- [x] #2 Test totals are unchanged against main (local without a container runtime: 996 passed, 36 skipped; CI totals compared run to run)
 - [x] #3 A second pnpm check with no change restores every task from the cache
-- [ ] #4 The image builds and the e2e job is green
+- [x] #4 The image builds and the e2e job is green
 - [x] #5 Spec phase: User Story 1 - pnpm check runs through Turborepo (Priority: P1)
 - [x] #6 Spec phase: User Story 2 - Unchanged work is skipped (Priority: P1)
 - [x] #7 Spec phase: User Story 3 - CI and the image build use the same graph (Priority: P2)
@@ -54,4 +54,12 @@ Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
 Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
 
 CI fix dee1afd: Biome ignores .turbo (CI wrote the cache into the repo root and lint:root formatted it).
+
+CI on c614b2e: check, e2e, gitleaks and deny-list green; 59 of 59 turbo tasks. Test totals equal main's last run (e9574d6): 1028 passed, 4 skipped in both.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Turborepo 2.11.14 over the pnpm workspace (spec 024, ADR-0020 item 1). Every package declares build, typecheck, test and lint; turbo.json declares inputs and outputs; root check/lint/typecheck/test and the Dockerfile build call turbo run; CI caches .turbo via actions/cache pinned by SHA. Root Vitest config and tsconfig.test.json split per package over shared files. No product source changed; CI test totals identical to main (1028 passed, 4 skipped).
+<!-- SECTION:FINAL_SUMMARY:END -->
