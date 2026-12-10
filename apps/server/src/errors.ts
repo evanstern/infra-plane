@@ -5,8 +5,8 @@ import { type ErrorCode, errorEnvelope, statusOf } from "@infra-plane/contracts"
 import { isPortError, type PortError } from "@infra-plane/core";
 import type { Context, ErrorHandler, NotFoundHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
-import type { AppEnv } from "./env.js";
 import { isInputError } from "./api/input.js";
+import type { AppEnv } from "./env.js";
 
 /** Answers the registry status with the envelope body. `message` defaults to the code's sentence. */
 export const sendError = (

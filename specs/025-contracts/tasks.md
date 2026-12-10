@@ -30,7 +30,7 @@
 
 - [x] T014 Extend `scripts/check-boundaries.mjs` and the `//#boundaries` inputs per plan.md; prove both faults of SC-004 bite (not committed)
 - [x] T015 Amend the two contract documents (FR-015)
-- [ ] T016 Run the SC-003 greps and `pnpm check`; list every updated test in the final report
+- [x] T016 Run the SC-003 greps and `pnpm check`; list every updated test in the final report
 
 ## Dependencies
 
