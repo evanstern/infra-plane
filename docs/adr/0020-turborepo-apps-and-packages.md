@@ -3,7 +3,7 @@
 number: 0020
 title: Turborepo workspace with separate apps and shared packages
 date: 2026-12-10
-status: Proposed
+status: Accepted
 tags: [architecture, stack, tooling]
 ---
 

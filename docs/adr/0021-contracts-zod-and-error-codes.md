@@ -3,7 +3,7 @@
 number: 0021
 title: One contract package: zod schemas and shared error codes
 date: 2026-12-10
-status: Proposed
+status: Accepted
 tags: [architecture, contracts]
 ---
 

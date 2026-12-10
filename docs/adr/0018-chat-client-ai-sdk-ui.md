@@ -3,7 +3,7 @@
 number: 0018
 title: Chat client on AI SDK UI and the UI message stream protocol
 date: 2026-12-10
-status: Proposed
+status: Accepted
 tags: [architecture, web, qa]
 ---
 

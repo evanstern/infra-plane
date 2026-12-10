@@ -3,7 +3,7 @@
 number: 0019
 title: Chat components from AI Elements patterns in a shared UI package
 date: 2026-12-10
-status: Proposed
+status: Accepted
 tags: [architecture, web, design]
 ---
 

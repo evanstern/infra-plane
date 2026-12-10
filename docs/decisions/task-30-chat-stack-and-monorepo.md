@@ -258,12 +258,12 @@ Three vocabularies that do not know about each other:
 
 ## Operator's calls
 
-| #   | Question                                                                                 | Recommendation         | Answer                                                                                                                         |
-| --- | ---------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Q1  | Do separate apps run as one process and one image, or as separate services?              | One process, one image | The operator chose "One process, one image" on a decision card, 2026-12-10. The single-container deployment stays.             |
-| Q2  | Does the AI SDK stay on the UI side, with the LLM port (ADR-0006) unchanged?             | Yes                    | Proceeding on the recommendation; the operator was told it and did not object. Ratified when the ADR pull request is approved. |
-| Q3  | Does the API stay on Hono?                                                               | Yes; no reason to move | Proceeding on the recommendation; the operator was told it and did not object. Ratified when the ADR pull request is approved. |
-| Q4  | Are the AI Elements patterns copied in their Radix variant, matching today's primitives? | Yes                    | Proceeding on the recommendation; the operator was told it and did not object. Ratified when the ADR pull request is approved. |
+| #   | Question                                                                                 | Recommendation         | Answer                                                                                                             |
+| --- | ---------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Q1  | Do separate apps run as one process and one image, or as separate services?              | One process, one image | The operator chose "One process, one image" on a decision card, 2026-12-10. The single-container deployment stays. |
+| Q2  | Does the AI SDK stay on the UI side, with the LLM port (ADR-0006) unchanged?             | Yes                    | On the recommendation; ratified by the operator's instruction to merge the ADR pull request, 2026-12-10.           |
+| Q3  | Does the API stay on Hono?                                                               | Yes; no reason to move | On the recommendation; ratified by the operator's instruction to merge the ADR pull request, 2026-12-10.           |
+| Q4  | Are the AI Elements patterns copied in their Radix variant, matching today's primitives? | Yes                    | On the recommendation; ratified by the operator's instruction to merge the ADR pull request, 2026-12-10.           |
 
 ## ADRs
 
