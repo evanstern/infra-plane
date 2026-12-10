@@ -4,7 +4,7 @@ title: Type-check test files in pnpm check
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T03:39:00Z'
+updated_date: '2026-12-10T03:40:00Z'
 labels:
   - debt
   - cited-qa
@@ -29,6 +29,9 @@ Spec: specs/010-typecheck-tests
 - [ ] #2 pnpm check runs the web typecheck, including apps/web/test
 - [ ] #3 The two known errors and any others found are fixed
 - [ ] #4 CI fails on a type error in a test file
+- [ ] #5 Spec phase: User Story 1 - A type error in a test file fails the check (Priority: P1)
+- [ ] #6 Spec phase: User Story 2 - The existing test-file errors are fixed (Priority: P1)
+- [ ] #7 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
 
 ## Implementation Notes
