@@ -18,7 +18,7 @@
 
 - [x] T005 Append the dated amendment note to `specs/007-cited-qa/contracts/qa-surfaces.md` (new tool row; MCP citations are CitationViews)
 - [x] T006 Run `pnpm check` and `bash scripts/check-denylist.sh`
-- [ ] T007 E2E in light and dark against a fresh demo stack (orchestrator)
+- [x] T007 E2E in light and dark against a fresh demo stack (orchestrator)
 
 ## Dependencies
 
