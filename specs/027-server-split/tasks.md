@@ -11,7 +11,7 @@
 - [x] T003 [US1] `git mv` the API routes, helpers, auth and `errors.ts` into `apps/api`; declare `ApiServices` and `ApiEnv`; export `createApiApp`, `createAuthApp` and the session and error helpers
 - [x] T004 [US1] `git mv` the MCP server and tools into `apps/mcp`; declare `McpServices` and `McpEnv`; export `createMcpHandler`
 - [x] T005 [US1] Reduce `apps/server/src/app.ts` to composition per plan.md "Handlers"; add the type-level check that `AppServices` satisfies both interfaces; move dependencies between manifests
-- [ ] T006 [US1] Update the `Dockerfile` copy list, scripts, `docs/deploy.md` and source comments that name moved paths
+- [x] T006 [US1] Update the `Dockerfile` copy list, scripts, `docs/deploy.md` and source comments that name moved paths
 - [ ] T007 [US1] Run `pnpm check --continue`; confirm test totals equal T001 and that no existing assertion changed
 
 ## Phase 2: User Story 2 - The boundaries are enforced (Priority: P1)
