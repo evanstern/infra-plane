@@ -21,7 +21,7 @@
 ## Phase 3: Polish & Cross-Cutting Concerns
 
 - [x] T009 Run `pnpm check` and `bash scripts/check-denylist.sh`
-- [ ] T010 E2E in light and dark against a fresh demo stack (orchestrator)
+- [x] T010 E2E in light and dark against a fresh demo stack (orchestrator)
 
 ## Dependencies
 

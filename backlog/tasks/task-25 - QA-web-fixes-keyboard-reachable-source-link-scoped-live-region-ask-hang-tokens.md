@@ -3,10 +3,10 @@ id: TASK-25
 title: >-
   Q&A web fixes: keyboard-reachable source link, scoped live region, ask hang,
   tokens
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T04:59:00Z'
+updated_date: '2026-12-10T05:04:00Z'
 labels:
   - debt
   - cited-qa
@@ -29,13 +29,13 @@ Spec: specs/019-qa-web-fixes
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A keyboard user can reach and open the source link; a test covers it
-- [ ] #2 Only status lines are live regions; verdict changes do not re-announce the answer
-- [ ] #3 ask() rejects when the stream ends without a turn event; a test covers it
-- [ ] #4 Q&A components use design tokens, and freshness is fetched once per answer
-- [ ] #5 Spec phase: Keyboard popover and live regions (US1, US2)
-- [ ] #6 Spec phase: ask() hang, freshness once, tokens (US3, US4)
-- [ ] #7 Spec phase: Polish & Cross-Cutting Concerns
+- [x] #1 A keyboard user can reach and open the source link; a test covers it
+- [x] #2 Only status lines are live regions; verdict changes do not re-announce the answer
+- [x] #3 ask() rejects when the stream ends without a turn event; a test covers it
+- [x] #4 Q&A components use design tokens, and freshness is fetched once per answer
+- [x] #5 Spec phase: Keyboard popover and live regions (US1, US2)
+- [x] #6 Spec phase: ask() hang, freshness once, tokens (US3, US4)
+- [x] #7 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -53,4 +53,14 @@ Dispatch 1 = phase 1, T001-T004 (~96k tokens). Commits dc9f1a9, ff4ca28. Red run
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Dispatch 2 = phase 2 plus T009, T005-T009. Commits 0d53b3c, 63a0426. Red runs: T005 failed before the fix (re-confirmed by reverting qa-session.ts); T007 failed with 2 loadFreshness calls instead of 1. Built CSS checked: h-4.5=18px, gap-0.75=3px, w-85=340px, max-w-card=90vw, max-w-answer=66ch, leading-answer=1.7. Both tests were written before either fix, so the T005 test rides 63a0426. pnpm check exit 0 (967 passed, 4 skipped).
+
+Orchestrator gates: pnpm check exit 0 (967 passed, 4 skipped), deny-list and compose clean, e2e light 12/12 and dark 12/12 on a fresh demo stack (e2e hovers chips; hover still opens the card). T010 ticked.
+
+spec-bridge sync: Keyboard popover and live regions (US1, US2): 4/4 · ask() hang, freshness once, tokens (US3, US4): 4/4 · Polish & Cross-Cutting Concerns: 2/2 — status In Progress → Done
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+All spec tasks complete (Keyboard popover and live regions (US1, US2): 4/4 · ask() hang, freshness once, tokens (US3, US4): 4/4 · Polish & Cross-Cutting Concerns: 2/2). Derived Done by spec-bridge sync.
+<!-- SECTION:FINAL_SUMMARY:END -->
