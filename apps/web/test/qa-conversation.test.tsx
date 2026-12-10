@@ -12,6 +12,7 @@ import { ApiError } from "../app/lib/api";
 import * as freshness from "../app/lib/qa-freshness";
 import { resetSession } from "../app/lib/qa-session";
 import { applyEvent, type CitationView, newTurn, type SentenceView } from "../app/lib/qa-stream";
+import { DONE_FRAME, wireFrames } from "./qa-wire";
 
 vi.mock("../app/lib/qa-freshness", async (orig) => {
   const actual = await orig<typeof import("../app/lib/qa-freshness")>();
@@ -308,7 +309,7 @@ const isHistory = (input: unknown, init?: RequestInit): boolean =>
   (init?.method ?? "GET") === "GET" && String(input).includes("/api/qa/conversations/");
 
 function sse(parts: [string, unknown][]): Response {
-  const body = parts.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join("");
+  const body = wireFrames(parts) + DONE_FRAME;
   return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
 }
 
