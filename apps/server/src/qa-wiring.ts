@@ -52,6 +52,8 @@ export interface QaPorts {
   readonly sources: readonly ContextSourcePort[];
   readonly sourceDeadlineMs: number;
   readonly maxTurns: number;
+  /** Token budget for each level-3 judge call. */
+  readonly judgeMaxTokens: number;
   /** Demo only: the scripted document source, for its control port. Absent otherwise. */
   readonly fakeSource?: FakeSource;
 }
@@ -95,6 +97,7 @@ export const buildQaPorts = (
     sources,
     sourceDeadlineMs: config.sourceDeadlineMs,
     maxTurns: config.qaMaxTurns,
+    judgeMaxTokens: config.qaJudgeMaxTokens,
     ...(fakeSource ? { fakeSource } : {}),
   };
 };

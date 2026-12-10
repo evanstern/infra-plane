@@ -113,6 +113,20 @@ describe("ask_question", () => {
     expect(g.data.cutOff).toBe(true);
   });
 
+  it("returns level3Reason: null while checking, and the stored reason from get_answer", async () => {
+    fixture.llm.script({ match: "zqreason", deltas: ["Reasons exist here [S1]."] });
+    fixture.llm.script({ match: "Reasons exist here", deltas: ["maybe"] }, "judge");
+    const r = await ask(secretA, { question: "restores zqreason" });
+    expect(r.isError).toBe(false);
+    expect(r.data.citations[0]).toMatchObject({ level3: "checking", level3Reason: null });
+    await settledAnswer(h, r.data.answerId);
+    const g = await call(secretA, "get_answer", { answerId: r.data.answerId });
+    expect(g.data.sentences[0].citations[0]).toMatchObject({
+      level3: "not-verified",
+      level3Reason: "parse",
+    });
+  });
+
   it("audits intent and outcome with the question text and the answer id", async () => {
     const before = (await audits()).length;
     const r = await ask(secretA, { question: "how long do restores take, exactly?" });

@@ -77,11 +77,24 @@ export const handleEntrySchema = z.object({
 });
 export type HandleEntry = z.infer<typeof handleEntrySchema>;
 
+/** Why a citation ended level 3 as `not-verified` (spec 011). */
+export const LEVEL3_REASONS = [
+  "parse",
+  "call-failed",
+  "deadline",
+  "missing-chunk",
+  "stopped",
+  "interrupted",
+] as const;
+export type Level3Reason = (typeof LEVEL3_REASONS)[number];
+
 export const citationEntrySchema = z.object({
   handle: handleSchema,
   level1: z.literal("pass"),
   level2: z.enum(["pass", "fail", "n/a"]),
   level3: z.enum(LEVEL3_VERDICTS),
+  /** Why level 3 ended not-verified; null otherwise. Records written before this field read as null. */
+  level3Reason: z.enum(LEVEL3_REASONS).nullable().default(null),
 });
 export type CitationEntry = z.infer<typeof citationEntrySchema>;
 

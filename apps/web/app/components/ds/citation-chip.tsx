@@ -40,6 +40,8 @@ export interface CitationChipProps {
   /** Called each time the hover card opens; the page loads freshness here. */
   onOpen?: () => void;
   freshness?: ChipFreshness | null;
+  /** Display text for why a not-verified citation was not verified; shown only in that state. */
+  reason?: string | null;
   openDelay?: number;
   closeDelay?: number;
   className?: string;
@@ -62,6 +64,7 @@ export function CitationChip({
   href,
   onOpen,
   freshness,
+  reason,
   openDelay = 150,
   closeDelay = 100,
   className,
@@ -134,6 +137,11 @@ export function CitationChip({
               {formatTime(updatedAt, timeFormat)}
             </dd>
           </dl>
+          {state === "not-verified" && reason ? (
+            <p className="text-sm text-fg-muted" data-slot="not-verified-reason">
+              Not verified: {reason}
+            </p>
+          ) : null}
           {freshness?.state === "stale" || freshness?.state === "unknown" ? (
             <dl
               data-slot="citation-freshness"

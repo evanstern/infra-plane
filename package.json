@@ -9,7 +9,7 @@
   "scripts": {
     "lint": "biome check .",
     "format": "biome format --write .",
-    "typecheck": "tsc -b",
+    "typecheck": "tsc -b && tsc -p tsconfig.test.json && pnpm --filter @infra-plane/web typecheck",
     "dev": "tsc -b && node apps/server/dist/dev.js",
     "test": "vitest run",
     "boundaries": "node scripts/check-boundaries.mjs",

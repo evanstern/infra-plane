@@ -18,6 +18,7 @@ import {
   type CitationEntry,
   type ConversationRecord,
   type HandleEntry,
+  type Level3Reason,
   type SentenceEntry,
   truncateQuestion,
 } from "../domain/answer.js";
@@ -80,6 +81,8 @@ export interface CitationView {
   readonly level1: "pass";
   readonly level2: "pass" | "fail" | "n/a";
   readonly level3: CitationEntry["level3"];
+  /** Why level 3 ended not-verified; null otherwise. */
+  readonly level3Reason: Level3Reason | null;
 }
 
 /** The events of contracts/qa-surfaces.md, as typed values. */
@@ -115,6 +118,7 @@ export type QaEvent =
         handle: string;
         sentenceIndex: number;
         level3: "supported" | "unsupported" | "not-verified";
+        reason: Level3Reason | null;
       };
     }
   | { readonly type: "done"; readonly data: { answerId: string; cutOff: boolean } };
@@ -133,6 +137,8 @@ export interface QaOptions {
   readonly answerDeadlineMs?: number;
   readonly judgeDeadlineMs?: number;
   readonly judgeConcurrency?: number;
+  /** Token budget of one judge call. Default `JUDGE_MAX_TOKENS`. */
+  readonly judgeMaxTokens?: number;
   readonly cache?: FetchCache;
 }
 
@@ -175,6 +181,8 @@ export const citationView = (h: HandleEntry, c: CitationEntry): CitationView => 
   level1: c.level1,
   level2: c.level2,
   level3: c.level3,
+  // Records written before spec 011 have no reason.
+  level3Reason: c.level3Reason ?? null,
 });
 
 export const createQa = (opts: QaOptions): Qa => {
@@ -369,7 +377,9 @@ export const createQa = (opts: QaOptions): Qa => {
       const settled = sentences.map((s) => ({
         ...s,
         citations: s.citations.map((x) =>
-          x.level3 === "checking" ? { ...x, level3: "not-verified" as const } : x,
+          x.level3 === "checking"
+            ? { ...x, level3: "not-verified" as const, level3Reason: "stopped" as const }
+            : x,
         ),
       }));
       for (const s of sentences) {
@@ -377,7 +387,12 @@ export const createQa = (opts: QaOptions): Qa => {
           if (x.level3 === "checking") {
             send({
               type: "verdict",
-              data: { handle: x.handle, sentenceIndex: s.index, level3: "not-verified" },
+              data: {
+                handle: x.handle,
+                sentenceIndex: s.index,
+                level3: "not-verified",
+                reason: "stopped",
+              },
             });
           }
         }
@@ -495,6 +510,7 @@ export const createQa = (opts: QaOptions): Qa => {
           citations: checked.citations.map((x) => ({
             ...x,
             level3: x.level2 === "fail" ? ("unsupported" as const) : ("checking" as const),
+            level3Reason: null,
           })),
         };
         sentences.push(entry);
@@ -586,6 +602,7 @@ export const createQa = (opts: QaOptions): Qa => {
           clock,
           deadlineMs: judgeDeadlineMs,
           concurrency: opts.judgeConcurrency ?? JUDGE_CONCURRENCY,
+          ...(opts.judgeMaxTokens === undefined ? {} : { maxTokens: opts.judgeMaxTokens }),
         },
         answered,
         (v) => send({ type: "verdict", data: v }),

@@ -23,6 +23,7 @@ const cite = (handle: string, level3: CitationView["level3"]): CitationView => (
   level1: "pass",
   level2: "pass",
   level3,
+  level3Reason: null,
 });
 
 describe("SentenceText", () => {
@@ -178,7 +179,7 @@ describe("TurnView", () => {
     );
     t = applyEvent(t, {
       type: "verdict",
-      data: { handle: "S1", sentenceIndex: 0, level3: "supported" },
+      data: { handle: "S1", sentenceIndex: 0, level3: "supported", reason: null },
     });
     rerender(<TurnView turn={t} />);
     expect(container.querySelector("[data-slot=citation-chip]")?.getAttribute("data-state")).toBe(
@@ -282,7 +283,7 @@ describe("QaConversation", () => {
                   uncited: false,
                 },
               ],
-              ["verdict", { handle: "S1", sentenceIndex: 0, level3: "supported" }],
+              ["verdict", { handle: "S1", sentenceIndex: 0, level3: "supported", reason: null }],
               ["done", { answerId: "a1" }],
             ]),
       ),

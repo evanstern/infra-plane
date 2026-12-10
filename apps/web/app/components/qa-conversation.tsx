@@ -8,6 +8,7 @@ import { Textarea } from "~/components/ui/textarea";
 import { useCsrf } from "~/components/vm-actions";
 import { ApiError } from "~/lib/api";
 import { loadFreshness } from "~/lib/qa-freshness";
+import { reasonText } from "~/lib/qa-reason-text";
 import { ask, loadHistory, useHistory, useTurns } from "~/lib/qa-session";
 import type { AbstainReason, SentenceView, TurnState } from "~/lib/qa-stream";
 
@@ -95,6 +96,7 @@ export function SentenceText({
         href={c.ref.url ?? undefined}
         onOpen={answerId ? fresh.onOpen : undefined}
         freshness={fresh.of(c.handle)}
+        reason={reasonText(c.level3Reason)}
       />
     );
   };

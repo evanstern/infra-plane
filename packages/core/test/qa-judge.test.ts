@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { judgeAnswer } from "../src/app/qa-judge.js";
+import { JUDGE_MAX_TOKENS, judgeAnswer } from "../src/app/qa-judge.js";
 import { buildJudgeMessages, parseJudgeVerdict } from "../src/app/qa-prompts.js";
 import { ANSWER_SCHEMA_VERSION, type AnswerRecord } from "../src/domain/answer.js";
 import { PortError } from "../src/ports/errors.js";
@@ -41,9 +41,11 @@ const record = (n: number): AnswerRecord => ({
         level1: "pass" as const,
         level2: "n/a" as const,
         level3: "checking" as const,
+        level3Reason: null,
       },
     ],
   })),
+  cutOff: false,
   retracted: false,
   abstainReason: null,
   level3: "running",
@@ -57,6 +59,8 @@ const seeded = (n: number) => {
   return { store, rec };
 };
 const clock = () => new Date();
+const reasons = (r: AnswerRecord) =>
+  r.sentences.flatMap((s) => s.citations.map((c) => c.level3Reason));
 const levels = (r: AnswerRecord) => r.sentences.flatMap((s) => s.citations.map((c) => c.level3));
 
 describe("parseJudgeVerdict", () => {
@@ -65,7 +69,17 @@ describe("parseJudgeVerdict", () => {
     ["supported", "supported"],
     [" Unsupported.\n", "unsupported"],
     ["UNSUPPORTED", "unsupported"],
+    ["SUPPORTED because the excerpt says so", "supported"],
+    ["unsupported.", "unsupported"],
+    ["UNSUPPORTED - the excerpt is about backups", "unsupported"],
+    ["**Supported**, because the excerpt says so", "supported"],
+    ['"Unsupported"', "unsupported"],
+    ["_supported_", "supported"],
+    ["`SUPPORTED`", "supported"],
     ["It is SUPPORTED because", "not-verified"],
+    ["UNSUPPORT", "not-verified"],
+    ["supportedness", "not-verified"],
+    ["Yes", "not-verified"],
     ["", "not-verified"],
     ["maybe", "not-verified"],
   ])("%j gives %s", (reply, want) => {
@@ -90,6 +104,7 @@ describe("judgeAnswer", () => {
       events.push(`${v.sentenceIndex}:${v.level3}`),
     );
     expect(levels(out)).toEqual(["supported", "unsupported", "not-verified"]);
+    expect(reasons(out)).toEqual([null, null, "parse"]);
     expect(out.level3).toBe("finished");
     expect(out.finishedAt).not.toBeNull();
     expect(events.sort()).toEqual(["0:supported", "1:unsupported", "2:not-verified"]);
@@ -124,6 +139,7 @@ describe("judgeAnswer", () => {
     );
     expect(Date.now() - t0).toBeLessThan(400);
     expect(levels(out)).toEqual(["supported", "not-verified", "not-verified"]);
+    expect(reasons(out)).toEqual([null, "deadline", "deadline"]);
     expect(out.level3).toBe("deadline");
     expect(events.sort()).toEqual(["not-verified", "not-verified", "supported"]);
   });
@@ -158,12 +174,59 @@ describe("judgeAnswer", () => {
       await vi.advanceTimersByTimeAsync(1_001);
       const out = await run;
       expect(levels(out)).toEqual(["supported", "not-verified"]);
+      expect(reasons(out)).toEqual([null, "call-failed"]);
       expect(out.level3).toBe("deadline");
       expect(events).toEqual(["0:supported", "1:not-verified"]);
       expect(llm.calls).toHaveLength(2);
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("records deadline, not call-failed, for a call aborted by the deadline", async () => {
+    const { store, rec } = seeded(2);
+    // The stub rejects with Unreachable at the deadline, as a real adapter does when aborted.
+    const llm = createStubLlm({
+      judge: (p) => (p.includes("Claim 1") ? "SUPPORTED" : new Promise(() => undefined)),
+    });
+    const out = await judgeAnswer({ store, llm, clock, deadlineMs: 60 }, rec);
+    expect(reasons(out)).toEqual([null, "deadline"]);
+  });
+
+  it("records missing-chunk when the chunk text was not kept", async () => {
+    const { store, rec } = seeded(2);
+    const noChunk = {
+      ...rec,
+      handles: rec.handles.map((h) => (h.handle === "S2" ? { ...h, chunkText: null } : h)),
+    };
+    store.seed("answer", noChunk);
+    const llm = createStubLlm();
+    const out = await judgeAnswer({ store, llm, clock, deadlineMs: 500 }, noChunk);
+    expect(levels(out)).toEqual(["supported", "not-verified"]);
+    expect(reasons(out)).toEqual([null, "missing-chunk"]);
+    expect(llm.calls).toHaveLength(1);
+  });
+
+  it("carries the reason on the verdict event", async () => {
+    const { store, rec } = seeded(2);
+    const llm = createStubLlm({ judge: (p) => (p.includes("Claim 2") ? "huh" : "UNSUPPORTED") });
+    const events: string[] = [];
+    await judgeAnswer({ store, llm, clock, deadlineMs: 500 }, rec, (v) =>
+      events.push(`${v.sentenceIndex}:${v.level3}:${v.reason}`),
+    );
+    expect(events.sort()).toEqual(["0:unsupported:null", "1:not-verified:parse"]);
+  });
+
+  it("requests the default budget, or the one given", async () => {
+    const a = seeded(1);
+    const llmA = createStubLlm();
+    await judgeAnswer({ store: a.store, llm: llmA, clock, deadlineMs: 500 }, a.rec);
+    expect(JUDGE_MAX_TOKENS).toBe(256);
+    expect(llmA.calls.map((c) => c.maxTokens)).toEqual([256]);
+    const b = seeded(1);
+    const llmB = createStubLlm();
+    await judgeAnswer({ store: b.store, llm: llmB, clock, deadlineMs: 500, maxTokens: 64 }, b.rec);
+    expect(llmB.calls.map((c) => c.maxTokens)).toEqual([64]);
   });
 
   it("retries a compare-and-set that lost to another writer", async () => {

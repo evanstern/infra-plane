@@ -8,6 +8,8 @@ import {
   isGateError,
   type PlanRecord,
   type RecordStorePort,
+  type RecordType,
+  type StoredRecord,
 } from "@infra-plane/core";
 import { createFakeHypervisor } from "@infra-plane/hypervisor-fake";
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
@@ -62,8 +64,8 @@ beforeEach(async () => {
   // claim reads through tx, so both appliers have read the counter before either claims.
   const store: RecordStorePort = {
     ...real,
-    get: async (type, id) => {
-      const r = await real.get(type, id);
+    get: async <T extends StoredRecord>(type: RecordType, id: string) => {
+      const r = await real.get<T>(type, id);
       const b = barrier;
       if (type === "target-counter" && b) {
         b.arrived++;
@@ -167,11 +169,12 @@ describe("write gate on PostgreSQL", () => {
     expect(res.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(res.map(code).filter((c) => c !== null)).toEqual(["invalid"]);
     expect(rig.reboots()).toBe(1);
-    const counters = await rig.store.query<{ id: string; value: number }>(
-      "target-counter",
-      {},
-      { limit: 10 },
-    );
+    const counters = await rig.store.query<{
+      id: string;
+      version: number;
+      createdAt: Date;
+      value: number;
+    }>("target-counter", {}, { limit: 10 });
     expect(counters.items.map((c) => c.value)).toEqual([1]);
   });
 
