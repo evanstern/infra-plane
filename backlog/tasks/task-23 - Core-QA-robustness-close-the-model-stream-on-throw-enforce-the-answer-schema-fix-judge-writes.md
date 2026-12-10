@@ -3,10 +3,10 @@ id: TASK-23
 title: >-
   Core Q&A robustness: close the model stream on throw, enforce the answer
   schema, fix judge writes
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T03:36:00Z'
+updated_date: '2026-12-10T04:46:00Z'
 labels:
   - debt
   - cited-qa
@@ -24,6 +24,8 @@ ordinal: 22000
 Findings F12, F13, F23, F26a and F26b. chunks.return() runs only on the noSupport path (packages/core/src/app/qa.ts:540). answerRecordSchema is never parsed at runtime and cutOff was added at version 1 (packages/core/src/domain/answer.ts:7; workaround at packages/core/src/app/qa-review.ts:137). The judge retry write overwrites the whole record and mixes real time with the injected clock (packages/core/src/app/qa-judge.ts:51, :141). Biome useOptionalChain warnings (packages/core/src/app/qa-recover.ts:54, :93). Paging written three times (packages/core/src/app/qa-review.ts:163). Shares files with the judge and level-3 cards, hence the dependencies.
 
 Source: refactor triage of TASK-13 (range 84af032..b26bd55). Report: docs/reviews/team-review-gifted-chatelet-d35479-2026-12-10-03-06-34.md. Triage record: docs/reviews/refactor-triage-gifted-chatelet-d35479-2026-12-10-03-06-34.md.
+
+Spec: specs/018-core-qa-robustness
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -33,3 +35,9 @@ Source: refactor triage of TASK-13 (range 84af032..b26bd55). Report: docs/review
 - [ ] #3 The judge retry reapplies only its own fields and uses the injected clock
 - [ ] #4 No Biome warnings in the Q&A files; one shared pageAll helper
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Claimed 2026-12-10 by the Q&A debt sweep (docs/design/qa-debt-sweep-2026-12-10-runbook.md), Lane 3. Worktree nested under the session worktree.
+<!-- SECTION:NOTES:END -->
