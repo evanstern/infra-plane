@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { QaEvent } from "../src/app/qa.js";
 import type { AnswerRecord, ConversationRecord } from "../src/domain/answer.js";
+import { PortError } from "../src/ports/errors.js";
 import { ask, makeQa, operator, readAnswer, typesOf } from "./support/qa-harness.js";
 
 const sentenceEvents = (events: readonly QaEvent[]) =>
@@ -379,5 +380,49 @@ describe("model failure", () => {
     expect(events.at(-1)).toMatchObject({ data: { code: "internal" } });
     const conv = await h.store.get<ConversationRecord>("conversation", claim.conversation.id);
     expect(conv?.runningAnswerId).toBeNull();
+  });
+});
+
+describe("onJudgeError", () => {
+  const failVerdictWrites = (h: ReturnType<typeof makeQa>) => {
+    const real = h.store.compareAndSet.bind(h.store);
+    const isAnswer = (r: unknown): r is AnswerRecord =>
+      typeof r === "object" && r !== null && "sentences" in r;
+    h.store.compareAndSet = async (kind, id, version, next) => {
+      if (
+        isAnswer(next) &&
+        next.state === "answered" &&
+        next.sentences.some((s) => s.citations.some((c) => c.level3 !== "checking"))
+      ) {
+        throw new PortError("Unreachable", "store down");
+      }
+      return real(kind, id, version, next);
+    };
+  };
+
+  it("is called once with the answer id and code when the judge store write fails", async () => {
+    const calls: { answerId: string; code: string }[] = [];
+    const h = makeQa(
+      { answer: () => ["Backups run nightly [S1]. "] },
+      { onJudgeError: (e) => calls.push(e) },
+    );
+    failVerdictWrites(h);
+    const { result } = await ask(h, "backups nightly");
+    await result.level3;
+    expect(calls).toEqual([{ answerId: result.answer.id, code: "Unreachable" }]);
+  });
+
+  it("does not break the turn when the hook throws", async () => {
+    const h = makeQa(
+      { answer: () => ["Backups run nightly [S1]. "] },
+      {
+        onJudgeError: () => {
+          throw new Error("hook broke");
+        },
+      },
+    );
+    failVerdictWrites(h);
+    const { result } = await ask(h, "backups nightly");
+    await expect(result.level3).resolves.toMatchObject({ id: result.answer.id });
   });
 });

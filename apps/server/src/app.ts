@@ -96,6 +96,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       maxTurns: qaPorts.maxTurns,
       judgeMaxTokens: qaPorts.judgeMaxTokens,
       clock: deps.clock,
+      onJudgeError: ({ answerId, code }) =>
+        console.error(`level-3 judge stopped: answer ${answerId}, ${code}`),
     }),
   };
   const storeUp = storeProbe(deps.store, deps.clock);

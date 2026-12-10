@@ -6,13 +6,13 @@
 
 ## Phase 1: User Story 1 - A restart settles every open answer (Priority: P1)
 
-- [ ] T001 [US1] Add failing tests in `packages/core/test/qa-restart.test.ts`: a `running` answer created 1 s before the sweep is closed as `deadline` with its checking citations `not-verified`/`interrupted`; a `streaming` answer's checking citations become `not-verified`/`interrupted`; a finished answer is untouched
-- [ ] T002 [US1] Remove the age gate and add the shared `settleChecking` helper per plan.md in `packages/core/src/app/qa-recover.ts`; update callers that pass `judgeDeadlineMs`; tests pass
+- [x] T001 [US1] Add failing tests in `packages/core/test/qa-restart.test.ts`: a `running` answer created 1 s before the sweep is closed as `deadline` with its checking citations `not-verified`/`interrupted`; a `streaming` answer's checking citations become `not-verified`/`interrupted`; a finished answer is untouched
+- [x] T002 [US1] Remove the age gate and add the shared `settleChecking` helper per plan.md in `packages/core/src/app/qa-recover.ts`; update callers that pass `judgeDeadlineMs`; tests pass
 
 ## Phase 2: User Story 2 - A judge store failure is visible (Priority: P2)
 
-- [ ] T003 [US2] Add failing tests: a store failing during judging calls `onJudgeError` once with the answer id and code (`packages/core/test/qa-answer.test.ts` or `qa-judge.test.ts`); a throwing hook does not break the turn
-- [ ] T004 [US2] Add `QaOptions.onJudgeError` in `packages/core/src/app/qa.ts` and wire the server's `console.error` line; tests pass
+- [x] T003 [US2] Add failing tests: a store failing during judging calls `onJudgeError` once with the answer id and code (`packages/core/test/qa-answer.test.ts` or `qa-judge.test.ts`); a throwing hook does not break the turn
+- [x] T004 [US2] Add `QaOptions.onJudgeError` in `packages/core/src/app/qa.ts` and wire the server's `console.error` line; tests pass
 
 ## Phase 3: User Story 3 - A reloaded page catches up (Priority: P1)
 
