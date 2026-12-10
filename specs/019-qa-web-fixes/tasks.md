@@ -6,8 +6,8 @@
 
 ## Phase 1: Keyboard popover and live regions (US1, US2)
 
-- [ ] T001 [US1] Add failing tests in `apps/web/test/citation-chip.test.tsx`: Enter and Space open the popover; Tab stays inside and reaches "Open original"; Escape closes and returns focus to the chip and no card reopens; focus alone opens no card; the popover is labelled; `onOpen` fires on popover open; hover still opens the hover card
-- [ ] T002 [US1] Extract `CitationCard`, add the controlled popover per plan.md; T001 passes
+- [x] T001 [US1] Add failing tests in `apps/web/test/citation-chip.test.tsx`: Enter and Space open the popover; Tab stays inside and reaches "Open original"; Escape closes and returns focus to the chip and no card reopens; focus alone opens no card; the popover is labelled; `onOpen` fires on popover open; hover still opens the hover card
+- [x] T002 [US1] Extract `CitationCard`, add the controlled popover per plan.md; T001 passes
 - [ ] T003 [US2] Add failing tests in `apps/web/test/qa-conversation.test.tsx`: the answer container is not live; the searching line is `role="status"`; the turn announce node reads "Answer finished." only after a final status with sentences
 - [ ] T004 [US2] Scope the live regions per plan.md; T003 passes
 
