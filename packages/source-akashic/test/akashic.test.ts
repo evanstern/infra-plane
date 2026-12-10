@@ -149,7 +149,9 @@ describe("source-akashic", () => {
   });
 
   it("drops a username-only credential", async () => {
-    const { src, replay } = await withRepos("https://token@git.example.internal/team/sample-repo.git");
+    const { src, replay } = await withRepos(
+      "https://token@git.example.internal/team/sample-repo.git",
+    );
     const item = await src.fetch(ID(2), soon());
     expect(item?.ref.url).toMatch(
       /^https:\/\/git\.example\.internal\/team\/sample-repo\/blob\/c0ffee0+2\/docs\/backup\.md$/,
