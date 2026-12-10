@@ -8,6 +8,7 @@ import type { AnswerRecord, ConversationRecord } from "../domain/answer.js";
 import { isPortError } from "../ports/errors.js";
 import type { RecordStorePort } from "../ports/record-store.js";
 import type { AuditService } from "./audit-service.js";
+import { getAnswerRecord, pageAnswers } from "./qa-records.js";
 
 export interface QaRecoverOptions {
   readonly store: RecordStorePort;
@@ -21,6 +22,8 @@ export interface QaRecovery {
   readonly failed: number;
   /** Level-3 runs closed as `deadline`. */
   readonly deadline: number;
+  /** Answer records that failed the schema, skipped (each counted once). */
+  readonly invalid: number;
 }
 
 /** Open citations become `not-verified` / `interrupted`; every other verdict is kept. */
@@ -34,30 +37,19 @@ const settleChecking = (sentences: AnswerRecord["sentences"]): AnswerRecord["sen
     ),
   }));
 
-const pageAll = async (store: RecordStorePort, where: Record<string, string>) => {
-  const out: AnswerRecord[] = [];
-  let cursor: string | undefined;
-  do {
-    const page = await store.query<AnswerRecord>(
-      "answer",
-      { where },
-      cursor === undefined ? { limit: 100 } : { limit: 100, cursor },
-    );
-    out.push(...page.items);
-    cursor = page.nextCursor ?? undefined;
-  } while (cursor !== undefined);
-  return out;
-};
-
 export const recoverQa = async (opts: QaRecoverOptions): Promise<QaRecovery> => {
   const { store, clock } = opts;
   let failed = 0;
   let deadline = 0;
+  const invalidIds = new Set<string>();
+  const onInvalid = (id: string): void => {
+    invalidIds.add(id);
+  };
 
-  for (const stale of await pageAll(store, { state: "streaming" })) {
+  for (const stale of await pageAnswers(store, { state: "streaming" }, { onInvalid })) {
     const done = await store
       .transact(async (tx) => {
-        const cur = await tx.get<AnswerRecord>("answer", stale.id);
+        const cur = await getAnswerRecord(tx, stale.id);
         if (!cur || cur.state !== "streaming") return false;
         await tx.compareAndSet("answer", cur.id, cur.version, {
           ...cur,
@@ -93,10 +85,10 @@ export const recoverQa = async (opts: QaRecoverOptions): Promise<QaRecovery> => 
     });
   }
 
-  for (const stale of await pageAll(store, { level3: "running" })) {
+  for (const stale of await pageAnswers(store, { level3: "running" }, { onInvalid })) {
     const done = await store
       .transact(async (tx) => {
-        const cur = await tx.get<AnswerRecord>("answer", stale.id);
+        const cur = await getAnswerRecord(tx, stale.id);
         if (!cur || cur.level3 !== "running") return false;
         await tx.compareAndSet("answer", cur.id, cur.version, {
           ...cur,
@@ -122,5 +114,5 @@ export const recoverQa = async (opts: QaRecoverOptions): Promise<QaRecovery> => 
       reason: "restarted while level 3 was running",
     });
   }
-  return { failed, deadline };
+  return { failed, deadline, invalid: invalidIds.size };
 };

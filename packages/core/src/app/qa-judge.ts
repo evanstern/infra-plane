@@ -10,6 +10,7 @@ import { isPortError } from "../ports/errors.js";
 import type { LlmProviderPort } from "../ports/llm-provider.js";
 import type { RecordStorePort } from "../ports/record-store.js";
 import { buildJudgeMessages, parseJudgeVerdict } from "./qa-prompts.js";
+import { getAnswerRecord } from "./qa-records.js";
 
 export const JUDGE_DEADLINE_MS = 45_000;
 export const JUDGE_CONCURRENCY = 4;
@@ -67,7 +68,7 @@ export const judgeAnswer = async (
         return;
       } catch (e) {
         if (!isPortError(e, "VersionConflict") || attempt >= 3) throw e;
-        const cur = await deps.store.get<AnswerRecord>("answer", rec.id);
+        const cur = await getAnswerRecord(deps.store, rec.id);
         if (!cur) throw e;
         rec = { ...rec, version: cur.version };
       }

@@ -28,10 +28,10 @@ const scripted = (
         if ("end" in step) return { done: true, value: step.end };
         return { done: false, value: step.chunk };
       },
-      return: async (value) => {
+      return: async () => {
         returns.count++;
         if (opts.returnThrows) throw new Error("return failed");
-        return { done: true, value: value ?? { stopReason: "stop" } };
+        return { done: true, value: { stopReason: "stop" } };
       },
       throw: async (e: unknown) => {
         throw e;
