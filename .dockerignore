@@ -22,3 +22,4 @@ test-results
 .env.*
 *.md
 !README.md
+**/.turbo

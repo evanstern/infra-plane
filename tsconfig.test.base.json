@@ -8,11 +8,5 @@
     "incremental": false,
     "noEmit": true,
     "customConditions": ["@infra-plane/source"]
-  },
-  "include": [
-    "packages/*/src/**/*.ts",
-    "packages/*/test/**/*.ts",
-    "apps/server/src/**/*.ts",
-    "apps/server/test/**/*.ts"
-  ]
+  }
 }

@@ -6,9 +6,9 @@
 
 ## Phase 1: User Story 1 - `pnpm check` runs through Turborepo (Priority: P1)
 
-- [ ] T001 [US1] Record the baseline before any change: `pnpm exec tsc -b`, then the passed and skipped totals of `pnpm test`, and the file count of `pnpm lint`
-- [ ] T002 [US1] Add `turbo` as an exact root devDependency per plan.md "Dependency"; add `.turbo` to `.gitignore` and `.dockerignore`
-- [ ] T003 [US1] Add `tsconfig.test.base.json` and a `tsconfig.test.json` in every library and server package; delete the root `tsconfig.test.json`
+- [x] T001 [US1] Record the baseline before any change: `pnpm exec tsc -b`, then the passed and skipped totals of `pnpm test`, and the file count of `pnpm lint`
+- [x] T002 [US1] Add `turbo` as an exact root devDependency per plan.md "Dependency"; add `.turbo` to `.gitignore` and `.dockerignore`
+- [x] T003 [US1] Add `tsconfig.test.base.json` and a `tsconfig.test.json` in every library and server package; delete the root `tsconfig.test.json`
 - [ ] T004 [US1] Add `vitest.shared.ts` and a `vitest.config.ts` in every package; delete the root `vitest.config.ts`; rewrite `test:live` in `packages/hypervisor-proxmox`
 - [ ] T005 [US1] Add `build`, `typecheck`, `test` and `lint` scripts to every package, and `lint:root` at the root
 - [ ] T006 [US1] Add `turbo.json` per plan.md and point the root `check`, `lint`, `typecheck` and `test` scripts at `turbo run`
