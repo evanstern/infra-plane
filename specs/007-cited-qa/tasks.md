@@ -185,6 +185,7 @@ uncited answer.
 - [x] T056 [P] Update `README.md` with what slice 2 does and add ADR-0015 to its ADR list
 - [x] T057 Run the first-token check for SC-001 (fake model and sources with configured network delay) in `apps/server/test/perf-qa.test.ts`
 - [x] T058 Run `pnpm check`, the e2e walks, `bash scripts/check-denylist.sh` and the boundary check; record results in the PR
+- [ ] T060 FR-033: raise the answer length limit to 4000 tokens; carry the model's stop reason through the LLM port; mark a cut-off answer in the answer record, the SSE `done` event, the MCP tools and the UI notice; tests first
 - [ ] T059 OC-2: run quickstart section 2 against the real gateway and Akashic; record served model names and results on TASK-13
 
 ---

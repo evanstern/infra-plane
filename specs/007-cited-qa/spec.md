@@ -161,6 +161,8 @@ showing actor, time, sources searched, citations and validation results.
   judge deadline. They never show supported without a judgment.
 - A question contains a credential or other secret: the question is sent to the model as typed.
   The answer record stores it as typed. Redaction is out of scope for this slice.
+- The model stops at the answer length limit (found in OC-2, 2026-12-09): the answer keeps what
+  arrived, is marked cut off, and says so to the reader (FR-033).
 
 ## Requirements *(mandatory)*
 
@@ -263,6 +265,10 @@ showing actor, time, sources searched, citations and validation results.
   same results as the UI.
 - **FR-032**: The UI MUST use the design system (specs/002) for chips and states, including a
   state family for supported, unsupported, checking, not verified and stale.
+- **FR-033**: When the model stops because it reached the answer length limit, the system MUST
+  keep the answer, mark the answer record as cut off, and show a notice under the answer in the
+  UI, live and on reload. The MCP question and read tools MUST return the same flag. The answer
+  length limit MUST be at least 4000 tokens (operator decision, 2026-12-09, after OC-2).
 
 ### Key Entities
 

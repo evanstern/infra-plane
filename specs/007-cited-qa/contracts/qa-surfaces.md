@@ -38,7 +38,7 @@ Events, in order:
 | `abstain`  | `{ reason: "no-hits" \| "no-support" \| "all-citations-failed" \| "uncited" \| "sources-down", searched: string[], retract: boolean }` |
 | `error`    | `{ code: "model-unavailable" \| "internal", message }`                                                  |
 | `verdict`  | `{ handle, sentenceIndex, level3: "supported" \| "unsupported" \| "not-verified" }`                     |
-| `done`     | `{ answerId }` — after level 3 ends or its deadline passes                                              |
+| `done`     | `{ answerId, cutOff }` — after level 3 ends or its deadline passes; `cutOff` is true when the model stopped at the length limit (FR-033) |
 
 `CitationView`:
 
