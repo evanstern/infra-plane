@@ -62,7 +62,7 @@ type CardProps = Pick<
 >;
 
 const CARD_CLASS =
-  "z-50 flex w-[340px] max-w-[90vw] flex-col gap-3 rounded-lg border border-border-strong bg-bg-panel p-4 text-base text-fg shadow-pop";
+  "z-50 flex w-85 max-w-card flex-col gap-3 rounded-lg border border-border-strong bg-bg-panel p-4 text-base text-fg shadow-pop";
 
 /** The card body, shared by the hover card and the popover so FR-025's fields cannot drift. */
 function CitationCard({
@@ -87,6 +87,7 @@ function CitationCard({
       <blockquote className="mono m-0 rounded-md border border-border bg-bg-sunken px-2.5 py-2 text-sm whitespace-pre-wrap">
         {snippet}
       </blockquote>
+      {/* grid-cols-[max-content_1fr]: no grid-template token exists; plan-card.tsx uses the same. */}
       <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 text-sm">
         <dt className="text-fg-muted">Source</dt>
         <dd className="mono break-all">{source}</dd>
@@ -106,6 +107,7 @@ function CitationCard({
       {freshness?.state === "stale" || freshness?.state === "unknown" ? (
         <dl
           data-slot="citation-freshness"
+          // grid-cols-[max-content_1fr]: no grid-template token exists; plan-card.tsx uses the same.
           className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 text-sm"
         >
           <dt className="text-fg-muted">Current version</dt>
@@ -223,7 +225,7 @@ export function CitationChip({
               onPointerLeave={leave}
               className={cn(
                 // align-[2px]: a baseline nudge; no vertical-align token exists.
-                "mono mx-px inline-flex h-[18px] items-center gap-[3px] rounded-full border py-0 pr-1.5 pl-1 align-[2px] text-micro leading-none font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+                "mono mx-px inline-flex h-4.5 items-center gap-0.75 rounded-full border py-0 pr-1.5 pl-1 align-[2px] text-micro leading-none font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
                 dashed && "border-dashed",
                 state === "unsupported" && "line-through",
                 className,

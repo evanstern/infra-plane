@@ -75,11 +75,15 @@ function useFreshness(answerId: string | null): {
 export function SentenceText({
   sentence,
   answerId = null,
+  freshness,
 }: {
   sentence: SentenceView;
   answerId?: string | null;
+  /** The answer's freshness, lifted by `TurnView` so one fetch serves every sentence. */
+  freshness?: ReturnType<typeof useFreshness>;
 }) {
-  const fresh = useFreshness(answerId);
+  const own = useFreshness(freshness ? null : answerId);
+  const fresh = freshness ?? own;
   const byHandle = new Map(sentence.citations.map((c) => [c.handle, c]));
   const used = new Set<string>();
   const lead = sentence.heading ? null : LIST_MARKER.exec(sentence.text);
@@ -172,15 +176,16 @@ function SourcesLine({ turn }: { turn: TurnState }) {
 }
 
 export function TurnView({ turn }: { turn: TurnState }) {
+  const freshness = useFreshness(turn.answerId);
   return (
     <article className="rounded-lg border p-4" data-slot="turn" data-status={turn.status}>
       <h2 className="text-sm font-medium text-muted-foreground">
         {turn.turn ? `Question ${turn.turn}` : "Question"}
       </h2>
       <p className="mt-1 whitespace-pre-wrap font-medium">{turn.question}</p>
-      <div className="mt-3 max-w-[66ch] text-md leading-[1.7]">
+      <div className="mt-3 max-w-answer text-md leading-answer">
         {turn.sentences.map((s) => (
-          <SentenceText key={s.index} sentence={s} answerId={turn.answerId} />
+          <SentenceText key={s.index} sentence={s} answerId={turn.answerId} freshness={freshness} />
         ))}
         {turn.status === "streaming" && turn.sentences.length === 0 && !turn.abstain ? (
           <p role="status" className="text-sm text-muted-foreground">

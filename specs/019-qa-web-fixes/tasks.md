@@ -13,14 +13,14 @@
 
 ## Phase 2: ask() hang, freshness once, tokens (US3, US4)
 
-- [ ] T005 [US3] Add a failing test: `ask()` rejects when the stream ends before a `turn` event, and the page leaves the busy state
-- [ ] T006 [US3] Reject in `ask()` per plan.md; T005 passes
-- [ ] T007 [US4] Add a failing test: two chips in two sentences of one answer cause one `loadFreshness` call
-- [ ] T008 [US4] Lift `useFreshness` to `TurnView` and apply the token table per plan.md; T007 passes
+- [x] T005 [US3] Add a failing test: `ask()` rejects when the stream ends before a `turn` event, and the page leaves the busy state
+- [x] T006 [US3] Reject in `ask()` per plan.md; T005 passes
+- [x] T007 [US4] Add a failing test: two chips in two sentences of one answer cause one `loadFreshness` call
+- [x] T008 [US4] Lift `useFreshness` to `TurnView` and apply the token table per plan.md; T007 passes
 
 ## Phase 3: Polish & Cross-Cutting Concerns
 
-- [ ] T009 Run `pnpm check` and `bash scripts/check-denylist.sh`
+- [x] T009 Run `pnpm check` and `bash scripts/check-denylist.sh`
 - [ ] T010 E2E in light and dark against a fresh demo stack (orchestrator)
 
 ## Dependencies
