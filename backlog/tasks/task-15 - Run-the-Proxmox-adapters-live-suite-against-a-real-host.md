@@ -1,10 +1,10 @@
 ---
 id: TASK-15
 title: Run the Proxmox adapter's live suite against a real host
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-10T03:23:00Z'
-updated_date: '2026-12-10T03:24:00Z'
+updated_date: '2026-12-10T03:31:00Z'
 labels:
   - proxmox
   - verification
@@ -17,6 +17,8 @@ ordinal: 14000
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
 The Proxmox adapter has only run against recorded fixtures (TASK-7 follow-up). Operator decision 2026-12-09: production connects to Proxmox only after the opt-in live suite (pnpm --filter @infra-plane/hypervisor-proxmox test:live, IP_TEST_PVE_* variables) passes. The operator creates the role and the privsep token per docs/deploy.md and stores the secret in Vaultwarden; agents never create tokens. Site values stay out of the repo.
+
+Spec: specs/009-proxmox-live-run
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -31,4 +33,6 @@ The Proxmox adapter has only run against recorded fixtures (TASK-7 follow-up). O
 
 <!-- SECTION:NOTES:BEGIN -->
 Gates the Proxmox step of homelab board TASK-138.
+
+Claimed 2026-12-09 by the prod-deploy sweep. Worktree deviation: nested under the session worktree because the harness refuses writes under the root's .worktrees/.
 <!-- SECTION:NOTES:END -->
