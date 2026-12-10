@@ -1,7 +1,7 @@
 ---
 id: TASK-13
 title: 'Slice 2: Cited Q&A over knowledge sources'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-09T17:43:00Z'
 updated_date: '2026-12-10T02:49:00Z'
@@ -43,7 +43,7 @@ Spec: specs/007-cited-qa
 - [x] #5 Spec phase: User Story 2 - Abstain instead of guessing (Priority: P1)
 - [x] #6 Spec phase: User Story 3 - Know when a citation is stale (Priority: P2)
 - [x] #7 Spec phase: User Story 4 - Review what was asked and cited (Priority: P3)
-- [ ] #8 Spec phase: Polish & Cross-Cutting Concerns
+- [x] #8 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -122,4 +122,12 @@ OC-2 run 2 (2026-12-09, after 4b8e34e): real gateway, answering+judge model cc/c
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 OC-2 run 3 (2026-12-09, after 32ae86d / T060, FR-033): same real gateway (served=claude-opus-5-5) and real Akashic. Old conversation (pre-cutOff records) reloads cleanly — schema default reads them as cutOff=false. The follow-up that was cut off at 1500 tokens now completes (2842 chars vs ~1900), ends on a full sentence, all chips final (0 checking), no cut-off notice (correct: stop reason was not length). The cut-off notice path itself is covered by tests (llm-openai, core, server SSE/MCP, web), not by a real-gateway run. OC-2 PASSED. T059 ticked.
+
+spec-bridge sync: Setup (Shared Infrastructure): 3/3 · Foundational (Blocking Prerequisites): 16/16 · User Story 1 - Ask a question and get a cited answer (Priority: P1) 🎯 MVP: 18/18 · User Story 2 - Abstain instead of guessing (Priority: P1): 5/5 · User Story 3 - Know when a citation is stale (Priority: P2): 4/4 · User Story 4 - Review what was asked and cited (Priority: P3): 5/5 · Polish & Cross-Cutting Concerns: 9/9 — status In Progress → Done
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+All spec tasks complete (Setup (Shared Infrastructure): 3/3 · Foundational (Blocking Prerequisites): 16/16 · User Story 1 - Ask a question and get a cited answer (Priority: P1) 🎯 MVP: 18/18 · User Story 2 - Abstain instead of guessing (Priority: P1): 5/5 · User Story 3 - Know when a citation is stale (Priority: P2): 4/4 · User Story 4 - Review what was asked and cited (Priority: P3): 5/5 · Polish & Cross-Cutting Concerns: 9/9). Derived Done by spec-bridge sync.
+<!-- SECTION:FINAL_SUMMARY:END -->
