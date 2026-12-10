@@ -3,9 +3,10 @@ id: TASK-16
 title: >-
   Level-3 judge: fix the token budget, parse the leading word, store why a
   citation is not verified
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
+updated_date: '2026-12-10T03:39:00Z'
 labels:
   - debt
   - cited-qa
@@ -20,6 +21,8 @@ ordinal: 15000
 Finding F1. The judge sends max_tokens 8 (packages/core/src/app/qa-judge.ts:15) and needs an exact one-word reply (packages/core/src/app/qa-prompts.ts:69). A real gateway replay on 2026-12-09 returned "", "" and "UNSUPPORT", all with finish_reason max_tokens, and about 2,200 prompt tokens. So about half of real chips end not-verified. The record keeps no reason (packages/core/src/domain/answer.ts:80). The adapter always sends max_tokens (packages/llm-openai/src/adapter.ts:73), and an empty reply throws Invalid (packages/llm-openai/src/adapter.ts:183).
 
 Source: refactor triage of TASK-13 (range 84af032..b26bd55). Report: docs/reviews/team-review-gifted-chatelet-d35479-2026-12-10-03-06-34.md. Triage record: docs/reviews/refactor-triage-gifted-chatelet-d35479-2026-12-10-03-06-34.md.
+
+Spec: specs/011-judge-budget-reason
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -30,3 +33,9 @@ Source: refactor triage of TASK-13 (range 84af032..b26bd55). Report: docs/review
 - [ ] #4 An empty judge reply counts as not-verified with reason parse, without an Invalid error
 - [ ] #5 Spec 007 R7 and data-model are amended; a real-gateway replay is recorded on the card
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Claimed 2026-12-10 by the Q&A debt sweep (docs/design/qa-debt-sweep-2026-12-10-runbook.md), Lane 1. Worktree nested under the session worktree.
+<!-- SECTION:NOTES:END -->
