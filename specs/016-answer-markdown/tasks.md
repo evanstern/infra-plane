@@ -20,7 +20,7 @@
 
 - [x] T007 Append the dated amendment notes to `specs/007-cited-qa/spec.md` (FR-024), `data-model.md` (SentenceEntry) and `contracts/qa-surfaces.md` (sentence event)
 - [x] T008 Run `pnpm check` and `bash scripts/check-denylist.sh`
-- [ ] T009 E2E in light and dark against a fresh demo stack (orchestrator)
+- [x] T009 E2E in light and dark against a fresh demo stack (orchestrator)
 
 ## Dependencies
 
