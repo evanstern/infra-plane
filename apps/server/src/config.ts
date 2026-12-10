@@ -165,6 +165,15 @@ const schema = z.object({
   NODE_ENV: z.string().optional(),
 });
 
+/** True when the URL path ends in `/chat/completions` (a trailing slash is tolerated). */
+const endsInChatCompletions = (url: string): boolean => {
+  try {
+    return /\/chat\/completions\/*$/.test(new URL(url).pathname);
+  } catch {
+    return false;
+  }
+};
+
 const defaultRead: ReadSecretFile = (path) => readFileSync(path, "utf8");
 
 /** Resolves `X_FILE` into `X`. Problems name variables only. */
@@ -236,17 +245,31 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     }
   }
   let llm: Config["llm"] = null;
-  if (e.IP_LLM_KIND === "fake") llm = { kind: "fake" };
+  if (e.IP_LLM_KIND === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_LLM_KIND: fake is not allowed when NODE_ENV=production");
+    }
+    llm = { kind: "fake" };
+  }
   if (e.IP_LLM_KIND === "openai") {
     if (e.IP_LLM_URL === undefined)
       problems.push("IP_LLM_URL: is required when IP_LLM_KIND=openai");
     else if (!httpUrl.safeParse(e.IP_LLM_URL).success) {
       problems.push("IP_LLM_URL: must be an http(s) URL");
+    } else if (endsInChatCompletions(e.IP_LLM_URL)) {
+      problems.push(
+        "IP_LLM_URL: must be the API base (for example https://llm.example.internal/v1); the adapter appends /chat/completions",
+      );
     }
     if (e.IP_LLM_MODEL === undefined) {
       problems.push("IP_LLM_MODEL: is required when IP_LLM_KIND=openai");
     }
-    if (e.IP_LLM_URL && e.IP_LLM_MODEL && httpUrl.safeParse(e.IP_LLM_URL).success) {
+    if (
+      e.IP_LLM_URL &&
+      e.IP_LLM_MODEL &&
+      httpUrl.safeParse(e.IP_LLM_URL).success &&
+      !endsInChatCompletions(e.IP_LLM_URL)
+    ) {
       llm = {
         kind: "openai",
         url: e.IP_LLM_URL,
@@ -266,6 +289,9 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   }
   let fakeSource: Config["fakeSource"] = null;
   if (e.IP_FAKE_SOURCE) {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_FAKE_SOURCE: not allowed when NODE_ENV=production");
+    }
     if (akashic) {
       problems.push("IP_FAKE_SOURCE: not allowed together with IP_AKASHIC_URL; choose one");
     }
