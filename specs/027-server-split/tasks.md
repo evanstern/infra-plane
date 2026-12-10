@@ -16,7 +16,7 @@
 
 ## Phase 2: User Story 2 - The boundaries are enforced (Priority: P1)
 
-- [ ] T008 [US2] Extend `scripts/check-boundaries.mjs` and the `//#boundaries` inputs per plan.md; prove the three faults of SC-003 bite (not committed)
+- [x] T008 [US2] Extend `scripts/check-boundaries.mjs` and the `//#boundaries` inputs per plan.md; prove the three faults of SC-003 bite (not committed)
 
 ## Phase 3: Polish & Cross-Cutting Concerns
 

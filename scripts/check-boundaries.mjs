@@ -190,10 +190,56 @@ for (const dir of ["src", "test"].map((d) => join(UI, d))) {
   }
 }
 
+// Spec 027, ADR-0020: apps/api and apps/mcp each export a request handler and receive their
+// services from the composition root (apps/server). They may import the core and the contract
+// package from the workspace and their own vendor libraries; never an adapter, each other, the
+// server, the web app or the UI package. Manifests, sources and tests all follow the rule, so a
+// test that needs fakes lives in apps/server/test.
+const isWorkspaceImport = (spec) => spec.startsWith("@infra-plane/");
+const isAllowedForApp = (spec) => {
+  if (!isWorkspaceImport(spec)) return true;
+  const name = spec.split("/").slice(0, 2).join("/");
+  return name === "@infra-plane/core" || name === "@infra-plane/contracts";
+};
+for (const APP of ["apps/api", "apps/mcp"]) {
+  const appPkg = JSON.parse(readFileSync(join(APP, "package.json"), "utf8"));
+  for (const field of [
+    "dependencies",
+    "devDependencies",
+    "peerDependencies",
+    "optionalDependencies",
+  ]) {
+    for (const name of Object.keys(appPkg[field] ?? {})) {
+      if (isConfigDevDependency(field, name)) continue;
+      if (!isAllowedForApp(name)) failures.push(`${APP}/package.json ${field} declares ${name}`);
+    }
+  }
+  for (const dir of ["src", "test"].map((d) => join(APP, d))) {
+    let files;
+    try {
+      files = [...walk(dir)];
+    } catch {
+      continue;
+    }
+    for (const file of files) {
+      const text = readFileSync(file, "utf8");
+      for (const m of text.matchAll(IMPORT)) {
+        const spec = m[1] ?? m[2] ?? m[3];
+        if (spec.startsWith(".")) {
+          if (!resolve(dirname(file), spec).startsWith(`${resolve(APP)}${sep}`))
+            failures.push(`${file} imports ${spec}, outside ${APP}`);
+          continue;
+        }
+        if (!isAllowedForApp(spec)) failures.push(`${file} imports ${spec}`);
+      }
+    }
+  }
+}
+
 if (failures.length) {
   for (const f of failures) console.error(`boundary violation: ${f}`);
   console.error(
-    "check-boundaries: FAILED — the core must not depend on adapters or vendor SDKs (ADR-0005) and may import only the contract package from the workspace; source-hypervisor may use only the core (ADR-0015); the contract package may use only zod (ADR-0021); the UI package may use only the contract package from the workspace (ADR-0020).",
+    "check-boundaries: FAILED — the core must not depend on adapters or vendor SDKs (ADR-0005) and may import only the contract package from the workspace; source-hypervisor may use only the core (ADR-0015); the contract package may use only zod (ADR-0021); the UI package may use only the contract package from the workspace (ADR-0020); apps/api and apps/mcp may use only the core and the contract package from the workspace, never an adapter, each other, the server, the web app or the UI package (spec 027).",
   );
   process.exit(1);
 }
