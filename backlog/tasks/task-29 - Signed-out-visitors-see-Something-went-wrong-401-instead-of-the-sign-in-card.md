@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-10T05:49:00Z'
-updated_date: '2026-12-10T05:53:00Z'
+updated_date: '2026-12-10T05:58:00Z'
 labels:
   - web
   - auth
@@ -46,4 +46,8 @@ Spec 023. Fix: a loader-only wrapper loadSignedIn() in api.ts turns a 401 ApiErr
 Claimed 2026-12-10 on branch task-29-signed-out-loaders. Worktree deviation: nested at <session-worktree>/.worktrees/task-29 (harness write guard refuses the root's .worktrees/).
 
 Reproduced 2026-12-10 on a demo stack built from origin/main 023181a: a fresh browser with no session cookie at / shows 'Something went wrong / Request failed (401): sign-in required' after hydration. The server HTML is correct (ssr.test.ts passes); the 401 comes from the route clientLoader in the browser.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Implementer red run (T001) against the unfixed demo stack: 6 of 10 failed (/, /vms/9001, /plans, /plans/<missing>, /conversations, /audit); /ask, /ask/<missing>, /agent-keys and /design passed (no clientLoader). Vitest red 11/11 before the change; pnpm check green after.
 <!-- SECTION:NOTES:END -->
