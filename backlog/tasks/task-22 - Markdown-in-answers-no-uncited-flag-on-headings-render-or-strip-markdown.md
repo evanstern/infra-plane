@@ -4,7 +4,7 @@ title: 'Markdown in answers: no uncited flag on headings, render or strip markdo
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T04:23:00Z'
+updated_date: '2026-12-10T04:25:00Z'
 labels:
   - debt
   - cited-qa
@@ -39,4 +39,8 @@ Spec: specs/016-answer-markdown
 Claimed 2026-12-10 by the Q&A debt sweep (docs/design/qa-debt-sweep-2026-12-10-runbook.md), Lane 2. Worktree nested under the session worktree.
 
 OC-2 decided 2026-12-10 by the operator (asked in the sweep session): render a safe subset — bold, inline code and lists render; headings become plain section labels and are never flagged uncited; no raw HTML and no links from model text.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Dispatch 1 = phase 1 (112b4a1, 6638adf); 33 tests ran red first. Two judgement calls accepted by the orchestrator. (1) A headings-only answer abstains no-support with retract true when a heading was already released, because its sentence events were already sent. (2) A '#' line carrying a marker also ends at its newline, as an ordinary sentence. Old records read heading as false.
 <!-- SECTION:NOTES:END -->
