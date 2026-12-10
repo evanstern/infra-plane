@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T03:50:00Z'
+updated_date: '2026-12-10T04:10:00Z'
 labels:
   - debt
   - cited-qa
@@ -42,4 +42,8 @@ Spec: specs/012-level3-settle
 
 <!-- SECTION:NOTES:BEGIN -->
 Claimed 2026-12-10 by the Q&A debt sweep (docs/design/qa-debt-sweep-2026-12-10-runbook.md), Lane 1. Worktree nested under the session worktree.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Dispatch 1 = phases 1-2 (recorded grouping: core-side, small). Commits 428e138, 5a910a1. Sweep has no age gate; one settleChecking helper marks open citations not-verified/interrupted for running and streaming answers. onJudgeError({answerId, code}) is wired to one console.error line in apps/server/src/app.ts. pnpm check green.
 <!-- SECTION:NOTES:END -->
