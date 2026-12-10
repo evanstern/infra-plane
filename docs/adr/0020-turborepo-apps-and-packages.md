@@ -28,8 +28,8 @@ Separate apps can mean separate packages in one process, or separate processes. 
 loaders call core operations in-process through `WebLoadContext`; separate processes would
 turn each into an HTTP call with its own session forwarding, error mapping and readiness
 ordering, and the deployment (ADR-0014, ADR-0016) is one container behind one authenticating
-proxy. The operator chose "One process, one image" on a decision card on 2026-12-10, and
-confirmed by not objecting that the API stays on Hono.
+proxy. The operator chose "One process, one image" on a decision card on 2026-12-10. The API
+stays on Hono on the recommendation of the decision record.
 
 ## Decision
 
