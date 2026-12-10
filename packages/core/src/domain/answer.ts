@@ -140,6 +140,13 @@ export const answerRecordSchema = z.object({
    * this field existed read as false.
    */
   cutOff: z.boolean().default(false),
+  /**
+   * Items the turn's chunk budget left out: one entry per item, in rank order, listed even when
+   * some of its chunks were added (spec 021). Records written before this field read as [].
+   */
+  budgetSkipped: z
+    .array(z.object({ source: z.string(), itemId: z.string(), kind: z.enum(["document", "live"]) }))
+    .default([]),
 });
 export type AnswerRecord = z.infer<typeof answerRecordSchema>;
 

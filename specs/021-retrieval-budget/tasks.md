@@ -8,8 +8,8 @@
 
 - [x] T001 [US1] Add failing `allocateHandles` tests for US1 scenarios 1 to 5
 - [x] T002 [US1] Implement the live reservation in `domain/handles.ts` per plan.md; T001 passes
-- [ ] T003 [US2] Add failing tests: a turn with skipped chunks stores `budgetSkipped` (one entry per item, rank order); none skipped stores `[]`; an old record reads `[]`
-- [ ] T004 [US2] Add the `budgetSkipped` field and fill it in `qa.ts` per plan.md; T003 passes
+- [x] T003 [US2] Add failing tests: a turn with skipped chunks stores `budgetSkipped` (one entry per item, rank order); none skipped stores `[]`; an old record reads `[]`
+- [x] T004 [US2] Add the `budgetSkipped` field and fill it in `qa.ts` per plan.md; T003 passes
 
 ## Phase 2: Carried dedupe, live-wins test, notes (US3, US4)
 

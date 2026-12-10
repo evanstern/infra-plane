@@ -87,9 +87,7 @@ describe("allocateHandles", () => {
         "live2",
         "live3",
       ]);
-      expect(texts(r.added.filter((a) => !isLive(a)))).toEqual(
-        docs(12).map((d) => d.text),
-      );
+      expect(texts(r.added.filter((a) => !isLive(a)))).toEqual(docs(12).map((d) => d.text));
       expect(texts(r.skipped.filter(isLive))).toEqual(["live4", "live5"]);
     });
     it("equals rank-order allocation when live chunks already rank inside the budget (scenario 3)", () => {
