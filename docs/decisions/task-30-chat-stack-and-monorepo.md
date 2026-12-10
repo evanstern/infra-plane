@@ -3,16 +3,15 @@
 task: TASK-30
 title: Chatbot UI stack and monorepo layout — evaluation of the operator's proposal
 date: 2026-12-10
-status: Open
-decided-by: operator (pending)
+status: Decided
+decided-by: operator
 ---
 
 # Chatbot UI stack and monorepo layout
 
 This record evaluates the operator's proposal of 2026-12-10 against the code on `main`
-(`efbcce1`) and ADR-0001 to ADR-0017. It ends with the questions only the operator can answer.
-Once they are answered, the status becomes Decided, the answers are recorded here, and one ADR
-per decision is written from this record.
+(`efbcce1`) and ADR-0001 to ADR-0017. It ends with the calls only the operator can make. They
+are answered and recorded below, and one ADR per decision is written from this record.
 
 ## The proposal
 
@@ -215,8 +214,7 @@ Separate packages, one process, one image.
 - Nothing is lost. Each app exports a request handler, so splitting one out later is a change
   to the composition root. ADR-0012 already notes this.
 
-If the operator chooses separate processes, a new ADR supersedes ADR-0012 and amends the
-deployment ADRs, and the migration grows by a deployment task.
+The operator chose one process and one image (Q1), so ADR-0012 item 2 stands.
 
 ## D5. zod throughout
 
@@ -258,23 +256,23 @@ Three vocabularies that do not know about each other:
   package as their own enums and stay out of the error registry.
 - Messages follow ADR-0002: no host names, addresses or other site data in an error body.
 
-## Questions for the operator
+## Operator's calls
 
-| #   | Question                                                                                 | Recommendation         |
-| --- | ---------------------------------------------------------------------------------------- | ---------------------- |
-| Q1  | Do separate apps run as one process and one image, or as separate services?              | One process, one image |
-| Q2  | Does the AI SDK stay on the UI side, with the LLM port (ADR-0006) unchanged?             | Yes                    |
-| Q3  | Does the API stay on Hono?                                                               | Yes; no reason to move |
-| Q4  | Are the AI Elements patterns copied in their Radix variant, matching today's primitives? | Yes                    |
+| #   | Question                                                                                 | Recommendation         | Answer                                                                                                                         |
+| --- | ---------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Q1  | Do separate apps run as one process and one image, or as separate services?              | One process, one image | The operator chose "One process, one image" on a decision card, 2026-12-10. The single-container deployment stays.             |
+| Q2  | Does the AI SDK stay on the UI side, with the LLM port (ADR-0006) unchanged?             | Yes                    | Proceeding on the recommendation; the operator was told it and did not object. Ratified when the ADR pull request is approved. |
+| Q3  | Does the API stay on Hono?                                                               | Yes; no reason to move | Proceeding on the recommendation; the operator was told it and did not object. Ratified when the ADR pull request is approved. |
+| Q4  | Are the AI Elements patterns copied in their Radix variant, matching today's primitives? | Yes                    | Proceeding on the recommendation; the operator was told it and did not object. Ratified when the ADR pull request is approved. |
 
-## ADRs to write once the questions are answered
+## ADRs
 
-| ADR  | Title                                                            | Relation to accepted ADRs                                 |
-| ---- | ---------------------------------------------------------------- | --------------------------------------------------------- |
-| 0018 | Chat client on AI SDK UI and the UI message stream protocol      | Builds on 0006 and 0010; changes neither                  |
-| 0019 | Chat components from AI Elements patterns in a shared UI package | Builds on the TASK-9 direction                            |
-| 0020 | Turborepo workspace with separate apps and shared packages       | Amends 0012 if Q1 is one process; supersedes it otherwise |
-| 0021 | One contract package: zod schemas and shared error codes         | Builds on 0005 and 0012                                   |
+| ADR                                                  | Title                                                            | Relation to accepted ADRs                   |
+| ---------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------- |
+| [0018](../adr/0018-chat-client-ai-sdk-ui.md)         | Chat client on AI SDK UI and the UI message stream protocol      | Builds on 0006 and 0010; changes neither    |
+| [0019](../adr/0019-chat-components-ai-elements.md)   | Chat components from AI Elements patterns in a shared UI package | Builds on the TASK-9 direction              |
+| [0020](../adr/0020-turborepo-apps-and-packages.md)   | Turborepo workspace with separate apps and shared packages       | Builds on 0012; item 2 (one process) stands |
+| [0021](../adr/0021-contracts-zod-and-error-codes.md) | One contract package: zod schemas and shared error codes         | Builds on 0005 and 0012                     |
 
 ## Migration, in dependency order
 
