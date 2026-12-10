@@ -126,7 +126,8 @@ const schema = z.object({
   IP_HYPERVISOR: z.enum(["proxmox", "fake"], { error: 'must be "proxmox" or "fake"' }),
   IP_PVE_URL: optional,
   IP_PVE_TOKEN_ID: optional,
-  IP_PVE_TOKEN_SECRET: optional,
+  // Not trimmed: whitespace is refused below (for proxmox) instead of silently dropped.
+  IP_PVE_TOKEN_SECRET: z.string().min(1).optional(),
   IP_PVE_CA_FILE: optional,
   IP_PVE_INSECURE_TLS: bool,
   IP_LLM_KIND: z.enum(["openai", "fake"], { error: 'must be "openai" or "fake"' }).optional(),
@@ -214,6 +215,9 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       (k) => e[k] === undefined,
     );
     for (const k of missing) problems.push(`${k}: is required when IP_HYPERVISOR=proxmox`);
+    if (e.IP_PVE_TOKEN_SECRET !== undefined && /\s/.test(e.IP_PVE_TOKEN_SECRET)) {
+      problems.push("IP_PVE_TOKEN_SECRET: must not contain whitespace");
+    }
     if (e.IP_PVE_URL !== undefined && !httpUrl.safeParse(e.IP_PVE_URL).success) {
       problems.push("IP_PVE_URL: must be an http(s) URL");
     }
