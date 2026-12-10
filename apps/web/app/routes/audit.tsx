@@ -1,11 +1,20 @@
 import { useEffect, useState } from "react";
 import { AuditRow, IntegrityBanner } from "~/components/ds/audit-row";
+import { SignInCard } from "~/components/sign-in-card";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "~/components/ui/table";
 import { useCsrf } from "~/components/vm-actions";
-import { type AuditEntry, listAudit, type VerifyResult, verifyAudit } from "~/lib/api";
+import {
+  type AuditEntry,
+  isSignedOut,
+  listAudit,
+  loadSignedIn,
+  type SignedOut,
+  type VerifyResult,
+  verifyAudit,
+} from "~/lib/api";
 import type { Route } from "./+types/audit";
 
 export function meta(_: Route.MetaArgs) {
@@ -13,7 +22,7 @@ export function meta(_: Route.MetaArgs) {
 }
 
 export async function clientLoader() {
-  return listAudit({});
+  return loadSignedIn(() => listAudit({}));
 }
 clientLoader.hydrate = true as const;
 
@@ -39,6 +48,15 @@ const EMPTY: Filters = { from: "", to: "", actor: "", vmid: "", outcome: "" };
 const toIso = (local: string): string => (local ? new Date(local).toISOString() : "");
 
 export default function AuditPage({ loaderData }: Route.ComponentProps) {
+  if (isSignedOut(loaderData)) return <SignInCard />;
+  return <AuditView loaderData={loaderData} />;
+}
+
+function AuditView({
+  loaderData,
+}: {
+  loaderData: Exclude<Route.ComponentProps["loaderData"], SignedOut>;
+}) {
   const csrf = useCsrf();
   const [form, setForm] = useState<Filters>(EMPTY);
   const [applied, setApplied] = useState<Filters>(EMPTY);

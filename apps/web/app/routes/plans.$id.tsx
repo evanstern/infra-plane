@@ -2,19 +2,29 @@ import { useCallback, useEffect, useState } from "react";
 import { AuditRow } from "~/components/ds/audit-row";
 import { type LogLine, LogStream } from "~/components/ds/log-stream";
 import { ACTION_TEXT, PlanCard } from "~/components/ds/plan-card";
+import { SignInCard } from "~/components/sign-in-card";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "~/components/ui/table";
 import { useCsrf } from "~/components/vm-actions";
-import { ApiError, applyPlan, decidePlan, getPlan, type PlanDetail } from "~/lib/api";
+import {
+  ApiError,
+  applyPlan,
+  decidePlan,
+  getPlan,
+  isSignedOut,
+  loadSignedIn,
+  type PlanDetail,
+  type SignedOut,
+} from "~/lib/api";
 import type { Route } from "./+types/plans.$id";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Plan - infra-plane" }];
 }
 
-export async function clientLoader({ params }: Route.ClientLoaderArgs): Promise<PlanDetail> {
-  return getPlan(params.id);
+export async function clientLoader({ params }: Route.ClientLoaderArgs) {
+  return loadSignedIn(() => getPlan(params.id));
 }
 clientLoader.hydrate = true as const;
 
@@ -28,6 +38,15 @@ export function HydrateFallback() {
 }
 
 export default function PlanPage({ loaderData }: Route.ComponentProps) {
+  if (isSignedOut(loaderData)) return <SignInCard />;
+  return <PlanView loaderData={loaderData} />;
+}
+
+function PlanView({
+  loaderData,
+}: {
+  loaderData: Exclude<Route.ComponentProps["loaderData"], SignedOut>;
+}) {
   const csrf = useCsrf();
   const [plan, setPlan] = useState<PlanDetail>(loaderData);
   const [error, setError] = useState<string | null>(null);
