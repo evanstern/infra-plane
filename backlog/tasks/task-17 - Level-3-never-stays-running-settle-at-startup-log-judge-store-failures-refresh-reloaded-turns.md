@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T03:39:00Z'
+updated_date: '2026-12-10T03:50:00Z'
 labels:
   - debt
   - cited-qa
@@ -32,6 +32,10 @@ Spec: specs/012-level3-settle
 - [ ] #2 A judge store failure is logged without secrets or text
 - [ ] #3 A reloaded page polls an answer while any chip shows checking or the turn is streaming, and stops when final
 - [ ] #4 Tests cover the young-answer restart and the reload poll
+- [ ] #5 Spec phase: User Story 1 - A restart settles every open answer (Priority: P1)
+- [ ] #6 Spec phase: User Story 2 - A judge store failure is visible (Priority: P2)
+- [ ] #7 Spec phase: User Story 3 - A reloaded page catches up (Priority: P1)
+- [ ] #8 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
 
 ## Implementation Notes
