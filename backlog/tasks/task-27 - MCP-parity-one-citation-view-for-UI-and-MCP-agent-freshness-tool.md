@@ -4,7 +4,7 @@ title: 'MCP parity: one citation view for UI and MCP, agent freshness tool'
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T04:20:00Z'
+updated_date: '2026-12-10T04:26:00Z'
 labels:
   - debt
   - cited-qa
@@ -27,6 +27,9 @@ Spec: specs/017-mcp-parity
 <!-- AC:BEGIN -->
 - [ ] #1 ask_question uses citationView; a test compares MCP and SSE citations for one turn
 - [ ] #2 An MCP tool returns freshness for the agent own answers and refuses others
+- [ ] #3 Spec phase: User Story 1 - An agent and the UI see the same citations (Priority: P1)
+- [ ] #4 Spec phase: User Story 2 - An agent can check whether its answer is still fresh (Priority: P1)
+- [ ] #5 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
 
 ## Implementation Notes
