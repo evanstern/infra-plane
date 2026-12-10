@@ -79,7 +79,12 @@ export const registerQaTools = (host: AuditedToolHost, services: AppServices): v
         answer: answer.state === "answered" ? answer.sentences.map((s) => s.text).join(" ") : null,
         sentences: answer.retracted
           ? []
-          : answer.sentences.map((s) => ({ index: s.index, text: s.text, uncited: s.uncited })),
+          : answer.sentences.map((s) => ({
+              index: s.index,
+              text: s.text,
+              uncited: s.uncited,
+              heading: s.heading === true,
+            })),
         citations,
         abstain:
           abstain?.type === "abstain"

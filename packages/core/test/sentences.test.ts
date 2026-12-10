@@ -160,7 +160,8 @@ describe("headings and abbreviations (spec 016)", () => {
     expect(s.push("## Back")).toEqual([]);
     expect(s.push("ups")).toEqual([]);
     expect(s.push("\nBackups run")).toEqual(["## Backups"]);
-    expect(s.push(" nightly [S1]. ")).toEqual(["Backups run nightly [S1]."]);
+    expect(s.push(" nightly [S1]. ")).toEqual([]);
+    expect(s.flush()).toEqual(["Backups run nightly [S1]."]);
   });
   it("leaves a marker on the line after a heading with the next sentence", () => {
     expect(splitSentences("## Backups\n[S1] Backups run nightly.")).toEqual([

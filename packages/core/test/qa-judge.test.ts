@@ -35,6 +35,7 @@ const record = (n: number): AnswerRecord => ({
     text: `Claim ${i + 1} [S${i + 1}].`,
     uncited: false,
     droppedMarkers: 0,
+    heading: false,
     citations: [
       {
         handle: `S${i + 1}`,

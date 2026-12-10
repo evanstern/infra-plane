@@ -68,6 +68,7 @@ const answer = (handles: HandleEntry[], cited = handles.map((h) => h.handle)): A
       text: "x",
       uncited: false,
       droppedMarkers: 0,
+      heading: false,
       citations: cited.map((c) => ({
         handle: c,
         level1: "pass" as const,

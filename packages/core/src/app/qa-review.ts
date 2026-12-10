@@ -28,6 +28,8 @@ export interface ReviewSentence {
   readonly text: string;
   readonly citations: CitationView[];
   readonly uncited: boolean;
+  /** A section label that makes no claim (spec 016). */
+  readonly heading: boolean;
 }
 
 export interface ConversationSummary {
@@ -107,6 +109,7 @@ export const answerView = (a: AnswerRecord): AnswerView => {
         index: s.index,
         text: s.text,
         uncited: s.uncited,
+        heading: s.heading === true,
         citations: s.citations.flatMap((c) => {
           const h = handles.get(c.handle);
           return h ? [citationView(h, c)] : [];
