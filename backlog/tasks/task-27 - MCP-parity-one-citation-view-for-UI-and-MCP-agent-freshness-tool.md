@@ -4,7 +4,7 @@ title: 'MCP parity: one citation view for UI and MCP, agent freshness tool'
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T04:26:00Z'
+updated_date: '2026-12-10T04:30:00Z'
 labels:
   - debt
   - cited-qa
@@ -36,4 +36,7 @@ Spec: specs/017-mcp-parity
 
 <!-- SECTION:NOTES:BEGIN -->
 Claimed 2026-12-10 by the Q&A debt sweep (docs/design/qa-debt-sweep-2026-12-10-runbook.md), Lane 2. Worktree nested under the session worktree.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Implementer (T001-T006, ~101k tokens, 22 assistant turns on claude-sonnet-5-5): commit 59450b1. core/qa.ts unchanged — citationView already exported via core index. Red run: both freshness tests failed red before implementation; the parity test passed first run (characterization, old builder produced same fields). Deviation: module-level bumpVersion so snippets exceed 300 chars (mid-test bump hit query fetch cache).
 <!-- SECTION:NOTES:END -->
