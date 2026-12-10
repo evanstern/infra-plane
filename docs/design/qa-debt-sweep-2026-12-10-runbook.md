@@ -10,7 +10,7 @@
   - the merged spec `specs/007-cited-qa/`.
 - The plan of record is the board. This file carries only ordering, doctrine and the log.
 
-**Status:** draft · operator sign-off on lanes: pending
+**Status:** signed-off · operator sign-off on lanes: 2026-12-10 (operator, in session; OC-1 and OC-5 answered)
 
 ## Read first (in this order)
 
@@ -257,7 +257,7 @@ TASK-24 is the least urgent drift fix. TASK-26 prefers to start after TASK-14 (o
 - **OC-0 (resolved 2026-12-10): main failed the deny-list check.**
   - The cause was the prod-deploy runbook.
   - Its own session fixed it in b4d5103, and main is clean again.
-- **OC-1 (at TASK-16's spec): show the not-verified reason in the UI, or keep it in the record only.**
+- **OC-1 (at TASK-16's spec): show the not-verified reason in the UI, or keep it in the record only.** **Decided 2026-12-10 by the operator: approved as proposed (budget 256, configurable; reason shown in the hover card).**
   - The orchestrator proposes:
     - a default judge budget of 256, configurable;
     - the reason in the hover card, as "not verified: <reason>".
@@ -276,7 +276,7 @@ TASK-24 is the least urgent drift fix. TASK-26 prefers to start after TASK-14 (o
 - **OC-6 (at TASK-25's spec): the chip's keyboard interaction.**
   - The orchestrator proposes that Enter or Space on a chip opens a focus-trapped popover with the source link, and Escape returns focus to the chip.
   - Hover keeps its current behaviour.
-- **OC-5 (sign-off): merge authority.**
+- **OC-5 (sign-off): merge authority.** **Granted 2026-12-10 by the operator.**
   - The orchestrator merges each sweep PR with a merge commit once CI is green and the per-task artifacts check true. It does not ask again per PR.
   - This holds only if the operator grants it at sign-off.
 - **Tier escalations and lane amendments:** amend this file, record why, and tell the operator.
@@ -297,3 +297,4 @@ TASK-24 is the least urgent drift fix. TASK-26 prefers to start after TASK-14 (o
 | ---------- | ------- | --- | ----- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-12-10 | (sweep) | —   | —     | —                         | Runbook drafted from the TASK-13 refactor triage. tiers check exit 0.                                                                                                                                                                                                                                |
 | 2026-12-10 | (sweep) | —   | —     | —                         | Advisor: phase=unscheduled-sweep-lanes served=claude-fable-5-2 outcome=adopted. TASK-23 now waits for TASK-21; the reason-field contract is in TASK-16; footprints completed; TASK-18 size measured; board dependencies updated; OC-6 added; judge budget proposal raised to 256 on replay evidence. |
+| 2026-12-10 | (sweep) | —   | —     | —                         | Operator signed off the lanes; OC-1 approved as proposed (judge budget 256, reason in the hover card); OC-5 merge authority granted. Execution moves to a fresh session.                                                                                                                             |
