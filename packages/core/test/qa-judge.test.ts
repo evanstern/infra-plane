@@ -44,6 +44,7 @@ const record = (n: number): AnswerRecord => ({
       },
     ],
   })),
+  cutOff: false,
   retracted: false,
   abstainReason: null,
   level3: "running",
