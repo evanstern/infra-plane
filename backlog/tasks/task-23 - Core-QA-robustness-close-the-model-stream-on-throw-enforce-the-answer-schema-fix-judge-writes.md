@@ -3,10 +3,10 @@ id: TASK-23
 title: >-
   Core Q&A robustness: close the model stream on throw, enforce the answer
   schema, fix judge writes
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T04:58:00Z'
+updated_date: '2026-12-10T05:01:00Z'
 labels:
   - debt
   - cited-qa
@@ -30,12 +30,12 @@ Spec: specs/018-core-qa-robustness
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The answer loop returns the generator on any exit; a test covers mid-stream early stop and a throw
-- [ ] #2 Answer records are parsed on read with defaults applied, or the version is bumped with a note
-- [ ] #3 The judge retry reapplies only its own fields and uses the injected clock
-- [ ] #4 No Biome warnings in the Q&A files; one shared pageAll helper
-- [ ] #5 Spec phase: Stream cleanup and parse on read (US1, US2)
-- [ ] #6 Spec phase: Judge writes, lint, notes (US3, US4)
+- [x] #1 The answer loop returns the generator on any exit; a test covers mid-stream early stop and a throw
+- [x] #2 Answer records are parsed on read with defaults applied, or the version is bumped with a note
+- [x] #3 The judge retry reapplies only its own fields and uses the injected clock
+- [x] #4 No Biome warnings in the Q&A files; one shared pageAll helper
+- [x] #5 Spec phase: Stream cleanup and parse on read (US1, US2)
+- [x] #6 Spec phase: Judge writes, lint, notes (US3, US4)
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -51,4 +51,14 @@ Dispatch 1 = phase 1, T001-T004 (~120k tokens). Commits 3428a44, 1b359e2, 018c6a
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Dispatch 2 = phase 2, T005-T009 (~84k tokens). Commits b5906b9, d311558. Red run: qa-judge.test.ts 2 failed before the fix (conflicting writer's state overwritten; deadline not decided by the injected clock). pnpm check exit 0 (967 passed, 4 skipped); biome lint of packages/core/src/app shows no warnings. Process note: the T005-T006 ticks and the qa-recover.ts change landed in d311558, not b5906b9.
+
+Orchestrator gates: pnpm check exit 0 (967 passed, 4 skipped), deny-list clean, e2e light 12/12 and dark 12/12 on a fresh demo stack (every server read now parses). T010 ticked.
+
+spec-bridge sync: Stream cleanup and parse on read (US1, US2): 4/4 · Judge writes, lint, notes (US3, US4): 6/6 — status In Progress → Done
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+All spec tasks complete (Stream cleanup and parse on read (US1, US2): 4/4 · Judge writes, lint, notes (US3, US4): 6/6). Derived Done by spec-bridge sync.
+<!-- SECTION:FINAL_SUMMARY:END -->
