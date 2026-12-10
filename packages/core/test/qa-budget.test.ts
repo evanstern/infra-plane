@@ -1,5 +1,6 @@
 // Spec 021: the retrieval budget reserves slots for live state and records what it skips.
 import { describe, expect, it } from "vitest";
+import { SYSTEM_PROMPT } from "../src/app/qa-prompts.js";
 import { parseAnswerRecord } from "../src/domain/answer.js";
 import { ask, makeQa, readAnswer } from "./support/qa-harness.js";
 import { createStubSource } from "./support/stub-source.js";
@@ -58,5 +59,30 @@ describe("budgetSkipped on the answer record", () => {
     await level3;
     const { budgetSkipped: _drop, ...old } = await readAnswer(h, claim.answer.id);
     expect(parseAnswerRecord(old).budgetSkipped).toEqual([]);
+  });
+});
+
+describe("live state wins under budget pressure", () => {
+  it("puts a disagreeing document and live chunk, with labels and the rule, in the prompt", async () => {
+    const items = manyDocs(7);
+    // Doc 1 holds the disagreeing claim; docs 1..7 give 21 chunks ranked above the live chunk.
+    items[0] = { id: "doc1", title: "Doc 1", content: `vm-1 has 4 GB. ${longText("doc1")}` };
+    const docs = createStubSource({ name: "docs", items, hitIds: items.map((i) => i.id) });
+    const live = createStubSource({
+      name: "hypervisor",
+      kind: "live",
+      items: [{ id: "inventory", title: "Inventory", content: "vm-1 has 8 GB" }],
+    });
+    live.search = async () => [{ id: "inventory", title: "Inventory", snippet: null, rank: 20 }];
+    const h = makeQa({ answer: () => ["vm-1 has 8 GB [S1]."] }, { sources: [docs, live] });
+    const { level3 } = await ask(h, "vm-1 memory backups");
+    await level3;
+    const call = h.llm.calls.find((c) => c.purpose === "answer");
+    const messages = call?.messages ?? [];
+    expect(messages[0]?.content).toContain(SYSTEM_PROMPT);
+    expect(messages[0]?.content).toContain("follow the live source");
+    const user = messages.at(-1)?.content ?? "";
+    expect(user).toMatch(/kind=document source=docs title="Doc 1"[^\n]*\nvm-1 has 4 GB/);
+    expect(user).toMatch(/kind=live source=hypervisor title="Inventory"[^\n]*\nvm-1 has 8 GB/);
   });
 });

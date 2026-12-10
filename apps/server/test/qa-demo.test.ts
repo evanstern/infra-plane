@@ -67,7 +67,7 @@ describe("demo walk", () => {
     expect(verdicts(r)).toEqual(["supported", "supported"]);
   });
 
-  it("a follow-up cites the earlier handle and numbers new handles on", async () => {
+  it("a follow-up cites the earlier handle and does not re-add its chunk", async () => {
     const { ask } = setup();
     const first = await ask("Which VMs are running on node-a, and where is the backup runbook?");
     const docHandle = first.final.handles.find((h) => h.kind === "document")?.handle;
@@ -75,8 +75,9 @@ describe("demo walk", () => {
     expect(r.final.state).toBe("answered");
     const cited = r.final.sentences.flatMap((s) => s.citations.map((c) => c.handle));
     expect(cited).toContain(docHandle);
-    const max = Math.max(...first.final.handles.map((h) => Number(h.handle.slice(1))));
-    expect(r.final.handles.some((h) => Number(h.handle.slice(1)) > max)).toBe(true);
+    // The runbook chunk comes back from the query but stays one carried handle (spec 021).
+    const runbook = r.final.handles.filter((h) => h.kind === "document");
+    expect(runbook.map((h) => [h.handle, h.carried])).toEqual([[docHandle, true]]);
     expect(verdicts(r).every((v) => v === "supported")).toBe(true);
   });
 

@@ -13,11 +13,11 @@
 
 ## Phase 2: Carried dedupe, live-wins test, notes (US3, US4)
 
-- [ ] T005 [US3] Add failing tests: a kept carried document chunk returned again keeps its one handle and uses no slot; a cap-dropped carried chunk returned again is allocated; a live chunk is not deduplicated
-- [ ] T006 [US3] Remove duplicates before allocation per plan.md; T005 passes
-- [ ] T007 [US4] Add the live-wins prompt test under budget pressure (16+ documents ranked above the live chunk); confirm it fails with the reservation reverted
-- [ ] T008 Add the dated notes to `specs/007-cited-qa/spec.md` (FR-013) and `data-model.md`
-- [ ] T009 Run `pnpm check` and `bash scripts/check-denylist.sh`
+- [x] T005 [US3] Add failing tests: a kept carried document chunk returned again keeps its one handle and uses no slot; a cap-dropped carried chunk returned again is allocated; a live chunk is not deduplicated
+- [x] T006 [US3] Remove duplicates before allocation per plan.md; T005 passes
+- [x] T007 [US4] Add the live-wins prompt test under budget pressure (16+ documents ranked above the live chunk); confirm it fails with the reservation reverted
+- [x] T008 Add the dated notes to `specs/007-cited-qa/spec.md` (FR-013) and `data-model.md`
+- [x] T009 Run `pnpm check` and `bash scripts/check-denylist.sh`
 - [ ] T010 E2E in light and dark against a fresh demo stack (orchestrator)
 
 ## Dependencies

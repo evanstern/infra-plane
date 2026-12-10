@@ -1,6 +1,6 @@
 // Spec 021: a carried chunk returned by a later query keeps its handle and is not re-added.
 import { describe, expect, it } from "vitest";
-import type { ConversationRecord } from "../src/domain/conversation.js";
+import type { ConversationRecord } from "../src/domain/answer.js";
 import { ask, makeQa, readAnswer } from "./support/qa-harness.js";
 import { createStubSource } from "./support/stub-source.js";
 
