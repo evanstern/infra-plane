@@ -1,8 +1,5 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router";
-import { ActorTag, toActorTag } from "~/components/ds/actor-tag";
-import { SignInCard } from "~/components/sign-in-card";
-import { Button } from "~/components/ui/button";
+import { ActorTag, toActorTag } from "@infra-plane/ui/components/ds/actor-tag";
+import { Button } from "@infra-plane/ui/components/ui/button";
 import {
   Table,
   TableBody,
@@ -10,7 +7,10 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "~/components/ui/table";
+} from "@infra-plane/ui/components/ui/table";
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import { SignInCard } from "~/components/sign-in-card";
 import { formatTime, isSignedOut, loadSignedIn, type SignedOut } from "~/lib/api";
 import { type ConversationSummary, listConversations } from "~/lib/qa-review";
 import type { Route } from "./+types/conversations";

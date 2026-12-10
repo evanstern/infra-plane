@@ -3,7 +3,7 @@
 // Fails when packages/core declares a forbidden dependency or a core source file imports one.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 
 const CORE = "packages/core";
 const FORBIDDEN = [
@@ -26,6 +26,12 @@ const isForbidden = (spec) => FORBIDDEN.some((re) => re.test(spec));
 
 const failures = [];
 
+// The shared settings package (@infra-plane/config, ADR-0020) holds TypeScript, Vitest and Biome
+// settings, never code a package imports at run time. Every package lists it as a devDependency
+// so `extends` resolves; that one declaration is exempt. A source or test import of it is not.
+const isConfigDevDependency = (field, name) =>
+  field === "devDependencies" && name === "@infra-plane/config";
+
 const pkg = JSON.parse(readFileSync(join(CORE, "package.json"), "utf8"));
 for (const field of [
   "dependencies",
@@ -34,6 +40,7 @@ for (const field of [
   "optionalDependencies",
 ]) {
   for (const name of Object.keys(pkg[field] ?? {})) {
+    if (isConfigDevDependency(field, name)) continue;
     if (isForbidden(name)) failures.push(`${CORE}/package.json ${field} declares ${name}`);
   }
 }
@@ -116,6 +123,7 @@ for (const field of [
   "optionalDependencies",
 ]) {
   for (const name of Object.keys(contractsPkg[field] ?? {})) {
+    if (isConfigDevDependency(field, name)) continue;
     if (!isAllowedForContracts(name))
       failures.push(`${CONTRACTS}/package.json ${field} declares ${name}`);
   }
@@ -142,10 +150,50 @@ for (const dir of ["src", "test"].map((d) => join(CONTRACTS, d))) {
   }
 }
 
+// ADR-0019, ADR-0020: the UI package may import the contract package and no other workspace
+// package, and never the web app. It declares no other workspace dependency; no source or test
+// file imports another @infra-plane package, the app's `~/` alias, or a path outside the package.
+const UI = "packages/ui";
+const isWorkspaceSpec = (spec) => spec.startsWith("@infra-plane/") || spec.startsWith("~/");
+const isAllowedForUi = (spec) =>
+  !isWorkspaceSpec(spec) || spec.split("/").slice(0, 2).join("/") === "@infra-plane/contracts";
+const uiPkg = JSON.parse(readFileSync(join(UI, "package.json"), "utf8"));
+for (const field of [
+  "dependencies",
+  "devDependencies",
+  "peerDependencies",
+  "optionalDependencies",
+]) {
+  for (const name of Object.keys(uiPkg[field] ?? {})) {
+    if (isConfigDevDependency(field, name)) continue;
+    if (!isAllowedForUi(name)) failures.push(`${UI}/package.json ${field} declares ${name}`);
+  }
+}
+for (const dir of ["src", "test"].map((d) => join(UI, d))) {
+  let files;
+  try {
+    files = [...walk(dir)];
+  } catch {
+    continue;
+  }
+  for (const file of files) {
+    const text = readFileSync(file, "utf8");
+    for (const m of text.matchAll(IMPORT)) {
+      const spec = m[1] ?? m[2] ?? m[3];
+      if (spec.startsWith(".")) {
+        if (!resolve(dirname(file), spec).startsWith(`${resolve(UI)}${sep}`))
+          failures.push(`${file} imports ${spec}, outside ${UI}`);
+        continue;
+      }
+      if (!isAllowedForUi(spec)) failures.push(`${file} imports ${spec}`);
+    }
+  }
+}
+
 if (failures.length) {
   for (const f of failures) console.error(`boundary violation: ${f}`);
   console.error(
-    "check-boundaries: FAILED — the core must not depend on adapters or vendor SDKs (ADR-0005) and may import only the contract package from the workspace; source-hypervisor may use only the core (ADR-0015); the contract package may use only zod (ADR-0021).",
+    "check-boundaries: FAILED — the core must not depend on adapters or vendor SDKs (ADR-0005) and may import only the contract package from the workspace; source-hypervisor may use only the core (ADR-0015); the contract package may use only zod (ADR-0021); the UI package may use only the contract package from the workspace (ADR-0020).",
   );
   process.exit(1);
 }

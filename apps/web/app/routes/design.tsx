@@ -1,16 +1,28 @@
+import { ActorTag } from "@infra-plane/ui/components/ds/actor-tag";
+import { AuditRow, IntegrityBanner } from "@infra-plane/ui/components/ds/audit-row";
+import { CitationChip, type CitationState } from "@infra-plane/ui/components/ds/citation-chip";
+import { LogStream } from "@infra-plane/ui/components/ds/log-stream";
+import { PlanCard } from "@infra-plane/ui/components/ds/plan-card";
+import { StaleMarker } from "@infra-plane/ui/components/ds/stale-marker";
+import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
+import { Wordmark, WordmarkMark } from "@infra-plane/ui/components/ds/wordmark";
+import {
+  Table,
+  TableBody,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@infra-plane/ui/components/ui/table";
+import {
+  auditEntries,
+  logLines,
+  planApplied,
+  planReboot,
+  planRollback,
+} from "@infra-plane/ui/lib/fixtures";
+import { TimeFormatContext } from "@infra-plane/ui/lib/format";
+import { type Family, STATES } from "@infra-plane/ui/lib/states";
 import { useState } from "react";
-import { ActorTag } from "~/components/ds/actor-tag";
-import { AuditRow, IntegrityBanner } from "~/components/ds/audit-row";
-import { CitationChip, type CitationState } from "~/components/ds/citation-chip";
-import { LogStream } from "~/components/ds/log-stream";
-import { PlanCard } from "~/components/ds/plan-card";
-import { StaleMarker } from "~/components/ds/stale-marker";
-import { StatusBadge } from "~/components/ds/status-badge";
-import { Wordmark, WordmarkMark } from "~/components/ds/wordmark";
-import { Table, TableBody, TableHead, TableHeader, TableRow } from "~/components/ui/table";
-import { auditEntries, logLines, planApplied, planReboot, planRollback } from "~/lib/fixtures";
-import { TimeFormatContext } from "~/lib/format";
-import { type Family, STATES } from "~/lib/states";
 import type { Route } from "./+types/design";
 
 export function meta(_: Route.MetaArgs) {

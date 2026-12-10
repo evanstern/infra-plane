@@ -1,6 +1,12 @@
-import { Wordmark } from "~/components/ds/wordmark";
-import { Button } from "~/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
+import { Wordmark } from "@infra-plane/ui/components/ds/wordmark";
+import { Button } from "@infra-plane/ui/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@infra-plane/ui/components/ui/card";
 
 export function SignInCard() {
   return (

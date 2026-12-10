@@ -1,0 +1,19 @@
+{
+  "name": "@infra-plane/config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared TypeScript, Vitest and Biome settings. Tailwind 4 is configured in CSS: the shared Tailwind configuration is packages/ui/src/styles/theme.css, so this package holds no Tailwind file.",
+  "exports": {
+    "./tsconfig/base.json": "./tsconfig/base.json",
+    "./tsconfig/test.json": "./tsconfig/test.json",
+    "./vitest/shared": "./vitest/shared.ts",
+    "./biome/base.json": "./biome/base.json"
+  },
+  "scripts": {
+    "build": "node -e \"console.log('@infra-plane/config has no build output: it holds settings files')\"",
+    "typecheck": "node -e \"console.log('@infra-plane/config has nothing to type-check')\"",
+    "test": "node -e \"console.log('@infra-plane/config has no tests')\"",
+    "lint": "biome check ."
+  }
+}

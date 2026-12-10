@@ -19,15 +19,15 @@ The code lives in `apps/web`. A second consumer would justify a package; none ex
 
 | Path                                               | Role                                                               |
 | -------------------------------------------------- | ------------------------------------------------------------------ |
-| `apps/web/app/styles/tokens.css`                   | Colour tokens per theme, and the Tailwind `@theme` mapping         |
+| `packages/ui/src/styles/tokens.css`                | Colour tokens per theme, and the Tailwind `@theme` mapping         |
 | `apps/web/app/styles/fonts.css`                    | `@font-face` for Inter and Geist Mono                              |
-| `apps/web/app/styles/contrast-pairs.json`          | Every declared text and graphic pair, the rungs, the reserved hues |
-| `apps/web/app/lib/states.ts`                       | The state table: single source of truth for status                 |
+| `packages/ui/src/styles/contrast-pairs.json`       | Every declared text and graphic pair, the rungs, the reserved hues |
+| `packages/ui/src/lib/states.ts`                    | The state table: single source of truth for status                 |
 | `apps/web/app/lib/theme.ts`                        | Theme resolution, persistence and the pre-paint script             |
-| `apps/web/app/components/ds/`                      | The anchor components                                              |
+| `packages/ui/src/components/ds/`                   | The anchor components                                              |
 | `apps/web/app/routes/design.tsx`                   | The gallery, at `/design`                                          |
 | `apps/web/public/fonts/`, `apps/web/public/brand/` | Self-hosted fonts and the brand SVGs                               |
-| `scripts/check-tokens.mjs`                         | The token check                                                    |
+| `scripts/check-tokens.mjs`                         | The token check (scans `packages/ui/src` and `apps/web/app`)       |
 
 ## Tokens
 
@@ -52,7 +52,7 @@ Theme-independent tokens (`--space-*`, `--row-h`, radii, the type scale, fonts) 
 
 Use a colour literal in `tokens.css` only. The token check fails on a literal anywhere else.
 
-shadcn/ui components keep their stock class names. `app.css` maps the shadcn palette names
+shadcn/ui components keep their stock class names. `packages/ui/src/styles/theme.css` maps the shadcn palette names
 (`background`, `primary`, `muted`, and so on) onto Signal tokens.
 
 ## Themes
@@ -126,7 +126,7 @@ a new hue and rung, then run the token check.
 
 ## Components
 
-All components are in `apps/web/app/components/ds/`. Import them with `~/components/ds/<name>`.
+All components are in `packages/ui/src/components/ds/`. Import them with `@infra-plane/ui/components/ds/<name>`.
 
 | Component         | Use                                                                                                                                                                                         |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

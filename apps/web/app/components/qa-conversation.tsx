@@ -1,10 +1,10 @@
+import { type ChipFreshness, CitationChip } from "@infra-plane/ui/components/ds/citation-chip";
+import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
+import { Button } from "@infra-plane/ui/components/ui/button";
+import { Label } from "@infra-plane/ui/components/ui/label";
+import { Textarea } from "@infra-plane/ui/components/ui/textarea";
 import { type FormEvent, Fragment, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { type ChipFreshness, CitationChip } from "~/components/ds/citation-chip";
-import { StatusBadge } from "~/components/ds/status-badge";
-import { Button } from "~/components/ui/button";
-import { Label } from "~/components/ui/label";
-import { Textarea } from "~/components/ui/textarea";
 import { useCsrf } from "~/components/vm-actions";
 import { ApiError } from "~/lib/api";
 import { renderInline } from "~/lib/inline-markdown";

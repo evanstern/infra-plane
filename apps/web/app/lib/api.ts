@@ -177,8 +177,6 @@ export const PLAN_STATUSES: readonly PlanStatus[] = [
   "invalid",
 ];
 
-export const planPath = (id: string): string => `/plans/${encodeURIComponent(id)}`;
-
 export function createPlan(
   action: PlanAction,
   vmid: number,
@@ -256,17 +254,5 @@ export function verifyAudit(csrf: string | null): Promise<VerifyResult> {
   return request("/api/audit/verify", csrf, verifyResultSchema, { method: "POST" });
 }
 
-/** Pins the locale and time zone, so a server render and a browser render format alike. */
-export interface TimeFormat {
-  locale: string;
-  timeZone: string;
-}
-
-/** Local time in the browser's locale, unless a `TimeFormat` pins it (the gallery does). */
-export function formatTime(value: string | null | undefined, format?: TimeFormat): string {
-  if (!value) return "-";
-  const date = new Date(value);
-  return format
-    ? date.toLocaleString(format.locale, { timeZone: format.timeZone })
-    : date.toLocaleString();
-}
+// Time formatting and the plan path moved into the UI package with the components that use them.
+export { formatTime, planPath, type TimeFormat } from "@infra-plane/ui/lib/format";

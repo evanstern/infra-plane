@@ -8,7 +8,7 @@
         "!test/**",
         "!vitest.config.ts",
         "!tsconfig.test.json",
-        "$TURBO_ROOT$/tsconfig.base.json"
+        "$TURBO_ROOT$/packages/config/tsconfig/**"
       ],
       "outputs": ["dist/**", "dist-test/**", "tsconfig.tsbuildinfo"]
     },
@@ -17,13 +17,19 @@
       "inputs": ["$TURBO_DEFAULT$", "!test/**", "!vitest.config.ts"],
       "outputs": ["build/**"]
     },
+    "@infra-plane/ui#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!test/**", "!vitest.config.ts"],
+      "outputs": []
+    },
+    "@infra-plane/config#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["package.json", "tsconfig/**"],
+      "outputs": []
+    },
     "typecheck": {
       "dependsOn": ["^build"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/tsconfig.base.json",
-        "$TURBO_ROOT$/tsconfig.test.base.json"
-      ],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/config/tsconfig/**"],
       "outputs": []
     },
     "@infra-plane/web#typecheck": {
@@ -33,23 +39,28 @@
     },
     "test": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/config/vitest/**"],
       "outputs": [],
       "env": ["DATABASE_URL", "IP_FAKE_CONTROL_URL", "IP_TEST_*"],
       "passThroughEnv": ["CI", "DOCKER_*", "TESTCONTAINERS_*", "TESTCONTAINERS*", "XDG_RUNTIME_DIR"]
     },
     "@infra-plane/web#test": {
       "dependsOn": ["build", "^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/config/vitest/**"],
       "outputs": [],
       "env": ["DATABASE_URL", "IP_FAKE_CONTROL_URL", "IP_TEST_*"],
       "passThroughEnv": ["CI", "DOCKER_*", "TESTCONTAINERS_*", "TESTCONTAINERS*", "XDG_RUNTIME_DIR"]
     },
     "lint": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/biome.json"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/biome.json",
+        "$TURBO_ROOT$/packages/config/biome/**"
+      ],
       "outputs": []
     },
     "//#lint:root": {
+      "dependsOn": ["@infra-plane/config#lint"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!apps/**",
@@ -72,12 +83,15 @@
         "packages/contracts/test/**",
         "packages/source-hypervisor/package.json",
         "packages/source-hypervisor/src/**",
-        "packages/source-hypervisor/test/**"
+        "packages/source-hypervisor/test/**",
+        "packages/ui/package.json",
+        "packages/ui/src/**",
+        "packages/ui/test/**"
       ],
       "outputs": []
     },
     "//#tokens": {
-      "inputs": ["scripts/check-tokens.mjs", "apps/web/app/**"],
+      "inputs": ["scripts/check-tokens.mjs", "apps/web/app/**", "packages/ui/src/**"],
       "outputs": ["docs/design/design-system/token-check-report.md"]
     }
   }

@@ -1,0 +1,63 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it, vi } from "vitest";
+import { PlanCard } from "../src/components/ds/plan-card";
+import { planApplied, planReboot, planRollback } from "../src/lib/fixtures";
+
+const NOW = Date.parse("2026-12-09T12:05:00Z");
+const renderCard = (props: Partial<React.ComponentProps<typeof PlanCard>> & { plan: never }) =>
+  render(
+    <MemoryRouter>
+      <PlanCard nowMs={NOW} {...props} />
+    </MemoryRouter>,
+  );
+
+describe("PlanCard", () => {
+  it("shows an amber band, the raw action, the loss list and the steps for a destructive plan", () => {
+    renderCard({ plan: planRollback as never });
+    expect(screen.getByRole("heading", { name: "Destructive action" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "What will be lost" })).toBeTruthy();
+    expect(screen.getByText("Raw action:")).toBeTruthy();
+    expect(screen.getByText(/^Step 1:/)).toBeTruthy();
+    expect(screen.getByText(/^Step 2:/)).toBeTruthy();
+    expect(screen.getByLabelText("Plan status: pending")).toBeTruthy();
+    expect(screen.getByText("Drift fingerprint")).toBeTruthy();
+    expect(screen.getAllByText("10m 00s left", { exact: false }).length).toBe(2);
+  });
+
+  it("keeps the loss list out of the red family", () => {
+    const { container } = renderCard({ plan: planRollback as never });
+    const lost = screen.getByRole("heading", { name: "What will be lost" }).closest("section");
+    expect(lost?.className).toContain("bg-bg-warn-soft");
+    expect(container.innerHTML).not.toMatch(/fg-danger|bg-danger/);
+  });
+
+  it("shows no band and approves in one step for a non-destructive plan", async () => {
+    const onApprove = vi.fn();
+    renderCard({ plan: planReboot as never, onApprove });
+    expect(screen.queryByRole("heading", { name: "Destructive action" })).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /^Approve/ }));
+    expect(onApprove).toHaveBeenCalledExactlyOnceWith(3);
+  });
+
+  it("guards a destructive plan and sends the plan version it showed", async () => {
+    const onApprove = vi.fn();
+    renderCard({ plan: planRollback as never, onApprove });
+    const approve = screen.getByRole("button", { name: "Approve rollback" }) as HTMLButtonElement;
+    expect(approve.disabled).toBe(true);
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(approve);
+    expect(onApprove).toHaveBeenCalledExactlyOnceWith(3);
+  });
+
+  it("shows the approver identity and the outcome once decided and applied", () => {
+    renderCard({ plan: planApplied as never });
+    expect(screen.getByText("Approved by")).toBeTruthy();
+    expect(screen.getAllByText("demo-operator").length).toBeGreaterThan(0);
+    // Playwright matches this text on the span's full text content; the e2e walk relies on it.
+    expect(document.body.textContent).toContain("outcome: succeeded");
+    expect(screen.queryByRole("button", { name: /^Approve/ })).toBeNull();
+  });
+});

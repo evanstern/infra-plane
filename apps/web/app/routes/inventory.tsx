@@ -1,8 +1,6 @@
 import { inventorySchema } from "@infra-plane/contracts";
-import { useEffect, useState } from "react";
-import { StatusBadge } from "~/components/ds/status-badge";
-import { SignInCard } from "~/components/sign-in-card";
-import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
+import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
 import {
   Table,
   TableBody,
@@ -10,10 +8,12 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "~/components/ui/table";
+} from "@infra-plane/ui/components/ui/table";
+import { formatAgo, formatDuration } from "@infra-plane/ui/lib/format";
+import { useEffect, useState } from "react";
+import { SignInCard } from "~/components/sign-in-card";
 import { VmActions } from "~/components/vm-actions";
 import { getInventory, type Inventory, isSignedOut, loadSignedIn, type SignedOut } from "~/lib/api";
-import { formatAgo, formatDuration } from "~/lib/format";
 import type { Route } from "./+types/inventory";
 
 export function meta(_: Route.MetaArgs) {

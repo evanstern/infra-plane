@@ -2,9 +2,9 @@
 // check-tokens.mjs — the Signal design-system gate (spec 002, FR-003, FR-005, FR-006, FR-007, FR-011).
 //
 // A port of the round-1 contrast.mjs, extended. It reads:
-//   apps/web/app/styles/tokens.css          the two hex-only [data-theme] blocks
-//   apps/web/app/styles/contrast-pairs.json declared text and graphic pairs, the rungs, the rung gaps
-//   apps/web/app/lib/states.ts              the state table
+//   packages/ui/src/styles/tokens.css       the two hex-only [data-theme] blocks
+//   packages/ui/src/styles/contrast-pairs.json declared text and graphic pairs, the rungs, the rung gaps
+//   packages/ui/src/lib/states.ts           the state table
 // and fails when any of these is true:
 //   1. a theme block is missing, holds a non-hex value, or the two themes define different tokens;
 //   2. a declared text pair is below 4.5:1, or a graphic pair below 3:1, in either theme;
@@ -22,10 +22,11 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const UI = join(ROOT, "packages/ui/src");
 const APP = join(ROOT, "apps/web/app");
-const TOKENS_CSS = join(APP, "styles/tokens.css");
-const PAIRS_JSON = join(APP, "styles/contrast-pairs.json");
-const STATES_TS = join(APP, "lib/states.ts");
+const TOKENS_CSS = join(UI, "styles/tokens.css");
+const PAIRS_JSON = join(UI, "styles/contrast-pairs.json");
+const STATES_TS = join(UI, "lib/states.ts");
 const DEFAULT_REPORT = join(ROOT, "docs/design/design-system/token-check-report.md");
 
 const TEXT_MIN = 4.5;
@@ -284,7 +285,8 @@ if (reserved.warn) {
 
 // ---------- 5 and 6. source scans ----------
 
-const files = walk(APP);
+// Both the UI package and the web app are scanned.
+const files = [...walk(UI), ...walk(APP)];
 const sources = files.map((f) => ({ file: f, rel: repoPath(f), text: readFileSync(f, "utf8") }));
 
 // Amber tokens may appear only in files that deal with destructive state.

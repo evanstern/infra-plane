@@ -1,0 +1,45 @@
+// Small formatters shared by the design-system components and the screens.
+import { createContext, useContext } from "react";
+
+/** Pins the locale and time zone, so a server render and a browser render format alike. */
+export interface TimeFormat {
+  locale: string;
+  timeZone: string;
+}
+
+/** Local time in the browser's locale, unless a `TimeFormat` pins it (the gallery does). */
+export function formatTime(value: string | null | undefined, format?: TimeFormat): string {
+  if (!value) return "-";
+  const date = new Date(value);
+  return format
+    ? date.toLocaleString(format.locale, { timeZone: format.timeZone })
+    : date.toLocaleString();
+}
+
+export const planPath = (id: string): string => `/plans/${encodeURIComponent(id)}`;
+
+/**
+ * Screens that render on the server (the gallery) wrap their content in this provider with a
+ * fixed locale and time zone. Without it, a UTC server and a local browser format a time
+ * differently, and React reports a hydration mismatch. Client-only screens need no provider.
+ */
+export const TimeFormatContext = createContext<TimeFormat | undefined>(undefined);
+export const useTimeFormat = () => useContext(TimeFormatContext);
+
+function duration(seconds: number): string {
+  if (seconds < 60) return `${seconds}s`;
+  const d = Math.floor(seconds / 86400);
+  const h = Math.floor((seconds % 86400) / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m}m`;
+  return `${m}m`;
+}
+
+/** "5m ago" for an ISO time, relative to `nowMs`. */
+export function formatAgo(iso: string, nowMs: number): string {
+  const seconds = Math.max(0, Math.round((nowMs - new Date(iso).getTime()) / 1000));
+  return `${duration(seconds)} ago`;
+}
+
+export { duration as formatDuration };

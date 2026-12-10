@@ -1,6 +1,6 @@
+import { Button } from "@infra-plane/ui/components/ui/button";
 import { useState } from "react";
 import { Link, useNavigate, useRouteLoaderData } from "react-router";
-import { Button } from "~/components/ui/button";
 import { createPlan, type PlanAction, planPath } from "~/lib/api";
 import type { loader as rootLoader } from "../root";
 

@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
-import { useRouteLoaderData } from "react-router";
-import { StatusBadge } from "~/components/ds/status-badge";
-import { Button } from "~/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
-import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
+import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
+import { Button } from "@infra-plane/ui/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@infra-plane/ui/components/ui/card";
+import { Input } from "@infra-plane/ui/components/ui/input";
+import { Label } from "@infra-plane/ui/components/ui/label";
 import {
   Table,
   TableBody,
@@ -12,7 +16,9 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "~/components/ui/table";
+} from "@infra-plane/ui/components/ui/table";
+import { useCallback, useEffect, useState } from "react";
+import { useRouteLoaderData } from "react-router";
 import { type AgentKey, createAgentKey, listAgentKeys, revokeAgentKey } from "~/lib/api";
 import type { loader as rootLoader } from "../root";
 import type { Route } from "./+types/agent-keys";
