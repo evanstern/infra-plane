@@ -173,7 +173,8 @@ export const judgeAnswer = async (
   if (raced === "finished" && done.size < open.length) raced = await timeout;
   clearTimeout(timer);
   // Calls abort at the same deadline, so the pool can win the race by a hair: the clock decides.
-  const outcome = raced === "finished" && deps.clock().getTime() - startedAt >= deadlineMs ? "deadline" : raced;
+  const outcome =
+    raced === "finished" && deps.clock().getTime() - startedAt >= deadlineMs ? "deadline" : raced;
 
   if (outcome === "deadline") {
     // Verdicts already queued stay; everything still open becomes not-verified.

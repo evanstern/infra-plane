@@ -50,7 +50,7 @@ export const recoverQa = async (opts: QaRecoverOptions): Promise<QaRecovery> => 
     const done = await store
       .transact(async (tx) => {
         const cur = await getAnswerRecord(tx, stale.id);
-        if (!cur || cur.state !== "streaming") return false;
+        if (cur?.state !== "streaming") return false;
         await tx.compareAndSet("answer", cur.id, cur.version, {
           ...cur,
           version: cur.version + 1,
@@ -89,7 +89,7 @@ export const recoverQa = async (opts: QaRecoverOptions): Promise<QaRecovery> => 
     const done = await store
       .transact(async (tx) => {
         const cur = await getAnswerRecord(tx, stale.id);
-        if (!cur || cur.level3 !== "running") return false;
+        if (cur?.level3 !== "running") return false;
         await tx.compareAndSet("answer", cur.id, cur.version, {
           ...cur,
           version: cur.version + 1,

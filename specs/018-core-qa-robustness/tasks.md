@@ -13,11 +13,11 @@
 
 ## Phase 2: Judge writes, lint, notes (US3, US4)
 
-- [ ] T005 [US3] Add failing tests in the judge suite: a conflicting writer's `state` change survives a judge retry; the deadline decision follows the injected clock
-- [ ] T006 [US3] Fix `write` and the clock per plan.md; T005 passes
-- [ ] T007 [US4] Clear the Biome warnings in the Q&A files
-- [ ] T008 Add the dated note to `specs/007-cited-qa/data-model.md`
-- [ ] T009 Run `pnpm check` and `bash scripts/check-denylist.sh`
+- [x] T005 [US3] Add failing tests in the judge suite: a conflicting writer's `state` change survives a judge retry; the deadline decision follows the injected clock
+- [x] T006 [US3] Fix `write` and the clock per plan.md; T005 passes
+- [x] T007 [US4] Clear the Biome warnings in the Q&A files
+- [x] T008 Add the dated note to `specs/007-cited-qa/data-model.md`
+- [x] T009 Run `pnpm check` and `bash scripts/check-denylist.sh`
 - [ ] T010 E2E in light and dark against a fresh demo stack (orchestrator)
 
 ## Dependencies
