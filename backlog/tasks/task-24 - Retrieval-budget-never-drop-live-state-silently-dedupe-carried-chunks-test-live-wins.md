@@ -3,10 +3,10 @@ id: TASK-24
 title: >-
   Retrieval budget: never drop live state silently, dedupe carried chunks, test
   live-wins
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T05:31:00Z'
+updated_date: '2026-12-10T05:36:00Z'
 labels:
   - debt
   - cited-qa
@@ -28,11 +28,11 @@ Spec: specs/021-retrieval-budget
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Live-state chunks are never dropped by the chunk budget, or a drop is recorded
-- [ ] #2 A chunk already carried keeps its handle and is not re-added
-- [ ] #3 A test covers a document disagreeing with live state
-- [ ] #4 Spec phase: Live reservation and the skipped record (US1, US2)
-- [ ] #5 Spec phase: Carried dedupe, live-wins test, notes (US3, US4)
+- [x] #1 Live-state chunks are never dropped by the chunk budget, or a drop is recorded
+- [x] #2 A chunk already carried keeps its handle and is not re-added
+- [x] #3 A test covers a document disagreeing with live state
+- [x] #4 Spec phase: Live reservation and the skipped record (US1, US2)
+- [x] #5 Spec phase: Carried dedupe, live-wins test, notes (US3, US4)
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -53,4 +53,14 @@ Dispatch 2 = phase 2, T005-T009. Commits a662737, efdb01a. Shape: an optional sa
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Dispatch 3 = e2e step 5 fix (orchestrator found it: e2e light and dark failed 2/12 at qa.spec.ts:91, toBeGreaterThan(2) received 1). Cause: the follow-up no longer re-adds the runbook chunk under a new number (FR-004), which the old assertion required. Spec 007 quickstart step 5 says new handles continue the numbering; it does not require one. Commits ddb3566, 43b0b3a (the orchestrator caught a distinct-handles assertion that would fail, since the demo cites the carried handle twice, and returned it to the implementer): step 5 now asserts the follow-up cites only the carried runbook handle, and any new handle is numbered above the earlier ones. demo.ts comment only.
+
+Orchestrator gates: pnpm check exit 0, deny-list clean, e2e light 12/12 and dark 12/12 on a fresh demo stack after the step 5 fix (the first run failed 2/12 each, recorded above). T010 ticked.
+
+spec-bridge sync: Live reservation and the skipped record (US1, US2): 4/4 · Carried dedupe, live-wins test, notes (US3, US4): 6/6 — status In Progress → Done
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+All spec tasks complete (Live reservation and the skipped record (US1, US2): 4/4 · Carried dedupe, live-wins test, notes (US3, US4): 6/6). Derived Done by spec-bridge sync.
+<!-- SECTION:FINAL_SUMMARY:END -->
