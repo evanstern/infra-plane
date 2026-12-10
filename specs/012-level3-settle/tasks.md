@@ -23,7 +23,7 @@
 
 - [x] T007 Append the dated amendment note to `specs/007-cited-qa/data-model.md`
 - [x] T008 Run `pnpm check` and `bash scripts/check-denylist.sh`
-- [ ] T009 E2E in light and dark against a fresh demo stack (orchestrator)
+- [x] T009 E2E in light and dark against a fresh demo stack (orchestrator)
 
 ## Dependencies
 

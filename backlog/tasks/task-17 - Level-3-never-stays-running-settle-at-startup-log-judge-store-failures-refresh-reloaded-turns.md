@@ -3,10 +3,10 @@ id: TASK-17
 title: >-
   Level 3 never stays running: settle at startup, log judge store failures,
   refresh reloaded turns
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T04:10:00Z'
+updated_date: '2026-12-10T04:14:00Z'
 labels:
   - debt
   - cited-qa
@@ -28,14 +28,14 @@ Spec: specs/012-level3-settle
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Startup recovery settles every running level-3 answer regardless of age; data-model.md is amended
-- [ ] #2 A judge store failure is logged without secrets or text
-- [ ] #3 A reloaded page polls an answer while any chip shows checking or the turn is streaming, and stops when final
-- [ ] #4 Tests cover the young-answer restart and the reload poll
-- [ ] #5 Spec phase: User Story 1 - A restart settles every open answer (Priority: P1)
-- [ ] #6 Spec phase: User Story 2 - A judge store failure is visible (Priority: P2)
-- [ ] #7 Spec phase: User Story 3 - A reloaded page catches up (Priority: P1)
-- [ ] #8 Spec phase: Polish & Cross-Cutting Concerns
+- [x] #1 Startup recovery settles every running level-3 answer regardless of age; data-model.md is amended
+- [x] #2 A judge store failure is logged without secrets or text
+- [x] #3 A reloaded page polls an answer while any chip shows checking or the turn is streaming, and stops when final
+- [x] #4 Tests cover the young-answer restart and the reload poll
+- [x] #5 Spec phase: User Story 1 - A restart settles every open answer (Priority: P1)
+- [x] #6 Spec phase: User Story 2 - A judge store failure is visible (Priority: P2)
+- [x] #7 Spec phase: User Story 3 - A reloaded page catches up (Priority: P1)
+- [x] #8 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -46,4 +46,18 @@ Claimed 2026-12-10 by the Q&A debt sweep (docs/design/qa-debt-sweep-2026-12-10-r
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch 1 = phases 1-2 (recorded grouping: core-side, small). Commits 428e138, 5a910a1. Sweep has no age gate; one settleChecking helper marks open citations not-verified/interrupted for running and streaming answers. onJudgeError({answerId, code}) is wired to one console.error line in apps/server/src/app.ts. pnpm check green.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Dispatch 2 = phases 3-4 T005-T008 (recorded grouping). Commits ecee59d, 745affb. The implementer did not run the polling tests red first. The orchestrator checked afterwards: with the four web source files reverted to ecee59d^, all 3 new polling tests fail; restored, 10/10 pass. Data-model start-up sweep amendment note appended.
+
+Orchestrator gates: pnpm check exit 0; deny-list and check-compose clean; e2e on a fresh demo stack, light 12 passed and dark 12 passed.
+
+spec-bridge sync: User Story 1 - A restart settles every open answer (Priority: P1): 2/2 · User Story 2 - A judge store failure is visible (Priority: P2): 2/2 · User Story 3 - A reloaded page catches up (Priority: P1): 2/2 · Polish & Cross-Cutting Concerns: 3/3 — status In Progress → Done
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+All spec tasks complete (User Story 1 - A restart settles every open answer (Priority: P1): 2/2 · User Story 2 - A judge store failure is visible (Priority: P2): 2/2 · User Story 3 - A reloaded page catches up (Priority: P1): 2/2 · Polish & Cross-Cutting Concerns: 3/3). Derived Done by spec-bridge sync.
+<!-- SECTION:FINAL_SUMMARY:END -->
