@@ -240,6 +240,10 @@ showing actor, time, sources searched, citations and validation results.
   supports its claim (level 3), through the LLM provider port.
 - **FR-024**: Each chip MUST show supported, unsupported, checking or not verified. A factual
   sentence with no citation MUST be flagged.
+
+  > **Amended 2026-12-10 by spec 016 (TASK-22):** A heading is a section label, not an uncited
+  > claim: it is never flagged. A safe subset of markdown (bold, inline code, list items, link
+  > text) renders in answers. Operator decision OC-2.
 - **FR-025**: The hover MUST show the snippet, the source, the version, the last-updated time, a
   stale badge when the current version differs, and a link to the original.
 - **FR-026**: When no chunk supports an answer, or every citation fails level 1 or level 2, the

@@ -40,6 +40,10 @@ Events, in order:
 | `verdict`  | `{ handle, sentenceIndex, level3: "supported" \| "unsupported" \| "not-verified" }`                     |
 | `done`     | `{ answerId, cutOff }` — after level 3 ends or its deadline passes; `cutOff` is true when the model stopped at the length limit (FR-033) |
 
+> **Amended 2026-12-10 by spec 016 (TASK-22):** the `sentence` event also carries `heading:
+> boolean`. `text` may contain the rendered markdown subset (bold, inline code, list markers,
+> link text).
+
 `CitationView`:
 
 ```json
