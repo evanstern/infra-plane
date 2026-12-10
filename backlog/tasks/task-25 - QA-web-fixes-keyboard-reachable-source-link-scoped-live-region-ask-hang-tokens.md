@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T04:49:00Z'
+updated_date: '2026-12-10T04:53:00Z'
 labels:
   - debt
   - cited-qa
@@ -44,4 +44,7 @@ Spec: specs/019-qa-web-fixes
 Claimed 2026-12-10 by the Q&A debt sweep (docs/design/qa-debt-sweep-2026-12-10-runbook.md), Lane 3. Worktree nested under the session worktree.
 
 OC-6 decided 2026-12-10 by the operator (asked in the sweep session): Enter or Space on a focused chip opens a focus-trapped popover with the source link; Escape closes it and returns focus to the chip; mouse hover keeps today's behaviour.
+
+Advisor: phase=unscheduled-spec-018-019-review served=claude-fable-5-2 outcome=adopted
+Spec 019 amended before dispatch: hover card opens on pointer only (focus and Escape-return open nothing); popover labelled; one persistent sr-only status per turn announces 'Answer finished.'; grid-cols-[max-content_1fr] named as a second token exception; SentenceText gains an optional freshness prop; submit's busy reset checked; e2e only hovers chips. Recorded deviation from F25's wording: inline styles keep var() token references (the status-badge pattern), not colour literals. tokens.css @theme is a footprint addition.
 <!-- SECTION:NOTES:END -->

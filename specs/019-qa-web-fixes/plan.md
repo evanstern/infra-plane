@@ -40,20 +40,28 @@ Post-design re-check: PASS.
 
 - **Chip (`citation-chip.tsx`)**:
   - Extract `CitationCard` (the current `HoverCard.Content` body) as a component.
-  - Keep `HoverCard.Root` controlled: `open={hoverOpen && !popoverOpen}`.
+  - Keep `HoverCard.Root` controlled: `open={hoverOpen && !popoverOpen}`. Set `hoverOpen` true
+    only when the open request follows a pointer entering the trigger or the card (track it with
+    `onPointerEnter`/`onPointerLeave` on both); ignore open requests caused by focus. Update the
+    component's doc comment, which today says focus opens the card.
   - Wrap with `Popover.Root` (`modal`, controlled `popoverOpen`). Compose the triggers:
     `HoverCard.Trigger asChild` > `Popover.Trigger asChild` > the existing `<button>`.
-  - Popover content: same classes and `data-theme` copy as the hover card, `data-slot="citation-popover"`.
+  - Popover content: same classes and `data-theme` copy as the hover card,
+    `data-slot="citation-popover"`, `aria-label` "Citation <handle> details".
     Radix returns focus to the trigger on close.
   - Call `onOpen` when either opens.
 - **Live regions (`qa-conversation.tsx`)**: remove `aria-live` from the answer `div`; add
-  `role="status"` to the searching line.
-- **Freshness**: call `useFreshness(turn.answerId)` once in `TurnView`; pass `{ onOpen, of }` to
-  `SentenceText` as a prop (keep `answerId` prop meaning, or replace it with the freshness prop;
-  update its callers and tests).
+  `role="status"` to the searching line. Add one `<p role="status" className="sr-only"
+  data-slot="turn-announce">` per `TurnView`, always rendered; its text is "Answer finished."
+  when `turn.status` is not `streaming` and `turn.sentences.length > 0`, else empty.
+- **Freshness**: `TurnView` calls `useFreshness(turn.answerId)` once and passes the result to
+  each `SentenceText` as a new optional `freshness` prop. `SentenceText` keeps its `answerId` prop
+  for standalone use (`citation-freshness.test.tsx` renders it alone): it always calls
+  `useFreshness(freshness ? null : answerId)` and uses `freshness ?? own`.
 - **`ask()` (`qa-session.ts`)**: in `.finally`, when `id` is still null and the promise has not
   rejected, reject with `new Error("The stream ended before the server claimed the turn.")`.
-  `QaConversation.submit` already shows a rejection through `refusalText`.
+  `QaConversation.submit` already shows a rejection through `refusalText` and clears `busy` in
+  its `finally` (checked).
 - **Tokens**: map each arbitrary value in the two Q&A components as follows.
 
   | Now | Then |
@@ -65,8 +73,12 @@ Post-design re-check: PASS.
   | `max-w-[66ch]` | `max-w-answer`, from a new `@theme` token `--container-answer: 66ch` |
   | `leading-[1.7]` | `leading-answer`, from a new `@theme` token `--leading-answer: 1.7` |
   | `align-[2px]` | unchanged, with a comment: no vertical-align token exists |
+  | `grid-cols-[max-content_1fr]` (twice) | unchanged, with a comment: no grid-template token exists; `plan-card.tsx` uses the same |
 
   Computed values stay the same. Check the built CSS for each new utility.
+
+- **E2E impact**: `e2e/qa.spec.ts` only hovers chips (lines 64, 69, 98); no chip click exists,
+  so the new click-to-popover does not break it.
 
 ## Project Structure
 
