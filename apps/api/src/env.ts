@@ -1,0 +1,47 @@
+// The services the HTTP API and the auth routes read, and the Hono variables they set, as this
+// package's own interface (spec 027, FR-004). The composition root builds one services object
+// and hands it to createApiApp and createAuthApp; this package constructs no adapter and reads no
+// environment. The server's AppServices and Config satisfy these structurally.
+import type {
+  AgentKeyService,
+  AuditService,
+  Gate,
+  HypervisorPort,
+  IdentityPort,
+  InventoryService,
+  Qa,
+  QaReview,
+  RecordStorePort,
+} from "@infra-plane/core";
+import type { SessionManager, SessionRecord } from "./auth/session.js";
+
+/** The configuration fields the API and auth code read. */
+export interface ApiConfig {
+  readonly publicUrl: string;
+  readonly sessionSecret: string;
+}
+
+export interface ApiServices {
+  readonly config: ApiConfig;
+  readonly store: RecordStorePort;
+  readonly identity: IdentityPort;
+  readonly hypervisor: HypervisorPort;
+  readonly audit: AuditService;
+  readonly clock: () => Date;
+  readonly sessions: SessionManager;
+  readonly agentKeys: AgentKeyService;
+  readonly inventory: InventoryService;
+  readonly gate: Gate;
+  readonly qaService: Qa;
+  readonly qaReview: QaReview;
+}
+
+export interface ApiEnv {
+  Variables: {
+    services: ApiServices;
+    /** Set by requireSession on /api and /auth/sign-out. */
+    session: SessionRecord;
+    /** Memoised session lookup for page requests (see lookupSession). */
+    sessionLookup: Promise<SessionRecord | null>;
+  };
+}

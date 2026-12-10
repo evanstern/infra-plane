@@ -1,14 +1,14 @@
 // Read-only inventory tools (T049): list_nodes, list_vms, get_vm. They serve the shared cache,
 // so `stale` and `confirmedAt` tell the agent how much to trust a listing; get_vm reads fresh.
 import { vmRefRequestSchema } from "@infra-plane/contracts";
+import { currentInventory, vmJson } from "@infra-plane/core";
 import { z } from "zod";
-import { currentInventory, vmJson } from "../../api/inventory.js";
-import type { AppServices } from "../../env.js";
+import type { McpServices } from "../env.js";
 import { type AuditedToolHost, registerAuditedTool, ToolRefusal } from "../server.js";
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true } as const;
 
-export const registerInventoryTools = (host: AuditedToolHost, services: AppServices): void => {
+export const registerInventoryTools = (host: AuditedToolHost, services: McpServices): void => {
   registerAuditedTool(
     host,
     "list_nodes",

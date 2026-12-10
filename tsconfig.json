@@ -41,6 +41,12 @@
       "path": "packages/source-fake"
     },
     {
+      "path": "apps/api"
+    },
+    {
+      "path": "apps/mcp"
+    },
+    {
       "path": "apps/server"
     }
   ]

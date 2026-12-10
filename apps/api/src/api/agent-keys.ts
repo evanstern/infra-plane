@@ -17,7 +17,7 @@ import {
 import { AgentKeyNameError, type AgentKeyView as CoreAgentKeyView } from "@infra-plane/core";
 import { Hono } from "hono";
 import { operatorActor } from "../auth/session.js";
-import type { AppEnv } from "../env.js";
+import type { ApiEnv } from "../env.js";
 import { sendError } from "../errors.js";
 import { type InputError, isInputError, parseInput, readBody } from "./input.js";
 
@@ -33,8 +33,8 @@ export const agentKeyJson = (k: CoreAgentKeyView) =>
     revokedAt: k.revokedAt,
   }) satisfies AgentKeyJson;
 
-export const agentKeyRoutes = (): Hono<AppEnv> => {
-  const r = new Hono<AppEnv>();
+export const agentKeyRoutes = (): Hono<ApiEnv> => {
+  const r = new Hono<ApiEnv>();
 
   r.get("/", async (c) => {
     const { agentKeys, audit } = c.get("services");

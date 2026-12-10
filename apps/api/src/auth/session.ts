@@ -19,7 +19,7 @@ import {
 } from "@infra-plane/core";
 import type { Context, MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import type { AppEnv } from "../env.js";
+import type { ApiEnv } from "../env.js";
 import { sendError } from "../errors.js";
 
 export const SESSION_COOKIE = "ip_session";
@@ -174,13 +174,17 @@ export const createSessionManager = (opts: {
   };
 };
 
-/** Resolves the request's session once and memoises it on the context. */
-export const lookupSession = (c: Context<AppEnv>): Promise<SessionRecord | null> => {
-  let pending = c.get("sessionLookup") as Promise<SessionRecord | null> | undefined;
+/**
+ * Resolves the request's session once and memoises it on the context. Generic over the Hono
+ * environment so the composition root's own AppEnv (a superset of ApiEnv) can call it.
+ */
+export const lookupSession = <E extends ApiEnv>(c: Context<E>): Promise<SessionRecord | null> => {
+  const ctx = c as unknown as Context<ApiEnv>;
+  let pending = ctx.get("sessionLookup") as Promise<SessionRecord | null> | undefined;
   if (!pending) {
-    const { sessions } = c.get("services");
-    pending = sessions.resolve(sessions.readCookie(c));
-    c.set("sessionLookup", pending);
+    const { sessions } = ctx.get("services");
+    pending = sessions.resolve(sessions.readCookie(ctx));
+    ctx.set("sessionLookup", pending);
   }
   return pending;
 };
@@ -188,7 +192,7 @@ export const lookupSession = (c: Context<AppEnv>): Promise<SessionRecord | null>
 const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 /** 401 unless the request carries a live operator session; audits the refusal. */
-export const requireSession: MiddlewareHandler<AppEnv> = async (c, next) => {
+export const requireSession: MiddlewareHandler<ApiEnv> = async (c, next) => {
   const session = await lookupSession(c);
   if (!session) {
     await c.get("services").audit.record({
@@ -210,7 +214,7 @@ export const requireSession: MiddlewareHandler<AppEnv> = async (c, next) => {
  * the x-csrf-token header or, for HTML form posts, the `csrf` form field.
  */
 export const requireCsrf =
-  (opts: { formField?: boolean } = {}): MiddlewareHandler<AppEnv> =>
+  (opts: { formField?: boolean } = {}): MiddlewareHandler<ApiEnv> =>
   async (c, next) => {
     if (!UNSAFE.has(c.req.method)) return next();
     const { config, audit } = c.get("services");

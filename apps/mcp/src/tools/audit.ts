@@ -1,15 +1,14 @@
 // Read-only audit tools (T083): query_audit and verify_audit. Same filters and bodies as
 // GET /api/audit and POST /api/audit/verify. `outcome` is a plain string so a bad value reaches
 // the shared validator and is refused AND audited (a schema enum would reject it unaudited).
-import { AUDIT_OUTCOMES, isGateError } from "@infra-plane/core";
+import { AUDIT_OUTCOMES, isGateError, parseAuditQuery, runAuditQuery } from "@infra-plane/core";
 import { z } from "zod";
-import { parseAuditQuery, runAuditQuery } from "../../api/audit.js";
-import type { AppServices } from "../../env.js";
+import type { McpServices } from "../env.js";
 import { type AuditedToolHost, refusalOf, registerAuditedTool } from "../server.js";
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true } as const;
 
-export const registerAuditTools = (host: AuditedToolHost, services: AppServices): void => {
+export const registerAuditTools = (host: AuditedToolHost, services: McpServices): void => {
   registerAuditedTool(
     host,
     "query_audit",

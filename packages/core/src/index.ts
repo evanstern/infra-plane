@@ -10,6 +10,7 @@ export * from "./app/qa-query.js";
 export * from "./app/qa-recover.js";
 export * from "./app/qa-review.js";
 export * from "./app/startup-checks.js";
+export * from "./app/surface-views.js";
 export * from "./app/web-context.js";
 export * from "./domain/answer.js";
 export * from "./domain/audit.js";

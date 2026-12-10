@@ -4,6 +4,16 @@
 // Credentials are tied to their surface (ADR-0013):
 //   /api   operator session cookie only; any Authorization header → 401, audited.
 //   /mcp   agent key (Bearer) only; a session cookie without a bearer → 401, audited.
+
+import {
+  type ApiServices,
+  createApiApp,
+  createAuthApp,
+  createSessionManager,
+  notFound,
+  onError,
+  SESSION_COOKIE,
+} from "@infra-plane/api";
 import {
   createAgentKeyService,
   createGate,
@@ -14,24 +24,21 @@ import {
   type InventoryService,
   type Qa,
 } from "@infra-plane/core";
+import { createMcpHandler, type McpServices } from "@infra-plane/mcp";
 import { Hono } from "hono";
-import { agentKeyRoutes } from "./api/agent-keys.js";
-import { auditRoutes } from "./api/audit.js";
-import { inventoryRoutes } from "./api/inventory.js";
-import { planRoutes } from "./api/plans.js";
-import { qaRoutes } from "./api/qa.js";
-import { vmRoutes } from "./api/snapshots.js";
-import { authRoutes } from "./auth/routes.js";
-import { createSessionManager, requireCsrf, requireSession } from "./auth/session.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
-import { notFound, onError, sendError } from "./errors.js";
-import { mcpHandler } from "./mcp/server.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
 import { readiness } from "./readiness.js";
 import { mountWeb } from "./web.js";
 
 export type { AppDeps, AppEnv, AppServices } from "./env.js";
+
+// FR-004: each surface declares the services it needs; the composition root's services object
+// must satisfy both. A member either surface reads that AppServices lacks fails the build here.
+type Assert<T extends true> = T;
+export type AppServicesSatisfiesApi = Assert<AppServices extends ApiServices ? true : false>;
+export type AppServicesSatisfiesMcp = Assert<AppServices extends McpServices ? true : false>;
 
 const HYPERVISOR_PROBE_TIMEOUT_MS = 2000;
 
@@ -146,36 +153,10 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     c.req.path === "/healthz" || c.req.path === "/readyz" ? next() : guard(c, next),
   );
 
-  app.use("/api/*", async (c, next) => {
-    if (c.req.header("authorization") !== undefined) {
-      await services.audit.record({
-        actor: { kind: "anonymous" },
-        surface: "ui",
-        tool: `${c.req.method} ${c.req.path}`,
-        outcome: "refused",
-        reason: "Authorization headers (agent keys) are not accepted on /api",
-      });
-      return sendError(
-        c,
-        "unauthenticated",
-        "Agent keys are not accepted on /api; sign in as an operator.",
-      );
-    }
-    await next();
-  });
-  app.use("/api/*", requireSession, requireCsrf());
+  app.route("/api", createApiApp(services));
+  app.route("/auth", createAuthApp(services));
 
-  app.route("/api/agent-keys", agentKeyRoutes());
-  app.route("/api/inventory", inventoryRoutes());
-  app.route("/api/plans", planRoutes());
-  app.route("/api/qa", qaRoutes());
-  app.route("/api/vms", vmRoutes());
-  app.route("/api/audit", auditRoutes());
-  app.all("/api/*", notFound);
-
-  app.route("/auth", authRoutes());
-
-  app.all("/mcp", mcpHandler);
+  app.all("/mcp", createMcpHandler(services, { sessionCookieName: SESSION_COOKIE }));
 
   // Everything else is the UI (assets, then React Router pages). Mounted last.
   if (deps.web !== false) mountWeb(app, deps.web ?? {});

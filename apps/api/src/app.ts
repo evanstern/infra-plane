@@ -1,0 +1,66 @@
+// The HTTP API and the auth routes as request handlers (Hono apps). The composition root builds
+// the services and mounts these at /api and /auth.
+//
+// Credentials are tied to their surface (ADR-0013):
+//   /api   operator session cookie only; any Authorization header → 401, audited.
+import { Hono } from "hono";
+import { agentKeyRoutes } from "./api/agent-keys.js";
+import { auditRoutes } from "./api/audit.js";
+import { inventoryRoutes } from "./api/inventory.js";
+import { planRoutes } from "./api/plans.js";
+import { qaRoutes } from "./api/qa.js";
+import { vmRoutes } from "./api/snapshots.js";
+import { authRoutes } from "./auth/routes.js";
+import { requireCsrf, requireSession } from "./auth/session.js";
+import type { ApiEnv, ApiServices } from "./env.js";
+import { notFound, sendError } from "./errors.js";
+
+/** The /api surface. Paths inside are relative to the mount point; mount it at "/api". */
+export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
+  const app = new Hono<ApiEnv>();
+
+  app.use("*", async (c, next) => {
+    c.set("services", services);
+    await next();
+  });
+
+  app.use("*", async (c, next) => {
+    if (c.req.header("authorization") !== undefined) {
+      await services.audit.record({
+        actor: { kind: "anonymous" },
+        surface: "ui",
+        tool: `${c.req.method} ${c.req.path}`,
+        outcome: "refused",
+        reason: "Authorization headers (agent keys) are not accepted on /api",
+      });
+      return sendError(
+        c,
+        "unauthenticated",
+        "Agent keys are not accepted on /api; sign in as an operator.",
+      );
+    }
+    await next();
+  });
+  app.use("*", requireSession, requireCsrf());
+
+  app.route("/agent-keys", agentKeyRoutes());
+  app.route("/inventory", inventoryRoutes());
+  app.route("/plans", planRoutes());
+  app.route("/qa", qaRoutes());
+  app.route("/vms", vmRoutes());
+  app.route("/audit", auditRoutes());
+  app.all("*", notFound);
+
+  return app;
+};
+
+/** The /auth surface (sign-in, callback, sign-out). Mount it at "/auth". */
+export const createAuthApp = (services: ApiServices): Hono<ApiEnv> => {
+  const app = new Hono<ApiEnv>();
+  app.use("*", async (c, next) => {
+    c.set("services", services);
+    await next();
+  });
+  app.route("/", authRoutes());
+  return app;
+};
