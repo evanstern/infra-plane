@@ -27,6 +27,8 @@ export interface AppDeps {
   readonly gate?: Gate;
   /** Cited Q&A ports; createApp builds them from the configuration when omitted. */
   readonly qa?: QaPorts;
+  /** The Q&A service; createApp builds one when omitted (start-up builds it to drain it on shutdown). */
+  readonly qaService?: Qa;
   /** UI bridge options; omit to serve the built web app (tests may inject a handler). */
   readonly web?: import("./web.js").WebOptions | false;
 }
