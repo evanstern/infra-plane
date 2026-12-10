@@ -18,8 +18,8 @@
 
 ## Phase 3: Documents and polish (US1)
 
-- [ ] T007 [US1] Append the dated notes from plan.md to `specs/007-cited-qa/contracts/llm-provider-port.md`, `research.md` (R1) and `data-model.md` (cutOff)
-- [ ] T008 Run `pnpm check` and `bash scripts/check-denylist.sh`
+- [x] T007 [US1] Append the dated notes from plan.md to `specs/007-cited-qa/contracts/llm-provider-port.md`, `research.md` (R1) and `data-model.md` (cutOff)
+- [x] T008 Run `pnpm check` and `bash scripts/check-denylist.sh`
 
 ## Dependencies
 

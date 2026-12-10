@@ -20,7 +20,10 @@ const future = (ms: number) => new Date(Date.now() + ms);
  * "timeout" means the deadline fired; "rejected" means the call failed first, which is
  * not an abandonment and fails the slow-source tests.
  */
-export const withDeadline = async <T>(p: Promise<T>, deadline: Date): Promise<T | "timeout" | "rejected"> => {
+export const withDeadline = async <T>(
+  p: Promise<T>,
+  deadline: Date,
+): Promise<T | "timeout" | "rejected"> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<"timeout">((resolve) => {
     timer = setTimeout(() => resolve("timeout"), Math.max(0, deadline.getTime() - Date.now()));
