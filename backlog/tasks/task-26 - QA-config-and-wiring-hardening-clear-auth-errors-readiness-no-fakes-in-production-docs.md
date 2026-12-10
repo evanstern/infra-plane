@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T05:21:00Z'
+updated_date: '2026-12-10T05:24:00Z'
 labels:
   - debt
   - cited-qa
@@ -49,4 +49,7 @@ OC-4 decided 2026-12-10 by the operator (asked in the sweep session): a separate
 
 Advisor: phase=unscheduled-spec-021-022-review served=claude-fable-5-2 outcome=adopted
 Spec 022 amended before dispatch: a refused Akashic degrades the turn like any source failure (runQuery catches every source error) and shows as unauthorized only in /readyz; /readyz probes are single-flight; it is session-free, following the /healthz precedent; the Akashic auth test uses an HTTP stub (the MCP replay cannot return a status); probe is optional on factory return types; IP_FAKE_SOURCE refused when enabled; deploy/compose.yaml gains IP_QA_JUDGE_MAX_TOKENS (the deploy/ example recheck carried from Lanes 1-2); orchestrator task T014 runs /readyz against the real services. Merge order: after TASK-24.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Dispatch 1 = phase 1, T001-T005. Commits 8c09f9e, 77ef019 (T005), b766ae9. Red runs: openai 5 failed; core Forbidden test failed (internal / 'The turn failed.'); akashic 3 failed. The refused-Akashic turn test passed before the change (characterization: runQuery already catches every source error). SDK on 401 (@modelcontextprotocol/client 2.5.0, static token, no onUnauthorized): throws UnauthorizedError at once, no auth flow or retry; 403 throws SdkHttpError status 403. Deviations: named concrete types OpenAiLlm and AkashicSource with probe required (factories make it optional in phase 2); the Akashic refusal is tested at connect only (mid-session needs an MCP handshake stub; call() maps it but is untested); startDeadline's parameter widened to avoid a cast.
 <!-- SECTION:NOTES:END -->
