@@ -391,3 +391,69 @@ describe("QaConversation", () => {
     expect(container.querySelector("[data-slot=turn]")?.getAttribute("data-status")).toBe("done");
   });
 });
+
+describe("TurnView live regions (TASK-25 T003)", () => {
+  const sentence = (t: ReturnType<typeof newTurn>) =>
+    applyEvent(t, {
+      type: "sentence",
+      data: {
+        index: 0,
+        text: "A [S1].",
+        citations: [cite("S1", "checking")],
+        uncited: false,
+        heading: false,
+      },
+    });
+  const live = (el: Element) =>
+    el.closest("[aria-live], [role=status], [role=alert], [role=log]") !== null;
+
+  it("does not make the answer container a live region", () => {
+    const { container } = render(<TurnView turn={sentence(newTurn("k", "Q?"))} />);
+    const answer = container.querySelector("[data-slot=citation-chip]")?.closest("div");
+    expect(answer).not.toBeNull();
+    expect(answer?.closest("[data-slot=turn]")?.querySelector("[aria-live]")).toBeNull();
+    expect(live(answer as Element)).toBe(false);
+  });
+
+  it("marks the searching line role=status", () => {
+    render(<TurnView turn={newTurn("k", "Q?")} />);
+    expect(screen.getByText("Searching sources...").getAttribute("role")).toBe("status");
+  });
+
+  it("announces 'Answer finished.' once, only after a final status with sentences", () => {
+    const announce = (c: HTMLElement) => c.querySelector("[data-slot=turn-announce]");
+    const streaming = render(<TurnView turn={sentence(newTurn("k", "Q?"))} />);
+    expect(announce(streaming.container)?.getAttribute("role")).toBe("status");
+    expect(announce(streaming.container)?.textContent).toBe("");
+    streaming.rerender(
+      <TurnView
+        turn={applyEvent(sentence(newTurn("k", "Q?")), { type: "done", data: { answerId: "a" } })}
+      />,
+    );
+    expect(announce(streaming.container)?.textContent).toBe("Answer finished.");
+    streaming.unmount();
+    const empty = render(
+      <TurnView turn={applyEvent(newTurn("k", "Q?"), { type: "done", data: { answerId: "a" } })} />,
+    );
+    expect(announce(empty.container)?.textContent).toBe("");
+  });
+
+  it("changes no live region when a chip verdict changes", () => {
+    const t = sentence(newTurn("k", "Q?"));
+    const { container, rerender } = render(<TurnView turn={t} />);
+    const regions = () =>
+      [...container.querySelectorAll("[role=status], [role=alert], [aria-live]")].map(
+        (e) => e.textContent,
+      );
+    const before = regions();
+    rerender(
+      <TurnView
+        turn={applyEvent(t, {
+          type: "verdict",
+          data: { sentenceIndex: 0, handle: "S1", level3: "unsupported", reason: null },
+        })}
+      />,
+    );
+    expect(regions()).toEqual(before);
+  });
+});

@@ -178,12 +178,14 @@ export function TurnView({ turn }: { turn: TurnState }) {
         {turn.turn ? `Question ${turn.turn}` : "Question"}
       </h2>
       <p className="mt-1 whitespace-pre-wrap font-medium">{turn.question}</p>
-      <div className="mt-3 max-w-[66ch] text-md leading-[1.7]" aria-live="polite">
+      <div className="mt-3 max-w-[66ch] text-md leading-[1.7]">
         {turn.sentences.map((s) => (
           <SentenceText key={s.index} sentence={s} answerId={turn.answerId} />
         ))}
         {turn.status === "streaming" && turn.sentences.length === 0 && !turn.abstain ? (
-          <p className="text-sm text-muted-foreground">Searching sources...</p>
+          <p role="status" className="text-sm text-muted-foreground">
+            Searching sources...
+          </p>
         ) : null}
       </div>
       {turn.cutOff && turn.sentences.length > 0 ? (
@@ -216,6 +218,10 @@ export function TurnView({ turn }: { turn: TurnState }) {
         </p>
       ) : null}
       <SourcesLine turn={turn} />
+      {/* One persistent node: mounted with the turn so a screen reader hears the text change. */}
+      <p role="status" className="sr-only" data-slot="turn-announce">
+        {turn.status !== "streaming" && turn.sentences.length > 0 ? "Answer finished." : ""}
+      </p>
     </article>
   );
 }
