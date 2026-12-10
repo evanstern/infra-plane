@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T04:56:00Z'
+updated_date: '2026-12-10T04:58:00Z'
 labels:
   - debt
   - cited-qa
@@ -48,4 +48,7 @@ Spec 018 amended before dispatch: recovery skips and counts schema-invalid recor
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Dispatch 1 = phase 1, T001-T004 (~120k tokens). Commits 3428a44, 1b359e2, 018c6ab (runbook biome format; identical to main's 2554d48 fix). Red runs: T001 2 of 4 failed (throw after start, throwing return()); the no-support and normal-end tests passed already (characterization). T003 5 of 7 failed. Round-trip passed with no schema change. Deviations: qa-judge.ts's single get goes through getAnswerRecord (FR-002 covers every qa*.ts read); recovery counts invalid once per record id across both queries; the throw test uses a rejecting next() (plan seam).
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Dispatch 2 = phase 2, T005-T009 (~84k tokens). Commits b5906b9, d311558. Red run: qa-judge.test.ts 2 failed before the fix (conflicting writer's state overwritten; deadline not decided by the injected clock). pnpm check exit 0 (967 passed, 4 skipped); biome lint of packages/core/src/app shows no warnings. Process note: the T005-T006 ticks and the qa-recover.ts change landed in d311558, not b5906b9.
 <!-- SECTION:NOTES:END -->
