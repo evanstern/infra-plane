@@ -12,6 +12,7 @@ import {
   createQaReview,
   type Gate,
   type InventoryService,
+  type Qa,
 } from "@infra-plane/core";
 import { Hono } from "hono";
 import { agentKeyRoutes } from "./api/agent-keys.js";
@@ -25,7 +26,7 @@ import { createSessionManager, requireCsrf, requireSession } from "./auth/sessio
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { mcpHandler } from "./mcp/server.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
-import { buildQaPorts } from "./qa-wiring.js";
+import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
 import { mountWeb } from "./web.js";
 
 export type { AppDeps, AppEnv, AppServices } from "./env.js";
@@ -70,6 +71,23 @@ export const buildDomainServices = (
   return { inventory, gate };
 };
 
+/**
+ * The cited Q&A operation over the given ports. Start-up builds it once and keeps its `idle`
+ * for shutdown, then hands it to createApp; createApp builds its own when none is given.
+ */
+export const buildQaService = (deps: Pick<AppDeps, "store" | "clock">, qaPorts: QaPorts): Qa =>
+  createQa({
+    store: deps.store,
+    llm: qaPorts.llm,
+    sources: qaPorts.sources,
+    sourceDeadlineMs: qaPorts.sourceDeadlineMs,
+    maxTurns: qaPorts.maxTurns,
+    judgeMaxTokens: qaPorts.judgeMaxTokens,
+    clock: deps.clock,
+    onJudgeError: ({ answerId, code }) =>
+      console.error(`level-3 judge stopped: answer ${answerId}, ${code}`),
+  });
+
 export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   const domain =
     deps.inventory && deps.gate
@@ -88,17 +106,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     gate: deps.gate ?? domain.gate,
     qa: qaPorts,
     qaReview: createQaReview(deps.store),
-    qaService: createQa({
-      store: deps.store,
-      llm: qaPorts.llm,
-      sources: qaPorts.sources,
-      sourceDeadlineMs: qaPorts.sourceDeadlineMs,
-      maxTurns: qaPorts.maxTurns,
-      judgeMaxTokens: qaPorts.judgeMaxTokens,
-      clock: deps.clock,
-      onJudgeError: ({ answerId, code }) =>
-        console.error(`level-3 judge stopped: answer ${answerId}, ${code}`),
-    }),
+    qaService: deps.qaService ?? buildQaService(deps, qaPorts),
   };
   const storeUp = storeProbe(deps.store, deps.clock);
   // The hypervisor port has no ping; a node listing is the cheapest real read.

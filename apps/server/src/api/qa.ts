@@ -20,6 +20,7 @@ import { type Context, Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { AppEnv } from "../env.js";
 import { audited } from "./audited.js";
+import { HEARTBEAT_MS } from "./sse.js";
 
 const body = async (c: Context<AppEnv>): Promise<Record<string, unknown>> => {
   try {
@@ -79,14 +80,26 @@ export const qaRoutes = (): Hono<AppEnv> => {
                 open = false;
               });
           };
-          // The turn runs to its end whether or not the client stays.
-          const result = await qaService.run(claim, send);
-          await result.level3;
-          send({
-            type: "done",
-            data: { answerId: claim.answer.id, cutOff: result.answer.cutOff === true },
-          });
-          await chain;
+          // A quiet stream (the judge can take 45 s) writes a comment so a proxy keeps it open.
+          const heartbeat = setInterval(() => {
+            chain = chain
+              .then(() => (open ? stream.write(": heartbeat\n\n") : undefined))
+              .catch(() => {
+                open = false;
+              });
+          }, HEARTBEAT_MS);
+          try {
+            // The turn runs to its end whether or not the client stays.
+            const result = await qaService.run(claim, send);
+            await result.level3;
+            send({
+              type: "done",
+              data: { answerId: claim.answer.id, cutOff: result.answer.cutOff === true },
+            });
+            await chain;
+          } finally {
+            clearInterval(heartbeat);
+          }
         });
       },
     );
