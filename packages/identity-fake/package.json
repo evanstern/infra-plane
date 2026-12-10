@@ -16,5 +16,11 @@
   "dependencies": {
     "@infra-plane/core": "workspace:*",
     "jose": "^6.3.0"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "lint": "biome check ."
   }
 }

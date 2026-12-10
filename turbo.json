@@ -1,0 +1,74 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!test/**",
+        "!vitest.config.ts",
+        "!tsconfig.test.json",
+        "$TURBO_ROOT$/tsconfig.base.json"
+      ],
+      "outputs": ["dist/**", "dist-test/**", "tsconfig.tsbuildinfo"]
+    },
+    "@infra-plane/web#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!test/**", "!vitest.config.ts"],
+      "outputs": ["build/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/tsconfig.test.base.json"
+      ],
+      "outputs": []
+    },
+    "@infra-plane/web#typecheck": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$"],
+      "outputs": [".react-router/**"]
+    },
+    "test": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
+      "outputs": [],
+      "env": ["DATABASE_URL", "IP_FAKE_CONTROL_URL", "IP_TEST_*"],
+      "passThroughEnv": ["CI", "DOCKER_*", "TESTCONTAINERS_*", "TESTCONTAINERS*", "XDG_RUNTIME_DIR"]
+    },
+    "lint": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/biome.json"],
+      "outputs": []
+    },
+    "//#lint:root": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!apps/**",
+        "!packages/**",
+        "!backlog/**",
+        "!specs/**",
+        "!.claude/**",
+        "!.specify/**"
+      ],
+      "outputs": []
+    },
+    "//#boundaries": {
+      "inputs": [
+        "scripts/check-boundaries.mjs",
+        "packages/core/package.json",
+        "packages/core/src/**",
+        "packages/core/test/**",
+        "packages/source-hypervisor/package.json",
+        "packages/source-hypervisor/src/**",
+        "packages/source-hypervisor/test/**"
+      ],
+      "outputs": []
+    },
+    "//#tokens": {
+      "inputs": ["scripts/check-tokens.mjs", "apps/web/app/**"],
+      "outputs": ["docs/design/design-system/token-check-report.md"]
+    }
+  }
+}

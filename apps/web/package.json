@@ -6,7 +6,9 @@
   "scripts": {
     "typegen": "react-router typegen",
     "build": "react-router build",
-    "typecheck": "react-router typegen && tsc --noEmit"
+    "typecheck": "react-router typegen && tsc --noEmit",
+    "test": "vitest run",
+    "lint": "biome check ."
   },
   "dependencies": {
     "@infra-plane/core": "workspace:*",
