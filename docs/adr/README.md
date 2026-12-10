@@ -30,3 +30,7 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0015](0015-context-source-port-versions.md)    | Context-source port with capabilities, deadlines and current versions     | Accepted           |
 | [0016](0016-main-branch-image-channel.md)       | Publish an image channel that follows main                                | Accepted           |
 | [0017](0017-native-builds-and-doc-only-skip.md) | Build each architecture natively and skip doc-only pushes                 | Accepted           |
+| [0018](0018-chat-client-ai-sdk-ui.md)           | Chat client on AI SDK UI and the UI message stream protocol               | Accepted           |
+| [0019](0019-chat-components-ai-elements.md)     | Chat components from AI Elements patterns in a shared UI package          | Accepted           |
+| [0020](0020-turborepo-apps-and-packages.md)     | Turborepo workspace with separate apps and shared packages                | Accepted           |
+| [0021](0021-contracts-zod-and-error-codes.md)   | One contract package: zod schemas and shared error codes                  | Accepted           |
