@@ -6,11 +6,11 @@
 
 ## Phase 1: User Story 1 - Ask and read a cited answer, on the new client (Priority: P1)
 
-- [ ] T001 [US1] Add `@ai-sdk/react` and `ai` to `apps/web` at exact versions; read the installed types (`useChat`, `Chat`, transport, data-part and metadata schemas, error and finish reporting); record every difference from plan.md
-- [ ] T002 [US1] Message type, transport with CSRF and envelope-aware fetch, chat registry; unit tests for request body, refusal, stream error, interrupted stream
-- [ ] T003 [US1] Turn view model with tests re-expressing the reducer cases of `qa-stream.test.ts`, case for case
-- [ ] T004 [US1] Switch `qa-conversation.tsx` and history to the new state; `qa-conversation.test.tsx` and `qa-history.test.tsx` pass with every assertion kept
-- [ ] T005 [US1] Remove `qa-stream.ts` and what is dead in `qa-session.ts`; no hand-written SSE parsing remains
+- [x] T001 [US1] Add `@ai-sdk/react` and `ai` to `apps/web` at exact versions; read the installed types (`useChat`, `Chat`, transport, data-part and metadata schemas, error and finish reporting); record every difference from plan.md
+- [x] T002 [US1] Message type, transport with CSRF and envelope-aware fetch, chat registry; unit tests for request body, refusal, stream error, interrupted stream
+- [x] T003 [US1] Turn view model with tests re-expressing the reducer cases of `qa-stream.test.ts`, case for case
+- [x] T004 [US1] Switch `qa-conversation.tsx` and history to the new state; `qa-conversation.test.tsx` and `qa-history.test.tsx` pass with every assertion kept
+- [x] T005 [US1] Remove `qa-stream.ts` and what is dead in `qa-session.ts`; no hand-written SSE parsing remains
 
 ## Phase 2: User Story 3 - Built from shared patterns (Priority: P2)
 

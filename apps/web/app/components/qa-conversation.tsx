@@ -1,17 +1,35 @@
+import { useChat } from "@ai-sdk/react";
 import { type ChipFreshness, CitationChip } from "@infra-plane/ui/components/ds/citation-chip";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Button } from "@infra-plane/ui/components/ui/button";
 import { Label } from "@infra-plane/ui/components/ui/label";
 import { Textarea } from "@infra-plane/ui/components/ui/textarea";
-import { type FormEvent, Fragment, useCallback, useEffect, useState } from "react";
+import {
+  type FormEvent,
+  Fragment,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link, useNavigate } from "react-router";
 import { useCsrf } from "~/components/vm-actions";
 import { ApiError } from "~/lib/api";
 import { renderInline } from "~/lib/inline-markdown";
+import { ask, findChat, type QaChatEntry } from "~/lib/qa-chat";
 import { loadFreshness } from "~/lib/qa-freshness";
 import { reasonText } from "~/lib/qa-reason-text";
-import { ask, loadHistory, stopHistory, useHistory, useTurns } from "~/lib/qa-session";
-import type { AbstainReason, SentenceView, TurnState } from "~/lib/qa-stream";
+import { loadHistory, stopHistory, useHistory, usePastTurns } from "~/lib/qa-session";
+import {
+  type AbstainReason,
+  mergeTurns,
+  type SentenceView,
+  stableTurns,
+  type TurnState,
+  turnsFromChat,
+} from "~/lib/qa-turn";
 
 const MAX_QUESTION = 2000;
 
@@ -175,7 +193,7 @@ function SourcesLine({ turn }: { turn: TurnState }) {
   );
 }
 
-export function TurnView({ turn }: { turn: TurnState }) {
+export const TurnView = memo(function TurnView({ turn }: { turn: TurnState }) {
   const freshness = useFreshness(turn.answerId);
   return (
     <article className="rounded-lg border p-4" data-slot="turn" data-status={turn.status}>
@@ -229,14 +247,75 @@ export function TurnView({ turn }: { turn: TurnState }) {
       </p>
     </article>
   );
+});
+
+/** The history lines and the turns of one conversation. */
+function Turns({
+  turns,
+  conversationId,
+}: {
+  turns: readonly TurnState[];
+  conversationId: string | null;
+}) {
+  const historyStatus = useHistory(conversationId);
+  return (
+    <div className="mt-4 grid gap-4">
+      {conversationId && historyStatus === "loading" && turns.length === 0 ? (
+        <p className="text-sm text-muted-foreground" data-slot="history-loading">
+          Loading earlier turns...
+        </p>
+      ) : null}
+      {conversationId && historyStatus === "error" ? (
+        <p role="alert" className="text-sm text-destructive" data-slot="history-error">
+          Earlier turns of this conversation could not be loaded. You can still ask a follow-up.
+        </p>
+      ) : null}
+      {turns.map((t) => (
+        <TurnView key={t.key} turn={t} />
+      ))}
+    </div>
+  );
+}
+
+/** The turns streamed through a chat, merged over the stored ones. Reads the chat with `useChat`. */
+function LiveTurns({
+  entry,
+  past,
+  conversationId,
+}: {
+  entry: QaChatEntry;
+  past: readonly TurnState[];
+  conversationId: string | null;
+}) {
+  const { messages, status, error } = useChat({ chat: entry.chat });
+  const previous = useRef<TurnState[]>([]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: status and error mark when streamErrors may have changed
+  const live = useMemo(() => {
+    const next = stableTurns(
+      previous.current,
+      turnsFromChat(messages, {
+        open: status === "submitted" || status === "streaming",
+        streamErrors: entry.streamErrors,
+      }),
+    );
+    previous.current = next;
+    return next;
+  }, [messages, status, error, entry]);
+  const turns = useMemo(() => mergeTurns(past, live), [past, live]);
+  return <Turns turns={turns} conversationId={conversationId} />;
 }
 
 /** The question box and the turns of one conversation (null: a new one). */
 export function QaConversation({ conversationId }: { conversationId: string | null }) {
   const csrf = useCsrf();
   const navigate = useNavigate();
-  const turns = useTurns(conversationId);
-  const historyStatus = useHistory(conversationId);
+  const past = usePastTurns(conversationId);
+  // The chat this page asked through. Found in the registry for a conversation asked about before;
+  // held here for a new one until the address moves. Never created while rendering.
+  const [asked, setAsked] = useState<QaChatEntry | null>(null);
+  const entry =
+    (conversationId ? findChat(conversationId) : undefined) ??
+    (asked && (conversationId === null || asked.conversationId === conversationId) ? asked : null);
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<ReturnType<typeof refusalText> | null>(null);
@@ -255,9 +334,11 @@ export function QaConversation({ conversationId }: { conversationId: string | nu
     setBusy(true);
     setRefusal(null);
     try {
-      const id = await ask(text, conversationId, csrf);
+      const chat = await ask(text, conversationId, csrf, entry);
+      const id = chat.conversationId ?? conversationId;
+      setAsked(chat);
       setQuestion("");
-      if (id !== conversationId) await navigate(`/ask/${encodeURIComponent(id)}`);
+      if (id && id !== conversationId) await navigate(`/ask/${encodeURIComponent(id)}`);
     } catch (err) {
       setRefusal(refusalText(err));
     } finally {
@@ -271,21 +352,11 @@ export function QaConversation({ conversationId }: { conversationId: string | nu
       <p className="mt-1 text-sm text-muted-foreground">
         Answers cite the sources they draw on. Each citation shows whether it was checked.
       </p>
-      <div className="mt-4 grid gap-4">
-        {conversationId && historyStatus === "loading" && turns.length === 0 ? (
-          <p className="text-sm text-muted-foreground" data-slot="history-loading">
-            Loading earlier turns...
-          </p>
-        ) : null}
-        {conversationId && historyStatus === "error" ? (
-          <p role="alert" className="text-sm text-destructive" data-slot="history-error">
-            Earlier turns of this conversation could not be loaded. You can still ask a follow-up.
-          </p>
-        ) : null}
-        {turns.map((t) => (
-          <TurnView key={t.key} turn={t} />
-        ))}
-      </div>
+      {entry ? (
+        <LiveTurns entry={entry} past={past} conversationId={conversationId} />
+      ) : (
+        <Turns turns={past} conversationId={conversationId} />
+      )}
       <form onSubmit={(e) => void submit(e)} className="mt-4 grid gap-2">
         <Label htmlFor="qa-question">{conversationId ? "Ask a follow-up" : "Ask a question"}</Label>
         <Textarea
