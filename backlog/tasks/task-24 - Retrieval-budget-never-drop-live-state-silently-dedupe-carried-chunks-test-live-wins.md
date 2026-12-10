@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T05:21:00Z'
+updated_date: '2026-12-10T05:24:00Z'
 labels:
   - debt
   - cited-qa
@@ -44,4 +44,7 @@ OC-3 decided 2026-12-10 by the operator (asked in the sweep session): reserve up
 
 Advisor: phase=unscheduled-spec-021-022-review served=claude-fable-5-2 outcome=adopted
 Spec 021 amended before dispatch: dedupe runs against the kept carried chunks only (a cap-dropped chunk is reallocated, never lost); identity adds ref.version; live chunks are never deduplicated; budgetSkipped lists partly skipped items too; the live-wins test runs under budget pressure so it fails without the reservation. Lane 4 merge order recorded: TASK-24 first (smaller), then TASK-26; both touch packages/core/src/app/qa.ts. answer.ts is a footprint addition.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Dispatch 1 = phase 1, T001-T004. Commits 4cf802b, 7577ebd. Red runs: handles.test.ts 4 failed (scenario 3 passes unchanged by design); qa-budget.test.ts 3 failed. Deviations: an isLive callback instead of a kind constraint (existing tests use kind-less chunks); isLive wired into qa.ts in the first commit so the reservation is live in the real path (the implementer amended its own unpushed commit); budgetSkipped rides in sourcesPatch() so every finalize path stores it; the pressure test ranks the live item last via search rank 20. budgetSkipped: [] added to three test literals.
 <!-- SECTION:NOTES:END -->
