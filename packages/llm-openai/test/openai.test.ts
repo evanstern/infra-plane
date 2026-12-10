@@ -143,6 +143,31 @@ describe("openai adapter", () => {
     expect(await drainEnd(make().stream(req(`SSE:${body}`)))).toEqual({ stopReason: "length" });
   });
 
+  it("returns stopReason length for finish_reason max_tokens", async () => {
+    const body = `${chunk("Hi")}${chunk("", "max_tokens")}data: [DONE]\\n\\n`;
+    expect(await drainEnd(make().stream(req(`SSE:${body}`)))).toEqual({ stopReason: "length" });
+  });
+
+  it.each([
+    ["null content", '{"choices":[{"message":{"role":"assistant","content":null}}]}'],
+    ["missing content", '{"choices":[{"message":{"role":"assistant"}}]}'],
+    ["empty content", '{"choices":[{"message":{"role":"assistant","content":""}}]}'],
+  ])("complete resolves an empty string for %s", async (_name, json) => {
+    expect(await make().complete(req(`JSON:${json}`, "judge"))).toBe("");
+  });
+
+  it("complete still raises Invalid for no choice, or content of another type", async () => {
+    expect(await codeOf(() => make().complete(req('JSON:{"choices":[]}', "judge")))).toBe(
+      "Invalid",
+    );
+    expect(await codeOf(() => make().complete(req("JSON:{}", "judge")))).toBe("Invalid");
+    expect(
+      await codeOf(() =>
+        make().complete(req('JSON:{"choices":[{"message":{"content":{"a":1}}}]}', "judge")),
+      ),
+    ).toBe("Invalid");
+  });
+
   it("returns stopReason stop for finish_reason stop, with or without [DONE]", async () => {
     const withDone = `${chunk("Hi")}${chunk("", "stop")}data: [DONE]\\n\\n`;
     expect(await drainEnd(make().stream(req(`SSE:${withDone}`)))).toEqual({ stopReason: "stop" });

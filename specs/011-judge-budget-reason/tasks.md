@@ -15,8 +15,8 @@
 
 ## Phase 2: OpenAI adapter — empty reply, max_tokens finish (US4)
 
-- [ ] T007 Add failing tests in `packages/llm-openai/test/openai.test.ts`: null content resolves `""`; empty content resolves `""`; missing choices still raises `Invalid`; a stream ending with `max_tokens` reports `length`
-- [ ] T008 Implement per plan.md in `packages/llm-openai/src/adapter.ts`; tests pass
+- [x] T007 Add failing tests in `packages/llm-openai/test/openai.test.ts`: null content resolves `""`; empty content resolves `""`; missing choices still raises `Invalid`; a stream ending with `max_tokens` reports `length`
+- [x] T008 Implement per plan.md in `packages/llm-openai/src/adapter.ts`; tests pass
 
 ## Phase 3: Server — config, wiring, MCP (US1, US3)
 

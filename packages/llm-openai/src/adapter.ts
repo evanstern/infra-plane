@@ -155,7 +155,7 @@ export const createOpenAiLlm = (options: OpenAiLlmOptions): LlmProviderPort => {
         if (!done && !finished) throw invalid("a stream that ended without [DONE]");
         const end: LlmStreamEnd = {
           stopReason:
-            finishReason === "length"
+            finishReason === "length" || finishReason === "max_tokens"
               ? "length"
               : finishReason === "stop" || finishReason === undefined
                 ? "stop"
@@ -178,9 +178,14 @@ export const createOpenAiLlm = (options: OpenAiLlmOptions): LlmProviderPort => {
           if (d.expired() || isAbort(err)) throw deadlineError();
           throw invalid("a malformed reply", err);
         }
-        const content = (json as { choices?: { message?: { content?: unknown } }[] })?.choices?.[0]
-          ?.message?.content;
-        if (typeof content !== "string") throw invalid("a reply without content");
+        const choices = (json as { choices?: { message?: { content?: unknown } }[] } | null)
+          ?.choices;
+        const first = Array.isArray(choices) ? choices[0] : undefined;
+        if (first === undefined || first === null) throw invalid("a reply without a choice");
+        const content = first.message?.content;
+        // A gateway sends null or no content when the token budget ran out: an empty reply.
+        if (content === undefined || content === null) return "";
+        if (typeof content !== "string") throw invalid("a reply with content of the wrong type");
         return content;
       } finally {
         d.stop();
