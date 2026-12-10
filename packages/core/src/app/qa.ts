@@ -282,6 +282,7 @@ export const createQa = (opts: QaOptions): Qa => {
           level3: "pending",
           finishedAt: null,
           cutOff: false,
+          budgetSkipped: [],
         };
         await tx.put("answer", answer);
         return { actor, conversation, answer };
@@ -344,7 +345,11 @@ export const createQa = (opts: QaOptions): Qa => {
     let routed: string[] = [];
     let timedOut: string[] = [];
     let failed: string[] = [];
-    const sourcesPatch = (): Partial<AnswerRecord> => ({ sources: { routed, timedOut, failed } });
+    let budgetSkipped: AnswerRecord["budgetSkipped"] = [];
+    const sourcesPatch = (): Partial<AnswerRecord> => ({
+      sources: { routed, timedOut, failed },
+      budgetSkipped,
+    });
 
     /** New handles keep their text only when cited; carried ones always keep it (FR-010). */
     const finalHandles = (): HandleEntry[] => {
@@ -451,8 +456,24 @@ export const createQa = (opts: QaOptions): Qa => {
         lastHandle,
         carried: [...carriedByHandle.values()],
         newChunks: q.chunks,
+        isLive: (n) => n.kind === "live",
+        // A live chunk is never a duplicate: a re-read carries a new as-of time.
+        sameAs: (h, n) =>
+          n.kind === "document" &&
+          h.source === n.source &&
+          h.itemId === n.itemId &&
+          h.ref.version === n.ref.version &&
+          h.chunkText === n.text,
       });
       lastHandle = alloc.lastHandle;
+      // One entry per item the budget skipped, in rank order (spec 021).
+      const seen = new Set<string>();
+      budgetSkipped = alloc.skipped.flatMap((n) => {
+        const key = `${n.source}\u0000${n.itemId}`;
+        if (seen.has(key)) return [];
+        seen.add(key);
+        return [{ source: n.source, itemId: n.itemId, kind: n.kind }];
+      });
       handles.push(
         ...alloc.carried.map((h) => ({ ...h, carried: true })),
         ...alloc.added.map(

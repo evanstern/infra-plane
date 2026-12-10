@@ -206,6 +206,10 @@ showing actor, time, sources searched, citations and validation results.
   `search` and `fetch` calls. Its version MUST be the time the state was read. When live state
   disagrees with a document, live state MUST win, and the answer MUST say so (ADR-0007).
 
+  > **Amended 2026-12-10 by spec 021 (TASK-24):** the per-turn chunk budget reserves up to 4 of
+  > the 16 slots for live-state chunks, so a low-ranked live chunk still reaches the model. An
+  > item the budget still skips is listed on the answer record in `budgetSkipped`.
+
 **Query path (ADR-0007)**
 
 - **FR-014**: The system MUST route each question to the likely sources. When routing cannot

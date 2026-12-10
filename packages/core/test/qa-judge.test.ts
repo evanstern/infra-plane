@@ -47,6 +47,7 @@ const record = (n: number): AnswerRecord => ({
     ],
   })),
   cutOff: false,
+  budgetSkipped: [],
   retracted: false,
   abstainReason: null,
   level3: "running",

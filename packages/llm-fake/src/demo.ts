@@ -87,8 +87,9 @@ export const demoAnswer = (question: string, sources: readonly PromptSource[]): 
     return [`demo-web has a dedicated GPU attached [${sources[0].handle}].`];
   }
 
-  // A follow-up about the earlier runbook: cites the carried handle (lowest number) and the
-  // newest handle of the same document.
+  // A follow-up about the earlier runbook: cites the first and last document handles. When the
+  // new chunk is deduplicated against the carried one (spec 021 FR-004), both are the carried
+  // handle.
   if (/\bcurrent\b/.test(q) && docs.length > 0) {
     const first = docs[0] as PromptSource;
     const last = docs[docs.length - 1] as PromptSource;

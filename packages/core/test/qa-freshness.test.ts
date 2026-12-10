@@ -79,6 +79,7 @@ const answer = (handles: HandleEntry[], cited = handles.map((h) => h.handle)): A
     },
   ],
   cutOff: false,
+  budgetSkipped: [],
   retracted: false,
   abstainReason: null,
   level3: "finished",
