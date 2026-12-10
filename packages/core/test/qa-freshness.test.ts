@@ -73,6 +73,7 @@ const answer = (handles: HandleEntry[], cited = handles.map((h) => h.handle)): A
         level1: "pass" as const,
         level2: "n/a" as const,
         level3: "supported" as const,
+        level3Reason: null,
       })),
     },
   ],

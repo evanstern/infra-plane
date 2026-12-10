@@ -31,8 +31,8 @@ const answerSeed = (over: Partial<AnswerRecord>): AnswerRecord => ({
       uncited: false,
       droppedMarkers: 0,
       citations: [
-        { handle: "S1", level1: "pass", level2: "n/a", level3: "checking" },
-        { handle: "S2", level1: "pass", level2: "n/a", level3: "supported" },
+        { handle: "S1", level1: "pass", level2: "n/a", level3: "checking", level3Reason: null },
+        { handle: "S2", level1: "pass", level2: "n/a", level3: "supported", level3Reason: null },
       ],
     },
   ],
@@ -80,6 +80,7 @@ describe("recoverQa", () => {
       "not-verified",
       "supported",
     ]);
+    expect(rec?.sentences[0]?.citations.map((c) => c.level3Reason)).toEqual(["interrupted", null]);
   });
 
   it("leaves a level-3 run younger than the judge deadline", async () => {

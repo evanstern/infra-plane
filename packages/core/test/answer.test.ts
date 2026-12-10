@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   answerRecordSchema,
+  citationEntrySchema,
   conversationRecordSchema,
   handleNumber,
   isHandle,
@@ -72,12 +73,19 @@ describe("answer schemas", () => {
               level1: "pass" as const,
               level2: "n/a" as const,
               level3: "checking" as const,
+              level3Reason: null,
             },
           ],
         },
       ],
     };
     expect(answerRecordSchema.safeParse(a).success).toBe(true);
+  });
+  it("defaults a missing level3Reason to null and rejects an unknown one", () => {
+    const c = { handle: "S1", level1: "pass", level2: "n/a", level3: "not-verified" };
+    expect(citationEntrySchema.parse(c).level3Reason).toBeNull();
+    expect(citationEntrySchema.safeParse({ ...c, level3Reason: "parse" }).success).toBe(true);
+    expect(citationEntrySchema.safeParse({ ...c, level3Reason: "nope" }).success).toBe(false);
   });
   it("validates a conversation record and caps firstQuestion at 200", () => {
     const c = {

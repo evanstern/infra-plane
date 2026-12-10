@@ -25,6 +25,7 @@ describe("the answer stream", () => {
       level1: "pass",
       level2: "n/a",
       level3: "checking",
+      level3Reason: null,
     });
     expect(s[1]?.citations[0]).toMatchObject({ level2: "pass" });
     expect(result.answer).toMatchObject({ state: "answered", level3: "running" });
@@ -41,6 +42,23 @@ describe("the answer stream", () => {
     // The conversation is free again, with the handle counter moved on.
     const conv = await h.store.get<ConversationRecord>("conversation", claim.conversation.id);
     expect(conv).toMatchObject({ runningAnswerId: null, lastHandle: 1, lastTurn: 1 });
+  });
+
+  it("uses the default judge budget, or the one given", async () => {
+    const a = makeQa({ answer: () => ["Backups run nightly [S1]. "] });
+    await (await ask(a, "when do backups run nightly")).level3;
+    expect(a.llm.calls.filter((c) => c.purpose === "judge").map((c) => c.maxTokens)).toEqual([256]);
+    const b = makeQa({ answer: () => ["Backups run nightly [S1]. "] }, { judgeMaxTokens: 64 });
+    await (await ask(b, "when do backups run nightly")).level3;
+    expect(b.llm.calls.filter((c) => c.purpose === "judge").map((c) => c.maxTokens)).toEqual([64]);
+  });
+
+  it("carries a null reason for supported verdicts on the verdict event and the view", async () => {
+    const h = makeQa({ answer: () => ["Backups run nightly [S1]. "] });
+    const { events, level3 } = await ask(h, "when do backups run nightly");
+    await level3;
+    const v = events.filter((e) => e.type === "verdict");
+    expect(v[0]).toMatchObject({ data: { level3: "supported", reason: null } });
   });
 
   it("marks the answer cut off when the model stops at the length limit", async () => {
@@ -345,7 +363,10 @@ describe("model failure", () => {
     const { events, result } = await ask(h, "backups nightly");
     expect(result.answer.state).toBe("model-unavailable");
     expect(result.answer.sentences[0]?.citations[0]?.level3).toBe("not-verified");
-    expect(events.filter((e) => e.type === "verdict")).toHaveLength(1);
+    expect(result.answer.sentences[0]?.citations[0]?.level3Reason).toBe("stopped");
+    const verdicts = events.filter((e) => e.type === "verdict");
+    expect(verdicts).toHaveLength(1);
+    expect(verdicts[0]).toMatchObject({ data: { level3: "not-verified", reason: "stopped" } });
   });
 
   it("an unexpected error records failed and frees the conversation", async () => {

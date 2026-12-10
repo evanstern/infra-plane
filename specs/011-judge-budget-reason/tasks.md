@@ -6,12 +6,12 @@
 
 ## Phase 1: Core — reason type, budget, parse, producers (US1, US2, US3 core side)
 
-- [ ] T001 Add failing tests: `parseJudgeVerdict` leading-word cases from spec US2; judge uses `maxTokens` 256 by default and the option when set; each judge producer stores its reason (`parse`, `call-failed` for a call that rejects before the deadline, `deadline` for a call still open or aborted at the deadline, `missing-chunk`); `stopped` answers store `stopped`; recovery stores `interrupted`; supported/unsupported/checking carry `null`, in `packages/core/test/{qa-judge,qa-answer,qa-restart}.test.ts`
-- [ ] T002 Add `LEVEL3_REASONS`, `Level3Reason` and `CitationEntry.level3Reason` (schema default null) in `packages/core/src/domain/answer.ts`; export from the core index
-- [ ] T003 Make `parseJudgeVerdict` accept the leading word, in `packages/core/src/app/qa-prompts.ts`
-- [ ] T004 Add `JUDGE_MAX_TOKENS`, `JudgeDeps.maxTokens`, reasons and the `failed` set in `packages/core/src/app/qa-judge.ts`
-- [ ] T005 Set `level3Reason` at release and in `stopped()`, add `judgeMaxTokens`, `verdict.reason` and `CitationView.level3Reason` in `packages/core/src/app/qa.ts`; set `interrupted` in `packages/core/src/app/qa-recover.ts`; add `level3Reason` to `packages/core/src/app/qa-review.ts` views
-- [ ] T006 Core tests pass; `pnpm exec tsc -b packages/core` passes (apps/server may not compile until Phase 3; see plan.md "Phase boundaries stay green")
+- [x] T001 Add failing tests: `parseJudgeVerdict` leading-word cases from spec US2; judge uses `maxTokens` 256 by default and the option when set; each judge producer stores its reason (`parse`, `call-failed` for a call that rejects before the deadline, `deadline` for a call still open or aborted at the deadline, `missing-chunk`); `stopped` answers store `stopped`; recovery stores `interrupted`; supported/unsupported/checking carry `null`, in `packages/core/test/{qa-judge,qa-answer,qa-restart}.test.ts`
+- [x] T002 Add `LEVEL3_REASONS`, `Level3Reason` and `CitationEntry.level3Reason` (schema default null) in `packages/core/src/domain/answer.ts`; export from the core index
+- [x] T003 Make `parseJudgeVerdict` accept the leading word, in `packages/core/src/app/qa-prompts.ts`
+- [x] T004 Add `JUDGE_MAX_TOKENS`, `JudgeDeps.maxTokens`, reasons and the `failed` set in `packages/core/src/app/qa-judge.ts`
+- [x] T005 Set `level3Reason` at release and in `stopped()`, add `judgeMaxTokens`, `verdict.reason` and `CitationView.level3Reason` in `packages/core/src/app/qa.ts`; set `interrupted` in `packages/core/src/app/qa-recover.ts`; add `level3Reason` to `packages/core/src/app/qa-review.ts` views
+- [x] T006 Core tests pass; `pnpm exec tsc -b packages/core` passes (apps/server may not compile until Phase 3; see plan.md "Phase boundaries stay green")
 
 ## Phase 2: OpenAI adapter — empty reply, max_tokens finish (US4)
 
