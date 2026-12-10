@@ -37,4 +37,6 @@ Spec: specs/021-retrieval-budget
 
 <!-- SECTION:NOTES:BEGIN -->
 Claimed 2026-12-10 by the Q&A debt sweep (docs/design/qa-debt-sweep-2026-12-10-runbook.md), Lane 4. Worktree nested under the session worktree.
+
+OC-3 decided 2026-12-10 by the operator (asked in the sweep session): reserve up to 4 of the 16 chunk slots for live-state chunks, and record any item the budget still skips on the answer record. Spec number 021: the runbook planned 020, which TASK-28 took.
 <!-- SECTION:NOTES:END -->
