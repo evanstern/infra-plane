@@ -4,7 +4,7 @@
 through the host project's full PDLC: spec, link, worktree, delegated implementation, PR,
 merge, re-ground. Parallelize within lanes, merge serially, and treat merge conflicts as
 routine. Direction is decided. The board cards and the operator decisions of 2026-12-09
-(Akashic entry "infra-plane production on vm-104: Authelia, pull-timer CD, Proxmox after
+(Akashic entry "infra-plane production on the homelab host: Authelia, pull-timer CD, Proxmox after
 live suite") win; do not re-litigate them. The plan of record is the board; this file
 carries only ordering, doctrine and the log.
 
@@ -27,7 +27,7 @@ carries only ordering, doctrine and the log.
 - **Paused (untouched):** none.
 - **Queued (this runbook's scope):** TASK-14, TASK-15.
 - **Downstream, out of scope here (homelab repo, its own board and runbook):** TASK-136
-  (Authelia), TASK-138 (infra-plane stack on vm-104), TASK-137 (ADR-027 pull timer),
+  (Authelia), TASK-138 (infra-plane stack on the homelab host), TASK-137 (ADR-027 pull timer),
   TASK-139 (parked). They start after TASK-14 merges; TASK-138's Proxmox step waits for TASK-15.
 
 ## Execution lanes (dependency-ordered; parallelize within a lane)
@@ -120,7 +120,7 @@ Pass `--number NNN` to `create-new-feature.sh`.
   - stores the secret in Vaultwarden;
   - names one throwaway VM for destructive steps;
   - chooses the TLS setting (private CA file or insecure TLS).
-  Agents never create tokens or read the secret into chat.
+    Agents never create tokens or read the secret into chat.
 - **OC-4 (before TASK-15's run): approval to run against the real host.** The orchestrator states which suite steps are destructive and which VM they target. It runs only on the operator's yes.
 - **Tier escalations and lane amendments.** Amend this file, record why, and tell the operator.
 
@@ -135,7 +135,7 @@ Pass `--number NNN` to `create-new-feature.sh`.
 
 ## Execution log
 
-| date       | task    | PR | merge | tokens/cost (best-effort) | notes |
-| ---------- | ------- | -- | ----- | ------------------------- | ----- |
-| 2026-12-09 | (sweep) | —  | —     | —                         | Runbook drafted. |
-| 2026-12-09 | (sweep) | —  | —     | —                         | Operator signed off lanes as drafted; OC-1 merge authority granted. |
+| date       | task    | PR  | merge | tokens/cost (best-effort) | notes                                                               |
+| ---------- | ------- | --- | ----- | ------------------------- | ------------------------------------------------------------------- |
+| 2026-12-09 | (sweep) | —   | —     | —                         | Runbook drafted.                                                    |
+| 2026-12-09 | (sweep) | —   | —     | —                         | Operator signed off lanes as drafted; OC-1 merge authority granted. |

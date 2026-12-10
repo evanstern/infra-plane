@@ -18,6 +18,7 @@ Advisor: phase=unscheduled-pre-triage served=claude-fable-5-2 outcome=adopted
 Advisor: phase=unscheduled-review-senior-core served=claude-fable-5-2 outcome=adopted
 
 The repo has no `advisor` key, so the `triage-pre-triage` checkpoint was formally a no-op. Both consults are logged as unscheduled.
+
 - **The lead's consult:**
   - It asked for F1's cause to be proved by a real judge replay.
   - It added F29, which was dropped from the candidate list.
@@ -43,43 +44,43 @@ These are recorded here, so the gate-proven report is not rewritten.
 
 ## Dispositions
 
-| Finding | Verdict | Rationale | Card |
-|---|---|---|---|
-| F1 judge token budget, strict parse, no reason stored | accept | Proven by replay; it is the main trust-signal defect | TASK-16 |
-| F2 level 3 stuck `running` (server) | accept | A spec hole plus a swallowed failure; needs a data-model amendment | TASK-17 |
-| F3 reloaded in-flight turn never refreshes (UI) | accept | Same defect seen from the UI | TASK-17 |
-| F4 test files not type-checked | accept | Two real errors already hide there | TASK-18 |
-| F5 clone-URL credentials into citation links | accept | A real leak path, though none exists today; small fix | TASK-19 |
-| F6 no SSE heartbeat on Q&A stream | accept | Breaks behind a proxy; the inventory pattern exists | TASK-20 |
-| F7 shutdown ignores level-3 judges | accept | Verdicts are lost and close is delayed; `qa.idle()` exists | TASK-20 |
-| F29 client abort mid-stream untested | accept | The "turn runs to its end" promise is unproven | TASK-20 |
-| F8 LLM port contract and suite trail the code | accept | The next adapter could silently break FR-033 | TASK-21 |
-| F9 context-source `withDeadline` treats rejection as timeout | accept | The slow-source tests prove nothing | TASK-21 |
-| F10 markdown flagged uncited, raw `**` shown | accept | Weakens the uncited trust signal (FR-024) | TASK-22 |
-| F11 no citation span; level 2 per sentence | defer | Design work. Revisit in the slice that needs action-grade proof; known drift from ADR-0010 and R6 | — |
-| F12 generator not closed on throw | accept | Leaks the HTTP stream until the deadline | TASK-23 |
-| F13 answer schema version decorative | accept | FR-029 drift; a workaround already in code | TASK-23 |
-| F14 budget overflow silent; live chunk droppable | accept | FR-013 "live state wins" is unenforced and untested | TASK-24 |
-| F15 hover link not keyboard-reachable; whole answer aria-live | accept | Accessibility gaps on the main surface | TASK-25 |
-| F16 `ask()` hangs without a turn event | accept | A real hang path | TASK-25 |
-| F17 misconfiguration looks like an outage; `/v1` not validated | accept | OC-2 hit exactly this | TASK-26 |
-| F18 slow `list_repos` sinks every Akashic fetch | accept | A link nicety can take down the source | TASK-19 |
-| F19 MCP citations built separately from `citationView` | accept | FR-031 parity risk | TASK-27 |
-| F20 no MCP freshness tool for agents | accept | The contract promises it; the core path is dead | TASK-27 |
-| F21 SSH remotes give no citation link | defer | Prior art: by design in TASK-13. Revisit with an opt-in link-base setting | — |
-| F22a Q&A wiring falls back to fakes | accept | A production wiring slip would serve fakes | TASK-26 |
-| F22b demo fakes not refused in production | accept | Matches the OIDC precedent | TASK-26 |
-| F22c fake control port unauthenticated | reject | Demo only; bound to 127.0.0.1 in compose and covered by F22b | — |
-| F23 judge retry overwrites the whole record; mixed clocks | accept | Latent clobber; the comment is wrong | TASK-23 |
-| F24 mid-stream crash erases shown text | reject | Prior art: the write-once record is by design (TASK-13); the audit entry keeps the question | — |
-| F25 arbitrary values and inline colours | accept | Design-token drift | TASK-25 |
-| F26a Biome `useOptionalChain` warnings | accept | A nit riding on a related card | TASK-23 |
-| F26b paging written three times | accept | A nit riding on a related card | TASK-23 |
-| F26c carried chunks re-added under new handles | accept | A nit riding on the retrieval card | TASK-24 |
-| F26d `useFreshness` per sentence | accept | A nit riding on the web card | TASK-25 |
-| F26e `qa.ask` audited as succeeded on accept | accept | A doc-only fix riding on the config card | TASK-26 |
-| F27 `IP_TEST_*` gates and `IP_FAKE_SOURCE*` docs gaps | accept | Docs riding on the config card | TASK-26 |
-| F28 token usage not recorded | defer | Pick up when a slice needs cost tracking | — |
+| Finding                                                        | Verdict | Rationale                                                                                         | Card    |
+| -------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------- | ------- |
+| F1 judge token budget, strict parse, no reason stored          | accept  | Proven by replay; it is the main trust-signal defect                                              | TASK-16 |
+| F2 level 3 stuck `running` (server)                            | accept  | A spec hole plus a swallowed failure; needs a data-model amendment                                | TASK-17 |
+| F3 reloaded in-flight turn never refreshes (UI)                | accept  | Same defect seen from the UI                                                                      | TASK-17 |
+| F4 test files not type-checked                                 | accept  | Two real errors already hide there                                                                | TASK-18 |
+| F5 clone-URL credentials into citation links                   | accept  | A real leak path, though none exists today; small fix                                             | TASK-19 |
+| F6 no SSE heartbeat on Q&A stream                              | accept  | Breaks behind a proxy; the inventory pattern exists                                               | TASK-20 |
+| F7 shutdown ignores level-3 judges                             | accept  | Verdicts are lost and close is delayed; `qa.idle()` exists                                        | TASK-20 |
+| F29 client abort mid-stream untested                           | accept  | The "turn runs to its end" promise is unproven                                                    | TASK-20 |
+| F8 LLM port contract and suite trail the code                  | accept  | The next adapter could silently break FR-033                                                      | TASK-21 |
+| F9 context-source `withDeadline` treats rejection as timeout   | accept  | The slow-source tests prove nothing                                                               | TASK-21 |
+| F10 markdown flagged uncited, raw `**` shown                   | accept  | Weakens the uncited trust signal (FR-024)                                                         | TASK-22 |
+| F11 no citation span; level 2 per sentence                     | defer   | Design work. Revisit in the slice that needs action-grade proof; known drift from ADR-0010 and R6 | —       |
+| F12 generator not closed on throw                              | accept  | Leaks the HTTP stream until the deadline                                                          | TASK-23 |
+| F13 answer schema version decorative                           | accept  | FR-029 drift; a workaround already in code                                                        | TASK-23 |
+| F14 budget overflow silent; live chunk droppable               | accept  | FR-013 "live state wins" is unenforced and untested                                               | TASK-24 |
+| F15 hover link not keyboard-reachable; whole answer aria-live  | accept  | Accessibility gaps on the main surface                                                            | TASK-25 |
+| F16 `ask()` hangs without a turn event                         | accept  | A real hang path                                                                                  | TASK-25 |
+| F17 misconfiguration looks like an outage; `/v1` not validated | accept  | OC-2 hit exactly this                                                                             | TASK-26 |
+| F18 slow `list_repos` sinks every Akashic fetch                | accept  | A link nicety can take down the source                                                            | TASK-19 |
+| F19 MCP citations built separately from `citationView`         | accept  | FR-031 parity risk                                                                                | TASK-27 |
+| F20 no MCP freshness tool for agents                           | accept  | The contract promises it; the core path is dead                                                   | TASK-27 |
+| F21 SSH remotes give no citation link                          | defer   | Prior art: by design in TASK-13. Revisit with an opt-in link-base setting                         | —       |
+| F22a Q&A wiring falls back to fakes                            | accept  | A production wiring slip would serve fakes                                                        | TASK-26 |
+| F22b demo fakes not refused in production                      | accept  | Matches the OIDC precedent                                                                        | TASK-26 |
+| F22c fake control port unauthenticated                         | reject  | Demo only; bound to 127.0.0.1 in compose and covered by F22b                                      | —       |
+| F23 judge retry overwrites the whole record; mixed clocks      | accept  | Latent clobber; the comment is wrong                                                              | TASK-23 |
+| F24 mid-stream crash erases shown text                         | reject  | Prior art: the write-once record is by design (TASK-13); the audit entry keeps the question       | —       |
+| F25 arbitrary values and inline colours                        | accept  | Design-token drift                                                                                | TASK-25 |
+| F26a Biome `useOptionalChain` warnings                         | accept  | A nit riding on a related card                                                                    | TASK-23 |
+| F26b paging written three times                                | accept  | A nit riding on a related card                                                                    | TASK-23 |
+| F26c carried chunks re-added under new handles                 | accept  | A nit riding on the retrieval card                                                                | TASK-24 |
+| F26d `useFreshness` per sentence                               | accept  | A nit riding on the web card                                                                      | TASK-25 |
+| F26e `qa.ask` audited as succeeded on accept                   | accept  | A doc-only fix riding on the config card                                                          | TASK-26 |
+| F27 `IP_TEST_*` gates and `IP_FAKE_SOURCE*` docs gaps          | accept  | Docs riding on the config card                                                                    | TASK-26 |
+| F28 token usage not recorded                                   | defer   | Pick up when a slice needs cost tracking                                                          | —       |
 
 Totals: 35 findings. 30 accepted onto 12 cards (TASK-16 to TASK-27). 3 deferred (F11, F21, F28). 2 rejected (F22c, F24).
 
