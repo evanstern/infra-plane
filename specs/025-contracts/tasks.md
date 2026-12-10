@@ -11,8 +11,8 @@
 - [x] T003 [US1] Rename the gate and Q&A refusal codes to the registry spellings in `packages/core`, deriving their types from `ErrorCode`; update every use and test across the repository
 - [x] T004 [US1] Write the failing table-driven envelope test in `apps/server/test`, then add `sendError`, the port-error mapping, `onError` and `notFound`, and convert every error body in `apps/server/src` (auth, CSRF, store guard, agent keys, audited routes, web handler); delete `STATUS_OF` and `QA_STATUS`
 - [x] T005 [US1] MCP: `toolError` carries the registry code as structured content; refusals and port errors map to codes
-- [ ] T006 [US1] Web: `request` and the stream's error reader read the envelope; code comparisons use the new spellings; tests updated
-- [ ] T007 [US1] Update e2e specs and `scripts/demo-*.mjs` that read an error body or code
+- [x] T006 [US1] Web: `request` and the stream's error reader read the envelope; code comparisons use the new spellings; tests updated
+- [x] T007 [US1] Update e2e specs and `scripts/demo-*.mjs` that read an error body or code
 
 ## Phase 2: User Story 2 - Wire shapes are declared once (Priority: P1)
 
