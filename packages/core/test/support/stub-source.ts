@@ -20,6 +20,8 @@ export interface StubSource extends ContextSourcePort {
   /** Delay before every search and fetch, in ms. */
   delayMs: number;
   down: boolean;
+  /** Error code a downed source throws. Default "Unreachable". */
+  downCode: "Unreachable" | "Forbidden";
 }
 
 const wordsOf = (s: string): Set<string> => new Set(s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
@@ -39,6 +41,7 @@ export const createStubSource = (opts: {
     calls,
     delayMs: 0,
     down: false,
+    downCode: "Unreachable",
     capabilities: () => ({
       currentVersion: true,
       versionBasis: kind === "live" ? "live" : "exact",
@@ -46,7 +49,7 @@ export const createStubSource = (opts: {
     }),
     async search(query): Promise<SourceHit[]> {
       calls.search++;
-      if (self.down) throw new PortError("Unreachable", "down");
+      if (self.down) throw new PortError(self.downCode, "down");
       if (self.delayMs > 0) await wait(self.delayMs);
       const q = wordsOf(query);
       const ids =
@@ -63,7 +66,7 @@ export const createStubSource = (opts: {
     },
     async fetch(id): Promise<SourceItem | null> {
       calls.fetch++;
-      if (self.down) throw new PortError("Unreachable", "down");
+      if (self.down) throw new PortError(self.downCode, "down");
       if (self.delayMs > 0) await wait(self.delayMs);
       const i = opts.items.find((x) => x.id === id);
       if (!i) return null;
