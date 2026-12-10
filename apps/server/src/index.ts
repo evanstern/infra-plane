@@ -19,8 +19,9 @@ import { createProxmoxHypervisor } from "@infra-plane/hypervisor-proxmox";
 import { createOidcIdentity } from "@infra-plane/identity-oidc";
 import { type FakeSourceControl, startFakeSourceControl } from "@infra-plane/source-fake";
 import { createPostgresStore, migrate } from "@infra-plane/store-postgres";
-import { buildDomainServices, createApp } from "./app.js";
+import { buildDomainServices, buildQaService, createApp } from "./app.js";
 import { type Config, loadConfig } from "./config.js";
+import { drain } from "./drain.js";
 import { buildQaPorts } from "./qa-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
 
@@ -102,6 +103,8 @@ const main = async (): Promise<void> => {
     console.log(`fake document source control listening on :${sourceControl.port}`);
   }
 
+  // One Q&A service: the app serves turns with it and shutdown waits on its background judges.
+  const qaService = buildQaService({ store, clock }, qaPorts);
   const app = createApp({
     config,
     store,
@@ -112,12 +115,13 @@ const main = async (): Promise<void> => {
     inventory,
     gate,
     qa: qaPorts,
+    qaService,
   });
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
     console.log(`infra-plane listening on :${info.port}`);
   });
 
-  // Give running applies a short grace period; anything still applying is recovered as
+  // Give running applies and Q&A judges a short grace period; anything still applying is recovered as
   // unknown at the next start.
   const SHUTDOWN_GRACE_MS = 10_000;
   const shutdown = () => {
@@ -125,8 +129,7 @@ const main = async (): Promise<void> => {
     void fakeControl?.close();
     void sourceControl?.close();
     server.close(() => {
-      const grace = new Promise((resolve) => setTimeout(resolve, SHUTDOWN_GRACE_MS).unref());
-      void Promise.race([gate.idle(), grace])
+      void drain([gate.idle(), qaService.idle()], SHUTDOWN_GRACE_MS)
         .then(() => store.close())
         .finally(() => process.exit(0));
     });
