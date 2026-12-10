@@ -30,6 +30,10 @@ Spec: specs/014-qa-stream-lifecycle
 - [ ] #1 The Q&A SSE stream sends a comment heartbeat every 15 s, as inventory does
 - [ ] #2 Shutdown races qa idle with the grace period before closing the store
 - [ ] #3 A test aborts a Q&A stream mid-answer and proves the turn completes and is recorded
+- [ ] #4 Spec phase: User Story 1 - A quiet stream stays open (Priority: P1)
+- [ ] #5 Spec phase: User Story 2 - Shutdown lets judges finish (Priority: P1)
+- [ ] #6 Spec phase: User Story 3 - A client that leaves does not lose the turn (Priority: P1)
+- [ ] #7 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
 
 ## Implementation Notes
