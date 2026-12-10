@@ -22,11 +22,11 @@ unchanged, and never lets an older run overwrite `main`.
 `.env`, reads optional secrets from a read-only mount, and a script proves three
 configurations validate.
 
-- [ ] T004 [US2] In `deploy/compose.yaml`, set `IP_HYPERVISOR: ${IP_HYPERVISOR:-proxmox}` and add `IP_LLM_KIND`, `IP_LLM_URL`, `IP_LLM_MODEL`, `IP_LLM_JUDGE_MODEL`, `IP_AKASHIC_URL`, `IP_SOURCE_DEADLINE_MS`, `IP_QA_MAX_TURNS`, `IP_LLM_API_KEY_FILE` and `IP_AKASHIC_TOKEN_FILE`, each as `${VAR:-}` (plan.md D2)
-- [ ] T005 [US2] In `deploy/compose.yaml`, add the read-only volume `${IP_SECRETS_DIR:-./secrets}:/run/infra-plane/secrets:ro` to `app`, with a comment explaining why optional secrets use the mount and not `secrets:` (plan.md D2); update the header comment
-- [ ] T006 [US2] Create `scripts/check-compose.sh` (executable, `set -euo pipefail`, temp dir cleaned on exit) that validates the three configurations of plan.md D3 with `docker compose ... config --quiet`, asserts each slice-2 value reaches the `app` environment in configuration 3, and asserts no stub secret value appears in any rendered config; exit nonzero with a named failure
-- [ ] T007 [US2] Run `bash scripts/check-compose.sh` and make it pass; then break one assertion on purpose (for example, drop `IP_QA_MAX_TURNS` from compose), confirm the script fails naming it, and restore
-- [ ] T008 [US2] In `.github/workflows/ci.yml`, add a step `- run: bash scripts/check-compose.sh` to the `check` job after `pnpm check`
+- [x] T004 [US2] In `deploy/compose.yaml`, set `IP_HYPERVISOR: ${IP_HYPERVISOR:-proxmox}` and add `IP_LLM_KIND`, `IP_LLM_URL`, `IP_LLM_MODEL`, `IP_LLM_JUDGE_MODEL`, `IP_AKASHIC_URL`, `IP_SOURCE_DEADLINE_MS`, `IP_QA_MAX_TURNS`, `IP_LLM_API_KEY_FILE` and `IP_AKASHIC_TOKEN_FILE`, each as `${VAR:-}` (plan.md D2)
+- [x] T005 [US2] In `deploy/compose.yaml`, add the read-only volume `${IP_SECRETS_DIR:-./secrets}:/run/infra-plane/secrets:ro` to `app`, with a comment explaining why optional secrets use the mount and not `secrets:` (plan.md D2); update the header comment
+- [x] T006 [US2] Create `scripts/check-compose.sh` (executable, `set -euo pipefail`, temp dir cleaned on exit) that validates the three configurations of plan.md D3 with `docker compose ... config --quiet`, asserts each slice-2 value reaches the `app` environment in configuration 3, and asserts no stub secret value appears in any rendered config; exit nonzero with a named failure
+- [x] T007 [US2] Run `bash scripts/check-compose.sh` and make it pass; then break one assertion on purpose (for example, drop `IP_QA_MAX_TURNS` from compose), confirm the script fails naming it, and restore
+- [x] T008 [US2] In `.github/workflows/ci.yml`, add a step `- run: bash scripts/check-compose.sh` to the `check` job after `pnpm check`
 
 **Checkpoint**: `bash scripts/check-compose.sh` exits 0; `pnpm check` is green.
 
