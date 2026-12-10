@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-10T19:20:02Z'
-updated_date: '2026-12-10T21:34:18Z'
+updated_date: '2026-12-10T21:42:17Z'
 labels:
   - qa
   - server
@@ -24,14 +24,14 @@ ADR-0018. POST /api/qa/turns keeps its semantics and emits the AI SDK UI message
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 POST /api/qa/turns emits the UI message stream (v1 header, data frames, [DONE]) from an emitter in apps/api; core events and MCP parity unchanged
-- [ ] #2 The AI SDK's own reader accepts the composed app's stream for an answered turn with a late verdict, an abstained turn and a failing model
-- [ ] #3 Web conversation tests keep every assertion; spec 014 lifecycle tests pass; MCP Q&A tests untouched
+- [x] #1 POST /api/qa/turns emits the UI message stream (v1 header, data frames, [DONE]) from an emitter in apps/api; core events and MCP parity unchanged
+- [x] #2 The AI SDK's own reader accepts the composed app's stream for an answered turn with a late verdict, an abstained turn and a failing model
+- [x] #3 Web conversation tests keep every assertion; spec 014 lifecycle tests pass; MCP Q&A tests untouched
 - [ ] #4 pnpm check and e2e green in CI with e2e specs unchanged
-- [ ] #5 Spec phase: User Story 1 - The stream is a valid UI message stream (Priority: P1)
-- [ ] #6 Spec phase: User Story 2 - The chat screen is unchanged (Priority: P1)
-- [ ] #7 Spec phase: User Story 3 - The stream's lifecycle is unchanged (Priority: P1)
-- [ ] #8 Spec phase: Polish & Cross-Cutting Concerns
+- [x] #5 Spec phase: User Story 1 - The stream is a valid UI message stream (Priority: P1)
+- [x] #6 Spec phase: User Story 2 - The chat screen is unchanged (Priority: P1)
+- [x] #7 Spec phase: User Story 3 - The stream's lifecycle is unchanged (Priority: P1)
+- [x] #8 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -44,4 +44,8 @@ Spec: specs/028-qa-ui-message-stream. One grouped sonnet dispatch (T001-T010): t
 
 <!-- SECTION:NOTES:BEGIN -->
 Spec: specs/028-qa-ui-message-stream
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+served= is the implementer's self-report (subagent transcripts are not readable in this container). One grouped dispatch, T001-T010. ai pinned exactly at 7.1.4 as a devDependency of apps/server (reader test only). Review accepted: stricter per-chunk metadata schemas; core declares its own QaEvent; web parser turns a repeated data-sentence into verdict events; an unknown stream error code reads as internal. Local: pnpm check 78/79 (store-postgres needs Docker, baseline); boundary faults for ai in core and contracts exit 1.
 <!-- SECTION:NOTES:END -->
