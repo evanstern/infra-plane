@@ -1,11 +1,11 @@
 ---
 id: TASK-30
 title: Decide the chatbot UI stack and the monorepo layout
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-10T19:15:39Z'
-updated_date: '2026-12-10T19:20:04Z'
+updated_date: '2026-12-10T19:27:03Z'
 labels:
   - architecture
   - web
@@ -37,4 +37,14 @@ Operator proposal, 2026-12-10: base the chatbot on AI SDK UI and shadcn AI Eleme
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 2026-12-10: served model is the implementer's own report (commit 2e69eee); this cloud host keeps no subagent transcript on disk to read it from. Operator chose 'One process, one image' on the decision card. Reviewer reworded one clause in ADR-0020 (Q3 was a recommendation, not an explicit operator call). Migration carded as TASK-31 to TASK-36. Status stays In Progress until the PR is approved.
+
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+
+2026-12-10: operator instructed 'Merge when green' in the project thread; ADR-0018 to 0021 flipped to Accepted (commit f7ac801). Served model again from the implementer's own report.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Evaluated the operator's chatbot and monorepo proposal against the code and ADR-0001..0017 (docs/decisions/task-30-chat-stack-and-monorepo.md). Operator chose one process, one image. ADR-0018 (AI SDK UI + UI message stream), ADR-0019 (AI Elements patterns), ADR-0020 (Turborepo, apps and packages), ADR-0021 (contracts, zod, error codes) accepted. Migration carded as TASK-31 to TASK-36. No code changed.
+<!-- SECTION:FINAL_SUMMARY:END -->
