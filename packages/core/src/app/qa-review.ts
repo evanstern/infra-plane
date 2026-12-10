@@ -8,78 +8,25 @@
 // answer keeps the text the operator briefly saw in the record, and these views do not repeat it.
 // A turn still `streaming` is shown as stored at that moment.
 import type {
-  AbstainReason,
-  AnswerRecord,
-  AnswerState,
-  ConversationRecord,
-  HandleEntry,
-  Level3State,
-} from "../domain/answer.js";
+  AnswerView,
+  ConversationPage,
+  ConversationSummary,
+  ConversationView,
+  SentenceView,
+} from "@infra-plane/contracts";
+import type { AnswerRecord, ConversationRecord, HandleEntry } from "../domain/answer.js";
 import { type Actor, actorKeyOf } from "../domain/audit.js";
 import { parseId } from "../domain/ids.js";
 import type { RecordStorePort } from "../ports/record-store.js";
-import { assertMayRead, type CitationView, citationView, QaError } from "./qa.js";
+import { assertMayRead, citationView, QaError } from "./qa.js";
 import { getAnswerRecord, pageAnswers } from "./qa-records.js";
 
 export const CONVERSATION_PAGE_SIZE = 50;
 const ANSWER_PAGE_SIZE = 100;
 
-export interface ReviewSentence {
-  readonly index: number;
-  readonly text: string;
-  readonly citations: CitationView[];
-  readonly uncited: boolean;
-  /** A section label that makes no claim (spec 016). */
-  readonly heading: boolean;
-}
-
-export interface ConversationSummary {
-  readonly conversationId: string;
-  readonly actor: Actor;
-  /** ISO time the first turn was claimed. */
-  readonly started: string;
-  readonly lastTurnAt: string;
-  readonly turnCount: number;
-  readonly firstQuestion: string;
-  /** True while a turn streams. */
-  readonly running: boolean;
-}
-
-export interface AnswerView {
-  readonly answerId: string;
-  readonly conversationId: string;
-  readonly turn: number;
-  readonly actor: Actor;
-  readonly asked: string;
-  readonly question: string;
-  readonly state: AnswerState;
-  readonly sources: {
-    readonly searched: readonly string[];
-    readonly timedOut: readonly string[];
-    readonly failed: readonly string[];
-  };
-  /** Empty for a retracted or abstained turn. */
-  readonly sentences: readonly ReviewSentence[];
-  readonly retracted: boolean;
-  /** Set when the turn abstained, early or late. */
-  readonly abstain: {
-    readonly reason: AbstainReason;
-    readonly searched: readonly string[];
-  } | null;
-  readonly level3: Level3State;
-  readonly finishedAt: string | null;
-  /** True when the model stopped at the answer length limit (FR-033). */
-  readonly cutOff: boolean;
-}
-
-export interface ConversationView extends ConversationSummary {
-  readonly turns: readonly AnswerView[];
-}
-
-export interface ConversationPage {
-  readonly items: readonly ConversationSummary[];
-  readonly nextCursor: string | null;
-}
+/** A sentence of a stored answer; the same view the stream's `sentence` event carries. */
+export type ReviewSentence = SentenceView;
+export type { AnswerView, ConversationPage, ConversationSummary, ConversationView };
 
 export interface QaReview {
   listConversations(
@@ -104,7 +51,7 @@ const summaryOf = (c: ConversationRecord): ConversationSummary => ({
 export const answerView = (a: AnswerRecord): AnswerView => {
   const hidden = a.retracted || a.state === "abstained";
   const handles = new Map<string, HandleEntry>(a.handles.map((h) => [h.handle, h]));
-  const sentences: ReviewSentence[] = hidden
+  const sentences: SentenceView[] = hidden
     ? []
     : a.sentences.map((s) => ({
         index: s.index,

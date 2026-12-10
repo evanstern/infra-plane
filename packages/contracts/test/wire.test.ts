@@ -1,0 +1,292 @@
+import { describe, expect, it } from "vitest";
+import {
+  ABSTAIN_REASONS,
+  ANSWER_STATES,
+  actorSchema,
+  agentKeyListSchema,
+  auditEntrySchema,
+  conversationViewSchema,
+  createdAgentKeySchema,
+  freshnessResponseSchema,
+  inventorySchema,
+  LEVEL3_REASONS,
+  LEVEL3_STATES,
+  LEVEL3_VERDICTS,
+  PLAN_ACTIONS,
+  PLAN_STATUSES,
+  planDetailSchema,
+  planSchema,
+  qaStreamEventSchema,
+  snapshotListSchema,
+  verifyResultSchema,
+} from "../src/index.js";
+
+const citation = {
+  handle: "S1",
+  source: "docs",
+  title: "Restore runbook",
+  snippet: "Restores take ten minutes.",
+  ref: { locator: "runbook", version: "v1", url: "https://docs.example.internal/runbook" },
+  updatedAt: "2026-12-10T10:00:00.000Z",
+  kind: "document",
+  level1: "pass",
+  level2: "pass",
+  level3: "checking",
+  level3Reason: null,
+};
+const sentence = {
+  index: 0,
+  text: "Restores take ten minutes [S1].",
+  citations: [citation],
+  uncited: false,
+  heading: false,
+};
+
+// One recorded example per stream event (specs/007-cited-qa/contracts/qa-surfaces.md).
+const EVENTS = [
+  { type: "turn", data: { answerId: "a1", conversationId: "c1", turn: 1 } },
+  { type: "sources", data: { searched: ["docs"], timedOut: [], failed: [] } },
+  { type: "sentence", data: sentence },
+  { type: "abstain", data: { reason: "no-support", searched: ["docs"], retract: true } },
+  { type: "error", data: { code: "model-unavailable", message: "The model is unavailable." } },
+  {
+    type: "verdict",
+    data: { handle: "S1", sentenceIndex: 0, level3: "not-verified", reason: "deadline" },
+  },
+  { type: "done", data: { answerId: "a1", cutOff: false } },
+];
+
+describe("the enums", () => {
+  it("carry the values the stream and the records use", () => {
+    expect(ABSTAIN_REASONS).toEqual([
+      "no-hits",
+      "no-support",
+      "all-citations-failed",
+      "uncited",
+      "sources-down",
+    ]);
+    expect(LEVEL3_VERDICTS).toEqual(["checking", "supported", "unsupported", "not-verified"]);
+    expect(LEVEL3_REASONS).toHaveLength(6);
+    expect(LEVEL3_STATES).toEqual(["pending", "running", "finished", "deadline"]);
+    expect(ANSWER_STATES).toHaveLength(5);
+    expect(PLAN_STATUSES).toHaveLength(7);
+    expect(PLAN_ACTIONS).toHaveLength(5);
+  });
+});
+
+describe("stream events", () => {
+  it.each(EVENTS)("accepts a recorded $type event", (event) => {
+    expect(qaStreamEventSchema.safeParse(event).success).toBe(true);
+  });
+
+  const malformed: [string, unknown][] = [
+    ["unknown event name", { type: "bogus", data: {} }],
+    ["turn without its answer id", { type: "turn", data: { conversationId: "c1", turn: 1 } }],
+    [
+      "sources with a non-list",
+      { type: "sources", data: { searched: "docs", timedOut: [], failed: [] } },
+    ],
+    [
+      "sentence with a bad citation",
+      { type: "sentence", data: { ...sentence, citations: [{ handle: "S1" }] } },
+    ],
+    [
+      "abstain with an unknown reason",
+      { type: "abstain", data: { reason: "because", searched: [], retract: false } },
+    ],
+    [
+      "error with a code outside the stream's two",
+      { type: "error", data: { code: "forbidden", message: "x" } },
+    ],
+    [
+      "verdict that is still checking",
+      {
+        type: "verdict",
+        data: { handle: "S1", sentenceIndex: 0, level3: "checking", reason: null },
+      },
+    ],
+    ["done without cutOff", { type: "done", data: { answerId: "a1" } }],
+  ];
+  it.each(malformed)("rejects %s", (_name, event) => {
+    expect(qaStreamEventSchema.safeParse(event).success).toBe(false);
+  });
+});
+
+const operator = { kind: "operator", subject: "sub-1", issuer: "https://idp.example.internal" };
+
+const plan = {
+  id: "urn:infra-plane:plan:1",
+  version: 1,
+  createdAt: "2026-12-10T10:00:00.000Z",
+  action: "vm.start",
+  target: { adapter: "fake", node: "node-a", vmid: 9004, name: "vm-a" },
+  vmid: 9004,
+  params: {},
+  requestedBy: operator,
+  fingerprint: {
+    status: "stopped",
+    node: "node-a",
+    name: "vm-a",
+    lock: null,
+    configDigest: null,
+    targetCounter: 0,
+    snapshotPresent: null,
+  },
+  steps: [
+    {
+      index: 0,
+      kind: "vm.start",
+      params: {},
+      status: "pending",
+      taskRef: null,
+      startedAt: null,
+      endedAt: null,
+      message: null,
+    },
+  ],
+  destructive: false,
+  expectedResult: "The VM will be running.",
+  status: "pending",
+  expiresAt: "2026-12-10T11:00:00.000Z",
+  updatedAt: "2026-12-10T10:00:00.000Z",
+  approvalId: null,
+  outcome: null,
+  outcomeMessage: null,
+};
+const auditEntry = {
+  id: "urn:infra-plane:audit:1",
+  version: 1,
+  createdAt: "2026-12-10T10:00:00.000Z",
+  seq: 0,
+  at: "2026-12-10T10:00:00.000Z",
+  actor: operator,
+  surface: "ui",
+  tool: "plan_change",
+  target: { vmid: 9004 },
+  args: { action: "vm.start" },
+  planId: "urn:infra-plane:plan:1",
+  outcome: "succeeded",
+  reason: null,
+  prevHash: "0".repeat(64),
+  hash: "1".repeat(64),
+};
+
+describe("response bodies", () => {
+  it("accept a recorded example", () => {
+    expect(actorSchema.safeParse({ kind: "agent", keyId: "k1" }).success).toBe(true);
+    expect(planSchema.safeParse(plan).success).toBe(true);
+    expect(
+      planDetailSchema.safeParse({ ...plan, approval: null, trail: [auditEntry] }).success,
+    ).toBe(true);
+    expect(
+      auditEntrySchema.safeParse({ ...auditEntry, actorKey: "agent:k1", vmid: null }).success,
+    ).toBe(true);
+    expect(
+      verifyResultSchema.safeParse({ intact: false, firstBrokenSeq: 3, reason: "hash" }).success,
+    ).toBe(true);
+    expect(
+      inventorySchema.safeParse({
+        nodes: [{ id: "n1", name: "node-a", status: "online" }],
+        vms: [
+          {
+            node: "node-a",
+            vmid: 1,
+            name: "vm",
+            status: "running",
+            lock: null,
+            cpu: { used: 0.1, count: 2 },
+            memory: { used: 1, max: 2 },
+            disk: { used: null, max: 3 },
+            uptimeSec: 5,
+            observedAt: "2026-12-10T10:00:00.000Z",
+          },
+        ],
+        confirmedAt: null,
+        stale: true,
+      }).success,
+    ).toBe(true);
+    expect(
+      snapshotListSchema.safeParse({
+        vm: { vmid: 1, node: "n", name: "v" },
+        snapshots: [
+          {
+            name: "s",
+            takenAt: "2026-12-10T10:00:00.000Z",
+            description: "",
+            includesMemory: false,
+            parent: null,
+          },
+        ],
+      }).success,
+    ).toBe(true);
+    const key = {
+      id: "k1",
+      name: "ci",
+      prefix: "ipk_ab",
+      createdAt: "2026-12-10T10:00:00.000Z",
+      lastUsedAt: null,
+      revokedAt: null,
+    };
+    expect(agentKeyListSchema.safeParse({ keys: [key] }).success).toBe(true);
+    expect(createdAgentKeySchema.safeParse({ key, secret: "ipk_secret" }).success).toBe(true);
+    expect(
+      freshnessResponseSchema.safeParse([
+        {
+          handle: "S1",
+          source: "docs",
+          state: "stale",
+          cited: "v1",
+          current: { known: true, version: "v2" },
+          versionBasis: "exact",
+        },
+        {
+          handle: "S2",
+          source: "docs",
+          state: "unknown",
+          cited: "v1",
+          current: { known: false, reason: "gone" },
+          versionBasis: null,
+        },
+      ]).success,
+    ).toBe(true);
+    expect(
+      conversationViewSchema.safeParse({
+        conversationId: "c1",
+        actor: operator,
+        started: "t",
+        lastTurnAt: "t",
+        turnCount: 1,
+        firstQuestion: "q",
+        running: false,
+        turns: [
+          {
+            answerId: "a1",
+            conversationId: "c1",
+            turn: 1,
+            actor: operator,
+            asked: "t",
+            question: "q",
+            state: "answered",
+            sources: { searched: ["docs"], timedOut: [], failed: [] },
+            sentences: [sentence],
+            retracted: false,
+            abstain: null,
+            level3: "finished",
+            finishedAt: "t",
+            cutOff: false,
+          },
+        ],
+      }).success,
+    ).toBe(true);
+  });
+
+  it("reject a malformed body", () => {
+    expect(planSchema.safeParse({ ...plan, status: "sleeping" }).success).toBe(false);
+    expect(planSchema.safeParse({ ...plan, requestedBy: { kind: "operator" } }).success).toBe(
+      false,
+    );
+    expect(auditEntrySchema.safeParse({ ...auditEntry, outcome: "maybe" }).success).toBe(false);
+    expect(verifyResultSchema.safeParse({ intact: false }).success).toBe(false);
+    expect(agentKeyListSchema.safeParse({ keys: [{ id: "k1" }] }).success).toBe(false);
+  });
+});

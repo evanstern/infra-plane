@@ -5,32 +5,23 @@
 //
 // The VM's node comes from the shared inventory. The MCP tool list_snapshots serves the same body
 // through listVmSnapshots.
+import type { DeepReadonly, SnapshotListView, SnapshotView } from "@infra-plane/contracts";
 import { GateError, isPortError, type Snapshot } from "@infra-plane/core";
 import { Hono } from "hono";
 import type { AppEnv, AppServices } from "../env.js";
 import { audited } from "./audited.js";
 import { currentInventory } from "./inventory.js";
 
-export interface SnapshotJson {
-  readonly name: string;
-  readonly takenAt: string;
-  readonly description: string;
-  readonly includesMemory: boolean;
-  readonly parent: string | null;
-}
+export type SnapshotsJson = DeepReadonly<SnapshotListView>;
 
-export interface SnapshotsJson {
-  readonly vm: { readonly vmid: number; readonly node: string; readonly name: string };
-  readonly snapshots: readonly SnapshotJson[];
-}
-
-const snapshotJson = (s: Snapshot): SnapshotJson => ({
-  name: s.name,
-  takenAt: s.takenAt.toISOString(),
-  description: s.description,
-  includesMemory: s.includesMemory,
-  parent: s.parent,
-});
+const snapshotJson = (s: Snapshot) =>
+  ({
+    name: s.name,
+    takenAt: s.takenAt.toISOString(),
+    description: s.description,
+    includesMemory: s.includesMemory,
+    parent: s.parent,
+  }) satisfies DeepReadonly<SnapshotView>;
 
 /** Lists a VM's snapshots, newest first. Throws GateError not-found | unreachable | bad-input. */
 export const listVmSnapshots = async (

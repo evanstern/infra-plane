@@ -15,6 +15,12 @@
 //
 // The question is audited once as `qa.ask`, with its text in the arguments (principle III), and the
 // entry names the answer record. A client that disconnects does not stop the turn.
+import type {
+  ConversationPage,
+  ConversationView,
+  DeepReadonly,
+  FreshnessEntry,
+} from "@infra-plane/contracts";
 import { QaError, type QaEvent } from "@infra-plane/core";
 import { type Context, Hono } from "hono";
 import { streamSSE } from "hono/streaming";
@@ -110,7 +116,7 @@ export const qaRoutes = (): Hono<AppEnv> => {
     const { qaService } = c.get("services");
     const id = c.req.param("id");
     return audited(c, "qa.freshness", { target: { answerId: id } }, async (actor) =>
-      c.json(await qaService.freshness(actor, id)),
+      c.json((await qaService.freshness(actor, id)) satisfies DeepReadonly<FreshnessEntry[]>),
     );
   });
 
@@ -124,7 +130,12 @@ export const qaRoutes = (): Hono<AppEnv> => {
       "qa.list_conversations",
       { args: { cursor: cursor ?? null } },
       async (actor) =>
-        c.json(await qaReview.listConversations(actor, cursor ? { cursor } : undefined)),
+        c.json(
+          (await qaReview.listConversations(
+            actor,
+            cursor ? { cursor } : undefined,
+          )) satisfies DeepReadonly<ConversationPage>,
+        ),
     );
   });
 
@@ -132,7 +143,7 @@ export const qaRoutes = (): Hono<AppEnv> => {
     const { qaReview } = c.get("services");
     const id = c.req.param("id");
     return audited(c, "qa.get_conversation", { target: { conversationId: id } }, async (actor) =>
-      c.json(await qaReview.getConversation(actor, id)),
+      c.json((await qaReview.getConversation(actor, id)) satisfies DeepReadonly<ConversationView>),
     );
   });
 

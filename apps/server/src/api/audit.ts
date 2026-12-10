@@ -7,6 +7,7 @@
 // Filters are exact matches the record store applies (actor → actorKey, vmid, outcome, planId)
 // plus a createdAt range; nothing is post-filtered. Reading the audit log is itself audited.
 // The MCP tools query_audit and verify_audit share parseAuditQuery and runAuditQuery.
+import type { AuditEntryView, AuditPage, DeepReadonly, VerifyResult } from "@infra-plane/contracts";
 import {
   AUDIT_OUTCOMES,
   type AuditEntry,
@@ -24,19 +25,17 @@ import { audited } from "./audited.js";
 /** Entries per page. */
 export const AUDIT_PAGE_SIZE = 50;
 
-export type AuditEntryJson = Omit<AuditEntry, "at" | "createdAt"> & {
-  readonly at: string;
-  readonly createdAt: string;
-};
+export type AuditEntryJson = DeepReadonly<AuditEntryView>;
 
 const iso = (d: unknown): string => (d instanceof Date ? d.toISOString() : String(d));
 
 /** An entry with `at` and `createdAt` as ISO strings (the Postgres store returns `at` as one). */
-export const auditEntryJson = (e: AuditEntry): AuditEntryJson => ({
-  ...e,
-  at: iso(e.at),
-  createdAt: iso(e.createdAt),
-});
+export const auditEntryJson = (e: AuditEntry) =>
+  ({
+    ...e,
+    at: iso(e.at),
+    createdAt: iso(e.createdAt),
+  }) satisfies AuditEntryJson;
 
 export interface AuditQuery {
   readonly filter: AuditFilter;
@@ -103,7 +102,7 @@ export const parseAuditQuery = (raw: RawAuditQuery): AuditQuery => {
 export const runAuditQuery = async (
   services: AppServices,
   q: AuditQuery,
-): Promise<{ entries: AuditEntryJson[]; nextCursor: string | null }> => {
+): Promise<DeepReadonly<AuditPage>> => {
   try {
     const page = await queryAudit(services.store, q.filter, {
       limit: AUDIT_PAGE_SIZE,
@@ -130,7 +129,9 @@ export const auditRoutes = (): Hono<AppEnv> => {
   });
 
   r.post("/verify", async (c) =>
-    audited(c, "verify_audit", {}, async () => c.json(await c.get("services").audit.verify())),
+    audited(c, "verify_audit", {}, async () =>
+      c.json((await c.get("services").audit.verify()) satisfies DeepReadonly<VerifyResult>),
+    ),
   );
 
   return r;

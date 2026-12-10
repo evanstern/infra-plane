@@ -10,7 +10,12 @@
 //
 // Every exit path of `run` frees the conversation: a model failure gives `model-unavailable`,
 // anything else gives `failed`.
-import type { ErrorCode } from "@infra-plane/contracts";
+import type {
+  CitationView,
+  StreamErrorCode as ContractStreamErrorCode,
+  ErrorCode,
+  QaStreamEvent,
+} from "@infra-plane/contracts";
 import {
   type AbstainReason,
   ANSWER_SCHEMA_VERSION,
@@ -19,7 +24,6 @@ import {
   type CitationEntry,
   type ConversationRecord,
   type HandleEntry,
-  type Level3Reason,
   type SentenceEntry,
   truncateQuestion,
 } from "../domain/answer.js";
@@ -44,7 +48,7 @@ import { createFetchCache, type FetchCache, type QueryChunk, runQuery } from "./
 import { getAnswerRecord, pageAnswers } from "./qa-records.js";
 
 /** The codes the stream's `error` event carries; all are registry codes. */
-export type StreamErrorCode = Extract<ErrorCode, "model-unavailable" | "internal">;
+export type StreamErrorCode = Extract<ErrorCode, ContractStreamErrorCode>;
 
 export const MAX_QUESTION_LENGTH = 2000;
 export const ANSWER_DEADLINE_MS = 120_000;
@@ -78,59 +82,10 @@ export const assertMayRead = (actor: Actor, ownerKey: string, what: string): voi
 
 export const isQaError = (err: unknown): err is QaError => err instanceof QaError;
 
-export interface CitationView {
-  readonly handle: string;
-  readonly source: string;
-  readonly title: string;
-  readonly snippet: string;
-  readonly ref: { readonly locator: string; readonly version: string; readonly url: string | null };
-  readonly updatedAt: string;
-  readonly kind: "document" | "live";
-  readonly level1: "pass";
-  readonly level2: "pass" | "fail" | "n/a";
-  readonly level3: CitationEntry["level3"];
-  /** Why level 3 ended not-verified; null otherwise. */
-  readonly level3Reason: Level3Reason | null;
-}
+export type { CitationView };
 
 /** The events of contracts/qa-surfaces.md, as typed values. */
-export type QaEvent =
-  | {
-      readonly type: "turn";
-      readonly data: { answerId: string; conversationId: string; turn: number };
-    }
-  | {
-      readonly type: "sources";
-      readonly data: { searched: string[]; timedOut: string[]; failed: string[] };
-    }
-  | {
-      readonly type: "sentence";
-      readonly data: {
-        index: number;
-        text: string;
-        citations: CitationView[];
-        uncited: boolean;
-        heading: boolean;
-      };
-    }
-  | {
-      readonly type: "abstain";
-      readonly data: { reason: AbstainReason; searched: string[]; retract: boolean };
-    }
-  | {
-      readonly type: "error";
-      readonly data: { code: StreamErrorCode; message: string };
-    }
-  | {
-      readonly type: "verdict";
-      readonly data: {
-        handle: string;
-        sentenceIndex: number;
-        level3: "supported" | "unsupported" | "not-verified";
-        reason: Level3Reason | null;
-      };
-    }
-  | { readonly type: "done"; readonly data: { answerId: string; cutOff: boolean } };
+export type QaEvent = QaStreamEvent;
 
 export type QaEmit = (event: QaEvent) => void;
 

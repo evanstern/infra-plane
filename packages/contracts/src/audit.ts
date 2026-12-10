@@ -1,0 +1,45 @@
+// Audit entries on the wire (GET /api/audit, GET /api/plans/:id trail, POST /api/audit/verify).
+import { z } from "zod";
+import { actorSchema } from "./actor.js";
+
+export const AUDIT_OUTCOMES = ["allowed", "refused", "succeeded", "failed", "unknown"] as const;
+export const AUDIT_SURFACES = ["ui", "mcp", "system"] as const;
+export const auditOutcomeSchema = z.enum(AUDIT_OUTCOMES);
+export const auditSurfaceSchema = z.enum(AUDIT_SURFACES);
+export type AuditOutcome = z.infer<typeof auditOutcomeSchema>;
+export type AuditSurface = z.infer<typeof auditSurfaceSchema>;
+
+export const auditEntrySchema = z.object({
+  id: z.string(),
+  version: z.number(),
+  createdAt: z.string(),
+  seq: z.number(),
+  at: z.string(),
+  actor: actorSchema,
+  surface: auditSurfaceSchema,
+  tool: z.string(),
+  target: z.record(z.string(), z.unknown()).nullable(),
+  args: z.unknown(),
+  planId: z.string().nullable(),
+  outcome: auditOutcomeSchema,
+  reason: z.string().nullable(),
+  prevHash: z.string(),
+  /** Absent on entries written before it existed. */
+  actorKey: z.string().optional(),
+  /** Null when the call names no VM; absent on old entries. */
+  vmid: z.number().nullable().optional(),
+  hash: z.string(),
+});
+export type AuditEntryView = z.infer<typeof auditEntrySchema>;
+
+export const auditPageSchema = z.object({
+  entries: z.array(auditEntrySchema),
+  nextCursor: z.string().nullable(),
+});
+export type AuditPage = z.infer<typeof auditPageSchema>;
+
+export const verifyResultSchema = z.discriminatedUnion("intact", [
+  z.object({ intact: z.literal(true) }),
+  z.object({ intact: z.literal(false), firstBrokenSeq: z.number(), reason: z.string() }),
+]);
+export type VerifyResult = z.infer<typeof verifyResultSchema>;

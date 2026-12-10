@@ -4,30 +4,31 @@
 // GET  /api/agent-keys             → 200 { keys: AgentKeyJson[] }
 // POST /api/agent-keys { name }    → 201 { key: AgentKeyJson, secret }
 // POST /api/agent-keys/:id/revoke  → 200 { key: AgentKeyJson } | 404 not-found
-import { AgentKeyNameError, type AgentKeyView } from "@infra-plane/core";
+import type {
+  AgentKeyList,
+  AgentKeyView,
+  CreatedAgentKey,
+  DeepReadonly,
+  RevokedAgentKey,
+} from "@infra-plane/contracts";
+import { AgentKeyNameError, type AgentKeyView as CoreAgentKeyView } from "@infra-plane/core";
 import { Hono } from "hono";
 import { z } from "zod";
 import { operatorActor } from "../auth/session.js";
 import type { AppEnv } from "../env.js";
 import { sendError } from "../errors.js";
 
-export interface AgentKeyJson {
-  readonly id: string;
-  readonly name: string;
-  readonly prefix: string;
-  readonly createdAt: string;
-  readonly lastUsedAt: string | null;
-  readonly revokedAt: string | null;
-}
+export type AgentKeyJson = DeepReadonly<AgentKeyView>;
 
-export const agentKeyJson = (k: AgentKeyView): AgentKeyJson => ({
-  id: k.id,
-  name: k.name,
-  prefix: k.prefix,
-  createdAt: new Date(k.createdAt).toISOString(),
-  lastUsedAt: k.lastUsedAt,
-  revokedAt: k.revokedAt,
-});
+export const agentKeyJson = (k: CoreAgentKeyView) =>
+  ({
+    id: k.id,
+    name: k.name,
+    prefix: k.prefix,
+    createdAt: new Date(k.createdAt).toISOString(),
+    lastUsedAt: k.lastUsedAt,
+    revokedAt: k.revokedAt,
+  }) satisfies AgentKeyJson;
 
 const createBody = z.object({ name: z.string().max(100) });
 
@@ -43,7 +44,7 @@ export const agentKeyRoutes = (): Hono<AppEnv> => {
       tool: "agent_key.list",
       outcome: "succeeded",
     });
-    return c.json({ keys: keys.map(agentKeyJson) });
+    return c.json({ keys: keys.map(agentKeyJson) } satisfies DeepReadonly<AgentKeyList>);
   });
 
   r.post("/", async (c) => {
@@ -73,7 +74,10 @@ export const agentKeyRoutes = (): Hono<AppEnv> => {
         args: { name: key.name },
         outcome: "succeeded",
       });
-      return c.json({ key: agentKeyJson(key), secret }, 201);
+      return c.json(
+        { key: agentKeyJson(key), secret } satisfies DeepReadonly<CreatedAgentKey>,
+        201,
+      );
     } catch (err) {
       if (err instanceof AgentKeyNameError) return refuse(err.message);
       throw err;
@@ -93,7 +97,7 @@ export const agentKeyRoutes = (): Hono<AppEnv> => {
       reason: key ? null : "no such agent key",
     });
     if (!key) return sendError(c, "not-found", "no such agent key");
-    return c.json({ key: agentKeyJson(key) });
+    return c.json({ key: agentKeyJson(key) } satisfies DeepReadonly<RevokedAgentKey>);
   });
 
   return r;

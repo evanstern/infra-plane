@@ -7,29 +7,18 @@
 //
 // Every timestamp except createdAt is an ISO string: record stores revive only createdAt as a
 // Date, so a Date field would compare as a string on one store and a Date on another.
-import type { ErrorCode } from "@infra-plane/contracts";
+import {
+  type ErrorCode,
+  PLAN_ACTIONS,
+  type PlanAction,
+  type PlanOutcome,
+  type PlanStatus,
+  type StepStatus,
+} from "@infra-plane/contracts";
 import type { Actor } from "./audit.js";
 import type { Fingerprint } from "./fingerprint.js";
 
-export const PLAN_ACTIONS = [
-  "vm.start",
-  "vm.shutdown",
-  "vm.reboot",
-  "snapshot.create",
-  "snapshot.rollback",
-] as const;
-export type PlanAction = (typeof PLAN_ACTIONS)[number];
-
-export type PlanStatus =
-  | "pending"
-  | "approved"
-  | "rejected"
-  | "expired"
-  | "invalid"
-  | "applying"
-  | "applied";
-export type PlanOutcome = "succeeded" | "failed" | "unknown";
-export type StepStatus = "pending" | "running" | "succeeded" | "failed" | "skipped" | "unknown";
+export { PLAN_ACTIONS, type PlanAction, type PlanOutcome, type PlanStatus, type StepStatus };
 export type StepKind = PlanAction;
 
 export interface PlanStep {

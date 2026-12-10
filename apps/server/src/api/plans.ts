@@ -11,19 +11,30 @@
 //
 // Every call is audited once by `audited` (./audited.ts): succeeded, refused (a GateError, with its
 // reason) or failed. The gate itself audits only the apply lifecycle (intent and outcome).
-import { type AuditEntry, isFinal, type PlanRecord, type PlanStatus } from "@infra-plane/core";
+import type { DeepReadonly, PlanDetailView, PlanPage, PlanView } from "@infra-plane/contracts";
+import {
+  type ApprovalRecord,
+  type AuditEntry,
+  isFinal,
+  type PlanRecord,
+  type PlanStatus,
+} from "@infra-plane/core";
 import { type Context, Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { AppEnv } from "../env.js";
+import { auditEntryJson } from "./audit.js";
 import { audited } from "./audited.js";
 
 const LOG_POLL_MS = 1000;
 
 /** JSON view of a plan. Dates are already ISO strings except createdAt. */
-export const planJson = (p: PlanRecord) => ({
-  ...p,
-  createdAt: p.createdAt instanceof Date ? p.createdAt.toISOString() : p.createdAt,
-});
+export const planJson = (p: PlanRecord) =>
+  ({
+    ...p,
+    createdAt: p.createdAt instanceof Date ? p.createdAt.toISOString() : p.createdAt,
+  }) satisfies DeepReadonly<PlanView>;
+
+const isoOf = (d: unknown): string => (d instanceof Date ? d.toISOString() : String(d));
 
 const body = async (c: Context<AppEnv>): Promise<Record<string, unknown>> => {
   try {
@@ -81,7 +92,7 @@ export const planRoutes = (): Hono<AppEnv> => {
           },
         );
         produced.planId = plan.id;
-        return c.json(planJson(plan), 201);
+        return c.json(planJson(plan) satisfies DeepReadonly<PlanView>, 201);
       },
     );
   });
@@ -98,7 +109,10 @@ export const planRoutes = (): Hono<AppEnv> => {
         },
         { limit: 50, ...(q.cursor ? { cursor: q.cursor } : {}) },
       );
-      return c.json({ plans: res.items.map(planJson), nextCursor: res.nextCursor });
+      return c.json({
+        plans: res.items.map(planJson),
+        nextCursor: res.nextCursor,
+      } satisfies DeepReadonly<PlanPage>);
     });
   });
 
@@ -107,13 +121,19 @@ export const planRoutes = (): Hono<AppEnv> => {
     return audited(c, "get_plan", { planId: id, target: await targetOf(c, id) }, async () => {
       const { gate, store } = c.get("services");
       const plan = await gate.getPlan(id);
-      const approval = plan.approvalId ? await store.get("approval", plan.approvalId) : null;
+      const approval = plan.approvalId
+        ? await store.get<ApprovalRecord>("approval", plan.approvalId)
+        : null;
       const trail = await store.query<AuditEntry>(
         "audit",
         { where: { planId: id } },
         { limit: 100 },
       );
-      return c.json({ ...planJson(plan), approval, trail: trail.items });
+      return c.json({
+        ...planJson(plan),
+        approval: approval ? { ...approval, createdAt: isoOf(approval.createdAt) } : null,
+        trail: trail.items.map(auditEntryJson),
+      } satisfies DeepReadonly<PlanDetailView>);
     });
   });
 
@@ -131,7 +151,7 @@ export const planRoutes = (): Hono<AppEnv> => {
           decision === "approve"
             ? await gate.approve(actor, session.displayName, id, planVersionOf(b))
             : await gate.reject(actor, session.displayName, id, planVersionOf(b));
-        return c.json(planJson(plan));
+        return c.json(planJson(plan) satisfies DeepReadonly<PlanView>);
       },
     );
   };
@@ -150,7 +170,7 @@ export const planRoutes = (): Hono<AppEnv> => {
         const plan = await c
           .get("services")
           .gate.applyChange({ actor, surface: "ui" }, id, waitSec === undefined ? {} : { waitSec });
-        return c.json(planJson(plan));
+        return c.json(planJson(plan) satisfies DeepReadonly<PlanView>);
       },
     );
   });
