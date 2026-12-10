@@ -1,0 +1,32 @@
+---
+id: TASK-25
+title: >-
+  Q&A web fixes: keyboard-reachable source link, scoped live region, ask hang,
+  tokens
+status: To Do
+assignee: []
+created_date: '2026-12-10T03:29:00Z'
+labels:
+  - debt
+  - cited-qa
+dependencies:
+  - TASK-17
+priority: medium
+ordinal: 24000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Findings F15, F16, F25 and F26d. The hover card renders in a portal, so Tab never reaches Open original (apps/web/app/components/ds/citation-chip.tsx:113). The whole answer is aria-live (apps/web/app/components/qa-conversation.tsx:144). ask() never settles if the stream ends before a turn event (apps/web/app/lib/qa-session.ts:57). Arbitrary values and inline colours (apps/web/app/components/ds/citation-chip.tsx:102). useFreshness runs per sentence (apps/web/app/components/qa-conversation.tsx:77).
+
+Source: refactor triage of TASK-13 (range 84af032..b26bd55). Report: docs/reviews/team-review-gifted-chatelet-d35479-2026-12-10-03-06-34.md. Triage record: docs/reviews/refactor-triage-gifted-chatelet-d35479-2026-12-10-03-06-34.md.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A keyboard user can reach and open the source link; a test covers it
+- [ ] #2 Only status lines are live regions; verdict changes do not re-announce the answer
+- [ ] #3 ask() rejects when the stream ends without a turn event; a test covers it
+- [ ] #4 Q&A components use design tokens, and freshness is fetched once per answer
+<!-- AC:END -->
