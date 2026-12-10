@@ -10,6 +10,7 @@ const sentence: SentenceView = {
   index: 0,
   text: "Restores take ten minutes [S1] and nightly [S2].",
   uncited: false,
+  heading: false,
   citations: ["S1", "S2"].map((handle) => ({
     handle,
     source: "docs",

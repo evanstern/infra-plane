@@ -157,6 +157,25 @@ describe("abstain reasons", () => {
   });
 });
 
+describe("abstention ignores headings (spec 016)", () => {
+  it("no-support, late: an answer of only headings is withdrawn", async () => {
+    const h = makeQa({ answer: () => ["## Backups\n\n**Restores**\n"] });
+    const { events, claim } = await ask(h, "backups nightly");
+    expect(abstainOf(events)).toMatchObject({ data: { reason: "no-support", retract: true } });
+    expect(await readAnswer(h, claim.answer.id)).toMatchObject({
+      state: "abstained",
+      abstainReason: "no-support",
+      retracted: true,
+    });
+  });
+
+  it("uncited counts non-heading sentences only", async () => {
+    const h = makeQa({ answer: () => ["## Backups\nBackups happen nightly."] });
+    const { events } = await ask(h, "backups nightly");
+    expect(abstainOf(events)).toMatchObject({ data: { reason: "uncited", retract: true } });
+  });
+});
+
 describe("cutOff on abstention (spec 015, FR-003)", () => {
   it("late no-support after a length stop records cutOff on the answer and the result", async () => {
     const h = makeQa({

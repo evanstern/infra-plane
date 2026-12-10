@@ -136,6 +136,22 @@ describe("ask_question", () => {
     });
   });
 
+  it("carries the heading flag on the sentences, in ask_question and get_answer (spec 016)", async () => {
+    fixture.llm.script({
+      match: "zqheading",
+      deltas: ["## Restores\nRestores take ten minutes [S1]."],
+    });
+    const r = await ask(secretA, { question: "restores zqheading" });
+    expect(r.isError).toBe(false);
+    expect(r.data.sentences).toMatchObject([
+      { text: "Restores", uncited: false, heading: true },
+      { uncited: false, heading: false },
+    ]);
+    await settledAnswer(h, r.data.answerId);
+    const g = await call(secretA, "get_answer", { answerId: r.data.answerId });
+    expect(g.data.sentences.map((s: { heading: boolean }) => s.heading)).toEqual([true, false]);
+  });
+
   it("audits intent and outcome with the question text and the answer id", async () => {
     const before = (await audits()).length;
     const r = await ask(secretA, { question: "how long do restores take, exactly?" });

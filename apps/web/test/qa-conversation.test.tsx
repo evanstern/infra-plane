@@ -33,6 +33,7 @@ describe("SentenceText", () => {
       text: "Reboot the VM [S1] then wait [S2].",
       citations: [cite("S1", "checking"), cite("S2", "unsupported")],
       uncited: false,
+      heading: false,
     };
     const { container } = render(<SentenceText sentence={s} />);
     const chips = container.querySelectorAll("[data-slot=citation-chip]");
@@ -45,9 +46,74 @@ describe("SentenceText", () => {
   });
 
   it("flags an uncited sentence with a labelled marker, not colour alone", () => {
-    const s: SentenceView = { index: 0, text: "It just works.", citations: [], uncited: true };
+    const s: SentenceView = {
+      index: 0,
+      text: "It just works.",
+      citations: [],
+      uncited: true,
+      heading: false,
+    };
     render(<SentenceText sentence={s} />);
     expect(screen.getByText("uncited")).toBeTruthy();
+  });
+
+  it("renders a heading as a section label with no uncited badge", () => {
+    const s: SentenceView = {
+      index: 0,
+      text: "Restart steps",
+      citations: [],
+      uncited: false,
+      heading: true,
+    };
+    const { container } = render(<SentenceText sentence={s} />);
+    const label = container.querySelector("[data-slot=section-label]");
+    expect(label?.textContent).toContain("Restart steps");
+    expect(screen.queryByText("uncited")).toBeNull();
+  });
+
+  it("renders bold and code beside a chip", () => {
+    const s: SentenceView = {
+      index: 0,
+      text: "Run **now** `vm.reboot` [S1].",
+      citations: [cite("S1", "checking")],
+      uncited: false,
+      heading: false,
+    };
+    const { container } = render(<SentenceText sentence={s} />);
+    expect(container.querySelector("strong")?.textContent).toBe("now");
+    expect(container.querySelector("code")?.textContent).toBe("vm.reboot");
+    expect(container.querySelectorAll("[data-slot=citation-chip]").length).toBe(1);
+    expect(container.textContent).not.toContain("**");
+  });
+
+  it("renders a list item without its raw marker", () => {
+    const s: SentenceView = {
+      index: 0,
+      text: "- Stop the VM [S1].",
+      citations: [cite("S1", "checking")],
+      uncited: false,
+      heading: false,
+    };
+    const { container } = render(<SentenceText sentence={s} />);
+    const item = container.querySelector("[data-slot=list-item]");
+    expect(item).toBeTruthy();
+    expect(item?.textContent).toContain("Stop the VM");
+    expect(item?.textContent?.trimStart().startsWith("- ")).toBe(false);
+    expect(container.textContent).not.toContain("- Stop");
+  });
+
+  it("keeps the number of a numbered list item", () => {
+    const s: SentenceView = {
+      index: 0,
+      text: "2. Wait.",
+      citations: [],
+      uncited: true,
+      heading: false,
+    };
+    const { container } = render(<SentenceText sentence={s} />);
+    const item = container.querySelector("[data-slot=list-item]");
+    expect(item?.textContent).toContain("2.");
+    expect(item?.textContent).toContain("Wait.");
   });
 });
 
@@ -56,7 +122,13 @@ describe("TurnView", () => {
     let t = newTurn("k", "Q?");
     t = applyEvent(t, {
       type: "sentence",
-      data: { index: 0, text: "A [S1].", citations: [cite("S1", "checking")], uncited: false },
+      data: {
+        index: 0,
+        text: "A [S1].",
+        citations: [cite("S1", "checking")],
+        uncited: false,
+        heading: false,
+      },
     });
     const plain = render(
       <TurnView turn={applyEvent(t, { type: "done", data: { answerId: "a" } })} />,
@@ -75,7 +147,13 @@ describe("TurnView", () => {
     let t = newTurn("k", "Q?");
     t = applyEvent(t, {
       type: "sentence",
-      data: { index: 0, text: "A [S1].", citations: [cite("S1", "checking")], uncited: false },
+      data: {
+        index: 0,
+        text: "A [S1].",
+        citations: [cite("S1", "checking")],
+        uncited: false,
+        heading: false,
+      },
     });
     t = applyEvent(t, {
       type: "abstain",
@@ -160,7 +238,13 @@ describe("TurnView", () => {
     });
     t = applyEvent(t, {
       type: "sentence",
-      data: { index: 0, text: "A [S1].", citations: [cite("S1", "checking")], uncited: false },
+      data: {
+        index: 0,
+        text: "A [S1].",
+        citations: [cite("S1", "checking")],
+        uncited: false,
+        heading: false,
+      },
     });
     const { container } = render(<TurnView turn={t} />);
     expect(container.querySelector("[data-slot=citation-chip]")).not.toBeNull();
@@ -171,7 +255,13 @@ describe("TurnView", () => {
   it("updates a chip from checking to supported without remounting", () => {
     let t = applyEvent(newTurn("k", "Q?"), {
       type: "sentence",
-      data: { index: 0, text: "A [S1].", citations: [cite("S1", "checking")], uncited: false },
+      data: {
+        index: 0,
+        text: "A [S1].",
+        citations: [cite("S1", "checking")],
+        uncited: false,
+        heading: false,
+      },
     });
     const { container, rerender } = render(<TurnView turn={t} />);
     expect(container.querySelector("[data-slot=citation-chip]")?.getAttribute("data-state")).toBe(
@@ -281,6 +371,7 @@ describe("QaConversation", () => {
                   text: "Reboot it [S1].",
                   citations: [cite("S1", "checking")],
                   uncited: false,
+                  heading: false,
                 },
               ],
               ["verdict", { handle: "S1", sentenceIndex: 0, level3: "supported", reason: null }],

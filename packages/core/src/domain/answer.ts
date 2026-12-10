@@ -106,6 +106,8 @@ export const sentenceEntrySchema = z.object({
   /** Count of level-1 failures. */
   droppedMarkers: nonNegInt,
   citations: z.array(citationEntrySchema),
+  /** A section label that makes no claim (spec 016). Records written before this read as false. */
+  heading: z.boolean().default(false),
 });
 export type SentenceEntry = z.infer<typeof sentenceEntrySchema>;
 

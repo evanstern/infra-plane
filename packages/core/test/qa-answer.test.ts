@@ -426,3 +426,50 @@ describe("onJudgeError", () => {
     await expect(result.level3).resolves.toMatchObject({ id: result.answer.id });
   });
 });
+
+describe("heading entries (spec 016)", () => {
+  it("releases a heading as a label: no citations, not uncited, markers stripped", async () => {
+    const h = makeQa({ answer: () => ["## Backups\nBackups run nightly [S1]. "] });
+    const { events, claim, level3 } = await ask(h, "when do backups run nightly");
+    const s = sentenceEvents(events);
+    expect(s[0]).toMatchObject({
+      index: 0,
+      text: "Backups",
+      heading: true,
+      uncited: false,
+      citations: [],
+    });
+    expect(s[1]).toMatchObject({ index: 1, heading: false, uncited: false });
+    await level3;
+    const rec = await readAnswer(h, claim.answer.id);
+    expect(rec.sentences[0]).toMatchObject({
+      text: "Backups",
+      heading: true,
+      uncited: false,
+      droppedMarkers: 0,
+      citations: [],
+    });
+    expect(rec.sentences[1]).toMatchObject({ heading: false });
+    expect(rec.state).toBe("answered");
+  });
+
+  it("treats a bold-only line as a heading", async () => {
+    const h = makeQa({ answer: () => ["**Backups:**\nBackups run nightly [S1]. "] });
+    const { events } = await ask(h, "when do backups run nightly");
+    expect(sentenceEvents(events)[0]).toMatchObject({ text: "Backups:", heading: true });
+  });
+
+  it("treats a heading that carries a marker as an ordinary sentence", async () => {
+    const h = makeQa({ answer: () => ["## Backups [S1]\nBackups run nightly [S1]. "] });
+    const { events } = await ask(h, "when do backups run nightly");
+    const s = sentenceEvents(events);
+    expect(s[0]).toMatchObject({ heading: false, uncited: false });
+    expect(s[0]?.citations).toHaveLength(1);
+  });
+
+  it("does not split after e.g.", async () => {
+    const h = makeQa({ answer: () => ["Use a tool, e.g. restic, for backups [S1]. "] });
+    const { events } = await ask(h, "when do backups run nightly");
+    expect(sentenceEvents(events)).toHaveLength(1);
+  });
+});

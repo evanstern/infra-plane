@@ -65,6 +65,10 @@ One record per turn. Id: `urn:infra-plane:answer:<uuidv7>`. Schema version 1.
 `SentenceEntry`: `index`, `text` (valid `[Sn]` markers kept), `uncited`, `droppedMarkers`
 (count of level-1 failures), `citations: CitationEntry[]`.
 
+> **Amended 2026-12-10 by spec 016 (TASK-22):** `SentenceEntry` gains `heading: boolean`
+> (default false). A heading entry has no citations, is never uncited, and has its markers
+> stripped.
+
 `CitationEntry`: `handle`, `level1: "pass"`, `level2: "pass" | "fail" | "n/a"`,
 `level3: "checking" | "supported" | "unsupported" | "not-verified"`.
 

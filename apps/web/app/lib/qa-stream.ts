@@ -34,6 +34,8 @@ export interface SentenceView {
   text: string;
   citations: CitationView[];
   uncited: boolean;
+  /** True for a section label; it makes no claim and carries no citations (spec 016). */
+  heading: boolean;
 }
 
 export type AbstainReason =

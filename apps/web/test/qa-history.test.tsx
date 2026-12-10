@@ -31,6 +31,7 @@ const answer = (over: Partial<AnswerView>): AnswerView => ({
       index: 0,
       text: "Restores take ten minutes [S1].",
       uncited: false,
+      heading: false,
       citations: [
         {
           handle: "S1",

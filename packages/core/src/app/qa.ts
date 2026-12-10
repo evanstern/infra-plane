@@ -26,7 +26,7 @@ import { type Actor, actorKeyOf } from "../domain/audit.js";
 import { checkSentence } from "../domain/citation-checks.js";
 import { allocateHandles } from "../domain/handles.js";
 import { newId, parseId } from "../domain/ids.js";
-import { createSentenceSplitter } from "../domain/sentences.js";
+import { createSentenceSplitter, isHeadingLine, stripHeading } from "../domain/sentences.js";
 import type { ContextSourcePort } from "../ports/context-source.js";
 import { isPortError } from "../ports/errors.js";
 import type { LlmProviderPort } from "../ports/llm-provider.js";
@@ -102,6 +102,7 @@ export type QaEvent =
         text: string;
         citations: CitationView[];
         uncited: boolean;
+        heading: boolean;
       };
     }
   | {
@@ -511,13 +512,18 @@ export const createQa = (opts: QaOptions): Qa => {
           noSupport = true;
           return;
         }
-        const checked = checkSentence(text, supplied);
+        // A heading makes no claim: a label with no citations, never flagged uncited.
+        const heading = isHeadingLine(text);
+        const checked = heading
+          ? { text: stripHeading(text), uncited: false, droppedMarkers: 0, citations: [] }
+          : checkSentence(text, supplied);
         if (checked.text.trim() === "") return;
         const entry: SentenceEntry = {
           index: sentences.length,
           text: checked.text,
           uncited: checked.uncited,
           droppedMarkers: checked.droppedMarkers,
+          heading,
           // A quote that fails level 2 marks its citation unsupported before display.
           citations: checked.citations.map((x) => ({
             ...x,
@@ -532,6 +538,7 @@ export const createQa = (opts: QaOptions): Qa => {
             index: entry.index,
             text: entry.text,
             uncited: entry.uncited,
+            heading: entry.heading,
             citations: entry.citations.flatMap((x) => {
               const h = handleOf.get(x.handle);
               return h ? [citationView(h, x)] : [];
@@ -586,12 +593,14 @@ export const createQa = (opts: QaOptions): Qa => {
       }
 
       // Early abstention: the model said so before any sentence was released, or said nothing.
-      if (sentences.length === 0) return await abstain("no-support", false, cutOff);
+      // Headings make no claim: an answer of only headings abstains like an empty one (spec 016).
+      const claims = sentences.filter((s) => !s.heading);
+      if (claims.length === 0) return await abstain("no-support", sentences.length > 0, cutOff);
       // Late abstention: the answer is withdrawn (R6).
       if (noSupport) return await abstain("no-support", true, cutOff);
-      const passing = sentences.some((s) => s.citations.some((x) => x.level2 !== "fail"));
+      const passing = claims.some((s) => s.citations.some((x) => x.level2 !== "fail"));
       if (!passing) {
-        const attempted = sentences.some((s) => s.droppedMarkers > 0 || s.citations.length > 0);
+        const attempted = claims.some((s) => s.droppedMarkers > 0 || s.citations.length > 0);
         return await abstain(attempted ? "all-citations-failed" : "uncited", true, cutOff);
       }
 

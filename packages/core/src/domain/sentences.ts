@@ -27,21 +27,61 @@ const LIST_START = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/;
 /** A prefix that could still grow into a list marker once more text arrives. */
 const LIST_PREFIX = /^[ \t]*(?:[-*+]|\d+[.)]?)?$/;
 
+const HEADING_HASHES = /^#{1,6}\s+\S/;
+const HEADING_BOLD = /^(?:\*\*[^*]+\*\*|__[^_]+__):?$/;
+const HEADING_BOLD_COLON_INSIDE = /^(?:\*\*[^*]+:\*\*|__[^_]+:__)$/;
+const ABBREVIATION_END = /\b(?:e\.g|i\.e|cf|vs)$/i;
+
+/**
+ * A heading line makes no claim: `## Title`, or a line wholly wrapped in `**` or `__` (an
+ * optional `:` inside or outside). A line with a `[Sn]` marker is a claim, not a heading.
+ */
+export const isHeadingLine = (line: string): boolean => {
+  const t = line.trim();
+  if (t === "" || parseMarkers(t).length > 0) return false;
+  return HEADING_HASHES.test(t) || HEADING_BOLD.test(t) || HEADING_BOLD_COLON_INSIDE.test(t);
+};
+
+/** The heading text with its markers removed; a trailing `:` is kept. */
+export const stripHeading = (line: string): string => {
+  const t = line.trim();
+  if (HEADING_HASHES.test(t)) return t.replace(/^#{1,6}\s+/, "").trim();
+  const m = /^(\*\*|__)(.+?)\1(:?)$/.exec(t);
+  return m ? `${m[2] ?? ""}${m[3] ?? ""}`.trim() : t;
+};
+
 interface Cut {
   /** Text of the finished sentence, untrimmed. */
   readonly sentence: string;
   /** Buffer after the cut. */
   readonly rest: string;
+  /** True for a heading line: markers on the next line belong to the next sentence. */
+  readonly heading?: true;
 }
 
 /** Finds the first sentence end in `buf`, or null when more text is needed. */
 const cut = (buf: string, final: boolean): Cut | null => {
+  // A heading ends at its newline, with or without a blank line after it.
+  const nl = buf.indexOf("\n");
+  const firstLine = nl === -1 ? buf : buf.slice(0, nl);
+  // A `#` line ends at its newline even when a marker makes it a claim rather than a label.
+  const isHeading = isHeadingLine(firstLine);
+  if (isHeading || HEADING_HASHES.test(firstLine.trim())) {
+    if (nl !== -1) {
+      const rest = buf.slice(nl + 1);
+      return isHeading
+        ? { sentence: firstLine, rest, heading: true }
+        : { sentence: firstLine, rest };
+    }
+    if (!final) return null;
+  }
   const lead = LIST_START.exec(buf);
   const listItem = lead !== null;
   // A leading "1." is a list marker, not a sentence end.
   for (let i = lead ? lead[0].length : 0; i < buf.length; i++) {
     const ch = buf[i] as string;
     if (ch === "." || ch === "?" || ch === "!") {
+      if (ch === "." && ABBREVIATION_END.test(buf.slice(0, i))) continue;
       // Markers written straight after the terminator ("Claim.[S1] Next") stay with it.
       let j = i + 1;
       for (;;) {
@@ -115,6 +155,12 @@ export const createSentenceSplitter = (): SentenceSplitter => {
       // Markers that lead what follows belong to this sentence ("Claim. [S1] Next."). They may
       // arrive in a later chunk, so the sentence waits until non-marker text, or the end of
       // the stream, shows that no marker is coming.
+      if (c.heading) {
+        buf = c.rest;
+        const h = c.sentence.trim();
+        if (h !== "") out.push(h);
+        continue;
+      }
       const t = takeLeadingMarkers(c.rest, final);
       if (t === null) break;
       buf = t.rest;
