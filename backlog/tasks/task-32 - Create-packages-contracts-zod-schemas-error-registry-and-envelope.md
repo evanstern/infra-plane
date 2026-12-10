@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-10T19:20:00Z'
-updated_date: '2026-12-10T20:42:48Z'
+updated_date: '2026-12-10T20:48:32Z'
 labels:
   - architecture
   - contracts
@@ -25,13 +25,13 @@ Spec: specs/025-contracts
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every JSON error body is the ADR-0021 envelope with a registry code, on the API, MCP tools and the Q&A stream
+- [x] #1 Every JSON error body is the ADR-0021 envelope with a registry code, on the API, MCP tools and the Q&A stream
 - [x] #2 No API response or stream-event type is re-declared in apps/web
 - [ ] #3 pnpm check and e2e are green in CI; no test deleted or skipped
 - [x] #4 Spec phase: User Story 1 - Every error carries one registry code in one envelope (Priority: P1)
 - [x] #5 Spec phase: User Story 2 - Wire shapes are declared once (Priority: P1)
-- [ ] #6 Spec phase: User Story 3 - Requests are parsed at the boundary (Priority: P2)
-- [ ] #7 Spec phase: Polish & Cross-Cutting Concerns
+- [x] #6 Spec phase: User Story 3 - Requests are parsed at the boundary (Priority: P2)
+- [x] #7 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -52,4 +52,8 @@ Phase 1 (T001-T007, commits dc66d2f..cae8817): contract package with the registr
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Phase 2 (T008-T011, commits 1ce32ca, a54a300): response and stream-event schemas in the contract package; core imports and re-exports the enums; API bodies typed with satisfies; web parses every response and stream frame. apps/server/test/response-contracts.test.ts parses each real endpoint response with its schema. Eleven places where the web's hand-written types disagreed with the server were resolved toward the server (listed in the implementer report; e.g. done.cutOff and verdict.reason are required, audit surface is ui|mcp|system). Follow-up candidate: the plan task-log SSE in routes/plans.$id.tsx is still hand-typed. Local totals 1113 passed. served= from the implementer's report.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Phases 3-4 grouped (T012-T016, commits f3b29d0..dd916d5): every API body, param and query parsed with a contract schema through api/input.ts (400 bad-input, issue paths in details, still audited as refused); MCP tools share schemas where the input matches (plan_change, get_vm, list_snapshots, ask_question, list_conversations; others left separate where sharing would narrow a surface); boundary check covers the contract package (three faults proven to bite); spec 007 and 001 contract documents amended. Behaviour changes for requests: approve/reject without a numeric planVersion, apply with a non-number waitSec or a non-JSON body now answer 400 bad-input instead of a gate code or being ignored. Local totals 1126 passed. served= from the implementer's report.
 <!-- SECTION:NOTES:END -->
