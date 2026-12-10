@@ -239,6 +239,24 @@ describe("/api", () => {
     expect(JSON.stringify(entry)).not.toContain(secret);
   });
 
+  it("audits an Authorization refusal under the full mounted path, without the query", async () => {
+    const before = (await h.audits()).length;
+    const res = await h.app.request("/api/plans/xyz?a=1", {
+      headers: { authorization: "Bearer something" },
+    });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toMatchObject({ error: { code: "unauthenticated" } });
+    const fresh = (await h.audits()).slice(before);
+    expect(fresh).toHaveLength(1);
+    expect(fresh[0]).toMatchObject({
+      tool: "GET /api/plans/xyz",
+      outcome: "refused",
+      surface: "ui",
+      actor: { kind: "anonymous" },
+    });
+    expect(fresh[0]?.reason).toMatch(/not accepted on \/api/);
+  });
+
   it("creates, lists and revokes agent keys in the agreed shapes", async () => {
     const op = await signInOperator();
     const created = await createKey(op, "ci-agent");
