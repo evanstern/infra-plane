@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-10T19:19:59Z'
-updated_date: '2026-12-10T20:05:34Z'
+updated_date: '2026-12-10T20:06:50Z'
 labels:
   - architecture
   - tooling
@@ -50,4 +50,8 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
 
 2026-12-10: sonnet dispatch ran spec 024 phases 1-4 (commits 7c9e687..1eb3823); haiku dispatch applied a review fix (817bb4b: web tests depend on the web build, or ssr.test.ts silently skips 3 tests). served= is each implementer's own report; this host exposes no subagent transcript. Local evidence without a container runtime: 58 of 59 tasks green, only store-postgres#test fails (baseline); 999 passed / 33 skipped with the web build present (baseline 996/36 was measured without it; total 1032 unchanged); second run 58 cached; five-fault bite table in the implementer report (lint pkg, lint root, typecheck pkg/server/web, failing test, boundaries, tokens all exit nonzero). Deviations from plan: typecheck and test depend on ^build so upstream source changes invalidate dependents; lint:root uses biome.root.json because the CLI rejects negated paths. turbo 2.11.14; actions/cache v6.1.0 pinned by SHA.
+
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+
+CI fix dee1afd: Biome ignores .turbo (CI wrote the cache into the repo root and lint:root formatted it).
 <!-- SECTION:NOTES:END -->
