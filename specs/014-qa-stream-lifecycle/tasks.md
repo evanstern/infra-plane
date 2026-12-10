@@ -21,7 +21,7 @@
 
 ## Phase 4: Polish & Cross-Cutting Concerns
 
-- [ ] T007 E2E in light and dark against a fresh demo stack (orchestrator)
+- [x] T007 E2E in light and dark against a fresh demo stack (orchestrator)
 
 ## Dependencies
 
