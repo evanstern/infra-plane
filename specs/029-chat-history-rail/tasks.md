@@ -26,7 +26,7 @@
 
 - [x] T010 SSR check: `/ask` renders on the server and hydrates with no mismatch (`ssr.test.ts` extended)
 - [x] T011 Docs and comments per plan.md
-- [ ] T012 Run `pnpm check --continue` and `pnpm format`; screenshots at 1440 and 390 px, light and dark, by the route plan.md allows; list every changed test and fixture
+- [x] T012 Run `pnpm check --continue` and `pnpm format`; screenshots at 1440 and 390 px, light and dark, by the route plan.md allows; list every changed test and fixture
 
 ## Dependencies
 
