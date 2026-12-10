@@ -1,0 +1,136 @@
+/* Option B, Evidence pane: conversation left, persistent evidence pane right; a drawer when narrow. */
+.b-layout {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+}
+.b-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.conv-head {
+  flex: none;
+  padding: 16px 16px 12px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.btn.pane-toggle {
+  display: none;
+}
+.pane {
+  min-height: 0;
+  overflow-y: auto;
+  border-left: 1px solid var(--border);
+  background: var(--bg-sidebar);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pane-head h2 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.btn.pane-close {
+  display: none;
+}
+.pane-sub {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.pane-turn {
+  display: grid;
+  gap: 10px;
+}
+.pane-empty {
+  font-size: 12px;
+}
+.evidence-foot {
+  margin-top: 12px;
+}
+.evidence-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-button);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+}
+.evidence-link:hover {
+  background: var(--bg-hover);
+}
+.evidence-link .sel-note {
+  display: none;
+  color: var(--fg-muted);
+  font-weight: 400;
+}
+.evidence-link[aria-pressed="true"] {
+  background: var(--bg-focus);
+  border-color: var(--ring);
+}
+.evidence-link[aria-pressed="true"] .sel-note {
+  display: inline;
+}
+.turn.is-selected .message[data-from="assistant"] {
+  border-color: var(--ring);
+  box-shadow: inset 3px 0 0 var(--ring);
+}
+.conv-scroll .col {
+  max-width: 72ch;
+}
+@container frame (max-width: 759px) {
+  .b-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .btn.pane-toggle {
+    display: inline-flex;
+    flex: none;
+  }
+  .btn.pane-close {
+    display: inline-flex;
+  }
+  .pane {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(380px, 92%);
+    z-index: 12;
+    background: var(--bg-panel);
+    border-left: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-pop);
+    transform: translateX(100%);
+    visibility: hidden;
+    transition:
+      transform 0.2s,
+      visibility 0s 0.2s;
+  }
+  .b-layout[data-drawer="open"] .pane {
+    transform: none;
+    visibility: visible;
+    transition:
+      transform 0.2s,
+      visibility 0s;
+  }
+  .conv-head {
+    padding: 12px;
+  }
+}

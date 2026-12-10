@@ -1,0 +1,44 @@
+/* Option A, Column: one centred reading column, per-answer Sources, prompt docked at the bottom. */
+.a-wrap {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sources {
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+.sources-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: 4px 2px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+}
+.sources-trigger:hover {
+  background: var(--bg-hover);
+}
+.sources-trigger .chev {
+  transition: transform 0.15s;
+}
+.sources-trigger[aria-expanded="true"] .chev {
+  transform: rotate(90deg);
+}
+.sources-trigger .count {
+  font-weight: 500;
+  color: var(--fg-muted);
+}
+.sources-content {
+  margin-top: 8px;
+}

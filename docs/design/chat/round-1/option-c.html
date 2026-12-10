@@ -1,0 +1,1675 @@
+<!doctype html>
+<html lang="en" data-option="c">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>infra-plane · chat layout · round 1 · option C, History rail</title>
+<script>(() => {
+  const q = new URLSearchParams(location.search);
+  const r = document.documentElement;
+  const states = [
+    "empty",
+    "streaming",
+    "answered",
+    "abstained",
+    "retracted",
+    "error",
+    "second-turn",
+  ];
+  const s = q.get("state");
+  r.dataset.state = states.includes(s) ? s : "answered";
+  r.dataset.theme = q.get("theme") === "dark" ? "dark" : "light";
+  r.dataset.width = q.get("width") === "narrow" ? "narrow" : "wide";
+  if (q.get("embed") === "1") r.dataset.embed = "";
+})();
+</script>
+<style>
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --row-h: 32px;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+}
+
+:root:not([data-theme]),
+[data-theme="light"] {
+  --bg: #f4f5f8;
+  --bg-panel: #ffffff;
+  --bg-sidebar: #f1f2f6;
+  --bg-sunken: #f5f6f9;
+  --bg-chip: #eef0f4;
+  --bg-hover: #f0f2f7;
+  --bg-focus: #e8edfd;
+  --bg-selected: #e4e7f0;
+  --bg-broken: #fde4e1;
+  --bg-warn-soft: #fff4e8;
+  --bg-input: #ffffff;
+  --bg-button: #ffffff;
+  --bg-primary: #2f55d4;
+  --bg-danger: #c42b1c;
+  --bg-disabled: #eceef2;
+  --bg-kbd: #e9ecf2;
+  --bg-banner-ok: #dcf5e5;
+  --bg-banner-bad: #c42b1c;
+  --fg: #171a21;
+  --fg-muted: #555b68;
+  --fg-accent: #2547b8;
+  --fg-on-primary: #ffffff;
+  --fg-on-danger: #ffffff;
+  --fg-danger: #a3221a;
+  --fg-ok: #11613a;
+  --fg-warn: #8a4304;
+  --fg-disabled: #5d6270;
+  --fg-code-str: #2547b8;
+  --border: #e1e4ea;
+  --border-strong: #c6cbd5;
+  --ring: #2f55d4;
+  --ic-neutral: #6f7584;
+  --ic-accent: #2f55d4;
+  --ic-ok: #1a8a4e;
+  --ic-warn: #b45309;
+  --ic-danger: #c42b1c;
+  --ic-actor: #171a21;
+  --avatar-bg: #2b2f3a;
+  --avatar-fg: #ffffff;
+  --brand-1: #2f55d4;
+  --brand-2: #b45309;
+  --pill-border: #737b8c;
+  --pill-neutral-bg: #e9ebf0;
+  --pill-neutral-fg: #3c414d;
+  --pill-ok-bg: #d6f3e1;
+  --pill-ok-fg: #0f5c37;
+  --pill-info-bg: #dde7fd;
+  --pill-info-fg: #1c47ad;
+  --pill-violet-bg: #ebe4fd;
+  --pill-violet-fg: #5530b0;
+  --pill-stale-bg: #e2e9f1;
+  --pill-stale-fg: #304b69;
+  --pill-dangerpale-bg: #fde2de;
+  --pill-dangerpale-fg: #9e2018;
+  --pill-action-bg: #2f55d4;
+  --pill-action-fg: #ffffff;
+  --pill-danger-bg: #c42b1c;
+  --pill-danger-fg: #ffffff;
+  --pill-warn-bg: #b45309;
+  --pill-warn-fg: #ffffff;
+  --pill-neutral-mid-bg: #999eaa;
+  --pill-neutral-mid-fg: #181c28;
+  --pill-ok-mid-bg: #66ac7d;
+  --pill-ok-mid-fg: #01220e;
+  --pill-info-mid-bg: #749afc;
+  --pill-info-mid-fg: #05036d;
+  --pill-violet-mid-bg: #a090f3;
+  --pill-violet-mid-fg: #25015d;
+}
+
+[data-theme="dark"] {
+  --bg: #0d0f14;
+  --bg-panel: #14171d;
+  --bg-sidebar: #101318;
+  --bg-sunken: #0f1217;
+  --bg-chip: #1d2129;
+  --bg-hover: #1a1e26;
+  --bg-focus: #182447;
+  --bg-selected: #232833;
+  --bg-broken: #3a1512;
+  --bg-warn-soft: #2a1a0c;
+  --bg-input: #0f1217;
+  --bg-button: #1d2129;
+  --bg-primary: #3a5fe0;
+  --bg-danger: #c3301f;
+  --bg-disabled: #1d2129;
+  --bg-kbd: #262b35;
+  --bg-banner-ok: #0f2e1f;
+  --bg-banner-bad: #c3301f;
+  --fg: #e7e9ee;
+  --fg-muted: #9aa1b0;
+  --fg-accent: #9dbdff;
+  --fg-on-primary: #ffffff;
+  --fg-on-danger: #ffffff;
+  --fg-danger: #ffa497;
+  --fg-ok: #7ee0a6;
+  --fg-warn: #f5b25c;
+  --fg-disabled: #8e95a3;
+  --fg-code-str: #9dbdff;
+  --border: #252a33;
+  --border-strong: #39404c;
+  --ring: #6f8ff5;
+  --ic-neutral: #8e95a3;
+  --ic-accent: #6f8ff5;
+  --ic-ok: #3fbf78;
+  --ic-warn: #e8913a;
+  --ic-danger: #f2604c;
+  --ic-actor: #e7e9ee;
+  --avatar-bg: #dfe2e9;
+  --avatar-fg: #14171d;
+  --brand-1: #6f8ff5;
+  --brand-2: #e8913a;
+  --pill-border: #6b7385;
+  --pill-neutral-bg: #262a33;
+  --pill-neutral-fg: #cdd1da;
+  --pill-ok-bg: #0f2e1f;
+  --pill-ok-fg: #7ee0a6;
+  --pill-info-bg: #14254a;
+  --pill-info-fg: #a6c2ff;
+  --pill-violet-bg: #261a48;
+  --pill-violet-fg: #c6b4ff;
+  --pill-stale-bg: #1b2836;
+  --pill-stale-fg: #adc4de;
+  --pill-dangerpale-bg: #3a1512;
+  --pill-dangerpale-fg: #ffa497;
+  --pill-action-bg: #4066e8;
+  --pill-action-fg: #ffffff;
+  --pill-danger-bg: #ce3c2a;
+  --pill-danger-fg: #ffffff;
+  --pill-warn-bg: #b3571a;
+  --pill-warn-fg: #ffffff;
+  --pill-neutral-mid-bg: #444954;
+  --pill-neutral-mid-fg: #cbcfd6;
+  --pill-ok-mid-bg: #07542c;
+  --pill-ok-mid-fg: #afd8bb;
+  --pill-info-mid-bg: #2340a1;
+  --pill-info-mid-fg: #bacffe;
+  --pill-violet-mid-bg: #4e3798;
+  --pill-violet-mid-fg: #cec9fe;
+}
+
+/* Shared by all three options. Colours come from tokens.css (copied verbatim by build.mjs). */
+:root {
+  --font-sans:
+    "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --shadow-pop: 0 8px 24px -12px var(--border-strong);
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+}
+html {
+  background: var(--bg-sidebar);
+  color: var(--fg);
+}
+body {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+blockquote {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+button {
+  font: inherit;
+  color: inherit;
+}
+.mono,
+code {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+.muted {
+  color: var(--fg-muted);
+}
+.strong {
+  font-weight: 600;
+}
+.grow {
+  flex: 1;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+[hidden] {
+  display: none !important;
+}
+a {
+  color: var(--fg-accent);
+}
+
+/* ---- Control strip: not part of the design ---- */
+.round-controls {
+  flex: none;
+  background: var(--bg-sunken);
+  border-bottom: 2px solid var(--border-strong);
+  padding: 8px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+  font-size: 12px;
+}
+html[data-embed] .round-controls {
+  display: none;
+}
+.round-controls .rc-title {
+  font-weight: 600;
+}
+.round-controls .rc-note {
+  color: var(--fg-muted);
+}
+.rc-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.rc-group > .rc-label {
+  color: var(--fg-muted);
+  font-weight: 500;
+}
+.seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.seg button {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-button);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+}
+.seg button:hover {
+  background: var(--bg-hover);
+}
+.seg button[aria-pressed="true"] {
+  background: var(--bg-primary);
+  color: var(--fg-on-primary);
+  border-color: var(--bg-primary);
+}
+.rc-links {
+  margin-left: auto;
+  display: flex;
+  gap: 12px;
+}
+.stage {
+  flex: 1 1 0;
+  min-height: 560px;
+  padding: 16px;
+  display: flex;
+  justify-content: center;
+  background-color: var(--bg-sidebar);
+  background-image: radial-gradient(var(--border-strong) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+html[data-embed] .stage {
+  padding: 0;
+  background: none;
+  min-height: 0;
+}
+html[data-embed] .frame {
+  border: 0;
+  border-radius: 0;
+}
+.frame {
+  position: relative;
+  width: 100%;
+  max-width: 1440px;
+  min-width: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--bg);
+  container: frame / inline-size;
+  box-shadow: var(--shadow-pop);
+}
+html[data-width="narrow"] .frame {
+  max-width: 390px;
+}
+
+/* ---- App shell ---- */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  position: relative;
+}
+.app-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 48px;
+  padding: 0 16px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+  position: relative;
+  z-index: 30;
+}
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.wordmark svg {
+  height: 1em;
+  width: auto;
+  flex: none;
+}
+.app-nav {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+.app-nav a {
+  padding: 6px 12px;
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.app-nav a:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+.app-nav a[aria-current="page"] {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+.app-user {
+  font-size: 12px;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+.btn.nav-toggle {
+  display: none;
+  margin-left: auto;
+}
+.app-main {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  position: relative;
+}
+.state-panel {
+  display: none;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
+html[data-state="empty"] .state-panel[data-state="empty"],
+html[data-state="streaming"] .state-panel[data-state="streaming"],
+html[data-state="answered"] .state-panel[data-state="answered"],
+html[data-state="abstained"] .state-panel[data-state="abstained"],
+html[data-state="retracted"] .state-panel[data-state="retracted"],
+html[data-state="error"] .state-panel[data-state="error"],
+html[data-state="second-turn"] .state-panel[data-state="second-turn"] {
+  display: flex;
+}
+@container frame (max-width: 639px) {
+  .app-header {
+    gap: 8px;
+    padding: 0 12px;
+  }
+  .app-nav {
+    display: none;
+    position: absolute;
+    top: 48px;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border-strong);
+    padding: 8px;
+    box-shadow: var(--shadow-pop);
+  }
+  .app-nav.open {
+    display: flex;
+  }
+  .app-nav a {
+    padding: 10px 12px;
+  }
+  .app-user,
+  .btn.signout {
+    display: none;
+  }
+  .btn.nav-toggle {
+    display: inline-flex;
+  }
+}
+
+/* ---- Buttons ---- */
+.btn {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-button);
+  color: var(--fg);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.btn:hover {
+  background: var(--bg-hover);
+}
+.btn.primary {
+  background: var(--bg-primary);
+  border-color: var(--bg-primary);
+  color: var(--fg-on-primary);
+}
+.btn.primary:hover {
+  filter: brightness(1.08);
+}
+.btn.ghost {
+  background: transparent;
+  border-color: transparent;
+}
+.btn.ghost:hover {
+  background: var(--bg-hover);
+}
+.btn.icon {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+}
+.btn[disabled] {
+  background: var(--bg-disabled);
+  color: var(--fg-disabled);
+  border-color: var(--border);
+  cursor: not-allowed;
+  filter: none;
+}
+.ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+/* ---- Citation chip and status badge (the design-system pills, unchanged in meaning) ---- */
+.chip,
+.badge,
+.tally-item {
+  --c-bg: var(--bg-chip);
+  --c-fg: var(--fg);
+  --c-bd: transparent;
+}
+[data-state="supported"] {
+  --c-bg: var(--pill-ok-mid-bg);
+  --c-fg: var(--pill-ok-mid-fg);
+  --c-bd: transparent;
+}
+[data-state="unsupported"] {
+  --c-bg: var(--pill-danger-bg);
+  --c-fg: var(--pill-danger-fg);
+  --c-bd: transparent;
+}
+[data-state="checking"] {
+  --c-bg: var(--pill-violet-bg);
+  --c-fg: var(--pill-violet-fg);
+  --c-bd: var(--pill-border);
+}
+[data-state="stale"],
+[data-state="stale-data"] {
+  --c-bg: var(--pill-stale-bg);
+  --c-fg: var(--pill-stale-fg);
+  --c-bd: var(--pill-border);
+}
+[data-state="not-verified"] {
+  --c-bg: var(--pill-neutral-bg);
+  --c-fg: var(--pill-neutral-fg);
+  --c-bd: var(--pill-border);
+}
+.chip {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  padding: 0 6px 0 4px;
+  margin: 0 1px 0 3px;
+  border-radius: 999px;
+  border: 1px solid var(--c-bd);
+  background: var(--c-bg);
+  color: var(--c-fg);
+  vertical-align: 2px;
+  cursor: pointer;
+}
+.chip .ic {
+  width: 12px;
+  height: 12px;
+}
+.chip[data-state="checking"],
+.chip[data-state="stale"],
+.chip[data-state="not-verified"] {
+  border-style: dashed;
+}
+.chip[data-state="unsupported"] {
+  text-decoration: line-through;
+}
+.chip[data-state="checking"] .ic {
+  animation: spin 1.1s linear infinite;
+}
+.chip.is-hl {
+  box-shadow:
+    0 0 0 2px var(--bg-panel),
+    0 0 0 4px var(--ring);
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 8px 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--c-bd);
+  background: var(--c-bg);
+  color: var(--c-fg);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.badge[data-state="stale"],
+.badge[data-state="stale-data"],
+.badge[data-state="checking"],
+.badge[data-state="not-verified"] {
+  border-style: dashed;
+}
+.badge .ic {
+  width: 13px;
+  height: 13px;
+}
+.badge[data-state="checking"] .ic {
+  animation: spin 1.1s linear infinite;
+}
+.spin {
+  animation: spin 1.1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chip[data-state="checking"] .ic,
+  .badge[data-state="checking"] .ic,
+  .spin,
+  .caret {
+    animation: none !important;
+  }
+  * {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+.caret {
+  display: inline-block;
+  width: 7px;
+  height: 14px;
+  margin-left: 2px;
+  background: var(--fg);
+  vertical-align: -2px;
+  animation: blink 1s steps(2, start) infinite;
+}
+
+/* Tally of citation states: icon, count and label, never colour alone. */
+.tally {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+.tally-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 8px 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--c-bd);
+  background: var(--c-bg);
+  color: var(--c-fg);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tally-item[data-state="stale"],
+.tally-item[data-state="checking"],
+.tally-item[data-state="not-verified"] {
+  border-style: dashed;
+}
+.tally-item .ic {
+  width: 13px;
+  height: 13px;
+}
+
+/* ---- Conversation (AI Elements: Conversation, Message) ---- */
+.conversation {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.conv-scroll {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 20px 16px;
+  background: var(--bg);
+}
+.conv-scroll:focus-visible {
+  outline-offset: -2px;
+}
+.col {
+  max-width: 72ch;
+  margin: 0 auto;
+}
+.scroll-btn {
+  position: absolute;
+  right: 16px;
+  bottom: 12px;
+  z-index: 6;
+  border-radius: 999px;
+  width: 32px;
+  height: 32px;
+  box-shadow: var(--shadow-pop);
+}
+.head-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.head-row .page-head {
+  flex: 1;
+  min-width: 0;
+}
+.page-head h1 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.page-head p {
+  margin-top: 2px;
+  font-size: 12px;
+}
+.turn {
+  display: grid;
+  gap: 12px;
+}
+.turn + .turn {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+.page-head + .turn,
+.page-head + .empty {
+  margin-top: 20px;
+}
+.msg-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg-muted);
+  margin-bottom: 4px;
+}
+.q-text {
+  font-size: 14px;
+  font-weight: 500;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.message[data-from="assistant"] {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 12px 14px;
+  min-width: 0;
+}
+.answer {
+  font-size: 14px;
+  line-height: 1.7;
+  max-width: 66ch;
+  overflow-wrap: anywhere;
+}
+.note {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.note.strong {
+  color: var(--fg);
+  font-weight: 500;
+}
+.note.abstain {
+  color: var(--fg);
+  font-size: 13px;
+}
+.note.err {
+  color: var(--fg-danger);
+  font-weight: 500;
+}
+.status-line {
+  margin-top: 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.status-line .ic {
+  margin-top: 2px;
+  color: var(--ic-accent);
+}
+.sources-line {
+  margin-top: 10px;
+  font-size: 12px;
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.empty {
+  padding: 40px 0;
+}
+.empty h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.empty p {
+  margin-top: 6px;
+  max-width: 56ch;
+}
+.empty .eg {
+  font-size: 12px;
+}
+
+/* ---- Sources and citation rows (shared by A's list, B's pane, C's card) ---- */
+.source-list {
+  display: grid;
+  gap: 10px;
+}
+.source {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+  padding: 10px 12px;
+  min-width: 0;
+}
+.source-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.source .path {
+  font-size: 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.kind {
+  font-size: 11px;
+  color: var(--fg-muted);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 1px 6px;
+}
+.source .meta {
+  font-size: 12px;
+  margin-top: 2px;
+}
+.found {
+  margin-top: 6px;
+  font-size: 12px;
+}
+.cite-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.cite-row {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+  padding: 6px 8px 8px;
+}
+.cite-row.is-hl {
+  background: var(--bg-focus);
+  border-color: var(--ring);
+}
+.cite-row-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: 2px 0;
+  cursor: pointer;
+  text-align: left;
+  flex-wrap: wrap;
+}
+.cite-row-btn .loc {
+  font-size: 11px;
+}
+.excerpt {
+  margin-top: 6px;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+  padding: 6px 8px;
+}
+.cite-row .excerpt {
+  background: var(--bg-panel);
+}
+.fresh {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.fresh-text {
+  color: var(--fg-muted);
+}
+.cite-note {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  font-size: 12px;
+}
+.facts dt {
+  color: var(--fg-muted);
+}
+.facts dd {
+  overflow-wrap: anywhere;
+}
+.facts dd.fresh {
+  margin: 0;
+}
+
+/* ---- Prompt input (AI Elements: Prompt Input) ---- */
+.prompt-dock {
+  flex: none;
+  padding: 12px 16px 14px;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--border);
+}
+.prompt {
+  display: grid;
+  gap: 6px;
+}
+.prompt label {
+  font-size: 12px;
+  font-weight: 500;
+}
+.prompt textarea {
+  width: 100%;
+  min-height: 54px;
+  resize: none;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-input);
+  color: var(--fg);
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+}
+.prompt textarea::placeholder {
+  color: var(--fg-muted);
+}
+.prompt-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.prompt-status {
+  font-size: 12px;
+}
+
+/* ---- Floating overlays ---- */
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--bg-sunken) 70%, transparent);
+  z-index: 10;
+}
+.hovercard {
+  position: absolute;
+  z-index: 20;
+  width: min(340px, calc(100% - 16px));
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  box-shadow: var(--shadow-pop);
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+}
+.hc-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hc-head .mono {
+  font-size: 12px;
+}
+@container frame (max-width: 639px) {
+  .conv-scroll {
+    padding: 14px 12px;
+  }
+  .prompt-dock {
+    padding: 10px 12px 12px;
+  }
+  .message[data-from="assistant"] {
+    padding: 10px 12px;
+  }
+}
+
+/* Option C, History rail: conversations on the left, conversation in the middle, citation hover cards. */
+.c-layout {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+}
+.rail {
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.rail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.rail-head h2 {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.btn.rail-close {
+  display: none;
+}
+.rail-new {
+  justify-content: center;
+}
+.rail-list {
+  display: grid;
+  gap: 2px;
+}
+.rail-item {
+  display: grid;
+  gap: 1px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border-left: 3px solid transparent;
+  text-decoration: none;
+  color: var(--fg);
+}
+.rail-item:hover {
+  background: var(--bg-hover);
+}
+.rail-item[aria-current="page"] {
+  background: var(--bg-selected);
+  border-left-color: var(--ring);
+}
+.ri-title {
+  font-size: 13px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rail-item[aria-current="page"] .ri-title {
+  font-weight: 600;
+}
+.ri-meta {
+  font-size: 12px;
+}
+.c-main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.conv-head {
+  flex: none;
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+.btn.rail-toggle {
+  display: none;
+  flex: none;
+}
+.sources-summary {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 12px;
+}
+.sources-summary .ss-label {
+  font-weight: 600;
+}
+.sources-summary .ss-list {
+  color: var(--fg-muted);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@container frame (max-width: 759px) {
+  .c-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .btn.rail-toggle {
+    display: inline-flex;
+  }
+  .btn.rail-close {
+    display: inline-flex;
+  }
+  .rail {
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(300px, 86%);
+    z-index: 12;
+    background: var(--bg-panel);
+    border-right: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-pop);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform 0.2s,
+      visibility 0s 0.2s;
+  }
+  .c-layout[data-rail="open"] .rail {
+    transform: none;
+    visibility: visible;
+    transition:
+      transform 0.2s,
+      visibility 0s;
+  }
+  .conv-head {
+    padding: 12px;
+  }
+}
+
+</style>
+</head>
+<body>
+<div class="round-controls" role="group" aria-label="Mock-up controls (not part of the design)">
+<span class="rc-title">Option C: History rail</span>
+<span class="rc-note">Controls, not part of the design</span>
+<div class="rc-group"><span class="rc-label" id="rc-state">State</span><div class="seg" role="group" aria-labelledby="rc-state"><button type="button" data-set="state:empty" aria-pressed="false">Empty</button><button type="button" data-set="state:streaming" aria-pressed="false">Streaming</button><button type="button" data-set="state:answered" aria-pressed="false">Answered</button><button type="button" data-set="state:abstained" aria-pressed="false">Abstained</button><button type="button" data-set="state:retracted" aria-pressed="false">Retracted + cut off</button><button type="button" data-set="state:error" aria-pressed="false">Error + interrupted</button><button type="button" data-set="state:second-turn" aria-pressed="false">Second turn</button></div></div>
+<div class="rc-group"><span class="rc-label" id="rc-theme">Theme</span><div class="seg" role="group" aria-labelledby="rc-theme"><button type="button" data-set="theme:light" aria-pressed="false">Light</button><button type="button" data-set="theme:dark" aria-pressed="false">Dark</button></div></div>
+<div class="rc-group"><span class="rc-label" id="rc-width">Width</span><div class="seg" role="group" aria-labelledby="rc-width"><button type="button" data-set="width:wide" aria-pressed="false">Wide</button><button type="button" data-set="width:narrow" aria-pressed="false">Narrow 390</button></div></div>
+<nav class="rc-links" aria-label="Round 1 pages"><a href="index.html">Overview</a><a href="option-a.html" data-keep>Option A</a><a href="option-b.html" data-keep>Option B</a></nav>
+</div>
+<div class="stage"><div class="frame" data-slot="mockup">
+<div class="app">
+<header class="app-header">
+<span class="wordmark" role="img" aria-label="infra-plane"><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M7 3 H25 L19 11 H1 Z" style="fill: var(--brand-1)"/><path d="M10 13 H27 L21 21 H4 Z" style="fill: var(--brand-2)"/></svg><span aria-hidden="true">infra-plane</span></span>
+<nav class="app-nav" id="app-nav" aria-label="Main"><a href="#">Inventory</a><a href="#" aria-current="page">Ask</a><a href="#">Conversations</a><a href="#">Plans</a><a href="#">Audit</a><a href="#">Agent keys</a></nav>
+<button type="button" class="btn icon ghost nav-toggle" data-action="toggle-nav" aria-expanded="false" aria-controls="app-nav" aria-label="Main menu"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+<button type="button" class="btn icon ghost" data-action="toggle-theme"></button>
+<span class="app-user">Operator</span>
+<button type="button" class="btn signout">Sign out</button>
+</header>
+<main class="app-main" aria-label="Ask">
+<div class="state-panel" data-state="empty" data-slot="state-empty"><div class="c-layout" data-rail="closed">
+<nav class="rail" id="rail-empty" aria-label="Conversations"><div class="rail-head"><h2>Conversations</h2><button type="button" class="btn icon ghost rail-close" data-action="close-overlay" aria-label="Close conversations"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><button type="button" class="btn rail-new"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>New conversation</button><ul class="rail-list"><li><a href="#" class="rail-item" aria-current="page"><span class="ri-title">New conversation</span><span class="ri-meta muted">Not started</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Backup schedule for node-example-02</span><span class="ri-meta muted">Yesterday, 3 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Restoring a snapshot of vm-example-07</span><span class="ri-meta muted">Yesterday, 5 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Maintenance window changes</span><span class="ri-meta muted">Mon, 2 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Disk alerts on node-example-03</span><span class="ri-meta muted">Last week, 4 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Certificate renewal runbook</span><span class="ri-meta muted">Last week, 1 turn</span></a></li></ul></nav>
+<div class="scrim" data-action="close-overlay" hidden></div>
+<div class="c-main"><div class="conv-head"><div class="col head-row"><button type="button" class="btn rail-toggle" data-action="toggle-rail" aria-expanded="false" aria-controls="rail-empty"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>Conversations</button><div class="page-head"><h1>Ask</h1><p class="muted">Answers cite the sources they draw on. Each citation shows whether it was checked.</p></div></div></div>
+<div class="conversation" data-slot="conversation"><div class="conv-scroll" data-slot="conversation-content" role="region" aria-label="Conversation" tabindex="0"><div class="col"><div class="empty" data-slot="conversation-empty"><h2>Ask a question</h2><p class="muted">Answers cite the sources they draw on. Each citation shows whether it was checked.</p><p class="muted eg">For example: why a guest restarted, how backups are scheduled, which runbook covers a restore.</p></div></div></div><button type="button" class="scroll-btn btn icon" data-slot="conversation-scroll-button" data-action="scroll-bottom" aria-label="Scroll to the latest message" hidden><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg></button></div><div class="prompt-dock"><div class="col"><form class="prompt" data-slot="prompt-input" onsubmit="return false">
+<label for="q-empty">Ask a question</label>
+<textarea id="q-empty" data-slot="prompt-input-textarea" rows="2" maxlength="2000" placeholder="How do I restart vm-example-01?"></textarea>
+<div class="prompt-bar"><span class="prompt-status muted" data-slot="prompt-input-status">Ctrl+Enter to send</span><span class="grow"></span><button type="button" class="btn primary" data-slot="prompt-input-submit" disabled><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>Ask</button></div></form></div></div><div class="hovercard" data-slot="inline-citation-card" id="hc" role="tooltip" hidden></div></div></div></div>
+<div class="state-panel" data-state="streaming" data-slot="state-streaming"><div class="c-layout" data-rail="closed">
+<nav class="rail" id="rail-streaming" aria-label="Conversations"><div class="rail-head"><h2>Conversations</h2><button type="button" class="btn icon ghost rail-close" data-action="close-overlay" aria-label="Close conversations"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><button type="button" class="btn rail-new"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>New conversation</button><ul class="rail-list"><li><a href="#" class="rail-item" aria-current="page"><span class="ri-title">Why did vm-example-01 restart last night?</span><span class="ri-meta muted">Today, 1 turn</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Backup schedule for node-example-02</span><span class="ri-meta muted">Yesterday, 3 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Restoring a snapshot of vm-example-07</span><span class="ri-meta muted">Yesterday, 5 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Maintenance window changes</span><span class="ri-meta muted">Mon, 2 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Disk alerts on node-example-03</span><span class="ri-meta muted">Last week, 4 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Certificate renewal runbook</span><span class="ri-meta muted">Last week, 1 turn</span></a></li></ul></nav>
+<div class="scrim" data-action="close-overlay" hidden></div>
+<div class="c-main"><div class="conv-head"><div class="col head-row"><button type="button" class="btn rail-toggle" data-action="toggle-rail" aria-expanded="false" aria-controls="rail-streaming"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>Conversations</button><div class="page-head"><h1>Ask</h1><p class="muted">Answers cite the sources they draw on. Each citation shows whether it was checked.</p></div></div></div>
+<div class="conversation" data-slot="conversation"><div class="conv-scroll" data-slot="conversation-content" role="region" aria-label="Conversation" tabindex="0"><div class="col"><article class="turn" data-slot="turn" data-turn="t1-streaming" data-status="streaming">
+<div class="message" data-slot="message" data-from="user"><h2 class="msg-label">Question 1</h2><div data-slot="message-content"><p class="q-text">Why did vm-example-01 restart last night?</p></div></div>
+<div class="message" data-slot="message" data-from="assistant"><p class="msg-label">Answer</p><div data-slot="message-content"><div class="answer" data-slot="sentences"><span data-slot="sentence" data-index="1">vm-example-01 restarted at 02:14 because the nightly backup job shut the guest down to take a snapshot.<button type="button" class="chip" data-slot="inline-citation" data-cite="S1" data-state="checking"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span>S1</span><span class="sr-only"> checking</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="checking"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>checking</span><span class="mono muted">S1</span></div>
+<blockquote class="excerpt mono">02:14:07 vm-example-01 guest shutdown requested by backup-agent (job backup-nightly)
+02:14:31 vm-example-01 guest powered off</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">node-example-01 event log</dd><dt>Version</dt><dd class="mono">live</dd><dt>Read</dt><dd class="mono">as of 2026-12-10 02:31 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Read live, as of 2026-12-10 02:31 UTC</span></dd></dl></template><button type="button" class="chip" data-slot="inline-citation" data-cite="S2" data-state="checking"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span>S2</span><span class="sr-only"> checking</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="checking"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>checking</span><span class="mono muted">S2</span></div>
+<blockquote class="excerpt mono">backup-nightly runs at 02:00 every night. Guests are snapshotted one at a time.</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">docs/runbooks/backups.md#schedule</dd><dt>Version</dt><dd class="mono">v9</dd><dt>Last updated</dt><dd class="mono">as indexed 2026-12-09 21:40 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="badge" data-slot="status-badge" data-state="stale-data"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>stale data</span><span class="fresh-text">cited v9, now v10</span></dd></dl></template> </span><span data-slot="sentence" data-index="2">The job is scheduled for 02:00 every night and stops any guest that has no quiesce agent installed.<button type="button" class="chip" data-slot="inline-citation" data-cite="S3" data-state="checking"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span>S3</span><span class="sr-only"> checking</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="checking"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>checking</span><span class="mono muted">S3</span></div>
+<blockquote class="excerpt mono">A guest without a quiesce agent is stopped for the snapshot, then started again.</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">docs/runbooks/vm-restarts.md#quiesce</dd><dt>Version</dt><dd class="mono">v14</dd><dt>Last updated</dt><dd class="mono">as indexed 2026-12-07 09:12 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Current: v14, as indexed 2026-12-07 09:12 UTC</span></dd></dl></template> </span><span data-slot="sentence" data-index="3">Guests are expected to come back within ten minutes, and vm-example-01 was running again at<span class="caret" aria-hidden="true"></span> </span></div><p role="status" class="status-line" data-slot="stream-status"><svg class="ic spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span>Answering: 3 sentences so far, 4 sources found, citations still being checked.</span></p><div class="sources-summary" data-slot="sources"><span class="ss-label">Sources</span><span class="ss-list">node-example-01 event log, backups.md, vm-restarts.md, maintenance-windows.md</span><span class="tally"><span class="tally-item" data-state="checking"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>3 checking</span></span></div></div><p role="status" class="sr-only" data-slot="turn-announce"></p></div>
+</article></div></div><button type="button" class="scroll-btn btn icon" data-slot="conversation-scroll-button" data-action="scroll-bottom" aria-label="Scroll to the latest message" hidden><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg></button></div><div class="prompt-dock"><div class="col"><form class="prompt" data-slot="prompt-input" onsubmit="return false">
+<label for="q-streaming">Ask a follow-up</label>
+<textarea id="q-streaming" data-slot="prompt-input-textarea" rows="2" maxlength="2000" placeholder="How do I restart vm-example-01?"></textarea>
+<div class="prompt-bar"><span class="prompt-status muted" data-slot="prompt-input-status">Answering...</span><span class="grow"></span><button type="button" class="btn ghost">New conversation</button><button type="button" class="btn" data-slot="prompt-input-submit" aria-label="Stop answering"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Stop</button></div></form></div></div><div class="hovercard" data-slot="inline-citation-card" id="hc" role="tooltip" hidden></div></div></div></div>
+<div class="state-panel" data-state="answered" data-slot="state-answered"><div class="c-layout" data-rail="closed">
+<nav class="rail" id="rail-answered" aria-label="Conversations"><div class="rail-head"><h2>Conversations</h2><button type="button" class="btn icon ghost rail-close" data-action="close-overlay" aria-label="Close conversations"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><button type="button" class="btn rail-new"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>New conversation</button><ul class="rail-list"><li><a href="#" class="rail-item" aria-current="page"><span class="ri-title">Why did vm-example-01 restart last night?</span><span class="ri-meta muted">Today, 1 turn</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Backup schedule for node-example-02</span><span class="ri-meta muted">Yesterday, 3 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Restoring a snapshot of vm-example-07</span><span class="ri-meta muted">Yesterday, 5 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Maintenance window changes</span><span class="ri-meta muted">Mon, 2 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Disk alerts on node-example-03</span><span class="ri-meta muted">Last week, 4 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Certificate renewal runbook</span><span class="ri-meta muted">Last week, 1 turn</span></a></li></ul></nav>
+<div class="scrim" data-action="close-overlay" hidden></div>
+<div class="c-main"><div class="conv-head"><div class="col head-row"><button type="button" class="btn rail-toggle" data-action="toggle-rail" aria-expanded="false" aria-controls="rail-answered"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>Conversations</button><div class="page-head"><h1>Ask</h1><p class="muted">Answers cite the sources they draw on. Each citation shows whether it was checked.</p></div></div></div>
+<div class="conversation" data-slot="conversation"><div class="conv-scroll" data-slot="conversation-content" role="region" aria-label="Conversation" tabindex="0"><div class="col"><article class="turn" data-slot="turn" data-turn="t1-answered" data-status="answered">
+<div class="message" data-slot="message" data-from="user"><h2 class="msg-label">Question 1</h2><div data-slot="message-content"><p class="q-text">Why did vm-example-01 restart last night?</p></div></div>
+<div class="message" data-slot="message" data-from="assistant"><p class="msg-label">Answer</p><div data-slot="message-content"><div class="answer" data-slot="sentences"><span data-slot="sentence" data-index="1">vm-example-01 restarted at 02:14 because the nightly backup job shut the guest down to take a snapshot.<button type="button" class="chip" data-slot="inline-citation" data-cite="S1" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><span>S1</span><span class="sr-only"> supported</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>supported</span><span class="mono muted">S1</span></div>
+<blockquote class="excerpt mono">02:14:07 vm-example-01 guest shutdown requested by backup-agent (job backup-nightly)
+02:14:31 vm-example-01 guest powered off</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">node-example-01 event log</dd><dt>Version</dt><dd class="mono">live</dd><dt>Read</dt><dd class="mono">as of 2026-12-10 02:31 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Read live, as of 2026-12-10 02:31 UTC</span></dd></dl></template><button type="button" class="chip" data-slot="inline-citation" data-cite="S2" data-state="stale"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><span>S2</span><span class="sr-only"> stale</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="stale"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>stale</span><span class="mono muted">S2</span></div>
+<blockquote class="excerpt mono">backup-nightly runs at 02:00 every night. Guests are snapshotted one at a time.</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">docs/runbooks/backups.md#schedule</dd><dt>Version</dt><dd class="mono">v9</dd><dt>Last updated</dt><dd class="mono">as indexed 2026-12-09 21:40 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="badge" data-slot="status-badge" data-state="stale-data"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>stale data</span><span class="fresh-text">cited v9, now v10</span></dd></dl><p class="cite-note">The source changed after this answer cited it.</p></template> </span><span data-slot="sentence" data-index="2">The job is scheduled for 02:00 every night and stops any guest that has no quiesce agent installed.<button type="button" class="chip" data-slot="inline-citation" data-cite="S3" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><span>S3</span><span class="sr-only"> supported</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>supported</span><span class="mono muted">S3</span></div>
+<blockquote class="excerpt mono">A guest without a quiesce agent is stopped for the snapshot, then started again.</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">docs/runbooks/vm-restarts.md#quiesce</dd><dt>Version</dt><dd class="mono">v14</dd><dt>Last updated</dt><dd class="mono">as indexed 2026-12-07 09:12 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Current: v14, as indexed 2026-12-07 09:12 UTC</span></dd></dl></template> </span><span data-slot="sentence" data-index="3">Guests are expected to come back within ten minutes, and vm-example-01 was running again at 02:21.<button type="button" class="chip" data-slot="inline-citation" data-cite="S4" data-state="checking"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span>S4</span><span class="sr-only"> checking</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="checking"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>checking</span><span class="mono muted">S4</span></div>
+<blockquote class="excerpt mono">02:21:44 vm-example-01 guest running, uptime 3s</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">node-example-01 event log</dd><dt>Version</dt><dd class="mono">live</dd><dt>Read</dt><dd class="mono">as of 2026-12-10 02:31 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Read live, as of 2026-12-10 02:31 UTC</span></dd></dl></template><button type="button" class="chip" data-slot="inline-citation" data-cite="S5" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><span>S5</span><span class="sr-only"> supported</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>supported</span><span class="mono muted">S5</span></div>
+<blockquote class="excerpt mono">A restart inside the backup window is expected and needs no action if the guest is running again within ten minutes.</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">docs/runbooks/vm-restarts.md#expected</dd><dt>Version</dt><dd class="mono">v14</dd><dt>Last updated</dt><dd class="mono">as indexed 2026-12-07 09:12 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Current: v14, as indexed 2026-12-07 09:12 UTC</span></dd></dl></template> </span><span data-slot="sentence" data-index="4">The maintenance calendar moved the backup window to 03:00 for this month.<button type="button" class="chip" data-slot="inline-citation" data-cite="S6" data-state="unsupported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg><span>S6</span><span class="sr-only"> unsupported</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="unsupported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>unsupported</span><span class="mono muted">S6</span></div>
+<blockquote class="excerpt mono">Window change: backup-nightly moves from 02:00 to 03:00 starting next month.</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">docs/changes/maintenance-windows.md#backup-nightly</dd><dt>Version</dt><dd class="mono">v6</dd><dt>Last updated</dt><dd class="mono">as indexed 2026-12-09 16:05 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Current: v6, as indexed 2026-12-09 16:05 UTC</span></dd></dl><p class="cite-note">Not supported: the excerpt says the window moves next month, not this month.</p></template> </span><span data-slot="sentence" data-index="5">If the restart is unwanted, install the quiesce agent on the guest so the job can snapshot it while it runs.<button type="button" class="chip" data-slot="inline-citation" data-cite="S7" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><span>S7</span><span class="sr-only"> supported</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>supported</span><span class="mono muted">S7</span></div>
+<blockquote class="excerpt mono">Install the quiesce agent package so the job can snapshot a running guest.</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">docs/runbooks/vm-restarts.md#agent</dd><dt>Version</dt><dd class="mono">v14</dd><dt>Last updated</dt><dd class="mono">as indexed 2026-12-07 09:12 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Current: v14, as indexed 2026-12-07 09:12 UTC</span></dd></dl></template> </span></div><div class="sources-summary" data-slot="sources"><span class="ss-label">Sources</span><span class="ss-list">node-example-01 event log, backups.md, vm-restarts.md, maintenance-windows.md</span><span class="tally"><span class="tally-item" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>4 supported</span><span class="tally-item" data-state="unsupported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>1 unsupported</span><span class="tally-item" data-state="checking"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>1 checking</span><span class="tally-item" data-state="stale"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>1 stale</span></span></div></div><p role="status" class="sr-only" data-slot="turn-announce">Answer finished.</p></div>
+</article></div></div><button type="button" class="scroll-btn btn icon" data-slot="conversation-scroll-button" data-action="scroll-bottom" aria-label="Scroll to the latest message" hidden><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg></button></div><div class="prompt-dock"><div class="col"><form class="prompt" data-slot="prompt-input" onsubmit="return false">
+<label for="q-answered">Ask a follow-up</label>
+<textarea id="q-answered" data-slot="prompt-input-textarea" rows="2" maxlength="2000" placeholder="How do I restart vm-example-01?"></textarea>
+<div class="prompt-bar"><span class="prompt-status muted" data-slot="prompt-input-status">Ctrl+Enter to send</span><span class="grow"></span><button type="button" class="btn ghost">New conversation</button><button type="button" class="btn primary" data-slot="prompt-input-submit" disabled><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>Ask</button></div></form></div></div><div class="hovercard" data-slot="inline-citation-card" id="hc" role="tooltip" hidden></div></div></div></div>
+<div class="state-panel" data-state="abstained" data-slot="state-abstained"><div class="c-layout" data-rail="closed">
+<nav class="rail" id="rail-abstained" aria-label="Conversations"><div class="rail-head"><h2>Conversations</h2><button type="button" class="btn icon ghost rail-close" data-action="close-overlay" aria-label="Close conversations"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><button type="button" class="btn rail-new"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>New conversation</button><ul class="rail-list"><li><a href="#" class="rail-item" aria-current="page"><span class="ri-title">What is the snapshot retention period for vm-example-09?</span><span class="ri-meta muted">Today, 1 turn</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Backup schedule for node-example-02</span><span class="ri-meta muted">Yesterday, 3 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Restoring a snapshot of vm-example-07</span><span class="ri-meta muted">Yesterday, 5 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Maintenance window changes</span><span class="ri-meta muted">Mon, 2 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Disk alerts on node-example-03</span><span class="ri-meta muted">Last week, 4 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Certificate renewal runbook</span><span class="ri-meta muted">Last week, 1 turn</span></a></li></ul></nav>
+<div class="scrim" data-action="close-overlay" hidden></div>
+<div class="c-main"><div class="conv-head"><div class="col head-row"><button type="button" class="btn rail-toggle" data-action="toggle-rail" aria-expanded="false" aria-controls="rail-abstained"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>Conversations</button><div class="page-head"><h1>Ask</h1><p class="muted">Answers cite the sources they draw on. Each citation shows whether it was checked.</p></div></div></div>
+<div class="conversation" data-slot="conversation"><div class="conv-scroll" data-slot="conversation-content" role="region" aria-label="Conversation" tabindex="0"><div class="col"><article class="turn" data-slot="turn" data-turn="t1-abstained" data-status="abstained">
+<div class="message" data-slot="message" data-from="user"><h2 class="msg-label">Question 1</h2><div data-slot="message-content"><p class="q-text">What is the snapshot retention period for vm-example-09?</p></div></div>
+<div class="message" data-slot="message" data-from="assistant"><p class="msg-label">Answer</p><div data-slot="message-content"><p role="status" class="note abstain" data-slot="abstain"><span class="strong">No answer.</span> The sources searched do not support an answer.</p><div class="sources-line muted" data-slot="sources-line"><p data-slot="sources-searched">Sources searched: node-example-01 event log, docs/runbooks/backups.md, docs/runbooks/vm-restarts.md</p><p data-slot="sources-timed-out">Did not respond in time: docs/changes/maintenance-windows.md</p></div></div><p role="status" class="sr-only" data-slot="turn-announce"></p></div>
+</article></div></div><button type="button" class="scroll-btn btn icon" data-slot="conversation-scroll-button" data-action="scroll-bottom" aria-label="Scroll to the latest message" hidden><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg></button></div><div class="prompt-dock"><div class="col"><form class="prompt" data-slot="prompt-input" onsubmit="return false">
+<label for="q-abstained">Ask a follow-up</label>
+<textarea id="q-abstained" data-slot="prompt-input-textarea" rows="2" maxlength="2000" placeholder="How do I restart vm-example-01?"></textarea>
+<div class="prompt-bar"><span class="prompt-status muted" data-slot="prompt-input-status">Ctrl+Enter to send</span><span class="grow"></span><button type="button" class="btn ghost">New conversation</button><button type="button" class="btn primary" data-slot="prompt-input-submit" disabled><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>Ask</button></div></form></div></div><div class="hovercard" data-slot="inline-citation-card" id="hc" role="tooltip" hidden></div></div></div></div>
+<div class="state-panel" data-state="retracted" data-slot="state-retracted"><div class="c-layout" data-rail="closed">
+<nav class="rail" id="rail-retracted" aria-label="Conversations"><div class="rail-head"><h2>Conversations</h2><button type="button" class="btn icon ghost rail-close" data-action="close-overlay" aria-label="Close conversations"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><button type="button" class="btn rail-new"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>New conversation</button><ul class="rail-list"><li><a href="#" class="rail-item" aria-current="page"><span class="ri-title">Which backup target holds the snapshots of vm-example-01?</span><span class="ri-meta muted">Today, 2 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Backup schedule for node-example-02</span><span class="ri-meta muted">Yesterday, 3 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Restoring a snapshot of vm-example-07</span><span class="ri-meta muted">Yesterday, 5 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Maintenance window changes</span><span class="ri-meta muted">Mon, 2 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Disk alerts on node-example-03</span><span class="ri-meta muted">Last week, 4 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Certificate renewal runbook</span><span class="ri-meta muted">Last week, 1 turn</span></a></li></ul></nav>
+<div class="scrim" data-action="close-overlay" hidden></div>
+<div class="c-main"><div class="conv-head"><div class="col head-row"><button type="button" class="btn rail-toggle" data-action="toggle-rail" aria-expanded="false" aria-controls="rail-retracted"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>Conversations</button><div class="page-head"><h1>Ask</h1><p class="muted">Answers cite the sources they draw on. Each citation shows whether it was checked.</p></div></div></div>
+<div class="conversation" data-slot="conversation"><div class="conv-scroll" data-slot="conversation-content" role="region" aria-label="Conversation" tabindex="0"><div class="col"><article class="turn" data-slot="turn" data-turn="t1-retracted" data-status="retracted">
+<div class="message" data-slot="message" data-from="user"><h2 class="msg-label">Question 1</h2><div data-slot="message-content"><p class="q-text">Which backup target holds the snapshots of vm-example-01?</p></div></div>
+<div class="message" data-slot="message" data-from="assistant"><p class="msg-label">Answer</p><div data-slot="message-content"><div class="answer" data-slot="sentences"><span data-slot="sentence" data-index="1">Snapshots of vm-example-01 are written to the backup target named in the nightly job definition.<button type="button" class="chip" data-slot="inline-citation" data-cite="S1" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><span>S1</span><span class="sr-only"> supported</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>supported</span><span class="mono muted">S1</span></div>
+<blockquote class="excerpt mono">backup-nightly writes snapshots to the target set in its job definition.</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">docs/runbooks/backups.md#target</dd><dt>Version</dt><dd class="mono">v10</dd><dt>Last updated</dt><dd class="mono">as indexed 2026-12-09 21:40 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Current: v10, as indexed 2026-12-09 21:40 UTC</span></dd></dl></template> </span></div><p role="status" class="note strong" data-slot="retracted">Retracted: 2 sentences were taken back because no citation held up.</p><div class="sources-summary" data-slot="sources"><span class="ss-label">Sources</span><span class="ss-list">backups.md</span><span class="tally"><span class="tally-item" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>1 supported</span></span></div></div><p role="status" class="sr-only" data-slot="turn-announce">Answer finished.</p></div>
+</article><article class="turn" data-slot="turn" data-turn="t2-retracted" data-status="cut-off">
+<div class="message" data-slot="message" data-from="user"><h2 class="msg-label">Question 2</h2><div data-slot="message-content"><p class="q-text">List every restart of vm-example-01 this month.</p></div></div>
+<div class="message" data-slot="message" data-from="assistant"><p class="msg-label">Answer</p><div data-slot="message-content"><div class="answer" data-slot="sentences"><span data-slot="sentence" data-index="1">vm-example-01 restarted on 2026-12-03, 2026-12-06 and 2026-12-10, each time shortly after 02:00.<button type="button" class="chip" data-slot="inline-citation" data-cite="S1" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><span>S1</span><span class="sr-only"> supported</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>supported</span><span class="mono muted">S1</span></div>
+<blockquote class="excerpt mono">2026-12-03 02:13 guest shutdown (backup-agent)
+2026-12-06 02:14 guest shutdown (backup-agent)
+2026-12-10 02:14 guest shutdown (backup-agent)</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">node-example-01 event log</dd><dt>Version</dt><dd class="mono">live</dd><dt>Read</dt><dd class="mono">as of 2026-12-10 02:31 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Read live, as of 2026-12-10 02:31 UTC</span></dd></dl></template> </span><span data-slot="sentence" data-index="2">Each restart matches a run of backup-nightly in the event log, and none was followed by a failed start.<button type="button" class="chip" data-slot="inline-citation" data-cite="S2" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><span>S2</span><span class="sr-only"> supported</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>supported</span><span class="mono muted">S2</span></div>
+<blockquote class="excerpt mono">backup-nightly completed on 2026-12-03, 2026-12-06 and 2026-12-10; guest start ok each time.</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">node-example-01 event log</dd><dt>Version</dt><dd class="mono">live</dd><dt>Read</dt><dd class="mono">as of 2026-12-10 02:31 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Read live, as of 2026-12-10 02:31 UTC</span></dd></dl></template> </span><span data-slot="sentence" data-index="3">The earlier restarts on 2026-12-03 and 2026-12-06 were also expected, because the guest has no quiesce agent and the job stops it for the </span></div><p role="status" class="note" data-slot="cut-off">This answer was cut off at the length limit. Ask a follow-up to continue.</p><div class="sources-summary" data-slot="sources"><span class="ss-label">Sources</span><span class="ss-list">node-example-01 event log</span><span class="tally"><span class="tally-item" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>2 supported</span></span></div></div><p role="status" class="sr-only" data-slot="turn-announce">Answer finished.</p></div>
+</article></div></div><button type="button" class="scroll-btn btn icon" data-slot="conversation-scroll-button" data-action="scroll-bottom" aria-label="Scroll to the latest message" hidden><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg></button></div><div class="prompt-dock"><div class="col"><form class="prompt" data-slot="prompt-input" onsubmit="return false">
+<label for="q-retracted">Ask a follow-up</label>
+<textarea id="q-retracted" data-slot="prompt-input-textarea" rows="2" maxlength="2000" placeholder="How do I restart vm-example-01?"></textarea>
+<div class="prompt-bar"><span class="prompt-status muted" data-slot="prompt-input-status">Ctrl+Enter to send</span><span class="grow"></span><button type="button" class="btn ghost">New conversation</button><button type="button" class="btn primary" data-slot="prompt-input-submit" disabled><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>Ask</button></div></form></div></div><div class="hovercard" data-slot="inline-citation-card" id="hc" role="tooltip" hidden></div></div></div></div>
+<div class="state-panel" data-state="error" data-slot="state-error"><div class="c-layout" data-rail="closed">
+<nav class="rail" id="rail-error" aria-label="Conversations"><div class="rail-head"><h2>Conversations</h2><button type="button" class="btn icon ghost rail-close" data-action="close-overlay" aria-label="Close conversations"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><button type="button" class="btn rail-new"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>New conversation</button><ul class="rail-list"><li><a href="#" class="rail-item" aria-current="page"><span class="ri-title">Why is vm-example-01 slow after a restart?</span><span class="ri-meta muted">Today, 2 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Backup schedule for node-example-02</span><span class="ri-meta muted">Yesterday, 3 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Restoring a snapshot of vm-example-07</span><span class="ri-meta muted">Yesterday, 5 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Maintenance window changes</span><span class="ri-meta muted">Mon, 2 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Disk alerts on node-example-03</span><span class="ri-meta muted">Last week, 4 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Certificate renewal runbook</span><span class="ri-meta muted">Last week, 1 turn</span></a></li></ul></nav>
+<div class="scrim" data-action="close-overlay" hidden></div>
+<div class="c-main"><div class="conv-head"><div class="col head-row"><button type="button" class="btn rail-toggle" data-action="toggle-rail" aria-expanded="false" aria-controls="rail-error"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>Conversations</button><div class="page-head"><h1>Ask</h1><p class="muted">Answers cite the sources they draw on. Each citation shows whether it was checked.</p></div></div></div>
+<div class="conversation" data-slot="conversation"><div class="conv-scroll" data-slot="conversation-content" role="region" aria-label="Conversation" tabindex="0"><div class="col"><article class="turn" data-slot="turn" data-turn="t1-error" data-status="error">
+<div class="message" data-slot="message" data-from="user"><h2 class="msg-label">Question 1</h2><div data-slot="message-content"><p class="q-text">Why is vm-example-01 slow after a restart?</p></div></div>
+<div class="message" data-slot="message" data-from="assistant"><p class="msg-label">Answer</p><div data-slot="message-content"><p role="alert" class="note err" data-slot="turn-error">The language model is unavailable. The model endpoint at llm.example.internal did not answer (503).</p></div><p role="status" class="sr-only" data-slot="turn-announce"></p></div>
+</article><article class="turn" data-slot="turn" data-turn="t2-error" data-status="interrupted">
+<div class="message" data-slot="message" data-from="user"><h2 class="msg-label">Question 2</h2><div data-slot="message-content"><p class="q-text">Which guests share the 02:00 backup window with vm-example-01?</p></div></div>
+<div class="message" data-slot="message" data-from="assistant"><p class="msg-label">Answer</p><div data-slot="message-content"><div class="answer" data-slot="sentences"><span data-slot="sentence" data-index="1">The 02:00 window is shared by vm-example-01, vm-example-02 and vm-example-05.<button type="button" class="chip" data-slot="inline-citation" data-cite="S1" data-state="not-verified"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><span>S1</span><span class="sr-only"> not verified</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="not-verified"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>not verified</span><span class="mono muted">S1</span></div>
+<blockquote class="excerpt mono">Window 02:00: vm-example-01, vm-example-02, vm-example-05.</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">docs/runbooks/backups.md#windows</dd><dt>Version</dt><dd class="mono">v10</dd><dt>Last updated</dt><dd class="mono">as indexed 2026-12-09 21:40 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Current: v10, as indexed 2026-12-09 21:40 UTC</span></dd></dl><p class="cite-note">Not verified: the answer stopped before it was checked.</p></template><button type="button" class="chip" data-slot="inline-citation" data-cite="S2" data-state="not-verified"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><span>S2</span><span class="sr-only"> not verified</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="not-verified"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>not verified</span><span class="mono muted">S2</span></div>
+<blockquote class="excerpt mono">02:00:02 backup-nightly started for 3 guests</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">node-example-01 event log</dd><dt>Version</dt><dd class="mono">live</dd><dt>Read</dt><dd class="mono">as of 2026-12-10 02:31 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Read live, as of 2026-12-10 02:31 UTC</span></dd></dl><p class="cite-note">Not verified: the answer stopped before it was checked.</p></template> </span><span data-slot="sentence" data-index="2">Guests in the window are snapshotted one at a time, in the order of their names.<button type="button" class="chip" data-slot="inline-citation" data-cite="S3" data-state="not-verified"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><span>S3</span><span class="sr-only"> not verified</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="not-verified"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>not verified</span><span class="mono muted">S3</span></div>
+<blockquote class="excerpt mono">Guests are snapshotted one at a time in name order.</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">docs/runbooks/backups.md#order</dd><dt>Version</dt><dd class="mono">v10</dd><dt>Last updated</dt><dd class="mono">as indexed 2026-12-09 21:40 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Current: v10, as indexed 2026-12-09 21:40 UTC</span></dd></dl><p class="cite-note">Not verified: the answer stopped before it was checked.</p></template> </span></div><p role="alert" class="note err" data-slot="interrupted">The connection ended before the answer finished. Open citations show as not verified.</p><div class="sources-summary" data-slot="sources"><span class="ss-label">Sources</span><span class="ss-list">backups.md, node-example-01 event log</span><span class="tally"><span class="tally-item" data-state="not-verified"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>3 not verified</span></span></div></div><p role="status" class="sr-only" data-slot="turn-announce">Answer finished.</p></div>
+</article></div></div><button type="button" class="scroll-btn btn icon" data-slot="conversation-scroll-button" data-action="scroll-bottom" aria-label="Scroll to the latest message" hidden><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg></button></div><div class="prompt-dock"><div class="col"><form class="prompt" data-slot="prompt-input" onsubmit="return false">
+<label for="q-error">Ask a follow-up</label>
+<textarea id="q-error" data-slot="prompt-input-textarea" rows="2" maxlength="2000" placeholder="How do I restart vm-example-01?"></textarea>
+<div class="prompt-bar"><span class="prompt-status muted" data-slot="prompt-input-status">Ctrl+Enter to send</span><span class="grow"></span><button type="button" class="btn ghost">New conversation</button><button type="button" class="btn primary" data-slot="prompt-input-submit" disabled><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>Ask</button></div></form></div></div><div class="hovercard" data-slot="inline-citation-card" id="hc" role="tooltip" hidden></div></div></div></div>
+<div class="state-panel" data-state="second-turn" data-slot="state-second-turn"><div class="c-layout" data-rail="closed">
+<nav class="rail" id="rail-second-turn" aria-label="Conversations"><div class="rail-head"><h2>Conversations</h2><button type="button" class="btn icon ghost rail-close" data-action="close-overlay" aria-label="Close conversations"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><button type="button" class="btn rail-new"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>New conversation</button><ul class="rail-list"><li><a href="#" class="rail-item" aria-current="page"><span class="ri-title">Why did vm-example-01 restart last night?</span><span class="ri-meta muted">Today, 2 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Backup schedule for node-example-02</span><span class="ri-meta muted">Yesterday, 3 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Restoring a snapshot of vm-example-07</span><span class="ri-meta muted">Yesterday, 5 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Maintenance window changes</span><span class="ri-meta muted">Mon, 2 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Disk alerts on node-example-03</span><span class="ri-meta muted">Last week, 4 turns</span></a></li><li><a href="#" class="rail-item"><span class="ri-title">Certificate renewal runbook</span><span class="ri-meta muted">Last week, 1 turn</span></a></li></ul></nav>
+<div class="scrim" data-action="close-overlay" hidden></div>
+<div class="c-main"><div class="conv-head"><div class="col head-row"><button type="button" class="btn rail-toggle" data-action="toggle-rail" aria-expanded="false" aria-controls="rail-second-turn"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>Conversations</button><div class="page-head"><h1>Ask</h1><p class="muted">Answers cite the sources they draw on. Each citation shows whether it was checked.</p></div></div></div>
+<div class="conversation" data-slot="conversation"><div class="conv-scroll" data-slot="conversation-content" role="region" aria-label="Conversation" tabindex="0"><div class="col"><article class="turn" data-slot="turn" data-turn="t1-second-turn" data-status="answered">
+<div class="message" data-slot="message" data-from="user"><h2 class="msg-label">Question 1</h2><div data-slot="message-content"><p class="q-text">Why did vm-example-01 restart last night?</p></div></div>
+<div class="message" data-slot="message" data-from="assistant"><p class="msg-label">Answer</p><div data-slot="message-content"><div class="answer" data-slot="sentences"><span data-slot="sentence" data-index="1">vm-example-01 restarted at 02:14 because the nightly backup job shut the guest down to take a snapshot.<button type="button" class="chip" data-slot="inline-citation" data-cite="S1" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><span>S1</span><span class="sr-only"> supported</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>supported</span><span class="mono muted">S1</span></div>
+<blockquote class="excerpt mono">02:14:07 vm-example-01 guest shutdown requested by backup-agent (job backup-nightly)
+02:14:31 vm-example-01 guest powered off</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">node-example-01 event log</dd><dt>Version</dt><dd class="mono">live</dd><dt>Read</dt><dd class="mono">as of 2026-12-10 02:31 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Read live, as of 2026-12-10 02:31 UTC</span></dd></dl></template><button type="button" class="chip" data-slot="inline-citation" data-cite="S2" data-state="stale"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><span>S2</span><span class="sr-only"> stale</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="stale"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>stale</span><span class="mono muted">S2</span></div>
+<blockquote class="excerpt mono">backup-nightly runs at 02:00 every night. Guests are snapshotted one at a time.</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">docs/runbooks/backups.md#schedule</dd><dt>Version</dt><dd class="mono">v9</dd><dt>Last updated</dt><dd class="mono">as indexed 2026-12-09 21:40 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="badge" data-slot="status-badge" data-state="stale-data"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>stale data</span><span class="fresh-text">cited v9, now v10</span></dd></dl><p class="cite-note">The source changed after this answer cited it.</p></template> </span><span data-slot="sentence" data-index="2">The job is scheduled for 02:00 every night and stops any guest that has no quiesce agent installed.<button type="button" class="chip" data-slot="inline-citation" data-cite="S3" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><span>S3</span><span class="sr-only"> supported</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>supported</span><span class="mono muted">S3</span></div>
+<blockquote class="excerpt mono">A guest without a quiesce agent is stopped for the snapshot, then started again.</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">docs/runbooks/vm-restarts.md#quiesce</dd><dt>Version</dt><dd class="mono">v14</dd><dt>Last updated</dt><dd class="mono">as indexed 2026-12-07 09:12 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Current: v14, as indexed 2026-12-07 09:12 UTC</span></dd></dl></template> </span><span data-slot="sentence" data-index="3">Guests are expected to come back within ten minutes, and vm-example-01 was running again at 02:21.<button type="button" class="chip" data-slot="inline-citation" data-cite="S4" data-state="checking"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span>S4</span><span class="sr-only"> checking</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="checking"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>checking</span><span class="mono muted">S4</span></div>
+<blockquote class="excerpt mono">02:21:44 vm-example-01 guest running, uptime 3s</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">node-example-01 event log</dd><dt>Version</dt><dd class="mono">live</dd><dt>Read</dt><dd class="mono">as of 2026-12-10 02:31 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Read live, as of 2026-12-10 02:31 UTC</span></dd></dl></template><button type="button" class="chip" data-slot="inline-citation" data-cite="S5" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><span>S5</span><span class="sr-only"> supported</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>supported</span><span class="mono muted">S5</span></div>
+<blockquote class="excerpt mono">A restart inside the backup window is expected and needs no action if the guest is running again within ten minutes.</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">docs/runbooks/vm-restarts.md#expected</dd><dt>Version</dt><dd class="mono">v14</dd><dt>Last updated</dt><dd class="mono">as indexed 2026-12-07 09:12 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Current: v14, as indexed 2026-12-07 09:12 UTC</span></dd></dl></template> </span><span data-slot="sentence" data-index="4">The maintenance calendar moved the backup window to 03:00 for this month.<button type="button" class="chip" data-slot="inline-citation" data-cite="S6" data-state="unsupported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg><span>S6</span><span class="sr-only"> unsupported</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="unsupported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>unsupported</span><span class="mono muted">S6</span></div>
+<blockquote class="excerpt mono">Window change: backup-nightly moves from 02:00 to 03:00 starting next month.</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">docs/changes/maintenance-windows.md#backup-nightly</dd><dt>Version</dt><dd class="mono">v6</dd><dt>Last updated</dt><dd class="mono">as indexed 2026-12-09 16:05 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Current: v6, as indexed 2026-12-09 16:05 UTC</span></dd></dl><p class="cite-note">Not supported: the excerpt says the window moves next month, not this month.</p></template> </span><span data-slot="sentence" data-index="5">If the restart is unwanted, install the quiesce agent on the guest so the job can snapshot it while it runs.<button type="button" class="chip" data-slot="inline-citation" data-cite="S7" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><span>S7</span><span class="sr-only"> supported</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>supported</span><span class="mono muted">S7</span></div>
+<blockquote class="excerpt mono">Install the quiesce agent package so the job can snapshot a running guest.</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">docs/runbooks/vm-restarts.md#agent</dd><dt>Version</dt><dd class="mono">v14</dd><dt>Last updated</dt><dd class="mono">as indexed 2026-12-07 09:12 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Current: v14, as indexed 2026-12-07 09:12 UTC</span></dd></dl></template> </span></div><div class="sources-summary" data-slot="sources"><span class="ss-label">Sources</span><span class="ss-list">node-example-01 event log, backups.md, vm-restarts.md, maintenance-windows.md</span><span class="tally"><span class="tally-item" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>4 supported</span><span class="tally-item" data-state="unsupported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>1 unsupported</span><span class="tally-item" data-state="checking"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>1 checking</span><span class="tally-item" data-state="stale"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>1 stale</span></span></div></div><p role="status" class="sr-only" data-slot="turn-announce">Answer finished.</p></div>
+</article><article class="turn" data-slot="turn" data-turn="t2-second-turn" data-status="answered">
+<div class="message" data-slot="message" data-from="user"><h2 class="msg-label">Question 2</h2><div data-slot="message-content"><p class="q-text">How do I install the quiesce agent on vm-example-01?</p></div></div>
+<div class="message" data-slot="message" data-from="assistant"><p class="msg-label">Answer</p><div data-slot="message-content"><div class="answer" data-slot="sentences"><span data-slot="sentence" data-index="1">Install the quiesce agent package inside the guest from the internal package mirror, then enable its service.<button type="button" class="chip" data-slot="inline-citation" data-cite="S1" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><span>S1</span><span class="sr-only"> supported</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>supported</span><span class="mono muted">S1</span></div>
+<blockquote class="excerpt mono">Install quiesce-agent from the package mirror, then run: systemctl enable --now quiesce-agent</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">docs/runbooks/guest-agents.md#install</dd><dt>Version</dt><dd class="mono">v3</dd><dt>Last updated</dt><dd class="mono">as indexed 2026-12-05 11:30 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Current: v3, as indexed 2026-12-05 11:30 UTC</span></dd></dl></template> </span><span data-slot="sentence" data-index="2">No reboot is needed, and the agent registers itself with the hypervisor within a minute.<button type="button" class="chip" data-slot="inline-citation" data-cite="S2" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><span>S2</span><span class="sr-only"> supported</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>supported</span><span class="mono muted">S2</span></div>
+<blockquote class="excerpt mono">The agent registers with the hypervisor on start. No reboot is required.</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">docs/runbooks/guest-agents.md#register</dd><dt>Version</dt><dd class="mono">v3</dd><dt>Last updated</dt><dd class="mono">as indexed 2026-12-05 11:30 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Current: v3, as indexed 2026-12-05 11:30 UTC</span></dd></dl></template> </span><span data-slot="sentence" data-index="3">Once it is registered, backup-nightly snapshots the running guest and no longer stops it.<button type="button" class="chip" data-slot="inline-citation" data-cite="S3" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><span>S3</span><span class="sr-only"> supported</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>supported</span><span class="mono muted">S3</span></div>
+<blockquote class="excerpt mono">Guests with a registered quiesce agent are snapshotted while running.</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">docs/runbooks/backups.md#quiesce</dd><dt>Version</dt><dd class="mono">v10</dd><dt>Last updated</dt><dd class="mono">as indexed 2026-12-09 21:40 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Current: v10, as indexed 2026-12-09 21:40 UTC</span></dd></dl></template><button type="button" class="chip" data-slot="inline-citation" data-cite="S4" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><span>S4</span><span class="sr-only"> supported</span></button><template class="card-src"><div class="hc-head"><span class="badge" data-slot="status-badge" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>supported</span><span class="mono muted">S4</span></div>
+<blockquote class="excerpt mono">A guest without a quiesce agent is stopped for the snapshot, then started again.</blockquote>
+<dl class="facts"><dt>Source</dt><dd class="mono">docs/runbooks/vm-restarts.md#quiesce</dd><dt>Version</dt><dd class="mono">v14</dd><dt>Last updated</dt><dd class="mono">as indexed 2026-12-07 09:12 UTC</dd><dt>Freshness</dt><dd class="fresh"><span class="fresh-text">Current: v14, as indexed 2026-12-07 09:12 UTC</span></dd></dl></template> </span></div><div class="sources-summary" data-slot="sources"><span class="ss-label">Sources</span><span class="ss-list">guest-agents.md, backups.md, vm-restarts.md</span><span class="tally"><span class="tally-item" data-state="supported"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>4 supported</span></span></div></div><p role="status" class="sr-only" data-slot="turn-announce">Answer finished.</p></div>
+</article></div></div><button type="button" class="scroll-btn btn icon" data-slot="conversation-scroll-button" data-action="scroll-bottom" aria-label="Scroll to the latest message" hidden><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg></button></div><div class="prompt-dock"><div class="col"><form class="prompt" data-slot="prompt-input" onsubmit="return false">
+<label for="q-second-turn">Ask a follow-up</label>
+<textarea id="q-second-turn" data-slot="prompt-input-textarea" rows="2" maxlength="2000" placeholder="How do I restart vm-example-01?"></textarea>
+<div class="prompt-bar"><span class="prompt-status muted" data-slot="prompt-input-status">Ctrl+Enter to send</span><span class="grow"></span><button type="button" class="btn ghost">New conversation</button><button type="button" class="btn primary" data-slot="prompt-input-submit" disabled><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>Ask</button></div></form></div></div><div class="hovercard" data-slot="inline-citation-card" id="hc" role="tooltip" hidden></div></div></div></div>
+</main>
+</div>
+</div></div>
+<template id="ic-sun"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></template>
+<template id="ic-moon"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></template>
+<script>
+(() => {
+  const root = document.documentElement;
+  const OPT = root.dataset.option;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const panel = () => $(`.state-panel[data-state="${root.dataset.state}"]`);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let opener = null;
+
+  // ---- Controls: state, theme, width (also settable by query) ----
+  function syncUrl() {
+    const q = new URLSearchParams(location.search);
+    q.set("state", root.dataset.state);
+    q.set("theme", root.dataset.theme);
+    q.set("width", root.dataset.width);
+    try {
+      history.replaceState(null, "", `?${q}`);
+    } catch {
+      // file:// may refuse; the controls still work.
+    }
+  }
+  function syncButtons() {
+    for (const b of $$("[data-set]")) {
+      const [k, v] = b.dataset.set.split(":");
+      b.setAttribute("aria-pressed", String(root.dataset[k] === v));
+    }
+    const dark = root.dataset.theme === "dark";
+    for (const b of $$("[data-action='toggle-theme']")) {
+      b.setAttribute(
+        "aria-label",
+        `Theme: ${root.dataset.theme}. Switch to ${dark ? "light" : "dark"}.`,
+      );
+      b.innerHTML = dark ? b.dataset.sun : b.dataset.moon;
+    }
+  }
+  function setParam(k, v) {
+    root.dataset[k] = v;
+    syncButtons();
+    syncUrl();
+    opener = null;
+    closeOverlays();
+    hideCard();
+    if (k === "state") enterState();
+    else settle();
+  }
+
+  // ---- Scrolling ----
+  function scroller() {
+    return panel()?.querySelector(".conv-scroll");
+  }
+  function updateScrollBtn(sc) {
+    const btn = sc?.parentElement.querySelector(".scroll-btn");
+    if (!btn) return;
+    btn.hidden = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 48;
+  }
+  function settle() {
+    requestAnimationFrame(() => {
+      const sc = scroller();
+      if (!sc) return;
+      const turns = $$(".turn", sc);
+      const last = turns.at(-1);
+      sc.scrollTop = last && turns.length > 1 ? Math.max(0, last.offsetTop - 12) : 0;
+      updateScrollBtn(sc);
+    });
+  }
+  function enterState() {
+    const p = panel();
+    if (OPT === "b" && p) {
+      const turns = $$(".pane-turn", p);
+      select(p, turns.at(-1)?.dataset.turn ?? null);
+    }
+    settle();
+  }
+
+  // ---- B: selecting an answer's evidence ----
+  function select(p, turn) {
+    for (const t of $$(".pane-turn", p)) t.hidden = t.dataset.turn !== turn;
+    for (const t of $$(".turn", p)) {
+      const on = t.dataset.turn === turn;
+      t.classList.toggle("is-selected", on);
+      const l = t.querySelector(".evidence-link");
+      if (l) l.setAttribute("aria-pressed", String(on));
+    }
+    p.dataset.selected = turn ?? "";
+  }
+
+  // ---- Highlighting a citation everywhere it appears (chip, row, pane) ----
+  function highlight(p, turn, cite, from) {
+    for (const e of $$(".is-hl", p)) e.classList.remove("is-hl");
+    const els = $$(`[data-turn="${turn}"] [data-cite="${cite}"]`, p);
+    for (const e of els) e.classList.add("is-hl");
+    for (const e of els) {
+      if (e === from || e.closest("[hidden]") || e.offsetParent === null) continue;
+      e.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
+    }
+  }
+
+  // ---- Overlays: B drawer, C rail ----
+  function layoutEl() {
+    return panel()?.querySelector(".b-layout, .c-layout");
+  }
+  function overlayOpen(kind, open, focusTarget) {
+    const l = layoutEl();
+    if (!l) return;
+    const attr = kind === "pane" ? "drawer" : "rail";
+    l.dataset[attr] = open ? "open" : "closed";
+    const scrim = $(".scrim", l);
+    const narrowOverlay =
+      getComputedStyle($(kind === "pane" ? ".pane" : ".rail", l)).position === "absolute";
+    if (scrim) scrim.hidden = !(open && narrowOverlay);
+    const t = $(kind === "pane" ? ".pane-toggle" : ".rail-toggle", l);
+    if (t) t.setAttribute("aria-expanded", String(open));
+    if (open && narrowOverlay) {
+      (focusTarget ?? $(kind === "pane" ? ".pane-close" : ".rail-close", l))?.focus();
+    } else if (!open && opener) {
+      opener.focus();
+      opener = null;
+    }
+  }
+  function closeOverlays() {
+    const l = layoutEl();
+    if (!l) return;
+    if (l.dataset.drawer === "open") overlayOpen("pane", false);
+    if (l.dataset.rail === "open") overlayOpen("rail", false);
+  }
+
+  // ---- C: hover/focus card ----
+  let pinned = null;
+  let timer = 0;
+  let current = null;
+  function showCard(chipEl) {
+    const p = chipEl.closest(".state-panel");
+    const card = $(".hovercard", p);
+    const tpl = chipEl.nextElementSibling;
+    if (!card || !tpl?.matches("template.card-src")) return;
+    card.innerHTML = tpl.innerHTML;
+    card.hidden = false;
+    current = chipEl;
+    chipEl.setAttribute("aria-describedby", card.id);
+    const pr = p.getBoundingClientRect();
+    const cr = chipEl.getBoundingClientRect();
+    const w = card.offsetWidth;
+    const h = card.offsetHeight;
+    const left = Math.min(Math.max(8, cr.left - pr.left), pr.width - w - 8);
+    let top = cr.bottom - pr.top + 6;
+    if (top + h > pr.height - 8) top = Math.max(8, cr.top - pr.top - h - 6);
+    card.style.left = `${left}px`;
+    card.style.top = `${top}px`;
+  }
+  function hideCard() {
+    clearTimeout(timer);
+    for (const c of $$(".hovercard")) c.hidden = true;
+    current?.removeAttribute("aria-describedby");
+    current = null;
+    pinned = null;
+  }
+  const chipOf = (t) => t.closest?.(".chip");
+
+  document.addEventListener("pointerover", (e) => {
+    if (OPT !== "c") return;
+    const c = chipOf(e.target);
+    if (c && !pinned) {
+      clearTimeout(timer);
+      timer = setTimeout(() => showCard(c), 150);
+    } else if (e.target.closest?.(".hovercard")) clearTimeout(timer);
+  });
+  document.addEventListener("pointerout", (e) => {
+    if (OPT !== "c" || pinned) return;
+    if (chipOf(e.target) || e.target.closest?.(".hovercard")) {
+      clearTimeout(timer);
+      if (e.relatedTarget?.closest?.(".hovercard") || chipOf(e.relatedTarget)) return;
+      timer = setTimeout(hideCard, 100);
+    }
+  });
+  document.addEventListener("focusin", (e) => {
+    if (OPT !== "c") return;
+    const c = chipOf(e.target);
+    if (c) {
+      if (pinned && pinned !== c) pinned = null;
+      showCard(c);
+    } else if (!e.target.closest?.(".hovercard")) hideCard();
+  });
+  document.addEventListener("focusout", (e) => {
+    if (OPT === "c" && chipOf(e.target) && !pinned) hideCard();
+  });
+
+  // ---- Clicks (delegated) ----
+  document.addEventListener("click", (e) => {
+    const t = e.target;
+    const set = t.closest("[data-set]");
+    if (set) {
+      const [k, v] = set.dataset.set.split(":");
+      setParam(k, v);
+      return;
+    }
+    const act = t.closest("[data-action]")?.dataset.action;
+    if (act === "toggle-theme")
+      return setParam("theme", root.dataset.theme === "dark" ? "light" : "dark");
+    if (act === "toggle-nav") {
+      const nav = $(".app-nav");
+      const open = nav.classList.toggle("open");
+      t.closest("[data-action]").setAttribute("aria-expanded", String(open));
+      return;
+    }
+    if (act === "scroll-bottom") {
+      const sc = scroller();
+      sc?.scrollTo({ top: sc.scrollHeight, behavior: reduced ? "auto" : "smooth" });
+      return;
+    }
+    if (act === "toggle-pane") {
+      const l = layoutEl();
+      const open = l.dataset.drawer !== "open";
+      if (open) opener = t.closest("[data-action]");
+      return overlayOpen("pane", open);
+    }
+    if (act === "toggle-rail") {
+      const l = layoutEl();
+      const open = l.dataset.rail !== "open";
+      if (open) opener = t.closest("[data-action]");
+      return overlayOpen("rail", open);
+    }
+    if (act === "close-overlay") {
+      const l = layoutEl();
+      if (l?.dataset.drawer === "open") overlayOpen("pane", false);
+      if (l?.dataset.rail === "open") overlayOpen("rail", false);
+      return;
+    }
+    if (act === "select-turn") {
+      const p = t.closest(".state-panel");
+      const turn = t.closest(".turn").dataset.turn;
+      select(p, turn);
+      if (getComputedStyle($(".pane", p)).position === "absolute") {
+        opener = t.closest("[data-action]");
+        overlayOpen("pane", true);
+      }
+      return;
+    }
+    const trig = t.closest(".sources-trigger");
+    if (trig) {
+      const open = trig.getAttribute("aria-expanded") !== "true";
+      trig.setAttribute("aria-expanded", String(open));
+      document.getElementById(trig.getAttribute("aria-controls")).hidden = !open;
+      return;
+    }
+    const chip = chipOf(t);
+    if (chip) {
+      const p = chip.closest(".state-panel");
+      const turnEl = chip.closest(".turn");
+      const turn = turnEl.dataset.turn;
+      const cite = chip.dataset.cite;
+      if (OPT === "a") {
+        const trigA = $(".sources-trigger", turnEl);
+        if (trigA?.getAttribute("aria-expanded") !== "true") trigA?.click();
+        highlight(p, turn, cite, chip);
+      } else if (OPT === "b") {
+        select(p, turn);
+        if (getComputedStyle($(".pane", p)).position === "absolute") {
+          opener = chip;
+          overlayOpen("pane", true);
+        }
+        highlight(p, turn, cite, chip);
+      } else if (OPT === "c") {
+        if (pinned === chip) hideCard();
+        else {
+          showCard(chip);
+          pinned = chip;
+        }
+      }
+      return;
+    }
+    const row = t.closest(".cite-row");
+    if (row) {
+      const p = row.closest(".state-panel");
+      const turn = (row.closest(".pane-turn") ?? row.closest(".turn")).dataset.turn;
+      highlight(p, turn, row.dataset.cite, row);
+      return;
+    }
+    if (t.closest("a[href='#']")) e.preventDefault();
+    if (OPT === "c" && pinned && !t.closest(".hovercard")) hideCard();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const had =
+      !!current || layoutEl()?.dataset.drawer === "open" || layoutEl()?.dataset.rail === "open";
+    const c = current;
+    hideCard();
+    closeOverlays();
+    $(".app-nav")?.classList.remove("open");
+    if (c && document.activeElement !== c) c.focus({ preventScroll: true });
+    if (had) e.preventDefault();
+  });
+  document.addEventListener(
+    "scroll",
+    (e) => {
+      const sc = e.target;
+      if (sc.classList?.contains("conv-scroll")) {
+        updateScrollBtn(sc);
+        if (OPT === "c") hideCard();
+      }
+    },
+    true,
+  );
+  document.addEventListener("submit", (e) => e.preventDefault());
+  addEventListener("resize", () => {
+    hideCard();
+    settle();
+  });
+
+  // ---- Init ----
+  for (const b of $$("[data-action='toggle-theme']")) {
+    b.dataset.sun = $("#ic-sun").innerHTML;
+    b.dataset.moon = $("#ic-moon").innerHTML;
+  }
+  syncButtons();
+  syncUrl();
+  enterState();
+  if (document.fonts?.ready) document.fonts.ready.then(settle);
+})();
+
+</script>
+</body>
+</html>
