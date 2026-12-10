@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:23:00Z'
-updated_date: '2026-12-10T03:31:00Z'
+updated_date: '2026-12-10T03:33:00Z'
 labels:
   - deployment
   - ci
@@ -42,4 +42,6 @@ Spec: specs/008-main-image-channel
 Consumer: homelab board TASK-138 (production stack) and TASK-137 (pull timer) depend on this.
 
 Claimed 2026-12-09 by the prod-deploy sweep (docs/design/prod-deploy-sweep-2026-12-09-runbook.md). Worktree deviation: nested under the session worktree (.claude/worktrees/<session>/.worktrees/task-14) because the harness refuses writes under the root's .worktrees/.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
