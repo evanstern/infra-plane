@@ -83,4 +83,9 @@ describe("StatusBadge", () => {
     expect(badge?.className).toContain("border-dashed");
     expect(screen.getByLabelText("last confirmed 5m ago")).toBeTruthy();
   });
+
+  it("prefixes a count when given one", () => {
+    const { container } = render(<StatusBadge family="Citation" state="supported" count={4} />);
+    expect(container.querySelector("[data-slot=status-badge]")?.textContent).toBe("4 supported");
+  });
 });

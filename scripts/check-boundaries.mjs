@@ -164,8 +164,15 @@ for (const dir of ["src", "test"].map((d) => join(CONTRACTS, d))) {
 // file imports another @infra-plane package, the app's `~/` alias, or a path outside the package.
 const UI = "packages/ui";
 const isWorkspaceSpec = (spec) => spec.startsWith("@infra-plane/") || spec.startsWith("~/");
+// Spec 029 FR-009: the chat patterns are presentational and take props and children, so the AI SDK
+// (`ai`, `@ai-sdk/*`) stays out of the UI package; the app owns the chat state.
 const isAllowedForUi = (spec) =>
-  !isWorkspaceSpec(spec) || spec.split("/").slice(0, 2).join("/") === "@infra-plane/contracts";
+  !isAiSdk(spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0]) &&
+  (!isWorkspaceSpec(spec) || spec.split("/").slice(0, 2).join("/") === "@infra-plane/contracts");
+const uiHint = (spec) =>
+  isAiSdk(spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0])
+    ? " (the AI SDK is not allowed in the UI package, spec 029)"
+    : "";
 const uiPkg = JSON.parse(readFileSync(join(UI, "package.json"), "utf8"));
 for (const field of [
   "dependencies",
@@ -175,7 +182,8 @@ for (const field of [
 ]) {
   for (const name of Object.keys(uiPkg[field] ?? {})) {
     if (isConfigDevDependency(field, name)) continue;
-    if (!isAllowedForUi(name)) failures.push(`${UI}/package.json ${field} declares ${name}`);
+    if (!isAllowedForUi(name))
+      failures.push(`${UI}/package.json ${field} declares ${name}${uiHint(name)}`);
   }
 }
 for (const dir of ["src", "test"].map((d) => join(UI, d))) {
@@ -194,7 +202,7 @@ for (const dir of ["src", "test"].map((d) => join(UI, d))) {
           failures.push(`${file} imports ${spec}, outside ${UI}`);
         continue;
       }
-      if (!isAllowedForUi(spec)) failures.push(`${file} imports ${spec}`);
+      if (!isAllowedForUi(spec)) failures.push(`${file} imports ${spec}${uiHint(spec)}`);
     }
   }
 }
@@ -248,7 +256,7 @@ for (const APP of ["apps/api", "apps/mcp"]) {
 if (failures.length) {
   for (const f of failures) console.error(`boundary violation: ${f}`);
   console.error(
-    "check-boundaries: FAILED — the core must not depend on adapters or vendor SDKs (ADR-0005) and may import only the contract package from the workspace; source-hypervisor may use only the core (ADR-0015); the contract package may use only zod (ADR-0021); the UI package may use only the contract package from the workspace (ADR-0020); apps/api and apps/mcp may use only the core and the contract package from the workspace, never an adapter, each other, the server, the web app or the UI package (spec 027).",
+    "check-boundaries: FAILED — the core must not depend on adapters or vendor SDKs (ADR-0005) and may import only the contract package from the workspace; source-hypervisor may use only the core (ADR-0015); the contract package may use only zod (ADR-0021); the UI package may use only the contract package from the workspace (ADR-0020) and never the AI SDK (spec 029); apps/api and apps/mcp may use only the core and the contract package from the workspace, never an adapter, each other, the server, the web app or the UI package (spec 027).",
   );
   process.exit(1);
 }

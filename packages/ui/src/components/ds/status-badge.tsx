@@ -39,6 +39,7 @@ export function StatusBadge({
   state,
   stale,
   detail,
+  count,
   className,
   ...rest
 }: {
@@ -47,6 +48,8 @@ export function StatusBadge({
   stale?: StaleProps;
   /** Extra text after the label, for example the lock name: renders `label: detail`. */
   detail?: string;
+  /** A tally: renders `N label`, for a row that counts items by state. */
+  count?: number;
   className?: string;
   "aria-label"?: string;
 }) {
@@ -79,6 +82,7 @@ export function StatusBadge({
         {...rest}
       >
         <StateIcon icon={entry.icon} className="size-[13px] shrink-0" />
+        {count !== undefined ? `${count} ` : ""}
         {detailText ? `${entry.label}: ${detailText}` : entry.label}
       </span>
       {stale ? <StaleMarker compact confirmedAt={stale.confirmedAt} nowMs={stale.nowMs} /> : null}
