@@ -125,6 +125,8 @@ export interface TurnState {
    * without `done`.
    */
   status: "streaming" | "done" | "interrupted";
+  /** Level-3 phase of a turn loaded from the server; unset for a turn streamed in this page. */
+  level3?: "pending" | "running" | "finished" | "deadline";
 }
 
 export function newTurn(key: string, question: string): TurnState {

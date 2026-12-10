@@ -9,7 +9,7 @@ import { useCsrf } from "~/components/vm-actions";
 import { ApiError } from "~/lib/api";
 import { loadFreshness } from "~/lib/qa-freshness";
 import { reasonText } from "~/lib/qa-reason-text";
-import { ask, loadHistory, useHistory, useTurns } from "~/lib/qa-session";
+import { ask, loadHistory, stopHistory, useHistory, useTurns } from "~/lib/qa-session";
 import type { AbstainReason, SentenceView, TurnState } from "~/lib/qa-stream";
 
 const MAX_QUESTION = 2000;
@@ -197,7 +197,9 @@ export function QaConversation({ conversationId }: { conversationId: string | nu
 
   // Earlier turns come from the server on every visit. Turns streamed in this page session stay.
   useEffect(() => {
-    if (conversationId) void loadHistory(conversationId);
+    if (!conversationId) return;
+    void loadHistory(conversationId);
+    return () => stopHistory(conversationId);
   }, [conversationId]);
 
   async function submit(e: FormEvent) {

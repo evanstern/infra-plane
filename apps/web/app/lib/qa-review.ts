@@ -52,6 +52,15 @@ export function getConversation(conversationId: string): Promise<ConversationVie
   return request(`/api/qa/conversations/${encodeURIComponent(conversationId)}`, null);
 }
 
+/** A stored answer needs no more refreshing: closed, level 3 settled, no chip still checking. */
+export function isFinal(a: AnswerView): boolean {
+  return (
+    a.state !== "streaming" &&
+    (a.level3 === "finished" || a.level3 === "deadline") &&
+    !a.sentences.some((s) => s.citations.some((c) => c.level3 === "checking"))
+  );
+}
+
 /** Key prefix of a turn that came from the server, not from a stream in this page session. */
 export const PAST_KEY = "past-";
 
@@ -77,5 +86,6 @@ export function turnFromAnswer(a: AnswerView): TurnState {
     cutOff: a.cutOff === true,
     // A turn still streaming on the server has no stream here; it shows as it was stored.
     status: a.state === "streaming" ? "streaming" : "done",
+    level3: a.level3,
   };
 }
