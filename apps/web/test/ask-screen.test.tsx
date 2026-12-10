@@ -185,11 +185,11 @@ describe("the layout around the conversation", () => {
   it("keeps the heading, the intro line and the prompt", async () => {
     stubFetch();
     renderAt("/ask");
-    expect(screen.getByRole("heading", { name: "Ask", exact: true })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Ask" })).toBeTruthy();
     expect(screen.getByText(/Answers cite the sources they draw on/)).toBeTruthy();
     const field = screen.getByLabelText("Ask a question") as HTMLTextAreaElement;
     expect(field.maxLength).toBe(2000);
-    expect(screen.getByRole("button", { name: "Ask", exact: true })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ask" })).toBeTruthy();
     // The conversation area is a labelled scroll region and not a live region.
     const area = screen.getByRole("region", { name: "Conversation" });
     expect(area.getAttribute("aria-live")).toBeNull();
