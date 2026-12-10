@@ -130,6 +130,103 @@ describe("source-akashic", () => {
     await replay.close();
   });
 
+  const withRepos = async (url: string) => {
+    const replay = await startReplay();
+    replay.setRepos({ repos: [{ name: "sample-repo", url }] });
+    const src = createAkashicSource({ transport: () => replay.transport() });
+    return { replay, src };
+  };
+
+  it("drops userinfo, query and fragment from the link base", async () => {
+    const { src, replay } = await withRepos(
+      "https://user:secret@git.example.internal:8443/team/sample-repo.git?x=1#y",
+    );
+    const item = await src.fetch(ID(1), soon());
+    const url = item?.ref.url ?? "";
+    expect(url.startsWith("https://git.example.internal:8443/team/sample-repo/blob/")).toBe(true);
+    for (const bad of ["user", "secret", "@", "?x", "#y"]) expect(url).not.toContain(bad);
+    await replay.close();
+  });
+
+  it("drops a username-only credential", async () => {
+    const { src, replay } = await withRepos(
+      "https://token@git.example.internal/team/sample-repo.git",
+    );
+    const item = await src.fetch(ID(2), soon());
+    expect(item?.ref.url).toMatch(
+      /^https:\/\/git\.example\.internal\/team\/sample-repo\/blob\/c0ffee0+2\/docs\/backup\.md$/,
+    );
+    await replay.close();
+  });
+
+  it("gives no link for an unparsable repository URL", async () => {
+    const { src, replay } = await withRepos("https://");
+    const item = await src.fetch(ID(1), soon());
+    expect(item?.ref.url).toBeNull();
+    await replay.close();
+  });
+
+  it("keeps the link of a plain repository URL", async () => {
+    const { src, replay } = await withRepos("https://git.example.internal/team/sample-repo.git");
+    const item = await src.fetch(ID(2), soon());
+    expect(item?.ref.url).toBe(
+      "https://git.example.internal/team/sample-repo/blob/c0ffee0000000000000000000000000000000002/docs/backup.md",
+    );
+    await replay.close();
+  });
+
+  it("returns the item without a link, well before the deadline, when list_repos stalls", async () => {
+    const { src, replay } = await make();
+    replay.setListRepos("stall");
+    const started = Date.now();
+    const item = await src.fetch(ID(1), new Date(started + 3000));
+    const took = Date.now() - started;
+    expect(item?.ref.url).toBeNull();
+    expect(item?.content).toContain("tar czf");
+    expect(took).toBeGreaterThanOrEqual(1500);
+    expect(took).toBeLessThan(2800);
+    await replay.close();
+  }, 10_000);
+
+  it("does not retry a failed list_repos within 30 s, and retries after", async () => {
+    const replay = await startReplay();
+    let offset = 0;
+    const src = createAkashicSource({
+      transport: () => replay.transport(),
+      clock: () => Date.now() + offset,
+    });
+    replay.setListRepos("fail");
+    const listCalls = () => replay.calls.filter((c) => c.tool === "list_repos").length;
+    const first = await src.fetch(ID(1), soon());
+    expect(first?.ref.url).toBeNull();
+    expect(listCalls()).toBe(1);
+    await src.fetch(ID(2), soon());
+    expect(listCalls()).toBe(1);
+    offset = 31_000;
+    replay.setListRepos("ok");
+    const later = await src.fetch(ID(2), new Date(Date.now() + offset + 3000));
+    expect(listCalls()).toBe(2);
+    expect(later?.ref.url).toContain("https://git.example.internal/team/sample-repo/blob/");
+    await replay.close();
+  });
+
+  it("shares one list_repos call between concurrent fetches", async () => {
+    const { src, replay } = await make();
+    const items = await Promise.all([src.fetch(ID(1), soon()), src.fetch(ID(2), soon())]);
+    expect(items.every((i) => i?.ref.url)).toBe(true);
+    expect(replay.calls.filter((c) => c.tool === "list_repos")).toHaveLength(1);
+    await replay.close();
+  });
+
+  it("bounds list_repos by a fetch deadline shorter than its own bound", async () => {
+    const { src, replay } = await make();
+    replay.setListRepos("stall");
+    const started = Date.now();
+    await src.fetch(ID(1), new Date(started + 1500)).catch(() => undefined);
+    expect(Date.now() - started).toBeLessThan(1900);
+    await replay.close();
+  }, 10_000);
+
   it("sends the bearer token over HTTP and maps a failing endpoint to Unreachable", async () => {
     const seen: (string | undefined)[] = [];
     const server = createServer((req, res) => {
