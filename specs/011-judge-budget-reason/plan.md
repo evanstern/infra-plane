@@ -90,8 +90,11 @@ Records are not schema-parsed on read today (TASK-23 adds that), so the view bui
   missing chunk → `not-verified`/`missing-chunk`; parse miss → `not-verified`/`parse`;
   thrown call → remember the job in a `failed` set and return `"failed"` (no settle; spec 007
   keeps it open to the deadline).
+- A call that throws is classified by time: if `deps.clock()` is at or after the judge deadline
+  when it throws (the deadline aborted it), it is NOT added to the `failed` set; otherwise it is.
 - At the deadline: each still-open job settles `not-verified` with `call-failed` if it is in the
-  `failed` set, else `deadline`.
+  `failed` set, else `deadline`. Test both: a call that rejects immediately gives `call-failed`;
+  a call that hangs until the deadline abort gives `deadline`.
 - `setVerdict` writes `level3` and `level3Reason` together.
 
 ### Answer loop (`packages/core/src/app/qa.ts`)
@@ -130,8 +133,8 @@ Document the variable in the `docs/deploy.md` table, next to `IP_LLM_JUDGE_MODEL
 
 ### Web
 
-- `apps/web/app/lib/qa-stream.ts`: `Level3Reason` type mirrored; citation state gains
-  `level3Reason`; the `verdict` fold sets it from `e.data.reason`; `settleOpen` sets
+- `apps/web/app/lib/qa-stream.ts`: `Level3Reason` type mirrored; citation state gains a
+  required (non-optional) `level3Reason: Level3Reason | null` (FR-011); the `verdict` fold sets it from `e.data.reason`; `settleOpen` sets
   `"interrupted"` on chips it settles.
 - `apps/web/app/lib/qa-review.ts`: carries `level3Reason` from the review API.
 - `apps/web/app/components/ds/citation-chip.tsx`: optional prop `reason?: string | null`; when
@@ -141,12 +144,21 @@ Document the variable in the `docs/deploy.md` table, next to `IP_LLM_JUDGE_MODEL
 - `apps/web/app/components/qa-conversation.tsx`: passes the mapped text.
 - The `/design` page's not-verified example may show a reason line; optional.
 
-### Spec 007 amendments (FR-009)
+### Phase boundaries stay green
+
+`CitationEntry` and `CitationView` are consumed by `apps/server` (the MCP tool and the API build
+citation views). Adding the required field in Phase 1 can break `tsc -b` for `apps/server` until
+Phase 3. So Phase 1's gate is the core package only (`pnpm exec tsc -b packages/core` and the
+core vitest project); `pnpm typecheck` and `pnpm check` are gates from Phase 3 on. The web
+mirrors its own types, so Phase 4 is independent of the core types at compile time.
+
+### Spec 007 amendments (FR-009, FR-012)
 
 Append dated notes (`> **Amended 2026-12-10 by spec 011 (TASK-16):** …`) after:
 - research.md R7: budget 256 configurable, leading-word parse, reasons;
 - data-model.md `CitationEntry` paragraph: `level3Reason` and the invariant;
-- contracts/qa-surfaces.md events table and `CitationView`: `reason` / `level3Reason`.
+- contracts/qa-surfaces.md events table and `CitationView`: `reason` / `level3Reason`;
+- contracts/llm-provider-port.md Rules: a null or missing reply content is an empty reply.
 
 ## Project Structure
 

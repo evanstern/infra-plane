@@ -67,8 +67,9 @@ chip's hover card renders its text.
 **Acceptance Scenarios**:
 
 1. **Given** the judge reply does not parse, **Then** the stored reason is `parse`.
-2. **Given** the judge call fails, **Then** the citation settles at the judge deadline with
-   reason `call-failed`.
+2. **Given** the judge call fails before the judge deadline, **Then** the citation settles at
+   the deadline with reason `call-failed`. A call that throws at or after the deadline (it was
+   aborted by the deadline) counts as `deadline`, not `call-failed`.
 3. **Given** a judge call is still open at the deadline, **Then** reason `deadline`.
 4. **Given** the cited chunk's text was not kept, **Then** reason `missing-chunk`.
 5. **Given** the answer stops (`model-unavailable` or `failed`) with citations still checking,
@@ -119,7 +120,10 @@ empty string, so the judge records `parse`, not a failed call. A stream that end
   "missing-chunk", "stopped", "interrupted"]` and `type Level3Reason`.
 - **FR-005**: `CitationEntry` MUST gain `level3Reason: Level3Reason | null`, required in the type
   (non-optional), so every producer that builds a citation must set it. The schema defaults a
-  missing value to `null`. Invariant: non-null exactly when `level3` is `not-verified`. Producers:
+  missing value to `null`. Invariant: the reason is non-null only when `level3` is
+  `not-verified`, and every new write of a `not-verified` citation sets a non-null reason
+  (records written before this change may hold a `not-verified` citation with no reason).
+  Producers:
 
   | Producer                                                       | Reason          |
   | -------------------------------------------------------------- | --------------- |
@@ -145,7 +149,14 @@ empty string, so the judge records `parse`, not a failed call. A stream that end
 - **FR-009**: Spec 007 MUST be amended in this PR: research R7 (budget, lenient parse, reasons),
   data-model (`CitationEntry.level3Reason`), and contracts/qa-surfaces.md (`verdict` event and
   `CitationView`). Each amendment is a dated note; accepted text is not rewritten.
-- **FR-010**: `docs/deploy.md` MUST document `IP_QA_JUDGE_MAX_TOKENS`.
+- **FR-010**: `docs/deploy.md` MUST document `IP_QA_JUDGE_MAX_TOKENS`. The `deploy/` env and
+  compose examples are left alone in this task: `deploy/compose.yaml` belongs to TASK-14 (other
+  sweep) and no example file lists Q&A variables today. Recheck once TASK-14 merges.
+- **FR-011**: The web client's mirrored citation type MUST declare `level3Reason` as required
+  (`Level3Reason | null`, not optional), so a web producer that omits it fails to compile.
+- **FR-012**: The LLM port contract (`specs/007-cited-qa/contracts/llm-provider-port.md`) MUST
+  gain a dated note: a reply whose content is `null` or missing is an empty reply (`""`), not a
+  malformed response; `Invalid` stays for a response with no choice.
 
 ### Key Entities
 
@@ -157,7 +168,8 @@ empty string, so the judge records `parse`, not a failed call. A stream that end
 - **SC-001**: A real-gateway run on the demo stack records judge counts (supported, unsupported,
   not verified, and not-verified reasons) on the card; `parse` no longer dominates.
 - **SC-002**: `pnpm check` and the e2e suite (light and dark) pass.
-- **SC-003**: Removing `level3Reason` from any producer in FR-005 fails `pnpm typecheck`.
+- **SC-003**: Removing `level3Reason` from any producer in FR-005 (core and web) fails
+  `pnpm typecheck`.
 
 ## Assumptions
 

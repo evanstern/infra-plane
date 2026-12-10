@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T03:45:00Z'
+updated_date: '2026-12-10T03:49:00Z'
 labels:
   - debt
   - cited-qa
@@ -43,4 +43,8 @@ Spec: specs/011-judge-budget-reason
 
 <!-- SECTION:NOTES:BEGIN -->
 Claimed 2026-12-10 by the Q&A debt sweep (docs/design/qa-debt-sweep-2026-12-10-runbook.md), Lane 1. Worktree nested under the session worktree.
+
+Advisor: phase=unscheduled-spec-011-review served=claude-fable-5-2 outcome=adopted
+
+Advisor review adopted before dispatch: deadline-aborted throws count as deadline, not call-failed; Phase 1 gate scoped to core (server compiles from Phase 3); web citation type's reason is required; invariant worded for old records; LLM port contract gains an empty-reply note (FR-012). deploy/ examples left out (compose.yaml is TASK-14's; no example lists Q&A variables): recheck after TASK-14 merges. Spec 010, 011 and 013 were hand-authored to the speckit template shape rather than run through the speckit skills; artifacts complete.
 <!-- SECTION:NOTES:END -->
