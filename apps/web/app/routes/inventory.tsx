@@ -1,3 +1,4 @@
+import { inventorySchema } from "@infra-plane/contracts";
 import { useEffect, useState } from "react";
 import { StatusBadge } from "~/components/ds/status-badge";
 import { SignInCard } from "~/components/sign-in-card";
@@ -48,7 +49,13 @@ function useLiveInventory(initial: Inventory): Inventory {
   useEffect(() => {
     const source = new EventSource("/api/inventory/events");
     const onMessage = (event: MessageEvent<string>) => {
-      setInventory(JSON.parse(event.data) as Inventory);
+      // A message that is not JSON, or does not match the contract, keeps the last snapshot.
+      try {
+        const parsed = inventorySchema.safeParse(JSON.parse(event.data));
+        if (parsed.success) setInventory(parsed.data);
+      } catch {
+        // Not JSON: ignore.
+      }
     };
     source.addEventListener("snapshot", onMessage as EventListener);
     source.addEventListener("change", onMessage as EventListener);

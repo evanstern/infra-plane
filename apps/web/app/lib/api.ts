@@ -1,19 +1,60 @@
 // Browser-side client for the agent-key endpoints. Response shapes follow the server contract.
-import { type ErrorCode, errorEnvelopeSchema } from "@infra-plane/contracts";
+import {
+  type ActorView,
+  type AgentKeyView,
+  type ApprovalView,
+  type AuditEntryView,
+  type AuditPage,
+  agentKeyListSchema,
+  auditPageSchema,
+  type CreatedAgentKey,
+  createdAgentKeySchema,
+  type ErrorCode,
+  errorEnvelopeSchema,
+  type Inventory,
+  type InventoryNode,
+  type InventoryVm,
+  inventorySchema,
+  type PlanAction,
+  type PlanDetailView,
+  type PlanOutcome,
+  type PlanPage,
+  type PlanStatus,
+  type PlanStepView,
+  type PlanView,
+  planDetailSchema,
+  planPageSchema,
+  planSchema,
+  revokedAgentKeySchema,
+  type SchemaOf,
+  type SnapshotListView,
+  type SnapshotView,
+  snapshotListSchema,
+  type VerifyResult,
+  verifyResultSchema,
+} from "@infra-plane/contracts";
 
-export interface AgentKey {
-  id: string;
-  name: string;
-  prefix: string;
-  createdAt: string;
-  lastUsedAt: string | null;
-  revokedAt: string | null;
-}
-
-export interface CreatedAgentKey {
-  key: AgentKey;
-  secret: string;
-}
+// The wire shapes are declared once, in `@infra-plane/contracts` (ADR-0021). The names the screens
+// import are aliases of the inferred types.
+export type AgentKey = AgentKeyView;
+export type {
+  CreatedAgentKey,
+  Inventory,
+  InventoryNode,
+  InventoryVm,
+  PlanAction,
+  PlanOutcome,
+  PlanStatus,
+  VerifyResult,
+};
+export type Actor = ActorView;
+export type PlanStep = PlanStepView;
+export type Plan = PlanView;
+export type Approval = ApprovalView;
+export type AuditEntry = AuditEntryView;
+export type PlanDetail = PlanDetailView;
+export type Snapshot = SnapshotView;
+export type SnapshotList = SnapshotListView;
 
 export class ApiError extends Error {
   constructor(
@@ -41,9 +82,15 @@ export async function readErrorEnvelope(
   return { code: null, message: null };
 }
 
+/**
+ * Fetches `path` and parses the success body with `schema`. A non-2xx response throws an ApiError
+ * carrying the envelope's code. A success body that fails its schema throws an ApiError with code
+ * `internal`: the server and this client disagree about the shape.
+ */
 export async function request<T>(
   path: string,
   csrf: string | null,
+  schema: SchemaOf<T>,
   init: RequestInit = {},
 ): Promise<T> {
   const headers = new Headers(init.headers);
@@ -57,7 +104,17 @@ export async function request<T>(
     const detail = message === null ? "" : `: ${message}`;
     throw new ApiError(`Request failed (${response.status})${detail}`, response.status, code);
   }
-  return (await response.json()) as T;
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    throw new ApiError("The response was not valid JSON", response.status, "internal");
+  }
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) {
+    throw new ApiError("The response did not match its contract", response.status, "internal");
+  }
+  return parsed.data;
 }
 
 /** What a route loader returns when the API says no one is signed in (HTTP 401). */
@@ -79,12 +136,12 @@ export async function loadSignedIn<T>(load: () => Promise<T>): Promise<T | Signe
 }
 
 export async function listAgentKeys(): Promise<AgentKey[]> {
-  const body = await request<{ keys: AgentKey[] }>("/api/agent-keys", null);
+  const body = await request("/api/agent-keys", null, agentKeyListSchema);
   return body.keys;
 }
 
 export function createAgentKey(name: string, csrf: string | null): Promise<CreatedAgentKey> {
-  return request<CreatedAgentKey>("/api/agent-keys", csrf, {
+  return request("/api/agent-keys", csrf, createdAgentKeySchema, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ name }),
@@ -92,72 +149,24 @@ export function createAgentKey(name: string, csrf: string | null): Promise<Creat
 }
 
 export async function revokeAgentKey(id: string, csrf: string | null): Promise<void> {
-  await request<unknown>(`/api/agent-keys/${encodeURIComponent(id)}/revoke`, csrf, {
+  await request(`/api/agent-keys/${encodeURIComponent(id)}/revoke`, csrf, revokedAgentKeySchema, {
     method: "POST",
   });
 }
 
-export interface InventoryNode {
-  id: string;
-  name: string;
-  status: "online" | "offline" | "unknown";
-}
-
-export interface InventoryVm {
-  node: string;
-  vmid: number;
-  name: string;
-  status: "running" | "stopped" | "paused" | "unknown";
-  lock: string | null;
-  cpu: { used: number; count: number };
-  memory: { used: number; max: number };
-  disk: { used: number | null; max: number };
-  uptimeSec: number;
-  observedAt: string;
-}
-
-export interface Inventory {
-  nodes: InventoryNode[];
-  vms: InventoryVm[];
-  confirmedAt: string | null;
-  stale: boolean;
-}
-
 export function getInventory(): Promise<Inventory> {
-  return request<Inventory>("/api/inventory", null);
+  return request("/api/inventory", null, inventorySchema);
 }
 
 // ---- Plans, snapshots, audit ----
 
-export interface Actor {
-  kind: string;
-  subject?: string;
-  issuer?: string;
-  keyId?: string;
-}
-
 export function actorLabel(actor: Actor | null | undefined): string {
   if (!actor) return "unknown";
   if (actor.kind === "agent") return `agent ${actor.keyId ?? ""}`.trim();
-  return `${actor.kind} ${actor.subject ?? ""}`.trim();
+  return `${actor.kind} ${"subject" in actor ? actor.subject : ""}`.trim();
 }
 
-export type PlanStatus =
-  | "pending"
-  | "approved"
-  | "rejected"
-  | "expired"
-  | "invalid"
-  | "applying"
-  | "applied";
-export type PlanOutcome = "succeeded" | "failed" | "unknown";
-export type PlanAction =
-  | "vm.start"
-  | "vm.shutdown"
-  | "vm.reboot"
-  | "snapshot.create"
-  | "snapshot.rollback";
-
+/** Statuses in the order the filter lists them (a display order, not a wire shape). */
 export const PLAN_STATUSES: readonly PlanStatus[] = [
   "pending",
   "approved",
@@ -168,87 +177,6 @@ export const PLAN_STATUSES: readonly PlanStatus[] = [
   "invalid",
 ];
 
-export interface PlanStep {
-  index: number;
-  kind: PlanAction;
-  params: Record<string, unknown>;
-  status: string;
-  taskRef: string | null;
-  startedAt: string | null;
-  endedAt: string | null;
-  message: string | null;
-}
-
-export interface Plan {
-  id: string;
-  version: number;
-  createdAt: string;
-  action: PlanAction;
-  target: { adapter: string; node: string; vmid: number; name: string };
-  vmid: number;
-  params: Record<string, unknown>;
-  requestedBy: Actor;
-  fingerprint: {
-    status: string;
-    node: string;
-    name: string;
-    lock: string | null;
-    configDigest: string | null;
-    targetCounter: number;
-    snapshotPresent: boolean | null;
-  };
-  steps: PlanStep[];
-  destructive: boolean;
-  status: PlanStatus;
-  expiresAt: string;
-  updatedAt: string;
-  approvalId: string | null;
-  outcome: PlanOutcome | null;
-  outcomeMessage: string | null;
-  expectedResult?: string;
-}
-
-export interface Approval {
-  decision: "approve" | "reject";
-  operator: { subject: string; issuer: string; displayName: string };
-  planVersion: number;
-  decidedAt: string;
-}
-
-export interface AuditEntry {
-  id: string;
-  seq: number;
-  at: string;
-  actor: Actor;
-  actorKey: string;
-  surface: string;
-  tool: string;
-  target: Record<string, unknown> | null;
-  args: unknown;
-  planId: string | null;
-  outcome: string;
-  reason: string | null;
-  hash: string;
-}
-
-export interface PlanDetail extends Plan {
-  approval: Approval | null;
-  trail: AuditEntry[];
-}
-
-export interface Snapshot {
-  name: string;
-  takenAt: string | null;
-  description: string;
-  includesMemory: boolean;
-  parent: string | null;
-}
-
-export interface SnapshotList {
-  vm: { vmid: number; node: string; name: string };
-  snapshots: Snapshot[];
-}
-
 export const planPath = (id: string): string => `/plans/${encodeURIComponent(id)}`;
 
 export function createPlan(
@@ -257,7 +185,7 @@ export function createPlan(
   params: Record<string, unknown>,
   csrf: string | null,
 ): Promise<Plan> {
-  return request<Plan>("/api/plans", csrf, {
+  return request("/api/plans", csrf, planSchema, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ action, vmid, params }),
@@ -265,7 +193,7 @@ export function createPlan(
 }
 
 export function getPlan(id: string): Promise<PlanDetail> {
-  return request<PlanDetail>(`/api/plans/${encodeURIComponent(id)}`, null);
+  return request(`/api/plans/${encodeURIComponent(id)}`, null, planDetailSchema);
 }
 
 export function decidePlan(
@@ -274,7 +202,7 @@ export function decidePlan(
   planVersion: number,
   csrf: string | null,
 ): Promise<Plan> {
-  return request<Plan>(`/api/plans/${encodeURIComponent(id)}/${decision}`, csrf, {
+  return request(`/api/plans/${encodeURIComponent(id)}/${decision}`, csrf, planSchema, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ planVersion }),
@@ -282,7 +210,7 @@ export function decidePlan(
 }
 
 export function applyPlan(id: string, csrf: string | null): Promise<Plan> {
-  return request<Plan>(`/api/plans/${encodeURIComponent(id)}/apply`, csrf, {
+  return request(`/api/plans/${encodeURIComponent(id)}/apply`, csrf, planSchema, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({}),
@@ -293,16 +221,20 @@ export function listPlans(filter: {
   status?: string;
   vmid?: string;
   cursor?: string | null;
-}): Promise<{ plans: Plan[]; nextCursor: string | null }> {
+}): Promise<PlanPage> {
   const q = new URLSearchParams();
   if (filter.status) q.set("status", filter.status);
   if (filter.vmid) q.set("vmid", filter.vmid);
   if (filter.cursor) q.set("cursor", filter.cursor);
-  return request(`/api/plans?${q.toString()}`, null);
+  return request(`/api/plans?${q.toString()}`, null, planPageSchema);
 }
 
 export function getSnapshots(vmid: number | string): Promise<SnapshotList> {
-  return request<SnapshotList>(`/api/vms/${encodeURIComponent(String(vmid))}/snapshots`, null);
+  return request(
+    `/api/vms/${encodeURIComponent(String(vmid))}/snapshots`,
+    null,
+    snapshotListSchema,
+  );
 }
 
 export interface AuditFilter {
@@ -314,20 +246,14 @@ export interface AuditFilter {
   cursor?: string | null;
 }
 
-export function listAudit(
-  filter: AuditFilter,
-): Promise<{ entries: AuditEntry[]; nextCursor: string | null }> {
+export function listAudit(filter: AuditFilter): Promise<AuditPage> {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(filter)) if (v) q.set(k, v);
-  return request(`/api/audit?${q.toString()}`, null);
+  return request(`/api/audit?${q.toString()}`, null, auditPageSchema);
 }
 
-export type VerifyResult =
-  | { intact: true }
-  | { intact: false; firstBrokenSeq: number; reason: string };
-
 export function verifyAudit(csrf: string | null): Promise<VerifyResult> {
-  return request<VerifyResult>("/api/audit/verify", csrf, { method: "POST" });
+  return request("/api/audit/verify", csrf, verifyResultSchema, { method: "POST" });
 }
 
 /** Pins the locale and time zone, so a server render and a browser render format alike. */

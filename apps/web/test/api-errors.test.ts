@@ -11,6 +11,14 @@ const stubFetch = (res: () => Response) =>
   );
 afterEach(() => vi.unstubAllGlobals());
 
+const anything = { safeParse: (data: unknown) => ({ success: true as const, data }) };
+const onlyOk = {
+  safeParse: (data: unknown) =>
+    typeof data === "object" && data !== null && "ok" in data
+      ? { success: true as const, data: data as { ok: boolean } }
+      : { success: false as const },
+};
+
 const caught = async (p: Promise<unknown>): Promise<ApiError> => {
   try {
     await p;
@@ -25,7 +33,7 @@ describe("request reads the error envelope", () => {
     stubFetch(() =>
       Response.json({ error: { code: "stale-version", message: "reload it" } }, { status: 409 }),
     );
-    const err = await caught(request("/api/x", null));
+    const err = await caught(request("/api/x", null, anything));
     expect(err.status).toBe(409);
     expect(err.code).toBe("stale-version");
     expect(err.message).toBe("Request failed (409): reload it");
@@ -33,9 +41,9 @@ describe("request reads the error envelope", () => {
 
   it("keeps a null code for a body that is not an envelope", async () => {
     stubFetch(() => Response.json({ error: "turn_limit" }, { status: 409 }));
-    expect((await caught(request("/api/x", null))).code).toBeNull();
+    expect((await caught(request("/api/x", null, anything))).code).toBeNull();
     stubFetch(() => new Response("<html>bad gateway</html>", { status: 502 }));
-    const err = await caught(request("/api/x", null));
+    const err = await caught(request("/api/x", null, anything));
     expect(err).toMatchObject({ status: 502, code: null, message: "Request failed (502)" });
   });
 
@@ -43,7 +51,25 @@ describe("request reads the error envelope", () => {
     stubFetch(() =>
       Response.json({ error: { code: "unauthenticated", message: "x" } }, { status: 401 }),
     );
-    expect((await caught(request("/api/x", null))).code).toBe("unauthenticated");
+    expect((await caught(request("/api/x", null, anything))).code).toBe("unauthenticated");
+  });
+});
+
+describe("request parses the success body with its schema", () => {
+  it("returns the parsed body", async () => {
+    stubFetch(() => Response.json({ ok: true }));
+    expect(await request("/api/x", null, onlyOk)).toEqual({ ok: true });
+  });
+
+  it("throws an internal ApiError when the body does not match", async () => {
+    stubFetch(() => Response.json({ nope: 1 }, { status: 200 }));
+    const err = await caught(request("/api/x", null, onlyOk));
+    expect(err).toMatchObject({ status: 200, code: "internal" });
+  });
+
+  it("throws an internal ApiError when the body is not JSON", async () => {
+    stubFetch(() => new Response("<html></html>", { status: 200 }));
+    expect((await caught(request("/api/x", null, onlyOk))).code).toBe("internal");
   });
 });
 

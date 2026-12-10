@@ -33,7 +33,7 @@ beforeAll(async () => {
   const ctx = await h.app.request("/__test/web-context", {
     headers: { cookie: `ip_session=${cookie}` },
   });
-  csrf = ((await ctx.json()) as { csrfToken: string }).csrfToken;
+  csrf = ((await ctx.json().then(loose)) as { csrfToken: string }).csrfToken;
 });
 afterAll(async () => {
   await h.close();
@@ -52,6 +52,8 @@ const api = (method: string, path: string, body?: unknown) =>
   });
 
 const enc = encodeURIComponent;
+// biome-ignore lint/suspicious/noExplicitAny: the bodies are checked by the schemas, not by types
+const loose = (v: unknown): any => v;
 
 /** Parses with the schema and reports the issues on failure, so a mismatch names its field. */
 const expectParses = (
@@ -66,17 +68,20 @@ describe("success bodies parse with their contract schema", () => {
   it("agent keys: list, create, revoke", async () => {
     const created = await api("POST", "/api/agent-keys", { name: "contract-test" });
     expect(created.status).toBe(201);
-    const body = await created.json();
+    const body = await created.json().then(loose);
     expectParses(createdAgentKeySchema, body);
-    expectParses(agentKeyListSchema, await (await api("GET", "/api/agent-keys")).json());
+    expectParses(
+      agentKeyListSchema,
+      await (await api("GET", "/api/agent-keys")).json().then(loose),
+    );
     const revoked = await api("POST", `/api/agent-keys/${enc(body.key.id)}/revoke`);
-    expectParses(revokedAgentKeySchema, await revoked.json());
+    expectParses(revokedAgentKeySchema, await revoked.json().then(loose));
   });
 
   it("inventory", async () => {
     const res = await api("GET", "/api/inventory");
     expect(res.status).toBe(200);
-    const body = await res.json();
+    const body = await res.json().then(loose);
     expect(body.vms.length).toBeGreaterThan(0);
     expectParses(inventorySchema, body);
   });
@@ -84,28 +89,33 @@ describe("success bodies parse with their contract schema", () => {
   it("plans: create, list, detail (pending and applied), approve, reject, apply", async () => {
     const created = await api("POST", "/api/plans", { action: "vm.start", vmid: 9004 });
     expect(created.status).toBe(201);
-    const plan = await created.json();
+    const plan = await created.json().then(loose);
     expectParses(planSchema, plan);
 
     const rejectedSource = await (
       await api("POST", "/api/plans", { action: "vm.reboot", vmid: 9002 })
-    ).json();
+    )
+      .json()
+      .then(loose);
     const rejected = await api("POST", `/api/plans/${enc(rejectedSource.id)}/reject`, {
       planVersion: rejectedSource.version,
     });
-    expectParses(planSchema, await rejected.json());
+    expectParses(planSchema, await rejected.json().then(loose));
 
-    expectParses(planPageSchema, await (await api("GET", "/api/plans")).json());
-    expectParses(planDetailSchema, await (await api("GET", `/api/plans/${enc(plan.id)}`)).json());
+    expectParses(planPageSchema, await (await api("GET", "/api/plans")).json().then(loose));
+    expectParses(
+      planDetailSchema,
+      await (await api("GET", `/api/plans/${enc(plan.id)}`)).json().then(loose),
+    );
 
     const approved = await api("POST", `/api/plans/${enc(plan.id)}/approve`, {
       planVersion: plan.version,
     });
-    expectParses(planSchema, await approved.json());
+    expectParses(planSchema, await approved.json().then(loose));
     const applied = await api("POST", `/api/plans/${enc(plan.id)}/apply`, {});
     expect(applied.status).toBe(200);
-    expectParses(planSchema, await applied.json());
-    const detail = await (await api("GET", `/api/plans/${enc(plan.id)}`)).json();
+    expectParses(planSchema, await applied.json().then(loose));
+    const detail = await (await api("GET", `/api/plans/${enc(plan.id)}`)).json().then(loose);
     expect(detail.approval).not.toBeNull();
     expect(detail.trail.length).toBeGreaterThan(0);
     expectParses(planDetailSchema, detail);
@@ -118,12 +128,14 @@ describe("success bodies parse with their contract schema", () => {
         vmid: 9004,
         params: { name: "contract-snap", includeMemory: false },
       })
-    ).json();
+    )
+      .json()
+      .then(loose);
     await api("POST", `/api/plans/${enc(made.id)}/approve`, { planVersion: made.version });
     await api("POST", `/api/plans/${enc(made.id)}/apply`, {});
     const res = await api("GET", "/api/vms/9004/snapshots");
     expect(res.status).toBe(200);
-    const body = await res.json();
+    const body = await res.json().then(loose);
     expect(body.snapshots.length).toBeGreaterThan(0);
     expectParses(snapshotListSchema, body);
   });
@@ -131,10 +143,13 @@ describe("success bodies parse with their contract schema", () => {
   it("audit: query and verify", async () => {
     const res = await api("GET", "/api/audit");
     expect(res.status).toBe(200);
-    const body = await res.json();
+    const body = await res.json().then(loose);
     expect(body.entries.length).toBeGreaterThan(0);
     expectParses(auditPageSchema, body);
-    expectParses(verifyResultSchema, await (await api("POST", "/api/audit/verify")).json());
+    expectParses(
+      verifyResultSchema,
+      await (await api("POST", "/api/audit/verify")).json().then(loose),
+    );
   });
 
   it("Q&A: every stream event, conversations, one conversation, freshness", async () => {
@@ -154,13 +169,15 @@ describe("success bodies parse with their contract schema", () => {
 
     expectParses(
       freshnessResponseSchema,
-      await (await api("GET", `/api/qa/answers/${enc(turn.answerId)}/freshness`)).json(),
+      await (await api("GET", `/api/qa/answers/${enc(turn.answerId)}/freshness`))
+        .json()
+        .then(loose),
     );
-    const list = await (await api("GET", "/api/qa/conversations")).json();
+    const list = await (await api("GET", "/api/qa/conversations")).json().then(loose);
     expectParses(conversationPageSchema, list);
-    const conv = await (
-      await api("GET", `/api/qa/conversations/${enc(turn.conversationId)}`)
-    ).json();
+    const conv = await (await api("GET", `/api/qa/conversations/${enc(turn.conversationId)}`))
+      .json()
+      .then(loose);
     expectParses(conversationViewSchema, conv);
   });
 

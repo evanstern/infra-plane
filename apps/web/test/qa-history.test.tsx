@@ -10,7 +10,7 @@ import { resetSession, stopHistory } from "../app/lib/qa-session";
 import { ConversationList } from "../app/routes/conversations";
 
 const ID = "urn:infra-plane:conversation:c1";
-const op = { kind: "operator", subject: "op-1" };
+const op = { kind: "operator" as const, subject: "op-1", issuer: "https://idp.example.internal" };
 
 const answer = (over: Partial<AnswerView>): AnswerView => ({
   answerId: "a1",

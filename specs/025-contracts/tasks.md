@@ -19,7 +19,7 @@
 - [x] T008 [US2] Add `qa.ts`, `plans.ts`, `inventory.ts`, `audit.ts`, `agent-keys.ts` and `actor.ts` to the contract package with schemas for every API response and stream event, with tests
 - [x] T009 [US2] Core imports the moved enums and shapes from the contract package and re-exports them from its index
 - [x] T010 [US2] API success responses are typed with `satisfies` against the contract types
-- [ ] T011 [US2] Web `request` takes a schema and parses; `api.ts` interfaces become inferred types; `qa-stream.ts` imports its event and view types and validates frames; `qa-review.ts`, `qa-freshness.ts` and `qa-session.ts` follow
+- [x] T011 [US2] Web `request` takes a schema and parses; `api.ts` interfaces become inferred types; `qa-stream.ts` imports its event and view types and validates frames; `qa-review.ts`, `qa-freshness.ts` and `qa-session.ts` follow
 
 ## Phase 3: User Story 3 - Requests are parsed at the boundary (Priority: P2)
 

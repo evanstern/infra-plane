@@ -1,5 +1,3 @@
-import type { z } from "zod";
-
 /** A page of a listing: the items and the cursor of the next page, or null at the end. */
 export type Page<T> = { items: T[]; nextCursor: string | null };
 
@@ -11,4 +9,6 @@ export type DeepReadonly<T> = T extends (infer U)[]
     : T;
 
 /** The structural part of a zod schema the clients need: parse without throwing. */
-export type SchemaOf<T> = Pick<z.ZodType<T>, "safeParse">;
+export type SchemaOf<T> = {
+  safeParse(value: unknown): { success: true; data: T } | { success: false };
+};

@@ -1,55 +1,30 @@
 // Browser-side client for conversation review (spec 007 US4, contracts/qa-surfaces.md).
 // GET /api/qa/conversations lists; GET /api/qa/conversations/:id returns the turns in order with
 // every citation's final state. A turn that was retracted or abstained arrives with no sentences.
+import {
+  type AnswerView,
+  type ConversationPage,
+  type ConversationSummary,
+  type ConversationView,
+  conversationPageSchema,
+  conversationViewSchema,
+} from "@infra-plane/contracts";
 import { request } from "./api";
-import type { AbstainReason, SentenceView, TurnState } from "./qa-stream";
+import type { TurnState } from "./qa-stream";
 
-export interface ReviewActor {
-  kind: string;
-  subject?: string;
-  keyId?: string;
-}
+export type { AnswerView, ConversationSummary, ConversationView };
 
-export interface ConversationSummary {
-  conversationId: string;
-  actor: ReviewActor;
-  started: string;
-  lastTurnAt: string;
-  turnCount: number;
-  firstQuestion: string;
-  running: boolean;
-}
-
-export interface AnswerView {
-  answerId: string;
-  conversationId: string;
-  turn: number;
-  actor: ReviewActor;
-  asked: string;
-  question: string;
-  state: "streaming" | "answered" | "abstained" | "model-unavailable" | "failed";
-  sources: { searched: string[]; timedOut: string[]; failed: string[] };
-  sentences: SentenceView[];
-  retracted: boolean;
-  abstain: { reason: AbstainReason; searched: string[] } | null;
-  level3: "pending" | "running" | "finished" | "deadline";
-  finishedAt: string | null;
-  cutOff: boolean;
-}
-
-export interface ConversationView extends ConversationSummary {
-  turns: AnswerView[];
-}
-
-export function listConversations(
-  cursor?: string | null,
-): Promise<{ items: ConversationSummary[]; nextCursor: string | null }> {
+export function listConversations(cursor?: string | null): Promise<ConversationPage> {
   const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
-  return request(`/api/qa/conversations${q}`, null);
+  return request(`/api/qa/conversations${q}`, null, conversationPageSchema);
 }
 
 export function getConversation(conversationId: string): Promise<ConversationView> {
-  return request(`/api/qa/conversations/${encodeURIComponent(conversationId)}`, null);
+  return request(
+    `/api/qa/conversations/${encodeURIComponent(conversationId)}`,
+    null,
+    conversationViewSchema,
+  );
 }
 
 /** A stored answer needs no more refreshing: closed, level 3 settled, no chip still checking. */
