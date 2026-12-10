@@ -112,6 +112,7 @@ export const createOpenAiLlm = (options: OpenAiLlmOptions): LlmProviderPort => {
       try {
         const res = await post(req, true, d);
         let done = false;
+        let finished = false;
         try {
           for await (const payload of parseSse(bodyChunks(res))) {
             if (payload === "[DONE]") {
@@ -126,19 +127,26 @@ export const createOpenAiLlm = (options: OpenAiLlmOptions): LlmProviderPort => {
             }
             const obj = json as {
               error?: unknown;
-              choices?: { delta?: { content?: unknown } }[];
+              choices?: { delta?: { content?: unknown }; finish_reason?: unknown }[];
+              usage?: unknown;
             };
             if (obj?.error !== undefined) throw invalid("a stream error event");
-            if (!Array.isArray(obj?.choices)) throw invalid("a stream event without choices");
+            if (!Array.isArray(obj?.choices)) {
+              // A usage-only chunk (some gateways send one after the finish) is not an error.
+              if (obj?.usage !== undefined && obj.usage !== null) continue;
+              throw invalid("a stream event without choices");
+            }
             const delta = obj.choices[0]?.delta?.content;
             if (typeof delta === "string" && delta !== "") yield delta;
+            if (typeof obj.choices[0]?.finish_reason === "string") finished = true;
           }
         } catch (err) {
           if (err instanceof PortError) throw err;
           if (d.expired() || isAbort(err)) throw deadlineError();
           throw new PortError("Unreachable", "model stream failed", { cause: err });
         }
-        if (!done) throw invalid("a stream that ended without [DONE]");
+        // A gateway may close after the finish_reason event without sending [DONE].
+        if (!done && !finished) throw invalid("a stream that ended without [DONE]");
       } finally {
         d.stop();
       }

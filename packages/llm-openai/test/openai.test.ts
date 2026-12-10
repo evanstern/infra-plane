@@ -110,6 +110,27 @@ describe("openai adapter", () => {
     expect(await codeOf(() => make().complete(req("TRUNC")))).toBe("Invalid");
   });
 
+  const chunk = (delta: string, finish: string | null = null) =>
+    `data: {"id":"c","object":"chat.completion.chunk","created":1,"model":"m","choices":[{"index":0,"delta":${delta ? `{"content":"${delta}"}` : "{}"},"finish_reason":${finish === null ? "null" : `"${finish}"`}}]}\\n\\n`;
+  const usage = `data: {"id":"c","choices":[],"usage":{"prompt_tokens":2,"completion_tokens":1,"total_tokens":3}}\\n\\n`;
+
+  it("accepts a stream that ends on finish_reason without [DONE]", async () => {
+    const body =
+      chunk("Hel") +
+      chunk("lo") +
+      chunk("", "stop").replace("}]}", `}],"usage":{"total_tokens":3}}`);
+    expect((await collect(make().stream(req(`SSE:${body}`)))).join("")).toBe("Hello");
+  });
+
+  it("still rejects a stream that closes with neither [DONE] nor finish_reason", async () => {
+    expect(await codeOf(() => collect(make().stream(req(`SSE:${chunk("Hel")}`))))).toBe("Invalid");
+  });
+
+  it("accepts a usage-only chunk after finish_reason, then [DONE]", async () => {
+    const body = `${chunk("Hi")}${chunk("", "length")}${usage}data: [DONE]\\n\\n`;
+    expect((await collect(make().stream(req(`SSE:${body}`)))).join("")).toBe("Hi");
+  });
+
   it("raises Unreachable at once for a deadline already passed", async () => {
     expect(await codeOf(() => make().complete(req("NORMAL", "answer", -1)))).toBe("Unreachable");
   });

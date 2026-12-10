@@ -48,6 +48,11 @@ export const startStub = async (): Promise<Stub> => {
         res.end("data: {not json\n\ndata: [DONE]\n\n");
         return;
       }
+      if (last.startsWith("SSE:")) {
+        res.writeHead(200, { "content-type": "text/event-stream" });
+        res.end(last.slice(4).replaceAll("\\n", "\n"));
+        return;
+      }
       if (!body.stream) {
         res.writeHead(200, { "content-type": "application/json" });
         res.end(last === "TRUNC" ? '{"choices":[]}' : fixture("normal.json"));
