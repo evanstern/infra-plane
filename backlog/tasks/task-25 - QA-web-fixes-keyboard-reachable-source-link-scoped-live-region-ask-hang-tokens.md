@@ -39,4 +39,6 @@ Spec: specs/019-qa-web-fixes
 
 <!-- SECTION:NOTES:BEGIN -->
 Claimed 2026-12-10 by the Q&A debt sweep (docs/design/qa-debt-sweep-2026-12-10-runbook.md), Lane 3. Worktree nested under the session worktree.
+
+OC-6 decided 2026-12-10 by the operator (asked in the sweep session): Enter or Space on a focused chip opens a focus-trapped popover with the source link; Escape closes it and returns focus to the chip; mouse hover keeps today's behaviour.
 <!-- SECTION:NOTES:END -->
