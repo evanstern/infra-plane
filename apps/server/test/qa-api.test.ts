@@ -263,7 +263,7 @@ describe("stream lifecycle", () => {
     let text = "";
     const first = await reader.read();
     text += decoder.decode(first.value);
-    expect(text).toContain("event: turn");
+    expect(text).toContain('"type":"start"');
     expect(text).not.toContain(": heartbeat");
     vi.advanceTimersByTime(HEARTBEAT_MS);
     for (;;) {
@@ -272,11 +272,14 @@ describe("stream lifecycle", () => {
       text += decoder.decode(chunk.value);
     }
     expect(text).toContain(": heartbeat\n\n");
-    // The heartbeat never splits an event: every block is a comment or a whole event.
+    // The heartbeat never splits a frame: every block is a comment or a whole data frame.
     for (const block of text.split("\n\n").filter((b) => b.trim() !== "")) {
-      expect(block.startsWith(":") || /^event: .*\ndata: /.test(block)).toBe(true);
+      expect(block.startsWith(":") || /^data: .*$/.test(block)).toBe(true);
     }
-    expect(text.trimEnd().split("\n\n").at(-1)).toMatch(/^event: done/);
+    // The finish chunk is the last chunk, then the stream's [DONE].
+    const blocks = text.trimEnd().split("\n\n");
+    expect(blocks.at(-2)).toMatch(/^data: \{"type":"finish"/);
+    expect(blocks.at(-1)).toBe("data: [DONE]");
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -292,7 +295,7 @@ describe("stream lifecycle", () => {
     const reader = (res.body as ReadableStream<Uint8Array>).getReader();
     const decoder = new TextDecoder();
     let text = "";
-    while (!text.includes("event: sentence")) {
+    while (!text.includes('"type":"data-sentence"')) {
       const chunk = await reader.read();
       if (chunk.done) throw new Error("stream ended before the first sentence");
       text += decoder.decode(chunk.value);
