@@ -31,6 +31,7 @@ const sentence = (index: number, handles: string[], uncited = false): SentenceVi
   text: `Claim ${index} ${handles.map((h) => `[${h}]`).join("")}.`,
   citations: handles.map((h) => cite(h)),
   uncited,
+  heading: false,
 });
 
 describe("SseParser", () => {

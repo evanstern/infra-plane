@@ -13,13 +13,13 @@
 
 ## Phase 2: Web — render the safe subset (US1, US2)
 
-- [ ] T005 Add failing tests: `apps/web/test/inline-markdown.test.ts` for bold, `__bold__`, inline code, link text only, unmatched markers dropped, `<tag>` as text; `apps/web/test/qa-conversation.test.tsx` for a heading label without an uncited badge, bold and code with a chip, and a list item without its raw marker
-- [ ] T006 Implement `apps/web/app/lib/inline-markdown.ts`, the `heading` field in the web types, and the rendering in `apps/web/app/components/qa-conversation.tsx` per plan.md; tests pass
+- [x] T005 Add failing tests: `apps/web/test/inline-markdown.test.ts` for bold, `__bold__`, inline code, link text only, unmatched markers dropped, `<tag>` as text; `apps/web/test/qa-conversation.test.tsx` for a heading label without an uncited badge, bold and code with a chip, and a list item without its raw marker
+- [x] T006 Implement `apps/web/app/lib/inline-markdown.ts`, the `heading` field in the web types, and the rendering in `apps/web/app/components/qa-conversation.tsx` per plan.md; tests pass
 
 ## Phase 3: Polish & Cross-Cutting Concerns
 
-- [ ] T007 Append the dated amendment notes to `specs/007-cited-qa/spec.md` (FR-024), `data-model.md` (SentenceEntry) and `contracts/qa-surfaces.md` (sentence event)
-- [ ] T008 Run `pnpm check` and `bash scripts/check-denylist.sh`
+- [x] T007 Append the dated amendment notes to `specs/007-cited-qa/spec.md` (FR-024), `data-model.md` (SentenceEntry) and `contracts/qa-surfaces.md` (sentence event)
+- [x] T008 Run `pnpm check` and `bash scripts/check-denylist.sh`
 - [ ] T009 E2E in light and dark against a fresh demo stack (orchestrator)
 
 ## Dependencies

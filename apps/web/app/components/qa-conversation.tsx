@@ -7,12 +7,16 @@ import { Label } from "~/components/ui/label";
 import { Textarea } from "~/components/ui/textarea";
 import { useCsrf } from "~/components/vm-actions";
 import { ApiError } from "~/lib/api";
+import { renderInline } from "~/lib/inline-markdown";
 import { loadFreshness } from "~/lib/qa-freshness";
 import { reasonText } from "~/lib/qa-reason-text";
 import { ask, loadHistory, stopHistory, useHistory, useTurns } from "~/lib/qa-session";
 import type { AbstainReason, SentenceView, TurnState } from "~/lib/qa-stream";
 
 const MAX_QUESTION = 2000;
+
+/** A leading list marker: a bullet or a number. Group 1 is the marker. */
+const LIST_MARKER = /^([-*+]|\d+[.)])\s+/;
 
 const ABSTAIN_TEXT: Record<AbstainReason, string> = {
   "no-hits": "No source supports an answer to this question.",
@@ -78,7 +82,9 @@ export function SentenceText({
   const fresh = useFreshness(answerId);
   const byHandle = new Map(sentence.citations.map((c) => [c.handle, c]));
   const used = new Set<string>();
-  const parts = sentence.text.split(/(\[S\d+\])/);
+  const lead = sentence.heading ? null : LIST_MARKER.exec(sentence.text);
+  const body = lead ? sentence.text.slice(lead[0].length) : sentence.text;
+  const parts = body.split(/(\[S\d+\])/);
   const chip = (handle: string) => {
     const c = byHandle.get(handle);
     if (!c) return null;
@@ -100,20 +106,49 @@ export function SentenceText({
       />
     );
   };
-  return (
-    <span data-slot="sentence" data-index={sentence.index}>
+  const content = (
+    <>
       {parts.map((part, i) => {
         const m = /^\[(S\d+)\]$/.exec(part);
         // biome-ignore lint/suspicious/noArrayIndexKey: the split is positional and never reorders
-        return <Fragment key={i}>{m?.[1] ? chip(m[1]) : part}</Fragment>;
+        return <Fragment key={i}>{m?.[1] ? chip(m[1]) : renderInline(part)}</Fragment>;
       })}
       {sentence.citations.filter((c) => !used.has(c.handle)).map((c) => chip(c.handle))}
-      {sentence.uncited ? (
+      {sentence.uncited && !sentence.heading ? (
         <>
           {" "}
           <StatusBadge family="Marker" state="uncited" />
         </>
-      ) : null}{" "}
+      ) : null}
+    </>
+  );
+  if (sentence.heading) {
+    return (
+      <span
+        data-slot="section-label"
+        data-index={sentence.index}
+        className="mt-3 block text-sm font-semibold text-muted-foreground"
+      >
+        {content}
+      </span>
+    );
+  }
+  if (lead) {
+    const bullet = /^\d/.test(lead[1] ?? "") ? (lead[1] ?? "") : "\u2022";
+    return (
+      <span data-slot="sentence" data-index={sentence.index}>
+        <span data-slot="list-item" className="flex gap-2 pl-2">
+          <span aria-hidden="true" className="shrink-0 text-muted-foreground">
+            {bullet}
+          </span>
+          <span>{content}</span>
+        </span>
+      </span>
+    );
+  }
+  return (
+    <span data-slot="sentence" data-index={sentence.index}>
+      {content}{" "}
     </span>
   );
 }
