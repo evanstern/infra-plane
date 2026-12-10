@@ -3,10 +3,10 @@ id: TASK-14
 title: >-
   Publish an image on every merge to main and complete the production Compose
   file
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-10T03:23:00Z'
-updated_date: '2026-12-10T03:24:00Z'
+updated_date: '2026-12-10T03:28:00Z'
 labels:
   - deployment
   - ci
@@ -19,6 +19,8 @@ ordinal: 13000
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Goal: let a homelab host track main continuously (operator decision 2026-12-09: pull timer on the host, see the homelab board). Today release.yml publishes only on v* tags and has never run; GHCR has no package. deploy/compose.yaml passes no IP_LLM_*, IP_AKASHIC_*, IP_SOURCE_DEADLINE_MS or IP_QA_MAX_TURNS, and hard-codes IP_HYPERVISOR=proxmox, so slice 2 cannot run from it. A new ADR records the main-branch image channel, because ADR-0014 names releases only.
+
+Spec: specs/008-main-image-channel
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -34,4 +36,6 @@ Goal: let a homelab host track main continuously (operator decision 2026-12-09: 
 
 <!-- SECTION:NOTES:BEGIN -->
 Consumer: homelab board TASK-138 (production stack) and TASK-137 (pull timer) depend on this.
+
+Claimed 2026-12-09 by the prod-deploy sweep (docs/design/prod-deploy-sweep-2026-12-09-runbook.md). Worktree deviation: nested under the session worktree (.claude/worktrees/<session>/.worktrees/task-14) because the harness refuses writes under the root's .worktrees/.
 <!-- SECTION:NOTES:END -->
