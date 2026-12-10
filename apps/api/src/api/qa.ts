@@ -27,13 +27,13 @@ import {
 import type { QaEvent } from "@infra-plane/core";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
-import type { AppEnv } from "../env.js";
+import type { ApiEnv } from "../env.js";
 import { audited } from "./audited.js";
 import { asRecord, parseInput, readBody } from "./input.js";
 import { HEARTBEAT_MS } from "./sse.js";
 
-export const qaRoutes = (): Hono<AppEnv> => {
-  const r = new Hono<AppEnv>();
+export const qaRoutes = (): Hono<ApiEnv> => {
+  const r = new Hono<ApiEnv>();
 
   r.post("/turns", async (c) => {
     const { qaService } = c.get("services");

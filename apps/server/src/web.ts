@@ -6,10 +6,10 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { serveStatic } from "@hono/node-server/serve-static";
+import { sendError } from "@infra-plane/api";
 import type { WebRequestHandler } from "@infra-plane/core";
 import type { Hono } from "hono";
 import type { AppEnv } from "./env.js";
-import { sendError } from "./errors.js";
 import { buildWebLoadContext } from "./web-context.js";
 
 /** Paths the web handler never sees: they belong to the server (or fall through to a 404). */

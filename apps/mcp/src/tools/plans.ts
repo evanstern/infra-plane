@@ -5,10 +5,9 @@
 // the gate refuses a non-operator actor even if one were added (defence in depth).
 // A GateError becomes a ToolRefusal, so the audited wrapper records it as `refused`.
 import { planChangeRequestSchema, planIdSchema } from "@infra-plane/contracts";
-import { isGateError, type PlanRecord } from "@infra-plane/core";
+import { isGateError, type PlanRecord, planJson } from "@infra-plane/core";
 import { z } from "zod";
-import { planJson } from "../../api/plans.js";
-import type { AppServices } from "../../env.js";
+import type { McpServices } from "../env.js";
 import { type AuditedToolHost, refusalOf, registerAuditedTool } from "../server.js";
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true } as const;
@@ -35,7 +34,7 @@ const PLAN_STATUSES = [
   "applied",
 ] as const;
 
-export const registerPlanTools = (host: AuditedToolHost, services: AppServices): void => {
+export const registerPlanTools = (host: AuditedToolHost, services: McpServices): void => {
   registerAuditedTool(
     host,
     "plan_change",

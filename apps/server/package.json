@@ -5,6 +5,7 @@
   "type": "module",
   "dependencies": {
     "@hono/node-server": "2.1.11",
+    "@infra-plane/api": "workspace:*",
     "@infra-plane/contracts": "workspace:*",
     "@infra-plane/core": "workspace:*",
     "@infra-plane/hypervisor-fake": "workspace:*",
@@ -13,12 +14,12 @@
     "@infra-plane/identity-oidc": "workspace:*",
     "@infra-plane/llm-fake": "workspace:*",
     "@infra-plane/llm-openai": "workspace:*",
+    "@infra-plane/mcp": "workspace:*",
     "@infra-plane/source-akashic": "workspace:*",
     "@infra-plane/source-fake": "workspace:*",
     "@infra-plane/source-hypervisor": "workspace:*",
     "@infra-plane/store-memory": "workspace:*",
     "@infra-plane/store-postgres": "workspace:*",
-    "@modelcontextprotocol/server": "2.5.0",
     "hono": "5.0.0",
     "zod": "4.6.7"
   },

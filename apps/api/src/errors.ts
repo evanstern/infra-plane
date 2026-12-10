@@ -6,11 +6,10 @@ import { isPortError, type PortError } from "@infra-plane/core";
 import type { Context, ErrorHandler, NotFoundHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { isInputError } from "./api/input.js";
-import type { AppEnv } from "./env.js";
 
 /** Answers the registry status with the envelope body. `message` defaults to the code's sentence. */
 export const sendError = (
-  c: Context<AppEnv>,
+  c: Context,
   code: ErrorCode,
   message?: string,
   details?: unknown,
@@ -40,11 +39,11 @@ export const portErrorCode = (err: PortError): ErrorCode => {
  * Hono's onError: an escaped PortError answers its mapped code, anything else 500 `internal`.
  * Both send the code's fixed message; the cause is logged, never sent (ADR-0002).
  */
-export const onError: ErrorHandler<AppEnv> = (err, c) => {
+export const onError: ErrorHandler = (err, c) => {
   if (err instanceof HTTPException) return err.getResponse();
   if (isInputError(err)) return sendError(c, "bad-input", err.message, err.details);
   console.error(err);
   return sendError(c, isPortError(err) ? portErrorCode(err) : "internal");
 };
 
-export const notFound: NotFoundHandler<AppEnv> = (c) => sendError(c, "not-found");
+export const notFound: NotFoundHandler = (c) => sendError(c, "not-found");

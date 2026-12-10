@@ -1,7 +1,8 @@
 // POST /api/qa/turns (TASK-13 T033): refusals before the stream, the events, the audit trail.
+
+import { HEARTBEAT_MS } from "@infra-plane/api";
 import type { AnswerRecord, AuditEntry, ConversationRecord, PageResult } from "@infra-plane/core";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { HEARTBEAT_MS } from "../src/api/sse.js";
 import { type Harness, ORIGIN, signIn, startHarness } from "./harness.js";
 import { parseSse, qaFixture, settledAnswer } from "./qa-support.js";
 

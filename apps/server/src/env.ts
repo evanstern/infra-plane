@@ -1,4 +1,8 @@
 // Shared Hono environment: the dependencies createApp wires, and per-request variables.
+// AppServices must satisfy the narrow services interfaces of apps/api and apps/mcp (checked in
+// app.ts).
+
+import type { SessionManager, SessionRecord } from "@infra-plane/api";
 import type {
   AgentKeyService,
   AuditService,
@@ -10,7 +14,6 @@ import type {
   QaReview,
   RecordStorePort,
 } from "@infra-plane/core";
-import type { SessionManager, SessionRecord } from "./auth/session.js";
 import type { Config } from "./config.js";
 import type { QaPorts } from "./qa-wiring.js";
 

@@ -21,8 +21,7 @@ import {
 import type { Context } from "hono";
 import { getCookie } from "hono/cookie";
 import { z } from "zod";
-import { SESSION_COOKIE } from "../auth/session.js";
-import type { AppEnv, AppServices } from "../env.js";
+import type { McpServices } from "./env.js";
 import { registerAuditTools } from "./tools/audit.js";
 import { registerInventoryTools } from "./tools/inventory.js";
 import { registerPlanTools } from "./tools/plans.js";
@@ -203,7 +202,7 @@ export const registerAuditedTool = <S extends AnyObjectSchema>(
 };
 
 /** Registers every agent tool. Later tasks add their tools here. */
-export const registerTools = (host: AuditedToolHost, services: AppServices): void => {
+export const registerTools = (host: AuditedToolHost, services: McpServices): void => {
   registerAuditedTool(
     host,
     "whoami",
@@ -220,59 +219,66 @@ export const registerTools = (host: AuditedToolHost, services: AppServices): voi
   registerQaTools(host, services);
 };
 
-/** Hono handler for every method on /mcp. */
-export const mcpHandler = async (c: Context<AppEnv>): Promise<Response> => {
-  const services = c.get("services");
-  const { audit, agentKeys } = services;
-  const refuse = (reason: string) =>
-    audit.record({
-      actor: { kind: "anonymous" },
-      surface: "mcp",
-      tool: `${c.req.method} /mcp`,
-      outcome: "refused",
-      reason,
-    });
+export interface McpHandlerOptions {
+  /** The operator session cookie's name; a request carrying it without a bearer is refused. */
+  readonly sessionCookieName: string;
+}
 
-  const authorization = c.req.header("authorization");
-  if (!authorization && getCookie(c, SESSION_COOKIE) !== undefined) {
-    await refuse("operator session cookies are not accepted on /mcp; use an agent key");
-    return c.json(
-      errorEnvelope(
-        "unauthenticated",
-        "An agent key is required; session cookies are not accepted.",
-      ),
-      401,
-      { "WWW-Authenticate": 'Bearer error="invalid_request"' },
-    );
-  }
+/** Hono handler for every method on /mcp, over the services the composition root hands in. */
+export const createMcpHandler =
+  (services: McpServices, options: McpHandlerOptions) =>
+  async (c: Context): Promise<Response> => {
+    const { audit, agentKeys } = services;
+    const refuse = (reason: string) =>
+      audit.record({
+        actor: { kind: "anonymous" },
+        surface: "mcp",
+        tool: `${c.req.method} /mcp`,
+        outcome: "refused",
+        reason,
+      });
 
-  const gate = requireBearerAuth({
-    verifier: {
-      async verifyAccessToken(token) {
-        const key = await agentKeys.verify(token);
-        if (!key) throw new OAuthError(OAuthErrorCode.InvalidToken, "agent key invalid or revoked");
-        return {
-          token,
-          clientId: key.id,
-          scopes: [],
-          expiresAt: Math.floor(Date.now() / 1000) + AUTH_INFO_TTL_SEC,
-          extra: { keyId: key.id, keyName: key.name },
-        };
+    const authorization = c.req.header("authorization");
+    if (!authorization && getCookie(c, options.sessionCookieName) !== undefined) {
+      await refuse("operator session cookies are not accepted on /mcp; use an agent key");
+      return c.json(
+        errorEnvelope(
+          "unauthenticated",
+          "An agent key is required; session cookies are not accepted.",
+        ),
+        401,
+        { "WWW-Authenticate": 'Bearer error="invalid_request"' },
+      );
+    }
+
+    const gate = requireBearerAuth({
+      verifier: {
+        async verifyAccessToken(token) {
+          const key = await agentKeys.verify(token);
+          if (!key)
+            throw new OAuthError(OAuthErrorCode.InvalidToken, "agent key invalid or revoked");
+          return {
+            token,
+            clientId: key.id,
+            scopes: [],
+            expiresAt: Math.floor(Date.now() / 1000) + AUTH_INFO_TTL_SEC,
+            extra: { keyId: key.id, keyName: key.name },
+          };
+        },
       },
-    },
-  });
-  const auth = await gate(c.req.raw);
-  if (auth instanceof Response) {
-    await refuse(authorization ? "agent key invalid or revoked" : "no agent key");
-    return auth;
-  }
+    });
+    const auth = await gate(c.req.raw);
+    if (auth instanceof Response) {
+      await refuse(authorization ? "agent key invalid or revoked" : "no agent key");
+      return auth;
+    }
 
-  const mcp = new McpServer({ name: "infra-plane", version: "0.0.0" });
-  registerTools({ mcp, audit }, services);
-  const transport = new WebStandardStreamableHTTPServerTransport({
-    sessionIdGenerator: undefined,
-    enableJsonResponse: true,
-  });
-  await mcp.connect(transport);
-  return transport.handleRequest(c.req.raw, { authInfo: auth });
-};
+    const mcp = new McpServer({ name: "infra-plane", version: "0.0.0" });
+    registerTools({ mcp, audit }, services);
+    const transport = new WebStandardStreamableHTTPServerTransport({
+      sessionIdGenerator: undefined,
+      enableJsonResponse: true,
+    });
+    await mcp.connect(transport);
+    return transport.handleRequest(c.req.raw, { authInfo: auth });
+  };

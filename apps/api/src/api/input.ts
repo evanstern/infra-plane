@@ -5,7 +5,7 @@
 import { issueDetails } from "@infra-plane/contracts";
 import type { Context } from "hono";
 import type { z } from "zod";
-import type { AppEnv } from "../env.js";
+import type { ApiEnv } from "../env.js";
 
 type Issues = ReturnType<typeof issueDetails>;
 
@@ -29,7 +29,7 @@ const NOT_JSON = Symbol("not-json");
  * The request body as JSON: `undefined` when it is empty, a marker when it is not JSON. Reading
  * never fails, so a route can record its arguments before it parses.
  */
-export const readBody = async (c: Context<AppEnv>): Promise<unknown> => {
+export const readBody = async (c: Context<ApiEnv>): Promise<unknown> => {
   const text = await c.req.text().catch(() => "");
   if (text.trim() === "") return undefined;
   try {

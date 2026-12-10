@@ -5,10 +5,10 @@
 import { askRequestSchema, listConversationsQuerySchema } from "@infra-plane/contracts";
 import { citationView, isQaError, type QaEvent } from "@infra-plane/core";
 import { z } from "zod";
-import type { AppServices } from "../../env.js";
+import type { McpServices } from "../env.js";
 import { type AuditedToolHost, refusalOf, registerAuditedTool } from "../server.js";
 
-export const registerQaTools = (host: AuditedToolHost, services: AppServices): void => {
+export const registerQaTools = (host: AuditedToolHost, services: McpServices): void => {
   registerAuditedTool(
     host,
     "ask_question",

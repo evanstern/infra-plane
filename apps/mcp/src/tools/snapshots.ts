@@ -1,14 +1,13 @@
 // Read-only snapshot tool (T074): list_snapshots. Same body as GET /api/vms/:vmid/snapshots.
 // A GateError (unknown VM, hypervisor unreachable) becomes a ToolRefusal, audited as `refused`.
 import { vmRefRequestSchema } from "@infra-plane/contracts";
-import { isGateError } from "@infra-plane/core";
-import { listVmSnapshots } from "../../api/snapshots.js";
-import type { AppServices } from "../../env.js";
+import { isGateError, listVmSnapshots } from "@infra-plane/core";
+import type { McpServices } from "../env.js";
 import { type AuditedToolHost, refusalOf, registerAuditedTool } from "../server.js";
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true } as const;
 
-export const registerSnapshotTools = (host: AuditedToolHost, services: AppServices): void => {
+export const registerSnapshotTools = (host: AuditedToolHost, services: McpServices): void => {
   registerAuditedTool(
     host,
     "list_snapshots",

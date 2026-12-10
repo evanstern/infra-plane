@@ -86,7 +86,13 @@
         "packages/source-hypervisor/test/**",
         "packages/ui/package.json",
         "packages/ui/src/**",
-        "packages/ui/test/**"
+        "packages/ui/test/**",
+        "apps/api/package.json",
+        "apps/api/src/**",
+        "apps/api/test/**",
+        "apps/mcp/package.json",
+        "apps/mcp/src/**",
+        "apps/mcp/test/**"
       ],
       "outputs": []
     },

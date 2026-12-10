@@ -4,7 +4,7 @@
 import { type Actor, isGateError, isQaError } from "@infra-plane/core";
 import type { Context } from "hono";
 import { operatorActor } from "../auth/session.js";
-import type { AppEnv } from "../env.js";
+import type { ApiEnv } from "../env.js";
 import { sendError } from "../errors.js";
 import { isInputError } from "./input.js";
 
@@ -16,7 +16,7 @@ export interface AuditedOpts {
 
 /** Runs one UI operation and writes exactly one audit entry for it. */
 export const audited = async (
-  c: Context<AppEnv>,
+  c: Context<ApiEnv>,
   tool: string,
   opts: AuditedOpts,
   /** `produced.planId` lets an operation that creates a plan link its entry to it. */

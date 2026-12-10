@@ -15,11 +15,12 @@ RUN pnpm install --frozen-lockfile --config.strict-dep-builds=false
 # One task graph for the whole workspace: every package builds with tsc -b, the web app with react-router build.
 RUN pnpm exec turbo run build
 # Drop development dependencies, then copy the runtime files into /out at their repository paths.
+# apps/*/dist is api, mcp and server: one process, three packages (spec 027). apps/web ships build/.
 RUN rm -rf node_modules apps/*/node_modules packages/*/node_modules \
  && pnpm install --frozen-lockfile --prod --config.strict-dep-builds=false
 RUN mkdir /out \
  && cp -a --parents package.json pnpm-workspace.yaml node_modules \
-      apps/*/package.json apps/*/node_modules apps/server/dist apps/web/build \
+      apps/*/package.json apps/*/node_modules apps/*/dist apps/web/build \
       packages/*/package.json packages/*/node_modules packages/*/dist \
       packages/store-postgres/migrations /out/
 

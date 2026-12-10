@@ -13,6 +13,12 @@
       "path": "../../packages/core"
     },
     {
+      "path": "../api"
+    },
+    {
+      "path": "../mcp"
+    },
+    {
       "path": "../../packages/hypervisor-proxmox"
     },
     {

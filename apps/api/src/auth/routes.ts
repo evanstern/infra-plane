@@ -2,7 +2,7 @@
 import { isPortError } from "@infra-plane/core";
 import { Hono } from "hono";
 import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
-import type { AppEnv } from "../env.js";
+import type { ApiEnv } from "../env.js";
 import { cookieIsSecure, operatorActor, requireCsrf, requireSession } from "./session.js";
 
 export const SIGNIN_COOKIE = "ip_signin";
@@ -46,8 +46,8 @@ const parseSignIn = (raw: string | false | undefined, now: number): SignInCookie
   return null;
 };
 
-export const authRoutes = (): Hono<AppEnv> => {
-  const auth = new Hono<AppEnv>();
+export const authRoutes = (): Hono<ApiEnv> => {
+  const auth = new Hono<ApiEnv>();
 
   auth.get("/sign-in", async (c) => {
     const { identity, config, clock } = c.get("services");

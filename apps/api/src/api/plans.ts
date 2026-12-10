@@ -23,28 +23,26 @@ import {
   planListQuerySchema,
   planStatusSchema,
 } from "@infra-plane/contracts";
-import { type ApprovalRecord, type AuditEntry, isFinal, type PlanRecord } from "@infra-plane/core";
+import {
+  type ApprovalRecord,
+  type AuditEntry,
+  auditEntryJson,
+  isFinal,
+  planJson,
+} from "@infra-plane/core";
 import { type Context, Hono } from "hono";
 import { streamSSE } from "hono/streaming";
-import type { AppEnv } from "../env.js";
-import { auditEntryJson } from "./audit.js";
+import type { ApiEnv } from "../env.js";
 import { audited } from "./audited.js";
 import { asRecord, parseInput, readBody } from "./input.js";
 
 const LOG_POLL_MS = 1000;
 
-/** JSON view of a plan. Dates are already ISO strings except createdAt. */
-export const planJson = (p: PlanRecord) =>
-  ({
-    ...p,
-    createdAt: p.createdAt instanceof Date ? p.createdAt.toISOString() : p.createdAt,
-  }) satisfies DeepReadonly<PlanView>;
-
 const isoOf = (d: unknown): string => (d instanceof Date ? d.toISOString() : String(d));
 
 /** The plan's target for its audit entry, so VM filters find approve/apply calls too. */
 const targetOf = async (
-  c: Context<AppEnv>,
+  c: Context<ApiEnv>,
   id: string,
 ): Promise<Readonly<Record<string, unknown>> | null> => {
   const plan = await c
@@ -54,8 +52,8 @@ const targetOf = async (
   return plan ? { ...plan.target } : null;
 };
 
-export const planRoutes = (): Hono<AppEnv> => {
-  const r = new Hono<AppEnv>();
+export const planRoutes = (): Hono<ApiEnv> => {
+  const r = new Hono<ApiEnv>();
 
   r.post("/", async (c) => {
     const raw = await readBody(c);
@@ -121,7 +119,7 @@ export const planRoutes = (): Hono<AppEnv> => {
     });
   });
 
-  const decide = (decision: "approve" | "reject") => async (c: Context<AppEnv>) => {
+  const decide = (decision: "approve" | "reject") => async (c: Context<ApiEnv>) => {
     const id = c.req.param("id") as string;
     const raw = await readBody(c);
     return audited(
