@@ -105,13 +105,15 @@ To run with `IP_HYPERVISOR=fake`, create `pve_token_secret` as an empty file. Co
 
 infra-plane publishes two image channels to the GitHub container registry. Set `IP_IMAGE` to pick one.
 
-| Channel | Tags                                                   | Moves when                     | Stability                  |
-| ------- | ------------------------------------------------------ | ------------------------------ | -------------------------- |
-| Release | `<major>.<minor>.<patch>`, `<major>.<minor>`, `latest` | A maintainer pushes a `v*` tag | Stable. Use it by default. |
-| Main    | `main`, `sha-<short commit>`                           | A pull request merges          | Unreleased code.           |
+| Channel | Tags                                                   | Moves when                          | Stability                  |
+| ------- | ------------------------------------------------------ | ----------------------------------- | -------------------------- |
+| Release | `<major>.<minor>.<patch>`, `<major>.<minor>`, `latest` | A maintainer pushes a `v*` tag      | Stable. Use it by default. |
+| Main    | `main`, `sha-<short commit>`                           | A merge changes code or build files | Unreleased code.           |
 
 Pin a release tag for a stable host. Use `main` only when you accept unreleased code.
 Use a `sha-` tag to pin one known build of `main`.
+A merge that changes only `backlog/`, `docs/`, `specs/` or Markdown files publishes no image.
+Not every merge commit has a `sha-` tag.
 
 The server migrates its database at start-up. The migration has no downgrade.
 
