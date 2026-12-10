@@ -40,9 +40,13 @@ are released leaves the provider's HTTP stream open (F12).
    `level3Reason: null`.
 2. **Given** a record that `run()` wrote, **When** it is parsed, **Then** it equals the stored
    record (the schema drops no field).
-3. **Given** a stored record that fails the schema, **Then** the read throws an error naming the
+3. **Given** a stored record that fails the schema, **When** a single-record or list read meets
+   it (review, freshness, earlier turns, judge), **Then** the read throws an error naming the
    record id.
 4. **Given** the workaround in `qa-review.ts`, **Then** it is gone.
+5. **Given** start-up recovery meets a record that fails the schema, **Then** it skips that
+   record, counts it in a new `invalid` field of its result, and recovers the rest. The server's
+   start-up log line reports the count. Recovery must never stop the server from starting.
 
 ### User Story 3 - Judge writes keep other writers' fields and use the injected clock (Priority: P2)
 
@@ -55,7 +59,9 @@ On a version conflict the judge re-writes its whole stale copy, and it times the
    two verdict writes, **When** the judge's write conflicts and retries, **Then** the stored
    record keeps the other writer's change and gains the verdict.
 2. **Given** an injected clock, **Then** `judgeAnswer` reads time only from it when it decides
-   `finished` against `deadline`. The timer itself stays a real `setTimeout`.
+   `finished` against `deadline`. The timer itself stays a real `setTimeout`. With a frozen
+   clock the tie-break never fires and the race result stands; the judge tests' clock is real
+   time (`() => new Date()`), so their behaviour does not change.
 
 ### User Story 4 - Lint-clean files and one paging helper (Priority: P3)
 
@@ -83,6 +89,7 @@ times (F26a, F26b).
   mutation to that record.
 - **FR-005**: `judgeAnswer` MUST use `deps.clock` for its deadline decision.
 - **FR-006**: One `pageAll` helper MUST serve answer paging in the three Q&A modules.
+- **FR-007**: Recovery MUST skip and count records that fail the schema (US2.5).
 
 ## Success Criteria *(mandatory)*
 

@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T04:49:00Z'
+updated_date: '2026-12-10T04:53:00Z'
 labels:
   - debt
   - cited-qa
@@ -42,4 +42,7 @@ Spec: specs/018-core-qa-robustness
 
 <!-- SECTION:NOTES:BEGIN -->
 Claimed 2026-12-10 by the Q&A debt sweep (docs/design/qa-debt-sweep-2026-12-10-runbook.md), Lane 3. Worktree nested under the session worktree.
+
+Advisor: phase=unscheduled-spec-018-019-review served=claude-fable-5-2 outcome=adopted
+Spec 018 amended before dispatch: recovery skips and counts schema-invalid records (other reads throw), server start-up log reports the count (apps/server/src/index.ts, one line beyond the runbook footprint); hand-rolled stream seam for the cleanup tests; frozen-clock behaviour stated; orchestrator e2e added (T010). New helper module qa-records.ts. The PR opens only after TASK-25 merges, to hold the lane's merge order.
 <!-- SECTION:NOTES:END -->
