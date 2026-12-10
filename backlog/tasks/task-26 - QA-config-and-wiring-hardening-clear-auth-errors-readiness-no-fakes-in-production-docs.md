@@ -3,10 +3,10 @@ id: TASK-26
 title: >-
   Q&A config and wiring hardening: clear auth errors, readiness, no fakes in
   production, docs
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T05:27:00Z'
+updated_date: '2026-12-10T05:44:00Z'
 labels:
   - debt
   - cited-qa
@@ -30,14 +30,14 @@ Spec: specs/022-qa-config-hardening
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Gateway and Akashic auth failures surface as a distinct misconfiguration error
-- [ ] #2 A readiness check reports gateway and Akashic reachability
-- [ ] #3 Docs state that IP_LLM_URL is the API base and the adapter appends /chat/completions
-- [ ] #4 Q&A factories are required; IP_LLM_KIND=fake and IP_FAKE_SOURCE are refused when NODE_ENV=production
-- [ ] #5 docs/deploy.md documents that qa.ask records acceptance, and lists the IP_TEST_* gates
-- [ ] #6 Spec phase: Auth errors and probes in the adapters (US1)
-- [ ] #7 Spec phase: Server — config, wiring, readiness (US2, US3)
-- [ ] #8 Spec phase: Docs and gates (US4)
+- [x] #1 Gateway and Akashic auth failures surface as a distinct misconfiguration error
+- [x] #2 A readiness check reports gateway and Akashic reachability
+- [x] #3 Docs state that IP_LLM_URL is the API base and the adapter appends /chat/completions
+- [x] #4 Q&A factories are required; IP_LLM_KIND=fake and IP_FAKE_SOURCE are refused when NODE_ENV=production
+- [x] #5 docs/deploy.md documents that qa.ask records acceptance, and lists the IP_TEST_* gates
+- [x] #6 Spec phase: Auth errors and probes in the adapters (US1)
+- [x] #7 Spec phase: Server — config, wiring, readiness (US2, US3)
+- [x] #8 Spec phase: Docs and gates (US4)
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -55,4 +55,14 @@ Dispatch 1 = phase 1, T001-T005. Commits 8c09f9e, 77ef019 (T005), b766ae9. Red r
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Dispatch 2 = phases 2-3, T006-T012 (recorded grouping). Commits ea2297a, cb65d79, 19e4d49, 944ccfd. Red runs: config 2 failed; readyz 9 of 9 failed. T007 replaced the fake-fallback wiring test (it no longer compiles with required factories). New apps/server/src/readiness.ts: 2 s deadline enforced by the probe's Date deadline and a setTimeout race; 30 s cache; single-flight. /readyz is session-free, following the /healthz precedent. QaPorts.probes is a required field (test fixture gained probes: {}). deploy/compose.yaml gained IP_QA_JUDGE_MAX_TOKENS; the other Q&A rows were already passed through.
+
+Orchestrator gates: merged origin/main after TASK-24 (#25) with no conflicts; pnpm check exit 0 (1017 passed; the first run hit a testcontainers port-binding timeout in store-postgres, an environment flake, and the re-run was green). Deny-list and compose checks clean. e2e light 12/12 and dark 12/12 before the merge and again on the merged tree. T014: /readyz against the real-services overlay returned status 200 with {ready:true, checks:{gateway:ok, akashic:ok}} twice; only check words were printed, and the gateway serves GET /models. T013 and T014 ticked.
+
+spec-bridge sync: Auth errors and probes in the adapters (US1): 5/5 · Server — config, wiring, readiness (US2, US3): 4/4 · Docs and gates (US4): 5/5 — status In Progress → Done
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+All spec tasks complete (Auth errors and probes in the adapters (US1): 5/5 · Server — config, wiring, readiness (US2, US3): 4/4 · Docs and gates (US4): 5/5). Derived Done by spec-bridge sync.
+<!-- SECTION:FINAL_SUMMARY:END -->

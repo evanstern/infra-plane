@@ -24,8 +24,8 @@
 - [x] T010 [US4] Update `docs/deploy.md` and `deploy/compose.yaml` per plan.md
 - [x] T011 Add the dated notes to the spec 007 contracts
 - [x] T012 Run `pnpm check`, `bash scripts/check-compose.sh` and `bash scripts/check-denylist.sh`
-- [ ] T013 E2E in light and dark against a fresh demo stack (orchestrator)
-- [ ] T014 `/readyz` against the real-services overlay reports `ok` for both, check words only (orchestrator)
+- [x] T013 E2E in light and dark against a fresh demo stack (orchestrator)
+- [x] T014 `/readyz` against the real-services overlay reports `ok` for both, check words only (orchestrator)
 
 ## Dependencies
 
