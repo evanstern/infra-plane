@@ -457,6 +457,13 @@ export const createQa = (opts: QaOptions): Qa => {
         carried: [...carriedByHandle.values()],
         newChunks: q.chunks,
         isLive: (n) => n.kind === "live",
+        // A live chunk is never a duplicate: a re-read carries a new as-of time.
+        sameAs: (h, n) =>
+          n.kind === "document" &&
+          h.source === n.source &&
+          h.itemId === n.itemId &&
+          h.ref.version === n.ref.version &&
+          h.chunkText === n.text,
       });
       lastHandle = alloc.lastHandle;
       // One entry per item the budget skipped, in rank order (spec 021).

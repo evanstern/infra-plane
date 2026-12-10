@@ -34,6 +34,11 @@ export const allocateHandles = <C extends { handle: string }, N>(input: {
   maxCarried?: number;
   /** Marks live-state chunks; up to LIVE_RESERVE of them are taken first (spec 021). */
   isLive?: (chunk: N) => boolean;
+  /**
+   * True when a new chunk repeats a carried chunk. Checked against the carried chunks kept in the
+   * prompt only; a matching new chunk is removed and uses no slot (spec 021).
+   */
+  sameAs?: (carried: C, chunk: N) => boolean;
 }): HandleAllocation<C, N> => {
   const budget = input.budget ?? TURN_CHUNK_BUDGET;
   const maxCarried = Math.min(input.maxCarried ?? MAX_CARRIED, budget);
@@ -44,20 +49,24 @@ export const allocateHandles = <C extends { handle: string }, N>(input: {
   const carried = sorted.slice(overflow);
   const room = Math.max(0, budget - carried.length);
   const isLive = input.isLive ?? (() => false);
+  const sameAs = input.sameAs;
+  const newChunks = sameAs
+    ? input.newChunks.filter((n) => !carried.some((c) => sameAs(c, n)))
+    : input.newChunks;
   // Pick the first `reserve` live chunks, then fill the other slots in rank order.
   const picked = new Set<number>();
-  input.newChunks.forEach((chunk, i) => {
+  newChunks.forEach((chunk, i) => {
     if (picked.size < Math.min(LIVE_RESERVE, room) && isLive(chunk)) picked.add(i);
   });
   let open = room - picked.size;
-  input.newChunks.forEach((_, i) => {
+  newChunks.forEach((_, i) => {
     if (open > 0 && !picked.has(i)) {
       picked.add(i);
       open -= 1;
     }
   });
-  const take = input.newChunks.filter((_, i) => picked.has(i));
-  const skipped = input.newChunks.filter((_, i) => !picked.has(i));
+  const take = newChunks.filter((_, i) => picked.has(i));
+  const skipped = newChunks.filter((_, i) => !picked.has(i));
   let next = input.lastHandle;
   const added = take.map((chunk) => {
     next += 1;
