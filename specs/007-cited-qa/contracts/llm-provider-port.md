@@ -46,6 +46,9 @@ export interface LlmProviderPort {
 4. The core never sends a vendor-specific option. `nativeCitations` is false in every adapter in
    this slice (operator decision, 2026-12-09).
 
+> **Amended 2026-12-10 by spec 011 (TASK-16):** a reply whose content is `null` or missing is an empty reply (`""`), not a malformed
+> response. `Invalid` stays for a response with no choice.
+
 ## Contract suite (`packages/core/test/contract/llm-provider.ts`)
 
 - Streams deltas in order and ends.

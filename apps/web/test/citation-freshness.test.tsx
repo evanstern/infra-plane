@@ -21,6 +21,7 @@ const sentence: SentenceView = {
     level1: "pass" as const,
     level2: "pass" as const,
     level3: "supported" as const,
+    level3Reason: null,
   })),
 };
 

@@ -64,6 +64,7 @@ export const registerQaTools = (host: AuditedToolHost, services: AppServices): v
                   level1: c.level1,
                   level2: c.level2,
                   level3: c.level3,
+                  level3Reason: c.level3Reason ?? null,
                 },
               ];
             }),

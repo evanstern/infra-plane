@@ -61,6 +61,11 @@ A citation that fails level 1 never appears in a `sentence` event. A citation th
 is shown with `level3: "unsupported"` at release and is never sent to the judge; every other
 citation starts at `checking`.
 
+> **Amended 2026-12-10 by spec 011 (TASK-16):** the `verdict` event data gains `reason`: `"parse" | "call-failed" | "deadline" | "missing-chunk" | "stopped" | "interrupted" | null`,
+> non-null when `level3` is `not-verified`. `CitationView` gains `level3Reason` with the same values,
+> `null` unless `level3` is `not-verified`. Citations read from records written before this change
+> carry `level3Reason: null`.
+
 **Late abstention:** `abstain` may arrive after `sentence` events, with `retract: true`, when the
 finished answer has no citation that passed levels 1 and 2 (research R6). The client then removes
 every sentence of that turn and shows the abstention. No `verdict` events follow a retracted

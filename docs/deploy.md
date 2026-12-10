@@ -52,6 +52,7 @@ that contains the value. A trailing newline in the file is ignored. Never set bo
 | `IP_LLM_API_KEY` / `IP_LLM_API_KEY_FILE`               | no             | Gateway credential. Secret.                                                                           |
 | `IP_LLM_MODEL`                                         | with `openai`  | Answering model name.                                                                                 |
 | `IP_LLM_JUDGE_MODEL`                                   | no             | Model that checks citations (level 3). Default: the answering model.                                  |
+| `IP_QA_JUDGE_MAX_TOKENS`                               | no             | Token budget for each citation check (level 3), 16 to 4096. Default `256`.                            |
 | `IP_AKASHIC_URL`                                       | no             | Akashic MCP endpoint. Unset: the Akashic source is off. The live source is always on.                 |
 | `IP_AKASHIC_TOKEN` / `IP_AKASHIC_TOKEN_FILE`           | no             | Akashic bearer token. Secret.                                                                         |
 | `IP_SOURCE_DEADLINE_MS`                                | no             | Deadline for each source call, 100 to 60000. Default `4000`. A source that misses it is named.        |

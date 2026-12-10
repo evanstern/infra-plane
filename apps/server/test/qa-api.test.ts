@@ -68,6 +68,11 @@ describe("POST /api/qa/turns", () => {
     });
     expect(first.citations[0].ref.url).toContain("example.internal");
     expect(events.at(-1)?.data).toEqual({ answerId: turn.answerId, cutOff: false });
+    // A supported verdict carries no reason.
+    expect(events.filter((e) => e.event === "verdict").map((e) => e.data.reason)).toEqual([
+      null,
+      null,
+    ]);
 
     const rec = await settledAnswer(h, turn.answerId);
     expect(rec).toMatchObject({ state: "answered", level3: "finished" });
@@ -98,6 +103,28 @@ describe("POST /api/qa/turns", () => {
     expect(events.at(-1)?.data).toMatchObject({ cutOff: true });
     const rec = await settledAnswer(h, events[0]?.data.answerId);
     expect(rec.cutOff).toBe(true);
+  });
+
+  it("sends the not-verified reason on the verdict event and in the review API", async () => {
+    fixture.llm.script({ match: "zqreason", deltas: ["Reasons exist here [S1]."] });
+    fixture.llm.script({ match: "Reasons exist here", deltas: ["maybe"] }, "judge");
+    const op = await signInOperator();
+    const events = parseSse(await (await postTurn(op, { question: "restores zqreason" })).text());
+    const verdict = events.find((e) => e.event === "verdict");
+    expect(verdict?.data).toMatchObject({ level3: "not-verified", reason: "parse" });
+    const turn = events[0]?.data;
+    await settledAnswer(h, turn.answerId);
+    const res = await h.app.request(
+      `/api/qa/conversations/${encodeURIComponent(turn.conversationId)}`,
+      { headers: { cookie: `ip_session=${op.cookie}` } },
+    );
+    const body = (await res.json()) as {
+      turns: Array<{ sentences: Array<{ citations: Array<Record<string, unknown>> }> }>;
+    };
+    expect(body.turns[0]?.sentences[0]?.citations[0]).toMatchObject({
+      level3: "not-verified",
+      level3Reason: "parse",
+    });
   });
 
   it("continues a conversation and carries the handle", async () => {

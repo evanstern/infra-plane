@@ -99,7 +99,9 @@ export const recoverQa = async (opts: QaRecoverOptions): Promise<QaRecovery> => 
           sentences: cur.sentences.map((s) => ({
             ...s,
             citations: s.citations.map((c) =>
-              c.level3 === "checking" ? { ...c, level3: "not-verified" as const } : c,
+              c.level3 === "checking"
+                ? { ...c, level3: "not-verified" as const, level3Reason: "interrupted" as const }
+                : c,
             ),
           })),
         });

@@ -32,6 +32,7 @@ describe("Q&A wiring", () => {
     expect(qa.sources[0]?.capabilities().kind).toBe("live");
     expect(qa.sourceDeadlineMs).toBe(4000);
     expect(qa.maxTurns).toBe(10);
+    expect(qa.judgeMaxTokens).toBe(256);
   });
 
   it("adds Akashic only when its URL is set; the live source is always last and on", () => {

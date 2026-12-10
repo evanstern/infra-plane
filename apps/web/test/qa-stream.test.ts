@@ -23,6 +23,7 @@ const cite = (handle: string, level3: CitationView["level3"] = "checking"): Cita
   level1: "pass",
   level2: "pass",
   level3,
+  level3Reason: null,
 });
 
 const sentence = (index: number, handles: string[], uncited = false): SentenceView => ({
@@ -89,8 +90,14 @@ describe("applyEvent", () => {
       { type: "sources", data: { searched: ["demo"], timedOut: ["slow"], failed: [] } },
       { type: "sentence", data: sentence(0, ["S1"]) },
       { type: "sentence", data: sentence(1, ["S1", "S2"]) },
-      { type: "verdict", data: { handle: "S1", sentenceIndex: 1, level3: "supported" } },
-      { type: "verdict", data: { handle: "S2", sentenceIndex: 1, level3: "unsupported" } },
+      {
+        type: "verdict",
+        data: { handle: "S1", sentenceIndex: 1, level3: "supported", reason: null },
+      },
+      {
+        type: "verdict",
+        data: { handle: "S2", sentenceIndex: 1, level3: "unsupported", reason: null },
+      },
     ]);
     expect(t.turn).toBe(2);
     expect(t.timedOut).toEqual(["slow"]);
@@ -133,7 +140,10 @@ describe("applyEvent", () => {
   it("ends done, and a done turn keeps its verdicts", () => {
     const t = run([
       { type: "sentence", data: sentence(0, ["S1"]) },
-      { type: "verdict", data: { handle: "S1", sentenceIndex: 0, level3: "supported" } },
+      {
+        type: "verdict",
+        data: { handle: "S1", sentenceIndex: 0, level3: "supported", reason: null },
+      },
       { type: "done", data: { answerId: "a1" } },
     ]);
     expect(t.status).toBe("done");
@@ -150,5 +160,29 @@ describe("applyEvent", () => {
     const t = closeTurn(run([{ type: "sentence", data: sentence(0, ["S1"]) }]));
     expect(t.status).toBe("interrupted");
     expect(t.sentences[0]?.citations[0]?.level3).toBe("not-verified");
+    expect(t.sentences[0]?.citations[0]?.level3Reason).toBe("interrupted");
+  });
+
+  it("stores the reason of a verdict event", () => {
+    const t = run([
+      { type: "sentence", data: sentence(0, ["S1"]) },
+      {
+        type: "verdict",
+        data: { handle: "S1", sentenceIndex: 0, level3: "not-verified", reason: "deadline" },
+      },
+    ]);
+    expect(t.sentences[0]?.citations[0]?.level3Reason).toBe("deadline");
+  });
+
+  it("keeps a stored reason when done settles open chips", () => {
+    const t = run([
+      { type: "sentence", data: sentence(0, ["S1"]) },
+      {
+        type: "verdict",
+        data: { handle: "S1", sentenceIndex: 0, level3: "not-verified", reason: "parse" },
+      },
+      { type: "done", data: { answerId: "a1" } },
+    ]);
+    expect(t.sentences[0]?.citations[0]?.level3Reason).toBe("parse");
   });
 });
