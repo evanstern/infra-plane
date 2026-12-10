@@ -72,7 +72,7 @@ describe("recoverQa", () => {
   it("turns a stale level-3 run into deadline and open citations into not-verified", async () => {
     const store = createMiniStore();
     store.seed("answer", answerSeed({}));
-    const out = await recoverQa({ store, clock: () => NOW, judgeDeadlineMs: 45_000 });
+    const out = await recoverQa({ store, clock: () => NOW });
     expect(out).toEqual({ failed: 0, deadline: 1 });
     const rec = await store.get<AnswerRecord>("answer", answerSeed({}).id);
     expect(rec).toMatchObject({ level3: "deadline", state: "answered", version: 3 });
@@ -83,11 +83,28 @@ describe("recoverQa", () => {
     expect(rec?.sentences[0]?.citations.map((c) => c.level3Reason)).toEqual(["interrupted", null]);
   });
 
-  it("leaves a level-3 run younger than the judge deadline", async () => {
+  it("settles a level-3 run created one second before the sweep, whatever its age", async () => {
     const store = createMiniStore();
-    store.seed("answer", answerSeed({ createdAt: new Date(NOW.getTime() - 10_000) }));
-    const out = await recoverQa({ store, clock: () => NOW, judgeDeadlineMs: 45_000 });
-    expect(out).toEqual({ failed: 0, deadline: 0 });
+    store.seed("answer", answerSeed({ createdAt: new Date(NOW.getTime() - 1_000) }));
+    const out = await recoverQa({ store, clock: () => NOW });
+    expect(out).toEqual({ failed: 0, deadline: 1 });
+    const rec = await store.get<AnswerRecord>("answer", answerSeed({}).id);
+    expect(rec).toMatchObject({ level3: "deadline" });
+    expect(rec?.sentences[0]?.citations.map((c) => c.level3Reason)).toEqual(["interrupted", null]);
+  });
+
+  it("settles the checking citations of a streaming answer it fails", async () => {
+    const store = createMiniStore();
+    store.seed("answer", answerSeed({ state: "streaming" }));
+    const out = await recoverQa({ store, clock: () => NOW });
+    expect(out).toEqual({ failed: 1, deadline: 0 });
+    const rec = await store.get<AnswerRecord>("answer", answerSeed({}).id);
+    expect(rec).toMatchObject({ state: "failed", level3: "finished" });
+    expect(rec?.sentences[0]?.citations.map((c) => c.level3)).toEqual([
+      "not-verified",
+      "supported",
+    ]);
+    expect(rec?.sentences[0]?.citations.map((c) => c.level3Reason)).toEqual(["interrupted", null]);
   });
 
   it("is a no-op the second time and leaves finished answers alone", async () => {

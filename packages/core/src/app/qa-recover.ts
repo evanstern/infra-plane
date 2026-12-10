@@ -1,30 +1,38 @@
 // Start-up sweep for cited Q&A (data-model.md, "Lifecycle"). Slice 1's restart rule: record the
 // outcome as known and never retry.
 //   - An answer still `streaming` becomes `failed`, and its conversation is freed.
-//   - An answer with `level3: running` older than the judge deadline becomes `deadline`, and its
-//     open citations become `not-verified`.
-// "Older" is measured from the record's createdAt: the record holds no later timestamp for the
-// moment level 3 began.
+//   - An answer with `level3: running` becomes `deadline`, whatever its age: no judge survives a
+//     restart, so no run is still in flight.
+// In both cases open (`checking`) citations become `not-verified` with reason `interrupted`.
 import type { AnswerRecord, ConversationRecord } from "../domain/answer.js";
 import { isPortError } from "../ports/errors.js";
 import type { RecordStorePort } from "../ports/record-store.js";
 import type { AuditService } from "./audit-service.js";
-import { JUDGE_DEADLINE_MS } from "./qa-judge.js";
 
 export interface QaRecoverOptions {
   readonly store: RecordStorePort;
   readonly clock: () => Date;
   /** When given, each recovered answer writes one `qa.recover` entry (actor system). */
   readonly audit?: AuditService;
-  readonly judgeDeadlineMs?: number;
 }
 
 export interface QaRecovery {
   /** Streaming answers closed as `failed`. */
   readonly failed: number;
-  /** Stale level-3 runs closed as `deadline`. */
+  /** Level-3 runs closed as `deadline`. */
   readonly deadline: number;
 }
+
+/** Open citations become `not-verified` / `interrupted`; every other verdict is kept. */
+const settleChecking = (sentences: AnswerRecord["sentences"]): AnswerRecord["sentences"] =>
+  sentences.map((s) => ({
+    ...s,
+    citations: s.citations.map((c) =>
+      c.level3 === "checking"
+        ? { ...c, level3: "not-verified" as const, level3Reason: "interrupted" as const }
+        : c,
+    ),
+  }));
 
 const pageAll = async (store: RecordStorePort, where: Record<string, string>) => {
   const out: AnswerRecord[] = [];
@@ -43,7 +51,6 @@ const pageAll = async (store: RecordStorePort, where: Record<string, string>) =>
 
 export const recoverQa = async (opts: QaRecoverOptions): Promise<QaRecovery> => {
   const { store, clock } = opts;
-  const judgeMs = opts.judgeDeadlineMs ?? JUDGE_DEADLINE_MS;
   let failed = 0;
   let deadline = 0;
 
@@ -58,6 +65,7 @@ export const recoverQa = async (opts: QaRecoverOptions): Promise<QaRecovery> => 
           state: "failed",
           level3: "finished",
           finishedAt: clock().toISOString(),
+          sentences: settleChecking(cur.sentences),
         });
         const conv = await tx.get<ConversationRecord>("conversation", cur.conversationId);
         if (conv && conv.runningAnswerId === cur.id) {
@@ -86,7 +94,6 @@ export const recoverQa = async (opts: QaRecoverOptions): Promise<QaRecovery> => 
   }
 
   for (const stale of await pageAll(store, { level3: "running" })) {
-    if (clock().getTime() - stale.createdAt.getTime() < judgeMs) continue;
     const done = await store
       .transact(async (tx) => {
         const cur = await tx.get<AnswerRecord>("answer", stale.id);
@@ -96,14 +103,7 @@ export const recoverQa = async (opts: QaRecoverOptions): Promise<QaRecovery> => 
           version: cur.version + 1,
           level3: "deadline",
           finishedAt: clock().toISOString(),
-          sentences: cur.sentences.map((s) => ({
-            ...s,
-            citations: s.citations.map((c) =>
-              c.level3 === "checking"
-                ? { ...c, level3: "not-verified" as const, level3Reason: "interrupted" as const }
-                : c,
-            ),
-          })),
+          sentences: settleChecking(cur.sentences),
         });
         return true;
       })

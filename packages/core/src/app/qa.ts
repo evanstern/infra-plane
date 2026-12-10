@@ -140,6 +140,12 @@ export interface QaOptions {
   /** Token budget of one judge call. Default `JUDGE_MAX_TOKENS`. */
   readonly judgeMaxTokens?: number;
   readonly cache?: FetchCache;
+  /**
+   * Called once when the background level-3 judge stops on an error. Carries the answer id and a
+   * port error code (or "unknown"), never question, sentence or chunk text. A throwing hook is
+   * ignored.
+   */
+  readonly onJudgeError?: (e: { answerId: string; code: string }) => void;
 }
 
 export interface TurnClaim {
@@ -606,7 +612,14 @@ export const createQa = (opts: QaOptions): Qa => {
         },
         answered,
         (v) => send({ type: "verdict", data: v }),
-      ).catch(() => answered);
+      ).catch((e: unknown) => {
+        try {
+          opts.onJudgeError?.({ answerId: answered.id, code: isPortError(e) ? e.code : "unknown" });
+        } catch {
+          // A failing hook must not break the turn.
+        }
+        return answered;
+      });
       inflight.add(level3);
       void level3.finally(() => inflight.delete(level3));
       return { answer: answered, level3 };
