@@ -610,6 +610,14 @@ export const createQa = (opts: QaOptions): Qa => {
       }
 
       if (streamError !== null) {
+        // A refused credential is a configuration fault, not an outage: say so (spec 022).
+        if (isPortError(streamError, "Forbidden")) {
+          return await stopped(
+            "model-unavailable",
+            "model-unavailable",
+            "The model gateway refused its credentials. Check IP_LLM_API_KEY.",
+          );
+        }
         const unavailable =
           isPortError(streamError, "Unreachable") || isPortError(streamError, "Invalid");
         return await stopped(

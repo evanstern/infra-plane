@@ -13,7 +13,7 @@ export interface StubLlmOptions {
   /** Throw this after the deltas of an answer, to model a broken stream. */
   failAfter?: "Unreachable" | "Invalid";
   /** Throw before any delta. */
-  failAnswer?: "Unreachable" | "Invalid";
+  failAnswer?: "Unreachable" | "Invalid" | "Forbidden";
   /** Reply of a judge call. Receives the user message (claim and excerpt). */
   judge?: (prompt: string) => string | Promise<string>;
   deltaDelayMs?: number;

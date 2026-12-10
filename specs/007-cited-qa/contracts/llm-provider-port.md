@@ -79,3 +79,8 @@ A separate slice-2 test in `apps/server` asserts that every configured adapter d
 native citations can still pass the contract.
 
 Adapters: `llm-openai` (real), `llm-fake` (scripted).
+
+> **Amended 2026-12-10 by spec 022 (TASK-26).** An HTTP 401 or 403 from the model gateway maps to
+> `PortError("Forbidden")`, not `Unreachable`. The core ends the turn `model-unavailable` with a
+> message that names the credentials. The concrete adapter also exports a readiness `probe`, which
+> is not part of this port.

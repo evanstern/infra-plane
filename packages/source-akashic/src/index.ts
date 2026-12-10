@@ -13,8 +13,10 @@ import {
 } from "@infra-plane/core";
 import {
   Client,
+  SdkHttpError,
   StreamableHTTPClientTransport,
   type Transport,
+  UnauthorizedError,
 } from "@modelcontextprotocol/client";
 
 export interface AkashicSourceOptions {
@@ -80,7 +82,27 @@ const REPO_TTL_MS = 5 * 60_000;
 const REPO_FAIL_TTL_MS = 30_000;
 const LIST_REPOS_MS = 2_000;
 
-export const createAkashicSource = (options: AkashicSourceOptions): ContextSourcePort => {
+/**
+ * An HTTP 401 or 403 from the Akashic endpoint, as the MCP client reports it: a static token
+ * provider has no re-auth hook, so a 401 surfaces as `UnauthorizedError` (no retry loop) and a 403
+ * as an `SdkHttpError` carrying the status. Null when the failure is anything else.
+ */
+const refusedStatus = (err: unknown): 401 | 403 | null => {
+  if (err instanceof UnauthorizedError) return 401;
+  if (err instanceof SdkHttpError && (err.status === 401 || err.status === 403)) return err.status;
+  return null;
+};
+
+const refused = (status: 401 | 403, cause: unknown) =>
+  new PortError("Forbidden", `akashic refused the token (status ${status})`, { cause });
+
+/** The adapter's concrete type: the core port plus a readiness probe (not part of the port). */
+export type AkashicSource = ContextSourcePort & {
+  /** Calls `list_repos`. Resolves when Akashic answers; throws a `PortError` otherwise. */
+  probe(deadline: Date): Promise<void>;
+};
+
+export const createAkashicSource = (options: AkashicSourceOptions): AkashicSource => {
   const clock = options.clock ?? Date.now;
   const topK = options.topK ?? 10;
   let client: Client | null = null;
@@ -105,6 +127,8 @@ export const createAkashicSource = (options: AkashicSourceOptions): ContextSourc
       try {
         await c.connect(makeTransport());
       } catch (err) {
+        const status = refusedStatus(err);
+        if (status !== null) throw refused(status, err);
         throw new PortError("Unreachable", "akashic is unreachable", { cause: err });
       }
       c.onclose = () => {
@@ -153,6 +177,8 @@ export const createAkashicSource = (options: AkashicSourceOptions): ContextSourc
     } catch (err) {
       if (err instanceof PortError || err instanceof ToolFailure) throw err;
       if (signal.aborted) throw new PortError("Unreachable", "akashic call passed its deadline");
+      const status = refusedStatus(err);
+      if (status !== null) throw refused(status, err);
       throw new PortError("Unreachable", `akashic ${name} failed`, { cause: err });
     }
   };
@@ -258,6 +284,15 @@ export const createAkashicSource = (options: AkashicSourceOptions): ContextSourc
   return {
     name: options.name ?? "akashic",
     capabilities: () => CAPABILITIES,
+
+    async probe(deadline): Promise<void> {
+      try {
+        await call("list_repos", {}, deadline);
+      } catch (err) {
+        if (err instanceof ToolFailure) throw new PortError("Invalid", "akashic list_repos failed");
+        throw err;
+      }
+    },
 
     async search(query, deadline): Promise<SourceHit[]> {
       let raw: unknown;

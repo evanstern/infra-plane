@@ -27,6 +27,7 @@ import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { mcpHandler } from "./mcp/server.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
+import { readiness } from "./readiness.js";
 import { mountWeb } from "./web.js";
 
 export type { AppDeps, AppEnv, AppServices } from "./env.js";
@@ -128,9 +129,19 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     return c.json({ ok: store && hypervisor, store, hypervisor });
   });
 
+  // Readiness: probes the model gateway and Akashic; 200 only when every configured one answers.
+  // Outside the session and store guards, like /healthz. The body holds check words only.
+  const ready = readiness(qaPorts.probes, deps.clock);
+  app.get("/readyz", async (c) => {
+    const result = await ready();
+    return c.json(result, result.ready ? 200 : 503);
+  });
+
   // Everything else needs the record store: sessions, keys and audit all live there.
   const guard = storeGuard(storeUp);
-  app.use("*", async (c, next) => (c.req.path === "/healthz" ? next() : guard(c, next)));
+  app.use("*", async (c, next) =>
+    c.req.path === "/healthz" || c.req.path === "/readyz" ? next() : guard(c, next),
+  );
 
   app.use("/api/*", async (c, next) => {
     if (c.req.header("authorization") !== undefined) {

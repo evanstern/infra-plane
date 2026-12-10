@@ -347,6 +347,28 @@ describe("model failure", () => {
     expect(next.answer.turn).toBe(2);
   });
 
+  it("a Forbidden model call ends model-unavailable and names the credentials", async () => {
+    const h = makeQa({ failAnswer: "Forbidden" });
+    const { events, result } = await ask(h, "backups nightly");
+    expect(events.at(-1)).toMatchObject({
+      type: "error",
+      data: { code: "model-unavailable", message: expect.stringContaining("IP_LLM_API_KEY") },
+    });
+    expect(events.at(-1)).toMatchObject({
+      data: { message: expect.stringContaining("refused its credentials") },
+    });
+    expect(result.answer.state).toBe("model-unavailable");
+  });
+
+  it("a Forbidden source degrades like any failed source and the turn continues", async () => {
+    const h = makeQa();
+    h.docs.down = true;
+    h.docs.downCode = "Forbidden";
+    const { events, result } = await ask(h, "backups nightly");
+    expect(events[1]).toMatchObject({ data: { failed: ["docs"] } });
+    expect(result.answer.sources.failed).toEqual(["docs"]);
+  });
+
   it("model-unavailable with no model configured, naming the retrieved sources", async () => {
     const h = makeQa({}, { llm: null });
     const { events, result } = await ask(h, "backups nightly");
