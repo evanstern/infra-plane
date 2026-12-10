@@ -4,7 +4,7 @@ title: Bring the LLM and context-source contracts up to date with the code
 status: In Progress
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T04:20:00Z'
+updated_date: '2026-12-10T04:28:00Z'
 labels:
   - debt
   - cited-qa
@@ -30,6 +30,9 @@ Spec: specs/015-contract-catch-up
 - [ ] #2 The LLM contract suite asserts stopReason for stop and length and accepts finish-without-[DONE]
 - [ ] #3 cutOff is kept when a cut-off reply ends in abstain or failure, or the spec states why not
 - [ ] #4 The context-source contract fails when an adapter rejects instead of stalling
+- [ ] #5 Spec phase: Contract suites (US2, US4)
+- [ ] #6 Spec phase: cutOff on abstention (US3)
+- [ ] #7 Spec phase: Documents and polish (US1)
 <!-- AC:END -->
 
 ## Implementation Notes
