@@ -33,8 +33,8 @@
 
 - [x] T014 Append the dated amendment notes from plan.md to `specs/007-cited-qa/research.md` (R7), `specs/007-cited-qa/data-model.md` (CitationEntry) `specs/007-cited-qa/contracts/qa-surfaces.md` (verdict event, CitationView) and `specs/007-cited-qa/contracts/llm-provider-port.md` (empty reply)
 - [x] T015 Run `pnpm check` and `bash scripts/check-denylist.sh`
-- [ ] T016 E2E in light and dark against a fresh demo stack (orchestrator)
-- [ ] T017 Real-gateway run; record supported, unsupported, not-verified counts and reasons on the card (orchestrator)
+- [x] T016 E2E in light and dark against a fresh demo stack (orchestrator)
+- [x] T017 Real-gateway run; record supported, unsupported, not-verified counts and reasons on the card (orchestrator)
 
 ## Dependencies
 
