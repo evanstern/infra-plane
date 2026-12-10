@@ -6,7 +6,7 @@ title: >-
 status: Done
 assignee: []
 created_date: '2026-12-10T03:29:00Z'
-updated_date: '2026-12-10T04:05:00Z'
+updated_date: '2026-12-10T06:18:00Z'
 labels:
   - debt
   - cited-qa
@@ -67,6 +67,8 @@ Real-gateway run 2026-12-10 (demo stack with the local real-services override, j
 Native provider citations (OC-1 trigger), orchestrator reading: about 9% not verified, all parse. This does not by itself call for revisiting native citations. The parse residue (replies with no leading verdict word) is a prompt-tuning candidate. Final call is the operator's.
 
 spec-bridge sync: Core — reason type, budget, parse, producers (US1, US2, US3 core side): 6/6 · OpenAI adapter — empty reply, max_tokens finish (US4): 2/2 · Server — config, wiring, MCP (US1, US3): 3/3 · Web — the chip shows the reason (US3): 2/2 · Spec 007 amendments and polish: 4/4 — status In Progress → Done
+
+Native-citations call (OC-1), 2026-12-10, by the operator: no native provider citations; they stay deferred. The real-gateway run showed 5 of 55 citations not verified (about 9%), all for reason parse, so the revisit trigger did not fire. The parse residue is a prompt-tuning candidate. Recorded in docs/design/qa-debt-sweep-2026-12-10-runbook.md (OC-1, commit 327a053).
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
