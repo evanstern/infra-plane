@@ -5,7 +5,7 @@
 import { citationView, isQaError, type QaEvent } from "@infra-plane/core";
 import { z } from "zod";
 import type { AppServices } from "../../env.js";
-import { type AuditedToolHost, registerAuditedTool, ToolRefusal } from "../server.js";
+import { type AuditedToolHost, refusalOf, registerAuditedTool } from "../server.js";
 
 export const registerQaTools = (host: AuditedToolHost, services: AppServices): void => {
   registerAuditedTool(
@@ -36,7 +36,7 @@ export const registerQaTools = (host: AuditedToolHost, services: AppServices): v
           conversationId: args.conversationId ?? null,
         });
       } catch (err) {
-        if (isQaError(err)) throw new ToolRefusal(`${err.code}: ${err.message}`);
+        if (isQaError(err)) throw refusalOf(err);
         throw err;
       }
       const events: QaEvent[] = [];
@@ -94,7 +94,7 @@ export const registerQaTools = (host: AuditedToolHost, services: AppServices): v
     try {
       return await run();
     } catch (err) {
-      if (isQaError(err)) throw new ToolRefusal(`${err.code}: ${err.message}`);
+      if (isQaError(err)) throw refusalOf(err);
       throw err;
     }
   };

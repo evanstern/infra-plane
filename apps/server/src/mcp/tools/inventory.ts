@@ -58,7 +58,7 @@ export const registerInventoryTools = (host: AuditedToolHost, services: AppServi
       const s = await currentInventory(services);
       const known = s.vms.find((v) => v.ref.vmid === vmid);
       const fresh = known ? await services.hypervisor.getVm(known.ref) : null;
-      if (!fresh) throw new ToolRefusal("no such VM");
+      if (!fresh) throw new ToolRefusal("no such VM", "not-found");
       return { vm: { ...vmJson(fresh), configDigest: fresh.configDigest } };
     },
   );

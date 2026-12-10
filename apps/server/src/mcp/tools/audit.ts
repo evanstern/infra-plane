@@ -5,7 +5,7 @@ import { AUDIT_OUTCOMES, isGateError } from "@infra-plane/core";
 import { z } from "zod";
 import { parseAuditQuery, runAuditQuery } from "../../api/audit.js";
 import type { AppServices } from "../../env.js";
-import { type AuditedToolHost, registerAuditedTool, ToolRefusal } from "../server.js";
+import { type AuditedToolHost, refusalOf, registerAuditedTool } from "../server.js";
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true } as const;
 
@@ -33,7 +33,7 @@ export const registerAuditTools = (host: AuditedToolHost, services: AppServices)
       try {
         return await runAuditQuery(services, parseAuditQuery(args));
       } catch (err) {
-        if (isGateError(err)) throw new ToolRefusal(`${err.code}: ${err.message}`);
+        if (isGateError(err)) throw refusalOf(err);
         throw err;
       }
     },

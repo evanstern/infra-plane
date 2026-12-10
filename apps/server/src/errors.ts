@@ -1,0 +1,48 @@
+// The HTTP surface's one way to answer an error (FR-004, ADR-0021): a contract envelope whose
+// status is the registry's status for its code. A PortError that escapes an operation is mapped
+// to a registry code here, and only here, for the API.
+import { type ErrorCode, errorEnvelope, statusOf } from "@infra-plane/contracts";
+import { isPortError, type PortError } from "@infra-plane/core";
+import type { Context, ErrorHandler, NotFoundHandler } from "hono";
+import { HTTPException } from "hono/http-exception";
+import type { AppEnv } from "./env.js";
+
+/** Answers the registry status with the envelope body. `message` defaults to the code's sentence. */
+export const sendError = (
+  c: Context<AppEnv>,
+  code: ErrorCode,
+  message?: string,
+  details?: unknown,
+): Response => c.json(errorEnvelope(code, message, details), statusOf(code));
+
+/** The registry code for a PortError that no route translated into a gate refusal. */
+export const portErrorCode = (err: PortError): ErrorCode => {
+  switch (err.code) {
+    case "Unreachable":
+      return "unreachable";
+    case "NotFound":
+      return "not-found";
+    case "Forbidden":
+      return "forbidden";
+    case "Invalid":
+      return "bad-input";
+    case "Conflict":
+    case "Exists":
+    case "VersionConflict":
+      return "stale-version";
+    case "Unsupported":
+      return "unsupported";
+  }
+};
+
+/**
+ * Hono's onError: an escaped PortError answers its mapped code, anything else 500 `internal`.
+ * Both send the code's fixed message; the cause is logged, never sent (ADR-0002).
+ */
+export const onError: ErrorHandler<AppEnv> = (err, c) => {
+  if (err instanceof HTTPException) return err.getResponse();
+  console.error(err);
+  return sendError(c, isPortError(err) ? portErrorCode(err) : "internal");
+};
+
+export const notFound: NotFoundHandler<AppEnv> = (c) => sendError(c, "not-found");

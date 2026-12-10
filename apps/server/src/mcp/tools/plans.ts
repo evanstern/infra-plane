@@ -8,7 +8,7 @@ import { isGateError, PLAN_ACTIONS, type PlanRecord } from "@infra-plane/core";
 import { z } from "zod";
 import { planJson } from "../../api/plans.js";
 import type { AppServices } from "../../env.js";
-import { type AuditedToolHost, registerAuditedTool, ToolRefusal } from "../server.js";
+import { type AuditedToolHost, refusalOf, registerAuditedTool } from "../server.js";
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true } as const;
 
@@ -17,7 +17,7 @@ const gated = async <T>(fn: () => Promise<T>): Promise<T> => {
   try {
     return await fn();
   } catch (err) {
-    if (isGateError(err)) throw new ToolRefusal(`${err.code}: ${err.message}`);
+    if (isGateError(err)) throw refusalOf(err);
     throw err;
   }
 };

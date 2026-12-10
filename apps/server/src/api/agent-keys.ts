@@ -3,12 +3,13 @@
 //
 // GET  /api/agent-keys             → 200 { keys: AgentKeyJson[] }
 // POST /api/agent-keys { name }    → 201 { key: AgentKeyJson, secret }
-// POST /api/agent-keys/:id/revoke  → 200 { key: AgentKeyJson } | 404
+// POST /api/agent-keys/:id/revoke  → 200 { key: AgentKeyJson } | 404 not-found
 import { AgentKeyNameError, type AgentKeyView } from "@infra-plane/core";
 import { Hono } from "hono";
 import { z } from "zod";
 import { operatorActor } from "../auth/session.js";
 import type { AppEnv } from "../env.js";
+import { sendError } from "../errors.js";
 
 export interface AgentKeyJson {
   readonly id: string;
@@ -59,7 +60,7 @@ export const agentKeyRoutes = (): Hono<AppEnv> => {
         outcome: "refused",
         reason,
       });
-      return c.json({ error: reason }, 400);
+      return sendError(c, "bad-input", reason);
     };
     if (!parsed.success) return refuse("body must be JSON { name: string }");
     try {
@@ -91,7 +92,7 @@ export const agentKeyRoutes = (): Hono<AppEnv> => {
       outcome: key ? "succeeded" : "refused",
       reason: key ? null : "no such agent key",
     });
-    if (!key) return c.json({ error: "no such agent key" }, 404);
+    if (!key) return sendError(c, "not-found", "no such agent key");
     return c.json({ key: agentKeyJson(key) });
   });
 

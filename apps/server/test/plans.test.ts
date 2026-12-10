@@ -22,7 +22,7 @@ interface PlanBody {
   status: string;
   outcome: string | null;
   steps: { status: string; taskRef: string | null }[];
-  error?: string;
+  error?: { code: string; message: string };
   approval?: { decision: string } | null;
   trail?: { tool: string }[];
 }
@@ -178,7 +178,7 @@ describe("UI refusals are refused and audited", () => {
     const p = await plan(op, "vm.start", 9004);
     const r = await apply(op, p.body.id);
     expect(r.status).toBe(409);
-    expect(r.body.error).toBe("not_approved");
+    expect(r.body.error?.code).toBe("not-approved");
     await refusedWith("apply_change", /not approved/);
   });
 
@@ -197,7 +197,7 @@ describe("UI refusals are refused and audited", () => {
     const p = await plan(op, "vm.start", 9004);
     await api(op, "POST", `/api/plans/${enc(p.body.id)}/reject`, { planVersion: p.body.version });
     const r = await apply(op, p.body.id);
-    expect(r.body.error).toBe("rejected");
+    expect(r.body.error?.code).toBe("rejected");
     await refusedWith("apply_change", /rejected/);
   });
 
@@ -207,7 +207,7 @@ describe("UI refusals are refused and audited", () => {
     await approve(op, p.body);
     h.advance(16 * 60_000);
     const r = await apply(op, p.body.id);
-    expect(r.body.error).toBe("expired");
+    expect(r.body.error?.code).toBe("expired");
     await refusedWith("apply_change", /expired/);
   });
 
@@ -217,7 +217,7 @@ describe("UI refusals are refused and audited", () => {
     await approve(op, p.body);
     h.hypervisor.setStatus(9003, "stopped");
     const r = await apply(op, p.body.id);
-    expect(r.body.error).toBe("drift");
+    expect(r.body.error?.code).toBe("drift");
     await refusedWith("apply_change", /changed since the plan/);
     const view = (await (await api(op, "GET", `/api/plans/${enc(p.body.id)}`)).json()) as PlanBody;
     expect(view.status).toBe("invalid");
@@ -230,13 +230,13 @@ describe("UI refusals are refused and audited", () => {
     await approve(op, p.body);
     await apply(op, p.body.id);
     const again = await apply(op, p.body.id);
-    expect(again.body.error).toBe("already_applied");
+    expect(again.body.error?.code).toBe("already-applied");
     await refusedWith("apply_change", /already applied/);
   });
 
   it("bad input and unknown VMs at plan time", async () => {
     const op = await signInOperator();
-    expect((await plan(op, "vm.explode", 9001)).status).toBe(422);
+    expect((await plan(op, "vm.explode", 9001)).status).toBe(400); // bad-input is 400 in the registry
     await refusedWith("plan_change", /action must be one of/);
     expect((await plan(op, "vm.start", 4242)).status).toBe(404);
     expect((await plan(op, "vm.start", 9001)).status).toBe(422); // already running: precheck
@@ -285,7 +285,7 @@ describe("MCP: agents plan and apply, never approve", () => {
 
     const early = await mcp(secret, "apply_change", { planId: planned.data.id });
     expect(early.isError).toBe(true);
-    expect(early.text).toMatch(/not_approved/);
+    expect(early.text).toMatch(/not-approved/);
     const refused = await lastAudit("apply_change");
     expect(refused?.outcome).toBe("refused");
     expect(refused?.actor.kind).toBe("agent");
@@ -318,6 +318,6 @@ describe("MCP: agents plan and apply, never approve", () => {
     const p = await plan(op, "vm.start", 9004);
     await expect(
       h.gate.approve({ kind: "agent", keyId: "k" }, "agent", p.body.id, p.body.version),
-    ).rejects.toMatchObject({ code: "not_operator" });
+    ).rejects.toMatchObject({ code: "not-operator" });
   });
 });

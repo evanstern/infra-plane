@@ -57,19 +57,19 @@ export interface RawAuditQuery {
 const present = (v: unknown): boolean => v !== undefined && v !== null && v !== "";
 
 const text = (name: string, v: unknown): string => {
-  if (typeof v !== "string") throw new GateError("bad_input", `${name} must be a string`);
+  if (typeof v !== "string") throw new GateError("bad-input", `${name} must be a string`);
   return v;
 };
 
 const time = (name: string, v: unknown): Date => {
   const d = new Date(text(name, v));
   if (Number.isNaN(d.getTime())) {
-    throw new GateError("bad_input", `${name} must be an ISO-8601 date-time`);
+    throw new GateError("bad-input", `${name} must be an ISO-8601 date-time`);
   }
   return d;
 };
 
-/** Validates raw filters; throws GateError("bad_input") naming the first bad one. */
+/** Validates raw filters; throws GateError("bad-input") naming the first bad one. */
 export const parseAuditQuery = (raw: RawAuditQuery): AuditQuery => {
   const filter: {
     from?: Date;
@@ -85,13 +85,13 @@ export const parseAuditQuery = (raw: RawAuditQuery): AuditQuery => {
   if (present(raw.vmid)) {
     const n = typeof raw.vmid === "string" && /^\d+$/.test(raw.vmid) ? Number(raw.vmid) : raw.vmid;
     if (typeof n !== "number" || !Number.isInteger(n) || n <= 0) {
-      throw new GateError("bad_input", "vmid must be a positive integer");
+      throw new GateError("bad-input", "vmid must be a positive integer");
     }
     filter.vmid = n;
   }
   if (present(raw.outcome)) {
     if (!isAuditOutcome(raw.outcome)) {
-      throw new GateError("bad_input", `outcome must be one of ${AUDIT_OUTCOMES.join(", ")}`);
+      throw new GateError("bad-input", `outcome must be one of ${AUDIT_OUTCOMES.join(", ")}`);
     }
     filter.outcome = raw.outcome;
   }
@@ -111,7 +111,7 @@ export const runAuditQuery = async (
     });
     return { entries: page.items.map(auditEntryJson), nextCursor: page.nextCursor };
   } catch (err) {
-    if (isPortError(err, "Invalid")) throw new GateError("bad_input", "invalid cursor");
+    if (isPortError(err, "Invalid")) throw new GateError("bad-input", "invalid cursor");
     if (isPortError(err, "Unreachable")) {
       throw new GateError("unreachable", "record store unreachable; try again");
     }

@@ -1,7 +1,7 @@
 // Snapshot listing (T074). Operator session only; mounted under /api.
 //
 // GET /api/vms/:vmid/snapshots → 200 SnapshotsJson, newest first   (list_snapshots)
-//   unknown vmid → 404 not_found; hypervisor unreachable → 503 unreachable; bad vmid → 422.
+//   unknown vmid → 404 not-found; hypervisor unreachable → 503 unreachable; bad vmid → 422.
 //
 // The VM's node comes from the shared inventory. The MCP tool list_snapshots serves the same body
 // through listVmSnapshots.
@@ -32,13 +32,13 @@ const snapshotJson = (s: Snapshot): SnapshotJson => ({
   parent: s.parent,
 });
 
-/** Lists a VM's snapshots, newest first. Throws GateError not_found | unreachable | bad_input. */
+/** Lists a VM's snapshots, newest first. Throws GateError not-found | unreachable | bad-input. */
 export const listVmSnapshots = async (
   services: AppServices,
   vmid: number,
 ): Promise<SnapshotsJson> => {
   if (!Number.isInteger(vmid) || vmid <= 0) {
-    throw new GateError("bad_input", "vmid must be a positive integer");
+    throw new GateError("bad-input", "vmid must be a positive integer");
   }
   const inv = await currentInventory(services);
   const vm = inv.vms.find((v) => v.ref.vmid === vmid);
@@ -47,7 +47,7 @@ export const listVmSnapshots = async (
     if (inv.stale || inv.confirmedAt === null) {
       throw new GateError("unreachable", "hypervisor unreachable; try again");
     }
-    throw new GateError("not_found", `no such VM: ${vmid}`);
+    throw new GateError("not-found", `no such VM: ${vmid}`);
   }
   let snapshots: Snapshot[];
   try {
@@ -56,7 +56,7 @@ export const listVmSnapshots = async (
     if (isPortError(err, "Unreachable")) {
       throw new GateError("unreachable", "hypervisor unreachable; try again");
     }
-    if (isPortError(err, "NotFound")) throw new GateError("not_found", `no such VM: ${vmid}`);
+    if (isPortError(err, "NotFound")) throw new GateError("not-found", `no such VM: ${vmid}`);
     throw err;
   }
   return {

@@ -46,14 +46,14 @@ export const qaRoutes = (): Hono<AppEnv> => {
       async (actor, produced) => {
         const { question, conversationId } = b;
         if (typeof question !== "string") {
-          throw new QaError("bad_input", "question must be a string");
+          throw new QaError("bad-input", "question must be a string");
         }
         if (
           conversationId !== undefined &&
           conversationId !== null &&
           typeof conversationId !== "string"
         ) {
-          throw new QaError("bad_input", "conversationId must be a string or null");
+          throw new QaError("bad-input", "conversationId must be a string or null");
         }
         const claim = await qaService.claim(actor, {
           question,
