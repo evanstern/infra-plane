@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-10T19:20:01Z'
-updated_date: '2026-12-10T20:56:26Z'
+updated_date: '2026-12-10T21:02:27Z'
 labels:
   - architecture
   - web
@@ -25,10 +25,10 @@ Spec: specs/026-ui-config-packages
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Primitives, design-system components and tokens live in packages/ui and apps/web imports them; the built client CSS rule set is unchanged
+- [x] #1 Primitives, design-system components and tokens live in packages/ui and apps/web imports them; the built client CSS rule set is unchanged
 - [ ] #2 Shared TypeScript, Vitest and Biome settings live in packages/config and every package extends them
 - [ ] #3 pnpm check and e2e are green in CI with e2e specs unchanged; test totals unchanged in sum
-- [ ] #4 Spec phase: User Story 1 - The web app renders from packages/ui (Priority: P1)
+- [x] #4 Spec phase: User Story 1 - The web app renders from packages/ui (Priority: P1)
 - [ ] #5 Spec phase: User Story 2 - Shared configuration lives in packages/config (Priority: P2)
 - [ ] #6 Spec phase: Polish & Cross-Cutting Concerns
 <!-- AC:END -->
@@ -43,4 +43,8 @@ Two sonnet dispatches: phase 1 (packages/ui); phases 2-3 grouped (packages/confi
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-10: claimed under the sweep runbook after PR #31 merged.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Phase 1 (T001-T008, commits 0970cd2, 90fecea): packages/ui holds the 7 primitives, 10 design-system components, utils/states/format, tokens, theme.css and contrast pairs, moved with git mv. Built client CSS is byte-identical to the baseline (422 rules, same content hash). Tests: web 209 -> 98, ui 0 -> 111, sum unchanged. Server bundle contains the UI code; ssr.test.ts ran with 0 skipped. Deviations: lib/fixtures.ts moved to packages/ui because two moved tests need it (the gallery imports it from there); theme.css carries the whole remainder of app.css to keep cascade order. Token and boundary checks cover packages/ui (faults proven). served= from the implementer's report.
 <!-- SECTION:NOTES:END -->
