@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T21:26:40Z'
+updated_date: '2026-12-11T21:36:11Z'
 labels:
   - roadmap
   - slice
@@ -29,7 +29,7 @@ ordinal: 65000
 <!-- AC:BEGIN -->
 - [x] #1 Phase 1: ADR-0027, contracts, ports and contract suites, logCap on the runtime port
 - [x] #2 Phase 2: fake, Gatus and Beszel adapters pass their suites against fixture servers
-- [ ] #3 Phase 3: placement, rules, health service, operations, live Q&A source
+- [x] #3 Phase 3: placement, rules, health service, operations, live Q&A source
 - [ ] #4 Phase 4: config, wiring and HTTP routes
 - [ ] #5 Phase 5: Health report and Health tab (after TASK-97)
 - [ ] #6 Phase 6: Inbox kinds (after TASK-98), e2e and docs; CI check, e2e, gitleaks and deny-list green
@@ -50,4 +50,7 @@ Spec: specs/045-unified-health
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (phases 1-2 grouped, the ports with their adapters; served= from the implementer's report. Orchestrator verified field names against upstream source: Beszel systems info cpu/mp/dp and container stats n/c/m match. Gatus: fields match, but page/pageSize on /api/v1/endpoints/statuses pages each endpoint's RESULTS, not endpoints, and Gatus protects its API with basic auth or OIDC, not bearer; both fixed in the next dispatch. No second Beszel containers code path for now; Gatus kind from condition shape is enough.)
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(phase 3, T008-T012, plus the Gatus correction; served= from the implementer's report. Deviations D10-D17. Orchestrator: keep the check port as is (D12, never-fails stays conservative); host:<name> accepted for a runtime host with no VM; swap to TASK-69's entity-key parser when both are on main.)
 <!-- SECTION:NOTES:END -->
