@@ -8,6 +8,7 @@ import {
   backupStateSchema,
   conversationViewSchema,
   createdAgentKeySchema,
+  entityKeySchema,
   formatStreamError,
   freshnessResponseSchema,
   inventorySchema,
@@ -28,6 +29,11 @@ import {
   snapshotListSchema,
   subjectDetailSchema,
   subjectKeySchema,
+  TIMELINE_KINDS,
+  timelineEventSchema,
+  timelineKindSchema,
+  timelinePageSchema,
+  timelineQuerySchema,
   verifyResultSchema,
   vmBackupParamsSchema,
 } from "../src/index.js";
@@ -435,6 +441,64 @@ describe("the backup wire schemas", () => {
       true,
     );
     expect(vmBackupParamsSchema.safeParse({ mode: "stop" }).success).toBe(false);
+  });
+});
+
+describe("timeline schemas", () => {
+  const event = {
+    id: "audit:7c1d",
+    at: "2026-12-10T10:00:00.000Z",
+    kind: "plan.proposed",
+    actor: { kind: "agent", keyId: "key-example-01" },
+    via: "assistant",
+    summary: "Proposed reboot of vm-example-01",
+    entity: "vm:101",
+    outcome: null,
+    link: "/plans/plan-1",
+    source: "audit",
+  };
+
+  it("round-trip an event and a page through JSON", () => {
+    const page = { events: [event], nextCursor: "abc", unreachable: ["archive"] };
+    const wire = JSON.parse(JSON.stringify(page));
+    expect(timelinePageSchema.parse(wire)).toEqual(page);
+    expect(timelineEventSchema.parse(JSON.parse(JSON.stringify(event)))).toEqual(event);
+  });
+
+  it("accept every kind and refuse an unknown one", () => {
+    for (const kind of TIMELINE_KINDS) {
+      expect(timelineKindSchema.safeParse(kind).success).toBe(true);
+    }
+    expect(timelineKindSchema.safeParse("deploy").success).toBe(false);
+    expect(timelineEventSchema.safeParse({ ...event, kind: "deploy" }).success).toBe(false);
+  });
+
+  it("check the entity key grammar", () => {
+    for (const ok of ["vm:101", "node:node-a", "service:db"]) {
+      expect(entityKeySchema.safeParse(ok).success).toBe(true);
+    }
+    for (const bad of ["vm:0", "vm:abc", "vm:", "node:", "host:x", "101"]) {
+      expect(entityKeySchema.safeParse(bad).success).toBe(false);
+    }
+    expect(timelineEventSchema.safeParse({ ...event, entity: null }).success).toBe(true);
+  });
+
+  it("allow only the assistant as via, and cap the summary", () => {
+    expect(timelineEventSchema.safeParse({ ...event, via: null }).success).toBe(true);
+    expect(timelineEventSchema.safeParse({ ...event, via: "bot" }).success).toBe(false);
+    expect(timelineEventSchema.safeParse({ ...event, summary: "x".repeat(161) }).success).toBe(
+      false,
+    );
+  });
+
+  it("take string query values, with kind once or repeated", () => {
+    expect(
+      timelineQuerySchema.safeParse({ kind: "backup.run,plan.proposed", limit: "20" }).success,
+    ).toBe(true);
+    expect(timelineQuerySchema.safeParse({ kind: ["backup.run", "plan.proposed"] }).success).toBe(
+      true,
+    );
+    expect(timelineQuerySchema.safeParse({ limit: 20 }).success).toBe(false);
   });
 });
 

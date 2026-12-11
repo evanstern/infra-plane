@@ -302,6 +302,64 @@ export function recordStoreContract(name: string, makeStore: () => Promise<Made>
       expect(exact.nextCursor).toBeNull();
     });
 
+    it("7b. where accepts a list of values meaning any of; an empty list matches nothing", async () => {
+      // 12 records, one per minute, cycling through three kinds, with a second scalar field.
+      const all: Rec[] = [];
+      for (let i = 0; i < 12; i++) {
+        all.push(
+          rec(`w-${String(i).padStart(2, "0")}`, {
+            createdAt: new Date(T0 + i * 60_000),
+            kind: ["a", "b", "c"][i % 3] as string,
+            name: i % 2 === 0 ? "even" : "odd",
+          }),
+        );
+      }
+      for (const r of all) await store.put("session", r);
+
+      const idsOf = async (filter: Parameters<RecordStorePort["query"]>[1]) => {
+        const out: string[] = [];
+        let cursor: string | undefined;
+        for (let guard = 0; guard < 100; guard++) {
+          const res = await store.query<Rec>("session", filter, {
+            limit: 3,
+            ...(cursor ? { cursor } : {}),
+          });
+          out.push(...res.items.map((r) => r.id));
+          if (res.nextCursor === null) return out;
+          cursor = res.nextCursor;
+        }
+        throw new Error("pagination did not terminate");
+      };
+      const expected = (pred: (r: Rec) => boolean) =>
+        all
+          .filter(pred)
+          .map((r) => r.id)
+          .reverse();
+
+      // One element behaves as a scalar.
+      expect(await idsOf({ where: { kind: ["a"] } })).toEqual(expected((r) => r.kind === "a"));
+      // Two elements match either, newest first, across pages.
+      expect(await idsOf({ where: { kind: ["a", "c"] } })).toEqual(
+        expected((r) => r.kind === "a" || r.kind === "c"),
+      );
+      // An empty list matches nothing.
+      expect(await idsOf({ where: { kind: [] } })).toEqual([]);
+      // A list combined with a time range and a scalar field.
+      const from = new Date(T0 + 2 * 60_000);
+      const to = new Date(T0 + 9 * 60_000);
+      expect(await idsOf({ from, to, where: { kind: ["a", "b"], name: "even" } })).toEqual(
+        expected(
+          (r) =>
+            (r.kind === "a" || r.kind === "b") &&
+            r.name === "even" &&
+            r.createdAt >= from &&
+            r.createdAt <= to,
+        ),
+      );
+      // A scalar still matches only itself.
+      expect(await idsOf({ where: { kind: "b" } })).toEqual(expected((r) => r.kind === "b"));
+    });
+
     it("8. export then import into an empty store reproduces count and content hash", async () => {
       for (let i = 0; i < 12; i++) {
         await store.put(

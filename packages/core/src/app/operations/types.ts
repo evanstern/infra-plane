@@ -23,6 +23,7 @@ import type { InboxService } from "../inbox/service.js";
 import type { InventoryService } from "../inventory.js";
 import type { Qa } from "../qa.js";
 import type { QaReview } from "../qa-review.js";
+import type { TimelineService } from "../timeline.js";
 
 /** The services operations read, as the core's own interface (was McpServices in apps/mcp). */
 export interface OperationServices {
@@ -37,6 +38,7 @@ export interface OperationServices {
   readonly qaService: Qa;
   readonly qaReview: QaReview;
   readonly inbox: InboxService;
+  readonly timeline: TimelineService;
 }
 
 /** What an operation touches (ADR-0022 decision 5). */

@@ -34,6 +34,7 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_answer_freshness",
     "list_conversations",
     "get_conversation",
+    "list_timeline",
     "inbox_list",
     "inbox_item",
   ],

@@ -46,6 +46,8 @@ import {
   type SubjectDetailView,
   snapshotListSchema,
   subjectDetailSchema,
+  type TimelinePage,
+  timelinePageSchema,
   type VerifyResult,
   verifyResultSchema,
 } from "@infra-plane/contracts";
@@ -365,3 +367,24 @@ export function verifyAudit(csrf: string | null): Promise<VerifyResult> {
 
 // Time formatting and the plan path moved into the UI package with the components that use them.
 export { formatTime, planPath, type TimeFormat } from "@infra-plane/ui/lib/format";
+
+export interface TimelineFilter {
+  from?: string;
+  to?: string;
+  entity?: string;
+  kind?: string[];
+  actor?: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
+/** GET /api/timeline. `kind` is sent repeated. */
+export function listTimeline(filter: TimelineFilter): Promise<TimelinePage> {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(filter)) {
+    if (k === "kind") continue;
+    if (v !== undefined && v !== null && v !== "") q.set(k, String(v));
+  }
+  for (const kind of filter.kind ?? []) q.append("kind", kind);
+  return request(`/api/timeline?${q.toString()}`, null, timelinePageSchema);
+}

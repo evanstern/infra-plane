@@ -10,6 +10,7 @@ import {
   plansView,
   planView,
   suggestionsFor,
+  timelineView,
   type ViewInfo,
   type ViewMatch,
   viewFromMatches,
@@ -140,6 +141,32 @@ describe("viewFromMatches", () => {
     });
   });
 
+  it("names the Timeline and a VM's Changes tab", () => {
+    expect(timelineView(undefined, { params: {}, ancestors: [] })).toMatchObject({
+      key: "timeline",
+      name: "Timeline",
+      kind: "timeline",
+    });
+    const changes = viewFromMatches(
+      [
+        match({ pathname: "/estate/vms/9001", params: { vmid: "9001" }, data: vmData }),
+        match({
+          pathname: "/estate/vms/9001/changes",
+          params: { vmid: "9001" },
+          data: {},
+          handle: { view: vmTabView("changes") },
+        }),
+      ],
+      "/estate/vms/9001/changes",
+    );
+    expect(changes).toMatchObject({
+      key: "vm:9001:changes",
+      name: "demo-web · Changes tab",
+      kind: "vm-tab",
+      tab: "changes",
+    });
+  });
+
   it("falls back to the section name when no match has a handle", () => {
     expect(viewFromMatches([match({})], "/estate/anything")).toMatchObject({
       key: "section:estate",
@@ -225,6 +252,28 @@ describe("suggestionsFor", () => {
     });
     expect(backups).not.toEqual(snaps);
     for (const s of [...backups, ...snaps]) expect(s).toContain("demo-web");
+  });
+
+  it("gives the Timeline and the Changes tab their own prompts", () => {
+    const timeline = suggestionsFor({ ...base, name: "Timeline", kind: "timeline" });
+    expect(timeline.length).toBeGreaterThanOrEqual(2);
+    expect(timeline.length).toBeLessThanOrEqual(3);
+    const changes = suggestionsFor({
+      ...base,
+      name: "demo-web · Changes tab",
+      kind: "vm-tab",
+      subject: "demo-web",
+      tab: "changes",
+    });
+    const backups = suggestionsFor({
+      ...base,
+      name: "demo-web · Backups tab",
+      kind: "vm-tab",
+      subject: "demo-web",
+      tab: "backups",
+    });
+    expect(changes).not.toEqual(backups);
+    for (const s of changes) expect(s).toContain("demo-web");
   });
 
   it("never leaves a placeholder or an undefined in a prompt", () => {

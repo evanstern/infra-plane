@@ -25,6 +25,8 @@ describe("sections", () => {
     for (const s of availableSections()) expect(s.available).toBe(true);
     // The Inbox is first (spec 034 D10); Agents arrives with a later card.
     expect(ids[0]).toBe("inbox");
+    expect(ids).toContain("timeline");
+    expect(ids.indexOf("plans")).toBeLessThan(ids.indexOf("timeline"));
     expect(ids).not.toContain("agents");
   });
 
@@ -83,13 +85,19 @@ describe("user menu", () => {
 });
 
 describe("entity tabs", () => {
-  it("orders the VM tabs as SPEC 7.2 does: Overview, Backups, Snapshots", () => {
-    expect(ENTITY_TABS.vm.map((t) => t.id)).toEqual(["overview", "backups", "snapshots"]);
+  it("orders the VM tabs as SPEC 7.2 does: Overview, Backups, Snapshots, Changes", () => {
+    expect(ENTITY_TABS.vm.map((t) => t.id)).toEqual([
+      "overview",
+      "backups",
+      "snapshots",
+      "changes",
+    ]);
+    expect(ENTITY_TABS.vm.find((t) => t.id === "changes")?.path).toBe("changes");
     expect(ENTITY_TABS.vm[0]?.path).toBe("");
   });
 
-  it("gives a node only its Overview", () => {
-    expect(ENTITY_TABS.node.map((t) => t.id)).toEqual(["overview"]);
+  it("gives a node its Overview and Changes", () => {
+    expect(ENTITY_TABS.node.map((t) => t.id)).toEqual(["overview", "changes"]);
   });
 
   it("hides a tab the entity has nothing to show on, keeping the order", () => {

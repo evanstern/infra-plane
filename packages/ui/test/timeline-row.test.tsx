@@ -1,0 +1,95 @@
+import type { TimelineEventView } from "@infra-plane/contracts";
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it } from "vitest";
+import { TimelineRow } from "../src/components/ds/timeline-row";
+
+const base: TimelineEventView = {
+  id: "e1",
+  at: "2026-12-09T11:50:00Z",
+  kind: "plan.proposed",
+  actor: { kind: "operator", subject: "ada", issuer: "https://idp.example.internal" },
+  via: null,
+  summary: "Proposed reboot of vm:101",
+  entity: "vm:101",
+  outcome: "ok",
+  link: "/plans/p1",
+  source: "audit",
+};
+
+function row(over: Partial<TimelineEventView> = {}, showEntity = true) {
+  return render(
+    <MemoryRouter>
+      <ol>
+        <TimelineRow event={{ ...base, ...over }} showEntity={showEntity} />
+      </ol>
+    </MemoryRouter>,
+  );
+}
+
+describe("TimelineRow", () => {
+  it("renders the time as a fixed-width YYYY-MM-DD HH:mm whatever the date", () => {
+    const text = (at: string) => {
+      const { container, unmount } = row({ at });
+      const out = container.querySelector("time")?.textContent ?? "";
+      unmount();
+      return out;
+    };
+    const a = text("2026-12-09T20:43:19Z");
+    const b = text("2026-01-11T05:03:19Z");
+    expect(a).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+    expect(b).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+    expect(a).toHaveLength(b.length);
+  });
+
+  it("shows time, actor, kind, summary, entity link and record link", () => {
+    const { container } = row();
+    expect(container.querySelector("time")?.getAttribute("datetime")).toBe(base.at);
+    expect(container.querySelector("time")?.className).toContain("tabular-nums");
+    expect(container.querySelector("time")?.getAttribute("title")).toBe(base.at);
+    expect(container.querySelector("[data-kind=operator]")).not.toBeNull();
+    expect(screen.getByText("Plan proposed")).toBeTruthy();
+    expect(screen.getByText("Proposed reboot of vm:101")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "vm:101" }).getAttribute("href")).toBe(
+      "/estate/vms/101",
+    );
+    expect(screen.getByRole("link", { name: /Open: Proposed reboot/ }).getAttribute("href")).toBe(
+      "/plans/p1",
+    );
+    expect(container.querySelector("[data-slot=status-badge]")).toBeNull();
+    expect(screen.queryByText("via assistant")).toBeNull();
+  });
+
+  it("says via assistant when the assistant acted", () => {
+    row({ via: "assistant" });
+    expect(screen.getByText("via assistant")).toBeTruthy();
+  });
+
+  it("links a node entity to its estate page", () => {
+    row({ entity: "node:pve-example-01", link: null });
+    expect(screen.getByRole("link", { name: "node:pve-example-01" }).getAttribute("href")).toBe(
+      "/estate/nodes/pve-example-01",
+    );
+    expect(screen.queryByRole("link", { name: /Open:/ })).toBeNull();
+  });
+
+  it("does not link an entity that has no page", () => {
+    row({ entity: "service:db", link: null });
+    expect(screen.getByText("service:db").closest("a")).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("hides the entity when the list is fixed to one", () => {
+    row({}, false);
+    expect(screen.queryByText("vm:101")).toBeNull();
+  });
+
+  it.each([
+    ["failed", "failed"],
+    ["unknown", "unknown"],
+    ["running", "running"],
+  ] as const)("shows a %s outcome with a state pill", (outcome, state) => {
+    const { container } = row({ outcome });
+    expect(container.querySelector(`[data-slot=status-badge][data-state=${state}]`)).not.toBeNull();
+  });
+});
