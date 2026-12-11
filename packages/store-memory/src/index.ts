@@ -143,7 +143,9 @@ export function createMemoryStore(): RecordStorePort {
           const at = r.createdAt.getTime();
           if (from !== undefined && at < from) return false;
           if (to !== undefined && at > to) return false;
-          return where.every(([k, v]) => (r[k] ?? null) === v);
+          return where.every(([k, v]) =>
+            Array.isArray(v) ? v.includes(r[k] as string | number | boolean) : (r[k] ?? null) === v,
+          );
         });
       if (page.cursor) {
         const c = decodeCursor(page.cursor);
