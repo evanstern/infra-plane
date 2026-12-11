@@ -199,5 +199,5 @@ are exactly those two subjects. The quickstart text is accurate in spirit and is
 
 The archive adapter treats a file modified in the last 60 seconds as "in progress" and skips it
 (R4). The fixture archives get the modification time of the checkout. A stack started less than a
-minute after checkout would briefly list no archives. The e2e does not wait for this; normal
-build times exceed 60 seconds.
+minute after checkout would briefly list no archives. CI backdates the fixtures before it starts the stack.
+The e2e also waits for the archive listing to refresh.

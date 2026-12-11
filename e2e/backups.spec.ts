@@ -27,6 +27,7 @@ test.describe("backup proof walk", () => {
   test("state: flagged subjects first, undeclared and orphaned listed, unverified not a flag", async ({
     page,
   }) => {
+    test.setTimeout(150_000);
     await signIn(page);
     await openBackups(page);
 
@@ -35,11 +36,16 @@ test.describe("backup proof walk", () => {
     await expect(sources).toContainText("hypervisor");
     await expect(sources).toContainText("archive");
 
-    // The two subjects with no backup sort before any other flag.
-    const keys = await page
-      .locator("[data-slot=backup-row]")
-      .evaluateAll((rows) => rows.map((r) => r.getAttribute("data-subject")));
-    expect(new Set(keys.slice(0, 2))).toEqual(new Set(["service:queue", "vm:9004"]));
+    // The two subjects with no backup sort before any other flag. The archive adapter skips
+    // fixtures modified in the last 60 s, and the demo refreshes every 30 s, so reload between attempts.
+    await expect(async () => {
+      await page.reload();
+      await expect(page.locator("[data-slot=backup-row]").first()).toBeVisible();
+      const keys = await page
+        .locator("[data-slot=backup-row]")
+        .evaluateAll((rows) => rows.map((r) => r.getAttribute("data-subject")));
+      expect(new Set(keys.slice(0, 2))).toEqual(new Set(["service:queue", "vm:9004"]));
+    }).toPass({ timeout: 120_000, intervals: [2_000, 5_000, 10_000] });
     await expect(subjectRow(page, "service:queue")).toContainText("no backup");
 
     // The archive with a wrong sidecar fails verification.
