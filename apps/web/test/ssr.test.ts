@@ -103,6 +103,14 @@ describe.skipIf(!built)("web SSR bundle", () => {
       expect(html).toContain('data-slot="conversation-rail"');
       expect(html).toContain('data-slot="answer-sources"');
     });
+
+    it("renders the gallery's tool steps, one folded and one open", async () => {
+      const response = await get("/design", context("Ada Operator"));
+      const html = await response.text();
+      expect(html).toContain("Tool steps");
+      expect(html).toContain('data-slot="steps"');
+      expect(html).toContain('data-slot="tool-row"');
+    });
   });
 });
 

@@ -4,6 +4,7 @@ import {
   type AuditEntry,
   type AuditOutcome,
   type AuditSurface,
+  type AuditVia,
   actorKeyOf,
   type ChainResult,
   computeHash,
@@ -23,6 +24,10 @@ export interface AuditInput {
   readonly planId?: string | null;
   readonly outcome: AuditOutcome;
   readonly reason?: string | null;
+  /** Set by the chat tool loop (ADR-0023); written, and hashed, only when present. */
+  readonly via?: AuditVia;
+  readonly conversationId?: string;
+  readonly turnId?: string;
 }
 
 export interface AuditService {
@@ -92,6 +97,9 @@ export const createAuditService = (
         prevHash: prev?.hash ?? GENESIS_HASH,
         actorKey: actorKeyOf(input.actor),
         vmid: vmidOf(input.target),
+        ...(input.via === undefined ? {} : { via: input.via }),
+        ...(input.conversationId === undefined ? {} : { conversationId: input.conversationId }),
+        ...(input.turnId === undefined ? {} : { turnId: input.turnId }),
       };
       return { ...base, hash: computeHash(base) };
     }),

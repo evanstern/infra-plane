@@ -5,6 +5,8 @@ import type {
   CompletionRequest,
   LlmProviderPort,
   LlmStreamEnd,
+  ToolCompletion,
+  ToolCompletionRequest,
 } from "../../src/ports/llm-provider.js";
 
 export interface StubLlmOptions {
@@ -19,16 +21,20 @@ export interface StubLlmOptions {
   deltaDelayMs?: number;
   /** How an answer stream ends. Default "stop". */
   stopReason?: LlmStreamEnd["stopReason"];
+  /** Turns tool calling on: the reply to each tool step (step counts from 0). */
+  tools?: (req: ToolCompletionRequest, step: number) => ToolCompletion | Promise<ToolCompletion>;
 }
 
 export interface StubLlm extends LlmProviderPort {
   readonly calls: CompletionRequest[];
+  readonly toolRequests: ToolCompletionRequest[];
   /** Judge calls in flight now, and the most seen at once. */
   readonly judgeActive: { now: number; max: number };
 }
 
 export const createStubLlm = (opts: StubLlmOptions = {}): StubLlm => {
   const calls: CompletionRequest[] = [];
+  const toolRequests: ToolCompletionRequest[] = [];
   const judgeActive = { now: 0, max: 0 };
   const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms).unref());
   // Rejects at the deadline, as a real adapter does, while the caller waits on `p`.
@@ -64,8 +70,23 @@ export const createStubLlm = (opts: StubLlmOptions = {}): StubLlm => {
 
   return {
     calls,
+    toolRequests,
     judgeActive,
-    capabilities: () => ({ streaming: true, nativeCitations: false }),
+    capabilities: () =>
+      opts.tools
+        ? { streaming: true, nativeCitations: false, toolCalling: true }
+        : { streaming: true, nativeCitations: false },
+    ...(opts.tools
+      ? {
+          completeWithTools: async (req: ToolCompletionRequest) => {
+            toolRequests.push(req);
+            return (opts.tools as NonNullable<StubLlmOptions["tools"]>)(
+              req,
+              toolRequests.length - 1,
+            );
+          },
+        }
+      : {}),
     stream,
     async complete(req) {
       calls.push(req);

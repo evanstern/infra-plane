@@ -97,3 +97,39 @@ describe("verifyChain", () => {
     expect(verifyChain(e)).toMatchObject({ intact: false, firstBrokenSeq: 4 });
   });
 });
+
+describe("assistant fields (ADR-0023)", () => {
+  it("entries written before via, conversationId and turnId still verify", () => {
+    // build() writes bodies without the new fields, as every entry did before this change.
+    expect(verifyChain(build(4))).toEqual({ intact: true });
+  });
+
+  it("the new fields are hashed when present and absent fields change nothing", () => {
+    const [e] = build(1) as [AuditEntry];
+    const { hash: _h, ...body } = e;
+    expect(computeHash(body)).toBe(e.hash);
+    const withVia = { ...body, via: "assistant" as const, conversationId: "c1", turnId: "a1" };
+    expect(computeHash(withVia)).not.toBe(e.hash);
+    expect(computeHash({ ...withVia, turnId: "a2" })).not.toBe(computeHash(withVia));
+  });
+
+  it("a chain that mixes old and new entries verifies, and tampering with a new field breaks it", () => {
+    const [first] = build(1) as [AuditEntry];
+    const body: AuditBody = {
+      ...first,
+      id: "urn:infra-plane:audit:1",
+      seq: 1,
+      prevHash: first.hash,
+      via: "assistant",
+      conversationId: "c1",
+      turnId: "a1",
+    };
+    const { hash: _h, ...rest } = body as AuditEntry;
+    const second: AuditEntry = { ...rest, hash: computeHash(rest) };
+    expect(verifyChain([first, second])).toEqual({ intact: true });
+    expect(verifyChain([first, { ...second, turnId: "other" }])).toMatchObject({
+      intact: false,
+      firstBrokenSeq: 1,
+    });
+  });
+});
