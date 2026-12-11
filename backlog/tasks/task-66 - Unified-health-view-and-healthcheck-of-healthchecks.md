@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T23:29:14Z'
+updated_date: '2026-12-11T23:35:51Z'
 labels:
   - roadmap
   - slice
@@ -59,6 +59,9 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Merge of TASK-45 branch (5fa3b5c) and phases 5-6 (61956b2, f8a6792). AC 6 e2e proof rides CI on the PR. Rulings: control port stays unwired (D22, quickstart 3 walks the demo's silent check); screenshots deferred (D26).
+
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+CI e2e locator fix (82e890d): health.spec.ts strict-mode matches; VM 9001's Health tab legitimately shows two hosts' metrics (demo-web and the runtime host placed on it).
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
