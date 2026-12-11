@@ -54,9 +54,9 @@
 
 ## Phase 5: Web (after TASK-97 merges)
 
-- [ ] T018 [US1] Estate tree stack level with top flags; VM Overview stacks list; tests
-- [ ] T019 [US1] [US3] Stack page `/estate/stacks/:stack` in the entity frame: workloads, volumes, networks as rows; absent sections when not declared; Restart/Stop "makes a plan" opening the plan; unreachable notice with read time; tests; screenshots at 1440 and 390 px, light and dark
-- [ ] T020 [US2] Logs tab on the stack (workload filter, tail, search with the 5,000-line note, Follow/Stop); tests
+- [x] T018 [US1] Estate tree stack level with top flags; VM Overview stacks list; tests
+- [x] T019 [US1] [US3] Stack page `/estate/stacks/:stack` in the entity frame: workloads, volumes, networks as rows; absent sections when not declared; Restart/Stop "makes a plan" opening the plan; unreachable notice with read time; tests; screenshots at 1440 and 390 px, light and dark
+- [x] T020 [US2] Logs tab on the stack (workload filter, tail, search with the 5,000-line note, Follow/Stop); tests
 
 ## Phase 6: E2E, timeline, docs
 

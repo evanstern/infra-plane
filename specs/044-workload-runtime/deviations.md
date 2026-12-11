@@ -134,3 +134,46 @@
   the `plan_change` operation, not on each route; `mcp-runtime.test.ts` and `runtime-config.test.ts`
   were written after the operations and the wiring they cover and were not run red.
 
+
+## Phase 5
+
+- **D28. Pills reuse existing state families; the wording rides the pill's detail.** The state
+  table has no workload or health family and none was added (no new hues). A workload's state
+  wears a `VM` pill (`running`, `stopped`, `paused`, `unknown`); `exited` is `VM stopped` with
+  detail "exited", and `restarting` is `Step running` with detail "restarting" (the in-flight
+  pill). Health wears a `Verification` pill: `healthy` is `verified`, `unhealthy` is `failed`,
+  `starting` is `pending`, each with the runtime's word as detail. The pills therefore read
+  "verified: healthy" and "failed: unhealthy". If the operator wants plain "healthy" and
+  "unhealthy" pills, that is a state-table addition (a design-system change), not made here.
+  The mapping is `apps/web/app/lib/runtime.ts`.
+- **D29. Stack top flag.** A stack's flag comes from its host's summary: unhealthy workloads flag
+  `Verification failed: unhealthy` (solid), not-running workloads flag `VM stopped` (pale), an
+  unreachable host flags `VM unknown`. `TreeFlag` gained `detail` and `declared` (the builder
+  already decided this is a flag, so `topFlag` skips its per-family filter, which would otherwise
+  discard a stopped VM-family state). The flag rises to the VM row, node and realm like any other.
+- **D30. Tree shape.** `TreeKind` gained `stack` and `group`. The "Hosts" group (hosts whose
+  `vmid` is null or not in the inventory) is a `group` row at the end of the realm; it is never
+  the current row. Its stacks are named `<host>/<stack>`, since stack names alone can collide
+  across hosts; under a VM they are named by stack only. `buildEstateTree` takes the runtime
+  hosts as a fourth, optional argument. A deployment with no runtime (404) or a failed read gives
+  no stack level.
+- **D31. `runtimeHostListSchema`** added to `packages/contracts/src/runtime.ts` so the web client
+  parses `GET /api/runtime/hosts` without a direct zod dependency.
+- **D32. Stack page details.** The Logs tab shows only when the host reports `logs`; Restart shows
+  only with the `restart` capability; Stop only with `stop` and for a workload that is up (the
+  gate refuses a stop on a stopped one); none shows on an unreachable host. A single-workload
+  stack repeats its workload's actions in the header (spec US3). Uptime is the read time minus
+  the start time (no browser clock). Breadcrumb is Estate / node / VM / stack, or Estate / stack
+  for an unplaced host. The Changes tab is left out until the timeline exists (comment in
+  `entity-tabs.ts`).
+- **D33. Logs tab.** One workload at a time (a select, defaulting to the first). Search runs on
+  the server (`q`) and the page says the search covers at most the last 5,000 lines, and how many
+  it searched. Follow is disabled during nothing special: applying a search or switching workload
+  ends a running follow. The page keeps at most 5,000 lines while following. The stream ending or
+  failing says so and returns the button to Follow.
+- **D34. Red-first record.** `runtime-lib.test.ts` was written together with `lib/runtime.ts`
+  (a pure mapping, no red run). The tree, VM Overview stacks, Stack page and Logs tests were run
+  red first or written against the route before it existed (the Stack page tests failed first on
+  the missing modules). The merge was committed as a merge commit built from the merge-tree result
+  plus the four resolved files, after a `git stash` mid-merge dropped `MERGE_HEAD` (restored by
+  hand to the `origin/main` commit).
