@@ -1,0 +1,33 @@
+---
+id: TASK-90
+title: Capability registry, with the MCP server generated from it
+status: To Do
+assignee: []
+created_date: '2026-12-11T17:43:22Z'
+labels:
+  - roadmap
+  - assistant
+milestone: m-3
+dependencies:
+  - TASK-89
+references:
+  - docs/design/assistant/capabilities.md
+ordinal: 89000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+**Outcome.** Every existing tool is defined once in the core; apps/mcp registers tools by walking the registry. No behaviour change.
+
+**Scope.** Registry and definition type in the core; schemas in packages/contracts; the audit wrapper moves from apps/mcp to the registry; tool sets as data; an agent key can carry a tool set.
+
+**Proposal.** Scope comes from docs/design/assistant/capabilities.md (2026-12-11). Write the spec with Spec Kit when its turn comes. Dependencies are proposed, not operator decisions.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The 18 existing MCP tools are served from registry definitions with unchanged names, schemas and audit entries
+- [ ] #2 A capability whose required port feature is missing is absent from every tool set
+- [ ] #3 The boundary check still passes: the core imports no MCP or AI SDK package
+<!-- AC:END -->
