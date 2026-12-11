@@ -21,7 +21,10 @@ import {
   type VerifyResult,
   verifyAudit,
 } from "~/lib/api";
+import { auditView } from "~/lib/views";
 import type { Route } from "./+types/audit";
+
+export const handle = { view: auditView };
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Audit - infra-plane" }];

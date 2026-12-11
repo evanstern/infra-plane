@@ -6,7 +6,7 @@ Commit each task as `TASK-99 T0xx: <summary>`. Tests first where behaviour chang
 ## Phase 1: Registry, mode, provider (US2, US3 rules)
 
 - [x] T001 [P] Tests for `lib/views.ts` and `lib/assistant-mode.ts`
-- [ ] T002 Build `lib/views.ts` (with route `handle.view` on the routes plan.md lists) and `lib/assistant-mode.ts`; root loader reads the mode cookie
+- [x] T002 Build `lib/views.ts` (with route `handle.view` on the routes plan.md lists) and `lib/assistant-mode.ts`; root loader reads the mode cookie
 - [ ] T003 [P] Provider tests: open/close, overlay closes on navigation, docked stays, view tracking, "Now looking at" rules (one card, removal, marker on ask, none when empty)
 - [ ] T004 Build `components/assistant/assistant-provider.tsx` and wrap the shell with it
 

@@ -7,8 +7,8 @@ import {
   backupsReportView,
   estateView,
   nodeView,
-  planView,
   plansView,
+  planView,
   suggestionsFor,
   type ViewInfo,
   type ViewMatch,
@@ -121,7 +121,9 @@ describe("viewFromMatches", () => {
       name: "Backups",
       kind: "backups",
     });
-    expect(backupSubjectView(undefined, { params: { key: "vm:9001" }, ancestors: [] })).toMatchObject({
+    expect(
+      backupSubjectView(undefined, { params: { key: "vm:9001" }, ancestors: [] }),
+    ).toMatchObject({
       key: "estate:backups:vm:9001",
       kind: "backup-subject",
     });

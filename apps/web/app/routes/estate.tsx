@@ -13,7 +13,10 @@ import {
   type SignedOut,
 } from "~/lib/api";
 import { useLiveInventory, useNowMs } from "~/lib/live-inventory";
+import { estateView } from "~/lib/views";
 import type { Route } from "./+types/estate";
+
+export const handle = { view: estateView };
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Estate - infra-plane" }];

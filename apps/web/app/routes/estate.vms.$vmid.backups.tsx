@@ -2,7 +2,10 @@ import { BackupSubjectView } from "~/components/backup-subject";
 import { SignInCard } from "~/components/sign-in-card";
 import { isSignedOut } from "~/lib/api";
 import { loadBackupSubject } from "~/lib/backup-subject";
+import { vmTabView } from "~/lib/views";
 import type { Route } from "./+types/estate.vms.$vmid.backups";
+
+export const handle = { view: vmTabView("backups") };
 
 export function meta({ params }: Route.MetaArgs) {
   return [{ title: `VM ${params.vmid} backups - infra-plane` }];

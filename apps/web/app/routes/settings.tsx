@@ -3,7 +3,10 @@ import { Label } from "@infra-plane/ui/components/ui/label";
 import { useState } from "react";
 import { useRouteLoaderData } from "react-router";
 import { applyThemeChoice, type ThemeChoice } from "~/lib/theme";
+import { settingsView } from "~/lib/views";
 import type { loader as rootLoader } from "../root";
+
+export const handle = { view: settingsView };
 
 export function meta() {
   return [{ title: "Settings - infra-plane" }];

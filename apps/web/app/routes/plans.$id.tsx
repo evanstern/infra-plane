@@ -23,7 +23,10 @@ import {
   type PlanDetail,
   type SignedOut,
 } from "~/lib/api";
+import { planView } from "~/lib/views";
 import type { Route } from "./+types/plans.$id";
+
+export const handle = { view: planView };
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Plan - infra-plane" }];
