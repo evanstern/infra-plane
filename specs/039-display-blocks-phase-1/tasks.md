@@ -4,7 +4,7 @@
 
 ## Phase 1: Contracts and core (US1, US2, US3)
 
-- [ ] T001 Contracts: payload schemas for table, entity, log, steps; `data-display` part in
+- [x] T001 Contracts: payload schemas for table, entity, log, steps; `data-display` part in
       `qaDataPartSchemas`; `displays` on the answer view; wire test keys updated
 - [ ] T002 Core: stored redacted `result` on tool steps (256 KB cap), stripped from every view;
       redacted 16 KB raw result on the step view
