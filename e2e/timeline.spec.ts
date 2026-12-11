@@ -6,7 +6,7 @@ const VMID = 9001;
 const VM_KEY = `vm:${VMID}`;
 
 async function signIn(page: Page): Promise<void> {
-  await page.goto("/auth/sign-in?returnTo=/");
+  await page.goto("/auth/sign-in?returnTo=/estate");
   await expect(page.getByRole("heading", { name: "Estate" })).toBeVisible();
 }
 
