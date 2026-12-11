@@ -231,7 +231,7 @@ const timelineDemo: TimelineEventView[] = [
     summary: "Backup of vm-example-01 is running",
     entity: "vm:101",
     outcome: "running",
-    link: "/backups/vm-101",
+    link: "/backups/vm%3A9001",
     source: "backups",
   },
   {
