@@ -140,6 +140,26 @@ describe("catalog-akashic", () => {
     expect(stored?.body.startsWith("Changed.")).toBe(true);
   });
 
+  it("preserves operator text outside the block on update (D8), rewriting only purpose and block", async () => {
+    const c = make();
+    const v1 = await c.put(input("shop"), null, null, soon());
+    const stored = fake.entries.get(v1.sourceId ?? "");
+    if (!stored) throw new Error("missing");
+    const at = stored.body.indexOf("```infra-plane-service");
+    stored.body = `${stored.body.slice(0, at)}Operator note: see the runbook.\n\n${stored.body.slice(at)}\nTrailing remark.\n`;
+    const v2 = await c.put(input("shop", "Changed."), v1.version, null, soon());
+    const body = fake.entries.get(v1.sourceId ?? "")?.body ?? "";
+    expect(
+      body.startsWith("Changed.\n\nOperator note: see the runbook.\n\n```infra-plane-service"),
+    ).toBe(true);
+    expect(body).not.toContain("Sells things.");
+    expect(body.endsWith("```\n\nTrailing remark.\n")).toBe(true);
+    expect(parseEntryBody(body)).toMatchObject({
+      ok: true,
+      entry: { purpose: "Changed.", version: v2.version },
+    });
+  });
+
   it("refuses with Conflict, and writes nothing, when the entry was edited in Akashic", async () => {
     const c = make();
     const v1 = await c.put(input("shop"), null, null, soon());

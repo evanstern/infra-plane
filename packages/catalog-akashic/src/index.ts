@@ -53,6 +53,51 @@ export const renderEntryBody = (entry: CatalogEntry): string => {
   return `${paragraph === "" ? "" : `${paragraph}\n\n`}${FENCE}\n${JSON.stringify(record, null, 2)}\n${CLOSE}\n`;
 };
 
+const blockBounds = (lines: string[]): { open: number; close: number } | null => {
+  let open = -1;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (lines[i]?.trimEnd() === FENCE) {
+      open = i;
+      break;
+    }
+  }
+  if (open < 0) return null;
+  for (let i = open + 1; i < lines.length; i++) {
+    if (lines[i]?.trimEnd() === CLOSE) return { open, close: i };
+  }
+  return null;
+};
+
+/**
+ * The body for an update: the existing body with only the purpose paragraph and the last block
+ * replaced. Operator text before or after the block is kept (deviation D8). The purpose paragraph
+ * is the old purpose when the body starts with it; otherwise the new purpose is put first and the
+ * rest is left alone. A body without a closed block is rendered afresh.
+ */
+export const mergeEntryBody = (
+  existing: string,
+  entry: CatalogEntry,
+  oldPurpose: string,
+): string => {
+  const lines = existing.split("\n");
+  const bounds = blockBounds(lines);
+  if (!bounds) return renderEntryBody(entry);
+  const record = { ...toCatalogRecord(entry), sourceId: null };
+  const block = [FENCE, ...JSON.stringify(record, null, 2).split("\n"), CLOSE];
+  let before = bounds.open > 0 ? `${lines.slice(0, bounds.open).join("\n")}\n` : "";
+  const after = lines.slice(bounds.close + 1).join("\n");
+  const tail = after === "" ? "\n" : `\n${after}`;
+  const old = oldPurpose.trim();
+  const next = entry.purpose.trim();
+  if (old !== "" && before.trimStart().startsWith(old)) {
+    const rest = before.trimStart().slice(old.length).replace(/^\n+/, "");
+    before = next === "" ? rest : rest === "" ? `${next}\n\n` : `${next}\n\n${rest}`;
+  } else if (next !== "") {
+    before = before.trim() === "" ? `${next}\n\n` : `${next}\n\n${before.replace(/^\n+/, "")}`;
+  }
+  return `${before}${block.join("\n")}${tail}`;
+};
+
 /** Reads the last `infra-plane-service` block of a body. A fence quoted earlier never wins. */
 export const parseEntryBody = (
   body: string,
@@ -91,6 +136,7 @@ const strings = (v: unknown): string[] =>
 
 interface Stored {
   readonly id: string;
+  readonly body: string;
   readonly tags: string[];
   readonly parsed: { ok: true; entry: CatalogEntry } | { ok: false; reason: string };
 }
@@ -139,11 +185,16 @@ export const createAkashicCatalog = (options: AkashicCatalogOptions): ServiceCat
     const parsed = parseEntryBody(body);
     if (parsed.ok) {
       if (!tags.includes(serviceTag(parsed.entry.name))) {
-        return { id, tags, parsed: { ok: false, reason: "name does not match the entry's tag" } };
+        return {
+          id,
+          body,
+          tags,
+          parsed: { ok: false, reason: "name does not match the entry's tag" },
+        };
       }
-      return { id, tags, parsed: { ok: true, entry: { ...parsed.entry, sourceId: id } } };
+      return { id, body, tags, parsed: { ok: true, entry: { ...parsed.entry, sourceId: id } } };
     }
-    return { id, tags, parsed };
+    return { id, body, tags, parsed };
   };
 
   const readAll = async (ids: string[], deadline: Date): Promise<Stored[]> => {
@@ -267,7 +318,11 @@ export const createAkashicCatalog = (options: AkashicCatalogOptions): ServiceCat
         {
           id: current.id,
           title: entryTitle(input.name),
-          body: renderEntryBody({ ...base, sourceId: null }),
+          body: mergeEntryBody(
+            current.body,
+            { ...base, sourceId: null },
+            current.parsed.ok ? current.parsed.entry.purpose : "",
+          ),
           tags,
           ...(relations ? { relations } : {}),
         },

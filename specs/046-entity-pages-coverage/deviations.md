@@ -37,9 +37,10 @@
   1000) and adds the `about` relation only when exactly one ref ends in `#<name>`; none or
   several (the same name in two repositories) gives no relation, and a failed lookup never fails
   the write.
-- **D8. Akashic entry rewrite.** `put` rewrites the whole body (purpose paragraph + block); text an
-  operator added outside the block in Akashic is replaced. The block is the record; the editable
-  free text is the `notes` field. Existing tags beyond the two catalog tags are kept.
+- **D8. Akashic entry rewrite (revised by orchestrator ruling).** `put` rewrites only the purpose
+  paragraph and the fenced block; operator text outside them, before or after the block, is kept
+  (`mergeEntryBody`). The purpose paragraph is the old purpose when the body starts with it;
+  otherwise the new purpose is put first and the rest is left alone. Existing tags beyond the two catalog tags are kept.
 - **D9. Unreadable reasons (Akashic).** `no infra-plane-service block`, `block is not closed`,
   `block is not valid JSON`, `invalid fields: <paths>`, `name does not match the entry's tag`,
   `duplicate name`. The parser reads the LAST fenced block, so a fence quoted in the purpose
@@ -47,3 +48,9 @@
 - **D10. Lockfile.** `pnpm-lock.yaml` gained importers for `catalog-file` and `catalog-akashic`;
   `--offline` lacked registry metadata for the new importer, so `--prefer-offline` was used.
   The new packages are referenced from the root `tsconfig.json`.
+
+## Phase 3
+
+- **D11. Stray build output removed.** T005 had committed compiled `.js` beside the `.ts` sources in
+  `packages/catalog-akashic` (`src/index.js`, `test/*.js`); a stale `.js` shadows its `.ts` in
+  vitest. They were removed in the T005 follow-up commit.
