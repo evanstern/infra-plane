@@ -63,6 +63,12 @@ describe("BackupRow", () => {
     expect(cells.getByText("size drop")).toBeTruthy();
     expect(cells.getByText("unproven")).toBeTruthy();
   });
+  it("words a proof outcome as passed or failed, never succeeded (T049)", () => {
+    renderRow(2);
+    const badge = screen.getByText("passed", { selector: "[data-slot=status-badge]" });
+    expect(badge).toBeTruthy();
+    expect(screen.queryByText("succeeded", { selector: "[data-slot=status-badge]" })).toBeNull();
+  });
   it("shows the proof age for a proven subject", () => {
     renderRow(2);
     expect(screen.getByText("passed 4d ago")).toBeTruthy();

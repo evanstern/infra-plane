@@ -89,7 +89,7 @@ export function BackupRow({
       <TableCell>
         {passed || failedNewest ? (
           <span className="inline-flex flex-wrap items-center gap-1">
-            <StatusBadge family="Outcome" state={passed ? "succeeded" : "failed"} />
+            <StatusBadge family="Restore proof" state={passed ? "passed" : "failed"} />
             <span className="text-sm">{proofText}</span>
           </span>
         ) : (

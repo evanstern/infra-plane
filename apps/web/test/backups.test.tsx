@@ -88,6 +88,46 @@ describe("Backup subject page", () => {
     return render(<RouterProvider router={router} />);
   };
 
+  it("words proof outcomes in the table as passed or failed (T049)", () => {
+    const proof = (outcome: "passed" | "failed", id: string) => ({
+      ...(backupSubjects[2]?.proof.newestPassed as object),
+      id,
+      outcome,
+    });
+    const router = createMemoryRouter(
+      [
+        {
+          id: "root",
+          path: "/",
+          loader: () => ({ csrf: "tok-1" }),
+          children: [
+            {
+              path: "backups/:key",
+              element: (
+                <BackupSubjectPage
+                  loaderData={{
+                    key: "vm:9001",
+                    detail: { ...detail, proofs: [proof("passed", "a"), proof("failed", "b")] },
+                    canBackUp: false,
+                    missing: false,
+                  }}
+                />
+              ),
+            },
+          ],
+        },
+      ],
+      { initialEntries: ["/backups/vm%3A9001"] },
+    );
+    render(<RouterProvider router={router} />);
+    const badges = [...document.querySelectorAll("[data-slot=status-badge]")].map(
+      (b) => b.textContent,
+    );
+    expect(badges).toContain("passed");
+    expect(badges).toContain("failed");
+    expect(badges).not.toContain("succeeded");
+  });
+
   it("posts the proof body with the CSRF token to the encoded proofs path", async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({

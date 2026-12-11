@@ -15,7 +15,8 @@ export type Family =
   | "VM lock"
   | "Agent key"
   | "Verification"
-  | "Backup flag";
+  | "Backup flag"
+  | "Restore proof";
 
 export type Hue =
   | "ok"
@@ -143,6 +144,10 @@ export const STATES: readonly StateEntry[] = [
   entry("Verification", "failed", "CircleX:filled", "danger", "solid"),
   entry("Verification", "unverified", "CircleHelp", "unknown", "pale", { dashed: true }),
   entry("Verification", "pending", "CircleDashed", "neutral", "pale"),
+
+  // A restore proof's outcome reads "passed" or "failed", as the proof form and schema do.
+  entry("Restore proof", "passed", "CircleCheck:filled", "ok", "mid"),
+  entry("Restore proof", "failed", "CircleX:filled", "danger", "solid"),
 
   // Backup flags, in the order of severity the server sorts by.
   entry("Backup flag", "no-backup", "CircleAlert", "action", "solid", { label: "no backup" }),

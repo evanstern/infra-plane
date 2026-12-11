@@ -237,8 +237,8 @@ function BackupSubjectView({
                     <TableCell>{formatTime(p.performedAt)}</TableCell>
                     <TableCell>
                       <StatusBadge
-                        family="Outcome"
-                        state={p.outcome === "passed" ? "succeeded" : "failed"}
+                        family="Restore proof"
+                        state={p.outcome}
                         aria-label={`Restore ${p.outcome}`}
                       />
                     </TableCell>

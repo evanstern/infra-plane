@@ -148,3 +148,14 @@ newest failed proof and how long ago it ran.
 
 `vm.backup` shows a summary line (VM, storage, mode) built from the plan params. The last backup
 size comes from the gate's `expectedResult` sentence, which the card already shows.
+
+
+## Phase 6
+
+### D20. Restore proof outcome gets its own state family (T049)
+
+The proof table and the Backups row badge used the `Outcome` family, whose labels are
+"succeeded" and "failed". A new family `Restore proof` has two states, `passed` and `failed`, so
+every surface matches the proof form and `restoreProofSchema`. The state table gains 2 entries,
+so the gallery count rises from 48 to 50 (this supersedes the 48 in D17). `e2e/gallery.spec.ts`
+now expects 50. Two new tests (UI row, web proof table) failed on the old wording first.
