@@ -54,7 +54,7 @@ implementer; small adjacent phases may be grouped by the orchestrator (recorded 
 
 ## Phase 4: Web — `/timeline`
 
-- [ ] T018 [P] [US1] `TimelineRow` in packages/ui/src/components/ds/timeline-row.tsx per additions-proposal §4.7 (mono tabular time, ActorTag + muted "via assistant", kind icon, summary, mono entity, link; outcome state for failed/running), with a gallery entry on `/design` and a component test
+- [x] T018 [P] [US1] `TimelineRow` in packages/ui/src/components/ds/timeline-row.tsx per additions-proposal §4.7 (mono tabular time, ActorTag + muted "via assistant", kind icon, summary, mono entity, link; outcome state for failed/running), with a gallery entry on `/design` and a component test
 - [ ] T019 [US1] [US2] Component tests for the timeline list: rows, filters read from and written to the address, "Clear" when any filter is set, load older on reaching the end, unreachable-source notice, empty state with a wider-window action, error state naming the bad filter
 - [ ] T020 [US1] [US2] Implement `listTimeline()` in apps/web/app/lib/api.ts, apps/web/app/components/timeline-list.tsx, and apps/web/app/routes/timeline.tsx; add the route; add the Timeline top-bar link only if the shell lacks it (research R6). Screenshot `/timeline` at 1440 and 390 px in light and dark into the worktree's `screenshots/` (not committed)
 

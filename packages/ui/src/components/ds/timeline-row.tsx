@@ -1,0 +1,111 @@
+import type { TimelineEventView, TimelineKind } from "@infra-plane/contracts";
+import {
+  Archive,
+  ClipboardCheck,
+  FilePlus,
+  FileX,
+  KeyRound,
+  type LucideIcon,
+  ShieldCheck,
+  Wrench,
+} from "lucide-react";
+import { Link } from "react-router";
+import { formatTime, useTimeFormat } from "../../lib/format";
+import { cn } from "../../lib/utils";
+import { ActorTag, toActorTag } from "./actor-tag";
+import { StatusBadge } from "./status-badge";
+
+const KIND_ICONS: Record<TimelineKind, { icon: LucideIcon; label: string }> = {
+  "plan.proposed": { icon: FilePlus, label: "Plan proposed" },
+  "plan.approved": { icon: ClipboardCheck, label: "Plan approved" },
+  "plan.rejected": { icon: FileX, label: "Plan rejected" },
+  "change.applied": { icon: Wrench, label: "Change applied" },
+  "backup.run": { icon: Archive, label: "Backup run" },
+  "restore-proof.recorded": { icon: ShieldCheck, label: "Restore proof recorded" },
+  "agent-key.created": { icon: KeyRound, label: "Agent key created" },
+  "agent-key.revoked": { icon: KeyRound, label: "Agent key revoked" },
+};
+
+/** The human label of a kind, for filters and the icon's accessible name. */
+export const timelineKindLabel = (kind: TimelineKind): string => KIND_ICONS[kind].label;
+
+/**
+ * The outcome pill's state, from the existing state table. `ok` shows no pill: a row that
+ * happened and worked is the normal case. `running` has no Outcome entry, so it uses the Step one.
+ */
+function outcomePill(
+  outcome: TimelineEventView["outcome"],
+): { family: string; state: string } | null {
+  if (outcome === "failed") return { family: "Outcome", state: "failed" };
+  if (outcome === "unknown") return { family: "Outcome", state: "unknown" };
+  if (outcome === "running") return { family: "Step", state: "running" };
+  return null;
+}
+
+/** `vm:101` is the only entity key with a page today; others render as text, never a dead link. */
+export function entityPath(entity: string): string | null {
+  const m = /^vm:([1-9][0-9]*)$/.exec(entity);
+  return m ? `/vms/${m[1]}` : null;
+}
+
+/**
+ * One timeline event (additions-proposal 4.7): time, actor (and "via assistant"), kind icon,
+ * one-line summary, the entity, a link to the record. The entity links only where a page exists.
+ */
+export function TimelineRow({
+  event,
+  showEntity = true,
+  className,
+}: {
+  event: TimelineEventView;
+  /** False where the list is already fixed to one entity (the Changes tab). */
+  showEntity?: boolean;
+  className?: string;
+}) {
+  const timeFormat = useTimeFormat();
+  const { icon: Icon, label } = KIND_ICONS[event.kind];
+  const pill = outcomePill(event.outcome);
+  const entityHref = event.entity ? entityPath(event.entity) : null;
+  return (
+    <li
+      data-slot="timeline-row"
+      data-kind={event.kind}
+      className={cn(
+        "flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-2 py-2 text-base hover:bg-bg-hover",
+        className,
+      )}
+    >
+      <time dateTime={event.at} className="mono min-w-[11ch] text-sm tabular-nums text-fg-muted">
+        {formatTime(event.at, timeFormat)}
+      </time>
+      <span className="inline-flex items-center gap-1.5">
+        <ActorTag {...toActorTag(event.actor)} />
+        {event.via ? <span className="text-fg-muted">via assistant</span> : null}
+      </span>
+      <span className="inline-flex text-ic-neutral" title={label}>
+        <Icon aria-hidden="true" className="size-4" />
+        <span className="sr-only">{label}</span>
+      </span>
+      <span className="min-w-0 flex-1 basis-[24ch]">{event.summary}</span>
+      {showEntity && event.entity ? (
+        entityHref ? (
+          <Link to={entityHref} className="mono text-sm text-fg-accent underline">
+            {event.entity}
+          </Link>
+        ) : (
+          <span className="mono text-sm text-fg-muted">{event.entity}</span>
+        )
+      ) : null}
+      {pill ? <StatusBadge family={pill.family} state={pill.state} /> : null}
+      {event.link ? (
+        <Link
+          to={event.link}
+          className="text-sm text-fg-accent underline"
+          aria-label={`Open: ${event.summary}`}
+        >
+          Open
+        </Link>
+      ) : null}
+    </li>
+  );
+}
