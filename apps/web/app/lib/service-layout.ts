@@ -1,7 +1,7 @@
 // What the service layout route hands its tab routes (spec 046): the catalog entry, the stack it
 // runs on when the runtime knows it, its coverage row and its health. The loader lives here, not in
 // the route module (route-chunk splitting, spec 043 D15).
-import type { CoverageRow } from "@infra-plane/contracts";
+import type { CoverageRow, TimelineEventView } from "@infra-plane/contracts";
 import {
   type CatalogEntry,
   type EntityHealth,
@@ -11,10 +11,16 @@ import {
   getRuntimeHosts,
   getService,
   getStackDetail,
+  listTimeline,
 } from "~/lib/api";
 import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
 import { parseStackKey } from "~/lib/runtime";
-import { backupSubjectKey, placementEntityKey, serviceTabs } from "~/lib/services";
+import {
+  backupSubjectKey,
+  changesEntityKey,
+  placementEntityKey,
+  serviceTabs,
+} from "~/lib/services";
 import type { StackLayoutData } from "~/lib/stack-layout";
 
 export interface ServiceLayoutData {
@@ -34,7 +40,12 @@ export interface ServiceLayoutData {
   health: EntityHealth | null;
   /** The backup subject the Backups tab shows; null when there is none. */
   backupKey: string | null;
+  /** The last few changes on the service (or its stack), newest first, for the Overview. */
+  recent: TimelineEventView[];
 }
+
+/** How many changes the Overview lists. */
+export const RECENT_CHANGES = 5;
 
 const EMPTY = (name: string): ServiceLayoutData => ({
   name,
@@ -46,6 +57,7 @@ const EMPTY = (name: string): ServiceLayoutData => ({
   row: null,
   health: null,
   backupKey: null,
+  recent: [],
 });
 
 /** Loads the service layout. A failed side read leaves its part out; only the entry is required. */
@@ -55,19 +67,24 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
   const placement = entry.placement;
   const placeKey = placementEntityKey(placement);
   const subject = backupSubjectKey(entry);
-  const [coverage, inventory, hosts, ownHealth, placedHealth, backupKnown] = await Promise.all([
-    getCoverage().catch(() => null),
-    getInventory().catch(() => null),
-    getRuntimeHosts().catch(() => []),
-    loadEntityHealthOrNull(`service:${name}`),
-    placeKey ? loadEntityHealthOrNull(placeKey) : Promise.resolve(null),
-    subject
-      ? getBackupSubject(subject).then(
-          () => true,
-          () => false,
-        )
-      : Promise.resolve(false),
-  ]);
+  const [coverage, inventory, hosts, ownHealth, placedHealth, backupKnown, recent] =
+    await Promise.all([
+      getCoverage().catch(() => null),
+      getInventory().catch(() => null),
+      getRuntimeHosts().catch(() => []),
+      loadEntityHealthOrNull(`service:${name}`),
+      placeKey ? loadEntityHealthOrNull(placeKey) : Promise.resolve(null),
+      subject
+        ? getBackupSubject(subject).then(
+            () => true,
+            () => false,
+          )
+        : Promise.resolve(false),
+      listTimeline({ entity: changesEntityKey(entry), limit: RECENT_CHANGES }).then(
+        (page) => page.events,
+        () => [],
+      ),
+    ]);
 
   let stack: StackLayoutData | null = null;
   let placementMissing = false;
@@ -120,5 +137,6 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
     row: coverage?.rows.find((r) => r.service === name) ?? null,
     health,
     backupKey,
+    recent,
   };
 }
