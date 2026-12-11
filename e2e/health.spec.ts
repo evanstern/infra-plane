@@ -67,9 +67,9 @@ test.describe("unified health walk", () => {
     await expect(webHost.getByText("CPU", { exact: true })).toBeVisible();
     await expect(webHost.getByText("Memory", { exact: true })).toBeVisible();
     await expect(webHost.getByText("Disk", { exact: true })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Findings", exact: true })).toContainText(
-      /Disk use/,
-    );
+    const findings = page.getByRole("region", { name: "Findings", exact: true });
+    await expect(findings).toContainText(/Disk pressure/);
+    await expect(findings).toContainText(/demo-web is \d+(\.\d+)?% full/);
   });
 
   test("quickstart 7: the down check is in the Inbox under Cannot wait, the silent one under This week", async ({
