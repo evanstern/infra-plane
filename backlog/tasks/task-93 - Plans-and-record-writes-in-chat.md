@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T17:43:24Z'
-updated_date: '2026-12-11T22:13:44Z'
+updated_date: '2026-12-11T22:19:26Z'
 labels:
   - roadmap
   - assistant
@@ -55,6 +55,10 @@ Phase 1 (T001-T006, commits 008963e..2f8ada2): plan_change in chat.base with app
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Phase 2 (T006b-T011, commits 47003a8..c6e9cbb): later turns re-read the conversation's plans as live chunks (apply's result reaches the model); confirm/cancel/undo endpoints (session + CSRF as plan approve); plan detail carries rawChange; PlanBlock with the raw-change guard, PlanRow, PlanBlockCompact (amber only through PlanCard's PlanBand, token gate unchanged), Confirmation inline with no frame; plan page shows the raw change and 'approved in chat'; 20 screens. Orchestrator reviewed confirmation-pending-1280-light against SPEC 11.8 (bold question with 'asks first', record rows with pill and id, own-record line, reason + Confirm + Cancel, no border or fill). Note: the screen fixtures show a command line ('qm reboot') on the raw change; the product never sets command today (fixture-only, tests and screens). served= from the implementer's report.
+
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+
+CI e2e on dc76e85 failed: quickstart.spec.ts:132 getByText(/^Step 2:/) matched both the steps list and the new raw change section (strict mode). Fix b178bbc: the steps list gets aria-label 'Steps' and the locator is scoped to it; the assertion is unchanged. served= from the implementer's report.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
