@@ -41,6 +41,7 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "runtime.workload_not_found": [404, false],
   "runtime.unsupported": [409, false],
   "runtime.unreachable": [502, true],
+  "agent.run_finished": [409, false],
 };
 
 describe("error registry", () => {

@@ -109,6 +109,7 @@ export type GateErrorCode = Extract<
   | "runtime.workload_not_found"
   | "runtime.unsupported"
   | "runtime.unreachable"
+  | "agent.run_finished"
 >;
 
 /** A refusal by the write gate. Surfaces map it to their own refusal (and audit it). */
