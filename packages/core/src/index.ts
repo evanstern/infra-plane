@@ -3,6 +3,7 @@ export * from "./app/audit-service.js";
 export * from "./app/backups.js";
 export * from "./app/gate.js";
 export * from "./app/health-placement.js";
+export * from "./app/health-rules.js";
 export * from "./app/inventory.js";
 export * from "./app/operations/index.js";
 export * from "./app/qa.js";
