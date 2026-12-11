@@ -5,9 +5,8 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T20:28:25Z'
+updated_date: '2026-12-11T20:31:44Z'
 labels:
-  - placeholder
   - roadmap
   - slice
 milestone: m-5
@@ -18,23 +17,33 @@ ordinal: 68000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-**Outcome.** One timeline answers 'what changed before it broke?': commits, merges, deploys, hypervisor tasks, container restarts, alerts, backup runs and board changes.
+**Outcome.** One timeline answers 'what changed before it broke?': one newest-first list of change events, read in place from the sources that exist (no copied records, ADR-0011), at /timeline and as the Changes tab of every entity page.
 
-**Scope (from the design research feature map):**
-- Unified timeline (F1).
+**Scope (spec 043, specs/043-unified-timeline):** event kinds that exist today (plan proposed, approved, rejected; change applied with outcome; backup runs; restore proofs; agent keys), from two sources (audit log, backup service); filters by window, entity, kind and actor in the address; cursor paging; unreachable sources named; GET /api/timeline; MCP read tool list_timeline; the timeline row (additions §4.7); the Changes tab on TASK-97's entity frame. Later slices add kinds (container actions, deploys, alerts, commits, board changes).
 
-**Builds on:** the audit log and record store (time-range queries, ADR-0011) and existing sources.
-
-**Open questions for the spec:**
-- Which event sources ship first; each later slice adds its own.
-
-**Readiness:** buildable on APIs that exist today.
-
-**Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
+**Settled open question:** which sources ship first: the kinds that exist (SPEC §9.1); see research R2.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Phase 1 contracts and store: timeline schemas, two registry codes, record-store where 'any of' in both stores with contract cases
+- [ ] #2 Phase 2 core: merge and cursor, audit and backup event sources, timeline service with unreachable sources
+- [ ] #3 Phase 3: GET /api/timeline and MCP list_timeline, audited as reads
+- [ ] #4 Phase 4: /timeline page with the timeline row, filters in the address, paging, Clear, empty and error states
+- [ ] #5 Phase 5: Changes tab on the VM and node pages in TASK-97's entity frame
+- [ ] #6 Phase 6: e2e/timeline.spec.ts and docs; CI check, e2e, gitleaks and deny-list green
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec set at specs/043-unified-timeline (orchestrator-authored per the wave-1 runbook). Dispatch: one sonnet-implementer per phase; orchestrator's call: phases 1 and 2 grouped (contracts and the core they feed), phases 5 and 6 grouped. Phase 5 waits for TASK-97 (lane A) to merge.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Product design (TASK-96): Lives at /timeline, and as the Changes tab of every entity (the same list, filtered). Rows the assistant caused carry the operator's tag with 'via assistant' (docs/design/product/SPEC.md sections 9.1, 11.15). Carries the timeline row (docs/design/design-system/additions-proposal.md section 4.7); the timeline display block (phase 3) is designed here.
+
+Spec: specs/043-unified-timeline
 <!-- SECTION:NOTES:END -->
