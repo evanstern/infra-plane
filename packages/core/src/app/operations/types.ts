@@ -19,6 +19,7 @@ import type { AgentKeyService } from "../agent-keys.js";
 import type { AuditService } from "../audit-service.js";
 import type { BackupService } from "../backups.js";
 import type { Gate } from "../gate.js";
+import type { InboxService } from "../inbox/service.js";
 import type { InventoryService } from "../inventory.js";
 import type { Qa } from "../qa.js";
 import type { QaReview } from "../qa-review.js";
@@ -36,6 +37,7 @@ export interface OperationServices {
   readonly backups: BackupService;
   readonly qaService: Qa;
   readonly qaReview: QaReview;
+  readonly inbox: InboxService;
   readonly timeline: TimelineService;
 }
 

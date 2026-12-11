@@ -10,6 +10,8 @@
 import { SECTIONS, type SectionId, sectionFor } from "./sections";
 
 export type ViewKind =
+  | "inbox"
+  | "inbox-item"
   | "estate"
   | "node"
   | "vm"
@@ -78,6 +80,23 @@ function vmNameFrom(sources: readonly unknown[]): string | null {
   }
   return null;
 }
+
+export const inboxView: ViewHandle = () => {
+  return { key: "inbox", name: "Inbox", icon: "view", kind: "inbox" };
+};
+
+/** "Inbox · <item title>". The title comes from the item route's loader; without it the list's view stands. */
+export const inboxItemView: ViewHandle = (data, { params }) => {
+  const title = record(record(data)?.item)?.title;
+  if (typeof title !== "string" || title === "") return null;
+  return {
+    key: `inbox:${params.item ?? ""}`,
+    name: `Inbox · ${title}`,
+    icon: "view",
+    kind: "inbox-item",
+    subject: title,
+  };
+};
 
 export const estateView: ViewHandle = () => {
   return { key: "estate", name: "Estate", icon: "estate", kind: "estate" };
@@ -154,7 +173,11 @@ export const settingsView: ViewHandle = () => {
   return { key: "settings", name: "Settings", icon: "settings", kind: "settings" };
 };
 
-const SECTION_KINDS: Partial<Record<SectionId, ViewKind>> = { estate: "estate", plans: "plans" };
+const SECTION_KINDS: Partial<Record<SectionId, ViewKind>> = {
+  inbox: "inbox",
+  estate: "estate",
+  plans: "plans",
+};
 const SECTION_ICONS: Partial<Record<SectionId, ViewIcon>> = { estate: "estate", plans: "plans" };
 
 function sectionView(pathname: string): ViewInfo {
@@ -199,6 +222,10 @@ export function viewFromMatches(matches: readonly ViewMatch[], pathname: string)
 export function suggestionsFor(view: ViewInfo): string[] {
   const s = view.subject || view.name;
   switch (view.kind) {
+    case "inbox":
+      return ["What needs me most today?", "Why are items ranked this way?"];
+    case "inbox-item":
+      return ["Why is this item here?", "What would clear this item?"];
     case "estate":
       return [
         "Which nodes are in the estate?",

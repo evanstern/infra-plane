@@ -3,7 +3,7 @@
 // call the existing API (no new endpoint) when the page changes. A failed read keeps the last
 // good value (the tree never empties silently) and a count that never loaded stays null (D11).
 import { useEffect, useState } from "react";
-import { getBackups, getInventory, listPlans } from "~/lib/api";
+import { getBackups, getInbox, getInventory, INBOX_CHANGED_EVENT, listPlans } from "~/lib/api";
 import { buildEstateTree, type TreeNode } from "~/lib/tree";
 
 /** The estate tree, loaded while `enabled` and reloaded when `pathname` changes. */
@@ -52,5 +52,36 @@ export function usePendingPlanCount(pathname: string): number | null {
       cancelled = true;
     };
   }, [pathname]);
+  return count;
+}
+
+/**
+ * The number of Inbox items that need the operator (not snoozed, not dismissed), or null when it
+ * did not load: a wrong zero would say "nothing needs you". Reloads on a page change and when the
+ * Inbox screens report a snooze, dismiss or undo (spec 034 D10).
+ */
+export function useInboxCount(pathname: string): number | null {
+  const [count, setCount] = useState<number | null>(null);
+  const [changes, setChanges] = useState(0);
+  useEffect(() => {
+    const onChange = () => setChanges((n) => n + 1);
+    window.addEventListener(INBOX_CHANGED_EVENT, onChange);
+    return () => window.removeEventListener(INBOX_CHANGED_EVENT, onChange);
+  }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a page change or an Inbox change is the reload trigger
+  useEffect(() => {
+    let cancelled = false;
+    getInbox().then(
+      (list) => {
+        if (!cancelled) setCount(list.counts.total);
+      },
+      () => {
+        if (!cancelled) setCount(null);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname, changes]);
   return count;
 }
