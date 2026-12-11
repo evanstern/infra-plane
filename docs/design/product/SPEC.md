@@ -1,0 +1,1113 @@
+# infra-plane: product design spec
+
+Task: TASK-96. Written 2026-12-11 against the decision record
+[`docs/decisions/task-96-product-ia.md`](../../decisions/task-96-product-ia.md).
+
+This is the long-term design of the web product: what the operator sees, where each roadmap
+feature lives, and how the assistant fits on every page. It is written for a builder who was not
+in the design rounds. It is not a feature spec. Each roadmap card still gets its own Spec Kit spec
+when its turn comes; that spec takes its screens, states and patterns from here.
+
+## 1. Status of what is written here
+
+Every rule in this document has one of four sources. Where it matters, the rule carries its tag.
+
+| Tag              | Meaning                                                                                                                                                          |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Operator**     | Decided by the operator in the decision record. Binding on the build.                                                                                            |
+| **Orchestrator** | One of the three orchestrator's calls in the decision record. Stands unless the operator overrules it in review.                                                 |
+| **TASK-89**      | Follows the assistant capabilities proposal. The operator has answered its open decisions, but the architecture is a proposal until TASK-89 ratifies it as ADRs. |
+| **Spec**         | This spec's own proposal, where the sources were silent. The card that builds it may change it in its own spec, and says so.                                     |
+
+Untagged statements describe what is already built, or restate an accepted ADR.
+
+Sources, in order of authority:
+
+1. The decision record (the operator's pick, the nine answers, the required change).
+2. Accepted ADRs in [`docs/adr/`](../../adr/README.md).
+3. The assistant capabilities proposal,
+   [`docs/design/assistant/capabilities.md`](../assistant/capabilities.md).
+4. The round briefs: [round 1](round-1/BRIEF.md), [round 2](round-2/BRIEF.md) and its
+   [amendment](round-2/AMENDMENT.md).
+5. The mock-ups. The confirmed design is drawn at
+   [`confirmed/hybrid.html`](confirmed/hybrid.html), with its overview at
+   [`confirmed/index.html`](confirmed/index.html). Rounds [1](round-1/index.html) and
+   [2](round-2/index.html) stay as they were shown.
+
+The design-system changes this spec needs are in
+[`docs/design/design-system/additions-proposal.md`](../design-system/additions-proposal.md).
+
+All examples use placeholders (`example.internal`, `vm-example-01`, `demo-operator`), as
+ADR-0002 requires.
+
+## 2. Purpose and people
+
+infra-plane is a control plane for a homelab. Its job in the UI is to say what needs the
+operator, show the proof, and make every change a reviewed plan.
+
+| Person or principal  | What they do in the product                                                                                                                                                                                                 | Status                               |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| **Operator**         | A signed-in person (ADR-0013). Reads everything, approves plans, records restore proofs, snoozes and dismisses.                                                                                                             | Built                                |
+| **Agent**            | A principal with a revocable key (ADR-0008). Reads, proposes plans, runs investigations. Never approves, never records a proof. It appears in the UI as an actor tag, as the owner of a run, and as the proposer of a plan. | Built (keys, MCP); runs with TASK-54 |
+| **The assistant**    | Not a principal. A chat tool call runs as the signed-in operator and is recorded "via assistant".                                                                                                                           | TASK-89                              |
+| **Household viewer** | A person who is not an operator. Sees whether the services they use are up, on a separate status page.                                                                                                                      | Later (TASK-84, after TASK-71)       |
+
+The product is designed for one operator first. More than one person arrives with the policy
+engine (TASK-71); until then "the operator" is whoever is signed in.
+
+## 3. Design principles
+
+These are what the two rounds settled. A screen that breaks one needs a reason written in its
+spec.
+
+1. **Estate is the structure, the Inbox is the queue.** (Operator.) Every fact lives on the
+   thing it is about: the estate tree, entity pages with tabs, the coverage matrix. What needs
+   the operator is one ranked list. Do not grow the top bar or the tree into a sidebar of
+   sections; that was option A, and it was rejected.
+2. **One item per decision.** An inbox item is something the operator decides, not something
+   that happened. An image update and its deploy plan are one item. A plan an agent proposed
+   belongs to its run.
+3. **Every claim shows its proof.** An evidence row names its source and its age. An answer
+   sentence carries a citation (ADR-0010). A tool result is cited evidence like any other.
+4. **Every external change is a plan.** Plan, approve, apply, at the gate (ADR-0009). Every
+   approval shows the raw change. The UI adds friction; the gate enforces.
+5. **Healthy things stay quiet, and quiet is accounted for.** What was checked and found fine is
+   one panel of counts, each opening its report, beside the list of sources that are reporting.
+6. **State is legible from across the room.** Signal's rules hold on every screen: icon plus
+   label, the three rungs, amber only for destructive, red only for failure or refusal.
+7. **The assistant is the same conversation everywhere.** One conversation model, one set of
+   chat patterns, in the panel and on the Ask screen. A view tailors it with data, never with
+   bespoke tools.
+8. **No path is the only path.** A report is reachable from the matrix, the command bar and the
+   Quiet panel. An entity is reachable from the tree, the command bar and any row that names it.
+9. **Rank is said in words.** The inbox's three groups are headings with a count. Rank never
+   rests on hue or on order alone.
+
+## 4. Object model as the UI sees it
+
+"Page" means the object has its own address and an entity header. "Row" means it appears only
+inside another object's page.
+
+| Object                     | What it is                                                              | In the UI                                                         | Arrives with          |
+| -------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------- | --------------------- |
+| Realm                      | The whole estate, one per deployment (`example.internal`)               | The root of the tree; its page is the coverage matrix             | TASK-97, TASK-46      |
+| Node                       | A hypervisor host                                                       | Page                                                              | Built (list); TASK-97 |
+| VM                         | A virtual machine on a node                                             | Page                                                              | Built (`/vms/:vmid`)  |
+| Stack                      | A set of containers deployed together on a VM                           | Page                                                              | TASK-45               |
+| Service                    | What a person uses or depends on (`photos`); the matrix's row           | Page                                                              | TASK-46               |
+| Container, volume, network | Parts of a stack                                                        | Rows on the stack page                                            | TASK-45               |
+| Share                      | A network share that services mount                                     | Page                                                              | TASK-43               |
+| Backup subject             | A thing that should be backed up: a VM or a declared service (spec 030) | The Backups tab of its VM or service; a row of the Backups report | Built (TASK-39)       |
+| Backup, restore proof      | One backup artifact; one dated proof of a restore                       | Rows on the Backups tab                                           | Built                 |
+| Snapshot                   | A VM snapshot; safety snapshots are marked apart                        | Rows on the VM's Snapshots tab                                    | Built; TASK-64        |
+| Check                      | One health check of an entity                                           | Rows on the Health tab and report                                 | TASK-66               |
+| Expiry                     | A certificate, domain, key or tunnel with an end date                   | Rows on the Health tab and the Expiry report                      | TASK-41               |
+| Secret                     | A secret's name, age and last rotation. Never its value                 | Rows on the Secrets tab and the Secrets page                      | TASK-44               |
+| Dependency                 | A typed relation between two entities ("reads share", "routes to")      | Rows on the Dependencies tab; the blast radius list               | TASK-47               |
+| Plan                       | A proposed change with its raw action, awaiting approval                | Page                                                              | Built                 |
+| Deploy                     | An applied plan of kind deploy, with a rollback                         | Rows on the Changes tab                                           | TASK-59               |
+| Event                      | One thing that happened, with time, actor and target                    | Rows on the Timeline and on Changes tabs                          | TASK-69               |
+| Alert                      | A firing condition from a check or an external source                   | A Timeline row; evidence of an incident                           | TASK-68               |
+| Incident                   | Alerts and events grouped, with notes and a resolution                  | Page                                                              | TASK-70               |
+| Run                        | One agent task in A2A states, with its tool calls                       | Page                                                              | TASK-54, TASK-56      |
+| Schedule                   | A recurring job infra-plane owns                                        | Rows on Agents                                                    | TASK-38               |
+| Runbook                    | A document whose steps can run                                          | Page                                                              | TASK-77               |
+| Conversation               | An Ask or panel conversation, with profile and context per turn         | Page (the Ask screen)                                             | Built; TASK-94        |
+| Inbox item                 | One decision waiting for the operator, with evidence and a next action  | A row of the Inbox with an evidence view at its own address       | TASK-98               |
+| Audit entry                | One recorded action in the hash-chained log                             | Rows on Audit                                                     | Built                 |
+| Agent key                  | A principal's credential and its tool set                               | Rows on Agent keys                                                | Built; TASK-90        |
+
+Rules:
+
+- An entity that has a page has one address, one entity header and a fixed tab order (§7.2).
+- A backup subject is not a second entity. The built `/backups/:key` page is the Backups tab of
+  the VM or service the subject names. (Spec.)
+- An object that is only a row links to the page that holds it, with the row in view.
+
+## 5. Navigation and the shell
+
+Built by TASK-97, with the command bar from TASK-100 and the Assistant button from TASK-99.
+
+### 5.1 Header
+
+One header on every page, left to right:
+
+1. **Wordmark.** Links to the landing page.
+2. **Command bar field.** "Go to, run or ask", with the hint Ctrl or Cmd+K (§5.2).
+3. **Top bar links** (§5.3).
+4. **Assistant button**, with the hint Ctrl or Cmd+J (§11.1).
+5. **Theme toggle**, as built.
+6. **User menu** (§5.4).
+
+A "Skip to content" link is the first focusable element.
+
+### 5.2 Command bar
+
+Built by TASK-100. The bar does three jobs and shows no answers itself.
+
+| Group     | What it lists                                                          | On Enter                                                               |
+| --------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| **Go to** | Entities, pages, the six reports under "Reports", recent conversations | Opens the address                                                      |
+| **Run**   | Actions the current view or entity offers                              | Opens the action's plan or form. Nothing is written from the bar       |
+| **Ask**   | The typed text, when it matches nothing or ends in a question mark     | Hands the text to the assistant panel with the current view as context |
+
+- Opened on an entity page, the bar shows a scope chip naming that entity; go-to results inside
+  it rank first, and a question is asked about it.
+- Until the panel exists, Ask opens the Ask screen with the text in the prompt field. (Spec.)
+- "Ask" and "All conversations" are go-to entries, because neither is a top bar link.
+
+### 5.3 Top bar
+
+Five links, in this order: **Inbox**, **Estate**, **Plans**, **Timeline**, **Agents**.
+(Operator: the landing page is the Inbox.)
+
+- A count is plain text beside the label ("Inbox 8", "Plans 2", "Agents 1"). The accessible name
+  says what is counted: "Inbox, 8 items need you". No count bubble.
+- Counts shown: Inbox, the items not snoozed; Plans, plans pending; Agents, runs in
+  input-required.
+- The current section is marked with `aria-current="page"`. Entity pages and reports mark
+  Estate.
+- Ask is not a top bar link. The Assistant button is the way in; the full Ask screen is reached
+  from the panel's "Open in Ask" and from the command bar.
+
+### 5.4 User menu
+
+Opens from the operator's actor tag. It holds **Audit**, **Policy**, **Secrets**, **Agent
+keys**, **Settings** and **Sign out**. A link whose page is not built yet is left out, not shown
+disabled. (Spec.)
+
+Settings also holds the panel's docked or overlay choice (§11.2), sources, runtimes, models,
+notification routing and the realm manifest as those cards land (§14).
+
+### 5.5 Estate tree
+
+A left column on the Estate pages and entity pages only. The Inbox, Plans, Timeline and Agents
+use the full width.
+
+- Levels: realm, node, VM, stack, service. Shares sit under the realm in their own group. A
+  cluster level and system containers arrive with TASK-81; unadopted devices in their own group
+  with TASK-79.
+- Each row: a kind icon, the name in mono, and the entity's **top flag**: the most urgent state
+  among its own and its children's, as one compact pill. A row with no flag shows none.
+- The current entity is marked with `aria-current`. The tree is a tree widget: arrow keys move
+  and expand, Enter opens.
+- Where the tree is hidden (§5.6), a **Tree** button beside the breadcrumb opens it as a drawer.
+  The drawer closes on a choice and on Escape.
+
+### 5.6 Responsive behaviour
+
+The mock-up was checked at 1600, 1440, 1280, 820 and 390 px. The pixel values below are the
+mock-up's; TASK-97 fixes them in its spec.
+
+| Width              | Header                                                                                                            | Estate tree                                                                           | Assistant panel                                                                 |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| 1600 and wider     | Full                                                                                                              | Shown, also with the panel docked                                                     | Docked beside the page, about 420 px                                            |
+| 1280 to 1599       | Full                                                                                                              | Shown; **hidden while the panel is docked**, opened by the Tree button (Orchestrator) | Docked beside the page                                                          |
+| about 1000 to 1279 | Top bar links collapse into one menu before the Assistant button is squeezed (Orchestrator)                       | Shown without the panel; a drawer with it                                             | Docked beside the page                                                          |
+| 700 to about 1000  | Links in the menu                                                                                                 | A drawer behind the Tree button                                                       | Docked cannot push the page: it lies over it, and still stays open across pages |
+| under 700          | Wordmark, command bar as an icon button, Assistant button, user menu. The five links move to a **bottom tab bar** | A drawer                                                                              | A full-height sheet with a minimised bar (§11.12)                               |
+
+Also on narrow screens:
+
+- The Inbox's master-detail becomes a list and a pushed evidence page.
+- Entity tabs become a menu button that shows the current tab (§7.2).
+- The coverage matrix becomes the gaps list (§7.1).
+- Tables that cannot fit become stacked rows, as the built Backups page does.
+
+### 5.7 Route map
+
+Route names are this spec's proposal (Spec); TASK-97 settles them. What is decided is that every
+address that works today keeps working.
+
+| Address                               | Screen                                                                                 | Today                                                  | Card                      |
+| ------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------- |
+| `/`                                   | Redirects to `/inbox`                                                                  | Inventory                                              | TASK-97                   |
+| `/inbox`, `/inbox/:item`              | Inbox; the item's evidence view                                                        | New                                                    | TASK-98                   |
+| `/estate`                             | Coverage matrix; before TASK-46, the realm's list of nodes and VMs (today's Inventory) | New                                                    | TASK-97, TASK-46          |
+| `/estate/nodes/:node`                 | Node page                                                                              | Part of Inventory                                      | TASK-97                   |
+| `/estate/vms/:vmid`, `…/:tab`         | VM page                                                                                | `/vms/:vmid` redirects here                            | TASK-97                   |
+| `/estate/stacks/:stack`, `…/:tab`     | Stack page                                                                             | New                                                    | TASK-45                   |
+| `/estate/services/:service`, `…/:tab` | Service page                                                                           | New                                                    | TASK-46                   |
+| `/estate/shares/:share`, `…/:tab`     | Share page                                                                             | New                                                    | TASK-43                   |
+| `/estate/reports/backups`             | Backups report: the built Backups page                                                 | `/backups` redirects here                              | TASK-97                   |
+| `/estate/reports/:report`             | Health, Expiry, Drift, Updates, Hygiene, Logs                                          | New                                                    | See §7.3                  |
+| `/estate/map`                         | Dependency map                                                                         | New                                                    | TASK-47, TASK-80          |
+| `/backups/:key`                       | Redirects to the Backups tab of the subject's VM or service                            | Built subject page                                     | TASK-97                   |
+| `/plans`, `/plans/:id`                | Plans; plan page                                                                       | Built, kept                                            | TASK-86                   |
+| `/timeline`                           | Timeline                                                                               | New                                                    | TASK-69                   |
+| `/incidents/:id`                      | Incident page                                                                          | New                                                    | TASK-70                   |
+| `/agents`, `/agents/runs/:id`         | Agents (runs, schedules, runbooks, reports); run page                                  | New                                                    | TASK-54, TASK-56          |
+| `/agents/runbooks/:id`                | Runbook page                                                                           | New                                                    | TASK-77                   |
+| `/ask`, `/ask/:id`                    | Ask screen                                                                             | Built, kept; no top bar link                           | Built                     |
+| `/conversations`                      | All conversations                                                                      | Built, kept; reached from the rail and the command bar | Built                     |
+| `/audit`                              | Audit                                                                                  | Built, kept; in the user menu                          | TASK-86                   |
+| `/agent-keys`                         | Agent keys                                                                             | Built, kept; in the user menu                          | TASK-90                   |
+| `/policy`, `/secrets`, `/settings`    | Policy; Secrets; Settings                                                              | New; in the user menu                                  | TASK-71; TASK-44; TASK-97 |
+| `/design`                             | The gallery                                                                            | Built, kept; not linked                                | Built                     |
+| `/status`                             | Household status page, in its own minimal shell                                        | New                                                    | TASK-84                   |
+
+What happens to today's seven links:
+
+- **Inventory** becomes Estate. Its node and VM list is the Estate page until the matrix exists,
+  and the node page after.
+- **Backups** becomes the Backups report under Estate, and the Backups tab of each subject.
+- **Ask** leaves the top bar. The Assistant button and the command bar reach it.
+- **Conversations** leaves the top bar. The History rail's "All conversations" link and the
+  command bar reach it (decision record of TASK-36, call 1, stands).
+- **Plans** stays.
+- **Audit** and **Agent keys** move to the user menu.
+
+A tab is part of the address, so a link can open an entity on a tab and the browser's Back
+returns to the tab before.
+
+## 6. The Inbox
+
+Built by TASK-98. The landing page. (Operator.)
+
+### 6.1 Layout
+
+- Wide: a list on the left, and on the right the evidence view of the selected item, or the
+  Quiet panel when nothing is selected.
+- Narrow: the list; selecting an item pushes its evidence view as a page.
+- The page heading says how many items need the operator. Under it, one quiet line: how many
+  checks are quiet, how many sources are reporting, and a link to Coverage and reports.
+- A foot line counts snoozed items and items dismissed this week, with "Show".
+
+### 6.2 Items
+
+An item has: a kind, a state pill, a title that says what is wrong, the entity it is about,
+since when (with a word for what the time means: waiting, firing, left, past the limit), a rank
+group, and one next action.
+
+**One item per decision.**
+
+- An image update with a deploy plan is the plan's item; the update is evidence.
+- A plan an agent proposed inside a run is decided from the run's item, not a second item.
+- Alerts that belong to an incident are the incident's item.
+- Several flags on one subject that one action would clear are one item. (Spec.)
+
+Item kinds are a registry: a feature slice adds its kind, its evidence rows and its action, and
+the Inbox page does not change.
+
+| Kind                           | Pill (family: state)               | Group        | Next action                                                      | From             | Group set by |
+| ------------------------------ | ---------------------------------- | ------------ | ---------------------------------------------------------------- | ---------------- | ------------ |
+| Plan awaiting approval         | Plan: pending                      | Cannot wait  | Review and approve                                               | Built            | Round 2      |
+| Open incident                  | Incident: open                     | Cannot wait  | Acknowledge; open a plan                                         | TASK-70          | Round 2      |
+| Backup failed verification     | Backup flag: verification failed   | Cannot wait  | Open a plan: back up now                                         | Built            | Round 2      |
+| Restore failed                 | Backup flag: restore failed        | Cannot wait  | Open the proof; open a plan                                      | Built            | Spec         |
+| Check down, not in an incident | Check: down                        | Cannot wait  | Open the entity's Health tab                                     | TASK-66          | Spec         |
+| Expired                        | Expiry: expired                    | Cannot wait  | Open a renewal plan                                              | TASK-41          | Spec         |
+| No backup                      | Backup flag: no backup             | This week    | Open a plan to add it                                            | Built            | Round 2      |
+| Backup overdue; size drop      | Backup flag: overdue; size drop    | This week    | Open the Backups tab                                             | Built            | Spec         |
+| Expiring                       | Expiry: expiring                   | This week    | Open a renewal plan                                              | TASK-41          | Round 2      |
+| Restore proof stale; unproven  | Backup flag: proof stale; unproven | This week    | Record a restore proof (opens the form); later, schedule a drill | Built; TASK-40   | Round 2      |
+| Agent run waiting              | Run: input required                | This week    | Open the run; review its plan                                    | TASK-54          | Round 2      |
+| Check silent                   | Check: silent                      | This week    | Open the check                                                   | TASK-66          | Spec         |
+| Storage will fill              | To be proposed by TASK-43          | This week    | Open the share or VM                                             | TASK-43          | Spec         |
+| Drift                          | Drift: drifted                     | When you can | Review the diff; open a plan                                     | TASK-48, TASK-60 | Round 2      |
+| Update available, no plan yet  | Update: available                  | When you can | Open a bump plan or pull request                                 | TASK-61          | Round 2      |
+| Host needs a reboot or patches | To be proposed by TASK-42          | When you can | Open a plan                                                      | TASK-42          | Spec         |
+| Secret rotation overdue        | To be proposed by TASK-44          | When you can | Open the runbook                                                 | TASK-44          | Spec         |
+| Unknown device found           | To be proposed by TASK-79          | When you can | Adopt or ignore                                                  | TASK-79          | Spec         |
+
+### 6.3 Ranking
+
+Three groups, each a heading with a count: **Cannot wait**, **This week**, **When you can**.
+Headings are text. No hue is added for rank.
+
+1. An item's group comes from its kind (the table above).
+2. Within a group, the oldest item is first.
+3. An item's group does not change by itself as time passes. Whether an item should escalate
+   (a certificate at two days left, a plan about to expire) is an open question (§17, Q3).
+4. The reason for an item's rank is readable: the evidence view states it in one line, and the
+   assistant can read it (`inbox.rank_reason`).
+
+**Grouping by the assistant.** "Group related items" is a view action (§11.9). A group sits
+under the heading of its most urgent member, says how many items it holds, and each member
+keeps its own rank as a tag. "Undo grouping" is on the page and in the conversation. Grouping is
+view state: it writes nothing and does not survive a reload. (Spec.)
+
+### 6.4 Evidence view
+
+The evidence view of an item holds, top to bottom:
+
+1. The item's title, pill, entity link and "since".
+2. The **next action** as the primary button, and at most one secondary action.
+3. **Evidence rows**: one fact per row, each with its source and its age ("backups:
+   archive-example-01, 1 d ago"). A fact past its freshness limit carries the stale-data marker.
+4. An optional body that the kind supplies: a chart (the incident's disk use with its forecast),
+   a diff (the drift), the grouped events (the incident).
+5. An optional note that says what the product cannot do yet.
+6. Links to the entity's page and tab, and to the report that lists the same thing across the
+   estate.
+7. **Snooze**, **Dismiss** and **Ask about this**. "Ask about this" opens the panel with the
+   item as the selection.
+
+The evidence view never approves a plan. "Review and approve" opens the plan page.
+
+### 6.5 Snooze and dismiss
+
+Both are writes to infra-plane's own records, not changes to an external system, so neither is
+a plan.
+
+- Each needs a reason. Snooze also needs an end time.
+- Each is written to the audit log with the operator as actor, the item and the reason.
+- A snoozed item returns to its group at the end time. A dismissed item returns if the fact it
+  rests on changes. (Spec.)
+- Each can be undone: snooze until it ends, dismiss from the "Show" list.
+- Done through the assistant, each is a record write that asks first (§11.6), and the audit
+  entry and the settled line carry "via assistant".
+
+### 6.6 Quiet panel and sources reporting
+
+Shown when nothing is selected. It answers option B's risk: what is fine must not be invisible.
+
+- **Quiet: checked and not in the inbox.** One line per report: a state pill with a count, one
+  sentence ("8 of 11 backup subjects: newest backup verified"), and a link to the report.
+- **Sources reporting.** One line per source that feeds the inbox, with a Check pill and the
+  age of its last report. A source that is silent is shown as silent with its reason
+  ("VM stopped"). The heading line above the list repeats the total ("5 of 6 sources
+  reporting").
+- A sentence states the ranking rule in plain words.
+
+## 7. Estate
+
+### 7.1 Coverage matrix
+
+Built by TASK-46. The Estate page: every service as a row, eight kinds of cover as columns.
+
+| Column         | Cell shows                                                                                                                                                                               | Family                             | Heading opens | Source card      |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ------------- | ---------------- |
+| Service        | The name, linking to the service page                                                                                                                                                    |                                    |               | TASK-46          |
+| Needs you      | The count of inbox items about the service, linking to the Inbox filtered to it                                                                                                          |                                    |               | TASK-98          |
+| Monitored      | The worst state among the service's checks; a gap when it has none                                                                                                                       | Check; Coverage                    | Health        | TASK-66          |
+| Backed up      | If the subject has a flag among no backup, verification failed, overdue or size drop: the worst, in the order the server sorts by. Otherwise the verification state of the newest backup | Backup flag; Verification (built)  | Backups       | Built            |
+| Restore-tested | If the subject has a flag among restore failed, unproven or proof stale: the worst. Otherwise "passed", inside the age limit (180 days by default)                                       | Backup flag; Restore proof (built) | Backups       | Built            |
+| Expiry         | The nearest expiry of the service's certificates, domains and keys; not applicable when it has none                                                                                      | Expiry; Coverage                   | Expiry        | TASK-41          |
+| Documented     | Covered when a current document describes the service; a gap otherwise                                                                                                                   | Coverage                           | Hygiene       | TASK-46          |
+| Image-pinned   | Covered when every image is pinned to a version or digest; a gap otherwise                                                                                                               | Coverage                           | Updates       | TASK-46          |
+| Log-capped     | Covered when every container has a log size cap; a gap otherwise                                                                                                                         | Coverage                           | Hygiene       | TASK-46, TASK-66 |
+| In sync        | The service's drift state                                                                                                                                                                | Drift                              | Drift         | TASK-48          |
+
+- A cell is one compact Signal pill: the icon only, with the label in the accessible name and
+  a tooltip. A cell is a link to the tab of the service page that explains it.
+- A column whose source is not built yet is absent, not shown empty. The matrix can ship with
+  the built columns first. (Spec.)
+- With the panel docked, the "Needs you" column folds under the service name.
+- A `ui.highlight` and `ui.filter` from the assistant marks cells and filters rows; a "Clear"
+  control on the page removes both (§11.9).
+- **Narrow: the gaps list.** Below 700 px the matrix is a list of services, each with only its
+  gaps as labelled pills, each row opening the service page. A service with no gap shows one
+  line, "covered". The list has no ranking and no actions on purpose: the Inbox is the queue.
+- The column heading of Documented and Log-capped opens **Hygiene**, and Image-pinned opens
+  **Updates**. Round 2 called these guesses; this spec settles them (§7.3). (Spec.)
+
+### 7.2 Entity pages
+
+The frame is built by TASK-97; service pages by TASK-46; each tab's content by the card named.
+
+**Entity header.** A breadcrumb (realm / node / VM / stack), the kind icon, the name in mono,
+the entity's top pills, and its actions. An action that changes something is marked "makes a
+plan" and opens the plan; an action is never a write on click.
+
+**Tabs.** A tab appears only when the entity has something to show on it. The order is fixed. A
+tab can carry a compact flag pill. No entity shows more than eight tabs; a ninth concern becomes
+a section of an existing tab. (Spec: the cap answers option C's risk that entity pages accrete
+tabs.)
+
+| Tab          | Node | VM  | Stack | Service | Share | Holds                                                                                                            | Card                               |
+| ------------ | ---- | --- | ----- | ------- | ----- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| Overview     | yes  | yes | yes   | yes     | yes   | State, placement, the top facts of each other tab, linked documents, recent changes                              | TASK-97, TASK-46                   |
+| Backups      |      | yes |       | yes     |       | The built subject page: backups, verification, size trend, proofs, the proof form                                | Built; TASK-40                     |
+| Snapshots    |      | yes |       |         |       | Snapshots, with safety snapshots apart                                                                           | Built; TASK-64                     |
+| Health       | yes  | yes | yes   | yes     | yes   | Checks, expiries; on a VM also hygiene (patches, reboot, accounts); on a share reachability, mounts and capacity | TASK-66, TASK-41, TASK-42, TASK-43 |
+| Resources    | yes  | yes |       |         |       | Use against allocation over time, right-sizing hints; on a node, power later                                     | TASK-65; TASK-85                   |
+| Changes      | yes  | yes | yes   | yes     | yes   | The timeline filtered to the entity; on a stack also deploy history with rollback and the three-way drift view   | TASK-69, TASK-59, TASK-48          |
+| Dependencies |      |     | yes   | yes     | yes   | What it needs and what needs it, each with its relation                                                          | TASK-47                            |
+| Logs         | yes  | yes | yes   | yes     |       | The entity's log lines with search and follow; traces later                                                      | TASK-45, TASK-67; TASK-83          |
+| Docs         | yes  | yes | yes   | yes     | yes   | Documents, ADRs and runbooks about it; facts that disagree with live state                                       | TASK-46, TASK-48, TASK-77          |
+| Secrets      |      |     | yes   | yes     |       | Secret names, age and last rotation. Never a value                                                               | TASK-44                            |
+
+- The VM console (TASK-65) is a header action that opens the console at full size, not a tab.
+- **Narrow.** Tabs become a menu button that shows the current tab ("Section: Backups"); the
+  menu lists every tab with its flag.
+- **"Explain this"** (TASK-46, A7) is not a panel of its own. It is the suggestion "Explain
+  <name>" in the assistant panel on the entity's view. Until the panel exists, the Overview tab
+  links to Ask with the entity as scope. (Spec.)
+- The service page's Overview was drawn for `photos`: state and placement, backup row, health
+  checks, dependencies, secret names, linked documents, recent changes.
+
+### 7.3 Reports
+
+A report is one column of the matrix across the estate, at full width. Each is reachable three
+ways: its column heading, the command bar under "Reports", and its line in the Quiet panel.
+
+| Report  | Rows                                                                                                          | Card                    | Note                                                                                                         |
+| ------- | ------------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Backups | Backup subjects, as built                                                                                     | Built; TASK-97 moves it | See below on subjects and services                                                                           |
+| Health  | Checks by entity; checks that never fail or never run                                                         | TASK-66                 | Storage health joins it (TASK-43)                                                                            |
+| Expiry  | Certificates, domains, keys and tunnels, soonest first                                                        | TASK-41                 |                                                                                                              |
+| Drift   | Stacks: repo against host against running                                                                     | TASK-48, TASK-60        |                                                                                                              |
+| Updates | Images: current, available, held; unpinned images                                                             | TASK-61                 | The Update state is "held"; the matrix column stays "Image-pinned"                                           |
+| Hygiene | Two sections. Service hygiene: documented, log-capped. Host hygiene: patches, reboot flags, accounts and keys | TASK-46, TASK-42        | (Spec.)                                                                                                      |
+| Logs    | A log query across the estate                                                                                 | TASK-67                 | Not a matrix column. Reached from the command bar, the Timeline and "Open full size" on a log block. (Spec.) |
+
+**Subjects and services.** The built Backups page lists subjects (every VM and every declared
+service), so it has more rows than the matrix has services. Opened from the matrix's column
+heading, the report is filtered to services, with "All subjects" one click away; opened from
+anywhere else it shows all subjects. (Spec; this answers a round-2 finding.)
+
+## 8. Plans and approval
+
+### 8.1 The plan page
+
+Built; extended by TASK-86, TASK-47 and TASK-64. The plan card as built (`PlanCard`,
+`ApproveGuard`), plus:
+
+- **Blast radius**: the affected entities, each with its relation and what happens to it
+  (TASK-47).
+- **The raw change**: the diff, the exact command and the raw action, always in view
+  (TASK-86, I7).
+- **The snapshot guard**: a risky plan states that its first step is a safety snapshot
+  (TASK-64).
+- Who proposed it (an actor tag; "via assistant" when the assistant drafted it for the
+  operator), and its expiry.
+- A destructive plan keeps the amber band, the loss list and the two-step guard, as built.
+- Apply is a second step after approve, with the task log streamed (TASK-37 types the stream).
+
+### 8.2 Approval in chat
+
+**Operator (decision 6).** A non-destructive plan can be approved in the plan block in the
+conversation once its raw change has been opened. A destructive plan can be approved only on
+the plan page.
+
+- The plan block is the plan card in one column: summary, target, the snapshot step, blast
+  radius, the raw change in a collapsed section that shows its first lines, and "Open full
+  size".
+- Approve and Reject are in the block. Approve is disabled, with the reason in text ("Open the
+  raw change to enable Approve"), until the raw change section has been opened in this block.
+- Approving sends the plan version the block showed, as the plan page does. The settled line
+  names who approved which version, where and when. Apply stays a second step, on the plan
+  page.
+- A destructive plan's block shows the amber band and the sentence "Destructive. Review and
+  approve on the plan page", with a link. It has no approve control.
+- The model can call `plan_change` and never `apply_change` (TASK-89). The assistant never says
+  a plan is safe to approve; the plan view's profile says so in its preamble.
+- The guard proves the section was opened, not that it was read. That limit is accepted: it is
+  still more than nothing, and the gate, not the guard, is the enforcement point.
+- The raw change section must exist on the plan card before in-chat approval ships. That is the
+  I7 half of TASK-86; TASK-93 builds on it or builds it. (Spec.)
+
+### 8.3 The plans list
+
+Built. It gains the "proposed by" actor tag and a filter by state. Pending plans are also inbox
+items, so the list is the record, not the queue.
+
+## 9. Timeline and incidents
+
+### 9.1 Timeline
+
+Built by TASK-69. One list, newest first, of what changed and who or what changed it: commits,
+merges, deploys, hypervisor tasks, container restarts, alerts, backup runs, plan events, run
+events, board changes.
+
+- **Row**: time (mono, tabular), actor tag, kind icon, a one-line summary, the entity, a link.
+  An action the assistant performed for the operator carries the operator's tag with "via
+  assistant".
+- **Incident group**: the alert and the events an incident holds are one group row that
+  expands, with a link to the incident.
+- Filters: a time window, entity, kind, actor. A filter set by the assistant shows a "Clear"
+  control on the page.
+- An entity's Changes tab is the same list filtered to that entity.
+- Each feature slice adds its own event kinds; the first build ships the kinds that exist.
+
+### 9.2 Incidents
+
+Built by TASK-70, on alerts from TASK-68.
+
+- An open incident is an inbox item under Cannot wait. Its evidence view shows the alert, the
+  grouped events and the chart that explains it.
+- The incident page: header with the Incident pill, the evidence, the events as a timeline
+  group, notes, the plans opened from it, the resolution, and the postmortem draft as a link to
+  its artifact.
+- **Acknowledge** is a record write: on the page it is a button with an optional note; through
+  the assistant it asks first.
+- There is no incidents list page. Open incidents are in the Inbox; all incidents are the
+  Timeline filtered by kind. (Spec.)
+
+## 10. Agents and runs
+
+Built by TASK-54 and TASK-56.
+
+- **Agents page.** Runs, newest first, each with its Run pill, its agent's actor tag, what it
+  was asked and how many tool calls it has made. Sections for Schedules (TASK-38), Runbooks
+  (TASK-77) and Reports, the artifacts agents wrote, such as the weekly digest (TASK-58). A link
+  to Agent keys.
+- **Run page.** The question, the Run pill, the hypotheses with their state, every tool call as
+  a tool row (capability id, arguments, time, result summary, raw result), the runbook it
+  loaded, and its proposed plan with a link to the plan page. A run paused in input-required
+  says what it waits on. Replying to the agent stays on the run page.
+- A run waiting for input is an inbox item under This week.
+- Agent-authored pull requests (TASK-57) are rows on the run page and on the Timeline. Review
+  happens in the forge; a pull request is not an inbox item. (Spec.)
+- **Starting a run from the assistant** keeps its own mark, "starts a run". (Operator, decision
+  7: as drawn for now; the operator evaluates it live.) Which effect class it belongs to is
+  open (§17, Q1).
+
+## 11. The assistant panel
+
+The container is built by TASK-99. What fills it is built by TASK-91 to TASK-95. Everything
+tagged TASK-89 in this section follows the capabilities proposal and is binding only once
+TASK-89 ratifies it.
+
+The panel is the Ask conversation in a narrower column: the built Conversation, Message and
+Prompt Input patterns, citation chips and the sources line. It is not a second chatbot.
+
+### 11.1 Opening
+
+Four ways in, all opening the same panel with the current view as context:
+
+1. The **Assistant** button in the header.
+2. **Ctrl or Cmd+J**, which also closes it.
+3. An **"Ask about this"** control. It appears only where it adds a selection the button would
+   not: an inbox item, a matrix cell, a tab. (Spec; this answers the round-2 finding that every
+   page had two identical ways in.)
+4. A question typed in the **command bar**.
+
+On open, focus moves to the prompt field. On close, it returns to the control that opened it.
+
+On the Ask screen the panel is not offered: that screen is the conversation at full width. The
+button stays in place, disabled, and says why in its accessible description.
+
+### 11.2 Docked and overlay
+
+**Operator (decision 9).** Docked by default, with a toggle in the product to switch the panel
+to overlay.
+
+| Mode    | Layout                                                                                                                                                  | On navigation                                 |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Docked  | Pushes the page; about 420 px. Under 1600 px the estate tree is hidden behind the Tree button (Orchestrator). Under about 1000 px it lies over the page | Stays open. The context follows the page      |
+| Overlay | Floats over the right of the page with a shadow and no scrim                                                                                            | Closes. Reopening shows the same conversation |
+
+- The toggle is in the panel header's menu and in Settings. The choice is kept per operator,
+  the way the theme choice is. (Spec.)
+- On narrow screens both are the same sheet (§11.12).
+
+### 11.3 Panel header and the context bar
+
+The header: the title "Assistant", **New conversation**, **Open in Ask**, the docked or overlay
+toggle, and Close.
+
+**Operator (required change).** Under the header, a one-line **context bar** stays pinned while
+the conversation scrolls.
+
+- It shows the view's name and its tool count: "photos · Backups tab · 14 tools".
+- It is a disclosure button. Expanded, it shows the **"Tools here"** list: the view's tools
+  first, then the base set, each with its effect mark, and the plan kinds the view may propose
+  listed on `plan_change`. It collapses again; it is collapsed by default.
+- When the page changes, the bar's text changes in place. Because the bar is always in view, the
+  change is never out of sight.
+- The expanded list ends with the profile's id and the context that is sent, which is ids only.
+- The operator rejected pinning the whole "Tools here" box, and rejected clearing the chat on
+  navigation. Do not build either.
+
+### 11.4 The conversation and the "Now looking at" card
+
+**Operator (required change).**
+
+- The conversation is never cleared by navigation.
+- On a page change, the conversation gains a **"Now looking at" card at the bottom**, where the
+  reader is. It names the new view and carries that view's suggested prompts as suggestion
+  chips.
+- The suggestions also sit above the prompt field while the conversation is at its end.
+
+Details the record leaves to the spec (Spec):
+
+- An empty conversation opens with the card for the current view; that is the panel's empty
+  state.
+- If the operator moves through several pages without asking anything, the newest card replaces
+  the one before it, so cards do not stack.
+- If the reader has scrolled up, the card is still added at the bottom and the built "Scroll to
+  latest" button appears; the view does not jump.
+- The card is announced politely to assistive technology ("Now looking at photos, Backups tab").
+- In overlay mode there is no page change while the panel is open; the card appears when the
+  panel is reopened on a different view.
+- Each turn stores the profile id and the context it was asked with, so a conversation read
+  later on the Ask screen shows where each question was asked.
+
+### 11.5 Context chips
+
+**TASK-89.** The prompt field shows what the turn can see, as removable chips: the view
+("Inbox", "photos · Backups tab", "plan-0041", "Timeline, last 24 h") and, when something is
+selected, the selection ("item: Disk pressure on vm-example-03").
+
+- Removing every chip leaves the fallback chip "whole realm", drawn dashed.
+- Context is ids, never facts. The server reads the facts again through ports.
+- The chips follow the page while the panel is docked.
+
+### 11.6 Assist profiles
+
+**TASK-89; operator decision 2: a profile prioritises reads and restricts writes to the view.**
+Each view exports one profile: id, context schema, tools, intents, suggestions, preamble
+(TASK-94). The panel reads the profile of the deepest matched route.
+
+- Every profile includes the base set: knowledge search and fetch, get entity, history events,
+  `show`, and `ui.navigate`.
+- A view's record writes and plan kinds are only those that fit the view.
+- A turn sees at most about fifteen tools.
+- A view with no profile gets the base set, and the context bar says "base tools".
+
+The profiles drawn, as the starting set. Tool names are capability ids from the mock-up fixture
+and are illustrative until TASK-90 defines the registry.
+
+| View (profile id)                               | Puts first                                             | May write (record; plan kinds)                    | UI intents                        | Suggestions drawn                                                                                                                                    |
+| ----------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inbox (`inbox`)                                 | Inbox list, rank reason, plan read                     | Snooze, dismiss, label; backup run                | Select, filter, group, sort       | Summarise what cannot wait; Group related items; Snooze the drift item until Monday; Show the deploy plan here; Draft plans for the two backup items |
+| Inbox item (`inbox.item`)                       | Reads that fit the item's kind (metrics, logs, alerts) | Acknowledge, label; the kind's plan               | Select, navigate                  | Why is vm-example-03 short on disk?; What changed before the alert?; Draft a plan to prune the wiki logs                                             |
+| Coverage (`estate.coverage`)                    | Coverage cells, backup subjects, checks                | Backup run                                        | Highlight, filter, sort, navigate | Where are the gaps in Restore-tested?; Compare wiki with dns; Draft plans to close the backup gaps                                                   |
+| Entity page (`estate.service` and one per kind) | Backups, proofs, checks, logs, snapshots               | Starts a run; the entity's plan kinds             | Navigate (tabs), select           | Explain photos; Why is it slow?; Show the last 5 backups                                                                                             |
+| Report (`estate.report.<name>`)                 | The report's reads                                     | The report's plan kinds                           | Filter, sort, navigate            | Which subjects have no passed restore proof?                                                                                                         |
+| Plan (`plans.plan`)                             | Plan read, dependencies, image history                 | None. On a plan page the assistant reads only     | Navigate                          | Explain this diff; What breaks if this fails?; Has this image been deployed before?                                                                  |
+| Timeline (`timeline`)                           | History events, log query                              | Label                                             | Filter, select, navigate          | What changed before the disk alert?; Only show vm-example-03                                                                                         |
+| Agent run (`agents.run`)                        | Run read, run tool calls, log query                    | None. Replying to the agent stays on the run page | Select, navigate                  | Summarise the run so far; Why hypothesis 2 was ruled out                                                                                             |
+
+A profile can state a limit in one sentence, which the panel shows when it applies. Drawn: "Only
+the operator records a restore proof. The assistant can open the form; it cannot fill it in"
+(spec 030).
+
+Views not drawn (node, VM, stack, share, incident, plans list, agents list, the admin pages)
+get a profile from the card that builds the view. (Spec.)
+
+### 11.7 Effect classes and their marks
+
+**TASK-89.** A capability has one effect class. A suggestion chip, a row of "Tools here" and a
+tool row each show the class's mark.
+
+| Class    | Touches                          | Mark           | Before it runs                                                        |
+| -------- | -------------------------------- | -------------- | --------------------------------------------------------------------- |
+| `read`   | Nothing                          | No mark        | Nothing                                                               |
+| `ui`     | The operator's current page only | "this view"    | Nothing; it runs in the browser and can be undone on the page         |
+| `record` | infra-plane's own records        | "asks first"   | One confirmation in chat, listing every record (Operator, decision 1) |
+| `change` | An external system               | "makes a plan" | A plan; approve; apply (ADR-0009)                                     |
+| (open)   | Starts an agent run              | "starts a run" | As drawn for now (Operator, decision 7); class open (§17, Q1)         |
+
+A turn can read and then act on the view. A suggestion carries the mark of the **strongest
+effect its turn will have**, in the order read, ui, record, change. (Spec: the round found this
+rule was missing from the proposal; TASK-89 should adopt or replace it.)
+
+### 11.8 Record confirmation
+
+**Operator (decision 1): one confirm in chat, listing every record.**
+
+A record write (snooze, dismiss, label, acknowledge) shows a **Confirmation** in the
+conversation:
+
+1. What will be written, in one sentence ("Snooze 1 inbox item until Monday 09:00"), with the
+   "asks first" mark.
+2. Every record touched, one per line, each with its pill and id.
+3. A reason field, which is kept in the audit log. Confirm is disabled until a reason is given
+   where the write needs one.
+4. Confirm and Cancel.
+
+After Confirm, the block becomes one settled line: the operator's actor tag, "via assistant",
+what was written, and **Undo** while it can be undone. After Cancel: "Cancelled. Nothing was
+written."
+
+**Orchestrator (call 1).** A confirmation and a plan block must not look alike. The
+confirmation is a compact inline block with no card frame and no band. Only a plan uses the
+plan card.
+
+### 11.9 UI intents
+
+**TASK-89.** A `ui` intent acts on the page and writes nothing: `ui.select`, `ui.filter`,
+`ui.highlight`, `ui.navigate`, and group and sort where the view declares them.
+
+- After an intent, the conversation shows a **view action line** ("View changed. The inbox is
+  grouped by related entity, under the rank headings") with its undo.
+- The page shows its own undo control ("Undo grouping", "Clear"), so the change can be reversed
+  with the panel closed.
+- Drawn: the Inbox grouped; the matrix highlighted and filtered for gaps in Restore-tested; the
+  service page switched to the Backups tab; the Timeline filtered to one VM.
+- `ui.navigate` may switch a tab or open a page. In docked mode the panel stays open and the
+  conversation gains the "Now looking at" card.
+- An intent never fills in a form for the operator. It may open one.
+
+### 11.10 Tool calls and cited tool results
+
+**TASK-89.**
+
+- Each turn lists its tool calls as a **steps** line, folded to one line ("3 tool calls") and
+  expandable into tool rows: number, effect mark, capability id, arguments, time, result
+  summary, raw result.
+- A sentence that rests on a tool result carries a citation chip. Its card names the
+  capability, the target and the age ("hypervisor.vm_status, vm-example-03, 20 s ago"). The
+  card's behaviour is the built one (spec 019).
+- The sources line under an answer lists live sources beside documents.
+- A capability returns the names and states of secrets, never values. A request for a value is
+  refused, in the red the refusal state already uses.
+- Loop limits proposed: eight tool calls a turn, inside the existing 120 s deadline.
+
+### 11.11 Display blocks
+
+**TASK-89; operator decision 4: diagrams are structured graphs.** The model picks the shape of
+a block. The data comes from a tool result by its handle; the model never writes a row or a
+point.
+
+Every block has: a caption, the handle's source as a citation, a one-column layout that works
+at panel width, **"Open full size"** where a page shows the same data, and a cap line when the
+result was cut.
+
+| Kind       | Shows                                                                          | Limit                                                                    | Phase | Card    |
+| ---------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | ----- | ------- |
+| `table`    | Rows with typed columns; states as pills                                       | 200 rows                                                                 | 1     | TASK-92 |
+| `entity`   | One VM, service, share or disk; two make a comparison                          | One entity a block                                                       | 1     | TASK-92 |
+| `log`      | Timestamped lines in a scrolling well                                          | 500 lines                                                                | 1     | TASK-92 |
+| `plan`     | The plan card in one column, with the guard (§8.2)                             | One plan a block                                                         | 1     | TASK-93 |
+| `steps`    | The tool calls of a turn                                                       | Eight calls a turn                                                       | 1     | TASK-92 |
+| `chart`    | A time series or a comparison                                                  | Two series and a threshold; the data also as a table behind a disclosure | 2     | TASK-95 |
+| `diff`     | A unified diff, in the Diff view                                               | Folded past a screen; "Open full size"                                   | 2     | TASK-95 |
+| `diagram`  | A structured graph of entities with their state as pills, laid out by the page | Not model-written text                                                   | 2     | TASK-95 |
+| `stat`     | Headline numbers, each also in a cited sentence                                | Four numbers                                                             | 2     | TASK-95 |
+| `timeline` | Events on a time axis                                                          | To design                                                                | 3     | TASK-69 |
+
+- The cap line names both numbers and where the rest is: "Showing 200 of 1,240 rows. Open the
+  full page with this filter."
+- An unknown kind renders its text fallback.
+- A pass-through tool's result (TASK-102) renders as a table or text only.
+- Blocks obey Signal: one series colour, the threshold in neutral, states as pills, no red or
+  amber for decoration.
+
+**More than one plan in a turn.** (Spec; answers a round-2 finding.) The first plan a turn
+drafts renders as the full plan block. Each further plan renders as a one-line plan row (id,
+title, target, state, "Open"), which expands in place to the full block. A destructive plan
+always renders compact: the band, the title, the target, the first line of what is lost, and
+the link to the plan page. Its loss list is read on the plan page, where the decision is.
+
+### 11.12 Narrow screens
+
+Below 700 px the panel is a full-height sheet, the same for docked and overlay.
+
+- The sheet has a **minimise** control. Minimised, it is a bar above the tab bar ("Assistant ·
+  Inbox") and the page is visible.
+- A view action minimises the sheet by itself, and the bar says what changed, with "Undo".
+- "Open full size" and navigation minimise the sheet, so they lead somewhere visible.
+- Tapping the bar restores the sheet with the conversation where it was.
+- While the bar is up, the screen carries three bars: the top bar, the assistant's bar and the
+  tab bar. That cost is accepted. The bar shows only while a conversation has turns; an empty
+  panel closes fully. (Spec.)
+
+### 11.13 Continuity with the Ask screen
+
+- A panel conversation is an ordinary conversation. **Open in Ask** opens it on the Ask screen
+  (the History rail, as built), where the rail lists it with the context it began in.
+- **New conversation** in the panel starts another; the old one stays in the History rail.
+- The Ask screen gains what the panel has, as each card lands: tool rows, display blocks,
+  confirmations, plan blocks. TASK-92's first acceptance criterion places the blocks on Ask
+  first.
+- On Ask there is no page beside the conversation, so `ui` intents other than `ui.navigate` are
+  not offered, and the context is "whole realm" unless the conversation carries one.
+
+### 11.14 Panel states
+
+Closed; open and empty (the "Now looking at" card with suggestions); streaming (the built
+stream behaviour: follow only while the reader is at the bottom); answered with citations;
+answered with a display block; awaiting a confirmation; a plan block awaiting approval; a
+settled line; a refusal; abstain, as built; the model unavailable, with the page still usable
+and the reason in text; a model without tool calling, which answers by retrieve-then-answer and
+whose context bar says tools are not available.
+
+### 11.15 Safety and audit
+
+**TASK-89**, on ADR-0009 and the built audit log.
+
+- A chat tool call runs as the signed-in operator and is audited with `via: assistant`, the
+  conversation id and the turn id. In the UI that is the operator's actor tag followed by "via
+  assistant": on the settled line, on the Timeline row, on the plan's "proposed by", and on the
+  Audit row.
+- Tool output, log lines, document content and pass-through results are untrusted data. No tool
+  result can change the tool set in the middle of a turn.
+- Secrets: names and states only; outputs pass redaction before they reach the model or the
+  stream.
+- The assistant cannot approve for the operator, cannot apply, and cannot record a restore
+  proof. Approval in chat is the operator's own click on a control the guard has enabled.
+- **Pass-through MCP tools** arrive only after the auth gateway. (Operator, decision 5.) They
+  are carded as TASK-102, which depends on TASK-73, so the plan carries it.
+
+## 12. Admin pages and the household view
+
+| Page             | Holds                                                                                                                                                                                  | Card                           |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| Audit            | The hash-chained log as built; "via assistant" on rows; export as OpenTelemetry spans                                                                                                  | Built; TASK-86                 |
+| Policy           | Who or what may run which action on which resource; who may approve; later, rules for autonomy                                                                                         | TASK-71; TASK-78               |
+| Secrets          | Every secret's name, where it is referenced, age and last rotation; the broker's state. No values                                                                                      | TASK-44; TASK-72               |
+| Agent keys       | Keys as built; the tool set each key carries                                                                                                                                           | Built; TASK-90                 |
+| Settings         | Panel mode; sources and engines; storage adapters and instances; agent runtimes; models; notification routing; MCP servers behind the gateway; adapters; the realm manifest, read-only | TASK-97, then each card in §14 |
+| Household status | A separate page in a minimal shell with no top bar: the services a person uses, each up or not, and why something is slow, in plain words                                              | TASK-84                        |
+
+**Storage adapters.** (Operator, decision 3.) The Storage port must allow several adapters and
+several instances of one adapter. In the UI that means a share names the storage instance it
+belongs to, the tree groups shares by instance when there is more than one, and Settings lists
+each configured instance with its adapter and its last report.
+
+## 13. Accessibility
+
+Every screen inherits these. A feature spec restates only what it adds.
+
+1. **WCAG 2.2 AA.** Text contrast 4.5:1, graphics and focus indicators 3:1, in both themes,
+   enforced by the token check for every declared pair.
+2. **Nothing by hue alone.** Every state is an icon plus a label. A compact pill (a matrix
+   cell, a tree flag) carries its label in the accessible name and a tooltip. A chart's series
+   differ by dash as well as colour, are labelled at their ends, and the data is available as a
+   table.
+3. **Keyboard.** Every action is reachable and operable by keyboard, with visible focus. Skip
+   to content is first. Tabs, the tree, menus, the command bar and dialogs follow the WAI-ARIA
+   patterns for their roles. Shortcuts (Ctrl or Cmd+K, Ctrl or Cmd+J, Ctrl or Cmd+Enter) have a
+   visible control that does the same thing.
+4. **Focus is managed.** Opening the panel, a drawer, the command bar or a pushed page moves
+   focus into it; closing returns focus to the opener. A docked panel is a complementary
+   landmark, not a modal. The narrow sheet, the tree drawer and the command bar are modal.
+5. **Live regions are scoped.** A streaming answer is not a live region as a whole (the built
+   rule). Announced politely: a new "Now looking at" card, a view action line, a settled line,
+   an inbox count change. Announced assertively: nothing.
+6. **Counts are text**, with a name that says what is counted.
+7. **Targets** are at least 24 by 24 CSS px; on narrow screens primary actions are at least 44
+   px tall.
+8. **Reflow.** Every screen works at 390 px wide without sideways scrolling of the page. A log
+   or a diff may scroll sideways inside its own well, and is focusable so the keyboard can
+   scroll it.
+9. **Motion.** Panel and drawer transitions respect `prefers-reduced-motion`. Nothing flashes.
+10. **Disabled controls say why** in text beside them ("Open the raw change to enable
+    Approve"), not only by looking disabled.
+11. **Time and numbers.** Relative times ("20 s ago") carry the absolute time in a `title` and
+    in the accessible name. Mono text uses tabular numerals.
+12. **Destructive actions** keep the built two-step guard, and the amber band is paired with
+    the word "Destructive".
+
+## 14. Screen inventory
+
+Every screen, tab, report and panel state, with the cards that build it and the milestone. A
+card with no screen of its own is listed with the screen it changes. Milestones: m-0 Lifecycle
+and backups; m-1 Inventory and topology; m-2 Knowledge; m-3 Agents and automation; m-4 Deploy
+and desired state; m-5 Observability and incidents; m-6 Security and platform; m-7 Speculative
+and far.
+
+### 14.1 Shell
+
+| Screen or part                                                  | Cards                                                   | Milestone |
+| --------------------------------------------------------------- | ------------------------------------------------------- | --------- |
+| Header, top bar, user menu, tab bar, route map                  | TASK-97                                                 | m-1       |
+| Estate tree and its drawer                                      | TASK-97; levels from TASK-45, TASK-43, TASK-81, TASK-79 | m-1       |
+| Entity page frame: entity header, tabs, narrow tab menu         | TASK-97                                                 | m-1       |
+| Command bar                                                     | TASK-100                                                | m-1       |
+| Shared Signal additions: rule changes, Diff view, count as text | TASK-101                                                | m-1       |
+
+### 14.2 Inbox
+
+| Screen or part                                                                             | Cards            | Milestone |
+| ------------------------------------------------------------------------------------------ | ---------------- | --------- |
+| Inbox list, rank groups, evidence view, snooze and dismiss, Quiet panel, sources reporting | TASK-98          | m-1       |
+| Item kinds: pending plan; backup flags                                                     | TASK-98          | m-1       |
+| Item kind: restore drill proof and the "schedule a drill" action                           | TASK-40          | m-0       |
+| Item kinds: expiring, expired                                                              | TASK-41          | m-0       |
+| Item kind: host needs patches or a reboot                                                  | TASK-42          | m-0       |
+| Item kind: storage will fill; share unreachable (as a check)                               | TASK-43          | m-0       |
+| Item kind: secret rotation overdue                                                         | TASK-44          | m-0       |
+| Item kind: drift                                                                           | TASK-48, TASK-60 | m-1, m-4  |
+| Item kind: update available; the update as evidence of a deploy item                       | TASK-61          | m-4       |
+| Item kinds: check down, check silent                                                       | TASK-66          | m-5       |
+| Alert intake that feeds items; notification routing in Settings                            | TASK-68          | m-5       |
+| Item kind: open incident, with its evidence                                                | TASK-70          | m-5       |
+| Item kind: agent run waiting                                                               | TASK-54, TASK-56 | m-3       |
+| Item kind: unknown device                                                                  | TASK-79          | m-1       |
+
+### 14.3 Estate
+
+| Screen or part                                                                              | Cards                       | Milestone |
+| ------------------------------------------------------------------------------------------- | --------------------------- | --------- |
+| Estate page before the matrix: nodes and VMs (today's Inventory)                            | TASK-97                     | m-1       |
+| Coverage matrix and the narrow gaps list                                                    | TASK-46                     | m-1       |
+| Node page                                                                                   | TASK-97; TASK-81 (clusters) | m-1; m-7  |
+| VM page (built), in the entity frame                                                        | TASK-97                     | m-1       |
+| VM: "New VM" form on the node page, ending in a plan                                        | TASK-63                     | m-4       |
+| VM: Snapshots tab, safety snapshots apart; snapshot delete                                  | TASK-64                     | m-4       |
+| VM: Resources tab; console action; disk expansion                                           | TASK-65                     | m-4       |
+| VM and node: hygiene section of the Health tab                                              | TASK-42                     | m-0       |
+| Stack page; containers, volumes and networks as rows; container actions                     | TASK-45                     | m-1       |
+| Stack: Deploy action; deploy history with rollback on Changes                               | TASK-59                     | m-4       |
+| Stack: preview environment on Changes                                                       | TASK-82                     | m-7       |
+| Service page and its Overview; "Explain" suggestion                                         | TASK-46                     | m-1       |
+| Share page; storage instances                                                               | TASK-43                     | m-0       |
+| Tab: Backups (the built subject page)                                                       | TASK-97; drills TASK-40     | m-1; m-0  |
+| Tab: Health (checks)                                                                        | TASK-66                     | m-5       |
+| Tab: Health (expiries)                                                                      | TASK-41                     | m-0       |
+| Tab: Changes (the entity's timeline)                                                        | TASK-69                     | m-5       |
+| Tab: Changes (three-way drift view)                                                         | TASK-48                     | m-1       |
+| Tab: Dependencies; blast radius list                                                        | TASK-47                     | m-1       |
+| Tab: Logs (container logs on demand)                                                        | TASK-45                     | m-1       |
+| Tab: Logs (central store, search); Logs report                                              | TASK-67                     | m-5       |
+| Tab: Logs (traces beside logs)                                                              | TASK-83                     | m-7       |
+| Tab: Docs; documents that disagree with live state                                          | TASK-46, TASK-48            | m-1       |
+| Tab: Secrets                                                                                | TASK-44                     | m-0       |
+| Routes and DNS records as rows on the proxy and DNS service pages, with a diff preview plan | TASK-62                     | m-4       |
+| Node: power and cost on Resources; a Cost report                                            | TASK-85                     | m-7       |
+| Report: Backups                                                                             | Built; TASK-97              | m-1       |
+| Report: Health                                                                              | TASK-66; TASK-43            | m-5; m-0  |
+| Report: Expiry                                                                              | TASK-41                     | m-0       |
+| Report: Drift                                                                               | TASK-48, TASK-60            | m-1, m-4  |
+| Report: Updates                                                                             | TASK-61                     | m-4       |
+| Report: Hygiene                                                                             | TASK-46, TASK-42            | m-1, m-0  |
+| Map: dependency and topology view                                                           | TASK-47                     | m-1       |
+| Map: documents and entities as a graph                                                      | TASK-80                     | m-2       |
+
+### 14.4 Plans, timeline, incidents, agents
+
+| Screen or part                                               | Cards            | Milestone |
+| ------------------------------------------------------------ | ---------------- | --------- |
+| Plans list (built)                                           | TASK-97 (frame)  | m-1       |
+| Plan page: raw change always in view                         | TASK-86          | m-6       |
+| Plan page: blast radius                                      | TASK-47          | m-1       |
+| Plan page: snapshot guard                                    | TASK-64          | m-4       |
+| Plan page: typed task-log stream                             | TASK-37          | none      |
+| Plan page: streamed runner events on apply                   | TASK-59          | m-4       |
+| Plan page: "credentials issued at apply" line                | TASK-72          | m-6       |
+| Timeline                                                     | TASK-69          | m-5       |
+| Incident page; postmortem draft link                         | TASK-70          | m-5       |
+| Agents page: runs                                            | TASK-54          | m-3       |
+| Agents page: schedules                                       | TASK-38          | m-3       |
+| Agents page: runbooks; runbook page                          | TASK-77          | m-3       |
+| Agents page: reports (the weekly digest)                     | TASK-58          | m-3       |
+| Run page: hypotheses, tool rows, runbook, proposed plan      | TASK-56          | m-3       |
+| Run page and Timeline: agent pull requests                   | TASK-57          | m-3       |
+| Run page: hand-offs between agents; autonomy rules on Policy | TASK-78          | m-7       |
+| Settings: agent runtimes                                     | TASK-54, TASK-55 | m-3       |
+
+### 14.5 Assistant and Ask
+
+| Screen or part                                                                                                               | Cards                     | Milestone |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------- | --------- |
+| The architecture the panel stands on (no screen)                                                                             | TASK-89                   | m-3       |
+| Panel container: button, docked and overlay, context bar, "Now looking at" card, narrow sheet and minimised bar, Open in Ask | TASK-99                   | m-3       |
+| Capability ids in "Tools here" and tool rows; tool set on an agent key                                                       | TASK-90                   | m-3       |
+| Steps line and tool rows; cited tool results; live sources in the sources line                                               | TASK-91                   | m-3       |
+| Blocks: table, entity, log, steps                                                                                            | TASK-92                   | m-3       |
+| Confirmation; plan block and its guard; "via assistant"                                                                      | TASK-93                   | m-3       |
+| Profiles, "Tools here" content, suggestion chips, context chips, UI intents and their undo                                   | TASK-94                   | m-3       |
+| Blocks: chart, diff, diagram, stat                                                                                           | TASK-95                   | m-3       |
+| Pass-through tools in "Tools here"; Settings: MCP servers                                                                    | TASK-102; TASK-73         | m-6       |
+| Ask screen (built); gains blocks, tool rows, confirmations                                                                   | TASK-92, TASK-91, TASK-93 | m-3       |
+| Sources line: a second engine; Settings: sources                                                                             | TASK-49                   | m-2       |
+| Citations into commits, pull requests, tasks and ADRs                                                                        | TASK-50                   | m-2       |
+| Sentence provenance mark: documented, observed, inferred                                                                     | TASK-51                   | m-2       |
+| Settings: answer quality (eval results); tool-choice evals per profile                                                       | TASK-52                   | m-2       |
+| "Capture" on a conversation: lesson, decision or runbook change; "open a research task" on abstain                           | TASK-53                   | m-2       |
+| Settings: models; the "model unavailable" and no-tool-calling panel states                                                   | TASK-76                   | m-6       |
+
+### 14.6 Admin, platform and later
+
+| Screen or part                                                                                                                                                                    | Cards   | Milestone |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | --------- |
+| Audit: export as spans                                                                                                                                                            | TASK-86 | m-6       |
+| Policy page; who may approve, shown on the plan page                                                                                                                              | TASK-71 | m-6       |
+| Secrets page: inventory                                                                                                                                                           | TASK-44 | m-0       |
+| Secrets page: broker state                                                                                                                                                        | TASK-72 | m-6       |
+| Agent keys (built): tool set per key                                                                                                                                              | TASK-90 | m-3       |
+| Settings: panel mode                                                                                                                                                              | TASK-99 | m-3       |
+| Settings: realm manifest, read-only                                                                                                                                               | TASK-74 | m-6       |
+| Settings: adapters, with out-of-process ones marked                                                                                                                               | TASK-75 | m-6       |
+| Settings: sources of truth to sync with                                                                                                                                           | TASK-79 | m-1       |
+| Household status page                                                                                                                                                             | TASK-84 | m-5       |
+| No screen yet: a holding card. Each idea names its home when it is carded (voice and mobile actions would use the narrow shell; teaching mode the panel; a dry run the plan page) | TASK-87 | m-7       |
+
+## 15. Suggested build order for the UI foundations
+
+A suggestion (Spec). The board's stated dependencies are kept; nothing here reorders feature
+slices, whose order is the operator's.
+
+1. **TASK-101, shared Signal additions.** No dependency. It can run beside step 2. It unblocks
+   every card that adds a state on the danger hue and every card that shows a diff.
+2. **TASK-97, the shell and route map.** No dependency: it reframes what is built (inventory,
+   the VM page, backups, plans, Ask, audit, keys) and lands the redirects. Everything below
+   sits in it.
+3. **TASK-98, the Inbox**, on TASK-97. It ships with the kinds that exist today (pending plans,
+   backup flags) and is the landing page from then on.
+4. **TASK-100, the command bar**, on TASK-97. Its Ask group hands to the Ask screen until the
+   panel exists.
+5. **TASK-99, the panel container**, on TASK-97. It can ship on today's cited Q&A, before the
+   tool loop: the same conversation, docked, with the base context.
+6. **TASK-89, then TASK-90, TASK-91, TASK-92, then TASK-93, TASK-94 and TASK-95**, as the board
+   orders them. TASK-94 also depends on TASK-99 (added by this spec), since a profile needs the
+   panel that reads it.
+7. **TASK-45, then TASK-66, then TASK-46**, as the board orders them. TASK-46 also depends on
+   TASK-97 (added by this spec). The matrix can ship with the built backup columns and gain a
+   column as each source lands.
+8. **TASK-69** (Timeline) has no stated dependency and can follow the shell at any point; the
+   Changes tab then appears on every entity page.
+9. **TASK-102** last of the assistant cards, after TASK-73 and TASK-90.
+
+Each feature slice after that adds, in its own pull request: its state family, its inbox item
+kind, its tab or report, its events on the Timeline, its capabilities and, where the view is
+new, its assist profile.
+
+## 16. Design-system needs, in short
+
+The full proposal, with each addition checked against Signal's rules, is
+[`additions-proposal.md`](../design-system/additions-proposal.md). In short:
+
+- Seven new state families: Expiry, Drift, Check, Incident, Run, Update, Coverage. The built
+  Verification, Restore proof and Backup flag families are used as they are.
+- One rule change: `expired` and `down` join the states allowed on the danger hue.
+- One new rule: states on the solid rung that one view shows together do not share an icon.
+- Components and patterns: entity header, entity tabs, estate tree, coverage cell, command bar,
+  inbox item, evidence view, timeline row, blast radius list, Diff view, tool row, confirmation,
+  suggestion chip, context bar, "Now looking at" card, display blocks, assistant panel.
+- Three chart tokens, each an alias of an existing value.
+
+## 17. Open questions
+
+Each is stated once here. Elsewhere the spec points to it.
+
+| #   | Question                                                                                                                                                                | Who decides                                    | Until then                                                  |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------- |
+| Q1  | Which effect class starting an agent run belongs to: a record write, a change, or its own class                                                                         | The operator, in TASK-89, after seeing it live | Its own mark, "starts a run", as drawn                      |
+| Q2  | Whether the four architecture decisions of the capabilities proposal are accepted as ADRs                                                                               | The operator, in TASK-89                       | §11 is a proposal wherever it is tagged TASK-89             |
+| Q3  | Whether an inbox item escalates to a more urgent group as a deadline nears, and at what limits                                                                          | The operator, in TASK-98's spec                | An item's group is fixed by its kind                        |
+| Q4  | Whether the built `proof stale`, `unproven` and `overdue` flags should sit on a rung that matches their inbox rank (see the additions proposal, "Rungs and inbox rank") | The operator, in TASK-98's spec                | The built rungs stand; rank is carried by the group heading |
+| Q5  | Whether to change the icons of four built Backup flag states to end shared icons                                                                                        | The operator, in TASK-101's spec               | The built icons stand                                       |
+| Q6  | Where per-service metadata lives (documented, purpose, expected backups): the IaC repo, deployment config or a context engine                                           | The operator, in TASK-46's spec                | The Documented column is absent                             |
+| Q7  | Route names, and whether `/vms/:vmid` and `/backups` redirect or stay as aliases                                                                                        | TASK-97's spec                                 | §5.7 as proposed                                            |
+| Q8  | What a household viewer signs in with, and what the status page may reveal                                                                                              | The operator, in TASK-84 and TASK-71           | Not designed beyond its place in §12                        |
+| Q9  | Whether the "Ask about this" control should be removed from pages where it adds no selection                                                                            | The operator, in review of this spec           | Removed, as §11.1 proposes                                  |
+| Q10 | Whether more than one plan in a turn should fold to plan rows, and a destructive plan render compact                                                                    | The operator, in TASK-93's spec                | As §11.11 proposes                                          |
+
+## 18. What the mock-ups showed to be weak
+
+From the round-2 findings. Each is answered, accepted or deferred.
+
+| Finding                                                                                                      | This spec                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Tools here" scrolled away and updated out of sight                                                          | **Answered** by the operator's required change: the pinned context bar and the "Now looking at" card (§11.3, §11.4)                                                        |
+| Docked costs the Estate pages their tree under 1600 px                                                       | **Accepted** (Orchestrator, call 3). The Tree button and the command bar are the ways through (§5.6)                                                                       |
+| The header crowds between the drawn widths                                                                   | **Answered** (Orchestrator, call 2): the links collapse into a menu below about 1280 px (§5.6)                                                                             |
+| In-chat approval strains with more than one plan; the destructive block is the tallest and holds no decision | **Answered as a proposal**: further plans fold to rows; a destructive block is compact (§11.11, Q10)                                                                       |
+| "Open the raw change, then approve" can be clicked through                                                   | **Accepted**, on the operator's decision 6. The gate enforces; the guard is friction (§8.2)                                                                                |
+| The confirmation and the plan block look alike                                                               | **Answered** (Orchestrator, call 1): the confirmation is an inline block with no frame and no band (§11.8)                                                                 |
+| A ui intent and a read arrive in one turn; the mark rule is missing                                          | **Answered as a proposal**: the mark is the turn's strongest effect (§11.7). TASK-89 adopts or replaces it                                                                 |
+| The built backup states do not rank the way the inbox does                                                   | **Deferred** to Q4. Rank is carried by the group heading, not the rung (§6.3)                                                                                              |
+| The built flags share icons with other states                                                                | **Deferred** to Q5, with a resolution proposed in the additions proposal                                                                                                   |
+| There is no restore-test plan to draw                                                                        | **Answered**: the action is "Record a restore proof" and opens the form; scheduling a drill arrives with TASK-40 (§6.2)                                                    |
+| The Backups page lists subjects, the matrix lists services                                                   | **Answered as a proposal**: from the column heading the report is filtered to services (§7.3)                                                                              |
+| Overlay covers the subject and closes on navigation                                                          | **Accepted** as the variant's trade-off. Docked is the default (Operator, decision 9)                                                                                      |
+| Docked and overlay differ only from about 1000 px up                                                         | **Accepted**; stated in §5.6 and §11.2                                                                                                                                     |
+| At 390 the minimised bar is one more bar                                                                     | **Accepted**, and limited: the bar shows only while a conversation has turns (§11.12)                                                                                      |
+| Grouping keeps rank, and bends it                                                                            | **Accepted**: each member keeps its own rank as a tag, and grouping is undoable view state (§6.3)                                                                          |
+| Landing on the matrix is weak at 390                                                                         | **Closed** by the operator's decision 8: the landing page is the Inbox. The gaps list stays unranked on purpose (§7.1)                                                     |
+| The removed diff line leans on the strike-through                                                            | **Accepted**: the fill differs by 1.19:1 (light) and 1.25:1 (dark); the strike-through and the gutter mark carry it, with no red or amber (additions proposal, Diff view)  |
+| Two ways in on every page                                                                                    | **Answered as a proposal**: "Ask about this" only where it adds a selection (§11.1, Q9)                                                                                    |
+| The panel is not offered on Ask                                                                              | **Accepted**: Ask is the conversation at full width (§11.1)                                                                                                                |
+| Only one report is drawn; two column-to-report mappings were guesses                                         | **Answered as a proposal**: Documented and Log-capped open Hygiene, Image-pinned opens Updates (§7.1, §7.3). The other five reports are not drawn; each card draws its own |
+| "Tools here" is a flat list of about fifteen                                                                 | **Partly answered**: view tools first, base set after, behind the context bar (§11.3). No further grouping is designed                                                     |
+
+Not drawn in any round, and so designed here in words only: the node, VM, stack and share pages
+in the new frame; every report but Backups; the incident page; the Agents list; Policy, Secrets
+and Settings; the household status page; the command bar's result groups beyond what round 1
+showed. The card that builds each one draws it first if its layout is in doubt.
