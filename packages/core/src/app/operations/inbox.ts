@@ -10,7 +10,7 @@ import { z } from "zod";
 import { isGateError } from "../../domain/plan.js";
 import { inboxItemDetailJson, inboxListJson } from "../inbox/views.js";
 import { defineOperation } from "./registry.js";
-import { refusalOf } from "./types.js";
+import { type OperationContext, type RecordPreview, refusalOf } from "./types.js";
 
 const READ_ONLY = { readOnly: true, destructive: false, idempotent: true } as const;
 const itemId = inboxItemIdSchema.describe("The item id, <kind>:<subject>, as inbox_list shows it.");
@@ -22,6 +22,31 @@ const gated = async <T>(fn: () => Promise<T>): Promise<T> => {
     if (isGateError(err)) throw refusalOf(err);
     throw err;
   }
+};
+
+/**
+ * The preview of an inbox write (spec 040): the one `inbox-disposition` record it would write,
+ * read from the item as it is now. Read-only; an unknown item is a not-found refusal.
+ */
+const dispositionPreview = async (
+  { services }: OperationContext,
+  id: string,
+  summary: (title: string) => string,
+  reasonRequired: boolean,
+): Promise<RecordPreview> => {
+  const { item, disposition } = await gated(() => services.inbox.item(id));
+  return {
+    summary: summary(item.title),
+    reasonRequired,
+    records: [
+      {
+        kind: "inbox-disposition",
+        id,
+        label: item.title,
+        state: disposition?.kind ?? "shown",
+      },
+    ],
+  };
 };
 
 export const inboxList = defineOperation({
@@ -59,6 +84,9 @@ export const inboxSnooze = defineOperation({
   effect: "record",
   hints: { readOnly: false, destructive: false, idempotent: false },
   audit: { target: (a) => ({ itemId: a.itemId }) },
+  preview: (ctx, a) =>
+    dispositionPreview(ctx, a.itemId, (title) => `Snooze ${title} until ${a.until}`, true),
+  inverse: { operation: "inbox_undo", input: (a) => ({ itemId: a.itemId }) },
   run: async ({ services, actor }, { itemId: id, reason, until }) => ({
     ...inboxItemDetailJson(await gated(() => services.inbox.snooze(actor, id, { reason, until }))),
   }),
@@ -73,6 +101,8 @@ export const inboxDismiss = defineOperation({
   effect: "record",
   hints: { readOnly: false, destructive: false, idempotent: false },
   audit: { target: (a) => ({ itemId: a.itemId }) },
+  preview: (ctx, a) => dispositionPreview(ctx, a.itemId, (title) => `Dismiss ${title}`, true),
+  inverse: { operation: "inbox_undo", input: (a) => ({ itemId: a.itemId }) },
   run: async ({ services, actor }, { itemId: id, reason }) => ({
     ...inboxItemDetailJson(await gated(() => services.inbox.dismiss(actor, id, { reason }))),
   }),
@@ -87,6 +117,8 @@ export const inboxUndo = defineOperation({
   effect: "record",
   hints: { readOnly: false, destructive: false, idempotent: true },
   audit: { target: (a) => ({ itemId: a.itemId }) },
+  preview: (ctx, a) =>
+    dispositionPreview(ctx, a.itemId, (title) => `Return ${title} to its group`, false),
   run: async ({ services, actor }, { itemId: id }) => ({
     ...inboxItemDetailJson(await gated(() => services.inbox.undo(actor, id))),
   }),

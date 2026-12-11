@@ -1,4 +1,4 @@
-import type { DisplayPart } from "@infra-plane/contracts";
+import type { DisplayPart, TimelineEventView } from "@infra-plane/contracts";
 import { Conversation } from "@infra-plane/ui/components/ai/conversation";
 import { Message, MessageContent } from "@infra-plane/ui/components/ai/message";
 import {
@@ -12,16 +12,19 @@ import { AuditRow, IntegrityBanner } from "@infra-plane/ui/components/ds/audit-r
 import { BackupFlagBadge, VerificationBadge } from "@infra-plane/ui/components/ds/backup-badges";
 import { BackupRow } from "@infra-plane/ui/components/ds/backup-row";
 import { CitationChip, type CitationState } from "@infra-plane/ui/components/ds/citation-chip";
+import { Confirmation } from "@infra-plane/ui/components/ds/confirmation";
 import { ConversationRail } from "@infra-plane/ui/components/ds/conversation-rail";
 import { CountText } from "@infra-plane/ui/components/ds/count-text";
 import { type DiffHunk, DiffView } from "@infra-plane/ui/components/ds/diff-view";
 import { DisplayBlock } from "@infra-plane/ui/components/ds/display-blocks";
 import { LogStream } from "@infra-plane/ui/components/ds/log-stream";
+import { PlanBlock, PlanBlockCompact, PlanRow } from "@infra-plane/ui/components/ds/plan-block";
 import { PlanCard } from "@infra-plane/ui/components/ds/plan-card";
 import { ProofForm } from "@infra-plane/ui/components/ds/proof-form";
 import { SizeTrend } from "@infra-plane/ui/components/ds/size-trend";
 import { StaleMarker } from "@infra-plane/ui/components/ds/stale-marker";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
+import { TimelineRow } from "@infra-plane/ui/components/ds/timeline-row";
 import { StepsLine, type ToolStep } from "@infra-plane/ui/components/ds/tool-steps";
 import { Wordmark, WordmarkMark } from "@infra-plane/ui/components/ds/wordmark";
 import { Label } from "@infra-plane/ui/components/ui/label";
@@ -37,9 +40,13 @@ import {
   backupRecent,
   backupSubjects,
   chatAnswered,
+  chatPlanCompact,
+  chatPlanFull,
+  chatPlanRow,
   chatQuestion,
   chatRailItems,
   chatStreaming,
+  confirmationPending,
   logLines,
   planApplied,
   planBackup,
@@ -209,6 +216,57 @@ function BackupDemo() {
     </div>
   );
 }
+
+const timelineDemo: TimelineEventView[] = [
+  {
+    id: "g1",
+    at: "2026-12-09T11:58:00Z",
+    kind: "change.applied",
+    actor: { kind: "operator", subject: "ada", issuer: "https://idp.example.internal" },
+    via: "assistant",
+    summary: "Applied change on vm-example-01: failed",
+    entity: "vm:101",
+    outcome: "failed",
+    link: "/plans/plan-demo-0001",
+    source: "audit",
+  },
+  {
+    id: "g2",
+    at: "2026-12-09T11:40:00Z",
+    kind: "backup.run",
+    actor: { kind: "system" },
+    via: null,
+    summary: "Backup of vm-example-01 is running",
+    entity: "vm:101",
+    outcome: "running",
+    link: "/backups/vm%3A9001",
+    source: "backups",
+  },
+  {
+    id: "g3",
+    at: "2026-12-09T10:12:00Z",
+    kind: "plan.proposed",
+    actor: { kind: "agent", keyId: "key-example" },
+    via: null,
+    summary: "Proposed reboot of node:pve-example-01",
+    entity: "node:pve-example-01",
+    outcome: null,
+    link: "/plans/plan-demo-0002",
+    source: "audit",
+  },
+  {
+    id: "g4",
+    at: "2026-12-08T09:00:00Z",
+    kind: "agent-key.created",
+    actor: { kind: "operator", subject: "ada", issuer: "https://idp.example.internal" },
+    via: null,
+    summary: "Created agent key key-example",
+    entity: null,
+    outcome: "unknown",
+    link: null,
+    source: "audit",
+  },
+];
 
 function AuditDemo({ broken }: { broken: boolean }) {
   return (
@@ -488,6 +546,44 @@ const DISPLAY_DEMOS: DisplayPart[] = [
   },
 ];
 
+const GALLERY_ACTOR = { kind: "operator", name: "demo-operator" } as const;
+
+function PlanInChatDemo() {
+  return (
+    <div className="grid max-w-xl gap-4">
+      <PlanBlock
+        plan={chatPlanFull}
+        nowMs={NOW}
+        onApprove={() => undefined}
+        onReject={() => undefined}
+      />
+      <PlanRow plan={chatPlanRow} />
+      <PlanBlockCompact plan={chatPlanCompact} />
+    </div>
+  );
+}
+
+function ConfirmationDemo() {
+  const noop = () => undefined;
+  const props = { actor: GALLERY_ACTOR, nowMs: NOW, onConfirm: noop, onCancel: noop, onUndo: noop };
+  return (
+    <div className="grid max-w-xl gap-4">
+      <Confirmation confirmation={confirmationPending} {...props} />
+      <Confirmation
+        confirmation={{
+          ...confirmationPending,
+          state: "confirmed",
+          canUndo: true,
+          reason: "noisy",
+        }}
+        {...props}
+      />
+      <Confirmation confirmation={{ ...confirmationPending, state: "undone" }} {...props} />
+      <Confirmation confirmation={{ ...confirmationPending, state: "cancelled" }} {...props} />
+    </div>
+  );
+}
+
 function DisplayBlocksDemo() {
   return (
     <div className="grid max-w-xl gap-4">
@@ -723,6 +819,18 @@ export default function DesignPage() {
         </Section>
 
         <Section
+          id="timeline"
+          title="Timeline rows"
+          lede="Time, actor with via assistant, kind icon, summary, entity and a link. Failed, running and unknown outcomes use the state pills. An entity with no page is plain text."
+        >
+          <ol className="m-0 list-none p-0">
+            {timelineDemo.map((event) => (
+              <TimelineRow key={event.id} event={event} />
+            ))}
+          </ol>
+        </Section>
+
+        <Section
           id="stale"
           title="Live versus last known"
           lede="Stale data carries the marker and the last-confirmed time. A stale row sits on the sunken fill."
@@ -763,6 +871,22 @@ export default function DesignPage() {
           lede="The blocks an answer can show under its text: a table, an entity, a log, the tool calls, and the text fallback for a kind this page does not know. One plain bordered region on the panel colour, one column, a cap line when the result was cut, the source as a citation chip, and Open full size."
         >
           <DisplayBlocksDemo />
+        </Section>
+
+        <Section
+          id="plan-in-chat"
+          title="Plan in chat"
+          lede="A plan the assistant proposed. The first plan of a turn is the plan block: the plan card in one column, the raw change collapsed to its first lines, Approve disabled with its reason in text until the raw change is opened. A further plan is one row that opens in place. A destructive plan is compact: the amber band, the first loss line, and a link, with no approve control."
+        >
+          <PlanInChatDemo />
+        </Section>
+
+        <Section
+          id="confirmation"
+          title="Confirmation"
+          lede="A record write the assistant asked for. Inline, with no border, no fill and no band, so it never reads as a plan. Pending, then the one settled line: confirmed with Undo, undone, or cancelled."
+        >
+          <ConfirmationDemo />
         </Section>
 
         <Section

@@ -445,6 +445,47 @@
     }
   },
   {
+    "name": "list_timeline",
+    "description": "List recent changes across the estate, newest first: plans, applied changes, backup runs, restore proofs and agent keys. Filter by time window, entity, kind and actor.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "entity": {
+          "type": "string"
+        },
+        "kinds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "actor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "cursor": {
+          "type": "string"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
     "name": "inbox_list",
     "description": "Lists what needs the operator: items ranked in three groups (cannot-wait, this-week, when-you-can), oldest first within a group, with counts and a summary of snoozed and dismissed items. Each item names its pill, entity, next action and the reason for its rank.",
     "inputSchema": {

@@ -43,7 +43,12 @@ describe("Header", () => {
     renderHeader("/estate/vms/9001/backups");
     const nav = screen.getByRole("navigation", { name: "Main" });
     const links = within(nav).getAllByRole("link");
-    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/inbox", "/estate", "/plans"]);
+    expect(links.map((l) => l.getAttribute("href"))).toEqual([
+      "/inbox",
+      "/estate",
+      "/plans",
+      "/timeline",
+    ]);
     expect(within(nav).getByRole("link", { name: "Estate" }).getAttribute("aria-current")).toBe(
       "page",
     );
@@ -183,7 +188,7 @@ describe("Header", () => {
       within(bottom)
         .getAllByRole("link")
         .map((l) => l.getAttribute("href")),
-    ).toEqual(["/inbox", "/estate", "/plans"]);
+    ).toEqual(["/inbox", "/estate", "/plans", "/timeline"]);
     expect(within(bottom).getByRole("link", { name: "Estate" }).getAttribute("aria-current")).toBe(
       "page",
     );

@@ -18,11 +18,15 @@ import {
   type BackupService,
   CHAT_BASE_TOOL_SET,
   createAgentKeyService,
+  createAuditEventSource,
+  createBackupEventSource,
   createGate,
   createInboxService,
   createInventoryService,
   createQa,
+  createQaConfirmations,
   createQaReview,
+  createTimelineService,
   type Gate,
   type InventoryService,
   type OperationServices,
@@ -163,6 +167,17 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         backups,
         inventory: domain.inventory,
       }),
+    qaConfirmations:
+      deps.qaConfirmations ??
+      createQaConfirmations({
+        store: deps.store,
+        registry: operationRegistry,
+        services: () => services,
+        clock: deps.clock,
+      }),
+    timeline: createTimelineService({
+      sources: [createAuditEventSource(deps.store), createBackupEventSource(backups)],
+    }),
     qaService: deps.qaService ?? buildQaService(deps, qaPorts, () => services),
   };
   const storeUp = storeProbe(deps.store, deps.clock);

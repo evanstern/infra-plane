@@ -15,10 +15,12 @@ import {
 import { createRegistry } from "./registry.js";
 import { show } from "./show.js";
 import { listSnapshots } from "./snapshots.js";
+import { listTimeline } from "./timeline.js";
 import { whoami } from "./whoami.js";
 
 export * from "./displays.js";
 export * from "./invoke.js";
+export { APPLY_CHANGE_OPERATION_ID, PLAN_CHANGE_OPERATION_ID } from "./plans.js";
 export * from "./registry.js";
 export { SHOW_OPERATION_ID, show } from "./show.js";
 export * from "./tool-sets.js";
@@ -45,6 +47,7 @@ export const operationRegistry = createRegistry([
   getAnswerFreshness,
   listConversations,
   getConversation,
+  listTimeline,
   show,
   inboxList,
   inboxItem,

@@ -15,20 +15,28 @@
 // GET /api/qa/conversations?cursor= → { items, nextCursor }, newest first. Audited as
 //   `qa.list_conversations`.
 // GET /api/qa/conversations/:id → the conversation and its turns in order. `qa.get_conversation`.
+// POST /api/qa/answers/:id/confirmations/:cid/confirm { reason? } → ConfirmationView
+// POST /api/qa/answers/:id/confirmations/:cid/cancel              → ConfirmationView
+// POST /api/qa/answers/:id/confirmations/:cid/undo                → ConfirmationView
+//   A record write the assistant asked for (spec 040). Operator session only; only the operator
+//   who asked may settle it. Audited as `qa.confirm`, `qa.cancel_confirmation` and `qa.undo`;
+//   QaError maps to its registry code (404, 403, 409 not-pending, 409 expired, 400).
 //
 // The question is audited once as `qa.ask`, with its text in the arguments (principle III), and the
 // entry names the answer record. A client that disconnects does not stop the turn.
 import {
   askRequestSchema,
+  type ConfirmationView,
   type ConversationPage,
   type ConversationView,
+  confirmRequestSchema,
   type DeepReadonly,
   type FreshnessEntry,
   listConversationsQuerySchema,
   qaIdParamSchema,
 } from "@infra-plane/contracts";
 import type { QaEvent } from "@infra-plane/core";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { ApiEnv } from "../env.js";
 import { audited } from "./audited.js";
@@ -148,6 +156,52 @@ export const qaRoutes = (): Hono<ApiEnv> => {
       );
     });
   });
+
+  // Record writes the assistant asked for. The operation itself is audited again by the core when
+  // it runs, with the reason and the turn; this entry is the operator's click.
+  const settle =
+    (
+      tool: "qa.confirm" | "qa.cancel_confirmation" | "qa.undo",
+      run: (
+        svc: ApiEnv["Variables"]["services"]["qaConfirmations"],
+        actor: Parameters<Parameters<typeof audited>[3]>[0],
+        answerId: string,
+        cid: string,
+        body: { reason?: string | undefined },
+      ) => Promise<ConfirmationView>,
+    ) =>
+    async (c: Context<ApiEnv>) => {
+      const answerId = c.req.param("id") as string;
+      const cid = c.req.param("cid") as string;
+      const raw = tool === "qa.confirm" ? await readBody(c) : undefined;
+      return audited(
+        c,
+        tool,
+        {
+          target: { answerId, confirmationId: cid },
+          ...(tool === "qa.confirm" ? { args: { reason: asRecord(raw).reason ?? null } } : {}),
+        },
+        async (actor) => {
+          const body = tool === "qa.confirm" ? parseInput(confirmRequestSchema, raw) : {};
+          const view = await run(c.get("services").qaConfirmations, actor, answerId, cid, body);
+          return c.json(view satisfies DeepReadonly<ConfirmationView>);
+        },
+      );
+    };
+  r.post(
+    "/answers/:id/confirmations/:cid/confirm",
+    settle("qa.confirm", (svc, actor, id, cid, body) =>
+      svc.confirm(actor, id, cid, body.reason === undefined ? {} : { reason: body.reason }),
+    ),
+  );
+  r.post(
+    "/answers/:id/confirmations/:cid/cancel",
+    settle("qa.cancel_confirmation", (svc, actor, id, cid) => svc.cancel(actor, id, cid)),
+  );
+  r.post(
+    "/answers/:id/confirmations/:cid/undo",
+    settle("qa.undo", (svc, actor, id, cid) => svc.undo(actor, id, cid)),
+  );
 
   return r;
 };

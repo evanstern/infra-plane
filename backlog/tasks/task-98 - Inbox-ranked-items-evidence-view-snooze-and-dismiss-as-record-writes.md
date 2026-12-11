@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T19:44:30Z'
-updated_date: '2026-12-11T22:09:34Z'
+updated_date: '2026-12-11T22:36:05Z'
 labels:
   - roadmap
   - slice
@@ -56,6 +56,14 @@ Phase 1 (T001-T008) by that dispatch; served= from the implementer's report. No 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Phases 2-3 (T009-T014) plus two fix-ups (inbox wired into operation services after TASK-91; snooze/dismiss/undo out of the default agent tool set as OPERATOR_ONLY_OPERATIONS) by that dispatch; served= from the implementer's report. After merging main (TASK-99, TASK-92 show op): pnpm check 90/91, store-postgres no-Docker baseline. Known copy roughness: since-lines like '6h 0m failed verification'; two sources both named hypervisor (inventory and backups) in Sources reporting.
+
+CI e2e fix (failed-verification locator, gallery 54 states). Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+
+Merge of main (TASK-69 timeline). Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+CI e2e fix (timeline sign-in after main merge). Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+
+Merge of main (TASK-93 record machinery): inbox writes now declare preview and inverse (snooze/dismiss -> inbox_undo) and stay operator-only. Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

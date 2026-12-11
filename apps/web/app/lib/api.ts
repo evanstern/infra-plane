@@ -2,6 +2,7 @@
 import {
   type ActorView,
   type AgentKeyView,
+  type ApprovalVia,
   type ApprovalView,
   type AuditEntryView,
   type AuditPage,
@@ -11,7 +12,9 @@ import {
   type BackupStateView,
   backupCapabilitiesSchema,
   backupStateSchema,
+  type ConfirmationView,
   type CreatedAgentKey,
+  confirmationViewSchema,
   createdAgentKeySchema,
   type ErrorCode,
   errorEnvelopeSchema,
@@ -46,6 +49,8 @@ import {
   type SubjectDetailView,
   snapshotListSchema,
   subjectDetailSchema,
+  type TimelinePage,
+  timelinePageSchema,
   type VerifyResult,
   verifyResultSchema,
 } from "@infra-plane/contracts";
@@ -308,11 +313,29 @@ export function decidePlan(
   decision: "approve" | "reject",
   planVersion: number,
   csrf: string | null,
+  /** Where the operator decided; the plan page sends nothing, the chat block sends "chat". */
+  via?: ApprovalVia,
 ): Promise<Plan> {
   return request(`/api/plans/${encodeURIComponent(id)}/${decision}`, csrf, planSchema, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ planVersion }),
+    body: JSON.stringify(via ? { planVersion, via } : { planVersion }),
+  });
+}
+
+/** Settles a record write the assistant asked for (spec 040): confirm with a reason, cancel, or undo. */
+export function settleConfirmation(
+  answerId: string,
+  confirmationId: string,
+  action: "confirm" | "cancel" | "undo",
+  csrf: string | null,
+  reason?: string,
+): Promise<ConfirmationView> {
+  const path = `/api/qa/answers/${encodeURIComponent(answerId)}/confirmations/${encodeURIComponent(confirmationId)}/${action}`;
+  return request(path, csrf, confirmationViewSchema, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(action === "confirm" && reason ? { reason } : {}),
   });
 }
 
@@ -365,3 +388,24 @@ export function verifyAudit(csrf: string | null): Promise<VerifyResult> {
 
 // Time formatting and the plan path moved into the UI package with the components that use them.
 export { formatTime, planPath, type TimeFormat } from "@infra-plane/ui/lib/format";
+
+export interface TimelineFilter {
+  from?: string;
+  to?: string;
+  entity?: string;
+  kind?: string[];
+  actor?: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
+/** GET /api/timeline. `kind` is sent repeated. */
+export function listTimeline(filter: TimelineFilter): Promise<TimelinePage> {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(filter)) {
+    if (k === "kind") continue;
+    if (v !== undefined && v !== null && v !== "") q.set(k, String(v));
+  }
+  for (const kind of filter.kind ?? []) q.append("kind", kind);
+  return request(`/api/timeline?${q.toString()}`, null, timelinePageSchema);
+}

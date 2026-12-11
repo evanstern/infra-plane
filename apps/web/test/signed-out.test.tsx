@@ -8,6 +8,7 @@ import InventoryPage from "../app/routes/estate";
 import VmDetailPage from "../app/routes/estate.vms.$vmid";
 import PlansPage from "../app/routes/plans";
 import PlanPage from "../app/routes/plans.$id";
+import TimelinePage from "../app/routes/timeline";
 
 describe("loadSignedIn", () => {
   it("returns the loader's value on success", async () => {
@@ -48,6 +49,7 @@ describe("route default exports given SIGNED_OUT", () => {
     ["plans", PlansPage],
     ["plans.$id", PlanPage],
     ["audit", AuditPage],
+    ["timeline", TimelinePage],
     ["conversations", ConversationsPage],
   ] as const;
 
