@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T03:30:29Z'
-updated_date: '2026-12-11T17:35:46Z'
+updated_date: '2026-12-11T17:59:38Z'
 labels:
   - design
   - roadmap
@@ -43,4 +43,7 @@ Round 1 built (commit 7a7bc81): docs/design/product/round-1/ option-a/b/c.html a
 2026-12-11: the operator could not follow links between the files in the project folder (404). The four pages are published as one private multi-file artifact for review; in that copy the cross-page links use #screen fragments instead of query strings (the repo pages are unchanged). Checked in the viewer: the overview's link opens option A on the service screen.
 
 Decision 2026-12-11: operator chose a hybrid, C Estate as the base with B's Inbox as the queue, and asked to consider the assistant as a right-side pop-out on any page with view-specific context and tools. Record: docs/decisions/task-88-product-ia.md (direction decided; landing page and panel behaviour open). Round 2 brief: docs/design/product/round-2/BRIEF.md, one hybrid design with two switchable variants and fixes for the round-1 weak spots. The assistant tools, capabilities and MCP analysis runs in a separate thread ('Design AI assistant tools and capabilities') and reports back before the spec. Round 2 is dispatched to Fable under the same operator checkpoint.
+
+Dispatch: tier=fable pinned=claude-fable-5-2 served=claude-fable-5-2
+Round 2 first build (commit cca21da): docs/design/product/round-2/ hybrid.html and index.html. served= is the implementer's self-report. Checked by the implementer: 1757 Playwright assertions over 220 state loads, no console errors, no network requests, fragment-only state. No new tokens; removed diff lines use the neutral pill pair with a strike-through. Fix-4 icons: Backup missing ArchiveX, Coverage gap SquareDashed, Proof none ShieldOff, Drift unchecked EyeOff, Run submitted Send. Weak spots found: docked panel plus tree leaves the Estate pages 744 px at 1440; overlay covers the subject of the question; at 390 the sheet hides the page; grouping drops the rank headings; snooze is drawn as a plan but the brief also calls it an audited reason. Built before the assistant capabilities design (PR 38) reached this branch; an alignment pass follows on the operator's word ('pivot ... to add the new grounding').
 <!-- SECTION:NOTES:END -->
