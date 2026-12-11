@@ -23,4 +23,13 @@ Commit each task as `TASK-97 T0xx: <summary>`. Tests first where behaviour chang
 
 - [x] T011 Update existing e2e specs to new addresses; add `e2e/shell.spec.ts` (address walk, overlap check at five widths, drawer Escape, tab Back). Do not run e2e locally
 - [x] T012 Screenshots of Estate, a VM page (Overview and Backups tabs), the user menu open, and the tree drawer, at 1440 and 390 px, light and dark, into `specs/032-app-shell-route-map/screens/`
-- [ ] T013 `pnpm check` (cloud quirks as in the runbook) and record totals
+- [x] T013 `pnpm check` (cloud quirks as in the runbook) and record totals
+
+## Check record (T013, 2026-12-11)
+
+`pnpm check` via turbo does not run in the cloud container ("Exec format error" on the root
+`//#boundaries` task, and it replays cached logs from another worktree), so the gates ran by hand:
+root `biome check .` (no errors; 220 warnings, none in new files), `biome check`, `tsc --noEmit`
+and vitest in `packages/ui` (179 tests) and `apps/web` (226 tests, built SSR bundle included),
+`node scripts/check-tokens.mjs` (pass), `node scripts/check-boundaries.mjs` (clean),
+`react-router build` (ok). store-postgres needs Docker and was not run. e2e not run locally.
