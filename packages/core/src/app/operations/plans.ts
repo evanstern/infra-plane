@@ -1,0 +1,154 @@
+// Operations for the write gate (T067, contracts/agent-tools.md).
+//
+// plan_change, get_plan, apply_change, get_task_log, list_plans.
+// There is deliberately NO approve or reject operation: an approval exists only through the UI,
+// and the gate refuses a non-operator actor even if one were added (defence in depth).
+// A GateError becomes an OperationRefusal, so the audit wrapper records it as `refused`.
+import { planChangeRequestSchema, planIdSchema } from "@infra-plane/contracts";
+import { z } from "zod";
+import { isGateError, type PlanRecord } from "../../domain/plan.js";
+import { planJson } from "../surface-views.js";
+import { defineOperation } from "./registry.js";
+import { refusalOf } from "./types.js";
+
+const READ_ONLY = { readOnly: true, destructive: false, idempotent: true } as const;
+
+/** Runs a gate call and turns its refusals into operation refusals. */
+const gated = async <T>(fn: () => Promise<T>): Promise<T> => {
+  try {
+    return await fn();
+  } catch (err) {
+    if (isGateError(err)) throw refusalOf(err);
+    throw err;
+  }
+};
+
+const view = (p: PlanRecord) => planJson(p) as unknown as Record<string, unknown>;
+
+const PLAN_STATUSES = [
+  "pending",
+  "approved",
+  "rejected",
+  "expired",
+  "invalid",
+  "applying",
+  "applied",
+] as const;
+
+export const planChange = defineOperation({
+  id: "plan_change",
+  description:
+    "Plans a change to a VM. Nothing changes until an operator approves the plan in the UI " +
+    "and apply_change runs it. Actions: vm.start, vm.shutdown ({timeoutSec?}), vm.reboot " +
+    "({timeoutSec?}), snapshot.create ({name, description?, includeMemory?}), " +
+    "snapshot.rollback ({name}; takes a safety snapshot first), " +
+    'vm.backup ({storage?, mode?: "snapshot"}; backs up a running VM to the named or default ' +
+    "storage). Plans expire.",
+  input: planChangeRequestSchema.extend({
+    action: planChangeRequestSchema.shape.action.describe("The change to plan."),
+    vmid: planChangeRequestSchema.shape.vmid.describe("The VM's id."),
+    params: planChangeRequestSchema.shape.params.describe(
+      "Action parameters; see the tool description.",
+    ),
+  }),
+  effect: "change",
+  hints: { readOnly: false, destructive: false, idempotent: false },
+  audit: { target: (a) => ({ vmid: a.vmid }) },
+  run: async ({ services, actor }, args) =>
+    view(
+      await gated(() =>
+        services.gate.planChange(
+          { actor, surface: "mcp" },
+          { action: args.action, vmid: args.vmid, params: args.params ?? {} },
+        ),
+      ),
+    ),
+});
+
+export const getPlan = defineOperation({
+  id: "get_plan",
+  description: "Reads a plan: status, steps with task refs, outcome and expiry.",
+  input: z.object({ planId: planIdSchema }),
+  effect: "read",
+  hints: READ_ONLY,
+  audit: { planId: (a) => a.planId },
+  run: async ({ services }, { planId }) => view(await gated(() => services.gate.getPlan(planId))),
+});
+
+export const applyChange = defineOperation({
+  id: "apply_change",
+  description:
+    "Applies an APPROVED plan. Refused for pending, rejected, expired, invalid or already " +
+    "applied plans, and when the VM changed since planning. Runs on the server: returns when " +
+    "the plan is final or after waitSec (default 20, max 60); if still applying, poll get_plan.",
+  input: z.object({
+    planId: planIdSchema,
+    waitSec: z.number().int().min(0).max(60).optional(),
+  }),
+  effect: "change",
+  hints: { readOnly: false, destructive: true, idempotent: false },
+  audit: { planId: (a) => a.planId },
+  run: async ({ services, actor }, { planId, waitSec }) =>
+    view(
+      await gated(() =>
+        services.gate.applyChange(
+          { actor, surface: "mcp" },
+          planId,
+          waitSec === undefined ? {} : { waitSec },
+        ),
+      ),
+    ),
+});
+
+export const getTaskLog = defineOperation({
+  id: "get_task_log",
+  description:
+    "Reads the hypervisor task log of a plan's step (default: the latest step that started). " +
+    "Lines captured during apply carry at, the server's receive time; later lines have at null. " +
+    "Pass nextLine back as fromLine to read on.",
+  input: z.object({
+    planId: planIdSchema,
+    step: z.number().int().min(0).optional(),
+    fromLine: z.number().int().min(0).optional(),
+  }),
+  effect: "read",
+  hints: READ_ONLY,
+  audit: { planId: (a) => a.planId },
+  run: async ({ services }, { planId, step, fromLine }) => {
+    const page = await gated(() =>
+      services.gate.taskLog(planId, {
+        ...(step !== undefined ? { step } : {}),
+        ...(fromLine !== undefined ? { fromLine } : {}),
+      }),
+    );
+    return { lines: page.lines, nextLine: page.nextLine, truncated: page.truncated };
+  },
+});
+
+export const listPlans = defineOperation({
+  id: "list_plans",
+  description: "Lists plans, newest first, optionally by status, VM or creation time.",
+  input: z.object({
+    status: z.enum(PLAN_STATUSES).optional(),
+    vmid: z.number().int().positive().optional(),
+    from: z.iso.datetime().optional(),
+    to: z.iso.datetime().optional(),
+    cursor: z.string().optional(),
+  }),
+  effect: "read",
+  hints: READ_ONLY,
+  run: async ({ services }, { status, vmid, from, to, cursor }) => {
+    const res = await gated(() =>
+      services.gate.listPlans(
+        {
+          ...(status ? { status } : {}),
+          ...(vmid !== undefined ? { vmid } : {}),
+          ...(from ? { from: new Date(from) } : {}),
+          ...(to ? { to: new Date(to) } : {}),
+        },
+        { limit: 50, ...(cursor ? { cursor } : {}) },
+      ),
+    );
+    return { plans: res.items.map(view), nextCursor: res.nextCursor };
+  },
+});
