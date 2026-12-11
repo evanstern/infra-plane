@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T17:43:25Z'
-updated_date: '2026-12-11T23:31:56Z'
+updated_date: '2026-12-11T23:40:40Z'
 labels:
   - roadmap
   - assistant
@@ -54,6 +54,9 @@ Phase 1 (T001-T006, core and API) done: commits a05c574..bda3dfc. pnpm check 90/
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 2 (T007-T012, web and UI) done: commits 92cdd8f..b105dc7. Screens in specs/042-assist-profiles/screens (12, reviewed). pnpm check 90/91 (store-postgres needs Docker); panel e2e profile assertion proven by CI.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+CI e2e fix: mergeTurns let the live streamed turn replace the stored copy and drop profileId, so Ask never showed 'Asked on'. Live turn now keeps the stored profileId (cea9a41), with a unit test that failed before the fix.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
