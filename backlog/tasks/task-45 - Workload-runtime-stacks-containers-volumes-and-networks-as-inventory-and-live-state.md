@@ -7,7 +7,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T22:27:50Z'
+updated_date: '2026-12-11T22:34:40Z'
 labels:
   - roadmap
   - slice
@@ -74,6 +74,9 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (merge of origin/main after TASK-69/92/99, stack view handles and Changes tab, T022; served= from the implementer's report. Deviations D37-D39.)
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (D39 fix: workload plan audit entries carry the stack; served= from the implementer's report.)
+
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+CI e2e fix D40 (699e3d9): single-workload stacks show actions in the header only.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
