@@ -1,9 +1,11 @@
 ---
 id: TASK-100
 title: 'Command bar: go to, run, and hand a question to the assistant'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T19:44:32Z'
+updated_date: '2026-12-11T22:11:46Z'
 labels:
   - roadmap
   - web
@@ -32,3 +34,9 @@ ordinal: 99000
 - [ ] #3 An action chosen in the bar opens its plan or form; nothing is written from the bar
 - [ ] #4 Text that matches nothing, or ends in a question mark, is handed to the assistant with the current view as context
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/035-command-bar (D1-D7). Phase 1 T001-T002 (lib/commands.ts, lib/command-search.ts + tests), phase 2 T003-T005 (command bar component, header placement, Ctrl/Cmd+K, scope chip, ask hand-off), phase 3 T006-T007 (VM Overview ?run= prompt, e2e/SSR tests). Dispatched to sonnet-implementer.
+<!-- SECTION:PLAN:END -->
