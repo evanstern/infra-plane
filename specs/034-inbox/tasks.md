@@ -12,7 +12,7 @@ Commit each task as `TASK-98 T0xx: <summary>`. Tests first where behaviour chang
 - [x] T005 [P] Service tests: list, item, snooze, dismiss, undo (one audit entry each), quiet, counts
 - [x] T006 Build the Inbox service and wire it in the composition root
 - [ ] T007 Contracts `packages/contracts/src/inbox.ts`; operations `app/operations/inbox.ts` registered with effect classes; tests
-- [ ] T008 API routes `apps/api/src/api/inbox.ts` with tests
+- [x] T008 API routes `apps/api/src/api/inbox.ts` with tests
 
 ## Phase 2: Design system and web (US1-US4)
 
