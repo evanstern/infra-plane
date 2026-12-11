@@ -23,11 +23,11 @@ describe("sections", () => {
     expect(ids).toContain("plans");
     expect(ids.indexOf("estate")).toBeLessThan(ids.indexOf("plans"));
     for (const s of availableSections()) expect(s.available).toBe(true);
-    // The Inbox is first (spec 034 D10); Agents arrives with a later card.
+    // The Inbox is first (spec 034 D10); Agents is on since spec 047.
     expect(ids[0]).toBe("inbox");
     expect(ids).toContain("timeline");
     expect(ids.indexOf("plans")).toBeLessThan(ids.indexOf("timeline"));
-    expect(ids).not.toContain("agents");
+    expect(ids.at(-1)).toBe("agents");
   });
 
   it("lands on the first available section: the Inbox", () => {

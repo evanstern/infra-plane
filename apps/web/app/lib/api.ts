@@ -43,10 +43,22 @@ import {
   type RestoreProofView,
   restoreProofSchema,
   revokedAgentKeySchema,
+  type ScheduleCreateRequest,
+  type ScheduleJobKindView,
+  type ScheduleListView,
+  type ScheduleRunsPage,
+  type ScheduleRunView,
+  type ScheduleUpdateRequest,
+  type ScheduleView,
   type SchemaOf,
   type SnapshotListView,
   type SnapshotView,
   type SubjectDetailView,
+  scheduleDeleteResponseSchema,
+  scheduleListSchema,
+  scheduleRunSchema,
+  scheduleRunsPageSchema,
+  scheduleSchema,
   snapshotListSchema,
   subjectDetailSchema,
   type TimelinePage,
@@ -82,6 +94,8 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly code: ErrorCode | null,
+    /** The envelope's own message, without the "Request failed" prefix; null when it had none. */
+    readonly detail: string | null = null,
   ) {
     super(message);
   }
@@ -123,7 +137,12 @@ export async function request<T>(
   if (!response.ok) {
     const { code, message } = await readErrorEnvelope(response);
     const detail = message === null ? "" : `: ${message}`;
-    throw new ApiError(`Request failed (${response.status})${detail}`, response.status, code);
+    throw new ApiError(
+      `Request failed (${response.status})${detail}`,
+      response.status,
+      code,
+      message,
+    );
   }
   let body: unknown;
   try {
@@ -271,6 +290,50 @@ export function undoInboxItem(id: string, csrf: string | null): Promise<InboxIte
 
 /** Fired on `window` after a snooze, dismiss or undo, so the top bar count reloads. */
 export const INBOX_CHANGED_EVENT = "infra-plane:inbox-changed";
+
+// ---- Schedules (spec 047) ----
+
+export type Schedule = ScheduleView;
+export type ScheduleRun = ScheduleRunView;
+export type ScheduleList = ScheduleListView;
+export type ScheduleJobKind = ScheduleJobKindView;
+export type { ScheduleCreateRequest, ScheduleRunsPage, ScheduleUpdateRequest };
+
+const schedulePath = (id: string): string => `/api/schedules/${encodeURIComponent(id)}`;
+
+export function getSchedules(): Promise<ScheduleList> {
+  return request("/api/schedules", null, scheduleListSchema);
+}
+
+/** Newest first. */
+export function getScheduleRuns(id: string, limit = 10): Promise<ScheduleRunsPage> {
+  return request(`${schedulePath(id)}/runs?limit=${limit}`, null, scheduleRunsPageSchema);
+}
+
+export function createSchedule(body: ScheduleCreateRequest, csrf: string | null) {
+  return request("/api/schedules", csrf, scheduleSchema, jsonPost(body));
+}
+
+export function updateSchedule(id: string, body: ScheduleUpdateRequest, csrf: string | null) {
+  return request(schedulePath(id), csrf, scheduleSchema, { ...jsonPost(body), method: "PATCH" });
+}
+
+export function pauseSchedule(id: string, csrf: string | null) {
+  return request(`${schedulePath(id)}/pause`, csrf, scheduleSchema, { method: "POST" });
+}
+
+export function resumeSchedule(id: string, csrf: string | null) {
+  return request(`${schedulePath(id)}/resume`, csrf, scheduleSchema, { method: "POST" });
+}
+
+/** Starts a run and returns it (state running, or skipped); the job ends in the background. */
+export function runScheduleNow(id: string, csrf: string | null): Promise<ScheduleRun> {
+  return request(`${schedulePath(id)}/run`, csrf, scheduleRunSchema, { method: "POST" });
+}
+
+export async function deleteSchedule(id: string, csrf: string | null): Promise<void> {
+  await request(schedulePath(id), csrf, scheduleDeleteResponseSchema, { method: "DELETE" });
+}
 
 // ---- Plans, snapshots, audit ----
 

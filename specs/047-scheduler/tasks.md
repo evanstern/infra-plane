@@ -18,7 +18,7 @@ Commit each task as `TASK-38 T0xx: <summary>`. Tests first where behaviour chang
 ## Phase 3: Web
 
 - [x] T007 Web tests: Agents section, row expansion, form validation, delete confirmation, Run now; Inbox evidence body
-- [ ] T008 `/agents` route and components; Agents available in sections; evidence body
+- [x] T008 `/agents` route and components; Agents available in sections; evidence body
 - [ ] T009 `e2e/schedules.spec.ts` (not run locally)
 - [ ] T010 Screenshots: `/agents` at 1440 light and dark, 390, expanded row, form, into `specs/047-scheduler/screens/`
 - [ ] T011 `pnpm check` and record totals
