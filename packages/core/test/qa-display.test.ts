@@ -189,7 +189,8 @@ describe("phase 2 kinds (spec 041)", () => {
     const [part] = displaysOf(events);
     expect(displayPartSchema.safeParse(part).success).toBe(true);
     expect(part?.kind).toBe("stat");
-    const stats = (part?.payload as { stats: { label: string; value: number }[] }).stats;
+    const stats =
+      (part?.payload as { stats: { label: string; value: number }[] } | undefined)?.stats ?? [];
     expect(stats.length).toBeGreaterThan(0);
     expect(part?.fallbackText).toContain(`${stats[0]?.label}: ${stats[0]?.value}`);
   });
