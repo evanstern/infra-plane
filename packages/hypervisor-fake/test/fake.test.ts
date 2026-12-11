@@ -72,3 +72,57 @@ describe("fake hypervisor", () => {
     }
   });
 });
+
+describe("fake backups (spec 030)", () => {
+  const ref = { node: "node-a", vmid: 9001 };
+  const backup = { storage: "backups", mode: "snapshot" } as const;
+
+  it("seeds a failed verification, a failed run and an orphaned backup", async () => {
+    const hv = createFakeHypervisor();
+    const all = await hv.listBackups();
+    expect(all.some((b) => b.verification === "failed")).toBe(true);
+    expect(all.some((b) => b.outcome === "failed")).toBe(true);
+    const inventory = new Set((await hv.listVms()).map((v) => v.ref.vmid));
+    expect(all.some((b) => !inventory.has(b.vmid))).toBe(true);
+  });
+
+  it("appends a backup when the task finishes and honours failNext", async () => {
+    const hv = createFakeHypervisor({ taskDelayMs: 2 });
+    const before = (await hv.listBackups()).length;
+    expect((await done(hv, await hv.backup(ref, backup))).status).toBe("ok");
+    expect((await hv.listBackups()).length).toBe(before + 1);
+
+    hv.failNext("backup", "no space");
+    const failed = await done(hv, await hv.backup(ref, backup));
+    expect(failed.exitMessage).toBe("no space");
+    expect((await hv.listBackups()).length).toBe(before + 1);
+  });
+
+  it("refuses an unknown storage and a locked VM, and can be made unreachable", async () => {
+    const hv = createFakeHypervisor();
+    const pre = (storage: string) =>
+      hv.precheck(ref, { kind: "vm.backup", storage, mode: "snapshot" });
+    expect((await pre("nope")).ok).toBe(false);
+    hv.setLock(9001, "backup");
+    expect((await pre("backups")).ok).toBe(false);
+    hv.setBackupsUnreachable(true);
+    await expect(hv.listBackups()).rejects.toMatchObject({ code: "Unreachable" });
+    hv.setBackupsUnreachable(false);
+    expect((await hv.listBackups()).length).toBeGreaterThan(0);
+  });
+
+  it("control server toggles unreachable with POST and DELETE", async () => {
+    const hv = createFakeHypervisor();
+    const control = await startFakeControl(hv, 0);
+    try {
+      const url = `http://127.0.0.1:${control.port}/backups/unreachable`;
+      expect((await fetch(url, { method: "POST" })).status).toBe(204);
+      await expect(hv.listBackups()).rejects.toMatchObject({ code: "Unreachable" });
+      expect((await fetch(url, { method: "DELETE" })).status).toBe(204);
+      expect((await hv.listBackups()).length).toBeGreaterThan(0);
+      expect((await fetch(url)).status).toBe(405);
+    } finally {
+      await control.close();
+    }
+  });
+});

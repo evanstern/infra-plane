@@ -8,10 +8,14 @@ import {
 } from "@infra-plane/ui/components/ai/prompt-input";
 import { ActorTag } from "@infra-plane/ui/components/ds/actor-tag";
 import { AuditRow, IntegrityBanner } from "@infra-plane/ui/components/ds/audit-row";
+import { BackupFlagBadge, VerificationBadge } from "@infra-plane/ui/components/ds/backup-badges";
+import { BackupRow } from "@infra-plane/ui/components/ds/backup-row";
 import { CitationChip, type CitationState } from "@infra-plane/ui/components/ds/citation-chip";
 import { ConversationRail } from "@infra-plane/ui/components/ds/conversation-rail";
 import { LogStream } from "@infra-plane/ui/components/ds/log-stream";
 import { PlanCard } from "@infra-plane/ui/components/ds/plan-card";
+import { ProofForm } from "@infra-plane/ui/components/ds/proof-form";
+import { SizeTrend } from "@infra-plane/ui/components/ds/size-trend";
 import { StaleMarker } from "@infra-plane/ui/components/ds/stale-marker";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Wordmark, WordmarkMark } from "@infra-plane/ui/components/ds/wordmark";
@@ -25,12 +29,15 @@ import {
 } from "@infra-plane/ui/components/ui/table";
 import {
   auditEntries,
+  backupRecent,
+  backupSubjects,
   chatAnswered,
   chatQuestion,
   chatRailItems,
   chatStreaming,
   logLines,
   planApplied,
+  planBackup,
   planReboot,
   planRollback,
 } from "@infra-plane/ui/lib/fixtures";
@@ -136,6 +143,59 @@ function PlanDemos() {
         }
       />
       <PlanCard plan={planApplied} nowMs={NOW} />
+      {said ? (
+        <p role="status" className="text-sm text-fg-muted">
+          {said}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function BackupDemo() {
+  const [said, setSaid] = useState("");
+  return (
+    <div className="grid gap-4">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Subject</TableHead>
+            <TableHead>Kind</TableHead>
+            <TableHead>Last backup</TableHead>
+            <TableHead>Verification</TableHead>
+            <TableHead>Size</TableHead>
+            <TableHead>Flags</TableHead>
+            <TableHead>Restore proof</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {backupSubjects.map((row) => (
+            <BackupRow key={row.subject.key} row={row} nowMs={NOW} />
+          ))}
+        </TableBody>
+      </Table>
+      <div className="flex flex-wrap items-center gap-2">
+        {(
+          [
+            "no-backup",
+            "restore-failed",
+            "verification-failed",
+            "overdue",
+            "size-drop",
+            "unproven",
+            "proof-stale",
+          ] as const
+        ).map((f) => (
+          <BackupFlagBadge key={f} flag={f} />
+        ))}
+        <VerificationBadge verification={{ state: "unverified", reason: null, checkedAt: null }} />
+        <SizeTrend sizes={[10, 11, 12, 6].map((g) => g * 1024 ** 3)} />
+      </div>
+      <PlanCard plan={planBackup} nowMs={NOW} />
+      <ProofForm
+        backups={backupRecent}
+        onSubmit={() => setSaid("Record called. The gallery sends nothing.")}
+      />
       {said ? (
         <p role="status" className="text-sm text-fg-muted">
           {said}
@@ -411,6 +471,14 @@ export default function DesignPage() {
           lede="A destructive rollback with the amber band and two-step guard, a one-step reboot, and an applied plan."
         >
           <PlanDemos />
+        </Section>
+
+        <Section
+          id="backups"
+          title="Backups"
+          lede="The Backups row, flag and verification badges, the size trend, a backup plan card and the restore proof form."
+        >
+          <BackupDemo />
         </Section>
 
         <Section

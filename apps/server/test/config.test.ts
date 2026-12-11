@@ -392,5 +392,95 @@ describe("loadConfig", () => {
         );
       }
     });
+
+    describe("backups (spec 030)", () => {
+      it("applies the data-model defaults", () => {
+        expect(loadConfig(base).backup).toEqual({
+          subjectsFile: null,
+          subjectsConfig: { defaults: { intervalHours: 24, graceRatio: 0.5 }, services: [] },
+          archiveDir: null,
+          refreshSec: 300,
+          verifyBytes: 2147483648,
+          proofMaxAgeDays: 180,
+          vmStorage: undefined,
+          stepDeadlineMs: 240 * 60_000,
+        });
+      });
+
+      it("reads each variable", () => {
+        const c = loadConfig({
+          ...base,
+          IP_BACKUP_ARCHIVE_DIR: "/srv/archive",
+          IP_BACKUP_REFRESH_SEC: "30",
+          IP_BACKUP_VERIFY_BYTES: "1000",
+          IP_BACKUP_PROOF_MAX_AGE_DAYS: "90",
+          IP_BACKUP_VM_STORAGE: "pbs-main",
+          IP_BACKUP_STEP_DEADLINE_MIN: "15",
+        });
+        expect(c.backup).toMatchObject({
+          archiveDir: "/srv/archive",
+          refreshSec: 30,
+          verifyBytes: 1000,
+          proofMaxAgeDays: 90,
+          vmStorage: "pbs-main",
+          stepDeadlineMs: 15 * 60_000,
+        });
+      });
+
+      it("bounds the ranges", () => {
+        for (const [k, v] of [
+          ["IP_BACKUP_REFRESH_SEC", "29"],
+          ["IP_BACKUP_REFRESH_SEC", "3601"],
+          ["IP_BACKUP_STEP_DEADLINE_MIN", "14"],
+          ["IP_BACKUP_STEP_DEADLINE_MIN", "1441"],
+          ["IP_BACKUP_PROOF_MAX_AGE_DAYS", "0"],
+          ["IP_BACKUP_VERIFY_BYTES", "x"],
+        ] as const) {
+          expect(failure({ ...base, [k]: v }).message).toContain(k);
+        }
+      });
+
+      const file = { ...base, IP_BACKUP_SUBJECTS_FILE: "/etc/subjects.json" };
+
+      it("parses the declared list", () => {
+        const json = JSON.stringify({
+          defaults: { intervalHours: 12, graceRatio: 0.25 },
+          services: [
+            { name: "db", intervalHours: 6 },
+            { name: "cache", notBackedUp: "rebuilt" },
+          ],
+        });
+        const c = loadConfig(file, () => json);
+        expect(c.backup.subjectsFile).toBe("/etc/subjects.json");
+        expect(c.backup.subjectsConfig).toEqual({
+          defaults: { intervalHours: 12, graceRatio: 0.25 },
+          services: [
+            { name: "db", intervalHours: 6 },
+            { name: "cache", notBackedUp: "rebuilt" },
+          ],
+        });
+      });
+
+      it("names the path for an unreadable, malformed or invalid file", () => {
+        const unreadable = failure(file, () => {
+          throw new Error("nope");
+        });
+        expect(unreadable.problems.join("\n")).toContain("/etc/subjects.json");
+        expect(failure(file, () => "{not json").problems.join("\n")).toContain(
+          "/etc/subjects.json",
+        );
+        for (const bad of [
+          { services: [{ name: "" }] },
+          { services: [{ name: "a" }, { name: "a" }] },
+          { defaults: { intervalHours: 0, graceRatio: 0.5 }, services: [] },
+          { defaults: { intervalHours: 24, graceRatio: 2 }, services: [] },
+          { services: [{ name: "a", extra: 1 }] },
+        ]) {
+          const err = failure(file, () => JSON.stringify(bad));
+          expect(err.problems.join("\n")).toContain("IP_BACKUP_SUBJECTS_FILE");
+          expect(err.problems.join("\n")).toContain("/etc/subjects.json");
+        }
+      });
+    });
   });
 });

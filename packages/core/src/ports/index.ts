@@ -1,3 +1,4 @@
+export * from "./backup-source.js";
 export * from "./context-source.js";
 export * from "./errors.js";
 export * from "./hypervisor.js";

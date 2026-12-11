@@ -67,6 +67,14 @@ services:
       # Optional secret files. Set each to /run/infra-plane/secrets/<file> only when the file exists.
       IP_LLM_API_KEY_FILE: ${IP_LLM_API_KEY_FILE:-}
       IP_AKASHIC_TOKEN_FILE: ${IP_AKASHIC_TOKEN_FILE:-}
+      # Backup proof (optional). Set the archive directory and mount it read-only below.
+      IP_BACKUP_ARCHIVE_DIR: ${IP_BACKUP_ARCHIVE_DIR:-}
+      IP_BACKUP_SUBJECTS_FILE: ${IP_BACKUP_SUBJECTS_FILE:-}
+      IP_BACKUP_REFRESH_SEC: ${IP_BACKUP_REFRESH_SEC:-}
+      IP_BACKUP_VERIFY_BYTES: ${IP_BACKUP_VERIFY_BYTES:-}
+      IP_BACKUP_PROOF_MAX_AGE_DAYS: ${IP_BACKUP_PROOF_MAX_AGE_DAYS:-}
+      IP_BACKUP_VM_STORAGE: ${IP_BACKUP_VM_STORAGE:-}
+      IP_BACKUP_STEP_DEADLINE_MIN: ${IP_BACKUP_STEP_DEADLINE_MIN:-}
     secrets:
       - database_url
       - session_secret
@@ -78,6 +86,9 @@ services:
       # their feature is configured. The app already holds database_url, so the mount adds
       # no new exposure.
       - ${IP_SECRETS_DIR:-./secrets}:/run/infra-plane/secrets:ro
+      # Backup archives and the declared list, read-only. Uncomment and set the two paths in .env:
+      #   - /srv/backups:/srv/backups:ro
+      #   - ./backup-subjects.json:/etc/infra-plane/backup-subjects.json:ro
       # To trust a private Proxmox CA, add a read-only bind mount and set IP_PVE_CA_FILE to its path:
       #   - ./pve-ca.pem:/etc/infra-plane/pve-ca.pem:ro
     healthcheck:

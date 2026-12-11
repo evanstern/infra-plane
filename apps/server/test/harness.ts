@@ -1,14 +1,21 @@
 // Test harness: createApp over the in-memory store, the fake hypervisor and the REAL OIDC adapter
 // against the fake issuer. Only localhost and example.internal appear here.
+import { createArchiveBackupSource } from "@infra-plane/backup-archive";
+import { createHypervisorBackupSource } from "@infra-plane/backup-hypervisor";
 import {
   type AuditEntry,
+  type BackupService,
+  type BackupSourcePort,
   createAuditService,
+  createBackupService,
   createGate,
   createInventoryService,
   type Gate,
+  GateError,
   type IdentityPort,
   type InventoryService,
   type RecordStorePort,
+  type SubjectsConfig,
 } from "@infra-plane/core";
 import { createFakeHypervisor, type FakeHypervisor } from "@infra-plane/hypervisor-fake";
 import { FAKE_OPERATOR_GROUP, type FakeIssuer, startFakeIssuer } from "@infra-plane/identity-fake";
@@ -37,16 +44,27 @@ export interface Harness {
   readonly inventory: InventoryService;
   /** The write gate (task polls every 10 ms). */
   readonly gate: Gate;
+  /** The backup service over the fake hypervisor (and the archive, when one was given). */
+  readonly backups: BackupService;
   /** Moves the app clock (sessions, keys, probe cache) forward. */
   advance(ms: number): void;
   setStoreUp(up: boolean): void;
+  /** Makes the backup service refuse proofs as a non-operator would be refused. */
+  setBackupsNotOperator(on: boolean): void;
   audits(): Promise<AuditEntry[]>;
   verifyAudit(): ReturnType<ReturnType<typeof createAuditService>["verify"]>;
   close(): Promise<void>;
 }
 
 export const startHarness = async (
-  opts: { web?: WebOptions | false; hypervisor?: FakeHypervisor; qa?: QaPorts } = {},
+  opts: {
+    web?: WebOptions | false;
+    hypervisor?: FakeHypervisor;
+    qa?: QaPorts;
+    /** An archive root to add as a second backup source. */
+    archiveDir?: string;
+    subjects?: SubjectsConfig;
+  } = {},
 ): Promise<Harness> => {
   const issuer = await startFakeIssuer({
     clients: [
@@ -88,6 +106,31 @@ export const startHarness = async (
 
   const hypervisor = opts.hypervisor ?? createFakeHypervisor();
   const inventory = createInventoryService(hypervisor, { clock });
+  const backupSources: BackupSourcePort[] = [
+    createHypervisorBackupSource(hypervisor, { name: "hypervisor", clock }),
+    ...(opts.archiveDir
+      ? [createArchiveBackupSource({ name: "archive", root: opts.archiveDir, clock })]
+      : []),
+  ];
+  let refuseNotOperator = false;
+  const realBackups = createBackupService({
+    sources: backupSources,
+    inventory,
+    subjectsConfig: opts.subjects ?? config.backup.subjectsConfig,
+    store,
+    clock,
+    refreshSec: 3600,
+  });
+  // A session is always an operator's, so the not-operator refusal can only be reached through
+  // the service: this wrapper lets a test make the service refuse as it would a non-operator.
+  const backups: BackupService = {
+    ...realBackups,
+    recordProof: async (actor, key, input) => {
+      if (refuseNotOperator)
+        throw new GateError("not-operator", "only an operator may record a restore proof");
+      return realBackups.recordProof(actor, key, input);
+    },
+  };
   const gate = createGate({
     store,
     hypervisor,
@@ -97,8 +140,10 @@ export const startHarness = async (
     pollMs: 10,
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
+      void backups.refreshNow().catch(() => undefined);
     },
   });
+  await backups.refreshNow();
   const app = createApp({
     config,
     store,
@@ -106,6 +151,7 @@ export const startHarness = async (
     hypervisor,
     inventory,
     gate,
+    backups,
     audit,
     clock,
     ...(opts.qa ? { qa: opts.qa } : {}),
@@ -127,8 +173,12 @@ export const startHarness = async (
     hypervisor,
     inventory,
     gate,
+    backups,
     advance: (ms) => {
       offset += ms;
+    },
+    setBackupsNotOperator: (on) => {
+      refuseNotOperator = on;
     },
     setStoreUp: (up) => {
       storeUp = up;
@@ -146,6 +196,7 @@ export const startHarness = async (
     verifyAudit: () => audit.verify(),
     close: async () => {
       await gate.idle();
+      backups.stop();
       inventory.stop();
       await issuer.close();
     },

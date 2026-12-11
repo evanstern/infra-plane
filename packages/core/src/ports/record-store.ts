@@ -11,7 +11,8 @@ export type RecordType =
   | "target-counter"
   | "task-log"
   | "conversation"
-  | "answer";
+  | "answer"
+  | "restore-proof";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {

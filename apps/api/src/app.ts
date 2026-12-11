@@ -6,6 +6,7 @@
 import { Hono } from "hono";
 import { agentKeyRoutes } from "./api/agent-keys.js";
 import { auditRoutes } from "./api/audit.js";
+import { backupRoutes } from "./api/backups.js";
 import { inventoryRoutes } from "./api/inventory.js";
 import { planRoutes } from "./api/plans.js";
 import { qaRoutes } from "./api/qa.js";
@@ -44,6 +45,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.use("*", requireSession, requireCsrf());
 
   app.route("/agent-keys", agentKeyRoutes());
+  app.route("/backups", backupRoutes());
   app.route("/inventory", inventoryRoutes());
   app.route("/plans", planRoutes());
   app.route("/qa", qaRoutes());

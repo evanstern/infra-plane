@@ -1,4 +1,5 @@
 import type { HypervisorAction, PrecheckResult, TaskRef, Vm, VmRef } from "@infra-plane/core";
+import { precheckBackup } from "./backups.js";
 import type { PveClient } from "./client.js";
 import { listSnapshots, snapshotNameProblem, vmPath } from "./snapshots.js";
 
@@ -76,5 +77,7 @@ export const precheck = async (
       return (await listSnapshots(client, ref)).some((s) => s.name === action.name)
         ? { ok: true }
         : no(`snapshot "${action.name}" does not exist`);
+    case "vm.backup":
+      return precheckBackup(client, ref, action.storage);
   }
 };

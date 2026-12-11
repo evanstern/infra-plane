@@ -19,6 +19,7 @@ import { useCsrf, VmActions } from "~/components/vm-actions";
 import {
   createPlan,
   formatTime,
+  getBackupCapabilities,
   getInventory,
   getSnapshots,
   isSignedOut,
@@ -36,7 +37,13 @@ export function meta({ params }: Route.MetaArgs) {
 
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return loadSignedIn(async () => {
-    const inventory = await getInventory();
+    const [inventory, canBackUp] = await Promise.all([
+      getInventory(),
+      getBackupCapabilities().then(
+        (c) => c.backupsCreate,
+        () => false,
+      ),
+    ]);
     const vm = inventory.vms.find((v) => String(v.vmid) === params.vmid) ?? null;
     let snapshots: SnapshotList | null = null;
     let snapshotError: string | null = null;
@@ -54,6 +61,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       snapshots,
       snapshotError,
       vmid: params.vmid,
+      canBackUp,
     };
   });
 }
@@ -78,7 +86,7 @@ function VmDetailView({
 }: {
   loaderData: Exclude<Route.ComponentProps["loaderData"], SignedOut>;
 }) {
-  const { vm, stale, confirmedAt, snapshots, snapshotError, vmid } = loaderData;
+  const { vm, stale, confirmedAt, snapshots, snapshotError, vmid, canBackUp } = loaderData;
   const csrf = useCsrf();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -135,8 +143,11 @@ function VmDetailView({
         ) : (
           <StatusBadge family="VM lock" state="unlocked" />
         )}
+        <Link to={`/backups/${encodeURIComponent(`vm:${vm.vmid}`)}`} className="text-sm underline">
+          Backups
+        </Link>
         <div className="ml-auto">
-          <VmActions vm={vm} stale={stale} showDetails={false} />
+          <VmActions vm={vm} stale={stale} showDetails={false} canBackUp={canBackUp} />
         </div>
       </div>
 

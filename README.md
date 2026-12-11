@@ -7,7 +7,7 @@ infra-plane puts one operator-facing UI, API and MCP server over the systems you
 It covers hypervisors and VMs, container deployments, logs and monitoring, and a knowledge
 layer that answers questions with citations back to the original sources.
 
-**Status:** slice 1 (VM inventory and lifecycle actions) and slice 2 (cited Q&A) are built. Decisions live in
+**Status:** slice 1 (VM inventory and lifecycle actions), slice 2 (cited Q&A) and slice 3 (backup proof) are built. Decisions live in
 [`docs/adr/`](docs/adr/); work is tracked on a [Backlog.md](https://github.com/MrLesk/Backlog.md)
 board in `backlog/`.
 
@@ -34,6 +34,22 @@ board in `backlog/`.
   searched. A slow or unreachable source is named.
 - **Review.** Every turn is kept as an answer record. The Conversations page replays them with
   each citation's final state. Questions are audited with their text.
+
+## What slice 3 does
+
+- **Backup state.** The Backups page lists every VM and declared service with its newest
+  backup, size trend and verification state. Flagged subjects sort first.
+- **Coverage gaps.** Flags name a missing, overdue, failed-verification or unproven backup.
+  Undeclared folders and orphaned VM backups are listed, not counted as gaps.
+- **Restore proof.** An operator records a restore test against a backup. The page shows the
+  proof's age and flags a proof that has gone stale.
+- **Back up now.** A VM page can propose a `vm.backup` plan. It goes through the same plan,
+  approval and apply path as other writes.
+- **Agents and Q&A.** `list_backups` returns the same state over MCP. The live backup state is
+  a Q&A source.
+
+Configuration is in [`docs/deploy.md`](docs/deploy.md), section "Backup proof". The walk-through
+is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md).
 
 ## Quickstart
 

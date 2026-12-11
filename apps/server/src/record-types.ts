@@ -11,4 +11,5 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "task-log",
   "conversation",
   "answer",
+  "restore-proof",
 ];

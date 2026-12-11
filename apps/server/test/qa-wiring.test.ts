@@ -1,6 +1,12 @@
+import {
+  createBackupService,
+  createInventoryService,
+  DEFAULT_SUBJECTS_CONFIG,
+} from "@infra-plane/core";
 import { createFakeHypervisor } from "@infra-plane/hypervisor-fake";
 import { createFakeLlm } from "@infra-plane/llm-fake";
 import { createFakeSource } from "@infra-plane/source-fake";
+import { createMemoryStore } from "@infra-plane/store-memory";
 import { describe, expect, it } from "vitest";
 import { type Env, loadConfig } from "../src/config.js";
 import { buildQaPorts } from "../src/qa-wiring.js";
@@ -94,6 +100,7 @@ describe("Q&A wiring", () => {
       llmOpenai: () => llm,
       sourceAkashic: () => doc,
       sourceHypervisor: () => createFakeSource({ name: "hypervisor", kind: "live" }),
+      sourceBackups: () => createFakeSource({ name: "backups", kind: "live" }),
     });
     await qa.probes.gateway?.(new Date());
     await qa.probes.akashic?.(new Date());
@@ -102,6 +109,7 @@ describe("Q&A wiring", () => {
       llmOpenai: () => createFakeLlm(),
       sourceAkashic: () => createFakeSource({ name: "akashic" }),
       sourceHypervisor: () => createFakeSource({ name: "hypervisor", kind: "live" }),
+      sourceBackups: () => createFakeSource({ name: "backups", kind: "live" }),
     });
     expect(bare.probes).toEqual({});
   });
@@ -117,9 +125,31 @@ describe("Q&A wiring", () => {
       },
       sourceAkashic: () => docSource,
       sourceHypervisor: () => liveSource,
+      sourceBackups: () => createFakeSource({ name: "backups", kind: "live" }),
     });
     expect(qa.llm).toBe(real);
     expect(qa.sources).toEqual([docSource, liveSource]);
+  });
+
+  it("registers the backups source after the hypervisor source when a backup service is given", async () => {
+    const backups = createBackupService({
+      sources: [],
+      inventory: createInventoryService(hv, { clock: () => new Date() }),
+      subjectsConfig: DEFAULT_SUBJECTS_CONFIG,
+      store: createMemoryStore(),
+      clock: () => new Date(),
+    });
+    const qa = buildQaPorts(loadConfig({ ...base, ...akashic }), hv, undefined, backups);
+    expect(qa.sources.map((s) => s.name)).toEqual(["akashic", "hypervisor", "backups"]);
+    const live = qa.sources[2];
+    expect(live?.capabilities()).toEqual({
+      currentVersion: true,
+      versionBasis: "live",
+      kind: "live",
+    });
+    // The source links to this UI by the configured public URL.
+    const item = await live?.fetch("backups", new Date(Date.now() + 2000));
+    expect(item?.ref.url).toBe("http://localhost:8080/backups");
   });
 
   it("selects the scripted demo document source by IP_FAKE_SOURCE, never by default", async () => {
