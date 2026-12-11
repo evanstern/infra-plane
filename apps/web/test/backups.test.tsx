@@ -88,7 +88,7 @@ describe("Backup subject page", () => {
     return render(<RouterProvider router={router} />);
   };
 
-  it("words proof outcomes in the table as passed or failed (T049)", () => {
+  it("words proof outcomes in the table as passed or failed (T049)", async () => {
     const proof = (outcome: "passed" | "failed", id: string) => ({
       ...(backupSubjects[2]?.proof.newestPassed as object),
       id,
@@ -120,6 +120,7 @@ describe("Backup subject page", () => {
       { initialEntries: ["/backups/vm%3A9001"] },
     );
     render(<RouterProvider router={router} />);
+    await screen.findByLabelText("Restore passed");
     const badges = [...document.querySelectorAll("[data-slot=status-badge]")].map(
       (b) => b.textContent,
     );
