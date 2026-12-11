@@ -65,6 +65,13 @@ export const planChange = defineOperation({
       a.vmid !== undefined
         ? { vmid: a.vmid }
         : { host: a.host ?? null, workloadId: a.workloadId ?? null },
+    // A workload plan's entry carries the plan's own target (stack included), as approve does.
+    resultTarget: (r) => {
+      const t = r.target;
+      return t !== null && typeof t === "object" && (t as { kind?: unknown }).kind === "workload"
+        ? { ...(t as Record<string, unknown>) }
+        : null;
+    },
   },
   run: async ({ services, actor }, args) =>
     view(

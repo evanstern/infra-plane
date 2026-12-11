@@ -181,6 +181,12 @@ describe("workload apply", () => {
     const audit = await h.auditEntries();
     expect(audit.map((x) => x.tool)).toEqual(["apply_change.intent", "apply_change.outcome"]);
     expect(audit.map((x) => x.outcome)).toEqual(["allowed", "succeeded"]);
+    // The outcome entry carries the plan's workload target, stack included, not the counter's (D39).
+    expect(audit[1]?.target).toMatchObject({
+      kind: "workload",
+      stack: a.target.kind === "workload" ? a.target.stack : "",
+      workloadId: "c1",
+    });
     expect(await h.audit.verify()).toEqual({ intact: true });
   });
 

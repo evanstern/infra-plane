@@ -200,11 +200,10 @@
   Changes tab is `estate.stacks.$stack.changes.tsx`, fixed to `stack:<host>/<stack>`, listed
   before Logs in `entity-tabs.ts` and always shown on a known stack. The entity-key grammar
   (`ENTITY_KEY_RE`) accepts `stack:<host>/<stack>` and `workload:<host>/<id>` (host without `/`).
-- **D39. T022: audit entities for workload plans.** `ACTION_WORDS` gains `restart` and `stop`.
-  Only the plan record's target (what `approve`/`reject` audit) carries the stack, so those
-  events map to `stack:<host>/<stack>`. The `plan_change` entry (target `{host, workloadId}`) and
-  the `apply_change.outcome` entry (counter target `{kind, host, workloadId}`) have no stack, so
-  they map to `workload:<host>/<id>` and do not show on the stack's Changes tab. Closing that
-  gap needs the stack on those two audit targets (a follow-up; not done to keep T022 to the
-  audit source). The proposal's summary names the workload by id, since its name is not known
-  at that point.
+- **D39. T022: audit entities for workload plans. Resolved.** `ACTION_WORDS` gains `restart` and
+  `stop`. All three audit entries of a workload plan (`plan_change`, `approve`/`reject`,
+  `apply_change.outcome`) now carry the plan's full workload target (host, stack, workloadId,
+  workloadName, vmid): the API route and the `plan_change` operation set the produced target from
+  the created plan, and the gate writes the plan target (not the counter's) on the outcome entry.
+  The timeline maps them all to `stack:<host>/<stack>`, so the stack's Changes tab shows the whole
+  plan, and the proposal summary names the workload by its name.

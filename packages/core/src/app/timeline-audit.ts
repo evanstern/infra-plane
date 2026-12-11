@@ -63,8 +63,7 @@ const vmidOf = (entry: AuditEntry): number | null => {
 
 /**
  * The entity of a workload plan target (spec 044): the stack when the target names it (the plan
- * record's target does), else the workload. The proposal and outcome entries carry only the host
- * and workload id, so those map to `workload:<host>/<id>` (deviations.md).
+ * record's target does, and so do the proposal and outcome entries), else the workload.
  */
 const workloadEntityOf = (entry: AuditEntry): EntityKey | null => {
   const host = str(entry.target?.host);

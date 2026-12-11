@@ -140,7 +140,7 @@ describe("audit event source", () => {
     });
   });
 
-  it("maps workload plans to the stack, or the workload when the entry has no stack (spec 044)", async () => {
+  it("maps every audit entry of a workload plan to the stack (spec 044, D39)", async () => {
     const { add, list } = setup();
     const placed = {
       kind: "workload",
@@ -152,7 +152,7 @@ describe("audit event source", () => {
     };
     await add({
       tool: "plan_change",
-      target: { host: "docker-example-01", workloadId: "w1" },
+      target: placed,
       args: { action: "workload.restart", host: "docker-example-01", workloadId: "w1" },
       planId: "plan-w",
     });
@@ -160,7 +160,7 @@ describe("audit event source", () => {
     await add(
       {
         tool: "apply_change.outcome",
-        target: { kind: "workload", host: "docker-example-01", workloadId: "w1" },
+        target: placed,
         planId: "plan-w",
         outcome: "succeeded",
       },
@@ -177,21 +177,28 @@ describe("audit event source", () => {
     );
     const [stop, applied, approved, proposed] = await list();
     expect(proposed).toMatchObject({
-      summary: "Proposed restart of w1",
-      entity: "workload:docker-example-01/w1",
+      summary: "Proposed restart of demo-shop-web",
+      entity: "stack:docker-example-01/demo-shop",
     });
     expect(approved).toMatchObject({
       summary: "Approved plan for demo-shop-web",
       entity: "stack:docker-example-01/demo-shop",
     });
     expect(applied).toMatchObject({
-      entity: "workload:docker-example-01/w1",
+      entity: "stack:docker-example-01/demo-shop",
       outcome: "ok",
     });
     expect(stop).toMatchObject({
       summary: "Proposed stop of demo-shop-web",
       entity: "stack:docker-example-01/demo-shop",
     });
+    const onStack = await list({ entity: "stack:docker-example-01/demo-shop" });
+    expect(
+      onStack
+        .filter((e) => e.link === "/plans/plan-w")
+        .map((e) => e.kind)
+        .sort(),
+    ).toEqual(["change.applied", "plan.approved", "plan.proposed"]);
   });
 
   it("maps the apply outcome from failed and unknown entries", async () => {

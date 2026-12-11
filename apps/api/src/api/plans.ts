@@ -87,6 +87,8 @@ export const planRoutes = (): Hono<ApiEnv> => {
           },
         );
         produced.planId = plan.id;
+        // A workload plan's entry carries the plan's own target (stack included), as approve does.
+        if (workload) produced.target = { ...plan.target };
         return c.json(planJson(plan) satisfies DeepReadonly<PlanView>, 201);
       },
     );
