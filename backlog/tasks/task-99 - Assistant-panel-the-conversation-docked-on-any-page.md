@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T19:44:31Z'
-updated_date: '2026-12-11T21:41:21Z'
+updated_date: '2026-12-11T22:01:33Z'
 labels:
   - roadmap
   - assistant
@@ -59,6 +59,10 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
 
 Phases 2-3 (T005-T010) by the sonnet dispatch; the haiku dispatch changed the panel placeholder to 'Ask a question' (spec D3: no view context is sent yet). served= from implementer reports. After merging main (TASK-97, TASK-91): pnpm check 90/91, store-postgres no-Docker baseline. Deviations: header is sticky; closed panel stays mounted (inert) so drafts survive; Escape closes overlay or sheet, never the docked panel.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+CI e2e fix by that dispatch: header was 57 px (border outside h-14), so the lying-over panel at 700-999 px overlapped it by 1 px; header now exactly 56 px. The 700-1000 px e2e now reaches Plans through the compact menu. Local Playwright: assistant-panel + shell specs 53 passed.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
