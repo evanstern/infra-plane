@@ -20,7 +20,7 @@ import {
   undoInboxItem,
 } from "~/lib/api";
 import { setAssistSelection, useAssistSelection } from "~/lib/assist-selection";
-import { footText, GROUP_LABELS, type InboxFilter, matchesInboxFilter } from "~/lib/inbox";
+import { footText, type InboxFilter, matchesInboxFilter } from "~/lib/inbox";
 import { useUiIntentHandlers } from "~/lib/ui-intents";
 import { inboxView } from "~/lib/views";
 import type { Route } from "./+types/inbox";

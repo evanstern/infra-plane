@@ -75,7 +75,7 @@ export function applyUiIntent(key: string, part: UiIntentPart): void {
 /** Reverses an applied intent from the conversation's action line. */
 export function undoUiIntent(key: string): void {
   const o = outcomes.get(key);
-  if (!o || o.state !== "applied") return;
+  if (o?.state !== "applied") return;
   o.undo?.();
   outcomes.set(key, { state: "undone", text: o.text });
   emit();
@@ -111,7 +111,6 @@ export function useUiIntentHandlers(handlers: IntentHandlers, enabled = true): v
   const latest = useRef(handlers);
   latest.current = handlers;
   const names = (Object.keys(handlers) as UiIntent[]).sort().join(",");
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `names` stands for the declared intents
   useEffect(() => {
     if (!enabled) return;
     const wrapped: Record<string, unknown> = {};

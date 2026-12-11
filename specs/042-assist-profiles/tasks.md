@@ -29,4 +29,4 @@
       profile assertion
 - [x] T011 Screens: panel on Inbox and on a VM page with Tools here expanded; a ui.filter on the
       Timeline with the action line; 1440 px docked and 390 px sheet; light and dark
-- [ ] T012 Biome, `pnpm check`, deny-list
+- [x] T012 Biome, `pnpm check`, deny-list

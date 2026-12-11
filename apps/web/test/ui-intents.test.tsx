@@ -55,13 +55,10 @@ afterEach(() => {
   setAssistSelection(null);
 });
 
-const outcome = (key: string) => {
-  function Show() {
-    const o = useIntentOutcome(key);
-    return <output data-testid="outcome">{o ? `${o.state}: ${o.text}` : "none"}</output>;
-  }
-  return Show;
-};
+function Show({ k }: { k: string }) {
+  const o = useIntentOutcome(k);
+  return <output data-testid="outcome">{o ? `${o.state}: ${o.text}` : "none"}</output>;
+}
 
 function Loc() {
   return <output data-testid="loc">{useLocation().search}</output>;
@@ -71,7 +68,6 @@ function mountTimeline(
   url = "/timeline",
   props: Partial<React.ComponentProps<typeof TimelineList>> = {},
 ) {
-  const Show = outcome("k");
   const router = createMemoryRouter(
     [
       {
@@ -87,7 +83,7 @@ function mountTimeline(
               {...props}
             />
             <Loc />
-            <Show />
+            <Show k="k" />
           </>
         ),
       },
@@ -172,11 +168,10 @@ describe("Timeline", () => {
 describe("Backups report", () => {
   it("filters the subjects and offers Clear filter", async () => {
     const BackupsPage = Backups as unknown as (p: { loaderData: unknown }) => React.ReactNode;
-    const Show = outcome("k");
     render(
       <MemoryRouter>
         <BackupsPage loaderData={backupState} />
-        <Show />
+        <Show k="k" />
       </MemoryRouter>,
     );
     const before = screen.getAllByRole("row").length - 1;
