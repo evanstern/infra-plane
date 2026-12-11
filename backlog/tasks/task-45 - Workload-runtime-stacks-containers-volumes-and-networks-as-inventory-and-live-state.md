@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T20:47:56Z'
+updated_date: '2026-12-11T20:57:41Z'
 labels:
   - roadmap
   - slice
@@ -31,8 +31,8 @@ ordinal: 44000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Phase 1: ADR-0026, wire schemas, plan actions, registry codes, port types, contract suite
-- [ ] #2 Phase 2: fake and Docker adapters pass the contract suite (Docker against a fixture server only)
+- [x] #1 Phase 1: ADR-0026, wire schemas, plan actions, registry codes, port types, contract suite
+- [x] #2 Phase 2: fake and Docker adapters pass the contract suite (Docker against a fixture server only)
 - [ ] #3 Phase 3: runtime inventory service, gate action families with VM tests unchanged, workload family, live Q&A source
 - [ ] #4 Phase 4: config and wiring, HTTP routes with log follow, MCP tools, relay doc
 - [ ] #5 Phase 5: estate tree stack level, Stack page with plan-making actions, Logs tab (after TASK-97)
@@ -54,4 +54,7 @@ Product design (TASK-96): Lives in the estate tree (stack level), on the Stack p
 
 Spec: specs/044-workload-runtime
 OC-4 answered 2026-12-11 by the operator in the lane C thread: option A (relay), with the runtime-neutral rule.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(phases 1-2 grouped, orchestrator's call: the port contract with its adapters. served= from the implementer's report; the subagent transcript is not readable on this host. Deviations D1-D11. Orchestrator: dotted runtime.* codes accepted per contract; placement (vmid) comes from the hosts file in phase 4; the 'without' capability toggle stays test-only, not in the hosts file.)
 <!-- SECTION:NOTES:END -->
