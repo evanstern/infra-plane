@@ -104,7 +104,25 @@
       ]
     },
     "danger": {
-      "states": ["failed", "refused", "invalid", "unsupported", "offline"]
+      "states": ["failed", "refused", "invalid", "unsupported", "offline", "expired", "down"]
     }
-  }
+  },
+  "viewSets": [
+    {
+      "name": "Inbox",
+      "families": ["Plan", "Incident", "Backup flag", "Expiry", "Check", "Run", "Drift", "Update"]
+    },
+    {
+      "name": "Coverage matrix",
+      "families": [
+        "Check",
+        "Verification",
+        "Backup flag",
+        "Restore proof",
+        "Expiry",
+        "Coverage",
+        "Drift"
+      ]
+    }
+  ]
 }
