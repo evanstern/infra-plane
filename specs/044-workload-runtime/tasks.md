@@ -47,10 +47,10 @@
 
 ## Phase 4: Server, API, MCP
 
-- [ ] T014 Config: `IP_RUNTIME_HOSTS_FILE` (validated; unknown kind and duplicate names refused at startup), `IP_RUNTIME=fake` for the demo; tokens read from the env var each host names; wiring of adapters, inventory, gate family and Q&A source
-- [ ] T015 API tests then routes in apps/api/src/api/runtime.ts per contracts/surfaces.md (SSE follow ends on disconnect; reads audited; codes)
-- [ ] T016 MCP tests then tools in apps/mcp/src/tools/runtime.ts; `plan_change` accepts the workload actions (registry operations if TASK-90 merged)
-- [ ] T017 docs/runtime-relay.md: what the relay allows (research R2), an example compose service for an off-the-shelf socket proxy with placeholders, the hosts file format, and that a real host needs the operator's go-ahead
+- [x] T014 Config: `IP_RUNTIME_HOSTS_FILE` (validated; unknown kind and duplicate names refused at startup), `IP_RUNTIME=fake` for the demo; tokens read from the env var each host names; wiring of adapters, inventory, gate family and Q&A source
+- [x] T015 API tests then routes in apps/api/src/api/runtime.ts per contracts/surfaces.md (SSE follow ends on disconnect; reads audited; codes)
+- [x] T016 MCP tests then tools in apps/mcp/src/tools/runtime.ts; `plan_change` accepts the workload actions (registry operations if TASK-90 merged)
+- [x] T017 docs/runtime-relay.md: what the relay allows (research R2), an example compose service for an off-the-shelf socket proxy with placeholders, the hosts file format, and that a real host needs the operator's go-ahead
 
 ## Phase 5: Web (after TASK-97 merges)
 

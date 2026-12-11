@@ -88,3 +88,49 @@
   host is stated in the text ("last good read").
 - **D20. T013 tests were written with the implementation**, not run red first (the package did not
   exist to fail against); T009 and T011 were run red.
+
+## Phase 4
+
+- **D21. D4 and D14 resolved; the request schema is one refined object.** `planChangeRequestSchema`
+  is now `planChangeShape` (action, optional `vmid`, optional `host`, optional `workloadId`, params)
+  plus a refinement: a VM action needs `vmid` and refuses `host`/`workloadId`; the two workload
+  actions need `host` and `workloadId` and refuse `vmid`. `planChangeShape` and `refinePlanChange`
+  are exported because zod refuses `.extend` on a refined object (the MCP `plan_change` operation
+  extends the shape with descriptions and re-applies the refinement). One consequence: the
+  `plan_change` tool's JSON schema no longer lists `vmid` as required, so the golden tools fixture
+  changed for that tool only (description, `vmid` description, `host`, `workloadId`, `required`).
+- **D22. Log reads live in the core.** `packages/core/src/app/runtime-logs.ts` (tail default 200,
+  max 5,000, `since`, case-insensitive substring `q` over the last 5,000 lines, redaction, 4 KB
+  cut with a `[line cut]` marker, follow) and `runtime-views.ts` (wire views, `readStack`) are
+  shared by the HTTP routes and the MCP operations, so both serve the same bytes. A port failure
+  becomes the registry refusal (`NotFound` to `runtime.workload_not_found`, `Unsupported` or
+  `Forbidden` to `runtime.unsupported`, `Unreachable` to `runtime.unreachable`). An unknown stack
+  on a known host is `not-found` (no dedicated registry code was specified). `truncated` means
+  the adapter returned a full window, so older lines may exist.
+- **D23. Runtime operations and the tool set.** `list_runtime_hosts`, `get_stack` and
+  `get_workload_logs` are registry operations (effect `read`, `requires` the `runtime.hosts`
+  feature, which `portFeatures` reports only when the runtime inventory service exists). They sit
+  after `get_backup_subject` in the default agent set, which is now 22 ids; without a runtime
+  `tools/list` still shows the 19 it showed before, and a call to one is an unknown tool with no
+  audit entry. `OperationServices` gained an optional `runtime`.
+- **D24. Config details beyond R7.** Added `IP_RUNTIME_POLL_SECONDS` (5 to 3600, default 30; R6
+  named it) and `IP_RUNTIME_CONTROL_PORT` (demo only; the fake runtime control server, started
+  from `apps/server/src/index.ts`, not from `dev.ts`). A `tokenEnv` naming an unset variable is a
+  start-up error (the name is reported, never a value); the config holds the variable's name and
+  `runtime-wiring.ts` reads the token from the environment once. A `fake` host in the file gets an
+  empty fake runtime and may not carry `url`, `tokenEnv` or the file paths. `IP_RUNTIME` with
+  `IP_RUNTIME_HOSTS_FILE`, or with `NODE_ENV=production`, is refused. D8's `without` list is not
+  passed by config: the file is strict and has no such key.
+- **D25. Q&A source factory.** `QaAdapterFactories` gained a required `sourceRuntime`, so the
+  three factory fakes in `qa-wiring.test.ts` list it. The runtime source follows the backups source
+  and exists only when a runtime inventory exists.
+- **D26. Demo stack.** `deploy/compose.demo.yaml` sets `IP_RUNTIME: fake` and
+  `IP_RUNTIME_CONTROL_PORT: "9502"` and publishes 9502 on the loopback; the e2e config has no
+  environment of its own (it runs against that stack). README's dev block and `docs/deploy.md`'s
+  variable table list the new settings. The plain dev server (`pnpm dev`) honours `IP_RUNTIME=fake`
+  but has no runtime control port.
+- **D27. Red-first record.** The contract, core logs, config and API tests were written before the
+  code. The API and config tests first failed on the `.extend` error the schema change produced in
+  the `plan_change` operation, not on each route; `mcp-runtime.test.ts` and `runtime-config.test.ts`
+  were written after the operations and the wiring they cover and were not run red.
+
