@@ -4,6 +4,9 @@ import {
   type LlmProviderPort,
   type LlmStreamEnd,
   PortError,
+  type ToolCall,
+  type ToolCompletion,
+  type ToolCompletionRequest,
 } from "@infra-plane/core";
 
 /** One scripted reply. The first entry whose `match` appears in the prompt wins. */
@@ -24,7 +27,20 @@ export interface FakeReply {
   readonly stall?: boolean;
 }
 
+/** One scripted tool call; the fake numbers the ids. */
+export interface FakeToolCall {
+  readonly name: string;
+  readonly arguments: unknown;
+}
+
 export interface FakeLlmOptions {
+  /**
+   * Scripted tool calling: batch i is the reply to the i-th `completeWithTools` call, and every
+   * call after the last batch answers "done". Giving a script turns `toolCalling` on.
+   */
+  readonly toolScript?: readonly (readonly FakeToolCall[])[];
+  /** Overrides the `toolCalling` capability (default: true exactly when `toolScript` is given). */
+  readonly toolCalling?: boolean;
   /** Scripted replies for purpose "answer". */
   readonly answers?: readonly FakeReply[];
   /** Scripted verdicts for purpose "judge". */
@@ -40,6 +56,8 @@ export interface FakeLlmOptions {
 export interface FakeLlm extends LlmProviderPort {
   /** Every request seen, in order. Tests read it; the port never exposes it. */
   readonly calls: readonly CompletionRequest[];
+  /** Every tool-calling request seen, in order. */
+  readonly toolRequests: readonly ToolCompletionRequest[];
   script(reply: FakeReply, purpose?: "answer" | "judge"): void;
 }
 
@@ -67,9 +85,12 @@ export const createFakeLlm = (options: FakeLlmOptions = {}): FakeLlm => {
   const answers = [...(options.answers ?? [])];
   const judge = [...(options.judge ?? [])];
   const calls: CompletionRequest[] = [];
+  const toolRequests: ToolCompletionRequest[] = [];
+  const toolCalling = options.toolCalling ?? options.toolScript !== undefined;
   const capabilities: LlmCapabilities = {
     streaming: true,
     nativeCitations: options.nativeCitations ?? false,
+    toolCalling,
   };
 
   const pick = (req: CompletionRequest): FakeReply => {
@@ -98,8 +119,25 @@ export const createFakeLlm = (options: FakeLlmOptions = {}): FakeLlm => {
     return { stopReason: reply.stopReason ?? "stop" };
   }
 
+  /** Present only when `toolCalling` is true, as the port requires. */
+  const completeWithTools = async (req: ToolCompletionRequest): Promise<ToolCompletion> => {
+    const step = toolRequests.length;
+    toolRequests.push(req);
+    if (req.deadline.getTime() <= Date.now()) throw new PortError("Unreachable", "deadline passed");
+    const batch = options.toolScript?.[step];
+    if (!batch || batch.length === 0) return { kind: "done" };
+    const calls: ToolCall[] = batch.map((c, i) => ({
+      id: `call-${step + 1}-${i + 1}`,
+      name: c.name,
+      arguments: c.arguments,
+    }));
+    return { kind: "calls", calls };
+  };
+
   return {
     calls,
+    toolRequests,
+    ...(toolCalling ? { completeWithTools } : {}),
     script(reply, purpose = "answer") {
       (purpose === "judge" ? judge : answers).unshift(reply);
     },

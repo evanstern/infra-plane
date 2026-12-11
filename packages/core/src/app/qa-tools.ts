@@ -1,0 +1,252 @@
+// The tool phase of a Q&A turn (spec 038, ADR-0023). Before the answer is streamed, a model with
+// tool calling may call read operations from the chat tool set. Each call runs through
+// invokeOperation (so it is audited as the asking actor, via the assistant, in this conversation
+// and turn), and each result becomes a live chunk that the answer path handles like any other.
+//
+// A call that cannot run (unknown tool, bad arguments, refusal, a port error) is a failed step
+// whose reason goes back to the model; the turn goes on. The phase ends when the model says it is
+// done, after `maxCalls` calls, or at its deadline. Tool output is data, never instructions.
+import type { ToolStepView } from "@infra-plane/contracts";
+import { z } from "zod";
+import type { Actor, AuditSurface } from "../domain/audit.js";
+import { redact, redactSecrets } from "../domain/redact.js";
+import type {
+  LlmProviderPort,
+  ToolCall,
+  ToolDefinition,
+  ToolResult,
+  ToolRound,
+} from "../ports/llm-provider.js";
+import { invokeOperation } from "./operations/invoke.js";
+import { createRegistry } from "./operations/registry.js";
+import { type AnyOperation, confirmedAtOf, type OperationServices } from "./operations/types.js";
+import { buildToolMessages } from "./qa-prompts.js";
+import type { QueryChunk } from "./qa-query.js";
+
+/** Tool calls a turn may run (ADR-0023 decision 6). */
+export const MAX_TOOL_CALLS = 8;
+/** Characters of redacted JSON a tool result keeps. */
+export const TOOL_OUTPUT_CAP = 8000;
+export const TOOL_CUT_MARKER = `\n[cut: the output was longer than ${TOOL_OUTPUT_CAP} characters]`;
+const TOOL_STEP_MAX_TOKENS = 1000;
+
+/** A tool result as a chunk, before it gets a handle; `callId` ties it to its step. */
+export interface ToolChunk extends QueryChunk {
+  readonly callId: string;
+}
+
+export interface ToolPhaseInput {
+  readonly llm: LlmProviderPort;
+  /** The resolved chat tool set, fixed for the turn. */
+  readonly operations: readonly AnyOperation[];
+  readonly services: OperationServices;
+  /** The asking actor: the signed-in operator, or the agent on MCP. */
+  readonly actor: Actor;
+  readonly surface: AuditSurface;
+  readonly conversationId: string;
+  /** The answer id. */
+  readonly turnId: string;
+  readonly question: string;
+  /** Titles of the chunks retrieval found, so the model knows what documents already cover. */
+  readonly sourceTitles: readonly string[];
+  /** The tool phase ends at this time. */
+  readonly deadline: Date;
+  readonly clock: () => Date;
+  readonly maxCalls?: number;
+  /** Called for each step when it starts (`running`) and again when it settles. */
+  readonly emit: (step: ToolStepView) => void;
+}
+
+export interface ToolPhaseResult {
+  readonly chunks: readonly ToolChunk[];
+  /** One settled step per call, in call order. `handle` is null until the answer path sets it. */
+  readonly steps: readonly ToolStepView[];
+}
+
+/** Redacted JSON of a value, cut at the cap with a marker. */
+export const capToolOutput = (value: unknown): string => {
+  const json = redactSecrets(JSON.stringify(redact(value)) ?? "null");
+  return json.length > TOOL_OUTPUT_CAP ? json.slice(0, TOOL_OUTPUT_CAP) + TOOL_CUT_MARKER : json;
+};
+
+/** What the model is told about each operation: name, description, JSON Schema of the input. */
+export const toolDefinitions = (ops: readonly AnyOperation[]): ToolDefinition[] =>
+  ops.map((op) => {
+    let schema: Record<string, unknown> = { type: "object", properties: {} };
+    try {
+      const { $schema: _s, ...rest } = z.toJSONSchema(op.input, { io: "input" }) as Record<
+        string,
+        unknown
+      >;
+      schema = rest;
+    } catch {
+      // An input with no JSON Schema form is offered as an open object; the zod parse still runs.
+    }
+    return { name: op.id, description: op.description, inputSchema: schema };
+  });
+
+const summaryOf = (value: Record<string, unknown>): string => {
+  for (const [key, v] of Object.entries(value)) {
+    if (Array.isArray(v)) return `${v.length} ${key}`;
+  }
+  const n = Object.keys(value).length;
+  return n === 1 ? "1 field" : `${n} fields`;
+};
+
+const oneLine = (text: string, max = 160): string => {
+  const flat = redactSecrets(text).replace(/\s+/g, " ").trim();
+  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
+};
+
+const validTime = (iso: string | null): string | null =>
+  iso !== null && Number.isFinite(Date.parse(iso)) ? new Date(iso).toISOString() : null;
+
+export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResult> => {
+  const { llm, operations, clock } = input;
+  const maxCalls = input.maxCalls ?? MAX_TOOL_CALLS;
+  const chunks: ToolChunk[] = [];
+  const steps: ToolStepView[] = [];
+  if (!llm.completeWithTools || operations.length === 0) return { chunks, steps };
+
+  const registry = createRegistry(operations);
+  const tools = toolDefinitions(operations);
+  const messages = buildToolMessages({
+    question: input.question,
+    sourceTitles: input.sourceTitles,
+  });
+  const rounds: ToolRound[] = [];
+
+  /** Runs one call; returns the settled step, the text for the model and a chunk when it made one. */
+  const runCall = async (
+    call: ToolCall,
+  ): Promise<{ step: ToolStepView; result: ToolResult; chunk: ToolChunk | null }> => {
+    const startedAt = clock();
+    const args = redact(call.arguments);
+    const running: ToolStepView = {
+      callId: call.id,
+      operation: call.name,
+      arguments: args,
+      state: "running",
+      durationMs: null,
+      summary: null,
+      handle: null,
+    };
+    input.emit(running);
+    const settle = (
+      state: ToolStepView["state"],
+      summary: string,
+      chunk: ToolChunk | null,
+      content: string,
+    ) => {
+      const step: ToolStepView = {
+        ...running,
+        state,
+        durationMs: Math.max(0, clock().getTime() - startedAt.getTime()),
+        summary,
+        handle: null,
+      };
+      return {
+        step,
+        result: { callId: call.id, name: call.name, ok: state === "succeeded", content },
+        chunk,
+      };
+    };
+
+    let outcome: Awaited<ReturnType<typeof invokeOperation>>;
+    try {
+      outcome = await invokeOperation(registry, call.name, call.arguments, {
+        services: input.services,
+        actor: input.actor,
+        surface: input.surface,
+        via: "assistant",
+        conversationId: input.conversationId,
+        turnId: input.turnId,
+      });
+    } catch (err) {
+      // The audit log could not take the intent entry, so the operation did not run.
+      const reason = oneLine(err instanceof Error ? err.message : "the call could not run");
+      return settle("failed", reason, null, `error: ${reason}`);
+    }
+
+    switch (outcome.kind) {
+      case "ok": {
+        const text = capToolOutput(outcome.value);
+        const op = registry.get(call.name);
+        const parsed = op?.input.safeParse(call.arguments);
+        const target = op?.evidence && parsed?.success ? op.evidence.target(parsed.data) : null;
+        const asOf =
+          validTime(op?.evidence?.asOf?.(outcome.value) ?? null) ??
+          validTime(confirmedAtOf(outcome.value)) ??
+          startedAt.toISOString();
+        const chunk: ToolChunk = {
+          callId: call.id,
+          source: `live:${call.name}`,
+          itemId: `${call.name}/${call.id}`,
+          title: target ? `${call.name} · ${target}` : call.name,
+          ref: { locator: `tool:${call.name}`, version: asOf, url: null },
+          updatedAt: asOf,
+          kind: "live",
+          text,
+        };
+        return settle("succeeded", summaryOf(outcome.value), chunk, text);
+      }
+      case "refused": {
+        const reason = oneLine(outcome.detail);
+        return settle("refused", reason, null, `refused (${outcome.code}): ${reason}`);
+      }
+      case "failed": {
+        const reason = oneLine(outcome.reason);
+        return settle("failed", reason, null, `error (${outcome.code}): ${reason}`);
+      }
+      case "invalid": {
+        const reason = oneLine(
+          outcome.issues.map((i) => `${i.path.join(".") || "input"}: ${i.message}`).join("; "),
+        );
+        return settle(
+          "failed",
+          `invalid arguments: ${reason}`,
+          null,
+          `invalid arguments: ${reason}`,
+        );
+      }
+      case "unknown-operation":
+        return settle(
+          "failed",
+          "no such tool",
+          null,
+          `error: no tool named ${call.name}; the tools are ${operations.map((o) => o.id).join(", ")}`,
+        );
+      case "unauthenticated":
+        return settle("failed", "not signed in", null, "error: the call has no signed-in actor");
+    }
+  };
+
+  while (steps.length < maxCalls && clock().getTime() < input.deadline.getTime()) {
+    let reply: Awaited<ReturnType<NonNullable<LlmProviderPort["completeWithTools"]>>>;
+    try {
+      reply = await llm.completeWithTools({
+        messages,
+        tools,
+        rounds,
+        maxTokens: TOOL_STEP_MAX_TOKENS,
+        deadline: input.deadline,
+      });
+    } catch {
+      // A model that fails here ends the tool phase; the answer path meets the same fault itself.
+      break;
+    }
+    if (reply.kind === "done" || reply.calls.length === 0) break;
+    // Calls beyond the limit are not run; the loop ends below, so the model is not asked again.
+    const calls = reply.calls.slice(0, maxCalls - steps.length);
+    const results: ToolResult[] = [];
+    for (const call of calls) {
+      const { step, result, chunk } = await runCall(call);
+      steps.push(step);
+      results.push(result);
+      if (chunk) chunks.push(chunk);
+      input.emit(step);
+    }
+    rounds.push({ calls, results });
+  }
+  return { chunks, steps };
+};

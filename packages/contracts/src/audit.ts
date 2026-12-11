@@ -4,6 +4,10 @@ import { actorSchema } from "./actor.js";
 
 export const AUDIT_OUTCOMES = ["allowed", "refused", "succeeded", "failed", "unknown"] as const;
 export const AUDIT_SURFACES = ["ui", "mcp", "system"] as const;
+/** What a call acted on behalf of; "assistant" is the chat tool loop (ADR-0023). */
+export const AUDIT_VIA = ["assistant"] as const;
+export const auditViaSchema = z.enum(AUDIT_VIA);
+export type AuditVia = z.infer<typeof auditViaSchema>;
 export const auditOutcomeSchema = z.enum(AUDIT_OUTCOMES);
 export const auditSurfaceSchema = z.enum(AUDIT_SURFACES);
 export type AuditOutcome = z.infer<typeof auditOutcomeSchema>;
@@ -28,6 +32,11 @@ export const auditEntrySchema = z.object({
   actorKey: z.string().optional(),
   /** Null when the call names no VM; absent on old entries. */
   vmid: z.number().nullable().optional(),
+  /** Set on calls the chat assistant made for the actor; absent on every other entry. */
+  via: auditViaSchema.optional(),
+  /** The conversation and turn (answer id) of an assistant call; absent otherwise. */
+  conversationId: z.string().optional(),
+  turnId: z.string().optional(),
   hash: z.string(),
 });
 export type AuditEntryView = z.infer<typeof auditEntrySchema>;

@@ -18,6 +18,7 @@ import type {
   Level3Reason,
   SentenceView,
   SourcesEventData,
+  ToolStepView,
 } from "@infra-plane/contracts";
 import {
   type AbstainReason,
@@ -30,7 +31,7 @@ import {
   type SentenceEntry,
   truncateQuestion,
 } from "../domain/answer.js";
-import { type Actor, actorKeyOf } from "../domain/audit.js";
+import { type Actor, type AuditSurface, actorKeyOf } from "../domain/audit.js";
 import { checkSentence } from "../domain/citation-checks.js";
 import { allocateHandles } from "../domain/handles.js";
 import { newId, parseId } from "../domain/ids.js";
@@ -39,6 +40,14 @@ import type { ContextSourcePort } from "../ports/context-source.js";
 import { isPortError } from "../ports/errors.js";
 import type { LlmProviderPort } from "../ports/llm-provider.js";
 import type { RecordStorePort } from "../ports/record-store.js";
+import {
+  CHAT_BASE_TOOL_SET,
+  type OperationRegistry,
+  type OperationServices,
+  portFeatures,
+  resolveToolSet,
+  type ToolSet,
+} from "./operations/index.js";
 import { answerFreshness, type FreshnessEntry } from "./qa-freshness.js";
 import { JUDGE_CONCURRENCY, JUDGE_DEADLINE_MS, judgeAnswer } from "./qa-judge.js";
 import {
@@ -49,6 +58,7 @@ import {
 } from "./qa-prompts.js";
 import { createFetchCache, type FetchCache, type QueryChunk, runQuery } from "./qa-query.js";
 import { getAnswerRecord, pageAnswers } from "./qa-records.js";
+import { runToolPhase, type ToolChunk } from "./qa-tools.js";
 
 /** The codes the stream's `error` event carries; all are registry codes. */
 export type StreamErrorCode = Extract<ErrorCode, ContractStreamErrorCode>;
@@ -107,11 +117,33 @@ export type QaEvent =
         reason: Level3Reason | null;
       };
     }
+  /** A tool call of the turn, once when it starts and again when it settles (spec 038). */
+  | { type: "tool"; data: ToolStepView }
   | { type: "done"; data: { answerId: string; cutOff: boolean } };
 
 export type QaEmit = (event: QaEvent) => void;
 
+/**
+ * What the tool phase needs (spec 038): the operations, the services they run on, and the set the
+ * chat may use. `services` is a function because the services hold this Qa (ask_question), so
+ * they exist only after it does.
+ */
+export interface QaTools {
+  readonly registry: OperationRegistry;
+  readonly services: () => OperationServices;
+  /** Default `chat.base`. */
+  readonly toolSet?: ToolSet;
+}
+
+/** Per-run settings. */
+export interface QaRunOptions {
+  /** The surface the asking call came in on, for the audit trail of tool calls. Default `ui`. */
+  readonly surface?: AuditSurface;
+}
+
 export interface QaOptions {
+  /** Absent: no tool phase, whatever the model can do. */
+  readonly tools?: QaTools;
   readonly store: RecordStorePort;
   /** Null: no model configured; every turn ends `model-unavailable`. */
   readonly llm: LlmProviderPort | null;
@@ -153,7 +185,7 @@ export interface Qa {
     actor: Actor,
     input: { readonly question: string; readonly conversationId?: string | null },
   ): Promise<TurnClaim>;
-  run(claim: TurnClaim, emit?: QaEmit): Promise<TurnResult>;
+  run(claim: TurnClaim, emit?: QaEmit, runOpts?: QaRunOptions): Promise<TurnResult>;
   /** Freshness of each cited reference of one answer. Same visibility as review. */
   freshness(actor: Actor, answerId: string): Promise<FreshnessEntry[]>;
   /** Resolves when every background judge started so far has settled. */
@@ -286,7 +318,7 @@ export const createQa = (opts: QaOptions): Qa => {
     return out.filter((a) => a.id !== c.answer.id).sort((a, b) => a.turn - b.turn);
   };
 
-  const run: Qa["run"] = async (c, emit = NOOP) => {
+  const run: Qa["run"] = async (c, emit = NOOP, runOpts = {}) => {
     const send: QaEmit = (e) => {
       try {
         emit(e);
@@ -330,9 +362,11 @@ export const createQa = (opts: QaOptions): Qa => {
     let timedOut: string[] = [];
     let failed: string[] = [];
     let budgetSkipped: AnswerRecord["budgetSkipped"] = [];
+    let toolSteps: ToolStepView[] = [];
     const sourcesPatch = (): Partial<AnswerRecord> => ({
       sources: { routed, timedOut, failed },
       budgetSkipped,
+      ...(toolSteps.length > 0 ? { toolCalls: toolSteps } : {}),
     });
 
     /** New handles keep their text only when cited; carried ones always keep it (FR-010). */
@@ -430,7 +464,38 @@ export const createQa = (opts: QaOptions): Qa => {
       failed = [...q.failed];
       send({ type: "sources", data: { searched: routed, timedOut, failed } });
 
-      if (q.chunks.length === 0) {
+      // The tool phase (spec 038): only with a model that calls tools and a non-empty chat set.
+      let toolChunks: readonly ToolChunk[] = [];
+      let toolPhaseStart: Date | null = null;
+      if (opts.llm?.capabilities().toolCalling && opts.llm.completeWithTools && opts.tools) {
+        const services = opts.tools.services();
+        const operations = resolveToolSet(
+          opts.tools.registry,
+          opts.tools.toolSet ?? CHAT_BASE_TOOL_SET,
+          portFeatures(services),
+        );
+        if (operations.length > 0) {
+          toolPhaseStart = clock();
+          const phase = await runToolPhase({
+            llm: opts.llm,
+            operations,
+            services,
+            actor: c.actor,
+            surface: runOpts.surface ?? "ui",
+            conversationId: rec.conversationId,
+            turnId: rec.id,
+            question: rec.question,
+            sourceTitles: [...new Set(q.chunks.map((n) => n.title))],
+            deadline: new Date(toolPhaseStart.getTime() + answerDeadlineMs / 2),
+            clock,
+            emit: (data) => send({ type: "tool", data }),
+          });
+          toolChunks = phase.chunks;
+          toolSteps = [...phase.steps];
+        }
+      }
+
+      if (q.chunks.length === 0 && toolChunks.length === 0) {
         // No model call. Every source down is a different fact from a source set with no answer.
         const down = routed.every((n) => timedOut.includes(n) || failed.includes(n));
         return await abstain(down && routed.length > 0 ? "sources-down" : "no-hits", false);
@@ -439,7 +504,8 @@ export const createQa = (opts: QaOptions): Qa => {
       const alloc = allocateHandles<HandleEntry, QueryChunk>({
         lastHandle,
         carried: [...carriedByHandle.values()],
-        newChunks: q.chunks,
+        // Tool results first: they take the live reserve before retrieved live chunks.
+        newChunks: [...toolChunks, ...q.chunks],
         isLive: (n) => n.kind === "live",
         // A live chunk is never a duplicate: a re-read carries a new as-of time.
         sameAs: (h, n) =>
@@ -450,6 +516,17 @@ export const createQa = (opts: QaOptions): Qa => {
           h.chunkText === n.text,
       });
       lastHandle = alloc.lastHandle;
+      // Each step learns the handle its result got; the settled step is sent again with it.
+      if (toolSteps.length > 0) {
+        const handleOfItem = new Map(alloc.added.map((n) => [n.itemId, n.handle]));
+        toolSteps = toolSteps.map((s) => {
+          const handle = handleOfItem.get(`${s.operation}/${s.callId}`) ?? null;
+          if (handle === null) return s;
+          const withHandle = { ...s, handle };
+          send({ type: "tool", data: withHandle });
+          return withHandle;
+        });
+      }
       // One entry per item the budget skipped, in rank order (spec 021).
       const seen = new Set<string>();
       budgetSkipped = alloc.skipped.flatMap((n) => {
@@ -498,6 +575,7 @@ export const createQa = (opts: QaOptions): Qa => {
         question: rec.question,
         chunks: promptChunks,
         history,
+        ...(toolChunks.length > 0 ? { toolOutput: true } : {}),
       });
 
       const splitter = createSentenceSplitter();
@@ -558,7 +636,8 @@ export const createQa = (opts: QaOptions): Qa => {
         }
       };
       try {
-        const deadline = new Date(clock().getTime() + answerDeadlineMs);
+        // A turn with a tool phase keeps its whole budget: the answer ends by the same deadline.
+        const deadline = new Date((toolPhaseStart ?? clock()).getTime() + answerDeadlineMs);
         chunks = opts.llm.stream({
           purpose: "answer",
           messages,

@@ -1,0 +1,122 @@
+import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
+import { Link, Outlet } from "react-router";
+import { nodePath } from "~/components/node-vms";
+import { EntityFrame } from "~/components/shell/entity-frame";
+import { TreeButton } from "~/components/shell/tree-drawer";
+import { SignInCard } from "~/components/sign-in-card";
+import { VmActions } from "~/components/vm-actions";
+import {
+  getBackupCapabilities,
+  getBackups,
+  getInventory,
+  isSignedOut,
+  loadSignedIn,
+} from "~/lib/api";
+import type { VmLayoutData } from "~/lib/vm-layout";
+import type { Route } from "./+types/estate.vms.$vmid";
+
+export function meta({ params }: Route.MetaArgs) {
+  return [{ title: `VM ${params.vmid} - infra-plane` }];
+}
+
+// The VM's frame: its header and tab list. Each tab is a child route (lib/entity-tabs.ts). A tab
+// shows only when the VM has something to show on it, so the loader reports the tab ids.
+export async function clientLoader({ params }: Route.ClientLoaderArgs) {
+  return loadSignedIn(async () => {
+    const [inventory, canBackUp, subjects] = await Promise.all([
+      getInventory(),
+      getBackupCapabilities().then(
+        (c) => c.backupsCreate,
+        () => false,
+      ),
+      // A VM is a backup subject once the backups list names it; a failed read hides the tab.
+      getBackups().then(
+        (b) => b.subjects.map((s) => s.subject.key),
+        () => [] as string[],
+      ),
+    ]);
+    const vm = inventory.vms.find((v) => String(v.vmid) === params.vmid) ?? null;
+    const tabs = vm
+      ? ["overview", "snapshots", ...(subjects.includes(`vm:${vm.vmid}`) ? ["backups"] : [])]
+      : [];
+    return {
+      vm,
+      stale: inventory.stale,
+      confirmedAt: inventory.confirmedAt,
+      vmid: params.vmid,
+      canBackUp,
+      tabs,
+    };
+  });
+}
+clientLoader.hydrate = true as const;
+
+export function HydrateFallback() {
+  return (
+    <section>
+      <h1 className="text-2xl font-semibold">VM</h1>
+      <p className="mt-2 text-sm text-muted-foreground">Loading...</p>
+    </section>
+  );
+}
+
+export default function VmLayout({ loaderData }: Route.ComponentProps) {
+  if (isSignedOut(loaderData)) return <SignInCard />;
+  const { vm, stale, confirmedAt, vmid, canBackUp, tabs } = loaderData;
+
+  if (!vm) {
+    return (
+      <section className="space-y-4">
+        <TreeButton />
+        <h1 className="text-2xl font-semibold">VM not found</h1>
+        <p className="text-sm text-muted-foreground">No VM with id {vmid} is in the inventory.</p>
+        <Link to="/estate" className="text-sm underline">
+          Back to Estate
+        </Link>
+      </section>
+    );
+  }
+
+  const context: VmLayoutData = { vm, stale, confirmedAt, canBackUp };
+  return (
+    <div className="space-y-6">
+      <EntityFrame
+        kind="vm"
+        base={`/estate/vms/${vm.vmid}`}
+        shown={tabs}
+        breadcrumb={[
+          { label: "Estate", to: "/estate" },
+          { label: vm.node, to: nodePath(vm.node) },
+          { label: vm.name, to: `/estate/vms/${vm.vmid}` },
+        ]}
+        name={vm.name}
+        pills={
+          <>
+            <span className="mono text-sm text-muted-foreground">VMID {vm.vmid}</span>
+            <StatusBadge
+              family="VM"
+              state={vm.status}
+              stale={stale ? { confirmedAt, nowMs: Date.now() } : undefined}
+            />
+            {vm.lock ? (
+              <StatusBadge family="VM lock" state="locked" detail={vm.lock} />
+            ) : (
+              <StatusBadge family="VM lock" state="unlocked" />
+            )}
+          </>
+        }
+        actions={<VmActions vm={vm} stale={stale} showDetails={false} canBackUp={canBackUp} />}
+      >
+        {stale ? (
+          <p
+            role="alert"
+            className="rounded-md border border-destructive p-3 text-sm text-destructive"
+          >
+            Hypervisor unreachable. Changes are disabled until it responds.
+          </p>
+        ) : null}
+      </EntityFrame>
+      <Outlet context={context} />
+    </div>
+  );
+}

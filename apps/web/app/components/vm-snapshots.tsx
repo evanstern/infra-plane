@@ -1,4 +1,3 @@
-import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Button } from "@infra-plane/ui/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
 import { Input } from "@infra-plane/ui/components/ui/input";
@@ -13,80 +12,22 @@ import {
 } from "@infra-plane/ui/components/ui/table";
 import { Textarea } from "@infra-plane/ui/components/ui/textarea";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
-import { SignInCard } from "~/components/sign-in-card";
-import { useCsrf, VmActions } from "~/components/vm-actions";
-import {
-  createPlan,
-  formatTime,
-  getBackupCapabilities,
-  getInventory,
-  getSnapshots,
-  isSignedOut,
-  loadSignedIn,
-  type PlanAction,
-  planPath,
-  type SignedOut,
-  type SnapshotList,
-} from "~/lib/api";
-import type { Route } from "./+types/vms.$vmid";
+import { useNavigate } from "react-router";
+import { useCsrf } from "~/components/vm-actions";
+import { createPlan, formatTime, type PlanAction, planPath, type SnapshotList } from "~/lib/api";
 
-export function meta({ params }: Route.MetaArgs) {
-  return [{ title: `VM ${params.vmid} - infra-plane` }];
-}
-
-export async function clientLoader({ params }: Route.ClientLoaderArgs) {
-  return loadSignedIn(async () => {
-    const [inventory, canBackUp] = await Promise.all([
-      getInventory(),
-      getBackupCapabilities().then(
-        (c) => c.backupsCreate,
-        () => false,
-      ),
-    ]);
-    const vm = inventory.vms.find((v) => String(v.vmid) === params.vmid) ?? null;
-    let snapshots: SnapshotList | null = null;
-    let snapshotError: string | null = null;
-    if (vm) {
-      try {
-        snapshots = await getSnapshots(vm.vmid);
-      } catch (e) {
-        snapshotError = e instanceof Error ? e.message : "Unexpected error";
-      }
-    }
-    return {
-      vm,
-      stale: inventory.stale,
-      confirmedAt: inventory.confirmedAt,
-      snapshots,
-      snapshotError,
-      vmid: params.vmid,
-      canBackUp,
-    };
-  });
-}
-clientLoader.hydrate = true as const;
-
-export function HydrateFallback() {
-  return (
-    <section>
-      <h1 className="text-2xl font-semibold">VM</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Loading...</p>
-    </section>
-  );
-}
-
-export default function VmDetailPage({ loaderData }: Route.ComponentProps) {
-  if (isSignedOut(loaderData)) return <SignInCard />;
-  return <VmDetailView loaderData={loaderData} />;
-}
-
-function VmDetailView({
-  loaderData,
+/** The VM's snapshots, with roll back and the new-snapshot form. Each action opens a plan. */
+export function VmSnapshots({
+  vm,
+  stale,
+  snapshots,
+  snapshotError,
 }: {
-  loaderData: Exclude<Route.ComponentProps["loaderData"], SignedOut>;
+  vm: { vmid: number; lock: string | null };
+  stale: boolean;
+  snapshots: SnapshotList | null;
+  snapshotError: string | null;
 }) {
-  const { vm, stale, confirmedAt, snapshots, snapshotError, vmid, canBackUp } = loaderData;
   const csrf = useCsrf();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -94,18 +35,6 @@ function VmDetailView({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [includeMemory, setIncludeMemory] = useState(false);
-
-  if (!vm) {
-    return (
-      <section className="space-y-4">
-        <h1 className="text-2xl font-semibold">VM not found</h1>
-        <p className="text-sm text-muted-foreground">No VM with id {vmid} is in the inventory.</p>
-        <Link to="/" className="text-sm underline">
-          Back to inventory
-        </Link>
-      </section>
-    );
-  }
   const vmId = vm.vmid;
 
   async function plan(action: PlanAction, params: Record<string, unknown>) {
@@ -128,37 +57,7 @@ function VmDetailView({
   const canChange = !stale && !vm.lock;
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">{vm.name}</h1>
-        <span className="mono text-sm text-muted-foreground">VMID {vm.vmid}</span>
-        <span className="text-sm text-muted-foreground">on {vm.node}</span>
-        <StatusBadge
-          family="VM"
-          state={vm.status}
-          stale={stale ? { confirmedAt, nowMs: Date.now() } : undefined}
-        />
-        {vm.lock ? (
-          <StatusBadge family="VM lock" state="locked" detail={vm.lock} />
-        ) : (
-          <StatusBadge family="VM lock" state="unlocked" />
-        )}
-        <Link to={`/backups/${encodeURIComponent(`vm:${vm.vmid}`)}`} className="text-sm underline">
-          Backups
-        </Link>
-        <div className="ml-auto">
-          <VmActions vm={vm} stale={stale} showDetails={false} canBackUp={canBackUp} />
-        </div>
-      </div>
-
-      {stale ? (
-        <p
-          role="alert"
-          className="rounded-md border border-destructive p-3 text-sm text-destructive"
-        >
-          Hypervisor unreachable. Changes are disabled until it responds.
-        </p>
-      ) : null}
+    <div className="space-y-6">
       {error ? (
         <p
           role="alert"
@@ -273,6 +172,6 @@ function VmDetailView({
           </CardContent>
         </Card>
       ) : null}
-    </section>
+    </div>
   );
 }

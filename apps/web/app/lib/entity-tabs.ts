@@ -1,0 +1,33 @@
+// Entity tabs (spec 032 D4, SPEC 7.2): one ordered list per entity kind.
+//
+// HOW A CARD ADDS A TAB
+//   1. Add one entry to the kind's list below, at the position SPEC 7.2 gives the tab. The list
+//      order is the tab order; `path` is the segment after the entity's address ("" for the
+//      Overview, which is the index route).
+//   2. Add one child route under that entity in `app/routes.ts` and its route module.
+//   3. If the tab can be empty, have the entity layout's loader include the tab's id in `tabs`
+//      only when the entity has something to show there. The frame hides ids that are missing.
+// Nothing in the shell, the header or the frame changes.
+
+export type EntityKind = "node" | "vm";
+
+export interface EntityTab {
+  id: string;
+  label: string;
+  /** The segment after the entity's address; empty for the Overview (the index route). */
+  path: string;
+}
+
+export const ENTITY_TABS: Record<EntityKind, readonly EntityTab[]> = {
+  node: [{ id: "overview", label: "Overview", path: "" }],
+  vm: [
+    { id: "overview", label: "Overview", path: "" },
+    { id: "backups", label: "Backups", path: "backups" },
+    { id: "snapshots", label: "Snapshots", path: "snapshots" },
+  ],
+};
+
+/** The tabs to show, in list order: those whose id the entity's loader reported as having content. */
+export function visibleTabs(kind: EntityKind, shown: readonly string[]): EntityTab[] {
+  return ENTITY_TABS[kind].filter((t) => shown.includes(t.id));
+}

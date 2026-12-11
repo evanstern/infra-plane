@@ -29,3 +29,47 @@ describe("llm-fake", () => {
     expect(await llm.complete(req("q"))).toBe("b");
   });
 });
+
+const toolReq = (rounds: never[] = []) => ({
+  messages: [{ role: "user" as const, content: "is vm-example-01 running?" }],
+  tools: [],
+  rounds,
+  maxTokens: 10,
+  deadline: new Date(Date.now() + 5000),
+});
+
+describe("llm-fake tool calling", () => {
+  it("is off by default and offers no completeWithTools", () => {
+    const llm = createFakeLlm();
+    expect(llm.capabilities().toolCalling).toBe(false);
+    expect(llm.completeWithTools).toBeUndefined();
+  });
+  it("a script turns it on; batches come in order, then done", async () => {
+    const llm = createFakeLlm({
+      toolScript: [
+        [{ name: "get_vm", arguments: { vmid: 100 } }],
+        [{ name: "list_vms", arguments: {} }],
+      ],
+    });
+    expect(llm.capabilities().toolCalling).toBe(true);
+    const first = await llm.completeWithTools?.(toolReq());
+    expect(first).toEqual({
+      kind: "calls",
+      calls: [{ id: "call-1-1", name: "get_vm", arguments: { vmid: 100 } }],
+    });
+    const second = await llm.completeWithTools?.(toolReq());
+    expect(second).toMatchObject({ kind: "calls", calls: [{ name: "list_vms" }] });
+    expect(await llm.completeWithTools?.(toolReq())).toEqual({ kind: "done" });
+    expect(llm.toolRequests).toHaveLength(3);
+  });
+  it("an empty script answers done at once", async () => {
+    const llm = createFakeLlm({ toolCalling: true, toolScript: [] });
+    expect(await llm.completeWithTools?.(toolReq())).toEqual({ kind: "done" });
+  });
+  it("fails Unreachable past the deadline", async () => {
+    const llm = createFakeLlm({ toolScript: [] });
+    await expect(
+      llm.completeWithTools?.({ ...toolReq(), deadline: new Date(Date.now() - 1) }),
+    ).rejects.toMatchObject({ code: "Unreachable" });
+  });
+});
