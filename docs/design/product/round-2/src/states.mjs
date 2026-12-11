@@ -24,22 +24,35 @@ export const EXISTING = [
   e("Citation", "stale", "Clock", "stale", "pale"),
   e("Audit outcome", "refused", "Ban", "danger", "solid"),
   e("Marker", "stale-data", "History", "stale", "pale", { label: "stale data" }),
+  e("Node", "offline", "CircleX:ring", "danger", "pale"),
 ];
 
-/** Proposed in round 1; round 2 changes five icons (fix 4) and renames Update pinned to held (fix 8). */
-export const CHANGED = ["Backup:missing", "Proof age:none", "Drift:unchecked", "Run:submitted", "Update:held", "Coverage:gap"];
+/**
+ * Built by backup proof (TASK-39, spec 030), copied from packages/ui/src/lib/states.ts with their
+ * icons and rungs. Round 2 first proposed a Backup and a Proof age family; these replace them.
+ */
+export const BACKUP_BUILT = [
+  e("Verification", "verified", "CircleCheck:ring", "ok", "mid"),
+  e("Verification", "failed", "CircleX:filled", "danger", "solid"),
+  e("Verification", "unverified", "CircleHelp", "unknown", "pale", { dashed: true }),
+  e("Verification", "pending", "CircleDashed", "neutral", "pale"),
+  e("Restore proof", "passed", "CircleCheck:filled", "ok", "mid"),
+  e("Restore proof", "failed", "CircleX:filled", "danger", "solid"),
+  e("Backup flag", "no-backup", "CircleAlert", "action", "solid", { label: "no backup" }),
+  e("Backup flag", "restore-failed", "Ban", "action", "solid", { label: "restore failed" }),
+  e("Backup flag", "verification-failed", "CircleX:filled", "action", "solid", { label: "verification failed" }),
+  e("Backup flag", "overdue", "Clock", "info", "mid"),
+  e("Backup flag", "size-drop", "HalfCircle", "info", "mid", { label: "size drop" }),
+  e("Backup flag", "unproven", "CircleHelp", "violet", "pale"),
+  e("Backup flag", "proof-stale", "History", "stale", "pale", { label: "proof stale" }),
+];
+
+/**
+ * Proposed in round 1; round 2 changes icons (fix 4) and renames Update pinned to held (fix 8).
+ * Backup missing and Proof none are gone: the built Backup flag family covers them.
+ */
+export const CHANGED = ["Coverage:gap", "Drift:unchecked", "Run:submitted", "Update:held"];
 export const PROPOSED = [
-  e("Backup", "verified", "CircleCheck:filled", "ok", "mid"),
-  e("Backup", "running", "HalfCircle", "action", "solid"),
-  e("Backup", "failed", "CircleX:filled", "danger", "solid"),
-  e("Backup", "missing", "ArchiveX", "action", "solid"),
-  e("Backup", "unverified", "CircleHelp", "unknown", "pale", { dashed: true }),
-
-  e("Proof age", "fresh", "ShieldCheck", "ok", "mid"),
-  e("Proof age", "due", "Clock", "stale", "pale"),
-  e("Proof age", "overdue", "ShieldAlert", "action", "solid"),
-  e("Proof age", "none", "ShieldOff", "unknown", "pale", { dashed: true }),
-
   e("Expiry", "valid", "Circle:filled", "ok", "mid"),
   e("Expiry", "expiring", "Hourglass", "action", "solid"),
   e("Expiry", "expired", "CircleX:filled", "danger", "solid"),
@@ -75,12 +88,12 @@ export const PROPOSED = [
  */
 export const EXTRA = [
   e("Coverage", "covered", "CircleCheck:ring", "ok", "mid"),
-  e("Coverage", "gap", "SquareDashed", "action", "solid"),
+  e("Coverage", "gap", "SquareX", "action", "solid"),
   e("Coverage", "not-applicable", "CircleMinus", "neutral", "pale", { label: "not applicable" }),
 ];
 
 const index = new Map(
-  [...EXISTING, ...PROPOSED, ...EXTRA].map((s) => [`${s.family}:${s.state}`, s]),
+  [...EXISTING, ...BACKUP_BUILT, ...PROPOSED, ...EXTRA].map((s) => [`${s.family}:${s.state}`, s]),
 );
 
 export function findState(family, state) {

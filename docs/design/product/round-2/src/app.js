@@ -35,12 +35,24 @@
   const turnCtx = (id) => TURN_CTX[id.slice(0, 2)] ?? "";
   const hereOf = (ctx) => ctxTpl(ctx)?.dataset.here ?? "";
   const isSheet = () => frame.offsetWidth < 700;
+  // A view action (a ui intent) sets a flag on the page; each has its own undo.
+  const FLAGS = {
+    grouped: [() => S.grouped, (v) => (S.grouped = v)],
+    filtered: [() => S.filtered, (v) => (S.filtered = v)],
+    highlight: [() => S.highlight, (v) => (S.highlight = v)],
+    tab: [() => S.screen === "service" && S.tab === "backups", (v) => (S.tab = v ? "backups" : "overview")],
+  };
+  const flagOn = (f) => FLAGS[f]?.[0]() ?? false;
+  const setFlag = (f, v) => FLAGS[f]?.[1](v);
+  const tplOf = (id) => document.getElementById(`turn-${id}`);
   const onAsk = () => S.screen === "ask";
 
   function normalise() {
     if (!["inbox", "coverage", "service", "backups", "plan", "timeline", "run", "ask"].includes(S.screen)) S.screen = S.landing;
     if (S.screen !== "inbox") S.item = "";
     if (S.screen !== "service") S.tab = "overview";
+    if (S.screen !== "coverage") S.highlight = false;
+    if (!S.panel) S.min = false;
     if (onAsk()) {
       S.panel = false;
       S.special = "";
@@ -66,10 +78,14 @@
     else t.push(...S.conv);
     if (S.grouped) t.push("grouped");
     if (S.filtered) t.push("filtered");
+    if (S.highlight) t.push("highlight");
+    if (S.rec) t.push(S.rec);
+    for (const k of ["raw", "ok", "no"]) for (const n of S[k]) t.push(k + n);
+    if (S.min) t.push("min");
     if (S.pv === "overlay") t.push("overlay");
     if (S.landing === "coverage") t.push("homecoverage");
     if (S.theme === "dark") t.push("dark");
-    if (S.width === "narrow") t.push("narrow");
+    if (S.width !== "wide") t.push(S.width);
     return t.join("-");
   }
   function syncUrl() {
@@ -102,6 +118,20 @@
     p.querySelector(".strong").textContent = ctxTpl(ctx)?.dataset.label ?? "the whole realm";
     return p;
   }
+  // A cloned turn takes the state the fragment holds: view actions, plan blocks, the confirmation.
+  function decorate(host) {
+    for (const v of $$(".view-act", host)) v.dataset.on = String(flagOn(v.dataset.flag));
+    for (const b of $$(".plan-blk", host)) {
+      const n = b.dataset.plan;
+      const raw = $(".plan-raw", b);
+      const opened = S.raw.includes(n);
+      if (raw) raw.open = opened;
+      b.dataset.raw = String(opened);
+      b.dataset.decided = S.ok.includes(n) ? "ok" : S.no.includes(n) ? "no" : "";
+      const ap = $("[data-action='plan-approve']", b);
+      if (ap) ap.disabled = !opened;
+    }
+  }
   function renderConv(host, { trailing, streamId }) {
     host.textContent = "";
     let prev = "";
@@ -117,13 +147,30 @@
       const n = turnNode(streamId, true);
       if (n) host.append(n);
     }
+    decorate(host);
     return host.lastElementChild;
   }
 
   function renderPanel() {
     const open = S.panel && !onAsk();
     const wasHidden = panel.hidden;
-    panel.hidden = !open;
+    // On a narrow screen the sheet can be minimised to a bar above the tab bar (C3).
+    const min = open && S.min && isSheet();
+    panel.hidden = !open || min;
+    const bar = $("#panel-bar");
+    bar.hidden = !min;
+    app.dataset.sheet = min ? "min" : open && isSheet() ? "full" : "";
+    if (min) {
+      const hkb = hereKey();
+      $("#pbar-ctx").textContent = `· ${META[hkb]?.label ?? "whole realm"}`;
+      const id = [...S.conv].reverse().find((t) => flagOn(tplOf(t)?.dataset.effect));
+      const done = id ? tplOf(id).dataset : null;
+      $("#pbar-msg").textContent = done ? done.done : "";
+      const undo = $("#pbar-undo");
+      undo.hidden = !done;
+      undo.dataset.flag = done ? done.effect : "";
+      $(".pbar-open", bar).setAttribute("aria-label", `Open the assistant, looking at ${META[hkb]?.label ?? "the whole realm"}`);
+    }
     app.dataset.panel = open ? "open" : "closed";
     app.dataset.pv = S.pv;
     for (const b of $$("[data-action='toggle-panel']")) {
@@ -131,7 +178,7 @@
       b.toggleAttribute("disabled", onAsk());
       b.title = onAsk() ? "The assistant is open full screen on Ask" : "";
     }
-    if (!open) return;
+    if (!open || min) return;
     if (isSheet()) {
       panel.setAttribute("role", "dialog");
       panel.setAttribute("aria-modal", "true");
@@ -152,6 +199,7 @@
     for (const h of $$(".here-set", panel)) h.hidden = h.dataset.here !== hk;
     const offline = S.special === "offline";
     $(".here-for", panel).textContent = META[hk] ? `on ${META[hk].label}` : "";
+    $("#tools-count").textContent = $(`.tools-set[data-here="${hk}"]`, panel)?.dataset.count ?? "";
     const streamId = playing ?? (S.special === "streaming" ? META[hk]?.primary : null);
     $("#here").open = !S.conv.length && !streamId;
     $(".panel-offline", panel).hidden = !offline;
@@ -198,6 +246,12 @@
     root.dataset.landing = S.landing;
     root.dataset.grouped = String(S.grouped);
     root.dataset.filtered = String(S.filtered);
+    root.dataset.highlight = String(S.highlight);
+    root.dataset.rec = S.rec;
+    const snoozed = S.rec === "confirmed" ? 1 : 0;
+    for (const c of $$("[data-count='inbox']")) c.textContent = String(8 - snoozed);
+    for (const c of $$("[data-count='snoozed']")) c.textContent = String(snoozed);
+    for (const c of $$("[data-count='later']")) c.textContent = String(1 - snoozed);
     const val = { theme: S.theme, width: S.width, landing: S.landing, pv: S.pv, panel: S.panel ? "open" : "closed" };
     for (const b of $$("[data-set]")) {
       const [k, v] = b.dataset.set.split(":");
@@ -258,7 +312,9 @@
   function go(screen, sub, focus) {
     closeAll();
     stopPlay();
-    if (S.panel && (S.pv === "overlay" || isSheet())) S.panel = false;
+    // The sheet minimises to its bar on navigation, so the page it leads to is in view.
+    if (S.panel && isSheet()) S.min = true;
+    else if (S.panel && S.pv === "overlay") S.panel = false;
     S.screen = screen;
     S.item = screen === "inbox" ? (sub ?? "") : "";
     S.tab = screen === "service" && TABS.includes(sub) ? sub : "overview";
@@ -287,6 +343,7 @@
     if (onAsk()) return;
     if (!S.panel) opener = from ?? document.activeElement;
     S.panel = true;
+    S.min = false;
     apply();
     const target = isSheet() || S.special === "offline" ? panel : $("#panel-q");
     target.focus({ preventScroll: true });
@@ -294,6 +351,7 @@
   function closePanel(user) {
     if (!S.panel) return false;
     stopPlay();
+    if (isOpen("tree")) drawer("tree", false);
     const inside = panel.contains(document.activeElement);
     S.panel = false;
     if (S.special === "streaming") S.special = "";
@@ -318,9 +376,14 @@
       () => {
         playing = null;
         S.conv.push(id);
-        const fx = document.getElementById(`turn-${id}`).dataset.effect;
-        if (fx) S[fx] = true;
+        const fx = tplOf(id).dataset.effect;
+        if (fx) {
+          setFlag(fx, true);
+          // A view action happens on the page: on a narrow screen the sheet gets out of the way.
+          if (isSheet()) S.min = true;
+        }
         apply();
+        if (S.min) $(".pbar-open").focus({ preventScroll: true });
         $("#panel-live").textContent = "Answer ready";
       },
       quick ? 150 : 900,
@@ -330,6 +393,11 @@
     stopPlay();
     const m = META[hereKey()];
     S.special = v === "streaming" || v === "offline" ? v : "";
+    S.min = false;
+    S.rec = "";
+    S.raw = [];
+    S.ok = [];
+    S.no = [];
     if (v === "empty" || v === "streaming") S.conv = [];
     if (v === "answered" && m) S.conv = [m.primary];
     if (v === "stub" && m) S.conv = [m.stub];
@@ -351,10 +419,10 @@
     const p = $(panelSel);
     const overlay = getComputedStyle(p).position === "absolute";
     $(scrimSel).hidden = !(open && overlay);
-    const toggle = $(toggleSel);
-    toggle?.setAttribute("aria-expanded", String(open));
+    const toggles = $$(kind === "tree" ? "[data-action='toggle-tree'][aria-expanded]" : toggleSel);
+    for (const t of toggles) t.setAttribute("aria-expanded", String(open));
     if (open && overlay) $("button, a", p)?.focus();
-    else if (was && !open && p.contains(document.activeElement)) toggle?.focus();
+    else if (was && !open && p.contains(document.activeElement)) toggles.find((t) => t.offsetParent)?.focus();
   }
   const isOpen = (kind) => $(DRAWERS[kind][0])?.dataset[kind] === "open";
 
@@ -520,8 +588,39 @@
     if (act === "toggle-panel") return S.panel ? closePanel(true) : openPanel(el);
     if (act === "open-panel") return openPanel(el);
     if (act === "close-panel") return closePanel(true);
+    if (act === "min-panel") {
+      S.min = true;
+      apply();
+      return $(".pbar-open").focus({ preventScroll: true });
+    }
+    if (act === "expand-panel") {
+      S.min = false;
+      apply();
+      return panel.focus({ preventScroll: true });
+    }
+    if (act === "pbar-undo") {
+      setFlag(el.dataset.flag, false);
+      apply();
+      return $(".pbar-open").focus({ preventScroll: true });
+    }
+    if (act === "rec-confirm" || act === "rec-cancel" || act === "rec-undo") {
+      S.rec = { "rec-confirm": "confirmed", "rec-cancel": "cancelled", "rec-undo": "undone" }[act];
+      apply();
+      $("#panel-live").textContent = { confirmed: "Snoozed 1 item", cancelled: "Cancelled, nothing written", undone: "Snooze undone" }[S.rec];
+      return ($(`.cf-settled[data-for="${S.rec}"] .btn`) ?? ($("#panel-q").offsetParent ? $("#panel-q") : main)).focus({ preventScroll: true });
+    }
+    if (act === "plan-approve" || act === "plan-reject") {
+      if (el.disabled) return;
+      S[act === "plan-approve" ? "ok" : "no"].push(el.dataset.plan);
+      apply();
+      return ($("#panel-q")?.offsetParent ? $("#panel-q") : main).focus({ preventScroll: true });
+    }
     if (act === "new-conv") {
       stopPlay();
+      S.rec = "";
+      S.raw = [];
+      S.ok = [];
+      S.no = [];
       S.conv = [];
       S.special = "";
       apply();
@@ -544,8 +643,8 @@
       renderPanel();
       return ($("#ctx-chips .scope-x") ?? $("#panel-q")).focus();
     }
-    if (act === "undo-group" || act === "undo-filter") {
-      S[act === "undo-group" ? "grouped" : "filtered"] = false;
+    if (act === "undo-group" || act === "undo-filter" || act === "undo-highlight" || act === "undo-tab") {
+      setFlag({ "undo-group": "grouped", "undo-filter": "filtered", "undo-highlight": "highlight", "undo-tab": "tab" }[act], false);
       const inPanel = panel.contains(el);
       apply();
       return (inPanel ? $("#panel-q") : main).focus({ preventScroll: true });
@@ -579,7 +678,32 @@
   });
   document.addEventListener("input", (e) => {
     if (e.target.id === "cmd-q") filterCmd();
+    // The record confirmation needs a reason before Confirm enables.
+    if (e.target.matches?.(".cf-reason")) {
+      const box = e.target.closest(".confirm");
+      const has = e.target.value.trim() !== "";
+      $("[data-action='rec-confirm']", box).disabled = !has;
+      box.dataset.reason = String(has);
+    }
   });
+  // Opening the raw change of a plan block is what enables its Approve (toggle does not bubble).
+  document.addEventListener(
+    "toggle",
+    (e) => {
+      const d = e.target;
+      if (!d.matches?.(".plan-raw") || !d.isConnected) return;
+      const n = d.dataset.plan;
+      if (d.open && !S.raw.includes(n)) {
+        S.raw.push(n);
+        const blk = d.closest(".plan-blk");
+        blk.dataset.raw = "true";
+        const ap = $("[data-action='plan-approve']", blk);
+        if (ap) ap.disabled = false;
+        syncUrl();
+      }
+    },
+    true,
+  );
   document.addEventListener("submit", (e) => {
     e.preventDefault();
     if (e.target.id !== "panel-form") return;
@@ -629,7 +753,7 @@
           $("summary", open).focus();
         } else if (Object.keys(DRAWERS).some(isOpen)) {
           for (const k of Object.keys(DRAWERS)) if (isOpen(k)) drawer(k, false);
-        } else if (S.panel && (isSheet() || S.pv === "overlay" || panel.contains(e.target))) closePanel(true);
+        } else if (S.panel && !S.min && (isSheet() || S.pv === "overlay" || panel.contains(e.target))) closePanel(true);
       }
       return;
     }
@@ -653,7 +777,7 @@
       e.preventDefault();
       return items[n].focus();
     }
-    if (e.key === "Tab" && S.panel && isSheet() && panel.contains(e.target)) return trap(e, panel);
+    if (e.key === "Tab" && S.panel && !S.min && isSheet() && panel.contains(e.target)) return trap(e, panel);
     if (cmd.hidden || !cmd.contains(e.target)) return;
     const input = $("#cmd-q");
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {

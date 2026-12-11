@@ -2,7 +2,6 @@
 import * as F from "./fixture.mjs";
 import {
   actor,
-  ageMeter,
   answer,
   blastList,
   card,
@@ -17,7 +16,7 @@ import {
   kbd,
   pill,
   sourcesSummary,
-  sparkline,
+  sizeTrend,
   timelineList,
   timelineRow,
   toolRow,
@@ -25,16 +24,22 @@ import {
 
 // ---- Service page: photos ------------------------------------------------------------------------
 
-const photosBackup = F.BACKUPS.find((b) => b.service === "photos");
+const photosSubject = F.SUBJECTS.find((x) => x.key === "service:photos");
+const flagPills = (flags) => (flags.length ? flags.map((f) => pill("Backup flag", f)).join("") : `<span class="muted">none</span>`);
+const verification = (n) => `<span${n.reason ? ` title="${esc(n.reason)}"` : ""}>${pill("Verification", n.verification)}</span>`;
 
-/** The last five backup runs of photos: the Backups tab and the assistant's table block. */
-export function backupRunsTable() {
-  return `<table class="tbl compact runs"><thead><tr><th scope="col">Run</th><th scope="col">Size</th><th scope="col">Verify</th><th scope="col">Duration</th></tr></thead><tbody>${F.PHOTOS.backupRuns
-    .map(
-      (r) =>
-        `<tr><th scope="row" class="mono">${r.time}</th><td class="mono">${r.size}</td><td>${pill("Backup", r.state)}</td><td class="mono">${r.duration}</td></tr>`,
-    )
-    .join("")}</tbody></table>`;
+/**
+ * Recent backups of photos, as the built subject page lists them (apps/web/app/routes/
+ * backups.$key.tsx). `compact` is the assistant's table block: one column of the panel holds three
+ * columns, so Source and Outcome are left to the full page.
+ */
+export function recentBackupsTable(compact = false) {
+  const head = compact ? ["Taken", "Size", "Verification"] : ["Taken", "Source", "Outcome", "Size", "Verification"];
+  const row = (r) =>
+    compact
+      ? `<th scope="row" class="mono">${r.taken}</th><td class="mono">${r.size}</td><td>${pill("Verification", r.verification)}</td>`
+      : `<th scope="row" class="mono">${r.taken}</th><td data-label="Source" class="mono">${r.source}</td><td data-label="Outcome">${r.outcome}</td><td data-label="Size" class="mono">${r.size}</td><td data-label="Verification">${pill("Verification", r.verification)}</td>`;
+  return `<table class="tbl compact runs${compact ? "" : " stackn"}"><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${F.PHOTOS.recent.map((r) => `<tr>${row(r)}</tr>`).join("")}</tbody></table>`;
 }
 
 export function photosHeader(actions) {
@@ -49,7 +54,7 @@ export function photosHeader(actions) {
     ],
     pills: [
       pill("VM", "running"),
-      pill("Backup", "verified"),
+      pill("Verification", "verified"),
       ...F.SERVICES.photos.flags.map((f) => flag(f)),
     ],
     actions,
@@ -65,13 +70,28 @@ export function photosSections() {
     `<dl class="facts wide"><dt>Node</dt><dd>${ent(F.NODE.name, "host")} ${pill("Node", "online")}</dd><dt>VM</dt><dd>${ent("vm-example-02", "vm")} ${pill("VM", "running")}</dd><dt>Stack</dt><dd>${ent("photos", "stack")} <span class="muted">2 containers</span></dd><dt>Image</dt><dd><span class="mono">photos:1.118.2</span> ${pill("Update", "current")}</dd></dl>`,
   );
 
-  const backups = card(
-    "Backups",
-    `<div class="kv-row"><span class="kv"><span class="k">Last run</span><span>${photosBackup.last}</span>${pill("Backup", "verified")}</span><span class="kv"><span class="k">Size</span>${sparkline(photosBackup.spark)}</span><span class="kv"><span class="k">Restore proof</span>${ageMeter(photosBackup.proof)}</span></div><p class="muted note">The last restore test was 94 days ago. The limit for this service is 90 days. Size is forecast to reach the 250 GB quota in about 5 weeks.</p><div class="row-actions"><button type="button" class="btn">Schedule a restore test</button><span class="muted">Opens a plan</span></div>`,
-    { link: go("backups", "All backups") },
-  );
-
-  const backupRuns = `<section class="card" id="photos-runs" aria-labelledby="runs-h"><header class="card-head"><h2 id="runs-h">Last 5 backups</h2><span class="muted card-meta">Source: backup repository, read 2 min ago</span></header><div class="card-body flush">${backupRunsTable()}</div></section>`;
+// The Backups tab is the built subject page (backups.$key.tsx) inside the entity page: flags,
+  // recent backups, restore proofs, and the form that records a proof.
+  const proofRows = F.PHOTOS.proofs
+    .map(
+      (p) =>
+        `<tr><th scope="row" class="mono">${p.restored}</th><td data-label="Outcome">${pill("Restore proof", p.outcome)}</td><td data-label="Backup"><span><span class="mono">${p.backup}</span> <span class="muted">taken ${p.backupAt}</span>${p.gone ? `<span class="cell-note muted">This backup no longer exists at its source.</span>` : ""}</span></td><td data-label="Restored to">${esc(p.to)}</td><td data-label="Checks">${esc(p.checks)}</td><td data-label="By">${p.by}</td></tr>`,
+    )
+    .join("");
+  const opts = F.PHOTOS.recent.map((r) => `<option>${r.taken} (${r.source}, ${r.id})</option>`).join("");
+  const proofForm = `<form class="proof-form" id="proof-form" aria-label="Record restore proof">
+<div class="pf-row"><label for="pf-backup">Backup restored</label><select id="pf-backup" required>${opts}</select></div>
+<div class="pf-row"><label for="pf-when">When the restore ran</label><input id="pf-when" type="datetime-local" aria-describedby="pf-when-help"><p class="pf-help muted" id="pf-when-help">Local time. Leave empty for now.</p></div>
+<div class="pf-row"><label for="pf-to">Restored to</label><input id="pf-to" type="text" required maxlength="200"></div>
+<div class="pf-row"><label for="pf-checks">What you checked</label><textarea id="pf-checks" rows="2" required maxlength="2000"></textarea></div>
+<fieldset class="pf-row"><legend>Outcome</legend><label class="pf-radio"><input type="radio" name="pf-outcome" checked> Passed</label><label class="pf-radio"><input type="radio" name="pf-outcome"> Failed</label></fieldset>
+<div class="pf-row"><label for="pf-evidence">Evidence</label><textarea id="pf-evidence" rows="2" maxlength="10000" aria-describedby="pf-ev-help"></textarea><p class="pf-help muted" id="pf-ev-help">Optional. Command output or notes. At most 10000 characters.</p></div>
+<button type="submit" class="btn primary">Record restore proof</button>
+</form>`;
+  const backups = `<div class="subject-line"><span class="mono muted">${photosSubject.key}</span><span class="muted">service</span>${flagPills(photosSubject.flags)}<span class="muted">Passed proof 194 d old; the limit is ${F.PROOF_LIMIT} d.</span><span class="grow"></span>${go("backups", "All backups")}</div>`;
+  const backupRuns = `<section class="card" id="photos-runs" aria-labelledby="runs-h"><header class="card-head"><h2 id="runs-h">Recent backups</h2><span class="muted card-meta">read 2 min ago</span></header><div class="card-body flush"><div class="tbl-wrap flat">${recentBackupsTable()}</div></div></section>
+<section class="card" aria-labelledby="proofs-h"><header class="card-head"><h2 id="proofs-h">Restore proofs</h2><span class="muted card-meta">Kept when the backup is pruned</span></header><div class="card-body flush"><div class="tbl-wrap flat"><table class="tbl compact proofs stackn"><thead><tr><th scope="col">Restored</th><th scope="col">Outcome</th><th scope="col">Backup</th><th scope="col">Restored to</th><th scope="col">Checks</th><th scope="col">By</th></tr></thead><tbody>${proofRows}</tbody></table></div></div></section>
+<section class="card" aria-labelledby="record-h"><header class="card-head"><h2 id="record-h">Record restore proof</h2><span class="muted card-meta">Operator only</span></header><div class="card-body">${proofForm}</div></section>`;
 
   const health = card(
     "Health checks",
@@ -139,24 +159,21 @@ export function photosPage(actions, before = "") {
 
 // ---- Backups across the estate -------------------------------------------------------------------
 
-export function backupsSummary() {
-  const count = (k, list) => list.filter((b) => (k === b.state ? 1 : 0)).length;
-  const proofs = F.BACKUPS.map((b) => ({ state: b.proof.state }));
-  return `<div class="summary" role="group" aria-label="Backups summary"><span class="sum-label">Backups</span>${["failed", "missing", "verified", "unverified"].map((k) => pill("Backup", k, { count: count(k, F.BACKUPS) })).join("")}<span class="sum-label">Restore proofs</span>${["overdue", "due", "fresh", "none"].map((k) => pill("Proof age", k, { count: count(k, proofs) })).join("")}</div>`;
+/** The built /backups page (apps/web/app/routes/backups.tsx): the sources line, then the subjects. */
+export function backupsSources() {
+  return `<div class="bk-sources"><span class="muted">Sources:</span>${F.BACKUP_SOURCES.map((x) => `<span class="bk-src"><span class="mono">${x.name}</span>${pill("Node", x.reachable ? "online" : "offline")}</span>`).join("")}<span class="muted">read 2 min ago</span></div>`;
 }
 
 export function backupsTable() {
-  const rows = F.BACKUPS.map((b) => {
-    const action = b.gap
-      ? `<button type="button" class="btn">Open a plan to add it</button>`
-      : b.state === "failed"
-        ? `<button type="button" class="btn">Open a retry plan</button>`
-        : b.proof.state === "overdue"
-          ? `<button type="button" class="btn">Schedule a restore test</button>`
-          : "";
-    return `<tr${b.gap ? ' class="gap"' : ""}><th scope="row"><span class="cell-main">${ent(b.service, "service")}</span>${b.note ? `<span class="cell-note muted">${esc(b.note)}</span>` : ""}</th><td data-label="Last run" class="mono">${b.last ?? "never"}</td><td data-label="Verify">${pill("Backup", b.state)}</td><td data-label="Size trend">${b.spark ? sparkline(b.spark) : `<span class="muted">no data</span>`}</td><td data-label="Restore proof">${ageMeter(b.proof)}</td><td class="cell-action">${action}</td></tr>`;
+  const flagged = F.SUBJECTS.filter((x) => x.flags.length).length;
+  const rows = F.SUBJECTS.map((x) => {
+    const n = x.newest;
+    const p = x.proof;
+    const name = x.name === "photos" ? go("service", x.name, { item: "backups", cls: "strong" }) : inert(x.name, "strong");
+    const proof = p ? `<span class="bk-proof">${pill("Restore proof", p.passed ? "passed" : "failed")}<span>${p.passed ? "passed" : "failed"} ${p.ageDays}d ago</span></span>` : `<span class="muted">never</span>`;
+    return `<tr${x.flags.length ? ' data-flagged="true"' : ""}><th scope="row"><span class="cell-main">${name} <span class="mono muted bk-key">${x.key}</span></span></th><td data-label="Kind">${x.kind}</td><td data-label="Last backup">${n ? `<span>${n.ago}</span> <span class="muted">${n.outcome}</span>` : `<span class="muted">no backup</span>`}</td><td data-label="Verification">${n ? verification(n) : "-"}</td><td data-label="Size">${sizeTrend(x.sizes)}</td><td data-label="Flags"><span class="bk-flags">${flagPills(x.flags)}</span></td><td data-label="Restore proof">${proof}</td></tr>`;
   }).join("");
-  return `<div class="tbl-wrap"><table class="tbl stack backups"><caption class="sr-only">Backups per service: last run, verify status, size trend and restore-proof age</caption><thead><tr><th scope="col">Service</th><th scope="col">Last run</th><th scope="col">Verify</th><th scope="col">Size trend, 30 d</th><th scope="col">Restore proof</th><th scope="col"><span class="sr-only">Next action</span></th></tr></thead><tbody>${rows}</tbody></table></div><p class="muted legend-note">Size trend: solid line is the last 30 days, dashed is the forecast, the grey line is the quota. Restore proof: age of the last successful restore test against the limit of 90 days.</p>`;
+  return `<section class="card" aria-labelledby="subjects-h"><header class="card-head"><h2 id="subjects-h">Subjects</h2><span class="muted card-meta">${F.SUBJECTS.length} total, ${flagged} flagged</span></header><div class="card-body flush"><div class="tbl-wrap flat"><table class="tbl stack backups"><caption class="sr-only">Backup subjects: newest backup, verification, size trend, flags and restore proof</caption><thead><tr><th scope="col">Subject</th><th scope="col">Kind</th><th scope="col">Last backup</th><th scope="col">Verification</th><th scope="col">Size</th><th scope="col">Flags</th><th scope="col">Restore proof</th></tr></thead><tbody>${rows}</tbody></table></div></div></section><p class="muted legend-note">Flagged subjects sort first, most severe first. A subject is every VM and every declared service. Proof stale: the newest passed proof is older than ${F.PROOF_LIMIT} days.</p>`;
 }
 
 // ---- Approve a change ----------------------------------------------------------------------------
@@ -216,7 +233,7 @@ export function runBody() {
   return `<header class="run-head"><div class="eh-main"><span class="eh-kind" title="Agent run">${icon("run")}<span class="sr-only">Agent run</span></span><div class="eh-names"><h1>Investigate: "${esc(r.goal)}"</h1><p class="muted"><span class="mono">${r.id}</span>, started ${r.started} by ${actor(["operator", r.startedBy])}</p></div></div><div class="eh-pills">${pill("Run", "input-required")}${actor(["agent", r.agent])}<span class="muted">${r.calls.length} tool calls</span></div></header>
 <section class="paused" aria-labelledby="paused-h"><h2 id="paused-h">${icon("Hand")}The run is paused and waits for you</h2><p>The investigator proposed ${planLink}: raise the memory of <span class="mono">vm-example-02</span> from 4 GB to 8 GB. It cannot apply the plan. When the plan is applied, the run resumes and checks the response time of photos again.</p><div class="row-actions">${go("plan", "Review and approve plan-0042", { cls: "btn primary" })}<button type="button" class="btn">Reply to the agent</button><button type="button" class="btn">Cancel the run</button></div><p class="muted note">In this mock-up the link opens the plan page, which shows plan-0041.</p></section>
 <div class="run-grid"><div class="run-col">
-${card("Tool calls", `<ol class="tools">${r.calls.map((c, i) => toolRow(c, i, planLink)).join("")}</ol>`, { meta: `${r.calls.length} calls: 6 read-only, 1 write proposal`, flush: true })}
+${card("Tool calls", `<ol class="tools">${r.calls.map((c, i) => toolRow(c, i, planLink)).join("")}</ol>`, { meta: `${r.calls.length} calls: 6 read, 1 that makes a plan`, flush: true })}
 </div><div class="run-col">
 ${card("Hypotheses", `<ol class="hyps">${hyp}</ol>`, { meta: "1 leading, 2 ruled out" })}
 ${card("Runbook loaded", `<p>${icon("runbook", "row-ic")} ${inert(`<span class="mono">${r.runbook.path}</span>`)} <span class="mono muted">${r.runbook.version}</span></p><p class="muted note">${r.runbook.steps} steps. The run is at step 4: propose a fix and wait for approval.</p>`)}

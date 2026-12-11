@@ -291,6 +291,10 @@
 .reason-pop .btn {
   justify-self: start;
 }
+.reason + .reason .reason-pop {
+  left: auto;
+  right: 0;
+}
 .evidence .plan-card .approve-bar {
   bottom: 0;
 }

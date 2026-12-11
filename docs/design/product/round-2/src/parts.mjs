@@ -31,9 +31,9 @@ export const flag = (f, opts = {}) => pill(f[0], f[1], { detail: f[2], ...opts }
 
 // ---- Actor tag (as built: square, hexagon, dashed circle) ---------------------------------------
 
-export function actor([kind, name]) {
+export function actor([kind, name, via]) {
   if (kind === "operator")
-    return `<span class="actor" data-kind="operator"><span class="sr-only">operator </span><span class="actor-sq" aria-hidden="true">${esc(name[0].toUpperCase())}</span><span class="actor-name">${esc(name)}</span></span>`;
+    return `<span class="actor" data-kind="operator"><span class="sr-only">operator </span><span class="actor-sq" aria-hidden="true">${esc(name[0].toUpperCase())}</span><span class="actor-name">${esc(name)}</span>${via ? `<span class="actor-via">via ${esc(via)}</span>` : ""}</span>`;
   if (kind === "agent")
     return `<span class="actor" data-kind="agent"><span class="sr-only">agent </span>${icon("hexagon", "actor-ic")}<span class="actor-name">${esc(name)}</span></span>`;
   return `<span class="actor" data-kind="anonymous">${icon("CircleDashed", "actor-ic anon")}<span class="actor-name">${esc(name)}</span></span>`;
@@ -55,43 +55,24 @@ export const ent = (name, kind) => {
   return name === "photos" ? go("service", body, { cls: "ent" }) : inert(body, "ent");
 };
 
-// ---- Sparkline -----------------------------------------------------------------------------------
+// ---- Size trend, as built (packages/ui/src/components/ds/size-trend.tsx) ------------------------
 
-/** One series in the accent, a dashed forecast, a threshold line in neutral, the last value as text. */
-export function sparkline(sp, label = "Size trend") {
-  const W = 96;
-  const H = 24;
-  const all = [...sp.values, ...(sp.forecast ?? []), ...(sp.threshold ? [sp.threshold] : [])];
-  const min = Math.min(...all);
-  const max = Math.max(...all);
+/** A small neutral line of recent backup sizes, oldest first, with the newest size as text. */
+export function sizeTrend(sizes) {
+  if (!sizes.length) return `<span class="muted">-</span>`;
+  const W = 64;
+  const H = 18;
+  const PAD = 2;
+  const newest = sizes.at(-1);
+  const prev = sizes.length > 1 ? sizes.at(-2) : null;
+  const max = Math.max(...sizes);
+  const min = Math.min(...sizes);
   const span = max - min || 1;
-  const total = sp.values.length + (sp.forecast ? sp.forecast.length - 1 : 0);
-  const x = (i) => +(2 + (i * (W - 4)) / (total - 1)).toFixed(1);
-  const y = (v) => +(H - 3 - ((v - min) / span) * (H - 6)).toFixed(1);
-  const line = sp.values.map((v, i) => `${x(i)},${y(v)}`).join(" ");
-  const li = sp.values.length - 1;
-  const fc = sp.forecast
-    ? `<polyline class="sp-forecast" points="${sp.forecast.map((v, i) => `${x(li + i)},${y(v)}`).join(" ")}"/>`
-    : "";
-  const th = sp.threshold
-    ? `<line class="sp-threshold" x1="0" x2="${W}" y1="${y(sp.threshold)}" y2="${y(sp.threshold)}"/>`
-    : "";
-  const first = sp.values[0];
-  const last = sp.values[li];
-  const trend = last > first * 1.02 ? "rising" : last < first * 0.98 ? "falling" : "flat";
-  const name = `${label}: ${sp.last}, ${trend}${sp.note ? `; forecast ${sp.note}` : ""}`;
-  return `<span class="spark"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(name)}">${th}<polyline class="sp-line" points="${line}"/>${fc}<circle class="sp-dot" cx="${x(li)}" cy="${y(last)}" r="2"/></svg><span class="mono spark-val">${esc(sp.last)}</span></span>`;
-}
-
-// ---- Age meter -----------------------------------------------------------------------------------
-
-/** A fact's age against its limit, with the Proof age pill. */
-export function ageMeter(p) {
-  if (p.age === undefined) return `<span class="age">${pill("Proof age", p.state)}</span>`;
-  const scale = Math.max(p.age, p.limit) * 1.12;
-  const fill = Math.round((p.age / scale) * 100);
-  const mark = Math.round((p.limit / scale) * 100);
-  return `<span class="age"><span class="age-bar" data-over="${p.age > p.limit}" aria-hidden="true"><span class="age-fill" style="width:${fill}%"></span><span class="age-limit" style="left:${mark}%"></span></span><span class="mono age-val">${p.age} d / ${p.limit} d</span>${pill("Proof age", p.state)}</span>`;
+  const x = (i) => (sizes.length === 1 ? W / 2 : PAD + (i * (W - 2 * PAD)) / (sizes.length - 1));
+  const y = (v) => H - PAD - ((v - min) * (H - 2 * PAD)) / span;
+  const pts = sizes.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  const dir = prev === null || newest === prev ? "steady" : newest > prev ? "up" : "down";
+  return `<span class="size-trend"><svg role="img" aria-label="Size of the last ${sizes.length} backups, ${dir}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><polyline points="${pts}"/><circle cx="${x(sizes.length - 1).toFixed(1)}" cy="${y(newest).toFixed(1)}" r="2"/></svg><span class="mono">${newest.toFixed(1)} GiB</span></span>`;
 }
 
 // ---- Diff view -----------------------------------------------------------------------------------
@@ -123,15 +104,22 @@ export function timelineGroup(g, link = "") {
 export const timelineList = (rows, incidentLink) =>
   `<ol class="tl-list">${rows.map((r) => (r.incident ? timelineGroup(r.incident, incidentLink) : timelineRow(r))).join("")}</ol>`;
 
-// ---- Tool-call row -------------------------------------------------------------------------------
+// ---- Tool row -----------------------------------------------------------------------------------
+
+/** How an effect class is marked. `read` carries no mark. `run` is not classified by the proposal. */
+export const EFFECT = {
+  read: { icon: "eye", note: "", sr: "read" },
+  ui: { icon: "group", note: "this view", sr: "acts on this view, writes nothing" },
+  record: { icon: "check", note: "asks first", sr: "writes a record after you confirm" },
+  change: { icon: "pencil", note: "makes a plan", sr: "makes a plan" },
+  run: { icon: "run", note: "starts a run", sr: "starts an agent run" },
+};
 
 export function toolRow(c, i, planLink = "") {
-  const mode = c.view
-    ? `<span class="tool-mode" data-mode="view" title="View action: changes this view only, reversible">${icon("group")}<span class="sr-only">view action</span></span>`
-    : c.write
-    ? `<span class="tool-mode" data-mode="write" title="Write proposal: becomes a plan">${icon("pencil")}<span class="sr-only">write proposal</span></span>`
-    : `<span class="tool-mode" data-mode="read" title="Read-only">${icon("eye")}<span class="sr-only">read-only</span></span>`;
-  return `<li class="tool-row"><div class="tool-head"><span class="mono tool-n">${i + 1}</span>${mode}<span class="mono tool-name">${esc(c.tool)}</span><span class="mono tool-args">${esc(c.args)}</span><span class="mono tool-ms">${c.ms}</span></div><p class="tool-result">${esc(c.result)}${c.write ? ` ${planLink}` : ""}</p><details class="tool-raw"><summary>Raw result</summary><pre class="mono">${esc(c.raw)}</pre></details></li>`;
+  const fx = c.effect ?? (c.write ? "change" : "read");
+  const e = EFFECT[fx];
+  const mode = `<span class="tool-mode" data-mode="${fx}" title="${e.sr}">${icon(e.icon)}<span class="sr-only">${e.sr}</span></span>`;
+  return `<li class="tool-row"><div class="tool-head"><span class="mono tool-n">${i + 1}</span>${mode}<span class="mono tool-name">${esc(c.tool)}</span><span class="mono tool-args">${esc(c.args)}</span><span class="mono tool-ms">${c.ms}</span></div><p class="tool-result">${esc(c.result)}${fx === "change" ? ` ${planLink}` : ""}</p><details class="tool-raw"><summary>Raw result</summary><pre class="mono">${esc(c.raw)}</pre></details></li>`;
 }
 
 // ---- Entity header -------------------------------------------------------------------------------
@@ -166,6 +154,8 @@ function freshHtml(c) {
 
 function cardHtml(h, c) {
   const s = c.source;
+  if (s.kind === "live")
+    return `<div class="hc-head">${pill("Citation", c.state)}<span class="mono muted">${h}</span><span class="hc-live">tool result</span></div><p class="hc-line mono">${esc(s.tool)}, ${esc(s.target)}, ${esc(s.updated)}</p><blockquote class="excerpt mono">${esc(c.snippet)}</blockquote><dl class="facts"><dt>Capability</dt><dd class="mono">${esc(s.tool)}</dd><dt>Target</dt><dd class="mono">${esc(s.target)}</dd><dt>Read</dt><dd class="mono">${esc(s.updated)}</dd><dt>Freshness</dt><dd class="fresh">${freshHtml(c)}</dd></dl>`;
   return `<div class="hc-head">${pill("Citation", c.state)}<span class="mono muted">${h}</span></div><blockquote class="excerpt mono">${esc(c.snippet)}</blockquote><dl class="facts"><dt>Source</dt><dd class="mono">${esc(s.label)}${esc(c.loc)}</dd><dt>Version</dt><dd class="mono">${s.version ?? "live"}</dd><dt>${s.kind === "live" ? "Read" : "Last updated"}</dt><dd class="mono">${esc(s.updated)}</dd><dt>Freshness</dt><dd class="fresh">${freshHtml(c)}</dd></dl>`;
 }
 
@@ -186,7 +176,12 @@ export function sourcesSummary(a) {
   const tally = Object.entries(counts)
     .map(([s, k]) => pill("Citation", s, { count: k }))
     .join("");
-  return `<div class="sources-summary"><span class="ss-label">Sources</span><span class="ss-list">${a.sources.map(esc).join(", ")}</span><span class="tally">${tally}</span></div>`;
+  const all = Object.values(a.cites).map((c) => c.source);
+  const uniq = (l) => [...new Set(l)];
+  const lives = uniq(all.filter((s) => s.kind === "live").map((s) => s.tool));
+  const docs = uniq(all.filter((s) => s.kind !== "live").map((s) => s.label.split("/").pop()));
+  const part = (k, l) => (l.length ? `<span class="ss-part"><span class="ss-k">${k}</span> ${l.map(esc).join(", ")}</span>` : "");
+  return `<div class="sources-summary"><span class="ss-label">Sources</span><span class="ss-list">${part("Live", lives)}${part("Documents", docs)}</span><span class="tally">${tally}</span></div>`;
 }
 
 // ---- Small layout helpers ------------------------------------------------------------------------

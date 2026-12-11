@@ -18,6 +18,25 @@
     if (b) theme(b.dataset.themeSet, true);
     if (e.target.closest("a[data-inert]")) e.preventDefault();
   });
+  // The anatomy samples of the plan block and the confirmation keep their one rule.
+  document.addEventListener(
+    "toggle",
+    (e) => {
+      const blk = e.target.closest?.(".plan-blk");
+      if (!blk || !e.target.matches(".plan-raw") || !e.target.open) return;
+      blk.dataset.raw = "true";
+      const ap = blk.querySelector("[data-action='plan-approve']");
+      if (ap) ap.disabled = false;
+    },
+    true,
+  );
+  document.addEventListener("input", (e) => {
+    if (!e.target.matches?.(".cf-reason")) return;
+    const box = e.target.closest(".confirm");
+    const has = e.target.value.trim() !== "";
+    box.querySelector("[data-action='rec-confirm']").disabled = !has;
+    box.dataset.reason = String(has);
+  });
   addEventListener("hashchange", () => theme(read(), false));
   theme(read(), false);
 })();
