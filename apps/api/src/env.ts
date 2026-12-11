@@ -6,6 +6,8 @@ import type {
   AgentKeyService,
   AuditService,
   BackupService,
+  CatalogService,
+  CoverageService,
   Gate,
   HealthService,
   HypervisorPort,
@@ -42,6 +44,10 @@ export interface ApiServices {
   readonly runtime?: RuntimeInventoryService;
   /** The health service; absent when no health source and no runtime is configured (spec 045). */
   readonly health?: HealthService;
+  /** The service catalog; absent when none is configured (spec 046). */
+  readonly catalog?: CatalogService;
+  /** The coverage matrix; absent when no catalog is configured (spec 046). */
+  readonly coverage?: CoverageService;
 }
 
 export interface ApiEnv {

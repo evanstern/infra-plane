@@ -52,7 +52,7 @@ export const audited = async (
     }
     if (isGateError(err)) {
       await audit.record({ ...base, outcome: "refused", reason: err.message });
-      return sendError(c, err.code, err.message);
+      return sendError(c, err.code, err.message, err.details);
     }
     if (isQaError(err)) {
       await audit.record({ ...base, outcome: "refused", reason: err.message });

@@ -31,8 +31,8 @@
 
 ## Phase 4: Server and API
 
-- [ ] T009 Config `IP_CATALOG` (`akashic` | `file` | `fake`), `IP_CATALOG_FILE`; wiring; demo compose
-- [ ] T010 Routes per contract; tests
+- [x] T009 Config `IP_CATALOG` (`akashic` | `file` | `fake`), `IP_CATALOG_FILE`; wiring; demo compose
+- [x] T010 Routes per contract; tests
 
 ## Phase 5: Web
 

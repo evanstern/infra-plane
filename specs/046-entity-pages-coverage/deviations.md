@@ -82,3 +82,28 @@
   `unreachable` besides `entries` and `unreadable` (T010 may extend `catalogListSchema`). The
   golden tool list (`mcp-tools-list.golden.json`) is unchanged: its harness configures no catalog;
   T009 wiring decides whether a catalog-bearing golden is wanted.
+
+## Phase 4
+
+- **D17. `GateError` carries optional `details`.** `audited` sends it in the error envelope, so
+  `PUT /api/services/:name` can answer 409 `catalog.conflict` with `details.current` (the stored
+  entry, or null). No other route sets it.
+- **D18. Catalog file is JSON.** `IP_CATALOG_FILE` holds `{ "services": [...] }` as written by
+  `catalog-file` (D-earlier: JSON, valid YAML); a missing file is an empty catalog, not an error.
+  `IP_CATALOG_FILE` alone selects `IP_CATALOG=file`, as `IP_HEALTH_SOURCES_FILE` does for health.
+- **D19. Coverage gets the backup service always.** The backup service always exists (the hypervisor
+  source), so the Backed up and Restore-tested columns are present whenever a catalog is; a service
+  with no declared subject shows a gap there (D14). Monitored and the runtime columns appear only
+  when the health or runtime service exists.
+- **D20. `docResolves` is async-primed.** The coverage service's callback is synchronous, so for
+  `IP_CATALOG=akashic` the wiring wraps `coverage.get()`: it looks up each `akashic:<id>` ref with
+  `get_knowledge` first (cached per catalog `readAt`; a failed lookup is not cached and counts as
+  unresolved), then builds the matrix. Other catalogs resolve by shape. No outbound fetch of URLs.
+- **D21. createApp builds the catalog.** Like health, `createApp` builds the catalog and coverage
+  services from the configuration when `AppDeps` omits them; start-up needs no change. The catalog
+  has no timers, so nothing starts or stops.
+- **D22. `catalogListSchema` gains optional `readAt` and `unreachable`** (orchestrator ruling).
+- **D23. Catalog-bearing golden.** `mcp-tools-list.catalog.golden.json` (22 tools: the 19 plus
+  `list_services`, `get_service`, `get_coverage`) from a second harness; the original golden is
+  unchanged. `update_service` stays out of an agent key's list.
+

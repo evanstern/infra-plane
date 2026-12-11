@@ -121,6 +121,8 @@ export class GateError extends Error {
   constructor(
     readonly code: GateErrorCode,
     message: string,
+    /** Optional structured detail a surface may send in the error envelope (never a secret). */
+    readonly details?: unknown,
   ) {
     super(message);
     this.name = "GateError";
