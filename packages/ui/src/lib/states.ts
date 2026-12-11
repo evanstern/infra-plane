@@ -13,7 +13,9 @@ export type Family =
   | "Marker"
   | "Node"
   | "VM lock"
-  | "Agent key";
+  | "Agent key"
+  | "Verification"
+  | "Backup flag";
 
 export type Hue =
   | "ok"
@@ -135,6 +137,23 @@ export const STATES: readonly StateEntry[] = [
 
   entry("Agent key", "active", "CircleCheck:ring", "ok", "mid"),
   entry("Agent key", "revoked", "Ban", "neutral", "pale"),
+
+  // Backup verification (spec 030): "unverified" is a state of its own, not a flag.
+  entry("Verification", "verified", "CircleCheck:ring", "ok", "mid"),
+  entry("Verification", "failed", "CircleX:filled", "danger", "solid"),
+  entry("Verification", "unverified", "CircleHelp", "unknown", "pale", { dashed: true }),
+  entry("Verification", "pending", "CircleDashed", "neutral", "pale"),
+
+  // Backup flags, in the order of severity the server sorts by.
+  entry("Backup flag", "no-backup", "CircleAlert", "action", "solid", { label: "no backup" }),
+  entry("Backup flag", "restore-failed", "Ban", "action", "solid", { label: "restore failed" }),
+  entry("Backup flag", "verification-failed", "CircleX:filled", "action", "solid", {
+    label: "verification failed",
+  }),
+  entry("Backup flag", "overdue", "Clock", "info", "mid"),
+  entry("Backup flag", "size-drop", "HalfCircle", "info", "mid", { label: "size drop" }),
+  entry("Backup flag", "unproven", "CircleHelp", "violet", "pale"),
+  entry("Backup flag", "proof-stale", "History", "stale", "pale", { label: "proof stale" }),
 ];
 
 /**
