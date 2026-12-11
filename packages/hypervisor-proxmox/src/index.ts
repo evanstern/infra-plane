@@ -8,8 +8,9 @@ import type {
   VmRef,
   VmStatus,
 } from "@infra-plane/core";
-import { isPortError, PortError } from "@infra-plane/core";
+import { isPortError } from "@infra-plane/core";
 import * as actions from "./actions.js";
+import * as backups from "./backups.js";
 import { createPveClient, type PveClient, type PveClientOptions } from "./client.js";
 import * as snapshots from "./snapshots.js";
 import * as tasks from "./tasks.js";
@@ -27,7 +28,7 @@ const CAPABILITIES: HypervisorCapabilities = {
   snapshots: { create: true, rollback: true, memoryState: true },
   configDigest: true,
   taskLog: true,
-  backups: { list: false, create: false },
+  backups: { list: true, create: true },
 };
 
 interface ResourceRow {
@@ -126,10 +127,8 @@ export const createProxmoxHypervisor = (opts: ProxmoxHypervisorOptions): Hypervi
     reboot: (ref, o) => actions.reboot(client, ref, o),
     createSnapshot: (ref, o) => snapshots.createSnapshot(client, ref, o),
     rollback: (ref, o) => snapshots.rollback(client, ref, o),
-    listBackups: async () => [],
-    backup: async () => {
-      throw new PortError("Invalid", "backups are not supported");
-    },
+    listBackups: () => backups.listBackups(client),
+    backup: (ref, o) => backups.backup(client, ref, o),
     taskStatus: (task) => tasks.taskStatus(client, task),
     taskLog: (task, o) => tasks.taskLog(client, task, o),
   };
