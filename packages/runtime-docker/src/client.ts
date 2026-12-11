@@ -31,7 +31,7 @@ export interface EngineResponse {
 export interface EngineClient {
   /** One request, whole response. 304 is returned, not thrown. */
   request(
-    method: "GET" | "POST",
+    method: string,
     path: string,
     query?: Record<string, string | number>,
   ): Promise<EngineResponse>;
@@ -116,9 +116,10 @@ export const createEngineClient = (opts: EngineClientOptions): EngineClient => {
   return {
     async request(method, path, query) {
       if (!isAllowedCall(method, path)) return refuse(method, path);
+      const verb = method as "GET" | "POST";
       try {
         return await new Promise<EngineResponse>((resolve, reject) => {
-          const req = open(method, path, query);
+          const req = open(verb, path, query);
           const timer = setTimeout(() => req.destroy(new Error("timeout")), timeoutMs);
           req.on("response", (res: IncomingMessage) => {
             const chunks: Buffer[] = [];

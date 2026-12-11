@@ -78,7 +78,7 @@ const HEALTHS: readonly string[] = ["healthy", "unhealthy", "starting"];
 export const createDockerRuntime = (opts: DockerRuntimeOptions): DockerRuntime => {
   const name = opts.name;
   const clock = opts.clock ?? (() => new Date());
-  const caps: RuntimeCapabilities = {
+  const caps: { -readonly [K in keyof RuntimeCapabilities]: boolean } = {
     stacks: true,
     volumes: true,
     networks: true,
@@ -88,7 +88,7 @@ export const createDockerRuntime = (opts: DockerRuntimeOptions): DockerRuntime =
     restart: true,
     stop: true,
   };
-  for (const c of opts.without ?? []) (caps as Record<string, boolean>)[c] = false;
+  for (const c of opts.without ?? []) caps[c] = false;
   const client: EngineClient = createEngineClient({
     baseUrl: opts.baseUrl,
     ...(opts.token !== undefined ? { token: opts.token } : {}),
