@@ -36,3 +36,50 @@ non-empty string.
 
 A shared storage lists the same volumes on every node. The adapter de-duplicates by `volid` and
 keeps the first node that listed it.
+
+## Phase 3
+
+### D5. "No backup" counts successful backups only
+
+FR-010 says "no source holds a backup". The core counts a backup only when its outcome is `ok`.
+A subject that has only failed runs, or only an in-progress backup, carries the `no-backup` flag.
+A failed run is not a backup, and the Proxmox adapter reports failed runs as best effort (D2), so
+the flag must not depend on them. `newest` in the subject state is still the newest completed
+backup of any outcome, so the page can show a failed run. Overdue, size drop and verification
+failure read the newest successful backup.
+
+### D6. Flags on `undeclared` and `orphaned` subjects
+
+FR-011 says neither origin counts as a gap. The core gives these subjects no flag except
+`verification-failed`, because a bad checksum on a backup that exists is data risk, not a gap. A
+service declared `notBackedUp` carries no flag while it has no backup. Once it has one, the other
+flags apply.
+
+### D7. Source failure and `stale`
+
+FR-007 marks a subject stale when "its source" cannot be read, but a source does not declare
+which subjects it serves. A subject is stale when a source that holds some of its backups is
+unreachable, or when it has no successful backup and any source is unreachable. The second case
+stops a missing source from reading as a confirmed gap. Before the first successful inventory read,
+backups of unknown VMs are left out, not listed as `orphaned`.
+
+### D8. `author.actor` and proof dates
+
+The wire schema gives `author.actor` as one string. The core writes the operator's `subject`
+claim. The issuer stays in the audit entry, which the surface writes. `backupAt` and `performedAt`
+are stored as `Date` per data-model.md. A store may hand them back as ISO strings, so every reader
+goes through `asDate`.
+
+### D9. `recordProof` accepts only a successful backup
+
+A failed run or an in-progress backup has nothing to restore. `recordProof` refuses a proof
+against one with `bad-input`. data-model.md says only "the backup must exist"; the narrower rule
+follows from what a restore proof proves.
+
+### D10. Gate defers storage resolution until the VM is located
+
+`prepare()` is synchronous and does not know the VM. For `vm.backup` it validates `storage` and
+`mode` and returns no steps. `planChange` then resolves the storage (plan param, then
+`backupDefaultStorage`, then the storage of the VM's newest successful backup, else
+`precheck-failed`) after `locate()` and builds the step and the precheck. The documented order
+holds for every other action. An unknown VM gives `not-found` before the storage is resolved.

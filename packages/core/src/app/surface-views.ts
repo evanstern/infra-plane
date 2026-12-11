@@ -5,11 +5,19 @@
 import type {
   AuditEntryView,
   AuditPage,
+  BackupStateView,
+  BackupView,
   DeepReadonly,
   InventoryVm,
   PlanView,
+  ProofSummaryView,
+  RestoreProofView,
   SnapshotListView,
   SnapshotView,
+  SourceStateView,
+  SubjectDetailView,
+  SubjectStateView,
+  SubjectView,
 } from "@infra-plane/contracts";
 import {
   AUDIT_OUTCOMES,
@@ -17,7 +25,9 @@ import {
   type AuditOutcome,
   isAuditOutcome,
 } from "../domain/audit.js";
+import type { Backup, ProofSummary, Subject, SubjectState } from "../domain/backups.js";
 import { GateError, type PlanRecord } from "../domain/plan.js";
+import { asDate, type RestoreProof } from "../domain/restore-proof.js";
 import {
   type HypervisorPort,
   isPortError,
@@ -26,6 +36,7 @@ import {
   type Vm,
 } from "../ports/index.js";
 import { type AuditFilter, queryAudit } from "./audit-service.js";
+import type { BackupState, ServedProof, SubjectDetail } from "./backups.js";
 import type { InventoryService, InventorySnapshot } from "./inventory.js";
 
 // ---------------------------------------------------------------------------------- audit
@@ -221,3 +232,105 @@ export const listVmSnapshots = async (
       .map(snapshotJson),
   };
 };
+
+// -------------------------------------------------------------------------------- backups
+
+export type BackupStateJson = DeepReadonly<BackupStateView>;
+export type SubjectDetailJson = DeepReadonly<SubjectDetailView>;
+export type RestoreProofJson = DeepReadonly<RestoreProofView>;
+
+const isoOrNull = (d: Date | null): string | null => (d === null ? null : d.toISOString());
+
+/**
+ * A stored proof as served. `backupGone` is carried only when the caller computed it (the
+ * service does for every proof it serves); a freshly recorded proof has none.
+ */
+export const restoreProofJson = (p: RestoreProof | ServedProof) =>
+  ({
+    id: p.id,
+    version: p.version,
+    createdAt: asDate(p.createdAt).toISOString(),
+    subject: p.subject as RestoreProofView["subject"],
+    backupSourceName: p.backupSourceName,
+    backupId: p.backupId,
+    backupAt: asDate(p.backupAt).toISOString(),
+    performedAt: asDate(p.performedAt).toISOString(),
+    restoredTo: p.restoredTo,
+    checks: p.checks,
+    outcome: p.outcome,
+    evidence: p.evidence,
+    author: { kind: p.author.kind, actor: p.author.actor },
+    ...((p as Partial<ServedProof>).backupGone === undefined
+      ? {}
+      : { backupGone: (p as ServedProof).backupGone }),
+  }) satisfies RestoreProofJson;
+
+const backupJson = (b: Backup) =>
+  ({
+    id: b.id,
+    sourceName: b.sourceName,
+    subject: b.subject,
+    at: b.at.toISOString(),
+    outcome: b.outcome,
+    sizeBytes: b.sizeBytes,
+    verification: {
+      state: b.verification.state,
+      reason: b.verification.reason,
+      checkedAt: isoOrNull(b.verification.checkedAt),
+    },
+  }) satisfies DeepReadonly<BackupView>;
+
+const subjectJson = (s: Subject) =>
+  ({
+    key: s.key,
+    kind: s.kind,
+    name: s.name,
+    intervalHours: s.intervalHours,
+    graceRatio: s.graceRatio,
+    notBackedUp: s.notBackedUp,
+    origin: s.origin,
+  }) satisfies DeepReadonly<SubjectView>;
+
+const proofSummaryJson = (p: ProofSummary<ServedProof>) =>
+  ({
+    newestPassed: p.newestPassed === null ? null : restoreProofJson(p.newestPassed),
+    newest: p.newest === null ? null : restoreProofJson(p.newest),
+    ageDays: p.ageDays,
+  }) satisfies DeepReadonly<ProofSummaryView>;
+
+const subjectStateJson = (s: SubjectState<ServedProof>) =>
+  ({
+    subject: subjectJson(s.subject),
+    newest: s.newest === null ? null : backupJson(s.newest),
+    recent: s.recent.map(backupJson),
+    sizeTrend: [...s.sizeTrend],
+    proof: proofSummaryJson(s.proof),
+    flags: [...s.flags],
+    stale: s.stale,
+  }) satisfies DeepReadonly<SubjectStateView>;
+
+/** GET /api/backups, the SSE payloads and `list_backups`. Subjects keep the service's order. */
+export const backupStateJson = (state: BackupState) =>
+  ({
+    sources: state.sources.map(
+      (s) =>
+        ({
+          name: s.name,
+          kind: s.kind,
+          reachable: s.reachable,
+          lastReadAt: isoOrNull(s.lastReadAt),
+          error: s.error,
+        }) satisfies DeepReadonly<SourceStateView>,
+    ),
+    subjects: state.subjects.map(subjectStateJson),
+    readAt: isoOrNull(state.readAt),
+  }) satisfies BackupStateJson;
+
+/** GET /api/backups/subjects/:key and `get_backup_subject`. */
+export const subjectDetailJson = (d: SubjectDetail) =>
+  ({
+    subject: subjectJson(d.subject),
+    state: subjectStateJson(d.state),
+    recent: d.recent.map(backupJson),
+    proofs: d.proofs.map(restoreProofJson),
+  }) satisfies SubjectDetailJson;
