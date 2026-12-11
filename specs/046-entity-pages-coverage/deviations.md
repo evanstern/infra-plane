@@ -107,3 +107,61 @@
   `list_services`, `get_service`, `get_coverage`) from a second harness; the original golden is
   unchanged. `update_service` stays out of an agent key's list.
 
+
+## Merge of TASK-66 and TASK-45/TASK-100
+
+- **D24. `update_service` has no preview.** The Inbox merge added a test that every `record`
+  operation carries a `preview` (the chat confirmation flow settles a record write through it).
+  `update_service` is a `record` operation that never enters the chat set (it is in
+  `OPERATOR_ONLY_OPERATIONS`; the web form writes through `PUT /api/services/:name`), so the test
+  now requires a preview of the `inbox_*` operations only and lists `update_service` among the
+  record operations. A chat confirmation of a catalog edit is a later card.
+- **D25. Tool counts after the merge.** The default agent set is 27 operations without a catalog
+  and 30 with one (`list_services`, `get_service`, `get_coverage`); `update_service` and the three
+  `inbox_*` write operations are operator only. The catalog tools sit before `list_timeline` in the
+  set because the set follows registry order. `mcp-tools-list.catalog.golden.json` was regenerated
+  (it gained `list_timeline`, `inbox_list`, `inbox_item`); `mcp-tools-list.golden.json` is
+  unchanged.
+
+## Phase 5
+
+- **D26. The Needs you column is built (D13 closed).** `COVERAGE_COLUMNS` gains `needs-you` first
+  and `COVERAGE_FAMILIES` gains `count` (the cell's `state` is the number). The coverage service
+  takes an optional `inbox` (`list()`); with it, a service's count is the shown Inbox items whose
+  entity is the service (`service:<name>`), its backup subject or its placement entity. It is
+  never a gap. A failed Inbox read leaves the column out for that read. `createApp` builds the
+  Inbox before the catalog and passes it to the coverage service.
+- **D27. Coverage family and cell.** The state table gains `Coverage` (covered, gap,
+  not-applicable) with `SquareX` and `CircleMinus`, per additions §1.2; no new hue, the token gate
+  passes. `CoverageCell` (ui) is the icon-only pill as one link, its name and tooltip
+  `<Column>: <label> (<reason>)`, with the `--ring` outline for `highlight`. The "Needs you" cell is
+  text, not a pill. In the gaps list a gap is the cell's family pill with the column as its detail
+  ("gap: Log-capped"); the label and reason are in the link's tooltip.
+- **D28. Service tabs and where they read.** Changes passes the stack key when the service has a
+  stack, else `service:<name>` (R4; the filter takes one entity). Health shows the entity health of
+  `service:<name>` and, when that has nothing, of the placement entity, the order the Monitored
+  column uses (D14). Backups is shown when the backup service knows the subject (`service:<name>`
+  or the declared one). Logs is shown only when the stack is placed and its host can read logs, and
+  is the stack's Logs tab body, moved to `components/stack-logs.tsx` because a route module may not
+  export a component another route imports.
+- **D29. Docs tab.** Which reference resolves is not on the wire, only the Documented cell. When
+  that cell is a gap and the entry lists documents, every reference shows "not found"; otherwise
+  none is marked. Documents the context engine returns for the service beyond the catalog's
+  references are not listed (no API for them yet).
+- **D30. Edit is in place.** "Edit facts" opens the form on the Overview instead of its own route;
+  "Add a service" is `/estate/services/new` as in the contract. Both use one `ServiceForm`.
+- **D31. Explain.** `ExplainButton` calls the assistant's `askText` (TASK-99) with
+  `explainPrompt(kind, name)` and the button as opener, on the service, stack and VM pages. It is
+  absent outside the assistant provider and on the Ask screen.
+- **D32. `ApiError` carries `details`.** `readErrorEnvelope` returns the envelope's `details`, so a
+  `catalog.conflict` answer's stored entry reaches the form (`conflictCurrent`).
+- **D33. The tree.** Services sit under their stack, else under the VM their VM id or host names,
+  else in a `Services` group after `Hosts`. A service row's flag is the most urgent of its gap
+  cells (a backup flag outranks a bare coverage gap on a tie); `TreeFlag` gains the `Check` and
+  `Coverage` families, and a service's flag rises to its stack, VM, node and realm.
+- **D34. Not done here.** The command bar does not search services or stacks (it searches nodes and
+  VMs, as before). Screenshots at 1440 and 390 px in light and dark were not taken: the e2e stack
+  cannot run in this environment. `e2e/coverage.spec.ts` lints but was not run.
+- **D35. Tests not run red first.** `ExplainButton`, the explain page tests and the form tests were
+  written with or after their implementation; the page, matrix, tree, library and cell tests were
+  run red first.

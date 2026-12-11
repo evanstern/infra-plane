@@ -8,6 +8,8 @@ import { ServiceForm } from "../app/components/service-form";
 import NewServicePage from "../app/routes/estate.services.new";
 import { shopEntry } from "./coverage-fixtures";
 
+const Page = NewServicePage as unknown as (props: { loaderData: unknown }) => React.ReactNode;
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -205,7 +207,7 @@ describe("Add a service", () => {
           children: [
             {
               path: "estate/services/new",
-              element: <NewServicePage {...({ loaderData: { ok: true } } as unknown as never)} />,
+              element: <Page loaderData={{ ok: true }} />,
             },
           ],
         },

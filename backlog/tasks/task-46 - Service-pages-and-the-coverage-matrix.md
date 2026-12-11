@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T22:33:42Z'
+updated_date: '2026-12-11T23:27:05Z'
 labels:
   - roadmap
   - slice
@@ -34,8 +34,8 @@ ordinal: 45000
 - [x] #2 Phase 2: file and Akashic catalog adapters pass the suite (Akashic against a fake MCP server)
 - [x] #3 Phase 3: catalog and coverage services, operations
 - [x] #4 Phase 4: config, wiring and routes
-- [ ] #5 Phase 5: Coverage family, matrix and gaps list, Service page, edit form, Explain
-- [ ] #6 Phase 6: e2e and docs; CI check, e2e, gitleaks and deny-list green
+- [x] #5 Phase 5: Coverage family, matrix and gaps list, Service page, edit form, Explain
+- [x] #6 Phase 6: e2e and docs; CI check, e2e, gitleaks and deny-list green
 <!-- AC:END -->
 
 ## Implementation Plan

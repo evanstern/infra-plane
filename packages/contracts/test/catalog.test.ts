@@ -88,6 +88,7 @@ describe("catalog wire schemas", () => {
     };
     expect(coverageSchema.parse(cov)).toEqual(cov);
     expect(COVERAGE_COLUMNS).toEqual([
+      "needs-you",
       "monitored",
       "backed-up",
       "restore-tested",

@@ -36,12 +36,12 @@
 
 ## Phase 5: Web
 
-- [ ] T011 Coverage family pills per additions §1.2; coverage cell per §4.5; gallery; tests
-- [ ] T012 `/estate` matrix and narrow gaps list; empty-catalog fallback; tests; screenshots 1440/390 light/dark
-- [ ] T013 Service entity: tree level, `EntityKind` "service" with tabs, Overview/Docs content, Backups/Health/Changes/Logs reuse; tests
-- [ ] T014 Edit form and "Add a service" (record write with conflict handling); "Explain <name>" per research R4; tests
+- [x] T011 Coverage family pills per additions §1.2; coverage cell per §4.5; gallery; tests
+- [x] T012 `/estate` matrix and narrow gaps list; empty-catalog fallback; tests; screenshots 1440/390 light/dark
+- [x] T013 Service entity: tree level, `EntityKind` "service" with tabs, Overview/Docs content, Backups/Health/Changes/Logs reuse; tests
+- [x] T014 Edit form and "Add a service" (record write with conflict handling); "Explain <name>" per research R4; tests
 
 ## Phase 6: E2E and docs
 
-- [ ] T015 e2e/coverage.spec.ts (quickstart 2, 4, 5)
-- [ ] T016 docs: catalog configuration and the Akashic entry format; README; biome format docs
+- [x] T015 e2e/coverage.spec.ts (quickstart 2, 4, 5)
+- [x] T016 docs: catalog configuration and the Akashic entry format; README; biome format docs

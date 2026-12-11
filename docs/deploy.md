@@ -164,6 +164,12 @@ Add these to the role in "Proxmox access".
 Without `Sys.Audit`, the failed-run list shows only the tasks that the token started. Without
 `VM.Backup` and `Datastore.AllocateSpace`, Proxmox refuses the backup, and the plan ends failed.
 
+## Service catalog
+
+`IP_CATALOG` and `IP_CATALOG_FILE` (table above) turn on the service pages and the coverage matrix.
+The Akashic entry format, the file format, who can write and how each column is decided are in
+[`service-catalog.md`](service-catalog.md).
+
 ## Change timeline
 
 The Timeline page and each VM or node Changes tab read the audit log and the backup state. They
