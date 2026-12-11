@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T20:37:48Z'
+updated_date: '2026-12-11T20:40:01Z'
 labels:
   - roadmap
   - slice
@@ -28,7 +28,7 @@ ordinal: 68000
 <!-- AC:BEGIN -->
 - [x] #1 Phase 1 contracts and store: timeline schemas, two registry codes, record-store where 'any of' in both stores with contract cases
 - [x] #2 Phase 2 core: merge and cursor, audit and backup event sources, timeline service with unreachable sources
-- [ ] #3 Phase 3: GET /api/timeline and MCP list_timeline, audited as reads
+- [x] #3 Phase 3: GET /api/timeline and MCP list_timeline, audited as reads
 - [ ] #4 Phase 4: /timeline page with the timeline row, filters in the address, paging, Clear, empty and error states
 - [ ] #5 Phase 5: Changes tab on the VM and node pages in TASK-97's entity frame
 - [ ] #6 Phase 6: e2e/timeline.spec.ts and docs; CI check, e2e, gitleaks and deny-list green
@@ -49,4 +49,7 @@ Spec: specs/043-unified-timeline
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (phases 1-2, T001-T013; served= from the implementer's report, the subagent transcript is not readable on this host. Deviations in specs/043-unified-timeline/deviations.md: thinner summaries, EventSource returns {events, unreachable}.)
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(phase 3, T014-T017; served= from the implementer's report. Deviations D4-D6.)
 <!-- SECTION:NOTES:END -->
