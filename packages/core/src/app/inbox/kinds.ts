@@ -5,6 +5,7 @@ import { backupRestoreFailed } from "./kinds/backup-restore-failed.js";
 import { backupUnproven } from "./kinds/backup-unproven.js";
 import { backupVerificationFailed } from "./kinds/backup-verification-failed.js";
 import { planPending } from "./kinds/plan-pending.js";
+import { scheduleFailed } from "./kinds/schedule-failed.js";
 import type { InboxKind } from "./types.js";
 
 export type { CollectContext, InboxKind } from "./types.js";
@@ -16,4 +17,5 @@ export const INBOX_KINDS: readonly InboxKind[] = [
   backupNoBackup,
   backupBehind,
   backupUnproven,
+  scheduleFailed,
 ];

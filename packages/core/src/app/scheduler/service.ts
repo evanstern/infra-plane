@@ -80,6 +80,12 @@ export interface SchedulerService {
   tick(): Promise<ScheduleRun[]>;
   /** Closes runs left pending or running by a process that stopped; returns how many. */
   recover(): Promise<number>;
+  /** The job kinds a schedule can run, for forms and listings. */
+  jobKinds(): readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly effect: "read" | "record";
+  }[];
 }
 
 export interface SchedulerServiceOptions {
@@ -319,6 +325,8 @@ export const createSchedulerService = (opts: SchedulerServiceOptions): Scheduler
   };
 
   return {
+    jobKinds: () => jobs.list().map((k) => ({ id: k.id, title: k.title, effect: k.effect })),
+
     async list() {
       const all = await queryAll<Schedule>("schedule", { deletedAt: null });
       return all.sort(

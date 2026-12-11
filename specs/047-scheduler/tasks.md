@@ -12,8 +12,8 @@ Commit each task as `TASK-38 T0xx: <summary>`. Tests first where behaviour chang
 
 ## Phase 2: Registry, inbox, timeline, API, wiring
 
-- [ ] T005 Tests: operations (effects, previews, inverses, operator-only), `schedule.failed` kind, `schedule-runs` source, API routes
-- [ ] T006 Operations, inbox kind, timeline source, contracts, API routes, `IP_TIMEZONE`, server wiring (ticker start/stop, recover on start); regenerate MCP golden
+- [x] T005 Tests: operations (effects, previews, inverses, operator-only), `schedule.failed` kind, `schedule-runs` source, API routes
+- [x] T006 Operations, inbox kind, timeline source, contracts, API routes, `IP_TIMEZONE`, server wiring (ticker start/stop, recover on start); regenerate MCP golden
 
 ## Phase 3: Web
 

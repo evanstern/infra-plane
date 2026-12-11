@@ -10,11 +10,13 @@ import {
   createBackupEventSource,
   createInboxService,
   createQaReview,
+  createScheduleEventSource,
   createTimelineService,
   type HypervisorPort,
   type Qa,
   type RecordRouting,
   recoverQa,
+  startTicker,
 } from "@infra-plane/core";
 import {
   createFakeHypervisor,
@@ -31,6 +33,7 @@ import { type Config, loadConfig } from "./config.js";
 import { drain } from "./drain.js";
 import { buildQaPorts } from "./qa-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
+import { buildScheduler } from "./scheduler-wiring.js";
 
 const createHypervisor = (config: Config): HypervisorPort => {
   if (config.hypervisor.kind === "fake") return createFakeHypervisor() as FakeHypervisor;
@@ -119,6 +122,19 @@ const main = async (): Promise<void> => {
   // One Q&A service: the app serves turns with it and shutdown waits on its background judges.
   // One Inbox service: the API routes and the inbox operations read and write through it.
   const inbox = createInboxService({ store, clock, backups, inventory });
+  // One scheduler service: the API routes and the schedule operations read and write through it,
+  // and the ticker runs what is due. Runs left running by a stopped process close as interrupted.
+  const scheduler = buildScheduler({
+    store,
+    hypervisor,
+    backups,
+    probes: qaPorts.probes,
+    clock,
+    timeZone: config.timeZone,
+  });
+  const interrupted = await scheduler.recover();
+  if (interrupted > 0)
+    console.log(`recovered ${interrupted} schedule run(s) interrupted by a restart`);
   const qaService: Qa = buildQaService({ store, clock }, qaPorts, () => ({
     store,
     hypervisor,
@@ -129,11 +145,16 @@ const main = async (): Promise<void> => {
     gate,
     backups,
     timeline: createTimelineService({
-      sources: [createAuditEventSource(store), createBackupEventSource(backups)],
+      sources: [
+        createAuditEventSource(store),
+        createBackupEventSource(backups),
+        createScheduleEventSource(store),
+      ],
     }),
     qaService,
     qaReview: createQaReview(store),
     inbox,
+    scheduler,
   }));
   const app = createApp({
     config,
@@ -148,8 +169,13 @@ const main = async (): Promise<void> => {
     qa: qaPorts,
     qaService,
     inbox,
+    scheduler,
   });
   backups.start();
+  const stopTicker = startTicker({
+    service: scheduler,
+    onError: () => console.error("scheduler tick failed"),
+  });
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
     console.log(`infra-plane listening on :${info.port}`);
   });
@@ -158,6 +184,8 @@ const main = async (): Promise<void> => {
   // unknown at the next start.
   const SHUTDOWN_GRACE_MS = 10_000;
   const shutdown = () => {
+    // The ticker stops before the store closes; a run still going is closed at the next start.
+    stopTicker();
     inventory.stop();
     backups.stop();
     void fakeControl?.close();

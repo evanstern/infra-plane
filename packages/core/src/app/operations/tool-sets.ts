@@ -37,6 +37,8 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_timeline",
     "inbox_list",
     "inbox_item",
+    "schedule_list",
+    "schedule_runs",
   ],
 };
 
@@ -49,6 +51,12 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "inbox_snooze",
   "inbox_dismiss",
   "inbox_undo",
+  "schedule_create",
+  "schedule_update",
+  "schedule_pause",
+  "schedule_resume",
+  "schedule_delete",
+  "schedule_run_now",
 ];
 
 /**
