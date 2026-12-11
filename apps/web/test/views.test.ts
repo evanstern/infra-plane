@@ -6,6 +6,7 @@ import {
   backupSubjectView,
   backupsReportView,
   estateView,
+  healthReportView,
   nodeView,
   plansView,
   planView,
@@ -123,6 +124,17 @@ describe("viewFromMatches", () => {
       key: "estate:backups",
       name: "Backups",
       kind: "backups",
+    });
+    expect(healthReportView(undefined, { params: {}, ancestors: [] })).toMatchObject({
+      key: "estate:health",
+      name: "Health",
+      kind: "health",
+    });
+    expect(
+      vmTabView("health")(undefined, { params: { vmid: "9001" }, ancestors: [] }),
+    ).toMatchObject({
+      key: "vm:9001:health",
+      name: "VM 9001 · Health tab",
     });
     expect(
       backupSubjectView(undefined, { params: { key: "vm:9001" }, ancestors: [] }),

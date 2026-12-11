@@ -67,6 +67,14 @@ describe("mapping", () => {
     expect(worker?.health).toBeNull();
   });
 
+  it("reports the log cap from the log config: sized, unsized, other driver, absent", async () => {
+    const by = Object.fromEntries((await rt.listWorkloads()).map((w) => [w.name, w.logCap]));
+    expect(by["shop-web-1"]).toEqual({ maxBytes: 10_000_000 });
+    expect(by["shop-worker-1"]).toEqual({ maxBytes: null });
+    expect(by["scratch-tool"]).toBeNull();
+    expect(by["shell-1"]).toBeNull();
+  });
+
   it("accepts a short id the engine resolves", async () => {
     expect((await rt.getWorkload(IDS.web.slice(0, 12)))?.id).toBe(IDS.web);
   });

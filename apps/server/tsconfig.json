@@ -68,6 +68,18 @@
     },
     {
       "path": "../../packages/source-runtime"
+    },
+    {
+      "path": "../../packages/health-fake"
+    },
+    {
+      "path": "../../packages/health-gatus"
+    },
+    {
+      "path": "../../packages/metrics-beszel"
+    },
+    {
+      "path": "../../packages/source-health"
     }
   ]
 }

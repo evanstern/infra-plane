@@ -20,6 +20,7 @@ export type ViewKind =
   | "stack-tab"
   | "backups"
   | "backup-subject"
+  | "health"
   | "plans"
   | "plan"
   | "timeline"
@@ -128,6 +129,7 @@ const TAB_LABELS: Record<string, string> = {
   snapshots: "Snapshots",
   changes: "Changes",
   logs: "Logs",
+  health: "Health",
   overview: "Overview",
 };
 
@@ -174,6 +176,10 @@ export function stackTabView(tab: string): ViewHandle {
 
 export const backupsReportView: ViewHandle = () => {
   return { key: "estate:backups", name: "Backups", icon: "backups", kind: "backups" };
+};
+
+export const healthReportView: ViewHandle = () => {
+  return { key: "estate:health", name: "Health", icon: "view", kind: "health" };
 };
 
 export const backupSubjectView: ViewHandle = (_data, { params }) => {

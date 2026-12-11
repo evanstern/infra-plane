@@ -87,22 +87,34 @@ describe("default agent tool set", () => {
           (id) => id !== "show" && !id.startsWith("ui.") && !OPERATOR_ONLY_OPERATIONS.includes(id),
         ),
     );
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(27);
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(29);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 
-  it("offers all 27 when the hypervisor has every feature and a runtime is configured, and drops get_task_log without taskLog", () => {
+  it("offers all 29 when the hypervisor has every feature and a runtime and health service exist, and drops get_task_log without taskLog", () => {
     const full = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
       runtime: {} as never,
+      health: {} as never,
     });
-    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(27);
+    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(29);
     const off = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: false }) } as never,
     });
     const ids = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, off).map((o) => o.id);
     expect(ids).toHaveLength(23);
     expect(ids).not.toContain("get_task_log");
+  });
+
+  it("leaves the two health operations out when no health service exists", () => {
+    const none = portFeatures({
+      hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
+      runtime: {} as never,
+    });
+    const ids = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, none).map((o) => o.id);
+    expect(ids).toHaveLength(27);
+    expect(ids).not.toContain("get_health_report");
+    expect(ids).not.toContain("get_entity_health");
   });
 
   it("leaves the three runtime operations out when no runtime is configured (ADR-0022 point 4)", () => {

@@ -4,6 +4,7 @@
 import type { ComponentType } from "react";
 import { ScheduleFailedBody } from "~/components/schedules/failed-run-body";
 import type { InboxItem } from "~/lib/api";
+import { CheckHistoryBody } from "./check-history-body";
 
 export type EvidenceBody = ComponentType<{ item: InboxItem }>;
 
@@ -21,3 +22,6 @@ export function evidenceBodyFor(kind: string): EvidenceBody | null {
 
 // Kinds that ship their own body register it here, at module load (spec 047 D8).
 registerEvidenceBody("schedule.failed", ScheduleFailedBody);
+// The check kinds of spec 045 show the check's recent results.
+registerEvidenceBody("check.down", CheckHistoryBody);
+registerEvidenceBody("check.silent", CheckHistoryBody);

@@ -13,6 +13,7 @@ import {
   isSignedOut,
   loadSignedIn,
 } from "~/lib/api";
+import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
 import { stackFlagPill } from "~/lib/runtime";
 import { vmView } from "~/lib/views";
 import type { VmLayoutData, VmStackRow } from "~/lib/vm-layout";
@@ -28,7 +29,7 @@ export function meta({ params }: Route.MetaArgs) {
 // shows only when the VM has something to show on it, so the loader reports the tab ids.
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return loadSignedIn(async () => {
-    const [inventory, canBackUp, subjects, hosts] = await Promise.all([
+    const [inventory, canBackUp, subjects, hosts, health] = await Promise.all([
       getInventory(),
       getBackupCapabilities().then(
         (c) => c.backupsCreate,
@@ -41,12 +42,15 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       ),
       // Without a runtime (none configured, or a failed read) the VM simply has no stacks.
       getRuntimeHosts().catch(() => []),
+      // The Health tab shows only when something reports on the VM (SPEC 7.2); a failed read hides it.
+      loadEntityHealthOrNull(`vm:${params.vmid}`),
     ]);
     const vm = inventory.vms.find((v) => String(v.vmid) === params.vmid) ?? null;
     const tabs = vm
       ? [
           "overview",
           "snapshots",
+          ...(hasHealthContent(health) ? ["health"] : []),
           "changes",
           ...(subjects.includes(`vm:${vm.vmid}`) ? ["backups"] : []),
         ]

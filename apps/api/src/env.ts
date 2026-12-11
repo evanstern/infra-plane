@@ -7,6 +7,7 @@ import type {
   AuditService,
   BackupService,
   Gate,
+  HealthService,
   HypervisorPort,
   IdentityPort,
   InboxService,
@@ -43,6 +44,8 @@ export interface ApiServices {
   readonly qaReview: QaReview;
   /** The workload-runtime inventory; absent when no runtime host is configured (spec 044). */
   readonly runtime?: RuntimeInventoryService;
+  /** The health service; absent when no health source and no runtime is configured (spec 045). */
+  readonly health?: HealthService;
   readonly inbox: InboxService;
   readonly scheduler: SchedulerService;
   /** Confirm, cancel and undo of a record write the assistant asked for (spec 040). */
