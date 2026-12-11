@@ -6,7 +6,7 @@ const CONTROL = process.env.IP_FAKE_CONTROL_URL ?? "http://127.0.0.1:9500";
 
 async function signIn(page: Page): Promise<void> {
   await page.goto("/auth/sign-in?returnTo=/");
-  await expect(page.getByRole("heading", { name: "Inventory" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Estate" })).toBeVisible();
 }
 
 async function openBackups(page: Page): Promise<void> {

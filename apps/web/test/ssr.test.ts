@@ -30,7 +30,7 @@ describe.skipIf(!built)("web SSR bundle", () => {
     handle(new Request(`http://localhost${path}`), ctx);
 
   it("renders the sign-in card when there is no operator", async () => {
-    const response = await get("/", context(null));
+    const response = await get("/estate", context(null));
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/html");
     const html = await response.text();
@@ -39,7 +39,7 @@ describe.skipIf(!built)("web SSR bundle", () => {
   });
 
   it("renders the shell with nav and operator name", async () => {
-    const response = await get("/", context("Ada Operator"));
+    const response = await get("/estate", context("Ada Operator"));
     expect(response.status).toBe(200);
     const html = await response.text();
     expect(html).toContain("Ada Operator");
@@ -51,7 +51,7 @@ describe.skipIf(!built)("web SSR bundle", () => {
   });
 
   it("renders the shell for every new route", async () => {
-    for (const path of ["/vms/9001", "/plans", "/plans/urn%3Aip%3Aplan%3A1", "/audit"]) {
+    for (const path of ["/estate/vms/9001", "/plans", "/plans/urn%3Aip%3Aplan%3A1", "/audit"]) {
       const response = await get(path, context("Ada Operator"));
       expect(response.status, path).toBe(200);
       expect(await response.text(), path).toContain("Ada Operator");

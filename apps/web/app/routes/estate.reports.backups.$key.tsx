@@ -29,7 +29,7 @@ import {
   recordRestoreProof,
   type SignedOut,
 } from "~/lib/api";
-import type { Route } from "./+types/backups.$key";
+import type { Route } from "./+types/estate.reports.backups.$key";
 
 export function meta({ params }: Route.MetaArgs) {
   return [{ title: `Backups ${params.key} - infra-plane` }];
@@ -92,7 +92,7 @@ function BackupSubjectView({
       <section className="space-y-4">
         <h1 className="text-2xl font-semibold">Subject not found</h1>
         <p className="text-sm text-muted-foreground">No backup subject has the key {key}.</p>
-        <Link to="/backups" className="text-sm underline">
+        <Link to="/estate/reports/backups" className="text-sm underline">
           Back to backups
         </Link>
       </section>
@@ -144,7 +144,7 @@ function BackupSubjectView({
         )}
         <div className="ml-auto flex items-center gap-3">
           {vmid !== null && subject.origin !== "orphaned" ? (
-            <Link to={`/vms/${vmid}`} className="text-sm underline">
+            <Link to={`/estate/vms/${vmid}`} className="text-sm underline">
               VM details
             </Link>
           ) : null}

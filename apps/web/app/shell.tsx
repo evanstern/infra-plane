@@ -7,8 +7,8 @@ import { NavLink, useLocation } from "react-router";
 import { applyThemeChoice, nextThemeChoice, type ThemeChoice } from "~/lib/theme";
 
 const links = [
-  { to: "/", label: "Inventory", end: true },
-  { to: "/backups", label: "Backups", end: false },
+  { to: "/estate", label: "Inventory", end: true },
+  { to: "/estate/reports/backups", label: "Backups", end: false },
   { to: "/ask", label: "Ask", end: false },
   { to: "/conversations", label: "Conversations", end: false },
   { to: "/plans", label: "Plans", end: false },

@@ -21,10 +21,10 @@ import {
   loadSignedIn,
   type SignedOut,
 } from "~/lib/api";
-import type { Route } from "./+types/inventory";
+import type { Route } from "./+types/estate";
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Inventory - infra-plane" }];
+  return [{ title: "Estate - infra-plane" }];
 }
 
 // The page loads in the browser only: the server renders HydrateFallback, and the live event
@@ -47,7 +47,7 @@ clientLoader.hydrate = true as const;
 export function HydrateFallback() {
   return (
     <section>
-      <h1 className="text-2xl font-semibold">Inventory</h1>
+      <h1 className="text-2xl font-semibold">Estate</h1>
       <p className="mt-2 text-sm text-muted-foreground">Loading...</p>
     </section>
   );
@@ -105,7 +105,7 @@ function InventoryView({
   const staleInfo = { confirmedAt, nowMs: nowMs || Date.now() };
   return (
     <section className="space-y-6">
-      <h1 className="text-2xl font-semibold">Inventory</h1>
+      <h1 className="text-2xl font-semibold">Estate</h1>
 
       {stale ? (
         <p

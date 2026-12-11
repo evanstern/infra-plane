@@ -87,7 +87,7 @@ export function VmActions({ vm, stale, showDetails = true, canBackUp = false }: 
       ) : null}
       {showDetails ? (
         <Button asChild size="sm" variant="ghost">
-          <Link to={`/vms/${vm.vmid}`} aria-label={`Details for ${vm.name}`}>
+          <Link to={`/estate/vms/${vm.vmid}`} aria-label={`Details for ${vm.name}`}>
             Details
           </Link>
         </Button>

@@ -29,7 +29,7 @@ import {
   type SignedOut,
   type SnapshotList,
 } from "~/lib/api";
-import type { Route } from "./+types/vms.$vmid";
+import type { Route } from "./+types/estate.vms.$vmid";
 
 export function meta({ params }: Route.MetaArgs) {
   return [{ title: `VM ${params.vmid} - infra-plane` }];
@@ -100,8 +100,8 @@ function VmDetailView({
       <section className="space-y-4">
         <h1 className="text-2xl font-semibold">VM not found</h1>
         <p className="text-sm text-muted-foreground">No VM with id {vmid} is in the inventory.</p>
-        <Link to="/" className="text-sm underline">
-          Back to inventory
+        <Link to="/estate" className="text-sm underline">
+          Back to Estate
         </Link>
       </section>
     );
@@ -143,7 +143,7 @@ function VmDetailView({
         ) : (
           <StatusBadge family="VM lock" state="unlocked" />
         )}
-        <Link to={`/backups/${encodeURIComponent(`vm:${vm.vmid}`)}`} className="text-sm underline">
+        <Link to={`/estate/vms/${vm.vmid}/backups`} className="text-sm underline">
           Backups
         </Link>
         <div className="ml-auto">
