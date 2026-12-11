@@ -14,6 +14,7 @@ import type {
   QaReview,
   RecordStorePort,
   RuntimeInventoryService,
+  TimelineService,
 } from "@infra-plane/core";
 import type { SessionManager, SessionRecord } from "./auth/session.js";
 
@@ -39,6 +40,7 @@ export interface ApiServices {
   readonly qaReview: QaReview;
   /** The workload-runtime inventory; absent when no runtime host is configured (spec 044). */
   readonly runtime?: RuntimeInventoryService;
+  readonly timeline: TimelineService;
 }
 
 export interface ApiEnv {

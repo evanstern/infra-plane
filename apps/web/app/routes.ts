@@ -8,11 +8,13 @@ export default [
   route("estate", "routes/estate.tsx"),
   route("estate/nodes/:node", "routes/estate.nodes.$node.tsx", [
     index("routes/estate.nodes.$node._index.tsx"),
+    route("changes", "routes/estate.nodes.$node.changes.tsx"),
   ]),
   route("estate/vms/:vmid", "routes/estate.vms.$vmid.tsx", [
     index("routes/estate.vms.$vmid._index.tsx"),
     route("backups", "routes/estate.vms.$vmid.backups.tsx"),
     route("snapshots", "routes/estate.vms.$vmid.snapshots.tsx"),
+    route("changes", "routes/estate.vms.$vmid.changes.tsx"),
   ]),
   route("estate/stacks/:stack", "routes/estate.stacks.$stack.tsx", [
     index("routes/estate.stacks.$stack._index.tsx"),
@@ -33,6 +35,7 @@ export default [
   route("ask", "routes/ask.tsx"),
   route("ask/:id", "routes/ask.$id.tsx"),
   route("conversations", "routes/conversations.tsx"),
+  route("timeline", "routes/timeline.tsx"),
   route("audit", "routes/audit.tsx"),
   route("agent-keys", "routes/agent-keys.tsx"),
   route("design", "routes/design.tsx"),

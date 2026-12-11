@@ -37,6 +37,7 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_answer_freshness",
     "list_conversations",
     "get_conversation",
+    "list_timeline",
   ],
 };
 
@@ -56,6 +57,8 @@ export const CHAT_BASE_TOOL_SET: ToolSet = {
     "get_plan",
     "list_backups",
     "get_backup_subject",
+    // After the reads, so a model sees the handle it can show (spec 039).
+    "show",
   ],
 };
 

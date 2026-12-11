@@ -9,6 +9,7 @@
 import type {
   AbstainReason,
   CitationView,
+  DisplayPart,
   Level3Reason,
   Level3Verdict,
   SentenceView,
@@ -18,7 +19,7 @@ import type {
 import { isDeepEqualData } from "ai";
 import type { QaUIMessage } from "./qa-message";
 
-export type { AbstainReason, CitationView, Level3Reason, SentenceView, ToolStepView };
+export type { AbstainReason, CitationView, DisplayPart, Level3Reason, SentenceView, ToolStepView };
 /** A citation's level-3 state: the verdicts, `checking` while the judge runs. */
 export type Level3 = Level3Verdict;
 
@@ -55,6 +56,11 @@ export interface TurnState {
    * turn without tools is the object it was before spec 038.
    */
   toolCalls?: ToolStepView[];
+  /**
+   * The display blocks of the answer, in the order asked, shown after its text. Set only when
+   * there are any, so a turn without displays is the object it was before spec 039.
+   */
+  displays?: DisplayPart[];
   /** Level-3 phase of a turn loaded from the server; unset for a turn streamed in this page. */
   level3?: "pending" | "running" | "finished" | "deadline";
 }
@@ -101,6 +107,7 @@ export function turnFromMessage(
   let abstain: TurnState["abstain"] = null;
   let retracted = 0;
   const toolCalls: ToolStepView[] = [];
+  let displays: DisplayPart[] = [];
   for (const part of message.parts) {
     switch (part.type) {
       case "data-sources":
@@ -120,6 +127,7 @@ export function turnFromMessage(
           // A late abstention retracts every released sentence of the turn.
           retracted += sentences.length;
           sentences = [];
+          displays = [];
         }
         break;
       case "data-tool": {
@@ -128,6 +136,13 @@ export function turnFromMessage(
         const at = toolCalls.findIndex((c) => c.callId === part.data.callId);
         if (at >= 0) toolCalls[at] = part.data;
         else toolCalls.push(part.data);
+        break;
+      }
+      case "data-display": {
+        // Dedupe by display id: a block sent again replaces itself where it first appeared.
+        const at = displays.findIndex((d) => d.id === part.data.id);
+        if (at >= 0) displays[at] = part.data;
+        else displays.push(part.data);
         break;
       }
       default:
@@ -152,6 +167,7 @@ export function turnFromMessage(
     cutOff: message.metadata?.cutOff === true,
     status,
     ...(toolCalls.length > 0 ? { toolCalls } : {}),
+    ...(displays.length > 0 ? { displays } : {}),
   };
 }
 

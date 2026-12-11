@@ -14,8 +14,11 @@ import {
   loadSignedIn,
 } from "~/lib/api";
 import { stackFlagPill } from "~/lib/runtime";
+import { vmView } from "~/lib/views";
 import type { VmLayoutData, VmStackRow } from "~/lib/vm-layout";
 import type { Route } from "./+types/estate.vms.$vmid";
+
+export const handle = { view: vmView };
 
 export function meta({ params }: Route.MetaArgs) {
   return [{ title: `VM ${params.vmid} - infra-plane` }];
@@ -41,7 +44,12 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
     ]);
     const vm = inventory.vms.find((v) => String(v.vmid) === params.vmid) ?? null;
     const tabs = vm
-      ? ["overview", "snapshots", ...(subjects.includes(`vm:${vm.vmid}`) ? ["backups"] : [])]
+      ? [
+          "overview",
+          "snapshots",
+          "changes",
+          ...(subjects.includes(`vm:${vm.vmid}`) ? ["backups"] : []),
+        ]
       : [];
     const stacks: VmStackRow[] = vm
       ? hosts

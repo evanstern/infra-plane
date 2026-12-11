@@ -68,6 +68,19 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   [ADR-0026](docs/adr/0026-workload-runtime-port.md). The walk-through is
   [`specs/044-workload-runtime/quickstart.md`](specs/044-workload-runtime/quickstart.md).
 
+## Change timeline
+
+- **One list of changes.** The Timeline page shows plans proposed, approved and applied, backup
+  runs and restore proofs in one list, newest first. Each row links to its record.
+- **Filters in the address.** Time window, entity, kind and actor are in the URL, so a filtered
+  view can be shared and Back works. "Load older" pages through the rest.
+- **Changes tab.** A VM or node page has a Changes tab with that entity's events.
+- **Agents.** `list_timeline` returns the same events over MCP. A source that cannot be read is
+  named; the rest still show.
+
+The walk-through is
+[`specs/043-unified-timeline/quickstart.md`](specs/043-unified-timeline/quickstart.md).
+
 ## Quickstart
 
 Try it with the fake hypervisor and fake OIDC issuer. Docker is the only requirement.

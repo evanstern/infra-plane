@@ -45,6 +45,8 @@ import {
   snapshotListSchema,
   stackDetailSchema,
   subjectDetailSchema,
+  type TimelinePage,
+  timelinePageSchema,
   type VerifyResult,
   verifyResultSchema,
 } from "@infra-plane/contracts";
@@ -369,4 +371,25 @@ export function createWorkloadPlan(
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ action, host, workloadId, params: {} }),
   });
+}
+
+export interface TimelineFilter {
+  from?: string;
+  to?: string;
+  entity?: string;
+  kind?: string[];
+  actor?: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
+/** GET /api/timeline. `kind` is sent repeated. */
+export function listTimeline(filter: TimelineFilter): Promise<TimelinePage> {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(filter)) {
+    if (k === "kind") continue;
+    if (v !== undefined && v !== null && v !== "") q.set(k, String(v));
+  }
+  for (const kind of filter.kind ?? []) q.append("kind", kind);
+  return request(`/api/timeline?${q.toString()}`, null, timelinePageSchema);
 }

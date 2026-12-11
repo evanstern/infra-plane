@@ -42,6 +42,9 @@ export function wireFrames(steps: Step[]): string {
       case "tool":
         chunks.push({ type: "data-tool", id: d.callId, data: d });
         break;
+      case "display":
+        chunks.push({ type: "data-display", id: d.id, data: d });
+        break;
       case "abstain":
         chunks.push({ type: "data-abstain", id: "abstain", data: d });
         break;

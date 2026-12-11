@@ -8,6 +8,7 @@ import { planChangeShape, planIdSchema, refinePlanChange } from "@infra-plane/co
 import { z } from "zod";
 import { isGateError, type PlanRecord } from "../../domain/plan.js";
 import { planJson } from "../surface-views.js";
+import { getPlanDisplay, getTaskLogDisplay, listPlansDisplay } from "./displays.js";
 import { defineOperation } from "./registry.js";
 import { refusalOf } from "./types.js";
 
@@ -87,6 +88,7 @@ export const getPlan = defineOperation({
   description: "Reads a plan: status, steps with task refs, outcome and expiry.",
   input: z.object({ planId: planIdSchema }),
   effect: "read",
+  display: getPlanDisplay,
   hints: READ_ONLY,
   audit: { planId: (a) => a.planId },
   evidence: { target: (a) => `plan ${a.planId}` },
@@ -130,6 +132,7 @@ export const getTaskLog = defineOperation({
     fromLine: z.number().int().min(0).optional(),
   }),
   effect: "read",
+  display: getTaskLogDisplay,
   requires: { port: "hypervisor", feature: "taskLog" },
   hints: READ_ONLY,
   audit: { planId: (a) => a.planId },
@@ -156,6 +159,7 @@ export const listPlans = defineOperation({
     cursor: z.string().optional(),
   }),
   effect: "read",
+  display: listPlansDisplay,
   hints: READ_ONLY,
   evidence: {
     target: (a) =>

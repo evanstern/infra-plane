@@ -11,6 +11,7 @@ import { SignInCard } from "~/components/sign-in-card";
 import { webContext } from "~/context";
 import type { Route } from "./+types/root";
 import "./app.css";
+import { readAssistantModeCookie } from "./lib/assistant-mode";
 import { readThemeCookie, serverTheme, themeInitScript } from "./lib/theme";
 import { Shell } from "./shell";
 
@@ -25,6 +26,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     operator: operator ? { displayName: operator.displayName } : null,
     csrf,
     theme: readThemeCookie(request.headers.get("cookie")),
+    assistantMode: readAssistantModeCookie(request.headers.get("cookie")),
   };
 }
 
@@ -64,6 +66,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
       displayName={loaderData.operator.displayName}
       csrf={loaderData.csrf}
       theme={loaderData.theme}
+      assistantMode={loaderData.assistantMode}
     >
       <Outlet />
     </Shell>

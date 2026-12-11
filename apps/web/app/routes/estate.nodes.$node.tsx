@@ -6,7 +6,10 @@ import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
 import { getBackupCapabilities, getInventory, isSignedOut, loadSignedIn } from "~/lib/api";
 import type { NodeLayoutData } from "~/lib/node-layout";
+import { nodeView } from "~/lib/views";
 import type { Route } from "./+types/estate.nodes.$node";
+
+export const handle = { view: nodeView };
 
 export function meta({ params }: Route.MetaArgs) {
   return [{ title: `Node ${params.node} - infra-plane` }];
@@ -23,7 +26,13 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       ),
     ]);
     const node = inventory.nodes.find((n) => n.name === params.node) ?? null;
-    return { node, inventory, canBackUp, name: params.node, tabs: node ? ["overview"] : [] };
+    return {
+      node,
+      inventory,
+      canBackUp,
+      name: params.node,
+      tabs: node ? ["overview", "changes"] : [],
+    };
   });
 }
 clientLoader.hydrate = true as const;

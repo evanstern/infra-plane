@@ -1,6 +1,6 @@
 // The Q&A answer stream's wire format (spec 028, ADR-0018): the core's domain events become chunks
 // of the AI SDK UI message stream protocol v1. The mapping is in specs/028-qa-ui-message-stream
-// (FR-002). Only `start`, `data-sources`, `data-sentence`, `data-abstain`, `data-tool`, `error` and `finish`
+// (FR-002). Only `start`, `data-sources`, `data-sentence`, `data-abstain`, `data-tool`, `data-display`, `error` and `finish`
 // are sent: sentences are the unit and citations ride the data parts, so no text chunk (FR-003).
 //
 // The emitter is pure apart from its memory of the sentences it sent: no I/O, no timers, and no
@@ -83,6 +83,9 @@ export const createQaStreamEmitter = (): QaStreamEmitter => {
         case "tool":
           // The part id is the call id: a settled step replaces its running one (spec 038).
           return [{ type: "data-tool", id: event.data.callId, data: event.data }];
+        case "display":
+          // The part id is the display id: a block sent again replaces itself (spec 039).
+          return [{ type: "data-display", id: event.data.id, data: event.data }];
         case "done":
           return [finish(event.data.cutOff)];
       }

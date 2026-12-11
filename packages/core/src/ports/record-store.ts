@@ -30,11 +30,17 @@ export interface StoreCapabilities {
   readonly retention: boolean;
 }
 
+/** A scalar to match exactly, or a list meaning "any of". */
+export type WhereValue = string | number | boolean | null | readonly (string | number | boolean)[];
+
 export interface QueryFilter {
   readonly from?: Date;
   readonly to?: Date;
-  /** Exact-match filters on top-level record fields (for example { status: "pending" }). */
-  readonly where?: Readonly<Record<string, string | number | boolean | null>>;
+  /**
+   * Exact-match filters on top-level record fields (for example { status: "pending" }). A list
+   * of values matches a record whose field equals any element; an empty list matches nothing.
+   */
+  readonly where?: Readonly<Record<string, WhereValue>>;
 }
 
 export interface Page {
