@@ -1,0 +1,66 @@
+// The unified change timeline on the wire (spec 043): GET /api/timeline and the list_timeline tool.
+// Events are read models over existing sources; none is stored.
+import { z } from "zod";
+import { actorSchema } from "./actor.js";
+
+/** A later slice appends to this list. */
+export const TIMELINE_KINDS = [
+  "plan.proposed",
+  "plan.approved",
+  "plan.rejected",
+  "change.applied",
+  "backup.run",
+  "restore-proof.recorded",
+  "agent-key.created",
+  "agent-key.revoked",
+] as const;
+export const timelineKindSchema = z.enum(TIMELINE_KINDS);
+export type TimelineKind = z.infer<typeof timelineKindSchema>;
+
+export const TIMELINE_OUTCOMES = ["ok", "failed", "running", "unknown"] as const;
+export const timelineOutcomeSchema = z.enum(TIMELINE_OUTCOMES);
+export type TimelineOutcome = z.infer<typeof timelineOutcomeSchema>;
+
+/** `vm:<vmid>`, `node:<name>` or `service:<name>`. */
+export const ENTITY_KEY_RE = /^(vm:[1-9][0-9]*|node:.+|service:.+)$/;
+export const entityKeySchema = z.string().regex(ENTITY_KEY_RE);
+export type EntityKey = z.infer<typeof entityKeySchema>;
+
+export const TIMELINE_LIMIT_DEFAULT = 50;
+export const TIMELINE_LIMIT_MAX = 200;
+export const TIMELINE_SUMMARY_MAX = 160;
+
+export const timelineEventSchema = z.object({
+  id: z.string(),
+  at: z.string(),
+  kind: timelineKindSchema,
+  actor: actorSchema,
+  via: z.literal("assistant").nullable(),
+  summary: z.string().max(TIMELINE_SUMMARY_MAX),
+  entity: entityKeySchema.nullable(),
+  outcome: timelineOutcomeSchema.nullable(),
+  link: z.string().nullable(),
+  source: z.string(),
+});
+export type TimelineEventView = z.infer<typeof timelineEventSchema>;
+
+/** GET /api/timeline. Query values are strings; the timeline service checks their values. */
+export const timelineQuerySchema = z.object({
+  from: z.string().optional(),
+  to: z.string().optional(),
+  entity: z.string().optional(),
+  /** Repeatable, or comma-separated. */
+  kind: z.union([z.string(), z.array(z.string())]).optional(),
+  actor: z.string().optional(),
+  limit: z.string().optional(),
+  cursor: z.string().optional(),
+});
+export type TimelineQueryRequest = z.infer<typeof timelineQuerySchema>;
+
+export const timelinePageSchema = z.object({
+  events: z.array(timelineEventSchema),
+  nextCursor: z.string().nullable(),
+  /** Names of sources that could not be read for this page. */
+  unreachable: z.array(z.string()),
+});
+export type TimelinePage = z.infer<typeof timelinePageSchema>;
