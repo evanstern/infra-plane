@@ -43,9 +43,9 @@ describe("createJobRegistry", () => {
         /effect/,
       );
     }
-    expect(() => createJobRegistry({ kinds: [kind({ effect: "change" } as never)], sources: [] })).toThrow(
-      /test\.noop/,
-    );
+    expect(() =>
+      createJobRegistry({ kinds: [kind({ effect: "change" } as never)], sources: [] }),
+    ).toThrow(/test\.noop/);
   });
 
   it("refuses a duplicate id", () => {
@@ -95,7 +95,10 @@ describe("sources.check", () => {
         {
           name: "backups",
           probe: async () => {
-            throw new PortError("Unreachable", "connect ECONNREFUSED https://pve.example.internal:8006");
+            throw new PortError(
+              "Unreachable",
+              "connect ECONNREFUSED https://pve.example.internal:8006",
+            );
           },
         },
         {
