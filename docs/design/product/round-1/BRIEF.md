@@ -157,16 +157,16 @@ invalid or unsupported; every state is icon plus label; needs-action and in-flig
 
 New state families (icon, hue, rung):
 
-| Family      | States                                                                                                                                                             |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Backup      | verified (CircleCheck filled, ok, mid); running (HalfCircle, action, solid); failed (CircleX filled, danger, solid); missing (CircleDashed, action, solid); unverified (CircleHelp, unknown, pale, dashed) |
-| Proof age   | fresh (ShieldCheck, ok, mid); due (Clock, stale, pale); overdue (ShieldAlert, action, solid); none (CircleDashed, unknown, pale, dashed)                                            |
-| Expiry      | valid (Circle filled, ok, mid); expiring (Hourglass, action, solid); expired (CircleX filled, danger, solid)                                                         |
-| Drift       | in sync (Equal, ok, mid); drifted (GitCompare, action, solid); unchecked (CircleDashed, neutral, pale)                                                              |
-| Check       | up (Circle filled, ok, mid); down (CircleX filled, danger, solid); flapping (Activity, action, solid); silent (BellOff, stale, pale)                                |
-| Incident    | open (Siren, action, solid); acknowledged (HalfCircle, info, mid); resolved (CircleCheck ring, neutral, pale)                                                       |
-| Run         | submitted (CircleDashed, neutral, pale); working (HalfCircle, action, solid); input required (Hand, action, solid); completed (CircleCheck filled, ok, mid); failed (CircleX filled, danger, solid); canceled (Ban, neutral, pale) |
-| Update      | available (ArrowUpCircle, info, mid); pinned (Pin, neutral, pale); current (CircleCheck ring, ok, mid)                                                             |
+| Family    | States                                                                                                                                                                                                                             |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backup    | verified (CircleCheck filled, ok, mid); running (HalfCircle, action, solid); failed (CircleX filled, danger, solid); missing (CircleDashed, action, solid); unverified (CircleHelp, unknown, pale, dashed)                         |
+| Proof age | fresh (ShieldCheck, ok, mid); due (Clock, stale, pale); overdue (ShieldAlert, action, solid); none (CircleDashed, unknown, pale, dashed)                                                                                           |
+| Expiry    | valid (Circle filled, ok, mid); expiring (Hourglass, action, solid); expired (CircleX filled, danger, solid)                                                                                                                       |
+| Drift     | in sync (Equal, ok, mid); drifted (GitCompare, action, solid); unchecked (CircleDashed, neutral, pale)                                                                                                                             |
+| Check     | up (Circle filled, ok, mid); down (CircleX filled, danger, solid); flapping (Activity, action, solid); silent (BellOff, stale, pale)                                                                                               |
+| Incident  | open (Siren, action, solid); acknowledged (HalfCircle, info, mid); resolved (CircleCheck ring, neutral, pale)                                                                                                                      |
+| Run       | submitted (CircleDashed, neutral, pale); working (HalfCircle, action, solid); input required (Hand, action, solid); completed (CircleCheck filled, ok, mid); failed (CircleX filled, danger, solid); canceled (Ban, neutral, pale) |
+| Update    | available (ArrowUpCircle, info, mid); pinned (Pin, neutral, pale); current (CircleCheck ring, ok, mid)                                                                                                                             |
 
 Rule changes these need (to be confirmed in the spec): the `danger` allowlist grows to include
 `expired` (Expiry) and `down` (Check). The "no rung holds more than three states" rule holds for

@@ -2566,7 +2566,9 @@ input::placeholder {
 
 /* The estate tree shows on the Estate pages only; the other pages use the full width. */
 @container frame (min-width: 900px) {
-  html:not([data-screen="coverage"]):not([data-screen="service"]):not([data-screen="backups"]) .h-body > .tree {
+  html:not([data-screen="coverage"]):not([data-screen="service"]):not([data-screen="backups"])
+    .h-body
+    > .tree {
     display: none;
   }
 }
@@ -2673,7 +2675,11 @@ html[data-filtered="true"] .filter-bar {
   margin-bottom: 12px;
   padding: 8px 12px;
 }
-html[data-filtered="true"] .screen[data-screen~="timeline"] .card-body > .tl-list > .tl-row:not([data-on]) {
+html[data-filtered="true"]
+  .screen[data-screen~="timeline"]
+  .card-body
+  > .tl-list
+  > .tl-row:not([data-on]) {
   display: none;
 }
 .ev-more {
@@ -5352,8 +5358,10 @@ ul.plain-list {
   const r = document.documentElement;
   function theme(v, write) {
     r.dataset.theme = v;
-    for (const b of document.querySelectorAll("[data-theme-set]")) b.setAttribute("aria-pressed", String(b.dataset.themeSet === v));
-    for (const a of document.querySelectorAll("a[data-href]")) a.href = `${a.dataset.href}${v === "dark" ? "-dark" : ""}`;
+    for (const b of document.querySelectorAll("[data-theme-set]"))
+      b.setAttribute("aria-pressed", String(b.dataset.themeSet === v));
+    for (const a of document.querySelectorAll("a[data-href]"))
+      a.href = `${a.dataset.href}${v === "dark" ? "-dark" : ""}`;
     if (!write) return;
     try {
       history.replaceState(null, "", `#${v}`);
@@ -5361,7 +5369,8 @@ ul.plain-list {
       // A sandboxed viewer may refuse; the page still works.
     }
   }
-  const read = () => (location.hash.replace(/^#/, "").split("-").includes("dark") ? "dark" : "light");
+  const read = () =>
+    location.hash.replace(/^#/, "").split("-").includes("dark") ? "dark" : "light";
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-theme-set]");
     if (b) theme(b.dataset.themeSet, true);

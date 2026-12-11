@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T18:01:15Z'
-updated_date: '2026-12-11T20:06:27Z'
+updated_date: '2026-12-11T20:09:05Z'
 labels:
   - design
   - roadmap
@@ -60,4 +60,6 @@ Dispatch: tier=fable pinned=claude-fable-5-2 served=claude-fable-5-2
 Dispatch: tier=fable pinned=claude-fable-5-2 served=claude-fable-5-2
 Dispatch: tier=fable pinned=claude-fable-5-2 served=claude-fable-5-2
 Three Fable dispatches after the operator's round-2 answers, served= being each implementer's self-report: the confirmed-design mock-up (4bd2ede, docs/design/product/confirmed/; 583 page loads and 64 behaviour assertions, no failures); SPEC.md, the design-system additions proposal and the board pass (7a5e37d, 325052f; 57 cards placed, TASK-97..102 created, inventory checked both ways against the board); and a reconciliation of the spec with the mock-up's panel and header detail (2ad5209). Not run anywhere: biome format (not installed in the worktree); the denylist script reports no deny-list configured, so CI is the first real scan. Open for the operator in review: SPEC.md section 17 (Q1 to Q11), including the prompt-field chip departing from capabilities.md (Q11, for TASK-89) and icon changes to four built Backup flag states (Q5).
+
+CI on PR 39, first run: 'check' failed at lint:root with 37 Biome errors, all formatting or import order in the mock-up sources, the round-1 brief and the decision record. Fixed with 'biome check --write' over docs/design/product, docs/decisions and the additions proposal, pages rebuilt from the formatted sources, lint:root then reports warnings only; nine pages reloaded with no console errors.
 <!-- SECTION:NOTES:END -->

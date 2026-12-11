@@ -33,7 +33,16 @@ export const SERVICES = {
     vm: "vm-example-02",
     state: "running",
     flags: [["Plan", "pending"]],
-    coverage: ["up", "Verification:verified", "Restore proof:passed", "valid", "covered", "covered", "covered", "in-sync"],
+    coverage: [
+      "up",
+      "Verification:verified",
+      "Restore proof:passed",
+      "valid",
+      "covered",
+      "covered",
+      "covered",
+      "in-sync",
+    ],
   },
   wiki: {
     vm: "vm-example-03",
@@ -43,13 +52,31 @@ export const SERVICES = {
       ["Backup flag", "no-backup"],
       ["Expiry", "expiring", "6 d"],
     ],
-    coverage: ["flapping", "Backup flag:no-backup", "Backup flag:unproven", "expiring", "covered", "covered", "gap", "in-sync"],
+    coverage: [
+      "flapping",
+      "Backup flag:no-backup",
+      "Backup flag:unproven",
+      "expiring",
+      "covered",
+      "covered",
+      "gap",
+      "in-sync",
+    ],
   },
   monitoring: {
     vm: "vm-example-03",
     state: "running",
     flags: [["Backup flag", "verification-failed"]],
-    coverage: ["up", "Backup flag:verification-failed", "Restore proof:passed", "valid", "covered", "covered", "covered", "in-sync"],
+    coverage: [
+      "up",
+      "Backup flag:verification-failed",
+      "Restore proof:passed",
+      "valid",
+      "covered",
+      "covered",
+      "covered",
+      "in-sync",
+    ],
   },
   photos: {
     vm: "vm-example-02",
@@ -58,25 +85,61 @@ export const SERVICES = {
       ["Backup flag", "proof-stale", "194 d"],
       ["Run", "input-required"],
     ],
-    coverage: ["up", "Verification:verified", "Backup flag:proof-stale", "valid", "covered", "covered", "covered", "in-sync"],
+    coverage: [
+      "up",
+      "Verification:verified",
+      "Backup flag:proof-stale",
+      "valid",
+      "covered",
+      "covered",
+      "covered",
+      "in-sync",
+    ],
   },
   "reverse-proxy": {
     vm: "vm-example-01",
     state: "running",
     flags: [["Drift", "drifted"]],
-    coverage: ["up", "Verification:verified", "Restore proof:passed", "valid", "covered", "covered", "covered", "drifted"],
+    coverage: [
+      "up",
+      "Verification:verified",
+      "Restore proof:passed",
+      "valid",
+      "covered",
+      "covered",
+      "covered",
+      "drifted",
+    ],
   },
   dns: {
     vm: "vm-example-01",
     state: "running",
     flags: [],
-    coverage: ["up", "Verification:verified", "Restore proof:passed", "valid", "covered", "covered", "covered", "in-sync"],
+    coverage: [
+      "up",
+      "Verification:verified",
+      "Restore proof:passed",
+      "valid",
+      "covered",
+      "covered",
+      "covered",
+      "in-sync",
+    ],
   },
   "home-automation": {
     vm: "vm-example-04",
     state: "stopped",
     flags: [],
-    coverage: ["silent", "Backup flag:overdue", "Backup flag:unproven", "valid", "gap", "gap", "gap", "unchecked"],
+    coverage: [
+      "silent",
+      "Backup flag:overdue",
+      "Backup flag:unproven",
+      "valid",
+      "gap",
+      "gap",
+      "gap",
+      "unchecked",
+    ],
   },
 };
 
@@ -108,12 +171,25 @@ export const BACKUP_SOURCES = [
   { name: "archive-example-01", reachable: true },
 ];
 export const SUBJECTS = [
-  { key: "service:wiki", name: "wiki", kind: "service", newest: null, sizes: [], flags: ["no-backup", "unproven"], proof: null },
+  {
+    key: "service:wiki",
+    name: "wiki",
+    kind: "service",
+    newest: null,
+    sizes: [],
+    flags: ["no-backup", "unproven"],
+    proof: null,
+  },
   {
     key: "service:monitoring",
     name: "monitoring",
     kind: "service",
-    newest: { ago: "6 h ago", outcome: "ok", verification: "failed", reason: "Checksum does not match the manifest." },
+    newest: {
+      ago: "6 h ago",
+      outcome: "ok",
+      verification: "failed",
+      reason: "Checksum does not match the manifest.",
+    },
     sizes: [8.6, 8.7, 8.9, 9.0, 9.1, 9.2, 9.3, 9.4],
     flags: ["verification-failed"],
     proof: { passed: true, ageDays: 82 },
@@ -174,7 +250,10 @@ export const INBOX_GROUPS = [
   ["later", "When you can"],
 ];
 export const INBOX_CLUSTERS = [
-  ["vm-example-03 and wiki", "One host: the disk alert, and two gaps on the service that fills it."],
+  [
+    "vm-example-03 and wiki",
+    "One host: the disk alert, and two gaps on the service that fills it.",
+  ],
   ["photos", "One service: a stale restore proof and a run that waits."],
   ["media-server", ""],
   ["monitoring", ""],
@@ -338,7 +417,12 @@ export const PLAN = {
       effect: "Album sync pauses and retries; no data is written during the restart.",
     },
   ],
-  untouched: { kind: "share", name: "share-example-01", relation: "read by", effect: "Mounted read-only; not changed." },
+  untouched: {
+    kind: "share",
+    name: "share-example-01",
+    relation: "read by",
+    effect: "Mounted read-only; not changed.",
+  },
 };
 
 export const DRIFT = {
@@ -377,8 +461,20 @@ export const TIMELINE = [
       since: "13:40",
       duration: "40 m",
       rows: [
-        { time: "13:58", on: "vm-example-03", kind: "restart", actor: ["system", "docker"], text: "Container wiki restarted (second time)" },
-        { time: "13:47", on: "vm-example-03", kind: "restart", actor: ["system", "docker"], text: "Container wiki restarted" },
+        {
+          time: "13:58",
+          on: "vm-example-03",
+          kind: "restart",
+          actor: ["system", "docker"],
+          text: "Container wiki restarted (second time)",
+        },
+        {
+          time: "13:47",
+          on: "vm-example-03",
+          kind: "restart",
+          actor: ["system", "docker"],
+          text: "Container wiki restarted",
+        },
         {
           time: "13:40",
           on: "vm-example-03",
@@ -551,7 +647,13 @@ export const RUN = {
 // ---- Cited answers -----------------------------------------------------------------------------
 
 /** A live source is a tool result: the capability, its target and its age. */
-export const live = (tool, target, updated) => ({ label: `${tool}: ${target}`, kind: "live", tool, target, updated });
+export const live = (tool, target, updated) => ({
+  label: `${tool}: ${target}`,
+  kind: "live",
+  tool,
+  target,
+  updated,
+});
 export const doc = (label, version, updated, current) => ({
   label,
   kind: "document",
@@ -564,37 +666,102 @@ export const doc = (label, version, updated, current) => ({
 export const ASK = {
   question: "Why is vm-example-03 short on disk, and is photos affected?",
   sentences: [
-    { text: "Disk use on vm-example-03 reached 87 percent 40 minutes ago and the alert is still firing.", cites: ["c1"] },
-    { text: "Most of the growth is container logs from wiki, which has no log cap.", cites: ["c2"] },
+    {
+      text: "Disk use on vm-example-03 reached 87 percent 40 minutes ago and the alert is still firing.",
+      cites: ["c1"],
+    },
+    {
+      text: "Most of the growth is container logs from wiki, which has no log cap.",
+      cites: ["c2"],
+    },
     { text: "wiki has restarted twice since the alert fired.", cites: ["c3"] },
-    { text: "photos is not affected: it runs on vm-example-02 and shares only share-example-01 and reverse-proxy with other services.", cites: ["c4"] },
-    { text: "The runbook for disk pressure says to prune container logs first, then to add a cap.", cites: ["c5"] },
+    {
+      text: "photos is not affected: it runs on vm-example-02 and shares only share-example-01 and reverse-proxy with other services.",
+      cites: ["c4"],
+    },
+    {
+      text: "The runbook for disk pressure says to prune container logs first, then to add a cap.",
+      cites: ["c5"],
+    },
   ],
   cites: {
-    c1: { state: "supported", source: live("health.alerts", "vm-example-03", "20 s ago"), loc: "", snippet: "disk_used_pct{vm=\"vm-example-03\"} 87 firing since 13:40" },
-    c2: { state: "supported", source: live("containers.logs", "vm-example-03", "1 min ago"), loc: "", snippet: "wiki-server json-file log 11.8 GB, max-size not set" },
-    c3: { state: "supported", source: live("containers.list", "vm-example-03", "1 min ago"), loc: "", snippet: "wiki-server restarts: 2 (13:47, 13:58)" },
-    c4: { state: "supported", source: doc("docs/services/photos.md", "v7", "9 days ago"), loc: " §Placement", snippet: "photos runs on vm-example-02. It reads share-example-01 and is published by reverse-proxy." },
-    c5: { state: "stale", source: doc("docs/runbooks/disk-pressure.md", "v3", "2 days ago", "v4"), loc: " §Steps", snippet: "1. Prune container logs. 2. Add a log cap to the stack." },
+    c1: {
+      state: "supported",
+      source: live("health.alerts", "vm-example-03", "20 s ago"),
+      loc: "",
+      snippet: 'disk_used_pct{vm="vm-example-03"} 87 firing since 13:40',
+    },
+    c2: {
+      state: "supported",
+      source: live("containers.logs", "vm-example-03", "1 min ago"),
+      loc: "",
+      snippet: "wiki-server json-file log 11.8 GB, max-size not set",
+    },
+    c3: {
+      state: "supported",
+      source: live("containers.list", "vm-example-03", "1 min ago"),
+      loc: "",
+      snippet: "wiki-server restarts: 2 (13:47, 13:58)",
+    },
+    c4: {
+      state: "supported",
+      source: doc("docs/services/photos.md", "v7", "9 days ago"),
+      loc: " §Placement",
+      snippet:
+        "photos runs on vm-example-02. It reads share-example-01 and is published by reverse-proxy.",
+    },
+    c5: {
+      state: "stale",
+      source: doc("docs/runbooks/disk-pressure.md", "v3", "2 days ago", "v4"),
+      loc: " §Steps",
+      snippet: "1. Prune container logs. 2. Add a log cap to the stack.",
+    },
   },
-  
 };
 
 /** The "Explain this" panel on the photos page. */
 export const EXPLAIN = {
   sentences: [
     { text: "photos is running on vm-example-02 in the stack photos.", cites: ["e1"] },
-    { text: "It reads its library from share-example-01, calls media-server and is published through reverse-proxy.", cites: ["e2"] },
-    { text: "The last backup was verified 1 day ago, but the last passed restore proof is 194 days old; the limit is 180.", cites: ["e3"] },
-    { text: "An investigator run is looking at slow responses and waits on a plan to raise the VM's memory.", cites: ["e4"] },
+    {
+      text: "It reads its library from share-example-01, calls media-server and is published through reverse-proxy.",
+      cites: ["e2"],
+    },
+    {
+      text: "The last backup was verified 1 day ago, but the last passed restore proof is 194 days old; the limit is 180.",
+      cites: ["e3"],
+    },
+    {
+      text: "An investigator run is looking at slow responses and waits on a plan to raise the VM's memory.",
+      cites: ["e4"],
+    },
   ],
   cites: {
-    e1: { state: "supported", source: live("containers.list", "vm-example-02", "40 s ago"), loc: "", snippet: "photos-server Up 3 days; photos-db Up 3 days" },
-    e2: { state: "supported", source: doc("docs/services/photos.md", "v7", "9 days ago"), loc: " §Dependencies", snippet: "Reads share-example-01. Calls media-server. Published by reverse-proxy." },
-    e3: { state: "supported", source: live("backups.subjects", "service:photos", "2 min ago"), loc: "", snippet: "service:photos newest 1 d ago verified; proof passed 194 d ago; flags: proof-stale" },
-    e4: { state: "supported", source: live("runs.get", "run-0117", "now"), loc: "", snippet: "run-0117 input-required: plan-0042 vm.set_memory 8192" },
+    e1: {
+      state: "supported",
+      source: live("containers.list", "vm-example-02", "40 s ago"),
+      loc: "",
+      snippet: "photos-server Up 3 days; photos-db Up 3 days",
+    },
+    e2: {
+      state: "supported",
+      source: doc("docs/services/photos.md", "v7", "9 days ago"),
+      loc: " §Dependencies",
+      snippet: "Reads share-example-01. Calls media-server. Published by reverse-proxy.",
+    },
+    e3: {
+      state: "supported",
+      source: live("backups.subjects", "service:photos", "2 min ago"),
+      loc: "",
+      snippet: "service:photos newest 1 d ago verified; proof passed 194 d ago; flags: proof-stale",
+    },
+    e4: {
+      state: "supported",
+      source: live("runs.get", "run-0117", "now"),
+      loc: "",
+      snippet: "run-0117 input-required: plan-0042 vm.set_memory 8192",
+    },
   },
-  
 };
 
 export const HISTORY = [
@@ -607,21 +774,98 @@ export const HISTORY = [
 /** The photos service page. */
 export const PHOTOS = {
   recent: [
-    { taken: "Yesterday 14:40", source: "archive-example-01", id: "photos-1207", outcome: "ok", size: "212.0 GiB", verification: "verified" },
-    { taken: "2 d ago 14:40", source: "archive-example-01", id: "photos-1206", outcome: "ok", size: "209.0 GiB", verification: "verified" },
-    { taken: "3 d ago 14:40", source: "archive-example-01", id: "photos-1205", outcome: "ok", size: "207.0 GiB", verification: "verified" },
-    { taken: "4 d ago 14:41", source: "archive-example-01", id: "photos-1204", outcome: "ok", size: "204.0 GiB", verification: "verified" },
-    { taken: "5 d ago 14:40", source: "archive-example-01", id: "photos-1203", outcome: "ok", size: "202.0 GiB", verification: "verified" },
+    {
+      taken: "Yesterday 14:40",
+      source: "archive-example-01",
+      id: "photos-1207",
+      outcome: "ok",
+      size: "212.0 GiB",
+      verification: "verified",
+    },
+    {
+      taken: "2 d ago 14:40",
+      source: "archive-example-01",
+      id: "photos-1206",
+      outcome: "ok",
+      size: "209.0 GiB",
+      verification: "verified",
+    },
+    {
+      taken: "3 d ago 14:40",
+      source: "archive-example-01",
+      id: "photos-1205",
+      outcome: "ok",
+      size: "207.0 GiB",
+      verification: "verified",
+    },
+    {
+      taken: "4 d ago 14:41",
+      source: "archive-example-01",
+      id: "photos-1204",
+      outcome: "ok",
+      size: "204.0 GiB",
+      verification: "verified",
+    },
+    {
+      taken: "5 d ago 14:40",
+      source: "archive-example-01",
+      id: "photos-1203",
+      outcome: "ok",
+      size: "202.0 GiB",
+      verification: "verified",
+    },
   ],
   proofs: [
-    { restored: "194 d ago", outcome: "passed", backup: "photos-1014", backupAt: "195 d ago", gone: true, to: "scratch VM on pve-example-01", checks: "Asset count matches. Opened 20 albums.", by: OPERATOR },
-    { restored: "371 d ago", outcome: "failed", backup: "photos-0837", backupAt: "372 d ago", gone: true, to: "scratch VM on pve-example-01", checks: "Database dump would not load.", by: OPERATOR },
+    {
+      restored: "194 d ago",
+      outcome: "passed",
+      backup: "photos-1014",
+      backupAt: "195 d ago",
+      gone: true,
+      to: "scratch VM on pve-example-01",
+      checks: "Asset count matches. Opened 20 albums.",
+      by: OPERATOR,
+    },
+    {
+      restored: "371 d ago",
+      outcome: "failed",
+      backup: "photos-0837",
+      backupAt: "372 d ago",
+      gone: true,
+      to: "scratch VM on pve-example-01",
+      checks: "Database dump would not load.",
+      by: OPERATOR,
+    },
   ],
   checks: [
-    { name: "https://photos.example.internal/api/health", kind: "http", state: "up", detail: "200 in 2.4 s", age: "20 s ago" },
-    { name: "container photos-server", kind: "container", state: "up", detail: "up 3 d", age: "40 s ago" },
-    { name: "container photos-db", kind: "container", state: "up", detail: "up 3 d", age: "40 s ago" },
-    { name: "mount /mnt/share-example-01", kind: "mount", state: "up", detail: "mounted", age: "40 s ago" },
+    {
+      name: "https://photos.example.internal/api/health",
+      kind: "http",
+      state: "up",
+      detail: "200 in 2.4 s",
+      age: "20 s ago",
+    },
+    {
+      name: "container photos-server",
+      kind: "container",
+      state: "up",
+      detail: "up 3 d",
+      age: "40 s ago",
+    },
+    {
+      name: "container photos-db",
+      kind: "container",
+      state: "up",
+      detail: "up 3 d",
+      age: "40 s ago",
+    },
+    {
+      name: "mount /mnt/share-example-01",
+      kind: "mount",
+      state: "up",
+      detail: "mounted",
+      age: "40 s ago",
+    },
   ],
   dependsOn: [
     { kind: "share", name: "share-example-01", relation: "reads share" },
@@ -639,10 +883,33 @@ export const PHOTOS = {
     { path: "docs/runbooks/slow-service.md", version: "v2", updated: "31 days ago" },
   ],
   changes: [
-    { time: "14:18", kind: "run", actor: ["agent", "agent-investigator"], text: "Run paused: input required on plan-0042", go: "run" },
-    { time: "14:08", kind: "run", actor: ["operator", OPERATOR], text: 'Started the investigator on "photos is slow"', go: "run" },
-    { time: "Yesterday 14:40", kind: "backup", actor: ["system", "backup job"], text: "Backup taken, verified", go: "backups" },
-    { time: "3 d ago", kind: "deploy", actor: ["operator", OPERATOR], text: "Deployed photos 1.118.2 (plan-0036)" },
+    {
+      time: "14:18",
+      kind: "run",
+      actor: ["agent", "agent-investigator"],
+      text: "Run paused: input required on plan-0042",
+      go: "run",
+    },
+    {
+      time: "14:08",
+      kind: "run",
+      actor: ["operator", OPERATOR],
+      text: 'Started the investigator on "photos is slow"',
+      go: "run",
+    },
+    {
+      time: "Yesterday 14:40",
+      kind: "backup",
+      actor: ["system", "backup job"],
+      text: "Backup taken, verified",
+      go: "backups",
+    },
+    {
+      time: "3 d ago",
+      kind: "deploy",
+      actor: ["operator", OPERATOR],
+      text: "Deployed photos 1.118.2 (plan-0036)",
+    },
   ],
   logs: [
     "14:19:52 photos-server  GET /api/assets 200 2412ms",
@@ -714,7 +981,14 @@ export const CAPABILITIES = {
 };
 
 /** Every profile includes the base set: reads are prioritised by a view, never removed. */
-export const BASE_TOOLS = ["knowledge.search", "knowledge.fetch", "estate.get_entity", "history.events", "show", "ui.navigate"];
+export const BASE_TOOLS = [
+  "knowledge.search",
+  "knowledge.fetch",
+  "estate.get_entity",
+  "history.events",
+  "show",
+  "ui.navigate",
+];
 
 /**
  * One assist profile per view, as data: id, context (ids only), tools the view puts first (with
@@ -727,7 +1001,15 @@ export const ASSIST_PROFILES = {
     id: "inbox",
     label: "Inbox",
     context: { view: "inbox", selection: null, filters: [] },
-    tools: ["inbox.list", "inbox.rank_reason", "plans.get", "inbox.snooze", "inbox.dismiss", "inbox.label", "plan_change"],
+    tools: [
+      "inbox.list",
+      "inbox.rank_reason",
+      "plans.get",
+      "inbox.snooze",
+      "inbox.dismiss",
+      "inbox.label",
+      "plan_change",
+    ],
     planKinds: ["backup.run"],
     intents: ["ui.select", "ui.filter", "ui.group", "ui.sort"],
     suggestions: [
@@ -737,7 +1019,8 @@ export const ASSIST_PROFILES = {
       ["in5", "Show the deploy plan here", "read"],
       ["in4", "Draft plans for the two backup items", "change"],
     ],
-    preamble: "The inbox lists what needs the operator, one item per decision, ranked. Help the operator decide what to do first.",
+    preamble:
+      "The inbox lists what needs the operator, one item per decision, ranked. Help the operator decide what to do first.",
     primary: "in1",
     stub: "in5",
   },
@@ -745,7 +1028,14 @@ export const ASSIST_PROFILES = {
     id: "inbox.item",
     label: "the incident",
     context: { view: "inbox", selection: "item:incident", entity: "vm:103" },
-    tools: ["hypervisor.vm_metrics", "containers.logs", "health.alerts", "health.acknowledge", "inbox.label", "plan_change"],
+    tools: [
+      "hypervisor.vm_metrics",
+      "containers.logs",
+      "health.alerts",
+      "health.acknowledge",
+      "inbox.label",
+      "plan_change",
+    ],
     planKinds: ["logs.prune_and_cap"],
     intents: ["ui.select", "ui.navigate"],
     suggestions: [
@@ -753,7 +1043,8 @@ export const ASSIST_PROFILES = {
       ["ic2", "What changed before the alert?", "read"],
       ["ic3", "Draft a plan to prune the wiki logs", "change"],
     ],
-    preamble: "One inbox item is selected: an open incident with its evidence. Explain the evidence and what would resolve it.",
+    preamble:
+      "One inbox item is selected: an open incident with its evidence. Explain the evidence and what would resolve it.",
     primary: "ic1",
     stub: "ic3",
   },
@@ -769,7 +1060,8 @@ export const ASSIST_PROFILES = {
       ["cv2", "Compare wiki with dns", "read"],
       ["cv3", "Draft plans to close the backup gaps", "change"],
     ],
-    preamble: "The coverage matrix shows each service against eight kinds of cover. Point at gaps; do not restate cells that are fine.",
+    preamble:
+      "The coverage matrix shows each service against eight kinds of cover. Point at gaps; do not restate cells that are fine.",
     primary: "cv1",
     stub: "cv3",
   },
@@ -777,7 +1069,15 @@ export const ASSIST_PROFILES = {
     id: "estate.service",
     label: "photos",
     context: { view: "service", entity: "service:photos", tab: "overview" },
-    tools: ["backups.recent", "backups.proofs", "health.checks", "containers.logs", "hypervisor.snapshots", "runs.start", "plan_change"],
+    tools: [
+      "backups.recent",
+      "backups.proofs",
+      "health.checks",
+      "containers.logs",
+      "hypervisor.snapshots",
+      "runs.start",
+      "plan_change",
+    ],
     planKinds: ["stack.restart", "backup.run", "snapshot.rollback"],
     intents: ["ui.navigate", "ui.select"],
     suggestions: [
@@ -786,10 +1086,12 @@ export const ASSIST_PROFILES = {
       ["sv3", "Show the last 5 backups", "ui"],
       ["sv4", "Roll vm-example-02 back to last night's snapshot", "change"],
     ],
-    preamble: "An entity page for one service, with tabs. Answer about this service first; say which tab holds the detail.",
+    preamble:
+      "An entity page for one service, with tabs. Answer about this service first; say which tab holds the detail.",
     primary: "sv3",
     stub: "sv4",
-    limit: "Only the operator records a restore proof (spec 030, FR-018). The assistant can open the form; it cannot fill it in.",
+    limit:
+      "Only the operator records a restore proof (spec 030, FR-018). The assistant can open the form; it cannot fill it in.",
   },
   report: {
     id: "estate.report.backups",
@@ -802,7 +1104,8 @@ export const ASSIST_PROFILES = {
       ["rp1", "Which subjects have no passed restore proof?", "read"],
       ["rp2", "Draft plans to close the backup gaps", "change"],
     ],
-    preamble: "The Backups page lists every backup subject with its newest backup, verification, flags and restore proof.",
+    preamble:
+      "The Backups page lists every backup subject with its newest backup, verification, flags and restore proof.",
     primary: "rp1",
     stub: "rp2",
   },
@@ -818,10 +1121,12 @@ export const ASSIST_PROFILES = {
       ["pl2", "What breaks if this fails?", "read"],
       ["pl3", "Has this image been deployed before?", "read"],
     ],
-    preamble: "A plan waits for approval. Explain the change and its risk. Never suggest that it is safe to approve.",
+    preamble:
+      "A plan waits for approval. Explain the change and its risk. Never suggest that it is safe to approve.",
     primary: "pl2",
     stub: "",
-    limit: "On a plan page the assistant reads only. Writes are scoped to the view, and this view declares none.",
+    limit:
+      "On a plan page the assistant reads only. Writes are scoped to the view, and this view declares none.",
   },
   timeline: {
     id: "timeline",
@@ -834,7 +1139,8 @@ export const ASSIST_PROFILES = {
       ["tl1", "What changed before the disk alert?", "read"],
       ["tl2", "Only show vm-example-03", "ui"],
     ],
-    preamble: "The timeline lists what changed and who or what changed it. Relate events in time; do not infer cause without evidence.",
+    preamble:
+      "The timeline lists what changed and who or what changed it. Relate events in time; do not infer cause without evidence.",
     primary: "tl1",
     stub: "",
   },
@@ -850,7 +1156,8 @@ export const ASSIST_PROFILES = {
       ["rn2", "Why hypothesis 2 was ruled out", "read"],
       ["rn3", "Show the proxy log lines behind call 6", "read"],
     ],
-    preamble: "An agent run with its tool calls and hypotheses. Report what the agent did and found; do not continue its work.",
+    preamble:
+      "An agent run with its tool calls and hypotheses. Report what the agent did and found; do not continue its work.",
     primary: "rn1",
     stub: "",
     limit: "The assistant reads the run. Replying to the agent stays on the run page.",
@@ -878,7 +1185,12 @@ export const CHAT_PLANS = {
     expires: "expires in 2 h",
     target: "vm-example-03 to pbs-example-01, mode snapshot (the VM keeps running)",
     action: 'backup.run {"vmid":103,"target":"pbs-example-01","mode":"snapshot"}',
-    blast: [["monitoring, wiki", "Keep running. Disk reads on vm-example-03 are slower for about 10 minutes."]],
+    blast: [
+      [
+        "monitoring, wiki",
+        "Keep running. Disk reads on vm-example-03 are slower for about 10 minutes.",
+      ],
+    ],
     diff: null,
     command: "vzdump 103 --storage pbs-example-01 --mode snapshot",
   },
@@ -889,7 +1201,9 @@ export const CHAT_PLANS = {
     expires: "expires in 2 h",
     target: "deployment configuration: declared services",
     action: 'config.pull_request {"file":"deploy/backups.yaml"}',
-    blast: [["wiki", "No effect until the pull request merges. Then wiki counts as a backup subject."]],
+    blast: [
+      ["wiki", "No effect until the pull request merges. Then wiki counts as a backup subject."],
+    ],
     diff: {
       file: "deploy/backups.yaml",
       lines: [
@@ -910,7 +1224,12 @@ export const CHAT_PLANS = {
     expires: "expires in 2 h",
     target: "wiki on vm-example-03",
     action: 'logs.prune_and_cap {"stack":"wiki","max_size":"50m"}',
-    blast: [["wiki", "Restarts once, about 20 s. The container logs written before now are deleted from the host; the central log store keeps its copy."]],
+    blast: [
+      [
+        "wiki",
+        "Restarts once, about 20 s. The container logs written before now are deleted from the host; the central log store keeps its copy.",
+      ],
+    ],
     diff: {
       file: "stacks/wiki/compose.yaml",
       lines: [
@@ -924,7 +1243,8 @@ export const CHAT_PLANS = {
         ["+", '        max-file: "3"'],
       ],
     },
-    command: "truncate -s 0 $(docker inspect -f '{{.LogPath}}' wiki-server) && docker compose -f /opt/stacks/wiki/compose.yaml up -d",
+    command:
+      "truncate -s 0 $(docker inspect -f '{{.LogPath}}' wiki-server) && docker compose -f /opt/stacks/wiki/compose.yaml up -d",
   },
   "plan-0048": {
     id: "plan-0048",

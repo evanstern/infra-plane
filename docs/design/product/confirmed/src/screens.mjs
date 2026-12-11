@@ -15,8 +15,8 @@ import {
   inert,
   kbd,
   pill,
-  sourcesSummary,
   sizeTrend,
+  sourcesSummary,
   timelineList,
   timelineRow,
   toolRow,
@@ -25,8 +25,12 @@ import {
 // ---- Service page: photos ------------------------------------------------------------------------
 
 const photosSubject = F.SUBJECTS.find((x) => x.key === "service:photos");
-const flagPills = (flags) => (flags.length ? flags.map((f) => pill("Backup flag", f)).join("") : `<span class="muted">none</span>`);
-const verification = (n) => `<span${n.reason ? ` title="${esc(n.reason)}"` : ""}>${pill("Verification", n.verification)}</span>`;
+const flagPills = (flags) =>
+  flags.length
+    ? flags.map((f) => pill("Backup flag", f)).join("")
+    : `<span class="muted">none</span>`;
+const verification = (n) =>
+  `<span${n.reason ? ` title="${esc(n.reason)}"` : ""}>${pill("Verification", n.verification)}</span>`;
 
 /**
  * Recent backups of photos, as the built subject page lists them (apps/web/app/routes/
@@ -34,7 +38,9 @@ const verification = (n) => `<span${n.reason ? ` title="${esc(n.reason)}"` : ""}
  * columns, so Source and Outcome are left to the full page.
  */
 export function recentBackupsTable(compact = false) {
-  const head = compact ? ["Taken", "Size", "Verification"] : ["Taken", "Source", "Outcome", "Size", "Verification"];
+  const head = compact
+    ? ["Taken", "Size", "Verification"]
+    : ["Taken", "Source", "Outcome", "Size", "Verification"];
   const row = (r) =>
     compact
       ? `<th scope="row" class="mono">${r.taken}</th><td class="mono">${r.size}</td><td>${pill("Verification", r.verification)}</td>`
@@ -70,7 +76,7 @@ export function photosSections() {
     `<dl class="facts wide"><dt>Node</dt><dd>${ent(F.NODE.name, "host")} ${pill("Node", "online")}</dd><dt>VM</dt><dd>${ent("vm-example-02", "vm")} ${pill("VM", "running")}</dd><dt>Stack</dt><dd>${ent("photos", "stack")} <span class="muted">2 containers</span></dd><dt>Image</dt><dd><span class="mono">photos:1.118.2</span> ${pill("Update", "current")}</dd></dl>`,
   );
 
-// The Backups tab is the built subject page (backups.$key.tsx) inside the entity page: flags,
+  // The Backups tab is the built subject page (backups.$key.tsx) inside the entity page: flags,
   // recent backups, restore proofs, and the form that records a proof.
   const proofRows = F.PHOTOS.proofs
     .map(
@@ -78,7 +84,9 @@ export function photosSections() {
         `<tr><th scope="row" class="mono">${p.restored}</th><td data-label="Outcome">${pill("Restore proof", p.outcome)}</td><td data-label="Backup"><span><span class="mono">${p.backup}</span> <span class="muted">taken ${p.backupAt}</span>${p.gone ? `<span class="cell-note muted">This backup no longer exists at its source.</span>` : ""}</span></td><td data-label="Restored to">${esc(p.to)}</td><td data-label="Checks">${esc(p.checks)}</td><td data-label="By">${p.by}</td></tr>`,
     )
     .join("");
-  const opts = F.PHOTOS.recent.map((r) => `<option>${r.taken} (${r.source}, ${r.id})</option>`).join("");
+  const opts = F.PHOTOS.recent
+    .map((r) => `<option>${r.taken} (${r.source}, ${r.id})</option>`)
+    .join("");
   const proofForm = `<form class="proof-form" id="proof-form" aria-label="Record restore proof">
 <div class="pf-row"><label for="pf-backup">Backup restored</label><select id="pf-backup" required>${opts}</select></div>
 <div class="pf-row"><label for="pf-when">When the restore ran</label><input id="pf-when" type="datetime-local" aria-describedby="pf-when-help"><p class="pf-help muted" id="pf-when-help">Local time. Leave empty for now.</p></div>
@@ -169,8 +177,13 @@ export function backupsTable() {
   const rows = F.SUBJECTS.map((x) => {
     const n = x.newest;
     const p = x.proof;
-    const name = x.name === "photos" ? go("service", x.name, { item: "backups", cls: "strong" }) : inert(x.name, "strong");
-    const proof = p ? `<span class="bk-proof">${pill("Restore proof", p.passed ? "passed" : "failed")}<span>${p.passed ? "passed" : "failed"} ${p.ageDays}d ago</span></span>` : `<span class="muted">never</span>`;
+    const name =
+      x.name === "photos"
+        ? go("service", x.name, { item: "backups", cls: "strong" })
+        : inert(x.name, "strong");
+    const proof = p
+      ? `<span class="bk-proof">${pill("Restore proof", p.passed ? "passed" : "failed")}<span>${p.passed ? "passed" : "failed"} ${p.ageDays}d ago</span></span>`
+      : `<span class="muted">never</span>`;
     return `<tr${x.flags.length ? ' data-flagged="true"' : ""}><th scope="row"><span class="cell-main">${name} <span class="mono muted bk-key">${x.key}</span></span></th><td data-label="Kind">${x.kind}</td><td data-label="Last backup">${n ? `<span>${n.ago}</span> <span class="muted">${n.outcome}</span>` : `<span class="muted">no backup</span>`}</td><td data-label="Verification">${n ? verification(n) : "-"}</td><td data-label="Size">${sizeTrend(x.sizes)}</td><td data-label="Flags"><span class="bk-flags">${flagPills(x.flags)}</span></td><td data-label="Restore proof">${proof}</td></tr>`;
   }).join("");
   return `<section class="card" aria-labelledby="subjects-h"><header class="card-head"><h2 id="subjects-h">Subjects</h2><span class="muted card-meta">${F.SUBJECTS.length} total, ${flagged} flagged</span></header><div class="card-body flush"><div class="tbl-wrap flat"><table class="tbl stack backups"><caption class="sr-only">Backup subjects: newest backup, verification, size trend, flags and restore proof</caption><thead><tr><th scope="col">Subject</th><th scope="col">Kind</th><th scope="col">Last backup</th><th scope="col">Verification</th><th scope="col">Size</th><th scope="col">Flags</th><th scope="col">Restore proof</th></tr></thead><tbody>${rows}</tbody></table></div></div></section><p class="muted legend-note">Flagged subjects sort first, most severe first. A subject is every VM and every declared service. Proof stale: the newest passed proof is older than ${F.PROOF_LIMIT} days.</p>`;
@@ -211,10 +224,7 @@ export function planCard() {
 
 export function timelineBody(incidentLink = inert("Open the incident")) {
   const filters = ["All", "Changes", "Deploys", "Backups", "Alerts", "Agents"]
-    .map(
-      (f, i) =>
-        `<button type="button" class="chip-btn" aria-pressed="${i === 0}">${f}</button>`,
-    )
+    .map((f, i) => `<button type="button" class="chip-btn" aria-pressed="${i === 0}">${f}</button>`)
     .join("");
   return `<div class="filters" role="group" aria-label="Filter by kind">${filters}<span class="grow"></span><span class="muted">Last 24 hours, newest first. Now is ${F.NOW}.</span></div><div class="card"><div class="card-body flush">${timelineList(F.TIMELINE, incidentLink)}</div></div>`;
 }

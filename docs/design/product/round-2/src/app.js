@@ -9,8 +9,26 @@
   const frame = $(".frame");
   const main = $("#main");
   const panel = $("#assistant");
-  const TURN_CTX = { in: "inbox", ic: "item-incident", cv: "coverage", sv: "service", rp: "report", pl: "plan", tl: "timeline", rn: "run" };
-  const CTX_SCREEN = { inbox: ["inbox", ""], "item-incident": ["inbox", "incident"], coverage: ["coverage", ""], service: ["service", ""], report: ["backups", ""], plan: ["plan", ""], timeline: ["timeline", ""], run: ["run", ""] };
+  const TURN_CTX = {
+    in: "inbox",
+    ic: "item-incident",
+    cv: "coverage",
+    sv: "service",
+    rp: "report",
+    pl: "plan",
+    tl: "timeline",
+    rn: "run",
+  };
+  const CTX_SCREEN = {
+    inbox: ["inbox", ""],
+    "item-incident": ["inbox", "incident"],
+    coverage: ["coverage", ""],
+    service: ["service", ""],
+    report: ["backups", ""],
+    plan: ["plan", ""],
+    timeline: ["timeline", ""],
+    run: ["run", ""],
+  };
   let playing = null;
   let playTimer = 0;
   let lastCtx = "";
@@ -40,7 +58,10 @@
     grouped: [() => S.grouped, (v) => (S.grouped = v)],
     filtered: [() => S.filtered, (v) => (S.filtered = v)],
     highlight: [() => S.highlight, (v) => (S.highlight = v)],
-    tab: [() => S.screen === "service" && S.tab === "backups", (v) => (S.tab = v ? "backups" : "overview")],
+    tab: [
+      () => S.screen === "service" && S.tab === "backups",
+      (v) => (S.tab = v ? "backups" : "overview"),
+    ],
   };
   const flagOn = (f) => FLAGS[f]?.[0]() ?? false;
   const setFlag = (f, v) => FLAGS[f]?.[1](v);
@@ -48,7 +69,12 @@
   const onAsk = () => S.screen === "ask";
 
   function normalise() {
-    if (!["inbox", "coverage", "service", "backups", "plan", "timeline", "run", "ask"].includes(S.screen)) S.screen = S.landing;
+    if (
+      !["inbox", "coverage", "service", "backups", "plan", "timeline", "run", "ask"].includes(
+        S.screen,
+      )
+    )
+      S.screen = S.landing;
     if (S.screen !== "inbox") S.item = "";
     if (S.screen !== "service") S.tab = "overview";
     if (S.screen !== "coverage") S.highlight = false;
@@ -169,7 +195,10 @@
       const undo = $("#pbar-undo");
       undo.hidden = !done;
       undo.dataset.flag = done ? done.effect : "";
-      $(".pbar-open", bar).setAttribute("aria-label", `Open the assistant, looking at ${META[hkb]?.label ?? "the whole realm"}`);
+      $(".pbar-open", bar).setAttribute(
+        "aria-label",
+        `Open the assistant, looking at ${META[hkb]?.label ?? "the whole realm"}`,
+      );
     }
     app.dataset.panel = open ? "open" : "closed";
     app.dataset.pv = S.pv;
@@ -210,8 +239,13 @@
     ask.title = S.conv.length ? "" : "Nothing to open yet: ask something first";
     const last = renderConv($("#panel-conv"), { trailing: true, streamId });
     const sc = $("#panel-scroll");
-    sc.scrollTop = last && (S.conv.length || streamId) ? Math.max(0, last.offsetTop - sc.offsetTop - 8) : 0;
-    if (wasHidden) sc.scrollTop = last && S.conv.length ? Math.max(0, $(".turn:last-of-type", sc)?.offsetTop - sc.offsetTop - 8 || 0) : sc.scrollTop;
+    sc.scrollTop =
+      last && (S.conv.length || streamId) ? Math.max(0, last.offsetTop - sc.offsetTop - 8) : 0;
+    if (wasHidden)
+      sc.scrollTop =
+        last && S.conv.length
+          ? Math.max(0, $(".turn:last-of-type", sc)?.offsetTop - sc.offsetTop - 8 || 0)
+          : sc.scrollTop;
   }
 
   function renderAsk() {
@@ -224,8 +258,10 @@
     renderConv(host, { trailing: false });
     const first = S.conv[0];
     const ctx = turnCtx(first);
-    $("#ask-title").textContent = document.getElementById(`turn-${first}`)?.dataset.q ?? "Conversation";
-    $("#ask-meta").textContent = `Today, ${S.conv.length} ${S.conv.length === 1 ? "turn" : "turns"} · began in the panel`;
+    $("#ask-title").textContent =
+      document.getElementById(`turn-${first}`)?.dataset.q ?? "Conversation";
+    $("#ask-meta").textContent =
+      `Today, ${S.conv.length} ${S.conv.length === 1 ? "turn" : "turns"} · began in the panel`;
     const chips = document.getElementById(`ctxs-${ctx}`)?.innerHTML ?? $("#ctx-realm").innerHTML;
     $("#ask-ctx").innerHTML = chips;
     $("#ask-rail-ctx").innerHTML = chips;
@@ -252,14 +288,25 @@
     for (const c of $$("[data-count='inbox']")) c.textContent = String(8 - snoozed);
     for (const c of $$("[data-count='snoozed']")) c.textContent = String(snoozed);
     for (const c of $$("[data-count='later']")) c.textContent = String(1 - snoozed);
-    const val = { theme: S.theme, width: S.width, landing: S.landing, pv: S.pv, panel: S.panel ? "open" : "closed" };
+    const val = {
+      theme: S.theme,
+      width: S.width,
+      landing: S.landing,
+      pv: S.pv,
+      panel: S.panel ? "open" : "closed",
+    };
     for (const b of $$("[data-set]")) {
       const [k, v] = b.dataset.set.split(":");
       b.setAttribute("aria-pressed", String(val[k] === v));
       if (k === "panel" || k === "pv") b.disabled = onAsk();
     }
     const scr = $("#rc-screen-sel");
-    scr.value = S.screen === "inbox" && S.item === "incident" ? "inbox-incident" : S.screen === "service" && S.tab === "backups" ? "service-backups" : S.screen;
+    scr.value =
+      S.screen === "inbox" && S.item === "incident"
+        ? "inbox-incident"
+        : S.screen === "service" && S.tab === "backups"
+          ? "service-backups"
+          : S.screen;
     if (scr.selectedIndex < 0) scr.value = S.screen;
     const ps = $("#rc-pstate-sel");
     const m = META[hereKey()];
@@ -302,7 +349,8 @@
       document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
       if (on) $("#tab-menu-cur").textContent = t.firstChild.textContent;
     }
-    for (const b of $$("[data-tab-pick]")) b.setAttribute("aria-checked", String(b.dataset.tabPick === S.tab));
+    for (const b of $$("[data-tab-pick]"))
+      b.setAttribute("aria-checked", String(b.dataset.tabPick === S.tab));
     renderPanel();
     renderAsk();
     syncUrl();
@@ -356,7 +404,8 @@
     S.panel = false;
     if (S.special === "streaming") S.special = "";
     apply();
-    if (user || inside) (opener?.isConnected && opener.offsetParent ? opener : $(".assistant-btn")).focus();
+    if (user || inside)
+      (opener?.isConnected && opener.offsetParent ? opener : $(".assistant-btn")).focus();
     opener = null;
     return true;
   }
@@ -365,7 +414,8 @@
     playing = null;
   }
   function play(id) {
-    if (playing || S.special === "offline" || onAsk() || !document.getElementById(`turn-${id}`)) return;
+    if (playing || S.special === "offline" || onAsk() || !document.getElementById(`turn-${id}`))
+      return;
     if (!S.panel) openPanel();
     S.special = "";
     playing = id;
@@ -422,14 +472,16 @@
     const toggles = $$(kind === "tree" ? "[data-action='toggle-tree'][aria-expanded]" : toggleSel);
     for (const t of toggles) t.setAttribute("aria-expanded", String(open));
     if (open && overlay) $("button, a", p)?.focus();
-    else if (was && !open && p.contains(document.activeElement)) toggles.find((t) => t.offsetParent)?.focus();
+    else if (was && !open && p.contains(document.activeElement))
+      toggles.find((t) => t.offsetParent)?.focus();
   }
   const isOpen = (kind) => $(DRAWERS[kind][0])?.dataset[kind] === "open";
 
   // ---- Command bar: go to and run. A question is handed to the assistant panel. ----
   const cmd = $("#cmd");
   let cmdOpener = null;
-  const cmdItems = () => $$(".cmd-list li:not([hidden]) .cmd-item", cmd).filter((e) => e.offsetParent !== null);
+  const cmdItems = () =>
+    $$(".cmd-list li:not([hidden]) .cmd-item", cmd).filter((e) => e.offsetParent !== null);
   function filterCmd() {
     const q = $("#cmd-q").value.trim();
     const lq = q.toLowerCase();
@@ -439,9 +491,12 @@
       li.hidden = lq !== "" && !li.dataset.text.toLowerCase().includes(lq);
       if (!li.hidden && li.offsetParent !== null) shown++;
     }
-    for (const sec of $$(".cmd-list section", cmd)) sec.hidden = !$$("li", sec).some((li) => !li.hidden);
+    for (const sec of $$(".cmd-list section", cmd))
+      sec.hidden = !$$("li", sec).some((li) => !li.hidden);
     $(".cmd-empty", cmd).hidden = shown > 0;
-    $("#cmd-ask-text").textContent = q ? `Ask the assistant: ${q}` : "Ask the assistant about this view";
+    $("#cmd-ask-text").textContent = q
+      ? `Ask the assistant: ${q}`
+      : "Ask the assistant about this view";
     return shown;
   }
   function openCmd() {
@@ -458,7 +513,8 @@
     cmd.hidden = true;
     $(".cmd-scrim").hidden = true;
     hideCard();
-    if (user) (cmdOpener?.isConnected && cmdOpener.offsetParent ? cmdOpener : $(".cmd-field"))?.focus();
+    if (user)
+      (cmdOpener?.isConnected && cmdOpener.offsetParent ? cmdOpener : $(".cmd-field"))?.focus();
     cmdOpener = null;
     return true;
   }
@@ -606,8 +662,15 @@
     if (act === "rec-confirm" || act === "rec-cancel" || act === "rec-undo") {
       S.rec = { "rec-confirm": "confirmed", "rec-cancel": "cancelled", "rec-undo": "undone" }[act];
       apply();
-      $("#panel-live").textContent = { confirmed: "Snoozed 1 item", cancelled: "Cancelled, nothing written", undone: "Snooze undone" }[S.rec];
-      return ($(`.cf-settled[data-for="${S.rec}"] .btn`) ?? ($("#panel-q").offsetParent ? $("#panel-q") : main)).focus({ preventScroll: true });
+      $("#panel-live").textContent = {
+        confirmed: "Snoozed 1 item",
+        cancelled: "Cancelled, nothing written",
+        undone: "Snooze undone",
+      }[S.rec];
+      return (
+        $(`.cf-settled[data-for="${S.rec}"] .btn`) ??
+        ($("#panel-q").offsetParent ? $("#panel-q") : main)
+      ).focus({ preventScroll: true });
     }
     if (act === "plan-approve" || act === "plan-reject") {
       if (el.disabled) return;
@@ -643,8 +706,21 @@
       renderPanel();
       return ($("#ctx-chips .scope-x") ?? $("#panel-q")).focus();
     }
-    if (act === "undo-group" || act === "undo-filter" || act === "undo-highlight" || act === "undo-tab") {
-      setFlag({ "undo-group": "grouped", "undo-filter": "filtered", "undo-highlight": "highlight", "undo-tab": "tab" }[act], false);
+    if (
+      act === "undo-group" ||
+      act === "undo-filter" ||
+      act === "undo-highlight" ||
+      act === "undo-tab"
+    ) {
+      setFlag(
+        {
+          "undo-group": "grouped",
+          "undo-filter": "filtered",
+          "undo-highlight": "highlight",
+          "undo-tab": "tab",
+        }[act],
+        false,
+      );
       const inPanel = panel.contains(el);
       apply();
       return (inPanel ? $("#panel-q") : main).focus({ preventScroll: true });
@@ -653,7 +729,10 @@
     if (act === "tree-toggle") {
       const open = el.getAttribute("aria-expanded") !== "true";
       el.setAttribute("aria-expanded", String(open));
-      el.setAttribute("aria-label", el.getAttribute("aria-label").replace(/^\S+/, open ? "Collapse" : "Expand"));
+      el.setAttribute(
+        "aria-label",
+        el.getAttribute("aria-label").replace(/^\S+/, open ? "Collapse" : "Expand"),
+      );
       el.closest("li").querySelector(":scope > ul").hidden = !open;
       return;
     }
@@ -667,7 +746,8 @@
     const openTab = t.closest("[data-open-tab]");
     if (openTab) return selectTab(openTab.dataset.openTab, true);
     if (!t.closest(".tab-menu")) tabMenu(false);
-    for (const d of $$("details.menu[open], details.reason[open]")) if (!d.contains(t)) d.open = false;
+    for (const d of $$("details.menu[open], details.reason[open]"))
+      if (!d.contains(t)) d.open = false;
   });
 
   document.addEventListener("change", (e) => {
@@ -712,7 +792,10 @@
     if (m) play(m.primary);
   });
 
-  const focusables = (r) => $$("button, a[href], input, textarea, summary, [tabindex='0']", r).filter((x) => x.offsetParent !== null && !x.disabled);
+  const focusables = (r) =>
+    $$("button, a[href], input, textarea, summary, [tabindex='0']", r).filter(
+      (x) => x.offsetParent !== null && !x.disabled,
+    );
   function trap(e, box) {
     const f = focusables(box);
     const first = f[0];
@@ -736,7 +819,8 @@
       closeCmd(false);
       return S.panel ? closePanel(true) : openPanel();
     }
-    if (mod && e.key === "Enter" && e.target.id === "panel-q") return $("#panel-form").requestSubmit();
+    if (mod && e.key === "Enter" && e.target.id === "panel-q")
+      return $("#panel-form").requestSubmit();
     if (e.key === "Escape") {
       if (current) {
         const c = current;
@@ -753,7 +837,12 @@
           $("summary", open).focus();
         } else if (Object.keys(DRAWERS).some(isOpen)) {
           for (const k of Object.keys(DRAWERS)) if (isOpen(k)) drawer(k, false);
-        } else if (S.panel && !S.min && (isSheet() || S.pv === "overlay" || panel.contains(e.target))) closePanel(true);
+        } else if (
+          S.panel &&
+          !S.min &&
+          (isSheet() || S.pv === "overlay" || panel.contains(e.target))
+        )
+          closePanel(true);
       }
       return;
     }
@@ -765,7 +854,12 @@
     if (tab && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
       const tabs = $$("[role='tab']", tab.parentElement);
       const i = tabs.indexOf(tab);
-      const n = e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+      const n =
+        e.key === "Home"
+          ? 0
+          : e.key === "End"
+            ? tabs.length - 1
+            : (i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
       e.preventDefault();
       return selectTab(tabs[n].dataset.tab, true);
     }
@@ -773,11 +867,17 @@
     if (mi && ["ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) {
       const items = $$("[data-tab-pick]");
       const i = items.indexOf(mi);
-      const n = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : (i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+      const n =
+        e.key === "Home"
+          ? 0
+          : e.key === "End"
+            ? items.length - 1
+            : (i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
       e.preventDefault();
       return items[n].focus();
     }
-    if (e.key === "Tab" && S.panel && !S.min && isSheet() && panel.contains(e.target)) return trap(e, panel);
+    if (e.key === "Tab" && S.panel && !S.min && isSheet() && panel.contains(e.target))
+      return trap(e, panel);
     if (cmd.hidden || !cmd.contains(e.target)) return;
     const input = $("#cmd-q");
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {

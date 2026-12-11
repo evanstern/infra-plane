@@ -91,7 +91,9 @@
 
 /* The estate tree shows on the Estate pages only; the other pages use the full width. */
 @container frame (min-width: 900px) {
-  html:not([data-screen="coverage"]):not([data-screen="service"]):not([data-screen="backups"]) .h-body > .tree {
+  html:not([data-screen="coverage"]):not([data-screen="service"]):not([data-screen="backups"])
+    .h-body
+    > .tree {
     display: none;
   }
 }
@@ -198,7 +200,11 @@ html[data-filtered="true"] .filter-bar {
   margin-bottom: 12px;
   padding: 8px 12px;
 }
-html[data-filtered="true"] .screen[data-screen~="timeline"] .card-body > .tl-list > .tl-row:not([data-on]) {
+html[data-filtered="true"]
+  .screen[data-screen~="timeline"]
+  .card-body
+  > .tl-list
+  > .tl-row:not([data-on]) {
   display: none;
 }
 .ev-more {

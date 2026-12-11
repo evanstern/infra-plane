@@ -183,10 +183,7 @@ export function planCard() {
 
 export function timelineBody(incidentLink = inert("Open the incident")) {
   const filters = ["All", "Changes", "Deploys", "Backups", "Alerts", "Agents"]
-    .map(
-      (f, i) =>
-        `<button type="button" class="chip-btn" aria-pressed="${i === 0}">${f}</button>`,
-    )
+    .map((f, i) => `<button type="button" class="chip-btn" aria-pressed="${i === 0}">${f}</button>`)
     .join("");
   return `<div class="filters" role="group" aria-label="Filter by kind">${filters}<span class="grow"></span><span class="muted">Last 24 hours, newest first. Now is ${F.NOW}.</span></div><div class="card"><div class="card-body flush">${timelineList(F.TIMELINE, incidentLink)}</div></div>`;
 }

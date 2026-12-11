@@ -26,8 +26,8 @@ import {
   scopeChip,
   timelineBody,
 } from "./screens.mjs";
-import { findState } from "./states.mjs";
 import { hoverCard, page, screen, skip, themeToggle, wordmark } from "./shell.mjs";
+import { findState } from "./states.mjs";
 
 const RANK = F.INBOX.map((i) => `${i.pill[0]}:${i.pill[1]}`);
 const rank = (f) => {
@@ -176,7 +176,8 @@ function entityPage() {
     ([k, label, f], i) =>
       `<button type="button" role="tab" id="tab-${k}" data-tab="${k}" aria-selected="${i === 0}" aria-controls="panel-${k}" tabindex="${i === 0 ? 0 : -1}">${label}${f ? flag(f, { compact: true, name: label }) : ""}</button>`,
   ).join("");
-  const open = (k, l) => `<button type="button" class="btn ghost" data-open-tab="${k}">${l}${icon("chevron")}</button>`;
+  const open = (k, l) =>
+    `<button type="button" class="btn ghost" data-open-tab="${k}">${l}${icon("chevron")}</button>`;
   const glance = `<section class="card" aria-labelledby="glance-h"><header class="card-head"><h2 id="glance-h">At a glance</h2><span class="muted card-meta">One line per tab</span></header><ul class="rows glance">
 <li><span class="g-k">Backups</span><span class="row-main">${pill("Backup", "verified")} 1 d ago ${pill("Proof age", "overdue", { detail: "94 d" })}</span>${open("backups", "Backups")}</li>
 <li><span class="g-k">Health</span><span class="row-main">${pill("Check", "up", { count: 4 })} of 4 checks</span>${open("health", "Health")}</li>
@@ -275,7 +276,10 @@ export function renderC() {
         `${pageHead("Timeline", "What changed, who or what changed it, in one list.", `<span class="scope-line"><span class="muted">Scope</span> ${scopeChip("realm", F.REALM, false)}</span>`)}${timelineBody()}`,
       ),
     ),
-    screen("run", page(`${crumbs([inert("Agents"), `<span aria-current="page">run-0117</span>`])}${runBody()}`)),
+    screen(
+      "run",
+      page(`${crumbs([inert("Agents"), `<span aria-current="page">run-0117</span>`])}${runBody()}`),
+    ),
   ].join("\n");
   return `<div class="app c-app" data-tree="closed">${skip}
 <header class="topbar" role="banner"><button type="button" class="btn icon ghost tree-toggle-btn" data-action="toggle-tree" aria-expanded="false" aria-controls="tree" aria-label="Estate tree and pages">${icon("tree")}</button>${wordmark}<button type="button" class="cmd-field" data-action="open-cmd" aria-haspopup="dialog" aria-label="Open the command bar: go to, run or ask">${icon("search")}<span class="cf-text">Go to, run or ask</span>${kbd("Ctrl K")}</button><nav class="c-nav" aria-label="Pages">${topLinks()}</nav><span class="grow"></span>${themeToggle}<span class="app-user">${actor(["operator", F.OPERATOR])}</span></header>

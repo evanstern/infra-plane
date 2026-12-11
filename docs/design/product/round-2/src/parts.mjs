@@ -93,7 +93,9 @@ export function diffView(d, caption = "Change", cls = "") {
 // ---- Timeline row and incident group -------------------------------------------------------------
 
 export function timelineRow(r) {
-  const link = r.go ? go(r.go, "Open", { cls: "tl-link", attrs: `aria-label="Open: ${esc(r.text)}"` }) : "";
+  const link = r.go
+    ? go(r.go, "Open", { cls: "tl-link", attrs: `aria-label="Open: ${esc(r.text)}"` })
+    : "";
   return `<li class="tl-row"${r.on ? ` data-on="${r.on}"` : ""}><time class="mono tl-time">${r.day ? `<span class="tl-day">${r.day}</span> ` : ""}${r.time}</time><span class="tl-actor">${actor(r.actor)}</span><span class="tl-kind">${icon(r.kind)}</span><span class="tl-text">${esc(r.text)}</span><span class="tl-end">${r.pill ? flag(r.pill) : ""}${link}</span></li>`;
 }
 
@@ -166,7 +168,9 @@ export function chip(h, c) {
 
 export function answer(a) {
   return `<div class="answer">${a.sentences
-    .map((sn) => `<span>${esc(sn.text)}${sn.cites.map((h) => chip(h, a.cites[h])).join("")} </span>`)
+    .map(
+      (sn) => `<span>${esc(sn.text)}${sn.cites.map((h) => chip(h, a.cites[h])).join("")} </span>`,
+    )
     .join("")}</div>`;
 }
 
@@ -180,7 +184,10 @@ export function sourcesSummary(a) {
   const uniq = (l) => [...new Set(l)];
   const lives = uniq(all.filter((s) => s.kind === "live").map((s) => s.tool));
   const docs = uniq(all.filter((s) => s.kind !== "live").map((s) => s.label.split("/").pop()));
-  const part = (k, l) => (l.length ? `<span class="ss-part"><span class="ss-k">${k}</span> ${l.map(esc).join(", ")}</span>` : "");
+  const part = (k, l) =>
+    l.length
+      ? `<span class="ss-part"><span class="ss-k">${k}</span> ${l.map(esc).join(", ")}</span>`
+      : "";
   return `<div class="sources-summary"><span class="ss-label">Sources</span><span class="ss-list">${part("Live", lives)}${part("Documents", docs)}</span><span class="tally">${tally}</span></div>`;
 }
 

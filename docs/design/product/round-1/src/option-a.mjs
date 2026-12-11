@@ -129,7 +129,9 @@ export function renderA() {
     screen("home", page(overview())),
     screen(
       "service",
-      page(`${crumbs(["Estate", inert("Services"), `<span aria-current="page">photos</span>`])}${photosPage(svcActions)}`),
+      page(
+        `${crumbs(["Estate", inert("Services"), `<span aria-current="page">photos</span>`])}${photosPage(svcActions)}`,
+      ),
     ),
     screen(
       "backups",
@@ -151,7 +153,9 @@ export function renderA() {
     ),
     screen(
       "run",
-      page(`${crumbs(["Agents", inert("Runs"), `<span aria-current="page">run-0117</span>`])}${runBody()}`),
+      page(
+        `${crumbs(["Agents", inert("Runs"), `<span aria-current="page">run-0117</span>`])}${runBody()}`,
+      ),
     ),
     screen("ask", askScreen(), "fill"),
   ].join("\n");

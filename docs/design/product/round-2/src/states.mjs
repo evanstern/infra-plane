@@ -40,7 +40,9 @@ export const BACKUP_BUILT = [
   e("Restore proof", "failed", "CircleX:filled", "danger", "solid"),
   e("Backup flag", "no-backup", "CircleAlert", "action", "solid", { label: "no backup" }),
   e("Backup flag", "restore-failed", "Ban", "action", "solid", { label: "restore failed" }),
-  e("Backup flag", "verification-failed", "CircleX:filled", "action", "solid", { label: "verification failed" }),
+  e("Backup flag", "verification-failed", "CircleX:filled", "action", "solid", {
+    label: "verification failed",
+  }),
   e("Backup flag", "overdue", "Clock", "info", "mid"),
   e("Backup flag", "size-drop", "HalfCircle", "info", "mid", { label: "size drop" }),
   e("Backup flag", "unproven", "CircleHelp", "violet", "pale"),

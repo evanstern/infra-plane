@@ -307,7 +307,12 @@ export const PLAN = {
       effect: "Album sync pauses and retries; no data is written during the restart.",
     },
   ],
-  untouched: { kind: "share", name: "share-example-01", relation: "read by", effect: "Mounted read-only; not changed." },
+  untouched: {
+    kind: "share",
+    name: "share-example-01",
+    relation: "read by",
+    effect: "Mounted read-only; not changed.",
+  },
 };
 
 export const DRIFT = {
@@ -346,8 +351,18 @@ export const TIMELINE = [
       since: "13:40",
       duration: "40 m",
       rows: [
-        { time: "13:58", kind: "restart", actor: ["system", "docker"], text: "Container wiki restarted (second time)" },
-        { time: "13:47", kind: "restart", actor: ["system", "docker"], text: "Container wiki restarted" },
+        {
+          time: "13:58",
+          kind: "restart",
+          actor: ["system", "docker"],
+          text: "Container wiki restarted (second time)",
+        },
+        {
+          time: "13:47",
+          kind: "restart",
+          actor: ["system", "docker"],
+          text: "Container wiki restarted",
+        },
         {
           time: "13:40",
           kind: "bell",
@@ -523,18 +538,56 @@ const doc = (label, version, updated, current) => ({
 export const ASK = {
   question: "Why is vm-example-03 short on disk, and is photos affected?",
   sentences: [
-    { text: "Disk use on vm-example-03 reached 87 percent 40 minutes ago and the alert is still firing.", cites: ["c1"] },
-    { text: "Most of the growth is container logs from wiki, which has no log cap.", cites: ["c2"] },
+    {
+      text: "Disk use on vm-example-03 reached 87 percent 40 minutes ago and the alert is still firing.",
+      cites: ["c1"],
+    },
+    {
+      text: "Most of the growth is container logs from wiki, which has no log cap.",
+      cites: ["c2"],
+    },
     { text: "wiki has restarted twice since the alert fired.", cites: ["c3"] },
-    { text: "photos is not affected: it runs on vm-example-02 and shares only share-example-01 and reverse-proxy with other services.", cites: ["c4"] },
-    { text: "The runbook for disk pressure says to prune container logs first, then to add a cap.", cites: ["c5"] },
+    {
+      text: "photos is not affected: it runs on vm-example-02 and shares only share-example-01 and reverse-proxy with other services.",
+      cites: ["c4"],
+    },
+    {
+      text: "The runbook for disk pressure says to prune container logs first, then to add a cap.",
+      cites: ["c5"],
+    },
   ],
   cites: {
-    c1: { state: "supported", source: live("alerts: disk vm-example-03", "20 s ago"), loc: "", snippet: "disk_used_pct{vm=\"vm-example-03\"} 87 firing since 13:40" },
-    c2: { state: "supported", source: live("docker: vm-example-03", "1 min ago"), loc: "", snippet: "wiki-server json-file log 11.8 GB, max-size not set" },
-    c3: { state: "supported", source: live("docker: vm-example-03", "1 min ago"), loc: "", snippet: "wiki-server restarts: 2 (13:47, 13:58)" },
-    c4: { state: "supported", source: doc("docs/services/photos.md", "v7", "9 days ago"), loc: " §Placement", snippet: "photos runs on vm-example-02. It reads share-example-01 and is published by reverse-proxy." },
-    c5: { state: "stale", source: doc("docs/runbooks/disk-pressure.md", "v3", "2 days ago", "v4"), loc: " §Steps", snippet: "1. Prune container logs. 2. Add a log cap to the stack." },
+    c1: {
+      state: "supported",
+      source: live("alerts: disk vm-example-03", "20 s ago"),
+      loc: "",
+      snippet: 'disk_used_pct{vm="vm-example-03"} 87 firing since 13:40',
+    },
+    c2: {
+      state: "supported",
+      source: live("docker: vm-example-03", "1 min ago"),
+      loc: "",
+      snippet: "wiki-server json-file log 11.8 GB, max-size not set",
+    },
+    c3: {
+      state: "supported",
+      source: live("docker: vm-example-03", "1 min ago"),
+      loc: "",
+      snippet: "wiki-server restarts: 2 (13:47, 13:58)",
+    },
+    c4: {
+      state: "supported",
+      source: doc("docs/services/photos.md", "v7", "9 days ago"),
+      loc: " §Placement",
+      snippet:
+        "photos runs on vm-example-02. It reads share-example-01 and is published by reverse-proxy.",
+    },
+    c5: {
+      state: "stale",
+      source: doc("docs/runbooks/disk-pressure.md", "v3", "2 days ago", "v4"),
+      loc: " §Steps",
+      snippet: "1. Prune container logs. 2. Add a log cap to the stack.",
+    },
   },
   sources: ["alerts", "docker: vm-example-03", "photos.md", "disk-pressure.md"],
 };
@@ -543,15 +596,44 @@ export const ASK = {
 export const EXPLAIN = {
   sentences: [
     { text: "photos is running on vm-example-02 in the stack photos.", cites: ["e1"] },
-    { text: "It reads its library from share-example-01, calls media-server and is published through reverse-proxy.", cites: ["e2"] },
-    { text: "The last backup was verified 1 day ago, but a restore has not been proven for 94 days; the limit is 90.", cites: ["e3"] },
-    { text: "An investigator run is looking at slow responses and waits on a plan to raise the VM's memory.", cites: ["e4"] },
+    {
+      text: "It reads its library from share-example-01, calls media-server and is published through reverse-proxy.",
+      cites: ["e2"],
+    },
+    {
+      text: "The last backup was verified 1 day ago, but a restore has not been proven for 94 days; the limit is 90.",
+      cites: ["e3"],
+    },
+    {
+      text: "An investigator run is looking at slow responses and waits on a plan to raise the VM's memory.",
+      cites: ["e4"],
+    },
   ],
   cites: {
-    e1: { state: "supported", source: live("docker: vm-example-02", "40 s ago"), loc: "", snippet: "photos-server Up 3 days; photos-db Up 3 days" },
-    e2: { state: "supported", source: doc("docs/services/photos.md", "v7", "9 days ago"), loc: " §Dependencies", snippet: "Reads share-example-01. Calls media-server. Published by reverse-proxy." },
-    e3: { state: "supported", source: live("backup repository", "2 min ago"), loc: "", snippet: "photos: last snapshot verified 1 d ago; last restore test 94 d ago" },
-    e4: { state: "supported", source: live("agent runs: run-0117", "now"), loc: "", snippet: "run-0117 input-required: plan-0042 vm.set_memory 8192" },
+    e1: {
+      state: "supported",
+      source: live("docker: vm-example-02", "40 s ago"),
+      loc: "",
+      snippet: "photos-server Up 3 days; photos-db Up 3 days",
+    },
+    e2: {
+      state: "supported",
+      source: doc("docs/services/photos.md", "v7", "9 days ago"),
+      loc: " §Dependencies",
+      snippet: "Reads share-example-01. Calls media-server. Published by reverse-proxy.",
+    },
+    e3: {
+      state: "supported",
+      source: live("backup repository", "2 min ago"),
+      loc: "",
+      snippet: "photos: last snapshot verified 1 d ago; last restore test 94 d ago",
+    },
+    e4: {
+      state: "supported",
+      source: live("agent runs: run-0117", "now"),
+      loc: "",
+      snippet: "run-0117 input-required: plan-0042 vm.set_memory 8192",
+    },
   },
   sources: ["docker: vm-example-02", "photos.md", "backup repository", "run-0117"],
 };
@@ -566,10 +648,34 @@ export const HISTORY = [
 /** The photos service page. */
 export const PHOTOS = {
   checks: [
-    { name: "https://photos.example.internal/api/health", kind: "http", state: "up", detail: "200 in 2.4 s", age: "20 s ago" },
-    { name: "container photos-server", kind: "container", state: "up", detail: "up 3 d", age: "40 s ago" },
-    { name: "container photos-db", kind: "container", state: "up", detail: "up 3 d", age: "40 s ago" },
-    { name: "mount /mnt/share-example-01", kind: "mount", state: "up", detail: "mounted", age: "40 s ago" },
+    {
+      name: "https://photos.example.internal/api/health",
+      kind: "http",
+      state: "up",
+      detail: "200 in 2.4 s",
+      age: "20 s ago",
+    },
+    {
+      name: "container photos-server",
+      kind: "container",
+      state: "up",
+      detail: "up 3 d",
+      age: "40 s ago",
+    },
+    {
+      name: "container photos-db",
+      kind: "container",
+      state: "up",
+      detail: "up 3 d",
+      age: "40 s ago",
+    },
+    {
+      name: "mount /mnt/share-example-01",
+      kind: "mount",
+      state: "up",
+      detail: "mounted",
+      age: "40 s ago",
+    },
   ],
   dependsOn: [
     { kind: "share", name: "share-example-01", relation: "reads share" },
@@ -587,10 +693,33 @@ export const PHOTOS = {
     { path: "docs/runbooks/slow-service.md", version: "v2", updated: "31 days ago" },
   ],
   changes: [
-    { time: "14:18", kind: "run", actor: ["agent", "agent-investigator"], text: "Run paused: input required on plan-0042", go: "run" },
-    { time: "14:08", kind: "run", actor: ["operator", OPERATOR], text: 'Started the investigator on "photos is slow"', go: "run" },
-    { time: "Yesterday 14:40", kind: "backup", actor: ["system", "backup job"], text: "Backup run, verified", go: "backups" },
-    { time: "3 d ago", kind: "deploy", actor: ["operator", OPERATOR], text: "Deployed photos 1.118.2 (plan-0036)" },
+    {
+      time: "14:18",
+      kind: "run",
+      actor: ["agent", "agent-investigator"],
+      text: "Run paused: input required on plan-0042",
+      go: "run",
+    },
+    {
+      time: "14:08",
+      kind: "run",
+      actor: ["operator", OPERATOR],
+      text: 'Started the investigator on "photos is slow"',
+      go: "run",
+    },
+    {
+      time: "Yesterday 14:40",
+      kind: "backup",
+      actor: ["system", "backup job"],
+      text: "Backup run, verified",
+      go: "backups",
+    },
+    {
+      time: "3 d ago",
+      kind: "deploy",
+      actor: ["operator", OPERATOR],
+      text: "Deployed photos 1.118.2 (plan-0036)",
+    },
   ],
   logs: [
     "14:19:52 photos-server  GET /api/assets 200 2412ms",

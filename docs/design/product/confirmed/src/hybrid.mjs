@@ -54,7 +54,13 @@ const NAV = [
   ["Timeline", "timeline", "timeline"],
   ["Agents", "run", "run", 1, "run waits for you"],
 ];
-const NAV_SCREENS = { inbox: "inbox", coverage: "coverage service backups", plan: "plan", timeline: "timeline", run: "run" };
+const NAV_SCREENS = {
+  inbox: "inbox",
+  coverage: "coverage service backups",
+  plan: "plan",
+  timeline: "timeline",
+  run: "run",
+};
 
 const navLink = ([label, target, ic, count, what]) =>
   `<a href="#${target}" data-go="${target}" data-nav="${NAV_SCREENS[target]}" data-navkey="${target}">${icon(ic)}<span class="nav-l">${counted(label, count, what)}</span></a>`;
@@ -66,7 +72,9 @@ const navLink = ([label, target, ic, count, what]) =>
  * are the tab bar at the bottom, as before.
  */
 const nav = () =>
-  `<nav class="b-nav h-nav" aria-label="Main">${NAV.map(navLink).join("")}<details class="menu nav-menu"><summary>${icon("menu")}<span id="nav-menu-cur">More</span><span class="sr-only">: Estate, Plans, Timeline, Agents</span>${icon("chevronDown")}</summary><div class="menu-pop"><ul>${NAV.slice(1)
+  `<nav class="b-nav h-nav" aria-label="Main">${NAV.map(navLink).join("")}<details class="menu nav-menu"><summary>${icon("menu")}<span id="nav-menu-cur">More</span><span class="sr-only">: Estate, Plans, Timeline, Agents</span>${icon("chevronDown")}</summary><div class="menu-pop"><ul>${NAV.slice(
+    1,
+  )
     .map((n) => `<li>${navLink(n)}</li>`)
     .join("")}</ul></div></details></nav>`;
 
@@ -98,7 +106,10 @@ function tree() {
           name: s,
           depth: 3,
           flags: F.SERVICES[s].flags,
-          link: s === "photos" ? (l, a) => `<a href="#service" data-go="service" data-nav="service" ${a}>${l}</a>` : null,
+          link:
+            s === "photos"
+              ? (l, a) => `<a href="#service" data-go="service" data-nav="service" ${a}>${l}</a>`
+              : null,
         }),
       )
       .join("");
@@ -106,9 +117,10 @@ function tree() {
       kind: "vm",
       name: v.name,
       depth: 2,
-      flags: [...v.services.flatMap((s) => F.SERVICES[s].flags), ...(v.name === "vm-example-03" ? [["Incident", "open"]] : [])].filter(
-        (f, i, a) => a.findIndex((x) => x[0] === f[0] && x[1] === f[1]) === i,
-      ),
+      flags: [
+        ...v.services.flatMap((s) => F.SERVICES[s].flags),
+        ...(v.name === "vm-example-03" ? [["Incident", "open"]] : []),
+      ].filter((f, i, a) => a.findIndex((x) => x[0] === f[0] && x[1] === f[1]) === i),
       state: v.state === "stopped" ? pill("VM", "stopped", { compact: true, name: v.name }) : "",
       children: kids,
     });
@@ -119,7 +131,8 @@ function tree() {
     kind: "realm",
     name: F.REALM,
     depth: 0,
-    link: (l, a) => `<a href="#coverage" data-go="coverage" data-nav="coverage backups" ${a}>${l}</a>`,
+    link: (l, a) =>
+      `<a href="#coverage" data-go="coverage" data-nav="coverage backups" ${a}>${l}</a>`,
     children: node,
   });
   return `<nav class="tree" id="tree" aria-label="Estate tree"><div class="tree-head"><h2>Estate</h2><button type="button" class="btn icon ghost tree-close" data-action="toggle-tree" aria-label="Close the estate tree">${icon("close")}</button></div><ul class="tree-list">${realm}</ul><p class="tree-note muted">A flag is the entity's top inbox item; the number counts the rest.</p></nav>`;
@@ -152,14 +165,25 @@ function inboxGrouped() {
   const rankOf = Object.fromEntries(F.INBOX_GROUPS.map(([k, label], n) => [k, [n, label]]));
   const clusters = F.INBOX_CLUSTERS.map(([name, note]) => {
     const items = F.INBOX.filter((i) => i.cluster === name);
-    return { name, note, items, top: items.reduce((a, i) => (rankOf[i.group][0] < rankOf[a][0] ? i.group : a), items[0].group), first: F.INBOX.indexOf(items[0]) };
+    return {
+      name,
+      note,
+      items,
+      top: items.reduce(
+        (a, i) => (rankOf[i.group][0] < rankOf[a][0] ? i.group : a),
+        items[0].group,
+      ),
+      first: F.INBOX.indexOf(items[0]),
+    };
   }).sort((a, b) => a.first - b.first);
   return F.INBOX_GROUPS.map(([k, label]) => {
     const mine = clusters.filter((c) => c.top === k);
     const count = mine.reduce((n, c) => n + c.items.length, 0);
     const body = mine
       .map((c, n) => {
-        const li = c.items.map((i) => inboxItem(i, i.group === k ? "" : rankOf[i.group][1])).join("");
+        const li = c.items
+          .map((i) => inboxItem(i, i.group === k ? "" : rankOf[i.group][1]))
+          .join("");
         if (c.items.length === 1) return li;
         const id = `icg-${k}-${n}`;
         return `<li class="cluster"><section aria-labelledby="${id}"><h3 id="${id}">${icon("group")}<span class="mono">${c.name}</span><span class="cl-n">${c.items.length} items</span><span class="cl-note muted">${c.note}</span></h3><ol class="inbox-items">${li}</ol></section></li>`;
@@ -190,14 +214,19 @@ ${body}
 }
 
 const incident = F.TIMELINE.find((r) => r.incident).incident;
-const btn = (l, primary = true) => `<button type="button" class="btn${primary ? " primary" : ""}">${l}</button>`;
+const btn = (l, primary = true) =>
+  `<button type="button" class="btn${primary ? " primary" : ""}">${l}</button>`;
 
 function evidences() {
   return [
     evidence("deploy", {
       primary: go("plan", "Review and approve plan-0041", { cls: "btn primary" }),
       rows: [
-        [`Image media-server 1.43.0 is published; 1.42.1 is running ${pill("Update", "available")}`, "registry.example.internal", "5 h ago"],
+        [
+          `Image media-server 1.43.0 is published; 1.42.1 is running ${pill("Update", "available")}`,
+          "registry.example.internal",
+          "5 h ago",
+        ],
         ["plan-0041 was proposed by agent-updater and expires at 15:05", "plans", "1 h 15 m ago"],
         ["media-server health check is up", "checks", "20 s ago"],
       ],
@@ -210,42 +239,90 @@ function evidences() {
         ["Disk on vm-example-03 is at 87 percent; the threshold is 85", "alerts", "20 s ago"],
         ["The alert has fired since 13:40", "alerts", "20 s ago"],
         ["wiki restarted at 13:47 and at 13:58", "docker: vm-example-03", "1 min ago"],
-        ["wiki container logs hold 11.8 GB; no log cap is set", "docker: vm-example-03", "1 min ago"],
+        [
+          "wiki container logs hold 11.8 GB; no log cap is set",
+          "docker: vm-example-03",
+          "1 min ago",
+        ],
       ],
       body: `<section aria-label="Disk use"><h3 class="ev-h">Disk use, 7 hours</h3><figure class="ev-chart">${chartSvg()}<figcaption class="muted">Forecast: 95 percent in about 3 hours. Source: hypervisor metrics, 20 s ago.</figcaption></figure></section><section aria-label="Events"><h3 class="ev-h">Events in this incident</h3><div class="card"><ol class="tl-list">${timelineGroup(incident, go("timeline", "Timeline"))}</ol></div></section>`,
     }),
     evidence("failed", {
       primary: btn("Open a plan: back up vm-example-03 now"),
       rows: [
-        [`The newest backup, 6 hours ago, failed verification: the checksum does not match the manifest ${pill("Verification", "failed")}`, "backups: pbs-example-01", "2 min ago"],
-        [`The backup before it is verified ${pill("Verification", "verified")}`, "backups: pbs-example-01", "1 d 6 h ago"],
-        [`The newest restore proof passed 82 days ago; the limit is ${F.PROOF_LIMIT} ${pill("Restore proof", "passed")}`, "restore proofs", "2 min ago"],
+        [
+          `The newest backup, 6 hours ago, failed verification: the checksum does not match the manifest ${pill("Verification", "failed")}`,
+          "backups: pbs-example-01",
+          "2 min ago",
+        ],
+        [
+          `The backup before it is verified ${pill("Verification", "verified")}`,
+          "backups: pbs-example-01",
+          "1 d 6 h ago",
+        ],
+        [
+          `The newest restore proof passed 82 days ago; the limit is ${F.PROOF_LIMIT} ${pill("Restore proof", "passed")}`,
+          "restore proofs",
+          "2 min ago",
+        ],
       ],
       body: `<p class="ev-more">${go("backups", "Backups: every subject in the estate")}</p>`,
     }),
     evidence("missing", {
       primary: btn("Open a plan to declare it"),
       rows: [
-        ["Volume wiki-db (2.1 GB) is mounted by container wiki-db", "containers: vm-example-03", "1 min ago"],
-        ["No backup source holds a backup of wiki, and wiki is not a declared service", "backups: 2 sources", "2 min ago"],
-        [`docs/services/wiki.md says "backed up nightly" ${pill("Marker", "stale-data")}`, "docs/services/wiki.md v4", "41 d ago"],
+        [
+          "Volume wiki-db (2.1 GB) is mounted by container wiki-db",
+          "containers: vm-example-03",
+          "1 min ago",
+        ],
+        [
+          "No backup source holds a backup of wiki, and wiki is not a declared service",
+          "backups: 2 sources",
+          "2 min ago",
+        ],
+        [
+          `docs/services/wiki.md says "backed up nightly" ${pill("Marker", "stale-data")}`,
+          "docs/services/wiki.md v4",
+          "41 d ago",
+        ],
       ],
       body: `<p class="ev-more">${go("backups", "Backups: every subject in the estate")}</p>`,
     }),
     evidence("cert", {
       primary: btn("Open a renewal plan"),
       rows: [
-        ["The certificate for wiki.example.internal expires in 6 days", "reverse-proxy: certificates", "1 h ago"],
-        ["Automatic renewal failed 3 days ago: DNS challenge timed out", "reverse-proxy: logs", "3 d ago"],
-        ["4 other certificates are valid for more than 30 days", "reverse-proxy: certificates", "1 h ago"],
+        [
+          "The certificate for wiki.example.internal expires in 6 days",
+          "reverse-proxy: certificates",
+          "1 h ago",
+        ],
+        [
+          "Automatic renewal failed 3 days ago: DNS challenge timed out",
+          "reverse-proxy: logs",
+          "3 d ago",
+        ],
+        [
+          "4 other certificates are valid for more than 30 days",
+          "reverse-proxy: certificates",
+          "1 h ago",
+        ],
       ],
       body: `<p class="ev-more">${inert("Expiry report: every certificate, domain and key")}</p>`,
     }),
     evidence("proof", {
       primary: go("service", "Record a restore proof", { item: "backups", cls: "btn primary" }),
       rows: [
-        [`The newest passed restore proof of photos is 194 days old; the limit is ${F.PROOF_LIMIT} ${pill("Backup flag", "proof-stale")}`, "restore proofs", "2 min ago"],
-        [`The newest backup is verified ${pill("Verification", "verified")}`, "backups: archive-example-01", "1 d ago"],
+        [
+          `The newest passed restore proof of photos is 194 days old; the limit is ${F.PROOF_LIMIT} ${pill("Backup flag", "proof-stale")}`,
+          "restore proofs",
+          "2 min ago",
+        ],
+        [
+          `The newest backup is verified ${pill("Verification", "verified")}`,
+          "backups: archive-example-01",
+          "1 d ago",
+        ],
         ["The restore runbook is docs/runbooks/restore-photos.md", "documents, v3", "194 d ago"],
       ],
       note: "A proof is recorded by the operator after a restore, on the Backups tab of photos. Scheduled restore drills are a later slice (TASK-40).",
@@ -255,7 +332,11 @@ function evidences() {
       primary: `${go("run", "Open the run", { cls: "btn primary" })}${go("plan", "Review plan-0042", { cls: "btn" })}`,
       rows: [
         ["The run paused at 14:18 and waits on plan-0042", "agent runs: run-0117", "now"],
-        ["Leading hypothesis: vm-example-02 is short of memory (97 percent of 4 GB)", "run-0117, call 4", "8 min ago"],
+        [
+          "Leading hypothesis: vm-example-02 is short of memory (97 percent of 4 GB)",
+          "run-0117, call 4",
+          "8 min ago",
+        ],
         ["7 tool calls: 6 read, 1 that makes a plan", "agent runs: run-0117", "now"],
       ],
       note: "plan-0042 is not a second inbox item: an agent's proposed plan belongs to its run and is decided from it.",
@@ -263,8 +344,16 @@ function evidences() {
     evidence("drift", {
       primary: `${btn("Open a plan: restore the repo version")}${btn("Keep the host version: open a commit", false)}`,
       rows: [
-        ["The compose file on vm-example-01 differs from the repo at a1b2c3d by 1 line", "drift check", "1 h 50 m ago"],
-        ["The file on the host was modified yesterday at 21:14", "vm-example-01: file metadata", "1 h 50 m ago"],
+        [
+          "The compose file on vm-example-01 differs from the repo at a1b2c3d by 1 line",
+          "drift check",
+          "1 h 50 m ago",
+        ],
+        [
+          "The file on the host was modified yesterday at 21:14",
+          "vm-example-01: file metadata",
+          "1 h 50 m ago",
+        ],
         ["No plan or deploy touched reverse-proxy in the last 7 days", "timeline", "now"],
       ],
       body: `<section aria-label="Diff"><h3 class="ev-h">The difference</h3>${diffView(F.DRIFT, "Repo against host")}</section>`,
@@ -319,14 +408,22 @@ function matrix() {
   const rows = Object.entries(F.SERVICES)
     .map(([name, s]) => {
       const cells = s.coverage
-        .map((st, i) => `<td class="mx-cell" data-col="${cols[i].key}"${isOk(cols[i], st) ? "" : " data-gap"}>${pill(...F.cellOf(cols[i], st), { compact: true, name: `${name}, ${cols[i].label.toLowerCase()}` })}</td>`)
+        .map(
+          (st, i) =>
+            `<td class="mx-cell" data-col="${cols[i].key}"${isOk(cols[i], st) ? "" : " data-gap"}>${pill(...F.cellOf(cols[i], st), { compact: true, name: `${name}, ${cols[i].label.toLowerCase()}` })}</td>`,
+        )
         .join("");
-      const flags = s.flags.length ? s.flags.map((f) => flag(f)).join("") : `<span class="muted">nothing</span>`;
+      const flags = s.flags.length
+        ? s.flags.map((f) => flag(f)).join("")
+        : `<span class="muted">nothing</span>`;
       return `<tr data-rt="${isOk(cols[RT], s.coverage[RT]) ? "ok" : "gap"}"><th scope="row"><span class="cell-main">${ent(name, "stack")}</span><span class="cell-note muted mono">${s.vm}${s.state === "stopped" ? ", stopped" : ""}</span><span class="mx-flags-inline">${s.flags.map((f) => flag(f)).join("")}</span></th>${cells}<td class="mx-flags">${flags}</td></tr>`;
     })
     .join("");
   const totals = cols
-    .map((c, i) => `<td class="mx-cell mono" data-col="${c.key}">${Object.values(F.SERVICES).filter((s) => isOk(c, s.coverage[i])).length}/7</td>`)
+    .map(
+      (c, i) =>
+        `<td class="mx-cell mono" data-col="${c.key}">${Object.values(F.SERVICES).filter((s) => isOk(c, s.coverage[i])).length}/7</td>`,
+    )
     .join("");
   const legend = [
     ["Check", "up"],
@@ -362,7 +459,12 @@ function matrix() {
     const inner = `<span class="gl-top"><span class="gl-name">${icon("stack")}<span class="mono">${name}</span></span><span class="muted gl-count">${gaps.length} ${gaps.length === 1 ? "gap" : "gaps"}</span>${icon("chevron", "gl-go")}</span><span class="gl-vm muted mono">${s.vm}${s.state === "stopped" ? ", stopped" : ""}</span><span class="gl-gaps">${gaps.map(([c, st]) => `<span class="gl-gap" data-col="${c.key}"><span class="gl-col">${c.label}</span>${pill(...F.cellOf(c, st))}</span>`).join("")}</span>`;
     return `<li data-rt="${rt}">${name === "photos" ? go("service", inner, { cls: "gl-row" }) : inert(inner, "gl-row")}</li>`;
   };
-  const gapsList = `<div class="gaps" aria-labelledby="gaps-h"><h2 id="gaps-h">Gaps <span class="n mono" aria-hidden="true">${withGaps.length}</span><span class="sr-only">: ${withGaps.length} services</span><span class="muted gaps-sub">services with a gap, worst first</span></h2><ul class="gaps-list">${withGaps.sort((a, b) => b.gaps.length - a.gaps.length).map(gapItem).join("")}</ul><p class="gaps-clean">${pill("Coverage", "covered", { count: clean.length })} <span>covered in all 8 columns: ${clean.map((r) => `<span class="mono">${r.name}</span>`).join(", ")}</span></p><div class="gaps-reports"><h2 id="gr-h">Reports</h2><ul aria-labelledby="gr-h">${F.REPORTS.map((r) => `<li>${r === "Backups" ? go("backups", r, { cls: "chip-btn" }) : inert(r, "chip-btn")}</li>`).join("")}</ul></div></div>`;
+  const gapsList = `<div class="gaps" aria-labelledby="gaps-h"><h2 id="gaps-h">Gaps <span class="n mono" aria-hidden="true">${withGaps.length}</span><span class="sr-only">: ${withGaps.length} services</span><span class="muted gaps-sub">services with a gap, worst first</span></h2><ul class="gaps-list">${withGaps
+    .sort((a, b) => b.gaps.length - a.gaps.length)
+    .map(gapItem)
+    .join(
+      "",
+    )}</ul><p class="gaps-clean">${pill("Coverage", "covered", { count: clean.length })} <span>covered in all 8 columns: ${clean.map((r) => `<span class="mono">${r.name}</span>`).join(", ")}</span></p><div class="gaps-reports"><h2 id="gr-h">Reports</h2><ul aria-labelledby="gr-h">${F.REPORTS.map((r) => `<li>${r === "Backups" ? go("backups", r, { cls: "chip-btn" }) : inert(r, "chip-btn")}</li>`).join("")}</ul></div></div>`;
   return `<div class="hl-bar" role="status">${icon("filter")}<span><span class="strong">Gaps in Restore-tested: 3 cells highlighted, 3 of 7 services shown</span> <span class="muted">by the assistant</span></span><button type="button" class="btn" data-action="undo-highlight">${icon("close")}Clear</button></div><div class="tbl-wrap mx-wrap"><table class="tbl matrix"><caption class="sr-only">Coverage: each service against eight kinds of cover, and what needs you</caption><thead><tr><th scope="col">Service</th>${head}<th scope="col" class="mx-flags">Needs you</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><th scope="row">Covered</th>${totals}<td class="mx-flags muted">8 items across 5 services</td></tr></tfoot></table></div>
 <details class="legend mx-legend" open><summary>Legend: a cell is a pill without its label</summary><div class="legend-pills">${legend}</div></details>
 <p class="muted note mx-note">Backed up shows the subject's worst backup flag, or the verification of its newest backup. Restore-tested shows its worst proof flag, or passed. Rows are ordered by what needs you first. A column heading opens its report: that column across the estate.</p>
@@ -390,7 +492,8 @@ function entityPage() {
   ).join("");
   // Fix 7: on a narrow screen the tabs are a menu button that shows the current tab.
   const menu = `<div class="tab-menu"><button type="button" class="btn tab-menu-btn" id="tab-menu-btn" data-action="tab-menu" aria-haspopup="menu" aria-expanded="false" aria-controls="tab-menu-list"><span class="muted">Section</span><span class="strong" id="tab-menu-cur">Overview</span>${icon("chevronDown")}</button><ul class="tab-menu-list" id="tab-menu-list" role="menu" aria-label="Sections of photos" hidden>${TABS.map(([k, label, f], i) => `<li role="none"><button type="button" role="menuitemradio" aria-checked="${i === 0}" data-tab-pick="${k}"><span>${label}</span>${f ? flag(f) : ""}</button></li>`).join("")}</ul></div>`;
-  const open = (k, l) => `<button type="button" class="btn ghost" data-open-tab="${k}">${l}${icon("chevron")}</button>`;
+  const open = (k, l) =>
+    `<button type="button" class="btn ghost" data-open-tab="${k}">${l}${icon("chevron")}</button>`;
   const glance = `<section class="card" aria-labelledby="glance-h"><header class="card-head"><h2 id="glance-h">At a glance</h2><span class="muted card-meta">One line per tab</span></header><ul class="rows glance">
 <li><span class="g-k">Backups</span><span class="row-main">${pill("Verification", "verified")} 1 d ago ${pill("Backup flag", "proof-stale", { detail: "194 d" })}</span>${open("backups", "Backups")}</li>
 <li><span class="g-k">Health</span><span class="row-main">${pill("Check", "up", { count: 4 })} of 4 checks</span>${open("health", "Health")}</li>
@@ -400,7 +503,10 @@ function entityPage() {
 <li><span class="g-k">Docs</span><span class="row-main">3 documents, newest 9 days old</span>${open("docs", "Docs")}</li>
 <li><span class="g-k">Secrets</span><span class="row-main">3 names, oldest rotation 210 d ago</span>${open("secrets", "Secrets")}</li>
 </ul></section>`;
-  const svcInbox = `<section class="svc-inbox" aria-labelledby="svc-inbox-h"><h2 id="svc-inbox-h">In your inbox</h2><ul>${["proof", "agent"]
+  const svcInbox = `<section class="svc-inbox" aria-labelledby="svc-inbox-h"><h2 id="svc-inbox-h">In your inbox</h2><ul>${[
+    "proof",
+    "agent",
+  ]
     .map((id) => {
       const i = F.INBOX.find((x) => x.id === id);
       return `<li>${go("inbox", `${flag(i.pill)}<span>${esc(i.title)}</span>${icon("chevron")}`, { item: id, cls: "svc-inbox-item" })}</li>`;
@@ -446,7 +552,9 @@ function commandBar() {
     goItem("run", "Agents", "run", "page"),
     goItem("ask", "Ask", "ask", "conversations, full screen"),
   ].join("");
-  const reports = F.REPORTS.map((r) => goItem("report", `${r} report`, r === "Backups" ? "backups" : null, "across the estate")).join("");
+  const reports = F.REPORTS.map((r) =>
+    goItem("report", `${r} report`, r === "Backups" ? "backups" : null, "across the estate"),
+  ).join("");
   const runItem = (label, scope) =>
     `<li data-text="${label}" data-for-scope="${scope}"><button type="button" class="cmd-item">${icon("deploy")}<span class="ci-main">${label}</span><span class="muted ci-sub">opens a plan</span></button></li>`;
   const runs = [
@@ -496,7 +604,12 @@ export function renderHybrid() {
   const reportsNav = `<nav class="report-tabs" aria-label="Reports">${F.REPORTS.map((r) => (r === "Backups" ? `<a href="#backups" data-go="backups" aria-current="page">${r}</a>` : inert(r))).join("")}</nav>`;
   const screens = [
     screen("inbox", inbox(), "fill"),
-    screen("coverage", page(`${treeBar([inert("Estate"), `<span aria-current="page">Coverage</span>`])}${pageHead("Coverage", `${F.REALM}: 7 services against 8 kinds of cover.`, askBtn("Ask about coverage"))}${matrix()}`)),
+    screen(
+      "coverage",
+      page(
+        `${treeBar([inert("Estate"), `<span aria-current="page">Coverage</span>`])}${pageHead("Coverage", `${F.REALM}: 7 services against 8 kinds of cover.`, askBtn("Ask about coverage"))}${matrix()}`,
+      ),
+    ),
     screen("service", page(`${treeBar([])}${entityPage()}`)),
     screen(
       "backups",
@@ -516,7 +629,10 @@ export function renderHybrid() {
         `${pageHead("Timeline", "What changed, who or what changed it, in one list.", askBtn("Ask about the timeline"))}<div class="filter-bar" role="status">${icon("filter")}<span><span class="strong">Filtered to vm-example-03</span> <span class="muted">by the assistant · 5 of 16 events</span></span><button type="button" class="btn" data-action="undo-filter">${icon("undo")}Clear the filter</button></div>${timelineBody(go("inbox", "Open the incident", { item: "incident" }))}`,
       ),
     ),
-    screen("run", page(`${crumbs([inert("Agents"), `<span aria-current="page">run-0117</span>`])}${runBody()}`)),
+    screen(
+      "run",
+      page(`${crumbs([inert("Agents"), `<span aria-current="page">run-0117</span>`])}${runBody()}`),
+    ),
     screen("ask", askScreen(), "fill"),
   ].join("\n");
   return `<div class="app b-app c-app h-app" data-tree="closed">${skip}

@@ -11,7 +11,14 @@
   const ITEMS = ["deploy", "incident", "failed", "missing", "cert", "proof", "agent", "drift"];
   const TABS = ["overview", "backups", "health", "changes", "deps", "logs", "docs", "secrets"];
   const TURN = /^(?:(?:in|ic|cv|sv|rp|pl|tl|rn)[1-5]|refusal)$/;
-  const WIDTHS = { narrow: "narrow", wide: "wide", w1600: "w1600", w1280: "w1280", w1170: "w1170", w820: "w820" };
+  const WIDTHS = {
+    narrow: "narrow",
+    wide: "wide",
+    w1600: "w1600",
+    w1280: "w1280",
+    w1170: "w1170",
+    w820: "w820",
+  };
   function parse(hash) {
     const t = String(hash).replace(/^#/, "").toLowerCase().split("-").filter(Boolean);
     const S = {

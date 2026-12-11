@@ -113,7 +113,9 @@ export function diffView(d, caption = "Change") {
 // ---- Timeline row and incident group -------------------------------------------------------------
 
 export function timelineRow(r) {
-  const link = r.go ? go(r.go, "Open", { cls: "tl-link", attrs: `aria-label="Open: ${esc(r.text)}"` }) : "";
+  const link = r.go
+    ? go(r.go, "Open", { cls: "tl-link", attrs: `aria-label="Open: ${esc(r.text)}"` })
+    : "";
   return `<li class="tl-row"><time class="mono tl-time">${r.day ? `<span class="tl-day">${r.day}</span> ` : ""}${r.time}</time><span class="tl-actor">${actor(r.actor)}</span><span class="tl-kind">${icon(r.kind)}</span><span class="tl-text">${esc(r.text)}</span><span class="tl-end">${r.pill ? flag(r.pill) : ""}${link}</span></li>`;
 }
 
@@ -175,7 +177,9 @@ export function chip(h, c) {
 
 export function answer(a) {
   return `<div class="answer">${a.sentences
-    .map((sn) => `<span>${esc(sn.text)}${sn.cites.map((h) => chip(h, a.cites[h])).join("")} </span>`)
+    .map(
+      (sn) => `<span>${esc(sn.text)}${sn.cites.map((h) => chip(h, a.cites[h])).join("")} </span>`,
+    )
     .join("")}</div>`;
 }
 

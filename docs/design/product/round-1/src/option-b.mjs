@@ -96,14 +96,22 @@ function evidences() {
         ["Disk on vm-example-03 is at 87 percent; the threshold is 85", "alerts", "20 s ago"],
         ["The alert has fired since 13:40", "alerts", "20 s ago"],
         ["wiki restarted at 13:47 and at 13:58", "docker: vm-example-03", "1 min ago"],
-        ["wiki container logs hold 11.8 GB; no log cap is set", "docker: vm-example-03", "1 min ago"],
+        [
+          "wiki container logs hold 11.8 GB; no log cap is set",
+          "docker: vm-example-03",
+          "1 min ago",
+        ],
       ],
       body: `<section aria-label="Disk use"><h3 class="ev-h">Disk use, 6 hours</h3><p class="kv">${sparkline({ values: [71, 72, 74, 76, 79, 82, 85, 87], forecast: [87, 91, 95], threshold: 95, last: "87 %", note: "reaches 95 percent in about 3 hours" }, "Disk use")}<span class="muted">Forecast: 95 percent in about 3 hours.</span></p></section><section aria-label="Events"><h3 class="ev-h">Events in this incident</h3><div class="card"><ol class="tl-list">${timelineGroup(incident, go("timeline", "Timeline"))}</ol></div></section>`,
     }),
     evidence("backup-failed", {
       primary: btn("Open a retry plan"),
       rows: [
-        ["The run at 08:20 failed: the repository lock was held by another run", "backup repository", "2 min ago"],
+        [
+          "The run at 08:20 failed: the repository lock was held by another run",
+          "backup repository",
+          "2 min ago",
+        ],
         ["The run before it was verified", "backup repository", "1 d 6 h ago"],
         ["Restore proof is 82 days old; the limit is 90", "backup repository", "2 min ago"],
       ],
@@ -112,25 +120,49 @@ function evidences() {
     evidence("backup-missing", {
       primary: btn("Open a plan to add it"),
       rows: [
-        ["Volume wiki-db (2.1 GB) is mounted by container wiki-db", "docker: vm-example-03", "1 min ago"],
+        [
+          "Volume wiki-db (2.1 GB) is mounted by container wiki-db",
+          "docker: vm-example-03",
+          "1 min ago",
+        ],
         ["No backup job includes wiki-db", "backup repository", "2 min ago"],
-        [`docs/services/wiki.md says "backed up nightly" ${pill("Marker", "stale-data")}`, "docs/services/wiki.md v4", "41 d ago"],
+        [
+          `docs/services/wiki.md says "backed up nightly" ${pill("Marker", "stale-data")}`,
+          "docs/services/wiki.md v4",
+          "41 d ago",
+        ],
       ],
       body: `<p class="ev-more">${go("backups", "See every backup in Estate")}</p>`,
     }),
     evidence("cert", {
       primary: btn("Open a renewal plan"),
       rows: [
-        ["The certificate for wiki.example.internal expires in 6 days", "reverse-proxy: certificates", "1 h ago"],
-        ["Automatic renewal failed 3 days ago: DNS challenge timed out", "reverse-proxy: logs", "3 d ago"],
-        ["4 other certificates are valid for more than 30 days", "reverse-proxy: certificates", "1 h ago"],
+        [
+          "The certificate for wiki.example.internal expires in 6 days",
+          "reverse-proxy: certificates",
+          "1 h ago",
+        ],
+        [
+          "Automatic renewal failed 3 days ago: DNS challenge timed out",
+          "reverse-proxy: logs",
+          "3 d ago",
+        ],
+        [
+          "4 other certificates are valid for more than 30 days",
+          "reverse-proxy: certificates",
+          "1 h ago",
+        ],
       ],
       body: `<p class="ev-more">${inert("See every expiry in Estate")}</p>`,
     }),
     evidence("proof", {
       primary: btn("Schedule a restore test"),
       rows: [
-        [`The last restore test of photos was 94 days ago ${ageMeter(proof)}`, "backup repository", "2 min ago"],
+        [
+          `The last restore test of photos was 94 days ago ${ageMeter(proof)}`,
+          "backup repository",
+          "2 min ago",
+        ],
         ["The last backup was verified", "backup repository", "1 d ago"],
         ["The restore runbook is docs/runbooks/restore-photos.md", "documents, v3", "94 d ago"],
       ],
@@ -141,7 +173,11 @@ function evidences() {
       ask: false,
       rows: [
         ["The run paused at 14:18 and waits on plan-0042", "agent runs: run-0117", "now"],
-        ["Leading hypothesis: vm-example-02 is short of memory (97 percent of 4 GB)", "run-0117, call 4", "8 min ago"],
+        [
+          "Leading hypothesis: vm-example-02 is short of memory (97 percent of 4 GB)",
+          "run-0117, call 4",
+          "8 min ago",
+        ],
         ["7 tool calls: 6 read-only, 1 write proposal", "agent runs: run-0117", "now"],
       ],
       note: "plan-0042 is not a separate inbox item: it belongs to this run and is decided from it.",
@@ -149,8 +185,16 @@ function evidences() {
     evidence("drift", {
       primary: `${btn("Open a plan: restore the repo version")}${btn("Keep the host version: open a commit", false)}`,
       rows: [
-        ["The compose file on vm-example-01 differs from the repo at a1b2c3d by 1 line", "drift check", "1 h 50 m ago"],
-        ["The file on the host was modified yesterday at 21:14", "vm-example-01: file metadata", "1 h 50 m ago"],
+        [
+          "The compose file on vm-example-01 differs from the repo at a1b2c3d by 1 line",
+          "drift check",
+          "1 h 50 m ago",
+        ],
+        [
+          "The file on the host was modified yesterday at 21:14",
+          "vm-example-01: file metadata",
+          "1 h 50 m ago",
+        ],
         ["No plan or deploy touched reverse-proxy in the last 7 days", "timeline", "now"],
       ],
       body: `<section aria-label="Diff"><h3 class="ev-h">The difference</h3>${diffView(F.DRIFT, "Repo against host")}</section>`,
@@ -158,7 +202,11 @@ function evidences() {
     evidence("update", {
       primary: go("approve", "Open plan-0041", { cls: "btn primary", item: "plan" }),
       rows: [
-        ["media-server 1.43.0 is available; 1.42.1 is running", "registry.example.internal", "5 h ago"],
+        [
+          "media-server 1.43.0 is available; 1.42.1 is running",
+          "registry.example.internal",
+          "5 h ago",
+        ],
         ["plan-0041 already proposes this update", "plans", "1 h 15 m ago"],
       ],
       note: "Shown as its own item until plan-0041 is decided. It is item 1 in the inbox.",
@@ -206,9 +254,7 @@ function estateBackups() {
     )
     .join("");
   const reports = ["Backups", "Expiry", "Drift", "Updates", "Health"]
-    .map(
-      (k, i) => `<button type="button" class="chip-btn" aria-pressed="${i === 0}">${k}</button>`,
-    )
+    .map((k, i) => `<button type="button" class="chip-btn" aria-pressed="${i === 0}">${k}</button>`)
     .join("");
   return `${pageHead("Estate", "Hosts, VMs, stacks and services in one list. A report is this list with its columns swapped.")}
 <div class="estate-tools"><label class="search"><span class="sr-only">Search the estate</span>${icon("search")}<input type="search" placeholder="Search hosts, VMs, stacks, services"></label><div class="filters" role="group" aria-label="Kind">${kinds}</div><div class="filters" role="group" aria-label="Report"><span class="muted">Report</span>${reports}</div></div>
@@ -221,7 +267,10 @@ const svcActions = [
   go("ask", `${icon("ask")}Ask about this`, { cls: "btn" }),
 ];
 
-const svcInbox = `<section class="svc-inbox" aria-labelledby="svc-inbox-h"><h2 id="svc-inbox-h">In your inbox</h2><ul>${["proof", "run"]
+const svcInbox = `<section class="svc-inbox" aria-labelledby="svc-inbox-h"><h2 id="svc-inbox-h">In your inbox</h2><ul>${[
+  "proof",
+  "run",
+]
   .map((id) => {
     const i = F.INBOX.find((x) => x.id === id);
     return `<li>${go("home", `${flag(i.pill)}<span>${esc(i.title)}</span>${icon("chevron")}`, { item: id, cls: "svc-inbox-item" })}</li>`;
@@ -233,15 +282,26 @@ export function renderB() {
     screen("home approve", inbox(), "fill"),
     screen(
       "service",
-      page(`${crumbs([go("backups", "Estate"), `<span aria-current="page">photos</span>`])}${photosPage(svcActions, svcInbox)}`),
+      page(
+        `${crumbs([go("backups", "Estate"), `<span aria-current="page">photos</span>`])}${photosPage(svcActions, svcInbox)}`,
+      ),
     ),
     screen("backups", page(estateBackups())),
     screen(
       "timeline",
-      page(`${pageHead("Timeline", "What changed, who or what changed it, in one list.")}${timelineBody(go("home", "Open the incident", { item: "incident" }))}`),
+      page(
+        `${pageHead("Timeline", "What changed, who or what changed it, in one list.")}${timelineBody(go("home", "Open the incident", { item: "incident" }))}`,
+      ),
     ),
-    screen("run", page(`${crumbs([inert("Agents"), `<span aria-current="page">run-0117</span>`])}${runBody()}`)),
-    screen("ask", askScreen(scopeChip("Siren", "incident: Disk pressure on vm-example-03")), "fill"),
+    screen(
+      "run",
+      page(`${crumbs([inert("Agents"), `<span aria-current="page">run-0117</span>`])}${runBody()}`),
+    ),
+    screen(
+      "ask",
+      askScreen(scopeChip("Siren", "incident: Disk pressure on vm-example-03")),
+      "fill",
+    ),
   ].join("\n");
   return `<div class="app b-app">${skip}
 <header class="topbar" role="banner">${wordmark}${nav()}<span class="grow"></span>${themeToggle}${userMenu}</header>

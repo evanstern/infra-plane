@@ -73,8 +73,14 @@ ${css}
 <span class="rc-title">Option ${o.letter}: ${o.name}</span>
 <span class="rc-note">Controls, not part of the design</span>
 ${seg("screen", F.SCREENS)}
-${seg("theme", [["light", "Light"], ["dark", "Dark"]])}
-${seg("width", [["wide", "Wide"], ["narrow", "Narrow 390"]])}
+${seg("theme", [
+  ["light", "Light"],
+  ["dark", "Dark"],
+])}
+${seg("width", [
+  ["wide", "Wide"],
+  ["narrow", "Narrow 390"],
+])}
 <nav class="rc-links" aria-label="Round 1 pages"><a href="index.html">Overview</a>${others}</nav>
 </div>
 <div class="stage"><div class="frame" data-slot="mockup">
@@ -92,7 +98,8 @@ ${read("src/app.js")}
 
 // ---- Overview ---------------------------------------------------------------------------------------
 
-const i = (n, cls = "") => Array.from({ length: n }, () => `<i${cls ? ` class="${cls}"` : ""}></i>`).join("");
+const i = (n, cls = "") =>
+  Array.from({ length: n }, () => `<i${cls ? ` class="${cls}"` : ""}></i>`).join("");
 const WIRES = {
   a: `<div class="wire wire-a" aria-hidden="true"><div class="wire-frame"><div class="w-side">${i(1, "on")}<i class="gap"></i>${i(5)}<i class="gap"></i>${i(4)}<i class="gap"></i>${i(5)}<i class="gap"></i>${i(2)}<i class="gap"></i>${i(3)}<i class="gap"></i>${i(4)}</div><div class="w-main">${Array.from({ length: 5 }, () => `<div class="w-panel">${i(1, "on")}${i(3)}</div>`).join("")}</div></div></div>`,
   b: `<div class="wire wire-b" aria-hidden="true"><div class="wire-frame"><div class="w-bar">${i(1, "on")}${i(4)}</div><div class="w-main"><div class="w-list">${Array.from({ length: 7 }, (_, n) => `<span${n === 0 ? ' class="sel"' : ""}>${i(1, "on")}${i(1)}</span>`).join("")}</div><div class="w-detail"><div class="w-panel">${i(4)}</div><div class="w-panel">${i(1, "on")}${i(2)}</div></div></div></div></div>`,
@@ -107,9 +114,10 @@ const CARDS = {
     seen: "On a 900 px high screen the sidebar scrolls. Beside the Ask screen's own rail it makes two navigation columns.",
   },
   b: {
-    thesis: "The product's job is to say what needs you, with the proof; healthy things stay quiet.",
+    thesis:
+      "The product's job is to say what needs you, with the proof; healthy things stay quiet.",
     how: "Home is one ranked inbox of nine items; selecting one opens its evidence in place. Five top-level items. Reports are filtered views of Estate.",
-    risk: "What is fine is invisible, so trust rests on the ranking and on \"all clear\" being believed. Reports are one step further away than in A.",
+    risk: 'What is fine is invisible, so trust rests on the ranking and on "all clear" being believed. Reports are one step further away than in A.',
     seen: "The image update and the plan that deploys it are two items for one decision. On a narrow screen the quiet summary shrinks to one line.",
   },
   c: {
@@ -180,12 +188,32 @@ function indexPage() {
     .join("\n");
   const where = [
     ["Home", "Overview: one panel per domain", "Inbox: nine ranked items", "Coverage matrix"],
-    ["Service page", "Estate, Services, photos", "Estate, photos", "Tree, photos; sections are tabs"],
-    ["Backups", "Reliability, Backups", "Estate with the Backups report", "A matrix column, opened"],
-    ["Approve", "Changes, Plans, plan-0041", "Inbox item 1, evidence in place", "Plans in the top bar"],
+    [
+      "Service page",
+      "Estate, Services, photos",
+      "Estate, photos",
+      "Tree, photos; sections are tabs",
+    ],
+    [
+      "Backups",
+      "Reliability, Backups",
+      "Estate with the Backups report",
+      "A matrix column, opened",
+    ],
+    [
+      "Approve",
+      "Changes, Plans, plan-0041",
+      "Inbox item 1, evidence in place",
+      "Plans in the top bar",
+    ],
     ["Timeline", "Changes, Timeline", "Top-level Timeline", "Timeline in the top bar"],
     ["Agent run", "Agents, Runs, run-0117", "Agents, or inbox item 7", "Agents in the top bar"],
-    ["Ask", "Knowledge, Ask, as built", "\"Ask about this\" with a scope chip", "Command bar with the scope chip photos"],
+    [
+      "Ask",
+      "Knowledge, Ask, as built",
+      '"Ask about this" with a scope chip',
+      "Command bar with the scope chip photos",
+    ],
   ]
     .map(
       ([s, a, b, c], n) =>

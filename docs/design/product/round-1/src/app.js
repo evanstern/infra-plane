@@ -250,7 +250,10 @@
     if (act === "tree-toggle") {
       const open = el.getAttribute("aria-expanded") !== "true";
       el.setAttribute("aria-expanded", String(open));
-      el.setAttribute("aria-label", el.getAttribute("aria-label").replace(/^\S+/, open ? "Collapse" : "Expand"));
+      el.setAttribute(
+        "aria-label",
+        el.getAttribute("aria-label").replace(/^\S+/, open ? "Collapse" : "Expand"),
+      );
       el.closest("li").querySelector(":scope > ul").hidden = !open;
       return;
     }
