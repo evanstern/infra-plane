@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T19:44:29Z'
-updated_date: '2026-12-11T20:53:20Z'
+updated_date: '2026-12-11T21:07:16Z'
 labels:
   - roadmap
   - foundation
@@ -51,4 +51,8 @@ Claimed 2026-12-11 by lane A (product build sweep wave 1). Spec decisions D1-D11
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Phase 1 (T001-T006) by that dispatch; served= from the implementer's report. Tab order follows SPEC 7.2 (Overview, Backups, Snapshots); plan corrected. Backups tab hidden if the backups call fails.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Phases 2-3 (T007-T013) by that dispatch; served= from the implementer's report. After merging main (TASK-90): pnpm check 90/91, only store-postgres (no-Docker baseline). Deviations: tree and pending-plan count load client-side in the shell (no plans port in the server load context); Sign out lives only in the user menu (needs JS); tab list is a nav of links with roving focus, not role=tablist. Known rough edge: Estate's node tables overflow at 390 px (existing Inventory table).
 <!-- SECTION:NOTES:END -->
