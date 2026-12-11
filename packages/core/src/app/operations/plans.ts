@@ -12,6 +12,11 @@ import { getPlanDisplay, getTaskLogDisplay, listPlansDisplay } from "./displays.
 import { defineOperation } from "./registry.js";
 import { refusalOf } from "./types.js";
 
+/** The one `change` operation the chat may call (ADR-0022 item 7); it only proposes a plan. */
+export const PLAN_CHANGE_OPERATION_ID = "plan_change";
+/** Never callable from chat, whatever set names it (spec 040). */
+export const APPLY_CHANGE_OPERATION_ID = "apply_change";
+
 const READ_ONLY = { readOnly: true, destructive: false, idempotent: true } as const;
 
 /** Runs a gate call and turns its refusals into operation refusals. */
@@ -37,7 +42,7 @@ const PLAN_STATUSES = [
 ] as const;
 
 export const planChange = defineOperation({
-  id: "plan_change",
+  id: PLAN_CHANGE_OPERATION_ID,
   description:
     "Plans a change to a VM. Nothing changes until an operator approves the plan in the UI " +
     "and apply_change runs it. Actions: vm.start, vm.shutdown ({timeoutSec?}), vm.reboot " +
@@ -55,6 +60,7 @@ export const planChange = defineOperation({
   effect: "change",
   hints: { readOnly: false, destructive: false, idempotent: false },
   audit: { target: (a) => ({ vmid: a.vmid }) },
+  evidence: { target: (a) => `plan for vm ${a.vmid}` },
   run: async ({ services, actor }, args) =>
     view(
       await gated(() =>
@@ -79,7 +85,7 @@ export const getPlan = defineOperation({
 });
 
 export const applyChange = defineOperation({
-  id: "apply_change",
+  id: APPLY_CHANGE_OPERATION_ID,
   description:
     "Applies an APPROVED plan. Refused for pending, rejected, expired, invalid or already " +
     "applied plans, and when the VM changed since planning. Runs on the server: returns when " +

@@ -13,6 +13,7 @@
 import type {
   AbstainEventData,
   CitationView,
+  ConfirmationView,
   StreamErrorCode as ContractStreamErrorCode,
   DisplayPart,
   ErrorCode,
@@ -27,6 +28,7 @@ import {
   type AnswerRecord,
   type AnswerState,
   type CitationEntry,
+  type ConfirmationRecord,
   type ConversationRecord,
   type HandleEntry,
   type SentenceEntry,
@@ -42,6 +44,7 @@ import type { ContextSourcePort } from "../ports/context-source.js";
 import { isPortError } from "../ports/errors.js";
 import type { LlmProviderPort } from "../ports/llm-provider.js";
 import type { RecordStorePort } from "../ports/record-store.js";
+import { CONFIRMATION_TTL_MS, confirmationView } from "./confirmation-view.js";
 import { buildDisplays, displaySourcesOf } from "./displays.js";
 import {
   CHAT_BASE_TOOL_SET,
@@ -52,6 +55,7 @@ import {
   type ToolSet,
 } from "./operations/index.js";
 import type { DisplayRequest, DisplaySource } from "./operations/types.js";
+import { buildPlanDisplays, type CreatedPlan } from "./plan-display.js";
 import { answerFreshness, type FreshnessEntry } from "./qa-freshness.js";
 import { JUDGE_CONCURRENCY, JUDGE_DEADLINE_MS, judgeAnswer } from "./qa-judge.js";
 import {
@@ -62,7 +66,12 @@ import {
 } from "./qa-prompts.js";
 import { createFetchCache, type FetchCache, type QueryChunk, runQuery } from "./qa-query.js";
 import { getAnswerRecord, pageAnswers } from "./qa-records.js";
-import { runToolPhase, type StoredToolResult, type ToolChunk } from "./qa-tools.js";
+import {
+  rereadPlanChunks,
+  runToolPhase,
+  type StoredToolResult,
+  type ToolChunk,
+} from "./qa-tools.js";
 
 /** The codes the stream's `error` event carries; all are registry codes. */
 export type StreamErrorCode = Extract<ErrorCode, ContractStreamErrorCode>;
@@ -75,7 +84,13 @@ const SNIPPET_LENGTH = 300;
 /** A refusal the surfaces map to a registry code (and so to a status: 400, 403, 404, 409). */
 export type QaErrorCode = Extract<
   ErrorCode,
-  "bad-input" | "forbidden" | "not-found" | "turn-running" | "turn-limit"
+  | "bad-input"
+  | "forbidden"
+  | "not-found"
+  | "turn-running"
+  | "turn-limit"
+  | "not-pending"
+  | "expired"
 >;
 
 export class QaError extends Error {
@@ -125,6 +140,8 @@ export type QaEvent =
   | { type: "tool"; data: ToolStepView }
   /** A display block of the answer, after its sentences (spec 039). */
   | { type: "display"; data: DisplayPart }
+  /** A record write the assistant asked for, awaiting the operator's confirm (spec 040). */
+  | { type: "confirmation"; data: ConfirmationView }
   | { type: "done"; data: { answerId: string; cutOff: boolean } };
 
 export type QaEmit = (event: QaEvent) => void;
@@ -376,6 +393,22 @@ export const createQa = (opts: QaOptions): Qa => {
         const kept = toolStored.get(s.callId);
         return kept ? { ...s, ...kept } : s;
       });
+    /** Plans this turn created: shown whatever the answer does, since they exist (spec 040). */
+    let createdPlans: readonly CreatedPlan[] = [];
+    const planParts = (): DisplayPart[] =>
+      buildPlanDisplays(
+        createdPlans,
+        (callId) => toolSteps.find((s) => s.callId === callId)?.handle ?? null,
+      );
+    /** The record patch and events for the blocks a turn that does not answer still shows. */
+    const planPatch = (parts: readonly DisplayPart[]): Partial<AnswerRecord> =>
+      parts.length > 0 ? { displays: [...parts] } : {};
+    /** The record write the turn asked for (spec 040); kept whatever the answer does. */
+    let confirmation: ConfirmationRecord | null = null;
+    const confirmationPatch = (): Partial<AnswerRecord> => (confirmation ? { confirmation } : {});
+    const sendConfirmation = (): void => {
+      if (confirmation) send({ type: "confirmation", data: confirmationView(confirmation) });
+    };
     const sourcesPatch = (): Partial<AnswerRecord> => ({
       sources: { routed, timedOut, failed },
       budgetSkipped,
@@ -394,6 +427,7 @@ export const createQa = (opts: QaOptions): Qa => {
       retract: boolean,
       cutOff = false,
     ): Promise<TurnResult> => {
+      const parts = planParts();
       await finalize({
         ...sourcesPatch(),
         handles: finalHandles(),
@@ -402,9 +436,13 @@ export const createQa = (opts: QaOptions): Qa => {
         retracted: retract,
         abstainReason: reason,
         cutOff,
+        ...planPatch(parts),
+        ...confirmationPatch(),
         ...closed(),
       });
       send({ type: "abstain", data: { reason, searched: routed, retract } });
+      for (const data of parts) send({ type: "display", data });
+      sendConfirmation();
       return { answer: rec, level3: Promise.resolve(rec) };
     };
 
@@ -437,13 +475,18 @@ export const createQa = (opts: QaOptions): Qa => {
           }
         }
       }
+      const parts = planParts();
       await finalize({
         ...sourcesPatch(),
         handles: finalHandles(),
         sentences: settled,
         state,
+        ...planPatch(parts),
+        ...confirmationPatch(),
         ...closed(),
       });
+      for (const data of parts) send({ type: "display", data });
+      sendConfirmation();
       send({ type: "error", data: { code, message } });
       return { answer: rec, level3: Promise.resolve(rec) };
     };
@@ -515,10 +558,34 @@ export const createQa = (opts: QaOptions): Qa => {
           toolSteps = [...phase.steps];
           toolStored = phase.stored;
           displayRequests = phase.displayRequests;
+          createdPlans = phase.createdPlans ?? [];
+          if (phase.confirmation) {
+            const at = clock();
+            confirmation = {
+              id: newId("confirmation"),
+              callId: phase.confirmation.callId,
+              operation: phase.confirmation.operation,
+              input: phase.confirmation.input,
+              summary: phase.confirmation.summary,
+              records: [...phase.confirmation.records],
+              reasonRequired: phase.confirmation.reasonRequired,
+              state: "pending",
+              requestedAt: at.toISOString(),
+              expiresAt: new Date(at.getTime() + CONFIRMATION_TTL_MS).toISOString(),
+              reason: null,
+              settledAt: null,
+            };
+          }
         }
       }
 
-      if (q.chunks.length === 0 && toolChunks.length === 0) {
+      // Plans this conversation created are read again now, so the model sees their current status.
+      const toolHost = opts.tools;
+      const planChunks = toolHost
+        ? await rereadPlanChunks(() => toolHost.services().gate, earlier)
+        : [];
+
+      if (q.chunks.length === 0 && toolChunks.length === 0 && planChunks.length === 0) {
         // No model call. Every source down is a different fact from a source set with no answer.
         const down = routed.every((n) => timedOut.includes(n) || failed.includes(n));
         return await abstain(down && routed.length > 0 ? "sources-down" : "no-hits", false);
@@ -528,7 +595,7 @@ export const createQa = (opts: QaOptions): Qa => {
         lastHandle,
         carried: [...carriedByHandle.values()],
         // Tool results first: they take the live reserve before retrieved live chunks.
-        newChunks: [...toolChunks, ...q.chunks],
+        newChunks: [...toolChunks, ...planChunks, ...q.chunks],
         isLive: (n) => n.kind === "live",
         // A live chunk is never a duplicate: a re-read carries a new as-of time.
         sameAs: (h, n) =>
@@ -551,13 +618,22 @@ export const createQa = (opts: QaOptions): Qa => {
         });
       }
       // The blocks the model asked for, built now that each result's handle is final.
-      const displays =
+      const shown =
         displayRequests.length > 0 && opts.tools
           ? buildDisplays(displayRequests, [
               ...priorSources,
               ...displaySourcesOf(opts.tools.registry, toolRecords()),
             ])
           : [];
+      // Created plans show themselves; all blocks follow the order of the calls that made them.
+      const displays =
+        createdPlans.length > 0
+          ? [...shown, ...planParts()].sort(
+              (a, b) =>
+                toolSteps.findIndex((s) => `display-${s.callId}` === a.id) -
+                toolSteps.findIndex((s) => `display-${s.callId}` === b.id),
+            )
+          : shown;
       // One entry per item the budget skipped, in rank order (spec 021).
       const seen = new Set<string>();
       budgetSkipped = alloc.skipped.flatMap((n) => {
@@ -607,6 +683,7 @@ export const createQa = (opts: QaOptions): Qa => {
         chunks: promptChunks,
         history,
         ...(toolChunks.length > 0 ? { toolOutput: true } : {}),
+        ...(createdPlans.length > 0 || confirmation ? { planOutput: true } : {}),
       });
 
       const splitter = createSentenceSplitter();
@@ -741,11 +818,13 @@ export const createQa = (opts: QaOptions): Qa => {
         state: "answered",
         cutOff,
         ...(displays.length > 0 ? { displays } : {}),
+        ...confirmationPatch(),
         ...(open ? { level3: "running" as const } : closed()),
       });
       const answered = rec;
       // Blocks follow the answer text, and only an answer that stands shows them.
       for (const data of displays) send({ type: "display", data });
+      sendConfirmation();
       if (!open) return { answer: answered, level3: Promise.resolve(answered) };
       const llm = opts.llm;
       const level3 = judgeAnswer(

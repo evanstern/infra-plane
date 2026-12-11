@@ -176,8 +176,14 @@ describe("DisplayBlock", () => {
     expect(screen.getByText("<script>x</script>")).toBeTruthy();
   });
 
-  it("registers the four phase 1 kinds", () => {
-    expect(Object.keys(displayRegistry).sort()).toEqual(["entity", "log", "steps", "table"]);
+  it("registers the kinds this version draws", () => {
+    expect(Object.keys(displayRegistry).sort()).toEqual([
+      "entity",
+      "log",
+      "plan",
+      "steps",
+      "table",
+    ]);
   });
 });
 

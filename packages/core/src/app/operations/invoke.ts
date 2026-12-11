@@ -63,6 +63,8 @@ export interface InvokeOptions {
   readonly via?: AuditVia;
   readonly conversationId?: string;
   readonly turnId?: string;
+  /** The operator's reason for a confirmed record write; kept on the call's entries (spec 040). */
+  readonly reason?: string;
   /** The turn's display state, in the chat tool loop (spec 039). */
   readonly displays?: DisplayHost;
 }
@@ -88,6 +90,7 @@ export const invokeOperation = async (
     ...(opts.via === undefined ? {} : { via: opts.via }),
     ...(opts.conversationId === undefined ? {} : { conversationId: opts.conversationId }),
     ...(opts.turnId === undefined ? {} : { turnId: opts.turnId }),
+    ...(opts.reason === undefined ? {} : { reason: opts.reason }),
   };
   if (opts.actor.kind === "anonymous") {
     await audit.record({

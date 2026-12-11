@@ -11,6 +11,7 @@ import type {
   IdentityPort,
   InventoryService,
   Qa,
+  QaConfirmations,
   QaReview,
   RecordStorePort,
   TimelineService,
@@ -37,6 +38,8 @@ export interface ApiServices {
   readonly backups: BackupService;
   readonly qaService: Qa;
   readonly qaReview: QaReview;
+  /** Confirm, cancel and undo of a record write the assistant asked for (spec 040). */
+  readonly qaConfirmations: QaConfirmations;
   readonly timeline: TimelineService;
 }
 

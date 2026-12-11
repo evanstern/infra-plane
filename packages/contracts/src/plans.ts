@@ -105,6 +105,25 @@ export const planSchema = z.object({
 });
 export type PlanView = z.infer<typeof planSchema>;
 
+/** Where an approval was given; absent on records from before spec 040 (read as the plan page). */
+export const APPROVAL_VIA = ["chat", "plan-page"] as const;
+export const approvalViaSchema = z.enum(APPROVAL_VIA);
+export type ApprovalVia = z.infer<typeof approvalViaSchema>;
+
+/**
+ * What the plan will do, as the plan holds it (spec 040): the raw action, its parameters and each
+ * step. `command` and `diff` are set only where the adapter's own text is known without a new
+ * adapter call; nothing is invented, so today they are absent.
+ */
+export const planRawChangeSchema = z.object({
+  action: planActionSchema,
+  params,
+  steps: z.array(z.object({ index: z.number(), kind: planActionSchema, params })),
+  command: z.string().optional(),
+  diff: z.string().optional(),
+});
+export type PlanRawChange = z.infer<typeof planRawChangeSchema>;
+
 export const approvalSchema = z.object({
   id: z.string(),
   version: z.number(),
@@ -114,11 +133,14 @@ export const approvalSchema = z.object({
   operator: z.object({ subject: z.string(), issuer: z.string(), displayName: z.string() }),
   planVersion: z.number(),
   decidedAt: z.string(),
+  via: approvalViaSchema.optional(),
 });
 export type ApprovalView = z.infer<typeof approvalSchema>;
 
 export const planDetailSchema = planSchema.extend({
   approval: approvalSchema.nullable(),
+  /** The raw change of the plan; absent until the API serves it. */
+  rawChange: planRawChangeSchema.optional(),
   trail: z.array(auditEntrySchema),
 });
 export type PlanDetailView = z.infer<typeof planDetailSchema>;
@@ -148,7 +170,11 @@ export type PlanChangeRequest = z.infer<typeof planChangeRequestSchema>;
 export const planIdParamSchema = z.object({ id: planIdSchema });
 
 /** POST /api/plans/:id/approve and /reject. */
-export const planDecisionRequestSchema = z.object({ planVersion: z.number() });
+export const planDecisionRequestSchema = z.object({
+  planVersion: z.number(),
+  /** Where the operator decided; absent means the plan page. */
+  via: approvalViaSchema.optional(),
+});
 export type PlanDecisionRequest = z.infer<typeof planDecisionRequestSchema>;
 
 /** POST /api/plans/:id/apply. The body may be empty; the gate clamps `waitSec`. */

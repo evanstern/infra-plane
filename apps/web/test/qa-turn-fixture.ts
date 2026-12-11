@@ -56,6 +56,12 @@ export function messageFromSteps(steps: Step[]): {
         else message.parts.push({ type: "data-display", id: d.id, data: d });
         break;
       }
+      case "confirmation": {
+        const part = message.parts.find((p) => p.type === "data-confirmation" && p.id === d.id);
+        if (part && part.type === "data-confirmation") part.data = d;
+        else message.parts.push({ type: "data-confirmation", id: d.id, data: d });
+        break;
+      }
       case "abstain":
         message.parts.push({ type: "data-abstain", id: "abstain", data: d });
         break;

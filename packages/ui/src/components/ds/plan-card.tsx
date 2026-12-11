@@ -1,5 +1,6 @@
-import type { PlanDetailView as PlanDetail } from "@infra-plane/contracts";
-import { TriangleAlert } from "lucide-react";
+import type { PlanDetailView as PlanDetail, PlanRawChange } from "@infra-plane/contracts";
+import { ChevronRight, TriangleAlert } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { formatTime, useTimeFormat } from "../../lib/format";
 import { cn } from "../../lib/utils";
@@ -74,6 +75,146 @@ export function backupSummary(plan: PlanDetail): string {
   return `Back up ${plan.target.name} (VMID ${plan.target.vmid}) to ${storage}, ${mode} mode`;
 }
 
+/**
+ * The amber band of a destructive plan. The one place the hue is drawn, so the plan page and the
+ * chat's compact block share it (token gate: amber only through this file).
+ */
+export function PlanBand({
+  action,
+  targetName,
+  lossSummary,
+  text,
+  timer,
+}: {
+  action: string;
+  targetName: string;
+  lossSummary: string;
+  /** Replaces the sentence the band builds from the three fields above. */
+  text?: string;
+  /** The countdown pill's text, for a plan that can still be approved. */
+  timer?: string;
+}) {
+  return (
+    <div
+      role="alert"
+      data-slot="plan-band"
+      className="flex flex-wrap items-center gap-x-4 gap-y-1 bg-pill-warn-bg px-6 py-3 text-pill-warn-fg"
+    >
+      <TriangleAlert aria-hidden="true" className="size-5 shrink-0" />
+      <h2 className="text-md font-bold tracking-widest uppercase">Destructive action</h2>
+      <p className="font-medium">{text ?? `${action} on ${targetName}: loses ${lossSummary}`}</p>
+      {timer ? (
+        <span className="ml-auto rounded-full border border-pill-warn-fg px-2.5 py-0.5 font-mono font-medium whitespace-nowrap">
+          {timer}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** The raw change as lines of text: the adapter's command or diff when known, else the action and steps. */
+export function rawChangeLines(raw: PlanRawChange): string[] {
+  if (raw.command) return raw.command.split("\n").map((l) => `$ ${l}`);
+  if (raw.diff) return raw.diff.split("\n");
+  return [
+    `${raw.action} ${JSON.stringify(raw.params)}`,
+    ...raw.steps.map((st) => `step ${st.index + 1}: ${st.kind} ${JSON.stringify(st.params)}`),
+  ];
+}
+
+/** Lines of the raw change the collapsed section shows. */
+export const RAW_PEEK_LINES = 3;
+
+/**
+ * The raw change (spec 040, I7): the exact action, its parameters and each step, with the
+ * command or diff where the adapter's own text is known. `view` keeps it open on the plan page.
+ * `collapsed` is the chat block's: a closed section shows its first lines, and opening it calls
+ * `onOpened` once, which is what enables Approve there.
+ */
+export function RawChangeSection({
+  raw,
+  mode = "view",
+  onOpened,
+}: {
+  raw: PlanRawChange;
+  mode?: "view" | "collapsed";
+  onOpened?: () => void;
+}) {
+  const [open, setOpen] = useState(mode === "view");
+  const lines = rawChangeLines(raw);
+  const body = (
+    <div data-slot="raw-change-body" className="flex flex-col gap-1.5">
+      <p className="font-mono text-sm break-all">
+        <span className="font-sans text-fg-muted">Raw action:</span> {raw.action}{" "}
+        {JSON.stringify(raw.params)}
+      </p>
+      <ol className="m-0 list-none p-0 font-mono text-sm break-all">
+        {raw.steps.map((st) => (
+          <li key={st.index}>
+            <span className="font-sans text-fg-muted">Step {st.index + 1}:</span> {st.kind}{" "}
+            {JSON.stringify(st.params)}
+          </li>
+        ))}
+      </ol>
+      {raw.command ? (
+        <pre
+          data-slot="raw-command"
+          className="m-0 rounded-md bg-bg-sunken p-2 font-mono text-sm break-all whitespace-pre-wrap"
+        >
+          {raw.command}
+        </pre>
+      ) : null}
+      {raw.diff ? (
+        <pre
+          data-slot="raw-diff"
+          className="m-0 rounded-md bg-bg-sunken p-2 font-mono text-sm break-all whitespace-pre-wrap"
+        >
+          {raw.diff}
+        </pre>
+      ) : null}
+    </div>
+  );
+  if (mode === "view") {
+    return (
+      <section data-slot="raw-change" data-mode="view">
+        <h3 className="mb-1.5 text-sm font-semibold text-fg-muted">The raw change</h3>
+        {body}
+      </section>
+    );
+  }
+  return (
+    <section data-slot="raw-change" data-mode="collapsed" data-open={open ? "true" : "false"}>
+      <details
+        open={open}
+        onToggle={(e) => {
+          const now = (e.currentTarget as HTMLDetailsElement).open;
+          if (now && !open) onOpened?.();
+          setOpen(now);
+        }}
+      >
+        <summary className="flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-fg-muted">
+          <ChevronRight
+            aria-hidden="true"
+            className={cn("size-3.5 transition-transform", open && "rotate-90")}
+          />
+          The raw change
+        </summary>
+        <div className="mt-1.5">{body}</div>
+      </details>
+      {open ? null : (
+        <pre
+          data-slot="raw-peek"
+          aria-hidden="true"
+          className="m-0 mt-1 overflow-hidden rounded-md bg-bg-sunken p-2 font-mono text-sm whitespace-pre-wrap break-all text-fg-muted"
+        >
+          {lines.slice(0, RAW_PEEK_LINES).join("\n")}
+          {lines.length > RAW_PEEK_LINES ? "\n…" : ""}
+        </pre>
+      )}
+    </section>
+  );
+}
+
 const targetLabel = (plan: PlanDetail) => `${plan.target.name} (VMID ${plan.target.vmid})`;
 
 export interface PlanCardProps {
@@ -116,21 +257,12 @@ export function PlanCard({
       className={cn("overflow-hidden rounded-lg border border-border bg-bg-panel", className)}
     >
       {plan.destructive ? (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center gap-x-4 gap-y-1 bg-pill-warn-bg px-6 py-3 text-pill-warn-fg"
-        >
-          <TriangleAlert aria-hidden="true" className="size-5 shrink-0" />
-          <h2 className="text-md font-bold tracking-widest uppercase">Destructive action</h2>
-          <p className="font-medium">
-            {plan.action} on {plan.target.name}: loses {loss.summary}
-          </p>
-          {live ? (
-            <span className="ml-auto rounded-full border border-pill-warn-fg px-2.5 py-0.5 font-mono font-medium whitespace-nowrap">
-              {nowMs > 0 ? formatRemaining(remaining) : "..."} left
-            </span>
-          ) : null}
-        </div>
+        <PlanBand
+          action={plan.action}
+          targetName={plan.target.name}
+          lossSummary={loss.summary}
+          {...(live ? { timer: `${nowMs > 0 ? formatRemaining(remaining) : "..."} left` } : {})}
+        />
       ) : null}
 
       <div className="flex flex-col gap-5 p-6">
@@ -159,10 +291,12 @@ export function PlanCard({
             </Link>{" "}
             on node {plan.target.node}
           </p>
-          <p className="font-mono text-sm break-all">
-            <span className="font-sans text-fg-muted">Raw action:</span> {plan.action}{" "}
-            {JSON.stringify(plan.params)}
-          </p>
+          {plan.rawChange ? null : (
+            <p className="font-mono text-sm break-all">
+              <span className="font-sans text-fg-muted">Raw action:</span> {plan.action}{" "}
+              {JSON.stringify(plan.params)}
+            </p>
+          )}
           {plan.action === "vm.backup" ? (
             <p data-slot="backup-summary" className="font-medium">
               {backupSummary(plan)}
@@ -181,6 +315,8 @@ export function PlanCard({
           ) : null}
         </section>
 
+        {plan.rawChange ? <RawChangeSection raw={plan.rawChange} /> : null}
+
         {plan.destructive ? (
           <section className="rounded-md border border-border border-l-[3px] border-l-ic-warn bg-bg-warn-soft px-4 py-3">
             <h3 className="flex items-center gap-1.5 text-sm font-semibold text-fg-warn">
@@ -197,7 +333,10 @@ export function PlanCard({
 
         <section>
           <h3 className="mb-1.5 text-sm font-semibold text-fg-muted">Steps</h3>
-          <ol className="divide-y divide-border rounded-md border border-border text-sm">
+          <ol
+            aria-label="Steps"
+            className="divide-y divide-border rounded-md border border-border text-sm"
+          >
             {plan.steps.map((step) => (
               <li
                 key={step.index}
@@ -251,6 +390,7 @@ export function PlanCard({
             <span className="text-fg-muted">
               at {formatTime(plan.approval.decidedAt, timeFormat)}, plan version{" "}
               {plan.approval.planVersion}
+              {plan.approval.via === "chat" ? ", approved in chat" : ""}
             </span>
           </section>
         ) : null}
