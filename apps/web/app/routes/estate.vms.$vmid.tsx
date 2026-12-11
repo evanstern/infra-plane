@@ -37,7 +37,12 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
     ]);
     const vm = inventory.vms.find((v) => String(v.vmid) === params.vmid) ?? null;
     const tabs = vm
-      ? ["overview", "snapshots", ...(subjects.includes(`vm:${vm.vmid}`) ? ["backups"] : [])]
+      ? [
+          "overview",
+          "snapshots",
+          "changes",
+          ...(subjects.includes(`vm:${vm.vmid}`) ? ["backups"] : []),
+        ]
       : [];
     return {
       vm,

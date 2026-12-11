@@ -60,10 +60,10 @@ implementer; small adjacent phases may be grouped by the orchestrator (recorded 
 
 ## Phase 5: Web — Changes tab (after TASK-97 merges)
 
-- [ ] T021 [US3] Tests: the VM and node entity pages offer a Changes tab in the address; it shows only that entity's events; the empty state
-- [ ] T022 [US3] Implement the Changes tab in TASK-97's entity frame using `timeline-list` with a fixed entity
+- [x] T021 [US3] Tests: the VM and node entity pages offer a Changes tab in the address; it shows only that entity's events; the empty state
+- [x] T022 [US3] Implement the Changes tab in TASK-97's entity frame using `timeline-list` with a fixed entity
 
 ## Phase 6: E2E and docs
 
-- [ ] T023 e2e/timeline.spec.ts: quickstart steps 2, 4, 6 and 8 on the demo stack
+- [x] T023 e2e/timeline.spec.ts: quickstart steps 2, 4, 6 and 8 on the demo stack
 - [ ] T024 README feature list and `docs/` mention of the timeline; `pnpm exec biome format --write docs/`

@@ -50,7 +50,9 @@ describe("TimelineRow", () => {
     expect(container.querySelector("[data-kind=operator]")).not.toBeNull();
     expect(screen.getByText("Plan proposed")).toBeTruthy();
     expect(screen.getByText("Proposed reboot of vm:101")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "vm:101" }).getAttribute("href")).toBe("/vms/101");
+    expect(screen.getByRole("link", { name: "vm:101" }).getAttribute("href")).toBe(
+      "/estate/vms/101",
+    );
     expect(screen.getByRole("link", { name: /Open: Proposed reboot/ }).getAttribute("href")).toBe(
       "/plans/p1",
     );
@@ -63,9 +65,17 @@ describe("TimelineRow", () => {
     expect(screen.getByText("via assistant")).toBeTruthy();
   });
 
-  it("does not link an entity that has no page, and omits a missing record link", () => {
+  it("links a node entity to its estate page", () => {
     row({ entity: "node:pve-example-01", link: null });
-    expect(screen.getByText("node:pve-example-01").closest("a")).toBeNull();
+    expect(screen.getByRole("link", { name: "node:pve-example-01" }).getAttribute("href")).toBe(
+      "/estate/nodes/pve-example-01",
+    );
+    expect(screen.queryByRole("link", { name: /Open:/ })).toBeNull();
+  });
+
+  it("does not link an entity that has no page", () => {
+    row({ entity: "service:db", link: null });
+    expect(screen.getByText("service:db").closest("a")).toBeNull();
     expect(screen.queryByRole("link")).toBeNull();
   });
 

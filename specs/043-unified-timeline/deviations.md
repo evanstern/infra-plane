@@ -82,8 +82,9 @@ to the error boundary. TASK-97's Changes tab supplies its own loader with `entit
 
 ## D10. Gallery entity links
 
-`TimelineRow` links only `vm:<vmid>` entities (to `/vms/<vmid>`); `node:` and `service:` entities
-have no page today and render as plain mono text. `running` has no entry in the Outcome state
+`TimelineRow` links `vm:<vmid>` entities (to `/estate/vms/<vmid>`) and, since TASK-97 merged,
+`node:<name>` entities (to `/estate/nodes/<name>`); `service:` entities have no page and render as
+plain mono text. `running` has no entry in the Outcome state
 family, so the Step family's `running` pill is used; no new state or hue was added.
 
 ## D11. `list_timeline` is a registry operation (TASK-90 merged first)
@@ -97,3 +98,23 @@ the registry and the default agent tool set (20 tools, was 19). `timeline` moves
 `OperationServices` (`McpServices` is now an alias of it). It needs no port feature, so `requires`
 is unset: the timeline service is a core service, not a port capability. The tools-list golden and
 the tool-set counts were updated; `timeline.test.ts` asserts the same things as before.
+
+## D12. The Changes tab is always offered
+
+Spec 032 D4 lets a layout loader list a tab only when the entity has content for it. The Changes
+tab is always listed for VMs and nodes: every entity has a history, and the empty state offers a
+wider window ("Show all time"), so hiding the tab on a quiet entity would hide the way to look
+further back. It costs no extra read in the layout loader. Each tab route has its own
+`clientLoader` with the entity fixed (`vm:<vmid>`, `node:<name>`); the window, kind and actor
+filters ride the address as on `/timeline`.
+
+## D13. Timeline is already inside the shell
+
+The shell (spec 032) wraps every route in `root.tsx`, so `/timeline` needed no move under a layout;
+only the Timeline section's `available` flag was turned on.
+
+## D14. e2e step 6 pages through the API
+
+Quickstart step 6 (more than 50 events, scroll to the end) would need 50 plans created in CI.
+`e2e/timeline.spec.ts` instead pages `/api/timeline?limit=2` to the end and asserts no id repeats,
+and clicks "Load older" in the browser when the stack holds enough events to show it.
