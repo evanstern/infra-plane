@@ -213,6 +213,30 @@ export function recordStoreContract(name: string, makeStore: () => Promise<Made>
       expect((await store.get<AuditRec>("audit", first.id))?.payload).toBe("original");
     });
 
+    it("6b. restore-proof is append-only: updates and deletes are refused", async () => {
+      expect(store.capabilities("restore-proof").appendOnly).toBe(true);
+      const first = await store.append<Rec>("restore-proof", () => ({
+        id: "urn:infra-plane:restore-proof:p-first",
+        version: 1,
+        createdAt: new Date(T0),
+        name: "original",
+      }));
+      await expect(
+        store.put("restore-proof", { ...first, name: "tampered" } as Rec),
+      ).rejects.toMatchObject({ name: expect.stringMatching(/^PortError/) });
+      await expect(
+        store.compareAndSet("restore-proof", first.id, 1, {
+          ...first,
+          version: 2,
+          name: "tampered",
+        }),
+      ).rejects.toMatchObject({ name: expect.stringMatching(/^PortError/) });
+      await expect(
+        store.transact((tx) => tx.put("restore-proof", { ...first, name: "tampered" } as Rec)),
+      ).rejects.toMatchObject({ name: expect.stringMatching(/^PortError/) });
+      expect((await store.get<Rec>("restore-proof", first.id))?.name).toBe("original");
+    });
+
     it("7. query filters by time range and attribute and pages without duplicates or gaps", async () => {
       // 25 records, one per minute; ids 20 and 21 share a createdAt to exercise tie-breaking.
       const all: Rec[] = [];

@@ -31,7 +31,7 @@ interface DB {
 }
 type Exec = Kysely<DB> | Transaction<DB>;
 
-const APPEND_ONLY: ReadonlySet<RecordType> = new Set<RecordType>(["audit"]);
+const APPEND_ONLY: ReadonlySet<RecordType> = new Set<RecordType>(["audit", "restore-proof"]);
 const EXPORT_PAGE = 100;
 /** First key of the two-int advisory lock taken by append; the second is a hash of the type. */
 const APPEND_LOCK_KEY = 7001;
