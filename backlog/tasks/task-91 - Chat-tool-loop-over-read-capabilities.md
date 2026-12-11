@@ -1,11 +1,11 @@
 ---
 id: TASK-91
 title: Chat tool loop over read capabilities
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T17:43:23Z'
-updated_date: '2026-12-11T21:11:09Z'
+updated_date: '2026-12-11T21:15:40Z'
 labels:
   - roadmap
   - assistant
@@ -29,10 +29,10 @@ ordinal: 90000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A question that needs live state is answered from a tool call, with the result cited by handle
-- [ ] #2 Levels 1 to 3 of citation validation run on tool-backed sentences
-- [ ] #3 With toolCalling false, answers match today's behaviour
-- [ ] #4 Every chat tool call is in the audit log with the operator as actor and the turn id
+- [x] #1 A question that needs live state is answered from a tool call, with the result cited by handle
+- [x] #2 Levels 1 to 3 of citation validation run on tool-backed sentences
+- [x] #3 With toolCalling false, answers match today's behaviour
+- [x] #4 Every chat tool call is in the audit log with the operator as actor and the turn id
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -55,4 +55,14 @@ Phases 1-2 (T001-T008, commits 8a8b64c..89d942c): port toolCalling and completeW
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Phase 3 (T009, commits d036949, 926cf22): llm-openai function calling behind option toolCalling (capabilities unchanged when off); IP_LLM_TOOL_CALLING (default false, IP_ prefix like every setting) documented in docs/deploy.md, deploy/.env.example and compose; buildQaService wires the chat.base tool phase. Server test proves a cited live:get_vm answer through /api/qa/turns with via-assistant audit entries. served= from the implementer's report.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Phase 4 (T010-T014, commits dcd652f..6c3901b): data-tool parts from apps/api, ToolRow and StepsLine in packages/ui (gallery entry), steps line in Ask answers live and on reload, 8 screens in specs/038-chat-tool-loop/screens/ (reload path with stubbed API reads; the stream path is covered by tests). Orchestrator reviewed the 1280 expanded and 390 folded screens: steps line folded under the question, rows with number, capability id, arguments, state pill, time and summary, no effect mark on reads; consistent with SPEC 11.10. Not built: the raw-result disclosure (the step view has no raw result yet; TASK-92). served= from the implementer's report.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The chat can call the nine live-state read operations (chat.base) in a tool phase before the unchanged answer phase. Each result becomes a redacted, capped live chunk with a handle, so sentences cite it and levels 1-3 validate it. Calls go through invokeOperation and are audited with the operator (or agent) as actor, via assistant, conversation and turn ids. Tool calling is opt-in per deployment (IP_LLM_TOOL_CALLING, default false); with it off every turn is today's. The stream carries data-tool parts and the Ask screen shows a steps line, live and on reload.
+<!-- SECTION:FINAL_SUMMARY:END -->
