@@ -247,6 +247,21 @@ describe("mergeTurns", () => {
     ];
     expect(mergeTurns(past, live).map((t) => t.key)).toEqual(["past-a1", "live-a2"]);
   });
+
+  it("keeps the view a stored turn was asked on when the live copy wins (spec 042)", () => {
+    const stored = {
+      ...turnOf([["turn", { answerId: "a1", conversationId: "c", turn: 1 }], finish()]),
+      key: "past-a1",
+      profileId: "estate.vm" as const,
+    };
+    const live = {
+      ...turnOf([["turn", { answerId: "a1", conversationId: "c", turn: 1 }], finish()]),
+      key: "live-a1",
+    };
+    const merged = mergeTurns([stored], [live]);
+    expect(merged.map((t) => t.key)).toEqual(["live-a1"]);
+    expect(merged[0]?.profileId).toBe("estate.vm");
+  });
 });
 
 it("turnFromMessage is pure: the message is not changed", () => {

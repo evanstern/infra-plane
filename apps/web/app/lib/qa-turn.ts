@@ -271,8 +271,14 @@ export function mergeTurns(
   live: readonly TurnState[],
 ): readonly TurnState[] {
   const liveIds = new Set(live.map((t) => t.answerId));
+  const storedView = new Map(past.map((t) => [t.answerId, t.profileId]));
+  // A streamed turn carries no view of its own; the stored copy knows where it was asked.
+  const withView = (t: TurnState): TurnState => {
+    const profileId = t.profileId ?? storedView.get(t.answerId);
+    return profileId === undefined || t.profileId !== undefined ? t : { ...t, profileId };
+  };
   const order = (t: TurnState): number => t.turn ?? Number.MAX_SAFE_INTEGER;
-  return [...past.filter((t) => !liveIds.has(t.answerId)), ...live].sort(
+  return [...past.filter((t) => !liveIds.has(t.answerId)), ...live.map(withView)].sort(
     (a, b) => order(a) - order(b),
   );
 }
