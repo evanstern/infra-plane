@@ -28,14 +28,15 @@ const vm = {
   uptimeSec: 3600,
 };
 
-function layoutData(tabs: string[]) {
-  return { vm, stale: false, confirmedAt: null, vmid: "9001", canBackUp: false, tabs };
+function layoutData(tabs: string[], stacks: unknown[] = []) {
+  return { vm, stale: false, confirmedAt: null, vmid: "9001", canBackUp: false, tabs, stacks };
 }
 
 function renderAt(
   path: string,
   tabs: string[],
   loaders: { snapshots?: unknown; backups?: unknown },
+  stacks: unknown[] = [],
 ) {
   const router = createMemoryRouter(
     [
@@ -46,7 +47,7 @@ function renderAt(
         children: [
           {
             path: "estate/vms/:vmid",
-            element: <Layout loaderData={layoutData(tabs)} />,
+            element: <Layout loaderData={layoutData(tabs, stacks)} />,
             children: [
               { index: true, element: <VmOverview /> },
               {
@@ -122,5 +123,44 @@ describe("VM layout and tabs", () => {
     });
     await screen.findByRole("heading", { name: "Record restore proof" });
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  // Spec 044, T018: the VM's stacks as rows linking to the Stack page.
+  it("lists the VM's stacks on the Overview as rows linking to the Stack page, with their flag", async () => {
+    renderAt("/estate/vms/9001", ["overview", "snapshots"], {}, [
+      {
+        host: "docker-example-01",
+        name: "demo-shop",
+        workloads: 3,
+        running: 2,
+        notRunning: 1,
+        unhealthy: 0,
+        reachable: true,
+        flag: { family: "VM", state: "stopped" },
+      },
+      {
+        host: "docker-example-01",
+        name: "demo-wiki",
+        workloads: 1,
+        running: 1,
+        notRunning: 0,
+        unhealthy: 0,
+        reachable: true,
+        flag: null,
+      },
+    ]);
+    const table = await screen.findByRole("table", { name: "Stacks" });
+    const link = within(table).getByRole("link", { name: "demo-shop" });
+    expect(link.getAttribute("href")).toBe("/estate/stacks/docker-example-01%2Fdemo-shop");
+    const row = link.closest("tr");
+    expect(row?.textContent).toContain("2 of 3 running");
+    expect(row?.querySelector('[data-state="stopped"]')).toBeTruthy();
+    expect(within(table).getByRole("link", { name: "demo-wiki" })).toBeTruthy();
+  });
+
+  it("shows no Stacks section for a VM with no stacks", async () => {
+    renderAt("/estate/vms/9001", ["overview", "snapshots"], {});
+    await screen.findByRole("heading", { name: "State" });
+    expect(screen.queryByRole("heading", { name: "Stacks" })).toBeNull();
   });
 });

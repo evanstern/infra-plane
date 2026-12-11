@@ -9,10 +9,12 @@ import {
   getBackupCapabilities,
   getBackups,
   getInventory,
+  getRuntimeHosts,
   isSignedOut,
   loadSignedIn,
 } from "~/lib/api";
-import type { VmLayoutData } from "~/lib/vm-layout";
+import { stackFlagPill } from "~/lib/runtime";
+import type { VmLayoutData, VmStackRow } from "~/lib/vm-layout";
 import type { Route } from "./+types/estate.vms.$vmid";
 
 export function meta({ params }: Route.MetaArgs) {
@@ -23,7 +25,7 @@ export function meta({ params }: Route.MetaArgs) {
 // shows only when the VM has something to show on it, so the loader reports the tab ids.
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return loadSignedIn(async () => {
-    const [inventory, canBackUp, subjects] = await Promise.all([
+    const [inventory, canBackUp, subjects, hosts] = await Promise.all([
       getInventory(),
       getBackupCapabilities().then(
         (c) => c.backupsCreate,
@@ -34,13 +36,28 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
         (b) => b.subjects.map((s) => s.subject.key),
         () => [] as string[],
       ),
+      // Without a runtime (none configured, or a failed read) the VM simply has no stacks.
+      getRuntimeHosts().catch(() => []),
     ]);
     const vm = inventory.vms.find((v) => String(v.vmid) === params.vmid) ?? null;
     const tabs = vm
       ? ["overview", "snapshots", ...(subjects.includes(`vm:${vm.vmid}`) ? ["backups"] : [])]
       : [];
+    const stacks: VmStackRow[] = vm
+      ? hosts
+          .filter((h) => h.vmid === vm.vmid)
+          .flatMap((h) =>
+            h.stacks.map((summary) => ({
+              ...summary,
+              host: h.name,
+              reachable: h.reachable,
+              flag: stackFlagPill(h, summary),
+            })),
+          )
+      : [];
     return {
       vm,
+      stacks,
       stale: inventory.stale,
       confirmedAt: inventory.confirmedAt,
       vmid: params.vmid,
@@ -62,7 +79,7 @@ export function HydrateFallback() {
 
 export default function VmLayout({ loaderData }: Route.ComponentProps) {
   if (isSignedOut(loaderData)) return <SignInCard />;
-  const { vm, stale, confirmedAt, vmid, canBackUp, tabs } = loaderData;
+  const { vm, stale, confirmedAt, vmid, canBackUp, tabs, stacks } = loaderData;
 
   if (!vm) {
     return (
@@ -77,7 +94,7 @@ export default function VmLayout({ loaderData }: Route.ComponentProps) {
     );
   }
 
-  const context: VmLayoutData = { vm, stale, confirmedAt, canBackUp };
+  const context: VmLayoutData = { vm, stale, confirmedAt, canBackUp, stacks };
   return (
     <div className="space-y-6">
       <EntityFrame
