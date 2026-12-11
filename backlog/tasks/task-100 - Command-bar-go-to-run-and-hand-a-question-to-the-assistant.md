@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T19:44:32Z'
-updated_date: '2026-12-11T22:43:36Z'
+updated_date: '2026-12-11T22:48:04Z'
 labels:
   - roadmap
   - web
@@ -46,6 +46,8 @@ Spec specs/035-command-bar (D1-D7). Phase 1 T001-T002 (lib/commands.ts, lib/comm
 <!-- SECTION:NOTES:BEGIN -->
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 T001-T007 done (commits 2fabc28..55332ff). pnpm check 90/91 (store-postgres baseline), web 369 tests. Judgment calls: Radix Dialog added in packages/ui; snapshot Run goes to the Snapshots tab with ?run=snapshot; Run rows shown disabled with the reason when the hypervisor is unreachable or the VM is locked. e2e written, proven in CI.
+
+CI fix: command-bar test pressed Ctrl+K before the VM route's loader mounted the bar; the test now waits for the trigger. Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
