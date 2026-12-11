@@ -21,4 +21,4 @@ Commit each task as `TASK-38 T0xx: <summary>`. Tests first where behaviour chang
 - [x] T008 `/agents` route and components; Agents available in sections; evidence body
 - [x] T009 `e2e/schedules.spec.ts` (not run locally)
 - [x] T010 Screenshots: `/agents` at 1440 light and dark, 390, expanded row, form, into `specs/047-scheduler/screens/`
-- [ ] T011 `pnpm check` and record totals
+- [x] T011 `pnpm check` and record totals: 90 of 91 tasks pass (core 812, contracts 95, server 318, web 420 tests); only store-postgres#test fails (no Docker)
