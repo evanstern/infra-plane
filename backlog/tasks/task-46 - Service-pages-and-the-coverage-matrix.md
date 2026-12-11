@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T22:21:32Z'
+updated_date: '2026-12-11T22:33:42Z'
 labels:
   - roadmap
   - slice
@@ -33,7 +33,7 @@ ordinal: 45000
 - [x] #1 Phase 1: ADR-0028, contracts, port and contract suite
 - [x] #2 Phase 2: file and Akashic catalog adapters pass the suite (Akashic against a fake MCP server)
 - [x] #3 Phase 3: catalog and coverage services, operations
-- [ ] #4 Phase 4: config, wiring and routes
+- [x] #4 Phase 4: config, wiring and routes
 - [ ] #5 Phase 5: Coverage family, matrix and gaps list, Service page, edit form, Explain
 - [ ] #6 Phase 6: e2e and docs; CI check, e2e, gitleaks and deny-list green
 <!-- AC:END -->
@@ -57,4 +57,7 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (phase 3, T006-T008 plus the D8 ruling; served= from the implementer's report. Deviations D11-D16. Orchestrator: phase 4 wires catalog and coverage into OperationServices with a catalog-bearing golden; docResolves checks akashic:<id> refs through the Akashic client when configured; catalogListSchema gains optional readAt and unreachable; the chat tool set offering update_service is the assistant lane's concern.)
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 4 (T009, T010) done in 101f35e, 13a834e. Rulings: accept D19 (backup columns always shown, since the backup service always exists via the hypervisor source); PUT /api/services/:name keeps 200 for create and update (contract names no status). Slip noted: T009/T010 tests not run red first.
 <!-- SECTION:NOTES:END -->
