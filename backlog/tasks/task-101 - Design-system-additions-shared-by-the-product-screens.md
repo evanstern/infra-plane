@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T19:44:33Z'
-updated_date: '2026-12-11T20:26:50Z'
+updated_date: '2026-12-11T20:29:01Z'
 labels:
   - roadmap
   - foundation
@@ -36,8 +36,16 @@ ordinal: 100000
 - [ ] #4 The gallery shows each new pattern in both themes and the README documents it
 <!-- AC:END -->
 
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 031 (specs/031-signal-shared-additions): spec, plan, tasks. Phases: 1 gate (rule 5, danger names, icon changes), 2 Diff view and count as text, 3 gallery, README, report, screenshots. One sonnet dispatch for all three phases (grouped: small, adjacent, same package; recorded call).
+<!-- SECTION:PLAN:END -->
+
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Claimed 2026-12-11 by the lane A orchestrator, product build sweep wave 1 (docs/design/product-build-sweep-2026-12-11-runbook.md). Spec 031. Branch claude/project-thread-moenit, worktree .worktrees/task-101.
+
+Q5 (SPEC section 17) answered by the operator 2026-12-11 20:27Z by decision card: all four Backup flag icon changes (verification failed FileX, restore failed ShieldX, unproven ShieldQuestion, size drop TrendingDown).
 <!-- SECTION:NOTES:END -->
