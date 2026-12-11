@@ -1,0 +1,35 @@
+---
+id: TASK-52
+title: 'Answer-quality evals: a golden question set and citation-precision tracking'
+status: To Do
+assignee: []
+created_date: '2026-12-11T02:42:00Z'
+updated_date: '2026-12-11T02:43:00Z'
+labels:
+  - placeholder
+  - roadmap
+  - slice
+milestone: m-2
+dependencies: []
+ordinal: 51000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+**Outcome.** Answer quality is measured, not assumed: a golden set runs on demand and in CI against fakes, and citation precision is tracked over time.
+
+**Scope (from the design research feature map):**
+- Answer-quality evals (A9).
+- Tune the level-3 judge prompt: the 2026-12-10 real-gateway run left 5 of 55 citations not verified, all for reason parse (qa-debt sweep runbook, OC-1).
+
+**Builds on:** the answer and citation records (ADR-0010) and the level-3 judge.
+
+**Open questions for the spec:**
+- Metric set (citation precision and recall, abstention rate).
+- Where real-gateway eval runs live, given the no-site-data rule.
+
+**Readiness:** needs a new component first.
+
+**Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
+<!-- SECTION:DESCRIPTION:END -->

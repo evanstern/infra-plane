@@ -1,0 +1,41 @@
+---
+id: TASK-45
+title: >-
+  Container runtime: stacks, containers, volumes and networks as inventory and
+  live state
+status: To Do
+assignee: []
+created_date: '2026-12-11T02:42:00Z'
+updated_date: '2026-12-11T02:42:00Z'
+labels:
+  - placeholder
+  - roadmap
+  - slice
+  - foundation
+milestone: m-1
+dependencies: []
+ordinal: 44000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+**Outcome.** Inventory reaches below the VM: each VM's stacks, containers, volumes and networks, with on-demand container logs and gated container actions. The same adapter is a live-state source for Q&A.
+
+**Scope (from the design research feature map):**
+- Live inventory host → VMs → stacks → containers → volumes and mounts (B1, second half).
+- Container logs on demand with search and follow (E1).
+- Container actions (restart, stop) through the write gate, as slice 1 did for VMs.
+
+**Builds on:** slice 1 (inventory UI, write gate, audit, MCP tools) and the live-state context source (ADR-0007).
+
+**New ports or adapters:** a container-runtime port and a Docker Engine API adapter, with a fake for tests and the demo stack.
+
+**Open questions for the spec:**
+- How the server reaches each VM's engine: TLS socket, SSH tunnel, or a small relay.
+- Whether this slice is merged into backup proof (see TASK-39).
+
+**Readiness:** buildable on APIs that exist today.
+
+**Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
+<!-- SECTION:DESCRIPTION:END -->

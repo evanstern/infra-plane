@@ -1,0 +1,37 @@
+---
+id: TASK-65
+title: VM console and resource views
+status: To Do
+assignee: []
+created_date: '2026-12-11T02:42:00Z'
+updated_date: '2026-12-11T02:43:00Z'
+labels:
+  - placeholder
+  - roadmap
+  - slice
+milestone: m-4
+dependencies:
+  - TASK-66
+ordinal: 64000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+**Outcome.** A VM page has an in-app console and shows resource use against allocation, with right-sizing hints.
+
+**Scope (from the design research feature map):**
+- Web console (C3).
+- Resource views and right-sizing hints (C4).
+- Disk expansion through the gate (C5).
+- GPU passthrough status and transcode load (C8).
+
+**Builds on:** slice 1 and the metrics source (TASK-66).
+
+**Open questions for the spec:**
+- Whether console access works with API-token auth on current Proxmox (open research question).
+
+**Readiness:** needs a new component first.
+
+**Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
+<!-- SECTION:DESCRIPTION:END -->
