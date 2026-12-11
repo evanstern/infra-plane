@@ -20,6 +20,7 @@ import { ProofForm } from "@infra-plane/ui/components/ds/proof-form";
 import { SizeTrend } from "@infra-plane/ui/components/ds/size-trend";
 import { StaleMarker } from "@infra-plane/ui/components/ds/stale-marker";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
+import { StepsLine, type ToolStep } from "@infra-plane/ui/components/ds/tool-steps";
 import { Wordmark, WordmarkMark } from "@infra-plane/ui/components/ds/wordmark";
 import { Label } from "@infra-plane/ui/components/ui/label";
 import {
@@ -356,6 +357,54 @@ function ChatDemo({ state }: { state: "answered" | "streaming" }) {
   );
 }
 
+const TOOL_STEPS: ToolStep[] = [
+  {
+    callId: "call-1",
+    operation: "list_vms",
+    arguments: { node: "node-example-01" },
+    state: "succeeded",
+    durationMs: 38,
+    summary: "4 VMs on node-example-01",
+    handle: "S1",
+  },
+  {
+    callId: "call-2",
+    operation: "get_vm",
+    arguments: { node: "node-example-01", vmid: 9001 },
+    state: "succeeded",
+    durationMs: 1250,
+    summary: "vm-example-01 is running",
+    handle: "S2",
+  },
+  {
+    callId: "call-3",
+    operation: "get_task_log",
+    arguments: { upid: "UPID:node-example-01:0000" },
+    state: "refused",
+    durationMs: 3,
+    summary: "Not allowed for this actor",
+    handle: null,
+  },
+  {
+    callId: "call-4",
+    operation: "get_backup_subject",
+    arguments: { subject: "vm-example-01" },
+    state: "running",
+    durationMs: null,
+    summary: null,
+    handle: null,
+  },
+];
+
+function ToolStepsDemo() {
+  return (
+    <div className="grid max-w-2xl gap-4">
+      <StepsLine steps={TOOL_STEPS} />
+      <StepsLine steps={TOOL_STEPS} defaultOpen />
+    </div>
+  );
+}
+
 function StaleDemo() {
   return (
     <div className="grid gap-3">
@@ -605,6 +654,14 @@ export default function DesignPage() {
             <ChatDemo state="answered" />
             <ChatDemo state="streaming" />
           </div>
+        </Section>
+
+        <Section
+          id="tool-steps"
+          title="Tool steps"
+          lede="The steps line under an answer: folded to one line, then open into tool rows with number, capability id, arguments, time, state and result summary. Read calls carry no effect mark."
+        >
+          <ToolStepsDemo />
         </Section>
 
         <Section
