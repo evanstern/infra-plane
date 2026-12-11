@@ -83,6 +83,21 @@ describe("agent keys", () => {
     expect(JSON.stringify(key)).not.toContain(stored.secretHash);
   });
 
+  it("carries an optional tool-set id through create and verify; old records read as null", async () => {
+    const { store, rows } = fakeStore();
+    const svc = createAgentKeyService(store);
+    const plain = await svc.create("plain", "op");
+    expect(plain.key.toolSet).toBeNull();
+    const scoped = await svc.create("scoped", "op", "agent.default");
+    expect(scoped.key.toolSet).toBe("agent.default");
+    expect((await svc.verify(scoped.secret))?.toolSet).toBe("agent.default");
+    // A record written before the field existed has no toolSet property at all.
+    const old = rows.get(plain.key.id) as { toolSet?: unknown };
+    delete old.toolSet;
+    expect((await svc.verify(plain.secret))?.toolSet).toBeNull();
+    expect((await svc.list()).find((k) => k.name === "plain")?.toolSet).toBeNull();
+  });
+
   it("refuses an empty or overlong name", async () => {
     const svc = createAgentKeyService(fakeStore().store);
     await expect(svc.create("   ", "op")).rejects.toBeInstanceOf(AgentKeyNameError);

@@ -90,7 +90,7 @@ Worst cases today: pale to mid 2.16:1 light and 1.58:1 dark; mid to solid 1.86:1
 
 ## State table
 
-`lib/states.ts` holds 35 entries. A status pill takes a family and a state, and reads its icon,
+`lib/states.ts` holds the state entries. A status pill takes a family and a state, and reads its icon,
 label, hue and rung from the table. The generated [token report](token-check-report.md) lists every
 entry with its pill pair.
 
@@ -107,13 +107,33 @@ entry with its pill pair.
 | VM lock       | locked, unlocked                                                 |
 | Agent key     | active, revoked                                                  |
 
-The check enforces four rules on the table:
+The check enforces five rules on the table:
 
 1. Each family uses at least two rungs.
 2. No rung holds more than three states of one family.
 3. States of one family that share a rung differ in icon.
-4. The `warn` hue appears only on destructive entries. The `danger` hue appears only on failed,
-   refused, invalid and unsupported entries.
+4. The `warn` hue appears only on destructive entries. The `danger` hue appears only on the
+   states `reservedHues.danger.states` lists: failed, refused, invalid, unsupported, offline,
+   expired and down. The list is an allowance, not a requirement: a listed state may use another
+   hue (Plan `expired` is neutral).
+5. Within a view set, no two states on the solid rung from different families share an icon unless
+   they also share a hue.
+
+### View sets
+
+A view set names the families one screen shows together, so rule 5 can compare their solid-rung
+icons. View sets are data in `contrast-pairs.json`, under `viewSets`:
+
+```json
+{ "name": "Inbox", "families": ["Plan", "Incident", "Backup flag", "Expiry"] }
+```
+
+The set starts with Inbox and Coverage matrix. A family named in a set but absent from the state
+table is skipped, so a set can list families before their cards land. A failure names the view, the
+icon and both states: `state table rule 5: view Coverage matrix: Verification:failed (danger) and
+Backup flag:verification-failed (action) share the solid rung and the icon CircleX:filled`. Fix it
+by giving one state another icon, or by putting both on one hue. The rules live in
+`packages/ui/src/lib/state-rules.mjs` and are unit-tested in `packages/ui/test/state-rules.test.ts`.
 
 `StatusBadge` takes an optional `detail` prop. The pill then renders `label: detail`. Pass the raw lock
 name as `detail`, for example `<StatusBadge family="VM lock" state="locked" detail="backup" />`. The
@@ -129,18 +149,20 @@ a new hue and rung, then run the token check.
 
 All components are in `packages/ui/src/components/ds/`. Import them with `@infra-plane/ui/components/ds/<name>`.
 
-| Component         | Use                                                                                                                                                                                         |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `StatusBadge`     | `<StatusBadge family="VM" state="running" />`. Add `stale={{ confirmedAt, nowMs }}` for stale data.                                                                                         |
-| `StaleMarker`     | `<StaleMarker confirmedAt={iso} nowMs={now} />`. Shows "last confirmed 5m ago". Add `compact` for the icon only.                                                                            |
-| `ActorTag`        | `<ActorTag kind="operator" name="demo-operator" />`. Kinds: operator (solid square, initial), agent (hexagon outline), anonymous (dashed circle). `toActorTag(apiActor)` maps an API actor. |
-| `PlanCard`        | `<PlanCard plan={plan} nowMs={now} onApprove={fn} onReject={fn} actions={node} />`. A destructive plan adds the amber band, the loss list and the guard.                                    |
-| `ApproveGuard`    | Used by `PlanCard`. A destructive plan needs the acknowledgement checkbox before the amber approve button enables.                                                                          |
-| `LogStream`       | `<LogStream lines={lines} running />`. Windowed. Follows the tail until the operator scrolls up.                                                                                            |
-| `AuditRow`        | A table row for one audit entry. Add `broken` to highlight the first broken row.                                                                                                            |
-| `IntegrityBanner` | `<IntegrityBanner result={verifyResult} />`. Its text is the whole message.                                                                                                                 |
-| `CitationChip`    | An inline citation with a hover card that opens on hover and keyboard focus. No product screen uses it yet.                                                                                 |
-| `Wordmark`        | The planes mark and "infra-plane". Size it with a font size.                                                                                                                                |
+| Component         | Use                                                                                                                                                                                                                                                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `StatusBadge`     | `<StatusBadge family="VM" state="running" />`. Add `stale={{ confirmedAt, nowMs }}` for stale data.                                                                                                                                                                                                                            |
+| `StaleMarker`     | `<StaleMarker confirmedAt={iso} nowMs={now} />`. Shows "last confirmed 5m ago". Add `compact` for the icon only.                                                                                                                                                                                                               |
+| `ActorTag`        | `<ActorTag kind="operator" name="demo-operator" />`. Kinds: operator (solid square, initial), agent (hexagon outline), anonymous (dashed circle). `toActorTag(apiActor)` maps an API actor.                                                                                                                                    |
+| `PlanCard`        | `<PlanCard plan={plan} nowMs={now} onApprove={fn} onReject={fn} actions={node} />`. A destructive plan adds the amber band, the loss list and the guard.                                                                                                                                                                       |
+| `ApproveGuard`    | Used by `PlanCard`. A destructive plan needs the acknowledgement checkbox before the amber approve button enables.                                                                                                                                                                                                             |
+| `LogStream`       | `<LogStream lines={lines} running />`. Windowed. Follows the tail until the operator scrolls up.                                                                                                                                                                                                                               |
+| `AuditRow`        | A table row for one audit entry. Add `broken` to highlight the first broken row.                                                                                                                                                                                                                                               |
+| `IntegrityBanner` | `<IntegrityBanner result={verifyResult} />`. Its text is the whole message.                                                                                                                                                                                                                                                    |
+| `CitationChip`    | An inline citation with a hover card that opens on hover and keyboard focus. No product screen uses it yet.                                                                                                                                                                                                                    |
+| `Wordmark`        | The planes mark and "infra-plane". Size it with a font size.                                                                                                                                                                                                                                                                   |
+| `DiffView`        | `<DiffView file={name} hunks={hunks} />`. A hunk is `{ header, lines }`; a line is `{ kind, text }` with kind context, added or removed. Removed lines carry a `\u2212` mark, strike-through and a hidden "removed:"; added lines a `+` and "added:" on the ok fill. No red or amber. The caller parses its source into hunks. |
+| `CountText`       | `<CountText label="Inbox" count={8} describe={(n) => `${n} items need you`} />`. Count as text: the number in the muted ink with tabular numerals, no bubble. The accessible name is "Inbox, 8 items need you". Zero is shown.                                                                                                 |
 
 Raw technical text (URNs, tool arguments, hashes, logs) takes the `mono` utility. It sets Geist
 Mono with tabular and slashed-zero numerals.
@@ -182,7 +204,7 @@ It runs in `pnpm check` as `pnpm tokens`. It exits 1 on any failure and rewrites
 
 - A declared text pair is below 4.5:1, or a graphic pair is below 3:1, in either theme.
 - A rung gap falls below its minimum in either theme.
-- The state table breaks a rule.
+- The state table breaks a rule, including rule 5 within a view set.
 - An amber token appears in a file outside the allowlist in `contrast-pairs.json`.
 - A colour literal appears outside `tokens.css`, or a `var()` names an undefined token.
 
