@@ -13,6 +13,7 @@ import {
 import { Textarea } from "@infra-plane/ui/components/ui/textarea";
 import { useState } from "react";
 import { useNavigate } from "react-router";
+import { RunRequest } from "~/components/command-bar/run-request";
 import { useCsrf } from "~/components/vm-actions";
 import { createPlan, formatTime, type PlanAction, planPath, type SnapshotList } from "~/lib/api";
 
@@ -23,7 +24,7 @@ export function VmSnapshots({
   snapshots,
   snapshotError,
 }: {
-  vm: { vmid: number; lock: string | null };
+  vm: { vmid: number; name: string; status: string; lock: string | null };
   stale: boolean;
   snapshots: SnapshotList | null;
   snapshotError: string | null;
@@ -58,6 +59,15 @@ export function VmSnapshots({
 
   return (
     <div className="space-y-6">
+      <RunRequest
+        entity={{
+          kind: "vm",
+          name: vm.name,
+          to: `/estate/vms/${vm.vmid}`,
+          vm: { vmid: vm.vmid, status: vm.status, lock: vm.lock, stale, canBackUp: false },
+        }}
+        ids={["snapshot"]}
+      />
       {error ? (
         <p
           role="alert"
@@ -133,6 +143,7 @@ export function VmSnapshots({
                 <Label htmlFor="snapshot-name">Name</Label>
                 <Input
                   id="snapshot-name"
+                  data-run="snapshot"
                   required
                   minLength={2}
                   maxLength={40}

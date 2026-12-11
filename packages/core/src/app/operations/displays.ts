@@ -10,6 +10,15 @@ import {
   type TableColumn,
 } from "@infra-plane/contracts";
 import {
+  backupFlagStat,
+  backupSizeChart,
+  planFlowDiagram,
+  planStatusStat,
+  vmGraphDiagram,
+  vmStateStat,
+  withExtraKinds,
+} from "./display-kinds.js";
+import {
   DisplayInputError,
   type DisplayOptions,
   type DisplayProjection,
@@ -114,7 +123,7 @@ export const listNodesDisplay = tableDisplay<unknown, Obj>({
   openFullSize: () => "/",
 });
 
-export const listVmsDisplay = tableDisplay<unknown, Obj>({
+const listVmsTable = tableDisplay<unknown, Obj>({
   rows: (r) => (Array.isArray(r.vms) ? r.vms : []),
   columns: [
     col("vmid", "VM", "number"),
@@ -137,7 +146,7 @@ export const listSnapshotsDisplay = tableDisplay<{ vmid: number }, Obj>({
   openFullSize: (input) => `/vms/${input.vmid}`,
 });
 
-export const listPlansDisplay = tableDisplay<unknown, Obj>({
+const listPlansTable = tableDisplay<unknown, Obj>({
   rows: (r) => (Array.isArray(r.plans) ? r.plans : []),
   columns: [
     col("id", "Plan"),
@@ -149,7 +158,7 @@ export const listPlansDisplay = tableDisplay<unknown, Obj>({
   openFullSize: () => "/plans",
 });
 
-export const listBackupsDisplay = tableDisplay<unknown, Obj>({
+const listBackupsTable = tableDisplay<unknown, Obj>({
   rows: (r) => (Array.isArray(r.subjects) ? r.subjects : []),
   columns: [
     col("subject.key", "Subject"),
@@ -160,6 +169,13 @@ export const listBackupsDisplay = tableDisplay<unknown, Obj>({
   ],
   openFullSize: () => "/backups",
 });
+
+export const listVmsDisplay = withExtraKinds(listVmsTable, {
+  stat: vmStateStat,
+  diagram: vmGraphDiagram,
+});
+export const listPlansDisplay = withExtraKinds(listPlansTable, { stat: planStatusStat });
+export const listBackupsDisplay = withExtraKinds(listBackupsTable, { stat: backupFlagStat });
 
 // ------------------------------------------------------------------------------------ entities
 
@@ -229,7 +245,7 @@ export const getVmDisplay: OperationDisplay<{ vmid: number }, Obj> = {
   openFullSize: (input) => `/vms/${input.vmid}`,
 };
 
-export const getBackupSubjectDisplay: OperationDisplay<{ key: string }, Obj> = {
+const getBackupSubjectEntity: OperationDisplay<{ key: string }, Obj> = {
   defaultKind: "entity",
   kinds: ["entity"],
   project: (r) => {
@@ -257,7 +273,7 @@ export const getBackupSubjectDisplay: OperationDisplay<{ key: string }, Obj> = {
   openFullSize: (input) => `/backups/${encode(input.key)}`,
 };
 
-export const getPlanDisplay: OperationDisplay<{ planId: string }, Obj> = {
+const getPlanEntity: OperationDisplay<{ planId: string }, Obj> = {
   defaultKind: "entity",
   kinds: ["entity"],
   project: (r) =>
@@ -281,6 +297,11 @@ export const getPlanDisplay: OperationDisplay<{ planId: string }, Obj> = {
     }),
   openFullSize: (input) => `/plans/${encode(input.planId)}`,
 };
+
+export const getBackupSubjectDisplay = withExtraKinds(getBackupSubjectEntity, {
+  chart: backupSizeChart,
+});
+export const getPlanDisplay = withExtraKinds(getPlanEntity, { diagram: planFlowDiagram });
 
 // ------------------------------------------------------------------------------------ logs
 

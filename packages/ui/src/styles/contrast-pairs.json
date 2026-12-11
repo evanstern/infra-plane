@@ -57,6 +57,11 @@
     ["--fg", "--pill-neutral-bg", "diff: gutter mark on a removed line"],
     ["--fg", "--pill-ok-bg", "diff: added line text"]
   ],
+  "aliases": {
+    "--chart-1": "--ic-accent",
+    "--chart-2": "--fg",
+    "--chart-threshold": "--ic-neutral"
+  },
   "graphic": [
     ["--ic-actor", "--bg-panel", "agent hexagon"],
     ["--ic-neutral", "--bg-panel", "anonymous ring"],
@@ -70,7 +75,14 @@
     ["--brand-1", "--bg-panel", "wordmark plane 1"],
     ["--brand-2", "--bg-panel", "wordmark plane 2"],
     ["--avatar-bg", "--bg-panel", "operator avatar square"],
-    ["--ic-warn", "--bg-warn-soft", "destructive triangle and rule on the loss callout"]
+    ["--ic-warn", "--bg-warn-soft", "destructive triangle and rule on the loss callout"],
+    ["--chart-1", "--bg-panel", "chart: first series and last-value dot"],
+    ["--chart-1", "--bg-sunken", "chart: first series on a sunken well"],
+    ["--chart-2", "--bg-panel", "chart: second series (always a different dash)"],
+    ["--chart-2", "--bg-sunken", "chart: second series on a sunken well"],
+    ["--chart-threshold", "--bg-panel", "chart: limit or quota line"],
+    ["--chart-threshold", "--bg-sunken", "chart: limit or quota line on a sunken well"],
+    ["--ic-neutral", "--bg-sunken", "diagram: edges and arrowheads on a sunken well"]
   ],
   "rungs": {
     "pale": [

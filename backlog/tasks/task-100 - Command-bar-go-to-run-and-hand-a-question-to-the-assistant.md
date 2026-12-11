@@ -1,9 +1,11 @@
 ---
 id: TASK-100
 title: 'Command bar: go to, run, and hand a question to the assistant'
-status: To Do
-assignee: []
+status: Done
+assignee:
+  - '@claude'
 created_date: '2026-12-11T19:44:32Z'
+updated_date: '2026-12-11T22:48:04Z'
 labels:
   - roadmap
   - web
@@ -27,8 +29,29 @@ ordinal: 99000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Ctrl or Cmd+K opens the bar from any page, and Escape closes it and returns focus to where it was
-- [ ] #2 Typing a name lists matching entities, pages and reports, and Enter opens the first
-- [ ] #3 An action chosen in the bar opens its plan or form; nothing is written from the bar
-- [ ] #4 Text that matches nothing, or ends in a question mark, is handed to the assistant with the current view as context
+- [x] #1 Ctrl or Cmd+K opens the bar from any page, and Escape closes it and returns focus to where it was
+- [x] #2 Typing a name lists matching entities, pages and reports, and Enter opens the first
+- [x] #3 An action chosen in the bar opens its plan or form; nothing is written from the bar
+- [x] #4 Text that matches nothing, or ends in a question mark, is handed to the assistant with the current view as context
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/035-command-bar (D1-D7). Phase 1 T001-T002 (lib/commands.ts, lib/command-search.ts + tests), phase 2 T003-T005 (command bar component, header placement, Ctrl/Cmd+K, scope chip, ask hand-off), phase 3 T006-T007 (VM Overview ?run= prompt, e2e/SSR tests). Dispatched to sonnet-implementer.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+T001-T007 done (commits 2fabc28..55332ff). pnpm check 90/91 (store-postgres baseline), web 369 tests. Judgment calls: Radix Dialog added in packages/ui; snapshot Run goes to the Snapshots tab with ?run=snapshot; Run rows shown disabled with the reason when the hypervisor is unreachable or the VM is locked. e2e written, proven in CI.
+
+CI fix: command-bar test pressed Ctrl+K before the VM route's loader mounted the bar; the test now waits for the trigger. Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Command bar (spec 035): header field and Ctrl/Cmd+K dialog (combobox) with Go to (entities, pages, reports, entity tabs), Run (VM actions; navigates to the entity page with ?run=<action>, shows a one-line prompt and focuses the built button, never writes) and Ask (hands the text to the assistant panel via askText, or to the Ask screen). Scope chip on entity pages; word-prefix matching, 8 per group; Escape returns focus. New: lib/commands.ts, lib/command-search.ts, lib/command-sources.ts, components/command-bar/*, packages/ui Dialog. pnpm check 90/91 (store-postgres no-Docker baseline); web tests pass; e2e/command-bar.spec.ts proven in CI.
+<!-- SECTION:FINAL_SUMMARY:END -->

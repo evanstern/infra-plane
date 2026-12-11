@@ -7,7 +7,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T22:50:02Z'
+updated_date: '2026-12-11T23:07:02Z'
 labels:
   - roadmap
   - slice
@@ -80,6 +80,9 @@ CI e2e fix D40 (699e3d9): single-workload stacks show actions in the header only
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Merged origin/main (TASK-98 Inbox, spec 040) in 74cb76a; made plan display, plan-pending inbox kind and plan block workload-aware.
+
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+e2e audit assertion fix (8bc1e72): asserts the plan_change audit row of proxy-edge-1. Main merge with TASK-100 (0cf88b2) resolved by the orchestrator: conflict-marker resolution only (keep both).
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

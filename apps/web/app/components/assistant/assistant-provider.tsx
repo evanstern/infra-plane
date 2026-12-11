@@ -73,6 +73,12 @@ export function cardFor(
   return lastTurnKey !== viewKey ? "now" : null;
 }
 
+/** A question handed over by the command bar (spec 035 D3), waiting for a conversation to ask it. */
+export interface PendingAsk {
+  id: number;
+  text: string;
+}
+
 export interface AssistantApi {
   /** Whether the panel (or the sheet, or its minimised bar) is up. Never true on the Ask screen. */
   open: boolean;
@@ -102,6 +108,15 @@ export interface AssistantApi {
   minimise: () => void;
   restore: () => void;
   newConversation: () => void;
+  /** The question the command bar handed over and no conversation has taken yet. */
+  pendingAsk: PendingAsk | null;
+  /**
+   * Hands `text` to the assistant: opens the panel and asks it in the current view. On the Ask
+   * screen the panel is not offered and the Ask screen's conversation takes it instead.
+   */
+  askText: (text: string, opener?: HTMLElement | null) => void;
+  /** The conversation that took the pending question calls this once, so none asks it twice. */
+  consumeAsk: (id: number) => void;
   /** A question was claimed by the server. Pass the conversation's id when it has one. */
   noteAsked: (conversationId: string | null) => void;
 }
@@ -219,6 +234,20 @@ export function AssistantProvider({
     setConversationKey((k) => k + 1);
   }, []);
 
+  const [pendingAsk, setPendingAsk] = useState<PendingAsk | null>(null);
+  const askCounter = useRef(0);
+  const askText = useCallback(
+    (text: string, opener?: HTMLElement | null) => {
+      askCounter.current += 1;
+      setPendingAsk({ id: askCounter.current, text });
+      openPanel(opener);
+    },
+    [openPanel],
+  );
+  const consumeAsk = useCallback((id: number) => {
+    setPendingAsk((p) => (p?.id === id ? null : p));
+  }, []);
+
   const noteAsked = useCallback((conversationId: string | null) => {
     const current = viewRef.current;
     setChat((prev) => {
@@ -257,6 +286,9 @@ export function AssistantProvider({
       minimise,
       restore,
       newConversation,
+      pendingAsk,
+      askText,
+      consumeAsk,
       noteAsked,
     }),
     [
@@ -277,6 +309,9 @@ export function AssistantProvider({
       minimise,
       restore,
       newConversation,
+      pendingAsk,
+      askText,
+      consumeAsk,
       noteAsked,
     ],
   );
