@@ -88,6 +88,10 @@ export interface GateOptions {
   readonly pollMs?: number;
   /** A step whose task is not final by then ends unknown. Default 15 min. */
   readonly stepDeadlineMs?: number;
+  /** The same deadline for a `vm.backup` step: a full backup runs long. Default 240 min. */
+  readonly backupStepDeadlineMs?: number;
+  /** Target storage of a `vm.backup` plan that names none (IP_BACKUP_VM_STORAGE). */
+  readonly backupDefaultStorage?: string;
   /** Injected for tests; defaults to a real timer. */
   readonly sleep?: (ms: number) => Promise<void>;
   /** Cap on stored task-log lines per step. Default TASK_LOG_MAX_LINES. */
@@ -114,6 +118,8 @@ export interface Gate {
 }
 
 const SNAPSHOT_NAME = /^[a-z][a-z0-9_-]+$/i;
+/** A hypervisor storage id: letters, digits, dot, dash and underscore. */
+const STORAGE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const MAX_DESCRIPTION = 1000;
 /** Safety bound on page reads in one task-log capture call. */
 const TASK_LOG_MAX_PAGES_PER_CALL = 100;
@@ -128,6 +134,19 @@ const DEFINITE_FAILURES = new Set([
   "Unsupported",
   "Exists",
 ]);
+
+const GIB = 1024 ** 3;
+const MIB = 1024 ** 2;
+
+const formatSize = (bytes: number): string =>
+  bytes >= GIB ? `${(bytes / GIB).toFixed(1)} GiB` : `${(bytes / MIB).toFixed(1)} MiB`;
+
+const lastBackupText = (target: { hasPrevious: boolean; lastSizeBytes: number | null } | null) => {
+  if (target === null || !target.hasPrevious) return "There is no previous backup.";
+  return target.lastSizeBytes === null
+    ? "The size of the newest backup is not known."
+    : `The newest backup is ${formatSize(target.lastSizeBytes)}.`;
+};
 
 const counterId = (adapter: string, vmid: number): string =>
   `urn:infra-plane:target-counter:${encodeURIComponent(adapter)}:${vmid}`;
@@ -157,6 +176,7 @@ export const createGate = (opts: GateOptions): Gate => {
   }
   const pollMs = opts.pollMs ?? 1000;
   const stepDeadlineMs = opts.stepDeadlineMs ?? 15 * 60_000;
+  const backupStepDeadlineMs = opts.backupStepDeadlineMs ?? 240 * 60_000;
   const sleep = opts.sleep ?? realSleep;
   const taskLogMaxLines = opts.taskLogMaxLines ?? TASK_LOG_MAX_LINES;
   const running = new Map<string, Promise<void>>();
@@ -339,7 +359,66 @@ export const createGate = (opts: GateOptions): Gate => {
           snapshotName: name,
         };
       }
+      case "vm.backup": {
+        // The target storage may come from the hypervisor's backup list, which needs the VM:
+        // planChange finishes the plan with finishBackup() once the VM is located.
+        const mode = raw.mode ?? "snapshot";
+        if (mode !== "snapshot") {
+          throw new GateError("bad-input", "mode must be snapshot");
+        }
+        const storage = backupStorageParam(raw.storage);
+        const p = storage === undefined ? { mode } : { storage, mode };
+        return { params: p, steps: [], checks: [], snapshotName: null };
+      }
     }
+  };
+
+  const backupStorageParam = (v: unknown): string | undefined => {
+    if (v === undefined) return undefined;
+    if (typeof v !== "string" || !STORAGE_ID.test(v)) {
+      throw new GateError(
+        "bad-input",
+        "storage must be a storage id: letters, digits, . - _, at most 100 characters",
+      );
+    }
+    return v;
+  };
+
+  interface BackupTarget {
+    readonly prepared: Prepared;
+    /** Size of the VM's newest successful backup; null when it has none or the size is unknown. */
+    readonly lastSizeBytes: number | null;
+    readonly hasPrevious: boolean;
+  }
+
+  /** Resolves the target storage (param, config, newest backup) and builds the backup step. */
+  const finishBackup = async (vm: Vm, prepared: Prepared): Promise<BackupTarget> => {
+    // Failed runs carry no storage (the adapter reports "(unknown)"), so only successes count.
+    const mine = (await hv(() => hypervisor.listBackups()))
+      .filter((b) => b.vmid === vm.ref.vmid && b.outcome === "ok")
+      .sort((a, b) => b.at.getTime() - a.at.getTime());
+    const newest = mine[0] ?? null;
+    const storage =
+      (prepared.params.storage as string | undefined) ??
+      opts.backupDefaultStorage ??
+      newest?.storage;
+    if (storage === undefined) {
+      throw new GateError(
+        "precheck-failed",
+        "no backup storage is known for this VM: name one in the plan or set a default storage",
+      );
+    }
+    const p = { storage, mode: "snapshot" as const };
+    return {
+      prepared: {
+        params: p,
+        steps: [{ kind: "vm.backup", params: p }],
+        checks: [{ kind: "vm.backup", ...p }],
+        snapshotName: null,
+      },
+      lastSizeBytes: newest?.sizeBytes ?? null,
+      hasPrevious: newest !== null,
+    };
   };
 
   const supported = (action: PlanAction): boolean => {
@@ -355,6 +434,8 @@ export const createGate = (opts: GateOptions): Gate => {
         return caps.snapshots.create;
       case "snapshot.rollback":
         return caps.snapshots.rollback && caps.snapshots.create;
+      case "vm.backup":
+        return caps.backups.create;
     }
   };
 
@@ -383,6 +464,8 @@ export const createGate = (opts: GateOptions): Gate => {
         });
       case "snapshot.rollback":
         return hypervisor.rollback(ref, { name: p.name as string });
+      case "vm.backup":
+        return hypervisor.backup(ref, { storage: p.storage as string, mode: "snapshot" });
     }
   };
 
@@ -475,7 +558,8 @@ export const createGate = (opts: GateOptions): Gate => {
     }
     await setStep(plan.id, step.index, { taskRef: task });
     const capture = makeCapture(plan, step, task);
-    const deadline = clock().getTime() + stepDeadlineMs;
+    const deadline =
+      clock().getTime() + (step.kind === "vm.backup" ? backupStepDeadlineMs : stepDeadlineMs);
     let lastError: string | null = null;
     while (clock().getTime() < deadline) {
       try {
@@ -622,8 +706,13 @@ export const createGate = (opts: GateOptions): Gate => {
       if (!supported(action)) {
         throw new GateError("unsupported", `${action} is not supported by the ${adapter} adapter`);
       }
-      const prepared = prepare(action, input.params ?? {});
+      let prepared = prepare(action, input.params ?? {});
       const vm = await locate(input.vmid);
+      let backupTarget: BackupTarget | null = null;
+      if (action === "vm.backup") {
+        backupTarget = await finishBackup(vm, prepared);
+        prepared = backupTarget.prepared;
+      }
       if (
         prepared.snapshotName !== null &&
         !(await snapshotExists(vm.ref, prepared.snapshotName))
@@ -670,6 +759,9 @@ export const createGate = (opts: GateOptions): Gate => {
             : `The VM returns to ${prepared.snapshotName} and will be stopped; start it afterwards. Its current state is lost except for the safety snapshot.`;
           break;
         }
+        case "vm.backup":
+          expectedResult = `VM ${vm.name} (${vm.ref.vmid}) will be backed up to storage ${prepared.params.storage as string} in snapshot mode; the VM keeps running. ${lastBackupText(backupTarget)}`;
+          break;
       }
       const counter = await ensureCounter(input.vmid);
       const now = clock();

@@ -38,6 +38,15 @@
       "path": "packages/source-hypervisor"
     },
     {
+      "path": "packages/backup-hypervisor"
+    },
+    {
+      "path": "packages/backup-archive"
+    },
+    {
+      "path": "packages/source-backups"
+    },
+    {
       "path": "packages/source-fake"
     },
     {

@@ -23,6 +23,7 @@ import { getCookie } from "hono/cookie";
 import { z } from "zod";
 import type { McpServices } from "./env.js";
 import { registerAuditTools } from "./tools/audit.js";
+import { registerBackupTools } from "./tools/backups.js";
 import { registerInventoryTools } from "./tools/inventory.js";
 import { registerPlanTools } from "./tools/plans.js";
 import { registerQaTools } from "./tools/qa.js";
@@ -215,6 +216,7 @@ export const registerTools = (host: AuditedToolHost, services: McpServices): voi
   registerInventoryTools(host, services);
   registerPlanTools(host, services);
   registerSnapshotTools(host, services);
+  registerBackupTools(host, services);
   registerAuditTools(host, services);
   registerQaTools(host, services);
 };

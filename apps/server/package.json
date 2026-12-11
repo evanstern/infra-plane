@@ -6,6 +6,8 @@
   "dependencies": {
     "@hono/node-server": "2.1.11",
     "@infra-plane/api": "workspace:*",
+    "@infra-plane/backup-archive": "workspace:*",
+    "@infra-plane/backup-hypervisor": "workspace:*",
     "@infra-plane/contracts": "workspace:*",
     "@infra-plane/core": "workspace:*",
     "@infra-plane/hypervisor-fake": "workspace:*",
@@ -16,6 +18,7 @@
     "@infra-plane/llm-openai": "workspace:*",
     "@infra-plane/mcp": "workspace:*",
     "@infra-plane/source-akashic": "workspace:*",
+    "@infra-plane/source-backups": "workspace:*",
     "@infra-plane/source-fake": "workspace:*",
     "@infra-plane/source-hypervisor": "workspace:*",
     "@infra-plane/store-memory": "workspace:*",

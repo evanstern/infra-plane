@@ -4,7 +4,7 @@ title: MCP auth gateway for internal MCP servers that have no auth
 status: To Do
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T02:43:00Z'
+updated_date: '2026-12-11T17:43:27Z'
 labels:
   - placeholder
   - roadmap
@@ -31,3 +31,9 @@ ordinal: 72000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Assistant design: add pass-through tools (MCP consumption level 3) as a registry namespace behind the gateway. (Proposed 2026-12-11, docs/design/assistant/capabilities.md.)
+<!-- SECTION:NOTES:END -->

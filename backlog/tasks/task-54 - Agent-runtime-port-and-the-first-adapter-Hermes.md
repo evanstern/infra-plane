@@ -4,7 +4,7 @@ title: Agent-runtime port and the first adapter (Hermes)
 status: To Do
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T02:43:00Z'
+updated_date: '2026-12-11T17:43:28Z'
 labels:
   - placeholder
   - roadmap
@@ -36,3 +36,9 @@ ordinal: 53000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Assistant design: start after TASK-90, so runtimes are provisioned with tool sets from the registry. (Proposed 2026-12-11, docs/design/assistant/capabilities.md.)
+<!-- SECTION:NOTES:END -->

@@ -23,6 +23,7 @@ const routing = (over: Record<string, { ownerId: string; store: RecordStorePort 
     "task-log": s,
     conversation: s,
     answer: s,
+    "restore-proof": s,
     ...over,
   } as Parameters<typeof checkRecordOwnership>[0];
 };

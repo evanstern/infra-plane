@@ -1,5 +1,11 @@
 // Contract suites shared by adapter packages. Other suites are added here as they are written.
 
+export {
+  type BackupFixture,
+  type BackupSourceFixtures,
+  type BackupSourceHarness,
+  backupSourceContract,
+} from "./backup-source.contract.js";
 export { contextSourceContract } from "./context-source.contract.js";
 export { hypervisorContract } from "./hypervisor.contract.js";
 export {

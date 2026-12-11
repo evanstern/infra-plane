@@ -3,6 +3,7 @@
 import { PortError, type PortErrorCode } from "../../src/ports/errors.js";
 import type {
   HypervisorAction,
+  HypervisorBackup,
   HypervisorCapabilities,
   HypervisorPort,
   PrecheckResult,
@@ -13,7 +14,7 @@ import type {
   VmRef,
 } from "../../src/ports/hypervisor.js";
 
-export type ActionName = "start" | "shutdown" | "reboot" | "createSnapshot" | "rollback";
+export type ActionName = "start" | "shutdown" | "reboot" | "createSnapshot" | "rollback" | "backup";
 
 export interface TaskScript {
   /** taskStatus answers "running" this many times before the final answer. Default 0. */
@@ -37,6 +38,8 @@ export interface StubHypervisor extends HypervisorPort {
   readonly calls: StubCall[];
   readonly vms: Map<number, Vm>;
   readonly snapshots: Map<number, Snapshot[]>;
+  /** What listBackups returns. */
+  backupList: HypervisorBackup[];
   caps: HypervisorCapabilities;
   /** Overrides precheck; default is ok. */
   precheckResult: (ref: VmRef, action: HypervisorAction) => PrecheckResult;
@@ -99,11 +102,13 @@ export const createStubHypervisor = (): StubHypervisor => {
     calls,
     vms,
     snapshots,
+    backupList: [],
     caps: {
       power: { start: true, shutdown: true, reboot: true },
       snapshots: { create: true, rollback: true, memoryState: true },
       configDigest: true,
       taskLog: true,
+      backups: { list: false, create: false },
     },
     precheckResult: () => ({ ok: true }),
     capabilities: () => stub.caps,
@@ -120,6 +125,8 @@ export const createStubHypervisor = (): StubHypervisor => {
     reboot: action("reboot"),
     createSnapshot: action("createSnapshot"),
     rollback: action("rollback"),
+    listBackups: async () => [...stub.backupList],
+    backup: action("backup"),
     taskStatus: async (task): Promise<TaskState> => {
       const t = tasks.get(task);
       if (!t) throw new PortError("NotFound", `no task ${task}`);

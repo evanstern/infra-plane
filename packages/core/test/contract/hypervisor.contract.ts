@@ -241,6 +241,58 @@ export const hypervisorContract = (
       });
     });
 
+    // Backup cases skip when the adapter reports the capability false (spec 030), and the
+    // cases that write skip on a read-only run.
+    describe("10. backups", () => {
+      const gated = (
+        title: string,
+        needs: "list" | "create",
+        writes: boolean,
+        fn: () => Promise<void>,
+      ): void => {
+        it(title, async (ctx) => {
+          if (writes && opts.readOnly) ctx.skip();
+          if (!h.hv.capabilities().backups[needs]) ctx.skip();
+          await fn();
+        });
+      };
+
+      gated("lists backups with well-formed fields", "list", false, async () => {
+        const backups = await h.hv.listBackups();
+        for (const b of backups) {
+          expect(b.id.length).toBeGreaterThan(0);
+          expect(Number.isInteger(b.vmid)).toBe(true);
+          expect(b.node.length).toBeGreaterThan(0);
+          expect(b.storage.length).toBeGreaterThan(0);
+          expect(b.at).toBeInstanceOf(Date);
+          expect(["ok", "failed"]).toContain(b.outcome);
+          expect([null, "ok", "failed"]).toContain(b.verification);
+          if (b.sizeBytes !== null) expect(b.sizeBytes).toBeGreaterThanOrEqual(0);
+        }
+        expect(new Set(backups.map((b) => b.id)).size).toBe(backups.length);
+      });
+
+      gated("starts a backup and waits for its task", "create", true, async () => {
+        const ref = h.fixtures.running;
+        const storage = (await h.hv.listBackups())[0]?.storage ?? "backups";
+        const pre = await h.hv.precheck(ref, { kind: "vm.backup", storage, mode: "snapshot" });
+        expect(pre.ok).toBe(true);
+        const task = await h.hv.backup(ref, { storage, mode: "snapshot" });
+        await runOk(task);
+        expect(await statusOf(ref)).toBe("running");
+      });
+
+      gated("refuses a backup of a locked VM", "create", true, async () => {
+        const result = await h.hv.precheck(h.fixtures.locked, {
+          kind: "vm.backup",
+          storage: "backups",
+          mode: "snapshot",
+        });
+        expect(result.ok).toBe(false);
+        if (!result.ok) expect(result.reason.length).toBeGreaterThan(0);
+      });
+    });
+
     describe("9. failures surface as typed errors", () => {
       it("getVm on a missing VM is null, but reads of it throw NotFound", async () => {
         expect(await h.hv.getVm(h.fixtures.missing)).toBeNull();

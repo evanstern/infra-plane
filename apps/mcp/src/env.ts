@@ -4,6 +4,7 @@
 import type {
   AgentKeyService,
   AuditService,
+  BackupService,
   Gate,
   HypervisorPort,
   InventoryService,
@@ -20,6 +21,7 @@ export interface McpServices {
   readonly agentKeys: AgentKeyService;
   readonly inventory: InventoryService;
   readonly gate: Gate;
+  readonly backups: BackupService;
   readonly qaService: Qa;
   readonly qaReview: QaReview;
 }

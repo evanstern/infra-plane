@@ -13,7 +13,7 @@ import {
   type StoredRecord,
 } from "@infra-plane/core";
 
-const APPEND_ONLY: ReadonlySet<RecordType> = new Set<RecordType>(["audit"]);
+const APPEND_ONLY: ReadonlySet<RecordType> = new Set<RecordType>(["audit", "restore-proof"]);
 
 const cmpAsc = (a: StoredRecord, b: StoredRecord): number =>
   a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);

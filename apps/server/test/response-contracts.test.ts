@@ -4,6 +4,7 @@
 import {
   agentKeyListSchema,
   auditPageSchema,
+  backupStateSchema,
   conversationPageSchema,
   conversationViewSchema,
   createdAgentKeySchema,
@@ -13,8 +14,10 @@ import {
   planPageSchema,
   planSchema,
   qaStreamChunkSchema,
+  restoreProofSchema,
   revokedAgentKeySchema,
   snapshotListSchema,
+  subjectDetailSchema,
   verifyResultSchema,
 } from "@infra-plane/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -84,6 +87,56 @@ describe("success bodies parse with their contract schema", () => {
     const body = await res.json().then(loose);
     expect(body.vms.length).toBeGreaterThan(0);
     expectParses(inventorySchema, body);
+  });
+
+  it("backups: state, subject detail, a recorded proof, and a vm.backup plan", async () => {
+    const state = await api("GET", "/api/backups");
+    expect(state.status).toBe(200);
+    const stateBody = await state.json().then(loose);
+    expect(stateBody.subjects.length).toBeGreaterThan(0);
+    expectParses(backupStateSchema, stateBody);
+
+    const detailRes = await api("GET", `/api/backups/subjects/${enc("vm:9001")}`);
+    expect(detailRes.status).toBe(200);
+    const detail = await detailRes.json().then(loose);
+    expectParses(subjectDetailSchema, detail);
+
+    const ok = detail.recent.find((b: { outcome: string }) => b.outcome === "ok");
+    const proofRes = await api("POST", `/api/backups/subjects/${enc("vm:9001")}/proofs`, {
+      backupSourceName: ok.sourceName,
+      backupId: ok.id,
+      performedAt: new Date(Date.now() - 1000).toISOString(),
+      restoredTo: "scratch-vm",
+      checks: "boots, data present",
+      outcome: "passed",
+      evidence: "",
+    });
+    expect(proofRes.status).toBe(201);
+    expectParses(restoreProofSchema, await proofRes.json().then(loose));
+    const after = await (await api("GET", `/api/backups/subjects/${enc("vm:9001")}`))
+      .json()
+      .then(loose);
+    expect(after.proofs).toHaveLength(1);
+    expectParses(subjectDetailSchema, after);
+    expectParses(backupStateSchema, await (await api("GET", "/api/backups")).json().then(loose));
+
+    // "Back up now": a vm.backup plan through the existing plans route.
+    const created = await api("POST", "/api/plans", { action: "vm.backup", vmid: 9001 });
+    expect(created.status).toBe(201);
+    const plan = await created.json().then(loose);
+    expectParses(planSchema, plan);
+    expect(plan.action).toBe("vm.backup");
+    const approved = await api("POST", `/api/plans/${enc(plan.id)}/approve`, {
+      planVersion: plan.version,
+    });
+    expectParses(planSchema, await approved.json().then(loose));
+    const applied = await api("POST", `/api/plans/${enc(plan.id)}/apply`, {});
+    expect(applied.status).toBe(200);
+    expectParses(planSchema, await applied.json().then(loose));
+    expectParses(
+      planDetailSchema,
+      await (await api("GET", `/api/plans/${enc(plan.id)}`)).json().then(loose),
+    );
   });
 
   it("plans: create, list, detail (pending and applied), approve, reject, apply", async () => {

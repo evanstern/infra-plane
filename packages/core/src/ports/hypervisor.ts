@@ -58,6 +58,18 @@ export interface TaskLogPage {
   readonly nextLine: number;
 }
 
+export interface HypervisorBackup {
+  /** The hypervisor's volume id. */
+  readonly id: string;
+  readonly vmid: number;
+  readonly node: string;
+  readonly storage: string;
+  readonly at: Date;
+  readonly outcome: "ok" | "failed";
+  readonly sizeBytes: number | null;
+  readonly verification: "ok" | "failed" | null;
+}
+
 export interface HypervisorCapabilities {
   readonly power: { readonly start: boolean; readonly shutdown: boolean; readonly reboot: boolean };
   readonly snapshots: {
@@ -67,6 +79,7 @@ export interface HypervisorCapabilities {
   };
   readonly configDigest: boolean;
   readonly taskLog: boolean;
+  readonly backups: { readonly list: boolean; readonly create: boolean };
 }
 
 export type HypervisorAction =
@@ -79,7 +92,8 @@ export type HypervisorAction =
       readonly description: string;
       readonly includeMemory: boolean;
     }
-  | { readonly kind: "snapshot.rollback"; readonly name: string };
+  | { readonly kind: "snapshot.rollback"; readonly name: string }
+  | { readonly kind: "vm.backup"; readonly storage: string; readonly mode: "snapshot" };
 
 export type PrecheckResult =
   | { readonly ok: true }
@@ -106,6 +120,10 @@ export interface HypervisorPort {
   ): Promise<TaskRef>;
   /** MUST NOT start the VM afterwards; a snapshot with memory state resumes running by design. */
   rollback(ref: VmRef, opts: { name: string }): Promise<TaskRef>;
+  /** Empty when capabilities().backups.list is false. */
+  listBackups(): Promise<HypervisorBackup[]>;
+  /** Throws Invalid when capabilities().backups.create is false. */
+  backup(ref: VmRef, opts: { storage: string; mode: "snapshot" }): Promise<TaskRef>;
   taskStatus(task: TaskRef): Promise<TaskState>;
   taskLog(task: TaskRef, opts: { fromLine: number }): Promise<TaskLogPage>;
 }

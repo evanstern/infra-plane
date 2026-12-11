@@ -60,6 +60,29 @@ describe("postgres specifics", () => {
     }
   });
 
+  it("rejects raw UPDATE and DELETE on a restore-proof row via the trigger", async () => {
+    const store = createPostgresStore({ connectionString: url });
+    try {
+      await store.append("restore-proof", () => ({
+        id: "trigger-proof-1",
+        version: 1,
+        createdAt: new Date(),
+      }));
+      await withClient(async (c) => {
+        await expect(
+          c.query(
+            `UPDATE records SET version = 2 WHERE type = 'restore-proof' AND id = 'trigger-proof-1'`,
+          ),
+        ).rejects.toThrow(/append-only/);
+        await expect(
+          c.query(`DELETE FROM records WHERE type = 'restore-proof' AND id = 'trigger-proof-1'`),
+        ).rejects.toThrow(/append-only/);
+      });
+    } finally {
+      await store.close();
+    }
+  });
+
   it("maps connection failure to Unreachable and ping to false", async () => {
     const store = createPostgresStore({
       connectionString: "postgres://u:p@127.0.0.1:1/none",

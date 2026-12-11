@@ -1,0 +1,8 @@
+{
+  "defaults": { "intervalHours": 24, "graceRatio": 0.5 },
+  "services": [
+    { "name": "db", "intervalHours": 24 },
+    { "name": "wiki", "intervalHours": 24 },
+    { "name": "queue" }
+  ]
+}

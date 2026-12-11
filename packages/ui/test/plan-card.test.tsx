@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { PlanCard } from "../src/components/ds/plan-card";
-import { planApplied, planReboot, planRollback } from "../src/lib/fixtures";
+import { planApplied, planBackup, planReboot, planRollback } from "../src/lib/fixtures";
 
 const NOW = Date.parse("2026-12-09T12:05:00Z");
 const renderCard = (props: Partial<React.ComponentProps<typeof PlanCard>> & { plan: never }) =>
@@ -12,6 +12,17 @@ const renderCard = (props: Partial<React.ComponentProps<typeof PlanCard>> & { pl
       <PlanCard nowMs={NOW} {...props} />
     </MemoryRouter>,
   );
+
+describe("PlanCard, vm.backup", () => {
+  it("shows the VM, storage, mode and the last size, with no destructive band", () => {
+    renderCard({ plan: planBackup as never });
+    expect(
+      screen.getByText(/Back up demo-web \(VMID 9001\) to demo-backup-store, snapshot mode/),
+    ).toBeTruthy();
+    expect(screen.getByText(/The newest backup is 12\.4 GiB\./)).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Destructive action" })).toBeNull();
+  });
+});
 
 describe("PlanCard", () => {
   it("shows an amber band, the raw action, the loss list and the steps for a destructive plan", () => {

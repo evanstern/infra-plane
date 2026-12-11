@@ -5,6 +5,7 @@
 import type {
   AgentKeyService,
   AuditService,
+  BackupService,
   Gate,
   HypervisorPort,
   IdentityPort,
@@ -32,6 +33,7 @@ export interface ApiServices {
   readonly agentKeys: AgentKeyService;
   readonly inventory: InventoryService;
   readonly gate: Gate;
+  readonly backups: BackupService;
   readonly qaService: Qa;
   readonly qaReview: QaReview;
 }

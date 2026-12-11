@@ -2,8 +2,11 @@
 // example.internal, addresses come from RFC 5737 ranges, names start with demo-.
 import type {
   AuditEntryView as AuditEntry,
+  BackupStateView,
+  BackupView,
   PlanDetailView as PlanDetail,
   SentenceView,
+  SubjectStateView,
 } from "@infra-plane/contracts";
 import type { RailItem } from "../components/ds/conversation-rail";
 
@@ -50,6 +53,32 @@ const base: PlanDetail = {
 };
 
 export const planReboot: PlanDetail = base;
+
+export const planBackup: PlanDetail = {
+  ...base,
+  id: "plan-demo-0004",
+  action: "vm.backup",
+  params: { storage: "demo-backup-store", mode: "snapshot" },
+  requestedBy: {
+    kind: "operator",
+    subject: "demo-operator",
+    issuer: "https://idp.example.internal",
+  },
+  expectedResult:
+    "VM demo-web (9001) will be backed up to storage demo-backup-store in snapshot mode; the VM keeps running. The newest backup is 12.4 GiB.",
+  steps: [
+    {
+      index: 0,
+      kind: "vm.backup",
+      params: { storage: "demo-backup-store", mode: "snapshot" },
+      status: "pending",
+      taskRef: null,
+      startedAt: null,
+      endedAt: null,
+      message: null,
+    },
+  ],
+};
 
 export const planRollback: PlanDetail = {
   ...base,
@@ -330,3 +359,129 @@ export const chatStreaming: SentenceView[] = [
     chatCitation(2, "backups.md", "checking", "Guests without a quiesce agent are stopped."),
   ]),
 ];
+
+// ---- Backups (spec 030) ----
+
+const GiB = 1024 ** 3;
+
+const demoBackup = (
+  subject: BackupView["subject"],
+  n: number,
+  at: string,
+  sizeGiB: number,
+  verification: BackupView["verification"],
+): BackupView => ({
+  id: `demo-backup-${subject.replace(":", "-")}-${n}`,
+  sourceName: "hypervisor",
+  subject,
+  at,
+  outcome: "ok",
+  sizeBytes: Math.round(sizeGiB * GiB),
+  verification,
+});
+
+const verifiedOk = { state: "verified", reason: null, checkedAt: "2026-12-09T03:30:00Z" } as const;
+const noProof = { newestPassed: null, newest: null, ageDays: null };
+
+export const backupRecent: BackupView[] = [
+  demoBackup("vm:9001", 3, "2026-12-09T03:00:00Z", 12.4, verifiedOk),
+  demoBackup("vm:9001", 2, "2026-12-08T03:00:00Z", 12.3, verifiedOk),
+  demoBackup("vm:9001", 1, "2026-12-07T03:00:00Z", 12.1, verifiedOk),
+];
+
+export const backupSubjects: SubjectStateView[] = [
+  {
+    subject: {
+      key: "vm:9004",
+      kind: "vm",
+      name: "demo-cache",
+      intervalHours: 24,
+      graceRatio: 1.5,
+      notBackedUp: null,
+      origin: "inventory",
+    },
+    newest: null,
+    recent: [],
+    sizeTrend: [],
+    proof: noProof,
+    flags: ["no-backup"],
+    stale: false,
+  },
+  {
+    subject: {
+      key: "vm:9002",
+      kind: "vm",
+      name: "demo-db",
+      intervalHours: 24,
+      graceRatio: 1.5,
+      notBackedUp: null,
+      origin: "inventory",
+    },
+    newest: demoBackup("vm:9002", 2, "2026-12-09T03:00:00Z", 3.1, {
+      state: "failed",
+      reason: "the archive failed its integrity check",
+      checkedAt: "2026-12-09T03:30:00Z",
+    }),
+    recent: [],
+    sizeTrend: [14, 14.2, 14.1, 3.1].map((g) => Math.round(g * GiB)),
+    proof: noProof,
+    flags: ["verification-failed", "size-drop", "unproven"],
+    stale: false,
+  },
+  {
+    subject: {
+      key: "vm:9001",
+      kind: "vm",
+      name: "demo-web",
+      intervalHours: 24,
+      graceRatio: 1.5,
+      notBackedUp: null,
+      origin: "inventory",
+    },
+    newest: backupRecent[0] ?? null,
+    recent: backupRecent,
+    sizeTrend: [12.1, 12.3, 12.4].map((g) => Math.round(g * GiB)),
+    proof: {
+      newestPassed: {
+        id: "demo-proof-1",
+        version: 1,
+        createdAt: "2026-12-05T10:05:00Z",
+        subject: "vm:9001",
+        backupSourceName: "hypervisor",
+        backupId: "demo-backup-vm-9001-1",
+        backupAt: "2026-12-07T03:00:00Z",
+        performedAt: "2026-12-05T10:00:00Z",
+        restoredTo: "demo-restore-scratch",
+        checks: "Booted the restore and loaded the home page.",
+        outcome: "passed",
+        evidence: "HTTP 200 from the restored VM.",
+        author: { kind: "operator", actor: "demo-operator" },
+      },
+      newest: null,
+      ageDays: 4,
+    },
+    flags: [],
+    stale: false,
+  },
+];
+
+export const backupState: BackupStateView = {
+  sources: [
+    {
+      name: "hypervisor",
+      kind: "hypervisor",
+      reachable: true,
+      lastReadAt: "2026-12-09T12:00:00Z",
+      error: null,
+    },
+    {
+      name: "archive",
+      kind: "archive",
+      reachable: false,
+      lastReadAt: "2026-12-09T11:30:00Z",
+      error: "the archive folder is not readable",
+    },
+  ],
+  subjects: backupSubjects,
+  readAt: "2026-12-09T12:00:00Z",
+};

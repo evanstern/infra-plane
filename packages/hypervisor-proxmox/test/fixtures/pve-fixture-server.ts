@@ -64,6 +64,50 @@ const seedVms = (): FxVm[] => {
   ];
 };
 
+interface FxBackup {
+  volid: string;
+  vmid: number;
+  ctime: number;
+  size?: number;
+  verification?: { state: string; upid: string };
+}
+
+/** Backup storages per node. "off" is disabled and must not be listed. */
+const BACKUP_STORAGES: Record<string, { name: string; enabled: 0 | 1; active: 0 | 1 }[]> = {
+  "pve-a": [
+    { name: "backups", enabled: 1, active: 1 },
+    { name: "off", enabled: 0, active: 0 },
+  ],
+  "pve-b": [{ name: "backups", enabled: 1, active: 1 }],
+};
+
+const seedBackups = (): FxBackup[] => [
+  {
+    volid: "backups:backup/vzdump-qemu-101-a.vma.zst",
+    vmid: 101,
+    ctime: 1_700_000_100,
+    size: 1000,
+  },
+  {
+    volid: "backups:backup/vzdump-qemu-102-a.vma.zst",
+    vmid: 102,
+    ctime: 1_700_000_200,
+    size: 2000,
+    verification: { state: "ok", upid: "UPID:pve-a:0:0:0:verify::x:" },
+  },
+  {
+    volid: "backups:backup/vzdump-qemu-103-a.vma.zst",
+    vmid: 103,
+    ctime: 1_700_000_300,
+    size: 3000,
+    verification: { state: "failed", upid: "UPID:pve-a:0:0:0:verify::x:" },
+  },
+  // A backup of a VM that is not in the inventory, with no size.
+  { volid: "backups:backup/vzdump-qemu-999-a.vma.zst", vmid: 999, ctime: 1_700_000_400 },
+  // No owner: the adapter skips it.
+  { volid: "backups:backup/vzdump-unowned.vma.zst", vmid: 0, ctime: 1_700_000_500, size: 1 },
+];
+
 export interface PveFixture {
   readonly baseUrl: string;
   /** Requests seen, as "METHOD path" (query stripped), for assertions. */
@@ -76,6 +120,24 @@ export interface PveFixture {
 export const startPveFixture = async (): Promise<PveFixture> => {
   const vms = seedVms();
   const tasks = new Map<string, FxTask>();
+  const backups = seedBackups();
+  const failedTasks = [
+    {
+      upid: "UPID:pve-a:0001:0002:6A000001:vzdump:103:root@pam:",
+      id: "103",
+      starttime: 1_700_001_000,
+      endtime: 1_700_001_050,
+      status: "ERROR: job failed",
+    },
+    // A multi-guest job: no single VM, so no vmid.
+    {
+      upid: "UPID:pve-a:0001:0003:6A000002:vzdump::root@pam:",
+      id: "",
+      starttime: 1_700_002_000,
+      endtime: 1_700_002_050,
+      status: "ERROR: job errors",
+    },
+  ];
   const requests: string[] = [];
   const bodies = new Map<string, string>();
   let taskSeq = 0;
@@ -192,6 +254,80 @@ export const startPveFixture = async (): Promise<PveFixture> => {
         res,
         visible.slice(start, start + limit).map((text, i) => ({ n: start + i + 1, t: text })),
       );
+    }
+
+    if (method === "GET") {
+      const storageList = /^\/nodes\/([^/]+)\/storage$/.exec(path);
+      if (storageList) {
+        const all = BACKUP_STORAGES[storageList[1] ?? ""] ?? [];
+        const wantBackup = query.get("content") === "backup";
+        const onlyEnabled = query.get("enabled") === "1";
+        return reply(
+          res,
+          all
+            .filter((x) => !onlyEnabled || x.enabled === 1)
+            .map((x) => ({
+              storage: x.name,
+              type: "dir",
+              enabled: x.enabled,
+              active: x.active,
+              content: wantBackup || x.enabled ? "backup,iso" : "iso",
+            })),
+        );
+      }
+      const content = /^\/nodes\/([^/]+)\/storage\/([^/]+)\/content$/.exec(path);
+      if (content) {
+        if (query.get("content") !== "backup") return reply(res, []);
+        // A shared storage lists the same volumes on every node.
+        return reply(
+          res,
+          backups.map((b) => ({
+            volid: b.volid,
+            content: "backup",
+            format: "vma.zst",
+            ctime: b.ctime,
+            ...(b.vmid > 0 ? { vmid: b.vmid } : {}),
+            ...(b.size !== undefined ? { size: b.size } : {}),
+            ...(b.verification ? { verification: b.verification } : {}),
+          })),
+        );
+      }
+      const tasksList = /^\/nodes\/([^/]+)\/tasks$/.exec(path);
+      if (tasksList) {
+        if (tasksList[1] !== "pve-a") return reply(res, []);
+        const typeOk = query.get("typefilter") === "vzdump";
+        return reply(
+          res,
+          typeOk && query.get("errors") === "1"
+            ? failedTasks.map((t) => ({
+                ...t,
+                node: "pve-a",
+                type: "vzdump",
+                user: FIXTURE_TOKEN_ID,
+                pid: 1,
+                pstart: 1,
+              }))
+            : [],
+        );
+      }
+    }
+    const vzdump = /^\/nodes\/([^/]+)\/vzdump$/.exec(path);
+    if (method === "POST" && vzdump) {
+      const v = findVm(vzdump[1] ?? "", body.get("vmid") ?? "");
+      if (!v) return fail(res, 500, "unable to find VM");
+      if (v.lock) return fail(res, 500, `VM is locked (${v.lock})`);
+      const storage = body.get("storage") ?? "";
+      if (!(BACKUP_STORAGES[v.node] ?? []).some((x) => x.name === storage && x.enabled === 1)) {
+        return fail(res, 400, `storage '${storage}' is not enabled on this node`);
+      }
+      if (body.get("mode") !== "snapshot") return fail(res, 400, "invalid mode");
+      backups.push({
+        volid: `${storage}:backup/vzdump-qemu-${v.vmid}-new${backups.length}.vma.zst`,
+        vmid: v.vmid,
+        ctime: 1_700_003_000 + backups.length,
+        size: 500,
+      });
+      return reply(res, makeTask(v, "vzdump", "ok"));
     }
 
     const vmRoute = /^\/nodes\/([^/]+)\/qemu\/(\d+)\/(.+)$/.exec(path);

@@ -2,6 +2,7 @@
 // Every secret may come from `X_FILE` instead of `X`; setting both is an error.
 // Error messages name the variable and the rule, never the value.
 import { readFileSync } from "node:fs";
+import type { SubjectsConfig } from "@infra-plane/core";
 import { z } from "zod";
 
 export interface Config {
@@ -53,6 +54,20 @@ export interface Config {
   /** Turn limit per conversation. */
   readonly qaMaxTurns: number;
   readonly qaJudgeMaxTokens: number;
+  /** Backup visibility (spec 030). */
+  readonly backup: {
+    /** Path of the declared list; null when none is configured. */
+    readonly subjectsFile: string | null;
+    readonly subjectsConfig: SubjectsConfig;
+    /** The archive root; null means no archive source. */
+    readonly archiveDir: string | null;
+    readonly refreshSec: number;
+    readonly verifyBytes: number;
+    readonly proofMaxAgeDays: number;
+    /** Default target storage for `vm.backup`. */
+    readonly vmStorage: string | undefined;
+    readonly stepDeadlineMs: number;
+  };
 }
 
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -163,8 +178,61 @@ const schema = z.object({
     .min(16, { error: "must be a whole number from 16 to 4096" })
     .max(4096, { error: "must be a whole number from 16 to 4096" })
     .default(256),
+  IP_BACKUP_SUBJECTS_FILE: optional,
+  IP_BACKUP_ARCHIVE_DIR: optional,
+  IP_BACKUP_REFRESH_SEC: z.coerce
+    .number({ error: "must be a whole number from 30 to 3600" })
+    .int({ error: "must be a whole number from 30 to 3600" })
+    .min(30, { error: "must be a whole number from 30 to 3600" })
+    .max(3600, { error: "must be a whole number from 30 to 3600" })
+    .default(300),
+  IP_BACKUP_VERIFY_BYTES: z.coerce
+    .number({ error: "must be a whole number of bytes, 0 or more" })
+    .int({ error: "must be a whole number of bytes, 0 or more" })
+    .min(0, { error: "must be a whole number of bytes, 0 or more" })
+    .default(2147483648),
+  IP_BACKUP_PROOF_MAX_AGE_DAYS: z.coerce
+    .number({ error: "must be a whole number from 1 to 3650" })
+    .int({ error: "must be a whole number from 1 to 3650" })
+    .min(1, { error: "must be a whole number from 1 to 3650" })
+    .max(3650, { error: "must be a whole number from 1 to 3650" })
+    .default(180),
+  IP_BACKUP_VM_STORAGE: optional,
+  IP_BACKUP_STEP_DEADLINE_MIN: z.coerce
+    .number({ error: "must be a whole number from 15 to 1440" })
+    .int({ error: "must be a whole number from 15 to 1440" })
+    .min(15, { error: "must be a whole number from 15 to 1440" })
+    .max(1440, { error: "must be a whole number from 15 to 1440" })
+    .default(240),
   NODE_ENV: z.string().optional(),
 });
+
+/** The declared list (research R5). Strict, so a misspelled key is an error, not a silent default. */
+const subjectsFileSchema = z
+  .object({
+    defaults: z
+      .object({
+        intervalHours: z.number().positive().finite(),
+        graceRatio: z.number().min(0).max(1),
+      })
+      .strict()
+      .default({ intervalHours: 24, graceRatio: 0.5 }),
+    services: z
+      .array(
+        z
+          .object({
+            name: z.string().min(1),
+            intervalHours: z.number().positive().finite().optional(),
+            notBackedUp: z.string().min(1).optional(),
+          })
+          .strict(),
+      )
+      .default([]),
+  })
+  .strict()
+  .refine((v) => new Set(v.services.map((x) => x.name)).size === v.services.length, {
+    message: "service names must be unique",
+  });
 
 /** True when the URL path ends in `/chat/completions` (a trailing slash is tolerated). */
 const endsInChatCompletions = (url: string): boolean => {
@@ -303,6 +371,36 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   } else if (e.IP_FAKE_SOURCE_CONTROL_PORT !== undefined) {
     problems.push("IP_FAKE_SOURCE_CONTROL_PORT: is only allowed with IP_FAKE_SOURCE=true");
   }
+  let subjectsConfig: SubjectsConfig = {
+    defaults: { intervalHours: 24, graceRatio: 0.5 },
+    services: [],
+  };
+  const subjectsFile = e.IP_BACKUP_SUBJECTS_FILE;
+  if (subjectsFile !== undefined) {
+    try {
+      const raw: unknown = JSON.parse(read(subjectsFile));
+      const parsedList = subjectsFileSchema.safeParse(raw);
+      if (parsedList.success) {
+        const { defaults, services } = parsedList.data;
+        subjectsConfig = {
+          defaults,
+          services: services.map((x) => ({
+            name: x.name,
+            ...(x.intervalHours !== undefined ? { intervalHours: x.intervalHours } : {}),
+            ...(x.notBackedUp !== undefined ? { notBackedUp: x.notBackedUp } : {}),
+          })),
+        };
+      } else {
+        for (const issue of parsedList.error.issues) {
+          const where = issue.path.length ? `${issue.path.join(".")}: ` : "";
+          problems.push(`IP_BACKUP_SUBJECTS_FILE: ${subjectsFile}: ${where}${issue.message}`);
+        }
+      }
+    } catch (err) {
+      const why = err instanceof SyntaxError ? "is not valid JSON" : "cannot be read";
+      problems.push(`IP_BACKUP_SUBJECTS_FILE: ${subjectsFile}: the file ${why}`);
+    }
+  }
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -327,5 +425,15 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
     qaMaxTurns: e.IP_QA_MAX_TURNS,
     qaJudgeMaxTokens: e.IP_QA_JUDGE_MAX_TOKENS,
+    backup: {
+      subjectsFile: subjectsFile ?? null,
+      subjectsConfig,
+      archiveDir: e.IP_BACKUP_ARCHIVE_DIR ?? null,
+      refreshSec: e.IP_BACKUP_REFRESH_SEC,
+      verifyBytes: e.IP_BACKUP_VERIFY_BYTES,
+      proofMaxAgeDays: e.IP_BACKUP_PROOF_MAX_AGE_DAYS,
+      vmStorage: e.IP_BACKUP_VM_STORAGE,
+      stepDeadlineMs: e.IP_BACKUP_STEP_DEADLINE_MIN * 60_000,
+    },
   };
 };
