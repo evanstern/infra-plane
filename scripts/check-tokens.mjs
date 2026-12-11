@@ -9,8 +9,10 @@
 //   1. a theme block is missing, holds a non-hex value, or the two themes define different tokens;
 //   2. a declared text pair is below 4.5:1, or a graphic pair below 3:1, in either theme;
 //   3. adjacent rungs fall below 1.4:1, or pale and solid below 2.5:1, in either theme;
-//   4. the state table breaks a rule (rungs per family, states per rung, icon clash, reserved hues,
-//      a pill pair that is undefined or undeclared);
+//   4. the state table breaks a rule (packages/ui/src/lib/state-rules.mjs: rungs per family, states per
+//      rung, icon clash within a family, reserved hues, and rule 5, a solid-rung icon shared across
+//      families on different hues within a declared view set), or a pill pair is undefined or
+//      undeclared;
 //   5. an amber (warn) token is used outside the files allowed to use it;
 //   6. a colour literal appears outside tokens.css, or a var() names an undefined token.
 // It writes a Markdown report and exits 1 on any failure.
@@ -20,6 +22,7 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { checkStateRules } from "../packages/ui/src/lib/state-rules.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const UI = join(ROOT, "packages/ui/src");
@@ -215,73 +218,28 @@ try {
 }
 
 const familyStats = new Map();
-{
-  const seen = new Set();
-  for (const s of STATES) {
-    const key = `${s.family}:${s.state}`;
-    if (seen.has(key)) fail(`state table: duplicate entry ${key}`);
-    seen.add(key);
-    if (!s.label?.trim()) fail(`state table: ${key} has no label`);
-    if (!s.icon) fail(`state table: ${key} has no icon`);
+for (const s of STATES) {
+  const key = `${s.family}:${s.state}`;
+  const fam = familyStats.get(s.family) ?? { rungs: new Map() };
+  fam.rungs.set(s.rung, [...(fam.rungs.get(s.rung) ?? []), s]);
+  familyStats.set(s.family, fam);
 
-    const fam = familyStats.get(s.family) ?? { rungs: new Map() };
-    const onRung = fam.rungs.get(s.rung) ?? [];
-    onRung.push(s);
-    fam.rungs.set(s.rung, onRung);
-    familyStats.set(s.family, fam);
-
-    // The pill's colour pair must exist in both themes and be declared in contrast-pairs.json.
-    const base = pillToken(s.hue, s.rung);
-    for (const t of THEMES) {
-      for (const suffix of ["bg", "fg"]) {
-        if (!hasTok(t, `--${base}-${suffix}`)) {
-          fail(`state table: ${key} needs --${base}-${suffix}, undefined in ${t}`);
-        }
-      }
-    }
-    if (!declaredText.has(`--${base}-fg|--${base}-bg`)) {
-      fail(`state table: ${key} uses --${base}-fg on --${base}-bg, which no text pair declares`);
-    }
-  }
-}
-for (const [family, { rungs }] of familyStats) {
-  // Rule 1: at least two rungs per family.
-  if (rungs.size < 2) fail(`state table rule 1: family ${family} uses only ${rungs.size} rung`);
-  for (const [rung, list] of rungs) {
-    // Rule 2: no rung holds more than three states of one family.
-    if (list.length > 3) {
-      fail(`state table rule 2: family ${family} has ${list.length} states on the ${rung} rung`);
-    }
-    // Rule 3: states that share a rung differ in icon.
-    const byIcon = new Map();
-    for (const s of list) {
-      byIcon.set(s.icon, [...(byIcon.get(s.icon) ?? []), s.state]);
-    }
-    for (const [icon, states] of byIcon) {
-      if (states.length > 1) {
-        fail(
-          `state table rule 3: ${family} states ${states.join(", ")} share the ${rung} rung and the icon ${icon}`,
-        );
+  // The pill's colour pair must exist in both themes and be declared in contrast-pairs.json.
+  const base = pillToken(s.hue, s.rung);
+  for (const t of THEMES) {
+    for (const suffix of ["bg", "fg"]) {
+      if (!hasTok(t, `--${base}-${suffix}`)) {
+        fail(`state table: ${key} needs --${base}-${suffix}, undefined in ${t}`);
       }
     }
   }
+  if (!declaredText.has(`--${base}-fg|--${base}-bg`)) {
+    fail(`state table: ${key} uses --${base}-fg on --${base}-bg, which no text pair declares`);
+  }
 }
-// Rule 4: reserved hues.
+// Rules 1 to 5 (and entry sanity) are pure: packages/ui/src/lib/state-rules.mjs.
+for (const msg of checkStateRules(STATES, spec)) fail(msg);
 const reserved = spec.reservedHues ?? {};
-for (const [hue, { states: allowed }] of Object.entries(reserved)) {
-  for (const s of STATES) {
-    if (s.hue === hue && !allowed.includes(s.state)) {
-      fail(`state table rule 4: ${s.family}:${s.state} uses the reserved ${hue} hue`);
-    }
-  }
-}
-if (reserved.warn) {
-  for (const s of STATES) {
-    if (reserved.warn.states.includes(s.state) && s.hue !== "warn") {
-      fail(`state table rule 4: ${s.family}:${s.state} is destructive and must use the warn hue`);
-    }
-  }
-}
 
 // ---------- 5 and 6. source scans ----------
 

@@ -12,6 +12,8 @@ import { BackupFlagBadge, VerificationBadge } from "@infra-plane/ui/components/d
 import { BackupRow } from "@infra-plane/ui/components/ds/backup-row";
 import { CitationChip, type CitationState } from "@infra-plane/ui/components/ds/citation-chip";
 import { ConversationRail } from "@infra-plane/ui/components/ds/conversation-rail";
+import { CountText } from "@infra-plane/ui/components/ds/count-text";
+import { type DiffHunk, DiffView } from "@infra-plane/ui/components/ds/diff-view";
 import { LogStream } from "@infra-plane/ui/components/ds/log-stream";
 import { PlanCard } from "@infra-plane/ui/components/ds/plan-card";
 import { ProofForm } from "@infra-plane/ui/components/ds/proof-form";
@@ -380,6 +382,57 @@ function StaleDemo() {
   );
 }
 
+const DIFF_HUNKS: DiffHunk[] = [
+  {
+    header: "@@ -12,7 +12,7 @@ zone example.internal",
+    lines: [
+      { kind: "context", text: "  www    IN A     192.0.2.10" },
+      { kind: "context", text: "  api    IN A     192.0.2.11" },
+      { kind: "removed", text: "  db     IN A     192.0.2.20" },
+      { kind: "removed", text: "  db-ro  IN CNAME db.example.internal." },
+      { kind: "added", text: "  db     IN A     192.0.2.21" },
+      { kind: "added", text: "  db-ro  IN CNAME db-new.example.internal." },
+      { kind: "context", text: "  mail   IN MX 10 mx.example.internal." },
+    ],
+  },
+];
+
+function DiffDemo() {
+  return (
+    <div className="grid gap-4">
+      <DiffView file="zones/example.internal.zone" hunks={DIFF_HUNKS} />
+      <DiffView file="zones/empty.example.internal.zone" hunks={[]} />
+    </div>
+  );
+}
+
+function CountDemo() {
+  const items = (n: number) => `${n} items need you`;
+  return (
+    <div className="flex flex-wrap items-center gap-6">
+      <a href="/design#counts" className="text-fg-accent underline">
+        <CountText label="Inbox" count={8} describe={items} />
+      </a>
+      <a href="/design#counts" className="text-fg-accent underline">
+        <CountText label="Plans" count={2} describe={(n) => `${n} plans await approval`} />
+      </a>
+      <a href="/design#counts" className="text-fg-accent underline">
+        <CountText label="Agents" count={0} describe={(n) => `${n} agents need you`} />
+      </a>
+    </div>
+  );
+}
+
+function BackupFlagFamily() {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {STATES.filter((s) => s.family === "Backup flag").map((s) => (
+        <StatusBadge key={s.state} family="Backup flag" state={s.state} />
+      ))}
+    </div>
+  );
+}
+
 function MonoDemo() {
   const rows: [string, string][] = [
     ["URN", "urn:infra-plane:vm:fake:node-a:9002"],
@@ -479,6 +532,30 @@ export default function DesignPage() {
           lede="The Backups row, flag and verification badges, the size trend, a backup plan card and the restore proof form."
         >
           <BackupDemo />
+        </Section>
+
+        <Section
+          id="backup-flags"
+          title="Backup flag family"
+          lede="The flags in severity order. Verification failed, restore failed, unproven and size drop each have an icon of their own, so no flag shares an icon with a proof pill on another hue."
+        >
+          <BackupFlagFamily />
+        </Section>
+
+        <Section
+          id="diff"
+          title="Diff view"
+          lede="A change as a file name line and hunks. Removed lines carry a minus mark, strike-through and a hidden word; added lines carry a plus mark and the ok fill. No red or amber."
+        >
+          <DiffDemo />
+        </Section>
+
+        <Section
+          id="counts"
+          title="Count as text"
+          lede="A count beside a link is plain text in the muted ink with tabular numerals. A screen reader hears what is counted."
+        >
+          <CountDemo />
         </Section>
 
         <Section
