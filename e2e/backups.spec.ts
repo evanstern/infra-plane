@@ -10,7 +10,8 @@ async function signIn(page: Page): Promise<void> {
 }
 
 async function openBackups(page: Page): Promise<void> {
-  await page.getByRole("link", { name: "Backups", exact: true }).click();
+  // The Backups report is an Estate report at its own address (spec 032), not a top bar link.
+  await page.goto("/estate/reports/backups");
   await expect(page.getByRole("heading", { name: "Backups", level: 1 })).toBeVisible();
   await expect(page.locator("[data-slot=backup-row]").first()).toBeVisible();
 }
@@ -98,7 +99,8 @@ test.describe("backup proof walk", () => {
     await expect(subjectRow(page, "service:db")).toContainText("passed 0d ago");
     await expect(subjectRow(page, "service:db")).not.toContainText("unproven");
 
-    await page.getByRole("link", { name: "Audit", exact: true }).click();
+    await page.getByRole("button", { name: /Account menu/ }).click();
+    await page.getByRole("menuitem", { name: "Audit", exact: true }).click();
     await expect(page.getByText("backups.record_proof").first()).toBeVisible();
     await expect(page.getByText("Fake Operator").first()).toBeVisible();
   });
