@@ -1,5 +1,6 @@
+import { SuggestionChip } from "@infra-plane/ui/components/ds/suggestion-chip";
 import { ArrowDown } from "lucide-react";
-import { SuggestionChip } from "./suggestion-chip";
+import type { PanelSuggestion } from "~/lib/assist";
 
 /**
  * The one fixed-height slot above the prompt field (SPEC 11.4): present once the conversation has
@@ -20,7 +21,7 @@ export function SuggestionSlot({
   card: "here" | "now" | null;
   atBottom: boolean;
   streaming: boolean;
-  suggestions: readonly string[];
+  suggestions: readonly PanelSuggestion[];
   onPick: (text: string) => void;
   onJump: () => void;
 }) {
@@ -38,7 +39,7 @@ export function SuggestionSlot({
           className="flex h-full min-w-0 flex-1 items-center gap-1.5 overflow-x-auto px-3.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {suggestions.map((s) => (
-            <SuggestionChip key={s} text={s} onPick={onPick} pill />
+            <SuggestionChip key={s.text} text={s.text} effect={s.effect} onPick={onPick} pill />
           ))}
         </div>
       ) : null}

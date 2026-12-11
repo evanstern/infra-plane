@@ -8,6 +8,7 @@ import {
   ANSWER_STATES,
   type AnswerState,
   actorSchema,
+  assistProfileIdSchema,
   CONFIRMATION_STATES,
   confirmationRecordRowSchema,
   displayPartSchema,
@@ -179,6 +180,10 @@ export const answerRecordSchema = z.object({
   displays: z.array(displayPartSchema).optional(),
   /** The record write the assistant asked for this turn (spec 040); absent on turns with none. */
   confirmation: confirmationRecordSchema.optional(),
+  /** The view the question was asked on (spec 042); absent on records from before it. */
+  profileId: assistProfileIdSchema.optional(),
+  /** The ids the view sent, as validated; absent on records from before it. */
+  context: z.record(z.string(), z.unknown()).optional(),
 });
 export type AnswerRecord = z.infer<typeof answerRecordSchema>;
 

@@ -23,8 +23,12 @@ export const TIMELINE_OUTCOMES = ["ok", "failed", "running", "unknown"] as const
 export const timelineOutcomeSchema = z.enum(TIMELINE_OUTCOMES);
 export type TimelineOutcome = z.infer<typeof timelineOutcomeSchema>;
 
-/** `vm:<vmid>`, `node:<name>` or `service:<name>`. */
-export const ENTITY_KEY_RE = /^(vm:[1-9][0-9]*|node:.+|service:.+)$/;
+/**
+ * `vm:<vmid>`, `node:<name>`, `service:<name>`, `stack:<host>/<stack>` or `workload:<host>/<id>`
+ * (spec 044: the host is a runtime host name, which has no `/`).
+ */
+export const ENTITY_KEY_RE =
+  /^(vm:[1-9][0-9]*|node:.+|service:.+|stack:[^/]+\/.+|workload:[^/]+\/.+)$/;
 export const entityKeySchema = z.string().regex(ENTITY_KEY_RE);
 export type EntityKey = z.infer<typeof entityKeySchema>;
 

@@ -1,4 +1,5 @@
 export * from "./app/agent-keys.js";
+export * from "./app/assist/index.js";
 export * from "./app/audit-service.js";
 export * from "./app/backups.js";
 export * from "./app/confirmation-view.js";
@@ -18,6 +19,9 @@ export * from "./app/qa-query.js";
 export * from "./app/qa-recover.js";
 export * from "./app/qa-review.js";
 export * from "./app/qa-tools.js";
+export * from "./app/runtime-inventory.js";
+export * from "./app/runtime-logs.js";
+export * from "./app/runtime-views.js";
 export * from "./app/scheduler/cadence.js";
 export * from "./app/scheduler/jobs/sources-check.js";
 export * from "./app/scheduler/jobs.js";

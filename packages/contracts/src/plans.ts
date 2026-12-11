@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
 import { auditEntrySchema } from "./audit.js";
+import { workloadFingerprintSchema, workloadPlanTargetSchema } from "./runtime.js";
 
 export const PLAN_STATUSES = [
   "pending",
@@ -19,6 +20,8 @@ export const PLAN_ACTIONS = [
   "snapshot.create",
   "snapshot.rollback",
   "vm.backup",
+  "workload.restart",
+  "workload.stop",
 ] as const;
 export const PLAN_OUTCOMES = ["succeeded", "failed", "unknown"] as const;
 export const STEP_STATUSES = [
@@ -64,12 +67,17 @@ export const planStepSchema = z.object({
 });
 export type PlanStepView = z.infer<typeof planStepSchema>;
 
-export const planTargetSchema = z.object({
+/** The VM target. Records stored before the workload variant carry no `kind` and read as `vm`. */
+export const vmPlanTargetSchema = z.object({
+  kind: z.literal("vm").optional(),
   adapter: z.string(),
   node: z.string(),
   vmid: z.number(),
   name: z.string(),
 });
+
+/** A plan's target: a VM or, since spec 044, a workload (research R4). */
+export const planTargetSchema = z.union([vmPlanTargetSchema, workloadPlanTargetSchema]);
 
 export const fingerprintSchema = z.object({
   status: vmStatusSchema,
@@ -81,6 +89,9 @@ export const fingerprintSchema = z.object({
   snapshotPresent: z.boolean().nullable(),
 });
 
+/** A plan's fingerprint: VM-shaped or, for a workload plan, the workload fingerprint. */
+export const planFingerprintSchema = z.union([fingerprintSchema, workloadFingerprintSchema]);
+
 /** A plan as `planJson` serves it: every timestamp an ISO string. */
 export const planSchema = z.object({
   id: z.string(),
@@ -88,10 +99,11 @@ export const planSchema = z.object({
   createdAt: z.string(),
   action: planActionSchema,
   target: planTargetSchema,
-  vmid: z.number(),
+  /** Null for a workload on a host not placed on a VM. */
+  vmid: z.number().nullable(),
   params,
   requestedBy: actorSchema,
-  fingerprint: fingerprintSchema,
+  fingerprint: planFingerprintSchema,
   steps: z.array(planStepSchema),
   destructive: z.boolean(),
   /** What the operator should expect once the plan succeeds. */
@@ -158,12 +170,56 @@ export type PlanPage = z.infer<typeof planPageSchema>;
 export const planIdSchema = z.string().min(1);
 export const vmidSchema = z.number().int().positive();
 
-/** POST /api/plans and the plan_change tool. */
-export const planChangeRequestSchema = z.object({
+export const WORKLOAD_PLAN_ACTIONS = ["workload.restart", "workload.stop"] as const;
+export const isWorkloadPlanAction = (action: string): boolean =>
+  (WORKLOAD_PLAN_ACTIONS as readonly string[]).includes(action);
+
+/**
+ * The shape of a plan request: VM actions name a `vmid`, the two workload actions (spec 044,
+ * D4/D14) name a runtime `host` and a `workloadId`. Kept unrefined so a surface can extend it.
+ */
+export const planChangeShape = z.object({
   action: planActionSchema,
-  vmid: vmidSchema,
+  vmid: vmidSchema.optional(),
+  host: z.string().min(1).optional(),
+  workloadId: z.string().min(1).optional(),
   params: params.nullish(),
 });
+
+/** What each action family requires: a VM action a `vmid`, a workload action `host` and `workloadId`. */
+export const refinePlanChange = (
+  v: {
+    action: string;
+    vmid?: number | undefined;
+    host?: string | undefined;
+    workloadId?: string | undefined;
+  },
+  ctx: z.core.$RefinementCtx,
+): void => {
+  if (isWorkloadPlanAction(v.action)) {
+    for (const k of ["host", "workloadId"] as const) {
+      if (v[k] === undefined)
+        ctx.addIssue({ code: "custom", path: [k], message: `${k} is required for ${v.action}` });
+    }
+    if (v.vmid !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["vmid"],
+        message: `${v.action} takes host and workloadId, not vmid`,
+      });
+    }
+  } else {
+    if (v.vmid === undefined)
+      ctx.addIssue({ code: "custom", path: ["vmid"], message: `vmid is required for ${v.action}` });
+    for (const k of ["host", "workloadId"] as const) {
+      if (v[k] !== undefined)
+        ctx.addIssue({ code: "custom", path: [k], message: `${k} is only for workload actions` });
+    }
+  }
+};
+
+/** POST /api/plans and the plan_change tool. */
+export const planChangeRequestSchema = planChangeShape.superRefine(refinePlanChange);
 export type PlanChangeRequest = z.infer<typeof planChangeRequestSchema>;
 
 /** `:id` of /api/plans/:id and its verbs. */

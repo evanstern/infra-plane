@@ -16,6 +16,20 @@ export function formatTime(value: string | null | undefined, format?: TimeFormat
     : date.toLocaleString();
 }
 
+/** Fixed-width clock time, `HH:mm:ss` (24-hour), for columns that must line up. */
+export function formatClock(value: string, format?: TimeFormat): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+    ...(format ? { timeZone: format.timeZone } : {}),
+  }).format(date);
+  return parts;
+}
+
 /**
  * `YYYY-MM-DD HH:mm` in the viewer's local time (or the pinned `TimeFormat` zone), always the same
  * width so a column of times aligns. "-" for a missing or unparseable value.

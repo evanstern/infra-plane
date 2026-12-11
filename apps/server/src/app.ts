@@ -33,6 +33,7 @@ import {
   type OperationServices,
   operationRegistry,
   type Qa,
+  type RuntimeInventoryService,
 } from "@infra-plane/core";
 import { createMcpHandler, type McpServices } from "@infra-plane/mcp";
 import { Hono } from "hono";
@@ -41,6 +42,7 @@ import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
 import { readiness } from "./readiness.js";
+import { buildRuntime } from "./runtime-wiring.js";
 import { buildScheduler } from "./scheduler-wiring.js";
 import { mountWeb } from "./web.js";
 
@@ -74,8 +76,19 @@ const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T> =>
  * inventory. Start-up calls this itself so it can run gate.recover() before listening.
  */
 export const buildDomainServices = (
-  deps: Pick<AppDeps, "config" | "store" | "hypervisor" | "audit" | "clock" | "inventory">,
-): { inventory: InventoryService; gate: Gate; backups: BackupService } => {
+  deps: Pick<
+    AppDeps,
+    "config" | "store" | "hypervisor" | "audit" | "clock" | "inventory" | "runtime"
+  >,
+): {
+  inventory: InventoryService;
+  gate: Gate;
+  backups: BackupService;
+  /** Null when no runtime is configured. Start-up starts and stops it. */
+  runtime: RuntimeInventoryService | null;
+} => {
+  const runtime =
+    deps.runtime ?? buildRuntime(deps.config, { clock: deps.clock })?.inventory ?? null;
   const inventory =
     deps.inventory ?? createInventoryService(deps.hypervisor, { clock: deps.clock });
   const backups = buildBackupService({
@@ -96,12 +109,14 @@ export const buildDomainServices = (
       ? { backupDefaultStorage: deps.config.backup.vmStorage }
       : {}),
     backupStepDeadlineMs: deps.config.backup.stepDeadlineMs,
+    ...(runtime ? { runtimes: runtime.runtimes() } : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
       void backups.refreshNow().catch(() => undefined);
+      void runtime?.refreshNow().catch(() => undefined);
     },
   });
-  return { inventory, gate, backups };
+  return { inventory, gate, backups, runtime };
 };
 
 /**
@@ -133,10 +148,16 @@ export const buildQaService = (
   });
 
 export const createApp = (deps: AppDeps): Hono<AppEnv> => {
-  const domain: { inventory: InventoryService; gate: Gate; backups?: BackupService } =
+  const domain: {
+    inventory: InventoryService;
+    gate: Gate;
+    backups?: BackupService;
+    runtime?: RuntimeInventoryService | null;
+  } =
     deps.inventory && deps.gate
       ? { inventory: deps.inventory, gate: deps.gate }
       : buildDomainServices(deps);
+  const runtime = deps.runtime ?? domain.runtime ?? null;
   const backups =
     deps.backups ??
     domain.backups ??
@@ -147,7 +168,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       inventory: domain.inventory,
       clock: deps.clock,
     });
-  const qaPorts = deps.qa ?? buildQaPorts(deps.config, deps.hypervisor, undefined, backups);
+  const qaPorts =
+    deps.qa ?? buildQaPorts(deps.config, deps.hypervisor, undefined, backups, runtime ?? undefined);
   const services: AppServices = {
     ...deps,
     sessions: createSessionManager({
@@ -159,6 +181,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     inventory: domain.inventory,
     gate: deps.gate ?? domain.gate,
     backups,
+    ...(runtime ? { runtime } : {}),
     qa: qaPorts,
     qaReview: createQaReview(deps.store),
     inbox:

@@ -13,6 +13,7 @@ import {
   listConversations,
 } from "./qa.js";
 import { createRegistry } from "./registry.js";
+import { getStack, getWorkloadLogs, listRuntimeHosts } from "./runtime.js";
 import {
   scheduleCreate,
   scheduleDelete,
@@ -26,8 +27,10 @@ import {
 import { show } from "./show.js";
 import { listSnapshots } from "./snapshots.js";
 import { listTimeline } from "./timeline.js";
+import { uiOperations } from "./ui.js";
 import { whoami } from "./whoami.js";
 
+export * from "./display-kinds.js";
 export * from "./displays.js";
 export * from "./invoke.js";
 export { APPLY_CHANGE_OPERATION_ID, PLAN_CHANGE_OPERATION_ID } from "./plans.js";
@@ -35,6 +38,7 @@ export * from "./registry.js";
 export { SHOW_OPERATION_ID, show } from "./show.js";
 export * from "./tool-sets.js";
 export * from "./types.js";
+export * from "./ui.js";
 
 /** Every operation, in the order tools/list has always shown them. */
 export const operationRegistry = createRegistry([
@@ -50,6 +54,9 @@ export const operationRegistry = createRegistry([
   listSnapshots,
   listBackups,
   getBackupSubject,
+  listRuntimeHosts,
+  getStack,
+  getWorkloadLogs,
   queryAudit,
   verifyAudit,
   askQuestion,
@@ -72,4 +79,5 @@ export const operationRegistry = createRegistry([
   scheduleResume,
   scheduleDelete,
   scheduleRunNow,
+  ...uiOperations,
 ]);

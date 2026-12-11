@@ -1,15 +1,20 @@
 // The estate tree's data (spec 032 D7, SPEC 5.5): realm, nodes and VMs, each row carrying its top
 // flag. Pure: no React, no fetching. The tree component renders what this returns.
-import { BACKUP_FLAGS, type SubjectStateView } from "@infra-plane/contracts";
+import { BACKUP_FLAGS, type RuntimeHostState, type SubjectStateView } from "@infra-plane/contracts";
 import { findState, type Rung } from "@infra-plane/ui/lib/states";
 import type { Inventory } from "~/lib/api";
+import { type PillSpec, stackAddress, stackFlagPill } from "~/lib/runtime";
 
-export type TreeKind = "realm" | "node" | "vm";
+export type TreeKind = "realm" | "group" | "node" | "vm" | "stack";
 
 /** A state worth a pill on a tree row: a family and a state of the state table. */
 export interface TreeFlag {
-  family: "Node" | "VM" | "Backup flag";
+  family: "Node" | "VM" | "Backup flag" | "Verification" | "Step";
   state: string;
+  /** The runtime's own word, shown after the table's label (a stack's "unhealthy"). */
+  detail?: string;
+  /** Set where the builder already decided this is a flag (a stack's), so the state filter below is skipped. */
+  declared?: true;
 }
 
 export interface TreeNode {
@@ -49,8 +54,8 @@ export function topFlag(flags: readonly TreeFlag[]): TreeFlag | null {
   let best: TreeFlag | null = null;
   let bestRank: [number, number, number] | null = null;
   for (const flag of flags) {
-    if (flag.family === "Node" && !NODE_FLAG_STATES.has(flag.state)) continue;
-    if (flag.family === "VM" && !VM_FLAG_STATES.has(flag.state)) continue;
+    if (!flag.declared && flag.family === "Node" && !NODE_FLAG_STATES.has(flag.state)) continue;
+    if (!flag.declared && flag.family === "VM" && !VM_FLAG_STATES.has(flag.state)) continue;
     const rank = urgency(flag);
     if (!rank) continue;
     const better =
@@ -70,34 +75,66 @@ export const estatePath = "/estate";
 export const nodeAddress = (name: string): string => `/estate/nodes/${encodeURIComponent(name)}`;
 export const vmAddress = (vmid: number | string): string => `/estate/vms/${vmid}`;
 
+const asFlag = (pill: PillSpec): TreeFlag => ({
+  family: pill.family,
+  state: pill.state,
+  ...(pill.detail ? { detail: pill.detail } : {}),
+  declared: true,
+});
+
+function stackRows(host: RuntimeHostState, named: (stack: string) => string): TreeNode[] {
+  return host.stacks.map((summary) => {
+    const pill = stackFlagPill(host, summary);
+    return {
+      id: `stack:${host.name}/${summary.name}`,
+      kind: "stack",
+      name: named(summary.name),
+      to: stackAddress(host.name, summary.name),
+      flag: pill ? asFlag(pill) : null,
+      children: [],
+    };
+  });
+}
+
+const worst = (rows: readonly TreeNode[]): TreeFlag | null =>
+  topFlag(rows.flatMap((r) => (r.flag ? [r.flag] : [])));
+
 /**
- * Builds the tree from the inventory and the backup subjects. Rows keep the inventory's order.
- * `realmName` defaults to "Estate" (spec assumption: the realm name comes from configuration when
- * there is one).
+ * Builds the tree from the inventory, the backup subjects and (spec 044) the runtime hosts. Rows
+ * keep the inventory's order. A host's stacks sit under the VM it runs on; a host with no VM in the
+ * inventory goes in a "Hosts" group at the end of the realm. `realmName` defaults to "Estate"
+ * (spec assumption: the realm name comes from configuration when there is one).
  */
 export function buildEstateTree(
   inventory: Pick<Inventory, "nodes" | "vms">,
   subjects: readonly SubjectStateView[],
   realmName = "Estate",
+  hosts: readonly RuntimeHostState[] = [],
 ): TreeNode {
   const backupFlags = new Map(subjects.map((s) => [s.subject.key, s.flags]));
+  const vmids = new Set(inventory.vms.map((vm) => vm.vmid));
   const nodes: TreeNode[] = inventory.nodes.map((node) => {
     const vms: TreeNode[] = inventory.vms
       .filter((vm) => vm.node === node.name)
       .map((vm) => {
+        const stacks = hosts
+          .filter((h) => h.vmid === vm.vmid)
+          .flatMap((h) => stackRows(h, (n) => n));
         const own: TreeFlag[] = [
           { family: "VM", state: vm.status },
           ...(backupFlags.get(`vm:${vm.vmid}`) ?? []).map(
             (state): TreeFlag => ({ family: "Backup flag", state }),
           ),
         ];
+        const stackFlag = worst(stacks);
+        if (stackFlag) own.push(stackFlag);
         return {
           id: `vm:${vm.vmid}`,
           kind: "vm",
           name: vm.name,
           to: vmAddress(vm.vmid),
           flag: topFlag(own),
-          children: [],
+          children: stacks,
         };
       });
     const flags: TreeFlag[] = [{ family: "Node", state: node.status }];
@@ -111,12 +148,25 @@ export function buildEstateTree(
       children: vms,
     };
   });
+  const unplaced = hosts.filter((h) => h.vmid === null || !vmids.has(h.vmid));
+  const hostStacks = unplaced.flatMap((h) => stackRows(h, (n) => `${h.name}/${n}`));
+  const children: TreeNode[] = [...nodes];
+  if (hostStacks.length > 0) {
+    children.push({
+      id: "group:hosts",
+      kind: "group",
+      name: "Hosts",
+      to: estatePath,
+      flag: worst(hostStacks),
+      children: hostStacks,
+    });
+  }
   return {
     id: "realm",
     kind: "realm",
     name: realmName,
     to: estatePath,
-    flag: topFlag(nodes.flatMap((n) => (n.flag ? [n.flag] : []))),
-    children: nodes,
+    flag: worst(children),
+    children,
   };
 }

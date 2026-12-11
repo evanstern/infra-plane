@@ -3,12 +3,16 @@
 // invokes it through invokeOperation, which owns the audit trail. An operation never learns
 // which surface called it.
 import type {
+  ChartPayload,
+  DiagramPayload,
+  DiffPayload,
   DisplayCap,
   EntityPayload,
   ErrorCode,
   LogPayload,
   Scalar,
   ShowableKind,
+  StatPayload,
   TablePayload,
 } from "@infra-plane/contracts";
 import type { z } from "zod";
@@ -23,6 +27,7 @@ import type { InboxService } from "../inbox/service.js";
 import type { InventoryService } from "../inventory.js";
 import type { Qa } from "../qa.js";
 import type { QaReview } from "../qa-review.js";
+import type { RuntimeInventoryService } from "../runtime-inventory.js";
 import type { SchedulerService } from "../scheduler/service.js";
 import type { TimelineService } from "../timeline.js";
 
@@ -38,6 +43,8 @@ export interface OperationServices {
   readonly backups: BackupService;
   readonly qaService: Qa;
   readonly qaReview: QaReview;
+  /** The workload-runtime inventory; absent when no runtime host is configured (spec 044, FR-014). */
+  readonly runtime?: RuntimeInventoryService;
   readonly inbox: InboxService;
   readonly scheduler: SchedulerService;
   readonly timeline: TimelineService;
@@ -80,7 +87,14 @@ export interface DisplayOptions {
 
 /** A display built from a stored result, before it gets its frame. */
 export interface DisplayProjection {
-  readonly payload: TablePayload | EntityPayload | LogPayload;
+  readonly payload:
+    | TablePayload
+    | EntityPayload
+    | LogPayload
+    | ChartPayload
+    | StatPayload
+    | DiffPayload
+    | DiagramPayload;
   readonly cap: DisplayCap | null;
   readonly fallbackText: string;
 }
@@ -101,8 +115,17 @@ export interface OperationDisplay<I = unknown, O = Record<string, unknown>> {
   readonly defaultKind: ShowableKind;
   /** The kinds `project` can build; a request for another kind gets the default. */
   readonly kinds: readonly ShowableKind[];
-  /** Throws DisplayInputError when `options` name a column or filter field the result lacks. */
-  project(result: O, options: DisplayOptions): DisplayProjection;
+  /**
+   * Whether the kind can be built from this particular result (a chart needs two sized backups).
+   * Absent means every kind in `kinds` is always buildable. `diff` is not an operation kind: it
+   * is built from two results of the same operation by `show`.
+   */
+  supports?(kind: ShowableKind, result: O): boolean;
+  /**
+   * Throws DisplayInputError when `options` name a column or filter field the result lacks.
+   * `kind` is the one asked for and supported; absent means the default kind.
+   */
+  project(result: O, options: DisplayOptions, kind?: ShowableKind): DisplayProjection;
   /** An app path to the page that shows the same data, or null; only to pages that exist. */
   openFullSize?(input: I, options: DisplayOptions): string | null;
 }
@@ -127,6 +150,8 @@ export interface DisplaySource {
 export interface DisplayRequest extends DisplayOptions {
   readonly callId: string;
   readonly handle: string;
+  /** Diff only: the handle of the older result. */
+  readonly against?: string;
   readonly kind?: ShowableKind;
   readonly caption?: string;
 }

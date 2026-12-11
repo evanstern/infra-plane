@@ -61,3 +61,28 @@ export function footText(hidden: {
   else if (hidden.dismissed.length > 0) parts.push(`${hidden.dismissed.length} dismissed`);
   return parts.length > 0 ? parts.join(" · ") : null;
 }
+
+/** A filter the assistant put on the list (`ui.filter`): a field the page knows and a value. */
+export interface InboxFilter {
+  field: string;
+  value: string;
+}
+
+/** Whether an item passes the filter: group by id or label, kind by prefix, entity by name or id. */
+export function matchesInboxFilter(item: InboxItem, f: InboxFilter): boolean {
+  const v = f.value.trim().toLowerCase();
+  switch (f.field) {
+    case "group":
+      return item.group.toLowerCase() === v || (GROUP_LABELS[item.group] ?? "").toLowerCase() === v;
+    case "kind":
+      return (
+        item.kind.toLowerCase() === v ||
+        item.kind.toLowerCase().startsWith(`${v}.`) ||
+        item.kind.toLowerCase().startsWith(`${v}:`)
+      );
+    case "entity":
+      return item.entity.name.toLowerCase() === v || item.entity.id.toLowerCase() === v;
+    default:
+      return true;
+  }
+}

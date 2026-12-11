@@ -78,27 +78,43 @@ describe("default agent tool set", () => {
       "schedule_run_now",
     ]);
     for (const id of OPERATOR_ONLY_OPERATIONS) expect(operationRegistry.get(id)).toBeDefined();
-    // `show` is registered for the chat set only; no agent key sees it (spec 039).
+    // `show` is registered for the chat set only; no agent key sees it (spec 039). The `ui`
+    // operations are the assist profiles' intents (spec 042); no agent key sees them either.
     expect(DEFAULT_AGENT_TOOL_SET.operations).toEqual(
       operationRegistry.list
         .map((o) => o.id)
-        .filter((id) => id !== "show" && !OPERATOR_ONLY_OPERATIONS.includes(id)),
+        .filter(
+          (id) => id !== "show" && !id.startsWith("ui.") && !OPERATOR_ONLY_OPERATIONS.includes(id),
+        ),
     );
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(24);
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(27);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 
-  it("offers all 24 when the hypervisor has every feature, and drops get_task_log without taskLog", () => {
+  it("offers all 27 when the hypervisor has every feature and a runtime is configured, and drops get_task_log without taskLog", () => {
     const full = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
+      runtime: {} as never,
     });
-    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(24);
+    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(27);
     const off = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: false }) } as never,
     });
     const ids = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, off).map((o) => o.id);
     expect(ids).toHaveLength(23);
     expect(ids).not.toContain("get_task_log");
+  });
+
+  it("leaves the three runtime operations out when no runtime is configured (ADR-0022 point 4)", () => {
+    const none = portFeatures({
+      hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
+    });
+    const ids = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, none).map((o) => o.id);
+    expect(ids).toHaveLength(24);
+    for (const id of ["list_runtime_hosts", "get_stack", "get_workload_logs"]) {
+      expect(ids).not.toContain(id);
+      expect(operationRegistry.get(id)?.effect).toBe("read");
+    }
   });
 });
 

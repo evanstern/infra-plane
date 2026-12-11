@@ -16,6 +16,7 @@ import type {
   QaConfirmations,
   QaReview,
   RecordStorePort,
+  RuntimeInventoryService,
   SchedulerService,
   TimelineService,
 } from "@infra-plane/core";
@@ -35,6 +36,8 @@ export interface AppDeps {
   readonly gate?: Gate;
   /** Backup state service; createApp builds one when omitted (start-up builds it to start and stop it). */
   readonly backups?: BackupService;
+  /** Workload-runtime inventory; absent when no runtime is configured (spec 044). Start-up builds and starts it. */
+  readonly runtime?: RuntimeInventoryService;
   /** Cited Q&A ports; createApp builds them from the configuration when omitted. */
   readonly qa?: QaPorts;
   /** The Q&A service; createApp builds one when omitted (start-up builds it to drain it on shutdown). */

@@ -1,5 +1,5 @@
 import { cleanup } from "@testing-library/react";
-import { afterEach } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 
 // Testing Library only unmounts between tests on its own when the runner exposes globals.
 afterEach(cleanup);
@@ -12,3 +12,12 @@ if (typeof globalThis.ResizeObserver === "undefined") {
     disconnect() {}
   };
 }
+
+// The assistant panel reads its profile from the API (spec 042). A test that does not care gets a
+// refusal, never a real connection; a test that does stubs `fetch` itself.
+beforeEach(() => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response("no", { status: 404 })),
+  );
+});

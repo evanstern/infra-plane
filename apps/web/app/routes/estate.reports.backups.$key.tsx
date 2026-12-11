@@ -5,7 +5,7 @@ import { loadBackupSubject } from "~/lib/backup-subject";
 import { backupSubjectView } from "~/lib/views";
 import type { Route } from "./+types/estate.reports.backups.$key";
 
-export const handle = { view: backupSubjectView };
+export const handle = { view: backupSubjectView, assist: "estate.report.backups" as const };
 
 export function meta({ params }: Route.MetaArgs) {
   return [{ title: `Backups ${params.key} - infra-plane` }];

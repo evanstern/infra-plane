@@ -1,7 +1,7 @@
 // Spec 032, T007: the estate tree's data (D7). The top flag of a row is the most urgent state
 // among its own and its children's: solid rung before mid before pale; within a rung, danger
 // before action before the rest; backup flags in the server's severity order.
-import type { BackupFlag, SubjectStateView } from "@infra-plane/contracts";
+import type { BackupFlag, RuntimeHostState, SubjectStateView } from "@infra-plane/contracts";
 import { describe, expect, it } from "vitest";
 import type { Inventory } from "../app/lib/api";
 import { buildEstateTree, type TreeFlag, topFlag } from "../app/lib/tree";
@@ -185,5 +185,118 @@ describe("buildEstateTree", () => {
     const tree = buildEstateTree(inventory([], []), []);
     expect(tree.children).toEqual([]);
     expect(tree.flag).toBeNull();
+  });
+});
+
+// Spec 044, T018: stacks under their VM, hosts with no VM in a "Hosts" group, each with its top flag.
+describe("buildEstateTree: stacks", () => {
+  const inv = inventory(
+    [["node-example-01", "online"]],
+    [vm(101, "node-example-01", "running"), vm(102, "node-example-01", "running")],
+  );
+  const host = (
+    name: string,
+    vmid: number | null,
+    stacks: { name: string; notRunning?: number; unhealthy?: number }[],
+    reachable = true,
+  ): RuntimeHostState => ({
+    name,
+    kind: "fake",
+    vmid,
+    capabilities: {
+      stacks: true,
+      volumes: true,
+      networks: true,
+      health: true,
+      logs: true,
+      logsFollow: true,
+      restart: true,
+      stop: true,
+    },
+    reachable,
+    readAt: "2026-12-11T10:00:00Z",
+    error: null,
+    stacks: stacks.map((s) => ({
+      name: s.name,
+      workloads: 2,
+      running: 2 - (s.notRunning ?? 0),
+      notRunning: s.notRunning ?? 0,
+      unhealthy: s.unhealthy ?? 0,
+    })),
+  });
+
+  it("puts a host's stacks under the VM it runs on, with the stack address", () => {
+    const tree = buildEstateTree(inv, [], "Estate", [
+      host("docker-example-01", 101, [{ name: "demo-shop" }, { name: "demo-wiki" }]),
+    ]);
+    const vmRow = tree.children[0]?.children[0];
+    expect(vmRow?.children.map((s) => [s.kind, s.name, s.to, s.flag])).toEqual([
+      ["stack", "demo-shop", "/estate/stacks/docker-example-01%2Fdemo-shop", null],
+      ["stack", "demo-wiki", "/estate/stacks/docker-example-01%2Fdemo-wiki", null],
+    ]);
+    expect(tree.children[0]?.children[1]?.children).toEqual([]);
+  });
+
+  it("flags a stopped stack, and the flag rises to the VM, node and realm", () => {
+    const tree = buildEstateTree(inv, [], "Estate", [
+      host("docker-example-01", 101, [{ name: "demo-shop", notRunning: 1 }]),
+    ]);
+    const stopped = { family: "VM", state: "stopped" };
+    const vmRow = tree.children[0]?.children[0];
+    expect(vmRow?.children[0]?.flag).toMatchObject(stopped);
+    expect(vmRow?.flag).toMatchObject(stopped);
+    expect(tree.children[0]?.flag).toMatchObject(stopped);
+    expect(tree.flag).toMatchObject(stopped);
+  });
+
+  it("flags an unhealthy stack, which outranks a stopped one", () => {
+    const tree = buildEstateTree(inv, [], "Estate", [
+      host("docker-example-01", 101, [
+        { name: "a-stopped", notRunning: 1 },
+        { name: "b-sick", unhealthy: 1 },
+      ]),
+    ]);
+    const vmRow = tree.children[0]?.children[0];
+    expect(vmRow?.children[1]?.flag).toMatchObject({ detail: "unhealthy" });
+    expect(vmRow?.flag).toMatchObject({ detail: "unhealthy" });
+  });
+
+  it("puts hosts with no VM in the inventory under a Hosts group of the realm", () => {
+    const tree = buildEstateTree(inv, [], "Estate", [
+      host("docker-example-02", null, [{ name: "demo-api", notRunning: 1 }]),
+      host("docker-example-03", 999, [{ name: "demo-db" }]),
+    ]);
+    const group = tree.children.at(-1);
+    expect(group).toMatchObject({ kind: "group", name: "Hosts" });
+    expect(group?.children.map((s) => [s.kind, s.name])).toEqual([
+      ["stack", "docker-example-02/demo-api"],
+      ["stack", "docker-example-03/demo-db"],
+    ]);
+    expect(group?.flag).toMatchObject({ state: "stopped" });
+    expect(tree.flag).toMatchObject({ state: "stopped" });
+  });
+
+  it("omits the Hosts group when every host has a VM, and keeps ids distinct", () => {
+    const tree = buildEstateTree(inv, [], "Estate", [
+      host("docker-example-01", 101, [{ name: "s" }]),
+    ]);
+    expect(tree.children.map((c) => c.kind)).toEqual(["node"]);
+    const ids: string[] = [];
+    const walk = (n: ReturnType<typeof buildEstateTree>) => {
+      ids.push(n.id);
+      for (const c of n.children) walk(c);
+    };
+    walk(tree);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("flags every stack of an unreachable host as unknown", () => {
+    const tree = buildEstateTree(inv, [], "Estate", [
+      host("docker-example-01", 101, [{ name: "demo-shop" }], false),
+    ]);
+    expect(tree.children[0]?.children[0]?.children[0]?.flag).toMatchObject({
+      family: "VM",
+      state: "unknown",
+    });
   });
 });

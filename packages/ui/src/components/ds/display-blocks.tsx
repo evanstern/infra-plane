@@ -1,6 +1,9 @@
 import type { ApprovalView, PlanRawChange } from "@infra-plane/contracts";
 import {
+  chartPayloadSchema,
   type DisplayPart,
+  diagramPayloadSchema,
+  diffPayloadSchema,
   type EntityPayload,
   entityPayloadSchema,
   type LogPayload,
@@ -9,6 +12,7 @@ import {
   planPayloadSchema,
   type Scalar,
   type StepsPayload,
+  statPayloadSchema,
   stepsPayloadSchema,
   type TableColumn,
   type TablePayload,
@@ -20,9 +24,13 @@ import { findState } from "../../lib/states";
 import { cn } from "../../lib/utils";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { type BlockCap, BlockFrame } from "./block-frame";
+import { ChartBlock } from "./chart-block";
 import type { CitationChipProps } from "./citation-chip";
+import { DiagramBlock } from "./diagram-block";
+import { DiffBlock } from "./diff-block";
 import { LogStream } from "./log-stream";
 import { PlanBlock, PlanBlockCompact, PlanRow } from "./plan-block";
+import { StatBlock } from "./stat-block";
 import { StatusBadge } from "./status-badge";
 import { ToolRow } from "./tool-steps";
 
@@ -309,6 +317,34 @@ export const displayRegistry: Readonly<Record<string, Entry>> = {
         case "compact":
           return <PlanBlockCompact plan={p} />;
       }
+    },
+  },
+  chart: {
+    capUnit: "points",
+    render: (payload) => {
+      const p = parsed(chartPayloadSchema, payload);
+      return p ? <ChartBlock payload={p} /> : null;
+    },
+  },
+  stat: {
+    capUnit: "",
+    render: (payload) => {
+      const p = parsed(statPayloadSchema, payload);
+      return p ? <StatBlock payload={p} /> : null;
+    },
+  },
+  diff: {
+    capUnit: "lines",
+    render: (payload) => {
+      const p = parsed(diffPayloadSchema, payload);
+      return p ? <DiffBlock payload={p} /> : null;
+    },
+  },
+  diagram: {
+    capUnit: "nodes",
+    render: (payload) => {
+      const p = parsed(diagramPayloadSchema, payload);
+      return p ? <DiagramBlock payload={p} /> : null;
     },
   },
   steps: {

@@ -3,6 +3,7 @@
 // Both captures MUST come from HypervisorPort.getVm: list reads may omit fields (for example a
 // null configDigest), and mixing the two reads would make every plan look drifted.
 import type { Vm, VmStatus } from "../ports/hypervisor.js";
+import type { Workload } from "../ports/workload-runtime.js";
 
 export interface Fingerprint {
   readonly status: VmStatus;
@@ -47,4 +48,44 @@ export const captureFingerprint = (
 export const driftFields = (planned: Fingerprint, current: Fingerprint | null): string[] => {
   if (current === null) return ["missing"];
   return FINGERPRINT_FIELDS.filter((f) => planned[f] !== current[f]);
+};
+
+/** Fingerprint of a target workload (spec 044, data-model "Workload fingerprint"). */
+export interface WorkloadFingerprint {
+  readonly workloadId: string;
+  readonly imageRef: string | null;
+  readonly imageDigest: string | null;
+  /** Recorded for the operator; a state change is a precheck matter, never drift. */
+  readonly state: Workload["state"];
+  readonly targetCounter: number;
+}
+
+/** What a plan's fingerprint can be. */
+export type PlanFingerprint = Fingerprint | WorkloadFingerprint;
+
+export const WORKLOAD_DRIFT_FIELDS = [
+  "workloadId",
+  "imageRef",
+  "imageDigest",
+  "targetCounter",
+] as const satisfies readonly (keyof WorkloadFingerprint)[];
+
+export const captureWorkloadFingerprint = (
+  w: Workload,
+  targetCounter: number,
+): WorkloadFingerprint => ({
+  workloadId: w.id,
+  imageRef: w.image?.ref ?? null,
+  imageDigest: w.image?.digest ?? null,
+  state: w.state,
+  targetCounter,
+});
+
+/** Names of the drift fields that differ; a missing workload (null) is ["missing"]. */
+export const workloadDriftFields = (
+  planned: WorkloadFingerprint,
+  current: WorkloadFingerprint | null,
+): string[] => {
+  if (current === null) return ["missing"];
+  return WORKLOAD_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
 };

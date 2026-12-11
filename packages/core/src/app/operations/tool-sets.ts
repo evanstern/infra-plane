@@ -27,6 +27,9 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_snapshots",
     "list_backups",
     "get_backup_subject",
+    "list_runtime_hosts",
+    "get_stack",
+    "get_workload_logs",
     "query_audit",
     "verify_audit",
     "ask_question",
@@ -93,8 +96,12 @@ export const toolSets: ReadonlyMap<string, ToolSet> = new Map([
 export type PortFeatures = Readonly<Record<string, unknown>>;
 
 /** The features of the ports the services hold. */
-export const portFeatures = (services: Pick<OperationServices, "hypervisor">): PortFeatures => ({
+export const portFeatures = (
+  services: Pick<OperationServices, "hypervisor"> & Partial<Pick<OperationServices, "runtime">>,
+): PortFeatures => ({
   hypervisor: services.hypervisor.capabilities(),
+  // The runtime "port" is present when the inventory service exists, i.e. hosts are configured.
+  ...(services.runtime ? { runtime: { hosts: true } } : {}),
 });
 
 /** True when the dotted path resolves to `true` in that port's capabilities; missing is false. */

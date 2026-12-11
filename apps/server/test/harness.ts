@@ -18,6 +18,7 @@ import {
   type OperationRegistry,
   type OperationServices,
   type RecordStorePort,
+  type RuntimeInventoryService,
   type SchedulerService,
   type SubjectsConfig,
   startTicker,
@@ -54,6 +55,8 @@ export interface Harness {
   readonly backups: BackupService;
   /** The scheduler service the app serves; its ticker runs only when `ticker` was asked for. */
   readonly scheduler: SchedulerService;
+  /** The workload-runtime inventory, when the harness was started with one. */
+  readonly runtime: RuntimeInventoryService | null;
   /** Moves the app clock (sessions, keys, probe cache) forward. */
   advance(ms: number): void;
   setStoreUp(up: boolean): void;
@@ -72,6 +75,8 @@ export const startHarness = async (
     /** An archive root to add as a second backup source. */
     archiveDir?: string;
     subjects?: SubjectsConfig;
+    /** Workload-runtime hosts (spec 044); absent means the feature is off. */
+    runtime?: RuntimeInventoryService;
     /** A registry holding record operations: the confirmations service settles over it. */
     recordRegistry?: OperationRegistry;
     /** Start the scheduler's ticker (off by default so no test sees a run it did not ask for). */
@@ -153,6 +158,7 @@ export const startHarness = async (
     clock,
     adapter: "fake",
     pollMs: 10,
+    ...(opts.runtime ? { runtimes: opts.runtime.runtimes() } : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
       void backups.refreshNow().catch(() => undefined);
@@ -179,6 +185,7 @@ export const startHarness = async (
     scheduler,
     audit,
     clock,
+    ...(opts.runtime ? { runtime: opts.runtime } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),
     ...(opts.recordRegistry
       ? {
@@ -218,6 +225,7 @@ export const startHarness = async (
     gate,
     backups,
     scheduler,
+    runtime: opts.runtime ?? null,
     advance: (ms) => {
       offset += ms;
     },
@@ -243,6 +251,7 @@ export const startHarness = async (
       await gate.idle();
       backups.stop();
       inventory.stop();
+      opts.runtime?.stop();
       await issuer.close();
     },
   };

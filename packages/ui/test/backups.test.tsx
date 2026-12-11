@@ -29,6 +29,10 @@ describe("SizeTrend", () => {
     expect(screen.getByText("3.0 GiB")).toBeTruthy();
     expect(screen.getByRole("img").getAttribute("aria-label")).toContain("down");
   });
+  it("draws the line in the first chart token", () => {
+    render(<SizeTrend sizes={[10 * 1024 ** 3, 3 * 1024 ** 3]} />);
+    expect(screen.getByRole("img").getAttribute("class")).toContain("text-chart-1");
+  });
   it("shows a dash for no sizes", () => {
     render(<SizeTrend sizes={[]} />);
     expect(screen.getByText("-")).toBeTruthy();

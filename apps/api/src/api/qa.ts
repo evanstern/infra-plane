@@ -1,7 +1,9 @@
 // Cited Q&A over the UI surface (TASK-13 T033). Operator session only; mounted under /api, so the
 // POST also passes the CSRF check.
 //
-// POST /api/qa/turns  { question, conversationId? }  → text/event-stream
+// POST /api/qa/turns  { question, conversationId?, profileId?, context?, leftOut? }  → text/event-stream
+//   `profileId` names the view (spec 042); absent means `base`. `context` is ids only, checked
+//   against the profile's strict schema (400 bad-input on an unknown key or profile).
 //   Refusals are plain JSON before the stream starts: 400, 403, 404, 409 (QaError). The turn is
 //   claimed and its answer record created first, so the `start` chunk opens the stream. The body
 //   is the AI SDK UI message stream protocol v1 (spec 028, ADR-0018): SSE `data:` frames holding
@@ -25,7 +27,6 @@
 // The question is audited once as `qa.ask`, with its text in the arguments (principle III), and the
 // entry names the answer record. A client that disconnects does not stop the turn.
 import {
-  askRequestSchema,
   type ConfirmationView,
   type ConversationPage,
   type ConversationView,
@@ -34,6 +35,7 @@ import {
   type FreshnessEntry,
   listConversationsQuerySchema,
   qaIdParamSchema,
+  turnRequestSchema,
 } from "@infra-plane/contracts";
 import type { QaEvent } from "@infra-plane/core";
 import { type Context, Hono } from "hono";
@@ -59,12 +61,27 @@ export const qaRoutes = (): Hono<ApiEnv> => {
     return audited(
       c,
       "qa.ask",
-      { args: { question: b.question ?? null, conversationId: b.conversationId ?? null } },
+      {
+        args: {
+          question: b.question ?? null,
+          conversationId: b.conversationId ?? null,
+          profileId: b.profileId ?? null,
+          context: b.context ?? null,
+          leftOut: b.leftOut ?? null,
+        },
+      },
       async (actor, produced) => {
-        const { question, conversationId } = parseInput(askRequestSchema, raw);
+        const { question, conversationId, profileId, context, leftOut } = parseInput(
+          turnRequestSchema,
+          raw,
+        );
+        // A turn that names no view is asked on `base` (spec 042 AC #3).
         const claim = await qaService.claim(actor, {
           question,
           conversationId: conversationId ?? null,
+          profileId: profileId ?? "base",
+          context: context ?? {},
+          leftOut: leftOut ?? false,
         });
         produced.target = {
           answerId: claim.answer.id,

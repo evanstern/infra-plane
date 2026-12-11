@@ -5,6 +5,8 @@
 //
 // The conversation itself lives in the module-level qa-chat store, which is keyed by conversation
 // id and not bound to a route, so the panel only needs to remember which conversation it is on.
+
+import type { AssistProfileId, AssistProfileView } from "@infra-plane/contracts";
 import {
   createContext,
   type MutableRefObject,
@@ -17,8 +19,20 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { useLocation, useMatches } from "react-router";
+import { useLocation, useMatches, useNavigate } from "react-router";
+import {
+  assistIdFromMatches,
+  buildAssistContext,
+  type ProfileState,
+  useAssistProfile,
+} from "~/lib/assist";
+import {
+  type AssistSelection,
+  setAssistSelection,
+  useAssistSelection,
+} from "~/lib/assist-selection";
 import { type AssistantMode, applyAssistantMode, nextAssistantMode } from "~/lib/assistant-mode";
+import { registerIntentHandlers } from "~/lib/ui-intents";
 import { type ViewInfo, type ViewMatch, viewFromMatches } from "~/lib/views";
 
 /** Under this width the panel is a sheet with a minimise bar (SPEC 11.12). */
@@ -61,6 +75,8 @@ interface Chat {
   markers: readonly ViewMarker[];
 }
 
+const EMPTY_CONTEXT: Record<string, unknown> = {};
+
 const EMPTY_CHAT: Chat = { conversationId: null, turnCount: 0, lastTurnKey: null, markers: [] };
 
 /** Which card the conversation ends with (SPEC 11.4). Pure so it can be tested on its own. */
@@ -79,6 +95,13 @@ export interface PendingAsk {
   text: string;
 }
 
+/** The view fields a turn carries (spec 042): the profile, its ids, and "Leave this view out". */
+export interface AssistTurnFields {
+  profileId: AssistProfileId;
+  context: Record<string, unknown>;
+  leftOut: boolean;
+}
+
 export interface AssistantApi {
   /** Whether the panel (or the sheet, or its minimised bar) is up. Never true on the Ask screen. */
   open: boolean;
@@ -92,6 +115,21 @@ export interface AssistantApi {
   /** The Ask screen is up: the panel is not offered (D8). */
   askScreen: boolean;
   view: ViewInfo;
+  /** The deepest route's profile id; `base` for a route with none. */
+  profileId: AssistProfileId;
+  /** The panel's view of the profile: tools, suggestions, limit. */
+  profileState: ProfileState;
+  profile: AssistProfileView | null;
+  /** The ids this view sends with a question (empty after "Leave this view out"). */
+  context: Record<string, unknown>;
+  /** "Leave this view out" is on: base context, the view's tools stay. Ends at the next page change. */
+  leftOut: boolean;
+  setLeftOut: (leftOut: boolean) => void;
+  /** The selection the prompt field's chip shows, if any. */
+  selection: AssistSelection | null;
+  removeSelection: () => void;
+  /** What the next question sends. */
+  turnFields: AssistTurnFields;
   conversationId: string | null;
   /** Changes on New conversation; use it as the conversation component's `key`. */
   conversationKey: number;
@@ -141,8 +179,9 @@ export function AssistantProvider({
   initialMode: AssistantMode;
   children: ReactNode;
 }) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const matches = useMatches();
+  const navigate = useNavigate();
   const sheet = useMediaQuery(SHEET_QUERY);
   const narrow = useMediaQuery(NARROW_QUERY);
   const askScreen = pathname === "/ask" || pathname.startsWith("/ask/");
@@ -164,6 +203,49 @@ export function AssistantProvider({
   );
   const viewRef = useRef(view);
   viewRef.current = view;
+
+  const routeProfileId = assistIdFromMatches(matches);
+  const params = matches[matches.length - 1]?.params ?? {};
+  const rawSelection = useAssistSelection();
+  const selection = rawSelection && routeProfileId === "inbox" ? rawSelection : null;
+  const built = useMemo(
+    () =>
+      buildAssistContext({
+        profileId: routeProfileId,
+        params,
+        search,
+        selectedItemId: selection?.id ?? null,
+      }),
+    [routeProfileId, params, search, selection?.id],
+  );
+  const profileState = useAssistProfile(built.profileId);
+  const [leftOut, setLeftOutState] = useState(false);
+  // "Leave this view out" lasts until the next page change (SPEC 11.5).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a changed view key ends it
+  useEffect(() => setLeftOutState(false), [view.key]);
+  const context = leftOut ? EMPTY_CONTEXT : built.context;
+  const turnFields = useMemo<AssistTurnFields>(
+    () => ({ profileId: built.profileId, context, leftOut }),
+    [built.profileId, context, leftOut],
+  );
+  const removeSelection = useCallback(() => setAssistSelection(null), []);
+
+  // `ui.navigate` works on every page: the panel itself performs it, and Undo goes back.
+  const here = useRef("");
+  here.current = `${pathname}${search}`;
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+  useEffect(
+    () =>
+      registerIntentHandlers({
+        navigate: ({ to }) => {
+          const from = here.current;
+          void navigateRef.current(to);
+          return { text: `Went to ${to}.`, undo: () => void navigateRef.current(from) };
+        },
+      }),
+    [],
+  );
 
   const [open, setOpen] = useState(false);
   const [minimised, setMinimised] = useState(false);
@@ -272,6 +354,15 @@ export function AssistantProvider({
       minimised,
       askScreen,
       view,
+      profileId: built.profileId,
+      profileState,
+      profile: profileState.profile,
+      context,
+      leftOut,
+      setLeftOut: setLeftOutState,
+      selection,
+      removeSelection,
+      turnFields,
       conversationId: chat.conversationId,
       conversationKey,
       turnCount: chat.turnCount,
@@ -299,6 +390,13 @@ export function AssistantProvider({
       minimised,
       askScreen,
       view,
+      built.profileId,
+      profileState,
+      context,
+      leftOut,
+      selection,
+      removeSelection,
+      turnFields,
       chat,
       conversationKey,
       openPanel,

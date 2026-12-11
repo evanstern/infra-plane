@@ -1,8 +1,18 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@infra-plane/ui/components/ui/table";
 import { formatDuration } from "@infra-plane/ui/lib/format";
-import { useOutletContext } from "react-router";
+import { Link, useOutletContext } from "react-router";
 import { RunRequest } from "~/components/command-bar/run-request";
+import { Pill } from "~/components/pill";
 import { cpuText, formatBytes } from "~/lib/resources";
+import { stackAddress } from "~/lib/runtime";
 import type { VmLayoutData } from "~/lib/vm-layout";
 
 // The VM's Overview tab: its state and the actions in the frame above it.
@@ -11,7 +21,7 @@ export function meta() {
 }
 
 export default function VmOverview() {
-  const { vm, stale, canBackUp } = useOutletContext<VmLayoutData>();
+  const { vm, stacks, stale, canBackUp } = useOutletContext<VmLayoutData>();
   const facts: [string, string][] = [
     ["Node", vm.node],
     ["State", vm.status],
@@ -22,7 +32,7 @@ export default function VmOverview() {
     ["Uptime", vm.status === "running" ? formatDuration(vm.uptimeSec) : "-"],
   ];
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <RunRequest
         entity={{
           kind: "vm",
@@ -49,6 +59,46 @@ export default function VmOverview() {
           </dl>
         </CardContent>
       </Card>
+      {stacks.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>Stacks</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Table aria-label="Stacks">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Host</TableHead>
+                  <TableHead>Workloads</TableHead>
+                  <TableHead>Flag</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {stacks.map((stack) => (
+                  <TableRow key={`${stack.host}/${stack.name}`}>
+                    <TableCell className="mono font-medium">
+                      <Link
+                        to={stackAddress(stack.host, stack.name)}
+                        className="underline-offset-2 hover:underline"
+                      >
+                        {stack.name}
+                      </Link>
+                    </TableCell>
+                    <TableCell className="mono">{stack.host}</TableCell>
+                    <TableCell>
+                      {stack.running} of {stack.workloads} running
+                    </TableCell>
+                    <TableCell>{stack.flag ? <Pill spec={stack.flag} /> : "-"}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      ) : null}
     </div>
   );
 }

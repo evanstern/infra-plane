@@ -53,6 +53,14 @@ test.describe("docked panel at 1440 px", () => {
     await expect(panel(page).getByRole("heading", { name: "Here I can" })).toBeVisible();
     await expect(panel(page).locator("[data-slot=context-bar]")).toContainText("demo-web");
 
+    // The route's profile (spec 042): a tool count, then the profile id and the ids it sends.
+    const contextBar = panel(page).locator("[data-slot=context-bar]");
+    await expect(contextBar.locator("[data-slot=tool-count]")).toContainText(/\d+ tools/);
+    await contextBar.getByRole("button").first().click();
+    await expect(contextBar.locator("[data-slot=profile-id]")).toContainText("estate.vm");
+    await expect(contextBar.locator("[data-slot=context-sent]")).toContainText("9001");
+    await contextBar.getByRole("button").first().click();
+
     await page.keyboard.press(`${MODIFIER}+j`);
     await expect(panel(page)).toBeHidden();
     await expect(button).toBeFocused();
@@ -96,6 +104,15 @@ test.describe("docked panel at 1440 px", () => {
     await expect(panel(page).locator("[data-slot=view-marker]")).toContainText(
       "Now looking at: demo-web · Backups tab",
     );
+  });
+
+  test("stores where a question was asked, and Ask shows it", async ({ page }) => {
+    await page.goto("/estate/vms/9001");
+    await page.getByRole("button", { name: "Assistant" }).click();
+    await askInPanel(page, Q1, 0);
+    await panel(page).getByRole("link", { name: "Open in Ask" }).click();
+    await page.waitForURL(/\/ask\/.+/);
+    await expect(page.locator("[data-slot=asked-on]").first()).toContainText("Asked on VM");
   });
 
   test("hides the estate tree column while docked under 1600 px, and the Tree button shows", async ({
