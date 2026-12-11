@@ -60,8 +60,11 @@ export const hasFeature = (features: PortFeatures, req: Requirement): boolean =>
   return node === true;
 };
 
-const requirementsOf = (op: AnyOperation): readonly Requirement[] =>
-  op.requires === undefined ? [] : Array.isArray(op.requires) ? op.requires : [op.requires];
+const requirementsOf = (op: AnyOperation): readonly Requirement[] => {
+  const r = op.requires as Requirement | readonly Requirement[] | undefined;
+  if (r === undefined) return [];
+  return "port" in r ? [r] : r;
+};
 
 /** The set's operations, in set order, without unknown ids and without unmet requirements. */
 export const resolveToolSet = (
