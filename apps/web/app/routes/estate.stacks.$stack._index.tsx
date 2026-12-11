@@ -23,6 +23,9 @@ export default function StackOverview() {
   const { host, detail } = useOutletContext<StackLayoutData>();
   const names = new Map(detail.workloads.map((w) => [w.id, w.name]));
   const nameOf = (id: string) => names.get(id) ?? id;
+  // A single-workload stack's actions sit in the page header only (spec 044, US3; D40), so the
+  // row carries no actions cell.
+  const single = detail.workloads.length === 1;
   return (
     <div className="space-y-6">
       {detail.reachable ? null : (
@@ -55,7 +58,7 @@ export default function StackOverview() {
                   <TableHead>Health</TableHead>
                   <TableHead>Uptime</TableHead>
                   <TableHead>Restarts</TableHead>
-                  <TableHead />
+                  {single ? null : <TableHead />}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -72,9 +75,11 @@ export default function StackOverview() {
                       <TableCell>{health ? <Pill spec={health} /> : "-"}</TableCell>
                       <TableCell>{up === null ? "-" : formatDuration(up)}</TableCell>
                       <TableCell>{w.restartCount ?? "-"}</TableCell>
-                      <TableCell className="text-right">
-                        <WorkloadActions host={host} workload={w} />
-                      </TableCell>
+                      {single ? null : (
+                        <TableCell className="text-right">
+                          <WorkloadActions host={host} workload={w} />
+                        </TableCell>
+                      )}
                     </TableRow>
                   );
                 })}

@@ -207,3 +207,8 @@
   the created plan, and the gate writes the plan target (not the counter's) on the outcome entry.
   The timeline maps them all to `stack:<host>/<stack>`, so the stack's Changes tab shows the whole
   plan, and the proposal summary names the workload by its name.
+- **D40. Single-workload stack actions in the header only.** A single-workload stack shows its
+  workload's actions in the page header (US3) and not in the row of the Workloads table; the
+  row's actions cell and the table's last empty header are omitted when the stack has exactly one
+  workload (`estate.stacks.$stack._index.tsx`). The row duplicate was removed after CI e2e caught
+  a strict-mode duplicate on `getByRole('button', { name: 'Restart <workload>' })`.
