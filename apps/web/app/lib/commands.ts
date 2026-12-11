@@ -110,7 +110,7 @@ export const RUN_COMMANDS: Record<EntityKind, readonly RunCommand[]> = {
       label: "Back up now",
       state: (entity) => {
         const vm = vmFacts(entity);
-        if (!vm || !vm.canBackUp) return null;
+        if (!vm?.canBackUp) return null;
         return { disabledReason: blockedReason(vm) };
       },
       href: (entity) => withRun(entity.to, "backup"),

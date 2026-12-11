@@ -1,5 +1,6 @@
 // Spec 035, T001: the command bar's search and Run registry (D1 to D5).
 import { describe, expect, it } from "vitest";
+import { type GoTarget, GROUP_CAP, type Sources, search } from "../app/lib/command-search";
 import {
   availableVmPowerActions,
   RUN_COMMANDS,
@@ -7,7 +8,6 @@ import {
   runItemsFor,
   runPrompt,
 } from "../app/lib/commands";
-import { type GoTarget, GROUP_CAP, type Sources, search } from "../app/lib/command-search";
 
 const vmT = (name: string, vmid: number): GoTarget => ({
   id: `vm:${vmid}`,

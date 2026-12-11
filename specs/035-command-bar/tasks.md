@@ -10,8 +10,8 @@ Commit each task as `TASK-100 T0xx: <summary>`. Tests first where behaviour chan
 
 ## Phase 2: The bar
 
-- [ ] T003 [P] Component tests: open/close, focus return, keyboard, scope chip, Run navigation, Ask hand-off, no non-GET requests; VM Overview `?run=` prompt
-- [ ] T004 Build `components/command-bar/*`, fill the header slot, the provider's `askText`, Ask-screen hand-off, and the VM Overview `?run=` prompt
+- [x] T003 [P] Component tests: open/close, focus return, keyboard, scope chip, Run navigation, Ask hand-off, no non-GET requests; VM Overview `?run=` prompt
+- [x] T004 Build `components/command-bar/*`, fill the header slot, the provider's `askText`, Ask-screen hand-off, and the VM Overview `?run=` prompt
 
 ## Phase 3: e2e, screenshots, check
 

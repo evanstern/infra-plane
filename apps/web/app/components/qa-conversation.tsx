@@ -388,6 +388,8 @@ export function QaConversation({
   onTurnClaimed,
   variant = "ask",
   panel,
+  incoming = null,
+  onIncomingTaken,
 }: {
   conversationId: string | null;
   /** Shown beside the heading on a narrow screen: the button that opens the rail. */
@@ -400,6 +402,9 @@ export function QaConversation({
    */
   variant?: "ask" | "panel";
   panel?: PanelSlots;
+  /** A question to ask on arrival, handed over by the command bar. Asked once per `id`. */
+  incoming?: { id: number; text: string } | null;
+  onIncomingTaken?: (id: number) => void;
 }) {
   const inPanel = variant === "panel";
   const csrf = useCsrf();
@@ -429,9 +434,8 @@ export function QaConversation({
     return () => stopHistory(conversationId);
   }, [conversationId]);
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    const text = question.trim();
+  async function send(raw: string) {
+    const text = raw.trim();
     if (!text || busy) return;
     setBusy(true);
     setRefusal(null);
@@ -450,6 +454,22 @@ export function QaConversation({
       setBusy(false);
     }
   }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    void send(question);
+  }
+
+  // A question handed over by the command bar (spec 035 D3) is asked once, as soon as this
+  // conversation is up.
+  const takenAsk = useRef<number | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new handed-over question counts
+  useEffect(() => {
+    if (!incoming || takenAsk.current === incoming.id) return;
+    takenAsk.current = incoming.id;
+    onIncomingTaken?.(incoming.id);
+    void send(incoming.text);
+  }, [incoming?.id]);
 
   const fill = (text: string) => {
     setQuestion(text);
@@ -501,7 +521,7 @@ export function QaConversation({
       </Conversation>
       <div className="flex-none border-t py-3">
         {inPanel ? panel?.aboveInput?.(panelState) : null}
-        <PromptInput onSubmit={(e) => void submit(e)} className={column}>
+        <PromptInput onSubmit={submit} className={column}>
           <Label htmlFor={fieldId} className={inPanel ? "sr-only" : undefined}>
             {inPanel ? "Ask the assistant" : conversationId ? "Ask a follow-up" : "Ask a question"}
           </Label>
