@@ -13,6 +13,7 @@ export const ACTION_TEXT: Record<string, string> = {
   "vm.reboot": "Reboot the VM",
   "snapshot.create": "Take a snapshot of the VM",
   "snapshot.rollback": "Roll the VM back to a snapshot",
+  "vm.backup": "Back up",
 };
 
 export function formatRemaining(ms: number): string {
@@ -37,6 +38,8 @@ export function expectedResult(plan: PlanDetail): string {
       return `A snapshot named ${snap} exists on the VM.`;
     case "snapshot.rollback":
       return `The VM is at the state of snapshot ${snap}. A safety snapshot of the current state exists.`;
+    case "vm.backup":
+      return "A new backup of the VM exists on the backup storage. The VM keeps running.";
     default:
       return "";
   }

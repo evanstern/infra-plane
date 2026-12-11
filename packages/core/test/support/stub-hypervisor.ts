@@ -104,6 +104,7 @@ export const createStubHypervisor = (): StubHypervisor => {
       snapshots: { create: true, rollback: true, memoryState: true },
       configDigest: true,
       taskLog: true,
+      backups: { list: false, create: false },
     },
     precheckResult: () => ({ ok: true }),
     capabilities: () => stub.caps,
@@ -120,6 +121,10 @@ export const createStubHypervisor = (): StubHypervisor => {
     reboot: action("reboot"),
     createSnapshot: action("createSnapshot"),
     rollback: action("rollback"),
+    listBackups: async () => [],
+    backup: async () => {
+      throw new PortError("Invalid", "backups are not supported");
+    },
     taskStatus: async (task): Promise<TaskState> => {
       const t = tasks.get(task);
       if (!t) throw new PortError("NotFound", `no task ${task}`);

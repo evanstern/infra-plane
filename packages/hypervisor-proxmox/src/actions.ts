@@ -76,5 +76,7 @@ export const precheck = async (
       return (await listSnapshots(client, ref)).some((s) => s.name === action.name)
         ? { ok: true }
         : no(`snapshot "${action.name}" does not exist`);
+    case "vm.backup":
+      return no("backups are not supported yet");
   }
 };

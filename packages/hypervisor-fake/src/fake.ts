@@ -189,6 +189,7 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
     snapshots: { create: true, rollback: true, memoryState: true },
     configDigest: true,
     taskLog: true,
+    backups: { list: false, create: false },
   };
 
   const find = (ref: VmRef): FakeVm => {
@@ -285,6 +286,8 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
         return vm.snapshots.some((s) => s.name === action.name)
           ? null
           : { code: "NotFound", reason: `snapshot '${action.name}' does not exist` };
+      case "vm.backup":
+        return { code: "Invalid", reason: "backups are not supported yet" };
     }
   };
 
@@ -392,6 +395,10 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
         setRunning(vm, snap?.includesMemory === true);
         vm.configRev++;
       });
+    },
+    listBackups: async () => [],
+    backup: async () => {
+      throw new PortError("Invalid", "backups are not supported");
     },
     taskStatus: async (task): Promise<TaskState> => {
       const t = tasks.get(task);

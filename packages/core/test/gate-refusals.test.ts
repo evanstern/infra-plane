@@ -194,6 +194,11 @@ describe("planChange refusals", () => {
     );
   });
 
+  it("vm.backup is refused as unsupported until an adapter reports backups.create", async () => {
+    const h = makeHarness();
+    expect(await codeOf(pending(h, "vm.backup"))).toBe("unsupported");
+  });
+
   it("failed precheck passes the reason through", async () => {
     const h = makeHarness();
     h.hv.precheckResult = () => ({ ok: false, reason: "VM is locked (backup)" });

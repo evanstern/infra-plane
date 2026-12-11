@@ -17,8 +17,8 @@ import {
   PLAN_ACTIONS,
   PLAN_STATUSES,
   parseStreamError,
-  planDetailSchema,
   planChangeRequestSchema,
+  planDetailSchema,
   planSchema,
   qaDataPartSchemas,
   qaMessageMetadataSchema,
@@ -28,8 +28,8 @@ import {
   snapshotListSchema,
   subjectDetailSchema,
   subjectKeySchema,
-  vmBackupParamsSchema,
   verifyResultSchema,
+  vmBackupParamsSchema,
 } from "../src/index.js";
 
 const citation = {
@@ -415,14 +415,16 @@ describe("the backup wire schemas", () => {
       evidence: "log excerpt",
     };
     expect(recordProofRequestSchema.safeParse(body).success).toBe(true);
-    expect(recordProofRequestSchema.safeParse({ ...body, restoredTo: "x".repeat(201) }).success).toBe(
-      false,
-    );
+    expect(
+      recordProofRequestSchema.safeParse({ ...body, restoredTo: "x".repeat(201) }).success,
+    ).toBe(false);
     expect(recordProofRequestSchema.safeParse({ ...body, outcome: "maybe" }).success).toBe(false);
   });
 
   it("accept the vm.backup action and its params", () => {
-    expect(planChangeRequestSchema.safeParse({ action: "vm.backup", vmid: 100 }).success).toBe(true);
+    expect(planChangeRequestSchema.safeParse({ action: "vm.backup", vmid: 100 }).success).toBe(
+      true,
+    );
     expect(vmBackupParamsSchema.safeParse({ storage: "backups", mode: "snapshot" }).success).toBe(
       true,
     );

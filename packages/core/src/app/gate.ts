@@ -339,6 +339,9 @@ export const createGate = (opts: GateOptions): Gate => {
           snapshotName: name,
         };
       }
+      case "vm.backup":
+        // Phase 3 builds the plan; until then the gate refuses it.
+        throw new GateError("unsupported", "vm.backup is not supported yet");
     }
   };
 
@@ -355,6 +358,8 @@ export const createGate = (opts: GateOptions): Gate => {
         return caps.snapshots.create;
       case "snapshot.rollback":
         return caps.snapshots.rollback && caps.snapshots.create;
+      case "vm.backup":
+        return caps.backups.create;
     }
   };
 
@@ -383,6 +388,8 @@ export const createGate = (opts: GateOptions): Gate => {
         });
       case "snapshot.rollback":
         return hypervisor.rollback(ref, { name: p.name as string });
+      case "vm.backup":
+        throw new GateError("unsupported", "vm.backup is not supported yet");
     }
   };
 
@@ -670,6 +677,8 @@ export const createGate = (opts: GateOptions): Gate => {
             : `The VM returns to ${prepared.snapshotName} and will be stopped; start it afterwards. Its current state is lost except for the safety snapshot.`;
           break;
         }
+        case "vm.backup":
+          throw new GateError("unsupported", "vm.backup is not supported yet");
       }
       const counter = await ensureCounter(input.vmid);
       const now = clock();

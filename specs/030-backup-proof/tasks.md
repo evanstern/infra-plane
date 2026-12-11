@@ -30,18 +30,18 @@ one story only. Untagged tasks serve several stories.
 
 **Purpose**: publish every type the later phases build on. Nothing behaves yet; suites fail red.
 
-- [ ] T001 [P] Add `"vm.backup"` to `PLAN_ACTIONS` and a `vm.backup` params schema (`storage?`, `mode?: "snapshot"`) in packages/contracts/src/plans.ts
-- [ ] T002 [P] Create wire schemas `backupStateSchema`, `subjectDetailSchema`, `restoreProofSchema`, `recordProofRequestSchema`, `subjectKeySchema` per data-model.md in packages/contracts/src/backups.ts; re-export from packages/contracts/src/index.ts
-- [ ] T003 [P] Add wire round-trip tests for the new schemas and the new action in packages/contracts/test/wire.test.ts
-- [ ] T004 Create the backup-source port (`SubjectKey`, `SourceBackup`, `BackupSourceCapabilities`, `BackupSourcePort`) exactly as contracts/backup-source-port.md in packages/core/src/ports/backup-source.ts; export it from the core ports index
-- [ ] T005 Extend the hypervisor port with `HypervisorBackup`, `backups: { list, create }` capability, the `vm.backup` `HypervisorAction` variant, `listBackups()` and `backup()` in packages/core/src/ports/hypervisor.ts
-- [ ] T006 Add `"restore-proof"` to `RecordType` in packages/core/src/ports/record-store.ts, to `REQUIRED` in packages/core/src/app/startup-checks.ts, and to `RECORD_TYPES` in apps/server/src/record-types.ts
-- [ ] T007 [P] Add `"restore-proof"` to `APPEND_ONLY` in packages/store-memory/src/index.ts and packages/store-postgres/src/index.ts
-- [ ] T008 [P] Add packages/store-postgres/migrations/0002_restore_proof_append_only.sql with the same update/delete-refusing trigger that 0001_init.sql defines for `audit`
-- [ ] T009 [P] Add record-store contract cases: `restore-proof` refuses update and delete, in packages/core/test/contract/record-store.contract.ts
-- [ ] T010 Write the backup-source contract suite `backupSourceContract(name, setup)` with the five cases in contracts/backup-source-port.md in packages/core/test/contract/backup-source.contract.ts; export it from packages/core/test/contract/index.ts
-- [ ] T011 Add hypervisor contract cases: list backups, start a backup and wait for its task, refuse a backup of a locked VM (skipped when `readOnly`) in packages/core/test/contract/hypervisor.contract.ts. Gate each case on `capabilities().backups` (`list` or `create`); a case skips when its capability is false
-- [ ] T012 Add compile-only stubs so the build passes: `listBackups` returns `[]`, `backup` throws `Invalid`, capabilities `backups: { list: false, create: false }` in packages/hypervisor-fake/src/fake.ts and packages/hypervisor-proxmox/src/index.ts; add `vm.backup` cases that throw `unsupported` in packages/core/src/app/gate.ts. Add a minimal `vm.backup` label to packages/ui/src/components/ds/plan-card.tsx and packages/ui/src/lib/fixtures.ts. Update every test that enumerates plan actions (packages/contracts/test/wire.test.ts, apps/server/test/plans.test.ts, request-parsing.test.ts, response-contracts.test.ts, core gate tests) to accept the new action
+- [x] T001 [P] Add `"vm.backup"` to `PLAN_ACTIONS` and a `vm.backup` params schema (`storage?`, `mode?: "snapshot"`) in packages/contracts/src/plans.ts
+- [x] T002 [P] Create wire schemas `backupStateSchema`, `subjectDetailSchema`, `restoreProofSchema`, `recordProofRequestSchema`, `subjectKeySchema` per data-model.md in packages/contracts/src/backups.ts; re-export from packages/contracts/src/index.ts
+- [x] T003 [P] Add wire round-trip tests for the new schemas and the new action in packages/contracts/test/wire.test.ts
+- [x] T004 Create the backup-source port (`SubjectKey`, `SourceBackup`, `BackupSourceCapabilities`, `BackupSourcePort`) exactly as contracts/backup-source-port.md in packages/core/src/ports/backup-source.ts; export it from the core ports index
+- [x] T005 Extend the hypervisor port with `HypervisorBackup`, `backups: { list, create }` capability, the `vm.backup` `HypervisorAction` variant, `listBackups()` and `backup()` in packages/core/src/ports/hypervisor.ts
+- [x] T006 Add `"restore-proof"` to `RecordType` in packages/core/src/ports/record-store.ts, to `REQUIRED` in packages/core/src/app/startup-checks.ts, and to `RECORD_TYPES` in apps/server/src/record-types.ts
+- [x] T007 [P] Add `"restore-proof"` to `APPEND_ONLY` in packages/store-memory/src/index.ts and packages/store-postgres/src/index.ts
+- [x] T008 [P] Add packages/store-postgres/migrations/0002_restore_proof_append_only.sql with the same update/delete-refusing trigger that 0001_init.sql defines for `audit`
+- [x] T009 [P] Add record-store contract cases: `restore-proof` refuses update and delete, in packages/core/test/contract/record-store.contract.ts
+- [x] T010 Write the backup-source contract suite `backupSourceContract(name, setup)` with the five cases in contracts/backup-source-port.md in packages/core/test/contract/backup-source.contract.ts; export it from packages/core/test/contract/index.ts
+- [x] T011 Add hypervisor contract cases: list backups, start a backup and wait for its task, refuse a backup of a locked VM (skipped when `readOnly`) in packages/core/test/contract/hypervisor.contract.ts. Gate each case on `capabilities().backups` (`list` or `create`); a case skips when its capability is false
+- [x] T012 Add compile-only stubs so the build passes: `listBackups` returns `[]`, `backup` throws `Invalid`, capabilities `backups: { list: false, create: false }` in packages/hypervisor-fake/src/fake.ts and packages/hypervisor-proxmox/src/index.ts; add `vm.backup` cases that throw `unsupported` in packages/core/src/app/gate.ts. Add a minimal `vm.backup` label to packages/ui/src/components/ds/plan-card.tsx and packages/ui/src/lib/fixtures.ts. Update every test that enumerates plan actions (packages/contracts/test/wire.test.ts, apps/server/test/plans.test.ts, request-parsing.test.ts, response-contracts.test.ts, core gate tests) to accept the new action
 
 **Checkpoint**: `pnpm check` passes. The backup cases in the hypervisor suite skip, because no adapter reports `backups` yet. The `restore-proof` store cases pass. Phase 2 turns the backup cases on.
 
