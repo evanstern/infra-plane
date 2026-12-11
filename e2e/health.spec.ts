@@ -17,11 +17,13 @@ test.describe("unified health walk", () => {
     page,
   }) => {
     await signIn(page, "/estate/reports/health");
-    await expect(page.getByRole("heading", { name: "Health", level: 1 })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Health", exact: true, level: 1 }),
+    ).toBeVisible();
     const checks = page.getByRole("region", { name: "Checks", exact: true });
     const pills = checks.locator('[data-slot="status-badge"][data-family="Check"]');
     await expect(pills.first()).toHaveAttribute("data-state", "down");
-    await expect(checks.getByRole("row", { name: /cache/ })).toBeVisible();
+    await expect(checks.getByRole("row", { name: /cache demo-checks/ })).toBeVisible();
     await expect(checks.locator('[data-state="flapping"]').first()).toBeVisible();
     await expect(checks.getByText("Cannot be placed")).toBeVisible();
     await expect(page.getByTestId("health-sources")).toContainText("demo-checks");
@@ -31,7 +33,7 @@ test.describe("unified health walk", () => {
     page,
   }) => {
     await signIn(page, "/estate/reports/health");
-    const attention = page.getByRole("region", { name: "Checks that need attention" });
+    const attention = page.getByRole("region", { name: "Checks that need attention", exact: true });
     await expect(attention.getByText("Never runs").first()).toBeVisible();
     await expect(attention.getByText(/scratch/).first()).toBeVisible();
     // "Open check" jumps to the check's own row in the report.
@@ -41,7 +43,7 @@ test.describe("unified health walk", () => {
 
   test("quickstart 4: a host at 91% disk is a critical finding", async ({ page }) => {
     await signIn(page, "/estate/reports/health");
-    const attention = page.getByRole("region", { name: "Checks that need attention" });
+    const attention = page.getByRole("region", { name: "Checks that need attention", exact: true });
     await expect(attention.getByText("Critical").first()).toBeVisible();
     await expect(attention.getByText("Disk pressure").first()).toBeVisible();
   });
@@ -51,16 +53,23 @@ test.describe("unified health walk", () => {
   }) => {
     await signIn(page, "/estate/vms/9001");
     const tabs = page.getByRole("navigation", { name: "Tabs" });
-    await tabs.getByRole("link", { name: "Health" }).click();
+    await tabs.getByRole("link", { name: "Health", exact: true }).click();
     await expect(page).toHaveURL(/\/estate\/vms\/9001\/health$/);
     const checks = page.getByRole("region", { name: "Checks", exact: true });
     await expect(checks.getByRole("row", { name: /ssh/ })).toBeVisible();
     await expect(checks.getByRole("row", { name: /legacy/ })).toHaveCount(0);
-    const metrics = page.getByRole("region", { name: "Host metrics" });
-    await expect(metrics.getByText("CPU")).toBeVisible();
-    await expect(metrics.getByText("Memory")).toBeVisible();
-    await expect(metrics.getByText("Disk")).toBeVisible();
-    await expect(page.getByRole("region", { name: "Findings" })).toContainText(/Disk use/);
+    // The VM covers the runtime hosts placed on it (docker-example-01 runs on demo-web), so the
+    // tab carries one metrics block per host. Assert on the VM's own host block, demo-web.
+    const metrics = page.getByRole("region", { name: "Host metrics", exact: true });
+    const webHost = metrics.locator("div", {
+      has: page.getByRole("heading", { name: "demo-web", exact: true }),
+    });
+    await expect(webHost.getByText("CPU", { exact: true })).toBeVisible();
+    await expect(webHost.getByText("Memory", { exact: true })).toBeVisible();
+    await expect(webHost.getByText("Disk", { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Findings", exact: true })).toContainText(
+      /Disk use/,
+    );
   });
 
   test("quickstart 7: the down check is in the Inbox under Cannot wait, the silent one under This week", async ({
@@ -72,9 +81,8 @@ test.describe("unified health walk", () => {
     const silent = page.locator('a[href="/inbox/check.silent%3Ademo-checks%3Ademo_scratch"]');
     await expect(silent).toBeVisible();
     await down.click();
-    await expect(page.getByRole("link", { name: "Open the Health tab" })).toHaveAttribute(
-      "href",
-      "/estate/vms/9001/health",
-    );
+    await expect(
+      page.getByRole("link", { name: "Open the Health tab", exact: true }),
+    ).toHaveAttribute("href", "/estate/vms/9001/health");
   });
 });
