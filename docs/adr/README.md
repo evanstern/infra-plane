@@ -40,3 +40,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0025](0025-assist-profiles-per-view.md)               | Assist profiles per view                                                  | Accepted           |
 | [0026](0026-workload-runtime-port.md)                  | Workload-runtime port, runtime-neutral, with a Docker adapter via a relay | Accepted           |
 | [0027](0027-health-source-ports.md)                    | Health-source ports, runtime-neutral, with Gatus and Beszel first         | Accepted           |
+| [0028](0028-service-catalog-port.md)                   | Service-catalog port, with Akashic as the first adapter                   | Accepted           |
