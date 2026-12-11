@@ -5,7 +5,7 @@
 - [x] T001 Contracts: run states, events, run and runtime views, start request; tests
 - [x] T002 Core port `agent-runtime.ts` and `packages/agent-runtime-fake` (scripted runs,
       including one that calls plan_change); boundary check covers the new packages
-- [ ] T003 Core runtimes service: configured runtimes as records, key issued once via agent keys
+- [x] T003 Core runtimes service: configured runtimes as records, key issued once via agent keys
       with the agent tool set, API key by env or secret name only
 - [ ] T004 Core run service and follower: start (idempotent), list, get, cancel, bounded events,
       plan.proposed -> input-required, plan approve/reject/expire resumes the run

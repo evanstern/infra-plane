@@ -113,7 +113,7 @@ export type RevokedAgentRuntime = z.infer<typeof revokedAgentRuntimeSchema>;
 
 /** POST /api/agents/runtimes. `baseUrl` is required for kinds that call a remote runtime. */
 export const addAgentRuntimeRequestSchema = z.object({
-  name: z.string().trim().min(1).max(100),
+  name: z.string().trim().min(1).max(80),
   kind: agentRuntimeKindSchema,
   baseUrl: z.string().max(500).optional(),
   apiKeyEnv: secretNameSchema.optional(),
