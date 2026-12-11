@@ -59,6 +59,13 @@ that contains the value. A trailing newline in the file is ignored. Never set bo
 | `IP_QA_MAX_TURNS`                                      | no             | Turn limit per conversation, 1 to 100. Default `10`.                                                                                                                                  |
 | `IP_FAKE_SOURCE`                                       | no             | Demo only: a scripted document source named `docs` instead of Akashic. Refused with `IP_AKASHIC_URL`.                                                                                 |
 | `IP_FAKE_SOURCE_CONTROL_PORT`                          | no             | Demo only, with `IP_FAKE_SOURCE=true`: port that changes the fake source (`pnpm demo:qa`).                                                                                            |
+| `IP_BACKUP_ARCHIVE_DIR`                                | no             | Directory of backup archives, one folder per service. Unset: the archive source is off. Mount it read-only.                                                                           |
+| `IP_BACKUP_SUBJECTS_FILE`                              | no             | Path of the declared list (JSON). Unset: no services are declared.                                                                                                                    |
+| `IP_BACKUP_REFRESH_SEC`                                | no             | Seconds between backup reads, 30 to 3600. Default `300`.                                                                                                                              |
+| `IP_BACKUP_VERIFY_BYTES`                               | no             | Bytes of archive to hash per pass, 0 or more. Default `2147483648` (2 GiB).                                                                                                           |
+| `IP_BACKUP_PROOF_MAX_AGE_DAYS`                         | no             | Days after which a restore proof counts as stale, 1 to 3650. Default `180`.                                                                                                           |
+| `IP_BACKUP_VM_STORAGE`                                 | no             | Storage that "Back up now" targets when a plan names none.                                                                                                                            |
+| `IP_BACKUP_STEP_DEADLINE_MIN`                          | no             | Minutes a `vm.backup` step may run, 15 to 1440. Default `240`.                                                                                                                        |
 
 Set at least one of `IP_OIDC_OPERATOR_GROUP` and `IP_OIDC_OPERATOR_SUBJECTS`. Without one, the
 server refuses to start. A configuration error names the variable and never prints the value.
@@ -85,6 +92,65 @@ that audit entry.
 > **Warning: question text is kept in the audit log for good.** Every question is written to the
 > hash-chained audit log with its text. The chain has no delete and no edit. Tell operators and
 > agent owners. Do not ask questions that contain secrets or personal data.
+
+## Backup proof
+
+The Backups page shows, per VM and per declared service, the newest backup, whether it was
+verified, and the age of its newest restore proof. Two sources feed it.
+
+- **Hypervisor.** Backups that Proxmox holds, read through the API token. This source is always on.
+- **Archive directory.** Set `IP_BACKUP_ARCHIVE_DIR` to a directory with one folder per service:
+  `<dir>/<service>/<archive>`. Every regular file is an archive, except `*.sha256` files.
+  Mount the directory read-only. The app never writes to it.
+
+### Verification
+
+For an archive, the app hashes the file with SHA-256 and compares it with the sidecar
+`<archive>.sha256`. The sidecar holds one line: `<hex>  <archive file name>`.
+A match is "verified". A mismatch is "failed verification". A missing or malformed sidecar is
+"unverified". Each pass hashes at most `IP_BACKUP_VERIFY_BYTES` bytes. Archives left over show
+"pending" until a later pass reaches them. A file changed in the last 60 seconds is skipped.
+
+Hypervisor verification comes only from Proxmox Backup Server storages. Other storages
+(directory, NFS) report no verification, so their backups show "unverified".
+
+### Declared list
+
+`IP_BACKUP_SUBJECTS_FILE` names a JSON file. Unknown keys are refused, and service names must be
+unique.
+
+```json
+{
+  "defaults": { "intervalHours": 24, "graceRatio": 0.5 },
+  "services": [
+    { "name": "db", "intervalHours": 24 },
+    { "name": "cache", "notBackedUp": "Rebuilt from source" }
+  ]
+}
+```
+
+A folder name must equal a service name. A folder with no declared service is listed as
+"undeclared" and is not a gap. A service with `notBackedUp` carries no "no backup" flag.
+
+### Thresholds
+
+- **Overdue:** the newest backup is older than `intervalHours` × (1 + `graceRatio`).
+- **Size drop:** the newest backup is below half the median of up to 10 earlier backups. At least 3 earlier backups are needed.
+- **Proof stale:** the newest passed proof is older than `IP_BACKUP_PROOF_MAX_AGE_DAYS` days.
+- **Refresh:** the app reads the sources every `IP_BACKUP_REFRESH_SEC` seconds.
+
+### Proxmox token privileges
+
+Add these to the role in "Proxmox access".
+
+| Privilege                                 | Path                                   | Use                                                   |
+| ----------------------------------------- | -------------------------------------- | ----------------------------------------------------- |
+| `Datastore.Audit`                         | `/storage/<storage>`                   | List backups on each backup storage.                  |
+| `Sys.Audit`                               | `/nodes/<node>`                        | See failed backup tasks that the token did not start. |
+| `VM.Backup` and `Datastore.AllocateSpace` | `/vms/<vmid>` and `/storage/<storage>` | Start a backup with "Back up now".                    |
+
+Without `Sys.Audit`, the failed-run list shows only the tasks that the token started. Without
+`VM.Backup` and `Datastore.AllocateSpace`, Proxmox refuses the backup, and the plan ends failed.
 
 ## Secrets
 
