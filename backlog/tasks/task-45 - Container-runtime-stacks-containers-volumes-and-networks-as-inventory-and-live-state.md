@@ -3,10 +3,11 @@ id: TASK-45
 title: >-
   Container runtime: stacks, containers, volumes and networks as inventory and
   live state
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:52:55Z'
+updated_date: '2026-12-11T20:45:27Z'
 labels:
   - placeholder
   - roadmap
