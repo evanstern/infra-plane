@@ -110,6 +110,10 @@ export type GateErrorCode = Extract<
   | "runtime.unsupported"
   | "runtime.unreachable"
   | "health.bad_entity"
+  | "catalog.conflict"
+  | "catalog.not_found"
+  | "catalog.read_only"
+  | "catalog.invalid"
 >;
 
 /** A refusal by the write gate. Surfaces map it to their own refusal (and audit it). */

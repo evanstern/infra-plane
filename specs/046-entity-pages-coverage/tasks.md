@@ -25,7 +25,7 @@
 
 ## Phase 3: Core
 
-- [ ] T006 Catalog service (cached list with read time, get, put with actor and audit-ready result) tests then implementation
+- [x] T006 Catalog service (cached list with read time, get, put with actor and audit-ready result) tests then implementation
 - [ ] T007 Coverage service per research R3 (columns present only when their source is configured) tests then implementation
 - [ ] T008 Operations `list_services`, `get_service`, `get_coverage` (read) and `update_service` (record, operator only); golden tool list; tests
 
