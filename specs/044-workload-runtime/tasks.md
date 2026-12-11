@@ -39,7 +39,7 @@
 
 ## Phase 3: Core
 
-- [ ] T009 Tests then implementation: packages/core/src/app/runtime-inventory.ts (poll, last-good per host, readAt, error, change events, stack derivation and summaries)
+- [x] T009 Tests then implementation: packages/core/src/app/runtime-inventory.ts (poll, last-good per host, readAt, error, change events, stack derivation and summaries)
 - [ ] T010 Gate refactor into action families: move VM handling behind the family interface with every existing gate test passing unchanged (commit this alone)
 - [ ] T011 Workload family tests: plan (target, destructive flags), precheck (stop on not-running refused; capability missing refused with `runtime.unsupported`), drift on id/image/counter, synchronous step with one result log line, timeout → unknown, agent cannot approve
 - [ ] T012 Workload family implementation; plan target union with old records reading as `vm`; nullable top-level vmid for unplaced hosts
