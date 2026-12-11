@@ -22,6 +22,6 @@ Commit each task as `TASK-101 T0xx: <summary>`. Tests first where behaviour chan
 
 - [x] T010 Add the "Diff view" and "Count as text" sections to `apps/web/app/routes/design.tsx`, placeholders only
 - [x] T011 Update `docs/design/design-system/README.md` (rule 4 wording, rule 5 and view sets, Diff view, Count as text)
-- [ ] T012 Regenerate `docs/design/design-system/token-check-report.md` with `pnpm tokens`; run `pnpm exec biome format --write docs/`
+- [x] T012 Regenerate `docs/design/design-system/token-check-report.md` with `pnpm tokens`; run `pnpm exec biome format --write docs/`
 - [ ] T013 Screenshot `/design` sections (Diff view, Count as text, Backup flag pills) in light and dark at 1280 px into `specs/031-signal-shared-additions/screens/`
 - [ ] T014 Run `pnpm check` (cloud quirks: `npm_config_manage_package_manager_versions=false TURBO_TELEMETRY_DISABLED=1`; store-postgres failures without Docker are the known baseline) and record totals in the final report
