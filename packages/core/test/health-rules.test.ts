@@ -13,7 +13,6 @@ import type { CheckResult, SourceCheck } from "../src/ports/check-source.js";
 
 const NOW = new Date("2026-12-11T12:00:00.000Z");
 const MIN = 60_000;
-const DAY = 86_400_000;
 
 /** Newest first, one char each, spaced `intervalSec` apart; the newest is `ageMs` old. */
 const results = (pattern: string, intervalSec = 60, ageMs = 10_000): CheckResult[] =>
