@@ -59,7 +59,9 @@
           "maximum": 9007199254740991
         }
       },
-      "required": ["vmid"]
+      "required": [
+        "vmid"
+      ]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -120,7 +122,9 @@
           ]
         }
       },
-      "required": ["action"]
+      "required": [
+        "action"
+      ]
     },
     "annotations": {
       "readOnlyHint": false,
@@ -140,7 +144,9 @@
           "minLength": 1
         }
       },
-      "required": ["planId"]
+      "required": [
+        "planId"
+      ]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -165,7 +171,9 @@
           "maximum": 60
         }
       },
-      "required": ["planId"]
+      "required": [
+        "planId"
+      ]
     },
     "annotations": {
       "readOnlyHint": false,
@@ -195,7 +203,9 @@
           "maximum": 9007199254740991
         }
       },
-      "required": ["planId"]
+      "required": [
+        "planId"
+      ]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -212,7 +222,15 @@
       "properties": {
         "status": {
           "type": "string",
-          "enum": ["pending", "approved", "rejected", "expired", "invalid", "applying", "applied"]
+          "enum": [
+            "pending",
+            "approved",
+            "rejected",
+            "expired",
+            "invalid",
+            "applying",
+            "applied"
+          ]
         },
         "vmid": {
           "type": "integer",
@@ -253,7 +271,9 @@
           "maximum": 9007199254740991
         }
       },
-      "required": ["vmid"]
+      "required": [
+        "vmid"
+      ]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -293,7 +313,9 @@
           "description": "The subject key, vm:<vmid> or service:<name>."
         }
       },
-      "required": ["key"]
+      "required": [
+        "key"
+      ]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -366,10 +388,15 @@
         },
         "conversationId": {
           "description": "Continue this conversation.",
-          "type": ["string", "null"]
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
-      "required": ["question"]
+      "required": [
+        "question"
+      ]
     },
     "annotations": {
       "readOnlyHint": false,
@@ -389,7 +416,9 @@
           "description": "The answer id."
         }
       },
-      "required": ["answerId"]
+      "required": [
+        "answerId"
+      ]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -409,7 +438,9 @@
           "description": "The answer id."
         }
       },
-      "required": ["answerId"]
+      "required": [
+        "answerId"
+      ]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -448,7 +479,9 @@
           "description": "The conversation id."
         }
       },
-      "required": ["conversationId"]
+      "required": [
+        "conversationId"
+      ]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -483,7 +516,9 @@
           "description": "The service name, for example shop."
         }
       },
-      "required": ["name"]
+      "required": [
+        "name"
+      ]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -498,6 +533,85 @@
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "list_timeline",
+    "description": "List recent changes across the estate, newest first: plans, applied changes, backup runs, restore proofs and agent keys. Filter by time window, entity, kind and actor.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "entity": {
+          "type": "string"
+        },
+        "kinds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "actor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "cursor": {
+          "type": "string"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "inbox_list",
+    "description": "Lists what needs the operator: items ranked in three groups (cannot-wait, this-week, when-you-can), oldest first within a group, with counts and a summary of snoozed and dismissed items. Each item names its pill, entity, next action and the reason for its rank.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "inbox_item",
+    "description": "Reads one inbox item with its evidence rows (each with its source and age), its rank reason, and the snooze or dismissal in force if any.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400,
+          "description": "The item id, <kind>:<subject>, as inbox_list shows it."
+        }
+      },
+      "required": [
+        "itemId"
+      ]
     },
     "annotations": {
       "readOnlyHint": true,

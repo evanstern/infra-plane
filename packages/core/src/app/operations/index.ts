@@ -4,6 +4,7 @@ import { queryAudit, verifyAudit } from "./audit.js";
 import { getBackupSubject, listBackups } from "./backups.js";
 import { getCoverage, getService, listServices, updateService } from "./catalog.js";
 import { getEntityHealth, getHealthReport } from "./health.js";
+import { inboxDismiss, inboxItem, inboxList, inboxSnooze, inboxUndo } from "./inbox.js";
 import { getVm, listNodes, listVms } from "./inventory.js";
 import { applyChange, getPlan, getTaskLog, listPlans, planChange } from "./plans.js";
 import {
@@ -15,11 +16,16 @@ import {
 } from "./qa.js";
 import { createRegistry } from "./registry.js";
 import { getStack, getWorkloadLogs, listRuntimeHosts } from "./runtime.js";
+import { show } from "./show.js";
 import { listSnapshots } from "./snapshots.js";
+import { listTimeline } from "./timeline.js";
 import { whoami } from "./whoami.js";
 
+export * from "./displays.js";
 export * from "./invoke.js";
+export { APPLY_CHANGE_OPERATION_ID, PLAN_CHANGE_OPERATION_ID } from "./plans.js";
 export * from "./registry.js";
+export { SHOW_OPERATION_ID, show } from "./show.js";
 export * from "./tool-sets.js";
 export * from "./types.js";
 
@@ -53,4 +59,11 @@ export const operationRegistry = createRegistry([
   getService,
   getCoverage,
   updateService,
+  listTimeline,
+  show,
+  inboxList,
+  inboxItem,
+  inboxSnooze,
+  inboxDismiss,
+  inboxUndo,
 ]);

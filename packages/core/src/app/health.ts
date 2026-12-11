@@ -28,7 +28,7 @@ import {
   type PlacementRules,
   type PlacementWorld,
   parentOf,
-  parseEntityKey,
+  parseHealthEntityKey,
   placeCheck,
   placeHost,
   workloadKey,
@@ -421,7 +421,7 @@ export const createHealthService = (
       return report;
     },
     entity(key) {
-      if (parseEntityKey(key) === null) {
+      if (parseHealthEntityKey(key) === null) {
         throw new GateError("health.bad_entity", "That is not a valid entity key.");
       }
       const c = compute();

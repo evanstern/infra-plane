@@ -17,6 +17,8 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   forbidden: [403, false],
   "not-found": [404, false],
   "bad-input": [400, false],
+  "timeline.invalid_filter": [400, false],
+  "timeline.invalid_cursor": [400, false],
   unsupported: [422, false],
   "precheck-failed": [422, false],
   "not-pending": [409, false],

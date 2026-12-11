@@ -5,10 +5,11 @@
 // renders it in its own format.
 import type { ErrorCode } from "@infra-plane/contracts";
 import type { z } from "zod";
-import type { Actor, AuditSurface } from "../../domain/audit.js";
+import type { Actor, AuditSurface, AuditVia } from "../../domain/audit.js";
 import { isPortError, type PortError } from "../../ports/errors.js";
 import type { OperationRegistry } from "./registry.js";
 import {
+  type DisplayHost,
   type OperationCaller,
   type OperationContext,
   OperationRefusal,
@@ -58,6 +59,14 @@ export interface InvokeOptions {
   readonly actor: Actor;
   readonly surface: AuditSurface;
   readonly caller?: OperationCaller;
+  /** Written onto every entry of the call when set (the chat tool loop, ADR-0023). */
+  readonly via?: AuditVia;
+  readonly conversationId?: string;
+  readonly turnId?: string;
+  /** The operator's reason for a confirmed record write; kept on the call's entries (spec 040). */
+  readonly reason?: string;
+  /** The turn's display state, in the chat tool loop (spec 039). */
+  readonly displays?: DisplayHost;
 }
 
 export const invokeOperation = async (
@@ -78,6 +87,10 @@ export const invokeOperation = async (
     args: input,
     target: op.audit?.target?.(input) ?? null,
     planId: op.audit?.planId?.(input) ?? null,
+    ...(opts.via === undefined ? {} : { via: opts.via }),
+    ...(opts.conversationId === undefined ? {} : { conversationId: opts.conversationId }),
+    ...(opts.turnId === undefined ? {} : { turnId: opts.turnId }),
+    ...(opts.reason === undefined ? {} : { reason: opts.reason }),
   };
   if (opts.actor.kind === "anonymous") {
     await audit.record({
@@ -94,6 +107,7 @@ export const invokeOperation = async (
     services: opts.services,
     actor: opts.actor,
     ...(opts.caller ? { caller: opts.caller } : {}),
+    ...(opts.displays ? { displays: opts.displays } : {}),
   };
   try {
     const result = (await op.run(ctx, input)) as Record<string, unknown>;

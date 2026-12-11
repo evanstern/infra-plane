@@ -11,13 +11,6 @@ export interface ToolSet {
   readonly operations: readonly string[];
 }
 
-/**
- * Operations only an operator may call. They are registered (the web and the chat surface can
- * invoke them) but no agent key's tool set names them, and the services refuse a non-operator
- * actor regardless (defence in depth).
- */
-export const OPERATOR_ONLY_OPERATIONS: readonly string[] = ["update_service"];
-
 /** Every operation an agent key sees today, in the order tools/list has always shown them. */
 export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
   id: "agent.default",
@@ -49,6 +42,47 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_services",
     "get_service",
     "get_coverage",
+    "list_timeline",
+    "inbox_list",
+    "inbox_item",
+  ],
+};
+
+/**
+ * Registered operations the default agent set leaves out on purpose: record operations an
+ * operator performs through the web app and API, not an agent through a key. Spec 034 keeps
+ * agents read-only on the Inbox until the agent write posture is decided (TASK-93, TASK-94).
+ */
+export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
+  "inbox_snooze",
+  "inbox_dismiss",
+  "inbox_undo",
+  // The service catalog write (spec 046): an operator edits an entry through the web form.
+  "update_service",
+];
+
+/**
+ * The chat tool set (spec 038 FR-004, spec 040): the read operations over live state, and
+ * `plan_change`, which only proposes a plan. Nothing that applies, asks or audits; `apply_change`
+ * is in no chat set and the tool phase refuses it by id and by effect (ADR-0022 item 7). Fixed
+ * for a turn. Not in `toolSets`: no agent key names it.
+ */
+export const CHAT_BASE_TOOL_SET: ToolSet = {
+  id: "chat.base",
+  operations: [
+    "list_nodes",
+    "list_vms",
+    "get_vm",
+    "list_snapshots",
+    "get_task_log",
+    "list_plans",
+    "get_plan",
+    "list_backups",
+    "get_backup_subject",
+    // Proposes a plan the operator approves (spec 040); the plan block shows itself.
+    "plan_change",
+    // After the reads, so a model sees the handle it can show (spec 039).
+    "show",
   ],
 };
 

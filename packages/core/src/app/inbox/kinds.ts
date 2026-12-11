@@ -1,0 +1,23 @@
+// The Inbox's kind list (D1). A slice adds a kind with one module and one line here.
+import { backupBehind } from "./kinds/backup-behind.js";
+import { backupNoBackup } from "./kinds/backup-no-backup.js";
+import { backupRestoreFailed } from "./kinds/backup-restore-failed.js";
+import { backupUnproven } from "./kinds/backup-unproven.js";
+import { backupVerificationFailed } from "./kinds/backup-verification-failed.js";
+import { checkDown } from "./kinds/check-down.js";
+import { checkSilent } from "./kinds/check-silent.js";
+import { planPending } from "./kinds/plan-pending.js";
+import type { InboxKind } from "./types.js";
+
+export type { CollectContext, InboxKind } from "./types.js";
+
+export const INBOX_KINDS: readonly InboxKind[] = [
+  planPending,
+  backupVerificationFailed,
+  backupRestoreFailed,
+  backupNoBackup,
+  backupBehind,
+  backupUnproven,
+  checkDown,
+  checkSilent,
+];

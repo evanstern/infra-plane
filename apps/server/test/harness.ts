@@ -12,11 +12,14 @@ import {
   createBackupService,
   createGate,
   createInventoryService,
+  createQaConfirmations,
   type Gate,
   GateError,
   type HealthService,
   type IdentityPort,
   type InventoryService,
+  type OperationRegistry,
+  type OperationServices,
   type RecordStorePort,
   type RuntimeInventoryService,
   type SubjectsConfig,
@@ -79,6 +82,8 @@ export const startHarness = async (
     /** The service catalog and its coverage matrix (spec 046); absent means no catalog. */
     catalog?: CatalogService;
     coverage?: CoverageService;
+    /** A registry holding record operations: the confirmations service settles over it. */
+    recordRegistry?: OperationRegistry;
   } = {},
 ): Promise<Harness> => {
   const issuer = await startFakeIssuer({
@@ -175,6 +180,24 @@ export const startHarness = async (
     ...(opts.catalog ? { catalog: opts.catalog } : {}),
     ...(opts.coverage ? { coverage: opts.coverage } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),
+    ...(opts.recordRegistry
+      ? {
+          qaConfirmations: createQaConfirmations({
+            store,
+            registry: opts.recordRegistry,
+            services: () =>
+              ({
+                store,
+                hypervisor,
+                audit,
+                clock,
+                inventory,
+                gate,
+              }) as unknown as OperationServices,
+            clock,
+          }),
+        }
+      : {}),
     // The UI is off by default so test-only routes added below are reachable; web.test.ts
     // turns it on with an injected handler.
     web: opts.web ?? false,

@@ -5,3 +5,23 @@
 
 /* Tailwind scans the UI package for the classes its components use. */
 @source "../../../packages/ui/src";
+
+/* The shell's breakpoints (spec 032 D9, SPEC 5.6): the bottom tab bar gives way to the top bar and
+   the entity tabs from 700 px (`nav:`), the estate tree shows as a column from 1000 px (`tree:`),
+   and the top bar shows every link from 1280 px (the stock `xl:`). */
+@theme {
+  --breakpoint-nav: 700px;
+  --breakpoint-tree: 1000px;
+  /* With the assistant panel docked, the tree column shows again from 1600 px (spec 033 D7). */
+  --breakpoint-wide: 1600px;
+}
+
+/* The context bar's one flash when the view changes (SPEC 11.3). Used only under motion-safe. */
+@keyframes ctxb-flash {
+  from {
+    background: var(--bg-selected);
+  }
+  to {
+    background: transparent;
+  }
+}

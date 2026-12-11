@@ -41,14 +41,14 @@
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/config/vitest/**"],
       "outputs": [],
-      "env": ["DATABASE_URL", "IP_FAKE_CONTROL_URL", "IP_TEST_*"],
+      "env": ["DATABASE_URL", "IP_FAKE_CONTROL_URL", "IP_RUNTIME_CONTROL_URL", "IP_TEST_*"],
       "passThroughEnv": ["CI", "DOCKER_*", "TESTCONTAINERS_*", "TESTCONTAINERS*", "XDG_RUNTIME_DIR"]
     },
     "@infra-plane/web#test": {
       "dependsOn": ["build", "^build"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/config/vitest/**"],
       "outputs": [],
-      "env": ["DATABASE_URL", "IP_FAKE_CONTROL_URL", "IP_TEST_*"],
+      "env": ["DATABASE_URL", "IP_FAKE_CONTROL_URL", "IP_RUNTIME_CONTROL_URL", "IP_TEST_*"],
       "passThroughEnv": ["CI", "DOCKER_*", "TESTCONTAINERS_*", "TESTCONTAINERS*", "XDG_RUNTIME_DIR"]
     },
     "lint": {

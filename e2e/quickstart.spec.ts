@@ -29,8 +29,9 @@ async function resetVms(): Promise<void> {
 }
 
 async function signIn(page: Page): Promise<void> {
-  await page.goto("/auth/sign-in?returnTo=/");
-  await expect(page.getByRole("heading", { name: "Inventory" })).toBeVisible();
+  // `/` lands on the Inbox now (spec 034); this walk starts on the Estate page.
+  await page.goto("/auth/sign-in?returnTo=/estate");
+  await expect(page.getByRole("heading", { name: "Estate" })).toBeVisible();
 }
 
 function row(page: Page, name: string) {
@@ -75,8 +76,9 @@ test.describe("quickstart walk", () => {
   test("sign in shows two nodes and four VMs", async ({ page }) => {
     await signIn(page);
     // Node names are card titles, not headings.
-    await expect(page.getByText("node-a", { exact: true })).toBeVisible();
-    await expect(page.getByText("node-b", { exact: true })).toBeVisible();
+    const main = page.getByRole("main");
+    await expect(main.getByText("node-a", { exact: true })).toBeVisible();
+    await expect(main.getByText("node-b", { exact: true })).toBeVisible();
     for (const vm of VMS) {
       await expect(row(page, vm.name)).toContainText(String(vm.vmid));
     }
@@ -110,7 +112,7 @@ test.describe("quickstart walk", () => {
   test("snapshot, then destructive rollback with a safety snapshot", async ({ page }) => {
     const snap = `e2e-${Date.now()}`;
     await signIn(page);
-    await page.goto("/vms/9002");
+    await page.goto("/estate/vms/9002/snapshots");
     await expect(page.getByRole("heading", { name: "Snapshots" })).toBeVisible();
     await page.getByLabel("Name", { exact: true }).fill(snap);
     await page.getByLabel("Description").fill("created by the e2e walk");
@@ -120,7 +122,7 @@ test.describe("quickstart walk", () => {
     await approve(page);
     await applyInBrowser(page);
 
-    await page.goto("/vms/9002");
+    await page.goto("/estate/vms/9002/snapshots");
     const safety = page.getByRole("cell", { name: /^ip-safety-[0-9a-f]{8}$/ });
     await expect(page.getByRole("cell", { name: snap, exact: true })).toBeVisible();
     const safetyBefore = await safety.count();
@@ -128,7 +130,7 @@ test.describe("quickstart walk", () => {
     await page.waitForURL(/\/plans\/[^/]+$/);
     await expect(page.getByRole("heading", { name: "Destructive action" })).toBeVisible();
     await expect(page.getByText("Raw action:")).toBeVisible();
-    await expect(page.getByText(/^Step 2:/)).toBeVisible();
+    await expect(page.getByRole("list", { name: "Steps" }).getByText(/^Step 2:/)).toBeVisible();
     const approveButton = page.getByRole("button", { name: "Approve" });
     await expect(approveButton).toBeDisabled();
     await page
@@ -140,7 +142,7 @@ test.describe("quickstart walk", () => {
     await approve(page);
     await applyInBrowser(page);
 
-    await page.goto("/vms/9002");
+    await page.goto("/estate/vms/9002/snapshots");
     await expect(safety).toHaveCount(safetyBefore + 1);
   });
 

@@ -24,6 +24,7 @@ import {
   planPath,
   type SignedOut,
 } from "~/lib/api";
+import { plansView } from "~/lib/views";
 import type { Route } from "./+types/plans";
 
 // Workload targets (spec 044) carry workloadName; phase 5 gives them their own row.
@@ -35,6 +36,8 @@ const planTargetPlace = (
   target: { vmid: number } | { host: string; stack: string },
   vmid: number | null,
 ): string => ("host" in target ? `${target.host} / ${target.stack}` : String(vmid));
+
+export const handle = { view: plansView };
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Plans - infra-plane" }];

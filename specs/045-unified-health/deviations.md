@@ -160,6 +160,27 @@
 - Tests were written first but run green on first execution after the implementation was in place
   (the red run was not captured).
 
+## Phase 5
+
+- **D23. Health tab visibility and placement.** The tab sits after Snapshots on a VM and straight
+  after Overview on a node and a stack (SPEC 7.2 puts Health before Changes; Resources is not
+  built). Each layout's loader asks `GET /api/health/entities/:key` and lists `health` only when
+  the view has a check, a metrics sample or a finding (`hasHealthContent`); a failed read hides the
+  tab instead of failing the page. The entity view already includes children, so a VM's tab shows
+  its runtime host's stacks' checks.
+- **D24. Report filters are client-side.** The report loads once (`getHealthReport()` with no query)
+  and the State and Source selects filter the loaded checks in the browser. Findings are not
+  filtered: they are problems with the checks themselves. A source filter lists sources that have
+  at least one check.
+- **D25. Findings need no pill.** Severity (Critical, Warning) is a text label, not a new pill hue
+  (token gate); only a check's state wears a Check family pill. A check is opened from a finding
+  or the Inbox through `/estate/reports/health#<url-encoded check id>`; each row's element id is
+  the check id.
+- **D26. Screenshots not captured.** T015's 1440/390 light/dark screenshots need the Docker demo
+  stack and a browser; they could not be taken in this environment and are left to the e2e run.
+- **D27. Entry point.** The Estate page gets a small "Reports" link row (Backups, Health), since no
+  other page linked to either report yet.
+
 ## Decisions needed
 
 - Whether T018's demo needs `IP_HEALTH_CONTROL_PORT` wired in `index.ts` (D22) or the e2e drives
@@ -171,3 +192,27 @@
   more than reachability (D12).
 - Whether `host:<name>` is the right key for a runtime host with no VM, until TASK-46's entity pages
   fix the grammar (D11).
+
+## Phase 6
+
+- **D28. Inbox kinds read the health report through the kind context.** `CollectContext` gains an
+  optional `health` (the report, read once per gather); `createInboxService` takes an optional
+  `health` service and server start-up and `createApp` pass it. Without a health service the check
+  kinds collect nothing. This is the only edit outside the new kind modules and the one-line
+  registrations (`kinds.ts`, `types.ts`, `service.ts`).
+- **D29. One item per check, no incident grouping.** Incidents do not exist yet (TASK-70), so every
+  `down` check is its own `check.down` item (SPEC 6.2 "not in an incident" is vacuously true). A
+  check with no page to open (unplaced, or on a runtime host with no VM) opens its row in the
+  report instead of a Health tab. A `down` check on the demo's `docker-example-01` host lands on
+  the host's VM, so its action opens that VM's Health tab.
+- **D30. Evidence body.** `check.down` and `check.silent` register one body
+  (`check-history-body.tsx`) that reads the report and lists the check's last ten results; it
+  says so when the check has left the report. Registered in `evidence-bodies.ts`.
+- **D31. e2e without a control port.** `e2e/health.spec.ts` walks quickstart 2, 3, 4, 6 and 7
+  against the demo's built-in states; section 3 walks the check that is already silent
+  (`scratch`) instead of silencing one, because D22 (no health control port) stands. The e2e could
+  not be run here (it needs the Docker demo stack); it typechecks and lints. `e2e/shell.spec.ts`
+  now expects the Health tab on VM 9001.
+- **D32. Docs.** `docs/health-sources.md` carries the file format (placeholders only); README gets
+  a section and `IP_HEALTH=fake` in the dev recipe; `docs/deploy.md` points to the new page. The
+  compose demo already sets `IP_HEALTH=fake`.

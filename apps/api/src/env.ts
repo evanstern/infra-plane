@@ -12,11 +12,14 @@ import type {
   HealthService,
   HypervisorPort,
   IdentityPort,
+  InboxService,
   InventoryService,
   Qa,
+  QaConfirmations,
   QaReview,
   RecordStorePort,
   RuntimeInventoryService,
+  TimelineService,
 } from "@infra-plane/core";
 import type { SessionManager, SessionRecord } from "./auth/session.js";
 
@@ -48,6 +51,10 @@ export interface ApiServices {
   readonly catalog?: CatalogService;
   /** The coverage matrix; absent when no catalog is configured (spec 046). */
   readonly coverage?: CoverageService;
+  readonly inbox: InboxService;
+  /** Confirm, cancel and undo of a record write the assistant asked for (spec 040). */
+  readonly qaConfirmations: QaConfirmations;
+  readonly timeline: TimelineService;
 }
 
 export interface ApiEnv {

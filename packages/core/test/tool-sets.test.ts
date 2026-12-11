@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
+  CHAT_BASE_TOOL_SET,
   createRegistry,
   DEFAULT_AGENT_TOOL_SET,
   defineOperation,
@@ -63,32 +64,38 @@ describe("resolveToolSet", () => {
 });
 
 describe("default agent tool set", () => {
-  it("lists every registered operation but the operator-only ones, in registry order", () => {
+  it("lists every registered operation except the operator-only ones, in registry order", () => {
     expect(DEFAULT_AGENT_TOOL_SET.id).toBe("agent.default");
+    expect(OPERATOR_ONLY_OPERATIONS).toEqual([
+      "inbox_snooze",
+      "inbox_dismiss",
+      "inbox_undo",
+      "update_service",
+    ]);
+    for (const id of OPERATOR_ONLY_OPERATIONS) expect(operationRegistry.get(id)).toBeDefined();
+    // `show` is registered for the chat set only; no agent key sees it (spec 039).
     expect(DEFAULT_AGENT_TOOL_SET.operations).toEqual(
       operationRegistry.list
         .map((o) => o.id)
-        .filter((id) => !OPERATOR_ONLY_OPERATIONS.includes(id)),
+        .filter((id) => id !== "show" && !OPERATOR_ONLY_OPERATIONS.includes(id)),
     );
-    expect(OPERATOR_ONLY_OPERATIONS).toEqual(["update_service"]);
-    expect(operationRegistry.list).toHaveLength(28);
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(27);
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(30);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 
-  it("offers all 27 when the hypervisor has every feature and a runtime, health and catalog service exist, and drops get_task_log without taskLog", () => {
+  it("offers all 30 when the hypervisor has every feature and a runtime, health and catalog service exist, and drops get_task_log without taskLog", () => {
     const full = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
       runtime: {} as never,
       health: {} as never,
       catalog: { writable: () => true } as never,
     });
-    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(27);
+    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(30);
     const off = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: false }) } as never,
     });
     const ids = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, off).map((o) => o.id);
-    expect(ids).toHaveLength(18);
+    expect(ids).toHaveLength(21);
     expect(ids).not.toContain("get_task_log");
   });
 
@@ -103,7 +110,7 @@ describe("default agent tool set", () => {
     const without = portFeatures({ hypervisor: hv, runtime: {} as never, health: {} as never });
     const ids = (f: typeof without) =>
       resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, f).map((o) => o.id);
-    expect(ids(without)).toHaveLength(24);
+    expect(ids(without)).toHaveLength(27);
     for (const id of ["list_services", "get_service", "get_coverage"]) {
       expect(ids(without)).not.toContain(id);
       expect(ids(withCatalog)).toContain(id);
@@ -117,7 +124,7 @@ describe("default agent tool set", () => {
       runtime: {} as never,
     });
     const ids = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, none).map((o) => o.id);
-    expect(ids).toHaveLength(22);
+    expect(ids).toHaveLength(25);
     expect(ids).not.toContain("get_health_report");
     expect(ids).not.toContain("get_entity_health");
   });
@@ -127,7 +134,7 @@ describe("default agent tool set", () => {
       hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
     });
     const ids = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, none).map((o) => o.id);
-    expect(ids).toHaveLength(19);
+    expect(ids).toHaveLength(22);
     for (const id of ["list_runtime_hosts", "get_stack", "get_workload_logs"]) {
       expect(ids).not.toContain(id);
       expect(operationRegistry.get(id)?.effect).toBe("read");
@@ -140,7 +147,7 @@ describe("resolveKeyToolSet", () => {
   it("null and undefined mean the default set", () => {
     for (const id of [null, undefined]) {
       const r = resolveKeyToolSet(operationRegistry, id, full);
-      expect(r.operations).toHaveLength(19);
+      expect(r.operations).toHaveLength(22);
       expect(r.warning).toBeUndefined();
       expect(r.registry.get("whoami")).toBeDefined();
     }
@@ -151,5 +158,68 @@ describe("resolveKeyToolSet", () => {
     expect(r.operations).toEqual([]);
     expect(r.registry.list).toEqual([]);
     expect(r.warning).toContain("agent.nope");
+  });
+});
+
+describe("chat.base (spec 038 FR-004, FR-005)", () => {
+  const all = { hypervisor: { taskLog: true } };
+
+  it("holds the nine read operations over live state, plan_change, then show", () => {
+    expect(CHAT_BASE_TOOL_SET.id).toBe("chat.base");
+    expect(CHAT_BASE_TOOL_SET.operations).toEqual([
+      "list_nodes",
+      "list_vms",
+      "get_vm",
+      "list_snapshots",
+      "get_task_log",
+      "list_plans",
+      "get_plan",
+      "list_backups",
+      "get_backup_subject",
+      "plan_change",
+      "show",
+    ]);
+  });
+
+  it("is read-only except plan_change: no Q&A, audit, apply or other write call", () => {
+    const ops = resolveToolSet(operationRegistry, CHAT_BASE_TOOL_SET, all);
+    expect(ops).toHaveLength(11);
+    for (const o of ops) expect(o.effect).toBe(o.id === "plan_change" ? "change" : "read");
+    for (const banned of [
+      "apply_change",
+      "ask_question",
+      "get_answer",
+      "query_audit",
+      "verify_audit",
+      "whoami",
+    ]) {
+      expect(CHAT_BASE_TOOL_SET.operations).not.toContain(banned);
+    }
+  });
+
+  it("is not a set an agent key can name", () => {
+    expect(toolSets.has("chat.base")).toBe(false);
+  });
+
+  it("drops get_task_log when the hypervisor has no task log", () => {
+    const ids = resolveToolSet(operationRegistry, CHAT_BASE_TOOL_SET, {
+      hypervisor: { taskLog: false },
+    }).map((o) => o.id);
+    expect(ids).not.toContain("get_task_log");
+    expect(ids).toHaveLength(10);
+  });
+
+  it("every operation says how its result is titled; as-of reads the result when it has a time", () => {
+    for (const o of resolveToolSet(operationRegistry, CHAT_BASE_TOOL_SET, all)) {
+      // `show` reads nothing; it is not a source, so it has no evidence.
+      if (o.id !== "show") expect(o.evidence, o.id).toBeDefined();
+      else expect(o.evidence).toBeUndefined();
+    }
+    const get = (id: string) => operationRegistry.get(id)?.evidence;
+    expect(get("get_vm")?.target({ vmid: 100 })).toBe("vm 100");
+    expect(get("list_vms")?.target({})).toBe("all VMs");
+    expect(get("list_nodes")?.asOf?.({ confirmedAt: "2026-01-01T00:00:00.000Z" })).toBe(
+      "2026-01-01T00:00:00.000Z",
+    );
   });
 });

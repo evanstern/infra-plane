@@ -2,7 +2,7 @@ import { observeElementRect, useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { formatTime, useTimeFormat } from "../../lib/format";
+import { formatClock, useTimeFormat } from "../../lib/format";
 import { cn } from "../../lib/utils";
 
 export interface LogLine {
@@ -35,6 +35,7 @@ export function LogStream({
   title = "Task log",
   emptyText = "Waiting for output...",
   maxHeight = 320,
+  timeColumnPx,
   className,
 }: {
   lines: readonly LogLine[];
@@ -43,6 +44,8 @@ export function LogStream({
   title?: string;
   emptyText?: string;
   maxHeight?: number;
+  /** Width of the timestamp column; the default fits a time of day, a block with dates needs more. */
+  timeColumnPx?: number;
   className?: string;
 }) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -92,7 +95,7 @@ export function LogStream({
   }
 
   const items = virtualizer.getVirtualItems();
-  const cols = hasTime ? "grid-cols-[44px_150px_1fr]" : "grid-cols-[44px_1fr]";
+  const cols = hasTime ? "grid-cols-[44px_76px_minmax(0,1fr)]" : "grid-cols-[44px_minmax(0,1fr)]";
   return (
     <div
       data-slot="log-stream"
@@ -154,19 +157,31 @@ export function LogStream({
                   key={item.key}
                   data-slot="log-line"
                   data-index={item.index}
-                  style={{ transform: `translateY(${item.start}px)`, height: ROW_PX }}
+                  style={{
+                    transform: `translateY(${item.start}px)`,
+                    height: ROW_PX,
+                    ...(hasTime && timeColumnPx
+                      ? { gridTemplateColumns: `44px ${timeColumnPx}px 1fr` }
+                      : {}),
+                  }}
                   className={cn(
-                    "absolute top-0 left-0 grid w-full pr-4",
+                    "absolute top-0 left-0 grid w-full pr-2 sm:pr-4",
                     cols,
                     last && running && "bg-bg-hover",
                   )}
                 >
-                  <span className="pr-3 text-right text-fg-muted select-none">
+                  <span className="overflow-hidden pr-2 text-right text-fg-muted tabular-nums select-none sm:pr-3">
                     {item.index + 1}
                   </span>
                   {hasTime ? (
-                    <span data-slot="log-time" className="text-fg-muted">
-                      {line.at ? formatTime(line.at, timeFormat) : ""}
+                    <span
+                      data-slot="log-time"
+                      title={line.at}
+                      className="mono overflow-hidden whitespace-nowrap pr-2 text-fg-muted tabular-nums"
+                    >
+                      {line.at ? (
+                        <time dateTime={line.at}>{formatClock(line.at, timeFormat)}</time>
+                      ) : null}
                     </span>
                   ) : null}
                   <span className="truncate" title={line.text}>

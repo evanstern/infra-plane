@@ -16,6 +16,41 @@ export function formatTime(value: string | null | undefined, format?: TimeFormat
     : date.toLocaleString();
 }
 
+/** Fixed-width clock time, `HH:mm:ss` (24-hour), for columns that must line up. */
+export function formatClock(value: string, format?: TimeFormat): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+    ...(format ? { timeZone: format.timeZone } : {}),
+  }).format(date);
+  return parts;
+}
+
+/**
+ * `YYYY-MM-DD HH:mm` in the viewer's local time (or the pinned `TimeFormat` zone), always the same
+ * width so a column of times aligns. "-" for a missing or unparseable value.
+ */
+export function formatTimeFixed(value: string | null | undefined, format?: TimeFormat): string {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  const parts = new Intl.DateTimeFormat("en-US", {
+    ...(format ? { timeZone: format.timeZone } : {}),
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const get = (t: string) => parts.find((x) => x.type === t)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}`;
+}
+
 export const planPath = (id: string): string => `/plans/${encodeURIComponent(id)}`;
 
 /**

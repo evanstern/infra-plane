@@ -44,6 +44,24 @@ export function messageFromSteps(steps: Step[]): {
         }
         break;
       }
+      case "tool": {
+        const part = message.parts.find((p) => p.type === "data-tool" && p.id === d.callId);
+        if (part && part.type === "data-tool") part.data = d;
+        else message.parts.push({ type: "data-tool", id: d.callId, data: d });
+        break;
+      }
+      case "display": {
+        const part = message.parts.find((p) => p.type === "data-display" && p.id === d.id);
+        if (part && part.type === "data-display") part.data = d;
+        else message.parts.push({ type: "data-display", id: d.id, data: d });
+        break;
+      }
+      case "confirmation": {
+        const part = message.parts.find((p) => p.type === "data-confirmation" && p.id === d.id);
+        if (part && part.type === "data-confirmation") part.data = d;
+        else message.parts.push({ type: "data-confirmation", id: d.id, data: d });
+        break;
+      }
       case "abstain":
         message.parts.push({ type: "data-abstain", id: "abstain", data: d });
         break;

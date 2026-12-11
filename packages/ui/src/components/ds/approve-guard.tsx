@@ -15,6 +15,13 @@ export interface ApproveGuardProps {
   scope: string;
   approveLabel?: string;
   busy?: boolean;
+  /**
+   * Why Approve is disabled, in text, while the caller's own condition is unmet (the chat block:
+   * "Open the raw change to enable Approve"). Set means disabled; it is shown under the buttons.
+   */
+  blockedReason?: string;
+  /** The global cmd+Enter shortcut; off in a chat block, where several guards share a page. */
+  shortcut?: boolean;
   onApprove: (planVersion: number) => void;
   onReject?: () => void;
 }
@@ -38,6 +45,8 @@ export function ApproveGuard({
   scope,
   approveLabel,
   busy = false,
+  blockedReason,
+  shortcut = true,
   onApprove,
   onReject,
 }: ApproveGuardProps) {
@@ -53,12 +62,13 @@ export function ApproveGuard({
     setAcknowledged(false);
   }
 
-  const canApprove = !busy && (!destructive || acknowledged);
+  const canApprove = !busy && !blockedReason && (!destructive || acknowledged);
 
   // The shortcut handler reads the latest values through a ref, so it is bound once.
   const latest = useRef({ canApprove, destructive, planVersion, onApprove });
   latest.current = { canApprove, destructive, planVersion, onApprove };
   useEffect(() => {
+    if (!shortcut) return;
     const onKey = (event: KeyboardEvent) => {
       const s = latest.current;
       if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
@@ -69,7 +79,7 @@ export function ApproveGuard({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [shortcut]);
 
   return (
     <div
@@ -117,7 +127,7 @@ export function ApproveGuard({
           )}
         >
           {label}
-          {destructive ? null : (
+          {destructive || !shortcut ? null : (
             <kbd className="rounded-xs border border-fg-on-primary px-1 text-micro">⌘↵</kbd>
           )}
         </button>
@@ -132,6 +142,11 @@ export function ApproveGuard({
           </button>
         ) : null}
       </div>
+      {blockedReason ? (
+        <p data-slot="approve-blocked" className="m-0 text-sm text-fg-muted">
+          {blockedReason}
+        </p>
+      ) : null}
     </div>
   );
 }

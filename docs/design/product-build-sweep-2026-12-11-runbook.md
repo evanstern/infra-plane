@@ -200,21 +200,21 @@ A later runbook takes the next wave. Proposed order, from the board's dependenci
 
 ## Execution log
 
-| Lane | Task     | Spec | Branch state | Dispatch                     | PR  | Merged | Notes                                                     |
-| ---- | -------- | ---- | ------------ | ---------------------------- | --- | ------ | --------------------------------------------------------- |
-| A    | TASK-101 | 031  | PR open      | sonnet (phases 1-3, grouped) |     |        | Q5: all four icon changes. Local: 1464 passed, 40 skipped |
-| A    | TASK-97  | 032  | not started  |                              |     |        |                                                           |
-| A    | TASK-99  | 033  | not started  |                              |     |        |                                                           |
-| A    | TASK-98  | 034  | not started  |                              |     |        |                                                           |
-| A    | TASK-100 | 035  | not started  |                              |     |        |                                                           |
-| B    | TASK-89  | 036  | not started  |                              |     |        |                                                           |
-| B    | TASK-90  | 037  | not started  |                              |     |        |                                                           |
-| B    | TASK-91  | 038  | not started  |                              |     |        |                                                           |
-| B    | TASK-92  | 039  | not started  |                              |     |        |                                                           |
-| B    | TASK-93  | 040  | not started  |                              |     |        |                                                           |
-| B    | TASK-95  | 041  | not started  |                              |     |        |                                                           |
-| B    | TASK-94  | 042  | not started  |                              |     |        |                                                           |
-| C    | TASK-69  | 043  | not started  |                              |     |        |                                                           |
-| C    | TASK-45  | 044  | not started  |                              |     |        |                                                           |
-| C    | TASK-66  | 045  | not started  |                              |     |        |                                                           |
-| C    | TASK-46  | 046  | not started  |                              |     |        |                                                           |
+| Lane | Task     | Spec | Branch state | Dispatch                                                                     | PR  | Merged     | Notes                                                                                          |
+| ---- | -------- | ---- | ------------ | ---------------------------------------------------------------------------- | --- | ---------- | ---------------------------------------------------------------------------------------------- |
+| A    | TASK-101 | 031  | merged       | sonnet (phases 1-3, grouped)                                                 | #41 | 2026-12-11 | Q5: all four icon changes. CI green; deny-list caught the prod host name in the runbook        |
+| A    | TASK-97  | 032  | merged       | sonnet x2 (phase 1; phases 2-3)                                              | #44 | 2026-12-11 | D1: links join as pages land (AC #1 reworded). CI green                                        |
+| A    | TASK-99  | 033  | merged       | sonnet x3 (phase 1; phases 2-3; CI e2e fix), haiku (placeholder)             | #47 | 2026-12-11 | interim until TASK-94: no tools, static suggestions. CI caught a 1 px header overlap at 820 px |
+| A    | TASK-98  | 034  | PR open      | sonnet x3 (phase 1; phases 2-3 + fix-ups; main merge), haiku x1 (CI e2e fix) | #48 |            | Q3 no escalation, Q4 keep pills. Inbox writes operator-only for agents                         |
+| A    | TASK-100 | 035  | not started  |                                                                              |     |            |                                                                                                |
+| B    | TASK-89  | 036  | not started  |                                                                              |     |            |                                                                                                |
+| B    | TASK-90  | 037  | not started  |                                                                              |     |            |                                                                                                |
+| B    | TASK-91  | 038  | not started  |                                                                              |     |            |                                                                                                |
+| B    | TASK-92  | 039  | not started  |                                                                              |     |            |                                                                                                |
+| B    | TASK-93  | 040  | not started  |                                                                              |     |            |                                                                                                |
+| B    | TASK-95  | 041  | not started  |                                                                              |     |            |                                                                                                |
+| B    | TASK-94  | 042  | not started  |                                                                              |     |            |                                                                                                |
+| C    | TASK-69  | 043  | merged       | sonnet x6, haiku x2 (served as pinned, per implementer reports)              | #42 | 2026-12-11 | Changes tab on VM and node; list_timeline is a registry op                                     |
+| C    | TASK-45  | 044  | not started  |                                                                              |     |            |                                                                                                |
+| C    | TASK-66  | 045  | not started  |                                                                              |     |            |                                                                                                |
+| C    | TASK-46  | 046  | not started  |                                                                              |     |            |                                                                                                |

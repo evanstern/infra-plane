@@ -1,0 +1,84 @@
+import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
+import { Link, Outlet } from "react-router";
+import { nodePath } from "~/components/node-vms";
+import { EntityFrame } from "~/components/shell/entity-frame";
+import { TreeButton } from "~/components/shell/tree-drawer";
+import { SignInCard } from "~/components/sign-in-card";
+import { getBackupCapabilities, getInventory, isSignedOut, loadSignedIn } from "~/lib/api";
+import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
+import type { NodeLayoutData } from "~/lib/node-layout";
+import { nodeView } from "~/lib/views";
+import type { Route } from "./+types/estate.nodes.$node";
+
+export const handle = { view: nodeView };
+
+export function meta({ params }: Route.MetaArgs) {
+  return [{ title: `Node ${params.node} - infra-plane` }];
+}
+
+// The node's frame: its header and tab list; each tab is a child route (lib/entity-tabs.ts).
+export async function clientLoader({ params }: Route.ClientLoaderArgs) {
+  return loadSignedIn(async () => {
+    const [inventory, canBackUp, health] = await Promise.all([
+      getInventory(),
+      getBackupCapabilities().then(
+        (c) => c.backupsCreate,
+        () => false,
+      ),
+      // The Health tab shows only when something reports on the node (SPEC 7.2); a failed read hides it.
+      loadEntityHealthOrNull(`node:${params.node}`),
+    ]);
+    const node = inventory.nodes.find((n) => n.name === params.node) ?? null;
+    return {
+      node,
+      inventory,
+      canBackUp,
+      name: params.node,
+      tabs: node ? ["overview", ...(hasHealthContent(health) ? ["health"] : []), "changes"] : [],
+    };
+  });
+}
+clientLoader.hydrate = true as const;
+
+export function HydrateFallback() {
+  return (
+    <section>
+      <h1 className="text-2xl font-semibold">Node</h1>
+      <p className="mt-2 text-sm text-muted-foreground">Loading...</p>
+    </section>
+  );
+}
+
+export default function NodeLayout({ loaderData }: Route.ComponentProps) {
+  if (isSignedOut(loaderData)) return <SignInCard />;
+  const { node, inventory, canBackUp, name, tabs } = loaderData;
+  if (!node) {
+    return (
+      <section className="space-y-4">
+        <TreeButton />
+        <h1 className="text-2xl font-semibold">Node not found</h1>
+        <p className="text-sm text-muted-foreground">No node named {name} is in the inventory.</p>
+        <Link to="/estate" className="text-sm underline">
+          Back to Estate
+        </Link>
+      </section>
+    );
+  }
+  const context: NodeLayoutData = { node, inventory, canBackUp };
+  return (
+    <div className="space-y-6">
+      <EntityFrame
+        kind="node"
+        base={nodePath(node.name)}
+        shown={tabs}
+        breadcrumb={[
+          { label: "Estate", to: "/estate" },
+          { label: node.name, to: nodePath(node.name) },
+        ]}
+        name={node.name}
+        pills={<StatusBadge family="Node" state={node.status} />}
+      />
+      <Outlet context={context} />
+    </div>
+  );
+}

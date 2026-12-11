@@ -1,15 +1,50 @@
 import { index, type RouteConfig, route } from "@react-router/dev/routes";
 
 export default [
-  index("routes/inventory.tsx"),
-  route("vms/:vmid", "routes/vms.$vmid.tsx"),
-  route("backups", "routes/backups.tsx"),
-  route("backups/:key", "routes/backups.$key.tsx"),
+  index("routes/home.tsx"),
+
+  // The Inbox (spec 034): the list is the layout; the evidence view of an item is its child, so
+  // the list keeps its place while an item is open. Narrow screens show one or the other.
+  route("inbox", "routes/inbox.tsx", [route(":item", "routes/inbox.$item.tsx")]),
+
+  // Estate (SPEC 5.7). Entity pages are layouts with their tabs as nested routes: a card adds a
+  // tab by adding a child here and an entry in lib/entity-tabs.ts.
+  route("estate", "routes/estate.tsx"),
+  route("estate/nodes/:node", "routes/estate.nodes.$node.tsx", [
+    index("routes/estate.nodes.$node._index.tsx"),
+    route("health", "routes/estate.nodes.$node.health.tsx"),
+    route("changes", "routes/estate.nodes.$node.changes.tsx"),
+  ]),
+  route("estate/vms/:vmid", "routes/estate.vms.$vmid.tsx", [
+    index("routes/estate.vms.$vmid._index.tsx"),
+    route("backups", "routes/estate.vms.$vmid.backups.tsx"),
+    route("snapshots", "routes/estate.vms.$vmid.snapshots.tsx"),
+    route("health", "routes/estate.vms.$vmid.health.tsx"),
+    route("changes", "routes/estate.vms.$vmid.changes.tsx"),
+  ]),
+  route("estate/stacks/:stack", "routes/estate.stacks.$stack.tsx", [
+    index("routes/estate.stacks.$stack._index.tsx"),
+    route("health", "routes/estate.stacks.$stack.health.tsx"),
+    route("changes", "routes/estate.stacks.$stack.changes.tsx"),
+    route("logs", "routes/estate.stacks.$stack.logs.tsx"),
+  ]),
+  route("estate/reports/backups", "routes/estate.reports.backups.tsx"),
+  route("estate/reports/backups/:key", "routes/estate.reports.backups.$key.tsx"),
+  route("estate/reports/health", "routes/estate.reports.health.tsx"),
+
+  // Old addresses redirect (301), keeping the query string (spec 032 D3).
+  route("vms/:vmid", "routes/redirect.vms.$vmid.tsx"),
+  route("backups", "routes/redirect.backups.tsx"),
+  route("backups/:key", "routes/redirect.backups.$key.tsx"),
+
+  route("settings", "routes/settings.tsx"),
+
   route("plans", "routes/plans.tsx"),
   route("plans/:id", "routes/plans.$id.tsx"),
   route("ask", "routes/ask.tsx"),
   route("ask/:id", "routes/ask.$id.tsx"),
   route("conversations", "routes/conversations.tsx"),
+  route("timeline", "routes/timeline.tsx"),
   route("audit", "routes/audit.tsx"),
   route("agent-keys", "routes/agent-keys.tsx"),
   route("design", "routes/design.tsx"),

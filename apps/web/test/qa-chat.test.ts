@@ -314,6 +314,41 @@ describe("what the SDK does with the wire (parser cases of the old client)", () 
   });
 });
 
+describe("tool calls on the stream", () => {
+  const call = (state: string, extra: object = {}) => [
+    "tool",
+    {
+      callId: "call-1",
+      operation: "get_vm",
+      arguments: { vm: "vm-example-01" },
+      state,
+      durationMs: state === "running" ? null : 14,
+      summary: state === "running" ? null : "vm-example-01 is running",
+      handle: null,
+      ...extra,
+    },
+  ];
+
+  it("shows one step per call id: the settled part replaces the running one", async () => {
+    const [t] = await run(
+      sse([
+        START,
+        call("running") as Step,
+        call("succeeded", { handle: "S2" }) as Step,
+        ["sentence", sentence(0)],
+        FINISH,
+      ]),
+    );
+    expect(t?.toolCalls).toHaveLength(1);
+    expect(t?.toolCalls?.[0]).toMatchObject({ state: "succeeded", durationMs: 14, handle: "S2" });
+  });
+
+  it("leaves a turn without tools with no toolCalls field", async () => {
+    const [t] = await run(sse([START, ["sentence", sentence(0)], FINISH]));
+    expect(t && "toolCalls" in t).toBe(false);
+  });
+});
+
 describe("a sentence sent again", () => {
   it("replaces the sentence in place, one part per sentence", async () => {
     const changed = { ...sentence(0), text: "Reworded [S1]." };
@@ -357,5 +392,46 @@ describe("two conversations at once", () => {
     expect(turnsOf(one).map((t) => t.question)).toEqual(["One?"]);
     expect(turnsOf(two).map((t) => t.question)).toEqual(["Two?"]);
     expect(turnsOf(two)[0]?.sentences[0]?.text).toBe("Answer 1 [S1].");
+  });
+});
+
+describe("display blocks on the stream", () => {
+  const display = (extra: object = {}) =>
+    [
+      "display",
+      {
+        id: "display-call-1",
+        kind: "log",
+        handle: "S1",
+        caption: "Task log",
+        cap: null,
+        fallbackText: "line one",
+        asOf: "2026-12-10T10:00:00.000Z",
+        openFullSize: null,
+        payload: { lines: [{ at: null, text: "line one" }] },
+        ...extra,
+      },
+    ] as Step;
+
+  it("shows one block per display id, in the order asked", async () => {
+    const [t] = await run(
+      sse([
+        START,
+        ["sentence", sentence(0)],
+        display(),
+        display({ id: "display-call-2", caption: "Second" }),
+        display({ caption: "Task log, again" }),
+        FINISH,
+      ]),
+    );
+    expect(t?.displays?.map((d) => [d.id, d.caption])).toEqual([
+      ["display-call-1", "Task log, again"],
+      ["display-call-2", "Second"],
+    ]);
+  });
+
+  it("leaves a turn without displays with no displays field", async () => {
+    const [t] = await run(sse([START, ["sentence", sentence(0)], FINISH]));
+    expect(t && "displays" in t).toBe(false);
   });
 });

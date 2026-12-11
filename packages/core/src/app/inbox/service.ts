@@ -1,0 +1,334 @@
+// The Inbox service (spec 034): walks the kind registry over the built services, ranks the items,
+// filters them by their dispositions (snooze, dismiss), and explains what is quiet.
+//
+// Dispositions are `inbox-disposition` records, one per item id, written with compare-and-set.
+// The service does not write audit entries: each surface audits its own calls (the UI route's
+// `audited` wrapper, the operation invoker), like the write gate, so nothing is audited twice.
+import type { Actor } from "../../domain/audit.js";
+import {
+  type ActiveDisposition,
+  activeDispositionOf,
+  applyDispositions,
+  countsOf,
+  type Disposition,
+  type DispositionKind,
+  type HiddenItem,
+  INBOX_GROUPS,
+  type InboxCounts,
+  type InboxGroup,
+  type InboxItem,
+  type InboxPill,
+  rank,
+  validateReason,
+  validateUntil,
+} from "../../domain/inbox.js";
+import { effectiveStatus, GateError, type PlanRecord } from "../../domain/plan.js";
+import { isPortError } from "../../ports/errors.js";
+import type { RecordStorePort } from "../../ports/record-store.js";
+import type { BackupService } from "../backups.js";
+import type { HealthService } from "../health.js";
+import type { InventoryService } from "../inventory.js";
+import { INBOX_KINDS } from "./kinds.js";
+import type { CollectContext, InboxKind } from "./types.js";
+
+const DAY_MS = 86_400_000;
+const PAGE = 100;
+const MAX_PAGES = 50;
+
+export interface InboxGroupView {
+  readonly group: InboxGroup;
+  readonly items: readonly InboxItem[];
+}
+
+export interface InboxList {
+  /** All three groups in order; a group may hold no items. */
+  readonly groups: readonly InboxGroupView[];
+  /** Items shown (not snoozed or dismissed). */
+  readonly counts: InboxCounts;
+  readonly hidden: {
+    readonly snoozed: readonly HiddenItem[];
+    readonly dismissed: readonly HiddenItem[];
+    /** Dismissals made within the last 7 days. */
+    readonly dismissedThisWeek: number;
+  };
+}
+
+export interface InboxItemDetail {
+  readonly item: InboxItem;
+  /** The snooze or dismissal in force; null when the item is shown. */
+  readonly disposition: ActiveDisposition | null;
+}
+
+export interface QuietLine {
+  readonly pill: InboxPill;
+  readonly count: number;
+  readonly text: string;
+  readonly href: string;
+}
+
+export type CheckState = "up" | "down" | "silent";
+
+export interface SourceLine {
+  readonly name: string;
+  readonly kind: "hypervisor" | "archive";
+  readonly check: CheckState;
+  /** Last successful read; null when there has been none. */
+  readonly lastReadAt: Date | null;
+  readonly reason: string | null;
+}
+
+export interface InboxQuiet {
+  readonly lines: readonly QuietLine[];
+  readonly sources: readonly SourceLine[];
+  readonly reporting: { readonly up: number; readonly total: number };
+  /** The ranking rule in plain words. */
+  readonly rule: string;
+}
+
+export const RANKING_RULE =
+  "Items sit in the group their kind belongs to, and the oldest comes first within a group; an item never moves to another group by itself.";
+
+export interface InboxService {
+  list(): Promise<InboxList>;
+  /** Throws GateError not-found when no item has this id. */
+  item(id: string): Promise<InboxItemDetail>;
+  /** Hides the item until `until`. Throws GateError bad-input, not-found, not-operator. */
+  snooze(
+    actor: Actor,
+    id: string,
+    input: { reason: unknown; until: unknown },
+  ): Promise<InboxItemDetail>;
+  /** Hides the item until its facts change. */
+  dismiss(actor: Actor, id: string, input: { reason: unknown }): Promise<InboxItemDetail>;
+  /** Returns a snoozed or dismissed item to its group. */
+  undo(actor: Actor, id: string): Promise<InboxItemDetail>;
+  quiet(): Promise<InboxQuiet>;
+  counts(): Promise<InboxCounts>;
+}
+
+export interface InboxServiceOptions {
+  readonly store: RecordStorePort;
+  readonly clock: () => Date;
+  readonly backups: Pick<BackupService, "state" | "refreshNow">;
+  readonly inventory: Pick<InventoryService, "snapshot">;
+  /** The health service (spec 045); without it the check kinds collect nothing. */
+  readonly health?: Pick<HealthService, "report">;
+  /** Defaults to the built kinds; a slice (or a test) passes its own list. */
+  readonly kinds?: readonly InboxKind[];
+}
+
+const REPORT_BACKUPS = "/estate/reports/backups";
+
+export const createInboxService = (opts: InboxServiceOptions): InboxService => {
+  const { store, clock, backups, inventory, health } = opts;
+  const kinds = opts.kinds ?? INBOX_KINDS;
+
+  const pendingPlans = async (now: Date): Promise<PlanRecord[]> => {
+    const out: PlanRecord[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const res = await store.query<PlanRecord>(
+        "plan",
+        { where: { status: "pending" } },
+        { limit: PAGE, ...(cursor !== undefined ? { cursor } : {}) },
+      );
+      out.push(...res.items.filter((p) => effectiveStatus(p, now) === "pending"));
+      if (res.nextCursor === null) break;
+      cursor = res.nextCursor;
+    }
+    return out;
+  };
+
+  const loadDispositions = async (): Promise<Disposition[]> => {
+    const out: Disposition[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const res = await store.query<Disposition>(
+        "inbox-disposition",
+        {},
+        { limit: PAGE, ...(cursor !== undefined ? { cursor } : {}) },
+      );
+      out.push(...res.items);
+      if (res.nextCursor === null) break;
+      cursor = res.nextCursor;
+    }
+    return out;
+  };
+
+  /** Every item, ranked, before dispositions; plus the context the kinds saw. */
+  const gather = async () => {
+    const now = clock();
+    if (backups.state().readAt === null) await backups.refreshNow().catch(() => undefined);
+    const ctx: CollectContext = {
+      now,
+      pendingPlans: await pendingPlans(now),
+      backups: backups.state(),
+      inventory: inventory.snapshot(),
+      ...(health ? { health: health.report() } : {}),
+      store,
+    };
+    const collected = await Promise.all(kinds.map((k) => k.collect(ctx)));
+    return { now, ctx, items: rank(collected.flat()) };
+  };
+
+  const detailOf = async (id: string): Promise<InboxItemDetail> => {
+    const { now, items } = await gather();
+    const item = items.find((i) => i.id === id);
+    if (!item) throw new GateError("not-found", `no such inbox item: ${id}`);
+    const rec = await store.get<Disposition>("inbox-disposition", id);
+    return { item, disposition: activeDispositionOf(item, rec ?? undefined, now) };
+  };
+
+  const write = async (
+    actor: Actor,
+    id: string,
+    kind: DispositionKind,
+    reason: string,
+    until: Date | null,
+  ): Promise<InboxItemDetail> => {
+    const { now, items } = await gather();
+    const item = items.find((i) => i.id === id);
+    if (!item) throw new GateError("not-found", `no such inbox item: ${id}`);
+    const existing = await store.get<Disposition>("inbox-disposition", id);
+    if (kind === "cleared" && activeDispositionOf(item, existing ?? undefined, now) === null) {
+      throw new GateError("bad-input", "the item is not snoozed or dismissed");
+    }
+    const next: Disposition = {
+      id,
+      version: existing ? existing.version + 1 : 1,
+      createdAt: existing?.createdAt ?? now,
+      itemId: id,
+      kind,
+      reason,
+      until: until ? until.toISOString() : null,
+      fingerprint: item.fingerprint,
+      actor,
+      at: now.toISOString(),
+    };
+    try {
+      if (existing) await store.compareAndSet("inbox-disposition", id, existing.version, next);
+      else await store.put("inbox-disposition", next);
+    } catch (e) {
+      if (isPortError(e, "VersionConflict") || isPortError(e, "Exists")) {
+        throw new GateError("stale-version", "the item changed while you were writing; try again");
+      }
+      if (isPortError(e, "Unreachable")) {
+        throw new GateError("unreachable", "record store unreachable; try again");
+      }
+      throw e;
+    }
+    return { item, disposition: activeDispositionOf(item, next, now) };
+  };
+
+  const requireActor = (actor: Actor): void => {
+    if (actor.kind === "anonymous" || actor.kind === "system") {
+      throw new GateError("not-operator", "only an operator or an agent key can change the inbox");
+    }
+  };
+
+  const list = async (): Promise<InboxList> => {
+    const { now, items } = await gather();
+    const split = applyDispositions(items, await loadDispositions(), now);
+    const weekAgo = now.getTime() - 7 * DAY_MS;
+    return {
+      groups: INBOX_GROUPS.map((group) => ({
+        group,
+        items: split.visible.filter((i) => i.group === group),
+      })),
+      counts: countsOf(split.visible),
+      hidden: {
+        snoozed: split.snoozed,
+        dismissed: split.dismissed,
+        dismissedThisWeek: split.dismissed.filter((h) => h.disposition.at.getTime() >= weekAgo)
+          .length,
+      },
+    };
+  };
+
+  return {
+    list,
+
+    item: detailOf,
+
+    async snooze(actor, id, input) {
+      requireActor(actor);
+      const reason = validateReason(input.reason);
+      const until = validateUntil(input.until, clock());
+      return write(actor, id, "snooze", reason, until);
+    },
+
+    async dismiss(actor, id, input) {
+      requireActor(actor);
+      return write(actor, id, "dismiss", validateReason(input.reason), null);
+    },
+
+    async undo(actor, id) {
+      requireActor(actor);
+      return write(actor, id, "cleared", "undone", null);
+    },
+
+    async counts() {
+      return (await list()).counts;
+    },
+
+    async quiet() {
+      const { ctx, items } = await gather();
+      const lines: QuietLine[] = [];
+      const subjects = ctx.backups.subjects;
+      if (subjects.length > 0) {
+        const quiet = subjects.filter(
+          (s) =>
+            s.newest?.verification.state === "verified" &&
+            !items.some((i) => i.id.endsWith(`:${s.subject.key}`)),
+        ).length;
+        lines.push({
+          pill: { family: "Verification", state: "verified" },
+          count: quiet,
+          text: `${quiet} of ${subjects.length} backup subjects: newest backup verified`,
+          href: REPORT_BACKUPS,
+        });
+      }
+      if (ctx.pendingPlans.length === 0) {
+        lines.push({
+          pill: { family: "Plan", state: "pending" },
+          count: 0,
+          text: "No plan waiting",
+          href: "/plans",
+        });
+      }
+
+      const inv = ctx.inventory;
+      const sources: SourceLine[] = [
+        {
+          name: "hypervisor",
+          kind: "hypervisor",
+          check: inv.confirmedAt === null ? "silent" : inv.stale ? "down" : "up",
+          lastReadAt: inv.confirmedAt,
+          reason:
+            inv.confirmedAt === null
+              ? "no report yet"
+              : inv.stale
+                ? "the last read failed; showing the last good state"
+                : null,
+        },
+        ...ctx.backups.sources.map((s): SourceLine => {
+          const check: CheckState =
+            s.error !== null ? "down" : s.lastReadAt === null ? "silent" : "up";
+          return {
+            name: s.name,
+            kind: s.kind,
+            check,
+            lastReadAt: s.lastReadAt,
+            reason: check === "down" ? s.error : check === "silent" ? "no report yet" : null,
+          };
+        }),
+      ];
+      return {
+        lines,
+        sources,
+        reporting: { up: sources.filter((s) => s.check === "up").length, total: sources.length },
+        rule: RANKING_RULE,
+      };
+    },
+  };
+};

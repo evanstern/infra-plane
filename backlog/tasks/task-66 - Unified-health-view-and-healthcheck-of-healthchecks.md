@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T21:39:54Z'
+updated_date: '2026-12-11T23:03:26Z'
 labels:
   - roadmap
   - slice
@@ -31,8 +31,8 @@ ordinal: 65000
 - [x] #2 Phase 2: fake, Gatus and Beszel adapters pass their suites against fixture servers
 - [x] #3 Phase 3: placement, rules, health service, operations, live Q&A source
 - [x] #4 Phase 4: config, wiring and HTTP routes
-- [ ] #5 Phase 5: Health report and Health tab (after TASK-97)
-- [ ] #6 Phase 6: Inbox kinds (after TASK-98), e2e and docs; CI check, e2e, gitleaks and deny-list green
+- [x] #5 Phase 5: Health report and Health tab (after TASK-97)
+- [x] #6 Phase 6: Inbox kinds (after TASK-98), e2e and docs; CI check, e2e, gitleaks and deny-list green
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -56,4 +56,7 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (phase 4, T013-T014; served= from the implementer's report. Deviations D18-D22; D19's strict file rules accepted. A health control port, if e2e needs one, is phase 6's call.)
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Merge of TASK-45 branch (5fa3b5c) and phases 5-6 (61956b2, f8a6792). AC 6 e2e proof rides CI on the PR. Rulings: control port stays unwired (D22, quickstart 3 walks the demo's silent check); screenshots deferred (D26).
 <!-- SECTION:NOTES:END -->
