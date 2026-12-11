@@ -76,6 +76,9 @@ services:
       - "127.0.0.1:9500:9500"
       # Out-of-band control of the fake document source (pnpm demo:qa).
       - "127.0.0.1:9501:9501"
+      # Out-of-band control of the fake runtime hosts (stop, start, emit a log line, change an
+      # image, go unreachable; see apps/server/src/index.ts and packages/runtime-fake).
+      - "127.0.0.1:9502:9502"
     environment:
       # The image sets NODE_ENV=production, which forbids plain-HTTP OIDC. The demo needs it.
       NODE_ENV: development
@@ -89,6 +92,9 @@ services:
       IP_OIDC_ALLOW_INSECURE_HTTP: "true"
       IP_HYPERVISOR: fake
       IP_FAKE_CONTROL_PORT: "9500"
+      # Workload runtime (spec 044): two fake hosts placed on the fake hypervisor's VMs.
+      IP_RUNTIME: fake
+      IP_RUNTIME_CONTROL_PORT: "9502"
       # Cited Q&A without a real model or knowledge source: the scripted demo model, and a
       # scripted document source with a placeholder corpus, next to the live hypervisor source.
       IP_LLM_KIND: fake

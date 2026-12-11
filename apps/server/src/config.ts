@@ -5,6 +5,30 @@ import { readFileSync } from "node:fs";
 import type { SubjectsConfig } from "@infra-plane/core";
 import { z } from "zod";
 
+/** One host of the runtime hosts file (spec 044, research R7). */
+export interface RuntimeHostEntry {
+  readonly name: string;
+  readonly kind: "docker" | "fake";
+  readonly url?: string;
+  /** The VM the host runs on, when placed on one. */
+  readonly vmid?: number;
+  /** Name of the environment variable that holds this host's bearer token. */
+  readonly tokenEnv?: string;
+  readonly caFile?: string;
+  readonly certFile?: string;
+  readonly keyFile?: string;
+}
+
+/** Workload-runtime hosts: none (the feature is absent), the demo's fake hosts, or a hosts file. */
+export type RuntimeConfig =
+  | { readonly source: "fake"; readonly pollSeconds: number }
+  | {
+      readonly source: "file";
+      readonly file: string;
+      readonly hosts: readonly RuntimeHostEntry[];
+      readonly pollSeconds: number;
+    };
+
 export interface Config {
   readonly port: number;
   /** Origin and base path the browser uses, without a trailing slash. */
@@ -54,6 +78,8 @@ export interface Config {
   /** Turn limit per conversation. */
   readonly qaMaxTurns: number;
   readonly qaJudgeMaxTokens: number;
+  /** Workload-runtime hosts (spec 044). Null when neither IP_RUNTIME nor IP_RUNTIME_HOSTS_FILE is set. */
+  readonly runtime: RuntimeConfig | null;
   /** Backup visibility (spec 030). */
   readonly backup: {
     /** Path of the declared list; null when none is configured. */
@@ -178,6 +204,14 @@ const schema = z.object({
     .min(16, { error: "must be a whole number from 16 to 4096" })
     .max(4096, { error: "must be a whole number from 16 to 4096" })
     .default(256),
+  IP_RUNTIME: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_RUNTIME_HOSTS_FILE: optional,
+  IP_RUNTIME_POLL_SECONDS: z.coerce
+    .number({ error: "must be a whole number from 5 to 3600" })
+    .int({ error: "must be a whole number from 5 to 3600" })
+    .min(5, { error: "must be a whole number from 5 to 3600" })
+    .max(3600, { error: "must be a whole number from 5 to 3600" })
+    .default(30),
   IP_BACKUP_SUBJECTS_FILE: optional,
   IP_BACKUP_ARCHIVE_DIR: optional,
   IP_BACKUP_REFRESH_SEC: z.coerce
@@ -234,6 +268,38 @@ const subjectsFileSchema = z
     message: "service names must be unique",
   });
 
+const hostName = z
+  .string()
+  .regex(
+    /^[A-Za-z0-9][A-Za-z0-9_.-]*$/,
+    "must start with a letter or digit and use only letters, digits, _ . -",
+  );
+const hostFile = z.string().min(1);
+/**
+ * The runtime hosts file (research R7). Strict, so a misspelled key (or a `without` capability
+ * toggle, which the file does not offer) is an error. Tokens never appear here: `tokenEnv` names
+ * the environment variable that holds one.
+ */
+const runtimeHostsFileSchema = z
+  .array(
+    z
+      .object({
+        name: hostName,
+        kind: z.enum(["docker", "fake"], { error: 'must be "docker" or "fake"' }),
+        url: z.string().optional(),
+        vmid: z.number().int().positive().optional(),
+        tokenEnv: z
+          .string()
+          .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be an environment variable name")
+          .optional(),
+        caFile: hostFile.optional(),
+        certFile: hostFile.optional(),
+        keyFile: hostFile.optional(),
+      })
+      .strict(),
+  )
+  .min(1, "must list at least one host");
+
 /** True when the URL path ends in `/chat/completions` (a trailing slash is tolerated). */
 const endsInChatCompletions = (url: string): boolean => {
   try {
@@ -268,6 +334,54 @@ const resolveFiles = (
     }
   }
   return { values, problems };
+};
+
+/** Parses and checks the hosts file; problems name the file, the host and the rule, never a token. */
+const readRuntimeHosts = (
+  file: string,
+  read: ReadSecretFile,
+  env: Readonly<Record<string, string | undefined>>,
+  problems: string[],
+): RuntimeHostEntry[] | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_RUNTIME_HOSTS_FILE: ${file}: ${where}${msg}`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add("", `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = runtimeHostsFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      add(issue.path.length ? `${issue.path.join(".")}: ` : "", issue.message);
+    }
+    return null;
+  }
+  const hosts = parsed.data;
+  const seen = new Set<string>();
+  hosts.forEach((h, i) => {
+    const at = `[${i}] "${h.name}": `;
+    if (seen.has(h.name)) add(at, "duplicate host name");
+    seen.add(h.name);
+    if (h.kind === "docker") {
+      if (h.url === undefined) add(at, "url is required for kind docker");
+      else if (!httpUrl.safeParse(h.url).success) add(at, "url must be an http(s) URL");
+      if ((h.certFile === undefined) !== (h.keyFile === undefined)) {
+        add(at, "certFile and keyFile must be set together");
+      }
+    } else {
+      for (const k of ["url", "tokenEnv", "caFile", "certFile", "keyFile"] as const) {
+        if (h[k] !== undefined) add(at, `${k} is not used by kind fake`);
+      }
+    }
+    if (h.tokenEnv !== undefined && (env[h.tokenEnv] ?? "") === "") {
+      add(at, `tokenEnv ${h.tokenEnv} is not set`);
+    }
+  });
+  return problems.length > start ? null : hosts.map((h) => ({ ...h }) as RuntimeHostEntry);
 };
 
 export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaultRead): Config => {
@@ -401,6 +515,26 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       problems.push(`IP_BACKUP_SUBJECTS_FILE: ${subjectsFile}: the file ${why}`);
     }
   }
+  let runtime: RuntimeConfig | null = null;
+  const runtimeFile = e.IP_RUNTIME_HOSTS_FILE;
+  if (e.IP_RUNTIME !== undefined && runtimeFile !== undefined) {
+    problems.push("IP_RUNTIME: not allowed together with IP_RUNTIME_HOSTS_FILE; choose one");
+  } else if (e.IP_RUNTIME === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_RUNTIME: fake is not allowed when NODE_ENV=production");
+    }
+    runtime = { source: "fake", pollSeconds: e.IP_RUNTIME_POLL_SECONDS };
+  } else if (runtimeFile !== undefined) {
+    const hosts = readRuntimeHosts(runtimeFile, read, values, problems);
+    if (hosts) {
+      runtime = {
+        source: "file",
+        file: runtimeFile,
+        hosts,
+        pollSeconds: e.IP_RUNTIME_POLL_SECONDS,
+      };
+    }
+  }
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -422,6 +556,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     llm,
     akashic,
     fakeSource,
+    runtime,
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
     qaMaxTurns: e.IP_QA_MAX_TURNS,
     qaJudgeMaxTokens: e.IP_QA_JUDGE_MAX_TOKENS,

@@ -127,6 +127,7 @@ export IP_SESSION_SECRET=dev-session-secret-0123456789abcdef
 export IP_OIDC_ISSUER=http://127.0.0.1:9000 IP_OIDC_CLIENT_ID=dev IP_OIDC_CLIENT_SECRET=dev-secret
 export IP_OIDC_OPERATOR_GROUP=infra-plane-operators IP_OIDC_ALLOW_INSECURE_HTTP=true
 export IP_HYPERVISOR=fake
+export IP_RUNTIME=fake   # optional: demo workload-runtime hosts (stacks, logs, restart plans)
 IP_DEV_STORE=memory pnpm dev
 ```
 

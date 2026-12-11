@@ -15,6 +15,7 @@ import {
   type IdentityPort,
   type InventoryService,
   type RecordStorePort,
+  type RuntimeInventoryService,
   type SubjectsConfig,
 } from "@infra-plane/core";
 import { createFakeHypervisor, type FakeHypervisor } from "@infra-plane/hypervisor-fake";
@@ -46,6 +47,8 @@ export interface Harness {
   readonly gate: Gate;
   /** The backup service over the fake hypervisor (and the archive, when one was given). */
   readonly backups: BackupService;
+  /** The workload-runtime inventory, when the harness was started with one. */
+  readonly runtime: RuntimeInventoryService | null;
   /** Moves the app clock (sessions, keys, probe cache) forward. */
   advance(ms: number): void;
   setStoreUp(up: boolean): void;
@@ -64,6 +67,8 @@ export const startHarness = async (
     /** An archive root to add as a second backup source. */
     archiveDir?: string;
     subjects?: SubjectsConfig;
+    /** Workload-runtime hosts (spec 044); absent means the feature is off. */
+    runtime?: RuntimeInventoryService;
   } = {},
 ): Promise<Harness> => {
   const issuer = await startFakeIssuer({
@@ -138,6 +143,7 @@ export const startHarness = async (
     clock,
     adapter: "fake",
     pollMs: 10,
+    ...(opts.runtime ? { runtimes: opts.runtime.runtimes() } : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
       void backups.refreshNow().catch(() => undefined);
@@ -154,6 +160,7 @@ export const startHarness = async (
     backups,
     audit,
     clock,
+    ...(opts.runtime ? { runtime: opts.runtime } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),
     // The UI is off by default so test-only routes added below are reachable; web.test.ts
     // turns it on with an injected handler.
@@ -174,6 +181,7 @@ export const startHarness = async (
     inventory,
     gate,
     backups,
+    runtime: opts.runtime ?? null,
     advance: (ms) => {
       offset += ms;
     },
@@ -198,6 +206,7 @@ export const startHarness = async (
       await gate.idle();
       backups.stop();
       inventory.stop();
+      opts.runtime?.stop();
       await issuer.close();
     },
   };
