@@ -6,7 +6,7 @@ Commit each task as `TASK-98 T0xx: <summary>`. Tests first where behaviour chang
 ## Phase 1: Core, records, operations, API (US1, US3, US5)
 
 - [x] T001 [P] Unit tests for `domain/inbox.ts` (rank, fingerprint, dispositions)
-- [ ] T002 Build `domain/inbox.ts`; add `inbox-disposition` to `RecordType`; memory and Postgres stores accept it (migration if needed)
+- [x] T002 Build `domain/inbox.ts`; add `inbox-disposition` to `RecordType`; memory and Postgres stores accept it (migration if needed)
 - [ ] T003 [P] Tests for the kinds of spec D2 and a registered test kind
 - [ ] T004 Build the kind registry and the six kinds
 - [ ] T005 [P] Service tests: list, item, snooze, dismiss, undo (one audit entry each), quiet, counts

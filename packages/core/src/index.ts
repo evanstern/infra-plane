@@ -21,6 +21,7 @@ export * from "./domain/chunk.js";
 export * from "./domain/citation-checks.js";
 export * from "./domain/fingerprint.js";
 export * from "./domain/handles.js";
+export * from "./domain/inbox.js";
 export * from "./domain/ids.js";
 export * from "./domain/plan.js";
 export * from "./domain/redact.js";

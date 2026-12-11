@@ -12,7 +12,8 @@ export type RecordType =
   | "task-log"
   | "conversation"
   | "answer"
-  | "restore-proof";
+  | "restore-proof"
+  | "inbox-disposition";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {
