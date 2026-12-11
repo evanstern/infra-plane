@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T03:24:00Z'
+updated_date: '2026-12-11T03:34:00Z'
 labels:
   - placeholder
   - roadmap
@@ -43,3 +43,26 @@ ordinal: 38000
 
 Spec: specs/030-backup-proof
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Spec phase: Contracts and ports
+- [ ] #2 Spec phase: Adapters
+- [ ] #3 Spec phase: Core service and gate
+- [ ] #4 Spec phase: Server wiring and surfaces
+- [ ] #5 Spec phase: Web
+- [ ] #6 Spec phase: Demo, docs and e2e
+<!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Decisions 2026-12-11 by the operator (asked in session, before the spec):
+- Sources: both. A backup-source port with two adapters: hypervisor VM backups through the hypervisor API, and an archive-directory adapter that reads per-service archives and their sha256 sidecars.
+- Gap finder: declared now. Gaps are VMs with no hypervisor backup, plus configured services with no archive. Discovered volumes and databases come later with TASK-45.
+- Write action: back up one VM now, through the plan/approve/apply gate (ADR-0009), with its task log streamed.
+- Restore proof: an infra-plane record type (ADR-0011). The operator records a proof with evidence; restore drills (TASK-40) later write the same record.
+- Spec number 030.
+
+2026-12-10: spec set complete (spec, plan, research, data model, contracts, quickstart, tasks: 48 tasks in 6 phases). Plan: one sonnet-implementer per phase. No ADR superseded; extends ADR-0005/0007/0009/0011.
+<!-- SECTION:NOTES:END -->
