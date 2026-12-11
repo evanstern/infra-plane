@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
-import { AUDIT_OUTCOMES, type AuditOutcome, type AuditSurface } from "@infra-plane/contracts";
+import {
+  AUDIT_OUTCOMES,
+  type AuditOutcome,
+  type AuditSurface,
+  type AuditVia,
+} from "@infra-plane/contracts";
 import type { StoredRecord } from "../ports/record-store.js";
 
 export type Actor =
@@ -8,7 +13,7 @@ export type Actor =
   | { readonly kind: "anonymous" }
   | { readonly kind: "system" };
 
-export { AUDIT_OUTCOMES, type AuditOutcome, type AuditSurface };
+export { AUDIT_OUTCOMES, type AuditOutcome, type AuditSurface, type AuditVia };
 export const isAuditOutcome = (v: unknown): v is AuditOutcome =>
   (AUDIT_OUTCOMES as readonly unknown[]).includes(v);
 
@@ -32,6 +37,12 @@ export interface AuditBody extends StoredRecord {
   readonly actorKey?: string;
   /** Target VM id for exact-match filtering; null when the call names no VM. Absent on old entries. */
   readonly vmid?: number | null;
+  /** "assistant" when the chat tool loop made the call for the actor. Absent on old entries. */
+  readonly via?: AuditVia;
+  /** Conversation of an assistant call. Absent on old entries and on calls outside a turn. */
+  readonly conversationId?: string;
+  /** Turn (answer id) of an assistant call. Absent likewise. */
+  readonly turnId?: string;
 }
 
 /** `operator:<issuer>|<subject>`, `agent:<keyId>`, `system` or `anonymous`. */
