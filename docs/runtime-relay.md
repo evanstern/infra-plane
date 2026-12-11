@@ -32,6 +32,18 @@ The adapter calls these endpoints and no others. The relay must allow exactly th
 Nothing else: no create, start, exec, delete, image, build, swarm or system endpoint. The adapter
 refuses any other call before it opens a socket, so the relay is the second fence, not the only one.
 
+### What the relay flag cannot narrow
+
+Verified against the upstream socket-proxy README: its `ALLOW_RESTARTS` flag permits
+`POST /containers/{id}/stop`, `/restart` and `/kill`, so the relay flag cannot narrow the write
+surface to restart and stop alone. infra-plane never calls kill: the adapter has no kill method,
+and its tests prove that only the allow-listed endpoints in the table above are called. The flag
+is still wider than that list. An operator who needs a strict allow-list must put a path-level
+rule (a reverse proxy that permits only the paths above) in front of the relay.
+
+That image also grants `EVENTS`, `PING` and `VERSION` by default. infra-plane does not use
+events, so set `EVENTS: "0"` explicitly; `PING` and `VERSION` are used and stay on.
+
 If the relay answers 403 for `/volumes` or `/networks`, infra-plane shows that section as not
 offered by the host. A 403 on restart, stop, logs or an inspect is shown as forbidden for that
 action. Neither is reported as the host being unreachable.
@@ -55,9 +67,10 @@ services:
       NETWORKS: "1" # /networks
       PING: "1" # /_ping
       VERSION: "1" # /version
+      EVENTS: "0" # on by default in the image; infra-plane does not use it
       # Everything that writes stays off, except the two actions below.
       POST: "0"
-      ALLOW_RESTARTS: "1" # POST /containers/{id}/restart
+      ALLOW_RESTARTS: "1" # POST /containers/{id}/restart, and also /stop and /kill (see above)
       ALLOW_STOP: "1" # POST /containers/{id}/stop
       ALLOW_START: "0"
       EXEC: "0"
