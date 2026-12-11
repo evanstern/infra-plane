@@ -280,6 +280,12 @@ importers:
       '@infra-plane/api':
         specifier: workspace:*
         version: link:../api
+      '@infra-plane/backup-archive':
+        specifier: workspace:*
+        version: link:../../packages/backup-archive
+      '@infra-plane/backup-hypervisor':
+        specifier: workspace:*
+        version: link:../../packages/backup-hypervisor
       '@infra-plane/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -310,6 +316,9 @@ importers:
       '@infra-plane/source-akashic':
         specifier: workspace:*
         version: link:../../packages/source-akashic
+      '@infra-plane/source-backups':
+        specifier: workspace:*
+        version: link:../../packages/source-backups
       '@infra-plane/source-fake':
         specifier: workspace:*
         version: link:../../packages/source-fake
@@ -541,6 +550,16 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+
+  packages/source-backups:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
 
   packages/source-fake:
     dependencies:

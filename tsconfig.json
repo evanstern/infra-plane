@@ -44,6 +44,9 @@
       "path": "packages/backup-archive"
     },
     {
+      "path": "packages/source-backups"
+    },
+    {
       "path": "packages/source-fake"
     },
     {
