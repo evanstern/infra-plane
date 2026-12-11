@@ -1,0 +1,135 @@
+// Spec 030, Phase 5: the Backups page, the subject page and the proof form posting its body.
+import { backupRecent, backupState, backupSubjects } from "@infra-plane/ui/lib/fixtures";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import Backups from "../app/routes/backups";
+import Subject from "../app/routes/backups.$key";
+
+type Loose = (props: { loaderData: unknown }) => React.ReactNode;
+const BackupsPage = Backups as unknown as Loose;
+const BackupSubjectPage = Subject as unknown as Loose;
+
+class FakeEventSource {
+  static last: FakeEventSource | null = null;
+  listeners = new Map<string, (e: MessageEvent<string>) => void>();
+  constructor(readonly url: string) {
+    FakeEventSource.last = this;
+  }
+  addEventListener(name: string, fn: (e: MessageEvent<string>) => void) {
+    this.listeners.set(name, fn);
+  }
+  close() {}
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("Backups page", () => {
+  it("renders subjects in the given order with flags, and names an unreachable source", () => {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    render(
+      <MemoryRouter>
+        <BackupsPage loaderData={backupState} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("columnheader", { name: "Verification" })).toBeTruthy();
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows.map((r) => r.getAttribute("data-subject"))).toEqual(
+      backupSubjects.map((s) => s.subject.key),
+    );
+    expect(screen.getByRole("alert").textContent).toContain("Source archive is unreachable");
+    expect(FakeEventSource.last?.url).toBe("/api/backups/events");
+  });
+
+  it("replaces the state on a valid change event and ignores a malformed one", async () => {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    render(
+      <MemoryRouter>
+        <BackupsPage loaderData={backupState} />
+      </MemoryRouter>,
+    );
+    const change = FakeEventSource.last?.listeners.get("change");
+    change?.({ data: "not json" } as MessageEvent<string>);
+    expect(screen.getAllByRole("row").length).toBe(backupSubjects.length + 1);
+    change?.({ data: JSON.stringify({ ...backupState, subjects: [] }) } as MessageEvent<string>);
+    await waitFor(() => expect(screen.getByText(/No backup subjects yet/)).toBeTruthy());
+  });
+});
+
+describe("Backup subject page", () => {
+  const detail = {
+    subject: backupSubjects[2]?.subject,
+    state: backupSubjects[2],
+    recent: backupRecent,
+    proofs: [],
+  };
+  const page = (canBackUp: boolean) => {
+    const router = createMemoryRouter(
+      [
+        {
+          id: "root",
+          path: "/",
+          loader: () => ({ csrf: "tok-1" }),
+          children: [
+            {
+              path: "backups/:key",
+              element: (
+                <BackupSubjectPage
+                  loaderData={{ key: "vm:9001", detail, canBackUp, missing: false }}
+                />
+              ),
+            },
+          ],
+        },
+      ],
+      { initialEntries: ["/backups/vm%3A9001"] },
+    );
+    return render(<RouterProvider router={router} />);
+  };
+
+  it("posts the proof body with the CSRF token to the encoded proofs path", async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({
+        id: "p1",
+        version: 1,
+        createdAt: "2026-12-09T12:00:00Z",
+        subject: "vm:9001",
+        backupSourceName: "hypervisor",
+        backupId: backupRecent[0]?.id,
+        backupAt: "2026-12-09T03:00:00Z",
+        performedAt: "2026-12-09T12:00:00Z",
+        restoredTo: "demo-scratch",
+        checks: "Booted it",
+        outcome: "passed",
+        evidence: "",
+        author: { kind: "operator", actor: "demo-operator" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    page(true);
+    await userEvent.type(await screen.findByLabelText("Restored to"), "demo-scratch");
+    await userEvent.type(screen.getByLabelText("What you checked"), "Booted it");
+    await userEvent.click(screen.getByRole("button", { name: "Record restore proof" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const [path, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(path).toBe("/api/backups/subjects/vm%3A9001/proofs");
+    expect(init.method).toBe("POST");
+    expect(new Headers(init.headers).get("x-csrf-token")).toBe("tok-1");
+    expect(JSON.parse(init.body as string)).toMatchObject({
+      backupSourceName: "hypervisor",
+      backupId: backupRecent[0]?.id,
+      restoredTo: "demo-scratch",
+      checks: "Booted it",
+      outcome: "passed",
+    });
+  });
+
+  it("shows Back up now only when the capability is reported", async () => {
+    page(false);
+    await screen.findByRole("heading", { name: "demo-web" });
+    expect(screen.queryByRole("button", { name: "Back up now" })).toBeNull();
+    page(true);
+    expect((await screen.findAllByRole("button", { name: "Back up now" })).length).toBe(1);
+  });
+});

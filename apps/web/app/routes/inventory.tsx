@@ -13,7 +13,14 @@ import { formatAgo, formatDuration } from "@infra-plane/ui/lib/format";
 import { useEffect, useState } from "react";
 import { SignInCard } from "~/components/sign-in-card";
 import { VmActions } from "~/components/vm-actions";
-import { getInventory, type Inventory, isSignedOut, loadSignedIn, type SignedOut } from "~/lib/api";
+import {
+  getBackupCapabilities,
+  getInventory,
+  type Inventory,
+  isSignedOut,
+  loadSignedIn,
+  type SignedOut,
+} from "~/lib/api";
 import type { Route } from "./+types/inventory";
 
 export function meta(_: Route.MetaArgs) {
@@ -23,7 +30,17 @@ export function meta(_: Route.MetaArgs) {
 // The page loads in the browser only: the server renders HydrateFallback, and the live event
 // stream opens in an effect, so the server render never touches EventSource or window.
 export async function clientLoader() {
-  return loadSignedIn(() => getInventory());
+  return loadSignedIn(async () => {
+    const [inventory, canBackUp] = await Promise.all([
+      getInventory(),
+      // Without the capability the button stays hidden; a failed read must not break the page.
+      getBackupCapabilities().then(
+        (c) => c.backupsCreate,
+        () => false,
+      ),
+    ]);
+    return { ...inventory, canBackUp };
+  });
 }
 clientLoader.hydrate = true as const;
 
@@ -74,7 +91,8 @@ function InventoryView({
 }: {
   loaderData: Exclude<Route.ComponentProps["loaderData"], SignedOut>;
 }) {
-  const inventory = useLiveInventory(loaderData);
+  const { canBackUp, ...initial } = loaderData;
+  const inventory = useLiveInventory(initial);
   const [nowMs, setNowMs] = useState(0);
   useEffect(() => {
     setNowMs(Date.now());
@@ -161,7 +179,7 @@ function InventoryView({
                           {vm.status === "running" ? formatDuration(vm.uptimeSec) : "-"}
                         </TableCell>
                         <TableCell className="text-right">
-                          <VmActions vm={vm} stale={stale} />
+                          <VmActions vm={vm} stale={stale} canBackUp={canBackUp} />
                         </TableCell>
                       </TableRow>
                     ))}

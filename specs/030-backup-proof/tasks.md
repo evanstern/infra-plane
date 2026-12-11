@@ -103,12 +103,12 @@ one story only. Untagged tasks serve several stories.
 
 **Purpose**: the Backups pages and the Back up now button.
 
-- [ ] T038 [P] Add presentational components using design-system tokens only: backup row, flag badge, size trend, proof form, in packages/ui/src/components/ds/; add fixtures in packages/ui/src/lib/fixtures.ts and gallery entries
-- [ ] T039 [P] [US4] Replace the Phase 1 stub with the full `vm.backup` label and summary (VM, storage, mode, last size) to packages/ui/src/components/ds/plan-card.tsx
-- [ ] T040 [US1] Create apps/web/app/routes/backups.tsx: `clientLoader` via `loadSignedIn`, SSE updates from `/api/backups/events` validated with `backupStateSchema`, flagged subjects first, source status line naming unreachable sources; add the route in apps/web/app/routes.ts and a "Backups" nav link after "Inventory" in apps/web/app/shell.tsx
-- [ ] T041 [US3] Create apps/web/app/routes/backups.$key.tsx: recent backups, proofs, and the operator-only "Record restore proof" form posting to the proofs route
-- [ ] T042 [US4] Add "Back up now" to the subject page for VMs and to apps/web/app/components/vm-actions.tsx when `backups.create` is reported; it creates a `vm.backup` plan and opens the plan page
-- [ ] T043 Add API client functions for the backup routes in apps/web/app/lib/api.ts
+- [x] T038 [P] Add presentational components using design-system tokens only: backup row, flag badge, size trend, proof form, in packages/ui/src/components/ds/; add fixtures in packages/ui/src/lib/fixtures.ts and gallery entries
+- [x] T039 [P] [US4] Replace the Phase 1 stub with the full `vm.backup` label and summary (VM, storage, mode, last size) to packages/ui/src/components/ds/plan-card.tsx
+- [x] T040 [US1] Create apps/web/app/routes/backups.tsx: `clientLoader` via `loadSignedIn`, SSE updates from `/api/backups/events` validated with `backupStateSchema`, flagged subjects first, source status line naming unreachable sources; add the route in apps/web/app/routes.ts and a "Backups" nav link after "Inventory" in apps/web/app/shell.tsx
+- [x] T041 [US3] Create apps/web/app/routes/backups.$key.tsx: recent backups, proofs, and the operator-only "Record restore proof" form posting to the proofs route
+- [x] T042 [US4] Add "Back up now" to the subject page for VMs and to apps/web/app/components/vm-actions.tsx when `backups.create` is reported; it creates a `vm.backup` plan and opens the plan page
+- [x] T043 Add API client functions for the backup routes in apps/web/app/lib/api.ts
 
 **Checkpoint**: `pnpm check` passes, including the tokens and boundaries gates.
 

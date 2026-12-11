@@ -121,3 +121,30 @@ real data. `index.ts` and `dev.ts` start the service; `index.ts` and `dev.ts` st
 The proof route's audit arguments name the key, source, backup id and outcome; the evidence and
 check text stay out of the log.
 
+
+## Phase 5
+
+### D16. The web learns `backups.create` from a new route, `GET /api/backups/capabilities`
+
+The web app had no way to read hypervisor capabilities, and the inventory and backup state
+payloads carry none. FR-026 needs the button absent without `backups.create`. A new operator-only
+route returns `{ backupsCreate: boolean }` (`backupCapabilitiesSchema` in contracts) from
+`hypervisor.capabilities().backups.create`, audited as `backups.capabilities`. The inventory page,
+the VM page and the subject page read it in their loaders; a failed read hides the button.
+
+### D17. New state-table families `Verification` and `Backup flag`
+
+Badges render through `StatusBadge`, so the state table gained 11 entries (Verification: verified,
+failed, unverified, pending; Backup flag: the seven flags). Flags use the `action`, `info`,
+`violet` and `stale` hues because `danger` and `warn` are reserved by name. The gallery's state
+count rises from 37 to 48: `e2e/gallery.spec.ts` (Phase 6) must expect 48.
+
+### D18. Proof age and proof column
+
+The row shows the newest passed proof with its age in days. With no passed proof, it shows the
+newest failed proof and how long ago it ran.
+
+### D19. Plan card summary
+
+`vm.backup` shows a summary line (VM, storage, mode) built from the plan params. The last backup
+size comes from the gate's `expectedResult` sentence, which the card already shows.
