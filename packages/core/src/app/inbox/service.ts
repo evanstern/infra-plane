@@ -25,6 +25,7 @@ import {
 import { effectiveStatus, GateError, type PlanRecord } from "../../domain/plan.js";
 import { isPortError } from "../../ports/errors.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
+import type { AgentRunService } from "../agent-runs/runs.js";
 import type { BackupService } from "../backups.js";
 import type { InventoryService } from "../inventory.js";
 import { INBOX_KINDS } from "./kinds.js";
@@ -110,6 +111,8 @@ export interface InboxServiceOptions {
   readonly clock: () => Date;
   readonly backups: Pick<BackupService, "state" | "refreshNow">;
   readonly inventory: Pick<InventoryService, "snapshot">;
+  /** The agent runs held in input-required, for `run.waiting` (spec 052). Absent: none. */
+  readonly runs?: Pick<AgentRunService, "waiting">;
   /** Defaults to the built kinds; a slice (or a test) passes its own list. */
   readonly kinds?: readonly InboxKind[];
 }
@@ -161,6 +164,7 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
       pendingPlans: await pendingPlans(now),
       backups: backups.state(),
       inventory: inventory.snapshot(),
+      ...(opts.runs ? { waitingRuns: await opts.runs.waiting() } : {}),
       store,
     };
     const collected = await Promise.all(kinds.map((k) => k.collect(ctx)));

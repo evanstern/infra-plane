@@ -9,7 +9,7 @@
       with the agent tool set, API key by env or secret name only
 - [x] T004 Core run service and follower: start (idempotent), list, get, cancel, bounded events,
       plan.proposed -> input-required, plan approve/reject/expire resumes the run
-- [ ] T005 Inbox kind `run.waiting` (This week) through the item-kind registry
+- [x] T005 Inbox kind `run.waiting` (This week) through the item-kind registry
 - [ ] T006 API routes and audit; server wiring by configured kind; demo stack uses the fake
 
 ## Phase 2: Hermes adapter

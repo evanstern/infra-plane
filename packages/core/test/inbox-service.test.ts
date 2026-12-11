@@ -25,7 +25,9 @@ import { createMiniStore } from "./support/mini-store.js";
 const failedVerification = { state: "failed" as const, reason: "bad", checkedAt: ago(HOUR) };
 const verified = { state: "verified" as const, reason: null, checkedAt: ago(HOUR) };
 
-const setup = (over: { kinds?: readonly InboxKind[] } = {}) => {
+const setup = (
+  over: { kinds?: readonly InboxKind[]; runs?: { waiting(): Promise<never[]> } } = {},
+) => {
   let now = NOW.getTime();
   const store = createMiniStore();
   const web = vmSubject(101, "web-01");
@@ -46,6 +48,7 @@ const setup = (over: { kinds?: readonly InboxKind[] } = {}) => {
   };
   const refreshed = { n: 0 };
   const svc = createInboxService({
+    ...(over.runs ? { runs: over.runs } : {}),
     store,
     clock: () => new Date(now),
     backups: {
@@ -382,5 +385,28 @@ describe("quiet", () => {
     const q = await quiet(svc);
     expect(q.rule).toMatch(/oldest/);
     expect(q.rule.split(". ").length).toBeLessThanOrEqual(2);
+  });
+});
+
+describe("run.waiting through the service (spec 052 SC3)", () => {
+  it("shows a waiting run under This week and drops it when the run resumes", async () => {
+    let waiting: unknown[] = [
+      {
+        id: "urn:infra-plane:agent-run:r1",
+        runtimeName: "demo",
+        task: "Check vm-example-01",
+        state: "input-required",
+        waitingOnPlanId: "urn:infra-plane:plan:p1",
+        createdAt: ago(2 * HOUR),
+        updatedAt: ago(HOUR).toISOString(),
+      },
+    ];
+    const { svc } = setup({ runs: { waiting: async () => waiting as never[] } });
+    const week = async () =>
+      (await svc.list()).groups.find((g) => g.group === "this-week")?.items.map((i) => i.kind) ??
+      [];
+    expect(await week()).toContain("run.waiting");
+    waiting = [];
+    expect(await week()).not.toContain("run.waiting");
   });
 });
