@@ -16,7 +16,7 @@ Commit each task as `TASK-98 T0xx: <summary>`. Tests first where behaviour chang
 
 ## Phase 2: Design system and web (US1-US4)
 
-- [ ] T009 Check family in `states.ts` and icons; token check passes
+- [x] T009 Check family in `states.ts` and icons; token check passes
 - [ ] T010 [P] Web tests: list, groups and counts, evidence view, forms, Show/Undo, Quiet panel, top bar count, `/` → `/inbox`
 - [ ] T011 Build the routes and `components/inbox/*`; Inbox available in `sections.ts`; evidence-body registry; Ask about this
 

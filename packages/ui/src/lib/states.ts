@@ -16,7 +16,8 @@ export type Family =
   | "Agent key"
   | "Verification"
   | "Backup flag"
-  | "Restore proof";
+  | "Restore proof"
+  | "Check";
 
 export type Hue =
   | "ok"
@@ -62,7 +63,9 @@ export type IconKey =
   | "FileX"
   | "ShieldX"
   | "ShieldQuestion"
-  | "TrendingDown";
+  | "TrendingDown"
+  | "Activity"
+  | "BellOff";
 
 export interface StateEntry {
   readonly family: Family;
@@ -163,6 +166,12 @@ export const STATES: readonly StateEntry[] = [
   entry("Backup flag", "size-drop", "TrendingDown", "info", "mid", { label: "size drop" }),
   entry("Backup flag", "unproven", "ShieldQuestion", "violet", "pale"),
   entry("Backup flag", "proof-stale", "History", "stale", "pale", { label: "proof stale" }),
+
+  // Check (additions-proposal §1.2, spec 034 D8): the Inbox's sources-reporting list is its first user.
+  entry("Check", "up", "Circle:filled", "ok", "mid"),
+  entry("Check", "down", "CircleX:filled", "danger", "solid"),
+  entry("Check", "flapping", "Activity", "action", "solid"),
+  entry("Check", "silent", "BellOff", "stale", "pale"),
 ];
 
 /**
