@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:41:00Z'
-updated_date: '2026-12-11T23:55:12Z'
+updated_date: '2026-12-11T23:59:32Z'
 labels:
   - placeholder
   - roadmap
@@ -62,6 +62,8 @@ Phase 3 (T006a gaps, T007-T011) done: 6bbc6b8..b2fa60e. Schedule writes reach th
 
 Main merge (TASK-45, 94, 95): acc73e8. /agents keeps the base assist set (no profile; ADR-0025 fallback). Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 pnpm check after merge: 102/103 (store-postgres no-Docker baseline).
+
+Main merge (TASK-66): a8784a7. Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
