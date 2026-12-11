@@ -9,6 +9,7 @@ import {
 } from "@infra-plane/ui/components/ai/prompt-input";
 import { AnswerSources } from "@infra-plane/ui/components/ds/answer-sources";
 import { type ChipFreshness, CitationChip } from "@infra-plane/ui/components/ds/citation-chip";
+import { DisplayBlock } from "@infra-plane/ui/components/ds/display-blocks";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { StepsLine } from "@infra-plane/ui/components/ds/tool-steps";
 import { Button } from "@infra-plane/ui/components/ui/button";
@@ -235,6 +236,13 @@ export const TurnView = memo(function TurnView({ turn }: { turn: TurnState }) {
           </p>
         ) : null}
       </div>
+      {turn.displays ? (
+        <div data-slot="displays" className="mt-3 grid max-w-answer gap-3">
+          {turn.displays.map((d) => (
+            <DisplayBlock key={d.id} part={d} />
+          ))}
+        </div>
+      ) : null}
       {turn.cutOff && turn.sentences.length > 0 ? (
         <p role="status" className="mt-2 text-sm text-muted-foreground" data-slot="cut-off">
           This answer was cut off at the length limit. Ask a follow-up to continue.

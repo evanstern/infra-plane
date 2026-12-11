@@ -185,10 +185,14 @@ test.describe("narrow screens", () => {
     await page.getByRole("button", { name: "Assistant" }).click();
     await expect(panel(page)).toBeVisible();
     await expect(panel(page).getByRole("button", { name: /^Panel mode/ })).toHaveCount(0);
+    // Below 1280 px the top bar keeps only Inbox and folds the other sections into one menu button
+    // (labelled with the current section). The panel never covers the header, so the menu stays
+    // reachable with the panel open.
     await page
-      .getByRole("link", { name: /^Plans/ })
-      .first()
+      .getByRole("navigation", { name: "Main (compact)" })
+      .getByRole("button", { name: "Estate" })
       .click();
+    await page.getByRole("menuitem", { name: /^Plans/ }).click();
     await page.waitForURL(/\/plans/);
     await expect(panel(page)).toBeVisible();
   });
