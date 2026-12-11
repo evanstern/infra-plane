@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:41:00Z'
-updated_date: '2026-12-11T23:27:34Z'
+updated_date: '2026-12-11T23:34:35Z'
 labels:
   - placeholder
   - roadmap
@@ -53,4 +53,6 @@ Spec specs/047-scheduler (D1-D11). Phase 1 T001-T004 core scheduler; phase 2 T00
 
 <!-- SECTION:NOTES:BEGIN -->
 Product design (TASK-96): Lives on the Agents page as the Schedules section; a schedule is a row, not a page (docs/design/product/SPEC.md sections 4, 10, 14.4). No new state family proposed; if schedules need states, propose them in this card's spec against docs/design/design-system/additions-proposal.md section 1.1.
+
+Phase 1 (T001-T004) done: aae5a60..a67fe75. Calls: Intl only; delete is a tombstone (no store delete); resume recomputes from now; run now works while paused; thrown job errors recorded without text (job-error). Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
