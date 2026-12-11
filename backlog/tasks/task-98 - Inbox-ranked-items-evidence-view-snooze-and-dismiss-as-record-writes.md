@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T19:44:30Z'
-updated_date: '2026-12-11T22:29:44Z'
+updated_date: '2026-12-11T22:36:05Z'
 labels:
   - roadmap
   - slice
@@ -62,6 +62,8 @@ CI e2e fix (failed-verification locator, gallery 54 states). Dispatch: tier=haik
 Merge of main (TASK-69 timeline). Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 CI e2e fix (timeline sign-in after main merge). Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+
+Merge of main (TASK-93 record machinery): inbox writes now declare preview and inverse (snooze/dismiss -> inbox_undo) and stay operator-only. Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
