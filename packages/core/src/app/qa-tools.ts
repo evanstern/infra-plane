@@ -30,6 +30,7 @@ import {
   type DisplaySource,
   type OperationServices,
 } from "./operations/types.js";
+import type { CreatedPlan } from "./plan-display.js";
 import { buildToolMessages } from "./qa-prompts.js";
 import type { QueryChunk } from "./qa-query.js";
 import { storeResult } from "./tool-results.js";
@@ -96,6 +97,8 @@ export interface ToolPhaseResult {
   /** The redacted structured result of each succeeded step, by call id. Never sent to a client. */
   readonly stored: ReadonlyMap<string, StoredToolResult>;
   readonly chunks: readonly ToolChunk[];
+  /** Plans the turn's `plan_change` calls created, read back from the store (spec 040). */
+  readonly createdPlans?: readonly CreatedPlan[];
   /** One settled step per call, in call order. `handle` is null until the answer path sets it. */
   readonly steps: readonly ToolStepView[];
 }
@@ -145,6 +148,7 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
   const steps: ToolStepView[] = [];
   const stored = new Map<string, StoredToolResult>();
   const displayRequests: DisplayRequest[] = [];
+  const createdPlans: CreatedPlan[] = [];
   if (!llm.completeWithTools || operations.length === 0) {
     return { chunks, steps, stored, displayRequests };
   }
@@ -272,6 +276,17 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
             text,
           );
         }
+        if (call.name === PLAN_CHANGE_OPERATION_ID && typeof outcome.value.id === "string") {
+          // The block is built from the plan as stored, not from what the model asked for.
+          try {
+            createdPlans.push({
+              callId: call.id,
+              plan: await input.services.gate.getPlan(outcome.value.id),
+            });
+          } catch {
+            // No block; the step and its result stand.
+          }
+        }
         const parsed = op?.input.safeParse(call.arguments);
         const target = op?.evidence && parsed?.success ? op.evidence.target(parsed.data) : null;
         const asOf =
@@ -364,5 +379,11 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
     }
     rounds.push({ calls, results });
   }
-  return { chunks, steps, stored, displayRequests };
+  return {
+    chunks,
+    steps,
+    stored,
+    displayRequests,
+    ...(createdPlans.length > 0 ? { createdPlans } : {}),
+  };
 };

@@ -4,6 +4,7 @@ export * from "./app/backups.js";
 export * from "./app/gate.js";
 export * from "./app/inventory.js";
 export * from "./app/operations/index.js";
+export * from "./app/plan-display.js";
 export * from "./app/qa.js";
 export * from "./app/qa-freshness.js";
 export * from "./app/qa-judge.js";

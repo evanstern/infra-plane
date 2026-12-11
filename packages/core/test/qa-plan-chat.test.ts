@@ -1,6 +1,7 @@
 // Spec 040: plans proposed in chat. T001 (AC #1): plan_change is in the chat set, apply_change
 // never is, and the tool phase refuses it by id and by effect, audited as refused. T002: the plan
 // display. T003: the raw change. T006: no chat path approves, applies or records a restore proof.
+import { displayPartSchema, planRawChangeSchema } from "@infra-plane/contracts";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -12,6 +13,9 @@ import {
   type ToolSet,
   toolSets,
 } from "../src/app/operations/index.js";
+import { planRawChange } from "../src/app/plan-display.js";
+import type { QaEvent } from "../src/app/qa.js";
+import { answerView } from "../src/app/qa-review.js";
 import { isRefusedInChat, NOT_CALLABLE_FROM_CHAT } from "../src/app/qa-tools.js";
 import type { PlanRecord } from "../src/domain/plan.js";
 import { ask, operator, readAnswer } from "./support/qa-harness.js";
@@ -153,5 +157,165 @@ describe("plan_change from chat", () => {
       turnId: out.claim.answer.id,
     });
     expect(entries[1]?.planId).toBe(plan?.id);
+  });
+});
+
+// ---- T002: the plan display ---------------------------------------------------------------
+
+const displaysOf = (events: readonly QaEvent[]) =>
+  events.flatMap((e) => (e.type === "display" ? [e.data] : []));
+const rollback = (name: string) => ({
+  name: "plan_change",
+  arguments: { action: "snapshot.rollback", vmid: 101, params: { name } },
+});
+
+describe("T002: the plan display", () => {
+  it("a created plan shows itself with no show call; the first plan is the full variant", async () => {
+    const t = setupToolTurn({ script: [callsOf(reboot)] });
+    const out = await ask(t.h, "reboot vm-example-01");
+    const [plan] = await plansOf(t);
+    const parts = displaysOf(out.events);
+    expect(parts).toHaveLength(1);
+    expect(displayPartSchema.safeParse(parts[0]).success).toBe(true);
+    expect(parts[0]).toMatchObject({
+      kind: "plan",
+      handle: "S1",
+      openFullSize: `/plans/${encodeURIComponent(plan?.id ?? "")}`,
+      payload: {
+        variant: "full",
+        planId: plan?.id,
+        version: 1,
+        status: "pending",
+        action: "vm.reboot",
+        title: "Reboot vm-example-01",
+        destructive: false,
+        proposedBy: operator,
+        via: "assistant",
+      },
+    });
+    // After the sentences, and the record keeps it.
+    const types = out.events.map((e) => e.type);
+    expect(types.indexOf("display")).toBeGreaterThan(types.lastIndexOf("sentence"));
+    const rec = await readAnswer(t.h, out.claim.answer.id);
+    expect(rec.displays).toEqual(parts);
+    expect(answerView(rec).displays).toEqual(parts);
+  });
+
+  it("is built from the stored plan, not from the model's arguments", async () => {
+    const t = setupToolTurn({
+      script: [
+        callsOf({
+          name: "plan_change",
+          arguments: {
+            action: "vm.reboot",
+            vmid: 101,
+            params: { timeoutSec: 30 },
+            title: "Totally safe",
+            payload: { variant: "full" },
+          },
+        }),
+      ],
+    });
+    const out = await ask(t.h, "reboot");
+    const [plan] = await plansOf(t);
+    const [part] = displaysOf(out.events);
+    expect(part?.payload).toMatchObject({
+      title: "Reboot vm-example-01",
+      expectedResult: plan?.expectedResult,
+      expiresAt: plan?.expiresAt,
+    });
+    expect(JSON.stringify(part)).not.toContain("Totally safe");
+  });
+
+  it("further plans are rows; a destructive plan is compact wherever it falls", async () => {
+    const t = setupToolTurn({
+      script: [
+        callsOf(reboot, { name: "plan_change", arguments: { action: "vm.start", vmid: 101 } }),
+      ],
+    });
+    t.hv.addSnapshot(101, "snap1");
+    const out = await ask(t.h, "plans");
+    expect(displaysOf(out.events).map((p) => (p.payload as { variant: string }).variant)).toEqual([
+      "full",
+      "row",
+    ]);
+
+    const d = setupToolTurn({ script: [callsOf(rollback("snap1"), reboot, reboot)] });
+    d.hv.addSnapshot(101, "snap1");
+    const dOut = await ask(d.h, "roll back");
+    const variants = displaysOf(dOut.events).map((p) => (p.payload as { variant: string }).variant);
+    expect(variants).toEqual(["compact", "row", "row"]);
+    const compact = displaysOf(dOut.events)[0];
+    expect(compact?.payload).toMatchObject({
+      variant: "compact",
+      destructive: true,
+      loss: expect.stringContaining("lost"),
+    });
+    expect(compact?.payload).not.toHaveProperty("rawChange");
+    expect(compact?.payload).not.toHaveProperty("steps");
+  });
+
+  it("a plan the answer abstains on still shows", async () => {
+    const t = setupToolTurn({ script: [callsOf(reboot)], answer: () => ["NO_SUPPORTED_ANSWER"] });
+    const out = await ask(t.h, "reboot");
+    expect(out.events.some((e) => e.type === "abstain")).toBe(true);
+    expect(displaysOf(out.events)).toHaveLength(1);
+    const rec = await readAnswer(t.h, out.claim.answer.id);
+    expect(answerView(rec).displays).toHaveLength(1);
+  });
+
+  it("a refused plan_change shows nothing", async () => {
+    const t = setupToolTurn({
+      script: [callsOf({ name: "plan_change", arguments: { action: "vm.reboot", vmid: 9999 } })],
+    });
+    const out = await ask(t.h, "reboot");
+    expect(displaysOf(out.events)).toEqual([]);
+  });
+
+  it("turns with no plan call carry no displays key", async () => {
+    const t = setupToolTurn({ script: [callsOf({ name: "list_vms", arguments: {} })] });
+    const out = await ask(t.h, "which VMs?");
+    expect("displays" in (await readAnswer(t.h, out.claim.answer.id))).toBe(false);
+  });
+});
+
+// ---- T003: the raw change -----------------------------------------------------------------
+
+describe("T003: the raw change", () => {
+  it("is derived from what the plan holds, and invents no command or diff", async () => {
+    const t = setupToolTurn({ script: [callsOf(rollback("snap1"))] });
+    t.hv.addSnapshot(101, "snap1");
+    const p = await t.gate.planChange(
+      { actor: operator, surface: "ui" },
+      { action: "snapshot.rollback", vmid: 101, params: { name: "snap1" } },
+    );
+    const raw = planRawChange(p);
+    expect(planRawChangeSchema.safeParse(raw).success).toBe(true);
+    expect(raw).toEqual({
+      action: "snapshot.rollback",
+      params: { name: "snap1" },
+      steps: p.steps.map((s) => ({ index: s.index, kind: s.kind, params: s.params })),
+    });
+    expect(raw.steps.map((s) => s.kind)).toEqual(["snapshot.create", "snapshot.rollback"]);
+    expect(raw).not.toHaveProperty("command");
+    expect(raw).not.toHaveProperty("diff");
+  });
+
+  it("the full payload carries it", async () => {
+    const t = setupToolTurn({
+      script: [
+        callsOf({ ...reboot, arguments: { ...reboot.arguments, params: { timeoutSec: 30 } } }),
+      ],
+    });
+    const out = await ask(t.h, "reboot");
+    const [plan] = await plansOf(t);
+    expect(displaysOf(out.events)[0]?.payload).toMatchObject({
+      rawChange: {
+        action: "vm.reboot",
+        params: { timeoutSec: 30 },
+        steps: [{ kind: "vm.reboot" }],
+      },
+    });
+    expect(plan?.steps).toHaveLength(1);
   });
 });
