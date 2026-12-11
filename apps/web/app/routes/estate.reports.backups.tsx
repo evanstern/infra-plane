@@ -17,7 +17,7 @@ import { getBackups, isSignedOut, loadSignedIn, type SignedOut } from "~/lib/api
 import { backupsReportView } from "~/lib/views";
 import type { Route } from "./+types/estate.reports.backups";
 
-export const handle = { view: backupsReportView };
+export const handle = { view: backupsReportView, assist: "estate.report.backups" as const };
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Backups - infra-plane" }];

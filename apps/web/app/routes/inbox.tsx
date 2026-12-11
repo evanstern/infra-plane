@@ -23,7 +23,7 @@ import { footText } from "~/lib/inbox";
 import { inboxView } from "~/lib/views";
 import type { Route } from "./+types/inbox";
 
-export const handle = { view: inboxView };
+export const handle = { view: inboxView, assist: "inbox" as const };
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Inbox - infra-plane" }];

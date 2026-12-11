@@ -48,6 +48,9 @@ export function wireFrames(steps: Step[]): string {
       case "confirmation":
         chunks.push({ type: "data-confirmation", id: d.id, data: d });
         break;
+      case "ui-intent":
+        chunks.push({ type: "data-ui-intent", id: d.callId, data: d });
+        break;
       case "abstain":
         chunks.push({ type: "data-abstain", id: "abstain", data: d });
         break;

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ContextChip } from "../src/components/ds/context-chip";
 import { EFFECT_MARKS, EffectMark } from "../src/components/ds/effect-mark";
 import { SuggestionChip } from "../src/components/ds/suggestion-chip";
+import { ViewActionLine } from "../src/components/ds/view-action-line";
 
 describe("EffectMark", () => {
   it("shows the words of ui, record and change", () => {
@@ -68,5 +69,22 @@ describe("ContextChip", () => {
       screen.getByRole("button", { name: "Send this view with the question again" }),
     );
     expect(onRestore).toHaveBeenCalled();
+  });
+});
+
+describe("ViewActionLine", () => {
+  it("says what happened and offers Undo while it holds", async () => {
+    const onUndo = vi.fn();
+    render(<ViewActionLine text="Filtered the Timeline to vm:101." onUndo={onUndo} />);
+    expect(screen.getByText(/Filtered the Timeline/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(onUndo).toHaveBeenCalled();
+  });
+  it("offers no Undo once undone or refused", () => {
+    const { rerender } = render(<ViewActionLine text="x" state="undone" onUndo={() => {}} />);
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    expect(screen.getByText(/Undone\./)).toBeTruthy();
+    rerender(<ViewActionLine text="Not applied." state="refused" onUndo={() => {}} />);
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 });

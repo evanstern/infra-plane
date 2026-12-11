@@ -35,7 +35,9 @@ export function SuggestionChip({
       )}
     >
       <span className={cn("min-w-0", pill ? "" : "flex-1")}>{text}</span>
-      <EffectMark effect={effect} className={pill ? undefined : "ml-auto"} />
+      {effect === "read" ? null : (
+        <EffectMark effect={effect} className={pill ? undefined : "ml-auto"} />
+      )}
     </button>
   );
 }

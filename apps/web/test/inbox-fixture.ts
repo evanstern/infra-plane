@@ -220,6 +220,8 @@ export function createFakeInbox(initial: readonly InboxItemView[] = ALL_ITEMS): 
   state.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? "GET";
+    // The panel's profile read (spec 042) is not an Inbox call.
+    if (url.startsWith("/api/assist/")) return new Response("no", { status: 404 });
     const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
     state.calls.push({ method, url, body, csrf: new Headers(init?.headers).get("x-csrf-token") });
     const path = url.replace(/^\/api\/inbox\/?/, "");
