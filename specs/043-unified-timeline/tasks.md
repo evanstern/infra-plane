@@ -66,4 +66,4 @@ implementer; small adjacent phases may be grouped by the orchestrator (recorded 
 ## Phase 6: E2E and docs
 
 - [x] T023 e2e/timeline.spec.ts: quickstart steps 2, 4, 6 and 8 on the demo stack
-- [ ] T024 README feature list and `docs/` mention of the timeline; `pnpm exec biome format --write docs/`
+- [x] T024 README feature list and `docs/` mention of the timeline; `pnpm exec biome format --write docs/`
