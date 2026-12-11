@@ -7,7 +7,7 @@ Commit each task as `TASK-98 T0xx: <summary>`. Tests first where behaviour chang
 
 - [x] T001 [P] Unit tests for `domain/inbox.ts` (rank, fingerprint, dispositions)
 - [x] T002 Build `domain/inbox.ts`; add `inbox-disposition` to `RecordType`; memory and Postgres stores accept it (migration if needed)
-- [ ] T003 [P] Tests for the kinds of spec D2 and a registered test kind
+- [x] T003 [P] Tests for the kinds of spec D2 and a registered test kind
 - [ ] T004 Build the kind registry and the six kinds
 - [ ] T005 [P] Service tests: list, item, snooze, dismiss, undo (one audit entry each), quiet, counts
 - [ ] T006 Build the Inbox service and wire it in the composition root
