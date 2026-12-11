@@ -6,16 +6,39 @@ import { actorSchema } from "./actor.js";
 import { planActionSchema, planRawChangeSchema, planStatusSchema } from "./plans.js";
 
 /** Kinds phase 1 knows (ADR-0024 decision 3). */
-export const DISPLAY_KINDS = ["table", "entity", "log", "steps", "plan"] as const;
+export const DISPLAY_KINDS = [
+  "table",
+  "entity",
+  "log",
+  "steps",
+  "plan",
+  "chart",
+  "stat",
+  "diff",
+  "diagram",
+] as const;
 export type DisplayKind = (typeof DISPLAY_KINDS)[number];
 /** The kinds a `show` call can ask for; `steps` is the turn's own tool rows. */
-export const SHOWABLE_KINDS = ["table", "entity", "log"] as const;
+export const SHOWABLE_KINDS = [
+  "table",
+  "entity",
+  "log",
+  "chart",
+  "stat",
+  "diff",
+  "diagram",
+] as const;
 export type ShowableKind = (typeof SHOWABLE_KINDS)[number];
 
 /** Limits (ADR-0024 decision 4, SPEC section 11.11). */
 export const TABLE_MAX_ROWS = 200;
 export const LOG_MAX_LINES = 500;
 export const ENTITY_MAX_FACTS = 8;
+/** Phase 2 limits (spec 041): at most two series and one threshold, four stats, 60 nodes. */
+export const CHART_MAX_SERIES = 2;
+export const STAT_MAX = 4;
+export const DIFF_MAX_LINES = 400;
+export const DIAGRAM_MAX_NODES = 60;
 
 /** A value copied from a stored result. */
 export const scalarSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
@@ -56,6 +79,70 @@ export const logPayloadSchema = z.object({
   lines: z.array(logLineSchema).max(LOG_MAX_LINES),
 });
 export type LogPayload = z.infer<typeof logPayloadSchema>;
+
+/** A chart (spec 041): series of points copied from a stored result, one optional threshold. */
+export const chartPointSchema = z.object({ t: z.string(), v: z.number() });
+export const chartSeriesSchema = z.object({
+  label: z.string(),
+  points: z.array(chartPointSchema),
+});
+export const chartPayloadSchema = z.object({
+  series: z.array(chartSeriesSchema).max(CHART_MAX_SERIES),
+  /** Only when the stored result carries one; never invented. */
+  threshold: z.object({ label: z.string(), value: z.number() }).nullable(),
+  unit: z.string(),
+  /** The newest value as text, so the figure never lives only in the graphic. */
+  lastValueText: z.string(),
+  /** The data behind the chart, for the disclosure. */
+  table: tablePayloadSchema,
+});
+export type ChartPayload = z.infer<typeof chartPayloadSchema>;
+
+/** Up to four counts computed from a stored list. */
+export const statItemSchema = z.object({
+  label: z.string(),
+  value: z.number(),
+  unit: z.string().optional(),
+});
+export const statPayloadSchema = z.object({ stats: z.array(statItemSchema).max(STAT_MAX) });
+export type StatPayload = z.infer<typeof statPayloadSchema>;
+
+/** A field-level diff of two stored results of the same operation. */
+export const diffSideSchema = z.object({ label: z.string(), handle: z.string(), asOf: z.string() });
+export const diffLineSchema = z.object({
+  /** `-` the left value, `+` the right value. */
+  sign: z.enum(["-", "+"]),
+  /** A dotted key of the redacted result. */
+  key: z.string(),
+  value: scalarSchema,
+  /** The unified line, for example `- status: running`. */
+  text: z.string(),
+});
+export const diffPayloadSchema = z.object({
+  /** The result `against` named: the older side, shown with `-`. */
+  left: diffSideSchema,
+  /** The result `handle` named: shown with `+`. */
+  right: diffSideSchema,
+  lines: z.array(diffLineSchema).max(DIFF_MAX_LINES),
+  /** Keys that are equal on both sides and so omitted. */
+  unchanged: z.number(),
+});
+export type DiffPayload = z.infer<typeof diffPayloadSchema>;
+
+/** A structured graph; the page lays it out. Never model-written text (ADR-0024). */
+export const diagramNodeSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  kind: z.string(),
+  state: z.string().optional(),
+});
+export const diagramEdgeSchema = z.object({ from: z.string(), to: z.string(), label: z.string() });
+export const diagramPayloadSchema = z.object({
+  nodes: z.array(diagramNodeSchema).max(DIAGRAM_MAX_NODES),
+  edges: z.array(diagramEdgeSchema),
+  direction: z.enum(["LR", "TB"]),
+});
+export type DiagramPayload = z.infer<typeof diagramPayloadSchema>;
 
 /** One tool call of the turn, without any result. */
 export const stepsRowSchema = z.object({
@@ -128,6 +215,10 @@ const frame = {
 };
 
 const known = [
+  z.object({ ...frame, kind: z.literal("chart"), payload: chartPayloadSchema }),
+  z.object({ ...frame, kind: z.literal("stat"), payload: statPayloadSchema }),
+  z.object({ ...frame, kind: z.literal("diff"), payload: diffPayloadSchema }),
+  z.object({ ...frame, kind: z.literal("diagram"), payload: diagramPayloadSchema }),
   z.object({ ...frame, kind: z.literal("table"), payload: tablePayloadSchema }),
   z.object({ ...frame, kind: z.literal("entity"), payload: entityPayloadSchema }),
   z.object({ ...frame, kind: z.literal("log"), payload: logPayloadSchema }),
@@ -159,7 +250,10 @@ export const displayDataPartSchema = displayPartSchema;
 /** The `show` operation's input: strict, so a call carrying any data of its own is invalid. */
 export const showInputSchema = z.strictObject({
   handle: z.string().min(1).describe("The handle of a tool result, for example S1."),
-  kind: z.enum(SHOWABLE_KINDS).optional().describe("table, entity or log; default per tool."),
+  kind: z
+    .enum(SHOWABLE_KINDS)
+    .optional()
+    .describe("table, entity, log, chart, stat, diff or diagram; default per tool."),
   caption: z.string().max(200).optional().describe("A short title for the block."),
   columns: z
     .array(z.string().min(1))
@@ -170,5 +264,10 @@ export const showInputSchema = z.strictObject({
     .record(z.string(), scalarSchema)
     .optional()
     .describe("Table only: keep rows whose fields equal these values."),
+  against: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Diff only: the handle of an earlier result of the same tool to compare with."),
 });
 export type ShowInput = z.infer<typeof showInputSchema>;

@@ -54,7 +54,7 @@ describe("display parts", () => {
 
   it("passes an unknown kind through, but not a known kind with a bad payload", () => {
     expect(
-      displayPartSchema.safeParse({ ...frame, kind: "chart", payload: { x: 1 } }).success,
+      displayPartSchema.safeParse({ ...frame, kind: "timeline", payload: { x: 1 } }).success,
     ).toBe(true);
     expect(displayPartSchema.safeParse({ ...table, payload: { rows: 3 } }).success).toBe(false);
   });
@@ -81,6 +81,65 @@ describe("show input", () => {
     expect(showInputSchema.safeParse({ handle: "S1", kind: "table" }).success).toBe(true);
     expect(showInputSchema.safeParse({ handle: "S1", rows: [{ a: 1 }] }).success).toBe(false);
     expect(showInputSchema.safeParse({ handle: "S1", data: "x" }).success).toBe(false);
-    expect(showInputSchema.safeParse({ handle: "S1", kind: "chart" }).success).toBe(false);
+    expect(showInputSchema.safeParse({ handle: "S1", kind: "timeline" }).success).toBe(false);
+  });
+
+  it("gains only `against`, for diff; nodes, edges, points, values and diagram text stay invalid", () => {
+    expect(showInputSchema.safeParse({ handle: "S2", against: "S1", kind: "diff" }).success).toBe(
+      true,
+    );
+    for (const kind of ["chart", "stat", "diagram"]) {
+      expect(showInputSchema.safeParse({ handle: "S1", kind }).success).toBe(true);
+    }
+    for (const extra of [
+      { nodes: [{ id: "a" }] },
+      { edges: [{ from: "a", to: "b" }] },
+      { points: [{ t: "x", v: 1 }] },
+      { values: [1, 2] },
+      { diagram: "graph LR; A-->B" },
+      { mermaid: "graph LR; A-->B" },
+    ]) {
+      expect(showInputSchema.safeParse({ handle: "S1", kind: "diagram", ...extra }).success).toBe(
+        false,
+      );
+    }
+  });
+});
+
+describe("phase 2 display parts", () => {
+  const tableOf = { columns: [{ key: "t", label: "Time", type: "time" }], rows: [] };
+  it("accepts each new kind with its payload and rejects a bad one", () => {
+    const ok = (kind: string, payload: unknown) =>
+      displayPartSchema.safeParse({ ...frame, kind, payload }).success;
+    expect(
+      ok("chart", {
+        series: [{ label: "Backup size", points: [{ t: "2026-12-10T02:00:00.000Z", v: 1 }] }],
+        threshold: null,
+        unit: "bytes",
+        lastValueText: "1 bytes",
+        table: tableOf,
+      }),
+    ).toBe(true);
+    expect(ok("stat", { stats: [{ label: "running", value: 2 }] })).toBe(true);
+    expect(
+      ok("diff", {
+        left: { label: "a", handle: "S1", asOf: "x" },
+        right: { label: "b", handle: "S2", asOf: "x" },
+        lines: [{ sign: "-", key: "k", value: 1, text: "- k: 1" }],
+        unchanged: 3,
+      }),
+    ).toBe(true);
+    expect(
+      ok("diagram", {
+        nodes: [{ id: "n", label: "node-a", kind: "node" }],
+        edges: [],
+        direction: "LR",
+      }),
+    ).toBe(true);
+    expect(ok("stat", { stats: Array.from({ length: 5 }, () => ({ label: "a", value: 1 })) })).toBe(
+      false,
+    );
+    expect(ok("diagram", { nodes: [], edges: [], direction: "RL" })).toBe(false);
+    expect(ok("chart", { x: 1 })).toBe(false);
   });
 });

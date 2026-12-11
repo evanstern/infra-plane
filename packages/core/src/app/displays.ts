@@ -3,6 +3,7 @@
 // model wrote reaches a payload except the optional caption.
 import type { DisplayPart } from "@infra-plane/contracts";
 import type { ToolCallRecord } from "../domain/answer.js";
+import { diffRefusal, projectDiff, resolveKind } from "./operations/display-kinds.js";
 import type { OperationRegistry } from "./operations/registry.js";
 import type { AnyOperation } from "./operations/types.js";
 import { DisplayInputError, type DisplayRequest, type DisplaySource } from "./operations/types.js";
@@ -63,16 +64,19 @@ export const buildDisplays = (
   for (const req of requests) {
     const src = byHandle.get(req.handle);
     if (!src) continue;
-    const kind =
-      req.kind !== undefined && src.display.kinds.includes(req.kind)
-        ? req.kind
-        : src.display.defaultKind;
+    const left =
+      req.kind === "diff" && req.against !== undefined ? byHandle.get(req.against) : null;
+    if (req.kind === "diff" && (!left || diffRefusal(src, left) !== null)) continue;
+    const kind = req.kind === "diff" ? "diff" : resolveKind(src.display, req.kind, src.result).kind;
     const options = {
       ...(req.columns ? { columns: req.columns } : {}),
       ...(req.filter ? { filter: req.filter } : {}),
     };
     try {
-      const out = src.display.project(src.result, options);
+      const out =
+        left && kind === "diff"
+          ? projectDiff(left, src)
+          : src.display.project(src.result, options, kind);
       parts.push({
         id: `display-${req.callId}`,
         kind,

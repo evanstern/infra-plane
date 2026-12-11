@@ -18,6 +18,7 @@ import { listSnapshots } from "./snapshots.js";
 import { listTimeline } from "./timeline.js";
 import { whoami } from "./whoami.js";
 
+export * from "./display-kinds.js";
 export * from "./displays.js";
 export * from "./invoke.js";
 export { APPLY_CHANGE_OPERATION_ID, PLAN_CHANGE_OPERATION_ID } from "./plans.js";
