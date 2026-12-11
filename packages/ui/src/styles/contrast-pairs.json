@@ -53,7 +53,9 @@
     ["--pill-ok-mid-fg", "--pill-ok-mid-bg", "pill: ok (mid)"],
     ["--pill-info-mid-fg", "--pill-info-mid-bg", "pill: info (mid)"],
     ["--pill-violet-mid-fg", "--pill-violet-mid-bg", "pill: violet (mid)"],
-    ["--fg-ok", "--bg-panel", "two-step guard: step done"]
+    ["--fg-ok", "--bg-panel", "two-step guard: step done"],
+    ["--fg", "--pill-neutral-bg", "diff: gutter mark on a removed line"],
+    ["--fg", "--pill-ok-bg", "diff: added line text"]
   ],
   "graphic": [
     ["--ic-actor", "--bg-panel", "agent hexagon"],
@@ -104,7 +106,25 @@
       ]
     },
     "danger": {
-      "states": ["failed", "refused", "invalid", "unsupported", "offline"]
+      "states": ["failed", "refused", "invalid", "unsupported", "offline", "expired", "down"]
     }
-  }
+  },
+  "viewSets": [
+    {
+      "name": "Inbox",
+      "families": ["Plan", "Incident", "Backup flag", "Expiry", "Check", "Run", "Drift", "Update"]
+    },
+    {
+      "name": "Coverage matrix",
+      "families": [
+        "Check",
+        "Verification",
+        "Backup flag",
+        "Restore proof",
+        "Expiry",
+        "Coverage",
+        "Drift"
+      ]
+    }
+  ]
 }

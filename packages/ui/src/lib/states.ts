@@ -58,7 +58,11 @@ export type IconKey =
   | "HalfCircle"
   | "ThreeQuarterCircle"
   | "Lock"
-  | "LockOpen";
+  | "LockOpen"
+  | "FileX"
+  | "ShieldX"
+  | "ShieldQuestion"
+  | "TrendingDown";
 
 export interface StateEntry {
   readonly family: Family;
@@ -151,13 +155,13 @@ export const STATES: readonly StateEntry[] = [
 
   // Backup flags, in the order of severity the server sorts by.
   entry("Backup flag", "no-backup", "CircleAlert", "action", "solid", { label: "no backup" }),
-  entry("Backup flag", "restore-failed", "Ban", "action", "solid", { label: "restore failed" }),
-  entry("Backup flag", "verification-failed", "CircleX:filled", "action", "solid", {
+  entry("Backup flag", "restore-failed", "ShieldX", "action", "solid", { label: "restore failed" }),
+  entry("Backup flag", "verification-failed", "FileX", "action", "solid", {
     label: "verification failed",
   }),
   entry("Backup flag", "overdue", "Clock", "info", "mid"),
-  entry("Backup flag", "size-drop", "HalfCircle", "info", "mid", { label: "size drop" }),
-  entry("Backup flag", "unproven", "CircleHelp", "violet", "pale"),
+  entry("Backup flag", "size-drop", "TrendingDown", "info", "mid", { label: "size drop" }),
+  entry("Backup flag", "unproven", "ShieldQuestion", "violet", "pale"),
   entry("Backup flag", "proof-stale", "History", "stale", "pale", { label: "proof stale" }),
 ];
 

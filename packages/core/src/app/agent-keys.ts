@@ -19,6 +19,8 @@ export interface AgentKeyRecord extends StoredRecord {
   readonly createdBy: string;
   readonly revokedAt: string | null;
   readonly lastUsedAt: string | null;
+  /** Tool-set id (ADR-0022); absent in records made before it existed, which reads as null. */
+  readonly toolSet?: string | null;
 }
 
 /** The public view of a key: everything except the hash. */
@@ -30,11 +32,17 @@ export interface AgentKeyView {
   readonly createdAt: Date;
   readonly revokedAt: string | null;
   readonly lastUsedAt: string | null;
+  /** The key's tool-set id; null means the default agent set. */
+  readonly toolSet: string | null;
 }
 
 export interface AgentKeyService {
   /** Returns the raw key once; it is never retrievable again. */
-  create(name: string, createdBy: string): Promise<{ key: AgentKeyView; secret: string }>;
+  create(
+    name: string,
+    createdBy: string,
+    toolSet?: string | null,
+  ): Promise<{ key: AgentKeyView; secret: string }>;
   list(): Promise<AgentKeyView[]>;
   /** Idempotent: revoking a revoked key returns it unchanged. Null when the id is unknown. */
   revoke(id: string): Promise<AgentKeyView | null>;
@@ -69,6 +77,7 @@ const toView = (r: AgentKeyRecord): AgentKeyView => ({
   createdAt: r.createdAt,
   revokedAt: r.revokedAt,
   lastUsedAt: r.lastUsedAt,
+  toolSet: r.toolSet ?? null,
 });
 
 export class AgentKeyNameError extends Error {
@@ -95,7 +104,7 @@ export const createAgentKeyService = (
   };
 
   return {
-    async create(name, createdBy) {
+    async create(name, createdBy, toolSet = null) {
       const trimmed = name.trim();
       if (trimmed === "" || trimmed.length > MAX_NAME) {
         throw new AgentKeyNameError(`key name must be 1 to ${MAX_NAME} characters`);
@@ -112,6 +121,7 @@ export const createAgentKeyService = (
         createdBy,
         revokedAt: null,
         lastUsedAt: null,
+        toolSet,
       };
       await store.put("agent-key", record);
       return { key: toView(record), secret };
