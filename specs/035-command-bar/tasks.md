@@ -15,6 +15,6 @@ Commit each task as `TASK-100 T0xx: <summary>`. Tests first where behaviour chan
 
 ## Phase 3: e2e, screenshots, check
 
-- [ ] T005 `e2e/command-bar.spec.ts` (not run locally)
+- [x] T005 `e2e/command-bar.spec.ts` (not run locally)
 - [ ] T006 Screenshots: bar open with results at 1440 (light, dark), with a scope chip on a VM page, the Run prompt on the VM page, the icon button at 390, into `specs/035-command-bar/screens/`
 - [ ] T007 `pnpm check` and record totals
