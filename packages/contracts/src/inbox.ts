@@ -95,7 +95,7 @@ export const inboxItemResponseSchema = z.object({
 });
 export type InboxItemResponseView = z.infer<typeof inboxItemResponseSchema>;
 
-export const CHECK_STATES = ["up", "down", "silent"] as const;
+const QUIET_SOURCE_STATES = ["up", "down", "silent"] as const;
 
 /** GET /api/inbox/quiet. */
 export const inboxQuietSchema = z.object({
@@ -111,7 +111,7 @@ export const inboxQuietSchema = z.object({
     z.object({
       name: z.string(),
       kind: z.enum(["hypervisor", "archive"]),
-      check: z.enum(CHECK_STATES),
+      check: z.enum(QUIET_SOURCE_STATES),
       lastReadAt: z.string().nullable(),
       reason: z.string().nullable(),
     }),

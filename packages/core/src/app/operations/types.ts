@@ -23,6 +23,7 @@ import type { AgentKeyService } from "../agent-keys.js";
 import type { AuditService } from "../audit-service.js";
 import type { BackupService } from "../backups.js";
 import type { Gate } from "../gate.js";
+import type { HealthService } from "../health.js";
 import type { InboxService } from "../inbox/service.js";
 import type { InventoryService } from "../inventory.js";
 import type { Qa } from "../qa.js";
@@ -44,6 +45,8 @@ export interface OperationServices {
   readonly qaReview: QaReview;
   /** The workload-runtime inventory; absent when no runtime host is configured (spec 044, FR-014). */
   readonly runtime?: RuntimeInventoryService;
+  /** The health service; present when a health source or a runtime host is configured (spec 045). */
+  readonly health?: HealthService;
   readonly inbox: InboxService;
   readonly timeline: TimelineService;
 }

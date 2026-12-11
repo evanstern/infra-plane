@@ -8,6 +8,7 @@ import { agentKeyRoutes } from "./api/agent-keys.js";
 import { assistRoutes } from "./api/assist.js";
 import { auditRoutes } from "./api/audit.js";
 import { backupRoutes } from "./api/backups.js";
+import { healthRoutes } from "./api/health.js";
 import { inboxRoutes } from "./api/inbox.js";
 import { inventoryRoutes } from "./api/inventory.js";
 import { planRoutes } from "./api/plans.js";
@@ -51,6 +52,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/agent-keys", agentKeyRoutes());
   app.route("/assist", assistRoutes());
   app.route("/backups", backupRoutes());
+  app.route("/health", healthRoutes());
   app.route("/inbox", inboxRoutes());
   app.route("/inventory", inventoryRoutes());
   app.route("/plans", planRoutes());

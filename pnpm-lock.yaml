@@ -292,6 +292,12 @@ importers:
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@infra-plane/health-fake':
+        specifier: workspace:*
+        version: link:../../packages/health-fake
+      '@infra-plane/health-gatus':
+        specifier: workspace:*
+        version: link:../../packages/health-gatus
       '@infra-plane/hypervisor-fake':
         specifier: workspace:*
         version: link:../../packages/hypervisor-fake
@@ -313,6 +319,9 @@ importers:
       '@infra-plane/mcp':
         specifier: workspace:*
         version: link:../mcp
+      '@infra-plane/metrics-beszel':
+        specifier: workspace:*
+        version: link:../../packages/metrics-beszel
       '@infra-plane/runtime-docker':
         specifier: workspace:*
         version: link:../../packages/runtime-docker
@@ -328,6 +337,9 @@ importers:
       '@infra-plane/source-fake':
         specifier: workspace:*
         version: link:../../packages/source-fake
+      '@infra-plane/source-health':
+        specifier: workspace:*
+        version: link:../../packages/source-health
       '@infra-plane/source-hypervisor':
         specifier: workspace:*
         version: link:../../packages/source-hypervisor
@@ -472,6 +484,26 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/health-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/health-gatus:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/hypervisor-fake:
     dependencies:
       '@infra-plane/core':
@@ -541,6 +573,16 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/metrics-beszel:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/runtime-docker:
     dependencies:
       '@infra-plane/core':
@@ -599,6 +641,22 @@ importers:
       '@infra-plane/config':
         specifier: workspace:*
         version: link:../config
+
+  packages/source-health:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@infra-plane/health-fake':
+        specifier: workspace:*
+        version: link:../health-fake
+      '@infra-plane/runtime-fake':
+        specifier: workspace:*
+        version: link:../runtime-fake
 
   packages/source-hypervisor:
     dependencies:

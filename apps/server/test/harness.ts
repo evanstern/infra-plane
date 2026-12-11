@@ -13,6 +13,7 @@ import {
   createQaConfirmations,
   type Gate,
   GateError,
+  type HealthService,
   type IdentityPort,
   type InventoryService,
   type OperationRegistry,
@@ -52,6 +53,8 @@ export interface Harness {
   readonly backups: BackupService;
   /** The workload-runtime inventory, when the harness was started with one. */
   readonly runtime: RuntimeInventoryService | null;
+  /** The health service the app serves: the one given, or the one createApp built over the runtime. */
+  readonly health: HealthService | null;
   /** Moves the app clock (sessions, keys, probe cache) forward. */
   advance(ms: number): void;
   setStoreUp(up: boolean): void;
@@ -72,6 +75,8 @@ export const startHarness = async (
     subjects?: SubjectsConfig;
     /** Workload-runtime hosts (spec 044); absent means the feature is off. */
     runtime?: RuntimeInventoryService;
+    /** The health service (spec 045); absent means createApp builds one when a runtime is given. */
+    health?: HealthService;
     /** A registry holding record operations: the confirmations service settles over it. */
     recordRegistry?: OperationRegistry;
   } = {},
@@ -166,6 +171,7 @@ export const startHarness = async (
     audit,
     clock,
     ...(opts.runtime ? { runtime: opts.runtime } : {}),
+    ...(opts.health ? { health: opts.health } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),
     ...(opts.recordRegistry
       ? {
@@ -205,6 +211,7 @@ export const startHarness = async (
     gate,
     backups,
     runtime: opts.runtime ?? null,
+    health: opts.health ?? null,
     advance: (ms) => {
       offset += ms;
     },
@@ -230,6 +237,7 @@ export const startHarness = async (
       backups.stop();
       inventory.stop();
       opts.runtime?.stop();
+      opts.health?.stop();
       await issuer.close();
     },
   };

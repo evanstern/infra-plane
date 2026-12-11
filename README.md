@@ -7,7 +7,7 @@ infra-plane puts one operator-facing UI, API and MCP server over the systems you
 It covers hypervisors and VMs, container deployments, logs and monitoring, and a knowledge
 layer that answers questions with citations back to the original sources.
 
-**Status:** slice 1 (VM inventory and lifecycle actions), slice 2 (cited Q&A) slice 3 (backup proof) and the workload runtime (spec 044) are built. Decisions live in
+**Status:** slice 1 (VM inventory and lifecycle actions), slice 2 (cited Q&A) slice 3 (backup proof) the workload runtime (spec 044) and unified health (spec 045) are built. Decisions live in
 [`docs/adr/`](docs/adr/); work is tracked on a [Backlog.md](https://github.com/MrLesk/Backlog.md)
 board in `backlog/`.
 
@@ -67,6 +67,22 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   [`docs/runtime-relay.md`](docs/runtime-relay.md); the decision is
   [ADR-0026](docs/adr/0026-workload-runtime-port.md). The walk-through is
   [`specs/044-workload-runtime/quickstart.md`](specs/044-workload-runtime/quickstart.md).
+
+## What unified health does
+
+- **One view.** The Health report (`/estate/reports/health`) lists every check by entity, worst
+  first, with the Check states up, down, flapping and silent. Each node, VM and stack page has a
+  Health tab with that entity's checks, its host's CPU, memory and disk, and its findings.
+- **Checks that need attention.** Checks that never run (silent), never fail or cannot be placed
+  on an entity are listed with the reason in one sentence. A host over 80% or 90% disk use and a
+  workload with no log size cap are findings too.
+- **Down and silent reach the Inbox.** A down check is an item under "Cannot wait", a silent one
+  under "This week".
+- **Read-only, runtime-neutral.** Gatus (checks) and Beszel (metrics) are the first adapters of
+  two ports; infra-plane never writes to a monitor. The sources file and thresholds are in
+  [`docs/health-sources.md`](docs/health-sources.md); the decision is
+  [ADR-0027](docs/adr/0027-health-source-ports.md). The walk-through is
+  [`specs/045-unified-health/quickstart.md`](specs/045-unified-health/quickstart.md).
 
 ## Change timeline
 
@@ -158,6 +174,7 @@ export IP_OIDC_ISSUER=http://127.0.0.1:9000 IP_OIDC_CLIENT_ID=dev IP_OIDC_CLIENT
 export IP_OIDC_OPERATOR_GROUP=infra-plane-operators IP_OIDC_ALLOW_INSECURE_HTTP=true
 export IP_HYPERVISOR=fake
 export IP_RUNTIME=fake   # optional: demo workload-runtime hosts (stacks, logs, restart plans)
+export IP_HEALTH=fake    # optional: demo check and metrics sources (the Health report)
 IP_DEV_STORE=memory pnpm dev
 ```
 

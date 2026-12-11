@@ -43,6 +43,14 @@ export function HydrateFallback() {
   return (
     <section>
       <h1 className="text-2xl font-semibold">Estate</h1>
+      <nav aria-label="Reports" className="flex gap-4 text-sm">
+        <Link to="/estate/reports/backups" className="underline-offset-2 hover:underline">
+          Backups report
+        </Link>
+        <Link to="/estate/reports/health" className="underline-offset-2 hover:underline">
+          Health report
+        </Link>
+      </nav>
       <p className="mt-2 text-sm text-muted-foreground">Loading...</p>
     </section>
   );

@@ -2,6 +2,7 @@
 // Every secret may come from `X_FILE` instead of `X`; setting both is an error.
 // Error messages name the variable and the rule, never the value.
 import { readFileSync } from "node:fs";
+import { type HealthSourceConfig, healthSourceConfigSchema } from "@infra-plane/contracts";
 import type { SubjectsConfig } from "@infra-plane/core";
 import { z } from "zod";
 
@@ -26,6 +27,16 @@ export type RuntimeConfig =
       readonly source: "file";
       readonly file: string;
       readonly hosts: readonly RuntimeHostEntry[];
+      readonly pollSeconds: number;
+    };
+
+/** Health sources (spec 045): none, the demo's fake sources, or a sources file. */
+export type HealthConfig =
+  | { readonly source: "fake"; readonly pollSeconds: number }
+  | {
+      readonly source: "file";
+      readonly file: string;
+      readonly sources: readonly HealthSourceConfig[];
       readonly pollSeconds: number;
     };
 
@@ -82,6 +93,8 @@ export interface Config {
   readonly qaJudgeMaxTokens: number;
   /** Workload-runtime hosts (spec 044). Null when neither IP_RUNTIME nor IP_RUNTIME_HOSTS_FILE is set. */
   readonly runtime: RuntimeConfig | null;
+  /** Health sources (spec 045). Null when neither IP_HEALTH nor IP_HEALTH_SOURCES_FILE is set. */
+  readonly health: HealthConfig | null;
   /** Backup visibility (spec 030). */
   readonly backup: {
     /** Path of the declared list; null when none is configured. */
@@ -215,6 +228,14 @@ const schema = z.object({
     .min(5, { error: "must be a whole number from 5 to 3600" })
     .max(3600, { error: "must be a whole number from 5 to 3600" })
     .default(30),
+  IP_HEALTH: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_HEALTH_SOURCES_FILE: optional,
+  IP_HEALTH_POLL_SECONDS: z.coerce
+    .number({ error: "must be a whole number from 5 to 3600" })
+    .int({ error: "must be a whole number from 5 to 3600" })
+    .min(5, { error: "must be a whole number from 5 to 3600" })
+    .max(3600, { error: "must be a whole number from 5 to 3600" })
+    .default(60),
   IP_BACKUP_SUBJECTS_FILE: optional,
   IP_BACKUP_ARCHIVE_DIR: optional,
   IP_BACKUP_REFRESH_SEC: z.coerce
@@ -387,6 +408,85 @@ const readRuntimeHosts = (
   return problems.length > start ? null : hosts.map((h) => ({ ...h }) as RuntimeHostEntry);
 };
 
+/**
+ * Parses and checks the health sources file; problems name the file, the source and the rule,
+ * never a credential. Each credential is named by an environment variable that must be set.
+ */
+const readHealthSources = (
+  file: string,
+  read: ReadSecretFile,
+  env: Readonly<Record<string, string | undefined>>,
+  problems: string[],
+): HealthSourceConfig[] | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_HEALTH_SOURCES_FILE: ${file}: ${where}${msg}`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add("", `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = z
+    .array(healthSourceConfigSchema)
+    .min(1, "must list at least one source")
+    .safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const i = issue.path[0];
+      const entry = typeof i === "number" && Array.isArray(raw) ? (raw[i] as unknown) : undefined;
+      const nm =
+        entry && typeof entry === "object" && typeof (entry as { name?: unknown }).name === "string"
+          ? ` "${(entry as { name: string }).name}"`
+          : "";
+      const where =
+        typeof i === "number"
+          ? `[${i}]${nm}: ${issue.path.slice(1).join(".")}${issue.path.length > 1 ? ": " : ""}`
+          : "";
+      add(where, issue.message);
+    }
+    return null;
+  }
+  const sources = parsed.data;
+  const seen = new Set<string>();
+  sources.forEach((s, i) => {
+    const at = `[${i}] "${s.name}": `;
+    if (seen.has(s.name)) add(at, "duplicate source name");
+    seen.add(s.name);
+    if (s.kind === "fake") {
+      add(at, "kind fake is only for the demo (IP_HEALTH=fake)");
+      return;
+    }
+    if (s.url === undefined) add(at, "url is required");
+    else if (!httpUrl.safeParse(s.url).success) add(at, "url must be an http(s) URL");
+    if (s.kind === "gatus") {
+      if ((s.usernameEnv === undefined) !== (s.passwordEnv === undefined)) {
+        add(at, "usernameEnv and passwordEnv must be set together");
+      }
+      for (const k of ["identityEnv"] as const) {
+        if (s[k] !== undefined) add(at, `${k} is not used by kind gatus`);
+      }
+    } else {
+      if ((s.identityEnv === undefined) !== (s.passwordEnv === undefined)) {
+        add(at, "identityEnv and passwordEnv must be set together");
+      }
+      if (s.identityEnv === undefined) add(at, "identityEnv and passwordEnv are required");
+      for (const k of ["tokenEnv", "usernameEnv"] as const) {
+        if (s[k] !== undefined) add(at, `${k} is not used by kind beszel`);
+      }
+    }
+    for (const k of ["tokenEnv", "usernameEnv", "identityEnv", "passwordEnv"] as const) {
+      const name = s[k];
+      if (name === undefined) continue;
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
+        add(at, `${k} must be an environment variable name`);
+      else if ((env[name] ?? "") === "") add(at, `${k} ${name} is not set`);
+    }
+  });
+  return problems.length > start ? null : sources;
+};
+
 export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaultRead): Config => {
   const { values, problems } = resolveFiles(env, read);
   // Empty strings count as unset, so `X=` in a compose file means "use the default".
@@ -539,6 +639,26 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       };
     }
   }
+  let health: HealthConfig | null = null;
+  const healthFile = e.IP_HEALTH_SOURCES_FILE;
+  if (e.IP_HEALTH !== undefined && healthFile !== undefined) {
+    problems.push("IP_HEALTH: not allowed together with IP_HEALTH_SOURCES_FILE; choose one");
+  } else if (e.IP_HEALTH === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_HEALTH: fake is not allowed when NODE_ENV=production");
+    }
+    health = { source: "fake", pollSeconds: e.IP_HEALTH_POLL_SECONDS };
+  } else if (healthFile !== undefined) {
+    const sources = readHealthSources(healthFile, read, values, problems);
+    if (sources) {
+      health = {
+        source: "file",
+        file: healthFile,
+        sources,
+        pollSeconds: e.IP_HEALTH_POLL_SECONDS,
+      };
+    }
+  }
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -561,6 +681,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     akashic,
     fakeSource,
     runtime,
+    health,
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
     qaMaxTurns: e.IP_QA_MAX_TURNS,
     qaJudgeMaxTokens: e.IP_QA_JUDGE_MAX_TOKENS,

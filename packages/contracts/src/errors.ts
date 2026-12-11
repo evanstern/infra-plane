@@ -78,6 +78,12 @@ export const ERROR_CODES = {
     retryable: true,
     message: "The runtime host could not be reached.",
   },
+  // Unified health (spec 045).
+  "health.bad_entity": {
+    status: 400,
+    retryable: false,
+    message: "That is not a valid entity key.",
+  },
 } as const satisfies Record<
   string,
   { readonly status: number; readonly retryable: boolean; readonly message: string }
