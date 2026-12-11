@@ -80,7 +80,10 @@ describe("runtime tools with hosts configured", () => {
     expect(
       n.slice(n.indexOf("get_backup_subject") + 1, n.indexOf("get_backup_subject") + 4),
     ).toEqual(["list_runtime_hosts", "get_stack", "get_workload_logs"]);
-    expect(n).toHaveLength(22);
+    // The health service exists whenever a runtime does (spec 045, D16): two more read tools.
+    expect(n.slice(n.indexOf("get_workload_logs") + 1)).toContain("get_health_report");
+    expect(n).toContain("get_entity_health");
+    expect(n).toHaveLength(24);
     for (const t of tools.filter((x) =>
       ["list_runtime_hosts", "get_stack", "get_workload_logs"].includes(x.name),
     )) {

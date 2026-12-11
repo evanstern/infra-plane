@@ -34,8 +34,8 @@
 
 ## Phase 4: Server and API
 
-- [ ] T013 Config `IP_HEALTH_SOURCES_FILE` (validated; credentials from named env vars), `IP_HEALTH=fake`; wiring; demo compose
-- [ ] T014 Routes in apps/api/src/api/health.ts per contract; tests
+- [x] T013 Config `IP_HEALTH_SOURCES_FILE` (validated; credentials from named env vars), `IP_HEALTH=fake`; wiring; demo compose
+- [x] T014 Routes in apps/api/src/api/health.ts per contract; tests
 
 ## Phase 5: Web (after TASK-97)
 

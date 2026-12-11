@@ -136,7 +136,34 @@
   everything below it. The version of an item is the oldest source read time. Citation links go to
   `/estate/reports/health`. New workspace package with boundary rules like source-runtime.
 
+## Phase 4
+
+- **D18. The health service is built wherever it is needed.** `buildHealth` (health-wiring.ts)
+  returns a service when `IP_HEALTH`/`IP_HEALTH_SOURCES_FILE` is set or a runtime inventory is
+  given (D16). `createApp` builds one over `deps.runtime` when `deps.health` is absent, so the test
+  harness and `buildDomainServices` get it without extra wiring; start-up builds it itself, keeps
+  it for `start()` and `stop()`, and hands it to `createApp` and the Q&A sources. With a runtime the
+  default MCP tool set is 24 tools (`mcp-runtime.test.ts`); the no-runtime golden stays at 19.
+- **D19. `kind: "fake"` is refused in the sources file.** Fake sources exist only through
+  `IP_HEALTH=fake`, which is refused in production, so the file cannot smuggle one in. The file also
+  refuses a credential variable that is unset (by variable name only), a lone `usernameEnv` or
+  `identityEnv` without `passwordEnv`, `tokenEnv`/`usernameEnv` on beszel and `identityEnv` on gatus.
+  File-level `overrides` without a `placement` use the default placement (`host`, `stack`).
+- **D20. Poll interval.** `IP_HEALTH_POLL_SECONDS` defaults to 60 (the service default), range 5 to
+  3600, like the runtime variable.
+- **D21. Routes without a service.** `GET /api/health/report` answers the empty report; a
+  well-formed key answers an empty entity view with `worst: null`; a malformed key is 400
+  `health.bad_entity` either way. The report route also takes `?state=` and `?findingsOnly=true`
+  (400 `bad-input` otherwise), matching the operation's input.
+- **D22. No health control port.** `startHealthControl` (health-fake) is not wired to an
+  `IP_HEALTH_CONTROL_PORT` yet; the e2e card (T018) needs it for quickstart 2, 3 and 6.
+- Tests were written first but run green on first execution after the implementation was in place
+  (the red run was not captured).
+
 ## Decisions needed
+
+- Whether T018's demo needs `IP_HEALTH_CONTROL_PORT` wired in `index.ts` (D22) or the e2e drives
+  the fake sources some other way.
 
 - Whether the Gatus kind should also use the result's `hostname` shape (G5), and whether a
   `containers` collection path for newer Beszel (B4) is worth a second adapter path now.

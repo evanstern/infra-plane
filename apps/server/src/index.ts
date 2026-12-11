@@ -26,6 +26,7 @@ import { createPostgresStore, migrate } from "@infra-plane/store-postgres";
 import { buildDomainServices, buildQaService, createApp } from "./app.js";
 import { type Config, loadConfig } from "./config.js";
 import { drain } from "./drain.js";
+import { buildHealth } from "./health-wiring.js";
 import { buildQaPorts } from "./qa-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
 import { buildRuntime } from "./runtime-wiring.js";
@@ -115,6 +116,15 @@ const main = async (): Promise<void> => {
     clock,
     ...(runtime ? { runtime } : {}),
   });
+
+  // Health (spec 045): sources, joined with the runtime inventory and the hypervisor's VMs. The
+  // service exists when a health source or a runtime host is configured (D16). Credentials are read
+  // from the variables each source names; nothing here logs them.
+  const health = buildHealth(config, {
+    clock,
+    vms: inventory,
+    ...(runtime ? { runtime } : {}),
+  })?.service;
   const recovered = await gate.recover();
   if (recovered > 0) console.log(`recovered ${recovered} plan(s) left applying: outcome unknown`);
 
@@ -127,7 +137,7 @@ const main = async (): Promise<void> => {
   }
 
   // Demo only: the scripted document source has its own control port (pnpm demo:qa).
-  const qaPorts = buildQaPorts(config, hypervisor, undefined, backups, runtime);
+  const qaPorts = buildQaPorts(config, hypervisor, undefined, backups, runtime, health);
   let sourceControl: FakeSourceControl | null = null;
   if (config.fakeSource?.controlPort && qaPorts.fakeSource) {
     sourceControl = await startFakeSourceControl(qaPorts.fakeSource, config.fakeSource.controlPort);
@@ -147,11 +157,13 @@ const main = async (): Promise<void> => {
     gate,
     backups,
     ...(runtime ? { runtime } : {}),
+    ...(health ? { health } : {}),
     qa: qaPorts,
     qaService,
   });
   backups.start();
   runtime?.start();
+  health?.start();
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
     console.log(`infra-plane listening on :${info.port}`);
   });
@@ -163,6 +175,7 @@ const main = async (): Promise<void> => {
     inventory.stop();
     backups.stop();
     runtime?.stop();
+    health?.stop();
     void runtimeControl?.close();
     void fakeControl?.close();
     void sourceControl?.close();

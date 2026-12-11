@@ -9,6 +9,7 @@
 import type {
   BackupService,
   ContextSourcePort,
+  HealthService,
   HypervisorPort,
   LlmProviderPort,
   RuntimeInventoryService,
@@ -23,6 +24,7 @@ import {
   DEMO_SOURCE_NAME,
   type FakeSource,
 } from "@infra-plane/source-fake";
+import { createHealthSource } from "@infra-plane/source-health";
 import { createHypervisorSource } from "@infra-plane/source-hypervisor";
 import { createRuntimeSource } from "@infra-plane/source-runtime";
 import type { Config } from "./config.js";
@@ -51,6 +53,7 @@ export interface QaAdapterFactories {
     runtime: RuntimeInventoryService,
     options: { readonly uiBaseUrl: string },
   ) => SourceAdapter;
+  sourceHealth: (health: HealthService, options: { readonly uiBaseUrl: string }) => SourceAdapter;
 }
 
 /** The real adapters, selected by configuration. */
@@ -70,6 +73,8 @@ export const realQaFactories: QaAdapterFactories = {
     createBackupsSource(backups, { name: BACKUPS_SOURCE_NAME, uiBaseUrl: o.uiBaseUrl }),
   sourceRuntime: (runtime, o) =>
     createRuntimeSource(runtime, { name: RUNTIME_SOURCE_NAME, uiBaseUrl: o.uiBaseUrl }),
+  sourceHealth: (health, o) =>
+    createHealthSource(health, { name: HEALTH_SOURCE_NAME, uiBaseUrl: o.uiBaseUrl }),
 };
 
 /** Readiness probes of the real adapters in use; a key is absent when that dependency is not real. */
@@ -81,7 +86,7 @@ export interface QaProbes {
 export interface QaPorts {
   /** Null when no model is configured: the Q&A surface answers "model unavailable". */
   readonly llm: LlmProviderPort | null;
-  /** Akashic (when configured), the live-state source, the backups source, then the runtime source. */
+  /** Akashic (when configured), the live-state source, the backups source, the runtime source, then the health source. */
   readonly sources: readonly ContextSourcePort[];
   readonly sourceDeadlineMs: number;
   readonly maxTurns: number;
@@ -97,6 +102,7 @@ export const AKASHIC_SOURCE_NAME = "akashic";
 export const LIVE_SOURCE_NAME = "hypervisor";
 export const BACKUPS_SOURCE_NAME = "backups";
 export const RUNTIME_SOURCE_NAME = "runtime";
+export const HEALTH_SOURCE_NAME = "health";
 
 export const buildQaPorts = (
   config: Config,
@@ -106,6 +112,8 @@ export const buildQaPorts = (
   backups?: BackupService,
   /** The runtime inventory; when absent (no runtime configured) no runtime source is registered. */
   runtime?: RuntimeInventoryService,
+  /** The health service; when absent (no source and no runtime) no health source is registered. */
+  health?: HealthService,
 ): QaPorts => {
   let llm: LlmProviderPort | null = null;
   let gateway: Probe | undefined;
@@ -134,6 +142,9 @@ export const buildQaPorts = (
   if (backups) sources.push(factories.sourceBackups(backups, { uiBaseUrl: config.publicUrl }));
   // Workload state is live too (spec 044); the source exists only when a runtime is configured.
   if (runtime) sources.push(factories.sourceRuntime(runtime, { uiBaseUrl: config.publicUrl }));
+
+  // Health is live too (spec 045); the source exists only when the service does.
+  if (health) sources.push(factories.sourceHealth(health, { uiBaseUrl: config.publicUrl }));
 
   return {
     llm,

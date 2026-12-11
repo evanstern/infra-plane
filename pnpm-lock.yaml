@@ -292,6 +292,12 @@ importers:
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@infra-plane/health-fake':
+        specifier: workspace:*
+        version: link:../../packages/health-fake
+      '@infra-plane/health-gatus':
+        specifier: workspace:*
+        version: link:../../packages/health-gatus
       '@infra-plane/hypervisor-fake':
         specifier: workspace:*
         version: link:../../packages/hypervisor-fake
@@ -313,6 +319,9 @@ importers:
       '@infra-plane/mcp':
         specifier: workspace:*
         version: link:../mcp
+      '@infra-plane/metrics-beszel':
+        specifier: workspace:*
+        version: link:../../packages/metrics-beszel
       '@infra-plane/runtime-docker':
         specifier: workspace:*
         version: link:../../packages/runtime-docker
@@ -328,6 +337,9 @@ importers:
       '@infra-plane/source-fake':
         specifier: workspace:*
         version: link:../../packages/source-fake
+      '@infra-plane/source-health':
+        specifier: workspace:*
+        version: link:../../packages/source-health
       '@infra-plane/source-hypervisor':
         specifier: workspace:*
         version: link:../../packages/source-hypervisor
