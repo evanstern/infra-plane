@@ -193,7 +193,7 @@ export const scheduleDelete = defineOperation({
 export const scheduleRunNow = defineOperation({
   id: "schedule_run_now",
   description:
-    "Starts a run of a schedule at once and returns it when it ends. Does not move the cadence.",
+    "Starts a run of a schedule at once and returns the started run without waiting for it to end; read schedule_runs for the outcome. Does not move the cadence.",
   input: z.object({ scheduleId }),
   effect: "record",
   hints: { readOnly: false, destructive: false, idempotent: false },

@@ -114,9 +114,15 @@ describe("schedule routes", () => {
       const res = await call(op, `/api/schedules/${enc(id)}/run`, { method: "POST" });
       expect(res.status).toBe(200);
       const run = scheduleRunSchema.parse(await res.json());
-      expect(run).toMatchObject({ state: "succeeded", trigger: "manual", scheduleId: id });
-      expect(run.summary).toMatch(/^\d+ of \d+ sources answered$/);
-      expect(JSON.stringify(run.rows)).not.toMatch(/https?:|localhost/);
+      // The started run comes back at once; the job ends in the background.
+      expect(run).toMatchObject({ state: "running", trigger: "manual", scheduleId: id });
+      await h.scheduler.idle();
+      const finished = scheduleRunsPageSchema.parse(
+        await (await call(op, `/api/schedules/${enc(id)}/runs?limit=1`)).json(),
+      ).runs[0];
+      expect(finished).toMatchObject({ id: run.id, state: "succeeded" });
+      expect(finished?.summary).toMatch(/^\d+ of \d+ sources answered$/);
+      expect(JSON.stringify(finished?.rows)).not.toMatch(/https?:|localhost/);
     }, "schedule.run_now");
     expect(ran).toHaveLength(1);
 
@@ -158,6 +164,20 @@ describe("schedule routes", () => {
       await (await call(op, `/api/schedules/${enc(id)}/runs`)).json(),
     );
     expect(after.runs).toHaveLength(1);
+
+    // Each write (not run now, not a read) is one Timeline event through the audit source.
+    const timeline = (await (
+      await call(op, "/api/timeline?kind=schedule.change&limit=100")
+    ).json()) as {
+      events: { kind: string; summary: string }[];
+    };
+    expect(timeline.events.map((e) => e.summary).sort()).toEqual([
+      "Changed schedule Renamed",
+      "Created schedule Check sources every 15 minutes",
+      "Deleted a schedule",
+      "Paused a schedule",
+      "Resumed a schedule",
+    ]);
   });
 
   it("answers bad input with bad-input and an unknown id with not-found, each audited as refused", async () => {

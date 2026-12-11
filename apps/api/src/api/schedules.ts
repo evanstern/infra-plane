@@ -9,7 +9,7 @@
 // PATCH  /api/schedules/:id         → 200 scheduleSchema          (schedule.update)
 // POST   /api/schedules/:id/pause   → 200 scheduleSchema          (schedule.pause)
 // POST   /api/schedules/:id/resume  → 200 scheduleSchema          (schedule.resume)
-// POST   /api/schedules/:id/run     → 200 scheduleRunSchema       (schedule.run_now)
+// POST   /api/schedules/:id/run     → 200 scheduleRunSchema       (schedule.run_now; the started run)
 // DELETE /api/schedules/:id         → 200 scheduleDeleteResponseSchema (schedule.delete)
 //
 // Bad input, an unknown job kind or a cadence under 5 minutes → 400 bad-input; unknown id → 404.

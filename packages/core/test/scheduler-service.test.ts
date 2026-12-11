@@ -438,10 +438,13 @@ describe("pause, resume, run now", () => {
     const s = await svc.create(operator, { title: "a", jobKind: "test.ok", cadence: every(60) });
     advance(time, 10 * MIN);
     const run = await svc.runNow(operator, s.id);
-    expect(run.state).toBe("succeeded");
+    expect(run.state).toBe("running");
     expect(run.trigger).toBe("manual");
     expect(run.lateBy).toBe(0);
+    await svc.idle();
     expect(calls).toHaveLength(1);
+    const finished = (await svc.runs(s.id)).items[0];
+    expect(finished).toMatchObject({ id: run.id, state: "succeeded" });
     const after = await svc.get(s.id);
     expect(after.nextRunAt).toBe(s.nextRunAt);
     expect(after.lastRunId).toBe(run.id);
@@ -452,18 +455,35 @@ describe("pause, resume, run now", () => {
     const s = await svc.create(operator, { title: "a", jobKind: "test.ok", cadence: every(60) });
     await svc.pause(operator, s.id);
     const run = await svc.runNow(operator, s.id);
-    expect(run.state).toBe("succeeded");
+    expect(run.state).toBe("running");
+    await svc.idle();
+    expect((await svc.runs(s.id)).items[0]?.state).toBe("succeeded");
     expect((await svc.get(s.id)).enabled).toBe(false);
   });
 
   it("run now while a run is running records a skipped run", async () => {
     const { svc, blockers } = setup();
     const s = await svc.create(operator, { title: "a", jobKind: "test.block", cadence: every(60) });
-    const first = svc.runNow(operator, s.id);
+    const first = await svc.runNow(operator, s.id);
+    expect(first.state).toBe("running");
     await flush();
     const second = await svc.runNow(operator, s.id);
     expect(second.state).toBe("skipped");
     blockers[0]?.release();
-    expect((await first).state).toBe("succeeded");
+    await svc.idle();
+    const runs = (await svc.runs(s.id)).items;
+    expect(runs.find((r) => r.id === first.id)?.state).toBe("succeeded");
+  });
+
+  it("run now returns at once while the job is still running", async () => {
+    const { svc, blockers } = setup();
+    const s = await svc.create(operator, { title: "a", jobKind: "test.block", cadence: every(60) });
+    const run = await svc.runNow(operator, s.id);
+    await flush();
+    expect(run.state).toBe("running");
+    expect((await svc.runs(s.id)).items[0]?.state).toBe("running");
+    blockers[0]?.release();
+    await svc.idle();
+    expect((await svc.runs(s.id)).items[0]?.state).toBe("succeeded");
   });
 });

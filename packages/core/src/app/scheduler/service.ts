@@ -74,8 +74,14 @@ export interface SchedulerService {
   /** Also recomputes the next run from now, so a pause never causes a catch-up run. */
   resume(actor: Actor, id: string): Promise<Schedule>;
   delete(actor: Actor, id: string): Promise<void>;
-  /** Starts a run at once and returns it when it ends. Does not move the cadence. */
+  /**
+   * Starts a run at once and returns the started record (state `running`, or `skipped` when the
+   * previous run is still going) without waiting for the job. The run ends in the background and
+   * records its outcome. Does not move the cadence.
+   */
   runNow(actor: Actor, id: string): Promise<ScheduleRun>;
+  /** Resolves when every run started by `runNow` has ended and recorded its outcome. */
+  idle(): Promise<void>;
   /** Claims and runs every due slot; resolves with the runs once they have ended. */
   tick(): Promise<ScheduleRun[]>;
   /** Closes runs left pending or running by a process that stopped; returns how many. */
@@ -199,14 +205,17 @@ export const createSchedulerService = (opts: SchedulerServiceOptions): Scheduler
     return res.items.length > 0;
   };
 
-  /** Runs one slot of a schedule to its end. `runId` is the id the claim reserved. */
-  const execute = async (
+  /**
+   * Starts one slot of a schedule. `started` is the record once it is skipped or running; `done`
+   * ends when the job has finished and the outcome is recorded. `runId` is the id the claim reserved.
+   */
+  const start = async (
     schedule: Schedule,
     trigger: "schedule" | "manual",
     scheduledFor: string,
     runId: string,
     skip: boolean,
-  ): Promise<ScheduleRun> => {
+  ): Promise<{ started: ScheduleRun; done: Promise<ScheduleRun> }> => {
     const now = clock();
     const base = {
       id: runId,
@@ -229,7 +238,7 @@ export const createSchedulerService = (opts: SchedulerServiceOptions): Scheduler
         summary: SKIP_REASON,
       };
       await store.put("schedule-run", run);
-      return run;
+      return { started: run, done: Promise.resolve(run) };
     }
     const pending: ScheduleRun = {
       ...base,
@@ -249,6 +258,16 @@ export const createSchedulerService = (opts: SchedulerServiceOptions): Scheduler
     };
     await store.compareAndSet("schedule-run", runId, 1, running);
 
+    return { started: running, done: finishRun(schedule, running, startedAt) };
+  };
+
+  /** Runs the job of a started run and records its outcome. */
+  const finishRun = async (
+    schedule: Schedule,
+    running: ScheduleRun,
+    startedAt: Date,
+  ): Promise<ScheduleRun> => {
+    const runId = running.id;
     const finish = async (
       state: "succeeded" | "failed",
       summary: string,
@@ -305,6 +324,8 @@ export const createSchedulerService = (opts: SchedulerServiceOptions): Scheduler
       clearTimeout(timer);
     }
   };
+
+  const background = new Set<Promise<unknown>>();
 
   /** Best effort: points the schedule at its newest run without moving the cadence. */
   const touchLastRun = async (id: string, runId: string): Promise<void> => {
@@ -442,7 +463,16 @@ export const createSchedulerService = (opts: SchedulerServiceOptions): Scheduler
       const runId = newId("schedule-run");
       const skip = await hasActiveRun(id);
       if (!skip) await touchLastRun(id, runId);
-      return execute(schedule, "manual", clock().toISOString(), runId, skip);
+      const { started, done } = await start(schedule, "manual", clock().toISOString(), runId, skip);
+      // The caller does not wait for the job. A failure to record the outcome leaves the run
+      // `running`; the next start's recovery closes it as interrupted.
+      const tracked = done.catch(() => undefined).finally(() => background.delete(tracked));
+      background.add(tracked);
+      return started;
+    },
+
+    async idle() {
+      while (background.size > 0) await Promise.all([...background]);
     },
 
     async tick() {
@@ -468,7 +498,8 @@ export const createSchedulerService = (opts: SchedulerServiceOptions): Scheduler
             if (isPortError(e, "VersionConflict")) return null;
             throw e;
           }
-          return execute(schedule, "schedule", schedule.nextRunAt, runId, skip);
+          const { done } = await start(schedule, "schedule", schedule.nextRunAt, runId, skip);
+          return done;
         }),
       );
       return runs.filter((r): r is ScheduleRun => r !== null);

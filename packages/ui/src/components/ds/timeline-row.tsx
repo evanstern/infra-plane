@@ -2,6 +2,7 @@ import type { TimelineEventView, TimelineKind } from "@infra-plane/contracts";
 import {
   Archive,
   CalendarClock,
+  CalendarCog,
   ClipboardCheck,
   FilePlus,
   FileX,
@@ -26,6 +27,7 @@ const KIND_ICONS: Record<TimelineKind, { icon: LucideIcon; label: string }> = {
   "agent-key.created": { icon: KeyRound, label: "Agent key created" },
   "agent-key.revoked": { icon: KeyRound, label: "Agent key revoked" },
   "schedule.run": { icon: CalendarClock, label: "Schedule run" },
+  "schedule.change": { icon: CalendarCog, label: "Schedule changed" },
 };
 
 /** The human label of a kind, for filters and the icon's accessible name. */

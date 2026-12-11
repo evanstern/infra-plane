@@ -102,7 +102,7 @@ describe("schedule operations: registration", () => {
 
 describe("schedule operations: behaviour", () => {
   it("creates, lists, pauses, resumes, runs now and deletes, auditing each write", async () => {
-    const { call, audits } = setup();
+    const { call, audits, scheduler } = setup();
     const created = await call("schedule_create", body);
     expect(created.kind).toBe("ok");
     const id = (created.kind === "ok" ? created.value.id : "") as string;
@@ -122,7 +122,8 @@ describe("schedule operations: behaviour", () => {
     expect(resumed.kind === "ok" && resumed.value.enabled).toBe(true);
 
     const run = await call("schedule_run_now", { scheduleId: id });
-    expect(run.kind === "ok" && run.value.state).toBe("succeeded");
+    expect(run.kind === "ok" && run.value.state).toBe("running");
+    await scheduler.idle();
     const runs = await call("schedule_runs", { scheduleId: id });
     expect(runs.kind === "ok" && (runs.value.runs as unknown[]).length).toBe(1);
 
