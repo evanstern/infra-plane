@@ -15,6 +15,7 @@ import {
   SESSION_COOKIE,
 } from "@infra-plane/api";
 import {
+  type BackupService,
   createAgentKeyService,
   createGate,
   createInventoryService,
@@ -26,6 +27,7 @@ import {
 } from "@infra-plane/core";
 import { createMcpHandler, type McpServices } from "@infra-plane/mcp";
 import { Hono } from "hono";
+import { buildBackupService } from "./backups-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
@@ -63,9 +65,16 @@ const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T> =>
  */
 export const buildDomainServices = (
   deps: Pick<AppDeps, "config" | "store" | "hypervisor" | "audit" | "clock" | "inventory">,
-): { inventory: InventoryService; gate: Gate } => {
+): { inventory: InventoryService; gate: Gate; backups: BackupService } => {
   const inventory =
     deps.inventory ?? createInventoryService(deps.hypervisor, { clock: deps.clock });
+  const backups = buildBackupService({
+    config: deps.config,
+    store: deps.store,
+    hypervisor: deps.hypervisor,
+    inventory,
+    clock: deps.clock,
+  });
   const gate = createGate({
     store: deps.store,
     hypervisor: deps.hypervisor,
@@ -73,11 +82,16 @@ export const buildDomainServices = (
     clock: deps.clock,
     adapter: deps.config.hypervisor.kind,
     planTtlMinutes: deps.config.planTtlMinutes,
+    ...(deps.config.backup.vmStorage !== undefined
+      ? { backupDefaultStorage: deps.config.backup.vmStorage }
+      : {}),
+    backupStepDeadlineMs: deps.config.backup.stepDeadlineMs,
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
+      void backups.refreshNow().catch(() => undefined);
     },
   });
-  return { inventory, gate };
+  return { inventory, gate, backups };
 };
 
 /**
@@ -98,10 +112,20 @@ export const buildQaService = (deps: Pick<AppDeps, "store" | "clock">, qaPorts: 
   });
 
 export const createApp = (deps: AppDeps): Hono<AppEnv> => {
-  const domain =
+  const domain: { inventory: InventoryService; gate: Gate; backups?: BackupService } =
     deps.inventory && deps.gate
       ? { inventory: deps.inventory, gate: deps.gate }
       : buildDomainServices(deps);
+  const backups =
+    deps.backups ??
+    domain.backups ??
+    buildBackupService({
+      config: deps.config,
+      store: deps.store,
+      hypervisor: deps.hypervisor,
+      inventory: domain.inventory,
+      clock: deps.clock,
+    });
   const qaPorts = deps.qa ?? buildQaPorts(deps.config, deps.hypervisor);
   const services: AppServices = {
     ...deps,
@@ -113,6 +137,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     agentKeys: createAgentKeyService(deps.store, deps.clock),
     inventory: domain.inventory,
     gate: deps.gate ?? domain.gate,
+    backups,
     qa: qaPorts,
     qaReview: createQaReview(deps.store),
     qaService: deps.qaService ?? buildQaService(deps, qaPorts),

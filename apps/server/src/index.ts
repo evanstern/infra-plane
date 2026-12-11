@@ -83,7 +83,13 @@ const main = async (): Promise<void> => {
   const audit = createAuditService(store, clock);
 
   // Plans left applying by a previous process are closed as unknown, never retried (FR-014).
-  const { inventory, gate } = buildDomainServices({ config, store, hypervisor, audit, clock });
+  const { inventory, gate, backups } = buildDomainServices({
+    config,
+    store,
+    hypervisor,
+    audit,
+    clock,
+  });
   const recovered = await gate.recover();
   if (recovered > 0) console.log(`recovered ${recovered} plan(s) left applying: outcome unknown`);
 
@@ -114,9 +120,11 @@ const main = async (): Promise<void> => {
     clock,
     inventory,
     gate,
+    backups,
     qa: qaPorts,
     qaService,
   });
+  backups.start();
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
     console.log(`infra-plane listening on :${info.port}`);
   });
@@ -126,6 +134,7 @@ const main = async (): Promise<void> => {
   const SHUTDOWN_GRACE_MS = 10_000;
   const shutdown = () => {
     inventory.stop();
+    backups.stop();
     void fakeControl?.close();
     void sourceControl?.close();
     server.close(() => {

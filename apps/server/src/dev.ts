@@ -99,7 +99,13 @@ const main = async (): Promise<void> => {
     return handler(request, context);
   };
 
-  const { inventory, gate } = buildDomainServices({ config, store, hypervisor, audit, clock });
+  const { inventory, gate, backups } = buildDomainServices({
+    config,
+    store,
+    hypervisor,
+    audit,
+    clock,
+  });
   await gate.recover();
   const app = createApp({
     config,
@@ -110,8 +116,10 @@ const main = async (): Promise<void> => {
     clock,
     inventory,
     gate,
+    backups,
     web: { loadHandler: async () => web },
   });
+  backups.start();
   const hono = getRequestListener(app.fetch);
 
   const server = createServer((req, res) => {
@@ -135,6 +143,7 @@ const main = async (): Promise<void> => {
   });
 
   const shutdown = () => {
+    backups.stop();
     server.close(() => {
       void Promise.allSettled([vite.close(), store.close()]).finally(() => process.exit(0));
     });
