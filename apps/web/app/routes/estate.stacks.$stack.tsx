@@ -40,7 +40,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       host,
       detail,
       vm: vm ? { vmid: vm.vmid, name: vm.name, node: vm.node } : null,
-      tabs: known ? ["overview"] : [],
+      tabs: known ? ["overview", ...(host.capabilities.logs ? ["logs"] : [])] : [],
     };
   });
 }
