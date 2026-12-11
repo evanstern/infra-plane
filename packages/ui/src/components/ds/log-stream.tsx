@@ -35,6 +35,7 @@ export function LogStream({
   title = "Task log",
   emptyText = "Waiting for output...",
   maxHeight = 320,
+  timeColumnPx,
   className,
 }: {
   lines: readonly LogLine[];
@@ -43,6 +44,8 @@ export function LogStream({
   title?: string;
   emptyText?: string;
   maxHeight?: number;
+  /** Width of the timestamp column; the default fits a time of day, a block with dates needs more. */
+  timeColumnPx?: number;
   className?: string;
 }) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -154,7 +157,13 @@ export function LogStream({
                   key={item.key}
                   data-slot="log-line"
                   data-index={item.index}
-                  style={{ transform: `translateY(${item.start}px)`, height: ROW_PX }}
+                  style={{
+                    transform: `translateY(${item.start}px)`,
+                    height: ROW_PX,
+                    ...(hasTime && timeColumnPx
+                      ? { gridTemplateColumns: `44px ${timeColumnPx}px 1fr` }
+                      : {}),
+                  }}
                   className={cn(
                     "absolute top-0 left-0 grid w-full pr-4",
                     cols,
@@ -165,7 +174,7 @@ export function LogStream({
                     {item.index + 1}
                   </span>
                   {hasTime ? (
-                    <span data-slot="log-time" className="text-fg-muted">
+                    <span data-slot="log-time" className="whitespace-nowrap text-fg-muted">
                       {line.at ? formatTime(line.at, timeFormat) : ""}
                     </span>
                   ) : null}

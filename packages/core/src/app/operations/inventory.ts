@@ -4,6 +4,7 @@
 import { vmRefRequestSchema } from "@infra-plane/contracts";
 import { z } from "zod";
 import { currentInventory, vmJson } from "../surface-views.js";
+import { getVmDisplay, listNodesDisplay, listVmsDisplay } from "./displays.js";
 import { defineOperation } from "./registry.js";
 import { confirmedAtOf, OperationRefusal } from "./types.js";
 
@@ -14,6 +15,7 @@ export const listNodes = defineOperation({
   description: "Lists the hypervisor nodes with their status.",
   input: z.object({}),
   effect: "read",
+  display: listNodesDisplay,
   hints: READ_ONLY,
   evidence: { target: () => "all nodes", asOf: confirmedAtOf },
   run: async ({ services }) => {
@@ -35,6 +37,7 @@ export const listVms = defineOperation({
     node: z.string().optional().describe("Only VMs on this node."),
   }),
   effect: "read",
+  display: listVmsDisplay,
   hints: READ_ONLY,
   audit: { target: (a) => (a.node !== undefined ? { node: a.node } : null) },
   evidence: {
@@ -56,6 +59,7 @@ export const getVm = defineOperation({
   description: "Reads one VM fresh from the hypervisor, including its config fingerprint.",
   input: vmRefRequestSchema,
   effect: "read",
+  display: getVmDisplay,
   hints: READ_ONLY,
   audit: { target: (a) => ({ vmid: a.vmid }) },
   evidence: { target: (a) => `vm ${a.vmid}` },

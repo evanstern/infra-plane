@@ -160,6 +160,24 @@ describe("createQaStreamEmitter", () => {
       expect(qaStreamChunkSchema.safeParse(c).success).toBe(true);
   });
 
+  it("maps a display event to a data-display part whose id is the display id", () => {
+    const e = createQaStreamEmitter();
+    const data = {
+      id: "call-3",
+      kind: "log" as const,
+      handle: "S4",
+      caption: "Task log",
+      cap: null,
+      fallbackText: "line one",
+      asOf: "2026-12-10T10:00:00.000Z",
+      openFullSize: null,
+      payload: { lines: [{ at: null, text: "line one" }] },
+    };
+    const chunks = e.chunksFor({ type: "display", data });
+    expect(chunks).toEqual([{ type: "data-display", id: "call-3", data }]);
+    for (const c of chunks) expect(qaStreamChunkSchema.safeParse(c).success).toBe(true);
+  });
+
   it("emits only chunks the contract schema accepts, and never a text chunk", () => {
     const e = createQaStreamEmitter();
     const chunks = [

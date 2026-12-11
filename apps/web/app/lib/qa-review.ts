@@ -63,5 +63,6 @@ export function turnFromAnswer(a: AnswerView): TurnState {
     status: a.state === "streaming" ? "streaming" : "done",
     level3: a.level3,
     ...(a.toolCalls && a.toolCalls.length > 0 ? { toolCalls: a.toolCalls } : {}),
+    ...(a.displays && a.displays.length > 0 ? { displays: a.displays } : {}),
   };
 }

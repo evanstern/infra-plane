@@ -57,6 +57,7 @@ export const askQuestion = defineOperation({
     });
     const abstain = events.find((e) => e.type === "abstain");
     const error = events.find((e) => e.type === "error");
+    const displays = events.flatMap((e) => (e.type === "display" ? [e.data] : []));
     const handles = new Map(answer.handles.map((h) => [h.handle, h]));
     const seen = new Set<string>();
     const citations = answer.retracted
@@ -95,6 +96,17 @@ export const askQuestion = defineOperation({
             }
           : null,
       error: error?.type === "error" ? error.data : null,
+      // Blocks as their text fallbacks, only when the turn showed any (spec 039).
+      ...(displays.length > 0
+        ? {
+            displays: displays.map((d) => ({
+              kind: d.kind,
+              handle: d.handle,
+              caption: d.caption,
+              text: d.fallbackText,
+            })),
+          }
+        : {}),
       sources: {
         searched: answer.sources.routed,
         timedOut: answer.sources.timedOut,

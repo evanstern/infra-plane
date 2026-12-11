@@ -2,7 +2,15 @@
 // over the ports: a surface (MCP today) lists it, validates input against its schema, and
 // invokes it through invokeOperation, which owns the audit trail. An operation never learns
 // which surface called it.
-import type { ErrorCode } from "@infra-plane/contracts";
+import type {
+  DisplayCap,
+  EntityPayload,
+  ErrorCode,
+  LogPayload,
+  Scalar,
+  ShowableKind,
+  TablePayload,
+} from "@infra-plane/contracts";
 import type { z } from "zod";
 import type { Actor } from "../../domain/audit.js";
 import type { HypervisorPort } from "../../ports/hypervisor.js";
@@ -56,10 +64,80 @@ export interface OperationCaller {
   readonly keyName: string;
 }
 
+/** View options of a display request: where the model may steer a block (ADR-0024). */
+export interface DisplayOptions {
+  /** Table only: keys of the result's rows, in order. */
+  readonly columns?: readonly string[];
+  /** Table only: keep rows whose fields equal these values. */
+  readonly filter?: Readonly<Record<string, Scalar>>;
+}
+
+/** A display built from a stored result, before it gets its frame. */
+export interface DisplayProjection {
+  readonly payload: TablePayload | EntityPayload | LogPayload;
+  readonly cap: DisplayCap | null;
+  readonly fallbackText: string;
+}
+
+/** Thrown by a projector when the view options do not fit the result. */
+export class DisplayInputError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "DisplayInputError";
+  }
+}
+
+/**
+ * How an operation's stored result becomes a display block (spec 039, ADR-0024). The payload is
+ * built from the result only; the model supplies a handle and view options, never a value.
+ */
+export interface OperationDisplay<I = unknown, O = Record<string, unknown>> {
+  readonly defaultKind: ShowableKind;
+  /** The kinds `project` can build; a request for another kind gets the default. */
+  readonly kinds: readonly ShowableKind[];
+  /** Throws DisplayInputError when `options` name a column or filter field the result lacks. */
+  project(result: O, options: DisplayOptions): DisplayProjection;
+  /** An app path to the page that shows the same data, or null; only to pages that exist. */
+  openFullSize?(input: I, options: DisplayOptions): string | null;
+}
+
+/** A stored tool result a display can be built from. */
+export interface DisplaySource {
+  readonly handle: string;
+  readonly callId: string;
+  readonly operation: string;
+  /** The call's arguments (already redacted). */
+  readonly arguments: unknown;
+  /** The redacted structured result as stored. */
+  readonly result: unknown;
+  readonly asOf: string;
+  /** `<operation> · <target>`, the citation title; the default caption. */
+  readonly title: string;
+  // biome-ignore lint/suspicious/noExplicitAny: a source holds the display of any operation
+  readonly display: OperationDisplay<any, any>;
+}
+
+/** A validated `show` call, to be projected once the turn's handles are final. */
+export interface DisplayRequest extends DisplayOptions {
+  readonly callId: string;
+  readonly handle: string;
+  readonly kind?: ShowableKind;
+  readonly caption?: string;
+}
+
+/** The turn's display state, offered to `show` by the chat tool loop. */
+export interface DisplayHost {
+  /** The stored result a handle names in this conversation, or null. */
+  lookup(handle: string): DisplaySource | null;
+  request(req: Omit<DisplayRequest, "callId">): void;
+}
+
 export interface OperationContext {
   readonly services: OperationServices;
   readonly actor: Actor;
   readonly caller?: OperationCaller;
+  /** Present only in the chat tool loop. */
+  readonly displays?: DisplayHost;
 }
 
 /**
@@ -116,8 +194,8 @@ export interface Operation<I = unknown, O = Record<string, unknown>> {
   readonly effect: EffectClass;
   /** Port features this operation needs; all must hold for it to be offered (see resolveToolSet). */
   readonly requires?: Requirement | readonly Requirement[];
-  /** Default display block for the output (ADR-0024; unset for now). */
-  readonly display?: string;
+  /** How the output becomes a display block by handle (spec 039); unset: cannot be shown. */
+  readonly display?: OperationDisplay<NoInfer<I>, NoInfer<O>>;
   /** How the output becomes a cited chunk in the chat tool loop (spec 038); unset: not citable. */
   readonly evidence?: OperationEvidence<I, O>;
   readonly hints?: OperationHints;

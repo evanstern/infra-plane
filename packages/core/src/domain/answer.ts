@@ -8,6 +8,7 @@ import {
   ANSWER_STATES,
   type AnswerState,
   actorSchema,
+  displayPartSchema,
   LEVEL3_REASONS,
   LEVEL3_STATES,
   LEVEL3_VERDICTS,
@@ -95,6 +96,17 @@ export const sentenceEntrySchema = z.object({
 });
 export type SentenceEntry = z.infer<typeof sentenceEntrySchema>;
 
+/**
+ * A tool step as stored (spec 039): the step view plus the redacted structured result, server-only
+ * (never in a view or stream part; `resultCut` when it was trimmed to the cap) and its as-of time.
+ */
+export const toolCallRecordSchema = toolStepViewSchema.extend({
+  result: z.unknown().optional(),
+  resultCut: z.boolean().optional(),
+  asOf: iso.optional(),
+});
+export type ToolCallRecord = z.infer<typeof toolCallRecordSchema>;
+
 export const answerRecordSchema = z.object({
   id: z.string(),
   version: z.number().int().min(1),
@@ -134,7 +146,9 @@ export const answerRecordSchema = z.object({
   /**
    * The turn's tool calls (spec 038). Absent on records written before it and on turns with none.
    */
-  toolCalls: z.array(toolStepViewSchema).optional(),
+  toolCalls: z.array(toolCallRecordSchema).optional(),
+  /** Display blocks the turn showed (spec 039): payloads built from stored results, never raw ones. */
+  displays: z.array(displayPartSchema).optional(),
 });
 export type AnswerRecord = z.infer<typeof answerRecordSchema>;
 

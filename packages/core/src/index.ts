@@ -14,6 +14,7 @@ export * from "./app/qa-review.js";
 export * from "./app/qa-tools.js";
 export * from "./app/startup-checks.js";
 export * from "./app/surface-views.js";
+export * from "./app/tool-results.js";
 export * from "./app/web-context.js";
 export * from "./domain/answer.js";
 export * from "./domain/audit.js";
