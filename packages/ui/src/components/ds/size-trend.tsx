@@ -38,7 +38,7 @@ export function SizeTrend({ sizes, className }: { sizes: readonly number[]; clas
         width={W}
         height={H}
         viewBox={`0 0 ${W} ${H}`}
-        className="text-fg-muted"
+        className="text-chart-1"
       >
         <polyline
           points={points}

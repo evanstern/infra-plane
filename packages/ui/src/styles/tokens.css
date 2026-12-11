@@ -22,6 +22,13 @@
   --row-h: 32px;
   --weight-medium: 500;
   --weight-semibold: 600;
+
+  /* Chart tokens (additions §3.1): aliases of existing values, no new colour. A theme block stays
+     hex-only, so the aliases live here; scripts/check-tokens.mjs resolves them (the "aliases" map
+     in contrast-pairs.json must match these lines) and checks their graphic pairs in both themes. */
+  --chart-1: var(--ic-accent);
+  --chart-2: var(--fg);
+  --chart-threshold: var(--ic-neutral);
 }
 
 /* Colour tokens: hex only. Both themes define exactly the same names. */
@@ -283,6 +290,9 @@
   --color-ic-warn: var(--ic-warn);
   --color-ic-danger: var(--ic-danger);
   --color-ic-actor: var(--ic-actor);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-threshold: var(--chart-threshold);
   --color-avatar-bg: var(--avatar-bg);
   --color-avatar-fg: var(--avatar-fg);
   --color-brand-1: var(--brand-1);
