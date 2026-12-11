@@ -8,6 +8,7 @@
 // `fetch`, so `refusalText` keeps working, and the optimistic user message is taken back.
 import { Chat } from "@ai-sdk/react";
 import {
+  type AssistTurnFields,
   parseStreamError,
   qaDataPartSchemas,
   qaMessageMetadataSchema,
@@ -53,9 +54,16 @@ class QaChatTransport extends DefaultChatTransport<QaUIMessage> {
       prepareSendMessagesRequest: ({ messages, headers, body }) => {
         const last = [...messages].reverse().find((m) => m.role === "user");
         const question = (last?.parts ?? []).map((p) => (p.type === "text" ? p.text : "")).join("");
-        const conversationId = (body as { conversationId?: string } | undefined)?.conversationId;
+        const extra = (body ?? {}) as { conversationId?: string } & Partial<AssistTurnFields>;
+        const { conversationId, profileId, context, leftOut } = extra;
         return {
-          body: conversationId ? { question, conversationId } : { question },
+          body: {
+            question,
+            ...(conversationId ? { conversationId } : {}),
+            // The view the question is asked on (spec 042); the Ask screen sends none.
+            ...(profileId ? { profileId, context: context ?? {} } : {}),
+            ...(profileId && leftOut ? { leftOut: true } : {}),
+          },
           headers,
         };
       },
@@ -128,6 +136,11 @@ export function ask(
   conversationId: string | null,
   csrf: string | null,
   existing: QaChatEntry | null,
+  view?: {
+    profileId: AssistTurnFields["profileId"];
+    context: Record<string, unknown>;
+    leftOut: boolean;
+  },
 ): Promise<QaChatEntry> {
   const entry =
     existing ??
@@ -153,7 +166,10 @@ export function ask(
         { text: question },
         {
           headers: { "x-csrf-token": csrf ?? "" },
-          body: entry.conversationId ? { conversationId: entry.conversationId } : {},
+          body: {
+            ...(entry.conversationId ? { conversationId: entry.conversationId } : {}),
+            ...(view ?? {}),
+          },
         },
       )
       .catch((err: unknown) => {

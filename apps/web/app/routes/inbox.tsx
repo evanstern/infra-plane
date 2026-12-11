@@ -19,11 +19,13 @@ import {
   loadSignedIn,
   undoInboxItem,
 } from "~/lib/api";
-import { footText } from "~/lib/inbox";
+import { setAssistSelection, useAssistSelection } from "~/lib/assist-selection";
+import { footText, type InboxFilter, matchesInboxFilter } from "~/lib/inbox";
+import { useUiIntentHandlers } from "~/lib/ui-intents";
 import { inboxView } from "~/lib/views";
 import type { Route } from "./+types/inbox";
 
-export const handle = { view: inboxView };
+export const handle = { view: inboxView, assist: "inbox" as const };
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Inbox - infra-plane" }];
@@ -98,10 +100,49 @@ function InboxView({ loaderData }: { loaderData: { list: InboxList; quiet: Inbox
     }
   }
 
+  // What the assistant did to this page (spec 042): a filter, and a picked item. Each has its own
+  // undo here, so it can be reversed with the panel closed.
+  const [filter, setFilter] = useState<InboxFilter | null>(null);
+  const picked = useAssistSelection();
+  const pickedId = picked?.owner === "inbox" ? picked.id : null;
+  const pickedItem = pickedId
+    ? list.groups.flatMap((g) => g.items).find((i) => i.id === pickedId)
+    : undefined;
+  useEffect(() => () => setAssistSelection(null), []);
+  useUiIntentHandlers({
+    filter: ({ field, value }) => {
+      const next = { field, value: String(value) };
+      if (!["group", "kind", "entity"].includes(field)) {
+        return { refused: "the Inbox filters by group, kind or entity." };
+      }
+      const before = filter;
+      setFilter(next);
+      return {
+        text: `Filtered the Inbox to ${field} ${next.value}.`,
+        undo: () => setFilter(before),
+      };
+    },
+    select: ({ ids }) => {
+      const item = list.groups.flatMap((g) => g.items).find((i) => ids.includes(i.id));
+      if (!item) return { refused: "none of those items is in the Inbox." };
+      const before = picked;
+      setAssistSelection({ owner: "inbox", id: item.id, label: `item: ${item.title}` });
+      return {
+        text: `Selected ${item.title}.`,
+        undo: () => setAssistSelection(before),
+      };
+    },
+  });
+
   const outlet: InboxOutletContext = { refresh, notify: setNotice };
   const nowMs = Date.now();
   const total = list.counts.total;
-  const groups = list.groups.filter((g) => g.items.length > 0);
+  const shown = list.groups.map((g) => ({
+    ...g,
+    items: filter ? g.items.filter((i) => matchesInboxFilter(i, filter)) : g.items,
+  }));
+  const groups = shown.filter((g) => g.items.length > 0);
+  const filteredOut = filter !== null && groups.length === 0 && total > 0;
   const hiddenItems = [...list.hidden.snoozed, ...list.hidden.dismissed];
   const foot = footText(list.hidden);
   const quietChecks = quiet ? quiet.lines.reduce((n, l) => n + l.count, 0) : null;
@@ -128,6 +169,39 @@ function InboxView({ loaderData }: { loaderData: { list: InboxList; quiet: Inbox
           ) : null}
         </div>
 
+        {filter || pickedItem ? (
+          <div
+            data-slot="assist-line"
+            className="flex flex-wrap items-center gap-2 border-b px-4 py-2 text-sm text-fg-muted"
+          >
+            {filter ? (
+              <>
+                <span>
+                  Showing {filter.field} <span className="text-fg">{filter.value}</span>
+                </span>
+                <Button type="button" variant="outline" size="sm" onClick={() => setFilter(null)}>
+                  Clear filter
+                </Button>
+              </>
+            ) : null}
+            {pickedItem ? (
+              <>
+                <span>
+                  Selected <span className="text-fg">{pickedItem.title}</span>
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setAssistSelection(null)}
+                >
+                  Clear selection
+                </Button>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+
         {notice ? (
           <div
             role="status"
@@ -149,12 +223,21 @@ function InboxView({ loaderData }: { loaderData: { list: InboxList; quiet: Inbox
         ) : null}
 
         {total === 0 ? <p className="px-4 py-6 text-sm text-fg-muted">Nothing needs you</p> : null}
+        {filteredOut ? (
+          <p className="px-4 py-6 text-sm text-fg-muted">No items match this filter.</p>
+        ) : null}
         {groups.map((g) => (
           <section key={g.group} aria-labelledby={`ig-${g.group}`}>
             <RankHeading group={g.group} count={g.items.length} id={`ig-${g.group}`} />
             <ol>
               {g.items.map((item) => (
-                <InboxRow key={item.id} item={item} selected={item.id === selected} nowMs={nowMs} />
+                <InboxRow
+                  key={item.id}
+                  item={item}
+                  selected={item.id === selected}
+                  picked={item.id === pickedId}
+                  nowMs={nowMs}
+                />
               ))}
             </ol>
           </section>

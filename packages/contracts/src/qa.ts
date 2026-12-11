@@ -2,6 +2,12 @@
 // sentence views, the stream events, and the review and freshness bodies.
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
+import {
+  assistProfileIdSchema,
+  assistTurnFieldsSchema,
+  type UiIntentPart,
+  uiIntentPartSchema,
+} from "./assist.js";
 import { displayDataPartSchema, displayPartSchema } from "./display.js";
 
 export const ANSWER_STATES = [
@@ -197,6 +203,7 @@ export const qaDataPartSchemas = {
   tool: toolDataPartSchema,
   display: displayDataPartSchema,
   confirmation: confirmationViewSchema,
+  "ui-intent": uiIntentPartSchema,
 };
 /** The data parts as a type map, for the AI SDK's `UIMessage` generics. */
 export type QaDataParts = {
@@ -206,6 +213,7 @@ export type QaDataParts = {
   tool: ToolStepView;
   display: z.infer<typeof displayDataPartSchema>;
   confirmation: ConfirmationView;
+  "ui-intent": UiIntentPart;
 };
 
 export const qaStreamChunkSchema = z.discriminatedUnion("type", [
@@ -228,6 +236,7 @@ export const qaStreamChunkSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("data-tool"), id: z.string(), data: toolStepViewSchema }),
   z.object({ type: z.literal("data-display"), id: z.string(), data: displayPartSchema }),
   z.object({ type: z.literal("data-confirmation"), id: z.string(), data: confirmationViewSchema }),
+  z.object({ type: z.literal("data-ui-intent"), id: z.string(), data: uiIntentPartSchema }),
   z.object({ type: z.literal("error"), errorText: z.string() }),
   z.object({
     type: z.literal("finish"),
@@ -289,6 +298,10 @@ export const answerViewSchema = z.object({
   displays: z.array(displayPartSchema).optional(),
   /** The record write the assistant asked for this turn; absent on turns with none. */
   confirmation: confirmationViewSchema.optional(),
+  /** The view the question was asked on (spec 042); absent on turns from before it. */
+  profileId: assistProfileIdSchema.optional(),
+  /** The ids the view sent, as validated; absent on turns from before it. */
+  context: z.record(z.string(), z.unknown()).optional(),
 });
 export type AnswerView = z.infer<typeof answerViewSchema>;
 
@@ -337,6 +350,10 @@ export const askRequestSchema = z.object({
   conversationId: z.string().nullish(),
 });
 export type AskRequest = z.infer<typeof askRequestSchema>;
+
+/** POST /api/qa/turns: the question plus the view it was asked on (spec 042). Not the MCP input. */
+export const turnRequestSchema = askRequestSchema.extend(assistTurnFieldsSchema.shape);
+export type TurnRequest = z.infer<typeof turnRequestSchema>;
 
 /** `:id` of /api/qa/answers/:id/freshness and /api/qa/conversations/:id. */
 export const qaIdParamSchema = z.object({ id: z.string().min(1) });

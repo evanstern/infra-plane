@@ -5,7 +5,7 @@ import { loadTimeline } from "~/lib/timeline-load";
 import { timelineView } from "~/lib/views";
 import type { Route } from "./+types/timeline";
 
-export const handle = { view: timelineView };
+export const handle = { view: timelineView, assist: "timeline" as const };
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Timeline - infra-plane" }];

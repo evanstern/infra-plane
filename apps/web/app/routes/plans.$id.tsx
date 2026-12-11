@@ -26,7 +26,7 @@ import {
 import { planView } from "~/lib/views";
 import type { Route } from "./+types/plans.$id";
 
-export const handle = { view: planView };
+export const handle = { view: planView, assist: "plans.plan" as const };
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Plan - infra-plane" }];

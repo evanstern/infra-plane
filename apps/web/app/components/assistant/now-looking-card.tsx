@@ -1,7 +1,8 @@
 import { useConversationScroll } from "@infra-plane/ui/components/ai/conversation";
+import { SuggestionChip } from "@infra-plane/ui/components/ds/suggestion-chip";
 import { useEffect, useRef } from "react";
+import type { PanelSuggestion } from "~/lib/assist";
 import type { ViewInfo } from "~/lib/views";
-import { SuggestionChip } from "./suggestion-chip";
 import { ViewGlyph } from "./view-icon";
 
 /**
@@ -18,7 +19,7 @@ export function NowLookingCard({
   onPick,
 }: {
   view: ViewInfo;
-  suggestions: readonly string[];
+  suggestions: readonly PanelSuggestion[];
   onPick: (text: string) => void;
 }) {
   const ref = useRef<HTMLElement>(null);
@@ -64,7 +65,7 @@ export function NowLookingCard({
       </h3>
       <div className="grid gap-1.5 px-3 pt-2.5 pb-3">
         {suggestions.map((s) => (
-          <SuggestionChip key={s} text={s} onPick={onPick} />
+          <SuggestionChip key={s.text} text={s.text} effect={s.effect} onPick={onPick} />
         ))}
       </div>
     </section>

@@ -68,11 +68,14 @@ describe("default agent tool set", () => {
     expect(DEFAULT_AGENT_TOOL_SET.id).toBe("agent.default");
     expect(OPERATOR_ONLY_OPERATIONS).toEqual(["inbox_snooze", "inbox_dismiss", "inbox_undo"]);
     for (const id of OPERATOR_ONLY_OPERATIONS) expect(operationRegistry.get(id)).toBeDefined();
-    // `show` is registered for the chat set only; no agent key sees it (spec 039).
+    // `show` is registered for the chat set only; no agent key sees it (spec 039). The `ui`
+    // operations are the assist profiles' intents (spec 042); no agent key sees them either.
     expect(DEFAULT_AGENT_TOOL_SET.operations).toEqual(
       operationRegistry.list
         .map((o) => o.id)
-        .filter((id) => id !== "show" && !OPERATOR_ONLY_OPERATIONS.includes(id)),
+        .filter(
+          (id) => id !== "show" && !id.startsWith("ui.") && !OPERATOR_ONLY_OPERATIONS.includes(id),
+        ),
     );
     expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(25);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);

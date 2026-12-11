@@ -1,9 +1,14 @@
-import { TIMELINE_KINDS, type TimelineKind, type TimelinePage } from "@infra-plane/contracts";
+import {
+  entityKeySchema,
+  TIMELINE_KINDS,
+  type TimelineKind,
+  type TimelinePage,
+} from "@infra-plane/contracts";
 import { TimelineRow, timelineKindLabel } from "@infra-plane/ui/components/ds/timeline-row";
 import { Button } from "@infra-plane/ui/components/ui/button";
 import { Input } from "@infra-plane/ui/components/ui/input";
 import { Label } from "@infra-plane/ui/components/ui/label";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { listTimeline } from "~/lib/api";
 import {
@@ -15,6 +20,7 @@ import {
   WINDOWS,
   type WindowId,
 } from "~/lib/timeline-filters";
+import { useUiIntentHandlers } from "~/lib/ui-intents";
 
 /**
  * The change timeline: filters in the address, rows newest first, "Load older" at the end.
@@ -60,6 +66,56 @@ export function TimelineList({
         ? filters.kinds.filter((x) => x !== k)
         : [...filters.kinds, k],
     });
+
+  // What the assistant can do to this page (spec 042): filter it and pick rows. The Changes tab
+  // lists one fixed entity under the VM's profile, which declares neither, so it registers nothing.
+  const [selected, setSelected] = useState<string[]>([]);
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
+  useUiIntentHandlers(
+    {
+      filter: ({ field, value }) => {
+        const before = filtersRef.current;
+        const text = String(value).trim();
+        let next: TimelineFilters;
+        if (field === "entity") {
+          if (!entityKeySchema.safeParse(text).success) {
+            return { refused: `"${text}" is not an entity such as vm:101.` };
+          }
+          next = { ...before, entity: text };
+        } else if (field === "actor") {
+          next = { ...before, actor: text };
+        } else if (field === "kind") {
+          if (!(TIMELINE_KINDS as readonly string[]).includes(text)) {
+            return { refused: `"${text}" is not a kind of change.` };
+          }
+          next = { ...before, kinds: [text as TimelineKind] };
+        } else if (field === "window") {
+          const w = WINDOWS.find((x) => x.id === text);
+          if (!w) return { refused: `"${text}" is not a time window.` };
+          next = { ...before, from: "", to: "", window: w.id };
+        } else {
+          return { refused: "the Timeline filters by entity, actor, kind or window." };
+        }
+        apply(next);
+        return {
+          text: `Filtered the Timeline to ${field} ${text}.`,
+          undo: () => apply(before),
+        };
+      },
+      select: ({ ids }) => {
+        const found = events.filter((e) => ids.includes(e.id)).map((e) => e.id);
+        if (found.length === 0) return { refused: "none of those changes is on the page." };
+        const before = selected;
+        setSelected(found);
+        return {
+          text: `Selected ${found.length} ${found.length === 1 ? "change" : "changes"}.`,
+          undo: () => setSelected(before),
+        };
+      },
+    },
+    !entity,
+  );
 
   async function loadOlder() {
     if (!cursor) return;
@@ -180,11 +236,31 @@ export function TimelineList({
           ) : null}
         </div>
       ) : (
-        <ol className="m-0 list-none border-t border-border p-0">
-          {events.map((event) => (
-            <TimelineRow key={event.id} event={event} showEntity={!entity} />
-          ))}
-        </ol>
+        <>
+          {selected.length > 0 ? (
+            <div
+              data-slot="assist-line"
+              className="flex flex-wrap items-center gap-2 text-sm text-fg-muted"
+            >
+              <span>
+                {selected.length} {selected.length === 1 ? "change" : "changes"} selected
+              </span>
+              <Button type="button" variant="outline" size="sm" onClick={() => setSelected([])}>
+                Clear selection
+              </Button>
+            </div>
+          ) : null}
+          <ol className="m-0 list-none border-t border-border p-0">
+            {events.map((event) => (
+              <TimelineRow
+                key={event.id}
+                event={event}
+                showEntity={!entity}
+                selected={selected.includes(event.id)}
+              />
+            ))}
+          </ol>
+        </>
       )}
 
       {moreError ? (

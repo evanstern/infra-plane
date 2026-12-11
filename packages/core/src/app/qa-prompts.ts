@@ -45,6 +45,8 @@ export const buildAnswerMessages = (input: {
   readonly toolOutput?: boolean;
   /** True when the turn proposed a plan or asked for a record write (spec 040). */
   readonly planOutput?: boolean;
+  /** What the view is for, and its limit (spec 042); added as view rules. */
+  readonly viewNote?: string;
 }): ChatMessage[] => {
   const messages: ChatMessage[] = [
     {
@@ -53,6 +55,7 @@ export const buildAnswerMessages = (input: {
         SYSTEM_PROMPT,
         ...(input.toolOutput ? [TOOL_OUTPUT_RULE] : []),
         ...(input.planOutput ? [PLAN_RULE] : []),
+        ...(input.viewNote ? [`The operator's view: ${input.viewNote}`] : []),
       ].join("\n"),
     },
   ];
@@ -93,6 +96,10 @@ export const buildToolMessages = (input: {
   readonly canShow?: boolean;
   /** `plan_change` or a record operation is offered (spec 040). */
   readonly canPlan?: boolean;
+  /** What the view is for (spec 042). */
+  readonly preamble?: string;
+  /** The profile's one-sentence limit (spec 042). */
+  readonly viewLimit?: string;
 }): ChatMessage[] => [
   {
     role: "system",
@@ -100,6 +107,8 @@ export const buildToolMessages = (input: {
       TOOL_SYSTEM_PROMPT,
       ...(input.canShow ? [SHOW_PROMPT_RULE] : []),
       ...(input.canPlan ? [PLAN_RULE] : []),
+      ...(input.preamble ? [`The operator's view: ${input.preamble}`] : []),
+      ...(input.viewLimit ? [`Limit of this view: ${input.viewLimit}`] : []),
     ].join("\n"),
   },
   {

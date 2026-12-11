@@ -1,0 +1,185 @@
+// Assist profiles as data (spec 042 decisions 1 to 4, ADR-0025): one per view that exists. A
+// profile puts the view's reads first and restricts writes to what fits the view. Reads that SPEC
+// 11.6 names but no operation serves yet (rank reason as its own read, dependencies, image history,
+// label, acknowledge) are left out; the rank reason rides inbox_list and inbox_item.
+import {
+  ASSIST_PROFILE_IDS,
+  type AssistEffect,
+  type AssistProfileId,
+  assistContextSchemas,
+  type PlanAction,
+  type UiIntent,
+} from "@infra-plane/contracts";
+import type { z } from "zod";
+
+export interface AssistSuggestion {
+  readonly prompt: string;
+  /** The strongest effect the suggestion's turn will have (ADR-0022 item 10). */
+  readonly effect: AssistEffect;
+}
+
+export interface AssistProfile {
+  readonly id: AssistProfileId;
+  readonly name: string;
+  /** The strict schema of the ids the view sends. */
+  readonly context: z.ZodType;
+  /** Operation ids put first (reads). The view's non-navigate intents follow as `ui.*` tools. */
+  readonly tools: readonly string[];
+  /** What the view may write: record operation ids and plan kinds of `plan_change`. */
+  readonly writes: {
+    readonly records: readonly string[];
+    readonly planKinds: readonly PlanAction[];
+  };
+  readonly intents: readonly UiIntent[];
+  readonly suggestions: readonly AssistSuggestion[];
+  /** Two or three sentences on what the view is for. */
+  readonly preamble: string;
+  /** One sentence the panel shows when it applies. */
+  readonly limit?: string;
+}
+
+/** Every profile includes the base set (ADR-0025 decision 4): history, entity, show, navigate. */
+export const ASSIST_BASE_TOOLS: readonly string[] = [
+  "list_timeline",
+  "get_vm",
+  "show",
+  "ui.navigate",
+];
+
+const none = { records: [], planKinds: [] } as const;
+
+const profile = (p: Omit<AssistProfile, "context">): AssistProfile => ({
+  ...p,
+  context: assistContextSchemas[p.id],
+});
+
+const VM_PLAN_KINDS: readonly PlanAction[] = [
+  "vm.start",
+  "vm.shutdown",
+  "vm.reboot",
+  "snapshot.create",
+  "snapshot.rollback",
+  "vm.backup",
+];
+
+export const ASSIST_PROFILES: readonly AssistProfile[] = [
+  profile({
+    id: "base",
+    name: "This page",
+    tools: [],
+    writes: none,
+    intents: ["navigate"],
+    suggestions: [
+      { prompt: "What needs my attention?", effect: "read" },
+      { prompt: "What changed recently?", effect: "read" },
+    ],
+    preamble:
+      "You are helping the operator on a page that has no tailored tools. You can read history " +
+      "and one VM, show results, and take the operator to another page.",
+  }),
+  profile({
+    id: "inbox",
+    name: "Inbox",
+    tools: ["inbox_list", "get_plan"],
+    writes: { records: ["inbox_snooze", "inbox_dismiss"], planKinds: ["vm.backup"] },
+    intents: ["select", "filter", "navigate"],
+    suggestions: [
+      { prompt: "Summarise what cannot wait", effect: "read" },
+      { prompt: "Show only the backup items", effect: "ui" },
+      { prompt: "Snooze the drift item until Monday", effect: "record" },
+      { prompt: "Draft plans for the backup items", effect: "change" },
+    ],
+    preamble:
+      "The Inbox ranks what needs the operator in three groups. Read the list and the plans " +
+      "behind its items. Snoozing or dismissing an item asks the operator first; a backup is " +
+      "proposed as a plan.",
+  }),
+  profile({
+    id: "inbox.item",
+    name: "Inbox item",
+    tools: ["inbox_item", "list_timeline"],
+    writes: { records: ["inbox_snooze", "inbox_dismiss"], planKinds: ["vm.backup"] },
+    intents: ["select", "navigate"],
+    suggestions: [
+      { prompt: "Why is this item ranked here?", effect: "read" },
+      { prompt: "What changed before this started?", effect: "read" },
+      { prompt: "Snooze this item until Monday", effect: "record" },
+      { prompt: "Draft a plan to fix this", effect: "change" },
+    ],
+    preamble:
+      "The operator is looking at one inbox item with its evidence. Explain why it is ranked " +
+      "where it is and what the evidence shows, citing the item's own rows.",
+  }),
+  profile({
+    id: "estate.vm",
+    name: "VM",
+    tools: ["get_vm", "list_snapshots", "list_backups", "get_task_log"],
+    writes: { records: [], planKinds: VM_PLAN_KINDS },
+    intents: ["navigate"],
+    suggestions: [
+      { prompt: "Explain this VM", effect: "read" },
+      { prompt: "Show its snapshots", effect: "read" },
+      { prompt: "Take a snapshot before the change", effect: "change" },
+    ],
+    preamble:
+      "The operator is on one VM's page. Read the VM, its snapshots, backups and task logs. A " +
+      "power, snapshot or backup change is proposed as a plan the operator approves.",
+  }),
+  profile({
+    id: "estate.report.backups",
+    name: "Backups report",
+    tools: ["list_backups", "get_backup_subject"],
+    writes: { records: [], planKinds: ["vm.backup"] },
+    intents: ["filter", "navigate"],
+    suggestions: [
+      { prompt: "Which subjects have no passed restore proof?", effect: "read" },
+      { prompt: "Only show flagged subjects", effect: "ui" },
+      { prompt: "Draft plans to close the backup gaps", effect: "change" },
+    ],
+    preamble:
+      "The backups report lists every subject with its flags and restore proofs. Read the " +
+      "report and one subject's detail; a missing backup is proposed as a plan.",
+    limit:
+      "Only the operator records a restore proof. The assistant can open the form; it cannot fill it in.",
+  }),
+  profile({
+    id: "plans.plan",
+    name: "Plan",
+    tools: ["get_plan", "get_task_log"],
+    writes: none,
+    intents: ["navigate"],
+    suggestions: [
+      { prompt: "Explain this plan", effect: "read" },
+      { prompt: "What does each step do?", effect: "read" },
+    ],
+    preamble:
+      "The operator is reading one plan. Say what the plan holds and what its steps did. Never " +
+      "call a plan safe to approve: approving is the operator's own decision.",
+    limit: "On a plan page the assistant only reads; it never calls a plan safe to approve.",
+  }),
+  profile({
+    id: "timeline",
+    name: "Timeline",
+    tools: ["list_timeline"],
+    writes: none,
+    intents: ["filter", "select", "navigate"],
+    suggestions: [
+      { prompt: "What changed in the last day?", effect: "read" },
+      { prompt: "Only show one VM", effect: "ui" },
+    ],
+    preamble:
+      "The Timeline lists changes across the estate, newest first. Read events with the " +
+      "filters the operator names, and filter the page to match.",
+  }),
+];
+
+const byId = new Map<string, AssistProfile>(ASSIST_PROFILES.map((p) => [p.id, p]));
+
+/** The profile of an id; undefined for an id no profile has. */
+export const getAssistProfile = (id: string): AssistProfile | undefined => byId.get(id);
+
+/** The profile of a request: its id, or `base` when it names none. */
+export const profileOrBase = (id: AssistProfileId | undefined): AssistProfile =>
+  getAssistProfile(id ?? "base") as AssistProfile;
+
+export { ASSIST_PROFILE_IDS };
