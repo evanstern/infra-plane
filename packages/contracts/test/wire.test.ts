@@ -5,6 +5,7 @@ import {
   actorSchema,
   agentKeyListSchema,
   auditEntrySchema,
+  backupStateSchema,
   conversationViewSchema,
   createdAgentKeySchema,
   formatStreamError,
@@ -17,11 +18,17 @@ import {
   PLAN_STATUSES,
   parseStreamError,
   planDetailSchema,
+  planChangeRequestSchema,
   planSchema,
   qaDataPartSchemas,
   qaMessageMetadataSchema,
   qaStreamChunkSchema,
+  recordProofRequestSchema,
+  restoreProofSchema,
   snapshotListSchema,
+  subjectDetailSchema,
+  subjectKeySchema,
+  vmBackupParamsSchema,
   verifyResultSchema,
 } from "../src/index.js";
 
@@ -74,7 +81,8 @@ describe("the enums", () => {
     expect(LEVEL3_STATES).toEqual(["pending", "running", "finished", "deadline"]);
     expect(ANSWER_STATES).toHaveLength(5);
     expect(PLAN_STATUSES).toHaveLength(7);
-    expect(PLAN_ACTIONS).toHaveLength(5);
+    expect(PLAN_ACTIONS).toHaveLength(6);
+    expect(PLAN_ACTIONS).toContain("vm.backup");
   });
 });
 
@@ -320,5 +328,104 @@ describe("response bodies", () => {
     expect(auditEntrySchema.safeParse({ ...auditEntry, outcome: "maybe" }).success).toBe(false);
     expect(verifyResultSchema.safeParse({ intact: false }).success).toBe(false);
     expect(agentKeyListSchema.safeParse({ keys: [{ id: "k1" }] }).success).toBe(false);
+  });
+});
+
+// ---- Backups (spec 030) -----------------------------------------------------------------------
+
+const backup = {
+  id: "backup-db-1",
+  sourceName: "archive",
+  subject: "service:db",
+  at: "2026-12-09T03:00:00.000Z",
+  outcome: "ok",
+  sizeBytes: 1024,
+  verification: { state: "verified", reason: null, checkedAt: "2026-12-10T10:00:00.000Z" },
+};
+const proof = {
+  id: "urn:infra-plane:restore-proof:01ABC",
+  version: 1,
+  createdAt: "2026-12-10T10:00:00.000Z",
+  subject: "service:db",
+  backupSourceName: "archive",
+  backupId: "backup-db-1",
+  backupAt: "2026-12-09T03:00:00.000Z",
+  performedAt: "2026-12-10T09:00:00.000Z",
+  restoredTo: "scratch host",
+  checks: "row counts match",
+  outcome: "passed",
+  evidence: "log excerpt",
+  author: { kind: "operator", actor: "operator" },
+};
+const subject = {
+  key: "service:db",
+  kind: "service",
+  name: "db",
+  intervalHours: 24,
+  graceRatio: 1.5,
+  notBackedUp: null,
+  origin: "declared",
+};
+const subjectState = {
+  subject,
+  newest: backup,
+  recent: [backup],
+  sizeTrend: [1024],
+  proof: { newestPassed: proof, newest: proof, ageDays: 0 },
+  flags: ["unproven"],
+  stale: false,
+};
+
+describe("the backup wire schemas", () => {
+  it("round-trip the state, the subject detail and a proof", () => {
+    const state = {
+      sources: [
+        {
+          name: "archive",
+          kind: "archive",
+          reachable: true,
+          lastReadAt: "2026-12-10T10:00:00.000Z",
+          error: null,
+        },
+      ],
+      subjects: [subjectState],
+      readAt: "2026-12-10T10:00:00.000Z",
+    };
+    expect(backupStateSchema.parse(state)).toEqual(state);
+    const detail = { subject, state: subjectState, recent: [backup], proofs: [proof] };
+    expect(subjectDetailSchema.parse(detail)).toEqual(detail);
+    expect(restoreProofSchema.parse(proof)).toEqual(proof);
+  });
+
+  it("accept both subject key shapes and refuse the rest", () => {
+    expect(subjectKeySchema.safeParse("vm:100").success).toBe(true);
+    expect(subjectKeySchema.safeParse("service:db").success).toBe(true);
+    expect(subjectKeySchema.safeParse("vm:db").success).toBe(false);
+    expect(subjectKeySchema.safeParse("db").success).toBe(false);
+  });
+
+  it("refuse a proof with an over-long text field or a bad outcome", () => {
+    const body = {
+      backupSourceName: "archive",
+      backupId: "backup-db-1",
+      performedAt: "2026-12-10T09:00:00.000Z",
+      restoredTo: "scratch host",
+      checks: "row counts match",
+      outcome: "passed",
+      evidence: "log excerpt",
+    };
+    expect(recordProofRequestSchema.safeParse(body).success).toBe(true);
+    expect(recordProofRequestSchema.safeParse({ ...body, restoredTo: "x".repeat(201) }).success).toBe(
+      false,
+    );
+    expect(recordProofRequestSchema.safeParse({ ...body, outcome: "maybe" }).success).toBe(false);
+  });
+
+  it("accept the vm.backup action and its params", () => {
+    expect(planChangeRequestSchema.safeParse({ action: "vm.backup", vmid: 100 }).success).toBe(true);
+    expect(vmBackupParamsSchema.safeParse({ storage: "backups", mode: "snapshot" }).success).toBe(
+      true,
+    );
+    expect(vmBackupParamsSchema.safeParse({ mode: "stop" }).success).toBe(false);
   });
 });

@@ -18,6 +18,7 @@ export const PLAN_ACTIONS = [
   "vm.reboot",
   "snapshot.create",
   "snapshot.rollback",
+  "vm.backup",
 ] as const;
 export const PLAN_OUTCOMES = ["succeeded", "failed", "unknown"] as const;
 export const STEP_STATUSES = [
@@ -43,6 +44,13 @@ export type StepStatus = z.infer<typeof stepStatusSchema>;
 export type VmStatus = z.infer<typeof vmStatusSchema>;
 
 const params = z.record(z.string(), z.unknown());
+
+/** Params of a `vm.backup` plan: the target storage and the mode (snapshot keeps the VM running). */
+export const vmBackupParamsSchema = z.object({
+  storage: z.string().min(1).optional(),
+  mode: z.literal("snapshot").optional(),
+});
+export type VmBackupParams = z.infer<typeof vmBackupParamsSchema>;
 
 export const planStepSchema = z.object({
   index: z.number(),

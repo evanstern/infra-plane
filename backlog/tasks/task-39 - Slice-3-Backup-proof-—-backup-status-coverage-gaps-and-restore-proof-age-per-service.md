@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T03:36:00Z'
+updated_date: '2026-12-11T03:38:00Z'
 labels:
   - placeholder
   - roadmap
@@ -69,4 +69,6 @@ Decisions 2026-12-11 by the operator (asked in session, before the spec):
 Advisor: phase=unscheduled-spec-set-review served=claude-fable-5-2 outcome=adopted
 
 2026-12-10: review fixes. Phase 1 ends green (backup cases gated on capabilities). vm.backup gets its own step deadline (R11). Archive hashing finishes any file it starts. Proxmox endpoints to be verified first in T015. FR coverage table added.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
