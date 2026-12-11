@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T20:44:24Z'
+updated_date: '2026-12-11T21:15:22Z'
 labels:
   - roadmap
   - slice
@@ -55,4 +55,7 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (phase 4, T018-T020; served= from the implementer's report. Deviations D7-D10. No shell edit: lane A adds the Timeline top-bar link in TASK-97 and a tab registration point for the Changes tab.)
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(merge of origin/main after TASK-90, list_timeline as a registry operation (D11), deny-list-safe fixtures, fixed-width row time; served= from the implementer's report.)
 <!-- SECTION:NOTES:END -->
