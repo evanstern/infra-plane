@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T03:38:00Z'
+updated_date: '2026-12-11T03:42:00Z'
 labels:
   - placeholder
   - roadmap
@@ -46,7 +46,7 @@ Spec: specs/030-backup-proof
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Spec phase: Contracts and ports
+- [x] #1 Spec phase: Contracts and ports
 - [ ] #2 Spec phase: Adapters
 - [ ] #3 Spec phase: Core service and gate
 - [ ] #4 Spec phase: Server wiring and surfaces
@@ -71,4 +71,6 @@ Advisor: phase=unscheduled-spec-set-review served=claude-fable-5-2 outcome=adopt
 2026-12-10: review fixes. Phase 1 ends green (backup cases gated on capabilities). vm.backup gets its own step deadline (R11). Archive hashing finishes any file it starts. Proxmox endpoints to be verified first in T015. FR coverage table added.
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+spec-bridge sync: Contracts and ports: 12/12 · Adapters: 0/7 · Core service and gate: 0/9 · Server wiring and surfaces: 0/9 · Web: 0/6 · Demo, docs and e2e: 0/5
 <!-- SECTION:NOTES:END -->
