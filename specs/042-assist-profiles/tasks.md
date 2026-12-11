@@ -11,9 +11,9 @@
       record ops updated accordingly
 - [x] T003 Core: context readers (ids re-read through services into live chunks); strict
       context validation
-- [ ] T004 Core: `ui.*` intent operations recorded not run; `ui-intent` events; validation
+- [x] T004 Core: `ui.*` intent operations recorded not run; `ui-intent` events; validation
       against the profile's intents
-- [ ] T005 Core: profileId and context stored per turn; answer view
+- [x] T005 Core: profileId and context stored per turn; answer view
 - [ ] T006 API: turn request accepts profile and context; `GET /api/assist/profiles/:id`;
       `ui-intent` parts; tests for AC #1-#4
 

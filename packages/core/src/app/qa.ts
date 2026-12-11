@@ -21,6 +21,7 @@ import type {
   SentenceView,
   SourcesEventData,
   ToolStepView,
+  UiIntentPart,
 } from "@infra-plane/contracts";
 import {
   type AbstainReason,
@@ -44,6 +45,13 @@ import type { ContextSourcePort } from "../ports/context-source.js";
 import { isPortError } from "../ports/errors.js";
 import type { LlmProviderPort } from "../ports/llm-provider.js";
 import type { RecordStorePort } from "../ports/record-store.js";
+import {
+  type AssistProfile,
+  checkAssistContext,
+  getAssistProfile,
+  readContextChunks,
+  resolveProfileToolSet,
+} from "./assist/index.js";
 import { CONFIRMATION_TTL_MS, confirmationView } from "./confirmation-view.js";
 import { buildDisplays, displaySourcesOf } from "./displays.js";
 import {
@@ -142,6 +150,8 @@ export type QaEvent =
   | { type: "display"; data: DisplayPart }
   /** A record write the assistant asked for, awaiting the operator's confirm (spec 040). */
   | { type: "confirmation"; data: ConfirmationView }
+  /** A UI intent for the page: validated against the view's intents, never run (spec 042). */
+  | { type: "ui-intent"; data: UiIntentPart }
   | { type: "done"; data: { answerId: string; cutOff: boolean } };
 
 export type QaEmit = (event: QaEvent) => void;
@@ -194,6 +204,10 @@ export interface TurnClaim {
   readonly conversation: ConversationRecord;
   /** The new `streaming` answer record. */
   readonly answer: AnswerRecord;
+  /** The view's profile, when the turn named one (spec 042). */
+  readonly profile?: AssistProfile;
+  /** The validated ids the turn re-reads; `{}` when left out. */
+  readonly context?: Readonly<Record<string, unknown>>;
 }
 
 export interface TurnResult {
@@ -206,7 +220,16 @@ export interface TurnResult {
 export interface Qa {
   claim(
     actor: Actor,
-    input: { readonly question: string; readonly conversationId?: string | null },
+    input: {
+      readonly question: string;
+      readonly conversationId?: string | null;
+      /** The view the question is asked on (spec 042). Absent: the legacy chat set. */
+      readonly profileId?: string | undefined;
+      /** Ids the view sends; validated against the profile's strict schema. */
+      readonly context?: unknown;
+      /** "Leave this view out": base context, the view's tools stay. */
+      readonly leftOut?: boolean | undefined;
+    },
   ): Promise<TurnClaim>;
   run(claim: TurnClaim, emit?: QaEmit, runOpts?: QaRunOptions): Promise<TurnResult>;
   /** Freshness of each cited reference of one answer. Same visibility as review. */
@@ -232,6 +255,9 @@ export const citationView = (h: HandleEntry, c: CitationEntry): CitationView => 
   level3Reason: c.level3Reason ?? null,
 });
 
+const viewNoteOf = (p: AssistProfile): string =>
+  p.limit ? `${p.preamble} ${p.limit}` : p.preamble;
+
 export const createQa = (opts: QaOptions): Qa => {
   const { store, clock } = opts;
   const cache = opts.cache ?? createFetchCache(clock);
@@ -253,6 +279,20 @@ export const createQa = (opts: QaOptions): Qa => {
     }
     if (actor.kind !== "operator" && actor.kind !== "agent") {
       throw new QaError("forbidden", "only an operator or an agent can ask");
+    }
+    // The view's profile and context are checked before anything is claimed (spec 042).
+    let profile: AssistProfile | undefined;
+    let context: Record<string, unknown> | undefined;
+    if (input.profileId !== undefined) {
+      profile = getAssistProfile(input.profileId);
+      if (!profile) throw new QaError("bad-input", "no such assist profile");
+      const checked = input.leftOut
+        ? ({ ok: true, context: {} } as const)
+        : checkAssistContext(profile, input.context);
+      if (!checked.ok) throw new QaError("bad-input", checked.message);
+      context = checked.context;
+    } else if (input.context !== undefined) {
+      throw new QaError("bad-input", "a context needs a profile");
     }
     const actorKey = actorKeyOf(actor);
     const conversationId = input.conversationId ?? null;
@@ -322,9 +362,10 @@ export const createQa = (opts: QaOptions): Qa => {
           finishedAt: null,
           cutOff: false,
           budgetSkipped: [],
+          ...(profile && context ? { profileId: profile.id, context } : {}),
         };
         await tx.put("answer", answer);
-        return { actor, conversation, answer };
+        return { actor, conversation, answer, ...(profile && context ? { profile, context } : {}) };
       });
     } catch (err) {
       // Two follow-ups at once: the second compare-and-set loses.
@@ -525,13 +566,32 @@ export const createQa = (opts: QaOptions): Qa => {
       let toolPhaseStart: Date | null = null;
       let displayRequests: readonly DisplayRequest[] = [];
       let priorSources: DisplaySource[] = [];
+      // The view's ids, read again now through the services (spec 042 decision 5). They become
+      // live chunks after the tool results, so the tool phase's handle numbering holds.
+      let contextChunks: readonly ToolChunk[] = [];
+      if (c.profile && c.context && opts.tools) {
+        contextChunks = await readContextChunks(
+          c.profile,
+          c.context,
+          opts.tools.registry,
+          opts.tools.services(),
+          c.actor,
+          clock,
+        );
+      }
       if (opts.llm?.capabilities().toolCalling && opts.llm.completeWithTools && opts.tools) {
         const services = opts.tools.services();
-        const operations = resolveToolSet(
-          opts.tools.registry,
-          opts.tools.toolSet ?? CHAT_BASE_TOOL_SET,
-          portFeatures(services),
-        );
+        // A turn with a profile gets its own set; one without keeps the chat set (spec 042).
+        const operations = c.profile
+          ? [
+              ...resolveProfileToolSet(opts.tools.registry, c.profile, portFeatures(services))
+                .operations,
+            ]
+          : resolveToolSet(
+              opts.tools.registry,
+              opts.tools.toolSet ?? CHAT_BASE_TOOL_SET,
+              portFeatures(services),
+            );
         if (operations.length > 0) {
           toolPhaseStart = clock();
           priorSources = displaySourcesOf(
@@ -547,12 +607,23 @@ export const createQa = (opts: QaOptions): Qa => {
             conversationId: rec.conversationId,
             turnId: rec.id,
             question: rec.question,
-            sourceTitles: [...new Set(q.chunks.map((n) => n.title))],
+            sourceTitles: [...new Set([...contextChunks, ...q.chunks].map((n) => n.title))],
             deadline: new Date(toolPhaseStart.getTime() + answerDeadlineMs / 2),
             clock,
             lastHandle,
             priorSources,
             emit: (data) => send({ type: "tool", data }),
+            ...(c.profile
+              ? {
+                  scope: {
+                    planKinds: c.profile.writes.planKinds,
+                    intents: c.profile.intents,
+                    preamble: c.profile.preamble,
+                    ...(c.profile.limit ? { limit: c.profile.limit } : {}),
+                  },
+                  emitIntent: (data: UiIntentPart) => send({ type: "ui-intent", data }),
+                }
+              : {}),
           });
           toolChunks = phase.chunks;
           toolSteps = [...phase.steps];
@@ -585,7 +656,12 @@ export const createQa = (opts: QaOptions): Qa => {
         ? await rereadPlanChunks(() => toolHost.services().gate, earlier)
         : [];
 
-      if (q.chunks.length === 0 && toolChunks.length === 0 && planChunks.length === 0) {
+      if (
+        q.chunks.length === 0 &&
+        toolChunks.length === 0 &&
+        planChunks.length === 0 &&
+        contextChunks.length === 0
+      ) {
         // No model call. Every source down is a different fact from a source set with no answer.
         const down = routed.every((n) => timedOut.includes(n) || failed.includes(n));
         return await abstain(down && routed.length > 0 ? "sources-down" : "no-hits", false);
@@ -595,7 +671,7 @@ export const createQa = (opts: QaOptions): Qa => {
         lastHandle,
         carried: [...carriedByHandle.values()],
         // Tool results first: they take the live reserve before retrieved live chunks.
-        newChunks: [...toolChunks, ...planChunks, ...q.chunks],
+        newChunks: [...toolChunks, ...contextChunks, ...planChunks, ...q.chunks],
         isLive: (n) => n.kind === "live",
         // A live chunk is never a duplicate: a re-read carries a new as-of time.
         sameAs: (h, n) =>
@@ -682,7 +758,8 @@ export const createQa = (opts: QaOptions): Qa => {
         question: rec.question,
         chunks: promptChunks,
         history,
-        ...(toolChunks.length > 0 ? { toolOutput: true } : {}),
+        ...(toolChunks.length > 0 || contextChunks.length > 0 ? { toolOutput: true } : {}),
+        ...(c.profile ? { viewNote: viewNoteOf(c.profile) } : {}),
         ...(createdPlans.length > 0 || confirmation ? { planOutput: true } : {}),
       });
 

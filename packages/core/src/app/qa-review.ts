@@ -90,6 +90,8 @@ export const answerView = (a: AnswerRecord): AnswerView => {
     // A retracted or abstained turn stores only the plan blocks of plans it created (spec 040).
     ...(a.displays && a.displays.length > 0 ? { displays: a.displays } : {}),
     ...(a.confirmation ? { confirmation: confirmationView(a.confirmation) } : {}),
+    ...(a.profileId ? { profileId: a.profileId } : {}),
+    ...(a.context ? { context: a.context } : {}),
     ...(a.toolCalls && a.toolCalls.length > 0 ? { toolCalls: a.toolCalls.map(stepViewOf) } : {}),
   };
 };
