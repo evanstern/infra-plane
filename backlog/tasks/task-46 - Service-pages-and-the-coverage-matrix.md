@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T23:27:05Z'
+updated_date: '2026-12-11T23:27:34Z'
 labels:
   - roadmap
   - slice
@@ -60,4 +60,7 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 4 (T009, T010) done in 101f35e, 13a834e. Rulings: accept D19 (backup columns always shown, since the backup service always exists via the hypervisor source); PUT /api/services/:name keeps 200 for create and update (contract names no status). Slip noted: T009/T010 tests not run red first.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Merges of task-66-local and TASK-45 branch, phases 5-6 (5524c74..fa745cb). Rulings: command bar service search and an update_service preview are follow-up cards, not this PR; D29 stands (per-reference resolution not on the wire).
 <!-- SECTION:NOTES:END -->
