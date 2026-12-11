@@ -4,7 +4,7 @@
 
 ## Phase 1: Core, contracts, API (US1-US4)
 
-- [ ] T001 Contracts: profile ids, per-profile context schemas, turn request profile/context,
+- [x] T001 Contracts: profile ids, per-profile context schemas, turn request profile/context,
       answer profileId/context, `ui-intent` part, profile view for the panel
 - [ ] T002 Core: profile registry (seven profiles), tool-set resolution with base set, writes,
       15 cap; plan-kind scoping refusal; Inbox record ops in inbox profiles only; core test on

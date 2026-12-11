@@ -143,6 +143,7 @@ describe("stream chunks", () => {
       "sentence",
       "sources",
       "tool",
+      "ui-intent",
     ]);
   });
 });
