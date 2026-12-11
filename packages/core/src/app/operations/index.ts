@@ -17,6 +17,7 @@ import { whoami } from "./whoami.js";
 
 export * from "./invoke.js";
 export * from "./registry.js";
+export * from "./tool-sets.js";
 export * from "./types.js";
 
 /** Every operation, in the order tools/list has always shown them. */

@@ -112,6 +112,7 @@ export const getTaskLog = defineOperation({
     fromLine: z.number().int().min(0).optional(),
   }),
   effect: "read",
+  requires: { port: "hypervisor", feature: "taskLog" },
   hints: READ_ONLY,
   audit: { planId: (a) => a.planId },
   run: async ({ services }, { planId, step, fromLine }) => {

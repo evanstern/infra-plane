@@ -1,0 +1,105 @@
+// Tool sets (ADR-0022 decisions 4 and 12, spec 037 US3): a named, ordered list of operation ids
+// that a surface offers to one caller. resolveToolSet turns a set into the operations actually
+// available right now: unknown ids drop out, and so does every operation whose `requires` names a
+// port feature the configured adapter does not have.
+
+import { createRegistry, type OperationRegistry } from "./registry.js";
+import type { AnyOperation, OperationServices, Requirement } from "./types.js";
+
+export interface ToolSet {
+  readonly id: string;
+  readonly operations: readonly string[];
+}
+
+/** Every operation an agent key sees today, in the order tools/list has always shown them. */
+export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
+  id: "agent.default",
+  operations: [
+    "whoami",
+    "list_nodes",
+    "list_vms",
+    "get_vm",
+    "plan_change",
+    "get_plan",
+    "apply_change",
+    "get_task_log",
+    "list_plans",
+    "list_snapshots",
+    "list_backups",
+    "get_backup_subject",
+    "query_audit",
+    "verify_audit",
+    "ask_question",
+    "get_answer",
+    "get_answer_freshness",
+    "list_conversations",
+    "get_conversation",
+  ],
+};
+
+/** The tool sets a key can name. */
+export const toolSets: ReadonlyMap<string, ToolSet> = new Map([
+  [DEFAULT_AGENT_TOOL_SET.id, DEFAULT_AGENT_TOOL_SET],
+]);
+
+/** Port name to that port's `capabilities()` object. */
+export type PortFeatures = Readonly<Record<string, unknown>>;
+
+/** The features of the ports the services hold. */
+export const portFeatures = (services: Pick<OperationServices, "hypervisor">): PortFeatures => ({
+  hypervisor: services.hypervisor.capabilities(),
+});
+
+/** True when the dotted path resolves to `true` in that port's capabilities; missing is false. */
+export const hasFeature = (features: PortFeatures, req: Requirement): boolean => {
+  let node: unknown = features[req.port];
+  for (const part of req.feature.split(".")) {
+    if (typeof node !== "object" || node === null || !Object.hasOwn(node, part)) return false;
+    node = (node as Record<string, unknown>)[part];
+  }
+  return node === true;
+};
+
+const requirementsOf = (op: AnyOperation): readonly Requirement[] =>
+  op.requires === undefined ? [] : Array.isArray(op.requires) ? op.requires : [op.requires];
+
+/** The set's operations, in set order, without unknown ids and without unmet requirements. */
+export const resolveToolSet = (
+  registry: OperationRegistry,
+  set: ToolSet,
+  features: PortFeatures,
+): AnyOperation[] => {
+  const out: AnyOperation[] = [];
+  for (const id of set.operations) {
+    const op = registry.get(id);
+    if (op && requirementsOf(op).every((r) => hasFeature(features, r))) out.push(op);
+  }
+  return out;
+};
+
+export interface KeyToolSetResolution {
+  /** The operations offered; a registry restricted to them, for invoking. */
+  readonly operations: AnyOperation[];
+  readonly registry: OperationRegistry;
+  /** Set when the key names a tool set that does not exist (the key then sees no tools). */
+  readonly warning?: string;
+}
+
+/** A key's tool set: null means the default agent set; an unknown id means no tools plus a warning. */
+export const resolveKeyToolSet = (
+  registry: OperationRegistry,
+  toolSetId: string | null | undefined,
+  features: PortFeatures,
+  catalog: ReadonlyMap<string, ToolSet> = toolSets,
+): KeyToolSetResolution => {
+  const set = toolSetId == null ? DEFAULT_AGENT_TOOL_SET : catalog.get(toolSetId);
+  if (!set) {
+    return {
+      operations: [],
+      registry: createRegistry([]),
+      warning: `agent key names unknown tool set "${toolSetId}"; offering no tools`,
+    };
+  }
+  const operations = resolveToolSet(registry, set, features);
+  return { operations, registry: createRegistry(operations) };
+};

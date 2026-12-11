@@ -84,6 +84,12 @@ export const refusalOf = (err: {
   readonly message: string;
 }): OperationRefusal => new OperationRefusal(`${err.code}: ${err.message}`, err.code, err.message);
 
+/** A port feature: `feature` is a dotted path into that port's `capabilities()`. */
+export interface Requirement {
+  readonly port: string;
+  readonly feature: string;
+}
+
 export interface Operation<I = unknown, O = Record<string, unknown>> {
   /** Stable id; today the MCP tool name (ADR-0022's dotted ids are a later rename). */
   readonly id: string;
@@ -92,8 +98,8 @@ export interface Operation<I = unknown, O = Record<string, unknown>> {
   readonly input: z.ZodType<I>;
   readonly output?: z.ZodType<O>;
   readonly effect: EffectClass;
-  /** The port feature this operation needs (set in a later phase). */
-  readonly requires?: readonly { readonly port: string; readonly feature: string }[];
+  /** Port features this operation needs; all must hold for it to be offered (see resolveToolSet). */
+  readonly requires?: Requirement | readonly Requirement[];
   /** Default display block for the output (ADR-0024; unset for now). */
   readonly display?: string;
   /** How the output becomes a cited chunk (unset for now). */
