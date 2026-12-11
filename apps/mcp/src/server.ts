@@ -2,15 +2,22 @@
 // transport per request, JSON responses. Agent keys are checked before the transport with the
 // SDK's requireBearerAuth; the key id rides in authInfo into every tool handler.
 //
-// Tools come from the core's operation registry (spec 037): registerOperation maps one
-// operation to one MCP tool and renders invokeOperation's result as a CallToolResult. The audit
-// trail (`allowed`, then `succeeded`, `refused` or `failed`) is written by invokeOperation.
+// Tools come from the core's operation registry (spec 037). Per request, the caller's tool set
+// (the key's tool-set id; none means the default agent set) is resolved against the ports'
+// capabilities: only operations in the set whose required port features hold are registered, so
+// anything else is unknown to this server (tools/list omits it, a call to it fails). The resolved
+// operations are walked in set order; registerOperation maps one operation to one MCP tool and
+// renders invokeOperation's result as a CallToolResult. The audit trail (`allowed`, then
+// `succeeded`, `refused` or `failed`) is written by invokeOperation. A key naming an unknown tool
+// set sees no tools, and the handler logs one warning for the request.
 import { defaultMessage, type ErrorCode, errorEnvelope } from "@infra-plane/contracts";
 import {
   type AnyOperation,
   invokeOperation,
   type OperationRegistry,
   operationRegistry,
+  portFeatures,
+  resolveKeyToolSet,
 } from "@infra-plane/core";
 import {
   type AuthInfo,
@@ -117,7 +124,7 @@ export const registerOperation = (
   );
 };
 
-/** Registers every operation of the registry, in order. */
+/** Registers every operation of the registry, in order (or of its resolved subset). */
 export const registerTools = (
   mcp: McpServer,
   services: McpServices,
@@ -169,7 +176,7 @@ export const createMcpHandler =
             clientId: key.id,
             scopes: [],
             expiresAt: Math.floor(Date.now() / 1000) + AUTH_INFO_TTL_SEC,
-            extra: { keyId: key.id, keyName: key.name },
+            extra: { keyId: key.id, keyName: key.name, toolSet: key.toolSet },
           };
         },
       },
@@ -181,7 +188,14 @@ export const createMcpHandler =
     }
 
     const mcp = new McpServer({ name: "infra-plane", version: "0.0.0" });
-    registerTools(mcp, services);
+    const toolSetId = auth.extra?.toolSet;
+    const resolved = resolveKeyToolSet(
+      operationRegistry,
+      typeof toolSetId === "string" ? toolSetId : null,
+      portFeatures(services),
+    );
+    if (resolved.warning) console.warn(`mcp: ${resolved.warning}`);
+    registerTools(mcp, services, resolved.registry);
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
