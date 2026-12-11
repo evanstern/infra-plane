@@ -1,10 +1,11 @@
 ---
 id: TASK-68
 title: Alert intake, dedupe and routing, plus silent-failure detectors
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:52:59Z'
+updated_date: '2026-12-11T23:58:38Z'
 labels:
   - placeholder
   - roadmap
