@@ -41,13 +41,15 @@ export function Shell({
           {estate ? (
             <aside
               aria-label="Estate tree"
-              className="sticky top-0 hidden max-h-dvh w-64 flex-none self-start overflow-y-auto border-r bg-[var(--bg-sidebar)] tree:block"
+              className="hidden w-72 flex-none border-r bg-[var(--bg-sidebar)] tree:block"
             >
-              {tree ? (
-                <EstateTree tree={tree} />
-              ) : (
-                <p className="p-3 text-sm text-muted-foreground">Loading...</p>
-              )}
+              <div className="sticky top-0 max-h-dvh overflow-y-auto">
+                {tree ? (
+                  <EstateTree tree={tree} />
+                ) : (
+                  <p className="p-3 text-sm text-muted-foreground">Loading...</p>
+                )}
+              </div>
             </aside>
           ) : null}
           {fill ? (

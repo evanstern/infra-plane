@@ -154,7 +154,7 @@ export function EstateTree({ tree, onNavigate }: { tree: TreeNode; onNavigate?: 
       >
         <div
           className={cn(
-            "mx-1 flex items-center gap-1.5 rounded-md py-1 pr-2 text-sm hover:bg-[var(--bg-hover)]",
+            "mx-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md py-1 pr-2 text-sm hover:bg-[var(--bg-hover)]",
             node.id === current && "bg-[var(--bg-selected)]",
             "[[role=treeitem]:focus-visible>&]:ring-[3px] [[role=treeitem]:focus-visible>&]:ring-ring/50",
           )}
@@ -178,11 +178,15 @@ export function EstateTree({ tree, onNavigate }: { tree: TreeNode; onNavigate?: 
             to={node.to}
             tabIndex={-1}
             onClick={() => onNavigate?.()}
-            className="mono min-w-0 flex-1 truncate"
+            className="mono min-w-16 flex-1 truncate"
           >
             {node.name}
           </Link>
-          {node.flag ? <StatusBadge family={node.flag.family} state={node.flag.state} /> : null}
+          {node.flag ? (
+            <span className="ml-auto">
+              <StatusBadge family={node.flag.family} state={node.flag.state} />
+            </span>
+          ) : null}
         </div>
         {hasChildren && isOpen ? (
           // biome-ignore lint/a11y/useSemanticElements: the WAI-ARIA tree pattern needs role=group on the list

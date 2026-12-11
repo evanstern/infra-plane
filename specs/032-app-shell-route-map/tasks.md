@@ -22,5 +22,5 @@ Commit each task as `TASK-97 T0xx: <summary>`. Tests first where behaviour chang
 ## Phase 3: e2e, screenshots, check
 
 - [x] T011 Update existing e2e specs to new addresses; add `e2e/shell.spec.ts` (address walk, overlap check at five widths, drawer Escape, tab Back). Do not run e2e locally
-- [ ] T012 Screenshots of Estate, a VM page (Overview and Backups tabs), the user menu open, and the tree drawer, at 1440 and 390 px, light and dark, into `specs/032-app-shell-route-map/screens/`
+- [x] T012 Screenshots of Estate, a VM page (Overview and Backups tabs), the user menu open, and the tree drawer, at 1440 and 390 px, light and dark, into `specs/032-app-shell-route-map/screens/`
 - [ ] T013 `pnpm check` (cloud quirks as in the runbook) and record totals
