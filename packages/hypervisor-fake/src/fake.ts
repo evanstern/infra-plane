@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import {
   type HvNode,
   type HypervisorAction,
+  type HypervisorBackup,
   type HypervisorCapabilities,
   type HypervisorPort,
   type NodeStatus,
@@ -37,12 +38,28 @@ export interface FakeVmSeed {
   diskMax?: number;
 }
 
+/** A backup (or failed backup run) that exists before the fake starts. */
+export interface FakeBackupSeed {
+  /** Owner VM. It may be absent from the inventory (an orphaned backup). */
+  vmid: number;
+  node?: string;
+  storage?: string;
+  /** How long before the fake was created the backup finished. Default 24. */
+  ageHours?: number;
+  sizeBytes?: number | null;
+  /** "failed" is a run that left no artifact. Default "ok". */
+  outcome?: "ok" | "failed";
+  verification?: "ok" | "failed" | null;
+}
+
 export interface FakeSeed {
   nodes: { name: string; status?: NodeStatus }[];
   vms: FakeVmSeed[];
+  /** Absent: no backups are seeded. */
+  backups?: FakeBackupSeed[];
 }
 
-export type FakeOp = "start" | "shutdown" | "reboot" | "createSnapshot" | "rollback";
+export type FakeOp = "start" | "shutdown" | "reboot" | "createSnapshot" | "rollback" | "backup";
 
 export interface FakeOptions {
   seed?: FakeSeed;
@@ -64,6 +81,8 @@ export interface FakeHypervisor extends HypervisorPort {
   setLock(vmid: number, lock: string | null): void;
   /** The next task of this kind fails with the message. */
   failNext(op: FakeOp, message: string): void;
+  /** While on, `listBackups` throws `Unreachable`, like a storage that cannot be read. */
+  setBackupsUnreachable(on: boolean): void;
   snapshotState(): { nodes: HvNode[]; vms: FakeVmState[] };
 }
 
@@ -115,6 +134,15 @@ export const defaultSeed = (): FakeSeed => ({
     { vmid: 9100, name: "demo-template", node: "node-a", status: "stopped", template: true },
     { vmid: 9101, name: "demo-container", node: "node-b", status: "running", kind: "lxc" },
   ],
+  backups: [
+    { vmid: 9001, ageHours: 6, sizeBytes: 4 * GiB, verification: "ok" },
+    { vmid: 9001, ageHours: 30, sizeBytes: 4 * GiB, verification: "ok" },
+    { vmid: 9002, ageHours: 60, sizeBytes: 12 * GiB, verification: "failed" },
+    { vmid: 9003, ageHours: 12, sizeBytes: 8 * GiB, verification: null },
+    { vmid: 9003, ageHours: 3, sizeBytes: null, outcome: "failed", verification: null },
+    // A backup of a VM that is not in the inventory.
+    { vmid: 9999, ageHours: 48, sizeBytes: GiB, verification: null },
+  ],
 });
 
 const SNAPSHOT_NAME = /^[a-z][a-z0-9_-]+$/i;
@@ -143,6 +171,8 @@ interface FakeVm {
   configRev: number;
   snapshots: FakeSnapshot[];
 }
+
+const DEFAULT_STORAGE = "backups";
 
 interface FakeTask {
   status: "running" | "ok" | "failed";
@@ -183,13 +213,40 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
   const tasks = new Map<TaskRef, FakeTask>();
   const failures = new Map<FakeOp, string>();
   let taskSeq = 0;
+  let backupSeq = 0;
+  let backupsUnreachable = false;
+
+  const volid = (storage: string, vmid: number, at: Date): string =>
+    `${storage}:backup/vzdump-qemu-${vmid}-${at.toISOString().replace(/[-:]/g, "").slice(0, 15)}-${++backupSeq}.vma.zst`;
+
+  const created = clock();
+  const backups: HypervisorBackup[] = (seed.backups ?? []).map((b): HypervisorBackup => {
+    const storage = b.storage ?? DEFAULT_STORAGE;
+    const at = new Date(created.getTime() - (b.ageHours ?? 24) * 3_600_000);
+    const outcome = b.outcome ?? "ok";
+    const owner = vms.get(b.vmid);
+    return {
+      id:
+        outcome === "failed"
+          ? `UPID:fake:failed-${b.vmid}-${++backupSeq}`
+          : volid(storage, b.vmid, at),
+      vmid: b.vmid,
+      node: b.node ?? owner?.seed.node ?? seed.nodes[0]?.name ?? "node-a",
+      storage,
+      at,
+      outcome,
+      sizeBytes: b.sizeBytes === undefined ? 0 : b.sizeBytes,
+      verification: b.verification ?? null,
+    };
+  });
+  const storages = (): Set<string> => new Set([DEFAULT_STORAGE, ...backups.map((b) => b.storage)]);
 
   const capabilities: HypervisorCapabilities = {
     power: { start: true, shutdown: true, reboot: true },
     snapshots: { create: true, rollback: true, memoryState: true },
     configDigest: true,
     taskLog: true,
-    backups: { list: false, create: false },
+    backups: { list: true, create: true },
   };
 
   const find = (ref: VmRef): FakeVm => {
@@ -287,7 +344,9 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
           ? null
           : { code: "NotFound", reason: `snapshot '${action.name}' does not exist` };
       case "vm.backup":
-        return { code: "Invalid", reason: "backups are not supported yet" };
+        return storages().has(action.storage)
+          ? null
+          : { code: "Invalid", reason: `storage '${action.storage}' does not exist` };
     }
   };
 
@@ -396,9 +455,26 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
         vm.configRev++;
       });
     },
-    listBackups: async () => [],
-    backup: async () => {
-      throw new PortError("Invalid", "backups are not supported");
+    listBackups: async () => {
+      if (backupsUnreachable) throw new PortError("Unreachable", "backup storage is unreachable");
+      return backups.map((b): HypervisorBackup => ({ ...b, at: new Date(b.at) }));
+    },
+    backup: async (ref, o) => {
+      const vm = act(ref, { kind: "vm.backup", ...o });
+      return startTask("backup", () => {
+        const at = clock();
+        const sizeBytes = vm.diskMax;
+        backups.push({
+          id: volid(o.storage, vm.seed.vmid, at),
+          vmid: vm.seed.vmid,
+          node: vm.seed.node,
+          storage: o.storage,
+          at,
+          outcome: "ok",
+          sizeBytes: Math.floor(sizeBytes / 5),
+          verification: null,
+        });
+      });
     },
     taskStatus: async (task): Promise<TaskState> => {
       const t = tasks.get(task);
@@ -420,6 +496,9 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
     },
     failNext: (op, message) => {
       failures.set(op, message);
+    },
+    setBackupsUnreachable: (on) => {
+      backupsUnreachable = on;
     },
     snapshotState: () => ({
       nodes: nodes.map((n) => ({ ...n })),
