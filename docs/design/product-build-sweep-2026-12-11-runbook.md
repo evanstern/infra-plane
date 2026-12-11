@@ -200,21 +200,21 @@ A later runbook takes the next wave. Proposed order, from the board's dependenci
 
 ## Execution log
 
-| Lane | Task     | Spec | Branch state | Dispatch                     | PR  | Merged     | Notes                                                                                   |
-| ---- | -------- | ---- | ------------ | ---------------------------- | --- | ---------- | --------------------------------------------------------------------------------------- |
-| A    | TASK-101 | 031  | merged       | sonnet (phases 1-3, grouped) | #41 | 2026-12-11 | Q5: all four icon changes. CI green; deny-list caught the prod host name in the runbook |
-| A    | TASK-97  | 032  | in progress  | sonnet (phase 1)             |     |            | D1: links appear as their pages land                                                    |
-| A    | TASK-99  | 033  | not started  |                              |     |            |                                                                                         |
-| A    | TASK-98  | 034  | not started  |                              |     |            |                                                                                         |
-| A    | TASK-100 | 035  | not started  |                              |     |            |                                                                                         |
-| B    | TASK-89  | 036  | not started  |                              |     |            |                                                                                         |
-| B    | TASK-90  | 037  | not started  |                              |     |            |                                                                                         |
-| B    | TASK-91  | 038  | not started  |                              |     |            |                                                                                         |
-| B    | TASK-92  | 039  | not started  |                              |     |            |                                                                                         |
-| B    | TASK-93  | 040  | not started  |                              |     |            |                                                                                         |
-| B    | TASK-95  | 041  | not started  |                              |     |            |                                                                                         |
-| B    | TASK-94  | 042  | not started  |                              |     |            |                                                                                         |
-| C    | TASK-69  | 043  | not started  |                              |     |            |                                                                                         |
-| C    | TASK-45  | 044  | not started  |                              |     |            |                                                                                         |
-| C    | TASK-66  | 045  | not started  |                              |     |            |                                                                                         |
-| C    | TASK-46  | 046  | not started  |                              |     |            |                                                                                         |
+| Lane | Task     | Spec | Branch state | Dispatch                        | PR  | Merged     | Notes                                                                                   |
+| ---- | -------- | ---- | ------------ | ------------------------------- | --- | ---------- | --------------------------------------------------------------------------------------- |
+| A    | TASK-101 | 031  | merged       | sonnet (phases 1-3, grouped)    | #41 | 2026-12-11 | Q5: all four icon changes. CI green; deny-list caught the prod host name in the runbook |
+| A    | TASK-97  | 032  | merged       | sonnet x2 (phase 1; phases 2-3) | #44 | 2026-12-11 | D1: links join as pages land (AC #1 reworded). CI green                                 |
+| A    | TASK-99  | 033  | not started  |                                 |     |            |                                                                                         |
+| A    | TASK-98  | 034  | not started  |                                 |     |            |                                                                                         |
+| A    | TASK-100 | 035  | not started  |                                 |     |            |                                                                                         |
+| B    | TASK-89  | 036  | not started  |                                 |     |            |                                                                                         |
+| B    | TASK-90  | 037  | not started  |                                 |     |            |                                                                                         |
+| B    | TASK-91  | 038  | not started  |                                 |     |            |                                                                                         |
+| B    | TASK-92  | 039  | not started  |                                 |     |            |                                                                                         |
+| B    | TASK-93  | 040  | not started  |                                 |     |            |                                                                                         |
+| B    | TASK-95  | 041  | not started  |                                 |     |            |                                                                                         |
+| B    | TASK-94  | 042  | not started  |                                 |     |            |                                                                                         |
+| C    | TASK-69  | 043  | not started  |                                 |     |            |                                                                                         |
+| C    | TASK-45  | 044  | not started  |                                 |     |            |                                                                                         |
+| C    | TASK-66  | 045  | not started  |                                 |     |            |                                                                                         |
+| C    | TASK-46  | 046  | not started  |                                 |     |            |                                                                                         |
