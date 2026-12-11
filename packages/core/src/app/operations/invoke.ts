@@ -1,0 +1,129 @@
+// invokeOperation: the audit wrapper every call goes through (was registerAuditedTool in
+// apps/mcp). It parses the input, writes an `allowed` entry before the operation runs (and skips
+// the operation if that write fails), then one outcome entry: `succeeded`, `refused` (the
+// operation threw OperationRefusal) or `failed`. It returns a discriminated result; the surface
+// renders it in its own format.
+import type { ErrorCode } from "@infra-plane/contracts";
+import type { z } from "zod";
+import type { Actor, AuditSurface } from "../../domain/audit.js";
+import { isPortError, type PortError } from "../../ports/errors.js";
+import type { OperationRegistry } from "./registry.js";
+import {
+  type OperationCaller,
+  type OperationContext,
+  OperationRefusal,
+  type OperationServices,
+} from "./types.js";
+
+/** The registry code for a PortError that escapes an operation (FR-006: this surface's own mapping). */
+export const portErrorToolCode = (err: PortError): ErrorCode => {
+  switch (err.code) {
+    case "Unreachable":
+      return "unreachable";
+    case "NotFound":
+      return "not-found";
+    case "Forbidden":
+      return "forbidden";
+    case "Invalid":
+      return "bad-input";
+    case "Conflict":
+    case "Exists":
+    case "VersionConflict":
+      return "stale-version";
+    case "Unsupported":
+      return "unsupported";
+  }
+};
+
+export type InvokeResult =
+  | { readonly kind: "ok"; readonly value: Record<string, unknown> }
+  /** The operation refused: `message` is the audit reason and error text, `detail` the sentence. */
+  | {
+      readonly kind: "refused";
+      readonly code: ErrorCode;
+      readonly message: string;
+      readonly detail: string;
+    }
+  /** The operation threw something else; `reason` is the raw message, `code` the mapped code. */
+  | { readonly kind: "failed"; readonly code: ErrorCode; readonly reason: string }
+  /** No authenticated actor on the call; audited as refused. */
+  | { readonly kind: "unauthenticated" }
+  /** The input did not match the schema; nothing was audited. */
+  | { readonly kind: "invalid"; readonly issues: z.core.$ZodIssue[] }
+  | { readonly kind: "unknown-operation" };
+
+export interface InvokeOptions {
+  readonly services: OperationServices;
+  /** An `anonymous` actor means the call carried no credentials. */
+  readonly actor: Actor;
+  readonly surface: AuditSurface;
+  readonly caller?: OperationCaller;
+}
+
+export const invokeOperation = async (
+  registry: OperationRegistry,
+  id: string,
+  rawInput: unknown,
+  opts: InvokeOptions,
+): Promise<InvokeResult> => {
+  const op = registry.get(id);
+  if (!op) return { kind: "unknown-operation" };
+  const parsed = op.input.safeParse(rawInput);
+  if (!parsed.success) return { kind: "invalid", issues: parsed.error.issues };
+  const input = parsed.data;
+  const { audit } = opts.services;
+  const base = {
+    surface: opts.surface,
+    tool: op.id,
+    args: input,
+    target: op.audit?.target?.(input) ?? null,
+    planId: op.audit?.planId?.(input) ?? null,
+  };
+  if (opts.actor.kind === "anonymous") {
+    await audit.record({
+      ...base,
+      actor: opts.actor,
+      outcome: "refused",
+      reason: "no agent key on the call",
+    });
+    return { kind: "unauthenticated" };
+  }
+  // Intent first: if the audit log cannot take it, the operation does not run.
+  await audit.record({ ...base, actor: opts.actor, outcome: "allowed" });
+  const ctx: OperationContext = {
+    services: opts.services,
+    actor: opts.actor,
+    ...(opts.caller ? { caller: opts.caller } : {}),
+  };
+  try {
+    const result = (await op.run(ctx, input)) as Record<string, unknown>;
+    // An operation that creates a plan (plan_change) links its entry to the new plan.
+    const created =
+      base.planId === null &&
+      typeof result.id === "string" &&
+      result.id.startsWith("urn:infra-plane:plan:")
+        ? result.id
+        : null;
+    await audit.record({
+      ...base,
+      ...(created ? { planId: created } : {}),
+      ...(op.audit?.resultTarget ? { target: op.audit.resultTarget(result) ?? base.target } : {}),
+      actor: opts.actor,
+      outcome: "succeeded",
+    });
+    return { kind: "ok", value: result };
+  } catch (err) {
+    const refused = err instanceof OperationRefusal;
+    const reason = err instanceof Error ? err.message : "tool failed";
+    await audit.record({
+      ...base,
+      actor: opts.actor,
+      outcome: refused ? "refused" : "failed",
+      reason,
+    });
+    if (err instanceof OperationRefusal) {
+      return { kind: "refused", code: err.code, message: reason, detail: err.detail };
+    }
+    return { kind: "failed", code: isPortError(err) ? portErrorToolCode(err) : "internal", reason };
+  }
+};
