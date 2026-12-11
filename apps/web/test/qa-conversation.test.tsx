@@ -11,7 +11,8 @@ import {
 import { ApiError } from "../app/lib/api";
 import * as freshness from "../app/lib/qa-freshness";
 import { resetSession } from "../app/lib/qa-session";
-import { applyEvent, type CitationView, newTurn, type SentenceView } from "../app/lib/qa-stream";
+import type { CitationView, SentenceView } from "../app/lib/qa-turn";
+import { applyEvent, newTurn } from "./qa-turn-fixture";
 import { DONE_FRAME, wireFrames } from "./qa-wire";
 
 vi.mock("../app/lib/qa-freshness", async (orig) => {
@@ -398,6 +399,45 @@ describe("QaConversation", () => {
     expect(container.querySelector("[data-slot=turn]")?.getAttribute("data-status")).toBe("done");
   });
 
+  it("moves the address to the conversation once claimed, with no second request (TASK-36)", async () => {
+    const post = vi.fn();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: unknown, init?: RequestInit) => {
+        if (isHistory(input, init)) return emptyHistory();
+        post(input);
+        return sse([
+          ["turn", { answerId: "a1", conversationId: "urn:c:1", turn: 1 }],
+          [
+            "sentence",
+            {
+              index: 0,
+              text: "Reboot it [S1].",
+              citations: [cite("S1", "checking")],
+              uncited: false,
+              heading: false,
+            },
+          ],
+          ["verdict", { handle: "S1", sentenceIndex: 0, level3: "supported", reason: null }],
+          ["done", { answerId: "a1", cutOff: false }],
+        ]);
+      }),
+    );
+    const { container } = renderAt(null);
+    await userEvent.type(screen.getByLabelText("Ask a question"), "How?");
+    await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+    // The page is now the conversation's: its label says follow-up.
+    await screen.findByLabelText("Ask a follow-up");
+    await waitFor(() =>
+      expect(container.querySelector("[data-slot=turn]")?.getAttribute("data-status")).toBe("done"),
+    );
+    expect(container.querySelector("[data-slot=citation-chip]")?.getAttribute("data-state")).toBe(
+      "supported",
+    );
+    expect(container.querySelectorAll("[data-slot=turn]")).toHaveLength(1);
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
   it("rejects when the stream ends before a turn event, and leaves the busy state (TASK-25 T005)", async () => {
     vi.stubGlobal(
       "fetch",
@@ -442,7 +482,6 @@ describe("TurnView freshness (TASK-25 T007)", () => {
       ),
     );
     let turn = newTurn("k", "Q?");
-    turn = { ...turn, answerId: "ans-1" };
     for (const [i, h] of ["S1", "S2"].entries()) {
       turn = applyEvent(turn, {
         type: "sentence",
@@ -455,6 +494,7 @@ describe("TurnView freshness (TASK-25 T007)", () => {
         },
       });
     }
+    turn = { ...turn, answerId: "ans-1" };
     render(<TurnView turn={turn} />);
     await userEvent.hover(screen.getByRole("button", { name: /S1/ }));
     await waitFor(() => expect(freshness.loadFreshness).toHaveBeenCalledTimes(1));

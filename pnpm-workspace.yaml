@@ -4,6 +4,8 @@ packages:
 minimumReleaseAgeExclude:
   - "@modelcontextprotocol/core@2.5.0"
   - "@modelcontextprotocol/server@2.5.0"
+  - "@ai-sdk/mcp@2.0.114"
+  - "@ai-sdk/react@4.0.200"
 # Native build scripts of Testcontainers' optional SSH/gRPC dependencies: not needed, never run.
 allowBuilds:
   cpu-features: false

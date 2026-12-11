@@ -13,21 +13,22 @@ Signal has one thesis: state is legible from across the room.
 - **Shape carries meaning.** Every state pairs an icon with a label. An actor kind differs by
   shape. Nothing relies on hue alone.
 
-The code lives in `apps/web`. A second consumer would justify a package; none exists yet.
+The components live in `packages/ui` and the gallery and screens in `apps/web`.
 
 ## Files
 
-| Path                                               | Role                                                               |
-| -------------------------------------------------- | ------------------------------------------------------------------ |
-| `packages/ui/src/styles/tokens.css`                | Colour tokens per theme, and the Tailwind `@theme` mapping         |
-| `apps/web/app/styles/fonts.css`                    | `@font-face` for Inter and Geist Mono                              |
-| `packages/ui/src/styles/contrast-pairs.json`       | Every declared text and graphic pair, the rungs, the reserved hues |
-| `packages/ui/src/lib/states.ts`                    | The state table: single source of truth for status                 |
-| `apps/web/app/lib/theme.ts`                        | Theme resolution, persistence and the pre-paint script             |
-| `packages/ui/src/components/ds/`                   | The anchor components                                              |
-| `apps/web/app/routes/design.tsx`                   | The gallery, at `/design`                                          |
-| `apps/web/public/fonts/`, `apps/web/public/brand/` | Self-hosted fonts and the brand SVGs                               |
-| `scripts/check-tokens.mjs`                         | The token check (scans `packages/ui/src` and `apps/web/app`)       |
+| Path                                               | Role                                                                 |
+| -------------------------------------------------- | -------------------------------------------------------------------- |
+| `packages/ui/src/styles/tokens.css`                | Colour tokens per theme, and the Tailwind `@theme` mapping           |
+| `apps/web/app/styles/fonts.css`                    | `@font-face` for Inter and Geist Mono                                |
+| `packages/ui/src/styles/contrast-pairs.json`       | Every declared text and graphic pair, the rungs, the reserved hues   |
+| `packages/ui/src/lib/states.ts`                    | The state table: single source of truth for status                   |
+| `apps/web/app/lib/theme.ts`                        | Theme resolution, persistence and the pre-paint script               |
+| `packages/ui/src/components/ds/`                   | The anchor components, including `ConversationRail`, `AnswerSources` |
+| `packages/ui/src/components/ai/`                   | Chat patterns: Conversation, Message, Prompt Input (spec 029)        |
+| `apps/web/app/routes/design.tsx`                   | The gallery, at `/design`                                            |
+| `apps/web/public/fonts/`, `apps/web/public/brand/` | Self-hosted fonts and the brand SVGs                                 |
+| `scripts/check-tokens.mjs`                         | The token check (scans `packages/ui/src` and `apps/web/app`)         |
 
 ## Tokens
 
@@ -196,3 +197,20 @@ screenshots it in both themes and asserts that no request leaves the app's origi
 
 Serve the round-1 reference mocks with `python3 -m http.server` from this directory. They stay
 unchanged.
+
+## Chat patterns
+
+The Ask screen (spec 029, decision record `docs/decisions/task-36-chat-layout.md`) is built from
+patterns in `packages/ui/src/components/ai/`, written to the AI Elements anatomy (Radix variant) and
+styled only through the tokens above:
+
+- `conversation.tsx`: the scroll area. It follows the stream only while the reader is at the bottom
+  and shows a "Scroll to latest" button otherwise. It is a named region, not a live region.
+- `message.tsx`: a speaker's turn.
+- `prompt-input.tsx`: the form, the text box (Ctrl or Cmd+Enter submits) and the submit button.
+
+`ds/conversation-rail.tsx` is the History rail (links are drawn by the caller, so the package does
+not import the router) with its narrow-screen dialog; `ds/answer-sources.tsx` is the line under an
+answer: the cited sources, and one pill per citation state with its count. The patterns take props
+and children only. `ai` and `@ai-sdk/*` never enter `packages/ui` (`scripts/check-boundaries.mjs`).
+The gallery shows them in the "Chat patterns" section.

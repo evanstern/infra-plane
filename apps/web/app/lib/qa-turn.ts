@@ -1,0 +1,238 @@
+// The turn view model of the Q&A page: one question and its answer, as `TurnView` shows it, and the
+// pure mapping from the chat's messages to turns (spec 029). The answer stream is read by the AI
+// SDK's `useChat` (see qa-chat.ts); this module only reads the messages the SDK built.
+//
+// An assistant message carries the answer's parts in arrival order: `data-sources`, one
+// `data-sentence` per sentence (sent again with the same id when a citation's level 3 settles, and
+// the SDK replaces the part in place), `data-abstain`. Its metadata carries the conversation and
+// turn (from `start`) and `cutOff` (from `finish`, so its presence says the stream finished).
+import type {
+  AbstainReason,
+  CitationView,
+  Level3Reason,
+  Level3Verdict,
+  SentenceView,
+  StreamErrorCode,
+} from "@infra-plane/contracts";
+import { isDeepEqualData } from "ai";
+import type { QaUIMessage } from "./qa-message";
+
+export type { AbstainReason, CitationView, Level3Reason, SentenceView };
+/** A citation's level-3 state: the verdicts, `checking` while the judge runs. */
+export type Level3 = Level3Verdict;
+
+/** A stream error read from an `error` chunk: a registry code and its message. */
+export interface StreamError {
+  code: StreamErrorCode;
+  message: string;
+}
+
+/** One question and its answer, as the page shows it. */
+export interface TurnState {
+  /** Unique within the page session. */
+  key: string;
+  question: string;
+  answerId: string | null;
+  turn: number | null;
+  searched: string[];
+  timedOut: string[];
+  failed: string[];
+  sentences: SentenceView[];
+  abstain: { reason: AbstainReason; searched: string[] } | null;
+  /** How many released sentences a late abstention took back. */
+  retracted: number;
+  error: StreamError | null;
+  /** The model stopped at the answer length limit (FR-033). */
+  cutOff: boolean;
+  /**
+   * streaming: parts still arrive. done: the stream ended with `finish` or with an `error` chunk.
+   * interrupted: it ended with neither.
+   */
+  status: "streaming" | "done" | "interrupted";
+  /** Level-3 phase of a turn loaded from the server; unset for a turn streamed in this page. */
+  level3?: "pending" | "running" | "finished" | "deadline";
+}
+
+/** A citation whose level 3 never ended shows as not verified. */
+function settleOpen(sentences: SentenceView[]): SentenceView[] {
+  return sentences.map((s) => ({
+    ...s,
+    citations: s.citations.map((c) =>
+      c.level3 === "checking"
+        ? { ...c, level3: "not-verified" as const, level3Reason: "interrupted" as const }
+        : c,
+    ),
+  }));
+}
+
+/** What the chat knows about one assistant message beyond its parts. */
+export interface MessageContext {
+  /** The `error` chunk the stream ended with, when it did. */
+  streamError: StreamError | null;
+  /** The chat is still receiving this message: it is the last one and the request is open. */
+  live: boolean;
+}
+
+/** The text of a user message. */
+export function questionOf(message: QaUIMessage): string {
+  return message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
+}
+
+/**
+ * The turn an assistant message is, with the question that opened it. Pure. Parts are read in
+ * arrival order, so a late abstention takes back exactly the sentences released before it.
+ */
+export function turnFromMessage(
+  key: string,
+  question: string,
+  message: QaUIMessage,
+  ctx: MessageContext,
+): TurnState {
+  let searched: string[] = [];
+  let timedOut: string[] = [];
+  let failed: string[] = [];
+  let sentences: SentenceView[] = [];
+  let abstain: TurnState["abstain"] = null;
+  let retracted = 0;
+  for (const part of message.parts) {
+    switch (part.type) {
+      case "data-sources":
+        searched = part.data.searched;
+        timedOut = part.data.timedOut;
+        failed = part.data.failed;
+        break;
+      case "data-sentence":
+        // A repeated index replaces the earlier sentence; the stream never reorders.
+        sentences = [...sentences.filter((s) => s.index !== part.data.index), part.data].sort(
+          (a, b) => a.index - b.index,
+        );
+        break;
+      case "data-abstain":
+        abstain = { reason: part.data.reason, searched: part.data.searched };
+        if (part.data.retract) {
+          // A late abstention retracts every released sentence of the turn.
+          retracted += sentences.length;
+          sentences = [];
+        }
+        break;
+      default:
+        break;
+    }
+  }
+  const finished = message.metadata?.cutOff !== undefined;
+  const status: TurnState["status"] =
+    finished || ctx.streamError ? "done" : ctx.live ? "streaming" : "interrupted";
+  return {
+    key,
+    question,
+    answerId: message.id,
+    turn: message.metadata?.turn ?? null,
+    searched,
+    timedOut,
+    failed,
+    sentences: status === "streaming" ? sentences : settleOpen(sentences),
+    abstain,
+    retracted,
+    error: ctx.streamError,
+    cutOff: message.metadata?.cutOff === true,
+    status,
+  };
+}
+
+/** What the chat knows about the request as a whole. */
+export interface ChatContext {
+  /** True while a request is open (`submitted` or `streaming`). */
+  open: boolean;
+  /** The stream errors the chat has seen, by assistant message id. */
+  streamErrors: ReadonlyMap<string, StreamError>;
+}
+
+/**
+ * The turns of a chat: each user message with the assistant message that answers it. A question the
+ * server has not claimed yet (no assistant message, or one with no conversation in its metadata) is
+ * not a turn, as before. Pure.
+ */
+export function turnsFromChat(messages: readonly QaUIMessage[], chat: ChatContext): TurnState[] {
+  const turns: TurnState[] = [];
+  let question: string | null = null;
+  messages.forEach((m, i) => {
+    if (m.role === "user") {
+      question = questionOf(m);
+      return;
+    }
+    if (m.role !== "assistant" || question === null || !m.metadata?.conversationId) return;
+    turns.push(
+      turnFromMessage(`live-${m.id}`, question, m, {
+        streamError: chat.streamErrors.get(m.id) ?? null,
+        live: chat.open && i === messages.length - 1,
+      }),
+    );
+    question = null;
+  });
+  return turns;
+}
+
+/**
+ * `next`, with every turn and sentence that did not change replaced by the one in `prev`. The SDK
+ * hands out a new message on every write, even for a sentence sent again unchanged; sharing the
+ * unchanged parts keeps React from re-rendering what did not change.
+ */
+export function stableTurns(prev: readonly TurnState[], next: readonly TurnState[]): TurnState[] {
+  const before = new Map(prev.map((t) => [t.key, t]));
+  const out = next.map((t) => {
+    const old = before.get(t.key);
+    if (!old) return t;
+    if (isDeepEqualData(old, t)) return old;
+    const sentences = t.sentences.map(
+      (s) => old.sentences.find((o) => o.index === s.index && isDeepEqualData(o, s)) ?? s,
+    );
+    return { ...t, sentences };
+  });
+  return out.length === prev.length && out.every((t, i) => t === prev[i])
+    ? (prev as TurnState[])
+    : out;
+}
+
+/**
+ * Past turns (stored on the server) and live turns (streamed in this page), in turn order. A live
+ * turn wins over the stored copy of the same answer, so a turn still streaming keeps its live state.
+ */
+export function mergeTurns(
+  past: readonly TurnState[],
+  live: readonly TurnState[],
+): readonly TurnState[] {
+  const liveIds = new Set(live.map((t) => t.answerId));
+  const order = (t: TurnState): number => t.turn ?? Number.MAX_SAFE_INTEGER;
+  return [...past.filter((t) => !liveIds.has(t.answerId)), ...live].sort(
+    (a, b) => order(a) - order(b),
+  );
+}
+
+/** The state a citation counts as in the summary under an answer. */
+export type SummaryState = "supported" | "unsupported" | "checking" | "stale" | "not-verified";
+
+/**
+ * What the line under an answer shows (spec 029 FR-006): the titles of the sources it cites, and
+ * the citations counted by state. A citation counts once however many sentences carry it. It counts
+ * as stale when the source's freshness is known to have moved and its verdict is supported; the
+ * freshness is only known once a card of the answer has been opened. Pure.
+ */
+export function citationSummary(
+  sentences: readonly SentenceView[],
+  isStale: (handle: string) => boolean = () => false,
+): { sources: string[]; counts: Partial<Record<SummaryState, number>> } {
+  const seen = new Set<string>();
+  const sources: string[] = [];
+  const counts: Partial<Record<SummaryState, number>> = {};
+  for (const s of sentences) {
+    for (const c of s.citations) {
+      if (seen.has(c.handle)) continue;
+      seen.add(c.handle);
+      if (c.title && !sources.includes(c.title)) sources.push(c.title);
+      const state: SummaryState =
+        c.level3 === "supported" && isStale(c.handle) ? "stale" : c.level3;
+      counts[state] = (counts[state] ?? 0) + 1;
+    }
+  }
+  return { sources, counts };
+}

@@ -1,11 +1,21 @@
+import { Conversation } from "@infra-plane/ui/components/ai/conversation";
+import { Message, MessageContent } from "@infra-plane/ui/components/ai/message";
+import {
+  PromptInput,
+  PromptInputFooter,
+  PromptInputSubmit,
+  PromptInputTextarea,
+} from "@infra-plane/ui/components/ai/prompt-input";
 import { ActorTag } from "@infra-plane/ui/components/ds/actor-tag";
 import { AuditRow, IntegrityBanner } from "@infra-plane/ui/components/ds/audit-row";
 import { CitationChip, type CitationState } from "@infra-plane/ui/components/ds/citation-chip";
+import { ConversationRail } from "@infra-plane/ui/components/ds/conversation-rail";
 import { LogStream } from "@infra-plane/ui/components/ds/log-stream";
 import { PlanCard } from "@infra-plane/ui/components/ds/plan-card";
 import { StaleMarker } from "@infra-plane/ui/components/ds/stale-marker";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Wordmark, WordmarkMark } from "@infra-plane/ui/components/ds/wordmark";
+import { Label } from "@infra-plane/ui/components/ui/label";
 import {
   Table,
   TableBody,
@@ -15,6 +25,10 @@ import {
 } from "@infra-plane/ui/components/ui/table";
 import {
   auditEntries,
+  chatAnswered,
+  chatQuestion,
+  chatRailItems,
+  chatStreaming,
   logLines,
   planApplied,
   planReboot,
@@ -22,7 +36,9 @@ import {
 } from "@infra-plane/ui/lib/fixtures";
 import { TimeFormatContext } from "@infra-plane/ui/lib/format";
 import { type Family, STATES } from "@infra-plane/ui/lib/states";
-import { useState } from "react";
+import { useId, useState } from "react";
+import { TurnView } from "~/components/qa-conversation";
+import type { TurnState } from "~/lib/qa-turn";
 import type { Route } from "./+types/design";
 
 export function meta(_: Route.MetaArgs) {
@@ -208,6 +224,76 @@ function CitationDemo() {
   );
 }
 
+/** A turn as the screen builds it, from fixture sentences. No answer id: the gallery fetches nothing. */
+function chatTurn(state: "answered" | "streaming"): TurnState {
+  return {
+    key: `gallery-${state}`,
+    question: chatQuestion,
+    answerId: null,
+    turn: 1,
+    searched: ["docs", "hypervisor"],
+    timedOut: [],
+    failed: [],
+    sentences: state === "answered" ? chatAnswered : chatStreaming,
+    abstain: null,
+    retracted: 0,
+    error: null,
+    cutOff: false,
+    status: state === "answered" ? "done" : "streaming",
+  };
+}
+
+/** The History rail layout from the patterns: rail, conversation, docked prompt. */
+function ChatDemo({ state }: { state: "answered" | "streaming" }) {
+  // useId is stable between the server and the browser, so the label stays hydration-safe.
+  const fieldId = useId();
+  return (
+    <div className="grid h-[34rem] grid-cols-[15.5rem_minmax(0,1fr)] overflow-hidden rounded-lg border border-border">
+      <div className="flex min-h-0 flex-col border-r bg-bg-sidebar">
+        <ConversationRail
+          items={chatRailItems}
+          currentId="c1"
+          newHref="#chat"
+          allHref="#chat"
+          renderLink={({ href, children, ...rest }) => (
+            <a href={href} {...rest}>
+              {children}
+            </a>
+          )}
+        />
+      </div>
+      <div className="flex min-h-0 min-w-0 flex-col bg-bg-panel">
+        <Conversation label={`Conversation, ${state}`}>
+          <div className="mx-auto w-full max-w-2xl px-4 py-4">
+            <Message from="assistant">
+              <MessageContent className="max-w-none">
+                <TurnView turn={chatTurn(state)} />
+              </MessageContent>
+            </Message>
+          </div>
+        </Conversation>
+        <div className="flex-none border-t py-3">
+          <PromptInput
+            className="mx-auto w-full max-w-2xl px-4"
+            onSubmit={(e) => e.preventDefault()}
+          >
+            <Label htmlFor={fieldId}>Ask a follow-up</Label>
+            <PromptInputTextarea
+              id={fieldId}
+              className="field-sizing-content max-h-40 min-h-14 resize-none"
+              placeholder="How do I restart vm-example-01?"
+            />
+            <PromptInputFooter>
+              <p className="text-sm text-fg-muted">Ctrl or Cmd+Enter to send</p>
+              <PromptInputSubmit disabled>Ask</PromptInputSubmit>
+            </PromptInputFooter>
+          </PromptInput>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function StaleDemo() {
   return (
     <div className="grid gap-3">
@@ -363,6 +449,17 @@ export default function DesignPage() {
           lede="Supported, unsupported, checking and stale. Hover or focus a chip for its card."
         >
           <CitationDemo />
+        </Section>
+
+        <Section
+          id="chat"
+          title="Chat patterns"
+          lede="The Ask screen's History rail layout: Conversation, Message and Prompt Input patterns, the conversation rail, and the line under an answer. An answer with one check still running, and one part-way through its stream."
+        >
+          <div className="grid gap-6">
+            <ChatDemo state="answered" />
+            <ChatDemo state="streaming" />
+          </div>
         </Section>
 
         <Section

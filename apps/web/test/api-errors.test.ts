@@ -2,7 +2,7 @@
 // code, the message is the envelope's, and a body that is not an envelope leaves the code null.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, request } from "~/lib/api";
-import { streamTurn } from "~/lib/qa-stream";
+import { ask } from "~/lib/qa-chat";
 
 const stubFetch = (res: () => Response) =>
   vi.stubGlobal(
@@ -78,7 +78,7 @@ describe("the stream's refusal reader uses the same envelope", () => {
     stubFetch(() =>
       Response.json({ error: { code: "turn-running", message: "busy" } }, { status: 409 }),
     );
-    const err = await caught(streamTurn({ question: "q", conversationId: null }, "t", () => {}));
+    const err = await caught(ask("q", null, "t", null));
     expect(err).toMatchObject({ status: 409, code: "turn-running", message: "busy" });
   });
 });

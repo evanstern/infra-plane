@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { WebLoadContext, WebRequestHandler } from "@infra-plane/core";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -56,5 +56,71 @@ describe.skipIf(!built)("web SSR bundle", () => {
       expect(response.status, path).toBe(200);
       expect(await response.text(), path).toContain("Ada Operator");
     }
+  });
+
+  // Spec 029 FR-010: the Ask screen renders on the server and hydrates with no mismatch.
+  describe("the Ask screen", () => {
+    const paths = ["/ask", "/ask/urn%3Ainfra-plane%3Aconversation%3Ac1"];
+
+    it("renders on the server with its heading, rail landmark, prompt and sign-out intact", async () => {
+      for (const path of paths) {
+        const response = await get(path, context("Ada Operator"));
+        expect(response.status, path).toBe(200);
+        const html = await response.text();
+        expect(html, path).toContain("<h1");
+        expect(html, path).toContain("Ask a ");
+        expect(html, path).toContain('aria-label="Conversation history"');
+        expect(html, path).toContain("Answers cite the sources they draw on");
+        expect(html, path).toContain("Ada Operator");
+      }
+    });
+
+    it("renders an empty rail: the list is read in the browser, after mount", async () => {
+      const html = await (await get("/ask", context("Ada Operator"))).text();
+      expect(html).toContain('data-slot="rail-loading"');
+      expect(html).not.toContain('data-slot="rail-item"');
+      expect(html).not.toContain('data-slot="turn"');
+    });
+
+    it("renders the same markup every time: no clock, random id or window read during render", async () => {
+      const first = await (await get("/ask", context("Ada Operator"))).text();
+      await new Promise((r) => setTimeout(r, 1100));
+      const second = await (await get("/ask", context("Ada Operator"))).text();
+      expect(second).toBe(first);
+    });
+
+    it("renders no sign-in card and no rail for a signed-out visitor", async () => {
+      const html = await (await get("/ask", context(null))).text();
+      expect(html).toContain("Sign in");
+      expect(html).not.toContain("Conversation history");
+    });
+
+    it("renders the gallery's chat section on the server", async () => {
+      const response = await get("/design", context("Ada Operator"));
+      expect(response.status).toBe(200);
+      const html = await response.text();
+      expect(html).toContain("Chat patterns");
+      expect(html).toContain('data-slot="conversation-rail"');
+      expect(html).toContain('data-slot="answer-sources"');
+    });
+  });
+});
+
+// The render path of the Ask screen reads no browser global and no clock. The rail's list reads the
+// clock only inside the effect that loads it (qa-rail.ts), which the markup check above covers.
+describe("Ask screen sources", () => {
+  const files = [
+    "../app/components/ask-screen.tsx",
+    "../app/components/qa-conversation.tsx",
+    "../../../packages/ui/src/components/ai/conversation.tsx",
+    "../../../packages/ui/src/components/ai/message.tsx",
+    "../../../packages/ui/src/components/ai/prompt-input.tsx",
+    "../../../packages/ui/src/components/ds/conversation-rail.tsx",
+    "../../../packages/ui/src/components/ds/answer-sources.tsx",
+  ];
+  it.each(files)("%s has no hydration-unsafe call", (file) => {
+    const text = readFileSync(fileURLToPath(new URL(file, import.meta.url)), "utf8");
+    expect(text).not.toMatch(/\bwindow\./);
+    expect(text).not.toMatch(/Date\.now\(|new Date\(\)|Math\.random\(|randomUUID\(/);
   });
 });

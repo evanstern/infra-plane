@@ -10,7 +10,7 @@ import {
   conversationViewSchema,
 } from "@infra-plane/contracts";
 import { request } from "./api";
-import type { TurnState } from "./qa-stream";
+import type { TurnState } from "./qa-turn";
 
 export type { AnswerView, ConversationSummary, ConversationView };
 

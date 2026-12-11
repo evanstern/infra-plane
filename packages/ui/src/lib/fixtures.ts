@@ -3,7 +3,9 @@
 import type {
   AuditEntryView as AuditEntry,
   PlanDetailView as PlanDetail,
+  SentenceView,
 } from "@infra-plane/contracts";
+import type { RailItem } from "../components/ds/conversation-rail";
 
 const base: PlanDetail = {
   id: "plan-demo-0001",
@@ -201,4 +203,130 @@ export const logLines = [
   { step: 1, n: 3, text: "starting task UPID:node-a:00001A2C:rollback" },
   { step: 1, n: 4, text: "stopping vm 9002 for 203.0.113.17 maintenance" },
   { step: 1, n: 5, text: "rolling back to before-upgrade" },
+];
+
+// ---- Chat patterns (spec 029): the History rail and an answer, for the gallery. Placeholders only.
+
+const chatCitation = (
+  n: number,
+  title: string,
+  level3: SentenceView["citations"][number]["level3"],
+  snippet: string,
+): SentenceView["citations"][number] => ({
+  handle: `S${n}`,
+  source: "docs",
+  title,
+  snippet,
+  ref: {
+    locator: `demo-${n}`,
+    version: `v${n}`,
+    url: "https://docs.example.internal/runbooks/demo",
+  },
+  updatedAt: "2026-12-08T09:00:00Z",
+  kind: "document",
+  level1: "pass",
+  level2: "pass",
+  level3,
+  level3Reason: null,
+});
+
+const chatSentence = (
+  index: number,
+  text: string,
+  citations: SentenceView["citations"],
+): SentenceView => ({ index, text, citations, uncited: false, heading: false });
+
+/** The conversations the rail lists: ages and turn counts are written out, not computed. */
+export const chatRailItems: RailItem[] = [
+  {
+    id: "c1",
+    href: "#chat",
+    title: "Why did vm-example-01 restart last night?",
+    age: "Today",
+    turns: "1 turn",
+  },
+  {
+    id: "c2",
+    href: "#chat",
+    title: "Backup schedule for node-example-01",
+    age: "Yesterday",
+    turns: "3 turns",
+  },
+  {
+    id: "c3",
+    href: "#chat",
+    title: "Restoring a snapshot of vm-example-02",
+    age: "Yesterday",
+    turns: "5 turns",
+  },
+  { id: "c4", href: "#chat", title: "Maintenance window changes", age: "Mon", turns: "2 turns" },
+  {
+    id: "c5",
+    href: "#chat",
+    title: "Certificate renewal runbook",
+    age: "Last week",
+    turns: "1 turn",
+  },
+];
+
+export const chatQuestion = "Why did vm-example-01 restart last night?";
+
+/** An answer whose verdicts have settled, except one citation still being checked. */
+export const chatAnswered: SentenceView[] = [
+  chatSentence(
+    0,
+    "vm-example-01 restarted at 02:14 because the nightly backup job shut the guest down to take a snapshot. [S1]",
+    [
+      chatCitation(
+        1,
+        "node-example-01 event log",
+        "supported",
+        "02:14 guest shutdown requested by backup job.",
+      ),
+    ],
+  ),
+  chatSentence(
+    1,
+    "The job is scheduled for 02:00 every night and stops any guest that has no quiesce agent installed. [S2]",
+    [
+      chatCitation(
+        2,
+        "backups.md",
+        "supported",
+        "Backups run at 02:00. Guests without a quiesce agent are stopped.",
+      ),
+    ],
+  ),
+  chatSentence(2, "Guests are expected to come back within ten minutes. [S3]", [
+    chatCitation(
+      3,
+      "vm-restarts.md",
+      "checking",
+      "Guests return within ten minutes of a backup stop.",
+    ),
+  ]),
+  chatSentence(
+    3,
+    "The maintenance calendar moved the backup window to 03:00 for this month. [S4]",
+    [chatCitation(4, "maintenance-windows.md", "unsupported", "Window: 02:00 to 03:00.")],
+  ),
+];
+
+/** The same answer part-way through: two sentences released, the second still being checked. */
+export const chatStreaming: SentenceView[] = [
+  chatSentence(
+    0,
+    "vm-example-01 restarted at 02:14 because the nightly backup job shut the guest down. [S1]",
+    [
+      chatCitation(
+        1,
+        "node-example-01 event log",
+        "supported",
+        "02:14 guest shutdown requested by backup job.",
+      ),
+    ],
+  ),
+  chatSentence(1, "The job stops any guest that has no quiesce agent installed. [S2]", [
+    chatCitation(2, "backups.md", "checking", "Guests without a quiesce agent are stopped."),
+  ]),
 ];

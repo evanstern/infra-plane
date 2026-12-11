@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SentenceText } from "../app/components/qa-conversation";
 import { resetFreshness } from "../app/lib/qa-freshness";
-import type { SentenceView } from "../app/lib/qa-stream";
+import type { SentenceView } from "../app/lib/qa-turn";
 
 const sentence: SentenceView = {
   index: 0,
