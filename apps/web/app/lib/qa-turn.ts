@@ -9,6 +9,7 @@
 import type {
   AbstainReason,
   CitationView,
+  ConfirmationView,
   DisplayPart,
   Level3Reason,
   Level3Verdict,
@@ -19,7 +20,15 @@ import type {
 import { isDeepEqualData } from "ai";
 import type { QaUIMessage } from "./qa-message";
 
-export type { AbstainReason, CitationView, DisplayPart, Level3Reason, SentenceView, ToolStepView };
+export type {
+  AbstainReason,
+  CitationView,
+  ConfirmationView,
+  DisplayPart,
+  Level3Reason,
+  SentenceView,
+  ToolStepView,
+};
 /** A citation's level-3 state: the verdicts, `checking` while the judge runs. */
 export type Level3 = Level3Verdict;
 
@@ -61,6 +70,11 @@ export interface TurnState {
    * there are any, so a turn without displays is the object it was before spec 039.
    */
   displays?: DisplayPart[];
+  /**
+   * The record write the assistant asked for this turn, as the stream last sent it. Set only when
+   * there is one, so a turn without a confirmation is the object it was before spec 040.
+   */
+  confirmation?: ConfirmationView;
   /** Level-3 phase of a turn loaded from the server; unset for a turn streamed in this page. */
   level3?: "pending" | "running" | "finished" | "deadline";
 }
@@ -108,6 +122,7 @@ export function turnFromMessage(
   let retracted = 0;
   const toolCalls: ToolStepView[] = [];
   let displays: DisplayPart[] = [];
+  let confirmation: ConfirmationView | undefined;
   for (const part of message.parts) {
     switch (part.type) {
       case "data-sources":
@@ -145,6 +160,10 @@ export function turnFromMessage(
         else displays.push(part.data);
         break;
       }
+      case "data-confirmation":
+        // One confirmation a turn; a settled one sent again replaces the pending one.
+        confirmation = part.data;
+        break;
       default:
         break;
     }
@@ -168,6 +187,7 @@ export function turnFromMessage(
     status,
     ...(toolCalls.length > 0 ? { toolCalls } : {}),
     ...(displays.length > 0 ? { displays } : {}),
+    ...(confirmation ? { confirmation } : {}),
   };
 }
 
