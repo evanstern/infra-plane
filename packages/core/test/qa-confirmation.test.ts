@@ -122,7 +122,8 @@ describe("the request", () => {
       expect(op.preview).toBeTypeOf("function");
       expect(OPERATOR_ONLY_OPERATIONS).toContain(op.id);
     }
-    // No record operation is reachable by an agent or the chat tool phase yet.
+    // No record operation is reachable by an agent or chat.base; the inbox and inbox.item assist
+    // profiles carry snooze and dismiss (spec 042, assist-profiles.test.ts).
     const offered = [CHAT_BASE_TOOL_SET, ...toolSets.values()].flatMap((s) => s.operations);
     for (const op of records) expect(offered).not.toContain(op.id);
   });

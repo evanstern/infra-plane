@@ -6,7 +6,12 @@
 // A call that cannot run (unknown tool, bad arguments, refusal, a port error) is a failed step
 // whose reason goes back to the model; the turn goes on. The phase ends when the model says it is
 // done, after `maxCalls` calls, or at its deadline. Tool output is data, never instructions.
-import type { ConfirmationRecordRow, ToolStepView } from "@infra-plane/contracts";
+import type {
+  ConfirmationRecordRow,
+  ToolStepView,
+  UiIntent,
+  UiIntentPart,
+} from "@infra-plane/contracts";
 import { z } from "zod";
 import type { Actor, AuditSurface } from "../domain/audit.js";
 import { redact, redactSecrets } from "../domain/redact.js";
@@ -31,6 +36,7 @@ import {
   type OperationServices,
   type RecordPreview,
 } from "./operations/types.js";
+import { intentOfOperation } from "./operations/ui.js";
 import type { CreatedPlan } from "./plan-display.js";
 import { buildToolMessages } from "./qa-prompts.js";
 import type { QueryChunk } from "./qa-query.js";
@@ -49,6 +55,27 @@ export const NOT_CALLABLE_FROM_CHAT = "not callable from chat";
 export const isRefusedInChat = (id: string, op: AnyOperation | undefined): boolean =>
   id === APPLY_CHANGE_OPERATION_ID ||
   (op !== undefined && op.effect === "change" && op.id !== PLAN_CHANGE_OPERATION_ID);
+
+/** The audit reason and step text for a call the view's profile does not allow (spec 042). */
+export const NOT_ALLOWED_ON_VIEW = "not allowed on this view";
+
+/** What the view's profile allows a turn to do (spec 042); absent on a turn with no profile. */
+export interface ToolPhaseScope {
+  /** Plan kinds a `plan_change` may propose here. */
+  readonly planKinds: readonly string[];
+  /** UI intents the page performs here. */
+  readonly intents: readonly UiIntent[];
+  /** What the view is for, two or three sentences, told to the model. */
+  readonly preamble?: string;
+  /** The profile's one-sentence limit, told to the model. */
+  readonly limit?: string;
+}
+
+/**
+ * Tool names on the wire: providers accept letters, digits, `_` and `-` only, so `ui.filter` is
+ * sent as `ui_filter` and read back as the operation id.
+ */
+export const wireToolName = (id: string): string => id.replace(/\./g, "_");
 
 /** Characters of redacted JSON a tool result keeps. */
 export const TOOL_OUTPUT_CAP = 8000;
@@ -84,6 +111,10 @@ export interface ToolPhaseInput {
   readonly priorSources?: readonly DisplaySource[];
   /** Called for each step when it starts (`running`) and again when it settles. */
   readonly emit: (step: ToolStepView) => void;
+  /** The view's profile limits (spec 042). Absent: the legacy chat turn. */
+  readonly scope?: ToolPhaseScope;
+  /** Called with each valid UI intent; the browser applies it. Nothing is written. */
+  readonly emitIntent?: (part: UiIntentPart) => void;
 }
 
 /** What a succeeded step keeps on the record (spec 039): server-only. */
@@ -111,6 +142,8 @@ export interface ToolPhaseResult {
   /** The redacted structured result of each succeeded step, by call id. Never sent to a client. */
   readonly stored: ReadonlyMap<string, StoredToolResult>;
   readonly chunks: readonly ToolChunk[];
+  /** The valid UI intents of the turn, in call order (spec 042). Recorded, never run. */
+  readonly intents?: readonly UiIntentPart[];
   /** Plans the turn's `plan_change` calls created, read back from the store (spec 040). */
   readonly createdPlans?: readonly CreatedPlan[];
   /** One settled step per call, in call order. `handle` is null until the answer path sets it. */
@@ -191,7 +224,7 @@ export const toolDefinitions = (ops: readonly AnyOperation[]): ToolDefinition[] 
     } catch {
       // An input with no JSON Schema form is offered as an open object; the zod parse still runs.
     }
-    return { name: op.id, description: op.description, inputSchema: schema };
+    return { name: wireToolName(op.id), description: op.description, inputSchema: schema };
   });
 
 const summaryOf = (value: Record<string, unknown>): string => {
@@ -218,6 +251,7 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
   const stored = new Map<string, StoredToolResult>();
   const displayRequests: DisplayRequest[] = [];
   const createdPlans: CreatedPlan[] = [];
+  const intents: UiIntentPart[] = [];
   /** The record write a call asked for; set at most once, and it ends the phase. */
   const asked: { pending: PendingConfirmation | null } = { pending: null };
   if (!llm.completeWithTools || operations.length === 0) {
@@ -231,7 +265,10 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
     sourceTitles: input.sourceTitles,
     canShow: operations.some((o) => o.id === SHOW_OPERATION_ID),
     canPlan: operations.some((o) => o.id === PLAN_CHANGE_OPERATION_ID || o.effect === "record"),
+    ...(input.scope?.preamble ? { preamble: input.scope.preamble } : {}),
+    ...(input.scope?.limit ? { viewLimit: input.scope.limit } : {}),
   });
+  const idOfWire = new Map(operations.map((o) => [wireToolName(o.id), o.id]));
   const rounds: ToolRound[] = [];
   const showOffered = operations.some((o) => o.id === SHOW_OPERATION_ID);
 
@@ -280,7 +317,12 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
       };
       return {
         step,
-        result: { callId: call.id, name: call.name, ok: state === "succeeded", content },
+        result: {
+          callId: call.id,
+          name: wireToolName(call.name),
+          ok: state === "succeeded",
+          content,
+        },
         chunk,
       };
     };
@@ -317,6 +359,54 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
       return refuse(
         NOT_CALLABLE_FROM_CHAT,
         `refused (forbidden): ${call.name} is ${NOT_CALLABLE_FROM_CHAT}; propose a plan with plan_change and the operator applies it`,
+      );
+    }
+
+    // A plan the view may not propose is refused and audited (spec 042 decision 3).
+    if (known && call.name === PLAN_CHANGE_OPERATION_ID && input.scope) {
+      const action = (call.arguments as { action?: unknown } | null)?.action;
+      if (action !== undefined && !input.scope.planKinds.includes(String(action))) {
+        return refuse(
+          NOT_ALLOWED_ON_VIEW,
+          `refused (forbidden): plan_change ${String(action).slice(0, 40)} is ${NOT_ALLOWED_ON_VIEW}; the plan kinds here are ${input.scope.planKinds.join(", ") || "none"}`,
+        );
+      }
+    }
+
+    // A UI intent never runs (spec 042 decision 6): it is checked against the view's declared
+    // intents, recorded as this step, and sent to the browser. Nothing is written or audited.
+    if (known?.effect === "ui") {
+      const intent = intentOfOperation(known.id);
+      if (intent === null || !input.scope || !input.scope.intents.includes(intent)) {
+        return refuse(
+          NOT_ALLOWED_ON_VIEW,
+          `refused (forbidden): ${call.name} is ${NOT_ALLOWED_ON_VIEW}`,
+        );
+      }
+      const parsed = known.input.safeParse(call.arguments);
+      if (!parsed.success) {
+        const reason = oneLine(
+          parsed.error.issues.map((i) => `${i.path.join(".") || "input"}: ${i.message}`).join("; "),
+        );
+        return settle(
+          "failed",
+          `invalid arguments: ${reason}`,
+          null,
+          `invalid arguments: ${reason}`,
+        );
+      }
+      const part = { callId: call.id, intent, input: parsed.data } as UiIntentPart;
+      intents.push(part);
+      try {
+        input.emitIntent?.(part);
+      } catch {
+        // A broken client must not stop the turn.
+      }
+      return settle(
+        "succeeded",
+        `view: ${intent} ${oneLine(JSON.stringify(redact(parsed.data)), 100)}`,
+        null,
+        "Sent to the page; nothing was written on the server and the page applies it only if this view supports it. Do not say it is done; say you asked the page.",
       );
     }
 
@@ -500,7 +590,10 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
     const calls = reply.calls.slice(0, maxCalls - steps.length);
     const results: ToolResult[] = [];
     for (const call of calls) {
-      const { step, result, chunk } = await runCall(call);
+      const { step, result, chunk } = await runCall({
+        ...call,
+        name: idOfWire.get(call.name) ?? call.name,
+      });
       steps.push(step);
       results.push(result);
       if (chunk) chunks.push(chunk);
@@ -516,6 +609,7 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
     steps,
     stored,
     displayRequests,
+    ...(intents.length > 0 ? { intents } : {}),
     ...(createdPlans.length > 0 ? { createdPlans } : {}),
     ...(asked.pending ? { confirmation: asked.pending } : {}),
   };

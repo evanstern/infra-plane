@@ -16,6 +16,7 @@ import { createRegistry } from "./registry.js";
 import { show } from "./show.js";
 import { listSnapshots } from "./snapshots.js";
 import { listTimeline } from "./timeline.js";
+import { uiOperations } from "./ui.js";
 import { whoami } from "./whoami.js";
 
 export * from "./display-kinds.js";
@@ -26,6 +27,7 @@ export * from "./registry.js";
 export { SHOW_OPERATION_ID, show } from "./show.js";
 export * from "./tool-sets.js";
 export * from "./types.js";
+export * from "./ui.js";
 
 /** Every operation, in the order tools/list has always shown them. */
 export const operationRegistry = createRegistry([
@@ -55,4 +57,5 @@ export const operationRegistry = createRegistry([
   inboxSnooze,
   inboxDismiss,
   inboxUndo,
+  ...uiOperations,
 ]);
