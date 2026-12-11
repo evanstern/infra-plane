@@ -19,6 +19,7 @@ import type {
 } from "../ports/llm-provider.js";
 import { makeDisplaySource } from "./displays.js";
 import { invokeOperation } from "./operations/invoke.js";
+import { APPLY_CHANGE_OPERATION_ID, PLAN_CHANGE_OPERATION_ID } from "./operations/plans.js";
 import { createRegistry } from "./operations/registry.js";
 import { SHOW_OPERATION_ID } from "./operations/show.js";
 import {
@@ -35,6 +36,17 @@ import { storeResult } from "./tool-results.js";
 
 /** Tool calls a turn may run (ADR-0023 decision 6). */
 export const MAX_TOOL_CALLS = 8;
+/** The audit reason and step text when the chat asks for an operation it may never call. */
+export const NOT_CALLABLE_FROM_CHAT = "not callable from chat";
+/**
+ * True for `apply_change` and for any `change` operation other than `plan_change` (ADR-0022
+ * item 7): the chat proposes plans, and an apply is the operator's click on the plan page. Checked
+ * by id and by effect, so a misconfigured set cannot offer one.
+ */
+export const isRefusedInChat = (id: string, op: AnyOperation | undefined): boolean =>
+  id === APPLY_CHANGE_OPERATION_ID ||
+  (op !== undefined && op.effect === "change" && op.id !== PLAN_CHANGE_OPERATION_ID);
+
 /** Characters of redacted JSON a tool result keeps. */
 export const TOOL_OUTPUT_CAP = 8000;
 export const TOOL_CUT_MARKER = `\n[cut: the output was longer than ${TOOL_OUTPUT_CAP} characters]`;
@@ -196,6 +208,38 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
         chunk,
       };
     };
+
+    if (isRefusedInChat(call.name, registry.get(call.name))) {
+      // Audited as refused, as the asking actor via the assistant; the operation never runs.
+      const planId =
+        typeof (call.arguments as { planId?: unknown } | null)?.planId === "string"
+          ? ((call.arguments as { planId: string }).planId as string)
+          : null;
+      try {
+        await input.services.audit.record({
+          actor: input.actor,
+          surface: input.surface,
+          tool: call.name,
+          target: null,
+          args: args,
+          planId,
+          outcome: "refused",
+          reason: NOT_CALLABLE_FROM_CHAT,
+          via: "assistant",
+          conversationId: input.conversationId,
+          turnId: input.turnId,
+        });
+      } catch (err) {
+        const reason = oneLine(err instanceof Error ? err.message : "the call could not run");
+        return settle("failed", reason, null, `error: ${reason}`);
+      }
+      return settle(
+        "refused",
+        NOT_CALLABLE_FROM_CHAT,
+        null,
+        `refused (forbidden): ${call.name} is ${NOT_CALLABLE_FROM_CHAT}; propose a plan with plan_change and the operator applies it`,
+      );
+    }
 
     let outcome: Awaited<ReturnType<typeof invokeOperation>>;
     try {

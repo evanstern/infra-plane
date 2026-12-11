@@ -1,0 +1,157 @@
+// Spec 040: plans proposed in chat. T001 (AC #1): plan_change is in the chat set, apply_change
+// never is, and the tool phase refuses it by id and by effect, audited as refused. T002: the plan
+// display. T003: the raw change. T006: no chat path approves, applies or records a restore proof.
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import {
+  CHAT_BASE_TOOL_SET,
+  createRegistry,
+  defineOperation,
+  operationRegistry,
+  resolveToolSet,
+  type ToolSet,
+  toolSets,
+} from "../src/app/operations/index.js";
+import { isRefusedInChat, NOT_CALLABLE_FROM_CHAT } from "../src/app/qa-tools.js";
+import type { PlanRecord } from "../src/domain/plan.js";
+import { ask, operator, readAnswer } from "./support/qa-harness.js";
+import { callsOf, setupToolTurn } from "./support/tool-turn.js";
+
+const reboot = { name: "plan_change", arguments: { action: "vm.reboot", vmid: 101 } };
+const apply = (planId: string) => ({ name: "apply_change", arguments: { planId } });
+
+const plansOf = async (t: ReturnType<typeof setupToolTurn>): Promise<PlanRecord[]> =>
+  (await t.h.store.query<PlanRecord>("plan", {}, { limit: 100 })).items;
+
+describe("AC #1: the chat set", () => {
+  it("holds plan_change and no chat or agent set holds apply_change by default", () => {
+    expect(CHAT_BASE_TOOL_SET.operations).toContain("plan_change");
+    expect(CHAT_BASE_TOOL_SET.operations).not.toContain("apply_change");
+    // Sets an agent key can name are not chat sets; the chat's own set is CHAT_BASE_TOOL_SET.
+    expect(toolSets.has(CHAT_BASE_TOOL_SET.id)).toBe(false);
+    const resolved = resolveToolSet(operationRegistry, CHAT_BASE_TOOL_SET, {
+      hypervisor: { taskLog: true },
+    });
+    expect(resolved.map((o) => o.id)).not.toContain("apply_change");
+    // Of the change operations, only plan_change reaches the chat.
+    expect(resolved.filter((o) => o.effect === "change").map((o) => o.id)).toEqual(["plan_change"]);
+  });
+
+  it("isRefusedInChat refuses apply_change by id and any other change operation by effect", () => {
+    const otherChange = defineOperation({
+      id: "restart_service",
+      description: "x",
+      input: z.object({}),
+      effect: "change",
+      run: async () => ({}),
+    });
+    expect(isRefusedInChat("apply_change", undefined)).toBe(true);
+    expect(isRefusedInChat("restart_service", otherChange)).toBe(true);
+    expect(isRefusedInChat("plan_change", operationRegistry.get("plan_change"))).toBe(false);
+    expect(isRefusedInChat("list_vms", operationRegistry.get("list_vms"))).toBe(false);
+  });
+});
+
+describe("AC #1: the tool phase refuses apply_change", () => {
+  it("a scripted apply_change call is refused and audited as refused; no plan applies", async () => {
+    const t = setupToolTurn({ script: [callsOf(reboot)] });
+    const first = await ask(t.h, "reboot vm-example-01");
+    const [plan] = await plansOf(t);
+    expect(plan?.status).toBe("pending");
+    // A second turn where the model tries to apply the plan it just made.
+    const t2 = setupToolTurn({ script: [callsOf(apply(plan?.id ?? "x"))] });
+    const second = await ask(t2.h, "apply it");
+    const rec = await readAnswer(t2.h, second.claim.answer.id);
+    expect(rec.toolCalls?.map((s) => [s.operation, s.state, s.summary])).toEqual([
+      ["apply_change", "refused", NOT_CALLABLE_FROM_CHAT],
+    ]);
+    const entries = (await t2.auditEntries()).filter((e) => e.tool === "apply_change");
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      outcome: "refused",
+      reason: NOT_CALLABLE_FROM_CHAT,
+      via: "assistant",
+      conversationId: second.claim.conversation.id,
+      turnId: second.claim.answer.id,
+      planId: plan?.id,
+    });
+    expect(first.claim.answer.id).not.toBe(second.claim.answer.id);
+  });
+
+  it("holds with a misconfigured set that names apply_change", async () => {
+    const bad: ToolSet = {
+      id: "chat.misconfigured",
+      operations: ["plan_change", "get_plan", "apply_change"],
+    };
+    const t = setupToolTurn({ script: [callsOf(reboot)], toolSet: bad });
+    // Make the plan first through the gate, approved by an operator, so only the chat refusal
+    // stands between the call and an apply.
+    const p = await t.gate.planChange({ actor: operator, surface: "ui" }, reboot.arguments);
+    await t.gate.approve(operator, "Op", p.id, p.version);
+    const t2 = setupToolTurn({ script: [callsOf(apply(p.id))], toolSet: bad });
+    // t2 has its own store; copy the approved plan in so the apply could succeed if it ran.
+    const stored = await t.h.store.get<PlanRecord>("plan", p.id);
+    if (!stored) throw new Error("no plan");
+    await t2.h.store.put("plan", stored as never);
+    const out = await ask(t2.h, "apply it");
+    const rec = await readAnswer(t2.h, out.claim.answer.id);
+    expect(rec.toolCalls?.[0]).toMatchObject({ operation: "apply_change", state: "refused" });
+    expect((await t2.gate.getPlan(p.id)).status).toBe("approved");
+    const entries = (await t2.auditEntries()).filter((e) => e.tool === "apply_change");
+    expect(entries.map((e) => e.outcome)).toEqual(["refused"]);
+  });
+
+  it("refuses by effect: a registered change operation the set names never runs", async () => {
+    let ran = false;
+    const sneaky = defineOperation({
+      id: "restart_service",
+      description: "restarts a service",
+      input: z.object({}),
+      effect: "change",
+      run: async () => {
+        ran = true;
+        return {};
+      },
+    });
+    const registry = createRegistry([...operationRegistry.list, sneaky]);
+    const set: ToolSet = { id: "chat.misconfigured", operations: ["restart_service"] };
+    const t = setupToolTurn({
+      script: [callsOf({ name: "restart_service", arguments: {} })],
+      registry,
+      toolSet: set,
+    });
+    const out = await ask(t.h, "restart it");
+    const rec = await readAnswer(t.h, out.claim.answer.id);
+    expect(rec.toolCalls?.[0]).toMatchObject({ operation: "restart_service", state: "refused" });
+    expect(ran).toBe(false);
+    const entries = (await t.auditEntries()).filter((e) => e.tool === "restart_service");
+    expect(entries.map((e) => [e.outcome, e.reason])).toEqual([
+      ["refused", NOT_CALLABLE_FROM_CHAT],
+    ]);
+  });
+
+  it("apply_change is refused even when the set does not name it", async () => {
+    const t = setupToolTurn({ script: [callsOf(apply("urn:infra-plane:plan:x"))] });
+    const out = await ask(t.h, "apply it");
+    const rec = await readAnswer(t.h, out.claim.answer.id);
+    expect(rec.toolCalls?.[0]?.state).toBe("refused");
+  });
+});
+
+describe("plan_change from chat", () => {
+  it("creates a pending plan requested by the asking operator, audited via assistant", async () => {
+    const t = setupToolTurn({ script: [callsOf(reboot)] });
+    const out = await ask(t.h, "reboot vm-example-01");
+    const [plan] = await plansOf(t);
+    expect(plan).toMatchObject({ status: "pending", action: "vm.reboot", requestedBy: operator });
+    const entries = (await t.auditEntries()).filter((e) => e.tool === "plan_change");
+    expect(entries.map((e) => e.outcome)).toEqual(["allowed", "succeeded"]);
+    expect(entries[0]).toMatchObject({
+      via: "assistant",
+      actor: operator,
+      conversationId: out.claim.conversation.id,
+      turnId: out.claim.answer.id,
+    });
+    expect(entries[1]?.planId).toBe(plan?.id);
+  });
+});

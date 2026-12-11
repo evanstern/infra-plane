@@ -4,7 +4,7 @@
 
 ## Phase 1: Core and contracts (US1, US2, US3, US4)
 
-- [ ] T001 Chat set gains `plan_change`; tool phase refuses `apply_change` and any other `change`
+- [x] T001 Chat set gains `plan_change`; tool phase refuses `apply_change` and any other `change`
       op, audited; tests (AC #1)
 - [ ] T002 Contracts and core: `plan` display payload (full, row, compact variants); projector
       reads the created plan; first plan full, further plans rows, destructive compact; tests
