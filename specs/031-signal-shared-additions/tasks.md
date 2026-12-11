@@ -6,7 +6,7 @@ Commit each task as `TASK-101 T0xx: <summary>`. Tests first where behaviour chan
 ## Phase 1: The gate (User Story 1)
 
 - [x] T001 Extract rules 1 to 4 from `scripts/check-tokens.mjs` into `scripts/lib/state-rules.mjs` (`checkStateRules(states, spec)`), messages unchanged; `pnpm tokens` still passes
-- [ ] T002 [P] Write `packages/ui/test/state-rules.test.ts` covering spec US1 scenarios 1 to 6 (fails on rule 5 and the danger names until T003 and T004)
+- [x] T002 [P] Write `packages/ui/test/state-rules.test.ts` covering spec US1 scenarios 1 to 6 (fails on rule 5 and the danger names until T003 and T004)
 - [ ] T003 Add `expired` and `down` to `reservedHues.danger.states` and the `viewSets` list in `packages/ui/src/styles/contrast-pairs.json`
 - [ ] T004 Implement rule 5 in `scripts/lib/state-rules.mjs`; update the header comment of `check-tokens.mjs`
 - [ ] T005 Change the four Backup flag icons in `packages/ui/src/lib/states.ts`, add the four `IconKey`s, map them in `components/ds/icons.tsx`; update tests asserting the old icons; `pnpm tokens` and the new tests pass
