@@ -155,6 +155,13 @@ Add these to the role in "Proxmox access".
 Without `Sys.Audit`, the failed-run list shows only the tasks that the token started. Without
 `VM.Backup` and `Datastore.AllocateSpace`, Proxmox refuses the backup, and the plan ends failed.
 
+## Change timeline
+
+The Timeline page and each VM or node Changes tab read the audit log and the backup state. They
+need no setting of their own. If the backup state cannot be read, the page lists the source as
+unreachable and shows the rest. The MCP tool `list_timeline` returns the same events to an agent
+key.
+
 ## Secrets
 
 `deploy/compose.yaml` reads secrets from files. The default directory is `deploy/secrets`.

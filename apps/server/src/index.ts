@@ -5,8 +5,11 @@ import { serve } from "@hono/node-server";
 import {
   checkRecordOwnership,
   createAgentKeyService,
+  createAuditEventSource,
   createAuditService,
+  createBackupEventSource,
   createQaReview,
+  createTimelineService,
   type HypervisorPort,
   type Qa,
   type RecordRouting,
@@ -122,6 +125,9 @@ const main = async (): Promise<void> => {
     inventory,
     gate,
     backups,
+    timeline: createTimelineService({
+      sources: [createAuditEventSource(store), createBackupEventSource(backups)],
+    }),
     qaService,
     qaReview: createQaReview(store),
   }));

@@ -13,6 +13,7 @@ import type {
   Qa,
   QaReview,
   RecordStorePort,
+  TimelineService,
 } from "@infra-plane/core";
 import type { SessionManager, SessionRecord } from "./auth/session.js";
 
@@ -36,6 +37,7 @@ export interface ApiServices {
   readonly backups: BackupService;
   readonly qaService: Qa;
   readonly qaReview: QaReview;
+  readonly timeline: TimelineService;
 }
 
 export interface ApiEnv {

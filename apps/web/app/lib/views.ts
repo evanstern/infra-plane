@@ -18,6 +18,7 @@ export type ViewKind =
   | "backup-subject"
   | "plans"
   | "plan"
+  | "timeline"
   | "audit"
   | "settings"
   | "other";
@@ -94,7 +95,11 @@ export const vmView: ViewHandle = (data, { params }) => {
   return { key: `vm:${vmid}`, name, icon: "vm", kind: "vm", subject: name };
 };
 
-const TAB_LABELS: Record<string, string> = { backups: "Backups", snapshots: "Snapshots" };
+const TAB_LABELS: Record<string, string> = {
+  backups: "Backups",
+  snapshots: "Snapshots",
+  changes: "Changes",
+};
 
 /** The view of one VM tab, named "demo-web · Backups tab". The VM's name comes from a parent. */
 export function vmTabView(tab: string): ViewHandle {
@@ -135,6 +140,10 @@ export const plansView: ViewHandle = () => {
 export const planView: ViewHandle = (_data, { params }) => {
   const id = params.id ?? "";
   return { key: `plan:${id}`, name: `Plan ${id}`, icon: "plans", kind: "plan", subject: id };
+};
+
+export const timelineView: ViewHandle = () => {
+  return { key: "timeline", name: "Timeline", icon: "view", kind: "timeline" };
 };
 
 export const auditView: ViewHandle = () => {
@@ -205,9 +214,13 @@ export function suggestionsFor(view: ViewInfo): string[] {
         `What is ${s} used for?`,
       ];
     case "vm-tab":
-      return view.tab === "snapshots"
-        ? [`What snapshots does ${s} have?`, `How do I roll ${s} back to a snapshot?`]
-        : [`When was ${s} last backed up?`, `How are backups of ${s} set up?`];
+      if (view.tab === "snapshots") {
+        return [`What snapshots does ${s} have?`, `How do I roll ${s} back to a snapshot?`];
+      }
+      if (view.tab === "changes") {
+        return [`What changed on ${s} recently?`, `Who last changed ${s}?`];
+      }
+      return [`When was ${s} last backed up?`, `How are backups of ${s} set up?`];
     case "backups":
       return ["Which backups failed recently?", "How are backups scheduled?"];
     case "backup-subject":
@@ -216,6 +229,8 @@ export function suggestionsFor(view: ViewInfo): string[] {
       return ["What does a plan do?", "Which plans are waiting for approval?"];
     case "plan":
       return ["What would this plan change?", "Why does this plan need approval?"];
+    case "timeline":
+      return ["What changed in the last 24 hours?", "Which changes were made recently?"];
     case "audit":
       return ["What does the audit log record?", "How is the audit log kept intact?"];
     case "settings":

@@ -14,6 +14,7 @@ import type {
   Qa,
   QaReview,
   RecordStorePort,
+  TimelineService,
 } from "@infra-plane/core";
 import type { Config } from "./config.js";
 import type { QaPorts } from "./qa-wiring.js";
@@ -51,6 +52,8 @@ export interface AppServices extends AppDeps {
   readonly qaService: Qa;
   /** Read-only review of past conversations and answers. */
   readonly qaReview: QaReview;
+  /** The unified change timeline over the audit and backup event sources. */
+  readonly timeline: TimelineService;
 }
 
 export interface AppEnv {

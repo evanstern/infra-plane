@@ -233,7 +233,12 @@ test.describe("entity tabs", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/estate/vms/9001");
     const tabs = page.getByRole("navigation", { name: "Tabs" });
-    await expect(tabs.getByRole("link")).toHaveText(["Overview", "Backups", "Snapshots"]);
+    await expect(tabs.getByRole("link")).toHaveText([
+      "Overview",
+      "Backups",
+      "Snapshots",
+      "Changes",
+    ]);
 
     await tabs.getByRole("link", { name: "Snapshots" }).click();
     await expect(page).toHaveURL(/\/estate\/vms\/9001\/snapshots$/);
@@ -259,7 +264,7 @@ test.describe("entity tabs", () => {
     await page.keyboard.press("ArrowRight");
     await expect(tabs.getByRole("link", { name: "Backups" })).toBeFocused();
     await page.keyboard.press("End");
-    await expect(tabs.getByRole("link", { name: "Snapshots" })).toBeFocused();
+    await expect(tabs.getByRole("link", { name: "Changes" })).toBeFocused();
     await page.keyboard.press("Home");
     await expect(tabs.getByRole("link", { name: "Overview" })).toBeFocused();
   });
