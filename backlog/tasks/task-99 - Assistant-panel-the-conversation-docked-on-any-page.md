@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T19:44:31Z'
-updated_date: '2026-12-11T21:08:57Z'
+updated_date: '2026-12-11T21:14:10Z'
 labels:
   - roadmap
   - assistant
@@ -49,4 +49,8 @@ Spec 033 (specs/033-assistant-panel). Phases: 1 registry, mode, provider; 2 pane
 
 <!-- SECTION:NOTES:BEGIN -->
 Claimed 2026-12-11 by lane A, built on TASK-97's branch head (PR 44) while it waits for CI. Spec decisions D1-D9; interim until TASK-94: no tools (D3), static suggestions per view kind (D4), turn context not stored (D6).
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Phase 1 (T001-T004) by that dispatch; served= from the implementer's report. qa-chat store is not route-bound; QaConversation navigates to /ask/<id> on claim, so the panel needs a no-navigate prop.
 <!-- SECTION:NOTES:END -->
