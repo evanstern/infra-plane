@@ -24,4 +24,4 @@ Commit each task as `TASK-98 T0xx: <summary>`. Tests first where behaviour chang
 
 - [x] T012 `e2e/inbox.spec.ts`; update e2e that assumed `/` lands on Estate (not run locally)
 - [x] T013 Screenshots: Inbox wide with an item selected and with the Quiet panel (1440, light and dark), snooze form, Show list, narrow list and pushed evidence page (390), into `specs/034-inbox/screens/`
-- [ ] T014 `pnpm check` and record totals
+- [x] T014 `pnpm check` and record totals (90 of 91 tasks pass; only store-postgres fails, the no-Docker baseline. Tests: core 624, server 287, web 327, ui 194, contracts 81, api 11)
