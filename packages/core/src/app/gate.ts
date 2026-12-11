@@ -10,6 +10,7 @@
 // audits only the apply lifecycle (intent, outcome, recovery), so nothing is audited twice.
 // Audit is never written inside a transaction (ADR-0011: audit may move to another store).
 import { randomBytes } from "node:crypto";
+import type { ApprovalVia } from "@infra-plane/contracts";
 import type { Actor } from "../domain/audit.js";
 import { captureFingerprint, driftFields, type Fingerprint } from "../domain/fingerprint.js";
 import { newId } from "../domain/ids.js";
@@ -38,6 +39,14 @@ import type { HypervisorAction, HypervisorPort, TaskRef, Vm, VmRef } from "../po
 import type { RecordStorePort, StoredRecord } from "../ports/record-store.js";
 import type { AuditService } from "./audit-service.js";
 
+export type { ApprovalVia };
+
+/** Options of approve and reject. */
+export interface DecisionOptions {
+  /** Where the operator decided. Absent: the plan page, and the record carries no `via`. */
+  readonly via?: ApprovalVia;
+}
+
 export type OperatorActor = Extract<Actor, { kind: "operator" }>;
 
 export interface ApprovalRecord extends StoredRecord {
@@ -50,6 +59,8 @@ export interface ApprovalRecord extends StoredRecord {
   };
   readonly planVersion: number;
   readonly decidedAt: string;
+  /** Where the operator decided (spec 040); absent means the plan page. */
+  readonly via?: ApprovalVia;
 }
 
 interface TargetCounterRecord extends StoredRecord {
@@ -107,8 +118,20 @@ export interface Gate {
     filter: ListPlansFilter,
     page: { limit: number; cursor?: string },
   ): Promise<{ items: PlanRecord[]; nextCursor: string | null }>;
-  approve(actor: Actor, displayName: string, id: string, planVersion: number): Promise<PlanRecord>;
-  reject(actor: Actor, displayName: string, id: string, planVersion: number): Promise<PlanRecord>;
+  approve(
+    actor: Actor,
+    displayName: string,
+    id: string,
+    planVersion: number,
+    opts?: DecisionOptions,
+  ): Promise<PlanRecord>;
+  reject(
+    actor: Actor,
+    displayName: string,
+    id: string,
+    planVersion: number,
+    opts?: DecisionOptions,
+  ): Promise<PlanRecord>;
   applyChange(caller: GateCaller, id: string, opts?: { waitSec?: number }): Promise<PlanRecord>;
   taskLog(id: string, opts?: { step?: number; fromLine?: number }): Promise<ServedTaskLogPage>;
   /** Start-up recovery: plans left applying become applied / unknown. Returns how many. */
@@ -651,11 +674,16 @@ export const createGate = (opts: GateOptions): Gate => {
     displayName: string,
     id: string,
     planVersion: number,
+    decisionOpts: DecisionOptions = {},
   ): Promise<PlanRecord> => {
     if (actor.kind !== "operator") {
       throw new GateError("not-operator", "only an operator can approve or reject a plan");
     }
     const plan = await withExpiry(await load(id));
+    // ADR-0022 item 8: a destructive plan is approved on the plan page only.
+    if (decision === "approve" && decisionOpts.via === "chat" && plan.destructive) {
+      throw new GateError("bad-input", "a destructive plan can be approved only on the plan page");
+    }
     if (plan.status === "expired") throw new GateError("expired", "plan has expired");
     if (plan.status !== "pending") {
       throw new GateError("not-pending", `plan is ${plan.status}, not pending`);
@@ -672,6 +700,7 @@ export const createGate = (opts: GateOptions): Gate => {
       operator: { subject: actor.subject, issuer: actor.issuer, displayName },
       planVersion,
       decidedAt: iso(),
+      ...(decisionOpts.via === undefined ? {} : { via: decisionOpts.via }),
     };
     const next = {
       ...plan,
@@ -828,10 +857,10 @@ export const createGate = (opts: GateOptions): Gate => {
       return { items, nextCursor: res.nextCursor };
     },
 
-    approve: (actor, displayName, id, planVersion) =>
-      decide("approve", actor, displayName, id, planVersion),
-    reject: (actor, displayName, id, planVersion) =>
-      decide("reject", actor, displayName, id, planVersion),
+    approve: (actor, displayName, id, planVersion, o) =>
+      decide("approve", actor, displayName, id, planVersion, o),
+    reject: (actor, displayName, id, planVersion, o) =>
+      decide("reject", actor, displayName, id, planVersion, o),
 
     async applyChange(caller, id, applyOpts = {}) {
       const waitSec = Math.min(Math.max(applyOpts.waitSec ?? DEFAULT_WAIT_SEC, 0), MAX_WAIT_SEC);

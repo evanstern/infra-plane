@@ -6,11 +6,11 @@
 
 - [x] T001 Chat set gains `plan_change`; tool phase refuses `apply_change` and any other `change`
       op, audited; tests (AC #1)
-- [ ] T002 Contracts and core: `plan` display payload (full, row, compact variants); projector
+- [x] T002 Contracts and core: `plan` display payload (full, row, compact variants); projector
       reads the created plan; first plan full, further plans rows, destructive compact; tests
-- [ ] T003 Raw change view on plans (raw action, params, command or diff where known); plan view
+- [x] T003 Raw change view on plans (raw action, params, command or diff where known); plan view
       and payload carry it; tests
-- [ ] T004 Approval `via` (chat | plan-page) on the approval record, endpoint input and audit;
+- [x] T004 Approval `via` (chat | plan-page) on the approval record, endpoint input and audit;
       tests (AC #2)
 - [ ] T005 Record machinery: `preview`, `inverse`, pending confirmation on the answer, the
       `confirmation` event and part, confirm/cancel/undo services with reason and actor checks;

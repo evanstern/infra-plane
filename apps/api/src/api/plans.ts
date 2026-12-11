@@ -128,17 +128,22 @@ export const planRoutes = (): Hono<ApiEnv> => {
       {
         planId: id,
         target: await targetOf(c, id),
-        args: { planVersion: asRecord(raw).planVersion },
+        args: {
+          planVersion: asRecord(raw).planVersion,
+          // Where the operator decided (spec 040); written only when the request names it.
+          ...(asRecord(raw).via === undefined ? {} : { via: asRecord(raw).via }),
+        },
       },
       async (actor) => {
         parseInput(planIdParamSchema, c.req.param());
-        const { planVersion } = parseInput(planDecisionRequestSchema, raw);
+        const { planVersion, via } = parseInput(planDecisionRequestSchema, raw);
+        const opts = via === undefined ? {} : { via };
         const session = c.get("session");
         const { gate } = c.get("services");
         const plan =
           decision === "approve"
-            ? await gate.approve(actor, session.displayName, id, planVersion)
-            : await gate.reject(actor, session.displayName, id, planVersion);
+            ? await gate.approve(actor, session.displayName, id, planVersion, opts)
+            : await gate.reject(actor, session.displayName, id, planVersion, opts);
         return c.json(planJson(plan) satisfies DeepReadonly<PlanView>);
       },
     );
