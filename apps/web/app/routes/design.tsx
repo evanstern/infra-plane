@@ -537,6 +537,99 @@ const DISPLAY_DEMOS: DisplayPart[] = [
   },
   {
     ...DISPLAY_FRAME,
+    id: "display-chart",
+    kind: "chart",
+    caption: "Backup size of vm-example-01",
+    openFullSize: "/backups",
+    payload: {
+      series: [
+        {
+          label: "Backup size",
+          points: [
+            { t: "2026-12-01T00:00:00.000Z", v: 10 * 1024 ** 3 },
+            { t: "2026-12-02T00:00:00.000Z", v: 11 * 1024 ** 3 },
+            { t: "2026-12-03T00:00:00.000Z", v: 12 * 1024 ** 3 },
+            { t: "2026-12-04T00:00:00.000Z", v: 6 * 1024 ** 3 },
+          ],
+        },
+        {
+          label: "Week before",
+          points: [
+            { t: "2026-12-01T00:00:00.000Z", v: 9 * 1024 ** 3 },
+            { t: "2026-12-02T00:00:00.000Z", v: 10 * 1024 ** 3 },
+            { t: "2026-12-03T00:00:00.000Z", v: 10 * 1024 ** 3 },
+            { t: "2026-12-04T00:00:00.000Z", v: 11 * 1024 ** 3 },
+          ],
+        },
+      ],
+      threshold: { label: "Quota", value: 20 * 1024 ** 3 },
+      unit: "bytes",
+      lastValueText: "6442450944 bytes",
+      table: {
+        columns: [
+          { key: "t", label: "Time", type: "time" },
+          { key: "v", label: "Size (bytes)", type: "number" },
+        ],
+        rows: [{ t: "2026-12-04T00:00:00.000Z", v: 6 * 1024 ** 3 }],
+      },
+    },
+  },
+  {
+    ...DISPLAY_FRAME,
+    id: "display-stat",
+    kind: "stat",
+    caption: "VMs by state on node-example-01",
+    openFullSize: null,
+    payload: {
+      stats: [
+        { label: "running", value: 7 },
+        { label: "stopped", value: 2 },
+        { label: "paused", value: 1 },
+        { label: "other", value: 1200 },
+      ],
+    },
+  },
+  {
+    ...DISPLAY_FRAME,
+    id: "display-diff",
+    kind: "diff",
+    caption: "vm-example-01, then and now",
+    openFullSize: "/vms/9001",
+    payload: {
+      left: { label: "vm-example-01 at 10:00", handle: "S1", asOf: "2026-12-10T10:00:00.000Z" },
+      right: { label: "vm-example-01 at 11:00", handle: "S2", asOf: "2026-12-10T11:00:00.000Z" },
+      lines: [
+        { sign: "-", key: "status", value: "running", text: "- status: running" },
+        { sign: "+", key: "status", value: "stopped", text: "+ status: stopped" },
+        { sign: "-", key: "uptime", value: 86400, text: "- uptime: 86400" },
+        { sign: "+", key: "uptime", value: 0, text: "+ uptime: 0" },
+      ],
+      unchanged: 11,
+    },
+  },
+  {
+    ...DISPLAY_FRAME,
+    id: "display-diagram",
+    kind: "diagram",
+    caption: "node-example-01 and its VMs",
+    openFullSize: null,
+    payload: {
+      nodes: [
+        { id: "n1", label: "node-example-01", kind: "node" },
+        { id: "v1", label: "vm-example-01", kind: "vm", state: "running" },
+        { id: "v2", label: "vm-example-02", kind: "vm", state: "stopped" },
+        { id: "v3", label: "vm-example-03", kind: "vm", state: "paused" },
+      ],
+      edges: [
+        { from: "n1", to: "v1", label: "hosts" },
+        { from: "n1", to: "v2", label: "hosts" },
+        { from: "n1", to: "v3", label: "hosts" },
+      ],
+      direction: "LR",
+    },
+  },
+  {
+    ...DISPLAY_FRAME,
     id: "display-5",
     kind: "heatmap",
     caption: "A kind this page does not know",
@@ -586,10 +679,22 @@ function ConfirmationDemo() {
 
 function DisplayBlocksDemo() {
   return (
-    <div className="grid max-w-xl gap-4">
-      {DISPLAY_DEMOS.map((d) => (
-        <DisplayBlock key={d.id} part={d} />
-      ))}
+    <div className="grid gap-4">
+      <div className="grid max-w-xl gap-4">
+        {DISPLAY_DEMOS.map((d) => (
+          <DisplayBlock key={d.id} part={d} />
+        ))}
+      </div>
+      <p className="m-0 text-sm text-fg-muted">
+        The same four phase 2 blocks at the assistant panel width (400 px):
+      </p>
+      <div className="grid w-[400px] max-w-full gap-4" data-slot="display-blocks-narrow">
+        {DISPLAY_DEMOS.filter((d) => ["chart", "stat", "diff", "diagram"].includes(d.kind)).map(
+          (d) => (
+            <DisplayBlock key={`narrow-${d.id}`} part={d} />
+          ),
+        )}
+      </div>
     </div>
   );
 }

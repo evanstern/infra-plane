@@ -4,7 +4,10 @@
 
 export function CommandBarSlot({ children }: { children?: React.ReactNode }) {
   return (
-    <div data-slot="command-bar" className="min-w-0 flex-1 empty:hidden max-w-xl">
+    <div
+      data-slot="command-bar"
+      className="min-w-0 max-w-xl flex-1 empty:hidden max-[799px]:flex-none"
+    >
       {children}
     </div>
   );
