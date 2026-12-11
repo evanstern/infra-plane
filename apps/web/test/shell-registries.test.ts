@@ -8,7 +8,13 @@ import { USER_MENU_ENTRIES, userMenuEntries } from "../app/lib/user-menu";
 describe("sections", () => {
   it("lists Inbox, Estate, Plans, Timeline, Agents in that order", () => {
     expect(SECTIONS.map((s) => s.id)).toEqual(["inbox", "estate", "plans", "timeline", "agents"]);
-    expect(SECTIONS.map((s) => s.label)).toEqual(["Inbox", "Estate", "Plans", "Timeline", "Agents"]);
+    expect(SECTIONS.map((s) => s.label)).toEqual([
+      "Inbox",
+      "Estate",
+      "Plans",
+      "Timeline",
+      "Agents",
+    ]);
   });
 
   it("shows only the sections whose page exists, keeping the fixed order", () => {
@@ -41,7 +47,15 @@ describe("sections", () => {
   });
 
   it("marks no section for pages that are not top bar links", () => {
-    for (const p of ["/", "/audit", "/agent-keys", "/settings", "/ask", "/ask/x", "/conversations"]) {
+    for (const p of [
+      "/",
+      "/audit",
+      "/agent-keys",
+      "/settings",
+      "/ask",
+      "/ask/x",
+      "/conversations",
+    ]) {
       expect(sectionFor(p), p).toBeNull();
     }
     // A prefix is not a match: /estates is not Estate.

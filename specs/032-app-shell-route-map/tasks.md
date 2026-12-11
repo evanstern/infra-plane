@@ -9,7 +9,7 @@ Commit each task as `TASK-97 T0xx: <summary>`. Tests first where behaviour chang
 - [x] T002 Build the three modules; header comment in `entity-tabs.ts` explains how a card adds a tab
 - [x] T003 [P] Tests for the redirects of spec D2/D3 (loader returns 301/302 with the right Location, query kept)
 - [x] T004 Rewrite `app/routes.ts` per plan; add the redirect modules and `routes/home.tsx`; move Inventory to `routes/estate.tsx` and Backups to `routes/estate.reports.backups*.tsx`; update every in-app link to the new addresses
-- [ ] T005 Split the VM page into the entity layout and Overview, Snapshots, Backups tab routes (move code into shared components; no loss of actions, snapshots, proof form); node layout and Overview
+- [x] T005 Split the VM page into the entity layout and Overview, Snapshots, Backups tab routes (move code into shared components; no loss of actions, snapshots, proof form); node layout and Overview
 - [ ] T006 `routes/settings.tsx` with the theme choice
 
 ## Phase 2: Shell components (US1, US4, US5)

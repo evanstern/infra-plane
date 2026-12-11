@@ -1,26 +1,17 @@
-import { inventorySchema } from "@infra-plane/contracts";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@infra-plane/ui/components/ui/table";
-import { formatAgo, formatDuration } from "@infra-plane/ui/lib/format";
-import { useEffect, useState } from "react";
+import { formatAgo } from "@infra-plane/ui/lib/format";
+import { Link } from "react-router";
+import { NodeVmTable, nodePath } from "~/components/node-vms";
 import { SignInCard } from "~/components/sign-in-card";
-import { VmActions } from "~/components/vm-actions";
 import {
   getBackupCapabilities,
   getInventory,
-  type Inventory,
   isSignedOut,
   loadSignedIn,
   type SignedOut,
 } from "~/lib/api";
+import { useLiveInventory, useNowMs } from "~/lib/live-inventory";
 import type { Route } from "./+types/estate";
 
 export function meta(_: Route.MetaArgs) {
@@ -53,52 +44,19 @@ export function HydrateFallback() {
   );
 }
 
-const GiB = 1024 ** 3;
-
-function formatBytes(bytes: number): string {
-  if (bytes >= GiB) return `${(bytes / GiB).toFixed(1)} GiB`;
-  if (bytes >= 1024 ** 2) return `${Math.round(bytes / 1024 ** 2)} MiB`;
-  return `${Math.round(bytes / 1024)} KiB`;
-}
-
-function useLiveInventory(initial: Inventory): Inventory {
-  const [inventory, setInventory] = useState(initial);
-  useEffect(() => {
-    const source = new EventSource("/api/inventory/events");
-    const onMessage = (event: MessageEvent<string>) => {
-      // A message that is not JSON, or does not match the contract, keeps the last snapshot.
-      try {
-        const parsed = inventorySchema.safeParse(JSON.parse(event.data));
-        if (parsed.success) setInventory(parsed.data);
-      } catch {
-        // Not JSON: ignore.
-      }
-    };
-    source.addEventListener("snapshot", onMessage as EventListener);
-    source.addEventListener("change", onMessage as EventListener);
-    return () => source.close();
-  }, []);
-  return inventory;
-}
-
-export default function InventoryPage({ loaderData }: Route.ComponentProps) {
+export default function EstatePage({ loaderData }: Route.ComponentProps) {
   if (isSignedOut(loaderData)) return <SignInCard />;
-  return <InventoryView loaderData={loaderData} />;
+  return <EstateView loaderData={loaderData} />;
 }
 
-function InventoryView({
+function EstateView({
   loaderData,
 }: {
   loaderData: Exclude<Route.ComponentProps["loaderData"], SignedOut>;
 }) {
   const { canBackUp, ...initial } = loaderData;
   const inventory = useLiveInventory(initial);
-  const [nowMs, setNowMs] = useState(0);
-  useEffect(() => {
-    setNowMs(Date.now());
-    const id = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
+  const nowMs = useNowMs();
 
   const { nodes, vms, stale, confirmedAt } = inventory;
   // The page renders in the browser only, so reading the clock here never reaches a server render.
@@ -121,75 +79,26 @@ function InventoryView({
         <p className="text-sm text-muted-foreground">No nodes reported.</p>
       ) : null}
 
-      {nodes.map((node) => {
-        const nodeVms = vms.filter((v) => v.node === node.name);
-        return (
-          <Card key={node.id}>
-            <CardHeader className="flex flex-row items-center gap-2">
-              <CardTitle>{node.name}</CardTitle>
-              <StatusBadge family="Node" state={node.status} />
-            </CardHeader>
-            <CardContent>
-              {nodeVms.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No VMs on this node.</p>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>VMID</TableHead>
-                      <TableHead>State</TableHead>
-                      <TableHead>CPU</TableHead>
-                      <TableHead>Memory</TableHead>
-                      <TableHead>Disk</TableHead>
-                      <TableHead>Uptime</TableHead>
-                      <TableHead />
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {nodeVms.map((vm) => (
-                      <TableRow
-                        key={vm.vmid}
-                        className={stale ? "bg-bg-sunken text-fg-muted" : undefined}
-                      >
-                        <TableCell className={stale ? "italic" : "font-medium"}>
-                          {vm.name}
-                        </TableCell>
-                        <TableCell className="mono">{vm.vmid}</TableCell>
-                        <TableCell className="space-x-1">
-                          <StatusBadge
-                            family="VM"
-                            state={vm.status}
-                            stale={stale ? staleInfo : undefined}
-                          />
-                          {vm.lock ? (
-                            <StatusBadge family="VM lock" state="locked" detail={vm.lock} />
-                          ) : null}
-                        </TableCell>
-                        <TableCell>
-                          {vm.status === "running"
-                            ? `${((vm.cpu.used * 100) / Math.max(1, vm.cpu.count)).toFixed(1)}% of ${vm.cpu.count} ${vm.cpu.count === 1 ? "core" : "cores"}`
-                            : `${vm.cpu.count} ${vm.cpu.count === 1 ? "core" : "cores"}`}
-                        </TableCell>
-                        <TableCell>
-                          {formatBytes(vm.memory.used)} / {formatBytes(vm.memory.max)}
-                        </TableCell>
-                        <TableCell>{formatBytes(vm.disk.max)}</TableCell>
-                        <TableCell>
-                          {vm.status === "running" ? formatDuration(vm.uptimeSec) : "-"}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <VmActions vm={vm} stale={stale} canBackUp={canBackUp} />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
-        );
-      })}
+      {nodes.map((node) => (
+        <Card key={node.id}>
+          <CardHeader className="flex flex-row items-center gap-2">
+            <CardTitle>
+              <Link to={nodePath(node.name)} className="underline-offset-2 hover:underline">
+                {node.name}
+              </Link>
+            </CardTitle>
+            <StatusBadge family="Node" state={node.status} />
+          </CardHeader>
+          <CardContent>
+            <NodeVmTable
+              vms={vms.filter((v) => v.node === node.name)}
+              stale={stale}
+              staleInfo={staleInfo}
+              canBackUp={canBackUp}
+            />
+          </CardContent>
+        </Card>
+      ))}
     </section>
   );
 }

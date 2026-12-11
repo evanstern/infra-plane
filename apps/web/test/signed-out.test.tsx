@@ -5,9 +5,9 @@ import { ApiError, isSignedOut, loadSignedIn, SIGNED_OUT } from "../app/lib/api"
 import AuditPage from "../app/routes/audit";
 import ConversationsPage from "../app/routes/conversations";
 import InventoryPage from "../app/routes/estate";
+import VmDetailPage from "../app/routes/estate.vms.$vmid";
 import PlansPage from "../app/routes/plans";
 import PlanPage from "../app/routes/plans.$id";
-import VmDetailPage from "../app/routes/estate.vms.$vmid";
 
 describe("loadSignedIn", () => {
   it("returns the loader's value on success", async () => {
