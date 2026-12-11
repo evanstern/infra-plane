@@ -8,7 +8,7 @@
       `qaDataPartSchemas`; `displays` on the answer view; wire test keys updated
 - [x] T002 Core: stored redacted `result` on tool steps (256 KB cap), stripped from every view;
       redacted 16 KB raw result on the step view
-- [ ] T003 Core: `Operation.display` and projectors for the nine chat operations, with
+- [x] T003 Core: `Operation.display` and projectors for the nine chat operations, with
       `openFullSize` hrefs to existing pages; unit tests incl. "every payload value exists in the
       stored result" and column/filter validation
 - [ ] T004 Core: `show` operation in `chat.base` (strict input; unknown handle refused; audited);

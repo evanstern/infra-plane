@@ -15,6 +15,7 @@ import { createRegistry } from "./registry.js";
 import { listSnapshots } from "./snapshots.js";
 import { whoami } from "./whoami.js";
 
+export * from "./displays.js";
 export * from "./invoke.js";
 export * from "./registry.js";
 export * from "./tool-sets.js";
