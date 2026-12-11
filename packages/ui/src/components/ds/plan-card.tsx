@@ -72,8 +72,17 @@ export function backupSummary(plan: PlanDetail): string {
   const storage =
     typeof plan.params.storage === "string" ? plan.params.storage : "the default storage";
   const mode = typeof plan.params.mode === "string" ? plan.params.mode : "snapshot";
-  return `Back up ${plan.target.name} (VMID ${plan.target.vmid}) to ${storage}, ${mode} mode`;
+  return `Back up ${targetLabel(plan)} to ${storage}, ${mode} mode`;
 }
+
+// Workload targets (spec 044) have no node or required VMID; phase 5 gives them their own card.
+const targetName = (plan: PlanDetail): string =>
+  plan.target.kind === "workload" ? plan.target.workloadName : plan.target.name;
+
+const targetLabel = (plan: PlanDetail) =>
+  plan.target.kind === "workload"
+    ? `${plan.target.workloadName} (on ${plan.target.host})`
+    : `${plan.target.name} (VMID ${plan.target.vmid})`;
 
 /**
  * The amber band of a destructive plan. The one place the hue is drawn, so the plan page and the
@@ -215,8 +224,6 @@ export function RawChangeSection({
   );
 }
 
-const targetLabel = (plan: PlanDetail) => `${plan.target.name} (VMID ${plan.target.vmid})`;
-
 export interface PlanCardProps {
   plan: PlanDetail;
   /** The page clock. Passed in so the card never reads the time during a server render. */
@@ -259,7 +266,7 @@ export function PlanCard({
       {plan.destructive ? (
         <PlanBand
           action={plan.action}
-          targetName={plan.target.name}
+          targetName={targetName(plan)}
           lossSummary={loss.summary}
           {...(live ? { timer: `${nowMs > 0 ? formatRemaining(remaining) : "..."} left` } : {})}
         />
@@ -285,11 +292,17 @@ export function PlanCard({
         <section className="flex flex-col gap-1.5 text-sm">
           <h3 className="text-sm font-semibold text-fg-muted">Target</h3>
           <p>
-            <span className="font-medium">{plan.target.name}</span>{" "}
-            <Link to={`/estate/vms/${plan.target.vmid}`} className="font-mono underline">
-              VMID {plan.target.vmid}
-            </Link>{" "}
-            on node {plan.target.node}
+            <span className="font-medium">{targetName(plan)}</span>{" "}
+            {plan.target.kind === "workload" ? (
+              <>on host {plan.target.host}</>
+            ) : (
+              <>
+                <Link to={`/estate/vms/${plan.target.vmid}`} className="font-mono underline">
+                  VMID {plan.target.vmid}
+                </Link>{" "}
+                on node {plan.target.node}
+              </>
+            )}
           </p>
           {plan.rawChange ? null : (
             <p className="font-mono text-sm break-all">
@@ -361,23 +374,39 @@ export function PlanCard({
         <section>
           <h3 className="mb-1.5 text-sm font-semibold text-fg-muted">Drift fingerprint</h3>
           <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
-            <dt className="text-fg-muted">State</dt>
-            <dd className="font-mono">{plan.fingerprint.status}</dd>
-            <dt className="text-fg-muted">Name</dt>
-            <dd className="font-mono">{plan.fingerprint.name}</dd>
-            <dt className="text-fg-muted">Node</dt>
-            <dd className="font-mono">{plan.fingerprint.node}</dd>
-            <dt className="text-fg-muted">Lock</dt>
-            <dd className="font-mono">{plan.fingerprint.lock ?? "none"}</dd>
-            {plan.fingerprint.snapshotPresent !== null ? (
+            {"workloadId" in plan.fingerprint ? (
               <>
-                <dt className="text-fg-muted">Snapshot present</dt>
-                <dd className="font-mono">{plan.fingerprint.snapshotPresent ? "yes" : "no"}</dd>
+                <dt className="text-fg-muted">State</dt>
+                <dd className="font-mono">{plan.fingerprint.state}</dd>
+                <dt className="text-fg-muted">Workload</dt>
+                <dd className="font-mono">{plan.fingerprint.workloadId}</dd>
+                <dt className="text-fg-muted">Image</dt>
+                <dd className="font-mono">{plan.fingerprint.imageRef ?? "none"}</dd>
+                <dt className="text-fg-muted">Image digest</dt>
+                <dd className="font-mono">{plan.fingerprint.imageDigest ?? "none"}</dd>
               </>
-            ) : null}
+            ) : (
+              <>
+                <dt className="text-fg-muted">State</dt>
+                <dd className="font-mono">{plan.fingerprint.status}</dd>
+                <dt className="text-fg-muted">Name</dt>
+                <dd className="font-mono">{plan.fingerprint.name}</dd>
+                <dt className="text-fg-muted">Node</dt>
+                <dd className="font-mono">{plan.fingerprint.node}</dd>
+                <dt className="text-fg-muted">Lock</dt>
+                <dd className="font-mono">{plan.fingerprint.lock ?? "none"}</dd>
+                {plan.fingerprint.snapshotPresent !== null ? (
+                  <>
+                    <dt className="text-fg-muted">Snapshot present</dt>
+                    <dd className="font-mono">{plan.fingerprint.snapshotPresent ? "yes" : "no"}</dd>
+                  </>
+                ) : null}
+              </>
+            )}
           </dl>
           <p className="mt-1.5 text-sm text-fg-muted">
-            Apply is refused if the VM no longer matches this state.
+            Apply is refused if the {"workloadId" in plan.fingerprint ? "workload" : "VM"} no longer
+            matches this state.
           </p>
         </section>
 

@@ -16,7 +16,7 @@ const FORBIDDEN = [
   /^hono$/,
   /^@hono\//,
   /^@modelcontextprotocol\//, // includes @modelcontextprotocol/client (ADR-0015: source-akashic only)
-  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups)$/, // new adapters, named explicitly
+  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime)$/, // new adapters, named explicitly
   /^react/,
   /^@react-router\//,
   /^undici$/,
@@ -91,6 +91,10 @@ const PURE_ADAPTERS = [
   },
   { dir: "packages/backup-archive", testOnly: new Set(["vitest"]) },
   { dir: "packages/source-backups", testOnly: new Set(["vitest"]) },
+  {
+    dir: "packages/source-runtime",
+    testOnly: new Set(["vitest", "@infra-plane/runtime-fake"]),
+  },
 ];
 const isAllowedForPureAdapter = (spec) => spec === "@infra-plane/core";
 for (const { dir: adapter, testOnly } of PURE_ADAPTERS) {

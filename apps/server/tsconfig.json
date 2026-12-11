@@ -59,6 +59,15 @@
     },
     {
       "path": "../../packages/source-backups"
+    },
+    {
+      "path": "../../packages/runtime-fake"
+    },
+    {
+      "path": "../../packages/runtime-docker"
+    },
+    {
+      "path": "../../packages/source-runtime"
     }
   ]
 }

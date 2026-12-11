@@ -169,7 +169,8 @@ const planCommon = {
   action: planActionSchema,
   /** One line, for example "Reboot vm-example-01". */
   title: z.string(),
-  target: z.object({ vmid: z.number(), name: z.string(), node: z.string() }),
+  /** A workload plan (spec 044) has no node, and a host not placed on a VM no VMID. */
+  target: z.object({ vmid: z.number().nullable(), name: z.string(), node: z.string().nullable() }),
   destructive: z.boolean(),
   /** An app path to the plan page. */
   planPath: z.string(),

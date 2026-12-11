@@ -24,6 +24,10 @@ import {
 } from "@infra-plane/hypervisor-fake";
 import { createProxmoxHypervisor } from "@infra-plane/hypervisor-proxmox";
 import { createOidcIdentity } from "@infra-plane/identity-oidc";
+import {
+  type FakeControl as RuntimeFakeControl,
+  startRuntimeControl,
+} from "@infra-plane/runtime-fake";
 import { type FakeSourceControl, startFakeSourceControl } from "@infra-plane/source-fake";
 import { createPostgresStore, migrate } from "@infra-plane/store-postgres";
 import { buildDomainServices, buildQaService, createApp } from "./app.js";
@@ -31,6 +35,7 @@ import { type Config, loadConfig } from "./config.js";
 import { drain } from "./drain.js";
 import { buildQaPorts } from "./qa-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
+import { buildRuntime } from "./runtime-wiring.js";
 
 const createHypervisor = (config: Config): HypervisorPort => {
   if (config.hypervisor.kind === "fake") return createFakeHypervisor() as FakeHypervisor;
@@ -89,6 +94,25 @@ const main = async (): Promise<void> => {
   });
   const audit = createAuditService(store, clock);
 
+  // Workload-runtime hosts (spec 044): built from the configuration, absent when none is set.
+  // A host's token is read from the environment variable its entry names; nothing here logs it.
+  const builtRuntime = buildRuntime(config, { clock });
+  const runtime = builtRuntime?.inventory;
+  // Demo only: an HTTP port that stops, starts and changes fake workloads "out of band".
+  const runtimeControlPort = process.env.IP_RUNTIME_CONTROL_PORT;
+  let runtimeControl: RuntimeFakeControl | null = null;
+  if (runtimeControlPort) {
+    if (!builtRuntime || builtRuntime.fakes.length === 0) {
+      throw new Error("IP_RUNTIME_CONTROL_PORT is only allowed with fake runtime hosts");
+    }
+    const port = Number(runtimeControlPort);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new Error("IP_RUNTIME_CONTROL_PORT must be a port number");
+    }
+    runtimeControl = await startRuntimeControl(builtRuntime.fakes, port);
+    console.log(`fake runtime control listening on :${runtimeControl.port}`);
+  }
+
   // Plans left applying by a previous process are closed as unknown, never retried (FR-014).
   const { inventory, gate, backups } = buildDomainServices({
     config,
@@ -96,6 +120,7 @@ const main = async (): Promise<void> => {
     hypervisor,
     audit,
     clock,
+    ...(runtime ? { runtime } : {}),
   });
   const recovered = await gate.recover();
   if (recovered > 0) console.log(`recovered ${recovered} plan(s) left applying: outcome unknown`);
@@ -109,7 +134,7 @@ const main = async (): Promise<void> => {
   }
 
   // Demo only: the scripted document source has its own control port (pnpm demo:qa).
-  const qaPorts = buildQaPorts(config, hypervisor, undefined, backups);
+  const qaPorts = buildQaPorts(config, hypervisor, undefined, backups, runtime);
   let sourceControl: FakeSourceControl | null = null;
   if (config.fakeSource?.controlPort && qaPorts.fakeSource) {
     sourceControl = await startFakeSourceControl(qaPorts.fakeSource, config.fakeSource.controlPort);
@@ -145,11 +170,13 @@ const main = async (): Promise<void> => {
     inventory,
     gate,
     backups,
+    ...(runtime ? { runtime } : {}),
     qa: qaPorts,
     qaService,
     inbox,
   });
   backups.start();
+  runtime?.start();
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
     console.log(`infra-plane listening on :${info.port}`);
   });
@@ -160,6 +187,8 @@ const main = async (): Promise<void> => {
   const shutdown = () => {
     inventory.stop();
     backups.stop();
+    runtime?.stop();
+    void runtimeControl?.close();
     void fakeControl?.close();
     void sourceControl?.close();
     server.close(() => {

@@ -140,6 +140,67 @@ describe("audit event source", () => {
     });
   });
 
+  it("maps every audit entry of a workload plan to the stack (spec 044, D39)", async () => {
+    const { add, list } = setup();
+    const placed = {
+      kind: "workload",
+      host: "docker-example-01",
+      stack: "demo-shop",
+      workloadId: "w1",
+      workloadName: "demo-shop-web",
+      vmid: 101,
+    };
+    await add({
+      tool: "plan_change",
+      target: placed,
+      args: { action: "workload.restart", host: "docker-example-01", workloadId: "w1" },
+      planId: "plan-w",
+    });
+    await add({ tool: "approve", target: placed, planId: "plan-w" }, 1);
+    await add(
+      {
+        tool: "apply_change.outcome",
+        target: placed,
+        planId: "plan-w",
+        outcome: "succeeded",
+      },
+      2,
+    );
+    await add(
+      {
+        tool: "plan_change",
+        target: placed,
+        args: { action: "workload.stop" },
+        planId: "plan-s",
+      },
+      3,
+    );
+    const [stop, applied, approved, proposed] = await list();
+    expect(proposed).toMatchObject({
+      summary: "Proposed restart of demo-shop-web",
+      entity: "stack:docker-example-01/demo-shop",
+    });
+    expect(approved).toMatchObject({
+      summary: "Approved plan for demo-shop-web",
+      entity: "stack:docker-example-01/demo-shop",
+    });
+    expect(applied).toMatchObject({
+      entity: "stack:docker-example-01/demo-shop",
+      outcome: "ok",
+    });
+    expect(stop).toMatchObject({
+      summary: "Proposed stop of demo-shop-web",
+      entity: "stack:docker-example-01/demo-shop",
+    });
+    const onStack = await list({ entity: "stack:docker-example-01/demo-shop" });
+    expect(
+      onStack
+        .filter((e) => e.link === "/plans/plan-w")
+        .map((e) => e.kind)
+        .sort(),
+    ).toEqual(["change.applied", "plan.approved", "plan.proposed"]);
+  });
+
   it("maps the apply outcome from failed and unknown entries", async () => {
     const { add, list } = setup();
     await add({ tool: "apply_change.outcome", target, outcome: "failed", reason: "x" });

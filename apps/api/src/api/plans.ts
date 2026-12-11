@@ -60,19 +60,36 @@ export const planRoutes = (): Hono<ApiEnv> => {
     const raw = await readBody(c);
     const b = asRecord(raw);
     const vmid = typeof b.vmid === "number" ? b.vmid : Number.NaN;
+    const workload = typeof b.host === "string" || typeof b.workloadId === "string";
     return audited(
       c,
       "plan_change",
-      { target: { vmid }, args: { action: b.action, vmid, params: b.params ?? {} } },
+      workload
+        ? {
+            target: { host: b.host ?? null, workloadId: b.workloadId ?? null },
+            args: {
+              action: b.action,
+              host: b.host,
+              workloadId: b.workloadId,
+              params: b.params ?? {},
+            },
+          }
+        : { target: { vmid }, args: { action: b.action, vmid, params: b.params ?? {} } },
       async (actor, produced) => {
         const input = parseInput(planChangeRequestSchema, raw);
-        const plan = await c
-          .get("services")
-          .gate.planChange(
-            { actor, surface: "ui" },
-            { action: input.action, vmid: input.vmid, params: input.params ?? {} },
-          );
+        const plan = await c.get("services").gate.planChange(
+          { actor, surface: "ui" },
+          {
+            action: input.action,
+            ...(input.vmid !== undefined ? { vmid: input.vmid } : {}),
+            ...(input.host !== undefined ? { host: input.host } : {}),
+            ...(input.workloadId !== undefined ? { workloadId: input.workloadId } : {}),
+            params: input.params ?? {},
+          },
+        );
         produced.planId = plan.id;
+        // A workload plan's entry carries the plan's own target (stack included), as approve does.
+        if (workload) produced.target = { ...plan.target };
         return c.json(planJson(plan) satisfies DeepReadonly<PlanView>, 201);
       },
     );

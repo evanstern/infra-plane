@@ -15,8 +15,8 @@ export type PlanCompactPayload = Extract<PlanPayload, { variant: "compact" }>;
 /** The text the block shows in place of the guard's reason while the raw change is closed. */
 export const RAW_FIRST = "Open the raw change to enable Approve";
 
-const targetText = (t: { name: string; vmid: number; node: string }) =>
-  `${t.name} (VMID ${t.vmid}) on node ${t.node}`;
+const targetText = (t: { name: string; vmid: number | null; node: string | null }) =>
+  `${t.name}${t.vmid !== null ? ` (VMID ${t.vmid})` : ""}${t.node !== null ? ` on node ${t.node}` : ""}`;
 
 const planLink = "font-medium text-fg-accent underline-offset-2 hover:underline";
 
@@ -221,7 +221,8 @@ export function PlanRow({ plan, status, onOpen, children, className }: PlanRowPr
         <span className="mono font-semibold">{plan.planId}</span>
         <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{plan.title}</span>
         <span className="min-w-0 text-fg-muted">
-          {plan.target.name} (VMID {plan.target.vmid})
+          {plan.target.name}
+          {plan.target.vmid !== null ? ` (VMID ${plan.target.vmid})` : ""}
         </span>
         <StatusBadge
           family="Plan"

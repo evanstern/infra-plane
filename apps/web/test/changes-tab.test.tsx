@@ -9,6 +9,9 @@ import NodeOverview from "../app/routes/estate.nodes.$node._index";
 import NodeChangesTab, {
   clientLoader as nodeChangesLoader,
 } from "../app/routes/estate.nodes.$node.changes";
+import StackChangesTab, {
+  clientLoader as stackChangesLoader,
+} from "../app/routes/estate.stacks.$stack.changes";
 import VmLayout from "../app/routes/estate.vms.$vmid";
 import VmOverview from "../app/routes/estate.vms.$vmid._index";
 import VmChangesTab, {
@@ -182,6 +185,31 @@ describe("Changes tab", () => {
     expect(listTimeline.mock.calls[0]?.[0]).toMatchObject({ entity: "node:node-example-01" });
     renderNode("/estate/nodes/node-example-01/changes", data);
     await screen.findByText("Summary n");
+  });
+
+  it("asks for only the stack's events (spec 044)", async () => {
+    const key = "docker-example-01/demo-shop";
+    listTimeline.mockResolvedValue(page([ev("s", `stack:${key}`)]));
+    const data = await stackChangesLoader({
+      request: request(`/estate/stacks/${encodeURIComponent(key)}/changes`),
+      params: { stack: key },
+    } as never);
+    expect(listTimeline.mock.calls[0]?.[0]).toMatchObject({ entity: `stack:${key}` });
+    const Stack = StackChangesTab as unknown as LooseTab;
+    render(
+      <RouterProvider
+        router={createMemoryRouter(
+          [
+            {
+              path: "/estate/stacks/:stack/changes",
+              element: <Stack loaderData={data} params={{ stack: key }} />,
+            },
+          ],
+          { initialEntries: [`/estate/stacks/${encodeURIComponent(key)}/changes`] },
+        )}
+      />,
+    );
+    await screen.findByText("Summary s");
   });
 
   it("shows the empty state with a wider window", async () => {
