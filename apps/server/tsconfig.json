@@ -64,6 +64,9 @@
       "path": "../../packages/runtime-fake"
     },
     {
+      "path": "../../packages/agent-runtime-fake"
+    },
+    {
       "path": "../../packages/runtime-docker"
     },
     {

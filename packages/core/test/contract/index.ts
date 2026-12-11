@@ -1,3 +1,7 @@
+export {
+  type AgentRuntimeContractHarness,
+  agentRuntimeContract,
+} from "./agent-runtime.contract.js";
 // Contract suites shared by adapter packages. Other suites are added here as they are written.
 
 export {
