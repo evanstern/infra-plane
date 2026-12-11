@@ -1,11 +1,11 @@
 ---
 id: TASK-100
 title: 'Command bar: go to, run, and hand a question to the assistant'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T19:44:32Z'
-updated_date: '2026-12-11T22:20:32Z'
+updated_date: '2026-12-11T22:43:36Z'
 labels:
   - roadmap
   - web
@@ -47,3 +47,9 @@ Spec specs/035-command-bar (D1-D7). Phase 1 T001-T002 (lib/commands.ts, lib/comm
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 T001-T007 done (commits 2fabc28..55332ff). pnpm check 90/91 (store-postgres baseline), web 369 tests. Judgment calls: Radix Dialog added in packages/ui; snapshot Run goes to the Snapshots tab with ?run=snapshot; Run rows shown disabled with the reason when the hypervisor is unreachable or the VM is locked. e2e written, proven in CI.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Command bar (spec 035): header field and Ctrl/Cmd+K dialog (combobox) with Go to (entities, pages, reports, entity tabs), Run (VM actions; navigates to the entity page with ?run=<action>, shows a one-line prompt and focuses the built button, never writes) and Ask (hands the text to the assistant panel via askText, or to the Ask screen). Scope chip on entity pages; word-prefix matching, 8 per group; Escape returns focus. New: lib/commands.ts, lib/command-search.ts, lib/command-sources.ts, components/command-bar/*, packages/ui Dialog. pnpm check 90/91 (store-postgres no-Docker baseline); web tests pass; e2e/command-bar.spec.ts proven in CI.
+<!-- SECTION:FINAL_SUMMARY:END -->
