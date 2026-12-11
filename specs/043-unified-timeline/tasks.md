@@ -28,22 +28,22 @@ implementer; small adjacent phases may be grouped by the orchestrator (recorded 
 
 ## Phase 1: Contracts and store
 
-- [ ] T001 [P] Create `timelineKindSchema`, `entityKeySchema`, `timelineEventSchema`, `timelineQuerySchema` (wire: strings) and `timelinePageSchema` per data-model.md in packages/contracts/src/timeline.ts; export from packages/contracts/src/index.ts
-- [ ] T002 [P] Append `timeline.invalid_filter` and `timeline.invalid_cursor` (HTTP 400) to the error registry in packages/contracts/src/errors.ts, at the end of their group, with registry tests updated
-- [ ] T003 Add wire round-trip tests for the timeline schemas in packages/contracts/test/
-- [ ] T004 Add "any of" contract cases (contracts/record-store-where-any.md) to the record-store port contract suite, red
-- [ ] T005 Widen `QueryFilter.where` in packages/core/src/ports/record-store.ts and implement "any of" in packages/store-memory/src/index.ts and packages/store-postgres/src/index.ts (IN; empty array matches nothing)
+- [x] T001 [P] Create `timelineKindSchema`, `entityKeySchema`, `timelineEventSchema`, `timelineQuerySchema` (wire: strings) and `timelinePageSchema` per data-model.md in packages/contracts/src/timeline.ts; export from packages/contracts/src/index.ts
+- [x] T002 [P] Append `timeline.invalid_filter` and `timeline.invalid_cursor` (HTTP 400) to the error registry in packages/contracts/src/errors.ts, at the end of their group, with registry tests updated
+- [x] T003 Add wire round-trip tests for the timeline schemas in packages/contracts/test/
+- [x] T004 Add "any of" contract cases (contracts/record-store-where-any.md) to the record-store port contract suite, red
+- [x] T005 Widen `QueryFilter.where` in packages/core/src/ports/record-store.ts and implement "any of" in packages/store-memory/src/index.ts and packages/store-postgres/src/index.ts (IN; empty array matches nothing)
 
 ## Phase 2: Core
 
-- [ ] T006 [P] Unit tests for packages/core/src/domain/timeline.ts: merge of several newest-first lists by `(at desc, id desc)`, `limit`, cursor encode/decode and rejection of a bad cursor, entity key parse
-- [ ] T007 Implement packages/core/src/domain/timeline.ts
-- [ ] T008 [P] Unit tests for the audit source (research R3): each mapped tool → kind, entity, link, summary; unmapped tools, refusals and reads never appear; `via` passes through when present; entity, actor, window, kinds and `before` filters; queries only mapped tools via "any of"
-- [ ] T009 Implement packages/core/src/app/timeline-audit.ts
-- [ ] T010 [P] Unit tests for `BackupService.runs()` and the backup source: cached backups to `backup.run` with outcome `ok`/`failed`/`running`, actor system, entity from subject key, link `/backups/<key>`; an unreachable backup source is reported, not thrown away silently
-- [ ] T011 Implement `runs()` in packages/core/src/app/backups.ts and packages/core/src/app/timeline-backups.ts
-- [ ] T012 Unit tests for `createTimelineService`: merges sources, skips a source whose kinds miss the filter, reports a throwing source in `unreachable` while returning the others, walks all pages with no repeat or gap, validates filters with typed errors that map to the two registry codes
-- [ ] T013 Implement packages/core/src/app/timeline.ts and export from packages/core/src/index.ts
+- [x] T006 [P] Unit tests for packages/core/src/domain/timeline.ts: merge of several newest-first lists by `(at desc, id desc)`, `limit`, cursor encode/decode and rejection of a bad cursor, entity key parse
+- [x] T007 Implement packages/core/src/domain/timeline.ts
+- [x] T008 [P] Unit tests for the audit source (research R3): each mapped tool → kind, entity, link, summary; unmapped tools, refusals and reads never appear; `via` passes through when present; entity, actor, window, kinds and `before` filters; queries only mapped tools via "any of"
+- [x] T009 Implement packages/core/src/app/timeline-audit.ts
+- [x] T010 [P] Unit tests for `BackupService.runs()` and the backup source: cached backups to `backup.run` with outcome `ok`/`failed`/`running`, actor system, entity from subject key, link `/backups/<key>`; an unreachable backup source is reported, not thrown away silently
+- [x] T011 Implement `runs()` in packages/core/src/app/backups.ts and packages/core/src/app/timeline-backups.ts
+- [x] T012 Unit tests for `createTimelineService`: merges sources, skips a source whose kinds miss the filter, reports a throwing source in `unreachable` while returning the others, walks all pages with no repeat or gap, validates filters with typed errors that map to the two registry codes
+- [x] T013 Implement packages/core/src/app/timeline.ts and export from packages/core/src/index.ts
 
 ## Phase 3: API and MCP
 
