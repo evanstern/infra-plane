@@ -14,8 +14,10 @@ async function signIn(page: Page): Promise<void> {
   await expect(page.getByRole("main")).toBeVisible();
 }
 
+// Target the vm:9002 item by its href: the earlier backups spec also leaves a "newest backup
+// failed verification" row for the service:wiki item, so a name match alone is ambiguous in CI.
 const failedRow = (page: Page) =>
-  page.getByRole("link", { name: /newest backup failed verification/ });
+  page.locator('a[href="/inbox/backup.verification-failed%3Avm%3A9002"]');
 
 /** A `datetime-local` value for tomorrow at 09:00 local time. */
 function tomorrowAtNine(): string {
