@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T20:40:01Z'
+updated_date: '2026-12-11T20:44:24Z'
 labels:
   - roadmap
   - slice
@@ -29,7 +29,7 @@ ordinal: 68000
 - [x] #1 Phase 1 contracts and store: timeline schemas, two registry codes, record-store where 'any of' in both stores with contract cases
 - [x] #2 Phase 2 core: merge and cursor, audit and backup event sources, timeline service with unreachable sources
 - [x] #3 Phase 3: GET /api/timeline and MCP list_timeline, audited as reads
-- [ ] #4 Phase 4: /timeline page with the timeline row, filters in the address, paging, Clear, empty and error states
+- [x] #4 Phase 4: /timeline page with the timeline row, filters in the address, paging, Clear, empty and error states
 - [ ] #5 Phase 5: Changes tab on the VM and node pages in TASK-97's entity frame
 - [ ] #6 Phase 6: e2e/timeline.spec.ts and docs; CI check, e2e, gitleaks and deny-list green
 <!-- AC:END -->
@@ -52,4 +52,7 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (phase 3, T014-T017; served= from the implementer's report. Deviations D4-D6.)
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(phase 4, T018-T020; served= from the implementer's report. Deviations D7-D10. No shell edit: lane A adds the Timeline top-bar link in TASK-97 and a tab registration point for the Changes tab.)
 <!-- SECTION:NOTES:END -->
