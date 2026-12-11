@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T23:01:55Z'
+updated_date: '2026-12-11T23:03:26Z'
 labels:
   - roadmap
   - slice
@@ -56,4 +56,7 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (phase 4, T013-T014; served= from the implementer's report. Deviations D18-D22; D19's strict file rules accepted. A health control port, if e2e needs one, is phase 6's call.)
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Merge of TASK-45 branch (5fa3b5c) and phases 5-6 (61956b2, f8a6792). AC 6 e2e proof rides CI on the PR. Rulings: control port stays unwired (D22, quickstart 3 walks the demo's silent check); screenshots deferred (D26).
 <!-- SECTION:NOTES:END -->
