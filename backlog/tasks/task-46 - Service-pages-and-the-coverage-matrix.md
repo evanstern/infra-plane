@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T22:13:04Z'
+updated_date: '2026-12-11T22:21:32Z'
 labels:
   - roadmap
   - slice
@@ -32,7 +32,7 @@ ordinal: 45000
 <!-- AC:BEGIN -->
 - [x] #1 Phase 1: ADR-0028, contracts, port and contract suite
 - [x] #2 Phase 2: file and Akashic catalog adapters pass the suite (Akashic against a fake MCP server)
-- [ ] #3 Phase 3: catalog and coverage services, operations
+- [x] #3 Phase 3: catalog and coverage services, operations
 - [ ] #4 Phase 4: config, wiring and routes
 - [ ] #5 Phase 5: Coverage family, matrix and gaps list, Service page, edit form, Explain
 - [ ] #6 Phase 6: e2e and docs; CI check, e2e, gitleaks and deny-list green
@@ -54,4 +54,7 @@ Q6 answered 2026-12-11 by the operator on a decision card in the lane C thread: 
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (phases 1-2 grouped, T001-T005; served= from the implementer's report. Deviations D1-D10. Orchestrator: JSON-in-YAML accepted (no new dependency); put must preserve operator text outside the fenced block (phase 3).)
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(phase 3, T006-T008 plus the D8 ruling; served= from the implementer's report. Deviations D11-D16. Orchestrator: phase 4 wires catalog and coverage into OperationServices with a catalog-bearing golden; docResolves checks akashic:<id> refs through the Akashic client when configured; catalogListSchema gains optional readAt and unreachable; the chat tool set offering update_service is the assistant lane's concern.)
 <!-- SECTION:NOTES:END -->
