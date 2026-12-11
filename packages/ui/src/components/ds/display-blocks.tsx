@@ -140,8 +140,11 @@ export function EntityBlock({ payload }: { payload: EntityPayload }) {
       </div>
       {payload.pills.length > 0 ? (
         <div data-slot="entity-pills" className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          {payload.pills.map((p, i) => (
-            <span key={`${p.label}-${i}`} className="inline-flex items-center gap-1.5 text-sm">
+          {payload.pills.map((p) => (
+            <span
+              key={`${p.label}:${p.state}`}
+              className="inline-flex items-center gap-1.5 text-sm"
+            >
               <span className="text-fg-muted">{p.label}</span>
               <StatePill state={p.state} />
             </span>
@@ -151,8 +154,8 @@ export function EntityBlock({ payload }: { payload: EntityPayload }) {
       {payload.facts.length > 0 ? (
         // grid-cols-[max-content_1fr]: no grid-template token exists; plan-card.tsx uses the same.
         <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
-          {payload.facts.map((f, i) => (
-            <div key={`${f.label}-${i}`} className="contents">
+          {payload.facts.map((f) => (
+            <div key={f.label} className="contents">
               <dt className="text-fg-muted">{f.label}</dt>
               <dd className="mono m-0 [overflow-wrap:anywhere]">
                 {f.value === null || f.value === "" ? "—" : text(f.value)}
