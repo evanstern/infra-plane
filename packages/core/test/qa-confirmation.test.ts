@@ -111,12 +111,18 @@ describe("the request", () => {
     expect(t.ops.stored.size).toBe(0);
   });
 
-  it("the production record operations are the operator-only inbox trio, each with a preview", () => {
+  it("the production record operations are the operator-only inbox and schedule writes, each with a preview", () => {
     const records = operationRegistry.list.filter((o) => o.effect === "record");
     expect(records.map((o) => o.id).sort()).toEqual([
       "inbox_dismiss",
       "inbox_snooze",
       "inbox_undo",
+      "schedule_create",
+      "schedule_delete",
+      "schedule_pause",
+      "schedule_resume",
+      "schedule_run_now",
+      "schedule_update",
     ]);
     for (const op of records) {
       expect(op.preview).toBeTypeOf("function");
