@@ -394,3 +394,44 @@ describe("two conversations at once", () => {
     expect(turnsOf(two)[0]?.sentences[0]?.text).toBe("Answer 1 [S1].");
   });
 });
+
+describe("display blocks on the stream", () => {
+  const display = (extra: object = {}) =>
+    [
+      "display",
+      {
+        id: "display-call-1",
+        kind: "log",
+        handle: "S1",
+        caption: "Task log",
+        cap: null,
+        fallbackText: "line one",
+        asOf: "2026-12-10T10:00:00.000Z",
+        openFullSize: null,
+        payload: { lines: [{ at: null, text: "line one" }] },
+        ...extra,
+      },
+    ] as Step;
+
+  it("shows one block per display id, in the order asked", async () => {
+    const [t] = await run(
+      sse([
+        START,
+        ["sentence", sentence(0)],
+        display(),
+        display({ id: "display-call-2", caption: "Second" }),
+        display({ caption: "Task log, again" }),
+        FINISH,
+      ]),
+    );
+    expect(t?.displays?.map((d) => [d.id, d.caption])).toEqual([
+      ["display-call-1", "Task log, again"],
+      ["display-call-2", "Second"],
+    ]);
+  });
+
+  it("leaves a turn without displays with no displays field", async () => {
+    const [t] = await run(sse([START, ["sentence", sentence(0)], FINISH]));
+    expect(t && "displays" in t).toBe(false);
+  });
+});

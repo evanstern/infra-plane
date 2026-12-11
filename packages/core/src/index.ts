@@ -17,6 +17,7 @@ export * from "./app/surface-views.js";
 export * from "./app/timeline.js";
 export * from "./app/timeline-audit.js";
 export * from "./app/timeline-backups.js";
+export * from "./app/tool-results.js";
 export * from "./app/web-context.js";
 export * from "./domain/answer.js";
 export * from "./domain/audit.js";

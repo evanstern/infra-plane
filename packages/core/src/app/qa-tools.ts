@@ -17,11 +17,21 @@ import type {
   ToolResult,
   ToolRound,
 } from "../ports/llm-provider.js";
+import { makeDisplaySource } from "./displays.js";
 import { invokeOperation } from "./operations/invoke.js";
 import { createRegistry } from "./operations/registry.js";
-import { type AnyOperation, confirmedAtOf, type OperationServices } from "./operations/types.js";
+import { SHOW_OPERATION_ID } from "./operations/show.js";
+import {
+  type AnyOperation,
+  confirmedAtOf,
+  type DisplayHost,
+  type DisplayRequest,
+  type DisplaySource,
+  type OperationServices,
+} from "./operations/types.js";
 import { buildToolMessages } from "./qa-prompts.js";
 import type { QueryChunk } from "./qa-query.js";
+import { storeResult } from "./tool-results.js";
 
 /** Tool calls a turn may run (ADR-0023 decision 6). */
 export const MAX_TOOL_CALLS = 8;
@@ -53,11 +63,26 @@ export interface ToolPhaseInput {
   readonly deadline: Date;
   readonly clock: () => Date;
   readonly maxCalls?: number;
+  /** The conversation's last handle number: this turn's results get the handles after it. */
+  readonly lastHandle?: number;
+  /** Stored results of earlier turns of the conversation that `show` may name (spec 039). */
+  readonly priorSources?: readonly DisplaySource[];
   /** Called for each step when it starts (`running`) and again when it settles. */
   readonly emit: (step: ToolStepView) => void;
 }
 
+/** What a succeeded step keeps on the record (spec 039): server-only. */
+export interface StoredToolResult {
+  readonly result: unknown;
+  readonly resultCut: boolean;
+  readonly asOf: string;
+}
+
 export interface ToolPhaseResult {
+  /** The valid `show` calls, in order; projected once the turn's handles are final. */
+  readonly displayRequests: readonly DisplayRequest[];
+  /** The redacted structured result of each succeeded step, by call id. Never sent to a client. */
+  readonly stored: ReadonlyMap<string, StoredToolResult>;
   readonly chunks: readonly ToolChunk[];
   /** One settled step per call, in call order. `handle` is null until the answer path sets it. */
   readonly steps: readonly ToolStepView[];
@@ -106,21 +131,41 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
   const maxCalls = input.maxCalls ?? MAX_TOOL_CALLS;
   const chunks: ToolChunk[] = [];
   const steps: ToolStepView[] = [];
-  if (!llm.completeWithTools || operations.length === 0) return { chunks, steps };
+  const stored = new Map<string, StoredToolResult>();
+  const displayRequests: DisplayRequest[] = [];
+  if (!llm.completeWithTools || operations.length === 0) {
+    return { chunks, steps, stored, displayRequests };
+  }
 
   const registry = createRegistry(operations);
   const tools = toolDefinitions(operations);
   const messages = buildToolMessages({
     question: input.question,
     sourceTitles: input.sourceTitles,
+    canShow: operations.some((o) => o.id === SHOW_OPERATION_ID),
   });
   const rounds: ToolRound[] = [];
+  const showOffered = operations.some((o) => o.id === SHOW_OPERATION_ID);
+
+  // What `show` may name: earlier turns' stored results, and this turn's as they come in. This
+  // turn's handles are known ahead: results become chunks in call order, each taking the next
+  // number after the conversation's last (the answer path allocates them in that order, tool
+  // chunks first). A result the budget leaves out gets no handle, and its request shows nothing.
+  const sources = new Map<string, DisplaySource>(
+    (input.priorSources ?? []).map((s) => [s.handle, s]),
+  );
+  let currentCallId = "";
+  const host: DisplayHost = {
+    lookup: (handle) => sources.get(handle) ?? null,
+    request: (req) => displayRequests.push({ ...req, callId: currentCallId }),
+  };
 
   /** Runs one call; returns the settled step, the text for the model and a chunk when it made one. */
   const runCall = async (
     call: ToolCall,
   ): Promise<{ step: ToolStepView; result: ToolResult; chunk: ToolChunk | null }> => {
     const startedAt = clock();
+    currentCallId = call.id;
     const args = redact(call.arguments);
     const running: ToolStepView = {
       callId: call.id,
@@ -161,6 +206,7 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
         via: "assistant",
         conversationId: input.conversationId,
         turnId: input.turnId,
+        displays: host,
       });
     } catch (err) {
       // The audit log could not take the intent entry, so the operation did not run.
@@ -172,6 +218,16 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
       case "ok": {
         const text = capToolOutput(outcome.value);
         const op = registry.get(call.name);
+        // `show` reads nothing: its answer is the request, not a source.
+        if (call.name === SHOW_OPERATION_ID) {
+          const shown = outcome.value as { handle?: unknown; kind?: unknown };
+          return settle(
+            "succeeded",
+            `showing ${String(shown.handle)} as ${String(shown.kind)}`,
+            null,
+            text,
+          );
+        }
         const parsed = op?.input.safeParse(call.arguments);
         const target = op?.evidence && parsed?.success ? op.evidence.target(parsed.data) : null;
         const asOf =
@@ -188,7 +244,23 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
           kind: "live",
           text,
         };
-        return settle("succeeded", summaryOf(outcome.value), chunk, text);
+        const kept = storeResult(outcome.value);
+        stored.set(call.id, { result: kept.result, resultCut: kept.cut, asOf });
+        const handle = `S${(input.lastHandle ?? 0) + chunks.length + 1}`;
+        const source = makeDisplaySource({
+          op,
+          handle,
+          callId: call.id,
+          arguments: args,
+          result: kept.result,
+          asOf,
+        });
+        if (source) sources.set(handle, source);
+        const hint =
+          showOffered && source
+            ? `\n[handle ${handle}: call show with this handle to show the result as a ${source.display.kinds.join(" or ")} block]`
+            : "";
+        return settle("succeeded", summaryOf(outcome.value), chunk, text + hint);
       }
       case "refused": {
         const reason = oneLine(outcome.detail);
@@ -248,5 +320,5 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
     }
     rounds.push({ calls, results });
   }
-  return { chunks, steps };
+  return { chunks, steps, stored, displayRequests };
 };

@@ -1,4 +1,4 @@
-import type { TimelineEventView } from "@infra-plane/contracts";
+import type { DisplayPart, TimelineEventView } from "@infra-plane/contracts";
 import { Conversation } from "@infra-plane/ui/components/ai/conversation";
 import { Message, MessageContent } from "@infra-plane/ui/components/ai/message";
 import {
@@ -15,6 +15,7 @@ import { CitationChip, type CitationState } from "@infra-plane/ui/components/ds/
 import { ConversationRail } from "@infra-plane/ui/components/ds/conversation-rail";
 import { CountText } from "@infra-plane/ui/components/ds/count-text";
 import { type DiffHunk, DiffView } from "@infra-plane/ui/components/ds/diff-view";
+import { DisplayBlock } from "@infra-plane/ui/components/ds/display-blocks";
 import { LogStream } from "@infra-plane/ui/components/ds/log-stream";
 import { PlanCard } from "@infra-plane/ui/components/ds/plan-card";
 import { ProofForm } from "@infra-plane/ui/components/ds/proof-form";
@@ -428,6 +429,8 @@ const TOOL_STEPS: ToolStep[] = [
     durationMs: 1250,
     summary: "vm-example-01 is running",
     handle: "S2",
+    rawResult:
+      '{"vm":{"vmid":9001,"name":"vm-example-01","node":"node-example-01","status":"running"}}',
   },
   {
     callId: "call-3",
@@ -454,6 +457,95 @@ function ToolStepsDemo() {
     <div className="grid max-w-2xl gap-4">
       <StepsLine steps={TOOL_STEPS} />
       <StepsLine steps={TOOL_STEPS} defaultOpen />
+    </div>
+  );
+}
+
+const DISPLAY_FRAME = {
+  handle: "S1",
+  cap: null,
+  fallbackText: "",
+  asOf: "2026-12-10T10:00:00.000Z",
+};
+
+const DISPLAY_DEMOS: DisplayPart[] = [
+  {
+    ...DISPLAY_FRAME,
+    id: "display-1",
+    kind: "table",
+    caption: "VMs on node-example-01",
+    cap: { shown: 3, total: 1240 },
+    openFullSize: "/",
+    payload: {
+      columns: [
+        { key: "vmid", label: "VM", type: "number" },
+        { key: "name", label: "Name", type: "text" },
+        { key: "status", label: "Status", type: "state" },
+      ],
+      rows: [
+        { vmid: 9001, name: "vm-example-01", status: "running" },
+        { vmid: 9002, name: "vm-example-02", status: "stopped" },
+        { vmid: 9003, name: "vm-example-03", status: "paused" },
+      ],
+    },
+  },
+  {
+    ...DISPLAY_FRAME,
+    id: "display-2",
+    kind: "entity",
+    caption: "vm-example-01",
+    openFullSize: "/vms/9001",
+    payload: {
+      kind: "vm",
+      name: "vm-example-01",
+      placement: "node-example-01",
+      pills: [{ label: "status", state: "running" }],
+      facts: [
+        { label: "VM id", value: 9001 },
+        { label: "CPU count", value: 4 },
+        { label: "Memory max", value: 8589934592 },
+      ],
+    },
+  },
+  {
+    ...DISPLAY_FRAME,
+    id: "display-3",
+    kind: "log",
+    caption: "Task log of plan-example-01",
+    openFullSize: null,
+    payload: {
+      lines: [
+        { at: "2026-12-10T10:00:01.000Z", text: "starting shutdown of vm-example-01" },
+        { at: "2026-12-10T10:00:03.000Z", text: "guest agent answered" },
+        { at: "2026-12-10T10:00:09.000Z", text: "task finished OK" },
+      ],
+    },
+  },
+  {
+    ...DISPLAY_FRAME,
+    id: "display-4",
+    kind: "steps",
+    caption: "Tool calls of this turn",
+    openFullSize: null,
+    payload: { steps: TOOL_STEPS },
+  },
+  {
+    ...DISPLAY_FRAME,
+    id: "display-5",
+    kind: "heatmap",
+    caption: "A kind this page does not know",
+    fallbackText: "Row one: 3\nRow two: 5",
+    openFullSize: null,
+    payload: { cells: [] },
+  },
+];
+
+function DisplayBlocksDemo() {
+  return (
+    <div className="grid max-w-xl gap-4">
+      {DISPLAY_DEMOS.map((d) => (
+        <DisplayBlock key={d.id} part={d} />
+      ))}
     </div>
   );
 }
@@ -727,6 +819,14 @@ export default function DesignPage() {
           lede="The steps line under an answer: folded to one line, then open into tool rows with number, capability id, arguments, time, state and result summary. Read calls carry no effect mark."
         >
           <ToolStepsDemo />
+        </Section>
+
+        <Section
+          id="display-blocks"
+          title="Display blocks"
+          lede="The blocks an answer can show under its text: a table, an entity, a log, the tool calls, and the text fallback for a kind this page does not know. One plain bordered region on the panel colour, one column, a cap line when the result was cut, the source as a citation chip, and Open full size."
+        >
+          <DisplayBlocksDemo />
         </Section>
 
         <Section
