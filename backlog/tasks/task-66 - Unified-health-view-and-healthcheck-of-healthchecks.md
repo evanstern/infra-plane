@@ -5,9 +5,8 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T21:16:02Z'
+updated_date: '2026-12-11T21:17:47Z'
 labels:
-  - placeholder
   - roadmap
   - slice
 milestone: m-5
@@ -19,27 +18,33 @@ ordinal: 65000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-**Outcome.** One view joins uptime checks, host and container metrics, hypervisor state and container health. Checks that never fail, never run or are misconfigured are flagged.
+**Outcome.** One view joins uptime checks, host and container metrics, and container health; checks that never fail, never run or are misconfigured are flagged; disk pressure and uncapped logs are guarded.
 
-**Scope (from the design research feature map):**
-- Unified health view (E5).
-- Healthcheck-of-healthchecks (E6).
-- Log-size and disk-pressure guard (E9).
+**Scope (spec 045, specs/045-unified-health):** runtime-neutral check-source and metrics-source ports (ADR-0027) with Gatus and Beszel adapters and fakes; a core health service with state rules (up, down, flapping, silent), findings and placement rules; read operations and HTTP routes; live Q&A source; Health report at /estate/reports/health and the Health tab (TASK-97 frame); Inbox kinds check.down and check.silent (TASK-98 registry).
 
-**Builds on:** inventory (TASK-45), the hypervisor adapter.
-
-**New ports or adapters:** an uptime-monitor adapter and a metrics adapter (for example Gatus and Beszel).
-
-**Open questions for the spec:**
-- Which monitors to support first.
-
-**Readiness:** buildable on APIs that exist today.
-
-**Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
+**Settled open question:** first monitors are Gatus and Beszel, because the reference deployment runs both (research R1). Others are later adapters.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Phase 1: ADR-0027, contracts, ports and contract suites, logCap on the runtime port
+- [ ] #2 Phase 2: fake, Gatus and Beszel adapters pass their suites against fixture servers
+- [ ] #3 Phase 3: placement, rules, health service, operations, live Q&A source
+- [ ] #4 Phase 4: config, wiring and HTTP routes
+- [ ] #5 Phase 5: Health report and Health tab (after TASK-97)
+- [ ] #6 Phase 6: Inbox kinds (after TASK-98), e2e and docs; CI check, e2e, gitleaks and deny-list green
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec set at specs/045-unified-health (orchestrator-authored). One sonnet-implementer per phase; built on a local branch stacked on TASK-45. Phase 5 waits for TASK-97, phase 6 for TASK-98.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Product design (TASK-96): Lives in the matrix's Monitored column, the Health report, the Health tab of every entity, and as the inbox item kinds 'check down' (Cannot wait) and 'check silent' (This week) (docs/design/product/SPEC.md sections 6.2, 7.1, 7.3). Uses the Check family, which TASK-98 adds first for 'Sources reporting'; 'down' on the danger hue needs the rule change in TASK-101 (docs/design/design-system/additions-proposal.md sections 1.2, 1.6).
+
+Spec: specs/045-unified-health
 <!-- SECTION:NOTES:END -->
