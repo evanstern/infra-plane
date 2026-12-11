@@ -505,7 +505,7 @@ export function QaConversation({
             onChange={(e) => setQuestion(e.target.value)}
             aria-describedby={`${fieldId}-hint`}
             className="field-sizing-content max-h-40 min-h-14 resize-none"
-            placeholder={inPanel ? "Ask about this view" : "How do I restart demo-web?"}
+            placeholder={inPanel ? "Ask a question" : "How do I restart demo-web?"}
           />
           <PromptInputFooter className={inPanel ? "justify-end" : undefined}>
             <p
