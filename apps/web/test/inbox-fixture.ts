@@ -40,7 +40,7 @@ export const FAILED_ITEM: InboxItemView = {
   title: "Newest backup of demo-db failed verification",
   entity: { kind: "vm", id: "9002", name: "demo-db", href: "/estate/vms/9002" },
   since: minutesAgo(360),
-  sinceWord: "ago",
+  sinceWord: "failed verification",
   deadline: null,
   rankReason: "Cannot wait: the newest backup of demo-db cannot be restored from.",
   fingerprint: "fp-failed",
@@ -78,9 +78,7 @@ export const NO_BACKUP_ITEM: InboxItemView = {
   fingerprint: "fp-none",
   action: { label: "Open the Backups tab", href: "/estate/vms/9004/backups" },
   secondary: null,
-  evidence: [
-    { fact: "No backup recorded", source: "backups", at: minutesAgo(4000), stale: false },
-  ],
+  evidence: [{ fact: "No backup recorded", source: "backups", at: minutesAgo(4000), stale: false }],
   report: { label: "Backups report", href: "/estate/reports/backups" },
   note: null,
 };
@@ -104,7 +102,12 @@ export const UNPROVEN_ITEM: InboxItemView = {
   },
   secondary: null,
   evidence: [
-    { fact: "No passed restore proof recorded", source: "restore proofs", at: minutesAgo(10), stale: false },
+    {
+      fact: "No passed restore proof recorded",
+      source: "restore proofs",
+      at: minutesAgo(10),
+      stale: false,
+    },
   ],
   report: { label: "Backups report", href: "/estate/reports/backups" },
   note: null,
@@ -128,7 +131,13 @@ export const QUIET: InboxQuietView = {
     },
   ],
   sources: [
-    { name: "hypervisor", kind: "hypervisor", check: "up", lastReadAt: minutesAgo(1), reason: null },
+    {
+      name: "hypervisor",
+      kind: "hypervisor",
+      check: "up",
+      lastReadAt: minutesAgo(1),
+      reason: null,
+    },
     {
       name: "archive-example-01",
       kind: "archive",
@@ -136,7 +145,13 @@ export const QUIET: InboxQuietView = {
       lastReadAt: minutesAgo(500),
       reason: "connection refused",
     },
-    { name: "archive-example-02", kind: "archive", check: "silent", lastReadAt: null, reason: null },
+    {
+      name: "archive-example-02",
+      kind: "archive",
+      check: "silent",
+      lastReadAt: null,
+      reason: null,
+    },
   ],
   reporting: { up: 1, total: 3 },
   rule: "Items are grouped by what they are, then the oldest comes first. Nothing moves up by itself.",
@@ -156,8 +171,7 @@ export interface FakeInbox {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-const notFound = () =>
-  json({ error: { code: "not-found", message: "no such inbox item" } }, 404);
+const notFound = () => json({ error: { code: "not-found", message: "no such inbox item" } }, 404);
 
 export function createFakeInbox(initial: readonly InboxItemView[] = ALL_ITEMS): FakeInbox {
   const state: FakeInbox = {
@@ -167,7 +181,11 @@ export function createFakeInbox(initial: readonly InboxItemView[] = ALL_ITEMS): 
     quiet: QUIET,
     fetch: undefined as unknown as typeof fetch,
   };
-  const operator = { kind: "operator", subject: "demo-operator", issuer: "https://issuer.example.internal" } as const;
+  const operator = {
+    kind: "operator",
+    subject: "demo-operator",
+    issuer: "https://issuer.example.internal",
+  } as const;
   const detail = (id: string) => {
     const item = state.items.find((i) => i.id === id);
     return item ? { item, disposition: state.dispositions.get(id) ?? null } : null;
@@ -179,7 +197,10 @@ export function createFakeInbox(initial: readonly InboxItemView[] = ALL_ITEMS): 
         const disposition = state.dispositions.get(item.id);
         return disposition?.kind === kind ? [{ item, disposition }] : [];
       });
-    const groups = GROUPS.map((group) => ({ group, items: shown.filter((i) => i.group === group) }));
+    const groups = GROUPS.map((group) => ({
+      group,
+      items: shown.filter((i) => i.group === group),
+    }));
     return {
       groups,
       counts: {
@@ -221,7 +242,13 @@ export function createFakeInbox(initial: readonly InboxItemView[] = ALL_ITEMS): 
         actor: operator,
       });
     } else if (verb === "dismiss") {
-      state.dispositions.set(id, { kind: "dismiss", reason: body.reason, until: null, at, actor: operator });
+      state.dispositions.set(id, {
+        kind: "dismiss",
+        reason: body.reason,
+        until: null,
+        at,
+        actor: operator,
+      });
     } else if (verb === "undo") {
       state.dispositions.delete(id);
     }

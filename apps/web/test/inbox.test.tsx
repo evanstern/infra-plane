@@ -2,7 +2,7 @@
 // Inbox API, so the real client parses contract-shaped responses and every write is observable.
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
+import { createMemoryRouter, Outlet, RouterProvider, useLoaderData } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssistantPanel } from "../app/components/assistant/assistant-panel";
 import {
@@ -12,8 +12,8 @@ import {
 } from "../app/components/assistant/assistant-provider";
 import { registerEvidenceBody } from "../app/components/inbox/evidence-bodies";
 import { inboxItemPath } from "../app/lib/inbox";
-import * as ItemRoute from "../app/routes/inbox.$item";
 import * as Layout from "../app/routes/inbox";
+import * as ItemRoute from "../app/routes/inbox.$item";
 import {
   ALL_ITEMS,
   createFakeInbox,
@@ -40,6 +40,14 @@ function Frame() {
   );
 }
 
+/** Route modules take `loaderData` as a prop; the framework passes it, a plain router does not. */
+function withLoaderData(Page: unknown): React.ComponentType {
+  const Component = Page as React.ComponentType<{ loaderData: unknown }>;
+  return function Wrapped() {
+    return <Component loaderData={useLoaderData()} />;
+  };
+}
+
 function mount(path: string, fake: FakeInbox) {
   vi.stubGlobal("fetch", fake.fetch);
   const router = createMemoryRouter(
@@ -52,13 +60,13 @@ function mount(path: string, fake: FakeInbox) {
         children: [
           {
             path: "inbox",
-            Component: Layout.default as unknown as React.ComponentType,
+            Component: withLoaderData(Layout.default),
             loader: Layout.clientLoader,
             handle: Layout.handle,
             children: [
               {
                 path: ":item",
-                Component: ItemRoute.default as unknown as React.ComponentType,
+                Component: withLoaderData(ItemRoute.default),
                 loader: ItemRoute.clientLoader as never,
                 handle: ItemRoute.handle,
               },
@@ -94,8 +102,12 @@ describe("Inbox list", () => {
     expect(screen.getByRole("heading", { name: "This week, 2 items" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: /When you can/ })).toBeNull();
 
-    const rows = screen.getAllByRole("link", { name: /needs approval|failed verification|no backup|no restore proof/ });
-    expect(rows.map((r) => r.getAttribute("href"))).toEqual(ALL_ITEMS.map((i) => inboxItemPath(i.id)));
+    const rows = screen.getAllByRole("link", {
+      name: /needs approval|failed verification|no backup|no restore proof/,
+    });
+    expect(rows.map((r) => r.getAttribute("href"))).toEqual(
+      ALL_ITEMS.map((i) => inboxItemPath(i.id)),
+    );
   });
 
   it("encodes item ids into one path segment, colons and slashes included", async () => {
@@ -109,7 +121,7 @@ describe("Inbox list", () => {
     const failed = await screen.findByRole("link", { name: /failed verification/ });
     expect(within(failed).getByText("verification failed")).toBeTruthy();
     expect(within(failed).getByText("demo-db")).toBeTruthy();
-    expect(within(failed).getByText("6h 0m ago")).toBeTruthy();
+    expect(within(failed).getByText("6h 0m failed verification")).toBeTruthy();
     expect(within(failed).getByText("Back up now")).toBeTruthy();
     const unproven = screen.getByRole("link", { name: /no restore proof/ });
     expect(within(unproven).getByText("never proved")).toBeTruthy();
@@ -170,7 +182,7 @@ describe("Evidence view", () => {
     expect(within(detail).getByRole("link", { name: "demo-db" }).getAttribute("href")).toBe(
       "/estate/vms/9002",
     );
-    expect(within(detail).getByText("6h 0m ago")).toBeTruthy();
+    expect(within(detail).getByText("6h 0m failed verification")).toBeTruthy();
     expect(within(detail).getByRole("link", { name: "Back up now" }).getAttribute("href")).toBe(
       "/estate/vms/9002/backups",
     );
@@ -183,9 +195,9 @@ describe("Evidence view", () => {
     expect(within(rows[1] as HTMLElement).getByText(/last confirmed/)).toBeTruthy();
     expect(within(detail).getByText(FAILED_ITEM.rankReason)).toBeTruthy();
     expect(within(detail).getByText(/needs a plan kind that does not exist yet/)).toBeTruthy();
-    expect(
-      within(detail).getByRole("link", { name: "Backups report" }).getAttribute("href"),
-    ).toBe("/estate/reports/backups");
+    expect(within(detail).getByRole("link", { name: "Backups report" }).getAttribute("href")).toBe(
+      "/estate/reports/backups",
+    );
     for (const name of ["Snooze", "Dismiss", "Ask about this"]) {
       expect(within(detail).getByRole("button", { name })).toBeTruthy();
     }
@@ -332,7 +344,9 @@ describe("Snooze and dismiss", () => {
     const form = screen.getByRole("form", { name: "Dismiss" });
     await userEvent.type(within(form).getByLabelText("Reason"), "Known");
     await userEvent.click(within(form).getByRole("button", { name: "Confirm" }));
-    expect((await within(form).findByRole("alert")).textContent).toMatch(/record store unreachable/);
+    expect((await within(form).findByRole("alert")).textContent).toMatch(
+      /record store unreachable/,
+    );
     expect((within(form).getByLabelText("Reason") as HTMLTextAreaElement).value).toBe("Known");
   });
 });
@@ -340,7 +354,11 @@ describe("Snooze and dismiss", () => {
 describe("Show and Undo", () => {
   const hide = (fake: FakeInbox) => {
     const at = NOW.toISOString();
-    const actor = { kind: "operator", subject: "demo-operator", issuer: "https://issuer.example.internal" } as const;
+    const actor = {
+      kind: "operator",
+      subject: "demo-operator",
+      issuer: "https://issuer.example.internal",
+    } as const;
     fake.dispositions.set(NO_BACKUP_ITEM.id, {
       kind: "snooze",
       reason: "Next maintenance window",

@@ -7,7 +7,7 @@ import { Header } from "~/components/shell/header";
 import { TreeDrawer, TreeDrawerContext } from "~/components/shell/tree-drawer";
 import type { AssistantMode } from "~/lib/assistant-mode";
 import { sectionFor } from "~/lib/sections";
-import { useEstateTree, usePendingPlanCount } from "~/lib/shell-data";
+import { useEstateTree, useInboxCount, usePendingPlanCount } from "~/lib/shell-data";
 import type { ThemeChoice } from "~/lib/theme";
 
 export { ThemeToggle } from "~/components/shell/theme-toggle";
@@ -53,10 +53,13 @@ function ShellFrame({
 }) {
   const { pathname } = useLocation();
   const assistant = useAssistant();
-  const fill = pathname === "/ask" || pathname.startsWith("/ask/");
+  // The Ask screen and the Inbox fill the window under the header; the Inbox scrolls its columns.
+  const fill =
+    pathname === "/ask" || pathname.startsWith("/ask/") || sectionFor(pathname) === "inbox";
   const estate = sectionFor(pathname) === "estate";
   const tree = useEstateTree(estate, pathname);
   const planCount = usePendingPlanCount(pathname);
+  const inboxCount = useInboxCount(pathname);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawer = useMemo(() => ({ open: () => setDrawerOpen(true) }), []);
   // The column is hidden while the panel is docked and the window is under 1600 px (spec 033 D7).
@@ -65,7 +68,13 @@ function ShellFrame({
   return (
     <TreeDrawerContext.Provider value={drawer}>
       <div className={fill ? "flex h-dvh flex-col" : "flex min-h-dvh flex-col"}>
-        <Header displayName={displayName} csrf={csrf} theme={theme} planCount={planCount} />
+        <Header
+          displayName={displayName}
+          csrf={csrf}
+          theme={theme}
+          planCount={planCount}
+          inboxCount={inboxCount}
+        />
         <div className="flex min-h-0 flex-1">
           {estate ? (
             <aside
