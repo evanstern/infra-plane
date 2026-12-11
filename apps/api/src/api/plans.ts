@@ -29,6 +29,7 @@ import {
   auditEntryJson,
   isFinal,
   planJson,
+  planRawChange,
 } from "@infra-plane/core";
 import { type Context, Hono } from "hono";
 import { streamSSE } from "hono/streaming";
@@ -114,6 +115,7 @@ export const planRoutes = (): Hono<ApiEnv> => {
       return c.json({
         ...planJson(plan),
         approval: approval ? { ...approval, createdAt: isoOf(approval.createdAt) } : null,
+        rawChange: planRawChange(plan),
         trail: trail.items.map(auditEntryJson),
       } satisfies DeepReadonly<PlanDetailView>);
     });

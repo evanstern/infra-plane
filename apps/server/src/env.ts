@@ -12,6 +12,7 @@ import type {
   IdentityPort,
   InventoryService,
   Qa,
+  QaConfirmations,
   QaReview,
   RecordStorePort,
 } from "@infra-plane/core";
@@ -35,6 +36,8 @@ export interface AppDeps {
   readonly qa?: QaPorts;
   /** The Q&A service; createApp builds one when omitted (start-up builds it to drain it on shutdown). */
   readonly qaService?: Qa;
+  /** Confirm, cancel and undo of record writes; createApp builds one over the operation registry when omitted (tests inject one with record operations). */
+  readonly qaConfirmations?: QaConfirmations;
   /** UI bridge options; omit to serve the built web app (tests may inject a handler). */
   readonly web?: import("./web.js").WebOptions | false;
 }
@@ -51,6 +54,8 @@ export interface AppServices extends AppDeps {
   readonly qaService: Qa;
   /** Read-only review of past conversations and answers. */
   readonly qaReview: QaReview;
+  /** Settles the record writes the assistant asked for (spec 040). */
+  readonly qaConfirmations: QaConfirmations;
 }
 
 export interface AppEnv {
