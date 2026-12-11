@@ -14,6 +14,7 @@ import type {
   QaConfirmations,
   QaReview,
   RecordStorePort,
+  TimelineService,
 } from "@infra-plane/core";
 import type { SessionManager, SessionRecord } from "./auth/session.js";
 
@@ -39,6 +40,7 @@ export interface ApiServices {
   readonly qaReview: QaReview;
   /** Confirm, cancel and undo of a record write the assistant asked for (spec 040). */
   readonly qaConfirmations: QaConfirmations;
+  readonly timeline: TimelineService;
 }
 
 export interface ApiEnv {

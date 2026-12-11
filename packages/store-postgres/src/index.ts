@@ -209,10 +209,20 @@ export function createPostgresStore(opts: { connectionString: string }): RecordS
         if (filter.from) q = q.where("created_at", ">=", filter.from);
         if (filter.to) q = q.where("created_at", "<=", filter.to);
         for (const [field, value] of Object.entries(filter.where ?? {})) {
-          q =
-            value === null
-              ? q.where(sql<boolean>`(body ->> ${field}) is null`)
-              : q.where(sql<boolean>`(body ->> ${field}) = ${String(value)}`);
+          if (Array.isArray(value)) {
+            // "Any of"; an empty list matches nothing.
+            q =
+              value.length === 0
+                ? q.where(sql<boolean>`false`)
+                : q.where(
+                    sql<boolean>`(body ->> ${field}) in (${sql.join(value.map((v) => String(v)))})`,
+                  );
+          } else {
+            q =
+              value === null
+                ? q.where(sql<boolean>`(body ->> ${field}) is null`)
+                : q.where(sql<boolean>`(body ->> ${field}) = ${String(value)}`);
+          }
         }
         if (page.cursor) {
           const c = decodeCursor(page.cursor);

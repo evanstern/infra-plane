@@ -59,6 +59,14 @@ export interface SubjectDetail {
   readonly proofs: readonly ServedProof[];
 }
 
+/** Every backup the cache holds, for the timeline; and the sources that could not be read. */
+export interface BackupRuns {
+  /** Newest first (`at` descending, then source name and id). */
+  readonly runs: readonly Backup[];
+  /** Configured sources whose last read failed, or that have not been read yet. */
+  readonly unreachable: readonly string[];
+}
+
 export type BackupListener = (state: BackupState) => void;
 
 export interface BackupService {
@@ -68,6 +76,8 @@ export interface BackupService {
   stop(): void;
   /** The cached state; never reads a source. */
   state(): BackupState;
+  /** Every cached backup, newest first, and the sources that are down; never reads a source. */
+  runs(): BackupRuns;
   /** Throws GateError bad-input (bad key), not-found (no such subject), unreachable (store). */
   subject(key: string): Promise<SubjectDetail>;
   /** Called with the full state whenever it changes. Returns the unsubscribe function. */
@@ -328,6 +338,17 @@ export const createBackupService = (opts: BackupServiceOptions): BackupService =
       timer = null;
     },
     state: compute,
+    runs() {
+      const runs = runtimes
+        .flatMap((r) => r.backups)
+        .sort(
+          (a, b) =>
+            b.at.getTime() - a.at.getTime() ||
+            (a.sourceName < b.sourceName ? 1 : a.sourceName > b.sourceName ? -1 : 0) ||
+            (a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
+        );
+      return { runs, unreachable: runtimes.filter((r) => !r.reachable).map((r) => r.source.name) };
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => {

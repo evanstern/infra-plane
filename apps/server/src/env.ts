@@ -15,6 +15,7 @@ import type {
   QaConfirmations,
   QaReview,
   RecordStorePort,
+  TimelineService,
 } from "@infra-plane/core";
 import type { Config } from "./config.js";
 import type { QaPorts } from "./qa-wiring.js";
@@ -56,6 +57,8 @@ export interface AppServices extends AppDeps {
   readonly qaReview: QaReview;
   /** Settles the record writes the assistant asked for (spec 040). */
   readonly qaConfirmations: QaConfirmations;
+  /** The unified change timeline over the audit and backup event sources. */
+  readonly timeline: TimelineService;
 }
 
 export interface AppEnv {

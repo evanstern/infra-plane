@@ -26,7 +26,13 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       ),
     ]);
     const node = inventory.nodes.find((n) => n.name === params.node) ?? null;
-    return { node, inventory, canBackUp, name: params.node, tabs: node ? ["overview"] : [] };
+    return {
+      node,
+      inventory,
+      canBackUp,
+      name: params.node,
+      tabs: node ? ["overview", "changes"] : [],
+    };
   });
 }
 clientLoader.hydrate = true as const;

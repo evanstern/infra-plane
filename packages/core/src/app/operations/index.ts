@@ -14,6 +14,7 @@ import {
 import { createRegistry } from "./registry.js";
 import { show } from "./show.js";
 import { listSnapshots } from "./snapshots.js";
+import { listTimeline } from "./timeline.js";
 import { whoami } from "./whoami.js";
 
 export * from "./displays.js";
@@ -45,5 +46,6 @@ export const operationRegistry = createRegistry([
   getAnswerFreshness,
   listConversations,
   getConversation,
+  listTimeline,
   show,
 ]);

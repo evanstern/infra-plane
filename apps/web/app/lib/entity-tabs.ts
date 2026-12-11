@@ -19,11 +19,15 @@ export interface EntityTab {
 }
 
 export const ENTITY_TABS: Record<EntityKind, readonly EntityTab[]> = {
-  node: [{ id: "overview", label: "Overview", path: "" }],
+  node: [
+    { id: "overview", label: "Overview", path: "" },
+    { id: "changes", label: "Changes", path: "changes" },
+  ],
   vm: [
     { id: "overview", label: "Overview", path: "" },
     { id: "backups", label: "Backups", path: "backups" },
     { id: "snapshots", label: "Snapshots", path: "snapshots" },
+    { id: "changes", label: "Changes", path: "changes" },
   ],
 };
 

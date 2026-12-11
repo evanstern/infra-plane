@@ -1,4 +1,4 @@
-import type { DisplayPart } from "@infra-plane/contracts";
+import type { DisplayPart, TimelineEventView } from "@infra-plane/contracts";
 import { Conversation } from "@infra-plane/ui/components/ai/conversation";
 import { Message, MessageContent } from "@infra-plane/ui/components/ai/message";
 import {
@@ -24,6 +24,7 @@ import { ProofForm } from "@infra-plane/ui/components/ds/proof-form";
 import { SizeTrend } from "@infra-plane/ui/components/ds/size-trend";
 import { StaleMarker } from "@infra-plane/ui/components/ds/stale-marker";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
+import { TimelineRow } from "@infra-plane/ui/components/ds/timeline-row";
 import { StepsLine, type ToolStep } from "@infra-plane/ui/components/ds/tool-steps";
 import { Wordmark, WordmarkMark } from "@infra-plane/ui/components/ds/wordmark";
 import { Label } from "@infra-plane/ui/components/ui/label";
@@ -215,6 +216,57 @@ function BackupDemo() {
     </div>
   );
 }
+
+const timelineDemo: TimelineEventView[] = [
+  {
+    id: "g1",
+    at: "2026-12-09T11:58:00Z",
+    kind: "change.applied",
+    actor: { kind: "operator", subject: "ada", issuer: "https://idp.example.internal" },
+    via: "assistant",
+    summary: "Applied change on vm-example-01: failed",
+    entity: "vm:101",
+    outcome: "failed",
+    link: "/plans/plan-demo-0001",
+    source: "audit",
+  },
+  {
+    id: "g2",
+    at: "2026-12-09T11:40:00Z",
+    kind: "backup.run",
+    actor: { kind: "system" },
+    via: null,
+    summary: "Backup of vm-example-01 is running",
+    entity: "vm:101",
+    outcome: "running",
+    link: "/backups/vm%3A9001",
+    source: "backups",
+  },
+  {
+    id: "g3",
+    at: "2026-12-09T10:12:00Z",
+    kind: "plan.proposed",
+    actor: { kind: "agent", keyId: "key-example" },
+    via: null,
+    summary: "Proposed reboot of node:pve-example-01",
+    entity: "node:pve-example-01",
+    outcome: null,
+    link: "/plans/plan-demo-0002",
+    source: "audit",
+  },
+  {
+    id: "g4",
+    at: "2026-12-08T09:00:00Z",
+    kind: "agent-key.created",
+    actor: { kind: "operator", subject: "ada", issuer: "https://idp.example.internal" },
+    via: null,
+    summary: "Created agent key key-example",
+    entity: null,
+    outcome: "unknown",
+    link: null,
+    source: "audit",
+  },
+];
 
 function AuditDemo({ broken }: { broken: boolean }) {
   return (
@@ -764,6 +816,18 @@ export default function DesignPage() {
             <AuditDemo broken={false} />
             <AuditDemo broken />
           </div>
+        </Section>
+
+        <Section
+          id="timeline"
+          title="Timeline rows"
+          lede="Time, actor with via assistant, kind icon, summary, entity and a link. Failed, running and unknown outcomes use the state pills. An entity with no page is plain text."
+        >
+          <ol className="m-0 list-none p-0">
+            {timelineDemo.map((event) => (
+              <TimelineRow key={event.id} event={event} />
+            ))}
+          </ol>
         </Section>
 
         <Section
