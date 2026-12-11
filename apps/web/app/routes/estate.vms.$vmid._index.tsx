@@ -9,6 +9,7 @@ import {
 } from "@infra-plane/ui/components/ui/table";
 import { formatDuration } from "@infra-plane/ui/lib/format";
 import { Link, useOutletContext } from "react-router";
+import { RunRequest } from "~/components/command-bar/run-request";
 import { Pill } from "~/components/pill";
 import { cpuText, formatBytes } from "~/lib/resources";
 import { stackAddress } from "~/lib/runtime";
@@ -20,7 +21,7 @@ export function meta() {
 }
 
 export default function VmOverview() {
-  const { vm, stacks } = useOutletContext<VmLayoutData>();
+  const { vm, stacks, stale, canBackUp } = useOutletContext<VmLayoutData>();
   const facts: [string, string][] = [
     ["Node", vm.node],
     ["State", vm.status],
@@ -32,6 +33,15 @@ export default function VmOverview() {
   ];
   return (
     <div className="space-y-6">
+      <RunRequest
+        entity={{
+          kind: "vm",
+          name: vm.name,
+          to: `/estate/vms/${vm.vmid}`,
+          vm: { vmid: vm.vmid, status: vm.status, lock: vm.lock, stale, canBackUp },
+        }}
+        ids={["start", "shutdown", "reboot", "backup"]}
+      />
       <Card>
         <CardHeader>
           <CardTitle>

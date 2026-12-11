@@ -139,6 +139,17 @@ const hasTok = (t, k) => typeof tok[t][k] === "string" && hexToRgb(tok[t][k]) !=
 // ---------- 2. declared pairs ----------
 
 const spec = JSON.parse(readFileSync(PAIRS_JSON, "utf8"));
+// Aliases (additions §3.1): a name that is `var(--target)` in tokens.css rather than a hex in a
+// theme block. Each must be declared in tokens.css exactly as the map says, and its target must be
+// a real token; the alias then carries the target's value into the pair checks below.
+for (const [alias, target] of Object.entries(spec.aliases ?? {})) {
+  const decl = new RegExp(`${alias}\\s*:\\s*var\\(\\s*${target}\\s*\\)\\s*;`);
+  if (!decl.test(css)) fail(`alias ${alias}: tokens.css does not declare it as var(${target})`);
+  for (const t of THEMES) {
+    if (!hasTok(t, target)) fail(`alias ${alias}: target ${target} is undefined in ${t}`);
+    else tok[t][alias] = tok[t][target];
+  }
+}
 const rows = [];
 const usedFg = new Set();
 for (const [kind, min] of [

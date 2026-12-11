@@ -92,8 +92,14 @@ test.describe("workload runtime walk", () => {
     await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
     await expect(page.getByText("outcome: succeeded")).toBeVisible();
 
-    // The audit log records the plan.
+    // The audit log records the restart: the plan_change row carries the workload's plan target
+    // (workloadName). apply_change rows carry no target, and no row names the action.
     await page.goto("/audit");
-    await expect(page.getByText(/workload\.restart/).first()).toBeVisible();
+    const planRow = page
+      .getByRole("row")
+      .filter({ hasText: "plan_change" })
+      .filter({ hasText: "proxy-edge-1" })
+      .first();
+    await expect(planRow).toBeVisible();
   });
 });

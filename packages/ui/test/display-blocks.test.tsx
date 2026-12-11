@@ -178,9 +178,13 @@ describe("DisplayBlock", () => {
 
   it("registers the kinds this version draws", () => {
     expect(Object.keys(displayRegistry).sort()).toEqual([
+      "chart",
+      "diagram",
+      "diff",
       "entity",
       "log",
       "plan",
+      "stat",
       "steps",
       "table",
     ]);
