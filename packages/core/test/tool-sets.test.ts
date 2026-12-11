@@ -78,7 +78,7 @@ describe("default agent tool set", () => {
       hypervisor: { capabilities: () => ({ taskLog: false }) } as never,
     });
     const ids = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, off).map((o) => o.id);
-    expect(ids).toHaveLength(18);
+    expect(ids).toHaveLength(19);
     expect(ids).not.toContain("get_task_log");
   });
 });
