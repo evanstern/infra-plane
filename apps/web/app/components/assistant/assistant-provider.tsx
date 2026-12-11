@@ -1,0 +1,285 @@
+// The assistant panel's state (spec 033 D1, D5 to D9, SPEC 11): one provider above the routed page,
+// so navigation never unmounts it. It holds whether the panel is open, its mode, the sheet's
+// minimised state, the conversation the panel is on, the view the page shows and the "Now looking
+// at" bookkeeping. It draws nothing: the panel, button and cards read it (spec 033 phase 2).
+//
+// The conversation itself lives in the module-level qa-chat store, which is keyed by conversation
+// id and not bound to a route, so the panel only needs to remember which conversation it is on.
+import {
+  createContext,
+  type MutableRefObject,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { useLocation, useMatches } from "react-router";
+import { type AssistantMode, applyAssistantMode, nextAssistantMode } from "~/lib/assistant-mode";
+import { type ViewInfo, type ViewMatch, viewFromMatches } from "~/lib/views";
+
+/** Under this width the panel is a sheet with a minimise bar (SPEC 11.12). */
+export const SHEET_MAX_PX = 700;
+/** Under this width there is no mode: the panel lies over the page and stays open (SPEC 11.2). */
+export const DOCK_MIN_PX = 1000;
+
+const SHEET_QUERY = `(max-width: ${SHEET_MAX_PX - 0.02}px)`;
+const NARROW_QUERY = `(max-width: ${DOCK_MIN_PX - 0.02}px)`;
+
+function useMediaQuery(query: string): boolean {
+  const subscribe = useCallback(
+    (notify: () => void) => {
+      if (typeof window === "undefined" || !window.matchMedia) return () => {};
+      const mql = window.matchMedia(query);
+      mql.addEventListener?.("change", notify);
+      return () => mql.removeEventListener?.("change", notify);
+    },
+    [query],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () =>
+      typeof window !== "undefined" && window.matchMedia ? window.matchMedia(query).matches : false,
+    () => false,
+  );
+}
+
+/** A one-line marker kept before a turn: "Now looking at: <name>" (spec 033 D6, session only). */
+export interface ViewMarker {
+  /** Index of the turn it precedes, counting the turns asked in this panel. */
+  beforeTurn: number;
+  name: string;
+}
+
+interface Chat {
+  conversationId: string | null;
+  turnCount: number;
+  lastTurnKey: string | null;
+  markers: readonly ViewMarker[];
+}
+
+const EMPTY_CHAT: Chat = { conversationId: null, turnCount: 0, lastTurnKey: null, markers: [] };
+
+/** Which card the conversation ends with (SPEC 11.4). Pure so it can be tested on its own. */
+export function cardFor(
+  turnCount: number,
+  lastTurnKey: string | null,
+  viewKey: string,
+): "here" | "now" | null {
+  if (turnCount === 0) return "here";
+  return lastTurnKey !== viewKey ? "now" : null;
+}
+
+export interface AssistantApi {
+  /** Whether the panel (or the sheet, or its minimised bar) is up. Never true on the Ask screen. */
+  open: boolean;
+  mode: AssistantMode;
+  /** Under 700 px: the full-height sheet. */
+  sheet: boolean;
+  /** Under 1000 px: the panel lies over the page whatever the mode, and there is no mode toggle. */
+  narrow: boolean;
+  /** Sheet only: reduced to the bar above the tab bar. */
+  minimised: boolean;
+  /** The Ask screen is up: the panel is not offered (D8). */
+  askScreen: boolean;
+  view: ViewInfo;
+  conversationId: string | null;
+  /** Changes on New conversation; use it as the conversation component's `key`. */
+  conversationKey: number;
+  turnCount: number;
+  card: "here" | "now" | null;
+  markers: readonly ViewMarker[];
+  /** The control that opened the panel, for focus return on close (D9). */
+  openerRef: MutableRefObject<HTMLElement | null>;
+  openPanel: (opener?: HTMLElement | null) => void;
+  closePanel: () => void;
+  toggle: (opener?: HTMLElement | null) => void;
+  setMode: (mode: AssistantMode) => void;
+  toggleMode: () => void;
+  minimise: () => void;
+  restore: () => void;
+  newConversation: () => void;
+  /** A question was claimed by the server. Pass the conversation's id when it has one. */
+  noteAsked: (conversationId: string | null) => void;
+}
+
+const AssistantContext = createContext<AssistantApi | null>(null);
+
+export function useAssistant(): AssistantApi {
+  const value = useContext(AssistantContext);
+  if (!value) throw new Error("useAssistant must be used inside <AssistantProvider>");
+  return value;
+}
+
+/** Like `useAssistant`, but null outside a provider (for components also rendered in isolation). */
+export function useOptionalAssistant(): AssistantApi | null {
+  return useContext(AssistantContext);
+}
+
+export function AssistantProvider({
+  initialMode,
+  children,
+}: {
+  initialMode: AssistantMode;
+  children: ReactNode;
+}) {
+  const { pathname } = useLocation();
+  const matches = useMatches();
+  const sheet = useMediaQuery(SHEET_QUERY);
+  const narrow = useMediaQuery(NARROW_QUERY);
+  const askScreen = pathname === "/ask" || pathname.startsWith("/ask/");
+
+  const view = useMemo(
+    () =>
+      viewFromMatches(
+        matches.map(
+          (m): ViewMatch => ({
+            pathname: m.pathname,
+            params: m.params,
+            data: m.loaderData,
+            handle: m.handle,
+          }),
+        ),
+        pathname,
+      ),
+    [matches, pathname],
+  );
+  const viewRef = useRef(view);
+  viewRef.current = view;
+
+  const [open, setOpen] = useState(false);
+  const [minimised, setMinimised] = useState(false);
+  const [mode, setModeState] = useState<AssistantMode>(initialMode);
+  const [chat, setChat] = useState<Chat>(EMPTY_CHAT);
+  const [conversationKey, setConversationKey] = useState(0);
+  const openerRef = useRef<HTMLElement | null>(null);
+
+  const closePanel = useCallback(() => {
+    setOpen(false);
+    setMinimised(false);
+  }, []);
+
+  const openPanel = useCallback(
+    (opener?: HTMLElement | null) => {
+      if (askScreen) return;
+      openerRef.current = opener ?? null;
+      setOpen(true);
+      setMinimised(false);
+    },
+    [askScreen],
+  );
+
+  const toggle = useCallback(
+    (opener?: HTMLElement | null) => {
+      if (askScreen) return;
+      if (open && !minimised) closePanel();
+      else openPanel(opener);
+    },
+    [askScreen, open, minimised, closePanel, openPanel],
+  );
+
+  // A page change: close on the Ask screen; minimise a sheet; close an overlay. A docked panel, and
+  // a panel between 700 and 1000 px (which lies over the page but stays open), are left alone.
+  const previousPath = useRef(pathname);
+  const flags = useRef({ open, mode, sheet, narrow, turns: chat.turnCount });
+  flags.current = { open, mode, sheet, narrow, turns: chat.turnCount };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a changed address counts as a page change
+  useEffect(() => {
+    if (previousPath.current === pathname) return;
+    previousPath.current = pathname;
+    const f = flags.current;
+    if (!f.open) return;
+    if (askScreen) {
+      closePanel();
+    } else if (f.sheet) {
+      if (f.turns === 0) closePanel();
+      else setMinimised(true);
+    } else if (f.mode === "overlay" && !f.narrow) {
+      closePanel();
+    }
+  }, [pathname]);
+
+  const setMode = useCallback((next: AssistantMode) => {
+    setModeState(next);
+    applyAssistantMode(next);
+  }, []);
+  const toggleMode = useCallback(() => setMode(nextAssistantMode(mode)), [mode, setMode]);
+
+  const minimise = useCallback(() => {
+    if (chat.turnCount === 0) closePanel();
+    else setMinimised(true);
+  }, [chat.turnCount, closePanel]);
+  const restore = useCallback(() => setMinimised(false), []);
+
+  const newConversation = useCallback(() => {
+    setChat(EMPTY_CHAT);
+    setConversationKey((k) => k + 1);
+  }, []);
+
+  const noteAsked = useCallback((conversationId: string | null) => {
+    const current = viewRef.current;
+    setChat((prev) => {
+      const showedCard = cardFor(prev.turnCount, prev.lastTurnKey, current.key) === "now";
+      return {
+        conversationId: conversationId ?? prev.conversationId,
+        turnCount: prev.turnCount + 1,
+        lastTurnKey: current.key,
+        markers: showedCard
+          ? [...prev.markers, { beforeTurn: prev.turnCount, name: current.name }]
+          : prev.markers,
+      };
+    });
+  }, []);
+
+  const value = useMemo<AssistantApi>(
+    () => ({
+      open,
+      mode,
+      sheet,
+      narrow,
+      minimised,
+      askScreen,
+      view,
+      conversationId: chat.conversationId,
+      conversationKey,
+      turnCount: chat.turnCount,
+      card: cardFor(chat.turnCount, chat.lastTurnKey, view.key),
+      markers: chat.markers,
+      openerRef,
+      openPanel,
+      closePanel,
+      toggle,
+      setMode,
+      toggleMode,
+      minimise,
+      restore,
+      newConversation,
+      noteAsked,
+    }),
+    [
+      open,
+      mode,
+      sheet,
+      narrow,
+      minimised,
+      askScreen,
+      view,
+      chat,
+      conversationKey,
+      openPanel,
+      closePanel,
+      toggle,
+      setMode,
+      toggleMode,
+      minimise,
+      restore,
+      newConversation,
+      noteAsked,
+    ],
+  );
+
+  return <AssistantContext.Provider value={value}>{children}</AssistantContext.Provider>;
+}

@@ -12,8 +12,11 @@ import {
   isSignedOut,
   loadSignedIn,
 } from "~/lib/api";
+import { vmView } from "~/lib/views";
 import type { VmLayoutData } from "~/lib/vm-layout";
 import type { Route } from "./+types/estate.vms.$vmid";
+
+export const handle = { view: vmView };
 
 export function meta({ params }: Route.MetaArgs) {
   return [{ title: `VM ${params.vmid} - infra-plane` }];
