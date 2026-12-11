@@ -37,6 +37,7 @@ import { isPortError } from "../ports/errors.js";
 import type { HypervisorAction, HypervisorPort, TaskRef, Vm, VmRef } from "../ports/hypervisor.js";
 import type { RecordStorePort, StoredRecord } from "../ports/record-store.js";
 import type { AuditService } from "./audit-service.js";
+import type { ActionFamily, PlannedChange, PlanInput, TargetCounterRef } from "./gate-family.js";
 
 export type OperatorActor = Extract<Actor, { kind: "operator" }>;
 
@@ -53,7 +54,7 @@ export interface ApprovalRecord extends StoredRecord {
 }
 
 interface TargetCounterRecord extends StoredRecord {
-  readonly target: { readonly adapter: string; readonly vmid: number };
+  readonly target: Readonly<Record<string, unknown>>;
   readonly value: number;
 }
 
@@ -224,29 +225,33 @@ export const createGate = (opts: GateOptions): Gate => {
     }
   };
 
-  const readCounter = async (vmid: number): Promise<number> => {
-    const c = await store.get<TargetCounterRecord>("target-counter", counterId(adapter, vmid));
+  const readCounter = async (ref: TargetCounterRef): Promise<number> => {
+    const c = await store.get<TargetCounterRecord>("target-counter", ref.id);
     return c ? c.value : 0;
   };
 
   /** Creates the counter row at plan time so the claim is always a pure compare-and-set. */
-  const ensureCounter = async (vmid: number): Promise<number> => {
-    const id = counterId(adapter, vmid);
-    const existing = await store.get<TargetCounterRecord>("target-counter", id);
+  const ensureCounter = async (ref: TargetCounterRef): Promise<number> => {
+    const existing = await store.get<TargetCounterRecord>("target-counter", ref.id);
     if (existing) return existing.value;
     try {
       await store.put<TargetCounterRecord>("target-counter", {
-        id,
+        id: ref.id,
         version: 1,
         createdAt: clock(),
-        target: { adapter, vmid },
+        target: ref.target,
         value: 0,
       });
     } catch (e) {
       if (!(isPortError(e) && e.code === "Exists")) throw e;
     }
-    return readCounter(vmid);
+    return readCounter(ref);
   };
+
+  const vmCounter = (vmid: number): TargetCounterRef => ({
+    id: counterId(adapter, vmid),
+    target: { adapter, vmid },
+  });
 
   const hv = async <T>(fn: () => Promise<T>): Promise<T> => {
     try {
@@ -557,7 +562,7 @@ export const createGate = (opts: GateOptions): Gate => {
   };
 
   /** Runs one step to a final status. Never retries the action call itself. */
-  const runStep = async (plan: PlanRecord, step: PlanStep): Promise<PlanStep["status"]> => {
+  const runVmStep = async (plan: PlanRecord, step: PlanStep): Promise<PlanStep["status"]> => {
     const ref: VmRef = { node: plan.target.node, vmid: plan.target.vmid };
     await setStep(plan.id, step.index, { status: "running", startedAt: iso() });
     let task: TaskRef;
@@ -635,7 +640,7 @@ export const createGate = (opts: GateOptions): Gate => {
   const runPlan = async (caller: GateCaller, plan: PlanRecord): Promise<void> => {
     try {
       for (const step of plan.steps) {
-        const status = await runStep(plan, step);
+        const status = await familyFor(plan.action).runStep(plan, step);
         if (status !== "succeeded") break; // later steps stay pending → skipped
       }
       await finish(caller, plan.id, null);
@@ -707,20 +712,23 @@ export const createGate = (opts: GateOptions): Gate => {
     return next;
   };
 
-  const gate: Gate = {
-    async planChange(caller, input) {
-      if (!(PLAN_ACTIONS as readonly string[]).includes(input.action)) {
-        throw new GateError("bad-input", `action must be one of ${PLAN_ACTIONS.join(", ")}`);
-      }
-      const action = input.action as PlanAction;
-      if (!Number.isInteger(input.vmid) || input.vmid < 1) {
+  // ---- the VM family: the gate's original handling, behind the family interface ----------------
+
+  const vmFamily: ActionFamily = {
+    noun: "VM",
+    owns: () => true,
+
+    async plan(input: PlanInput, id: string): Promise<PlannedChange> {
+      const action = input.action;
+      const vmid = input.vmid;
+      if (vmid === undefined || !Number.isInteger(vmid) || vmid < 1) {
         throw new GateError("bad-input", "vmid must be a positive integer");
       }
       if (!supported(action)) {
         throw new GateError("unsupported", `${action} is not supported by the ${adapter} adapter`);
       }
       let prepared = prepare(action, input.params ?? {});
-      const vm = await locate(input.vmid);
+      const vm = await locate(vmid);
       let backupTarget: BackupTarget | null = null;
       if (action === "vm.backup") {
         backupTarget = await finishBackup(vm, prepared);
@@ -779,9 +787,7 @@ export const createGate = (opts: GateOptions): Gate => {
           expectedResult = `VM ${vm.name} (${vm.ref.vmid}) will be backed up to storage ${prepared.params.storage as string} in snapshot mode; the VM keeps running. ${lastBackupText(backupTarget)}`;
           break;
       }
-      const counter = await ensureCounter(input.vmid);
-      const now = clock();
-      const id = newId("plan");
+      const counter = await ensureCounter(vmCounter(vmid));
       const steps = prepared.steps.map((s, i) =>
         newStep(
           i,
@@ -794,19 +800,60 @@ export const createGate = (opts: GateOptions): Gate => {
             : s.params,
         ),
       );
+      return {
+        target: { adapter, node: vm.ref.node, vmid: vm.ref.vmid, name: vm.name },
+        vmid: vm.ref.vmid,
+        params: prepared.params,
+        steps,
+        fingerprint: captureFingerprint(vm, counter, prepared.snapshotName === null ? null : true),
+        destructive: action === "snapshot.rollback",
+        expectedResult,
+      };
+    },
+
+    counterOf: (plan) => vmCounter(plan.vmid),
+
+    async currentFingerprint(plan) {
+      const ref: VmRef = { node: plan.target.node, vmid: plan.target.vmid };
+      const vm = await hv(() => hypervisor.getVm(ref));
+      if (!vm) return null;
+      const snap =
+        plan.fingerprint.snapshotPresent === null
+          ? null
+          : await snapshotExists(ref, plan.params.name as string);
+      return captureFingerprint(vm, await readCounter(vmCounter(plan.vmid)), snap);
+    },
+
+    driftFields,
+    runStep: (plan, step) => runVmStep(plan, step),
+  };
+
+  const familyFor = (action: PlanAction): ActionFamily =>
+    families.find((f) => f.owns(action)) ?? vmFamily;
+  const families: ActionFamily[] = [vmFamily];
+
+  const gate: Gate = {
+    async planChange(caller, input) {
+      if (!(PLAN_ACTIONS as readonly string[]).includes(input.action)) {
+        throw new GateError("bad-input", `action must be one of ${PLAN_ACTIONS.join(", ")}`);
+      }
+      const action = input.action as PlanAction;
+      const id = newId("plan");
+      const planned = await familyFor(action).plan({ ...input, action }, id);
+      const now = clock();
       const plan: PlanRecord = {
         id,
         version: 1,
         createdAt: now,
         action,
-        target: { adapter, node: vm.ref.node, vmid: vm.ref.vmid, name: vm.name },
-        vmid: vm.ref.vmid,
-        params: prepared.params,
+        target: planned.target,
+        vmid: planned.vmid,
+        params: planned.params,
         requestedBy: caller.actor,
-        fingerprint: captureFingerprint(vm, counter, prepared.snapshotName === null ? null : true),
-        steps,
-        destructive: action === "snapshot.rollback",
-        expectedResult,
+        fingerprint: planned.fingerprint,
+        steps: [...planned.steps],
+        destructive: planned.destructive,
+        expectedResult: planned.expectedResult,
         status: "pending",
         expiresAt: new Date(now.getTime() + ttl * 60_000).toISOString(),
         updatedAt: now.toISOString(),
@@ -855,18 +902,10 @@ export const createGate = (opts: GateOptions): Gate => {
       const refusal = applyRefusal(plan.status);
       if (refusal) throw refusal;
 
-      // Fresh drift check immediately before the claim (no hypervisor write yet).
-      const ref: VmRef = { node: plan.target.node, vmid: plan.target.vmid };
-      const vm = await hv(() => hypervisor.getVm(ref));
-      let current: Fingerprint | null = null;
-      if (vm) {
-        const snap =
-          plan.fingerprint.snapshotPresent === null
-            ? null
-            : await snapshotExists(ref, plan.params.name as string);
-        current = captureFingerprint(vm, await readCounter(plan.vmid), snap);
-      }
-      const drift = driftFields(plan.fingerprint, current);
+      // Fresh drift check immediately before the claim (no write to the target yet).
+      const family = familyFor(plan.action);
+      const current = await family.currentFingerprint(plan);
+      const drift = family.driftFields(plan.fingerprint, current);
       if (drift.length > 0) {
         const message = `the target changed since the plan was made (${drift.join(", ")})`;
         await update(id, (p) =>
@@ -876,7 +915,7 @@ export const createGate = (opts: GateOptions): Gate => {
       }
 
       // Claim: plan approved→applying and target counter n→n+1, in one transaction.
-      const cid = counterId(adapter, plan.vmid);
+      const counter = family.counterOf(plan);
       let claimed: PlanRecord;
       try {
         claimed = await store.transact(async (tx) => {
@@ -896,22 +935,22 @@ export const createGate = (opts: GateOptions): Gate => {
             if (isPortError(e) && e.code === "VersionConflict") throw new ClaimLost("plan");
             throw e;
           }
-          const c = await tx.get<TargetCounterRecord>("target-counter", cid);
+          const c = await tx.get<TargetCounterRecord>("target-counter", counter.id);
           const expected = plan.fingerprint.targetCounter;
           if ((c ? c.value : 0) !== expected) throw new ClaimLost("counter");
           try {
             if (c) {
-              await tx.compareAndSet("target-counter", cid, c.version, {
+              await tx.compareAndSet("target-counter", counter.id, c.version, {
                 ...c,
                 value: expected + 1,
                 version: c.version + 1,
               });
             } else {
               await tx.put<TargetCounterRecord>("target-counter", {
-                id: cid,
+                id: counter.id,
                 version: 1,
                 createdAt: clock(),
-                target: { adapter, vmid: plan.vmid },
+                target: counter.target,
                 value: expected + 1,
               });
             }
@@ -926,7 +965,7 @@ export const createGate = (opts: GateOptions): Gate => {
       } catch (e) {
         if (!(e instanceof ClaimLost)) throw e;
         if (e.which === "counter") {
-          const message = "another change was applied to this VM since the plan was made";
+          const message = `another change was applied to this ${family.noun} since the plan was made`;
           await update(id, (p) =>
             p.status === "approved" ? { status: "invalid", outcomeMessage: message } : null,
           );
@@ -1037,8 +1076,7 @@ export const createGate = (opts: GateOptions): Gate => {
                   ),
                   status: "applied",
                   outcome: "unknown",
-                  outcomeMessage:
-                    "infra-plane restarted while this plan was applying; check the VM and plan again",
+                  outcomeMessage: `infra-plane restarted while this plan was applying; check the ${familyFor(cur.action).noun} and plan again`,
                 },
           );
           if (done.status === "applied" && done.outcome === "unknown") {
