@@ -9,7 +9,11 @@ import {
 } from "@infra-plane/contracts";
 import { describe, expect, it } from "vitest";
 import {
+  backupFlagStat,
+  backupSizeChart,
   DisplayInputError,
+  type DisplaySource,
+  flattenDeep,
   getBackupSubjectDisplay,
   getPlanDisplay,
   getTaskLogDisplay,
@@ -20,6 +24,12 @@ import {
   listSnapshotsDisplay,
   listVmsDisplay,
   type OperationDisplay,
+  planFlowDiagram,
+  planStatusStat,
+  projectDiff,
+  resolveKind,
+  vmGraphDiagram,
+  vmStateStat,
 } from "../src/app/operations/index.js";
 
 const vm = (vmid: number) => ({
@@ -293,5 +303,259 @@ describe("open full size", () => {
     expect(getTaskLogDisplay.openFullSize?.({ planId: "p1" }, {})).toBe("/plans/p1");
     expect(listBackupsDisplay.openFullSize?.({}, {})).toBe("/backups");
     expect(getBackupSubjectDisplay.openFullSize?.({ key: "vm:101" }, {})).toBe("/backups/vm%3A101");
+  });
+});
+
+// ------------------------------------------------------------------------ phase 2 (spec 041)
+
+const sized = (n: number, at: string, size: number | null) => ({
+  ...backup,
+  id: `bk-${n}`,
+  at,
+  sizeBytes: size,
+});
+const subjectResult = {
+  subject: subjectState(101).subject,
+  state: subjectState(101),
+  // Newest first, as the store reads them; one unsized (failed) backup is left out of the chart.
+  recent: [
+    sized(3, "2026-12-10T02:00:00.000Z", 3000),
+    sized(2, "2026-12-09T02:00:00.000Z", 2000),
+    sized(9, "2026-12-08T12:00:00.000Z", null),
+    sized(1, "2026-12-08T02:00:00.000Z", 1000),
+  ],
+  proofs: [],
+};
+const vmsResult = { vms: [vm(100), vm(101), vm(102), vm(103), vm(104)], stale: false };
+const backupsResult = {
+  sources: [],
+  subjects: [subjectState(101), subjectState(102), { ...subjectState(103), flags: [] }],
+  readAt: null,
+};
+const planResult = {
+  ...plan,
+  steps: [
+    { index: 0, kind: "vm.shutdown", status: "done", message: null },
+    { index: 1, kind: "vm.start", status: "pending", message: null },
+  ],
+};
+
+const source = (handle: string, result: unknown, operation = "get_vm"): DisplaySource => ({
+  handle,
+  callId: `c-${handle}`,
+  operation,
+  arguments: {},
+  result,
+  asOf: "2026-12-10T10:00:00.000Z",
+  title: `${operation} · x`,
+  display: getVmDisplay,
+});
+
+const countsOf = (items: unknown[], pick: (i: unknown) => string[]) => {
+  const m = new Map<string, number>();
+  for (const i of items) for (const k of pick(i)) m.set(k, (m.get(k) ?? 0) + 1);
+  return m;
+};
+
+describe("chart (AC #2 extended)", () => {
+  it("is one series of sized backups, oldest first, every value from the result", () => {
+    const out = getBackupSubjectDisplay.project(subjectResult, {}, "chart");
+    const payload = out.payload as {
+      series: { points: { t: string; v: number }[] }[];
+      threshold: unknown;
+      lastValueText: string;
+      table: { rows: Record<string, Scalar>[] };
+    };
+    const stored = scalarsOf(subjectResult);
+    expect(payload.series).toHaveLength(1);
+    const points = payload.series[0]?.points ?? [];
+    expect(points.map((p) => p.v)).toEqual([1000, 2000, 3000]);
+    for (const p of points) {
+      expect(stored.has(p.t)).toBe(true);
+      expect(stored.has(p.v)).toBe(true);
+    }
+    expect(payload.threshold).toBeNull();
+    expect(payload.lastValueText).toBe("3000 bytes");
+    expect(payload.table.rows).toEqual(points);
+    expect(out.fallbackText).toContain("3000 bytes");
+  });
+
+  it("falls back to the default kind with fewer than two sized backups", () => {
+    expect(resolveKind(getBackupSubjectDisplay, "chart", subjectResult)).toEqual({
+      kind: "chart",
+      supported: true,
+    });
+    const few = {
+      ...subjectResult,
+      recent: [sized(1, "2026-12-08T02:00:00.000Z", 1000)],
+      state: { recent: [] },
+    };
+    expect(resolveKind(getBackupSubjectDisplay, "chart", few)).toEqual({
+      kind: "entity",
+      supported: false,
+    });
+    expect(backupSizeChart.supports?.(few as never)).toBe(false);
+  });
+});
+
+describe("stat (AC #2 extended)", () => {
+  const statsOf = (display: OperationDisplay<never, never>, result: unknown) =>
+    (
+      display.project(result as never, {}, "stat").payload as {
+        stats: { label: string; value: number }[];
+      }
+    ).stats;
+
+  it("list_vms: counts by state equal recomputed counts", () => {
+    const stats = statsOf(listVmsDisplay, vmsResult);
+    const expected = countsOf(vmsResult.vms, (v) => [(v as { status: string }).status]);
+    expect(Object.fromEntries(stats.map((s) => [s.label, s.value]))).toEqual(
+      Object.fromEntries(expected),
+    );
+  });
+  it("list_plans: counts by status", () => {
+    const stats = statsOf(listPlansDisplay, {
+      plans: [plan, plan, { ...plan, status: "applied" }],
+    });
+    expect(stats).toEqual([
+      { label: "pending", value: 2 },
+      { label: "applied", value: 1 },
+    ]);
+  });
+  it("list_backups: counts by flag, unflagged subjects as no flag", () => {
+    const stats = statsOf(listBackupsDisplay, backupsResult);
+    expect(Object.fromEntries(stats.map((s) => [s.label, s.value]))).toEqual({
+      overdue: 2,
+      unproven: 2,
+      "no flag": 1,
+    });
+  });
+  it("keeps at most four: the three largest, the rest summed into other", () => {
+    const vms = ["a", "b", "c", "d", "e", "f"].flatMap((status, i) =>
+      Array.from({ length: 6 - i }, (_, n) => ({ ...vm(i * 10 + n), status })),
+    );
+    const stats = statsOf(listVmsDisplay, { vms });
+    expect(stats).toEqual([
+      { label: "a", value: 6 },
+      { label: "b", value: 5 },
+      { label: "c", value: 4 },
+      { label: "other", value: 3 + 2 + 1 },
+    ]);
+    const exactlyFour = statsOf(listVmsDisplay, {
+      vms: vms.filter((v) => "abcd".includes(v.status)),
+    });
+    expect(exactlyFour.map((s) => s.label)).toEqual(["a", "b", "c", "d"]);
+  });
+});
+
+describe("diagram (AC #2 extended)", () => {
+  const diagramOf = (display: OperationDisplay<never, never>, result: unknown) =>
+    display.project(result as never, {}, "diagram");
+
+  it("list_vms: node -> VM graph; labels, states and endpoints come from the result", () => {
+    const out = diagramOf(listVmsDisplay, vmsResult);
+    const p = out.payload as {
+      nodes: { id: string; label: string; kind: string; state?: string }[];
+      edges: { from: string; to: string; label: string }[];
+      direction: string;
+    };
+    const stored = scalarsOf(vmsResult);
+    for (const n of p.nodes) {
+      expect(stored.has(n.label)).toBe(true);
+      if (n.state !== undefined) expect(stored.has(n.state)).toBe(true);
+    }
+    const ids = new Set(p.nodes.map((n) => n.id));
+    expect(p.nodes.filter((n) => n.kind === "node")).toHaveLength(1);
+    expect(p.nodes.filter((n) => n.kind === "vm")).toHaveLength(5);
+    expect(p.edges).toHaveLength(5);
+    for (const e of p.edges) {
+      expect(ids.has(e.from) && ids.has(e.to)).toBe(true);
+      expect(e.label).toBe("hosts");
+    }
+    expect(p.direction).toBe("LR");
+    expect(out.fallbackText).toContain("node-a hosts vm-example-100");
+  });
+
+  it("get_plan: ordered step flow with then edges", () => {
+    const p = diagramOf(getPlanDisplay, planResult).payload as {
+      nodes: { id: string; label: string; state?: string }[];
+      edges: { from: string; to: string; label: string }[];
+    };
+    expect(p.nodes.map((n) => [n.label, n.state])).toEqual([
+      ["vm.shutdown", "done"],
+      ["vm.start", "pending"],
+    ]);
+    expect(p.edges).toEqual([{ from: p.nodes[0]?.id, to: p.nodes[1]?.id, label: "then" }]);
+  });
+
+  it("caps at 60 nodes with a cap line and drops edges to cut nodes", () => {
+    const vms = Array.from({ length: 100 }, (_, i) => vm(i + 1));
+    const out = diagramOf(listVmsDisplay, { vms });
+    const p = out.payload as { nodes: unknown[]; edges: { to: string }[] };
+    expect(p.nodes).toHaveLength(60);
+    expect(out.cap).toEqual({ shown: 60, total: 101 });
+    expect(p.edges).toHaveLength(59);
+  });
+
+  it("an operation lists only the extra kinds it supports", () => {
+    expect(listVmsDisplay.kinds).toEqual(["table", "stat", "diagram"]);
+    expect(listBackupsDisplay.kinds).toEqual(["table", "stat"]);
+    expect(listPlansDisplay.kinds).toEqual(["table", "stat"]);
+    expect(getBackupSubjectDisplay.kinds).toEqual(["entity", "chart"]);
+    expect(getPlanDisplay.kinds).toEqual(["entity", "diagram"]);
+    expect(resolveKind(listNodesDisplay, "diagram", {})).toEqual({
+      kind: "table",
+      supported: false,
+    });
+  });
+});
+
+describe("diff (AC #2 extended)", () => {
+  const a = source("S1", { vm: { ...vm(101), configDigest: "abc", tags: ["x", "y"] } });
+  const b = source("S2", {
+    vm: {
+      ...vm(101),
+      status: "running",
+      uptimeSec: 7200,
+      configDigest: "abc",
+      tags: ["x"],
+      extra: true,
+    },
+  });
+
+  it("lists changed keys with - from the older and + from the newer; counts unchanged", () => {
+    const out = projectDiff(a, b);
+    const p = out.payload as {
+      lines: { sign: "-" | "+"; key: string; value: Scalar; text: string }[];
+      unchanged: number;
+      left: { handle: string };
+      right: { handle: string };
+    };
+    expect(p.left.handle).toBe("S1");
+    expect(p.right.handle).toBe("S2");
+    expect(p.lines.map((l) => l.text)).toEqual([
+      "+ vm.extra: true",
+      "- vm.status: stopped",
+      "+ vm.status: running",
+      "- vm.tags.1: y",
+      "- vm.uptimeSec: 3600",
+      "+ vm.uptimeSec: 7200",
+    ]);
+    // Every line's value occurs in the result of its own side.
+    const left = flattenDeep(a.result);
+    const right = flattenDeep(b.result);
+    for (const l of p.lines) expect((l.sign === "-" ? left : right).get(l.key)).toBe(l.value);
+    const same = [...left].filter(([k, v]) => right.has(k) && right.get(k) === v).length;
+    expect(p.unchanged).toBe(same);
+    expect(same).toBeGreaterThan(0);
+    expect(out.cap).toBeNull();
+    expect(out.fallbackText).toContain("unchanged fields omitted");
+  });
+
+  it("caps at 400 lines, naming shown and total", () => {
+    const big = (n: number) => ({ rows: Array.from({ length: 300 }, (_, i) => ({ v: i + n })) });
+    const out = projectDiff(source("S1", big(0)), source("S2", big(1000)));
+    expect((out.payload as { lines: unknown[] }).lines).toHaveLength(400);
+    expect(out.cap).toEqual({ shown: 400, total: 600 });
   });
 });

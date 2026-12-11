@@ -180,6 +180,128 @@ describe("AC #2: the model cannot put data into a block", () => {
   });
 });
 
+describe("phase 2 kinds (spec 041)", () => {
+  it("AC #1: list_vms + show stat gives counts by state", async () => {
+    const t = setupToolTurn({
+      script: [callsOf(listVms), callsOf(show({ handle: "S1", kind: "stat" }))],
+    });
+    const { events } = await ask(t.h, "which VMs are there?");
+    const [part] = displaysOf(events);
+    expect(displayPartSchema.safeParse(part).success).toBe(true);
+    expect(part?.kind).toBe("stat");
+    const stats = (part?.payload as { stats: { label: string; value: number }[] }).stats;
+    expect(stats.length).toBeGreaterThan(0);
+    expect(part?.fallbackText).toContain(`${stats[0]?.label}: ${stats[0]?.value}`);
+  });
+
+  it("AC #2: list_vms + show diagram gives a node -> VM graph with a text list", async () => {
+    const t = setupToolTurn({
+      script: [callsOf(listVms), callsOf(show({ handle: "S1", kind: "diagram" }))],
+    });
+    const { events } = await ask(t.h, "which VMs are there?");
+    const [part] = displaysOf(events);
+    expect(displayPartSchema.safeParse(part).success).toBe(true);
+    expect(part).toMatchObject({ kind: "diagram", payload: { direction: "LR" } });
+    expect(part?.fallbackText).toContain("hosts");
+  });
+
+  it("two get_vm reads + show diff gives a field diff, audited like any show", async () => {
+    const t = setupToolTurn({
+      script: [
+        callsOf(
+          { name: "get_vm", arguments: { vmid: 101 } },
+          { name: "get_vm", arguments: { vmid: 102 } },
+        ),
+        callsOf(show({ handle: "S2", against: "S1", kind: "diff" })),
+      ],
+    });
+    const { events } = await ask(t.h, "compare vm 101 and 102");
+    const [part] = displaysOf(events);
+    expect(displayPartSchema.safeParse(part).success).toBe(true);
+    expect(part).toMatchObject({
+      kind: "diff",
+      handle: "S2",
+      payload: { left: { handle: "S1" }, right: { handle: "S2" } },
+    });
+    expect(part?.fallbackText).toContain("- vm.vmid: 101");
+    expect(part?.fallbackText).toContain("+ vm.vmid: 102");
+    const entries = (await t.auditEntries()).filter((e) => e.tool === "show");
+    expect(entries.map((e) => e.outcome)).toEqual(["allowed", "succeeded"]);
+  });
+
+  it("refuses a diff across operations, an unknown handle, a missing against, and a stray against", async () => {
+    const t = setupToolTurn({
+      script: [
+        callsOf(listVms, { name: "get_vm", arguments: { vmid: 101 } }),
+        callsOf(
+          show({ handle: "S2", against: "S1", kind: "diff" }),
+          show({ handle: "S2", against: "S9", kind: "diff" }),
+          show({ handle: "S2", kind: "diff" }),
+          show({ handle: "S1", against: "S2", kind: "table" }),
+          show({ handle: "S2", against: "S2", kind: "diff" }),
+        ),
+      ],
+    });
+    const { events, claim } = await ask(t.h, "compare");
+    expect(displaysOf(events)).toEqual([]);
+    const rec = await readAnswer(t.h, claim.answer.id);
+    expect(rec.toolCalls?.filter((s) => s.operation === "show").map((s) => s.state)).toEqual([
+      "refused",
+      "refused",
+      "refused",
+      "refused",
+      "refused",
+    ]);
+    const entries = (await t.auditEntries()).filter((e) => e.tool === "show");
+    expect(entries.filter((e) => e.outcome === "refused")).toHaveLength(5);
+  });
+
+  it("a show carrying nodes, edges, points, values or diagram text is invalid input", async () => {
+    const t = setupToolTurn({
+      script: [
+        callsOf(listVms),
+        callsOf(
+          show({ handle: "S1", kind: "diagram", nodes: [{ id: "a" }] }),
+          show({ handle: "S1", kind: "diagram", edges: [] }),
+          show({ handle: "S1", kind: "chart", points: [1] }),
+          show({ handle: "S1", kind: "stat", values: [1] }),
+          show({ handle: "S1", kind: "diagram", mermaid: "graph LR; A-->B" }),
+        ),
+      ],
+    });
+    const { events, claim } = await ask(t.h, "which VMs are there?");
+    expect(displaysOf(events)).toEqual([]);
+    const rec = await readAnswer(t.h, claim.answer.id);
+    const shows = rec.toolCalls?.filter((s) => s.operation === "show") ?? [];
+    expect(shows.map((s) => s.state)).toEqual(Array(5).fill("failed"));
+  });
+
+  it("a kind the operation cannot feed falls back with a note", async () => {
+    const t = setupToolTurn({
+      script: [callsOf(listVms), callsOf(show({ handle: "S1", kind: "chart" }))],
+    });
+    const { events } = await ask(t.h, "which VMs are there?");
+    expect(displaysOf(events)[0]?.kind).toBe("table");
+    expect(t.h.llm.toolRequests[2]?.rounds[1]?.results[0]?.content ?? "").toContain("using table");
+  });
+
+  it("MCP gets the text fallback of each new kind", async () => {
+    const t = setupToolTurn({
+      script: [callsOf(listVms), callsOf(show({ handle: "S1", kind: "stat" }))],
+    });
+    const out = await invokeOperation(
+      operationRegistry,
+      "ask_question",
+      { question: "which VMs are there?" },
+      { services: t.services, actor: agent, surface: "mcp" },
+    );
+    if (out.kind !== "ok") throw new Error(out.kind);
+    expect(out.value.displays).toEqual([
+      expect.objectContaining({ kind: "stat", text: expect.stringMatching(/: \d+/) }),
+    ]);
+  });
+});
+
 describe("a block shown again", () => {
   it("a later turn can show a stored result of an earlier turn, with its as-of time", async () => {
     const t = setupToolTurn({

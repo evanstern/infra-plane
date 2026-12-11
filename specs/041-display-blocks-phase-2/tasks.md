@@ -4,12 +4,12 @@
 
 ## Phase 1: Contracts and core (US1-US3)
 
-- [ ] T001 Contracts: chart, stat, diff, diagram payload schemas; `show` input `against`
-- [ ] T002 Core: projectors per spec decision 2 (chart from get_backup_subject, stat from
+- [x] T001 Contracts: chart, stat, diff, diagram payload schemas; `show` input `against`
+- [x] T002 Core: projectors per spec decision 2 (chart from get_backup_subject, stat from
       list_vms/list_backups/list_plans, diagram from list_vms and get_plan); limits and caps
-- [ ] T003 Core: server-side diff of two stored results of the same operation; `show` diff path;
+- [x] T003 Core: server-side diff of two stored results of the same operation; `show` diff path;
       refusals (different operations, unknown handle)
-- [ ] T004 Tests: AC #1 and #2 with the fake LLM; property test extended to the new kinds; a
+- [x] T004 Tests: AC #1 and #2 with the fake LLM; property test extended to the new kinds; a
       `show` carrying nodes, edges or diagram text is invalid
 
 ## Phase 2: UI and web (US1-US4)
