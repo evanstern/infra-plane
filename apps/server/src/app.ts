@@ -17,8 +17,8 @@ import {
 import {
   type BackupService,
   type CatalogService,
-  type CoverageService,
   CHAT_BASE_TOOL_SET,
+  type CoverageService,
   createAgentKeyService,
   createAuditEventSource,
   createBackupEventSource,
