@@ -98,10 +98,7 @@ export const toolStepViewSchema = z.object({
 });
 export type ToolStepView = z.infer<typeof toolStepViewSchema>;
 
-/**
- * The payload of the `data-tool` part. Not in `qaDataPartSchemas` yet: the API and the web client
- * take it up in phase 4 of spec 038.
- */
+/** The payload of the `data-tool` part; its part id is the step's `callId`. */
 export const toolDataPartSchema = toolStepViewSchema;
 
 /** The codes the stream's `error` event carries; both are registry codes. */
@@ -123,7 +120,7 @@ export type AbstainEventData = z.infer<typeof abstainEventDataSchema>;
 
 // ---- The answer stream: AI SDK UI message stream protocol v1 (spec 028, ADR-0018) ----
 // `POST /api/qa/turns` sends these chunks as SSE `data:` lines. Only the chunks below are sent:
-// no text, source, tool or reasoning chunk. Zod only; no AI SDK import (ADR-0021).
+// no text, source, tool-call or reasoning chunk. Zod only; no AI SDK import (ADR-0021).
 
 /**
  * The message metadata. It arrives in two chunks, `start` (conversation id and turn number) and
@@ -141,12 +138,14 @@ export const qaDataPartSchemas = {
   sources: sourcesEventDataSchema,
   sentence: sentenceViewSchema,
   abstain: abstainEventDataSchema,
+  tool: toolDataPartSchema,
 };
 /** The data parts as a type map, for the AI SDK's `UIMessage` generics. */
 export type QaDataParts = {
   sources: SourcesEventData;
   sentence: SentenceView;
   abstain: AbstainEventData;
+  tool: ToolStepView;
 };
 
 export const qaStreamChunkSchema = z.discriminatedUnion("type", [
