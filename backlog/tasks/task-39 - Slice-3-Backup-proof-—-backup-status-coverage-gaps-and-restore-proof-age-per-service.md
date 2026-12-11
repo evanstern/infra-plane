@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T15:18:00Z'
+updated_date: '2026-12-11T15:37:00Z'
 labels:
   - placeholder
   - roadmap
@@ -100,4 +100,7 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 spec-bridge sync: Contracts and ports: 12/12 · Adapters: 7/7 · Core service and gate: 9/9 · Server wiring and surfaces: 9/9 · Web: 6/6 · Demo, docs and e2e: 6/6. Phase 6 verified by orchestrator: pnpm check 91/91, denylist clean, only removed test line is the gallery count (D20). Implementer ran pnpm e2e 26/26 and backups.spec in light and dark. Done flip held until the wiki re-pin and PR CI.
 
 Re-ground: no-op. grounding-wiki plan reports 'not a corpus: docs/wiki/INDEX.md missing'; this repo has no docs/wiki on the branch or on main, so no note pins any TASK-39 source.
+
+CI e2e failure on PR #37 (D24 fixture-age race: db archive inside the 60 s in-progress window). Fix dispatched.
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
 <!-- SECTION:NOTES:END -->
