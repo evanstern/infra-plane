@@ -186,3 +186,66 @@ describe("TreeDrawer", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });
+
+// Spec 044, T018: the stack level, and the Hosts group for hosts with no VM.
+describe("EstateTree: stacks", () => {
+  const stack = (name: string, flag: TreeNode["flag"] = null): TreeNode => ({
+    id: `stack:${name}`,
+    kind: "stack",
+    name,
+    to: `/estate/stacks/${encodeURIComponent(`docker-example-01/${name}`)}`,
+    flag,
+    children: [],
+  });
+  const stopped: TreeNode["flag"] = { family: "VM", state: "stopped", declared: true };
+  const withStacks: TreeNode = {
+    id: "realm",
+    kind: "realm",
+    name: "Estate",
+    to: "/estate",
+    flag: stopped,
+    children: [
+      {
+        id: "node:node-example-01",
+        kind: "node",
+        name: "node-example-01",
+        to: "/estate/nodes/node-example-01",
+        flag: stopped,
+        children: [
+          { ...vm(101, "vm-example-01", stopped), children: [stack("demo-shop", stopped)] },
+        ],
+      },
+      {
+        id: "group:hosts",
+        kind: "group",
+        name: "Hosts",
+        to: "/estate",
+        flag: null,
+        children: [stack("demo-wiki")],
+      },
+    ],
+  };
+
+  function renderStacks(path: string) {
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <EstateTree tree={withStacks} />
+      </MemoryRouter>,
+    );
+  }
+
+  it("shows a stack under its VM at level 4 with its flag, and the Hosts group", () => {
+    renderStacks("/estate");
+    expect(item("demo-shop").getAttribute("aria-level")).toBe("4");
+    expect(item("demo-shop").getAttribute("aria-label")).toBe("demo-shop, stopped");
+    expect(item("Hosts").getAttribute("aria-level")).toBe("2");
+    expect(item("demo-wiki").getAttribute("aria-level")).toBe("3");
+  });
+
+  it("marks the stack current on its Logs tab, by its encoded address, and never the Hosts group", () => {
+    renderStacks("/estate/stacks/docker-example-01%2Fdemo-shop/logs");
+    expect(item("demo-shop").getAttribute("aria-current")).toBe("page");
+    expect(item("Hosts").getAttribute("aria-current")).toBeNull();
+    expect(item("Estate").getAttribute("aria-current")).toBeNull();
+  });
+});
