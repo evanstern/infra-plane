@@ -17,6 +17,15 @@
       "path": "packages/runtime-fake"
     },
     {
+      "path": "packages/metrics-beszel"
+    },
+    {
+      "path": "packages/health-gatus"
+    },
+    {
+      "path": "packages/health-fake"
+    },
+    {
       "path": "packages/runtime-docker"
     },
     {

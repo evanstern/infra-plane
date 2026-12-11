@@ -472,6 +472,26 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/health-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/health-gatus:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/hypervisor-fake:
     dependencies:
       '@infra-plane/core':
@@ -532,6 +552,16 @@ importers:
         version: link:../config
 
   packages/llm-openai:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/metrics-beszel:
     dependencies:
       '@infra-plane/core':
         specifier: workspace:*
