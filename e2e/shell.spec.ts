@@ -20,7 +20,7 @@ async function expectWorkingPage(page: Page): Promise<void> {
 test.describe("address walk", () => {
   // Old addresses redirect once (spec D2, D3); the query string is carried over.
   const REDIRECTS: [from: string, to: string][] = [
-    ["/", "/estate"],
+    ["/", "/inbox"],
     ["/vms/9001", "/estate/vms/9001"],
     ["/backups", "/estate/reports/backups"],
     ["/backups/vm%3A9001", "/estate/vms/9001/backups"],
@@ -112,7 +112,7 @@ const WIDTHS = [1600, 1440, 1280, 820, 390];
 
 test.describe("header overlap", () => {
   for (const width of WIDTHS) {
-    for (const address of ["/estate", "/estate/vms/9001"]) {
+    for (const address of ["/inbox", "/estate", "/estate/vms/9001"]) {
       test(`no two header controls overlap at ${width} px on ${address}`, async ({ page }) => {
         await signIn(page);
         await page.setViewportSize({ width, height: 900 });

@@ -29,7 +29,8 @@ async function resetVms(): Promise<void> {
 }
 
 async function signIn(page: Page): Promise<void> {
-  await page.goto("/auth/sign-in?returnTo=/");
+  // `/` lands on the Inbox now (spec 034); this walk starts on the Estate page.
+  await page.goto("/auth/sign-in?returnTo=/estate");
   await expect(page.getByRole("heading", { name: "Estate" })).toBeVisible();
 }
 
