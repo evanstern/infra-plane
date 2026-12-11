@@ -33,6 +33,6 @@
 - [x] T010 apps/api maps `tool` events to `data-tool` parts; tests
 - [x] T011 packages/ui tool row and steps line (additions §4.10), gallery entry
 - [x] T012 apps/web renders the steps line in answers, live and reloaded; tests
-- [ ] T013 Screenshots: Ask with steps folded and expanded, 1280 px and 390 px, light and dark,
+- [x] T013 Screenshots: Ask with steps folded and expanded, 1280 px and 390 px, light and dark,
       into `specs/038-chat-tool-loop/screens/`
 - [ ] T014 Biome, `pnpm check`, deny-list
