@@ -155,12 +155,14 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     backups,
     qa: qaPorts,
     qaReview: createQaReview(deps.store),
-    inbox: createInboxService({
-      store: deps.store,
-      clock: deps.clock,
-      backups,
-      inventory: domain.inventory,
-    }),
+    inbox:
+      deps.inbox ??
+      createInboxService({
+        store: deps.store,
+        clock: deps.clock,
+        backups,
+        inventory: domain.inventory,
+      }),
     qaService: deps.qaService ?? buildQaService(deps, qaPorts, () => services),
   };
   const storeUp = storeProbe(deps.store, deps.clock);

@@ -36,6 +36,8 @@ export interface AppDeps {
   readonly qa?: QaPorts;
   /** The Q&A service; createApp builds one when omitted (start-up builds it to drain it on shutdown). */
   readonly qaService?: Qa;
+  /** The Inbox service; createApp builds one when omitted (start-up builds it to share with the operations). */
+  readonly inbox?: InboxService;
   /** UI bridge options; omit to serve the built web app (tests may inject a handler). */
   readonly web?: import("./web.js").WebOptions | false;
 }
