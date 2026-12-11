@@ -7,6 +7,7 @@ import { ContextBar } from "../app/components/assistant/context-bar";
 import { HereICanCard } from "../app/components/assistant/here-i-can-card";
 import { NowLookingCard, ViewMarker } from "../app/components/assistant/now-looking-card";
 import { SuggestionSlot } from "../app/components/assistant/suggestion-slot";
+import { plainSuggestions } from "../app/lib/assist";
 import { resetSession } from "../app/lib/qa-session";
 import { suggestionsFor, vmView } from "../app/lib/views";
 import { go, harness, setup, stubWidth } from "./assistant-harness";
@@ -98,7 +99,7 @@ describe("context bar", () => {
     const p = panel() as HTMLElement;
     const toggle = within(p).getByRole("button", { name: /demo-web · Backups tab/ });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(toggle.textContent).toContain("No tools yet");
+    expect(toggle.textContent).toContain("base tools");
     const header = within(p).getByRole("heading", { name: "Assistant" });
     const conversation = within(p).getByRole("region", { name: "Conversation" });
     const order = (a: Node, b: Node) =>
@@ -116,10 +117,8 @@ describe("context bar", () => {
     const toggle = within(p).getByRole("button", { name: /Estate/ });
     await userEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(
-      within(p).getByText("This view has no tools yet. Answers come from the cited sources."),
-    ).toBeTruthy();
-    expect(within(p).getByText("Context sent: none")).toBeTruthy();
+    expect(within(p).getByRole("heading", { name: "Tools here" })).toBeTruthy();
+    expect(p.querySelector("[data-slot=context-sent]")?.textContent).toBe("Context sent: none");
     expect(within(p).queryByText(/Leave this view out/)).toBeNull();
 
     await userEvent.click(toggle);
@@ -158,14 +157,26 @@ describe("context bar", () => {
     expect(status().textContent).toBe("");
     await act(async () => harness.api.noteAsked("c-1"));
     await go(router, "/estate/vms/9001");
-    expect(status().textContent).toBe("Now looking at demo-web. No tools here yet.");
+    expect(status().textContent).toBe("Now looking at demo-web. base tools.");
     await go(router, "/estate/nodes/node-a");
-    expect(status().textContent).toBe("Now looking at node-a. No tools here yet.");
+    expect(status().textContent).toBe("Now looking at node-a. base tools.");
   });
 
   it("renders standalone from its props", () => {
     const onChange = vi.fn();
-    render(<ContextBar view={vm} hasTurns={false} expanded={false} onExpandedChange={onChange} />);
+    render(
+      <ContextBar
+        view={vm}
+        profileId="base"
+        profileState={{ status: "loading", profile: null }}
+        context={{}}
+        leftOut={false}
+        onLeftOutChange={() => {}}
+        hasTurns={false}
+        expanded={false}
+        onExpandedChange={onChange}
+      />,
+    );
     fireEvent.click(screen.getByRole("button", { name: /demo-web/ }));
     expect(onChange).toHaveBeenCalledWith(true);
   });
@@ -208,18 +219,18 @@ describe("cards", () => {
 
   it("renders the card, the empty card and the marker from props", () => {
     const pick = vi.fn();
-    const sugg = suggestionsFor(vm);
+    const sugg = plainSuggestions(suggestionsFor(vm));
     const { unmount } = render(<NowLookingCard view={vm} suggestions={sugg} onPick={pick} />);
     expect(screen.getByRole("heading", { name: /Now looking at.*demo-web/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: sugg[0] as string }));
-    expect(pick).toHaveBeenCalledWith(sugg[0]);
+    fireEvent.click(screen.getByRole("button", { name: sugg[0]?.text as string }));
+    expect(pick).toHaveBeenCalledWith(sugg[0]?.text);
     unmount();
 
     render(<ViewMarker name="demo-web, Backups tab" />);
     expect(screen.getByText("Now looking at:").parentElement?.textContent).toBe(
       "Now looking at: demo-web, Backups tab",
     );
-    render(<HereICanCard suggestions={["One?"]} onPick={pick} />);
+    render(<HereICanCard suggestions={plainSuggestions(["One?"])} onPick={pick} />);
     expect(screen.getByRole("heading", { name: "Here I can" })).toBeTruthy();
   });
 });
@@ -230,7 +241,7 @@ describe("suggestion slot", () => {
     card: null as "here" | "now" | null,
     atBottom: true,
     streaming: false,
-    suggestions: ["One?", "Two?"],
+    suggestions: plainSuggestions(["One?", "Two?"]),
     onPick: () => {},
     onJump: () => {},
   };

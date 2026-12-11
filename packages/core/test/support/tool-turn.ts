@@ -22,6 +22,8 @@ export interface ToolTurnOptions {
   /** A registry and a set other than the production ones (spec 040: test-only record operations). */
   readonly registry?: OperationRegistry;
   readonly toolSet?: ToolSet;
+  /** Further services the operations read (spec 042: an inbox, a timeline). */
+  readonly extraServices?: Record<string, unknown>;
 }
 
 export const callsOf = (...calls: { name: string; arguments: unknown }[]): ToolCompletion => ({
@@ -76,6 +78,7 @@ export const setupToolTurn = (opts: ToolTurnOptions) => {
     inventory,
     qaService: h.qa,
     gate,
+    ...(opts.extraServices ?? {}),
   } as unknown as OperationServices;
   const auditEntries = async () =>
     (await h.store.query<AuditEntry>("audit", {}, { limit: 100 })).items.sort(

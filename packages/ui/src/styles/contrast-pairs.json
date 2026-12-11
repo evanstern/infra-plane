@@ -12,6 +12,7 @@
     ["--fg", "--bg-warn-soft", "what-will-be-lost callout"],
     ["--fg", "--bg-input", "inputs"],
     ["--fg", "--bg-button", "secondary button"],
+    ["--fg-muted", "--bg-chip", "effect mark, context chip"],
     ["--fg-muted", "--bg", "frame tag, lede"],
     ["--fg-muted", "--bg-panel", "secondary text"],
     ["--fg-muted", "--bg-sidebar", "nav items, property labels"],

@@ -5,6 +5,7 @@
 //   /api   operator session cookie only; any Authorization header → 401, audited.
 import { Hono } from "hono";
 import { agentKeyRoutes } from "./api/agent-keys.js";
+import { assistRoutes } from "./api/assist.js";
 import { auditRoutes } from "./api/audit.js";
 import { backupRoutes } from "./api/backups.js";
 import { catalogRoutes, coverageRoutes } from "./api/catalog.js";
@@ -50,6 +51,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.use("*", requireSession, requireCsrf());
 
   app.route("/agent-keys", agentKeyRoutes());
+  app.route("/assist", assistRoutes());
   app.route("/backups", backupRoutes());
   app.route("/coverage", coverageRoutes());
   app.route("/health", healthRoutes());

@@ -1,9 +1,11 @@
+import { ContextChip } from "@infra-plane/ui/components/ds/context-chip";
 import { Button } from "@infra-plane/ui/components/ui/button";
 import { cn } from "@infra-plane/ui/lib/utils";
 import { ChevronDown, ExternalLink, SquarePen, X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { QaConversation } from "~/components/qa-conversation";
+import { suggestionsForProfile } from "~/lib/assist";
 import { nextAssistantMode } from "~/lib/assistant-mode";
 import { suggestionsFor } from "~/lib/views";
 import { useAssistant } from "./assistant-provider";
@@ -51,7 +53,10 @@ export function AssistantPanel() {
     wasVisible.current = visible;
   }, [visible]);
 
-  const suggestions = useMemo(() => suggestionsFor(a.view), [a.view]);
+  const suggestions = useMemo(
+    () => suggestionsForProfile(a.profileId, a.profile, suggestionsFor(a.view)),
+    [a.profileId, a.profile, a.view],
+  );
   const placement: Placement = a.sheet
     ? "sheet"
     : a.narrow || a.mode === "overlay"
@@ -147,6 +152,11 @@ export function AssistantPanel() {
         </div>
         <ContextBar
           view={a.view}
+          profileId={a.profileId}
+          profileState={a.profileState}
+          context={a.context}
+          leftOut={a.leftOut}
+          onLeftOutChange={a.setLeftOut}
           hasTurns={a.turnCount > 0}
           expanded={expanded}
           onExpandedChange={setExpanded}
@@ -161,6 +171,16 @@ export function AssistantPanel() {
             onIncomingTaken={a.consumeAsk}
             panel={{
               markers: a.markers,
+              view: a.turnFields,
+              chips: a.leftOut ? (
+                <ContextChip
+                  fallback
+                  label="whole realm, not this view"
+                  onRestore={() => a.setLeftOut(false)}
+                />
+              ) : a.selection ? (
+                <ContextChip label={a.selection.label} onRemove={a.removeSelection} />
+              ) : null,
               promptRef,
               onNewConversation: a.newConversation,
               end: ({ fill }) =>

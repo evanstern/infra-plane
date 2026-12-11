@@ -8,6 +8,7 @@
 // turn (from `start`) and `cutOff` (from `finish`, so its presence says the stream finished).
 import type {
   AbstainReason,
+  AssistProfileId,
   CitationView,
   ConfirmationView,
   DisplayPart,
@@ -16,6 +17,7 @@ import type {
   SentenceView,
   StreamErrorCode,
   ToolStepView,
+  UiIntentPart,
 } from "@infra-plane/contracts";
 import { isDeepEqualData } from "ai";
 import type { QaUIMessage } from "./qa-message";
@@ -75,6 +77,13 @@ export interface TurnState {
    * there is one, so a turn without a confirmation is the object it was before spec 040.
    */
   confirmation?: ConfirmationView;
+  /**
+   * The page actions the assistant asked for this turn (spec 042), in call order. Set only when
+   * there are any. The browser applies each once; the action line shows what came of it.
+   */
+  uiIntents?: UiIntentPart[];
+  /** The view the question was asked on, from the stored answer (spec 042). Unset for a streamed turn. */
+  profileId?: AssistProfileId;
   /** Level-3 phase of a turn loaded from the server; unset for a turn streamed in this page. */
   level3?: "pending" | "running" | "finished" | "deadline";
 }
@@ -123,6 +132,7 @@ export function turnFromMessage(
   const toolCalls: ToolStepView[] = [];
   let displays: DisplayPart[] = [];
   let confirmation: ConfirmationView | undefined;
+  const uiIntents: UiIntentPart[] = [];
   for (const part of message.parts) {
     switch (part.type) {
       case "data-sources":
@@ -164,6 +174,12 @@ export function turnFromMessage(
         // One confirmation a turn; a settled one sent again replaces the pending one.
         confirmation = part.data;
         break;
+      case "data-ui-intent": {
+        const at = uiIntents.findIndex((u) => u.callId === part.data.callId);
+        if (at >= 0) uiIntents[at] = part.data;
+        else uiIntents.push(part.data);
+        break;
+      }
       default:
         break;
     }
@@ -188,6 +204,7 @@ export function turnFromMessage(
     ...(toolCalls.length > 0 ? { toolCalls } : {}),
     ...(displays.length > 0 ? { displays } : {}),
     ...(confirmation ? { confirmation } : {}),
+    ...(uiIntents.length > 0 ? { uiIntents } : {}),
   };
 }
 
@@ -254,8 +271,14 @@ export function mergeTurns(
   live: readonly TurnState[],
 ): readonly TurnState[] {
   const liveIds = new Set(live.map((t) => t.answerId));
+  const storedView = new Map(past.map((t) => [t.answerId, t.profileId]));
+  // A streamed turn carries no view of its own; the stored copy knows where it was asked.
+  const withView = (t: TurnState): TurnState => {
+    const profileId = t.profileId ?? storedView.get(t.answerId);
+    return profileId === undefined || t.profileId !== undefined ? t : { ...t, profileId };
+  };
   const order = (t: TurnState): number => t.turn ?? Number.MAX_SAFE_INTEGER;
-  return [...past.filter((t) => !liveIds.has(t.answerId)), ...live].sort(
+  return [...past.filter((t) => !liveIds.has(t.answerId)), ...live.map(withView)].sort(
     (a, b) => order(a) - order(b),
   );
 }
