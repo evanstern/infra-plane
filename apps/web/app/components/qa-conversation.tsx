@@ -47,6 +47,7 @@ import {
   type TurnState,
   turnsFromChat,
 } from "~/lib/qa-turn";
+import { useNowMs } from "~/lib/use-now";
 import type { loader as rootLoader } from "../root";
 
 const MAX_QUESTION = 2000;
@@ -221,7 +222,7 @@ const message = (e: unknown): string => (e instanceof Error ? e.message : "Unexp
  */
 function PlanDisplays({ displays }: { displays: readonly DisplayPart[] }) {
   const csrf = useCsrf();
-  const [nowMs, setNowMs] = useState(0);
+  const nowMs = useNowMs();
   const [details, setDetails] = useState<Record<string, PlanDetail>>({});
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<Record<string, string | null>>({});
@@ -238,11 +239,6 @@ function PlanDisplays({ displays }: { displays: readonly DisplayPart[] }) {
     }
   }, []);
 
-  useEffect(() => {
-    setNowMs(Date.now());
-    const t = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
   useEffect(() => {
     for (const id of key.split("|").filter(Boolean)) void read(id);
   }, [key, read]);
@@ -336,12 +332,7 @@ function TurnConfirmation({
   const [view, setView] = useState(confirmation);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [nowMs, setNowMs] = useState(0);
-  useEffect(() => {
-    setNowMs(Date.now());
-    const t = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
+  const nowMs = useNowMs();
   // A confirmation the stream sent again (settled elsewhere) replaces the one held here.
   useEffect(() => setView(confirmation), [confirmation]);
 

@@ -312,13 +312,14 @@ describe("a confirmation in an answer", () => {
 
 describe("the plan page", () => {
   const renderPage = (plan: PlanDetail) => {
+    const props: unknown = { loaderData: plan };
     const router = createMemoryRouter(
       [
         {
           id: "root",
           path: "/",
           loader: () => ({ csrf: "csrf-token", operator: { displayName: "demo-operator" } }),
-          element: <PlanPage {...({ loaderData: plan } as never)} />,
+          element: <PlanPage {...(props as never)} />,
           HydrateFallback: () => null,
         },
       ],
