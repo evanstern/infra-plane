@@ -6,10 +6,16 @@
 // plugs in the real adapters (llm-openai, source-akashic, source-hypervisor) and is the default.
 // Only `IP_LLM_KIND=fake` and `IP_FAKE_SOURCE` select fakes, and config refuses both in production.
 // The readiness probes come from the real adapters that were built (`probes`).
-import type { ContextSourcePort, HypervisorPort, LlmProviderPort } from "@infra-plane/core";
+import type {
+  BackupService,
+  ContextSourcePort,
+  HypervisorPort,
+  LlmProviderPort,
+} from "@infra-plane/core";
 import { createDemoLlm } from "@infra-plane/llm-fake";
 import { createOpenAiLlm } from "@infra-plane/llm-openai";
 import { createAkashicSource } from "@infra-plane/source-akashic";
+import { createBackupsSource } from "@infra-plane/source-backups";
 import {
   createFakeSource,
   DEMO_CORPUS,
@@ -38,6 +44,7 @@ export interface QaAdapterFactories {
     hypervisor: HypervisorPort,
     options: { readonly uiBaseUrl: string },
   ) => SourceAdapter;
+  sourceBackups: (backups: BackupService, options: { readonly uiBaseUrl: string }) => SourceAdapter;
 }
 
 /** The real adapters, selected by configuration. */
@@ -53,6 +60,8 @@ export const realQaFactories: QaAdapterFactories = {
     createAkashicSource({ name: AKASHIC_SOURCE_NAME, url: c.url, token: c.token }),
   sourceHypervisor: (hv, o) =>
     createHypervisorSource(hv, { name: LIVE_SOURCE_NAME, uiBaseUrl: o.uiBaseUrl }),
+  sourceBackups: (backups, o) =>
+    createBackupsSource(backups, { name: BACKUPS_SOURCE_NAME, uiBaseUrl: o.uiBaseUrl }),
 };
 
 /** Readiness probes of the real adapters in use; a key is absent when that dependency is not real. */
@@ -64,7 +73,7 @@ export interface QaProbes {
 export interface QaPorts {
   /** Null when no model is configured: the Q&A surface answers "model unavailable". */
   readonly llm: LlmProviderPort | null;
-  /** Akashic (when configured) then the live-state source, which is always present. */
+  /** Akashic (when configured), the live-state source, then the backups source. */
   readonly sources: readonly ContextSourcePort[];
   readonly sourceDeadlineMs: number;
   readonly maxTurns: number;
@@ -78,11 +87,14 @@ export interface QaPorts {
 
 export const AKASHIC_SOURCE_NAME = "akashic";
 export const LIVE_SOURCE_NAME = "hypervisor";
+export const BACKUPS_SOURCE_NAME = "backups";
 
 export const buildQaPorts = (
   config: Config,
   hypervisor: HypervisorPort,
   factories: QaAdapterFactories = realQaFactories,
+  /** The backup service; when absent no backups source is registered. */
+  backups?: BackupService,
 ): QaPorts => {
   let llm: LlmProviderPort | null = null;
   let gateway: Probe | undefined;
@@ -107,6 +119,8 @@ export const buildQaPorts = (
   }
   // The hypervisor connection is always configured, so the live-state source is always on.
   sources.push(factories.sourceHypervisor(hypervisor, { uiBaseUrl: config.publicUrl }));
+  // Backup state is live too, so it follows the hypervisor source (spec 030, R9).
+  if (backups) sources.push(factories.sourceBackups(backups, { uiBaseUrl: config.publicUrl }));
 
   return {
     llm,

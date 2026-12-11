@@ -83,3 +83,41 @@ follows from what a restore proof proves.
 `backupDefaultStorage`, then the storage of the VM's newest successful backup, else
 `precheck-failed`) after `locate()` and builds the step and the precheck. The documented order
 holds for every other action. An unknown VM gives `not-found` before the storage is resolved.
+
+## Phase 4
+
+### D11. One file reader for secrets and the declared list
+
+`loadConfig(env, read)` reads the subjects file through the same injectable `read` that reads
+`X_FILE` secrets. A bad or unreadable file is a `ConfigError` problem that names
+`IP_BACKUP_SUBJECTS_FILE` and the path, never the file content. The file schema is strict: a
+misspelled key is an error, and duplicate service names are refused.
+
+### D12. `buildQaPorts` takes the backup service as an optional fourth argument
+
+`buildQaPorts(config, hypervisor, factories?, backups?)` registers the `backups` source after the
+hypervisor source only when a service is given, so existing callers and tests stay valid. The
+production composition and `createApp` always pass one. `QaAdapterFactories` gains a required
+`sourceBackups` factory, as the other adapters have.
+
+### D13. `source-backups` reads a narrow view
+
+`createBackupsSource` takes `{ state(): BackupState | Promise<BackupState> }`, which the
+`BackupService` satisfies. The contract suite's slow-source cases need a read that can stall, and
+the service's own `state()` is synchronous. The source never calls `subject()`: `state()` already
+carries the newest backups and the proof summary the sheet needs.
+
+### D14. Not-operator is tested through the service
+
+A signed-in session is always an operator (a viewer cannot sign in), so the 403 `not-operator`
+path cannot be reached with a real session. The test harness wraps `recordProof` so a test can make
+the service refuse as it would a non-operator, and checks that the route audits the refusal.
+
+### D15. First read and start-up
+
+`GET /api/backups`, the SSE open and `list_backups` call `refreshNow()` once when the service has
+no successful read yet (`readAt` null), so a request that arrives before the first poll is served
+real data. `index.ts` and `dev.ts` start the service; `index.ts` and `dev.ts` stop it at shutdown.
+The proof route's audit arguments name the key, source, backup id and outcome; the evidence and
+check text stay out of the log.
+

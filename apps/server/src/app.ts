@@ -126,7 +126,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       inventory: domain.inventory,
       clock: deps.clock,
     });
-  const qaPorts = deps.qa ?? buildQaPorts(deps.config, deps.hypervisor);
+  const qaPorts = deps.qa ?? buildQaPorts(deps.config, deps.hypervisor, undefined, backups);
   const services: AppServices = {
     ...deps,
     sessions: createSessionManager({

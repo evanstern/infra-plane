@@ -2,8 +2,8 @@
 // stored: every read takes the BackupService's current state, and the version of an item is the
 // time it was read, so a live citation is "as of <time>" and never stale.
 import {
-  type BackupState,
   type Backup,
+  type BackupState,
   type ContextSourcePort,
   type CurrentVersion,
   PortError,

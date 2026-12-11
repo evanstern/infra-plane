@@ -85,15 +85,15 @@ one story only. Untagged tasks serve several stories.
 
 **Purpose**: expose the service through config, the API, MCP and Q&A.
 
-- [ ] T029 Add `IP_BACKUP_SUBJECTS_FILE`, `IP_BACKUP_ARCHIVE_DIR`, `IP_BACKUP_REFRESH_SEC`, `IP_BACKUP_VERIFY_BYTES`, `IP_BACKUP_PROOF_MAX_AGE_DAYS`, `IP_BACKUP_VM_STORAGE` and `IP_BACKUP_STEP_DEADLINE_MIN` with the data-model.md defaults and ranges, and zod-parse the subjects file per research R5, in apps/server/src/config.ts; tests in apps/server/test/config.test.ts
-- [ ] T030 Create apps/server/src/backups-wiring.ts building the hypervisor backup source and, when configured, the archive source and the `BackupService`; wire it in apps/server/src/app.ts, index.ts and dev.ts; make `onApplied` also call `backups.refreshNow()`; add the service to `ApiServices` (apps/api/src/env.ts) and `McpServices` (apps/mcp/src/env.ts)
-- [ ] T031 [US1] Write route tests for `GET /api/backups`, `GET /api/backups/events` and `GET /api/backups/subjects/:key`, including audit entries, in apps/server/test/backups.test.ts
-- [ ] T032 [US1] Implement those three routes per contracts/backup-surfaces.md in apps/api/src/api/backups.ts; mount at `/backups` in apps/api/src/app.ts
-- [ ] T033 [US3] Write tests for `POST /api/backups/subjects/:key/proofs`: operator success, non-operator `not-operator` audited, unknown backup `bad-input`; then implement it in apps/api/src/api/backups.ts
-- [ ] T034 [P] Add `list_backups` and `get_backup_subject` read tools in apps/mcp/src/tools/backups.ts; register them in apps/mcp/src/server.ts; name `vm.backup` in the `plan_change` description in apps/mcp/src/tools/plans.ts; assert no tool records a proof, in apps/server/test/surfaces.test.ts
-- [ ] T035 [P] [US5] Create the `source-backups` package: `createBackupsSource(backups, { uiBaseUrl, clock })` per contracts/backup-surfaces.md in packages/source-backups/src/index.ts; run the context-source contract suite in packages/source-backups/test/contract.test.ts
-- [ ] T036 [US5] Register `source-backups` in apps/server/src/qa-wiring.ts after the hypervisor source; add a wiring test in apps/server/test/qa-wiring.test.ts
-- [ ] T037 Add `vm.backup` and the backup routes to apps/server/test/response-contracts.test.ts and apps/server/test/request-parsing.test.ts
+- [x] T029 Add `IP_BACKUP_SUBJECTS_FILE`, `IP_BACKUP_ARCHIVE_DIR`, `IP_BACKUP_REFRESH_SEC`, `IP_BACKUP_VERIFY_BYTES`, `IP_BACKUP_PROOF_MAX_AGE_DAYS`, `IP_BACKUP_VM_STORAGE` and `IP_BACKUP_STEP_DEADLINE_MIN` with the data-model.md defaults and ranges, and zod-parse the subjects file per research R5, in apps/server/src/config.ts; tests in apps/server/test/config.test.ts
+- [x] T030 Create apps/server/src/backups-wiring.ts building the hypervisor backup source and, when configured, the archive source and the `BackupService`; wire it in apps/server/src/app.ts, index.ts and dev.ts; make `onApplied` also call `backups.refreshNow()`; add the service to `ApiServices` (apps/api/src/env.ts) and `McpServices` (apps/mcp/src/env.ts)
+- [x] T031 [US1] Write route tests for `GET /api/backups`, `GET /api/backups/events` and `GET /api/backups/subjects/:key`, including audit entries, in apps/server/test/backups.test.ts
+- [x] T032 [US1] Implement those three routes per contracts/backup-surfaces.md in apps/api/src/api/backups.ts; mount at `/backups` in apps/api/src/app.ts
+- [x] T033 [US3] Write tests for `POST /api/backups/subjects/:key/proofs`: operator success, non-operator `not-operator` audited, unknown backup `bad-input`; then implement it in apps/api/src/api/backups.ts
+- [x] T034 [P] Add `list_backups` and `get_backup_subject` read tools in apps/mcp/src/tools/backups.ts; register them in apps/mcp/src/server.ts; name `vm.backup` in the `plan_change` description in apps/mcp/src/tools/plans.ts; assert no tool records a proof, in apps/server/test/surfaces.test.ts
+- [x] T035 [P] [US5] Create the `source-backups` package: `createBackupsSource(backups, { uiBaseUrl, clock })` per contracts/backup-surfaces.md in packages/source-backups/src/index.ts; run the context-source contract suite in packages/source-backups/test/contract.test.ts
+- [x] T036 [US5] Register `source-backups` in apps/server/src/qa-wiring.ts after the hypervisor source; add a wiring test in apps/server/test/qa-wiring.test.ts
+- [x] T037 Add `vm.backup` and the backup routes to apps/server/test/response-contracts.test.ts and apps/server/test/request-parsing.test.ts
 
 **Checkpoint**: every surface returns contract-valid responses; MCP and API agree.
 

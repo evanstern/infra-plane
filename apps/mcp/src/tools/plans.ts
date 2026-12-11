@@ -43,7 +43,9 @@ export const registerPlanTools = (host: AuditedToolHost, services: McpServices):
         "Plans a change to a VM. Nothing changes until an operator approves the plan in the UI " +
         "and apply_change runs it. Actions: vm.start, vm.shutdown ({timeoutSec?}), vm.reboot " +
         "({timeoutSec?}), snapshot.create ({name, description?, includeMemory?}), " +
-        "snapshot.rollback ({name}; takes a safety snapshot first). Plans expire.",
+        "snapshot.rollback ({name}; takes a safety snapshot first), " +
+        'vm.backup ({storage?, mode?: "snapshot"}; backs up a running VM to the named or default ' +
+        "storage). Plans expire.",
       inputSchema: planChangeRequestSchema.extend({
         action: planChangeRequestSchema.shape.action.describe("The change to plan."),
         vmid: planChangeRequestSchema.shape.vmid.describe("The VM's id."),

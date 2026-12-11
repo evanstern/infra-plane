@@ -75,6 +75,53 @@ describe("malformed input answers 400 bad-input before an operation runs", () =>
     }
   });
 
+  it("POST /api/backups/subjects/:key/proofs: body fields and the key", async () => {
+    const spy = vi.spyOn(h.backups, "recordProof");
+    try {
+      const url = "/api/backups/subjects/vm%3A9001/proofs";
+      await expectBadInput(await call("POST", url, JSON.stringify({})), "backupSourceName");
+      await expectBadInput(
+        await call(
+          "POST",
+          url,
+          JSON.stringify({
+            backupSourceName: "hypervisor",
+            backupId: "x",
+            performedAt: "2026-12-01T00:00:00Z",
+            restoredTo: "r",
+            checks: "c",
+            outcome: SECRET_VALUE,
+            evidence: "",
+          }),
+        ),
+        "outcome",
+      );
+      await expectBadInput(await call("POST", url, "not json"));
+      await expectBadInput(
+        await call("POST", "/api/backups/subjects/not-a-key/proofs", JSON.stringify({})),
+        "key",
+      );
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("GET /api/backups/subjects/:key: a malformed key", async () => {
+    await expectBadInput(await call("GET", "/api/backups/subjects/vm%3A0"), "key");
+    await expectBadInput(await call("GET", "/api/backups/subjects/service"), "key");
+  });
+
+  it("POST /api/plans: vm.backup with a non-text storage is refused before any plan exists", async () => {
+    const res = await call(
+      "POST",
+      "/api/plans",
+      JSON.stringify({ action: "vm.backup", vmid: 9001, params: { storage: 5 } }),
+    );
+    expect(res.status).toBe(400);
+    expect(errorEnvelopeSchema.parse(await res.json()).error.code).toBe("bad-input");
+  });
+
   it("POST /api/plans/:id/approve and /reject: planVersion", async () => {
     const spy = vi.spyOn(h.gate, "approve");
     const spyReject = vi.spyOn(h.gate, "reject");

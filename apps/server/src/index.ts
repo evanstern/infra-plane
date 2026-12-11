@@ -102,7 +102,7 @@ const main = async (): Promise<void> => {
   }
 
   // Demo only: the scripted document source has its own control port (pnpm demo:qa).
-  const qaPorts = buildQaPorts(config, hypervisor);
+  const qaPorts = buildQaPorts(config, hypervisor, undefined, backups);
   let sourceControl: FakeSourceControl | null = null;
   if (config.fakeSource?.controlPort && qaPorts.fakeSource) {
     sourceControl = await startFakeSourceControl(qaPorts.fakeSource, config.fakeSource.controlPort);

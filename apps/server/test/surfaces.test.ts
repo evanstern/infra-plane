@@ -369,6 +369,62 @@ describe("/mcp", () => {
   });
 });
 
+describe("backup tools (spec 030)", () => {
+  const toolCall = async (secret: string, name: string, args: unknown) => {
+    const res = await mcp(
+      { authorization: `Bearer ${secret}`, "mcp-protocol-version": "2025-06-18" },
+      "tools/call",
+      { name, arguments: args },
+    );
+    return (await res.json()) as {
+      result: { isError?: boolean; structuredContent?: Record<string, unknown> };
+    };
+  };
+
+  it("lists backups, filters to flagged subjects, and reads one subject, all audited", async () => {
+    const op = await signInOperator();
+    const { secret } = await createKey(op, "backup-reader");
+    const all = await toolCall(secret, "list_backups", {});
+    const state = all.result.structuredContent as {
+      subjects: { subject: { key: string }; flags: string[] }[];
+      sources: unknown[];
+    };
+    expect(state.subjects.map((s) => s.subject.key)).toContain("vm:9001");
+    expect(state.sources).toHaveLength(1);
+    const flagged = (await toolCall(secret, "list_backups", { flaggedOnly: true })).result
+      .structuredContent as { subjects: { flags: string[] }[] };
+    expect(flagged.subjects.length).toBeGreaterThan(0);
+    expect(flagged.subjects.length).toBeLessThan(state.subjects.length);
+    expect(flagged.subjects.every((s) => s.flags.length > 0)).toBe(true);
+
+    const one = await toolCall(secret, "get_backup_subject", { key: "vm:9002" });
+    expect(one.result.isError).toBeFalsy();
+    expect(one.result.structuredContent).toMatchObject({ subject: { key: "vm:9002" } });
+
+    const missing = await toolCall(secret, "get_backup_subject", { key: "vm:424242" });
+    expect(missing.result.isError).toBe(true);
+    const entries = (await h.audits()).filter((e) => e.tool === "get_backup_subject");
+    expect(entries.map((e) => e.outcome)).toEqual(["allowed", "succeeded", "allowed", "refused"]);
+  });
+
+  it("offers no tool that records a restore proof (FR-018) and names vm.backup in plan_change", async () => {
+    const op = await signInOperator();
+    const { secret } = await createKey(op, "backup-surface");
+    const list = await mcp({ authorization: `Bearer ${secret}` }, "tools/list", {});
+    const tools = (
+      (await list.json()) as { result: { tools: { name: string; description?: string }[] } }
+    ).result.tools;
+    const names = tools.map((t) => t.name);
+    expect(names).toEqual(expect.arrayContaining(["list_backups", "get_backup_subject"]));
+    expect(names.filter((n) => /proof|restore|record/i.test(n))).toEqual([]);
+    for (const n of ["list_backups", "get_backup_subject"]) {
+      const t = tools.find((x) => x.name === n) as { annotations?: { readOnlyHint?: boolean } };
+      expect(t.annotations?.readOnlyHint).toBe(true);
+    }
+    expect(tools.find((t) => t.name === "plan_change")?.description).toContain("vm.backup");
+  });
+});
+
 describe("store guard and health", () => {
   it("reports health", async () => {
     const res = await h.app.request("/healthz");
