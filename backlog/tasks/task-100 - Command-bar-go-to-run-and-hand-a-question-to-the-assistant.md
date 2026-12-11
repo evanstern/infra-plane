@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T19:44:32Z'
-updated_date: '2026-12-11T22:11:46Z'
+updated_date: '2026-12-11T22:20:32Z'
 labels:
   - roadmap
   - web
@@ -29,10 +29,10 @@ ordinal: 99000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Ctrl or Cmd+K opens the bar from any page, and Escape closes it and returns focus to where it was
-- [ ] #2 Typing a name lists matching entities, pages and reports, and Enter opens the first
-- [ ] #3 An action chosen in the bar opens its plan or form; nothing is written from the bar
-- [ ] #4 Text that matches nothing, or ends in a question mark, is handed to the assistant with the current view as context
+- [x] #1 Ctrl or Cmd+K opens the bar from any page, and Escape closes it and returns focus to where it was
+- [x] #2 Typing a name lists matching entities, pages and reports, and Enter opens the first
+- [x] #3 An action chosen in the bar opens its plan or form; nothing is written from the bar
+- [x] #4 Text that matches nothing, or ends in a question mark, is handed to the assistant with the current view as context
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -40,3 +40,10 @@ ordinal: 99000
 <!-- SECTION:PLAN:BEGIN -->
 Spec specs/035-command-bar (D1-D7). Phase 1 T001-T002 (lib/commands.ts, lib/command-search.ts + tests), phase 2 T003-T005 (command bar component, header placement, Ctrl/Cmd+K, scope chip, ask hand-off), phase 3 T006-T007 (VM Overview ?run= prompt, e2e/SSR tests). Dispatched to sonnet-implementer.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+T001-T007 done (commits 2fabc28..55332ff). pnpm check 90/91 (store-postgres baseline), web 369 tests. Judgment calls: Radix Dialog added in packages/ui; snapshot Run goes to the Snapshots tab with ?run=snapshot; Run rows shown disabled with the reason when the hypervisor is unreachable or the VM is locked. e2e written, proven in CI.
+<!-- SECTION:NOTES:END -->
