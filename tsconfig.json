@@ -17,6 +17,9 @@
       "path": "packages/runtime-fake"
     },
     {
+      "path": "packages/runtime-docker"
+    },
+    {
       "path": "packages/store-postgres"
     },
     {
