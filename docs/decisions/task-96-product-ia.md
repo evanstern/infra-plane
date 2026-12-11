@@ -1,5 +1,5 @@
 ---
-task: TASK-88
+task: TASK-96
 title: Product information architecture — Estate base with the Inbox as the queue
 date: 2026-12-11
 status: Direction decided; details open in round 2

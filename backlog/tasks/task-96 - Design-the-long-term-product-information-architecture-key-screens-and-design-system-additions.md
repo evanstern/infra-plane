@@ -1,19 +1,19 @@
 ---
-id: TASK-88
+id: TASK-96
 title: >-
   Design the long-term product: information architecture, key screens and
   design-system additions
 status: In Progress
 assignee:
   - '@claude'
-created_date: '2026-12-11T03:30:29Z'
-updated_date: '2026-12-11T17:59:38Z'
+created_date: '2026-12-11T18:01:15Z'
+updated_date: '2026-12-11T18:01:16Z'
 labels:
   - design
   - roadmap
 dependencies: []
 priority: medium
-ordinal: 87000
+ordinal: 95000
 ---
 
 ## Description
@@ -25,7 +25,7 @@ Operator asked (2026-12-11) for design rounds over the existing and placeholder 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Round 1 brief and three IA options with mock-ups, same fixture, both themes, wide and narrow
-- [x] #2 Operator picks an option; decision record in docs/decisions/task-88-product-ia.md
+- [x] #2 Operator picks an option; decision record in docs/decisions/task-96-product-ia.md
 - [ ] #3 Product design spec written against the pick: object model, navigation, screen inventory mapped to cards
 - [ ] #4 Design-system additions proposed: new state families, tokens and components, each checked against Signal's reserved-hue and rung rules
 - [ ] #5 Roadmap cards updated: each names its screens and design-system needs; new cards added for shared UI foundations
@@ -34,6 +34,7 @@ Operator asked (2026-12-11) for design rounds over the existing and placeholder 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+Renumbered 2026-12-11: this card was created as TASK-88 on the branch while main gave TASK-88 to another card (the dev-server tsconfig fix). On merging main the id collided; this card is now TASK-96. Commits before the renumber say TASK-88 and mean this card. The notes below are carried over.
 Design round 1 opened 2026-12-11 on the operator's word. Brief: docs/design/product/round-1/BRIEF.md. The question is the product's spine: A Console (sidebar of sections), B Inbox (attention inbox home), C Estate (entity-first with a command bar). Seven screens per option, one fixture; proposed design-system additions are the same on all three pages.
 Operator checkpoint 2026-12-11 (recorded before the work): the operator asked for Fable to do the rounds ('I'd like to use fable for the rounds, please'). Round mock-ups are dispatched with the dispatch-call model parameter set to fable (claude-fable-5-2); there is no fable tier in .claude/model-tiers.json, so the pin is per-call.
 
@@ -42,8 +43,9 @@ Round 1 built (commit 7a7bc81): docs/design/product/round-1/ option-a/b/c.html a
 
 2026-12-11: the operator could not follow links between the files in the project folder (404). The four pages are published as one private multi-file artifact for review; in that copy the cross-page links use #screen fragments instead of query strings (the repo pages are unchanged). Checked in the viewer: the overview's link opens option A on the service screen.
 
-Decision 2026-12-11: operator chose a hybrid, C Estate as the base with B's Inbox as the queue, and asked to consider the assistant as a right-side pop-out on any page with view-specific context and tools. Record: docs/decisions/task-88-product-ia.md (direction decided; landing page and panel behaviour open). Round 2 brief: docs/design/product/round-2/BRIEF.md, one hybrid design with two switchable variants and fixes for the round-1 weak spots. The assistant tools, capabilities and MCP analysis runs in a separate thread ('Design AI assistant tools and capabilities') and reports back before the spec. Round 2 is dispatched to Fable under the same operator checkpoint.
+Decision 2026-12-11: operator chose a hybrid, C Estate as the base with B's Inbox as the queue, and asked to consider the assistant as a right-side pop-out on any page with view-specific context and tools. Record: docs/decisions/task-96-product-ia.md (direction decided; landing page and panel behaviour open). Round 2 brief: docs/design/product/round-2/BRIEF.md, one hybrid design with two switchable variants and fixes for the round-1 weak spots. The assistant tools, capabilities and MCP analysis runs in a separate thread ('Design AI assistant tools and capabilities') and reports back before the spec. Round 2 is dispatched to Fable under the same operator checkpoint.
 
 Dispatch: tier=fable pinned=claude-fable-5-2 served=claude-fable-5-2
 Round 2 first build (commit cca21da): docs/design/product/round-2/ hybrid.html and index.html. served= is the implementer's self-report. Checked by the implementer: 1757 Playwright assertions over 220 state loads, no console errors, no network requests, fragment-only state. No new tokens; removed diff lines use the neutral pill pair with a strike-through. Fix-4 icons: Backup missing ArchiveX, Coverage gap SquareDashed, Proof none ShieldOff, Drift unchecked EyeOff, Run submitted Send. Weak spots found: docked panel plus tree leaves the Estate pages 744 px at 1440; overlay covers the subject of the question; at 390 the sheet hides the page; grouping drops the rank headings; snooze is drawn as a plan but the brief also calls it an audited reason. Built before the assistant capabilities design (PR 38) reached this branch; an alignment pass follows on the operator's word ('pivot ... to add the new grounding').
+Pivot 2026-12-11 on the operator's word: main merged into the branch (assistant capabilities design, PR 38, TASK-89..95; backup proof built, TASK-39, PR 37). Amendment: docs/design/product/round-2/AMENDMENT.md. The round-2 pages get one alignment pass (assist profiles, four effect classes, record confirms in chat, plan block in chat, display blocks by phase, built backup screens and families, fixes for the docked squeeze, grouping and the narrow sheet) before they are shown. Dispatched to Fable under the same checkpoint.
 <!-- SECTION:NOTES:END -->

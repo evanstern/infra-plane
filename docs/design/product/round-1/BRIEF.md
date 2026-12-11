@@ -1,6 +1,6 @@
 # Product, design round 1: brief
 
-Task: TASK-88 (design the long-term product: information architecture, key screens and
+Task: TASK-96 (design the long-term product: information architecture, key screens and
 design-system additions). Opened 2026-12-11 on the operator's word: "kick off a design rounds
 which takes the existing tasks and placeholder tasks in backlog ... and proposes a long-term full
 design spec including mockups and tweaks to the design system if necessary, then update the
@@ -209,6 +209,6 @@ orchestrator attaches screenshots of the home and service page, wide and narrow.
 ## What the round ends with
 
 The operator picks one option, asks for a hybrid, or asks for a second round. The pick is
-recorded in `docs/decisions/task-88-product-ia.md`. The product design spec
+recorded in `docs/decisions/task-96-product-ia.md`. The product design spec
 (`docs/design/product/SPEC.md`) is written against the pick, and the roadmap cards are updated
 from the spec.

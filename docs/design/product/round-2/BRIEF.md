@@ -1,7 +1,7 @@
 # Product, design round 2: brief
 
-Task: TASK-88. Round 1 ended with the operator's pick
-([decision record](../../../decisions/task-88-product-ia.md)): **C, Estate, as the base, with B's
+Task: TASK-96. Round 1 ended with the operator's pick
+([decision record](../../../decisions/task-96-product-ia.md)): **C, Estate, as the base, with B's
 Inbox as the queue**, and a new idea to consider: the assistant as a right-side pop-out on any
 page, with context and tools that fit the view.
 
