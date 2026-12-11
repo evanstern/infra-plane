@@ -3,24 +3,31 @@
 // pages, and the slots reserved for later cards render nothing visible.
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { Header } from "../app/components/shell/header";
 
 afterEach(cleanup);
 
 function renderHeader(path: string, planCount: number | null = 2, inboxCount: number | null = 4) {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Header
-        displayName="Ada Operator"
-        csrf="tok-1"
-        theme="system"
-        planCount={planCount}
-        inboxCount={inboxCount}
-      />
-    </MemoryRouter>,
+  const router = createMemoryRouter(
+    [
+      {
+        path: "*",
+        element: (
+          <Header
+            displayName="Ada Operator"
+            csrf="tok-1"
+            theme="system"
+            planCount={planCount}
+            inboxCount={inboxCount}
+          />
+        ),
+      },
+    ],
+    { initialEntries: [path] },
   );
+  return render(<RouterProvider router={router} />);
 }
 
 describe("Header", () => {
@@ -139,14 +146,16 @@ describe("Header", () => {
     expect(form?.querySelector<HTMLInputElement>('input[name="csrf"]')?.value).toBe("tok-1");
   });
 
-  it("renders the command bar and Assistant slots empty", () => {
+  it("fills the command bar slot with the field and leaves the Assistant slot empty", () => {
     const { container } = renderHeader("/estate");
-    for (const slot of ["command-bar", "assistant"]) {
-      const el = container.querySelector(`[data-slot="${slot}"]`);
-      expect(el, slot).not.toBeNull();
-      expect(el?.childElementCount).toBe(0);
-      expect(el?.textContent).toBe("");
-    }
+    const bar = container.querySelector('[data-slot="command-bar"]');
+    expect(
+      within(bar as HTMLElement).getByRole("button", { name: "Go to, run or ask" }),
+    ).toBeTruthy();
+    const assistant = container.querySelector('[data-slot="assistant"]');
+    expect(assistant).not.toBeNull();
+    expect(assistant?.childElementCount).toBe(0);
+    expect(assistant?.textContent).toBe("");
   });
 
   it("collapses the links into one menu button labelled with the current section", async () => {
