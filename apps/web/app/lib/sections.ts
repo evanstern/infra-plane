@@ -14,7 +14,7 @@ export interface Section {
 }
 
 export const SECTIONS: readonly Section[] = [
-  { id: "inbox", label: "Inbox", to: "/inbox", available: false }, // TASK-98
+  { id: "inbox", label: "Inbox", to: "/inbox", available: true },
   { id: "estate", label: "Estate", to: "/estate", available: true },
   { id: "plans", label: "Plans", to: "/plans", available: true },
   { id: "timeline", label: "Timeline", to: "/timeline", available: true },

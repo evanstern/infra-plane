@@ -29,7 +29,8 @@ async function resetVms(): Promise<void> {
 }
 
 async function signIn(page: Page): Promise<void> {
-  await page.goto("/auth/sign-in?returnTo=/");
+  // `/` lands on the Inbox now (spec 034); this walk starts on the Estate page.
+  await page.goto("/auth/sign-in?returnTo=/estate");
   await expect(page.getByRole("heading", { name: "Estate" })).toBeVisible();
 }
 
@@ -129,7 +130,7 @@ test.describe("quickstart walk", () => {
     await page.waitForURL(/\/plans\/[^/]+$/);
     await expect(page.getByRole("heading", { name: "Destructive action" })).toBeVisible();
     await expect(page.getByText("Raw action:")).toBeVisible();
-    await expect(page.getByText(/^Step 2:/)).toBeVisible();
+    await expect(page.getByRole("list", { name: "Steps" }).getByText(/^Step 2:/)).toBeVisible();
     const approveButton = page.getByRole("button", { name: "Approve" });
     await expect(approveButton).toBeDisabled();
     await page

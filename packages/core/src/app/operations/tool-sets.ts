@@ -38,12 +38,27 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_conversations",
     "get_conversation",
     "list_timeline",
+    "inbox_list",
+    "inbox_item",
   ],
 };
 
 /**
- * The chat tool set (spec 038 FR-004): the read operations over live state, nothing that records,
- * changes, asks or audits. Fixed for a turn. Not in `toolSets`: no agent key names it.
+ * Registered operations the default agent set leaves out on purpose: record operations an
+ * operator performs through the web app and API, not an agent through a key. Spec 034 keeps
+ * agents read-only on the Inbox until the agent write posture is decided (TASK-93, TASK-94).
+ */
+export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
+  "inbox_snooze",
+  "inbox_dismiss",
+  "inbox_undo",
+];
+
+/**
+ * The chat tool set (spec 038 FR-004, spec 040): the read operations over live state, and
+ * `plan_change`, which only proposes a plan. Nothing that applies, asks or audits; `apply_change`
+ * is in no chat set and the tool phase refuses it by id and by effect (ADR-0022 item 7). Fixed
+ * for a turn. Not in `toolSets`: no agent key names it.
  */
 export const CHAT_BASE_TOOL_SET: ToolSet = {
   id: "chat.base",
@@ -57,6 +72,8 @@ export const CHAT_BASE_TOOL_SET: ToolSet = {
     "get_plan",
     "list_backups",
     "get_backup_subject",
+    // Proposes a plan the operator approves (spec 040); the plan block shows itself.
+    "plan_change",
     // After the reads, so a model sees the handle it can show (spec 039).
     "show",
   ],

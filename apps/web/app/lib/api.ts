@@ -2,6 +2,7 @@
 import {
   type ActorView,
   type AgentKeyView,
+  type ApprovalVia,
   type ApprovalView,
   type AuditEntryView,
   type AuditPage,
@@ -11,13 +12,22 @@ import {
   type BackupStateView,
   backupCapabilitiesSchema,
   backupStateSchema,
+  type ConfirmationView,
   type CreatedAgentKey,
+  confirmationViewSchema,
   createdAgentKeySchema,
   type ErrorCode,
   errorEnvelopeSchema,
+  type InboxItemResponseView,
+  type InboxItemView,
+  type InboxListView,
+  type InboxQuietView,
   type Inventory,
   type InventoryNode,
   type InventoryVm,
+  inboxItemResponseSchema,
+  inboxListSchema,
+  inboxQuietSchema,
   inventorySchema,
   type LogPage,
   logPageSchema,
@@ -217,6 +227,57 @@ export function createBackupPlan(vmid: number, csrf: string | null): Promise<Pla
   return createPlan("vm.backup", vmid, { mode: "snapshot" }, csrf);
 }
 
+// ---- Inbox (spec 034) ----
+
+export type InboxList = InboxListView;
+export type InboxItem = InboxItemView;
+export type InboxItemResponse = InboxItemResponseView;
+export type InboxQuiet = InboxQuietView;
+
+/** Item ids carry colons and may carry slashes: always encode them into one path segment. */
+const inboxItemPath = (id: string): string => `/api/inbox/${encodeURIComponent(id)}`;
+
+export function getInbox(): Promise<InboxList> {
+  return request("/api/inbox", null, inboxListSchema);
+}
+
+export function getInboxQuiet(): Promise<InboxQuiet> {
+  return request("/api/inbox/quiet", null, inboxQuietSchema);
+}
+
+export function getInboxItem(id: string): Promise<InboxItemResponse> {
+  return request(inboxItemPath(id), null, inboxItemResponseSchema);
+}
+
+const jsonPost = (body: unknown): RequestInit => ({
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+export function snoozeInboxItem(
+  id: string,
+  input: { reason: string; until: string },
+  csrf: string | null,
+): Promise<InboxItemResponse> {
+  return request(`${inboxItemPath(id)}/snooze`, csrf, inboxItemResponseSchema, jsonPost(input));
+}
+
+export function dismissInboxItem(
+  id: string,
+  input: { reason: string },
+  csrf: string | null,
+): Promise<InboxItemResponse> {
+  return request(`${inboxItemPath(id)}/dismiss`, csrf, inboxItemResponseSchema, jsonPost(input));
+}
+
+export function undoInboxItem(id: string, csrf: string | null): Promise<InboxItemResponse> {
+  return request(`${inboxItemPath(id)}/undo`, csrf, inboxItemResponseSchema, jsonPost({}));
+}
+
+/** Fired on `window` after a snooze, dismiss or undo, so the top bar count reloads. */
+export const INBOX_CHANGED_EVENT = "infra-plane:inbox-changed";
+
 // ---- Plans, snapshots, audit ----
 
 export function actorLabel(actor: Actor | null | undefined): string {
@@ -258,11 +319,29 @@ export function decidePlan(
   decision: "approve" | "reject",
   planVersion: number,
   csrf: string | null,
+  /** Where the operator decided; the plan page sends nothing, the chat block sends "chat". */
+  via?: ApprovalVia,
 ): Promise<Plan> {
   return request(`/api/plans/${encodeURIComponent(id)}/${decision}`, csrf, planSchema, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ planVersion }),
+    body: JSON.stringify(via ? { planVersion, via } : { planVersion }),
+  });
+}
+
+/** Settles a record write the assistant asked for (spec 040): confirm with a reason, cancel, or undo. */
+export function settleConfirmation(
+  answerId: string,
+  confirmationId: string,
+  action: "confirm" | "cancel" | "undo",
+  csrf: string | null,
+  reason?: string,
+): Promise<ConfirmationView> {
+  const path = `/api/qa/answers/${encodeURIComponent(answerId)}/confirmations/${encodeURIComponent(confirmationId)}/${action}`;
+  return request(path, csrf, confirmationViewSchema, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(action === "confirm" && reason ? { reason } : {}),
   });
 }
 

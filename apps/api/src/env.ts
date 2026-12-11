@@ -9,8 +9,10 @@ import type {
   Gate,
   HypervisorPort,
   IdentityPort,
+  InboxService,
   InventoryService,
   Qa,
+  QaConfirmations,
   QaReview,
   RecordStorePort,
   RuntimeInventoryService,
@@ -40,6 +42,9 @@ export interface ApiServices {
   readonly qaReview: QaReview;
   /** The workload-runtime inventory; absent when no runtime host is configured (spec 044). */
   readonly runtime?: RuntimeInventoryService;
+  readonly inbox: InboxService;
+  /** Confirm, cancel and undo of a record write the assistant asked for (spec 040). */
+  readonly qaConfirmations: QaConfirmations;
   readonly timeline: TimelineService;
 }
 

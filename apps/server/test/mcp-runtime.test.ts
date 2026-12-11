@@ -80,7 +80,7 @@ describe("runtime tools with hosts configured", () => {
     expect(
       n.slice(n.indexOf("get_backup_subject") + 1, n.indexOf("get_backup_subject") + 4),
     ).toEqual(["list_runtime_hosts", "get_stack", "get_workload_logs"]);
-    expect(n).toHaveLength(23);
+    expect(n).toHaveLength(25);
     for (const t of tools.filter((x) =>
       ["list_runtime_hosts", "get_stack", "get_workload_logs"].includes(x.name),
     )) {
@@ -168,7 +168,7 @@ describe("runtime tools without hosts", () => {
 
   it("leaves the runtime tools out of tools/list and makes a call to them unknown", async () => {
     const n = (await names(h, secret)).map((t) => t.name);
-    expect(n).toHaveLength(20);
+    expect(n).toHaveLength(22);
     for (const t of ["list_runtime_hosts", "get_stack", "get_workload_logs"])
       expect(n).not.toContain(t);
     const before = (await h.audits()).length;

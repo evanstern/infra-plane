@@ -10,10 +10,13 @@ import {
   createBackupService,
   createGate,
   createInventoryService,
+  createQaConfirmations,
   type Gate,
   GateError,
   type IdentityPort,
   type InventoryService,
+  type OperationRegistry,
+  type OperationServices,
   type RecordStorePort,
   type RuntimeInventoryService,
   type SubjectsConfig,
@@ -69,6 +72,8 @@ export const startHarness = async (
     subjects?: SubjectsConfig;
     /** Workload-runtime hosts (spec 044); absent means the feature is off. */
     runtime?: RuntimeInventoryService;
+    /** A registry holding record operations: the confirmations service settles over it. */
+    recordRegistry?: OperationRegistry;
   } = {},
 ): Promise<Harness> => {
   const issuer = await startFakeIssuer({
@@ -162,6 +167,24 @@ export const startHarness = async (
     clock,
     ...(opts.runtime ? { runtime: opts.runtime } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),
+    ...(opts.recordRegistry
+      ? {
+          qaConfirmations: createQaConfirmations({
+            store,
+            registry: opts.recordRegistry,
+            services: () =>
+              ({
+                store,
+                hypervisor,
+                audit,
+                clock,
+                inventory,
+                gate,
+              }) as unknown as OperationServices,
+            clock,
+          }),
+        }
+      : {}),
     // The UI is off by default so test-only routes added below are reachable; web.test.ts
     // turns it on with an injected handler.
     web: opts.web ?? false,

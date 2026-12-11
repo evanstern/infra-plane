@@ -43,11 +43,17 @@ export const buildAnswerMessages = (input: {
   readonly history: readonly PriorTurn[];
   /** True when tool output is among the chunks; adds the data-not-instructions rule. */
   readonly toolOutput?: boolean;
+  /** True when the turn proposed a plan or asked for a record write (spec 040). */
+  readonly planOutput?: boolean;
 }): ChatMessage[] => {
   const messages: ChatMessage[] = [
     {
       role: "system",
-      content: input.toolOutput ? `${SYSTEM_PROMPT}\n${TOOL_OUTPUT_RULE}` : SYSTEM_PROMPT,
+      content: [
+        SYSTEM_PROMPT,
+        ...(input.toolOutput ? [TOOL_OUTPUT_RULE] : []),
+        ...(input.planOutput ? [PLAN_RULE] : []),
+      ].join("\n"),
     },
   ];
   for (const turn of input.history) {
@@ -72,16 +78,29 @@ export const TOOL_SYSTEM_PROMPT = [
 export const SHOW_PROMPT_RULE =
   "To put a tool result in front of the operator as a table, entity or log block, call show with that result's handle. A block is filled from the stored result; you cannot write its rows, values or lines.";
 
+/**
+ * Spec 040: the assistant proposes, the operator decides. Added to the answer prompt on a turn
+ * that proposed a plan or asked for a record write, and to the tool prompt when either is offered.
+ */
+export const PLAN_RULE =
+  "8. Never call a plan safe to approve, and never approve, apply or confirm anything yourself. Approval is the operator's own decision: say what the plan holds and that the operator approves it.";
+
 /** Messages for the tool phase: the question and the titles of what retrieval already found. */
 export const buildToolMessages = (input: {
   readonly question: string;
   readonly sourceTitles: readonly string[];
   /** The `show` tool is offered (spec 039). */
   readonly canShow?: boolean;
+  /** `plan_change` or a record operation is offered (spec 040). */
+  readonly canPlan?: boolean;
 }): ChatMessage[] => [
   {
     role: "system",
-    content: input.canShow ? `${TOOL_SYSTEM_PROMPT}\n${SHOW_PROMPT_RULE}` : TOOL_SYSTEM_PROMPT,
+    content: [
+      TOOL_SYSTEM_PROMPT,
+      ...(input.canShow ? [SHOW_PROMPT_RULE] : []),
+      ...(input.canPlan ? [PLAN_RULE] : []),
+    ].join("\n"),
   },
   {
     role: "user",

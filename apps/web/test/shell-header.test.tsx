@@ -9,10 +9,16 @@ import { Header } from "../app/components/shell/header";
 
 afterEach(cleanup);
 
-function renderHeader(path: string, planCount: number | null = 2) {
+function renderHeader(path: string, planCount: number | null = 2, inboxCount: number | null = 4) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <Header displayName="Ada Operator" csrf="tok-1" theme="system" planCount={planCount} />
+      <Header
+        displayName="Ada Operator"
+        csrf="tok-1"
+        theme="system"
+        planCount={planCount}
+        inboxCount={inboxCount}
+      />
     </MemoryRouter>,
   );
 }
@@ -30,11 +36,56 @@ describe("Header", () => {
     renderHeader("/estate/vms/9001/backups");
     const nav = screen.getByRole("navigation", { name: "Main" });
     const links = within(nav).getAllByRole("link");
-    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/estate", "/plans", "/timeline"]);
+    expect(links.map((l) => l.getAttribute("href"))).toEqual([
+      "/inbox",
+      "/estate",
+      "/plans",
+      "/timeline",
+    ]);
     expect(within(nav).getByRole("link", { name: "Estate" }).getAttribute("aria-current")).toBe(
       "page",
     );
-    expect(links[1]?.getAttribute("aria-current")).toBeNull();
+    expect(links[0]?.getAttribute("aria-current")).toBeNull();
+    expect(links[2]?.getAttribute("aria-current")).toBeNull();
+  });
+
+  it("marks Inbox on the Inbox and on an item page", () => {
+    const { unmount } = renderHeader("/inbox");
+    expect(
+      within(screen.getByRole("navigation", { name: "Main" }))
+        .getByRole("link", { name: /^Inbox/ })
+        .getAttribute("aria-current"),
+    ).toBe("page");
+    unmount();
+    renderHeader("/inbox/backup.no-backup%3Avm%3A9004");
+    expect(
+      within(screen.getByRole("navigation", { name: "Main" }))
+        .getByRole("link", { name: /^Inbox/ })
+        .getAttribute("aria-current"),
+    ).toBe("page");
+  });
+
+  it("shows the Inbox count first, as text, with the name 'Inbox, N items need you'", () => {
+    renderHeader("/estate", 2, 8);
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    const link = within(nav).getByRole("link", { name: "Inbox, 8 items need you" });
+    expect(link.textContent).toContain("Inbox 8");
+    expect(within(nav).getAllByRole("link")[0]).toBe(link);
+  });
+
+  it("says item in the singular, and leaves the Inbox count out when it did not load", () => {
+    const { unmount } = renderHeader("/estate", 2, 1);
+    expect(
+      within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", {
+        name: "Inbox, 1 item needs you",
+      }),
+    ).toBeTruthy();
+    unmount();
+    renderHeader("/estate", 2, null);
+    const link = within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", {
+      name: "Inbox",
+    });
+    expect(link.textContent).toBe("Inbox");
   });
 
   it("marks Plans on a plan page and nothing on a page that is not a section", () => {
@@ -128,7 +179,7 @@ describe("Header", () => {
       within(bottom)
         .getAllByRole("link")
         .map((l) => l.getAttribute("href")),
-    ).toEqual(["/estate", "/plans", "/timeline"]);
+    ).toEqual(["/inbox", "/estate", "/plans", "/timeline"]);
     expect(within(bottom).getByRole("link", { name: "Estate" }).getAttribute("aria-current")).toBe(
       "page",
     );

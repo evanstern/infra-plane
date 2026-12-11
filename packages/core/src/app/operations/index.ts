@@ -2,6 +2,7 @@
 
 import { queryAudit, verifyAudit } from "./audit.js";
 import { getBackupSubject, listBackups } from "./backups.js";
+import { inboxDismiss, inboxItem, inboxList, inboxSnooze, inboxUndo } from "./inbox.js";
 import { getVm, listNodes, listVms } from "./inventory.js";
 import { applyChange, getPlan, getTaskLog, listPlans, planChange } from "./plans.js";
 import {
@@ -20,6 +21,7 @@ import { whoami } from "./whoami.js";
 
 export * from "./displays.js";
 export * from "./invoke.js";
+export { APPLY_CHANGE_OPERATION_ID, PLAN_CHANGE_OPERATION_ID } from "./plans.js";
 export * from "./registry.js";
 export { SHOW_OPERATION_ID, show } from "./show.js";
 export * from "./tool-sets.js";
@@ -51,4 +53,9 @@ export const operationRegistry = createRegistry([
   getConversation,
   listTimeline,
   show,
+  inboxList,
+  inboxItem,
+  inboxSnooze,
+  inboxDismiss,
+  inboxUndo,
 ]);

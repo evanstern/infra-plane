@@ -21,8 +21,10 @@ import {
   createAuditEventSource,
   createBackupEventSource,
   createGate,
+  createInboxService,
   createInventoryService,
   createQa,
+  createQaConfirmations,
   createQaReview,
   createTimelineService,
   type Gate,
@@ -180,6 +182,22 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(runtime ? { runtime } : {}),
     qa: qaPorts,
     qaReview: createQaReview(deps.store),
+    inbox:
+      deps.inbox ??
+      createInboxService({
+        store: deps.store,
+        clock: deps.clock,
+        backups,
+        inventory: domain.inventory,
+      }),
+    qaConfirmations:
+      deps.qaConfirmations ??
+      createQaConfirmations({
+        store: deps.store,
+        registry: operationRegistry,
+        services: () => services,
+        clock: deps.clock,
+      }),
     timeline: createTimelineService({
       sources: [createAuditEventSource(deps.store), createBackupEventSource(backups)],
     }),
