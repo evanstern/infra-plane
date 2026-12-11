@@ -10,7 +10,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { Link } from "react-router";
-import { formatTime, useTimeFormat } from "../../lib/format";
+import { formatTimeFixed, useTimeFormat } from "../../lib/format";
 import { cn } from "../../lib/utils";
 import { ActorTag, toActorTag } from "./actor-tag";
 import { StatusBadge } from "./status-badge";
@@ -75,8 +75,12 @@ export function TimelineRow({
         className,
       )}
     >
-      <time dateTime={event.at} className="mono min-w-[11ch] text-sm tabular-nums text-fg-muted">
-        {formatTime(event.at, timeFormat)}
+      <time
+        dateTime={event.at}
+        title={event.at}
+        className="mono w-[16ch] shrink-0 text-sm tabular-nums text-fg-muted"
+      >
+        {formatTimeFixed(event.at, timeFormat)}
       </time>
       <span className="inline-flex items-center gap-1.5">
         <ActorTag {...toActorTag(event.actor)} />

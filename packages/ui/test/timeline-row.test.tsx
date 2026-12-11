@@ -28,10 +28,25 @@ function row(over: Partial<TimelineEventView> = {}, showEntity = true) {
 }
 
 describe("TimelineRow", () => {
+  it("renders the time as a fixed-width YYYY-MM-DD HH:mm whatever the date", () => {
+    const text = (at: string) => {
+      const { container, unmount } = row({ at });
+      const out = container.querySelector("time")?.textContent ?? "";
+      unmount();
+      return out;
+    };
+    const a = text("2026-12-09T20:43:19Z");
+    const b = text("2026-01-11T05:03:19Z");
+    expect(a).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+    expect(b).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+    expect(a).toHaveLength(b.length);
+  });
+
   it("shows time, actor, kind, summary, entity link and record link", () => {
     const { container } = row();
     expect(container.querySelector("time")?.getAttribute("datetime")).toBe(base.at);
     expect(container.querySelector("time")?.className).toContain("tabular-nums");
+    expect(container.querySelector("time")?.getAttribute("title")).toBe(base.at);
     expect(container.querySelector("[data-kind=operator]")).not.toBeNull();
     expect(screen.getByText("Plan proposed")).toBeTruthy();
     expect(screen.getByText("Proposed reboot of vm:101")).toBeTruthy();
