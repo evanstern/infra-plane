@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T03:43:00Z'
+updated_date: '2026-12-11T03:50:00Z'
 labels:
   - placeholder
   - roadmap
@@ -47,7 +47,7 @@ Spec: specs/030-backup-proof
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Spec phase: Contracts and ports
-- [ ] #2 Spec phase: Adapters
+- [x] #2 Spec phase: Adapters
 - [ ] #3 Spec phase: Core service and gate
 - [ ] #4 Spec phase: Server wiring and surfaces
 - [ ] #5 Spec phase: Web
@@ -75,4 +75,6 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 spec-bridge sync: Contracts and ports: 12/12 · Adapters: 0/7 · Core service and gate: 0/9 · Server wiring and surfaces: 0/9 · Web: 0/6 · Demo, docs and e2e: 0/5
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+spec-bridge sync: Contracts and ports: 12/12 · Adapters: 7/7 · Core service and gate: 0/9 · Server wiring and surfaces: 0/9 · Web: 0/6 · Demo, docs and e2e: 0/5
 <!-- SECTION:NOTES:END -->
