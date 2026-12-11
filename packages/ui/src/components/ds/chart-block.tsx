@@ -81,6 +81,7 @@ export function ChartBlock({ payload }: { payload: ChartPayload }) {
             {payload.threshold ? (
               <ReferenceLine
                 y={payload.threshold.value}
+                ifOverflow="extendDomain"
                 stroke={CHART_THRESHOLD_STROKE}
                 strokeDasharray="2 3"
                 label={{
