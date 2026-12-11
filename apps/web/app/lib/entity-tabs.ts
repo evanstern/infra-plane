@@ -9,7 +9,7 @@
 //      only when the entity has something to show there. The frame hides ids that are missing.
 // Nothing in the shell, the header or the frame changes.
 
-export type EntityKind = "node" | "vm";
+export type EntityKind = "node" | "vm" | "stack";
 
 export interface EntityTab {
   id: string;
@@ -24,6 +24,12 @@ export const ENTITY_TABS: Record<EntityKind, readonly EntityTab[]> = {
     { id: "overview", label: "Overview", path: "" },
     { id: "backups", label: "Backups", path: "backups" },
     { id: "snapshots", label: "Snapshots", path: "snapshots" },
+  ],
+  // SPEC 7.2: Overview, then Logs. The Changes tab (the timeline filtered to the stack, TASK-69)
+  // goes between them, before Logs, once the timeline exists; add it here with its route.
+  stack: [
+    { id: "overview", label: "Overview", path: "" },
+    { id: "logs", label: "Logs", path: "logs" },
   ],
 };
 

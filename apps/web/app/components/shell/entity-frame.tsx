@@ -8,14 +8,18 @@ import {
   DropdownMenuTrigger,
 } from "@infra-plane/ui/components/ui/dropdown-menu";
 import { cn } from "@infra-plane/ui/lib/utils";
-import { ChevronDown, Monitor, Server } from "lucide-react";
+import { ChevronDown, Container, Monitor, Server } from "lucide-react";
 import { useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { type EntityKind, type EntityTab, visibleTabs } from "~/lib/entity-tabs";
 import type { TreeFlag } from "~/lib/tree";
 import { TreeButton } from "./tree-drawer";
 
-const KIND_ICONS: Record<EntityKind, typeof Server> = { node: Server, vm: Monitor };
+const KIND_ICONS: Record<EntityKind, typeof Server> = {
+  node: Server,
+  vm: Monitor,
+  stack: Container,
+};
 
 export interface Crumb {
   label: string;

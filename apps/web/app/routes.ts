@@ -14,6 +14,9 @@ export default [
     route("backups", "routes/estate.vms.$vmid.backups.tsx"),
     route("snapshots", "routes/estate.vms.$vmid.snapshots.tsx"),
   ]),
+  route("estate/stacks/:stack", "routes/estate.stacks.$stack.tsx", [
+    index("routes/estate.stacks.$stack._index.tsx"),
+  ]),
   route("estate/reports/backups", "routes/estate.reports.backups.tsx"),
   route("estate/reports/backups/:key", "routes/estate.reports.backups.$key.tsx"),
 
