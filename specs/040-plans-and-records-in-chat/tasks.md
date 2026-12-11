@@ -15,18 +15,20 @@
 - [x] T005 Record machinery: `preview`, `inverse`, pending confirmation on the answer, the
       `confirmation` event and part, confirm/cancel/undo services with reason and actor checks;
       test-only `record` operation; tests (AC #3)
+- [x] T006b Apply's result returns to the model: plans of the conversation are re-read as live
+      `get_plan` chunks on a later turn (max 4, newest first); tests
 - [x] T006 Prompt rule: never call a plan safe to approve; tests that the assistant cannot
       approve, apply or record a restore proof
 
 ## Phase 2: Surfaces
 
-- [ ] T007 API: confirm/cancel/undo endpoints; approve accepts `via`; `confirmation` and plan
+- [x] T007 API: confirm/cancel/undo endpoints; approve accepts `via`; `confirmation` and plan
       display parts mapped; tests
-- [ ] T008 UI: raw change section on PlanCard; PlanBlock with the guard, PlanRow, compact
+- [x] T008 UI: raw change section on PlanCard; PlanBlock with the guard, PlanRow, compact
       destructive; Confirmation and settled line; gallery entries; token checks
-- [ ] T009 Web: Ask renders plan blocks, rows and confirmations live and on reload; approve and
+- [x] T009 Web: Ask renders plan blocks, rows and confirmations live and on reload; approve and
       reject from the block; confirm/cancel/undo; plan page shows the raw change and "approved in
       chat"; tests
-- [ ] T010 Screens: plan block guard closed and opened, destructive compact, plan rows,
+- [x] T010 Screens: plan block guard closed and opened, destructive compact, plan rows,
       Confirmation and settled line; 1280 px and 390 px, light and dark
-- [ ] T011 Biome, `pnpm check`, deny-list
+- [x] T011 Biome, `pnpm check`, deny-list
