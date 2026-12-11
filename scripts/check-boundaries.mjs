@@ -16,7 +16,7 @@ const FORBIDDEN = [
   /^hono$/,
   /^@hono\//,
   /^@modelcontextprotocol\//, // includes @modelcontextprotocol/client (ADR-0015: source-akashic only)
-  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake)$/, // new adapters, named explicitly
+  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive)$/, // new adapters, named explicitly
   /^react/,
   /^@react-router\//,
   /^undici$/,
@@ -78,36 +78,47 @@ for (const dir of ["src", "test"].map((d) => join(CORE, d))) {
 
 // ADR-0015: the hypervisor context source is a pure adapter over the core port. It may declare
 // and import @infra-plane/core only — no other workspace package, no third-party runtime dependency.
-const SOURCE_HYPERVISOR = "packages/source-hypervisor";
-const isAllowedForSourceHypervisor = (spec) => spec === "@infra-plane/core";
-// Tests alone may also import the test runner and the hypervisor fake: the context-source suite
-// runs over hypervisor-fake (specs/007-cited-qa T027). Source files stay core-only.
-const TEST_ONLY_SOURCE_HYPERVISOR = new Set(["vitest", "@infra-plane/hypervisor-fake"]);
-const hypPkg = JSON.parse(readFileSync(join(SOURCE_HYPERVISOR, "package.json"), "utf8"));
-for (const field of ["dependencies", "peerDependencies", "optionalDependencies"]) {
-  for (const name of Object.keys(hypPkg[field] ?? {})) {
-    if (!isAllowedForSourceHypervisor(name))
-      failures.push(`${SOURCE_HYPERVISOR}/package.json ${field} declares ${name}`);
+// Spec 030: the two backup-source adapters follow the same rule. Tests alone may also import the
+// test runner and, for backup-hypervisor, the hypervisor fake the suite runs over.
+const PURE_ADAPTERS = [
+  {
+    dir: "packages/source-hypervisor",
+    testOnly: new Set(["vitest", "@infra-plane/hypervisor-fake"]),
+  },
+  {
+    dir: "packages/backup-hypervisor",
+    testOnly: new Set(["vitest", "@infra-plane/hypervisor-fake"]),
+  },
+  { dir: "packages/backup-archive", testOnly: new Set(["vitest"]) },
+];
+const isAllowedForPureAdapter = (spec) => spec === "@infra-plane/core";
+for (const { dir: adapter, testOnly } of PURE_ADAPTERS) {
+  const adapterPkg = JSON.parse(readFileSync(join(adapter, "package.json"), "utf8"));
+  for (const field of ["dependencies", "peerDependencies", "optionalDependencies"]) {
+    for (const name of Object.keys(adapterPkg[field] ?? {})) {
+      if (!isAllowedForPureAdapter(name))
+        failures.push(`${adapter}/package.json ${field} declares ${name}`);
+    }
   }
-}
-for (const dir of ["src", "test"].map((d) => join(SOURCE_HYPERVISOR, d))) {
-  let files;
-  try {
-    files = [...walk(dir)];
-  } catch {
-    continue;
-  }
-  for (const file of files) {
-    const text = readFileSync(file, "utf8");
-    for (const m of text.matchAll(IMPORT)) {
-      const spec = m[1] ?? m[2] ?? m[3];
-      if (spec.startsWith(".") || spec.startsWith("node:")) continue;
-      const bare = spec.startsWith("@")
-        ? spec.split("/").slice(0, 2).join("/")
-        : spec.split("/")[0];
-      const inTest = dir.endsWith("test");
-      if (!isAllowedForSourceHypervisor(bare) && !(inTest && TEST_ONLY_SOURCE_HYPERVISOR.has(bare)))
-        failures.push(`${file} imports ${spec}`);
+  for (const dir of ["src", "test"].map((d) => join(adapter, d))) {
+    let files;
+    try {
+      files = [...walk(dir)];
+    } catch {
+      continue;
+    }
+    for (const file of files) {
+      const text = readFileSync(file, "utf8");
+      for (const m of text.matchAll(IMPORT)) {
+        const spec = m[1] ?? m[2] ?? m[3];
+        if (spec.startsWith(".") || spec.startsWith("node:")) continue;
+        const bare = spec.startsWith("@")
+          ? spec.split("/").slice(0, 2).join("/")
+          : spec.split("/")[0];
+        const inTest = dir.endsWith("test");
+        if (!isAllowedForPureAdapter(bare) && !(inTest && testOnly.has(bare)))
+          failures.push(`${file} imports ${spec}`);
+      }
     }
   }
 }
