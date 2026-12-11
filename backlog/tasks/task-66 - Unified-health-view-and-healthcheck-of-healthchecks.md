@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T21:39:54Z'
+updated_date: '2026-12-11T23:01:55Z'
 labels:
   - roadmap
   - slice
@@ -31,8 +31,8 @@ ordinal: 65000
 - [x] #2 Phase 2: fake, Gatus and Beszel adapters pass their suites against fixture servers
 - [x] #3 Phase 3: placement, rules, health service, operations, live Q&A source
 - [x] #4 Phase 4: config, wiring and HTTP routes
-- [ ] #5 Phase 5: Health report and Health tab (after TASK-97)
-- [ ] #6 Phase 6: Inbox kinds (after TASK-98), e2e and docs; CI check, e2e, gitleaks and deny-list green
+- [x] #5 Phase 5: Health report and Health tab (after TASK-97)
+- [x] #6 Phase 6: Inbox kinds (after TASK-98), e2e and docs; CI check, e2e, gitleaks and deny-list green
 <!-- AC:END -->
 
 ## Implementation Plan

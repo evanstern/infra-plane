@@ -220,6 +220,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         clock: deps.clock,
         backups,
         inventory: domain.inventory,
+        ...(health ? { health } : {}),
       }),
     qaConfirmations:
       deps.qaConfirmations ??

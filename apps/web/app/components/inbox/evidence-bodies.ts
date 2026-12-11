@@ -3,6 +3,7 @@
 // slice registers its body with one call; neither the Inbox page nor the evidence view changes.
 import type { ComponentType } from "react";
 import type { InboxItem } from "~/lib/api";
+import { CheckHistoryBody } from "./check-history-body";
 
 export type EvidenceBody = ComponentType<{ item: InboxItem }>;
 
@@ -17,3 +18,7 @@ export function registerEvidenceBody(kind: string, body: EvidenceBody | null): v
 export function evidenceBodyFor(kind: string): EvidenceBody | null {
   return bodies.get(kind) ?? null;
 }
+
+// The check kinds of spec 045 show the check's recent results.
+registerEvidenceBody("check.down", CheckHistoryBody);
+registerEvidenceBody("check.silent", CheckHistoryBody);

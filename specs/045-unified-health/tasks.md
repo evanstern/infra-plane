@@ -44,6 +44,6 @@
 
 ## Phase 6: Inbox, e2e, docs
 
-- [ ] T017 Inbox kinds `check.down` and `check.silent` through TASK-98's kind registry; tests
-- [ ] T018 e2e/health.spec.ts (quickstart 2, 3, 6)
-- [ ] T019 docs: health sources file format and README; biome format docs
+- [x] T017 Inbox kinds `check.down` and `check.silent` through TASK-98's kind registry; tests
+- [x] T018 e2e/health.spec.ts (quickstart 2, 3, 6)
+- [x] T019 docs: health sources file format and README; biome format docs

@@ -153,7 +153,13 @@ const main = async (): Promise<void> => {
 
   // One Q&A service: the app serves turns with it and shutdown waits on its background judges.
   // One Inbox service: the API routes and the inbox operations read and write through it.
-  const inbox = createInboxService({ store, clock, backups, inventory });
+  const inbox = createInboxService({
+    store,
+    clock,
+    backups,
+    inventory,
+    ...(health ? { health } : {}),
+  });
   const qaService: Qa = buildQaService({ store, clock }, qaPorts, () => ({
     store,
     hypervisor,
