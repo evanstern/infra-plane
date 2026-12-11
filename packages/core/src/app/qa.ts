@@ -672,6 +672,7 @@ export const createQa = (opts: QaOptions): Qa => {
         chunks: promptChunks,
         history,
         ...(toolChunks.length > 0 ? { toolOutput: true } : {}),
+        ...(createdPlans.length > 0 || confirmation ? { planOutput: true } : {}),
       });
 
       const splitter = createSentenceSplitter();

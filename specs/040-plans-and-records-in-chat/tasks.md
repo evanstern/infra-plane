@@ -15,7 +15,7 @@
 - [x] T005 Record machinery: `preview`, `inverse`, pending confirmation on the answer, the
       `confirmation` event and part, confirm/cancel/undo services with reason and actor checks;
       test-only `record` operation; tests (AC #3)
-- [ ] T006 Prompt rule: never call a plan safe to approve; tests that the assistant cannot
+- [x] T006 Prompt rule: never call a plan safe to approve; tests that the assistant cannot
       approve, apply or record a restore proof
 
 ## Phase 2: Surfaces

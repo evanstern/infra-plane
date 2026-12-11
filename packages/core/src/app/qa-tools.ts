@@ -174,6 +174,7 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
     question: input.question,
     sourceTitles: input.sourceTitles,
     canShow: operations.some((o) => o.id === SHOW_OPERATION_ID),
+    canPlan: operations.some((o) => o.id === PLAN_CHANGE_OPERATION_ID || o.effect === "record"),
   });
   const rounds: ToolRound[] = [];
   const showOffered = operations.some((o) => o.id === SHOW_OPERATION_ID);

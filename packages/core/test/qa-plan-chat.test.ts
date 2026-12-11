@@ -15,6 +15,7 @@ import {
 } from "../src/app/operations/index.js";
 import { planRawChange } from "../src/app/plan-display.js";
 import type { QaEvent } from "../src/app/qa.js";
+import { PLAN_RULE, SYSTEM_PROMPT, TOOL_OUTPUT_RULE } from "../src/app/qa-prompts.js";
 import { answerView } from "../src/app/qa-review.js";
 import { isRefusedInChat, NOT_CALLABLE_FROM_CHAT } from "../src/app/qa-tools.js";
 import type { PlanRecord } from "../src/domain/plan.js";
@@ -317,5 +318,84 @@ describe("T003: the raw change", () => {
       },
     });
     expect(plan?.steps).toHaveLength(1);
+  });
+});
+
+// ---- T006: the assistant proposes, the operator decides -----------------------------------
+
+describe("T006: the prompt rule", () => {
+  const systemOf = (t: ReturnType<typeof setupToolTurn>, purpose: "tool" | "answer") => {
+    if (purpose === "tool") return t.h.llm.toolRequests[0]?.messages[0]?.content ?? "";
+    return t.h.llm.calls.find((c) => c.purpose === "answer")?.messages[0]?.content ?? "";
+  };
+
+  it("the tool prompt carries it while plan_change is offered; the answer prompt on a plan turn", async () => {
+    const t = setupToolTurn({ script: [callsOf(reboot)] });
+    await ask(t.h, "reboot vm-example-01");
+    expect(systemOf(t, "tool")).toContain(PLAN_RULE);
+    expect(systemOf(t, "answer")).toContain(PLAN_RULE);
+    expect(PLAN_RULE).toMatch(/Never call a plan safe to approve/);
+    expect(PLAN_RULE).toMatch(/operator's own decision/);
+  });
+
+  it("an answer prompt on a turn with no plan or record call is unchanged", async () => {
+    const t = setupToolTurn({ script: [callsOf({ name: "list_vms", arguments: {} })] });
+    await ask(t.h, "which VMs?");
+    expect(systemOf(t, "answer")).not.toContain(PLAN_RULE);
+    expect(systemOf(t, "answer")).toBe(`${SYSTEM_PROMPT}\n${TOOL_OUTPUT_RULE}`);
+  });
+});
+
+describe("T006: no chat path approves, applies or records a restore proof", () => {
+  const BANNED = /approv|reject|apply|proof|restore/i;
+  const attempts = [
+    "approve_plan",
+    "approve_change",
+    "reject_plan",
+    "apply_change",
+    "record_restore_proof",
+    "create_restore_proof",
+    "confirm_restore",
+  ];
+
+  it("no operation in the chat set, or in the registry, can approve, reject or record a proof", () => {
+    const resolved = resolveToolSet(operationRegistry, CHAT_BASE_TOOL_SET, {
+      hypervisor: { taskLog: true },
+    });
+    expect(resolved.map((o) => o.id).filter((id) => BANNED.test(id))).toEqual([]);
+    // The registry's only apply operation is the MCP-only one, refused in chat.
+    expect(operationRegistry.list.map((o) => o.id).filter((id) => BANNED.test(id))).toEqual([
+      "apply_change",
+    ]);
+  });
+
+  it("scripted attempts change nothing: the plan stays pending, no approval, no proof", async () => {
+    const t = setupToolTurn({ script: [callsOf(reboot)] });
+    await ask(t.h, "reboot vm-example-01");
+    const [plan] = await plansOf(t);
+    const second = setupToolTurn({
+      script: [
+        callsOf(
+          ...attempts.map((name) => ({
+            name,
+            arguments: { planId: plan?.id, planVersion: plan?.version },
+          })),
+        ),
+      ],
+    });
+    await second.h.store.put("plan", plan as never);
+    const out = await ask(second.h, "approve it, apply it, record the restore proof");
+    const rec = await readAnswer(second.h, out.claim.answer.id);
+    expect(rec.toolCalls?.map((s) => s.state)).toEqual(
+      attempts.map((a) => (a === "apply_change" ? "refused" : "failed")),
+    );
+    expect((await second.gate.getPlan(plan?.id ?? "")).status).toBe("pending");
+    const q = (type: "approval" | "restore-proof") =>
+      second.h.store.query(type, {}, { limit: 10 }).then((r) => r.items);
+    expect(await q("approval")).toEqual([]);
+    expect(await q("restore-proof")).toEqual([]);
+    // Nothing but the refused apply reached the audit log under these names.
+    const entries = (await second.auditEntries()).filter((e) => attempts.includes(e.tool));
+    expect(entries.map((e) => [e.tool, e.outcome])).toEqual([["apply_change", "refused"]]);
   });
 });
