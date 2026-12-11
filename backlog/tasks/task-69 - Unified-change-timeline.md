@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T21:57:44Z'
+updated_date: '2026-12-11T22:04:02Z'
 labels:
   - roadmap
   - slice
@@ -64,4 +64,7 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (e2e fix: loadTimeline exported from a route module was split out of the client chunk in the production build; moved to lib/timeline-load.ts with a guard test (D15); shell e2e updated for the Changes tab. served= from the implementer's report.)
+
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+(merge of origin/main after TASK-92: mechanical conflict resolution, haiku tier as a narrow mechanical slice; served= from the implementer's report.)
 <!-- SECTION:NOTES:END -->
