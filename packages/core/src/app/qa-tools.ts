@@ -34,6 +34,7 @@ import {
 import type { CreatedPlan } from "./plan-display.js";
 import { buildToolMessages } from "./qa-prompts.js";
 import type { QueryChunk } from "./qa-query.js";
+import { planJson } from "./surface-views.js";
 import { storeResult } from "./tool-results.js";
 
 /** Tool calls a turn may run (ADR-0023 decision 6). */
@@ -120,6 +121,59 @@ export interface ToolPhaseResult {
 export const capToolOutput = (value: unknown): string => {
   const json = redactSecrets(JSON.stringify(redact(value)) ?? "null");
   return json.length > TOOL_OUTPUT_CAP ? json.slice(0, TOOL_OUTPUT_CAP) + TOOL_CUT_MARKER : json;
+};
+
+/** Plans re-read on a later turn (spec 040 decision 6). */
+export const MAX_PLAN_REREADS = 4;
+
+/**
+ * The plans a conversation created, newest first, from the plan blocks of its earlier turns.
+ * At most `MAX_PLAN_REREADS`, each once.
+ */
+export const createdPlanIds = (
+  earlier: readonly { readonly displays?: readonly { kind: string; payload?: unknown }[] }[],
+): string[] => {
+  const ids: string[] = [];
+  for (const a of [...earlier].reverse()) {
+    for (const d of [...(a.displays ?? [])].reverse()) {
+      const id = d.kind === "plan" ? (d.payload as { planId?: unknown } | undefined)?.planId : null;
+      if (typeof id === "string" && !ids.includes(id)) ids.push(id);
+    }
+  }
+  return ids.slice(0, MAX_PLAN_REREADS);
+};
+
+/**
+ * A live chunk per plan the conversation created, read through the gate now, so the model sees the
+ * plan's current status (approved, applied, failed) rather than what it remembers. A plan that
+ * cannot be read adds nothing. Not an operation call: nothing is audited or shown.
+ */
+export const rereadPlanChunks = async (
+  gate: () => { getPlan(id: string): Promise<import("../domain/plan.js").PlanRecord> },
+  earlier: Parameters<typeof createdPlanIds>[0],
+): Promise<ToolChunk[]> => {
+  const chunks: ToolChunk[] = [];
+  const ids = createdPlanIds(earlier);
+  // The services are touched only for a conversation that created plans.
+  if (ids.length === 0) return chunks;
+  for (const id of ids) {
+    try {
+      const plan = await gate().getPlan(id);
+      chunks.push({
+        callId: `reread-${id}`,
+        source: "live:get_plan",
+        itemId: `get_plan/${id}`,
+        title: `get_plan · ${id}`,
+        ref: { locator: "tool:get_plan", version: plan.updatedAt, url: null },
+        updatedAt: plan.updatedAt,
+        kind: "live",
+        text: capToolOutput(planJson(plan)),
+      });
+    } catch {
+      // Gone or unreadable: the earlier block stands, and the model is not given a stale status.
+    }
+  }
+  return chunks;
 };
 
 /** What the model is told about each operation: name, description, JSON Schema of the input. */

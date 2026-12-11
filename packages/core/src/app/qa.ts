@@ -66,7 +66,12 @@ import {
 } from "./qa-prompts.js";
 import { createFetchCache, type FetchCache, type QueryChunk, runQuery } from "./qa-query.js";
 import { getAnswerRecord, pageAnswers } from "./qa-records.js";
-import { runToolPhase, type StoredToolResult, type ToolChunk } from "./qa-tools.js";
+import {
+  rereadPlanChunks,
+  runToolPhase,
+  type StoredToolResult,
+  type ToolChunk,
+} from "./qa-tools.js";
 
 /** The codes the stream's `error` event carries; all are registry codes. */
 export type StreamErrorCode = Extract<ErrorCode, ContractStreamErrorCode>;
@@ -574,7 +579,13 @@ export const createQa = (opts: QaOptions): Qa => {
         }
       }
 
-      if (q.chunks.length === 0 && toolChunks.length === 0) {
+      // Plans this conversation created are read again now, so the model sees their current status.
+      const toolHost = opts.tools;
+      const planChunks = toolHost
+        ? await rereadPlanChunks(() => toolHost.services().gate, earlier)
+        : [];
+
+      if (q.chunks.length === 0 && toolChunks.length === 0 && planChunks.length === 0) {
         // No model call. Every source down is a different fact from a source set with no answer.
         const down = routed.every((n) => timedOut.includes(n) || failed.includes(n));
         return await abstain(down && routed.length > 0 ? "sources-down" : "no-hits", false);
@@ -584,7 +595,7 @@ export const createQa = (opts: QaOptions): Qa => {
         lastHandle,
         carried: [...carriedByHandle.values()],
         // Tool results first: they take the live reserve before retrieved live chunks.
-        newChunks: [...toolChunks, ...q.chunks],
+        newChunks: [...toolChunks, ...planChunks, ...q.chunks],
         isLive: (n) => n.kind === "live",
         // A live chunk is never a duplicate: a re-read carries a new as-of time.
         sameAs: (h, n) =>

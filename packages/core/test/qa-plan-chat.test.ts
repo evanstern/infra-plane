@@ -399,3 +399,48 @@ describe("T006: no chat path approves, applies or records a restore proof", () =
     expect(entries.map((e) => [e.tool, e.outcome])).toEqual([["apply_change", "refused"]]);
   });
 });
+
+// ---- T006b: apply's result returns to the model --------------------------------------------
+
+describe("T006b: plans of the conversation are read again on a later turn", () => {
+  const seen: string[] = [];
+  const turns = () =>
+    setupToolTurn({
+      script: [callsOf(reboot)],
+      answer: (messages) => {
+        seen.push(messages.map((m) => m.content).join("\n"));
+        return ["NO_SUPPORTED_ANSWER"];
+      },
+    });
+
+  it("adds a live get_plan chunk with the plan's current status", async () => {
+    seen.length = 0;
+    const t = turns();
+    const first = await ask(t.h, "reboot vm-example-01");
+    const [plan] = await plansOf(t);
+    expect(plan?.status).toBe("pending");
+    await t.gate.approve(operator, "Op", plan?.id ?? "x", plan?.version ?? 1);
+    const second = await ask(t.h, "what happened to it?", {
+      conversationId: first.claim.conversation.id,
+    });
+    const prompt = seen.at(-1) ?? "";
+    expect(prompt).toContain(`get_plan · ${plan?.id}`);
+    expect(prompt).toContain("approved");
+    const rec = await readAnswer(t.h, second.claim.answer.id);
+    expect(rec.handles.some((h) => h.source === "live:get_plan")).toBe(true);
+  });
+
+  it("a conversation with no plan adds no chunk", async () => {
+    seen.length = 0;
+    const t = setupToolTurn({
+      script: [callsOf({ name: "list_vms", arguments: {} })],
+      answer: (messages) => {
+        seen.push(messages.map((m) => m.content).join("\n"));
+        return ["NO_SUPPORTED_ANSWER"];
+      },
+    });
+    const first = await ask(t.h, "which VMs?");
+    await ask(t.h, "again?", { conversationId: first.claim.conversation.id });
+    expect(seen.join("\n")).not.toContain("get_plan ·");
+  });
+});
