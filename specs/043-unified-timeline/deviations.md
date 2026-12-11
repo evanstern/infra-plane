@@ -85,3 +85,15 @@ to the error boundary. TASK-97's Changes tab supplies its own loader with `entit
 `TimelineRow` links only `vm:<vmid>` entities (to `/vms/<vmid>`); `node:` and `service:` entities
 have no page today and render as plain mono text. `running` has no entry in the Outcome state
 family, so the Step family's `running` pill is used; no new state or hue was added.
+
+## D11. `list_timeline` is a registry operation (TASK-90 merged first)
+
+D5 registered `list_timeline` in `registerTools` because TASK-90's registry had not merged. It has
+now: the hand-registered tools in `apps/mcp/src/tools/` are gone and MCP tools are generated from
+`packages/core/src/app/operations/`. `list_timeline` is re-expressed as the operation
+`operations/timeline.ts` (effect `read`, the contract's `timelinePageSchema` as its output, the
+same input and description, a `timeline.*` refusal surfaced through `refusalOf`) and is appended to
+the registry and the default agent tool set (20 tools, was 19). `timeline` moves to
+`OperationServices` (`McpServices` is now an alias of it). It needs no port feature, so `requires`
+is unset: the timeline service is a core service, not a port capability. The tools-list golden and
+the tool-set counts were updated; `timeline.test.ts` asserts the same things as before.

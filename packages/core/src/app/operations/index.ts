@@ -13,6 +13,7 @@ import {
 } from "./qa.js";
 import { createRegistry } from "./registry.js";
 import { listSnapshots } from "./snapshots.js";
+import { listTimeline } from "./timeline.js";
 import { whoami } from "./whoami.js";
 
 export * from "./invoke.js";
@@ -41,4 +42,5 @@ export const operationRegistry = createRegistry([
   getAnswerFreshness,
   listConversations,
   getConversation,
+  listTimeline,
 ]);
