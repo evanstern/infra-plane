@@ -190,3 +190,21 @@
   was written and lint-checked, not run (implementers do not run e2e). It uses the `proxy` stack
   for the restart walk, as it has one workload and so its actions sit in the page header.
   T022 stays unticked until TASK-69 is on main.
+- **D37. Merge of `origin/main` (TASK-69, TASK-92, TASK-99).** Both sides kept: runtime and
+  timeline services side by side in `OperationServices` and the env types; `formatClock` and
+  `formatTimeFixed` both live in `format.ts`; `LogStream` keeps the fixed-width `formatClock`
+  column. The agent default tool set is main's 20 plus the three runtime operations, 23 (19 when
+  no runtime is configured and `get_task_log` is off; 20 with no runtime).
+- **D38. Stack view and Changes tab.** `views.ts` gains `stackView` (layout) and `stackTabView`
+  (Changes, Logs) with the kinds `stack` and `stack-tab` and their suggested prompts. The stack
+  Changes tab is `estate.stacks.$stack.changes.tsx`, fixed to `stack:<host>/<stack>`, listed
+  before Logs in `entity-tabs.ts` and always shown on a known stack. The entity-key grammar
+  (`ENTITY_KEY_RE`) accepts `stack:<host>/<stack>` and `workload:<host>/<id>` (host without `/`).
+- **D39. T022: audit entities for workload plans.** `ACTION_WORDS` gains `restart` and `stop`.
+  Only the plan record's target (what `approve`/`reject` audit) carries the stack, so those
+  events map to `stack:<host>/<stack>`. The `plan_change` entry (target `{host, workloadId}`) and
+  the `apply_change.outcome` entry (counter target `{kind, host, workloadId}`) have no stack, so
+  they map to `workload:<host>/<id>` and do not show on the stack's Changes tab. Closing that
+  gap needs the stack on those two audit targets (a follow-up; not done to keep T022 to the
+  audit source). The proposal's summary names the workload by id, since its name is not known
+  at that point.

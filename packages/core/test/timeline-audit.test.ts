@@ -140,6 +140,60 @@ describe("audit event source", () => {
     });
   });
 
+  it("maps workload plans to the stack, or the workload when the entry has no stack (spec 044)", async () => {
+    const { add, list } = setup();
+    const placed = {
+      kind: "workload",
+      host: "docker-example-01",
+      stack: "demo-shop",
+      workloadId: "w1",
+      workloadName: "demo-shop-web",
+      vmid: 101,
+    };
+    await add({
+      tool: "plan_change",
+      target: { host: "docker-example-01", workloadId: "w1" },
+      args: { action: "workload.restart", host: "docker-example-01", workloadId: "w1" },
+      planId: "plan-w",
+    });
+    await add({ tool: "approve", target: placed, planId: "plan-w" }, 1);
+    await add(
+      {
+        tool: "apply_change.outcome",
+        target: { kind: "workload", host: "docker-example-01", workloadId: "w1" },
+        planId: "plan-w",
+        outcome: "succeeded",
+      },
+      2,
+    );
+    await add(
+      {
+        tool: "plan_change",
+        target: placed,
+        args: { action: "workload.stop" },
+        planId: "plan-s",
+      },
+      3,
+    );
+    const [stop, applied, approved, proposed] = await list();
+    expect(proposed).toMatchObject({
+      summary: "Proposed restart of w1",
+      entity: "workload:docker-example-01/w1",
+    });
+    expect(approved).toMatchObject({
+      summary: "Approved plan for demo-shop-web",
+      entity: "stack:docker-example-01/demo-shop",
+    });
+    expect(applied).toMatchObject({
+      entity: "workload:docker-example-01/w1",
+      outcome: "ok",
+    });
+    expect(stop).toMatchObject({
+      summary: "Proposed stop of demo-shop-web",
+      entity: "stack:docker-example-01/demo-shop",
+    });
+  });
+
   it("maps the apply outcome from failed and unknown entries", async () => {
     const { add, list } = setup();
     await add({ tool: "apply_change.outcome", target, outcome: "failed", reason: "x" });
