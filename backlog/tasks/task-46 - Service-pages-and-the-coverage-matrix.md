@@ -1,11 +1,11 @@
 ---
 id: TASK-46
 title: Service pages and the coverage matrix
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T23:27:34Z'
+updated_date: '2026-12-11T23:58:07Z'
 labels:
   - roadmap
   - slice
@@ -64,3 +64,9 @@ Phase 4 (T009, T010) done in 101f35e, 13a834e. Rulings: accept D19 (backup colum
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Merges of task-66-local and TASK-45 branch, phases 5-6 (5524c74..fa745cb). Rulings: command bar service search and an update_service preview are follow-up cards, not this PR; D29 stands (per-reference resolution not on the wire).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Entity pages and the coverage matrix (spec 046, ADR-0028): a runtime-neutral service-catalog port with file (JSON) and Akashic adapters (the Akashic adapter reads and writes, per Evan's Q6); core catalog and coverage services; list_services, get_service and get_coverage operations (update_service operator-only); GET/PUT /api/services with 409 on version conflict and GET /api/coverage; Coverage family pills, the coverage matrix and gaps list on /estate, a Needs you column fed by the Inbox, service pages at /estate/services/:service with Overview, Backups, Health, Changes, Logs and Docs tabs, the tree's service level, an edit form and Add a service, and Explain via the assistant panel; e2e/coverage.spec.ts; docs/service-catalog.md. Deviations D1-D35. Follow-ups: command bar search for services and stacks, an update_service chat preview, per-reference doc resolution on the wire (D29), screenshots.
+<!-- SECTION:FINAL_SUMMARY:END -->
