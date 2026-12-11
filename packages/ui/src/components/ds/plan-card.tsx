@@ -154,7 +154,7 @@ export function PlanCard({
           <h3 className="text-sm font-semibold text-fg-muted">Target</h3>
           <p>
             <span className="font-medium">{plan.target.name}</span>{" "}
-            <Link to={`/vms/${plan.target.vmid}`} className="font-mono underline">
+            <Link to={`/estate/vms/${plan.target.vmid}`} className="font-mono underline">
               VMID {plan.target.vmid}
             </Link>{" "}
             on node {plan.target.node}
