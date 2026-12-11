@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T17:43:23Z'
-updated_date: '2026-12-11T21:08:37Z'
+updated_date: '2026-12-11T21:11:09Z'
 labels:
   - roadmap
   - assistant
@@ -51,4 +51,8 @@ Product design (TASK-96): Shows as the steps line and tool rows of a turn, citat
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Phases 1-2 (T001-T008, commits 8a8b64c..89d942c): port toolCalling and completeWithTools, scripted fake, audit via/conversationId/turnId (hashed when present), data-tool contract, chat.base (nine reads) with evidence, app/qa-tools.ts tool phase, qa.ts integration, MCP ask_question. AC 1-4 proven in packages/core/test/qa-tool-turn.test.ts. Calls: toolCalling optional (absent = false); redactSecrets also runs on chunks; one deadline budget for tool and answer phases; extra answer-prompt rule only when tool chunks are present. served= from the implementer's report. Local pnpm check 90/91 (store-postgres needs Docker).
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Phase 3 (T009, commits d036949, 926cf22): llm-openai function calling behind option toolCalling (capabilities unchanged when off); IP_LLM_TOOL_CALLING (default false, IP_ prefix like every setting) documented in docs/deploy.md, deploy/.env.example and compose; buildQaService wires the chat.base tool phase. Server test proves a cited live:get_vm answer through /api/qa/turns with via-assistant audit entries. served= from the implementer's report.
 <!-- SECTION:NOTES:END -->
