@@ -15,6 +15,7 @@ import { CitationChip, type CitationState } from "@infra-plane/ui/components/ds/
 import { Confirmation } from "@infra-plane/ui/components/ds/confirmation";
 import { ConversationRail } from "@infra-plane/ui/components/ds/conversation-rail";
 import { CountText } from "@infra-plane/ui/components/ds/count-text";
+import { CoverageCell } from "@infra-plane/ui/components/ds/coverage-cell";
 import { type DiffHunk, DiffView } from "@infra-plane/ui/components/ds/diff-view";
 import { DisplayBlock } from "@infra-plane/ui/components/ds/display-blocks";
 import { LogStream } from "@infra-plane/ui/components/ds/log-stream";
@@ -776,6 +777,50 @@ function BackupFlagFamily() {
   );
 }
 
+function CoverageDemo() {
+  const rows: {
+    column: string;
+    family: string;
+    state: string;
+    label: string;
+    reason?: string;
+  }[] = [
+    { column: "Documented", family: "coverage", state: "covered", label: "covered" },
+    { column: "Image-pinned", family: "coverage", state: "gap", label: "gap" },
+    {
+      column: "Restore-tested",
+      family: "coverage",
+      state: "not-applicable",
+      label: "not applicable",
+      reason: "backups not needed: stateless",
+    },
+    { column: "Backed up", family: "backup-flag", state: "no-backup", label: "no backup" },
+    { column: "Monitored", family: "check", state: "up", label: "up" },
+  ];
+  return (
+    <div className="flex flex-wrap items-center gap-6">
+      <div className="flex flex-wrap items-center gap-2">
+        {STATES.filter((s) => s.family === "Coverage").map((s) => (
+          <StatusBadge key={s.state} family="Coverage" state={s.state} />
+        ))}
+      </div>
+      <div className="flex items-center gap-2" data-testid="coverage-cells">
+        {rows.map((r) => (
+          <CoverageCell key={r.column} {...r} href="/design#coverage" />
+        ))}
+        <CoverageCell
+          column="Image-pinned"
+          family="coverage"
+          state="gap"
+          label="gap"
+          href="/design#coverage"
+          highlight
+        />
+      </div>
+    </div>
+  );
+}
+
 function MonoDemo() {
   const rows: [string, string][] = [
     ["URN", "urn:infra-plane:vm:fake:node-a:9002"],
@@ -883,6 +928,14 @@ export default function DesignPage() {
           lede="The flags in severity order. Verification failed, restore failed, unproven and size drop each have an icon of their own, so no flag shares an icon with a proof pill on another hue."
         >
           <BackupFlagFamily />
+        </Section>
+
+        <Section
+          id="coverage"
+          title="Coverage family and cell"
+          lede="Covered, gap and not applicable as pills, then as matrix cells: icon only, the label in the name and the tooltip, one with the highlight outline."
+        >
+          <CoverageDemo />
         </Section>
 
         <Section

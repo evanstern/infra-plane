@@ -17,7 +17,8 @@ export type Family =
   | "Verification"
   | "Backup flag"
   | "Restore proof"
-  | "Check";
+  | "Check"
+  | "Coverage";
 
 export type Hue =
   | "ok"
@@ -65,7 +66,9 @@ export type IconKey =
   | "ShieldQuestion"
   | "TrendingDown"
   | "Activity"
-  | "BellOff";
+  | "BellOff"
+  | "SquareX"
+  | "CircleMinus";
 
 export interface StateEntry {
   readonly family: Family;
@@ -172,6 +175,13 @@ export const STATES: readonly StateEntry[] = [
   entry("Check", "down", "CircleX:filled", "danger", "solid"),
   entry("Check", "flapping", "Activity", "action", "solid"),
   entry("Check", "silent", "BellOff", "stale", "pale"),
+
+  // Coverage (additions-proposal §1.2, spec 046): the matrix's columns with no family of their own.
+  entry("Coverage", "covered", "CircleCheck:ring", "ok", "mid"),
+  entry("Coverage", "gap", "SquareX", "action", "solid"),
+  entry("Coverage", "not-applicable", "CircleMinus", "neutral", "pale", {
+    label: "not applicable",
+  }),
 ];
 
 /**
