@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T17:43:26Z'
+updated_date: '2026-12-11T19:52:55Z'
 labels:
   - placeholder
   - roadmap
@@ -44,4 +44,6 @@ ordinal: 44000
 
 <!-- SECTION:NOTES:BEGIN -->
 Assistant design: Container port reads register as capabilities with table and log displays. (Proposed 2026-12-11, docs/design/assistant/capabilities.md.)
+
+Product design (TASK-96): Lives in the estate tree (stack level), on the Stack page with containers, volumes and networks as rows, and on the Logs tab; container actions are entity-header actions that make a plan (docs/design/product/SPEC.md sections 4, 5.5, 7.2, 14.3). Uses the entity frame from TASK-97. No new family required here.
 <!-- SECTION:NOTES:END -->

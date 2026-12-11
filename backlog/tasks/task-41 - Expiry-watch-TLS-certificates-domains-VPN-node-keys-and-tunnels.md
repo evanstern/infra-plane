@@ -4,7 +4,7 @@ title: 'Expiry watch: TLS certificates, domains, VPN node keys and tunnels'
 status: To Do
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T02:42:00Z'
+updated_date: '2026-12-11T19:52:54Z'
 labels:
   - placeholder
   - roadmap
@@ -37,3 +37,9 @@ ordinal: 40000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Product design (TASK-96): Lives in the matrix's Expiry column, the Expiry report, the Health tab of the entity, and as the inbox item kinds 'expiring' (This week) and 'expired' (Cannot wait) (docs/design/product/SPEC.md sections 6.2, 7.1, 7.3). Carries the Expiry family; 'expired' on the danger hue needs the rule change in TASK-101 (docs/design/design-system/additions-proposal.md sections 1.2, 1.6). Possible wrong dependency, not changed: an expiry item in the Inbox does not need alert routing (TASK-68); only push notification does.
+<!-- SECTION:NOTES:END -->

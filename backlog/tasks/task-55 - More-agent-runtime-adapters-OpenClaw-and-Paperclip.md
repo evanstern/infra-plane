@@ -4,7 +4,7 @@ title: 'More agent-runtime adapters: OpenClaw and Paperclip'
 status: To Do
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T02:43:00Z'
+updated_date: '2026-12-11T19:52:57Z'
 labels:
   - placeholder
   - roadmap
@@ -35,3 +35,9 @@ ordinal: 54000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Product design (TASK-96): No new screen. Each runtime is a row in Settings under agent runtimes; runs look the same on any runtime (docs/design/product/SPEC.md sections 10, 14.4). No design-system additions.
+<!-- SECTION:NOTES:END -->

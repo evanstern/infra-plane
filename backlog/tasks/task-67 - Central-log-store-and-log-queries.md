@@ -4,7 +4,7 @@ title: Central log store and log queries
 status: To Do
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T17:43:27Z'
+updated_date: '2026-12-11T19:52:59Z'
 labels:
   - placeholder
   - roadmap
@@ -42,4 +42,6 @@ ordinal: 66000
 
 <!-- SECTION:NOTES:BEGIN -->
 Assistant design: the Log-query port is the source for the log display and the count-over-time chart. (Proposed 2026-12-11, docs/design/assistant/capabilities.md.)
+
+Product design (TASK-96): Lives on the Logs tab of node, VM, stack and service pages, and as the Logs report for a query across the estate; the log block's 'Open full size' lands there with the same filter (docs/design/product/SPEC.md sections 7.2, 7.3, 11.11). Uses the built LogStream; no new family.
 <!-- SECTION:NOTES:END -->

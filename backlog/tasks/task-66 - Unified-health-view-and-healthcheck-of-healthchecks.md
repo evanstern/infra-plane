@@ -4,7 +4,7 @@ title: Unified health view and healthcheck-of-healthchecks
 status: To Do
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T02:43:00Z'
+updated_date: '2026-12-11T19:52:59Z'
 labels:
   - placeholder
   - roadmap
@@ -36,3 +36,9 @@ ordinal: 65000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Product design (TASK-96): Lives in the matrix's Monitored column, the Health report, the Health tab of every entity, and as the inbox item kinds 'check down' (Cannot wait) and 'check silent' (This week) (docs/design/product/SPEC.md sections 6.2, 7.1, 7.3). Uses the Check family, which TASK-98 adds first for 'Sources reporting'; 'down' on the danger hue needs the rule change in TASK-101 (docs/design/design-system/additions-proposal.md sections 1.2, 1.6).
+<!-- SECTION:NOTES:END -->

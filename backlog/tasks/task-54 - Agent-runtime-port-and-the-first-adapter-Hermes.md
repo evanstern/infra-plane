@@ -4,7 +4,7 @@ title: Agent-runtime port and the first adapter (Hermes)
 status: To Do
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T17:43:28Z'
+updated_date: '2026-12-11T19:52:56Z'
 labels:
   - placeholder
   - roadmap
@@ -41,4 +41,6 @@ ordinal: 53000
 
 <!-- SECTION:NOTES:BEGIN -->
 Assistant design: start after TASK-90, so runtimes are provisioned with tool sets from the registry. (Proposed 2026-12-11, docs/design/assistant/capabilities.md.)
+
+Product design (TASK-96): Lives on the Agents page (runs list) and the run page; a run waiting for input is an inbox item under This week; runtimes are listed in Settings (docs/design/product/SPEC.md sections 6.2, 10, 14.4). Carries the Run family (docs/design/design-system/additions-proposal.md section 1.2).
 <!-- SECTION:NOTES:END -->

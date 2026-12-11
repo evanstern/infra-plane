@@ -4,7 +4,7 @@ title: 'Second context engine adapter: personal notes over the search/fetch conv
 status: To Do
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T17:43:27Z'
+updated_date: '2026-12-11T19:52:55Z'
 labels:
   - placeholder
   - roadmap
@@ -41,4 +41,6 @@ ordinal: 48000
 
 <!-- SECTION:NOTES:BEGIN -->
 Assistant design: build this as a generic source-mcp adapter configured as data (MCP consumption level 1). (Proposed 2026-12-11, docs/design/assistant/capabilities.md.)
+
+Product design (TASK-96): No new screen. Shows in the sources line of Ask and the assistant panel, and in Settings under sources (docs/design/product/SPEC.md sections 12, 14.5). No design-system additions.
 <!-- SECTION:NOTES:END -->

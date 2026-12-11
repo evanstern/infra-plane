@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T02:43:00Z'
+updated_date: '2026-12-11T19:52:56Z'
 labels:
   - placeholder
   - roadmap
@@ -36,3 +36,9 @@ ordinal: 52000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Product design (TASK-96): Lives as a 'Capture' action on a conversation in Ask and the assistant panel; a lesson or decision is a record write that asks first; 'no source' offers 'open a research task' (docs/design/product/SPEC.md sections 11.8, 14.5). Uses the Confirmation from TASK-93 (docs/design/design-system/additions-proposal.md section 4.11).
+<!-- SECTION:NOTES:END -->

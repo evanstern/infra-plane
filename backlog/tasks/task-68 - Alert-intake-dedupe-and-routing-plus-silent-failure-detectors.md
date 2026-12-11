@@ -4,7 +4,7 @@ title: Alert intake, dedupe and routing, plus silent-failure detectors
 status: To Do
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T02:43:00Z'
+updated_date: '2026-12-11T19:52:59Z'
 labels:
   - placeholder
   - roadmap
@@ -35,3 +35,9 @@ ordinal: 67000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Product design (TASK-96): Feeds the Inbox: alerts become items after dedupe, and alerts of one incident are one item. Alerts are rows on the Timeline; notification routing is in Settings (docs/design/product/SPEC.md sections 6.2, 9, 12). No new family here; the Incident family is TASK-70's.
+<!-- SECTION:NOTES:END -->

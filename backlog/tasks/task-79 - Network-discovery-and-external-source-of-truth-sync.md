@@ -4,7 +4,7 @@ title: Network discovery and external source-of-truth sync
 status: To Do
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T02:43:00Z'
+updated_date: '2026-12-11T19:53:01Z'
 labels:
   - placeholder
   - roadmap
@@ -35,3 +35,9 @@ ordinal: 78000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Product design (TASK-96): Lives in the estate tree as an 'unadopted' group, as the inbox item kind 'unknown device' under When you can, and in Settings for source-of-truth sync (docs/design/product/SPEC.md sections 5.5, 6.2, 14.6). Needs an adoption state this design does not define; propose it in this card's spec (docs/design/design-system/additions-proposal.md section 5).
+<!-- SECTION:NOTES:END -->

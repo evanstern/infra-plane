@@ -4,7 +4,7 @@ title: MCP auth gateway for internal MCP servers that have no auth
 status: To Do
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T17:43:27Z'
+updated_date: '2026-12-11T19:53:00Z'
 labels:
   - placeholder
   - roadmap
@@ -36,4 +36,6 @@ ordinal: 72000
 
 <!-- SECTION:NOTES:BEGIN -->
 Assistant design: add pass-through tools (MCP consumption level 3) as a registry namespace behind the gateway. (Proposed 2026-12-11, docs/design/assistant/capabilities.md.)
+
+Product design (TASK-96): Lives in Settings as the list of MCP servers behind the gateway, with their calls on the Audit page (docs/design/product/SPEC.md sections 12, 14.5). Pass-through tools (level 3) are carded as TASK-102, which depends on this card; the operator asked that they not be forgotten.
 <!-- SECTION:NOTES:END -->

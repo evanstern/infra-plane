@@ -4,6 +4,7 @@ title: 'Display blocks, phase 1: table, entity, log, plan, steps'
 status: To Do
 assignee: []
 created_date: '2026-12-11T17:43:24Z'
+updated_date: '2026-12-11T19:53:04Z'
 labels:
   - roadmap
   - assistant
@@ -32,3 +33,9 @@ ordinal: 91000
 - [ ] #3 An unknown display kind renders its text fallback
 - [ ] #4 New components pass the token and contrast checks
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Product design (TASK-96): Shows as the table, entity, log and steps blocks, each with a caption, citation, cap line and 'Open full size', in one column (docs/design/product/SPEC.md section 11.11). Carries the block frame and the tool row (docs/design/design-system/additions-proposal.md sections 4.10, 4.12).
+<!-- SECTION:NOTES:END -->

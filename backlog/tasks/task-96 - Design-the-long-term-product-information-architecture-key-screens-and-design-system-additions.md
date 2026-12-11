@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T18:01:15Z'
-updated_date: '2026-12-11T19:39:16Z'
+updated_date: '2026-12-11T19:53:31Z'
 labels:
   - design
   - roadmap
@@ -26,9 +26,9 @@ Operator asked (2026-12-11) for design rounds over the existing and placeholder 
 <!-- AC:BEGIN -->
 - [x] #1 Round 1 brief and three IA options with mock-ups, same fixture, both themes, wide and narrow
 - [x] #2 Operator picks an option; decision record in docs/decisions/task-96-product-ia.md
-- [ ] #3 Product design spec written against the pick: object model, navigation, screen inventory mapped to cards
-- [ ] #4 Design-system additions proposed: new state families, tokens and components, each checked against Signal's reserved-hue and rung rules
-- [ ] #5 Roadmap cards updated: each names its screens and design-system needs; new cards added for shared UI foundations
+- [x] #3 Product design spec written against the pick: object model, navigation, screen inventory mapped to cards
+- [x] #4 Design-system additions proposed: new state families, tokens and components, each checked against Signal's reserved-hue and rung rules
+- [x] #5 Roadmap cards updated: each names its screens and design-system needs; new cards added for shared UI foundations
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -53,4 +53,6 @@ Dispatch: tier=fable pinned=claude-fable-5-2 served=claude-fable-5-2
 Round 2 alignment pass (commit 620b5be), per AMENDMENT.md. served= is the implementer's self-report. Checked by the implementer: 566 page loads and 2910 checks with no failures at 1600, 1440, 1280, 820 and 390 in both themes; 93 interaction assertions. Chart tokens proposed as aliases (chart-1 ic-accent, chart-2 fg with a dash pattern, chart-threshold ic-neutral). Coverage gap icon is SquareX. Proof limit follows the built default (180 days). Tensions for the spec and TASK-89: approving a plan in chat against the plan page (TASK-86); runs.start has no effect class; the record confirmation and the plan block look alike; built Backup flag rungs (overdue on info) against inbox ranking; built backups count 11 subjects where Coverage counts 7 services; Tools here is a flat list of about 15.
 
 Decision 2026-12-11 (round 2): the operator confirmed the hybrid and answered the nine open decisions; record: docs/decisions/task-96-product-ia.md. Landing page Inbox; panel docked by default with a product toggle to overlay; non-destructive plans approvable in chat after the raw change is opened; record writes confirm in chat; structured-graph diagrams; Storage port must allow several adapters and instances; pass-through MCP tools after TASK-73 and must be carded so it is not forgotten; 'starts a run' stays as drawn until seen live. Required change: 'Tools here' must not scroll away or update out of sight (pinned one-line context bar plus a 'Now looking at' card at the bottom on page change). Next: a confirmed-design revision of the mock-up, SPEC.md, design-system additions, card updates; dispatched to Fable under the same checkpoint.
+
+Spec, design-system proposal and board pass 2026-12-11 (dispatched to Fable under the same checkpoint). Files written: docs/design/product/SPEC.md (18 sections: status tags, people, principles, object model, shell and route map, Inbox, Estate, plans and approval, timeline and incidents, agents, the assistant panel, admin pages, accessibility, a screen inventory mapping every screen to cards and milestones, build order, open questions Q1 to Q10, round-2 findings each answered, accepted or deferred); docs/design/design-system/additions-proposal.md (seven state families checked against the four state-table rules, the danger allowlist change for expired and down, a proposed shared-icon rule with each collision resolved, the built backup families and where their rungs sit awkwardly, three chart tokens as aliases, components with anatomy and tokens, which card carries what). Cards created: TASK-97 app shell and route map (m-1), TASK-98 Inbox (m-1, depends on TASK-97), TASK-99 assistant panel (m-3, depends on TASK-97), TASK-100 command bar (m-1, depends on TASK-97), TASK-101 shared design-system additions (m-1), TASK-102 pass-through MCP tools at level 3 (m-6, depends on TASK-73 and TASK-90). Cards noted with 'Product design (TASK-96):' (where it lives, design-system needs, SPEC section): TASK-37, TASK-38, TASK-40 to TASK-87, TASK-89 to TASK-95 (57 cards). Dependencies added: TASK-46 on TASK-97, TASK-94 on TASK-99, TASK-61 on TASK-98. Storage port note (several adapters and instances) added to TASK-43 and TASK-74. Checked: every card id in the spec's inventory is on the board and every open roadmap card is in the inventory (63 each way); every relative link in both documents resolves. Not run: Biome formatting (not installed in the worktree; tables aligned by script), the token check against the proposal (nothing is in states.ts yet).
 <!-- SECTION:NOTES:END -->
