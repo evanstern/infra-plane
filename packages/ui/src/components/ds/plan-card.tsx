@@ -13,7 +13,7 @@ export const ACTION_TEXT: Record<string, string> = {
   "vm.reboot": "Reboot the VM",
   "snapshot.create": "Take a snapshot of the VM",
   "snapshot.rollback": "Roll the VM back to a snapshot",
-  "vm.backup": "Back up",
+  "vm.backup": "Back up the VM to a backup storage",
 };
 
 export function formatRemaining(ms: number): string {
@@ -61,6 +61,17 @@ export function lossOf(plan: PlanDetail): { summary: string; items: string[] } {
     summary: "its current state",
     items: ["The VM's current state may be lost, except any safety snapshot taken first."],
   };
+}
+
+/**
+ * The summary line of a `vm.backup` plan (FR-021): the VM, the storage, the mode and what the
+ * newest backup weighed. The size comes from the plan's expected result, which the gate writes.
+ */
+export function backupSummary(plan: PlanDetail): string {
+  const storage =
+    typeof plan.params.storage === "string" ? plan.params.storage : "the default storage";
+  const mode = typeof plan.params.mode === "string" ? plan.params.mode : "snapshot";
+  return `Back up ${plan.target.name} (VMID ${plan.target.vmid}) to ${storage}, ${mode} mode`;
 }
 
 const targetLabel = (plan: PlanDetail) => `${plan.target.name} (VMID ${plan.target.vmid})`;
@@ -152,6 +163,11 @@ export function PlanCard({
             <span className="font-sans text-fg-muted">Raw action:</span> {plan.action}{" "}
             {JSON.stringify(plan.params)}
           </p>
+          {plan.action === "vm.backup" ? (
+            <p data-slot="backup-summary" className="font-medium">
+              {backupSummary(plan)}
+            </p>
+          ) : null}
           <p className="rounded-md bg-bg-sunken p-2 font-medium">
             Expected result: {expectedResult(plan)}
           </p>
