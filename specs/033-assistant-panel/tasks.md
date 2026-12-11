@@ -18,6 +18,6 @@ Commit each task as `TASK-99 T0xx: <summary>`. Tests first where behaviour chang
 
 ## Phase 3: e2e, screenshots, check
 
-- [ ] T008 `e2e/assistant-panel.spec.ts` per plan (not run locally)
+- [x] T008 `e2e/assistant-panel.spec.ts` per plan (not run locally)
 - [ ] T009 Screenshots: panel docked empty and answered at 1440 (light, dark), "Now looking at" after a page change at 1440, context bar expanded, overlay at 1280, sheet and minimised bar at 390, into `specs/033-assistant-panel/screens/`
 - [ ] T010 `pnpm check` and record totals
