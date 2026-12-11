@@ -16,7 +16,10 @@ beforeEach(() => {
   stubWidth(1440);
   localStorage.clear();
   // Earlier turns of a conversation are fetched when the panel holds one; none exist here.
-  vi.stubGlobal("fetch", vi.fn(async () => new Response("no", { status: 404 })));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response("no", { status: 404 })),
+  );
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -24,7 +27,11 @@ afterEach(() => {
 });
 
 const panel = () => screen.queryByRole("complementary", { name: "Assistant" });
-const open = () => act(async () => harness.api.toggle());
+// Routes with loaders render a moment after the router is made; wait for the page, then open.
+const open = async () => {
+  await screen.findByRole("button", { name: /^Assistant/ });
+  await act(async () => harness.api.toggle());
+};
 const status = () => screen.getByRole("status", { name: "Context change" });
 
 const vm = vmView(
@@ -46,9 +53,7 @@ describe("panel header", () => {
 
     await userEvent.click(mode);
     expect(
-      within(p)
-        .getByRole("button", { name: "Panel mode: overlay. Switch to docked." })
-        .textContent,
+      within(p).getByRole("button", { name: "Panel mode: overlay. Switch to docked." }).textContent,
     ).toBe("Overlay");
     expect(localStorage.getItem("ip-assistant-mode")).toBe("overlay");
   });
@@ -173,7 +178,9 @@ describe("cards", () => {
     const p = panel() as HTMLElement;
     expect(within(p).getByRole("heading", { name: "Here I can" })).toBeTruthy();
     expect(within(p).queryByText(/Now looking at/)).toBeNull();
-    await userEvent.click(within(p).getByRole("button", { name: "When was demo-web last backed up?" }));
+    await userEvent.click(
+      within(p).getByRole("button", { name: "When was demo-web last backed up?" }),
+    );
     expect((screen.getByLabelText("Ask the assistant") as HTMLTextAreaElement).value).toBe(
       "When was demo-web last backed up?",
     );
@@ -294,7 +301,9 @@ describe("asking in the panel", () => {
     expect(harness.api.conversationId).toBe("urn:c:1");
     expect(harness.api.turnCount).toBe(1);
     // The slot appears once there is a turn.
-    await waitFor(() => expect(document.querySelector("[data-slot=suggestion-slot]")).not.toBeNull());
+    await waitFor(() =>
+      expect(document.querySelector("[data-slot=suggestion-slot]")).not.toBeNull(),
+    );
 
     await go(router, "/estate/nodes/node-a");
     expect(screen.getByRole("heading", { name: /Now looking at.*node-a/ })).toBeTruthy();
@@ -302,9 +311,9 @@ describe("asking in the panel", () => {
     await userEvent.click(screen.getByRole("button", { name: "Ask" }));
     await waitFor(() => expect(screen.getByText(/Answer 2\./)).toBeTruthy());
     expect(screen.queryByRole("heading", { name: /Now looking at/ })).toBeNull();
-    expect(
-      document.querySelector("[data-slot=view-marker]")?.textContent,
-    ).toBe("Now looking at: node-a");
+    expect(document.querySelector("[data-slot=view-marker]")?.textContent).toBe(
+      "Now looking at: node-a",
+    );
     expect(harness.api.turnCount).toBe(2);
   });
 });
@@ -324,9 +333,9 @@ describe("new conversation", () => {
     setup("/estate");
     await open();
     await act(async () => harness.api.noteAsked("urn:c:1"));
-    expect(
-      screen.getByRole("link", { name: "Open in Ask" }).getAttribute("href"),
-    ).toBe("/ask/urn%3Ac%3A1");
+    expect(screen.getByRole("link", { name: "Open in Ask" }).getAttribute("href")).toBe(
+      "/ask/urn%3Ac%3A1",
+    );
   });
 });
 

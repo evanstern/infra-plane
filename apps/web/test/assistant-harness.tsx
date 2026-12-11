@@ -3,12 +3,12 @@
 import { act, render } from "@testing-library/react";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import { AssistantButton } from "../app/components/assistant/assistant-button";
+import { AssistantPanel } from "../app/components/assistant/assistant-panel";
 import {
-  AssistantProvider,
   type AssistantApi,
+  AssistantProvider,
   useAssistant,
 } from "../app/components/assistant/assistant-provider";
-import { AssistantPanel } from "../app/components/assistant/assistant-panel";
 import { estateView, nodeView, plansView, vmTabView, vmView } from "../app/lib/views";
 
 export const harness: { api: AssistantApi } = { api: undefined as unknown as AssistantApi };

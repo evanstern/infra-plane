@@ -1,8 +1,7 @@
 // Spec 033, T005: the Assistant button and its shortcut (SPEC 11.1, D8, D9).
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { render } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { AssistantButton } from "../app/components/assistant/assistant-button";
 import { go, setup, stubWidth } from "./assistant-harness";

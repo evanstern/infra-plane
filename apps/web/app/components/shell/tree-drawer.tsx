@@ -2,6 +2,7 @@ import { Button } from "@infra-plane/ui/components/ui/button";
 import { Sheet, SheetContent } from "@infra-plane/ui/components/ui/sheet";
 import { TreeDeciduous } from "lucide-react";
 import { createContext, useContext } from "react";
+import { useOptionalAssistant } from "~/components/assistant/assistant-provider";
 import type { TreeNode } from "~/lib/tree";
 import { EstateTree } from "./estate-tree";
 
@@ -34,12 +35,16 @@ export const TreeDrawerContext = createContext<{ open: () => void } | null>(null
 /** The Tree button that sits before an estate page's breadcrumb; shown under 1000 px only. */
 export function TreeButton() {
   const drawer = useContext(TreeDrawerContext);
+  const assistant = useOptionalAssistant();
+  // Docked, the tree column is hidden under 1600 px, so the button stays until then (spec 033 D7).
+  const dockedOpen =
+    !!assistant && assistant.open && !assistant.narrow && assistant.mode === "docked";
   return (
     <Button
       type="button"
       variant="outline"
       size="sm"
-      className="tree:hidden"
+      className={dockedOpen ? "wide:hidden" : "tree:hidden"}
       onClick={() => drawer?.open()}
     >
       <TreeDeciduous aria-hidden className="size-4" />

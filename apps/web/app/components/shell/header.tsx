@@ -1,5 +1,6 @@
 import { Wordmark } from "@infra-plane/ui/components/ds/wordmark";
 import { Link, useLocation } from "react-router";
+import { AssistantButton } from "~/components/assistant/assistant-button";
 import { landingPath, sectionFor } from "~/lib/sections";
 import type { ThemeChoice } from "~/lib/theme";
 import { AssistantSlot, CommandBarSlot } from "./slots";
@@ -9,8 +10,8 @@ import { UserMenu } from "./user-menu";
 
 /**
  * The one header (SPEC 5.1), left to right: skip link (first focusable), wordmark, command bar
- * slot, top bar, Assistant slot, theme toggle, user menu. The two slots are empty until TASK-100
- * and TASK-99 fill them. Under 700 px the section links move to the bottom tab bar.
+ * slot, top bar, Assistant slot, theme toggle, user menu. The command bar slot is empty until
+ * TASK-100 fills it; the Assistant slot holds the Assistant button (TASK-99). Under 700 px the section links move to the bottom tab bar.
  * `planCount` is null when the count did not load: the link then shows no number.
  */
 export function Header({
@@ -29,7 +30,7 @@ export function Header({
   const counts = { plans: planCount };
   return (
     <>
-      <header className="flex-none border-b bg-background">
+      <header className="sticky top-0 z-30 flex-none border-b bg-background">
         <a
           href="#main"
           className="sr-only rounded-md border bg-background px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50"
@@ -46,7 +47,9 @@ export function Header({
           <CommandBarSlot />
           <TopBar current={current} counts={counts} />
           <div className="ml-auto flex items-center gap-1">
-            <AssistantSlot />
+            <AssistantSlot>
+              <AssistantButton />
+            </AssistantSlot>
             <ThemeToggle initial={theme} />
             <UserMenu displayName={displayName} csrf={csrf} />
           </div>
