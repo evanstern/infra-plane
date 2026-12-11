@@ -6,6 +6,7 @@ import { subjectKeySchema } from "@infra-plane/contracts";
 import { z } from "zod";
 import { isGateError } from "../../domain/plan.js";
 import { backupStateJson, subjectDetailJson } from "../surface-views.js";
+import { getBackupSubjectDisplay, listBackupsDisplay } from "./displays.js";
 import { defineOperation } from "./registry.js";
 import { refusalOf } from "./types.js";
 
@@ -22,6 +23,7 @@ export const listBackups = defineOperation({
     flaggedOnly: z.boolean().optional().describe("Only subjects that carry at least one flag."),
   }),
   effect: "read",
+  display: listBackupsDisplay,
   hints: READ_ONLY,
   audit: { target: (a) => (a.flaggedOnly ? { flaggedOnly: true } : null) },
   evidence: {
@@ -51,6 +53,7 @@ export const getBackupSubject = defineOperation({
     key: subjectKeySchema.describe("The subject key, vm:<vmid> or service:<name>."),
   }),
   effect: "read",
+  display: getBackupSubjectDisplay,
   hints: READ_ONLY,
   audit: { target: (a) => ({ key: a.key }) },
   evidence: { target: (a) => a.key },

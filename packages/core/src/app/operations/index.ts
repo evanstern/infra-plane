@@ -12,11 +12,14 @@ import {
   listConversations,
 } from "./qa.js";
 import { createRegistry } from "./registry.js";
+import { show } from "./show.js";
 import { listSnapshots } from "./snapshots.js";
 import { whoami } from "./whoami.js";
 
+export * from "./displays.js";
 export * from "./invoke.js";
 export * from "./registry.js";
+export { SHOW_OPERATION_ID, show } from "./show.js";
 export * from "./tool-sets.js";
 export * from "./types.js";
 
@@ -41,4 +44,5 @@ export const operationRegistry = createRegistry([
   getAnswerFreshness,
   listConversations,
   getConversation,
+  show,
 ]);

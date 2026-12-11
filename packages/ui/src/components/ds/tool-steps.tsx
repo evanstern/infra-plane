@@ -33,8 +33,21 @@ const pillFamily = (state: ToolStep["state"]): string =>
  * row, the full text in the title), time, the state as a pill, and a one-line result summary.
  * The chat tool set holds read operations only, so the row carries no effect mark.
  */
-export function ToolRow({ n, step, className }: { n: number; step: ToolStep; className?: string }) {
+export function ToolRow({
+  n,
+  step,
+  rawOpen = false,
+  className,
+}: {
+  n: number;
+  step: ToolStep;
+  /** Opens the "Raw result" disclosure at first render; it shows only when the step carries one. */
+  rawOpen?: boolean;
+  className?: string;
+}) {
   const args = argumentsText(step.arguments);
+  const [raw, setRaw] = useState(rawOpen);
+  const rawId = useId();
   return (
     <div
       data-slot="tool-row"
@@ -62,6 +75,35 @@ export function ToolRow({ n, step, className }: { n: number; step: ToolStep; cla
         <p data-slot="tool-row-summary" className="m-0 min-w-0 [overflow-wrap:anywhere]">
           {step.summary}
         </p>
+      ) : null}
+      {step.rawResult ? (
+        <div data-slot="tool-row-raw" data-open={raw ? "true" : "false"}>
+          <button
+            type="button"
+            aria-expanded={raw}
+            aria-controls={rawId}
+            onClick={() => setRaw((o) => !o)}
+            className="inline-flex min-h-6 items-center gap-1 rounded-sm text-sm text-fg-muted outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ChevronRight
+              aria-hidden="true"
+              className={cn("size-3.5 transition-transform", raw && "rotate-90")}
+            />
+            Raw result
+          </button>
+          {raw ? (
+            <pre
+              id={rawId}
+              data-slot="tool-row-raw-result"
+              // The result is data, set as text; tabIndex lets the keyboard scroll a long one.
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must take focus
+              tabIndex={0}
+              className="mono m-0 mt-1 max-h-60 overflow-auto rounded-md border border-border bg-bg-sunken p-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {step.rawResult}
+            </pre>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

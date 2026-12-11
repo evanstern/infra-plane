@@ -68,12 +68,21 @@ export const TOOL_SYSTEM_PROMPT = [
   "When you have what you need, reply without calling a tool.",
 ].join("\n");
 
+/** Added to the tool-phase prompt when `show` is offered. */
+export const SHOW_PROMPT_RULE =
+  "To put a tool result in front of the operator as a table, entity or log block, call show with that result's handle. A block is filled from the stored result; you cannot write its rows, values or lines.";
+
 /** Messages for the tool phase: the question and the titles of what retrieval already found. */
 export const buildToolMessages = (input: {
   readonly question: string;
   readonly sourceTitles: readonly string[];
+  /** The `show` tool is offered (spec 039). */
+  readonly canShow?: boolean;
 }): ChatMessage[] => [
-  { role: "system", content: TOOL_SYSTEM_PROMPT },
+  {
+    role: "system",
+    content: input.canShow ? `${TOOL_SYSTEM_PROMPT}\n${SHOW_PROMPT_RULE}` : TOOL_SYSTEM_PROMPT,
+  },
   {
     role: "user",
     content: `Retrieved sources (titles only):\n${

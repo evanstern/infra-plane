@@ -2,6 +2,7 @@
 // sentence views, the stream events, and the review and freshness bodies.
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
+import { displayDataPartSchema, displayPartSchema } from "./display.js";
 
 export const ANSWER_STATES = [
   "streaming",
@@ -95,6 +96,11 @@ export const toolStepViewSchema = z.object({
   summary: z.string().nullable(),
   /** The handle of the live chunk the result became; null when it made none. */
   handle: z.string().nullable(),
+  /**
+   * The step's stored result, redacted and cut at 16 KB, for the "Raw result" disclosure. Only
+   * the answer view carries it, and only on a succeeded step that stored a result.
+   */
+  rawResult: z.string().optional(),
 });
 export type ToolStepView = z.infer<typeof toolStepViewSchema>;
 
@@ -139,6 +145,7 @@ export const qaDataPartSchemas = {
   sentence: sentenceViewSchema,
   abstain: abstainEventDataSchema,
   tool: toolDataPartSchema,
+  display: displayDataPartSchema,
 };
 /** The data parts as a type map, for the AI SDK's `UIMessage` generics. */
 export type QaDataParts = {
@@ -146,6 +153,7 @@ export type QaDataParts = {
   sentence: SentenceView;
   abstain: AbstainEventData;
   tool: ToolStepView;
+  display: z.infer<typeof displayDataPartSchema>;
 };
 
 export const qaStreamChunkSchema = z.discriminatedUnion("type", [
@@ -166,6 +174,7 @@ export const qaStreamChunkSchema = z.discriminatedUnion("type", [
     data: abstainEventDataSchema,
   }),
   z.object({ type: z.literal("data-tool"), id: z.string(), data: toolStepViewSchema }),
+  z.object({ type: z.literal("data-display"), id: z.string(), data: displayPartSchema }),
   z.object({ type: z.literal("error"), errorText: z.string() }),
   z.object({
     type: z.literal("finish"),
@@ -223,6 +232,8 @@ export const answerViewSchema = z.object({
   cutOff: z.boolean(),
   /** The turn's tool calls; absent on turns without any and on records from before spec 038. */
   toolCalls: z.array(toolStepViewSchema).optional(),
+  /** Display blocks the turn showed; absent on turns with none. Payloads, never raw results. */
+  displays: z.array(displayPartSchema).optional(),
 });
 export type AnswerView = z.infer<typeof answerViewSchema>;
 
