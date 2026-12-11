@@ -1,11 +1,11 @@
 ---
 id: TASK-88
 title: 'Fix pnpm dev: web pages 500 on tsconfig package-name extends'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T06:47:00Z'
-updated_date: '2026-12-11T06:50:00Z'
+updated_date: '2026-12-11T06:55:00Z'
 labels:
   - bug
   - dev
@@ -21,10 +21,10 @@ Under `pnpm dev` (README Development steps) every web page returns 500. The dev 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The README Development steps render / and /gallery with status 200 under pnpm dev
-- [ ] #2 The pnpm dev log shows no Vite errors while those pages render
-- [ ] #3 A regression check (test or CI step) fails if the dev server cannot render a page
-- [ ] #4 pnpm check and bash scripts/check-denylist.sh pass
+- [x] #1 The pnpm dev log shows no Vite errors while those pages render
+- [x] #2 A regression check (test or CI step) fails if the dev server cannot render a page
+- [x] #3 pnpm check and bash scripts/check-denylist.sh pass
+- [x] #4 The README Development steps render /, /plans, /audit and /design (and /backups on the TASK-39 tip) with status 200 under pnpm dev
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -42,4 +42,14 @@ Diagnosis (2026-12-11, origin/main 02e09ed): reproduced 500 on / under pnpm dev.
 Worktree deviation: nested under the session worktree at .claude/worktrees/gracious-wright-4f9e90/.worktrees/devfix (harness write guard), branch task-88-dev-server-tsconfig.
 Pre-dispatch check (2026-12-11): with the alias experiment applied, signed in through the fake issuer in a browser; /, /plans, /audit, /design, /ask, /conversations, /agent-keys all 200; 21 workspace /@fs/ modules loaded client-side; dev log free of Vite errors (only favicon.ico 404 and first-load dep re-optimization). Experiment reverted.
 Unscheduled advisor consult before dispatch (phase=unscheduled-pre-dispatch, outcome=adopted): the served model is not visible in this session's transcript, so no Advisor line is written.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Orchestrator verification (2026-12-11): red-green rerun (tsconfigPaths restored -> dev-server.test.ts fails with 'Tsconfig not found'; alias -> passes). Live README steps over [::1]:8080: / /plans /audit /design /@vite/client all 200, zero [vite] errors. Same patch on the TASK-39 tip (a38c7de, detached scratch worktree, removed): / and /backups 200, no Vite errors. /gallery is not a route on main or on the TASK-39 tip (the design gallery is /design), so AC #4 names the real routes. pnpm check 79/79, check-denylist clean.
+Test note: the regression test runs Vite in a child node process with the Vitest/pnpm env (NODE_PATH, NODE_ENV, MODE, ... VITEST*) stripped; with that env inherited the bug did not reproduce.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Replaced resolve.tsconfigPaths with an explicit ~ -> ./app alias in apps/web vite and vitest configs: Vite 8's resolver cannot resolve the package-name extends in workspace tsconfigs, so every dev page returned 500. Added apps/web/test/dev-server.test.ts, which starts Vite with the real config in middleware mode and renders pages; verified red with the old config.
+<!-- SECTION:FINAL_SUMMARY:END -->
