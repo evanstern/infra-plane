@@ -177,3 +177,16 @@
   the missing modules). The merge was committed as a merge commit built from the merge-tree result
   plus the four resolved files, after a `git stash` mid-merge dropped `MERGE_HEAD` (restored by
   hand to the `origin/main` commit).
+- **D35. Review fixes.** (a) `LogStream`'s time column is now `HH:mm:ss` (24-hour, `formatClock`
+  in `packages/ui/src/lib/format.ts`) in a fixed 76 px mono tabular column, with the full ISO in a
+  `<time dateTime>` and a title; the grid is `44px / 76px / minmax(0,1fr)`, so number, time and
+  text cannot overlap at 390 px. The plan page's task log uses the same component. (b)
+  `docs/runtime-relay.md` states that `ALLOW_RESTARTS` also permits `kill`, that infra-plane never
+  calls it, and that a strict allow-list needs a path-level rule in front; `EVENTS` is set to "0".
+  (c) Estate tree rows no longer wrap: the name link is `min-w-0 flex-1 truncate` with a title and
+  the flag is `shrink-0`.
+- **D36. e2e.** `IP_RUNTIME_CONTROL_URL` (default `http://127.0.0.1:9502`) was added to turbo's
+  test `env` lists next to `IP_FAKE_CONTROL_URL`, so biome's turbo-env rule accepts the spec. T021
+  was written and lint-checked, not run (implementers do not run e2e). It uses the `proxy` stack
+  for the restart walk, as it has one workload and so its actions sit in the page header.
+  T022 stays unticked until TASK-69 is on main.

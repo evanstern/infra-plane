@@ -60,6 +60,6 @@
 
 ## Phase 6: E2E, timeline, docs
 
-- [ ] T021 e2e/runtime.spec.ts: quickstart 2, 4, 5 on the fake runtime
+- [x] T021 e2e/runtime.spec.ts: quickstart 2, 4, 5 on the fake runtime
 - [ ] T022 Timeline: summary words for the two actions and the `stack:` / `workload:` entity keys (only if TASK-69 has merged; else note it)
-- [ ] T023 README features; `pnpm exec biome format --write docs/`
+- [x] T023 README features; `pnpm exec biome format --write docs/`
