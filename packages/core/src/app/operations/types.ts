@@ -14,6 +14,7 @@ import type { Gate } from "../gate.js";
 import type { InventoryService } from "../inventory.js";
 import type { Qa } from "../qa.js";
 import type { QaReview } from "../qa-review.js";
+import type { RuntimeInventoryService } from "../runtime-inventory.js";
 
 /** The services operations read, as the core's own interface (was McpServices in apps/mcp). */
 export interface OperationServices {
@@ -27,6 +28,8 @@ export interface OperationServices {
   readonly backups: BackupService;
   readonly qaService: Qa;
   readonly qaReview: QaReview;
+  /** The workload-runtime inventory; absent when no runtime host is configured (spec 044, FR-014). */
+  readonly runtime?: RuntimeInventoryService;
 }
 
 /** What an operation touches (ADR-0022 decision 5). */

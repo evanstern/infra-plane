@@ -12,6 +12,7 @@ import {
   listConversations,
 } from "./qa.js";
 import { createRegistry } from "./registry.js";
+import { getStack, getWorkloadLogs, listRuntimeHosts } from "./runtime.js";
 import { listSnapshots } from "./snapshots.js";
 import { whoami } from "./whoami.js";
 
@@ -34,6 +35,9 @@ export const operationRegistry = createRegistry([
   listSnapshots,
   listBackups,
   getBackupSubject,
+  listRuntimeHosts,
+  getStack,
+  getWorkloadLogs,
   queryAudit,
   verifyAudit,
   askQuestion,

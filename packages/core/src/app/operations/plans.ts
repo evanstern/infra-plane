@@ -4,7 +4,7 @@
 // There is deliberately NO approve or reject operation: an approval exists only through the UI,
 // and the gate refuses a non-operator actor even if one were added (defence in depth).
 // A GateError becomes an OperationRefusal, so the audit wrapper records it as `refused`.
-import { planChangeRequestSchema, planIdSchema } from "@infra-plane/contracts";
+import { planChangeShape, planIdSchema, refinePlanChange } from "@infra-plane/contracts";
 import { z } from "zod";
 import { isGateError, type PlanRecord } from "../../domain/plan.js";
 import { planJson } from "../surface-views.js";
@@ -38,28 +38,45 @@ const PLAN_STATUSES = [
 export const planChange = defineOperation({
   id: "plan_change",
   description:
-    "Plans a change to a VM. Nothing changes until an operator approves the plan in the UI " +
-    "and apply_change runs it. Actions: vm.start, vm.shutdown ({timeoutSec?}), vm.reboot " +
-    "({timeoutSec?}), snapshot.create ({name, description?, includeMemory?}), " +
-    "snapshot.rollback ({name}; takes a safety snapshot first), " +
+    "Plans a change to a VM or a workload. Nothing changes until an operator approves the plan " +
+    "in the UI and apply_change runs it. VM actions (with vmid): vm.start, vm.shutdown " +
+    "({timeoutSec?}), vm.reboot ({timeoutSec?}), snapshot.create ({name, description?, " +
+    "includeMemory?}), snapshot.rollback ({name}; takes a safety snapshot first), " +
     'vm.backup ({storage?, mode?: "snapshot"}; backs up a running VM to the named or default ' +
-    "storage). Plans expire.",
-  input: planChangeRequestSchema.extend({
-    action: planChangeRequestSchema.shape.action.describe("The change to plan."),
-    vmid: planChangeRequestSchema.shape.vmid.describe("The VM's id."),
-    params: planChangeRequestSchema.shape.params.describe(
-      "Action parameters; see the tool description.",
-    ),
-  }),
+    "storage). Workload actions (with host and workloadId from get_stack): workload.restart " +
+    "({timeoutSec?}), workload.stop ({timeoutSec?}; refused unless the workload is running). " +
+    "Plans expire.",
+  input: planChangeShape
+    .extend({
+      action: planChangeShape.shape.action.describe("The change to plan."),
+      vmid: planChangeShape.shape.vmid.describe("The VM's id (VM actions)."),
+      host: planChangeShape.shape.host.describe("The runtime host's name (workload actions)."),
+      workloadId: planChangeShape.shape.workloadId.describe(
+        "The workload's id on that host (workload actions).",
+      ),
+      params: planChangeShape.shape.params.describe("Action parameters; see the tool description."),
+    })
+    .superRefine(refinePlanChange),
   effect: "change",
   hints: { readOnly: false, destructive: false, idempotent: false },
-  audit: { target: (a) => ({ vmid: a.vmid }) },
+  audit: {
+    target: (a) =>
+      a.vmid !== undefined
+        ? { vmid: a.vmid }
+        : { host: a.host ?? null, workloadId: a.workloadId ?? null },
+  },
   run: async ({ services, actor }, args) =>
     view(
       await gated(() =>
         services.gate.planChange(
           { actor, surface: "mcp" },
-          { action: args.action, vmid: args.vmid, params: args.params ?? {} },
+          {
+            action: args.action,
+            ...(args.vmid !== undefined ? { vmid: args.vmid } : {}),
+            ...(args.host !== undefined ? { host: args.host } : {}),
+            ...(args.workloadId !== undefined ? { workloadId: args.workloadId } : {}),
+            params: args.params ?? {},
+          },
         ),
       ),
     ),
