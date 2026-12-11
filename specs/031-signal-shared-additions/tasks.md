@@ -14,7 +14,7 @@ Commit each task as `TASK-101 T0xx: <summary>`. Tests first where behaviour chan
 ## Phase 2: Diff view and count as text (User Stories 2 and 3)
 
 - [x] T006 [P] Write `packages/ui/test/diff-view.test.tsx` (plan §4)
-- [ ] T007 Build `packages/ui/src/components/ds/diff-view.tsx` and export it; declare its two pairs in `contrast-pairs.json`
+- [x] T007 Build `packages/ui/src/components/ds/diff-view.tsx` and export it; declare its two pairs in `contrast-pairs.json`
 - [ ] T008 [P] Write `packages/ui/test/count-text.test.tsx` (plan §5)
 - [ ] T009 Build `packages/ui/src/components/ds/count-text.tsx` and export it
 

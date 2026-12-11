@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { DiffView, type DiffHunk } from "../src/components/ds/diff-view";
+import { type DiffHunk, DiffView } from "../src/components/ds/diff-view";
+import source from "../src/components/ds/diff-view.tsx?raw";
 
 const hunks: DiffHunk[] = [
   {
@@ -61,11 +61,7 @@ describe("DiffView", () => {
   });
 
   it("uses no red or amber token", () => {
-    const src = readFileSync(
-      new URL("../src/components/ds/diff-view.tsx", import.meta.url).pathname,
-      "utf8",
-    );
-    expect(src).not.toMatch(/danger/i);
-    expect(src).not.toMatch(/warn/i);
+    expect(source).not.toMatch(/danger/i);
+    expect(source).not.toMatch(/warn/i);
   });
 });
