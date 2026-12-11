@@ -2,11 +2,12 @@
 // undo, quiet and counts, plus a kind registered by a test (spec 034 US5).
 import { describe, expect, it } from "vitest";
 import type { BackupState } from "../src/app/backups.js";
-import { createInboxService, type InboxService } from "../src/app/inbox/service.js";
 import { INBOX_KINDS, type InboxKind } from "../src/app/inbox/kinds.js";
+import { createInboxService, type InboxService } from "../src/app/inbox/service.js";
 import type { InventorySnapshot } from "../src/app/inventory.js";
 import { type Disposition, fingerprintOf, type InboxItem } from "../src/domain/inbox.js";
 import { isGateError } from "../src/domain/plan.js";
+import { agent, operator } from "./support/harness.js";
 import {
   ago,
   backup,
@@ -19,7 +20,6 @@ import {
   subjectState,
   vmSubject,
 } from "./support/inbox-fixtures.js";
-import { agent, operator } from "./support/harness.js";
 import { createMiniStore } from "./support/mini-store.js";
 
 const failedVerification = { state: "failed" as const, reason: "bad", checkedAt: ago(HOUR) };
@@ -35,9 +35,11 @@ const setup = (over: { kinds?: readonly InboxKind[] } = {}) => {
     backups: backupState([
       subjectState(web, [backup("b1", web, ago(2 * HOUR), { verification: failedVerification })]),
       subjectState(app, [backup("a1", app, ago(HOUR), { verification: verified })], []),
-      subjectState(ok, [backup("o1", ok, ago(HOUR), { verification: verified })], [
-        proof("op", ok, ago(DAY)),
-      ]),
+      subjectState(
+        ok,
+        [backup("o1", ok, ago(HOUR), { verification: verified })],
+        [proof("op", ok, ago(DAY))],
+      ),
     ]) as BackupState,
     plans: [pendingPlan("urn:infra-plane:plan:p1")],
     inventory: { nodes: [], vms: [], confirmedAt: ago(HOUR), stale: false } as InventorySnapshot,
@@ -133,7 +135,10 @@ describe("snooze", () => {
   it("hides the item until the end time, then returns it", async () => {
     const { svc, advance } = setup();
     const id = "backup.verification-failed:vm:101";
-    const after = await svc.snooze(operator, id, { reason: "waiting for the window", until: until(4) });
+    const after = await svc.snooze(operator, id, {
+      reason: "waiting for the window",
+      until: until(4),
+    });
     expect(after.disposition).toMatchObject({ kind: "snooze", reason: "waiting for the window" });
     const list = await svc.list();
     expect(ids(list.groups.flatMap((g) => g.items))).not.toContain(id);
@@ -154,14 +159,24 @@ describe("snooze", () => {
     const id = "backup.verification-failed:vm:101";
     await svc.snooze(operator, id, { reason: "r", until: until(1) });
     const rec = await store.get<Disposition>("inbox-disposition", id);
-    expect(rec).toMatchObject({ itemId: id, kind: "snooze", reason: "r", version: 1, actor: operator });
+    expect(rec).toMatchObject({
+      itemId: id,
+      kind: "snooze",
+      reason: "r",
+      version: 1,
+      actor: operator,
+    });
   });
 
   it("refuses a missing reason, a past time and a time over 90 days, writing nothing", async () => {
     const { svc, store } = setup();
     const id = "backup.verification-failed:vm:101";
-    expect(await codeOf(svc.snooze(operator, id, { reason: " ", until: until(1) }))).toBe("bad-input");
-    expect(await codeOf(svc.snooze(operator, id, { reason: "r", until: until(-1) }))).toBe("bad-input");
+    expect(await codeOf(svc.snooze(operator, id, { reason: " ", until: until(1) }))).toBe(
+      "bad-input",
+    );
+    expect(await codeOf(svc.snooze(operator, id, { reason: "r", until: until(-1) }))).toBe(
+      "bad-input",
+    );
     expect(await codeOf(svc.snooze(operator, id, { reason: "r", until: until(91 * 24) }))).toBe(
       "bad-input",
     );
@@ -329,7 +344,13 @@ describe("quiet", () => {
       ...world.backups,
       sources: [
         { name: "src-up", kind: "archive", reachable: true, lastReadAt: ago(HOUR), error: null },
-        { name: "src-down", kind: "archive", reachable: false, lastReadAt: ago(DAY), error: "timed out" },
+        {
+          name: "src-down",
+          kind: "archive",
+          reachable: false,
+          lastReadAt: ago(DAY),
+          error: "timed out",
+        },
         { name: "src-new", kind: "hypervisor", reachable: false, lastReadAt: null, error: null },
       ],
     };

@@ -78,7 +78,9 @@ describe("plan.pending", () => {
 
   it("changes its fingerprint when the plan's status changes", async () => {
     const a = (await collect(ctxOf({ pendingPlans: [pendingPlan("p1")] })))[0];
-    const b = (await collect(ctxOf({ pendingPlans: [pendingPlan("p1", { status: "approved" })] })))[0];
+    const b = (
+      await collect(ctxOf({ pendingPlans: [pendingPlan("p1", { status: "approved" })] }))
+    )[0];
     expect(a?.fingerprint).not.toBe(b?.fingerprint);
   });
 });
@@ -87,8 +89,13 @@ describe("backup kinds", () => {
   const web = vmSubject(101, "web-01");
 
   it("backup.verification-failed: Cannot wait, Back up now on the VM's Backups tab", async () => {
-    const st = subjectState(web, [backup("b1", web, ago(2 * HOUR), { verification: v("failed", "bad checksum") })]);
-    const items = ofKind(await collect(ctxOf({ backups: backupState([st]) })), "backup.verification-failed");
+    const st = subjectState(web, [
+      backup("b1", web, ago(2 * HOUR), { verification: v("failed", "bad checksum") }),
+    ]);
+    const items = ofKind(
+      await collect(ctxOf({ backups: backupState([st]) })),
+      "backup.verification-failed",
+    );
     expect(items).toHaveLength(1);
     const [item] = items as [InboxItem];
     expect(item.id).toBe("backup.verification-failed:vm:101");
@@ -108,7 +115,10 @@ describe("backup kinds", () => {
       [backup("b1", svc, ago(2 * HOUR), { verification: v("verified") })],
       [proof("p1", svc, ago(DAY), "failed")],
     );
-    const items = ofKind(await collect(ctxOf({ backups: backupState([st]) })), "backup.restore-failed");
+    const items = ofKind(
+      await collect(ctxOf({ backups: backupState([st]) })),
+      "backup.restore-failed",
+    );
     expect(items).toHaveLength(1);
     const [item] = items as [InboxItem];
     expect(item.group).toBe("cannot-wait");
@@ -159,9 +169,11 @@ describe("backup kinds", () => {
 
   it("backup.unproven: unproven and proof stale are one kind, This week, Record a restore proof", async () => {
     const unproven = subjectState(web, [backup("b1", web, ago(HOUR))]);
-    const stale = subjectState(vmSubject(102), [backup("b2", vmSubject(102), ago(HOUR))], [
-      proof("p2", vmSubject(102), ago(200 * DAY)),
-    ]);
+    const stale = subjectState(
+      vmSubject(102),
+      [backup("b2", vmSubject(102), ago(HOUR))],
+      [proof("p2", vmSubject(102), ago(200 * DAY))],
+    );
     expect(unproven.flags).toEqual(["unproven"]);
     expect(stale.flags).toEqual(["proof-stale"]);
     const items = ofKind(
@@ -188,18 +200,28 @@ describe("backup kinds", () => {
   });
 
   it("a subject with no flag gives no item", async () => {
-    const st = subjectState(web, [backup("b1", web, ago(HOUR), { verification: v("verified") })], [
-      proof("p1", web, ago(DAY)),
-    ]);
+    const st = subjectState(
+      web,
+      [backup("b1", web, ago(HOUR), { verification: v("verified") })],
+      [proof("p1", web, ago(DAY))],
+    );
     expect(st.flags).toEqual([]);
     expect(await collect(ctxOf({ backups: backupState([st]) }))).toEqual([]);
   });
 
   it("marks evidence stale when a source of the subject cannot be read", async () => {
-    const st = subjectState(web, [backup("b1", web, ago(HOUR), { verification: v("failed") })], [], {
-      stale: true,
-    });
-    const [item] = ofKind(await collect(ctxOf({ backups: backupState([st]) })), "backup.verification-failed");
+    const st = subjectState(
+      web,
+      [backup("b1", web, ago(HOUR), { verification: v("failed") })],
+      [],
+      {
+        stale: true,
+      },
+    );
+    const [item] = ofKind(
+      await collect(ctxOf({ backups: backupState([st]) })),
+      "backup.verification-failed",
+    );
     expect(item?.evidence.length).toBeGreaterThan(0);
     expect(item?.evidence.every((r) => r.stale)).toBe(true);
   });

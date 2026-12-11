@@ -1,7 +1,13 @@
 // backup.behind (D2): overdue and size drop on one subject are one item, because one action (look
 // at the Backups tab) clears both. This week; the pill is the worse of the two flags.
 import type { InboxKind } from "../types.js";
-import { backupFlagPill, backupItem, sourceLabel, subjectPaths, withFlags } from "./backup-common.js";
+import {
+  backupFlagPill,
+  backupItem,
+  sourceLabel,
+  subjectPaths,
+  withFlags,
+} from "./backup-common.js";
 
 const HOUR_MS = 3_600_000;
 

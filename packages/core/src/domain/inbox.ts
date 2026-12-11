@@ -1,13 +1,14 @@
 // The Inbox's pure rules (spec 034): items, ranking, the fact fingerprint and dispositions.
 // No I/O and no clock; callers pass `now`.
 import { createHash } from "node:crypto";
+import { INBOX_GROUPS, type InboxGroupView } from "@infra-plane/contracts";
 import type { StoredRecord } from "../ports/record-store.js";
 import type { Actor } from "./audit.js";
 import { canonicalJson } from "./audit.js";
 import { GateError } from "./plan.js";
 
-export const INBOX_GROUPS = ["cannot-wait", "this-week", "when-you-can"] as const;
-export type InboxGroup = (typeof INBOX_GROUPS)[number];
+export { INBOX_GROUPS };
+export type InboxGroup = InboxGroupView;
 
 /** A state pill by its family and state, as the web's state table names them. */
 export interface InboxPill {

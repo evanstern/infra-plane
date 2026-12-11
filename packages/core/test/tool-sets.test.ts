@@ -65,20 +65,20 @@ describe("default agent tool set", () => {
   it("lists every registered operation in registry order", () => {
     expect(DEFAULT_AGENT_TOOL_SET.id).toBe("agent.default");
     expect(DEFAULT_AGENT_TOOL_SET.operations).toEqual(operationRegistry.list.map((o) => o.id));
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(19);
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(24);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 
-  it("offers all 19 when the hypervisor has every feature, and drops get_task_log without taskLog", () => {
+  it("offers all 24 when the hypervisor has every feature, and drops get_task_log without taskLog", () => {
     const full = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
     });
-    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(19);
+    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(24);
     const off = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: false }) } as never,
     });
     const ids = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, off).map((o) => o.id);
-    expect(ids).toHaveLength(18);
+    expect(ids).toHaveLength(23);
     expect(ids).not.toContain("get_task_log");
   });
 });
@@ -88,7 +88,7 @@ describe("resolveKeyToolSet", () => {
   it("null and undefined mean the default set", () => {
     for (const id of [null, undefined]) {
       const r = resolveKeyToolSet(operationRegistry, id, full);
-      expect(r.operations).toHaveLength(19);
+      expect(r.operations).toHaveLength(24);
       expect(r.warning).toBeUndefined();
       expect(r.registry.get("whoami")).toBeDefined();
     }

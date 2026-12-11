@@ -20,7 +20,12 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const op = { kind: "operator", subject: "op-1", issuer: "https://idp.test" } as const;
 
-const item = (id: string, group: InboxGroup, since: Date | null, fingerprint = "fp"): InboxItem => ({
+const item = (
+  id: string,
+  group: InboxGroup,
+  since: Date | null,
+  fingerprint = "fp",
+): InboxItem => ({
   id,
   kind: id.split(":")[0] as string,
   group,
@@ -178,9 +183,11 @@ describe("validation", () => {
       "bad-input",
     );
     expect(code(() => validateUntil("not a time", NOW))).toBe("bad-input");
-    expect(code(() => validateUntil(new Date(NOW.getTime() + (MAX_SNOOZE_DAYS + 1) * DAY), NOW))).toBe(
-      "bad-input",
-    );
-    expect(code(() => validateUntil(new Date(NOW.getTime() + MAX_SNOOZE_DAYS * DAY), NOW))).toBeNull();
+    expect(
+      code(() => validateUntil(new Date(NOW.getTime() + (MAX_SNOOZE_DAYS + 1) * DAY), NOW)),
+    ).toBe("bad-input");
+    expect(
+      code(() => validateUntil(new Date(NOW.getTime() + MAX_SNOOZE_DAYS * DAY), NOW)),
+    ).toBeNull();
   });
 });

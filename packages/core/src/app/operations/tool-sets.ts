@@ -34,6 +34,11 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_answer_freshness",
     "list_conversations",
     "get_conversation",
+    "inbox_list",
+    "inbox_item",
+    "inbox_snooze",
+    "inbox_dismiss",
+    "inbox_undo",
   ],
 };
 
