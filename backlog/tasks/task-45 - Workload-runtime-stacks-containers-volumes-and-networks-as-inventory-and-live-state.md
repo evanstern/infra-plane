@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T21:15:24Z'
+updated_date: '2026-12-11T21:54:51Z'
 labels:
   - roadmap
   - slice
@@ -35,7 +35,7 @@ ordinal: 44000
 - [x] #2 Phase 2: fake and Docker adapters pass the contract suite (Docker against a fixture server only)
 - [x] #3 Phase 3: runtime inventory service, gate action families with VM tests unchanged, workload family, live Q&A source
 - [x] #4 Phase 4: config and wiring, HTTP routes with log follow, MCP tools, relay doc
-- [ ] #5 Phase 5: estate tree stack level, Stack page with plan-making actions, Logs tab (after TASK-97)
+- [x] #5 Phase 5: estate tree stack level, Stack page with plan-making actions, Logs tab (after TASK-97)
 - [ ] #6 Phase 6: e2e, timeline words and entity keys, docs; CI check, e2e, gitleaks and deny-list green
 <!-- AC:END -->
 
@@ -63,4 +63,7 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (phase 4, T014-T017; served= from the implementer's report. Deviations D21-D27. Orchestrator: no runtime control port for pnpm dev; an unknown stack stays the generic not-found.)
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(merge of origin/main after TASK-97, phase 5 T018-T020; served= from the implementer's report. Deviations D28-D34.)
 <!-- SECTION:NOTES:END -->
