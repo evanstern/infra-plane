@@ -13,10 +13,12 @@ import { BackupFlagBadge, VerificationBadge } from "@infra-plane/ui/components/d
 import { BackupRow } from "@infra-plane/ui/components/ds/backup-row";
 import { CitationChip, type CitationState } from "@infra-plane/ui/components/ds/citation-chip";
 import { Confirmation } from "@infra-plane/ui/components/ds/confirmation";
+import { ContextChip } from "@infra-plane/ui/components/ds/context-chip";
 import { ConversationRail } from "@infra-plane/ui/components/ds/conversation-rail";
 import { CountText } from "@infra-plane/ui/components/ds/count-text";
 import { type DiffHunk, DiffView } from "@infra-plane/ui/components/ds/diff-view";
 import { DisplayBlock } from "@infra-plane/ui/components/ds/display-blocks";
+import { EffectMark } from "@infra-plane/ui/components/ds/effect-mark";
 import { LogStream } from "@infra-plane/ui/components/ds/log-stream";
 import { PlanBlock, PlanBlockCompact, PlanRow } from "@infra-plane/ui/components/ds/plan-block";
 import { PlanCard } from "@infra-plane/ui/components/ds/plan-card";
@@ -24,6 +26,7 @@ import { ProofForm } from "@infra-plane/ui/components/ds/proof-form";
 import { SizeTrend } from "@infra-plane/ui/components/ds/size-trend";
 import { StaleMarker } from "@infra-plane/ui/components/ds/stale-marker";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
+import { SuggestionChip } from "@infra-plane/ui/components/ds/suggestion-chip";
 import { TimelineRow } from "@infra-plane/ui/components/ds/timeline-row";
 import { StepsLine, type ToolStep } from "@infra-plane/ui/components/ds/tool-steps";
 import { Wordmark, WordmarkMark } from "@infra-plane/ui/components/ds/wordmark";
@@ -457,6 +460,36 @@ const TOOL_STEPS: ToolStep[] = [
     handle: null,
   },
 ];
+
+function AssistChipsDemo() {
+  return (
+    <div className="grid max-w-md gap-4">
+      <div className="flex flex-wrap gap-2">
+        <EffectMark effect="ui" />
+        <EffectMark effect="record" />
+        <EffectMark effect="change" />
+        <EffectMark effect="run" />
+      </div>
+      <div className="grid gap-1.5">
+        <SuggestionChip text="Summarise what cannot wait" effect="read" onPick={() => {}} />
+        <SuggestionChip text="Show only the backup items" effect="ui" onPick={() => {}} />
+        <SuggestionChip
+          text="Snooze the drift item until Monday"
+          effect="record"
+          onPick={() => {}}
+        />
+        <SuggestionChip text="Draft plans for the backup items" effect="change" onPick={() => {}} />
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        <SuggestionChip pill text="Show only one VM" effect="ui" onPick={() => {}} />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <ContextChip label="item: Disk pressure on vm-example-03" onRemove={() => {}} />
+        <ContextChip fallback label="whole realm, not this view" onRestore={() => {}} />
+      </div>
+    </div>
+  );
+}
 
 function ToolStepsDemo() {
   return (
@@ -968,6 +1001,14 @@ export default function DesignPage() {
           lede="The steps line under an answer: folded to one line, then open into tool rows with number, capability id, arguments, time, state and result summary. Read calls carry no effect mark."
         >
           <ToolStepsDemo />
+        </Section>
+
+        <Section
+          id="assist-chips"
+          title="Suggestion chips, effect marks, context chip"
+          lede="Effect marks tell what a suggestion or tool does: reads carry none; the others are neutral tags told apart by their words and icons. The context chip appears for a selection only, and the dashed chip stands in when the view is left out."
+        >
+          <AssistChipsDemo />
         </Section>
 
         <Section

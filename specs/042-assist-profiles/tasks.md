@@ -19,7 +19,7 @@
 
 ## Phase 2: Web and UI
 
-- [ ] T007 packages/ui: EffectMark, SuggestionChip, ContextChip; contrast pair; gallery; tests
+- [x] T007 packages/ui: EffectMark, SuggestionChip, ContextChip; contrast pair; gallery; tests
 - [ ] T008 Web: route handles; panel reads the deepest profile; context sent; context bar
       "Tools here", count, profile id, context, Leave this view out; suggestions with marks in
       Here I can, Now looking at and the slot; context chip for selections
