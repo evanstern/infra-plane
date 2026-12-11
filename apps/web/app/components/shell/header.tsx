@@ -30,14 +30,14 @@ export function Header({
   const counts = { plans: planCount };
   return (
     <>
-      <header className="sticky top-0 z-30 flex-none border-b bg-background">
+      <header className="sticky top-0 z-30 h-14 flex-none border-b bg-background">
         <a
           href="#main"
           className="sr-only rounded-md border bg-background px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50"
         >
           Skip to content
         </a>
-        <div className="flex h-14 items-center gap-3 px-4">
+        <div className="flex h-full items-center gap-3 px-4">
           <Link
             to={landingPath()}
             className="shrink-0 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
