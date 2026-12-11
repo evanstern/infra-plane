@@ -13,16 +13,16 @@
 
 ## Phase 1: Decision, contracts, ports
 
-- [ ] T001 docs/adr/0027-health-source-ports.md (Accepted; extends ADR-0005, ADR-0007, ADR-0026; cites the runtime-neutral rule) and README index
-- [ ] T002 [P] Wire schemas in packages/contracts/src/health.ts; `health.bad_entity` registry code; tests
-- [ ] T003 Port types check-source.ts and metrics-source.ts per research R2; contract suites in packages/core/test/contract/
-- [ ] T004 Optional `logCap` on `Workload` in the runtime port; runtime-fake and runtime-docker report it (Docker from inspect `HostConfig.LogConfig`); contract suite case
+- [x] T001 docs/adr/0027-health-source-ports.md (Accepted; extends ADR-0005, ADR-0007, ADR-0026; cites the runtime-neutral rule) and README index
+- [x] T002 [P] Wire schemas in packages/contracts/src/health.ts; `health.bad_entity` registry code; tests
+- [x] T003 Port types check-source.ts and metrics-source.ts per research R2; contract suites in packages/core/test/contract/
+- [x] T004 Optional `logCap` on `Workload` in the runtime port; runtime-fake and runtime-docker report it (Docker from inspect `HostConfig.LogConfig`); contract suite case
 
 ## Phase 2: Adapters
 
-- [ ] T005 [P] packages/health-fake: check source + metrics source with control (results, silence, disk %, unreachable) and demo data placed on the fake VMs and fake runtime stacks
-- [ ] T006 packages/health-gatus: fixture-server tests then adapter per research R3
-- [ ] T007 packages/metrics-beszel: fixture-server tests then adapter per research R4
+- [x] T005 [P] packages/health-fake: check source + metrics source with control (results, silence, disk %, unreachable) and demo data placed on the fake VMs and fake runtime stacks
+- [x] T006 packages/health-gatus: fixture-server tests then adapter per research R3
+- [x] T007 packages/metrics-beszel: fixture-server tests then adapter per research R4
 
 ## Phase 3: Core
 
