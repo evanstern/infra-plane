@@ -165,7 +165,7 @@ export function PlanCard({
               <>on host {plan.target.host}</>
             ) : (
               <>
-                <Link to={`/vms/${plan.target.vmid}`} className="font-mono underline">
+                <Link to={`/estate/vms/${plan.target.vmid}`} className="font-mono underline">
                   VMID {plan.target.vmid}
                 </Link>{" "}
                 on node {plan.target.node}

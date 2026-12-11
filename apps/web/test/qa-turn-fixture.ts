@@ -44,6 +44,12 @@ export function messageFromSteps(steps: Step[]): {
         }
         break;
       }
+      case "tool": {
+        const part = message.parts.find((p) => p.type === "data-tool" && p.id === d.callId);
+        if (part && part.type === "data-tool") part.data = d;
+        else message.parts.push({ type: "data-tool", id: d.callId, data: d });
+        break;
+      }
       case "abstain":
         message.parts.push({ type: "data-abstain", id: "abstain", data: d });
         break;

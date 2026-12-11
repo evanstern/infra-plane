@@ -130,7 +130,12 @@ describe("stream chunks", () => {
   });
 
   it("describes each data part with a schema", () => {
-    expect(Object.keys(qaDataPartSchemas).sort()).toEqual(["abstain", "sentence", "sources"]);
+    expect(Object.keys(qaDataPartSchemas).sort()).toEqual([
+      "abstain",
+      "sentence",
+      "sources",
+      "tool",
+    ]);
   });
 });
 
@@ -460,6 +465,37 @@ describe("plan change request for workload actions (spec 044, D4/D14)", () => {
     ).toBe(false);
     expect(planChangeRequestSchema.safeParse({ action: "vm.start", vmid: 9001 }).success).toBe(
       true,
+    );
+  });
+});
+
+describe("tool steps (spec 038)", () => {
+  const step = {
+    callId: "call-1-1",
+    operation: "get_vm",
+    arguments: { vmid: 100 },
+    state: "succeeded" as const,
+    durationMs: 12,
+    summary: "1 vm",
+    handle: "S3",
+  };
+  it("accepts a data-tool chunk and a running step", () => {
+    expect(
+      qaStreamChunkSchema.safeParse({ type: "data-tool", id: "call-1-1", data: step }).success,
+    ).toBe(true);
+    const running = { ...step, state: "running", durationMs: null, summary: null, handle: null };
+    expect(
+      qaStreamChunkSchema.safeParse({ type: "data-tool", id: "call-1-1", data: running }).success,
+    ).toBe(true);
+  });
+  it("rejects an unknown state and a missing call id", () => {
+    expect(
+      qaStreamChunkSchema.safeParse({ type: "data-tool", id: "x", data: { ...step, state: "ok" } })
+        .success,
+    ).toBe(false);
+    const { callId: _c, ...noId } = step;
+    expect(qaStreamChunkSchema.safeParse({ type: "data-tool", id: "x", data: noId }).success).toBe(
+      false,
     );
   });
 });

@@ -8,8 +8,14 @@ import { SizeTrend } from "./size-trend";
 import { StaleMarker } from "./stale-marker";
 import { StatusBadge } from "./status-badge";
 
-/** Where a subject's detail page lives. The key holds a colon, so it is encoded. */
-export const subjectPath = (key: string): string => `/backups/${encodeURIComponent(key)}`;
+/**
+ * Where a subject's detail page lives: a VM's Backups tab, else the report's subject page. The
+ * key holds a colon, so it is encoded.
+ */
+export const subjectPath = (key: string): string => {
+  const vm = /^vm:(\d+)$/.exec(key);
+  return vm ? `/estate/vms/${vm[1]}/backups` : `/estate/reports/backups/${encodeURIComponent(key)}`;
+};
 
 /**
  * One row of the Backups table (FR-012 to FR-015): the subject and its kind, the newest backup

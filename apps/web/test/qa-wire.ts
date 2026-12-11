@@ -1,5 +1,5 @@
 // Builds the answer stream's wire frames for the web tests (spec 028). The tests describe a turn as
-// its steps, `[name, data]` pairs: turn, sources, sentence, verdict, abstain, error, done. This
+// its steps, `[name, data]` pairs: turn, sources, tool, sentence, verdict, abstain, error, done. This
 // writes them as the AI SDK UI message stream protocol v1 the endpoint sends: `start`,
 // `data-sources`, `data-sentence` (a verdict is its sentence sent again with the citation's level 3
 // filled in), `data-abstain`, `error` and `finish`, one `data:` frame each. Data that is malformed
@@ -39,6 +39,9 @@ export function wireFrames(steps: Step[]): string {
         chunks.push({ type: "data-sentence", id: `s${next.index}`, data: next });
         break;
       }
+      case "tool":
+        chunks.push({ type: "data-tool", id: d.callId, data: d });
+        break;
       case "abstain":
         chunks.push({ type: "data-abstain", id: "abstain", data: d });
         break;

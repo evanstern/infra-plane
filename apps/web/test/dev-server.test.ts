@@ -32,8 +32,8 @@ try {
     const res = await handle(new Request("http://localhost" + path), ctx(name));
     out.pages[key] = { status: res.status, type: res.headers.get("content-type"), html: await res.text() };
   };
-  await visit("signed-out", "/", null);
-  for (const p of ["/", "/plans", "/audit"]) await visit("in:" + p, p, "Ada Operator");
+  await visit("signed-out", "/estate", null);
+  for (const p of ["/estate", "/plans", "/audit"]) await visit("in:" + p, p, "Ada Operator");
   const client = await vite.environments.client.transformRequest("/app/root.tsx");
   out.client = Boolean(client && client.code);
 } catch (e) {

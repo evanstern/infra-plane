@@ -40,6 +40,25 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
   ],
 };
 
+/**
+ * The chat tool set (spec 038 FR-004): the read operations over live state, nothing that records,
+ * changes, asks or audits. Fixed for a turn. Not in `toolSets`: no agent key names it.
+ */
+export const CHAT_BASE_TOOL_SET: ToolSet = {
+  id: "chat.base",
+  operations: [
+    "list_nodes",
+    "list_vms",
+    "get_vm",
+    "list_snapshots",
+    "get_task_log",
+    "list_plans",
+    "get_plan",
+    "list_backups",
+    "get_backup_subject",
+  ],
+};
+
 /** The tool sets a key can name. */
 export const toolSets: ReadonlyMap<string, ToolSet> = new Map([
   [DEFAULT_AGENT_TOOL_SET.id, DEFAULT_AGENT_TOOL_SET],

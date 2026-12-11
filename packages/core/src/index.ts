@@ -11,6 +11,7 @@ export * from "./app/qa-prompts.js";
 export * from "./app/qa-query.js";
 export * from "./app/qa-recover.js";
 export * from "./app/qa-review.js";
+export * from "./app/qa-tools.js";
 export * from "./app/runtime-inventory.js";
 export * from "./app/runtime-logs.js";
 export * from "./app/runtime-views.js";

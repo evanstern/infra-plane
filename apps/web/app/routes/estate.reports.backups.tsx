@@ -11,9 +11,10 @@ import {
 } from "@infra-plane/ui/components/ui/table";
 import { formatAgo } from "@infra-plane/ui/lib/format";
 import { useEffect, useState } from "react";
+import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
 import { getBackups, isSignedOut, loadSignedIn, type SignedOut } from "~/lib/api";
-import type { Route } from "./+types/backups";
+import type { Route } from "./+types/estate.reports.backups";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Backups - infra-plane" }];
@@ -78,6 +79,7 @@ function BackupsView({
 
   return (
     <section className="space-y-6">
+      <TreeButton />
       <h1 className="text-2xl font-semibold">Backups</h1>
 
       <div data-testid="backup-sources" className="flex flex-wrap items-center gap-2 text-sm">

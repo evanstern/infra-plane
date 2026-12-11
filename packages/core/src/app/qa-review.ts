@@ -85,6 +85,7 @@ export const answerView = (a: AnswerRecord): AnswerView => {
     level3: a.level3,
     finishedAt: a.finishedAt,
     cutOff: a.cutOff,
+    ...(a.toolCalls && a.toolCalls.length > 0 ? { toolCalls: a.toolCalls } : {}),
   };
 };
 

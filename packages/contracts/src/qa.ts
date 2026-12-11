@@ -74,6 +74,33 @@ export const sentenceViewSchema = z.object({
 });
 export type SentenceView = z.infer<typeof sentenceViewSchema>;
 
+// ---- Tool steps: the chat tool loop's calls (spec 038, ADR-0023) ----
+
+export const TOOL_STEP_STATES = ["running", "succeeded", "refused", "failed"] as const;
+export const toolStepStateSchema = z.enum(TOOL_STEP_STATES);
+export type ToolStepState = z.infer<typeof toolStepStateSchema>;
+
+/** One tool call of a turn, as the stream's `data-tool` part and the answer record carry it. */
+export const toolStepViewSchema = z.object({
+  /** The model's call id; the stream part id, so a settled step replaces its running one. */
+  callId: z.string(),
+  /** The operation id, for example `get_vm`. */
+  operation: z.string(),
+  /** The arguments as the model sent them, after redaction. */
+  arguments: z.unknown(),
+  state: toolStepStateSchema,
+  /** Null while running. */
+  durationMs: z.number().nullable(),
+  /** One line about the result or the reason it did not succeed; null while running. */
+  summary: z.string().nullable(),
+  /** The handle of the live chunk the result became; null when it made none. */
+  handle: z.string().nullable(),
+});
+export type ToolStepView = z.infer<typeof toolStepViewSchema>;
+
+/** The payload of the `data-tool` part; its part id is the step's `callId`. */
+export const toolDataPartSchema = toolStepViewSchema;
+
 /** The codes the stream's `error` event carries; both are registry codes. */
 export const streamErrorCodeSchema = z.enum(["model-unavailable", "internal"]);
 export type StreamErrorCode = z.infer<typeof streamErrorCodeSchema>;
@@ -93,7 +120,7 @@ export type AbstainEventData = z.infer<typeof abstainEventDataSchema>;
 
 // ---- The answer stream: AI SDK UI message stream protocol v1 (spec 028, ADR-0018) ----
 // `POST /api/qa/turns` sends these chunks as SSE `data:` lines. Only the chunks below are sent:
-// no text, source, tool or reasoning chunk. Zod only; no AI SDK import (ADR-0021).
+// no text, source, tool-call or reasoning chunk. Zod only; no AI SDK import (ADR-0021).
 
 /**
  * The message metadata. It arrives in two chunks, `start` (conversation id and turn number) and
@@ -111,12 +138,14 @@ export const qaDataPartSchemas = {
   sources: sourcesEventDataSchema,
   sentence: sentenceViewSchema,
   abstain: abstainEventDataSchema,
+  tool: toolDataPartSchema,
 };
 /** The data parts as a type map, for the AI SDK's `UIMessage` generics. */
 export type QaDataParts = {
   sources: SourcesEventData;
   sentence: SentenceView;
   abstain: AbstainEventData;
+  tool: ToolStepView;
 };
 
 export const qaStreamChunkSchema = z.discriminatedUnion("type", [
@@ -136,6 +165,7 @@ export const qaStreamChunkSchema = z.discriminatedUnion("type", [
     id: z.literal("abstain"),
     data: abstainEventDataSchema,
   }),
+  z.object({ type: z.literal("data-tool"), id: z.string(), data: toolStepViewSchema }),
   z.object({ type: z.literal("error"), errorText: z.string() }),
   z.object({
     type: z.literal("finish"),
@@ -191,6 +221,8 @@ export const answerViewSchema = z.object({
   level3: level3StateSchema,
   finishedAt: z.string().nullable(),
   cutOff: z.boolean(),
+  /** The turn's tool calls; absent on turns without any and on records from before spec 038. */
+  toolCalls: z.array(toolStepViewSchema).optional(),
 });
 export type AnswerView = z.infer<typeof answerViewSchema>;
 

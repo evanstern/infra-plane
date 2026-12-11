@@ -1,6 +1,6 @@
 // US4 (spec 007): listing and reading conversations and answers, by actor.
 import { describe, expect, it } from "vitest";
-import { createQaReview, type QaReview } from "../src/app/qa-review.js";
+import { answerView, createQaReview, type QaReview } from "../src/app/qa-review.js";
 import type { AnswerRecord } from "../src/domain/answer.js";
 import { agent, ask, makeQa, operator, otherOperator, readAnswer } from "./support/qa-harness.js";
 
@@ -218,5 +218,25 @@ describe("freshness visibility", () => {
     await expect(h.qa.freshness({ kind: "anonymous" }, id)).rejects.toMatchObject({
       code: "forbidden",
     });
+  });
+});
+
+describe("answerView tool calls", () => {
+  it("carries the record's tool calls, and leaves the field out when there are none", async () => {
+    const { h } = setup();
+    const a = await ask(h, "when do backups run?", { actor: operator });
+    await h.qa.idle();
+    const rec = await readAnswer(h, a.claim.answer.id);
+    expect("toolCalls" in answerView(rec)).toBe(false);
+    const step = {
+      callId: "call-1",
+      operation: "get_vm",
+      arguments: { vm: "vm-example-01" },
+      state: "succeeded" as const,
+      durationMs: 12,
+      summary: "vm-example-01 running",
+      handle: "S2",
+    };
+    expect(answerView({ ...rec, toolCalls: [step] }).toolCalls).toEqual([step]);
   });
 });

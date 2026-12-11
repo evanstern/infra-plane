@@ -93,6 +93,22 @@ export interface Requirement {
   readonly feature: string;
 }
 
+/**
+ * How a read result becomes a cited chunk (spec 038 FR-005). The chunk's title is
+ * `<operation id> · <target>`; its as-of time is `asOf(result)`, else the result's `confirmedAt`
+ * when it has one, else the time of the call.
+ */
+export interface OperationEvidence<I, O> {
+  /** What the call looked at, in a few words, for example `vm 100`. */
+  readonly target: (input: I) => string;
+  /** The result's own as-of time (ISO), or null when it has none. */
+  readonly asOf?: (result: O) => string | null;
+}
+
+/** The as-of time of a result that carries an ISO `confirmedAt`; null when it has none. */
+export const confirmedAtOf = (result: Record<string, unknown>): string | null =>
+  typeof result.confirmedAt === "string" ? result.confirmedAt : null;
+
 export interface Operation<I = unknown, O = Record<string, unknown>> {
   /** Stable id; today the MCP tool name (ADR-0022's dotted ids are a later rename). */
   readonly id: string;
@@ -105,8 +121,8 @@ export interface Operation<I = unknown, O = Record<string, unknown>> {
   readonly requires?: Requirement | readonly Requirement[];
   /** Default display block for the output (ADR-0024; unset for now). */
   readonly display?: string;
-  /** How the output becomes a cited chunk (unset for now). */
-  readonly evidence?: string;
+  /** How the output becomes a cited chunk in the chat tool loop (spec 038); unset: not citable. */
+  readonly evidence?: OperationEvidence<I, O>;
   readonly hints?: OperationHints;
   readonly audit?: OperationAudit<I, O>;
   run(ctx: OperationContext, input: I): Promise<O>;
