@@ -11,6 +11,7 @@ import type {
   Qa,
   QaReview,
   RecordStorePort,
+  TimelineService,
 } from "@infra-plane/core";
 
 export interface McpServices {
@@ -24,4 +25,5 @@ export interface McpServices {
   readonly backups: BackupService;
   readonly qaService: Qa;
   readonly qaReview: QaReview;
+  readonly timeline: TimelineService;
 }

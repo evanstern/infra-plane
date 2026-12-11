@@ -47,14 +47,14 @@ export interface EventSource {
 
 /** A timeline request as it arrives: wire strings, or typed values from the MCP tool. */
 export interface TimelineQueryInput {
-  readonly from?: string;
-  readonly to?: string;
-  readonly entity?: string;
+  readonly from?: string | undefined;
+  readonly to?: string | undefined;
+  readonly entity?: string | undefined;
   /** Repeated, or comma-separated. */
-  readonly kind?: string | readonly string[];
-  readonly actor?: string;
-  readonly limit?: string | number;
-  readonly cursor?: string;
+  readonly kind?: string | readonly string[] | undefined;
+  readonly actor?: string | undefined;
+  readonly limit?: string | number | undefined;
+  readonly cursor?: string | undefined;
 }
 
 export interface TimelineService {
