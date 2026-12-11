@@ -1,0 +1,372 @@
+// Coverage service (spec 046, research R3): one row per catalogued service, one cell per column
+// the configured sources can speak to. A column exists only when its source is configured; a cell
+// is absent when its evidence is (a stack the runtime has not seen, a runtime that reports no log
+// cap). Nothing is stored: the matrix is computed from the sources' last reads on every call.
+//
+// SEAM(needs-you): research R3 puts a "Needs you" column first, from the Inbox, when an inbox
+// service exists. None exists on this branch. When it lands, add the column to COVERAGE_COLUMNS
+// and push a cell here from `columnsOf`/`rowOf`; nothing else in this service changes.
+import type {
+  BackupFlag,
+  CheckState,
+  Coverage,
+  CoverageCell,
+  CoverageColumn,
+  CoverageRow,
+} from "@infra-plane/contracts";
+import type { CatalogEntry } from "../ports/service-catalog.js";
+import type { Workload } from "../ports/workload-runtime.js";
+import type { BackupState } from "./backups.js";
+import type { CatalogService } from "./catalog.js";
+import type { HealthService } from "./health.js";
+import type { RuntimeInventoryService } from "./runtime-inventory.js";
+
+export interface CoverageServiceOptions {
+  readonly catalog: CatalogService;
+  readonly clock: () => Date;
+  /** Present: the Monitored column. */
+  readonly health?: Pick<HealthService, "worstByEntity" | "report">;
+  /** Present: the Backed up and Restore-tested columns. */
+  readonly backups?: {
+    state(): BackupState;
+    refreshNow?(): Promise<void>;
+  };
+  /** Present: the Image-pinned and Log-capped columns. */
+  readonly runtime?: Pick<RuntimeInventoryService, "stack" | "hosts">;
+  /**
+   * Whether a doc ref resolves (the context engine's answer). Default: a URL or `akashic:<id>`
+   * resolves by shape alone.
+   */
+  readonly docResolves?: (ref: string) => boolean;
+}
+
+export interface CoverageService {
+  get(): Promise<Coverage>;
+}
+
+const BACKED_UP_FLAGS: readonly BackupFlag[] = [
+  "no-backup",
+  "verification-failed",
+  "overdue",
+  "size-drop",
+];
+const RESTORE_FLAGS: readonly BackupFlag[] = ["restore-failed", "unproven", "proof-stale"];
+
+const FLAG_LABEL: Record<BackupFlag, string> = {
+  "no-backup": "No backup",
+  "restore-failed": "Restore failed",
+  "verification-failed": "Verification failed",
+  overdue: "Overdue",
+  "size-drop": "Size drop",
+  unproven: "Unproven",
+  "proof-stale": "Proof stale",
+};
+const CHECK_LABEL: Record<CheckState, string> = {
+  up: "Up",
+  down: "Down",
+  flapping: "Flapping",
+  silent: "Silent",
+};
+const VERIFICATION_LABEL: Record<string, string> = {
+  verified: "Verified",
+  failed: "Verification failed",
+  unverified: "Unverified",
+  pending: "Pending",
+};
+
+const DEFAULT_DOC = /^(https?:\/\/\S+|akashic:\S+)$/;
+
+const hrefOf = (service: string, tab: string): string => `/estate/services/${service}/${tab}`;
+
+const gap = (
+  column: CoverageColumn,
+  service: string,
+  tab: string,
+  label: string,
+  reason: string,
+): CoverageCell => ({
+  column,
+  family: "coverage",
+  state: "gap",
+  label,
+  href: hrefOf(service, tab),
+  reason,
+});
+const covered = (
+  column: CoverageColumn,
+  service: string,
+  tab: string,
+  label: string,
+): CoverageCell => ({
+  column,
+  family: "coverage",
+  state: "covered",
+  label,
+  href: hrefOf(service, tab),
+  reason: null,
+});
+const notApplicable = (
+  column: CoverageColumn,
+  service: string,
+  tab: string,
+  reason: string,
+): CoverageCell => ({
+  column,
+  family: "coverage",
+  state: "not-applicable",
+  label: "Not applicable",
+  href: hrefOf(service, tab),
+  reason,
+});
+
+/** True for a ref that pins an image: a digest, or a tag other than `latest`. */
+export const isPinnedImage = (ref: string): boolean => {
+  if (ref.includes("@")) return true;
+  const last = ref.slice(ref.lastIndexOf("/") + 1);
+  const colon = last.lastIndexOf(":");
+  if (colon < 0) return false;
+  const tag = last.slice(colon + 1);
+  return tag !== "" && tag !== "latest";
+};
+
+const isGap = (c: CoverageCell): boolean => c.family === "backup-flag" || c.state === "gap";
+
+const placementEntity = (e: CatalogEntry): string | null => {
+  const p = e.placement;
+  if (!p) return null;
+  if ("stack" in p) return `stack:${p.stack}`;
+  if ("host" in p) return `host:${p.host}`;
+  return `vm:${p.vmid}`;
+};
+
+export const createCoverageService = (opts: CoverageServiceOptions): CoverageService => {
+  const { catalog, health, backups, runtime } = opts;
+  const docResolves = opts.docResolves ?? ((ref: string) => DEFAULT_DOC.test(ref));
+
+  const monitored = (e: CatalogEntry, worst: ReadonlyMap<string, CheckState>): CoverageCell => {
+    const key = placementEntity(e);
+    const state = worst.get(`service:${e.name}`) ?? (key ? worst.get(key) : undefined);
+    if (state === undefined) {
+      return gap(
+        "monitored",
+        e.name,
+        "health",
+        "No checks",
+        key === null
+          ? "The service has no placement, so no check can be matched to it."
+          : "No check is placed on this service.",
+      );
+    }
+    return {
+      column: "monitored",
+      family: "check",
+      state,
+      label: CHECK_LABEL[state],
+      href: hrefOf(e.name, "health"),
+      reason: null,
+    };
+  };
+
+  const backupCells = (e: CatalogEntry, state: BackupState): CoverageCell[] => {
+    if (e.backup?.expected === "none") {
+      return (["backed-up", "restore-tested"] as const).map((c) =>
+        notApplicable(c, e.name, "backups", (e.backup as { reason: string }).reason),
+      );
+    }
+    const key = e.backup?.expected === "subject" ? e.backup.subject : `service:${e.name}`;
+    const s = state.subjects.find((x) => x.subject.key === key);
+    if (!s) {
+      const reason =
+        e.backup === null
+          ? "The catalog declares no backup and no backup subject is known for this service."
+          : `The backup service does not know the subject ${key}.`;
+      return [
+        gap("backed-up", e.name, "backups", "No backup", reason),
+        gap("restore-tested", e.name, "backups", "Not tested", reason),
+      ];
+    }
+    const flagCell = (column: CoverageColumn, flag: BackupFlag): CoverageCell => ({
+      column,
+      family: "backup-flag",
+      state: flag,
+      label: FLAG_LABEL[flag],
+      href: hrefOf(e.name, "backups"),
+      reason: null,
+    });
+    const backedFlag = BACKED_UP_FLAGS.find((f) => s.flags.includes(f));
+    const restoreFlag = RESTORE_FLAGS.find((f) => s.flags.includes(f));
+
+    let backed: CoverageCell;
+    if (backedFlag) backed = flagCell("backed-up", backedFlag);
+    else if (s.newest === null) {
+      backed = gap("backed-up", e.name, "backups", "No backup", "No successful backup is held.");
+    } else {
+      const v = s.newest.verification.state;
+      backed = {
+        column: "backed-up",
+        family: "verification",
+        state: v,
+        label: VERIFICATION_LABEL[v] ?? v,
+        href: hrefOf(e.name, "backups"),
+        reason: null,
+      };
+    }
+    let restore: CoverageCell;
+    if (restoreFlag) restore = flagCell("restore-tested", restoreFlag);
+    else if (s.proof.newestPassed === null) {
+      restore = gap(
+        "restore-tested",
+        e.name,
+        "backups",
+        "Not tested",
+        "No restore has been proven.",
+      );
+    } else {
+      restore = {
+        column: "restore-tested",
+        family: "restore-proof",
+        state: "passed",
+        label: "Passed",
+        href: hrefOf(e.name, "backups"),
+        reason: null,
+      };
+    }
+    return [backed, restore];
+  };
+
+  const documented = (e: CatalogEntry): CoverageCell => {
+    if (e.docs.length === 0) {
+      return gap("documented", e.name, "docs", "No docs", "The service lists no documentation.");
+    }
+    return e.docs.some((d) => docResolves(d.ref))
+      ? covered("documented", e.name, "docs", "Documented")
+      : gap(
+          "documented",
+          e.name,
+          "docs",
+          "Docs missing",
+          "None of the listed documents can be found.",
+        );
+  };
+
+  /** The workloads of the service's stack; "none" when the placement has no stack, null when unseen. */
+  const workloadsOf = (e: CatalogEntry): Workload[] | "none" | null => {
+    if (!runtime) return null;
+    const p = e.placement;
+    if (!p || !("stack" in p)) return "none";
+    const slash = p.stack.indexOf("/");
+    const detail = runtime.stack(p.stack.slice(0, slash), p.stack.slice(slash + 1));
+    return detail ? [...detail.workloads] : null;
+  };
+
+  const imagePinned = (e: CatalogEntry, ws: Workload[] | "none"): CoverageCell => {
+    if (ws === "none") {
+      return notApplicable(
+        "image-pinned",
+        e.name,
+        "overview",
+        "The service is not placed on a stack.",
+      );
+    }
+    const bad = ws.filter((w) => w.image === null || !isPinnedImage(w.image.ref));
+    if (bad.length === 0) return covered("image-pinned", e.name, "overview", "Pinned");
+    const names = bad.map((w) => w.image?.ref ?? `${w.name} (no image)`);
+    return gap(
+      "image-pinned",
+      e.name,
+      "overview",
+      "Unpinned",
+      `Not pinned to a tag or digest: ${names.join(", ")}.`,
+    );
+  };
+
+  const logCapped = (e: CatalogEntry, ws: Workload[]): CoverageCell | null => {
+    const reported = ws.filter((w) => w.logCap !== undefined && w.logCap !== null);
+    if (reported.length === 0) return null;
+    const uncapped = reported.filter((w) => w.logCap?.maxBytes === null);
+    if (uncapped.length === 0) return covered("log-capped", e.name, "logs", "Capped");
+    return gap(
+      "log-capped",
+      e.name,
+      "logs",
+      "Uncapped",
+      `Logs grow without a cap: ${uncapped.map((w) => w.name).join(", ")}.`,
+    );
+  };
+
+  return {
+    async get() {
+      const snap = await catalog.list();
+      if (backups && backups.state().readAt === null)
+        await backups.refreshNow?.().catch(() => undefined);
+      const worst = health ? health.worstByEntity() : new Map<string, CheckState>();
+      const backupState = backups?.state() ?? null;
+
+      const columns: CoverageColumn[] = [
+        ...(health ? (["monitored"] as const) : []),
+        ...(backups ? (["backed-up", "restore-tested"] as const) : []),
+        "documented",
+        ...(runtime ? (["image-pinned", "log-capped"] as const) : []),
+      ];
+
+      const rows: CoverageRow[] = snap.entries.map((e) => {
+        const cells: CoverageCell[] = [];
+        const byColumn = new Map<CoverageColumn, CoverageCell>();
+        if (health) byColumn.set("monitored", monitored(e, worst));
+        if (backupState) for (const c of backupCells(e, backupState)) byColumn.set(c.column, c);
+        byColumn.set("documented", documented(e));
+        const ws = workloadsOf(e);
+        if (ws !== null) {
+          byColumn.set("image-pinned", imagePinned(e, ws));
+          if (ws !== "none") {
+            const lc = logCapped(e, ws);
+            if (lc) byColumn.set("log-capped", lc);
+          }
+        }
+        for (const column of columns) {
+          const c = byColumn.get(column);
+          if (c) cells.push(c);
+        }
+        return {
+          service: e.name,
+          displayName: e.displayName,
+          entity: `service:${e.name}`,
+          cells,
+          gaps: cells.filter(isGap).length,
+        };
+      });
+      rows.sort(
+        (a, b) => b.gaps - a.gaps || (a.service < b.service ? -1 : a.service > b.service ? 1 : 0),
+      );
+
+      const iso = (d: Date | null) => (d === null ? null : d.toISOString());
+      const sources: Coverage["sources"] = [
+        {
+          name: catalog.sourceName,
+          reachable: snap.unreachable === null,
+          readAt: iso(snap.readAt),
+        },
+        ...(health
+          ? health.report({ findingsOnly: true }).sources.map((s) => ({
+              name: s.name,
+              reachable: s.reachable,
+              readAt: s.readAt,
+            }))
+          : []),
+        ...(backupState
+          ? backupState.sources.map((s) => ({
+              name: s.name,
+              reachable: s.reachable,
+              readAt: iso(s.lastReadAt),
+            }))
+          : []),
+        ...(runtime
+          ? runtime
+              .hosts()
+              .map((h) => ({ name: h.name, reachable: h.reachable, readAt: iso(h.readAt) }))
+          : []),
+      ];
+      return { columns, rows, sources };
+    },
+  };
+};

@@ -54,3 +54,22 @@
 - **D11. Stray build output removed.** T005 had committed compiled `.js` beside the `.ts` sources in
   `packages/catalog-akashic` (`src/index.js`, `test/*.js`); a stale `.js` shadows its `.ts` in
   vitest. They were removed in the T005 follow-up commit.
+- **D12. `Coverage.sources[].readAt` is nullable.** A source never read (or unreachable at start)
+  has no read time; the schema in `packages/contracts/src/coverage.ts` now allows null so it stays
+  listed instead of vanishing from the matrix's provenance.
+- **D13. "Needs you" column is a seam, not built.** No inbox service exists on this branch and the
+  contract's column list has no such column; `coverage.ts` carries a `SEAM(needs-you)` comment
+  naming where it plugs in.
+- **D14. Coverage cell decisions beyond R3.** Gap count = cells that are a Backup flag or a
+  Coverage-family gap (a Check state such as `down` is not a coverage gap). Monitored looks up
+  `service:<name>` first, then the placement entity (`stack:`, `host:`, `vm:`), because health
+  places no check on a service key yet. Backed up / Restore-tested with no declared backup use
+  subject `service:<name>`; a subject the backup service does not know is a gap in both. Image-pinned
+  and Log-capped read the workloads of the placement's stack only; host and VM placements are
+  not-applicable for Image-pinned and absent for Log-capped; a stack the runtime has not seen gives
+  no cell for either. A workload with no image counts as unpinned. Documented resolves by shape
+  (URL or `akashic:<id>`) unless the server passes `docResolves` (the context engine, T009).
+- **D15. Catalog service details.** `catalog.ts` adds `catalog.*` codes to `GateErrorCode`
+  (domain/plan.ts). Port `Exists` and `VersionConflict` map to `catalog.conflict`, `Forbidden` to
+  `catalog.read_only`, `Unreachable` to the existing `unreachable`. A failed read serves the last
+  good list with `unreachable` set and is retried on the next call, not after the 30 s ttl.

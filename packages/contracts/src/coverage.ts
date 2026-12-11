@@ -50,6 +50,8 @@ export type CoverageRow = z.infer<typeof coverageRowSchema>;
 export const coverageSchema = z.object({
   columns: z.array(coverageColumnSchema),
   rows: z.array(coverageRowSchema),
-  sources: z.array(z.object({ name: z.string(), reachable: z.boolean(), readAt: z.string() })),
+  sources: z.array(
+    z.object({ name: z.string(), reachable: z.boolean(), readAt: z.string().nullable() }),
+  ),
 });
 export type Coverage = z.infer<typeof coverageSchema>;
