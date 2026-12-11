@@ -9,7 +9,7 @@
 - [x] T002 Core: profile registry (seven profiles), tool-set resolution with base set, writes,
       15 cap; plan-kind scoping refusal; Inbox record ops in inbox profiles only; core test on
       record ops updated accordingly
-- [ ] T003 Core: context readers (ids re-read through services into live chunks); strict
+- [x] T003 Core: context readers (ids re-read through services into live chunks); strict
       context validation
 - [ ] T004 Core: `ui.*` intent operations recorded not run; `ui-intent` events; validation
       against the profile's intents

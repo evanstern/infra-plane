@@ -70,6 +70,7 @@ export const inboxItem = defineOperation({
   effect: "read",
   hints: READ_ONLY,
   audit: { target: (a) => ({ itemId: a.itemId }) },
+  evidence: { target: (a) => `item ${a.itemId}` },
   run: async ({ services }, { itemId: id }) => ({
     ...inboxItemDetailJson(await gated(() => services.inbox.item(id))),
   }),
