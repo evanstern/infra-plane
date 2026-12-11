@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T22:05:05Z'
+updated_date: '2026-12-11T22:13:04Z'
 labels:
   - roadmap
   - slice
@@ -30,8 +30,8 @@ ordinal: 45000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Phase 1: ADR-0028, contracts, port and contract suite
-- [ ] #2 Phase 2: file and Akashic catalog adapters pass the suite (Akashic against a fake MCP server)
+- [x] #1 Phase 1: ADR-0028, contracts, port and contract suite
+- [x] #2 Phase 2: file and Akashic catalog adapters pass the suite (Akashic against a fake MCP server)
 - [ ] #3 Phase 3: catalog and coverage services, operations
 - [ ] #4 Phase 4: config, wiring and routes
 - [ ] #5 Phase 5: Coverage family, matrix and gaps list, Service page, edit form, Explain
@@ -51,4 +51,7 @@ Product design (TASK-96): Lives at /estate as the coverage matrix (eight columns
 
 Spec: specs/046-entity-pages-coverage
 Q6 answered 2026-12-11 by the operator on a decision card in the lane C thread: option A (service catalog port), with the Akashic adapter reading and writing.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(phases 1-2 grouped, T001-T005; served= from the implementer's report. Deviations D1-D10. Orchestrator: JSON-in-YAML accepted (no new dependency); put must preserve operator text outside the fenced block (phase 3).)
 <!-- SECTION:NOTES:END -->
