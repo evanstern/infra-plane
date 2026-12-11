@@ -1,0 +1,54 @@
+---
+id: TASK-46
+title: Service pages and the coverage matrix
+status: In Progress
+assignee:
+  - '@claude'
+created_date: '2026-12-11T02:42:00Z'
+updated_date: '2026-12-11T22:05:05Z'
+labels:
+  - roadmap
+  - slice
+milestone: m-1
+dependencies:
+  - TASK-39
+  - TASK-45
+  - TASK-66
+  - TASK-97
+ordinal: 45000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+**Outcome.** Every service has a page (purpose, placement, backup row, checks, documents, changes, logs) and a matrix shows every service against monitored, backed up, restore-tested, documented, image-pinned and log-capped.
+
+**Scope (spec 046, specs/046-entity-pages-coverage):** a service catalog port (ADR-0028) with an Akashic adapter (read and write) and a file adapter; coverage service; read and record operations and HTTP routes; coverage matrix at /estate with the narrow gaps list; Service page, tree level, edit form; 'Explain this' as an assistant suggestion.
+
+**Operator decision (2026-12-11, Q6):** option A, a service catalog port; 'For my purposes the port's adapter can simply write and read to/from Akashic.'
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Phase 1: ADR-0028, contracts, port and contract suite
+- [ ] #2 Phase 2: file and Akashic catalog adapters pass the suite (Akashic against a fake MCP server)
+- [ ] #3 Phase 3: catalog and coverage services, operations
+- [ ] #4 Phase 4: config, wiring and routes
+- [ ] #5 Phase 5: Coverage family, matrix and gaps list, Service page, edit form, Explain
+- [ ] #6 Phase 6: e2e and docs; CI check, e2e, gitleaks and deny-list green
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec set at specs/046-entity-pages-coverage (orchestrator-authored). One sonnet-implementer per phase; built on a local branch stacked on TASK-66.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Product design (TASK-96): Lives at /estate as the coverage matrix (eight columns, a narrow gaps list), and as the Service page with its tabs; 'Explain this' is a suggestion in the assistant panel, not a panel of its own (docs/design/product/SPEC.md sections 7.1, 7.2). Carries the Coverage family and the coverage cell (docs/design/design-system/additions-proposal.md sections 1.2, 4.5). Dependency added: TASK-97, because the matrix and entity pages sit in the shell's entity frame and estate tree.
+
+Spec: specs/046-entity-pages-coverage
+Q6 answered 2026-12-11 by the operator on a decision card in the lane C thread: option A (service catalog port), with the Akashic adapter reading and writing.
+<!-- SECTION:NOTES:END -->
