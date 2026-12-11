@@ -1,9 +1,11 @@
 ---
 id: TASK-98
 title: 'Inbox: ranked items, evidence view, snooze and dismiss as record writes'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T19:44:30Z'
+updated_date: '2026-12-11T21:28:35Z'
 labels:
   - roadmap
   - slice
@@ -35,3 +37,15 @@ ordinal: 97000
 - [ ] #4 With nothing selected the Quiet panel lists what was checked and found fine, each line opening its report, and names every source with its last report time
 - [ ] #5 A new item kind is added by registering it, with no change to the inbox page
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 034 (specs/034-inbox). Phases: 1 core, records, operations, API; 2 Check family and web; 3 e2e, screenshots, check. Planned dispatches: sonnet phase 1; sonnet phases 2-3.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Claimed 2026-12-11 by lane A. Q3 answered by the operator 2026-12-11 (decision card): no escalation, group fixed by kind. Q4 answered 2026-12-11: keep the built pills. Lane C (TASK-66) will register check.down and check.silent kinds via the core kind registry (spec D1) and reuse the Check family (D8).
+<!-- SECTION:NOTES:END -->
