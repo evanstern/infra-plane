@@ -18,9 +18,16 @@ import {
   createdAgentKeySchema,
   type ErrorCode,
   errorEnvelopeSchema,
+  type InboxItemResponseView,
+  type InboxItemView,
+  type InboxListView,
+  type InboxQuietView,
   type Inventory,
   type InventoryNode,
   type InventoryVm,
+  inboxItemResponseSchema,
+  inboxListSchema,
+  inboxQuietSchema,
   inventorySchema,
   type PlanAction,
   type PlanDetailView,
@@ -213,6 +220,57 @@ export function recordRestoreProof(
 export function createBackupPlan(vmid: number, csrf: string | null): Promise<Plan> {
   return createPlan("vm.backup", vmid, { mode: "snapshot" }, csrf);
 }
+
+// ---- Inbox (spec 034) ----
+
+export type InboxList = InboxListView;
+export type InboxItem = InboxItemView;
+export type InboxItemResponse = InboxItemResponseView;
+export type InboxQuiet = InboxQuietView;
+
+/** Item ids carry colons and may carry slashes: always encode them into one path segment. */
+const inboxItemPath = (id: string): string => `/api/inbox/${encodeURIComponent(id)}`;
+
+export function getInbox(): Promise<InboxList> {
+  return request("/api/inbox", null, inboxListSchema);
+}
+
+export function getInboxQuiet(): Promise<InboxQuiet> {
+  return request("/api/inbox/quiet", null, inboxQuietSchema);
+}
+
+export function getInboxItem(id: string): Promise<InboxItemResponse> {
+  return request(inboxItemPath(id), null, inboxItemResponseSchema);
+}
+
+const jsonPost = (body: unknown): RequestInit => ({
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+export function snoozeInboxItem(
+  id: string,
+  input: { reason: string; until: string },
+  csrf: string | null,
+): Promise<InboxItemResponse> {
+  return request(`${inboxItemPath(id)}/snooze`, csrf, inboxItemResponseSchema, jsonPost(input));
+}
+
+export function dismissInboxItem(
+  id: string,
+  input: { reason: string },
+  csrf: string | null,
+): Promise<InboxItemResponse> {
+  return request(`${inboxItemPath(id)}/dismiss`, csrf, inboxItemResponseSchema, jsonPost(input));
+}
+
+export function undoInboxItem(id: string, csrf: string | null): Promise<InboxItemResponse> {
+  return request(`${inboxItemPath(id)}/undo`, csrf, inboxItemResponseSchema, jsonPost({}));
+}
+
+/** Fired on `window` after a snooze, dismiss or undo, so the top bar count reloads. */
+export const INBOX_CHANGED_EVENT = "infra-plane:inbox-changed";
 
 // ---- Plans, snapshots, audit ----
 

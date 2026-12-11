@@ -3,6 +3,10 @@ import { index, type RouteConfig, route } from "@react-router/dev/routes";
 export default [
   index("routes/home.tsx"),
 
+  // The Inbox (spec 034): the list is the layout; the evidence view of an item is its child, so
+  // the list keeps its place while an item is open. Narrow screens show one or the other.
+  route("inbox", "routes/inbox.tsx", [route(":item", "routes/inbox.$item.tsx")]),
+
   // Estate (SPEC 5.7). Entity pages are layouts with their tabs as nested routes: a card adds a
   // tab by adding a child here and an entry in lib/entity-tabs.ts.
   route("estate", "routes/estate.tsx"),

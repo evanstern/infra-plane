@@ -484,5 +484,41 @@
       "destructiveHint": false,
       "idempotentHint": true
     }
+  },
+  {
+    "name": "inbox_list",
+    "description": "Lists what needs the operator: items ranked in three groups (cannot-wait, this-week, when-you-can), oldest first within a group, with counts and a summary of snoozed and dismissed items. Each item names its pill, entity, next action and the reason for its rank.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "inbox_item",
+    "description": "Reads one inbox item with its evidence rows (each with its source and age), its rank reason, and the snooze or dismissal in force if any.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400,
+          "description": "The item id, <kind>:<subject>, as inbox_list shows it."
+        }
+      },
+      "required": ["itemId"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
   }
 ]

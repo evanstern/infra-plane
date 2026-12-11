@@ -8,6 +8,7 @@ import {
   createAuditEventSource,
   createAuditService,
   createBackupEventSource,
+  createInboxService,
   createQaReview,
   createTimelineService,
   type HypervisorPort,
@@ -116,6 +117,8 @@ const main = async (): Promise<void> => {
   }
 
   // One Q&A service: the app serves turns with it and shutdown waits on its background judges.
+  // One Inbox service: the API routes and the inbox operations read and write through it.
+  const inbox = createInboxService({ store, clock, backups, inventory });
   const qaService: Qa = buildQaService({ store, clock }, qaPorts, () => ({
     store,
     hypervisor,
@@ -130,6 +133,7 @@ const main = async (): Promise<void> => {
     }),
     qaService,
     qaReview: createQaReview(store),
+    inbox,
   }));
   const app = createApp({
     config,
@@ -143,6 +147,7 @@ const main = async (): Promise<void> => {
     backups,
     qa: qaPorts,
     qaService,
+    inbox,
   });
   backups.start();
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {

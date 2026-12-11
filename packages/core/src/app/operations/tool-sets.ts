@@ -35,8 +35,21 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_conversations",
     "get_conversation",
     "list_timeline",
+    "inbox_list",
+    "inbox_item",
   ],
 };
+
+/**
+ * Registered operations the default agent set leaves out on purpose: record operations an
+ * operator performs through the web app and API, not an agent through a key. Spec 034 keeps
+ * agents read-only on the Inbox until the agent write posture is decided (TASK-93, TASK-94).
+ */
+export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
+  "inbox_snooze",
+  "inbox_dismiss",
+  "inbox_undo",
+];
 
 /**
  * The chat tool set (spec 038 FR-004, spec 040): the read operations over live state, and

@@ -5,7 +5,8 @@ import { expect, type Page, test } from "@playwright/test";
 const CONTROL = process.env.IP_FAKE_CONTROL_URL ?? "http://127.0.0.1:9500";
 
 async function signIn(page: Page): Promise<void> {
-  await page.goto("/auth/sign-in?returnTo=/");
+  // `/` lands on the Inbox now (spec 034); this walk starts on the Estate page.
+  await page.goto("/auth/sign-in?returnTo=/estate");
   await expect(page.getByRole("heading", { name: "Estate" })).toBeVisible();
 }
 

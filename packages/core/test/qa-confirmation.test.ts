@@ -4,6 +4,11 @@
 import { confirmationViewSchema } from "@infra-plane/contracts";
 import { describe, expect, it } from "vitest";
 import { operationRegistry } from "../src/app/operations/index.js";
+import {
+  CHAT_BASE_TOOL_SET,
+  OPERATOR_ONLY_OPERATIONS,
+  toolSets,
+} from "../src/app/operations/tool-sets.js";
 import type { QaEvent } from "../src/app/qa.js";
 import { createQaConfirmations } from "../src/app/qa-confirmations.js";
 import { answerView } from "../src/app/qa-review.js";
@@ -106,8 +111,20 @@ describe("the request", () => {
     expect(t.ops.stored.size).toBe(0);
   });
 
-  it("the production registry holds no record operation", () => {
-    expect(operationRegistry.list.filter((o) => o.effect === "record")).toEqual([]);
+  it("the production record operations are the operator-only inbox trio, each with a preview", () => {
+    const records = operationRegistry.list.filter((o) => o.effect === "record");
+    expect(records.map((o) => o.id).sort()).toEqual([
+      "inbox_dismiss",
+      "inbox_snooze",
+      "inbox_undo",
+    ]);
+    for (const op of records) {
+      expect(op.preview).toBeTypeOf("function");
+      expect(OPERATOR_ONLY_OPERATIONS).toContain(op.id);
+    }
+    // No record operation is reachable by an agent or the chat tool phase yet.
+    const offered = [CHAT_BASE_TOOL_SET, ...toolSets.values()].flatMap((s) => s.operations);
+    for (const op of records) expect(offered).not.toContain(op.id);
   });
 });
 

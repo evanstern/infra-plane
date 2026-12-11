@@ -1,0 +1,449 @@
+// Spec 034, T010: the Inbox screens. The routes run in a memory router over a stateful fake of the
+// Inbox API, so the real client parses contract-shaped responses and every write is observable.
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, Outlet, RouterProvider, useLoaderData } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AssistantPanel } from "../app/components/assistant/assistant-panel";
+import {
+  type AssistantApi,
+  AssistantProvider,
+  useAssistant,
+} from "../app/components/assistant/assistant-provider";
+import { registerEvidenceBody } from "../app/components/inbox/evidence-bodies";
+import { inboxItemPath } from "../app/lib/inbox";
+import * as Layout from "../app/routes/inbox";
+import * as ItemRoute from "../app/routes/inbox.$item";
+import {
+  ALL_ITEMS,
+  createFakeInbox,
+  FAILED_ITEM,
+  type FakeInbox,
+  NO_BACKUP_ITEM,
+  NOW,
+  PLAN_ITEM,
+  UNPROVEN_ITEM,
+} from "./inbox-fixture";
+
+const probe: { api: AssistantApi } = { api: undefined as unknown as AssistantApi };
+function Probe() {
+  probe.api = useAssistant();
+  return null;
+}
+function Frame() {
+  return (
+    <AssistantProvider initialMode="docked">
+      <Probe />
+      <Outlet />
+      <AssistantPanel />
+    </AssistantProvider>
+  );
+}
+
+/** Route modules take `loaderData` as a prop; the framework passes it, a plain router does not. */
+function withLoaderData(Page: unknown): React.ComponentType {
+  const Component = Page as React.ComponentType<{ loaderData: unknown }>;
+  return function Wrapped() {
+    return <Component loaderData={useLoaderData()} />;
+  };
+}
+
+function mount(path: string, fake: FakeInbox) {
+  vi.stubGlobal("fetch", fake.fetch);
+  const router = createMemoryRouter(
+    [
+      {
+        id: "root",
+        path: "/",
+        Component: Frame,
+        loader: () => ({ csrf: "tok-1" }),
+        children: [
+          {
+            path: "inbox",
+            Component: withLoaderData(Layout.default),
+            loader: Layout.clientLoader,
+            handle: Layout.handle,
+            children: [
+              {
+                path: ":item",
+                Component: withLoaderData(ItemRoute.default),
+                loader: ItemRoute.clientLoader as never,
+                handle: ItemRoute.handle,
+              },
+            ],
+          },
+          { path: "plans/:id", element: <p>Plan page</p> },
+        ],
+      },
+    ],
+    { initialEntries: [path] },
+  );
+  const utils = render(<RouterProvider router={router} />);
+  return { router, ...utils };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const POSTS = (fake: FakeInbox) => fake.calls.filter((c) => c.method === "POST");
+
+describe("Inbox list", () => {
+  it("groups items under headings with counts as text, oldest first, hiding empty groups", async () => {
+    mount("/inbox", createFakeInbox());
+    expect(await screen.findByRole("heading", { level: 1, name: "Inbox" })).toBeTruthy();
+    expect(screen.getByText(/4 items need you/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Cannot wait, 2 items" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "This week, 2 items" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /When you can/ })).toBeNull();
+
+    const rows = screen.getAllByRole("link", {
+      name: /needs approval|failed verification|no backup|no restore proof/,
+    });
+    expect(rows.map((r) => r.getAttribute("href"))).toEqual(
+      ALL_ITEMS.map((i) => inboxItemPath(i.id)),
+    );
+  });
+
+  it("encodes item ids into one path segment, colons and slashes included", async () => {
+    mount("/inbox", createFakeInbox());
+    const link = await screen.findByRole("link", { name: /no restore proof/ });
+    expect(link.getAttribute("href")).toBe("/inbox/backup.unproven%3Aservice%3Adb%2Fmain");
+  });
+
+  it("shows pill, entity, since word and the next action on a row; a null since shows the word alone", async () => {
+    mount("/inbox", createFakeInbox());
+    const failed = await screen.findByRole("link", { name: /failed verification/ });
+    expect(within(failed).getByText("verification failed")).toBeTruthy();
+    expect(within(failed).getByText("demo-db")).toBeTruthy();
+    expect(within(failed).getByText("6h 0m failed verification")).toBeTruthy();
+    expect(within(failed).getByText("Back up now")).toBeTruthy();
+    const unproven = screen.getByRole("link", { name: /no restore proof/ });
+    expect(within(unproven).getByText("never proved")).toBeTruthy();
+  });
+
+  it("says nothing needs the operator when the list is empty, and still shows the Quiet panel", async () => {
+    mount("/inbox", createFakeInbox([]));
+    expect(await screen.findByText("Nothing needs you")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /Quiet/ })).toBeTruthy();
+  });
+
+  it("marks the selected item with aria-current", async () => {
+    mount(`/inbox/${encodeURIComponent(FAILED_ITEM.id)}`, createFakeInbox());
+    const row = await screen.findByRole("link", { name: /failed verification/ });
+    expect(row.getAttribute("aria-current")).toBe("true");
+    expect(
+      screen.getByRole("link", { name: /needs approval/ }).getAttribute("aria-current"),
+    ).toBeNull();
+  });
+});
+
+describe("Quiet panel", () => {
+  it("shows quiet lines with links, sources with Check pills and ages, the total and the rule", async () => {
+    mount("/inbox", createFakeInbox());
+    const quiet = await screen.findByRole("region", { name: /Quiet/ });
+    const line = within(quiet).getByRole("link", { name: /8 of 11 backup subjects/ });
+    expect(line.getAttribute("href")).toBe("/estate/reports/backups");
+    expect(within(quiet).getByText("1 of 3 sources reporting")).toBeTruthy();
+    const sources = within(quiet).getByRole("list", { name: "Sources reporting" });
+    const rows = within(sources).getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    expect(within(rows[0] as HTMLElement).getByText("up")).toBeTruthy();
+    expect(within(rows[0] as HTMLElement).getByText(/1m ago/)).toBeTruthy();
+    expect(within(rows[1] as HTMLElement).getByText("down")).toBeTruthy();
+    expect(within(rows[1] as HTMLElement).getByText(/connection refused/)).toBeTruthy();
+    expect(within(rows[2] as HTMLElement).getByText("silent")).toBeTruthy();
+    expect(within(rows[2] as HTMLElement).getByText(/no report yet/)).toBeTruthy();
+    expect(within(quiet).getByText(/Nothing moves up by itself/)).toBeTruthy();
+  });
+
+  it("is replaced by the evidence view when an item is selected", async () => {
+    mount(`/inbox/${encodeURIComponent(FAILED_ITEM.id)}`, createFakeInbox());
+    await screen.findByRole("heading", { level: 2, name: FAILED_ITEM.title });
+    expect(screen.queryByRole("region", { name: /Quiet/ })).toBeNull();
+  });
+});
+
+describe("Evidence view", () => {
+  const open = (item = FAILED_ITEM, fake = createFakeInbox()) => {
+    const utils = mount(`/inbox/${encodeURIComponent(item.id)}`, fake);
+    return { fake, ...utils };
+  };
+
+  it("shows title, pill, entity link, since, the primary action, evidence rows, reason, links and the three actions", async () => {
+    open();
+    const detail = await screen.findByRole("article", { name: FAILED_ITEM.title });
+    expect(within(detail).getByText("verification failed")).toBeTruthy();
+    expect(within(detail).getByRole("link", { name: "demo-db" }).getAttribute("href")).toBe(
+      "/estate/vms/9002",
+    );
+    expect(within(detail).getByText("6h 0m failed verification")).toBeTruthy();
+    expect(within(detail).getByRole("link", { name: "Back up now" }).getAttribute("href")).toBe(
+      "/estate/vms/9002/backups",
+    );
+    const facts = within(detail).getByRole("table", { name: "Evidence" });
+    const rows = within(facts).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0] as HTMLElement).getByText("backups: archive-example-01")).toBeTruthy();
+    expect(within(rows[0] as HTMLElement).getByText("6h 0m ago")).toBeTruthy();
+    expect(within(rows[0] as HTMLElement).queryByText(/last confirmed/)).toBeNull();
+    expect(within(rows[1] as HTMLElement).getByText(/last confirmed/)).toBeTruthy();
+    expect(within(detail).getByText(FAILED_ITEM.rankReason)).toBeTruthy();
+    expect(within(detail).getByText(/needs a plan kind that does not exist yet/)).toBeTruthy();
+    expect(within(detail).getByRole("link", { name: "Backups report" }).getAttribute("href")).toBe(
+      "/estate/reports/backups",
+    );
+    for (const name of ["Snooze", "Dismiss", "Ask about this"]) {
+      expect(within(detail).getByRole("button", { name })).toBeTruthy();
+    }
+  });
+
+  it("opens the plan page for a plan item and offers no approve button", async () => {
+    open(PLAN_ITEM);
+    const detail = await screen.findByRole("article", { name: PLAN_ITEM.title });
+    expect(
+      within(detail).getByRole("link", { name: "Review and approve" }).getAttribute("href"),
+    ).toBe("/plans/urn%3Aexample%3Aplan%3Ap1");
+    expect(within(detail).queryByRole("button", { name: /approve/i })).toBeNull();
+  });
+
+  it("links the proof form for a restore proof item, anchor included", async () => {
+    open(UNPROVEN_ITEM);
+    const link = await screen.findByRole("link", { name: "Record a restore proof" });
+    expect(link.getAttribute("href")).toMatch(/#restore-proof$/);
+  });
+
+  it("gives a way back to the list for the narrow, pushed page", async () => {
+    open();
+    const back = await screen.findByRole("link", { name: "Back to the list" });
+    expect(back.getAttribute("href")).toBe("/inbox");
+  });
+
+  it("renders the body a kind registered, and rows only for a kind without one", async () => {
+    registerEvidenceBody("backup.verification-failed", ({ item }) => (
+      <p>Body for {item.entity.name}</p>
+    ));
+    open();
+    expect(await screen.findByText("Body for demo-db")).toBeTruthy();
+    registerEvidenceBody("backup.verification-failed", null);
+  });
+
+  it("says the item is resolved when it is gone, and offers the list", async () => {
+    mount(`/inbox/${encodeURIComponent("backup.no-backup:vm:1")}`, createFakeInbox());
+    expect(await screen.findByText(/no longer in the Inbox/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Back to the Inbox" }).getAttribute("href")).toBe(
+      "/inbox",
+    );
+  });
+
+  it("opens the assistant panel with 'Inbox · <title>' as the view, passing the button as opener", async () => {
+    open();
+    expect(probe.api).toBeDefined();
+    await userEvent.click(await screen.findByRole("button", { name: "Ask about this" }));
+    expect(probe.api.open).toBe(true);
+    expect(probe.api.view.name).toBe(`Inbox · ${FAILED_ITEM.title}`);
+    expect(probe.api.openerRef.current?.textContent).toContain("Ask about this");
+  });
+});
+
+describe("Snooze and dismiss", () => {
+  const open = (item = FAILED_ITEM) => {
+    const fake = createFakeInbox();
+    mount(`/inbox/${encodeURIComponent(item.id)}`, fake);
+    return fake;
+  };
+
+  it("needs a reason and an end time in the future within 90 days before it sends anything", async () => {
+    const fake = open();
+    await userEvent.click(await screen.findByRole("button", { name: "Snooze" }));
+    const form = screen.getByRole("form", { name: "Snooze" });
+    await userEvent.click(within(form).getByRole("button", { name: "Confirm" }));
+    expect(within(form).getByText("Give a reason.")).toBeTruthy();
+    expect(within(form).getByText("Choose when the snooze ends.")).toBeTruthy();
+
+    await userEvent.type(within(form).getByLabelText("Reason"), "Waiting on the vendor");
+    const until = within(form).getByLabelText("Snooze until");
+    fireEvent.change(until, { target: { value: "2026-12-10T09:00" } });
+    await userEvent.click(within(form).getByRole("button", { name: "Confirm" }));
+    expect(within(form).getByText("The end time must be in the future.")).toBeTruthy();
+    fireEvent.change(until, { target: { value: "2027-06-10T09:00" } });
+    await userEvent.click(within(form).getByRole("button", { name: "Confirm" }));
+    expect(within(form).getByText(/at most 90 days/)).toBeTruthy();
+    expect(POSTS(fake)).toHaveLength(0);
+  });
+
+  it("snoozes with a reason and an end time: one POST with the CSRF token, and the item leaves the list", async () => {
+    const fake = open();
+    await userEvent.click(await screen.findByRole("button", { name: "Snooze" }));
+    const form = screen.getByRole("form", { name: "Snooze" });
+    await userEvent.type(within(form).getByLabelText("Reason"), "  Waiting on the vendor  ");
+    fireEvent.change(within(form).getByLabelText("Snooze until"), {
+      target: { value: "2026-12-12T09:00" },
+    });
+    await userEvent.click(within(form).getByRole("button", { name: "Confirm" }));
+
+    expect(await screen.findByText(/3 items need you/)).toBeTruthy();
+    const posts = POSTS(fake);
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({
+      url: `/api/inbox/${encodeURIComponent(FAILED_ITEM.id)}/snooze`,
+      csrf: "tok-1",
+      body: {
+        reason: "Waiting on the vendor",
+        until: new Date("2026-12-12T09:00").toISOString(),
+      },
+    });
+    expect(screen.queryByRole("link", { name: /failed verification/ })).toBeNull();
+    expect(screen.getByRole("status").textContent).toMatch(/Snoozed/);
+  });
+
+  it("dismisses with a reason only", async () => {
+    const fake = open();
+    await userEvent.click(await screen.findByRole("button", { name: "Dismiss" }));
+    const form = screen.getByRole("form", { name: "Dismiss" });
+    expect(within(form).queryByLabelText("Snooze until")).toBeNull();
+    await userEvent.click(within(form).getByRole("button", { name: "Confirm" }));
+    expect(within(form).getByText("Give a reason.")).toBeTruthy();
+    expect(POSTS(fake)).toHaveLength(0);
+    await userEvent.type(within(form).getByLabelText("Reason"), "Known, tracked elsewhere");
+    await userEvent.click(within(form).getByRole("button", { name: "Confirm" }));
+    expect(await screen.findByText(/3 items need you/)).toBeTruthy();
+    expect(POSTS(fake)[0]).toMatchObject({
+      url: `/api/inbox/${encodeURIComponent(FAILED_ITEM.id)}/dismiss`,
+      body: { reason: "Known, tracked elsewhere" },
+    });
+  });
+
+  it("closes the form on Cancel without sending", async () => {
+    const fake = open();
+    await userEvent.click(await screen.findByRole("button", { name: "Snooze" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("form", { name: "Snooze" })).toBeNull();
+    expect(POSTS(fake)).toHaveLength(0);
+  });
+
+  it("shows a server refusal in the form and keeps what was typed", async () => {
+    const fake = open();
+    const original = fake.fetch;
+    fake.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        return new Response(
+          JSON.stringify({ error: { code: "unreachable", message: "record store unreachable" } }),
+          { status: 503, headers: { "content-type": "application/json" } },
+        );
+      }
+      return original(input, init);
+    }) as typeof fetch;
+    vi.stubGlobal("fetch", fake.fetch);
+    await userEvent.click(await screen.findByRole("button", { name: "Dismiss" }));
+    const form = screen.getByRole("form", { name: "Dismiss" });
+    await userEvent.type(within(form).getByLabelText("Reason"), "Known");
+    await userEvent.click(within(form).getByRole("button", { name: "Confirm" }));
+    expect((await within(form).findByRole("alert")).textContent).toMatch(
+      /record store unreachable/,
+    );
+    expect((within(form).getByLabelText("Reason") as HTMLTextAreaElement).value).toBe("Known");
+  });
+});
+
+describe("Show and Undo", () => {
+  const hide = (fake: FakeInbox) => {
+    const at = NOW.toISOString();
+    const actor = {
+      kind: "operator",
+      subject: "demo-operator",
+      issuer: "https://issuer.example.internal",
+    } as const;
+    fake.dispositions.set(NO_BACKUP_ITEM.id, {
+      kind: "snooze",
+      reason: "Next maintenance window",
+      until: "2026-12-14T09:00:00.000Z",
+      at,
+      actor,
+    });
+    fake.dispositions.set(PLAN_ITEM.id, {
+      kind: "dismiss",
+      reason: "Duplicate of another plan",
+      until: null,
+      at,
+      actor,
+    });
+  };
+
+  it("counts hidden items in the foot line, and lists them with their end time or reason on Show", async () => {
+    const fake = createFakeInbox();
+    hide(fake);
+    mount("/inbox", fake);
+    expect(await screen.findByText(/2 items need you/)).toBeTruthy();
+    expect(screen.getByText("1 snoozed · 1 dismissed this week")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+
+    const show = screen.getByRole("button", { name: "Show" });
+    expect(show.getAttribute("aria-expanded")).toBe("false");
+    await userEvent.click(show);
+    expect(show.getAttribute("aria-expanded")).toBe("true");
+    const hidden = screen.getByRole("region", { name: "Snoozed and dismissed" });
+    expect(within(hidden).getByText(NO_BACKUP_ITEM.title)).toBeTruthy();
+    expect(within(hidden).getByText(/Snoozed until/)).toBeTruthy();
+    expect(within(hidden).getByText(/Next maintenance window/)).toBeTruthy();
+    expect(within(hidden).getByText(PLAN_ITEM.title)).toBeTruthy();
+    expect(within(hidden).getByText(/Dismissed/)).toBeTruthy();
+    expect(within(hidden).getByText(/Duplicate of another plan/)).toBeTruthy();
+    expect(within(hidden).getAllByRole("button", { name: /^Undo/ })).toHaveLength(2);
+  });
+
+  it("restores an item with Undo: one POST, the item returns to its group, the count follows", async () => {
+    const fake = createFakeInbox();
+    hide(fake);
+    mount("/inbox", fake);
+    await userEvent.click(await screen.findByRole("button", { name: "Show" }));
+    const hidden = screen.getByRole("region", { name: "Snoozed and dismissed" });
+    await userEvent.click(
+      within(hidden).getByRole("button", { name: `Undo ${NO_BACKUP_ITEM.title}` }),
+    );
+    expect(await screen.findByText(/3 items need you/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "This week, 2 items" })).toBeTruthy();
+    const posts = POSTS(fake);
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({
+      url: `/api/inbox/${encodeURIComponent(NO_BACKUP_ITEM.id)}/undo`,
+      csrf: "tok-1",
+    });
+  });
+
+  it("shows a hidden item opened directly with what hid it, and an Undo", async () => {
+    const fake = createFakeInbox();
+    hide(fake);
+    mount(`/inbox/${encodeURIComponent(NO_BACKUP_ITEM.id)}`, fake);
+    const detail = await screen.findByRole("article", { name: NO_BACKUP_ITEM.title });
+    expect(within(detail).getByText(/Snoozed until/)).toBeTruthy();
+    await userEvent.click(within(detail).getByRole("button", { name: "Undo" }));
+    expect(await screen.findByText(/3 items need you/)).toBeTruthy();
+    expect(within(detail).queryByText(/Snoozed until/)).toBeNull();
+  });
+
+  it("shows no foot line when nothing is hidden", async () => {
+    mount("/inbox", createFakeInbox());
+    await screen.findByText(/4 items need you/);
+    expect(screen.queryByRole("button", { name: "Show" })).toBeNull();
+  });
+});
+
+describe("Route views", () => {
+  it("describes the list as 'Inbox' and an item as 'Inbox · <title>' for the assistant panel", async () => {
+    const fake = createFakeInbox();
+    const { router } = mount("/inbox", fake);
+    await screen.findByText(/4 items need you/);
+    expect(probe.api.view.name).toBe("Inbox");
+    await act(async () => {
+      await router.navigate(inboxItemPath(FAILED_ITEM.id));
+    });
+    await screen.findByRole("article", { name: FAILED_ITEM.title });
+    expect(probe.api.view.name).toBe(`Inbox · ${FAILED_ITEM.title}`);
+  });
+});

@@ -12,22 +12,24 @@ import { UserMenu } from "./user-menu";
  * The one header (SPEC 5.1), left to right: skip link (first focusable), wordmark, command bar
  * slot, top bar, Assistant slot, theme toggle, user menu. The command bar slot is empty until
  * TASK-100 fills it; the Assistant slot holds the Assistant button (TASK-99). Under 700 px the section links move to the bottom tab bar.
- * `planCount` is null when the count did not load: the link then shows no number.
+ * `planCount` and `inboxCount` are null when the count did not load: the link then shows no number.
  */
 export function Header({
   displayName,
   csrf,
   theme,
   planCount,
+  inboxCount,
 }: {
   displayName: string;
   csrf: string | null;
   theme: ThemeChoice;
   planCount: number | null;
+  inboxCount: number | null;
 }) {
   const { pathname } = useLocation();
   const current = sectionFor(pathname);
-  const counts = { plans: planCount };
+  const counts = { inbox: inboxCount, plans: planCount };
   return (
     <>
       <header className="sticky top-0 z-30 h-14 flex-none border-b bg-background">

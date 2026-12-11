@@ -83,6 +83,32 @@ describe("postgres specifics", () => {
     }
   });
 
+  it("stores inbox-disposition records generically (no migration) and updates them", async () => {
+    const store = createPostgresStore({ connectionString: url });
+    try {
+      const first = {
+        id: "plan.pending:p1",
+        version: 1,
+        createdAt: new Date("2026-12-11T12:00:00Z"),
+        kind: "snooze",
+      };
+      await store.put("inbox-disposition", first);
+      await store.compareAndSet("inbox-disposition", first.id, 1, {
+        ...first,
+        version: 2,
+        kind: "cleared",
+      });
+      const got = await store.get<typeof first>("inbox-disposition", first.id);
+      expect(got?.kind).toBe("cleared");
+      expect(store.capabilities("inbox-disposition").appendOnly).toBe(false);
+      await expect(
+        store.compareAndSet("inbox-disposition", first.id, 1, { ...first, version: 2 }),
+      ).rejects.toMatchObject({ code: "VersionConflict" });
+    } finally {
+      await store.close();
+    }
+  });
+
   it("maps connection failure to Unreachable and ping to false", async () => {
     const store = createPostgresStore({
       connectionString: "postgres://u:p@127.0.0.1:1/none",

@@ -2,6 +2,7 @@
 
 import { queryAudit, verifyAudit } from "./audit.js";
 import { getBackupSubject, listBackups } from "./backups.js";
+import { inboxDismiss, inboxItem, inboxList, inboxSnooze, inboxUndo } from "./inbox.js";
 import { getVm, listNodes, listVms } from "./inventory.js";
 import { applyChange, getPlan, getTaskLog, listPlans, planChange } from "./plans.js";
 import {
@@ -49,4 +50,9 @@ export const operationRegistry = createRegistry([
   getConversation,
   listTimeline,
   show,
+  inboxList,
+  inboxItem,
+  inboxSnooze,
+  inboxDismiss,
+  inboxUndo,
 ]);
