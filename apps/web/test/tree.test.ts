@@ -25,11 +25,7 @@ function vm(vmid: number, node: string, status: string): Inventory["vms"][number
   };
 }
 
-function inventory(
-  nodes: [string, string][],
-  vms: Inventory["vms"],
-  stale = false,
-): Inventory {
+function inventory(nodes: [string, string][], vms: Inventory["vms"], stale = false): Inventory {
   return {
     nodes: nodes.map(([name, status]) => ({
       id: name,
@@ -75,9 +71,7 @@ describe("topFlag", () => {
   });
 
   it("puts mid before pale", () => {
-    expect(topFlag([backupFlag("unproven"), backupFlag("overdue")])).toEqual(
-      backupFlag("overdue"),
-    );
+    expect(topFlag([backupFlag("unproven"), backupFlag("overdue")])).toEqual(backupFlag("overdue"));
   });
 
   it("puts danger before action before the rest within one rung", () => {
@@ -90,9 +84,9 @@ describe("topFlag", () => {
   });
 
   it("follows the server's severity order among solid backup flags", () => {
-    expect(
-      topFlag([backupFlag("verification-failed"), backupFlag("restore-failed")]),
-    ).toEqual(backupFlag("restore-failed"));
+    expect(topFlag([backupFlag("verification-failed"), backupFlag("restore-failed")])).toEqual(
+      backupFlag("restore-failed"),
+    );
     expect(topFlag([backupFlag("restore-failed"), backupFlag("no-backup")])).toEqual(
       backupFlag("no-backup"),
     );
@@ -109,7 +103,11 @@ describe("buildEstateTree", () => {
       ["node-example-01", "online"],
       ["node-example-02", "offline"],
     ],
-    [vm(101, "node-example-01", "running"), vm(102, "node-example-01", "stopped"), vm(201, "node-example-02", "running")],
+    [
+      vm(101, "node-example-01", "running"),
+      vm(102, "node-example-01", "stopped"),
+      vm(201, "node-example-02", "running"),
+    ],
   );
 
   it("builds realm, nodes and VMs with their addresses", () => {
@@ -158,14 +156,20 @@ describe("buildEstateTree", () => {
   });
 
   it("leaves a row with no flag without a pill", () => {
-    const clean = inventory([["node-example-01", "online"]], [vm(101, "node-example-01", "running")]);
+    const clean = inventory(
+      [["node-example-01", "online"]],
+      [vm(101, "node-example-01", "running")],
+    );
     const tree = buildEstateTree(clean, [subject(101, [])]);
     expect(tree.flag).toBeNull();
     expect(tree.children[0]?.children[0]?.flag).toBeNull();
   });
 
   it("ignores backup subjects that are not VMs in the inventory", () => {
-    const clean = inventory([["node-example-01", "online"]], [vm(101, "node-example-01", "running")]);
+    const clean = inventory(
+      [["node-example-01", "online"]],
+      [vm(101, "node-example-01", "running")],
+    );
     const service: SubjectStateView = {
       ...subject(101, ["no-backup"]),
       subject: { ...subject(101, []).subject, key: "service:wiki", kind: "service", name: "wiki" },
