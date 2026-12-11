@@ -25,7 +25,7 @@
 
 ## Phase 1: Decision and contracts
 
-- [ ] T001 Write docs/adr/0026-workload-runtime-port.md (format in docs/adr/README.md; status Accepted with the operator's OC-4 answer and runtime-neutral rule quoted from spec.md Input; extends ADR-0005, ADR-0007, ADR-0009) and index it in docs/adr/README.md
+- [x] T001 Write docs/adr/0026-workload-runtime-port.md (format in docs/adr/README.md; status Accepted with the operator's OC-4 answer and runtime-neutral rule quoted from spec.md Input; extends ADR-0005, ADR-0007, ADR-0009) and index it in docs/adr/README.md
 - [ ] T002 [P] Wire schemas in packages/contracts/src/runtime.ts (host state, stack detail, workload, volume, network, log page) and tests; export
 - [ ] T003 [P] Add `workload.restart` and `workload.stop` to `PLAN_ACTIONS` with params schema; the workload plan-target variant on the wire; the four registry codes appended at the end of their group; tests
 - [ ] T004 Port types in packages/core/src/ports/workload-runtime.ts exactly as data-model.md; export from the ports index
