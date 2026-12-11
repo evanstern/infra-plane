@@ -1,10 +1,11 @@
 ---
 id: TASK-46
 title: Entity pages and the coverage matrix
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:52:55Z'
+updated_date: '2026-12-11T21:58:00Z'
 labels:
   - placeholder
   - roadmap
