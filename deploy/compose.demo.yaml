@@ -94,3 +94,10 @@ services:
       IP_LLM_KIND: fake
       IP_FAKE_SOURCE: "true"
       IP_FAKE_SOURCE_CONTROL_PORT: "9501"
+      # Backup proof: a placeholder archive folder (read-only mount) and a declared list.
+      IP_BACKUP_ARCHIVE_DIR: /srv/demo/backups
+      IP_BACKUP_SUBJECTS_FILE: /srv/demo/backup-subjects.json
+      IP_BACKUP_REFRESH_SEC: "30"
+    volumes:
+      - ./demo/backups:/srv/demo/backups:ro
+      - ./demo/backup-subjects.json:/srv/demo/backup-subjects.json:ro
