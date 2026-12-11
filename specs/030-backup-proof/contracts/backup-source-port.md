@@ -43,8 +43,9 @@ Rules:
 ### Contract suite (`packages/core/test/contract/backup-source.contract.ts`)
 
 `backupSourceContract(name, setup)` with a harness that provides fixtures:
-`verified`, `mismatch`, `noSidecar` (archive only), `inProgress`, `failedRun` (when
-`reportsFailedRuns`), and `unreachable()`. Cases:
+`verified`, `mismatch`, `noSidecar` (archive only), `inProgress` (archive only), `failedRun`
+(when `reportsFailedRuns`), and `unreachable()`. A case whose fixture the harness omits is
+skipped. Cases:
 
 1. Lists every fixture backup with its subject key, time and size.
 2. Maps each fixture to the expected verification state.

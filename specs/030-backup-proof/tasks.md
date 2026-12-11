@@ -40,10 +40,10 @@ one story only. Untagged tasks serve several stories.
 - [ ] T008 [P] Add packages/store-postgres/migrations/0002_restore_proof_append_only.sql with the same update/delete-refusing trigger that 0001_init.sql defines for `audit`
 - [ ] T009 [P] Add record-store contract cases: `restore-proof` refuses update and delete, in packages/core/test/contract/record-store.contract.ts
 - [ ] T010 Write the backup-source contract suite `backupSourceContract(name, setup)` with the five cases in contracts/backup-source-port.md in packages/core/test/contract/backup-source.contract.ts; export it from packages/core/test/contract/index.ts
-- [ ] T011 Add hypervisor contract cases: list backups, start a backup and wait for its task, refuse a backup of a locked VM (skipped when `readOnly`) in packages/core/test/contract/hypervisor.contract.ts
-- [ ] T012 Add compile-only stubs so the build passes: `listBackups` returns `[]`, `backup` throws `Invalid`, capabilities `backups: { list: false, create: false }` in packages/hypervisor-fake/src/fake.ts and packages/hypervisor-proxmox/src/index.ts; add `vm.backup` cases that throw `unsupported` in packages/core/src/app/gate.ts. Confirm T011's cases fail red against the fake
+- [ ] T011 Add hypervisor contract cases: list backups, start a backup and wait for its task, refuse a backup of a locked VM (skipped when `readOnly`) in packages/core/test/contract/hypervisor.contract.ts. Gate each case on `capabilities().backups` (`list` or `create`); a case skips when its capability is false
+- [ ] T012 Add compile-only stubs so the build passes: `listBackups` returns `[]`, `backup` throws `Invalid`, capabilities `backups: { list: false, create: false }` in packages/hypervisor-fake/src/fake.ts and packages/hypervisor-proxmox/src/index.ts; add `vm.backup` cases that throw `unsupported` in packages/core/src/app/gate.ts. Add a minimal `vm.backup` label to packages/ui/src/components/ds/plan-card.tsx and packages/ui/src/lib/fixtures.ts. Update every test that enumerates plan actions (packages/contracts/test/wire.test.ts, apps/server/test/plans.test.ts, request-parsing.test.ts, response-contracts.test.ts, core gate tests) to accept the new action
 
-**Checkpoint**: `pnpm check` builds. New contract cases fail; all other tests pass.
+**Checkpoint**: `pnpm check` passes. The backup cases in the hypervisor suite skip, because no adapter reports `backups` yet. The `restore-proof` store cases pass. Phase 2 turns the backup cases on.
 
 ---
 
@@ -53,11 +53,11 @@ one story only. Untagged tasks serve several stories.
 
 - [ ] T013 Implement fake hypervisor backups in packages/hypervisor-fake/src/fake.ts: seeded backups (one `verification: "failed"`, one failed run, one for a VM not in the inventory), `backup()` via `startTask` appending a backup on finish, `failNext("backup")`, `setBackupsUnreachable(on)`, `backups` capabilities true, `vm.backup` precheck refusing a locked VM and an unknown storage
 - [ ] T014 Add `POST` and `DELETE /backups/unreachable` to packages/hypervisor-fake/src/control.ts, calling `setBackupsUnreachable`
-- [ ] T015 Implement Proxmox backups in packages/hypervisor-proxmox/src/backups.ts per research R3: list backup storages per node, list `content=backup` items with `verification.state`, list failed `vzdump` tasks, and start `POST /nodes/{node}/vzdump` returning the UPID; wire it into packages/hypervisor-proxmox/src/index.ts and set `CAPABILITIES.backups`
-- [ ] T016 Add the `vm.backup` precheck case (locked VM, unknown storage) in packages/hypervisor-proxmox/src/actions.ts, with unit tests against recorded fixture responses in packages/hypervisor-proxmox/test/backups.test.ts
+- [ ] T015 First verify each endpoint, field and privilege in research R3 against the Proxmox VE API viewer documentation; record every difference in specs/030-backup-proof/deviations.md before coding. Map a failed `vzdump` task to its vmid from the task's `id` field, or report it with no subject and record that. Then implement Proxmox backups in packages/hypervisor-proxmox/src/backups.ts per research R3: list backup storages per node, list `content=backup` items with `verification.state`, list failed `vzdump` tasks, and start `POST /nodes/{node}/vzdump` returning the UPID; wire it into packages/hypervisor-proxmox/src/index.ts and set `CAPABILITIES.backups`
+- [ ] T016 Add the `vm.backup` precheck case (locked VM, unknown storage) in packages/hypervisor-proxmox/src/actions.ts, with unit tests against recorded fixture responses in packages/hypervisor-proxmox/test/backups.test.ts. Extend the adapter's harness in packages/hypervisor-proxmox/test/contract.test.ts so the new hypervisor backup cases run against it
 - [ ] T017 [P] Create the `backup-hypervisor` package (package.json, tsconfig, vitest config copied from packages/source-hypervisor): `createHypervisorBackupSource(hypervisor, { name })` mapping `HypervisorBackup` to `SourceBackup` (`ok`→verified, `failed`→failed, null→unverified; subject `vm:<vmid>`) in packages/backup-hypervisor/src/index.ts; run the suite over the fake in packages/backup-hypervisor/test/contract.test.ts
 - [ ] T018 [P] Create the `backup-archive` package: `createArchiveBackupSource({ name, root, verifyBytesPerPass, clock })` per research R4 (folder = `service:<name>`, sidecar parse, streamed SHA-256, cache by path+size+mtime, hashing budget leaving `pending`, in-progress detection, read-only opens) in packages/backup-archive/src/index.ts
-- [ ] T019 [P] Write packages/backup-archive/test/contract.test.ts running the suite over a temp directory with fixtures `verified`, `mismatch`, `noSidecar`, `inProgress`; add unit tests for malformed sidecar, budget exhaustion and cache reuse in packages/backup-archive/test/archive.test.ts
+- [ ] T019 [P] Write packages/backup-archive/test/contract.test.ts running the suite over a temp directory with fixtures `verified`, `mismatch`, `noSidecar`, `inProgress`; add unit tests for malformed sidecar, budget exhaustion, a single archive larger than the whole budget (verified in one pass), and cache reuse in packages/backup-archive/test/archive.test.ts
 
 **Checkpoint**: every contract suite passes for every adapter.
 
@@ -72,9 +72,9 @@ one story only. Untagged tasks serve several stories.
 - [ ] T022 Implement subjects, flags and size trend as pure functions in packages/core/src/domain/backups.ts until T020 and T021 pass
 - [ ] T023 [P] [US3] Implement the `RestoreProof` shape and validation (`performedAt` bounds, text limits, redaction with the task-log redactor, `author` object) in packages/core/src/domain/restore-proof.ts with tests in packages/core/test/restore-proof.test.ts
 - [ ] T024 Write tests for `BackupService` (poll all sources, keep last good backups and mark stale on failure, `subscribe` emits on change, `refreshNow()`, proofs join subjects) in packages/core/test/backup-service.test.ts
-- [ ] T025 Implement `createBackupService({ sources, inventory, subjectsConfig, store, clock, refreshSec, proofMaxAgeDays })` with `state()`, `subject(key)`, `subscribe()`, `refreshNow()` and `recordProof(actor, key, input)` in packages/core/src/app/backups.ts. `recordProof` refuses non-operators with `not-operator`, an unknown backup with `bad-input`, and an unreadable source with `unreachable`
-- [ ] T026 [US4] Write gate tests for `vm.backup`: plan states VM, storage, mode and newest backup size; storage defaults (config, then newest backup's storage, else `precheck-failed`); `unsupported` without `backups.create`; second plan refused while locked; drift on lock after approval; task log captured; `destructive` false in packages/core/test/gate-backup.test.ts
-- [ ] T027 [US4] Implement `vm.backup` in `prepare`, `supported`, `callStep` and `expectedResult` in packages/core/src/app/gate.ts; add a `backupDefaultStorage` gate option
+- [ ] T025 Implement `createBackupService({ sources, inventory, subjectsConfig, store, clock, refreshSec, proofMaxAgeDays })` with `state()`, `subject(key)`, `subscribe()`, `refreshNow()` and `recordProof(actor, key, input)` in packages/core/src/app/backups.ts. `subject(key)` marks each proof whose backup no longer exists at its source as "backup gone" (FR-020). `recordProof` refuses non-operators with `not-operator`, an unknown backup with `bad-input`, and an unreadable source with `unreachable`
+- [ ] T026 [US4] Write gate tests for `vm.backup`: plan states VM, storage, mode and newest backup size; storage defaults (config, then newest backup's storage, else `precheck-failed`); `unsupported` without `backups.create`; second plan refused while locked; drift on lock after approval; task log captured; `destructive` false; a backup step running past the default 15-minute step deadline still ends `ok` under the backup deadline (research R11); a task log over `TASK_LOG_MAX_LINES` does not change the outcome, in packages/core/test/gate-backup.test.ts
+- [ ] T027 [US4] Implement `vm.backup` in `prepare`, `supported`, `callStep` and `expectedResult` in packages/core/src/app/gate.ts; add `backupDefaultStorage` and `backupStepDeadlineMs` gate options; `runStep` uses `backupStepDeadlineMs` for `vm.backup` steps
 - [ ] T028 Add backup views shared by API and MCP (`backupStateJson`, `subjectDetailJson`, `restoreProofJson`, each `satisfies` its contracts view) in packages/core/src/app/surface-views.ts
 
 **Checkpoint**: all core tests pass; the gate accepts `vm.backup` end to end against the fake.
@@ -85,7 +85,7 @@ one story only. Untagged tasks serve several stories.
 
 **Purpose**: expose the service through config, the API, MCP and Q&A.
 
-- [ ] T029 Add `IP_BACKUP_SUBJECTS_FILE`, `IP_BACKUP_ARCHIVE_DIR`, `IP_BACKUP_REFRESH_SEC`, `IP_BACKUP_VERIFY_BYTES`, `IP_BACKUP_PROOF_MAX_AGE_DAYS` and `IP_BACKUP_VM_STORAGE` with the data-model.md defaults and ranges, and zod-parse the subjects file per research R5, in apps/server/src/config.ts; tests in apps/server/test/config.test.ts
+- [ ] T029 Add `IP_BACKUP_SUBJECTS_FILE`, `IP_BACKUP_ARCHIVE_DIR`, `IP_BACKUP_REFRESH_SEC`, `IP_BACKUP_VERIFY_BYTES`, `IP_BACKUP_PROOF_MAX_AGE_DAYS`, `IP_BACKUP_VM_STORAGE` and `IP_BACKUP_STEP_DEADLINE_MIN` with the data-model.md defaults and ranges, and zod-parse the subjects file per research R5, in apps/server/src/config.ts; tests in apps/server/test/config.test.ts
 - [ ] T030 Create apps/server/src/backups-wiring.ts building the hypervisor backup source and, when configured, the archive source and the `BackupService`; wire it in apps/server/src/app.ts, index.ts and dev.ts; make `onApplied` also call `backups.refreshNow()`; add the service to `ApiServices` (apps/api/src/env.ts) and `McpServices` (apps/mcp/src/env.ts)
 - [ ] T031 [US1] Write route tests for `GET /api/backups`, `GET /api/backups/events` and `GET /api/backups/subjects/:key`, including audit entries, in apps/server/test/backups.test.ts
 - [ ] T032 [US1] Implement those three routes per contracts/backup-surfaces.md in apps/api/src/api/backups.ts; mount at `/backups` in apps/api/src/app.ts
@@ -104,7 +104,7 @@ one story only. Untagged tasks serve several stories.
 **Purpose**: the Backups pages and the Back up now button.
 
 - [ ] T038 [P] Add presentational components using design-system tokens only: backup row, flag badge, size trend, proof form, in packages/ui/src/components/ds/; add fixtures in packages/ui/src/lib/fixtures.ts and gallery entries
-- [ ] T039 [P] [US4] Add a `vm.backup` label and summary to packages/ui/src/components/ds/plan-card.tsx
+- [ ] T039 [P] [US4] Replace the Phase 1 stub with the full `vm.backup` label and summary (VM, storage, mode, last size) to packages/ui/src/components/ds/plan-card.tsx
 - [ ] T040 [US1] Create apps/web/app/routes/backups.tsx: `clientLoader` via `loadSignedIn`, SSE updates from `/api/backups/events` validated with `backupStateSchema`, flagged subjects first, source status line naming unreachable sources; add the route in apps/web/app/routes.ts and a "Backups" nav link after "Inventory" in apps/web/app/shell.tsx
 - [ ] T041 [US3] Create apps/web/app/routes/backups.$key.tsx: recent backups, proofs, and the operator-only "Record restore proof" form posting to the proofs route
 - [ ] T042 [US4] Add "Back up now" to the subject page for VMs and to apps/web/app/components/vm-actions.tsx when `backups.create` is reported; it creates a `vm.backup` plan and opens the plan page
@@ -148,6 +148,25 @@ one story only. Untagged tasks serve several stories.
 | US3 restore proof | T023, T033, T041 (plus shared T006–T009) |
 | US4 back up now | T026, T027, T039, T042 (plus shared T005, T013, T015) |
 | US5 Q&A | T035, T036 |
+
+### FR coverage
+
+| FR | Tasks |
+|---|---|
+| FR-001, FR-002 | T004, T013, T015, T017, T018 |
+| FR-003, FR-004, FR-005 | T017, T018, T019 |
+| FR-006, FR-007 | T024, T025, T030, T040 |
+| FR-008, FR-009, FR-010, FR-011 | T020, T022, T029 |
+| FR-012, FR-013, FR-014, FR-015 | T021, T022, T040 |
+| FR-016, FR-017, FR-018 | T006–T009, T023, T025, T033, T034, T041 |
+| FR-019, FR-020 | T021, T022, T025 |
+| FR-021, FR-022, FR-023, FR-024, FR-025 | T026, T027, T042 |
+| FR-026 | T026, T042 |
+| FR-027, FR-028 | T031–T034, T037 |
+| FR-029 | T035, T036 |
+| FR-030 | T010 (case 5), T018, T045 |
+| FR-031 | T046 |
+| FR-032 | T013, T014, T044, T045 |
 
 ### Parallel opportunities
 

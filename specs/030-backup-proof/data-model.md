@@ -126,3 +126,4 @@ Added to `PLAN_ACTIONS`. Params: `{ storage?: string, mode?: "snapshot" }`.
 | `IP_BACKUP_VERIFY_BYTES` | 2147483648 | hashing budget per pass |
 | `IP_BACKUP_PROOF_MAX_AGE_DAYS` | 180 | proof age limit |
 | `IP_BACKUP_VM_STORAGE` | unset | default target storage for `vm.backup` |
+| `IP_BACKUP_STEP_DEADLINE_MIN` | 240 | step deadline for `vm.backup`, 15–1440 (research R11) |

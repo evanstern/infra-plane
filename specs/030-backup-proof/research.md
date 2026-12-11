@@ -55,8 +55,9 @@ finder, "back up this VM now" as the write action, and restore proofs as an infr
 - **Verification:** stream SHA-256 over the archive and compare with the sidecar. Missing or
   malformed sidecar → unverified, with the reason. Mismatch → failed.
 - **Cost bound:** results are cached by path, size and modification time. Each refresh pass hashes
-  at most a configured number of bytes (default 2 GiB). Archives left over show "pending" until a
-  later pass reaches them.
+  at most a configured number of bytes (default 2 GiB). The budget is checked between files, never
+  mid-file: a pass always finishes the file it started, so an archive larger than the budget is
+  verified in one pass. Archives left over show "pending" until a later pass reaches them.
 - **In progress:** a file whose size or modification time changed during the read, or that was
   modified less than 60 seconds ago, is reported "in progress" and skipped.
 - **Read-only:** the adapter opens files for reading only. The demo and production Compose files
@@ -116,6 +117,18 @@ finder, "back up this VM now" as the write action, and restore proofs as an infr
   hypervisor source.
 - **Rationale:** same shape as `source-hypervisor`, so citations, freshness and live-state-wins
   work with no Q&A change.
+
+## R11. Backup step deadline and task-log cap
+
+- **Decision:** a `vm.backup` step uses its own deadline, `IP_BACKUP_STEP_DEADLINE_MIN` (default
+  240 minutes, range 15–1440), passed to the gate as `backupStepDeadlineMs`. Other actions keep
+  the 15-minute default.
+- **Rationale:** the gate ends a step `unknown` when its deadline passes. A full VM backup often
+  runs longer than 15 minutes, and `unknown` would misreport a healthy backup.
+- **Task-log cap:** the existing `TASK_LOG_MAX_LINES` (5,000) cap stays. A backup log is mostly
+  progress lines, far below the cap. Reaching the cap never changes the step's outcome.
+- **Alternatives:** raise the deadline for every action. Rejected: a stuck power action should
+  still surface within 15 minutes.
 
 ## R10. ADR impact
 

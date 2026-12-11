@@ -25,12 +25,14 @@ hypervisor seeds VM backups, one failed verification and one orphaned backup.
 ## 3. Backup state (US1, US2)
 
 1. Sign in at `http://localhost:8080` and open **Backups**.
-2. Confirm flagged subjects sort first: "no backup" for the service without a folder, "failed"
-   for the mismatched archive, "unverified" for the archive with no sidecar.
-3. Confirm the undeclared folder and the orphaned VM backup are listed and not counted as gaps.
-4. Make the hypervisor's backup listing fail:
+2. Confirm flagged subjects sort first: "no backup" for the service without a folder, then
+   "failed verification" for the mismatched archive.
+3. Confirm the archive with no sidecar shows verification "unverified". It is not a flag of its
+   own (FR-015); the row is flagged only "unproven".
+4. Confirm the undeclared folder and the orphaned VM backup are listed and not counted as gaps.
+5. Make the hypervisor's backup listing fail:
    `curl -X POST http://localhost:9500/backups/unreachable`.
-5. Confirm, after the next refresh, that the page names the unreachable source and marks VM
+6. Confirm, after the next refresh, that the page names the unreachable source and marks VM
    rows stale. Restore it with `curl -X DELETE http://localhost:9500/backups/unreachable`.
 
 ## 4. Restore proof (US3)

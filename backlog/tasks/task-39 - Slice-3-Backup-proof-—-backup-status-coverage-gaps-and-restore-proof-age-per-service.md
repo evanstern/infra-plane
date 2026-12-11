@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T03:34:00Z'
+updated_date: '2026-12-11T03:36:00Z'
 labels:
   - placeholder
   - roadmap
@@ -65,4 +65,8 @@ Decisions 2026-12-11 by the operator (asked in session, before the spec):
 - Spec number 030.
 
 2026-12-10: spec set complete (spec, plan, research, data model, contracts, quickstart, tasks: 48 tasks in 6 phases). Plan: one sonnet-implementer per phase. No ADR superseded; extends ADR-0005/0007/0009/0011.
+
+Advisor: phase=unscheduled-spec-set-review served=claude-fable-5-2 outcome=adopted
+
+2026-12-10: review fixes. Phase 1 ends green (backup cases gated on capabilities). vm.backup gets its own step deadline (R11). Archive hashing finishes any file it starts. Proxmox endpoints to be verified first in T015. FR coverage table added.
 <!-- SECTION:NOTES:END -->
