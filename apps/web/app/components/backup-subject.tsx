@@ -14,69 +14,34 @@ import {
 } from "@infra-plane/ui/components/ui/table";
 import { useState } from "react";
 import { Link, useNavigate, useRevalidator } from "react-router";
-import { SignInCard } from "~/components/sign-in-card";
+import { TreeButton } from "~/components/shell/tree-drawer";
 import { useCsrf } from "~/components/vm-actions";
 import {
-  ApiError,
   createBackupPlan,
   formatTime,
-  getBackupCapabilities,
-  getBackupSubject,
-  isSignedOut,
-  loadSignedIn,
   planPath,
   type RecordProofRequest,
   recordRestoreProof,
-  type SignedOut,
+  type SubjectDetail,
 } from "~/lib/api";
-import type { Route } from "./+types/backups.$key";
 
-export function meta({ params }: Route.MetaArgs) {
-  return [{ title: `Backups ${params.key} - infra-plane` }];
+export interface BackupSubjectData {
+  key: string;
+  detail: SubjectDetail | null;
+  canBackUp: boolean;
 }
 
-export async function clientLoader({ params }: Route.ClientLoaderArgs) {
-  return loadSignedIn(async () => {
-    // React Router decodes the param; the API client encodes it again.
-    const key = params.key;
-    try {
-      const [detail, canBackUp] = await Promise.all([
-        getBackupSubject(key),
-        getBackupCapabilities().then(
-          (c) => c.backupsCreate,
-          () => false,
-        ),
-      ]);
-      return { key, detail, canBackUp, missing: false as const };
-    } catch (e) {
-      // An unknown or malformed key reads as "not found" on the page.
-      if (e instanceof ApiError && (e.status === 404 || e.status === 400)) {
-        return { key, detail: null, canBackUp: false, missing: true as const };
-      }
-      throw e;
-    }
-  });
-}
-clientLoader.hydrate = true as const;
-
-export function HydrateFallback() {
-  return (
-    <section>
-      <h1 className="text-2xl font-semibold">Backups</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Loading...</p>
-    </section>
-  );
-}
-
-export default function BackupSubjectPage({ loaderData }: Route.ComponentProps) {
-  if (isSignedOut(loaderData)) return <SignInCard />;
-  return <BackupSubjectView loaderData={loaderData} />;
-}
-
-function BackupSubjectView({
+/**
+ * The backup subject page: recent backups, restore proofs and the proof form. Shown as a page of
+ * the Backups report and as the Backups tab of a VM (`embedded`, where the VM's own header
+ * already names the subject).
+ */
+export function BackupSubjectView({
   loaderData,
+  embedded = false,
 }: {
-  loaderData: Exclude<Route.ComponentProps["loaderData"], SignedOut>;
+  loaderData: BackupSubjectData;
+  embedded?: boolean;
 }) {
   const { key, detail, canBackUp } = loaderData;
   const csrf = useCsrf();
@@ -90,9 +55,14 @@ function BackupSubjectView({
   if (!detail) {
     return (
       <section className="space-y-4">
-        <h1 className="text-2xl font-semibold">Subject not found</h1>
+        {embedded ? null : <TreeButton />}
+        {embedded ? (
+          <h2 className="text-xl font-semibold">Subject not found</h2>
+        ) : (
+          <h1 className="text-2xl font-semibold">Subject not found</h1>
+        )}
         <p className="text-sm text-muted-foreground">No backup subject has the key {key}.</p>
-        <Link to="/backups" className="text-sm underline">
+        <Link to="/estate/reports/backups" className="text-sm underline">
           Back to backups
         </Link>
       </section>
@@ -133,8 +103,9 @@ function BackupSubjectView({
 
   return (
     <section className="space-y-6">
+      {embedded ? null : <TreeButton />}
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">{subject.name}</h1>
+        {embedded ? null : <h1 className="text-2xl font-semibold">{subject.name}</h1>}
         <span className="mono text-sm text-muted-foreground">{subject.key}</span>
         <span className="text-sm text-muted-foreground">{subject.kind}</span>
         {state.flags.length === 0 ? (
@@ -143,8 +114,8 @@ function BackupSubjectView({
           state.flags.map((f) => <BackupFlagBadge key={f} flag={f} />)
         )}
         <div className="ml-auto flex items-center gap-3">
-          {vmid !== null && subject.origin !== "orphaned" ? (
-            <Link to={`/vms/${vmid}`} className="text-sm underline">
+          {!embedded && vmid !== null && subject.origin !== "orphaned" ? (
+            <Link to={`/estate/vms/${vmid}`} className="text-sm underline">
               VM details
             </Link>
           ) : null}

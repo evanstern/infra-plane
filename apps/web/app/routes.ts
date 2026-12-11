@@ -1,10 +1,29 @@
 import { index, type RouteConfig, route } from "@react-router/dev/routes";
 
 export default [
-  index("routes/inventory.tsx"),
-  route("vms/:vmid", "routes/vms.$vmid.tsx"),
-  route("backups", "routes/backups.tsx"),
-  route("backups/:key", "routes/backups.$key.tsx"),
+  index("routes/home.tsx"),
+
+  // Estate (SPEC 5.7). Entity pages are layouts with their tabs as nested routes: a card adds a
+  // tab by adding a child here and an entry in lib/entity-tabs.ts.
+  route("estate", "routes/estate.tsx"),
+  route("estate/nodes/:node", "routes/estate.nodes.$node.tsx", [
+    index("routes/estate.nodes.$node._index.tsx"),
+  ]),
+  route("estate/vms/:vmid", "routes/estate.vms.$vmid.tsx", [
+    index("routes/estate.vms.$vmid._index.tsx"),
+    route("backups", "routes/estate.vms.$vmid.backups.tsx"),
+    route("snapshots", "routes/estate.vms.$vmid.snapshots.tsx"),
+  ]),
+  route("estate/reports/backups", "routes/estate.reports.backups.tsx"),
+  route("estate/reports/backups/:key", "routes/estate.reports.backups.$key.tsx"),
+
+  // Old addresses redirect (301), keeping the query string (spec 032 D3).
+  route("vms/:vmid", "routes/redirect.vms.$vmid.tsx"),
+  route("backups", "routes/redirect.backups.tsx"),
+  route("backups/:key", "routes/redirect.backups.$key.tsx"),
+
+  route("settings", "routes/settings.tsx"),
+
   route("plans", "routes/plans.tsx"),
   route("plans/:id", "routes/plans.$id.tsx"),
   route("ask", "routes/ask.tsx"),

@@ -4,8 +4,8 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import Backups from "../app/routes/backups";
-import Subject from "../app/routes/backups.$key";
+import Backups from "../app/routes/estate.reports.backups";
+import Subject from "../app/routes/estate.reports.backups.$key";
 
 type Loose = (props: { loaderData: unknown }) => React.ReactNode;
 const BackupsPage = Backups as unknown as Loose;
@@ -73,7 +73,7 @@ describe("Backup subject page", () => {
           loader: () => ({ csrf: "tok-1" }),
           children: [
             {
-              path: "backups/:key",
+              path: "estate/reports/backups/:key",
               element: (
                 <BackupSubjectPage
                   loaderData={{ key: "vm:9001", detail, canBackUp, missing: false }}
@@ -83,7 +83,7 @@ describe("Backup subject page", () => {
           ],
         },
       ],
-      { initialEntries: ["/backups/vm%3A9001"] },
+      { initialEntries: ["/estate/reports/backups/vm%3A9001"] },
     );
     return render(<RouterProvider router={router} />);
   };
@@ -102,7 +102,7 @@ describe("Backup subject page", () => {
           loader: () => ({ csrf: "tok-1" }),
           children: [
             {
-              path: "backups/:key",
+              path: "estate/reports/backups/:key",
               element: (
                 <BackupSubjectPage
                   loaderData={{
@@ -117,7 +117,7 @@ describe("Backup subject page", () => {
           ],
         },
       ],
-      { initialEntries: ["/backups/vm%3A9001"] },
+      { initialEntries: ["/estate/reports/backups/vm%3A9001"] },
     );
     render(<RouterProvider router={router} />);
     await screen.findByLabelText("Restore passed");

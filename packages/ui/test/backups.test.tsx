@@ -52,7 +52,7 @@ describe("BackupRow", () => {
   it("links the subject, shows its flags and a missing backup", () => {
     renderRow(0);
     expect(screen.getByRole("link", { name: "demo-cache" }).getAttribute("href")).toBe(
-      "/backups/vm%3A9004",
+      "/estate/vms/9004/backups",
     );
     expect(screen.getByText("no backup", { selector: "[data-slot=status-badge]" })).toBeTruthy();
   });
