@@ -5,6 +5,7 @@ import { EntityFrame } from "~/components/shell/entity-frame";
 import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
 import { getBackupCapabilities, getInventory, isSignedOut, loadSignedIn } from "~/lib/api";
+import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
 import type { NodeLayoutData } from "~/lib/node-layout";
 import { nodeView } from "~/lib/views";
 import type { Route } from "./+types/estate.nodes.$node";
@@ -18,12 +19,14 @@ export function meta({ params }: Route.MetaArgs) {
 // The node's frame: its header and tab list; each tab is a child route (lib/entity-tabs.ts).
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return loadSignedIn(async () => {
-    const [inventory, canBackUp] = await Promise.all([
+    const [inventory, canBackUp, health] = await Promise.all([
       getInventory(),
       getBackupCapabilities().then(
         (c) => c.backupsCreate,
         () => false,
       ),
+      // The Health tab shows only when something reports on the node (SPEC 7.2); a failed read hides it.
+      loadEntityHealthOrNull(`node:${params.node}`),
     ]);
     const node = inventory.nodes.find((n) => n.name === params.node) ?? null;
     return {
@@ -31,7 +34,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       inventory,
       canBackUp,
       name: params.node,
-      tabs: node ? ["overview", "changes"] : [],
+      tabs: node ? ["overview", ...(hasHealthContent(health) ? ["health"] : []), "changes"] : [],
     };
   });
 }

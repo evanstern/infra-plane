@@ -160,6 +160,27 @@
 - Tests were written first but run green on first execution after the implementation was in place
   (the red run was not captured).
 
+## Phase 5
+
+- **D23. Health tab visibility and placement.** The tab sits after Snapshots on a VM and straight
+  after Overview on a node and a stack (SPEC 7.2 puts Health before Changes; Resources is not
+  built). Each layout's loader asks `GET /api/health/entities/:key` and lists `health` only when
+  the view has a check, a metrics sample or a finding (`hasHealthContent`); a failed read hides the
+  tab instead of failing the page. The entity view already includes children, so a VM's tab shows
+  its runtime host's stacks' checks.
+- **D24. Report filters are client-side.** The report loads once (`getHealthReport()` with no query)
+  and the State and Source selects filter the loaded checks in the browser. Findings are not
+  filtered: they are problems with the checks themselves. A source filter lists sources that have
+  at least one check.
+- **D25. Findings need no pill.** Severity (Critical, Warning) is a text label, not a new pill hue
+  (token gate); only a check's state wears a Check family pill. A check is opened from a finding
+  or the Inbox through `/estate/reports/health#<url-encoded check id>`; each row's element id is
+  the check id.
+- **D26. Screenshots not captured.** T015's 1440/390 light/dark screenshots need the Docker demo
+  stack and a browser; they could not be taken in this environment and are left to the e2e run.
+- **D27. Entry point.** The Estate page gets a small "Reports" link row (Backups, Health), since no
+  other page linked to either report yet.
+
 ## Decisions needed
 
 - Whether T018's demo needs `IP_HEALTH_CONTROL_PORT` wired in `index.ts` (D22) or the e2e drives

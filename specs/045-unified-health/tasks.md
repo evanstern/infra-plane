@@ -39,8 +39,8 @@
 
 ## Phase 5: Web (after TASK-97)
 
-- [ ] T015 Health report page `/estate/reports/health` with the Check family pills (add them per additions §1.2 only if TASK-98 has not); tests; screenshots 1440/390 light/dark
-- [ ] T016 Health tab on node, VM and stack pages; tests
+- [x] T015 Health report page `/estate/reports/health` with the Check family pills (add them per additions §1.2 only if TASK-98 has not); tests; screenshots 1440/390 light/dark
+- [x] T016 Health tab on node, VM and stack pages; tests
 
 ## Phase 6: Inbox, e2e, docs
 

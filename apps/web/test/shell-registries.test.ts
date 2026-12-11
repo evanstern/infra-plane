@@ -85,19 +85,20 @@ describe("user menu", () => {
 });
 
 describe("entity tabs", () => {
-  it("orders the VM tabs as SPEC 7.2 does: Overview, Backups, Snapshots, Changes", () => {
+  it("orders the VM tabs as SPEC 7.2 does: Overview, Backups, Snapshots, Health, Changes", () => {
     expect(ENTITY_TABS.vm.map((t) => t.id)).toEqual([
       "overview",
       "backups",
       "snapshots",
+      "health",
       "changes",
     ]);
     expect(ENTITY_TABS.vm.find((t) => t.id === "changes")?.path).toBe("changes");
     expect(ENTITY_TABS.vm[0]?.path).toBe("");
   });
 
-  it("gives a node its Overview and Changes", () => {
-    expect(ENTITY_TABS.node.map((t) => t.id)).toEqual(["overview", "changes"]);
+  it("gives a node its Overview, Health and Changes", () => {
+    expect(ENTITY_TABS.node.map((t) => t.id)).toEqual(["overview", "health", "changes"]);
   });
 
   it("hides a tab the entity has nothing to show on, keeping the order", () => {

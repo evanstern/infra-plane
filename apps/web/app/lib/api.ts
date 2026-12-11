@@ -16,8 +16,12 @@ import {
   type CreatedAgentKey,
   confirmationViewSchema,
   createdAgentKeySchema,
+  type EntityHealthView,
   type ErrorCode,
+  entityHealthSchema,
   errorEnvelopeSchema,
+  type HealthReportView,
+  healthReportSchema,
   type InboxItemResponseView,
   type InboxItemView,
   type InboxListView,
@@ -471,4 +475,19 @@ export function listTimeline(filter: TimelineFilter): Promise<TimelinePage> {
   }
   for (const kind of filter.kind ?? []) q.append("kind", kind);
   return request(`/api/timeline?${q.toString()}`, null, timelinePageSchema);
+}
+
+// ---- Unified health (spec 045) ----
+
+export type HealthReport = HealthReportView;
+export type EntityHealth = EntityHealthView;
+
+/** GET /api/health/report. A deployment with no health source answers an empty report. */
+export function getHealthReport(): Promise<HealthReport> {
+  return request("/api/health/report", null, healthReportSchema);
+}
+
+/** GET /api/health/entities/:key: the entity's checks, metrics and findings, with its children's. */
+export function getEntityHealth(key: string): Promise<EntityHealth> {
+  return request(`/api/health/entities/${encodeURIComponent(key)}`, null, entityHealthSchema);
 }

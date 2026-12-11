@@ -21,17 +21,20 @@ export interface EntityTab {
 export const ENTITY_TABS: Record<EntityKind, readonly EntityTab[]> = {
   node: [
     { id: "overview", label: "Overview", path: "" },
+    { id: "health", label: "Health", path: "health" },
     { id: "changes", label: "Changes", path: "changes" },
   ],
   vm: [
     { id: "overview", label: "Overview", path: "" },
     { id: "backups", label: "Backups", path: "backups" },
     { id: "snapshots", label: "Snapshots", path: "snapshots" },
+    { id: "health", label: "Health", path: "health" },
     { id: "changes", label: "Changes", path: "changes" },
   ],
-  // SPEC 7.2: Overview, Changes (the timeline filtered to the stack), then Logs.
+  // SPEC 7.2: Overview, Health, Changes (the timeline filtered to the stack), then Logs.
   stack: [
     { id: "overview", label: "Overview", path: "" },
+    { id: "health", label: "Health", path: "health" },
     { id: "changes", label: "Changes", path: "changes" },
     { id: "logs", label: "Logs", path: "logs" },
   ],
