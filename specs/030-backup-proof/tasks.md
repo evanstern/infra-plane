@@ -121,8 +121,8 @@ one story only. Untagged tasks serve several stories.
 - [x] T044 Add placeholder fixture archives under deploy/demo/backups/ (a verified archive, a mismatched sidecar, a missing sidecar, an undeclared folder) and a declared list deploy/demo/backup-subjects.json with three services, one with no folder
 - [x] T045 Mount deploy/demo/backups read-only and set the `IP_BACKUP_*` variables in deploy/compose.demo.yaml; add the optional variables and the read-only mount, commented, to deploy/compose.yaml and deploy/.env.example
 - [x] T046 [P] Document backup sources, the declared-list format, thresholds and the Proxmox token privileges (`Datastore.Audit` on each backup storage, `Sys.Audit` on each node to see failed backup tasks, `VM.Backup` and `Datastore.AllocateSpace` to start one; see deviations.md D1), and that hypervisor verification is reported only by Proxmox Backup Server storages, so other storages show "unverified" in docs/deploy.md; add a slice 3 section to README.md
-- [ ] T047 Write e2e/backups.spec.ts covering quickstart.md sections 3–5 against the demo stack
-- [ ] T048 Run quickstart.md end to end against the demo stack, in light and dark; record results in specs/030-backup-proof/deviations.md (or "none") and tick this task
+- [x] T047 Write e2e/backups.spec.ts covering quickstart.md sections 3–5 against the demo stack
+- [x] T048 Run quickstart.md end to end against the demo stack, in light and dark; record results in specs/030-backup-proof/deviations.md (or "none") and tick this task
 
 - [x] T049 Show a restore proof's outcome as "passed" or "failed" everywhere, matching the form and `restoreProofSchema`. The proof table and the Backups row badge now say "succeeded" (orchestrator review, 2026-12-10). Fix it in packages/ui/src/components/ds/ and apps/web/app/routes/backups*.tsx, with a test
 

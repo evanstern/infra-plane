@@ -159,3 +159,45 @@ The proof table and the Backups row badge used the `Outcome` family, whose label
 every surface matches the proof form and `restoreProofSchema`. The state table gains 2 entries,
 so the gallery count rises from 48 to 50 (this supersedes the 48 in D17). `e2e/gallery.spec.ts`
 now expects 50. Two new tests (UI row, web proof table) failed on the old wording first.
+
+### D21. T048 quickstart run: results
+
+Run on 2026-12-11 against a fresh demo stack (`up -d --build --wait`). Light: the full `pnpm e2e`
+(26 tests, includes `e2e/backups.spec.ts`). Dark: `e2e/backups.spec.ts` again under a temporary
+config with `colorScheme: "dark"`, confirmed by `data-theme="dark"` on the page (4 of 4 pass).
+The e2e spec was run a third time on the same stack in light and passes (it is rerunnable).
+
+| Section | Result |
+|---|---|
+| 1 Gates | `pnpm check` green. |
+| 2 Demo stack | Starts healthy. Archive and hypervisor sources both show online. |
+| 3 Backup state | Pass, with the ordering note in D22. Unreachable and recovery pass; the page names the source within about one refresh (30 s in the demo). |
+| 4 Restore proof | Pass. Row shows "passed 0d ago" and the audit page lists `backups.record_proof` with the operator. |
+| 5 Back up now | Steps 1–3 pass: the plan applies, and a second open Backups page updates without a reload. Step 4 not run: see D23. |
+| 6 Agent tools and Q&A | `list_backups` over MCP returns both sources and all subjects (pass). The Ask half is not reproducible: see D23. |
+| 7 E2E | Pass (above). |
+
+### D22. Demo ordering differs from quickstart section 3 step 2
+
+Flags sort by severity, and a VM with no backup (demo-off) also carries "no backup". The page
+lists "no backup" for two subjects first (the `queue` service and demo-off), then demo-db (failed
+verification, overdue), then `wiki` (failed verification). The e2e asserts that the first two rows
+are exactly those two subjects. The quickstart text is accurate in spirit and is left as is.
+
+### D23. Two quickstart steps cannot run against the demo stack
+
+- **Section 5 step 4 (second backup while one runs).** The fake hypervisor does not lock a VM
+  during a backup and the fake task ends in about 50 ms, and the fake control port has no hook to
+  lock a VM. The refusal is covered by `packages/core/test/gate-backup.test.ts` ("refuses a second
+  plan while the VM is locked"). Adding a lock hook to the fake control port is left to the
+  operator: it widens the fake's surface.
+- **Section 6 Ask.** The scripted demo model (`packages/llm-fake`) has no backup script. Asking
+  "When was db last backed up..." cites the VM demo-db from the hypervisor source, not the backup
+  state. The backup Q&A source is covered by the `source-backups` contract and unit tests.
+
+### D24. Fixture archive age and the 60-second rule
+
+The archive adapter treats a file modified in the last 60 seconds as "in progress" and skips it
+(R4). The fixture archives get the modification time of the checkout. A stack started less than a
+minute after checkout would briefly list no archives. The e2e does not wait for this; normal
+build times exceed 60 seconds.

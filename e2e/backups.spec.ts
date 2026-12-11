@@ -46,7 +46,8 @@ test.describe("backup proof walk", () => {
     await expect(subjectRow(page, "service:wiki")).toContainText("verification failed");
     // The archive with a correct sidecar is verified and only unproven.
     await expect(subjectRow(page, "service:db")).toContainText("verified");
-    await expect(subjectRow(page, "service:db")).toContainText("unproven");
+    // "unproven" until the proof test below has run once on this stack; "passed" after.
+    await expect(subjectRow(page, "service:db")).toContainText(/unproven|passed/);
     await expect(subjectRow(page, "service:db")).not.toContainText("verification failed");
 
     // Undeclared folder and orphaned VM backup are listed, unverified, and carry no flag.
