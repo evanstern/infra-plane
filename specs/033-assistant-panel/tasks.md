@@ -12,7 +12,7 @@ Commit each task as `TASK-99 T0xx: <summary>`. Tests first where behaviour chang
 
 ## Phase 2: Panel UI (US1, US2, US3, US4)
 
-- [ ] T005 [P] Component tests: button (shortcut, focus in and back, disabled on Ask), panel header, context bar (expand, Escape, live region), cards, suggestion slot states, sheet and minimised bar
+- [x] T005 [P] Component tests: button (shortcut, focus in and back, disabled on Ask), panel header, context bar (expand, Escape, live region), cards, suggestion slot states, sheet and minimised bar
 - [ ] T006 Build the button, panel, context bar, cards and suggestion slot, reusing `QaConversation` (panel variant, no fork); docked layout beside the page from 1000 px; tree hidden when docked under 1600 px
 - [ ] T007 Build the narrow sheet and minimised bar; Settings mode choice
 
