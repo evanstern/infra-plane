@@ -73,3 +73,12 @@
   (domain/plan.ts). Port `Exists` and `VersionConflict` map to `catalog.conflict`, `Forbidden` to
   `catalog.read_only`, `Unreachable` to the existing `unreachable`. A failed read serves the last
   good list with `unreachable` set and is retried on the next call, not after the 30 s ttl.
+- **D16. Operations gating.** The three read operations `requires` `catalog.configured` and
+  `update_service` requires `catalog.write` (ADR-0022 point 4), so with no catalog, or a read-only
+  one, they are left out of every tool set; `portFeatures` gained a `catalog` entry from
+  `OperationServices.catalog`. `update_service` is registered but named in
+  `OPERATOR_ONLY_OPERATIONS` and left out of `DEFAULT_AGENT_TOOL_SET` (now 27 of 28 registered);
+  `CatalogService.put` also refuses a non-operator actor. `list_services` returns `readAt` and
+  `unreachable` besides `entries` and `unreadable` (T010 may extend `catalogListSchema`). The
+  golden tool list (`mcp-tools-list.golden.json`) is unchanged: its harness configures no catalog;
+  T009 wiring decides whether a catalog-bearing golden is wanted.

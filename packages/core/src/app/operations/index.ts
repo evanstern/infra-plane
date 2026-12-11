@@ -2,6 +2,7 @@
 
 import { queryAudit, verifyAudit } from "./audit.js";
 import { getBackupSubject, listBackups } from "./backups.js";
+import { getCoverage, getService, listServices, updateService } from "./catalog.js";
 import { getEntityHealth, getHealthReport } from "./health.js";
 import { getVm, listNodes, listVms } from "./inventory.js";
 import { applyChange, getPlan, getTaskLog, listPlans, planChange } from "./plans.js";
@@ -48,4 +49,8 @@ export const operationRegistry = createRegistry([
   getAnswerFreshness,
   listConversations,
   getConversation,
+  listServices,
+  getService,
+  getCoverage,
+  updateService,
 ]);

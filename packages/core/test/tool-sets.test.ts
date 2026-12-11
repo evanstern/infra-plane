@@ -6,6 +6,7 @@ import {
   DEFAULT_AGENT_TOOL_SET,
   defineOperation,
   hasFeature,
+  OPERATOR_ONLY_OPERATIONS,
   operationRegistry,
   portFeatures,
   resolveKeyToolSet,
@@ -62,26 +63,52 @@ describe("resolveToolSet", () => {
 });
 
 describe("default agent tool set", () => {
-  it("lists every registered operation in registry order", () => {
+  it("lists every registered operation but the operator-only ones, in registry order", () => {
     expect(DEFAULT_AGENT_TOOL_SET.id).toBe("agent.default");
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toEqual(operationRegistry.list.map((o) => o.id));
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(24);
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toEqual(
+      operationRegistry.list
+        .map((o) => o.id)
+        .filter((id) => !OPERATOR_ONLY_OPERATIONS.includes(id)),
+    );
+    expect(OPERATOR_ONLY_OPERATIONS).toEqual(["update_service"]);
+    expect(operationRegistry.list).toHaveLength(28);
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(27);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 
-  it("offers all 24 when the hypervisor has every feature and a runtime and health service exist, and drops get_task_log without taskLog", () => {
+  it("offers all 27 when the hypervisor has every feature and a runtime, health and catalog service exist, and drops get_task_log without taskLog", () => {
     const full = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
       runtime: {} as never,
       health: {} as never,
+      catalog: { writable: () => true } as never,
     });
-    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(24);
+    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(27);
     const off = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: false }) } as never,
     });
     const ids = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, off).map((o) => o.id);
     expect(ids).toHaveLength(18);
     expect(ids).not.toContain("get_task_log");
+  });
+
+  it("leaves the three catalog operations out when no catalog is configured, and never offers update_service to an agent", () => {
+    const hv = { capabilities: () => ({ taskLog: true }) } as never;
+    const withCatalog = portFeatures({
+      hypervisor: hv,
+      runtime: {} as never,
+      health: {} as never,
+      catalog: { writable: () => true } as never,
+    });
+    const without = portFeatures({ hypervisor: hv, runtime: {} as never, health: {} as never });
+    const ids = (f: typeof without) =>
+      resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, f).map((o) => o.id);
+    expect(ids(without)).toHaveLength(24);
+    for (const id of ["list_services", "get_service", "get_coverage"]) {
+      expect(ids(without)).not.toContain(id);
+      expect(ids(withCatalog)).toContain(id);
+    }
+    expect(ids(withCatalog)).not.toContain("update_service");
   });
 
   it("leaves the two health operations out when no health service exists", () => {

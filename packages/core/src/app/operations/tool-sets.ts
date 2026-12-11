@@ -11,6 +11,13 @@ export interface ToolSet {
   readonly operations: readonly string[];
 }
 
+/**
+ * Operations only an operator may call. They are registered (the web and the chat surface can
+ * invoke them) but no agent key's tool set names them, and the services refuse a non-operator
+ * actor regardless (defence in depth).
+ */
+export const OPERATOR_ONLY_OPERATIONS: readonly string[] = ["update_service"];
+
 /** Every operation an agent key sees today, in the order tools/list has always shown them. */
 export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
   id: "agent.default",
@@ -39,6 +46,9 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_answer_freshness",
     "list_conversations",
     "get_conversation",
+    "list_services",
+    "get_service",
+    "get_coverage",
   ],
 };
 
@@ -53,13 +63,17 @@ export type PortFeatures = Readonly<Record<string, unknown>>;
 /** The features of the ports the services hold. */
 export const portFeatures = (
   services: Pick<OperationServices, "hypervisor"> &
-    Partial<Pick<OperationServices, "runtime" | "health">>,
+    Partial<Pick<OperationServices, "runtime" | "health" | "catalog">>,
 ): PortFeatures => ({
   hypervisor: services.hypervisor.capabilities(),
   // The runtime "port" is present when the inventory service exists, i.e. hosts are configured.
   ...(services.runtime ? { runtime: { hosts: true } } : {}),
   // The health service exists when a health source or a runtime host is configured (spec 045).
   ...(services.health ? { health: { sources: true } } : {}),
+  // The catalog service exists when a catalog is configured; `write` says its adapter can write (spec 046).
+  ...(services.catalog
+    ? { catalog: { configured: true, write: services.catalog.writable() } }
+    : {}),
 });
 
 /** True when the dotted path resolves to `true` in that port's capabilities; missing is false. */
