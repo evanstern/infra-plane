@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T04:24:00Z'
+updated_date: '2026-12-11T07:00:00Z'
 labels:
   - placeholder
   - roadmap
@@ -51,7 +51,7 @@ Spec: specs/030-backup-proof
 - [x] #3 Spec phase: Core service and gate
 - [x] #4 Spec phase: Server wiring and surfaces
 - [x] #5 Spec phase: Web
-- [ ] #6 Spec phase: Demo, docs and e2e
+- [x] #6 Spec phase: Demo, docs and e2e
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -93,4 +93,9 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 2026-12-10: Phase 5 review — demo stack checked in the browser, dark and light: Backups page order and flags, subject page, proof recorded (unproven cleared), Back up now plan approved and applied with task log, new backup shown live. Added T049 (proof outcome says succeeded, form says passed). Dev server (pnpm dev) fails on main too: Vite 'Tsconfig not found @infra-plane/config/tsconfig/base.json' — pre-existing, not this branch.
 
 spec-bridge sync: Contracts and ports: 12/12 · Adapters: 7/7 · Core service and gate: 9/9 · Server wiring and surfaces: 9/9 · Web: 6/6 · Demo, docs and e2e: 0/6
+
+Phase 6 (T044–T049) dispatched.
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+spec-bridge sync: Contracts and ports: 12/12 · Adapters: 7/7 · Core service and gate: 9/9 · Server wiring and surfaces: 9/9 · Web: 6/6 · Demo, docs and e2e: 6/6. Phase 6 verified by orchestrator: pnpm check 91/91, denylist clean, only removed test line is the gallery count (D20). Implementer ran pnpm e2e 26/26 and backups.spec in light and dark. Done flip held until the wiki re-pin and PR CI.
 <!-- SECTION:NOTES:END -->
