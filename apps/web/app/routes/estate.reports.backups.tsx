@@ -1,6 +1,7 @@
 import { type BackupStateView, backupStateSchema } from "@infra-plane/contracts";
 import { BackupRow } from "@infra-plane/ui/components/ds/backup-row";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
+import { Button } from "@infra-plane/ui/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
 import {
   Table,
@@ -14,6 +15,7 @@ import { useEffect, useState } from "react";
 import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
 import { getBackups, isSignedOut, loadSignedIn, type SignedOut } from "~/lib/api";
+import { useUiIntentHandlers } from "~/lib/ui-intents";
 import { backupsReportView } from "~/lib/views";
 import type { Route } from "./+types/estate.reports.backups";
 
@@ -80,6 +82,32 @@ function BackupsView({
   // The server orders subjects by flags, most severe first; the page keeps that order.
   const flagged = state.subjects.filter((s) => s.flags.length > 0).length;
 
+  // What the assistant can do to this page (spec 042): filter the subjects. The page has its own
+  // "Clear filter", so it can be reversed with the panel closed.
+  const [filter, setFilter] = useState<{ field: string; value: string } | null>(null);
+  useUiIntentHandlers({
+    filter: ({ field, value }) => {
+      if (!["flagged", "kind", "subject"].includes(field)) {
+        return { refused: "the report filters by flagged, kind or subject." };
+      }
+      const before = filter;
+      setFilter({ field, value: String(value) });
+      return {
+        text: `Filtered the Backups report to ${field} ${String(value)}.`,
+        undo: () => setFilter(before),
+      };
+    },
+  });
+  const rows = filter
+    ? state.subjects.filter((row) => {
+        const v = filter.value.trim().toLowerCase();
+        if (filter.field === "flagged")
+          return v === "false" ? row.flags.length === 0 : row.flags.length > 0;
+        if (filter.field === "kind") return row.subject.kind.toLowerCase() === v;
+        return row.subject.name.toLowerCase().includes(v) || row.subject.key.toLowerCase() === v;
+      })
+    : state.subjects;
+
   return (
     <section className="space-y-6">
       <TreeButton />
@@ -125,6 +153,20 @@ function BackupsView({
           </CardTitle>
         </CardHeader>
         <CardContent>
+          {filter ? (
+            <div
+              data-slot="assist-line"
+              className="mb-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
+            >
+              <span>
+                Showing {rows.length} of {state.subjects.length}: {filter.field}{" "}
+                <span className="text-foreground">{filter.value}</span>
+              </span>
+              <Button type="button" variant="outline" size="sm" onClick={() => setFilter(null)}>
+                Clear filter
+              </Button>
+            </div>
+          ) : null}
           {state.subjects.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               No backup subjects yet. VMs, declared services and any backups found at a source
@@ -144,7 +186,7 @@ function BackupsView({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {state.subjects.map((row) => (
+                {rows.map((row) => (
                   <BackupRow key={row.subject.key} row={row} nowMs={now} readAt={state.readAt} />
                 ))}
               </TableBody>

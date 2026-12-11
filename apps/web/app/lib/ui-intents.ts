@@ -88,6 +88,9 @@ export function resetUiIntents(): void {
   emit();
 }
 
+/** The outcome of a key without subscribing. For tests. */
+export const getUiIntentOutcome = (key: string): IntentOutcome | null => outcomes.get(key) ?? null;
+
 export function useIntentOutcome(key: string): IntentOutcome | null {
   useSyncExternalStore(
     (l) => {

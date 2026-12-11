@@ -23,7 +23,7 @@
 - [x] T008 Web: route handles; panel reads the deepest profile; context sent; context bar
       "Tools here", count, profile id, context, Leave this view out; suggestions with marks in
       Here I can, Now looking at and the slot; context chip for selections
-- [ ] T009 Web: intent handlers on Inbox (select, filter), Timeline (filter, select), backups
+- [x] T009 Web: intent handlers on Inbox (select, filter), Timeline (filter, select), backups
       report (filter), navigate everywhere; view action line with Undo; page undo controls
 - [ ] T010 Ask history shows where each question was asked; tests; the panel e2e gains a
       profile assertion

@@ -13,20 +13,23 @@ import { inboxItemPath, sinceText } from "~/lib/inbox";
 export function InboxRow({
   item,
   selected,
+  picked = false,
   nowMs,
 }: {
   item: InboxItem;
   selected: boolean;
+  /** Picked by the assistant (`ui.select`): marked in the list, not opened. */
+  picked?: boolean;
   nowMs: number;
 }) {
   return (
-    <li>
+    <li data-picked={picked ? "" : undefined}>
       <Link
         to={inboxItemPath(item.id)}
         aria-current={selected ? "true" : undefined}
         className={cn(
           "grid gap-1 border-b border-l-[3px] border-l-transparent px-4 py-2.5 text-foreground no-underline outline-none hover:bg-[var(--bg-hover)] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset",
-          selected && "border-l-ring bg-[var(--bg-selected)]",
+          (selected || picked) && "border-l-ring bg-[var(--bg-selected)]",
         )}
       >
         <span className="flex items-center justify-between gap-2">
