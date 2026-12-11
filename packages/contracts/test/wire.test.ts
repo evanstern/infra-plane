@@ -132,6 +132,7 @@ describe("stream chunks", () => {
   it("describes each data part with a schema", () => {
     expect(Object.keys(qaDataPartSchemas).sort()).toEqual([
       "abstain",
+      "confirmation",
       "display",
       "sentence",
       "sources",

@@ -6,7 +6,7 @@
 // A call that cannot run (unknown tool, bad arguments, refusal, a port error) is a failed step
 // whose reason goes back to the model; the turn goes on. The phase ends when the model says it is
 // done, after `maxCalls` calls, or at its deadline. Tool output is data, never instructions.
-import type { ToolStepView } from "@infra-plane/contracts";
+import type { ConfirmationRecordRow, ToolStepView } from "@infra-plane/contracts";
 import { z } from "zod";
 import type { Actor, AuditSurface } from "../domain/audit.js";
 import { redact, redactSecrets } from "../domain/redact.js";
@@ -29,6 +29,7 @@ import {
   type DisplayRequest,
   type DisplaySource,
   type OperationServices,
+  type RecordPreview,
 } from "./operations/types.js";
 import type { CreatedPlan } from "./plan-display.js";
 import { buildToolMessages } from "./qa-prompts.js";
@@ -91,7 +92,19 @@ export interface StoredToolResult {
   readonly asOf: string;
 }
 
+/** A record write the model asked for, before it has an id and an expiry (spec 040). */
+export interface PendingConfirmation {
+  readonly callId: string;
+  readonly operation: string;
+  readonly input: unknown;
+  readonly summary: string;
+  readonly records: readonly ConfirmationRecordRow[];
+  readonly reasonRequired: boolean;
+}
+
 export interface ToolPhaseResult {
+  /** The record write awaiting the operator's confirm; the phase stopped after asking for it. */
+  readonly confirmation?: PendingConfirmation;
   /** The valid `show` calls, in order; projected once the turn's handles are final. */
   readonly displayRequests: readonly DisplayRequest[];
   /** The redacted structured result of each succeeded step, by call id. Never sent to a client. */
@@ -149,6 +162,8 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
   const stored = new Map<string, StoredToolResult>();
   const displayRequests: DisplayRequest[] = [];
   const createdPlans: CreatedPlan[] = [];
+  /** The record write a call asked for; set at most once, and it ends the phase. */
+  const asked: { pending: PendingConfirmation | null } = { pending: null };
   if (!llm.completeWithTools || operations.length === 0) {
     return { chunks, steps, stored, displayRequests };
   }
@@ -213,11 +228,11 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
       };
     };
 
-    if (isRefusedInChat(call.name, registry.get(call.name))) {
-      // Audited as refused, as the asking actor via the assistant; the operation never runs.
+    /** Audits a call the chat may not make as refused, then settles its step. */
+    const refuse = async (reason: string, content: string) => {
       const planId =
         typeof (call.arguments as { planId?: unknown } | null)?.planId === "string"
-          ? ((call.arguments as { planId: string }).planId as string)
+          ? (call.arguments as { planId: string }).planId
           : null;
       try {
         await input.services.audit.record({
@@ -228,20 +243,77 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
           args: args,
           planId,
           outcome: "refused",
-          reason: NOT_CALLABLE_FROM_CHAT,
+          reason,
           via: "assistant",
           conversationId: input.conversationId,
           turnId: input.turnId,
         });
       } catch (err) {
-        const reason = oneLine(err instanceof Error ? err.message : "the call could not run");
+        const why = oneLine(err instanceof Error ? err.message : "the call could not run");
+        return settle("failed", why, null, `error: ${why}`);
+      }
+      return settle("refused", reason, null, content);
+    };
+
+    const known = registry.get(call.name);
+    if (isRefusedInChat(call.name, known)) {
+      return refuse(
+        NOT_CALLABLE_FROM_CHAT,
+        `refused (forbidden): ${call.name} is ${NOT_CALLABLE_FROM_CHAT}; propose a plan with plan_change and the operator applies it`,
+      );
+    }
+
+    // A `record` call does not run (spec 040): its preview becomes a pending confirmation and the
+    // phase ends. Nothing is written before the operator confirms.
+    if (known?.effect === "record") {
+      const parsed = known.input.safeParse(call.arguments);
+      if (!parsed.success) {
+        const reason = oneLine(
+          parsed.error.issues.map((i) => `${i.path.join(".") || "input"}: ${i.message}`).join("; "),
+        );
+        return settle(
+          "failed",
+          `invalid arguments: ${reason}`,
+          null,
+          `invalid arguments: ${reason}`,
+        );
+      }
+      if (!known.preview) {
+        return refuse(
+          "a record operation without a preview cannot be confirmed",
+          `refused (unsupported): ${call.name} cannot be confirmed in chat`,
+        );
+      }
+      let preview: RecordPreview;
+      try {
+        preview = await known.preview(
+          { services: input.services, actor: input.actor },
+          parsed.data,
+        );
+      } catch (err) {
+        const reason = oneLine(err instanceof Error ? err.message : "the preview failed");
         return settle("failed", reason, null, `error: ${reason}`);
       }
+      const draft: PendingConfirmation = {
+        callId: call.id,
+        operation: known.id,
+        input: parsed.data,
+        summary: oneLine(preview.summary, 300),
+        records: preview.records.map((r) => ({
+          kind: r.kind,
+          id: r.id,
+          label: oneLine(r.label),
+          ...(r.state === undefined ? {} : { state: r.state }),
+        })),
+        reasonRequired: preview.reasonRequired,
+      };
+      asked.pending = draft;
       return settle(
-        "refused",
-        NOT_CALLABLE_FROM_CHAT,
+        "succeeded",
+        `awaiting confirmation: ${draft.summary}`,
         null,
-        `refused (forbidden): ${call.name} is ${NOT_CALLABLE_FROM_CHAT}; propose a plan with plan_change and the operator applies it`,
+        "Nothing was written. The operator was shown a confirmation listing the records; the " +
+          "write happens only if they confirm. Do not say it was done; say it awaits their confirmation.",
       );
     }
 
@@ -376,8 +448,11 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
       results.push(result);
       if (chunk) chunks.push(chunk);
       input.emit(step);
+      // A record request ends the phase; calls after it in this round do not run.
+      if (asked.pending) break;
     }
     rounds.push({ calls, results });
+    if (asked.pending) break;
   }
   return {
     chunks,
@@ -385,5 +460,6 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
     stored,
     displayRequests,
     ...(createdPlans.length > 0 ? { createdPlans } : {}),
+    ...(asked.pending ? { confirmation: asked.pending } : {}),
   };
 };

@@ -8,6 +8,8 @@ import {
   ANSWER_STATES,
   type AnswerState,
   actorSchema,
+  CONFIRMATION_STATES,
+  confirmationRecordRowSchema,
   displayPartSchema,
   LEVEL3_REASONS,
   LEVEL3_STATES,
@@ -107,6 +109,32 @@ export const toolCallRecordSchema = toolStepViewSchema.extend({
 });
 export type ToolCallRecord = z.infer<typeof toolCallRecordSchema>;
 
+/**
+ * A record write the assistant asked for (spec 040): the operation and its input as the model
+ * sent them, what the operation's own preview says it touches, and where the confirmation stands.
+ * Server-side; the view drops `input` and `undo`.
+ */
+export const confirmationRecordSchema = z.object({
+  id: z.string(),
+  /** The step (call id) that asked. */
+  callId: z.string(),
+  operation: z.string(),
+  input: z.unknown(),
+  summary: z.string(),
+  records: z.array(confirmationRecordRowSchema),
+  reasonRequired: z.boolean(),
+  state: z.enum(CONFIRMATION_STATES),
+  requestedAt: iso,
+  /** `requestedAt` plus 15 minutes. */
+  expiresAt: iso,
+  reason: z.string().nullable(),
+  settledAt: iso.nullable(),
+  /** The inverse to run on Undo, resolved when the write was made. */
+  undo: z.object({ operation: z.string(), input: z.unknown() }).optional(),
+  message: z.string().optional(),
+});
+export type ConfirmationRecord = z.infer<typeof confirmationRecordSchema>;
+
 export const answerRecordSchema = z.object({
   id: z.string(),
   version: z.number().int().min(1),
@@ -149,6 +177,8 @@ export const answerRecordSchema = z.object({
   toolCalls: z.array(toolCallRecordSchema).optional(),
   /** Display blocks the turn showed (spec 039): payloads built from stored results, never raw ones. */
   displays: z.array(displayPartSchema).optional(),
+  /** The record write the assistant asked for this turn (spec 040); absent on turns with none. */
+  confirmation: confirmationRecordSchema.optional(),
 });
 export type AnswerRecord = z.infer<typeof answerRecordSchema>;
 

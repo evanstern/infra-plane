@@ -12,7 +12,7 @@
       and payload carry it; tests
 - [x] T004 Approval `via` (chat | plan-page) on the approval record, endpoint input and audit;
       tests (AC #2)
-- [ ] T005 Record machinery: `preview`, `inverse`, pending confirmation on the answer, the
+- [x] T005 Record machinery: `preview`, `inverse`, pending confirmation on the answer, the
       `confirmation` event and part, confirm/cancel/undo services with reason and actor checks;
       test-only `record` operation; tests (AC #3)
 - [ ] T006 Prompt rule: never call a plan safe to approve; tests that the assistant cannot

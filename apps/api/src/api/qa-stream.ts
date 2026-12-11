@@ -86,6 +86,9 @@ export const createQaStreamEmitter = (): QaStreamEmitter => {
         case "display":
           // The part id is the display id: a block sent again replaces itself (spec 039).
           return [{ type: "data-display", id: event.data.id, data: event.data }];
+        case "confirmation":
+          // The part id is the confirmation id: a settled confirmation replaces its pending one.
+          return [{ type: "data-confirmation", id: event.data.id, data: event.data }];
         case "done":
           return [finish(event.data.cutOff)];
       }

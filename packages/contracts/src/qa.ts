@@ -107,6 +107,56 @@ export type ToolStepView = z.infer<typeof toolStepViewSchema>;
 /** The payload of the `data-tool` part; its part id is the step's `callId`. */
 export const toolDataPartSchema = toolStepViewSchema;
 
+// ---- Confirmation: a record write the assistant asked for, one confirm (spec 040, ADR-0022) ----
+
+export const CONFIRMATION_STATES = [
+  "pending",
+  "confirmed",
+  "cancelled",
+  "undone",
+  "failed",
+] as const;
+export const confirmationStateSchema = z.enum(CONFIRMATION_STATES);
+export type ConfirmationState = z.infer<typeof confirmationStateSchema>;
+
+/** One record a write touches: its kind, id and label, with the state it shows as a pill. */
+export const confirmationRecordRowSchema = z.object({
+  kind: z.string(),
+  id: z.string(),
+  label: z.string(),
+  state: z.string().optional(),
+});
+export type ConfirmationRecordRow = z.infer<typeof confirmationRecordRowSchema>;
+
+/**
+ * The `data-confirmation` part and the answer view's `confirmation`. Built from the operation's
+ * own preview, never from model text. `pending` past `expiresAt` reads as expired.
+ */
+export const confirmationViewSchema = z.object({
+  id: z.string(),
+  operation: z.string(),
+  /** What will be written, as one question or sentence. */
+  summary: z.string(),
+  /** Every record the write touches. */
+  records: z.array(confirmationRecordRowSchema),
+  reasonRequired: z.boolean(),
+  state: confirmationStateSchema,
+  /** ISO time; a pending confirmation is dead after it. */
+  expiresAt: z.string(),
+  /** The reason the operator gave, kept in the audit entry; null until confirmed. */
+  reason: z.string().nullable(),
+  /** True while the operation declares an inverse and the write stands. */
+  canUndo: z.boolean(),
+  settledAt: z.string().nullable(),
+  /** Why a `failed` confirmation failed. */
+  message: z.string().optional(),
+});
+export type ConfirmationView = z.infer<typeof confirmationViewSchema>;
+
+/** POST /api/qa/answers/:id/confirmations/:cid/confirm. */
+export const confirmRequestSchema = z.object({ reason: z.string().max(500).optional() });
+export type ConfirmRequest = z.infer<typeof confirmRequestSchema>;
+
 /** The codes the stream's `error` event carries; both are registry codes. */
 export const streamErrorCodeSchema = z.enum(["model-unavailable", "internal"]);
 export type StreamErrorCode = z.infer<typeof streamErrorCodeSchema>;
@@ -146,6 +196,7 @@ export const qaDataPartSchemas = {
   abstain: abstainEventDataSchema,
   tool: toolDataPartSchema,
   display: displayDataPartSchema,
+  confirmation: confirmationViewSchema,
 };
 /** The data parts as a type map, for the AI SDK's `UIMessage` generics. */
 export type QaDataParts = {
@@ -154,6 +205,7 @@ export type QaDataParts = {
   abstain: AbstainEventData;
   tool: ToolStepView;
   display: z.infer<typeof displayDataPartSchema>;
+  confirmation: ConfirmationView;
 };
 
 export const qaStreamChunkSchema = z.discriminatedUnion("type", [
@@ -175,6 +227,7 @@ export const qaStreamChunkSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("data-tool"), id: z.string(), data: toolStepViewSchema }),
   z.object({ type: z.literal("data-display"), id: z.string(), data: displayPartSchema }),
+  z.object({ type: z.literal("data-confirmation"), id: z.string(), data: confirmationViewSchema }),
   z.object({ type: z.literal("error"), errorText: z.string() }),
   z.object({
     type: z.literal("finish"),
@@ -234,6 +287,8 @@ export const answerViewSchema = z.object({
   toolCalls: z.array(toolStepViewSchema).optional(),
   /** Display blocks the turn showed; absent on turns with none. Payloads, never raw results. */
   displays: z.array(displayPartSchema).optional(),
+  /** The record write the assistant asked for this turn; absent on turns with none. */
+  confirmation: confirmationViewSchema.optional(),
 });
 export type AnswerView = z.infer<typeof answerViewSchema>;
 

@@ -256,7 +256,8 @@ export const displayRegistry: Readonly<Record<string, Entry>> = {
 
 /** The citation chip a block carries: the handle of the stored tool result it was built from. */
 const sourceOf = (part: DisplayPart): CitationChipProps => ({
-  handle: part.handle,
+  // A plan block may have no handle (phase 2 renders it as a plan block).
+  handle: part.handle ?? "",
   // The payload is copied from the stored result by the server, so the chip reads as supported.
   state: "supported",
   snippet: part.fallbackText.slice(0, 240),

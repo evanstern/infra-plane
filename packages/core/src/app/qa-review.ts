@@ -18,6 +18,7 @@ import type { AnswerRecord, ConversationRecord, HandleEntry } from "../domain/an
 import { type Actor, actorKeyOf } from "../domain/audit.js";
 import { parseId } from "../domain/ids.js";
 import type { RecordStorePort } from "../ports/record-store.js";
+import { confirmationView } from "./confirmation-view.js";
 import { assertMayRead, citationView, QaError } from "./qa.js";
 import { getAnswerRecord, pageAnswers } from "./qa-records.js";
 import { stepViewOf } from "./tool-results.js";
@@ -88,6 +89,7 @@ export const answerView = (a: AnswerRecord): AnswerView => {
     cutOff: a.cutOff,
     // A retracted or abstained turn stores only the plan blocks of plans it created (spec 040).
     ...(a.displays && a.displays.length > 0 ? { displays: a.displays } : {}),
+    ...(a.confirmation ? { confirmation: confirmationView(a.confirmation) } : {}),
     ...(a.toolCalls && a.toolCalls.length > 0 ? { toolCalls: a.toolCalls.map(stepViewOf) } : {}),
   };
 };

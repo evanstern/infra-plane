@@ -132,6 +132,30 @@ export interface DisplayHost {
   request(req: Omit<DisplayRequest, "callId">): void;
 }
 
+/** One record a `record` operation would touch (spec 040). */
+export interface RecordPreviewRow {
+  readonly kind: string;
+  readonly id: string;
+  readonly label: string;
+  /** The state the record shows as a pill. */
+  readonly state?: string;
+}
+
+/** What a `record` write will do, resolved read-only before the operator confirms. */
+export interface RecordPreview {
+  readonly records: readonly RecordPreviewRow[];
+  /** What will be written, as one sentence or question. */
+  readonly summary: string;
+  /** True when the write needs a reason, which the audit entry keeps. */
+  readonly reasonRequired: boolean;
+}
+
+/** The operation that undoes a `record` write, with its input built from the original call. */
+export interface OperationInverse<I, O> {
+  readonly operation: string;
+  readonly input: (input: I, result: O) => unknown;
+}
+
 export interface OperationContext {
   readonly services: OperationServices;
   readonly actor: Actor;
@@ -199,6 +223,13 @@ export interface Operation<I = unknown, O = Record<string, unknown>> {
   /** How the output becomes a cited chunk in the chat tool loop (spec 038); unset: not citable. */
   readonly evidence?: OperationEvidence<I, O>;
   readonly hints?: OperationHints;
+  /**
+   * `record` operations only (spec 040): the records the write would touch, read-only. A chat
+   * call to a `record` operation never runs; it records a pending confirmation built from this.
+   */
+  readonly preview?: (ctx: OperationContext, input: I) => Promise<RecordPreview>;
+  /** `record` operations only: how to undo the write; absent means no Undo. */
+  readonly inverse?: OperationInverse<I, O>;
   readonly audit?: OperationAudit<I, O>;
   run(ctx: OperationContext, input: I): Promise<O>;
 }
