@@ -131,7 +131,9 @@ export const MAX_PLAN_REREADS = 4;
  * At most `MAX_PLAN_REREADS`, each once.
  */
 export const createdPlanIds = (
-  earlier: readonly { readonly displays?: readonly { kind: string; payload?: unknown }[] }[],
+  earlier: readonly {
+    readonly displays?: readonly { kind: string; payload?: unknown }[] | undefined;
+  }[],
 ): string[] => {
   const ids: string[] = [];
   for (const a of [...earlier].reverse()) {
