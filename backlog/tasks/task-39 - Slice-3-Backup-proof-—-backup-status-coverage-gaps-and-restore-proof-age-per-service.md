@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T03:59:00Z'
+updated_date: '2026-12-11T04:11:00Z'
 labels:
   - placeholder
   - roadmap
@@ -49,7 +49,7 @@ Spec: specs/030-backup-proof
 - [x] #1 Spec phase: Contracts and ports
 - [x] #2 Spec phase: Adapters
 - [x] #3 Spec phase: Core service and gate
-- [ ] #4 Spec phase: Server wiring and surfaces
+- [x] #4 Spec phase: Server wiring and surfaces
 - [ ] #5 Spec phase: Web
 - [ ] #6 Spec phase: Demo, docs and e2e
 <!-- AC:END -->
@@ -81,4 +81,10 @@ spec-bridge sync: Contracts and ports: 12/12 · Adapters: 7/7 · Core service an
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 spec-bridge sync: Contracts and ports: 12/12 · Adapters: 7/7 · Core service and gate: 9/9 · Server wiring and surfaces: 0/9 · Web: 0/6 · Demo, docs and e2e: 0/5
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+spec-bridge sync: Contracts and ports: 12/12 · Adapters: 7/7 · Core service and gate: 9/9 · Server wiring and surfaces: 9/9 · Web: 0/6 · Demo, docs and e2e: 0/5
+
+2026-12-10: Phase 4 review — mutation check: renaming the record_proof audit tool fails 3 route tests; dropping the flaggedOnly filter fails surfaces.test.ts. Tests guard behaviour although the implementer did not run most red first.
 <!-- SECTION:NOTES:END -->
