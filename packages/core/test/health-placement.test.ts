@@ -5,7 +5,7 @@ import {
   isWithin,
   type PlacementWorld,
   parentOf,
-  parseEntityKey,
+  parseHealthEntityKey,
   placeCheck,
   placeHost,
 } from "../src/app/health-placement.js";
@@ -32,18 +32,18 @@ const world: PlacementWorld = {
 
 describe("entity keys", () => {
   it("parses the grammar and rejects anything else", () => {
-    expect(parseEntityKey("vm:9001")).toEqual({ kind: "vm", vmid: 9001 });
-    expect(parseEntityKey("node:pve-example")).toEqual({ kind: "node", name: "pve-example" });
-    expect(parseEntityKey("host:docker-example-02")).toEqual({
+    expect(parseHealthEntityKey("vm:9001")).toEqual({ kind: "vm", vmid: 9001 });
+    expect(parseHealthEntityKey("node:pve-example")).toEqual({ kind: "node", name: "pve-example" });
+    expect(parseHealthEntityKey("host:docker-example-02")).toEqual({
       kind: "host",
       name: "docker-example-02",
     });
-    expect(parseEntityKey("stack:docker-example-01/shop")).toEqual({
+    expect(parseHealthEntityKey("stack:docker-example-01/shop")).toEqual({
       kind: "stack",
       host: "docker-example-01",
       name: "shop",
     });
-    expect(parseEntityKey("workload:docker-example-01/c1")).toEqual({
+    expect(parseHealthEntityKey("workload:docker-example-01/c1")).toEqual({
       kind: "workload",
       host: "docker-example-01",
       id: "c1",
@@ -60,7 +60,7 @@ describe("entity keys", () => {
       "vm:9001/x",
       "host:",
     ]) {
-      expect(parseEntityKey(bad), bad).toBeNull();
+      expect(parseHealthEntityKey(bad), bad).toBeNull();
     }
   });
 });

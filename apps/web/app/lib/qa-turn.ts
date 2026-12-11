@@ -9,15 +9,26 @@
 import type {
   AbstainReason,
   CitationView,
+  ConfirmationView,
+  DisplayPart,
   Level3Reason,
   Level3Verdict,
   SentenceView,
   StreamErrorCode,
+  ToolStepView,
 } from "@infra-plane/contracts";
 import { isDeepEqualData } from "ai";
 import type { QaUIMessage } from "./qa-message";
 
-export type { AbstainReason, CitationView, Level3Reason, SentenceView };
+export type {
+  AbstainReason,
+  CitationView,
+  ConfirmationView,
+  DisplayPart,
+  Level3Reason,
+  SentenceView,
+  ToolStepView,
+};
 /** A citation's level-3 state: the verdicts, `checking` while the judge runs. */
 export type Level3 = Level3Verdict;
 
@@ -49,6 +60,21 @@ export interface TurnState {
    * interrupted: it ended with neither.
    */
   status: "streaming" | "done" | "interrupted";
+  /**
+   * The turn's tool calls, in call order, for the steps line. Set only when there are any, so a
+   * turn without tools is the object it was before spec 038.
+   */
+  toolCalls?: ToolStepView[];
+  /**
+   * The display blocks of the answer, in the order asked, shown after its text. Set only when
+   * there are any, so a turn without displays is the object it was before spec 039.
+   */
+  displays?: DisplayPart[];
+  /**
+   * The record write the assistant asked for this turn, as the stream last sent it. Set only when
+   * there is one, so a turn without a confirmation is the object it was before spec 040.
+   */
+  confirmation?: ConfirmationView;
   /** Level-3 phase of a turn loaded from the server; unset for a turn streamed in this page. */
   level3?: "pending" | "running" | "finished" | "deadline";
 }
@@ -94,6 +120,9 @@ export function turnFromMessage(
   let sentences: SentenceView[] = [];
   let abstain: TurnState["abstain"] = null;
   let retracted = 0;
+  const toolCalls: ToolStepView[] = [];
+  let displays: DisplayPart[] = [];
+  let confirmation: ConfirmationView | undefined;
   for (const part of message.parts) {
     switch (part.type) {
       case "data-sources":
@@ -113,7 +142,27 @@ export function turnFromMessage(
           // A late abstention retracts every released sentence of the turn.
           retracted += sentences.length;
           sentences = [];
+          displays = [];
         }
+        break;
+      case "data-tool": {
+        // One part per call id: the SDK replaces a running part with its settled one, and a
+        // repeat here keeps the step where the call first appeared.
+        const at = toolCalls.findIndex((c) => c.callId === part.data.callId);
+        if (at >= 0) toolCalls[at] = part.data;
+        else toolCalls.push(part.data);
+        break;
+      }
+      case "data-display": {
+        // Dedupe by display id: a block sent again replaces itself where it first appeared.
+        const at = displays.findIndex((d) => d.id === part.data.id);
+        if (at >= 0) displays[at] = part.data;
+        else displays.push(part.data);
+        break;
+      }
+      case "data-confirmation":
+        // One confirmation a turn; a settled one sent again replaces the pending one.
+        confirmation = part.data;
         break;
       default:
         break;
@@ -136,6 +185,9 @@ export function turnFromMessage(
     error: ctx.streamError,
     cutOff: message.metadata?.cutOff === true,
     status,
+    ...(toolCalls.length > 0 ? { toolCalls } : {}),
+    ...(displays.length > 0 ? { displays } : {}),
+    ...(confirmation ? { confirmation } : {}),
   };
 }
 

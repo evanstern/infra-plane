@@ -24,6 +24,7 @@ const routing = (over: Record<string, { ownerId: string; store: RecordStorePort 
     conversation: s,
     answer: s,
     "restore-proof": s,
+    "inbox-disposition": s,
     ...over,
   } as Parameters<typeof checkRecordOwnership>[0];
 };

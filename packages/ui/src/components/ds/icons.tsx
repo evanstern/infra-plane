@@ -4,7 +4,9 @@
 // circle, and no solid circle carrying a mark, so those are drawn here on Lucide's 24-unit grid:
 // 2px stroke, round caps and joins, content inside a 2px inset.
 import {
+  Activity,
   Ban,
+  BellOff,
   CircleAlert,
   CircleCheck,
   CircleDashed,
@@ -124,6 +126,8 @@ const ICONS: Record<IconKey, React.ComponentType<LucideProps>> = {
   ShieldX,
   ShieldQuestion,
   TrendingDown,
+  Activity,
+  BellOff,
 };
 
 /** Draws the icon for a state-table key. The icon is decorative: the label carries the meaning. */

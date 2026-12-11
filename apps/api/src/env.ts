@@ -10,11 +10,14 @@ import type {
   HealthService,
   HypervisorPort,
   IdentityPort,
+  InboxService,
   InventoryService,
   Qa,
+  QaConfirmations,
   QaReview,
   RecordStorePort,
   RuntimeInventoryService,
+  TimelineService,
 } from "@infra-plane/core";
 import type { SessionManager, SessionRecord } from "./auth/session.js";
 
@@ -42,6 +45,10 @@ export interface ApiServices {
   readonly runtime?: RuntimeInventoryService;
   /** The health service; absent when no health source and no runtime is configured (spec 045). */
   readonly health?: HealthService;
+  readonly inbox: InboxService;
+  /** Confirm, cancel and undo of a record write the assistant asked for (spec 040). */
+  readonly qaConfirmations: QaConfirmations;
+  readonly timeline: TimelineService;
 }
 
 export interface ApiEnv {

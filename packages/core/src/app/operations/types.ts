@@ -2,7 +2,15 @@
 // over the ports: a surface (MCP today) lists it, validates input against its schema, and
 // invokes it through invokeOperation, which owns the audit trail. An operation never learns
 // which surface called it.
-import type { ErrorCode } from "@infra-plane/contracts";
+import type {
+  DisplayCap,
+  EntityPayload,
+  ErrorCode,
+  LogPayload,
+  Scalar,
+  ShowableKind,
+  TablePayload,
+} from "@infra-plane/contracts";
 import type { z } from "zod";
 import type { Actor } from "../../domain/audit.js";
 import type { HypervisorPort } from "../../ports/hypervisor.js";
@@ -12,10 +20,12 @@ import type { AuditService } from "../audit-service.js";
 import type { BackupService } from "../backups.js";
 import type { Gate } from "../gate.js";
 import type { HealthService } from "../health.js";
+import type { InboxService } from "../inbox/service.js";
 import type { InventoryService } from "../inventory.js";
 import type { Qa } from "../qa.js";
 import type { QaReview } from "../qa-review.js";
 import type { RuntimeInventoryService } from "../runtime-inventory.js";
+import type { TimelineService } from "../timeline.js";
 
 /** The services operations read, as the core's own interface (was McpServices in apps/mcp). */
 export interface OperationServices {
@@ -33,6 +43,8 @@ export interface OperationServices {
   readonly runtime?: RuntimeInventoryService;
   /** The health service; present when a health source or a runtime host is configured (spec 045). */
   readonly health?: HealthService;
+  readonly inbox: InboxService;
+  readonly timeline: TimelineService;
 }
 
 /** What an operation touches (ADR-0022 decision 5). */
@@ -62,10 +74,104 @@ export interface OperationCaller {
   readonly keyName: string;
 }
 
+/** View options of a display request: where the model may steer a block (ADR-0024). */
+export interface DisplayOptions {
+  /** Table only: keys of the result's rows, in order. */
+  readonly columns?: readonly string[];
+  /** Table only: keep rows whose fields equal these values. */
+  readonly filter?: Readonly<Record<string, Scalar>>;
+}
+
+/** A display built from a stored result, before it gets its frame. */
+export interface DisplayProjection {
+  readonly payload: TablePayload | EntityPayload | LogPayload;
+  readonly cap: DisplayCap | null;
+  readonly fallbackText: string;
+}
+
+/** Thrown by a projector when the view options do not fit the result. */
+export class DisplayInputError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "DisplayInputError";
+  }
+}
+
+/**
+ * How an operation's stored result becomes a display block (spec 039, ADR-0024). The payload is
+ * built from the result only; the model supplies a handle and view options, never a value.
+ */
+export interface OperationDisplay<I = unknown, O = Record<string, unknown>> {
+  readonly defaultKind: ShowableKind;
+  /** The kinds `project` can build; a request for another kind gets the default. */
+  readonly kinds: readonly ShowableKind[];
+  /** Throws DisplayInputError when `options` name a column or filter field the result lacks. */
+  project(result: O, options: DisplayOptions): DisplayProjection;
+  /** An app path to the page that shows the same data, or null; only to pages that exist. */
+  openFullSize?(input: I, options: DisplayOptions): string | null;
+}
+
+/** A stored tool result a display can be built from. */
+export interface DisplaySource {
+  readonly handle: string;
+  readonly callId: string;
+  readonly operation: string;
+  /** The call's arguments (already redacted). */
+  readonly arguments: unknown;
+  /** The redacted structured result as stored. */
+  readonly result: unknown;
+  readonly asOf: string;
+  /** `<operation> · <target>`, the citation title; the default caption. */
+  readonly title: string;
+  // biome-ignore lint/suspicious/noExplicitAny: a source holds the display of any operation
+  readonly display: OperationDisplay<any, any>;
+}
+
+/** A validated `show` call, to be projected once the turn's handles are final. */
+export interface DisplayRequest extends DisplayOptions {
+  readonly callId: string;
+  readonly handle: string;
+  readonly kind?: ShowableKind;
+  readonly caption?: string;
+}
+
+/** The turn's display state, offered to `show` by the chat tool loop. */
+export interface DisplayHost {
+  /** The stored result a handle names in this conversation, or null. */
+  lookup(handle: string): DisplaySource | null;
+  request(req: Omit<DisplayRequest, "callId">): void;
+}
+
+/** One record a `record` operation would touch (spec 040). */
+export interface RecordPreviewRow {
+  readonly kind: string;
+  readonly id: string;
+  readonly label: string;
+  /** The state the record shows as a pill. */
+  readonly state?: string;
+}
+
+/** What a `record` write will do, resolved read-only before the operator confirms. */
+export interface RecordPreview {
+  readonly records: readonly RecordPreviewRow[];
+  /** What will be written, as one sentence or question. */
+  readonly summary: string;
+  /** True when the write needs a reason, which the audit entry keeps. */
+  readonly reasonRequired: boolean;
+}
+
+/** The operation that undoes a `record` write, with its input built from the original call. */
+export interface OperationInverse<I, O> {
+  readonly operation: string;
+  readonly input: (input: I, result: O) => unknown;
+}
+
 export interface OperationContext {
   readonly services: OperationServices;
   readonly actor: Actor;
   readonly caller?: OperationCaller;
+  /** Present only in the chat tool loop. */
+  readonly displays?: DisplayHost;
 }
 
 /**
@@ -96,6 +202,22 @@ export interface Requirement {
   readonly feature: string;
 }
 
+/**
+ * How a read result becomes a cited chunk (spec 038 FR-005). The chunk's title is
+ * `<operation id> · <target>`; its as-of time is `asOf(result)`, else the result's `confirmedAt`
+ * when it has one, else the time of the call.
+ */
+export interface OperationEvidence<I, O> {
+  /** What the call looked at, in a few words, for example `vm 100`. */
+  readonly target: (input: I) => string;
+  /** The result's own as-of time (ISO), or null when it has none. */
+  readonly asOf?: (result: O) => string | null;
+}
+
+/** The as-of time of a result that carries an ISO `confirmedAt`; null when it has none. */
+export const confirmedAtOf = (result: Record<string, unknown>): string | null =>
+  typeof result.confirmedAt === "string" ? result.confirmedAt : null;
+
 export interface Operation<I = unknown, O = Record<string, unknown>> {
   /** Stable id; today the MCP tool name (ADR-0022's dotted ids are a later rename). */
   readonly id: string;
@@ -106,11 +228,18 @@ export interface Operation<I = unknown, O = Record<string, unknown>> {
   readonly effect: EffectClass;
   /** Port features this operation needs; all must hold for it to be offered (see resolveToolSet). */
   readonly requires?: Requirement | readonly Requirement[];
-  /** Default display block for the output (ADR-0024; unset for now). */
-  readonly display?: string;
-  /** How the output becomes a cited chunk (unset for now). */
-  readonly evidence?: string;
+  /** How the output becomes a display block by handle (spec 039); unset: cannot be shown. */
+  readonly display?: OperationDisplay<NoInfer<I>, NoInfer<O>>;
+  /** How the output becomes a cited chunk in the chat tool loop (spec 038); unset: not citable. */
+  readonly evidence?: OperationEvidence<I, O>;
   readonly hints?: OperationHints;
+  /**
+   * `record` operations only (spec 040): the records the write would touch, read-only. A chat
+   * call to a `record` operation never runs; it records a pending confirmation built from this.
+   */
+  readonly preview?: (ctx: OperationContext, input: I) => Promise<RecordPreview>;
+  /** `record` operations only: how to undo the write; absent means no Undo. */
+  readonly inverse?: OperationInverse<I, O>;
   readonly audit?: OperationAudit<I, O>;
   run(ctx: OperationContext, input: I): Promise<O>;
 }

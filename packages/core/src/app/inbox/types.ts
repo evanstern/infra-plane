@@ -1,0 +1,27 @@
+// The Inbox kind registry's types (spec 034 D1). A kind turns facts the core already holds into
+// inbox items; the Inbox service walks the registered kinds and knows none of them by name.
+import type { InboxGroup, InboxItem } from "../../domain/inbox.js";
+import type { PlanRecord } from "../../domain/plan.js";
+import type { RecordStorePort } from "../../ports/record-store.js";
+import type { BackupState } from "../backups.js";
+import type { InventorySnapshot } from "../inventory.js";
+
+/** What a kind reads: the state of the built services at one moment. */
+export interface CollectContext {
+  readonly now: Date;
+  /** Plans whose effective status is pending. */
+  readonly pendingPlans: readonly PlanRecord[];
+  readonly backups: BackupState;
+  readonly inventory: InventorySnapshot;
+  /** For a kind that needs more than the above (later slices). */
+  readonly store?: RecordStorePort;
+}
+
+export interface InboxKind {
+  /** Stable id; items are `<id>:<subject>`. */
+  readonly id: string;
+  /** The rank group of every item of this kind (D6: fixed by the kind). */
+  readonly group: InboxGroup;
+  /** One item per decision. Items must carry `kind === id` and `group === group`. */
+  collect(ctx: CollectContext): readonly InboxItem[] | Promise<readonly InboxItem[]>;
+}

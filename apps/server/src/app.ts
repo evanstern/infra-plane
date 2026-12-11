@@ -16,14 +16,22 @@ import {
 } from "@infra-plane/api";
 import {
   type BackupService,
+  CHAT_BASE_TOOL_SET,
   createAgentKeyService,
+  createAuditEventSource,
+  createBackupEventSource,
   createGate,
+  createInboxService,
   createInventoryService,
   createQa,
+  createQaConfirmations,
   createQaReview,
+  createTimelineService,
   type Gate,
   type HealthService,
   type InventoryService,
+  type OperationServices,
+  operationRegistry,
   type Qa,
   type RuntimeInventoryService,
 } from "@infra-plane/core";
@@ -125,8 +133,19 @@ export const buildDomainServices = (
  * The cited Q&A operation over the given ports. Start-up builds it once and keeps its `idle`
  * for shutdown, then hands it to createApp; createApp builds its own when none is given.
  */
-export const buildQaService = (deps: Pick<AppDeps, "store" | "clock">, qaPorts: QaPorts): Qa =>
+export const buildQaService = (
+  deps: Pick<AppDeps, "store" | "clock">,
+  qaPorts: QaPorts,
+  /**
+   * The services the tool phase runs operations on (spec 038). A function because they hold this
+   * Qa. Absent: no tool phase. Even when given, a model without `toolCalling` never uses it.
+   */
+  services?: () => OperationServices,
+): Qa =>
   createQa({
+    ...(services
+      ? { tools: { registry: operationRegistry, services, toolSet: CHAT_BASE_TOOL_SET } }
+      : {}),
     store: deps.store,
     llm: qaPorts.llm,
     sources: qaPorts.sources,
@@ -194,7 +213,26 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(health ? { health } : {}),
     qa: qaPorts,
     qaReview: createQaReview(deps.store),
-    qaService: deps.qaService ?? buildQaService(deps, qaPorts),
+    inbox:
+      deps.inbox ??
+      createInboxService({
+        store: deps.store,
+        clock: deps.clock,
+        backups,
+        inventory: domain.inventory,
+      }),
+    qaConfirmations:
+      deps.qaConfirmations ??
+      createQaConfirmations({
+        store: deps.store,
+        registry: operationRegistry,
+        services: () => services,
+        clock: deps.clock,
+      }),
+    timeline: createTimelineService({
+      sources: [createAuditEventSource(deps.store), createBackupEventSource(backups)],
+    }),
+    qaService: deps.qaService ?? buildQaService(deps, qaPorts, () => services),
   };
   const storeUp = storeProbe(deps.store, deps.clock);
   // The hypervisor port has no ping; a node listing is the cheapest real read.

@@ -75,6 +75,8 @@ export interface Config {
         readonly apiKey: string | undefined;
         readonly model: string;
         readonly judgeModel: string;
+        /** IP_LLM_TOOL_CALLING: present (true) only when set; absent means no tool phase. */
+        readonly toolCalling?: boolean;
       }
     | null;
   /** The Akashic context source. Null when IP_AKASHIC_URL is unset (the source is disabled). */
@@ -190,6 +192,7 @@ const schema = z.object({
   IP_LLM_API_KEY: optional,
   IP_LLM_MODEL: optional,
   IP_LLM_JUDGE_MODEL: optional,
+  IP_LLM_TOOL_CALLING: bool,
   IP_AKASHIC_URL: optional,
   IP_AKASHIC_TOKEN: optional,
   IP_FAKE_SOURCE: bool,
@@ -562,6 +565,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
         apiKey: e.IP_LLM_API_KEY,
         model: e.IP_LLM_MODEL,
         judgeModel: e.IP_LLM_JUDGE_MODEL ?? e.IP_LLM_MODEL,
+        ...(e.IP_LLM_TOOL_CALLING ? { toolCalling: true } : {}),
       };
     }
   }

@@ -11,11 +11,14 @@ import type {
   HealthService,
   HypervisorPort,
   IdentityPort,
+  InboxService,
   InventoryService,
   Qa,
+  QaConfirmations,
   QaReview,
   RecordStorePort,
   RuntimeInventoryService,
+  TimelineService,
 } from "@infra-plane/core";
 import type { Config } from "./config.js";
 import type { QaPorts } from "./qa-wiring.js";
@@ -41,6 +44,10 @@ export interface AppDeps {
   readonly qa?: QaPorts;
   /** The Q&A service; createApp builds one when omitted (start-up builds it to drain it on shutdown). */
   readonly qaService?: Qa;
+  /** The Inbox service; createApp builds one when omitted (start-up builds it to share with the operations). */
+  readonly inbox?: InboxService;
+  /** Confirm, cancel and undo of record writes; createApp builds one over the operation registry when omitted (tests inject one with record operations). */
+  readonly qaConfirmations?: QaConfirmations;
   /** UI bridge options; omit to serve the built web app (tests may inject a handler). */
   readonly web?: import("./web.js").WebOptions | false;
 }
@@ -57,6 +64,12 @@ export interface AppServices extends AppDeps {
   readonly qaService: Qa;
   /** Read-only review of past conversations and answers. */
   readonly qaReview: QaReview;
+  /** The Inbox: ranked items from plans and backups, with snooze and dismiss. */
+  readonly inbox: InboxService;
+  /** Settles the record writes the assistant asked for (spec 040). */
+  readonly qaConfirmations: QaConfirmations;
+  /** The unified change timeline over the audit and backup event sources. */
+  readonly timeline: TimelineService;
 }
 
 export interface AppEnv {

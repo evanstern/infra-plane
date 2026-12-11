@@ -54,12 +54,12 @@
 
 ## Phase 5: Web (after TASK-97 merges)
 
-- [ ] T018 [US1] Estate tree stack level with top flags; VM Overview stacks list; tests
-- [ ] T019 [US1] [US3] Stack page `/estate/stacks/:stack` in the entity frame: workloads, volumes, networks as rows; absent sections when not declared; Restart/Stop "makes a plan" opening the plan; unreachable notice with read time; tests; screenshots at 1440 and 390 px, light and dark
-- [ ] T020 [US2] Logs tab on the stack (workload filter, tail, search with the 5,000-line note, Follow/Stop); tests
+- [x] T018 [US1] Estate tree stack level with top flags; VM Overview stacks list; tests
+- [x] T019 [US1] [US3] Stack page `/estate/stacks/:stack` in the entity frame: workloads, volumes, networks as rows; absent sections when not declared; Restart/Stop "makes a plan" opening the plan; unreachable notice with read time; tests; screenshots at 1440 and 390 px, light and dark
+- [x] T020 [US2] Logs tab on the stack (workload filter, tail, search with the 5,000-line note, Follow/Stop); tests
 
 ## Phase 6: E2E, timeline, docs
 
-- [ ] T021 e2e/runtime.spec.ts: quickstart 2, 4, 5 on the fake runtime
-- [ ] T022 Timeline: summary words for the two actions and the `stack:` / `workload:` entity keys (only if TASK-69 has merged; else note it)
-- [ ] T023 README features; `pnpm exec biome format --write docs/`
+- [x] T021 e2e/runtime.spec.ts: quickstart 2, 4, 5 on the fake runtime
+- [x] T022 Timeline: summary words for the two actions and the `stack:` / `workload:` entity keys (only if TASK-69 has merged; else note it)
+- [x] T023 README features; `pnpm exec biome format --write docs/`

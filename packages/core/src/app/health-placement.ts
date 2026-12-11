@@ -15,7 +15,7 @@ export type ParsedEntity =
 const POSITIVE_INT = /^[1-9][0-9]*$/;
 
 /** Null when `key` is not an entity key this card knows how to place or roll up. */
-export const parseEntityKey = (key: string): ParsedEntity | null => {
+export const parseHealthEntityKey = (key: string): ParsedEntity | null => {
   const at = key.indexOf(":");
   if (at <= 0) return null;
   const kind = key.slice(0, at);
@@ -92,7 +92,7 @@ const scopeOf = (world: PlacementWorld, rule: "host" | "vm", group: string): Sco
 
 const overrideOf = (rules: PlacementRules, id: string): string | null => {
   const key = rules.overrides?.[id];
-  return key !== undefined && parseEntityKey(key) !== null ? key : null;
+  return key !== undefined && parseHealthEntityKey(key) !== null ? key : null;
 };
 
 /** The entity a check belongs to, or null when it cannot be placed. */
@@ -138,7 +138,7 @@ export const placeHost = (
 
 /** The entity one level up the tree; null at a root (a VM, a host or a node). */
 export const parentOf = (world: PlacementWorld, key: string): string | null => {
-  const e = parseEntityKey(key);
+  const e = parseHealthEntityKey(key);
   if (!e) return null;
   const hostEntity = (host: string): string => {
     const h = world.hosts.find((x) => x.name === host);

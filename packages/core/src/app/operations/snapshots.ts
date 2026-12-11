@@ -3,6 +3,7 @@
 import { vmRefRequestSchema } from "@infra-plane/contracts";
 import { isGateError } from "../../domain/plan.js";
 import { listVmSnapshots } from "../surface-views.js";
+import { listSnapshotsDisplay } from "./displays.js";
 import { defineOperation } from "./registry.js";
 import { refusalOf } from "./types.js";
 
@@ -12,8 +13,10 @@ export const listSnapshots = defineOperation({
     "Lists a VM's snapshots, newest first: name, takenAt, description, includesMemory, parent.",
   input: vmRefRequestSchema,
   effect: "read",
+  display: listSnapshotsDisplay,
   hints: { readOnly: true, destructive: false, idempotent: true },
   audit: { target: (a) => ({ vmid: a.vmid }) },
+  evidence: { target: (a) => `vm ${a.vmid}` },
   run: async ({ services }, { vmid }) => {
     try {
       return { ...(await listVmSnapshots(services, vmid)) };

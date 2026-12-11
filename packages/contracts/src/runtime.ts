@@ -94,6 +94,7 @@ export const runtimeHostStateSchema = z.object({
   stacks: z.array(stackSummarySchema),
 });
 export type RuntimeHostState = z.infer<typeof runtimeHostStateSchema>;
+export const runtimeHostListSchema = z.array(runtimeHostStateSchema);
 
 /** GET /api/runtime/hosts/:host/stacks/:stack. A section is absent when the adapter cannot report it. */
 export const stackDetailSchema = z.object({

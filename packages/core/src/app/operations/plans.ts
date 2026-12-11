@@ -8,8 +8,14 @@ import { planChangeShape, planIdSchema, refinePlanChange } from "@infra-plane/co
 import { z } from "zod";
 import { isGateError, type PlanRecord } from "../../domain/plan.js";
 import { planJson } from "../surface-views.js";
+import { getPlanDisplay, getTaskLogDisplay, listPlansDisplay } from "./displays.js";
 import { defineOperation } from "./registry.js";
 import { refusalOf } from "./types.js";
+
+/** The one `change` operation the chat may call (ADR-0022 item 7); it only proposes a plan. */
+export const PLAN_CHANGE_OPERATION_ID = "plan_change";
+/** Never callable from chat, whatever set names it (spec 040). */
+export const APPLY_CHANGE_OPERATION_ID = "apply_change";
 
 const READ_ONLY = { readOnly: true, destructive: false, idempotent: true } as const;
 
@@ -36,7 +42,7 @@ const PLAN_STATUSES = [
 ] as const;
 
 export const planChange = defineOperation({
-  id: "plan_change",
+  id: PLAN_CHANGE_OPERATION_ID,
   description:
     "Plans a change to a VM or a workload. Nothing changes until an operator approves the plan " +
     "in the UI and apply_change runs it. VM actions (with vmid): vm.start, vm.shutdown " +
@@ -64,6 +70,19 @@ export const planChange = defineOperation({
       a.vmid !== undefined
         ? { vmid: a.vmid }
         : { host: a.host ?? null, workloadId: a.workloadId ?? null },
+    // A workload plan's entry carries the plan's own target (stack included), as approve does.
+    resultTarget: (r) => {
+      const t = r.target;
+      return t !== null && typeof t === "object" && (t as { kind?: unknown }).kind === "workload"
+        ? { ...(t as Record<string, unknown>) }
+        : null;
+    },
+  },
+  evidence: {
+    target: (a) =>
+      a.vmid !== undefined
+        ? `plan for vm ${a.vmid}`
+        : `plan for workload ${a.workloadId ?? ""} on ${a.host ?? ""}`,
   },
   run: async ({ services, actor }, args) =>
     view(
@@ -87,13 +106,15 @@ export const getPlan = defineOperation({
   description: "Reads a plan: status, steps with task refs, outcome and expiry.",
   input: z.object({ planId: planIdSchema }),
   effect: "read",
+  display: getPlanDisplay,
   hints: READ_ONLY,
   audit: { planId: (a) => a.planId },
+  evidence: { target: (a) => `plan ${a.planId}` },
   run: async ({ services }, { planId }) => view(await gated(() => services.gate.getPlan(planId))),
 });
 
 export const applyChange = defineOperation({
-  id: "apply_change",
+  id: APPLY_CHANGE_OPERATION_ID,
   description:
     "Applies an APPROVED plan. Refused for pending, rejected, expired, invalid or already " +
     "applied plans, and when the VM changed since planning. Runs on the server: returns when " +
@@ -129,9 +150,11 @@ export const getTaskLog = defineOperation({
     fromLine: z.number().int().min(0).optional(),
   }),
   effect: "read",
+  display: getTaskLogDisplay,
   requires: { port: "hypervisor", feature: "taskLog" },
   hints: READ_ONLY,
   audit: { planId: (a) => a.planId },
+  evidence: { target: (a) => `plan ${a.planId}` },
   run: async ({ services }, { planId, step, fromLine }) => {
     const page = await gated(() =>
       services.gate.taskLog(planId, {
@@ -154,7 +177,12 @@ export const listPlans = defineOperation({
     cursor: z.string().optional(),
   }),
   effect: "read",
+  display: listPlansDisplay,
   hints: READ_ONLY,
+  evidence: {
+    target: (a) =>
+      a.vmid !== undefined ? `vm ${a.vmid}` : a.status ? `${a.status} plans` : "all plans",
+  },
   run: async ({ services }, { status, vmid, from, to, cursor }) => {
     const res = await gated(() =>
       services.gate.listPlans(

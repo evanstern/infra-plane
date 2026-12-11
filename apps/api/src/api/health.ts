@@ -11,7 +11,7 @@ import {
   type EntityHealthView,
   type HealthReportView,
 } from "@infra-plane/contracts";
-import { GateError, parseEntityKey } from "@infra-plane/core";
+import { GateError, parseHealthEntityKey } from "@infra-plane/core";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { ApiEnv } from "../env.js";
@@ -51,7 +51,7 @@ export const healthRoutes = (): Hono<ApiEnv> => {
     return audited(c, "health.entity", { target: { entity: key } }, async () => {
       const health = c.get("services").health;
       if (!health) {
-        if (parseEntityKey(key) === null) {
+        if (parseHealthEntityKey(key) === null) {
           throw new GateError("health.bad_entity", "That is not an entity key.");
         }
         const empty: EntityHealthView = { ...EMPTY, worst: null };

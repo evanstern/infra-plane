@@ -4,8 +4,15 @@ import { readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import {
   checkRecordOwnership,
+  createAgentKeyService,
+  createAuditEventSource,
   createAuditService,
+  createBackupEventSource,
+  createInboxService,
+  createQaReview,
+  createTimelineService,
   type HypervisorPort,
+  type Qa,
   type RecordRouting,
   recoverQa,
 } from "@infra-plane/core";
@@ -145,7 +152,24 @@ const main = async (): Promise<void> => {
   }
 
   // One Q&A service: the app serves turns with it and shutdown waits on its background judges.
-  const qaService = buildQaService({ store, clock }, qaPorts);
+  // One Inbox service: the API routes and the inbox operations read and write through it.
+  const inbox = createInboxService({ store, clock, backups, inventory });
+  const qaService: Qa = buildQaService({ store, clock }, qaPorts, () => ({
+    store,
+    hypervisor,
+    audit,
+    clock,
+    agentKeys: createAgentKeyService(store, clock),
+    inventory,
+    gate,
+    backups,
+    timeline: createTimelineService({
+      sources: [createAuditEventSource(store), createBackupEventSource(backups)],
+    }),
+    qaService,
+    qaReview: createQaReview(store),
+    inbox,
+  }));
   const app = createApp({
     config,
     store,
@@ -160,6 +184,7 @@ const main = async (): Promise<void> => {
     ...(health ? { health } : {}),
     qa: qaPorts,
     qaService,
+    inbox,
   });
   backups.start();
   runtime?.start();

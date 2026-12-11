@@ -2,6 +2,7 @@
 import {
   type ActorView,
   type AgentKeyView,
+  type ApprovalVia,
   type ApprovalView,
   type AuditEntryView,
   type AuditPage,
@@ -11,14 +12,25 @@ import {
   type BackupStateView,
   backupCapabilitiesSchema,
   backupStateSchema,
+  type ConfirmationView,
   type CreatedAgentKey,
+  confirmationViewSchema,
   createdAgentKeySchema,
   type ErrorCode,
   errorEnvelopeSchema,
+  type InboxItemResponseView,
+  type InboxItemView,
+  type InboxListView,
+  type InboxQuietView,
   type Inventory,
   type InventoryNode,
   type InventoryVm,
+  inboxItemResponseSchema,
+  inboxListSchema,
+  inboxQuietSchema,
   inventorySchema,
+  type LogPage,
+  logPageSchema,
   type PlanAction,
   type PlanDetailView,
   type PlanOutcome,
@@ -31,14 +43,20 @@ import {
   planSchema,
   type RecordProofRequest,
   type RestoreProofView,
+  type RuntimeHostState,
   restoreProofSchema,
   revokedAgentKeySchema,
+  runtimeHostListSchema,
   type SchemaOf,
   type SnapshotListView,
   type SnapshotView,
+  type StackDetail,
   type SubjectDetailView,
   snapshotListSchema,
+  stackDetailSchema,
   subjectDetailSchema,
+  type TimelinePage,
+  timelinePageSchema,
   type VerifyResult,
   verifyResultSchema,
 } from "@infra-plane/contracts";
@@ -209,6 +227,57 @@ export function createBackupPlan(vmid: number, csrf: string | null): Promise<Pla
   return createPlan("vm.backup", vmid, { mode: "snapshot" }, csrf);
 }
 
+// ---- Inbox (spec 034) ----
+
+export type InboxList = InboxListView;
+export type InboxItem = InboxItemView;
+export type InboxItemResponse = InboxItemResponseView;
+export type InboxQuiet = InboxQuietView;
+
+/** Item ids carry colons and may carry slashes: always encode them into one path segment. */
+const inboxItemPath = (id: string): string => `/api/inbox/${encodeURIComponent(id)}`;
+
+export function getInbox(): Promise<InboxList> {
+  return request("/api/inbox", null, inboxListSchema);
+}
+
+export function getInboxQuiet(): Promise<InboxQuiet> {
+  return request("/api/inbox/quiet", null, inboxQuietSchema);
+}
+
+export function getInboxItem(id: string): Promise<InboxItemResponse> {
+  return request(inboxItemPath(id), null, inboxItemResponseSchema);
+}
+
+const jsonPost = (body: unknown): RequestInit => ({
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+export function snoozeInboxItem(
+  id: string,
+  input: { reason: string; until: string },
+  csrf: string | null,
+): Promise<InboxItemResponse> {
+  return request(`${inboxItemPath(id)}/snooze`, csrf, inboxItemResponseSchema, jsonPost(input));
+}
+
+export function dismissInboxItem(
+  id: string,
+  input: { reason: string },
+  csrf: string | null,
+): Promise<InboxItemResponse> {
+  return request(`${inboxItemPath(id)}/dismiss`, csrf, inboxItemResponseSchema, jsonPost(input));
+}
+
+export function undoInboxItem(id: string, csrf: string | null): Promise<InboxItemResponse> {
+  return request(`${inboxItemPath(id)}/undo`, csrf, inboxItemResponseSchema, jsonPost({}));
+}
+
+/** Fired on `window` after a snooze, dismiss or undo, so the top bar count reloads. */
+export const INBOX_CHANGED_EVENT = "infra-plane:inbox-changed";
+
 // ---- Plans, snapshots, audit ----
 
 export function actorLabel(actor: Actor | null | undefined): string {
@@ -250,11 +319,29 @@ export function decidePlan(
   decision: "approve" | "reject",
   planVersion: number,
   csrf: string | null,
+  /** Where the operator decided; the plan page sends nothing, the chat block sends "chat". */
+  via?: ApprovalVia,
 ): Promise<Plan> {
   return request(`/api/plans/${encodeURIComponent(id)}/${decision}`, csrf, planSchema, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ planVersion }),
+    body: JSON.stringify(via ? { planVersion, via } : { planVersion }),
+  });
+}
+
+/** Settles a record write the assistant asked for (spec 040): confirm with a reason, cancel, or undo. */
+export function settleConfirmation(
+  answerId: string,
+  confirmationId: string,
+  action: "confirm" | "cancel" | "undo",
+  csrf: string | null,
+  reason?: string,
+): Promise<ConfirmationView> {
+  const path = `/api/qa/answers/${encodeURIComponent(answerId)}/confirmations/${encodeURIComponent(confirmationId)}/${action}`;
+  return request(path, csrf, confirmationViewSchema, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(action === "confirm" && reason ? { reason } : {}),
   });
 }
 
@@ -307,3 +394,81 @@ export function verifyAudit(csrf: string | null): Promise<VerifyResult> {
 
 // Time formatting and the plan path moved into the UI package with the components that use them.
 export { formatTime, planPath, type TimeFormat } from "@infra-plane/ui/lib/format";
+
+// ---- Workload runtime (spec 044) ----
+
+export type { LogPage, RuntimeHostState, StackDetail };
+
+/** Every configured runtime host. A deployment with no runtime answers 404; that reads as none. */
+export async function getRuntimeHosts(): Promise<RuntimeHostState[]> {
+  try {
+    return await request("/api/runtime/hosts", null, runtimeHostListSchema);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return [];
+    throw e;
+  }
+}
+
+/** One stack's detail; null when the host or the stack is not known. */
+export async function getStackDetail(host: string, stack: string): Promise<StackDetail | null> {
+  try {
+    return await request(
+      `/api/runtime/hosts/${encodeURIComponent(host)}/stacks/${encodeURIComponent(stack)}`,
+      null,
+      stackDetailSchema,
+    );
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+export const workloadLogsPath = (host: string, workloadId: string): string =>
+  `/api/runtime/hosts/${encodeURIComponent(host)}/workloads/${encodeURIComponent(workloadId)}/logs`;
+
+export function getWorkloadLogs(
+  host: string,
+  workloadId: string,
+  query: { tail?: number; q?: string },
+): Promise<LogPage> {
+  const params = new URLSearchParams();
+  if (query.tail !== undefined) params.set("tail", String(query.tail));
+  if (query.q) params.set("q", query.q);
+  const qs = params.toString();
+  return request(`${workloadLogsPath(host, workloadId)}${qs ? `?${qs}` : ""}`, null, logPageSchema);
+}
+
+/** "Restart" / "Stop" on a workload: a plan, never a write on click. */
+export function createWorkloadPlan(
+  action: "workload.restart" | "workload.stop",
+  host: string,
+  workloadId: string,
+  csrf: string | null,
+): Promise<Plan> {
+  return request("/api/plans", csrf, planSchema, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action, host, workloadId, params: {} }),
+  });
+}
+
+export interface TimelineFilter {
+  from?: string;
+  to?: string;
+  entity?: string;
+  kind?: string[];
+  actor?: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
+/** GET /api/timeline. `kind` is sent repeated. */
+export function listTimeline(filter: TimelineFilter): Promise<TimelinePage> {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(filter)) {
+    if (k === "kind") continue;
+    if (v !== undefined && v !== null && v !== "") q.set(k, String(v));
+  }
+  for (const kind of filter.kind ?? []) q.append("kind", kind);
+  return request(`/api/timeline?${q.toString()}`, null, timelinePageSchema);
+}

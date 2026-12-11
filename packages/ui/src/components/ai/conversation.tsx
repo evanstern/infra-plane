@@ -19,7 +19,7 @@ import { cn } from "../../lib/utils";
 /** Within this many pixels of the end still counts as at the bottom. */
 const BOTTOM_SLACK = 24;
 
-interface ConversationState {
+export interface ConversationState {
   atBottom: boolean;
   scrollToBottom: () => void;
 }
@@ -32,15 +32,29 @@ function useConversation(): ConversationState {
   return ctx;
 }
 
+/**
+ * Whether the reader is at the end of the enclosing `Conversation`, and how to take them there.
+ * Null outside a `Conversation`.
+ */
+export function useConversationScroll(): ConversationState | null {
+  return useContext(ConversationContext);
+}
+
 export function Conversation({
   label,
   className,
   children,
+  onScrollState,
+  hideScrollButton = false,
   ...props
 }: Omit<ComponentProps<"section">, "aria-label"> & {
   /** Names the scroll area for assistive technology. */
   label: string;
   children: ReactNode;
+  /** Told whenever the reader moves to or from the end, so a parent outside can react. */
+  onScrollState?: (state: ConversationState) => void;
+  /** Leave out the floating button, for a parent that offers its own way back. */
+  hideScrollButton?: boolean;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -79,6 +93,9 @@ export function Conversation({
   }, []);
 
   const state = useMemo(() => ({ atBottom, scrollToBottom }), [atBottom, scrollToBottom]);
+  useEffect(() => {
+    onScrollState?.(state);
+  }, [state, onScrollState]);
   return (
     <ConversationContext.Provider value={state}>
       <div data-slot="conversation" className="relative flex min-h-0 flex-1 flex-col">
@@ -100,7 +117,7 @@ export function Conversation({
             {children}
           </div>
         </section>
-        <ConversationScrollButton />
+        {hideScrollButton ? null : <ConversationScrollButton />}
       </div>
     </ConversationContext.Provider>
   );

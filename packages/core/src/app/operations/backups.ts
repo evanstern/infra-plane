@@ -6,6 +6,7 @@ import { subjectKeySchema } from "@infra-plane/contracts";
 import { z } from "zod";
 import { isGateError } from "../../domain/plan.js";
 import { backupStateJson, subjectDetailJson } from "../surface-views.js";
+import { getBackupSubjectDisplay, listBackupsDisplay } from "./displays.js";
 import { defineOperation } from "./registry.js";
 import { refusalOf } from "./types.js";
 
@@ -22,8 +23,13 @@ export const listBackups = defineOperation({
     flaggedOnly: z.boolean().optional().describe("Only subjects that carry at least one flag."),
   }),
   effect: "read",
+  display: listBackupsDisplay,
   hints: READ_ONLY,
   audit: { target: (a) => (a.flaggedOnly ? { flaggedOnly: true } : null) },
+  evidence: {
+    target: (a) => (a.flaggedOnly ? "flagged subjects" : "all subjects"),
+    asOf: (r) => (typeof r.readAt === "string" ? r.readAt : null),
+  },
   run: async ({ services }, { flaggedOnly }) => {
     const { backups } = services;
     if (backups.state().readAt === null) await backups.refreshNow().catch(() => undefined);
@@ -47,8 +53,10 @@ export const getBackupSubject = defineOperation({
     key: subjectKeySchema.describe("The subject key, vm:<vmid> or service:<name>."),
   }),
   effect: "read",
+  display: getBackupSubjectDisplay,
   hints: READ_ONLY,
   audit: { target: (a) => ({ key: a.key }) },
+  evidence: { target: (a) => a.key },
   run: async ({ services }, { key }) => {
     try {
       return { ...subjectDetailJson(await services.backups.subject(key)) };

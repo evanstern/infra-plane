@@ -7,7 +7,7 @@ infra-plane puts one operator-facing UI, API and MCP server over the systems you
 It covers hypervisors and VMs, container deployments, logs and monitoring, and a knowledge
 layer that answers questions with citations back to the original sources.
 
-**Status:** slice 1 (VM inventory and lifecycle actions), slice 2 (cited Q&A) and slice 3 (backup proof) are built. Decisions live in
+**Status:** slice 1 (VM inventory and lifecycle actions), slice 2 (cited Q&A) slice 3 (backup proof) and the workload runtime (spec 044) are built. Decisions live in
 [`docs/adr/`](docs/adr/); work is tracked on a [Backlog.md](https://github.com/MrLesk/Backlog.md)
 board in `backlog/`.
 
@@ -50,6 +50,36 @@ board in `backlog/`.
 
 Configuration is in [`docs/deploy.md`](docs/deploy.md), section "Backup proof". The walk-through
 is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md).
+
+## What the workload runtime does
+
+- **Stacks on VMs.** Each container host's stacks, workloads, volumes and networks are read
+  through a read-limited relay and shown under the VM they run on. A host with no VM sits in a
+  Hosts group. A stopped or unhealthy workload flags its stack, VM, node and the estate.
+- **Logs.** The Logs tab shows the last lines of one workload, searches the last 5,000 lines,
+  and follows new lines until stopped.
+- **Gated actions.** Restart and Stop a workload go through the same plan, approval and apply
+  path as VM actions. An image that changed between approval and apply is refused as drift.
+- **Agents and Q&A.** `list_runtime_hosts`, `get_stack` and `get_workload_logs` answer over MCP;
+  an agent can propose a restart or stop, and only an operator can approve it.
+- **Absent when unconfigured.** Without a hosts file the feature has no routes, tools or tree
+  level. The relay and the hosts file are described in
+  [`docs/runtime-relay.md`](docs/runtime-relay.md); the decision is
+  [ADR-0026](docs/adr/0026-workload-runtime-port.md). The walk-through is
+  [`specs/044-workload-runtime/quickstart.md`](specs/044-workload-runtime/quickstart.md).
+
+## Change timeline
+
+- **One list of changes.** The Timeline page shows plans proposed, approved and applied, backup
+  runs and restore proofs in one list, newest first. Each row links to its record.
+- **Filters in the address.** Time window, entity, kind and actor are in the URL, so a filtered
+  view can be shared and Back works. "Load older" pages through the rest.
+- **Changes tab.** A VM or node page has a Changes tab with that entity's events.
+- **Agents.** `list_timeline` returns the same events over MCP. A source that cannot be read is
+  named; the rest still show.
+
+The walk-through is
+[`specs/043-unified-timeline/quickstart.md`](specs/043-unified-timeline/quickstart.md).
 
 ## Quickstart
 

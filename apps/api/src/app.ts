@@ -8,11 +8,13 @@ import { agentKeyRoutes } from "./api/agent-keys.js";
 import { auditRoutes } from "./api/audit.js";
 import { backupRoutes } from "./api/backups.js";
 import { healthRoutes } from "./api/health.js";
+import { inboxRoutes } from "./api/inbox.js";
 import { inventoryRoutes } from "./api/inventory.js";
 import { planRoutes } from "./api/plans.js";
 import { qaRoutes } from "./api/qa.js";
 import { runtimeRoutes } from "./api/runtime.js";
 import { vmRoutes } from "./api/snapshots.js";
+import { timelineRoutes } from "./api/timeline.js";
 import { authRoutes } from "./auth/routes.js";
 import { requireCsrf, requireSession } from "./auth/session.js";
 import type { ApiEnv, ApiServices } from "./env.js";
@@ -49,12 +51,14 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/agent-keys", agentKeyRoutes());
   app.route("/backups", backupRoutes());
   app.route("/health", healthRoutes());
+  app.route("/inbox", inboxRoutes());
   app.route("/inventory", inventoryRoutes());
   app.route("/plans", planRoutes());
   app.route("/qa", qaRoutes());
   app.route("/runtime", runtimeRoutes());
   app.route("/vms", vmRoutes());
   app.route("/audit", auditRoutes());
+  app.route("/timeline", timelineRoutes());
   app.all("*", notFound);
 
   return app;

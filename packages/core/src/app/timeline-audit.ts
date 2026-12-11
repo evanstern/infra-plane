@@ -1,0 +1,211 @@
+// The audit event source (spec 043, research R3, R4): maps change entries of the audit log to
+// timeline events. It asks the store only for the tools it maps ("any of"), never for reads.
+// Summaries use the entry's redacted fields only: a tool name, a target and an allow-listed action.
+import type { EntityKey, TimelineKind, TimelineOutcome } from "@infra-plane/contracts";
+import type { AuditEntry } from "../domain/audit.js";
+import { parseId } from "../domain/ids.js";
+import { entityKeyOfVm, isBefore, parseEntityKey, type TimelineEvent } from "../domain/timeline.js";
+import type { RecordStorePort } from "../ports/record-store.js";
+import type { EventSource, SourceQuery, SourceResult } from "./timeline.js";
+
+export const AUDIT_SOURCE_NAME = "audit";
+
+/** Audit tool → kind (research R3); confirmed against the UI and MCP surfaces in deviations.md. */
+const TOOL_KINDS = {
+  plan_change: "plan.proposed",
+  approve: "plan.approved",
+  reject: "plan.rejected",
+  "apply_change.outcome": "change.applied",
+  "backups.record_proof": "restore-proof.recorded",
+  "agent_key.create": "agent-key.created",
+  "agent_key.revoke": "agent-key.revoked",
+} as const satisfies Record<string, TimelineKind>;
+
+type MappedTool = keyof typeof TOOL_KINDS;
+
+const KINDS = Object.values(TOOL_KINDS) as TimelineKind[];
+
+/** Outcomes the store is asked for; each tool then accepts only its own (see `outcomeOf`). */
+const WANTED_OUTCOMES = ["succeeded", "failed", "unknown"] as const;
+
+const PAGE = 100;
+const MAX_PAGES = 50;
+const SUMMARY_MAX = 160;
+
+/** The words the summary uses for a plan action; anything else is left out, never echoed. */
+const ACTION_WORDS: Readonly<Record<string, string>> = {
+  "vm.start": "start",
+  "vm.shutdown": "shutdown",
+  "vm.reboot": "reboot",
+  "snapshot.create": "snapshot",
+  "snapshot.rollback": "snapshot rollback",
+  "vm.backup": "backup",
+  "workload.restart": "restart",
+  "workload.stop": "stop",
+};
+
+const oneLine = (s: string): string => {
+  const flat = s.replace(/\s+/g, " ").trim();
+  return flat.length <= SUMMARY_MAX ? flat : `${flat.slice(0, SUMMARY_MAX - 1)}…`;
+};
+
+const asRecord = (v: unknown): Record<string, unknown> =>
+  v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+
+const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
+
+const isoOf = (v: Date | string): string => (v instanceof Date ? v : new Date(v)).toISOString();
+
+const vmidOf = (entry: AuditEntry): number | null => {
+  const v = entry.target?.vmid;
+  return typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null;
+};
+
+/**
+ * The entity of a workload plan target (spec 044): the stack when the target names it (the plan
+ * record's target does, and so do the proposal and outcome entries), else the workload.
+ */
+const workloadEntityOf = (entry: AuditEntry): EntityKey | null => {
+  const host = str(entry.target?.host);
+  if (host === null || host.includes("/")) return null;
+  const stack = str(entry.target?.stack);
+  if (stack !== null) return parseEntityKey(`stack:${host}/${stack}`);
+  const id = str(entry.target?.workloadId);
+  return id === null ? null : parseEntityKey(`workload:${host}/${id}`);
+};
+
+const eventId = (recordId: string): string => `audit:${parseId(recordId)?.uuid ?? recordId}`;
+
+const planLink = (planId: string | null): string | null =>
+  planId ? `/plans/${encodeURIComponent(planId)}` : null;
+
+/** The outcome an entry must have to map, and the event outcome it gives; null: do not map. */
+const outcomeOf = (tool: MappedTool, entry: AuditEntry): TimelineOutcome | null | false => {
+  if (tool === "apply_change.outcome") {
+    if (entry.outcome === "succeeded") return "ok";
+    if (entry.outcome === "failed") return "failed";
+    if (entry.outcome === "unknown") return "unknown";
+    return false;
+  }
+  return entry.outcome === "succeeded" ? null : false;
+};
+
+const mapEntry = (entry: AuditEntry): TimelineEvent | null => {
+  if (!(entry.tool in TOOL_KINDS)) return null;
+  const tool = entry.tool as MappedTool;
+  const outcome = outcomeOf(tool, entry);
+  if (outcome === false) return null;
+
+  const vmid = vmidOf(entry);
+  const vmKey: EntityKey | null = vmid === null ? null : entityKeyOfVm(vmid);
+  const workloadKey = workloadEntityOf(entry);
+  const name =
+    str(entry.target?.name) ??
+    str(entry.target?.workloadName) ??
+    vmKey ??
+    str(entry.target?.workloadId) ??
+    null;
+  let entity: EntityKey | null = workloadKey ?? vmKey;
+  let link: string | null = planLink(entry.planId);
+  let summary: string;
+
+  switch (tool) {
+    case "plan_change": {
+      const word = ACTION_WORDS[str(asRecord(entry.args).action) ?? ""];
+      summary = `Proposed ${word ? `${word} of` : "a change to"} ${name ?? "a VM"}`;
+      break;
+    }
+    case "approve":
+      summary = name ? `Approved plan for ${name}` : "Approved a plan";
+      break;
+    case "reject":
+      summary = name ? `Rejected plan for ${name}` : "Rejected a plan";
+      break;
+    case "apply_change.outcome":
+      summary = `Applied change on ${name ?? "a VM"}: ${outcome}`;
+      break;
+    case "backups.record_proof": {
+      const key = str(entry.target?.key);
+      entity = key ? parseEntityKey(key) : null;
+      link = entity ? `/backups/${encodeURIComponent(entity)}` : null;
+      summary = `Recorded restore proof for ${entity ?? "a backup"}`;
+      break;
+    }
+    case "agent_key.create": {
+      const keyName = str(asRecord(entry.args).name);
+      entity = null;
+      link = "/agent-keys";
+      summary = keyName ? `Created agent key ${keyName}` : "Created an agent key";
+      break;
+    }
+    case "agent_key.revoke": {
+      const id = str(entry.target?.agentKeyId);
+      entity = null;
+      link = "/agent-keys";
+      summary = id ? `Revoked agent key ${id}` : "Revoked an agent key";
+      break;
+    }
+  }
+
+  return {
+    id: eventId(entry.id),
+    at: isoOf(entry.at),
+    kind: TOOL_KINDS[tool],
+    actor: entry.actor,
+    via: (entry as { via?: unknown }).via === "assistant" ? "assistant" : null,
+    summary: oneLine(summary),
+    entity,
+    outcome,
+    link,
+    source: AUDIT_SOURCE_NAME,
+  };
+};
+
+export const createAuditEventSource = (store: RecordStorePort): EventSource => ({
+  name: AUDIT_SOURCE_NAME,
+  kinds: KINDS,
+
+  async list(q: SourceQuery): Promise<SourceResult> {
+    const tools = (Object.keys(TOOL_KINDS) as MappedTool[]).filter(
+      (t) => q.kinds === undefined || q.kinds.includes(TOOL_KINDS[t]),
+    );
+    if (tools.length === 0) return { events: [] };
+
+    // The cursor bound is inclusive (ties are broken on the id below); a window end may be earlier.
+    const beforeAt = q.before ? new Date(q.before.at) : undefined;
+    const to =
+      beforeAt && q.to
+        ? new Date(Math.min(beforeAt.getTime(), q.to.getTime()))
+        : (beforeAt ?? q.to);
+    const filter = {
+      ...(q.from ? { from: q.from } : {}),
+      ...(to ? { to } : {}),
+      where: {
+        tool: tools,
+        outcome: WANTED_OUTCOMES,
+        ...(q.actor !== undefined ? { actorKey: q.actor } : {}),
+      },
+    };
+
+    // The store cannot match an entity or an outcome per tool, so a page can map to fewer events
+    // than it holds: read pages until `limit` events are mapped or the entries run out.
+    const events: TimelineEvent[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < MAX_PAGES && events.length < q.limit; page++) {
+      const res = await store.query<AuditEntry>("audit", filter, {
+        limit: PAGE,
+        ...(cursor !== undefined ? { cursor } : {}),
+      });
+      for (const entry of res.items) {
+        const e = mapEntry(entry);
+        if (!e) continue;
+        if (q.entity !== undefined && e.entity !== q.entity) continue;
+        if (q.before && !isBefore(e, q.before)) continue;
+        events.push(e);
+      }
+      if (res.nextCursor === null) break;
+      cursor = res.nextCursor;
+    }
+    return { events: events.slice(0, q.limit) };
+  },
+});

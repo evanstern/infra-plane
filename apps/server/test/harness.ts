@@ -10,11 +10,14 @@ import {
   createBackupService,
   createGate,
   createInventoryService,
+  createQaConfirmations,
   type Gate,
   GateError,
   type HealthService,
   type IdentityPort,
   type InventoryService,
+  type OperationRegistry,
+  type OperationServices,
   type RecordStorePort,
   type RuntimeInventoryService,
   type SubjectsConfig,
@@ -74,6 +77,8 @@ export const startHarness = async (
     runtime?: RuntimeInventoryService;
     /** The health service (spec 045); absent means createApp builds one when a runtime is given. */
     health?: HealthService;
+    /** A registry holding record operations: the confirmations service settles over it. */
+    recordRegistry?: OperationRegistry;
   } = {},
 ): Promise<Harness> => {
   const issuer = await startFakeIssuer({
@@ -168,6 +173,24 @@ export const startHarness = async (
     ...(opts.runtime ? { runtime: opts.runtime } : {}),
     ...(opts.health ? { health: opts.health } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),
+    ...(opts.recordRegistry
+      ? {
+          qaConfirmations: createQaConfirmations({
+            store,
+            registry: opts.recordRegistry,
+            services: () =>
+              ({
+                store,
+                hypervisor,
+                audit,
+                clock,
+                inventory,
+                gate,
+              }) as unknown as OperationServices,
+            clock,
+          }),
+        }
+      : {}),
     // The UI is off by default so test-only routes added below are reachable; web.test.ts
     // turns it on with an injected handler.
     web: opts.web ?? false,

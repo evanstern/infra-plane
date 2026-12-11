@@ -1,0 +1,145 @@
+// Spec 043 phase 4: the timeline list. api is mocked; the address carries the filters.
+import type { TimelineEventView, TimelinePage } from "@infra-plane/contracts";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, RouterProvider, useLocation } from "react-router";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TimelineList } from "../app/components/timeline-list";
+
+const listTimeline = vi.fn();
+vi.mock("../app/lib/api", async (orig) => ({
+  ...(await orig<typeof import("../app/lib/api")>()),
+  listTimeline: (...args: unknown[]) => listTimeline(...args),
+}));
+
+const op = { kind: "operator" as const, subject: "ada", issuer: "https://idp.example.internal" };
+const ev = (id: string, over: Partial<TimelineEventView> = {}): TimelineEventView => ({
+  id,
+  at: "2026-12-09T11:50:00Z",
+  kind: "plan.proposed",
+  actor: op,
+  via: null,
+  summary: `Summary ${id}`,
+  entity: "vm:101",
+  outcome: null,
+  link: `/plans/${id}`,
+  source: "audit",
+  ...over,
+});
+const page = (events: TimelineEventView[], over: Partial<TimelinePage> = {}): TimelinePage => ({
+  events,
+  nextCursor: null,
+  unreachable: [],
+  ...over,
+});
+
+function Probe() {
+  const l = useLocation();
+  return <output data-testid="loc">{l.search}</output>;
+}
+
+function mount(props: Partial<React.ComponentProps<typeof TimelineList>> & { url?: string } = {}) {
+  const { url = "/timeline", ...rest } = props;
+  const router = createMemoryRouter(
+    [
+      {
+        path: "/timeline",
+        element: (
+          <>
+            <TimelineList initial={page([ev("a"), ev("b")])} {...rest} />
+            <Probe />
+          </>
+        ),
+      },
+    ],
+    { initialEntries: [url] },
+  );
+  render(<RouterProvider router={router} />);
+  return router;
+}
+
+beforeEach(() => listTimeline.mockReset());
+
+describe("TimelineList", () => {
+  it("renders the rows", () => {
+    mount();
+    expect(screen.getByText("Summary a")).toBeTruthy();
+    expect(screen.getByText("Summary b")).toBeTruthy();
+  });
+
+  it("reads filters from the address", () => {
+    mount({ url: "/timeline?window=24h&entity=vm:101&kind=backup.run&actor=ada" });
+    expect((screen.getByLabelText("Time window") as HTMLSelectElement).value).toBe("24h");
+    expect((screen.getByLabelText("Entity") as HTMLInputElement).value).toBe("vm:101");
+    expect((screen.getByLabelText("Actor") as HTMLInputElement).value).toBe("ada");
+    expect((screen.getByRole("checkbox", { name: "Backup run" }) as HTMLInputElement).checked).toBe(
+      true,
+    );
+    expect(
+      (screen.getByRole("checkbox", { name: "Plan proposed" }) as HTMLInputElement).checked,
+    ).toBe(false);
+  });
+
+  it("writes filter changes to the address", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.selectOptions(screen.getByLabelText("Time window"), "1h");
+    expect(screen.getByTestId("loc").textContent).toContain("window=1h");
+    await user.click(screen.getByRole("checkbox", { name: "Backup run" }));
+    await user.click(screen.getByRole("checkbox", { name: "Change applied" }));
+    const q = new URLSearchParams(screen.getByTestId("loc").textContent ?? "");
+    expect(q.getAll("kind")).toEqual(["backup.run", "change.applied"]);
+    await user.type(screen.getByLabelText("Actor"), "ada");
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    expect(screen.getByTestId("loc").textContent).toContain("actor=ada");
+  });
+
+  it("offers Clear only when a filter is set, and Clear empties the address", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<span />);
+    unmount();
+    mount({ url: "/timeline?kind=backup.run&actor=ada" });
+    await user.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.getByTestId("loc").textContent).toBe("");
+    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+  });
+
+  it("shows no Clear with the default view", () => {
+    mount();
+    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+  });
+
+  it("hides the entity filter when the entity is fixed", () => {
+    mount({ entity: "vm:101" });
+    expect(screen.queryByLabelText("Entity")).toBeNull();
+  });
+
+  it("loads older events with the cursor and appends them", async () => {
+    const user = userEvent.setup();
+    listTimeline.mockResolvedValue(page([ev("c")]));
+    mount({ initial: page([ev("a")], { nextCursor: "cur1" }), url: "/timeline?actor=ada" });
+    await user.click(screen.getByRole("button", { name: "Load older" }));
+    await waitFor(() => expect(screen.getByText("Summary c")).toBeTruthy());
+    expect(screen.getByText("Summary a")).toBeTruthy();
+    expect(listTimeline.mock.calls[0]?.[0]).toMatchObject({ cursor: "cur1", actor: "ada" });
+    expect(screen.queryByRole("button", { name: "Load older" })).toBeNull();
+  });
+
+  it("names unreachable sources", () => {
+    mount({ initial: page([ev("a")], { unreachable: ["backups"] }) });
+    expect(screen.getByRole("alert").textContent).toContain("backups");
+  });
+
+  it("shows an empty state with a wider-window action", async () => {
+    const user = userEvent.setup();
+    mount({ initial: page([]), url: "/timeline?window=1h" });
+    expect(screen.getByText("No changes in this window.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Show all time" }));
+    expect(screen.getByTestId("loc").textContent).toContain("window=all");
+  });
+
+  it("names the bad filter from a 400 error", () => {
+    mount({ initial: null, error: "Request failed (400): kind: unknown kind 'x'" });
+    expect(screen.getByRole("alert").textContent).toContain("kind: unknown kind 'x'");
+  });
+});

@@ -6,6 +6,9 @@ import {
   type LlmProviderPort,
   type LlmStreamEnd,
   PortError,
+  type ToolCall,
+  type ToolCompletion,
+  type ToolCompletionRequest,
 } from "@infra-plane/core";
 import { parseSse } from "./sse.js";
 
@@ -19,9 +22,15 @@ export interface OpenAiLlmOptions {
   readonly judgeModel?: string | undefined;
   /** Injectable for tests. Defaults to the global `fetch`. */
   readonly fetch?: typeof fetch;
+  /**
+   * Opt in to function calling (ADR-0023): `capabilities().toolCalling` is true and
+   * `completeWithTools` exists. Default false: the adapter is then exactly the plain one.
+   */
+  readonly toolCalling?: boolean | undefined;
 }
 
 const CAPABILITIES: LlmCapabilities = { streaming: true, nativeCitations: false };
+const TOOL_CAPABILITIES: LlmCapabilities = { ...CAPABILITIES, toolCalling: true };
 
 /** The adapter's concrete type: the core port plus a readiness probe (not part of the port). */
 export type OpenAiLlm = LlmProviderPort & {
@@ -72,17 +81,26 @@ export const createOpenAiLlm = (options: OpenAiLlmOptions): OpenAiLlm => {
   const deadlineError = () => new PortError("Unreachable", "model request passed its deadline");
 
   /** POST with at most one retry of a connect failure, only while inside the deadline. */
-  const post = async (
+  const post = (
     req: CompletionRequest,
     stream: boolean,
     d: ReturnType<typeof startDeadline>,
+  ): Promise<Response> =>
+    postJson(
+      {
+        model: modelFor(req),
+        messages: req.messages,
+        max_tokens: req.maxTokens,
+        stream,
+      },
+      d,
+    );
+
+  const postJson = async (
+    payload: Record<string, unknown>,
+    d: ReturnType<typeof startDeadline>,
   ): Promise<Response> => {
-    const body = JSON.stringify({
-      model: modelFor(req),
-      messages: req.messages,
-      max_tokens: req.maxTokens,
-      stream,
-    });
+    const body = JSON.stringify(payload);
     let lastErr: unknown;
     for (let attempt = 0; attempt < 2; attempt++) {
       if (d.expired()) throw deadlineError();
@@ -116,8 +134,94 @@ export const createOpenAiLlm = (options: OpenAiLlmOptions): OpenAiLlm => {
   const invalid = (what: string, cause?: unknown) =>
     new PortError("Invalid", `model gateway sent ${what}`, cause === undefined ? {} : { cause });
 
+  /** The wire messages of a tool-calling step: the prompt, then each round as the API expects. */
+  const toolMessages = (req: ToolCompletionRequest): unknown[] => [
+    ...req.messages,
+    ...req.rounds.flatMap((round) => [
+      {
+        role: "assistant",
+        content: null,
+        tool_calls: round.calls.map((c) => ({
+          id: c.id,
+          type: "function",
+          function: {
+            name: c.name,
+            // A malformed argument string came back as the raw string: echo it unchanged.
+            arguments: typeof c.arguments === "string" ? c.arguments : JSON.stringify(c.arguments),
+          },
+        })),
+      },
+      ...round.results.map((r) => ({ role: "tool", tool_call_id: r.callId, content: r.content })),
+    ]),
+  ];
+
+  const parseCalls = (raw: unknown): ToolCall[] => {
+    if (!Array.isArray(raw)) throw invalid("tool calls of the wrong type");
+    return raw.map((item, i) => {
+      const call = item as {
+        id?: unknown;
+        function?: { name?: unknown; arguments?: unknown };
+      } | null;
+      const name = call?.function?.name;
+      if (typeof name !== "string" || name === "") throw invalid("a tool call without a name");
+      const id = typeof call?.id === "string" && call.id !== "" ? call.id : `call-${i + 1}`;
+      const rawArgs = call?.function?.arguments;
+      let args: unknown;
+      if (typeof rawArgs === "string") {
+        try {
+          args = rawArgs.trim() === "" ? {} : JSON.parse(rawArgs);
+        } catch {
+          // Kept raw: the core reports it as invalid arguments to the model.
+          args = rawArgs;
+        }
+      } else {
+        args = rawArgs ?? {};
+      }
+      return { id, name, arguments: args };
+    });
+  };
+
+  const completeWithTools = async (req: ToolCompletionRequest): Promise<ToolCompletion> => {
+    const d = startDeadline(req);
+    try {
+      const res = await postJson(
+        {
+          model: options.model,
+          messages: toolMessages(req),
+          max_tokens: req.maxTokens,
+          stream: false,
+          tools: req.tools.map((t) => ({
+            type: "function",
+            function: { name: t.name, description: t.description, parameters: t.inputSchema },
+          })),
+          tool_choice: "auto",
+        },
+        d,
+      );
+      let json: unknown;
+      try {
+        json = await res.json();
+      } catch (err) {
+        if (d.expired() || isAbort(err)) throw deadlineError();
+        throw invalid("a malformed reply", err);
+      }
+      const choices = (json as { choices?: { message?: { tool_calls?: unknown } }[] } | null)
+        ?.choices;
+      const first = Array.isArray(choices) ? choices[0] : undefined;
+      if (first === undefined || first === null) throw invalid("a reply without a choice");
+      const raw = first.message?.tool_calls;
+      if (raw === undefined || raw === null || (Array.isArray(raw) && raw.length === 0)) {
+        return { kind: "done" };
+      }
+      return { kind: "calls", calls: parseCalls(raw) };
+    } finally {
+      d.stop();
+    }
+  };
+
   return {
-    capabilities: () => CAPABILITIES,
+    capabilities: () => (options.toolCalling ? TOOL_CAPABILITIES : CAPABILITIES),
+    ...(options.toolCalling ? { completeWithTools } : {}),
 
     async probe(deadline) {
       const d = startDeadline({ deadline });

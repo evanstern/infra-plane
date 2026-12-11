@@ -10,6 +10,7 @@ import {
 } from "../app/components/qa-conversation";
 import { ApiError } from "../app/lib/api";
 import * as freshness from "../app/lib/qa-freshness";
+import { type AnswerView, turnFromAnswer } from "../app/lib/qa-review";
 import { resetSession } from "../app/lib/qa-session";
 import type { CitationView, SentenceView } from "../app/lib/qa-turn";
 import { applyEvent, newTurn } from "./qa-turn-fixture";
@@ -122,6 +123,96 @@ describe("SentenceText", () => {
     const item = container.querySelector("[data-slot=list-item]");
     expect(item?.textContent).toContain("2.");
     expect(item?.textContent).toContain("Wait.");
+  });
+});
+
+describe("TurnView steps line", () => {
+  const step = (callId: string, operation: string, state: "succeeded" | "running" = "succeeded") =>
+    ({
+      callId,
+      operation,
+      arguments: { vm: "vm-example-01" },
+      state,
+      durationMs: state === "running" ? null : 20,
+      summary: state === "running" ? null : "done",
+      handle: null,
+    }) as const;
+  const sentence = {
+    index: 0,
+    text: "A [S1].",
+    citations: [cite("S1", "supported")],
+    uncited: false,
+    heading: false,
+  };
+
+  it("shows a folded steps line above the answer text, and the rows once opened", async () => {
+    let t = newTurn("k", "Q?");
+    t = applyEvent(t, { type: "tool", data: step("c1", "list_vms") });
+    t = applyEvent(t, { type: "tool", data: step("c2", "get_vm") });
+    t = applyEvent(t, { type: "sentence", data: sentence });
+    const { container } = render(<TurnView turn={t} />);
+    const button = screen.getByRole("button", { name: /2 tool calls/ });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(container.querySelector("[data-slot=tool-row]")).toBeNull();
+    const steps = container.querySelector("[data-slot=steps]");
+    const text = container.querySelector("[data-slot=sentence]");
+    expect(
+      steps && text && steps.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await userEvent.click(button);
+    expect(container.querySelectorAll("[data-slot=tool-row]")).toHaveLength(2);
+  });
+
+  it("shows a running call while the turn streams, then the settled one in its place", () => {
+    let t = newTurn("k", "Q?");
+    t = applyEvent(t, { type: "tool", data: step("c1", "get_vm", "running") });
+    const live = render(<TurnView turn={t} />);
+    expect(screen.getByRole("button").textContent).toContain("1 running");
+    live.unmount();
+    t = applyEvent(t, { type: "tool", data: step("c1", "get_vm") });
+    render(<TurnView turn={t} />);
+    expect(screen.getByRole("button", { name: /^1 tool call$/ })).toBeTruthy();
+  });
+
+  it("shows no steps line for a turn without tool calls", () => {
+    const { container } = render(<TurnView turn={newTurn("k", "Q?")} />);
+    expect(container.querySelector("[data-slot=steps]")).toBeNull();
+  });
+});
+
+describe("turnFromAnswer tool calls", () => {
+  it("carries a reloaded answer's tool calls into the turn, and none when it has none", () => {
+    const base = {
+      answerId: "a1",
+      conversationId: "c1",
+      turn: 1,
+      actor: { kind: "operator" },
+      asked: "2026-12-10T10:00:00.000Z",
+      question: "Q?",
+      state: "done",
+      sources: { searched: [], timedOut: [], failed: [] },
+      sentences: [],
+      retracted: false,
+      abstain: null,
+      level3: "finished",
+      finishedAt: "2026-12-10T10:00:05.000Z",
+      cutOff: false,
+    } as unknown as AnswerView;
+    const calls = [
+      {
+        callId: "c1",
+        operation: "get_vm",
+        arguments: {},
+        state: "failed" as const,
+        durationMs: 5,
+        summary: "unreachable",
+        handle: null,
+      },
+    ];
+    expect(turnFromAnswer({ ...base, toolCalls: calls }).toolCalls).toEqual(calls);
+    expect("toolCalls" in turnFromAnswer(base)).toBe(false);
+    render(<TurnView turn={turnFromAnswer({ ...base, toolCalls: calls })} />);
+    expect(screen.getByRole("button", { name: /1 tool call$/ })).toBeTruthy();
   });
 });
 
@@ -576,5 +667,102 @@ describe("TurnView live regions (TASK-25 T003)", () => {
       />,
     );
     expect(regions()).toEqual(before);
+  });
+});
+
+describe("TurnView display blocks", () => {
+  const part = {
+    id: "display-call-1",
+    kind: "table" as const,
+    handle: "S1",
+    caption: "VMs on node-example-01",
+    cap: null,
+    fallbackText: "VM | Name\n9001 | vm-example-01",
+    asOf: "2026-12-10T10:00:00.000Z",
+    openFullSize: "/",
+    payload: {
+      columns: [
+        { key: "vmid", label: "VM", type: "number" as const },
+        { key: "name", label: "Name", type: "text" as const },
+      ],
+      rows: [{ vmid: 9001, name: "vm-example-01" }],
+    },
+  };
+  const sentence = {
+    index: 0,
+    text: "Here is the list [S1].",
+    citations: [cite("S1", "supported")],
+    uncited: false,
+    heading: false,
+  };
+
+  it("shows the blocks after the answer text, live", () => {
+    let t = newTurn("k", "Q?");
+    t = applyEvent(t, { type: "sentence", data: sentence });
+    t = applyEvent(t, { type: "display", data: part });
+    const { container } = render(<TurnView turn={t} />);
+    const text = container.querySelector("[data-slot=sentence]");
+    const block = container.querySelector("[data-slot=display-block]");
+    expect(block?.getAttribute("data-kind")).toBe("table");
+    expect(
+      text && block && text.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByText("vm-example-01")).toBeTruthy();
+  });
+
+  it("shows an unknown kind as its text fallback", () => {
+    let t = newTurn("k", "Q?");
+    t = applyEvent(t, {
+      type: "display",
+      data: { ...part, kind: "heatmap", payload: {}, fallbackText: "row one" },
+    });
+    const { container } = render(<TurnView turn={t} />);
+    expect(container.querySelector("[data-slot=display-fallback]")?.textContent).toBe("row one");
+  });
+
+  it("shows nothing extra for a turn without displays", () => {
+    const { container } = render(<TurnView turn={newTurn("k", "Q?")} />);
+    expect(container.querySelector("[data-slot=displays]")).toBeNull();
+  });
+
+  it("shows a reloaded answer's displays and the Raw result of a step", async () => {
+    const answer = {
+      answerId: "a1",
+      conversationId: "c1",
+      turn: 1,
+      actor: { kind: "operator" },
+      asked: "2026-12-10T10:00:00.000Z",
+      question: "Q?",
+      state: "done",
+      sources: { searched: [], timedOut: [], failed: [] },
+      sentences: [],
+      retracted: false,
+      abstain: null,
+      level3: "finished",
+      finishedAt: "2026-12-10T10:00:05.000Z",
+      cutOff: false,
+      displays: [part],
+      toolCalls: [
+        {
+          callId: "c1",
+          operation: "list_vms",
+          arguments: {},
+          state: "succeeded",
+          durationMs: 5,
+          summary: "1 VM",
+          handle: "S1",
+          rawResult: '{"vms":[{"vmid":9001}]}',
+        },
+      ],
+    } as unknown as AnswerView;
+    const turn = turnFromAnswer(answer);
+    expect(turn.displays).toHaveLength(1);
+    const { container } = render(<TurnView turn={turn} />);
+    expect(container.querySelector("[data-slot=display-block]")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /1 tool call$/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Raw result" }));
+    expect(container.querySelector("[data-slot=tool-row-raw-result]")?.textContent).toBe(
+      '{"vms":[{"vmid":9001}]}',
+    );
   });
 });

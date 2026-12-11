@@ -9,6 +9,16 @@ export const ERROR_CODES = {
   forbidden: { status: 403, retryable: false, message: "This is not allowed." },
   "not-found": { status: 404, retryable: false, message: "Not found." },
   "bad-input": { status: 400, retryable: false, message: "The request is not valid." },
+  "timeline.invalid_filter": {
+    status: 400,
+    retryable: false,
+    message: "A timeline filter is not valid.",
+  },
+  "timeline.invalid_cursor": {
+    status: 400,
+    retryable: false,
+    message: "The timeline cursor is not valid.",
+  },
   unsupported: { status: 422, retryable: false, message: "This is not supported." },
   "precheck-failed": { status: 422, retryable: false, message: "A precondition failed." },
   "not-pending": { status: 409, retryable: false, message: "The plan is not pending." },

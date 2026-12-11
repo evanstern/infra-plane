@@ -62,5 +62,8 @@ export function turnFromAnswer(a: AnswerView): TurnState {
     // A turn still streaming on the server has no stream here; it shows as it was stored.
     status: a.state === "streaming" ? "streaming" : "done",
     level3: a.level3,
+    ...(a.toolCalls && a.toolCalls.length > 0 ? { toolCalls: a.toolCalls } : {}),
+    ...(a.displays && a.displays.length > 0 ? { displays: a.displays } : {}),
+    ...(a.confirmation ? { confirmation: a.confirmation } : {}),
   };
 }

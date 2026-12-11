@@ -4,7 +4,16 @@ import { expect, test } from "@playwright/test";
 
 const PATHS = [
   "/",
+  "/inbox",
+  "/inbox/backup.no-backup%3Avm%3A9004",
   "/vms/9001",
+  "/backups",
+  "/estate",
+  "/estate/nodes/node-a",
+  "/estate/vms/9001",
+  "/estate/vms/9001/backups",
+  "/estate/reports/backups",
+  "/settings",
   "/plans",
   "/plans/urn%3Aip%3Aplan%3Amissing",
   "/ask",

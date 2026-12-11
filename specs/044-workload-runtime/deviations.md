@@ -134,3 +134,81 @@
   the `plan_change` operation, not on each route; `mcp-runtime.test.ts` and `runtime-config.test.ts`
   were written after the operations and the wiring they cover and were not run red.
 
+
+## Phase 5
+
+- **D28. Pills reuse existing state families; the wording rides the pill's detail.** The state
+  table has no workload or health family and none was added (no new hues). A workload's state
+  wears a `VM` pill (`running`, `stopped`, `paused`, `unknown`); `exited` is `VM stopped` with
+  detail "exited", and `restarting` is `Step running` with detail "restarting" (the in-flight
+  pill). Health wears a `Verification` pill: `healthy` is `verified`, `unhealthy` is `failed`,
+  `starting` is `pending`, each with the runtime's word as detail. The pills therefore read
+  "verified: healthy" and "failed: unhealthy". If the operator wants plain "healthy" and
+  "unhealthy" pills, that is a state-table addition (a design-system change), not made here.
+  The mapping is `apps/web/app/lib/runtime.ts`.
+- **D29. Stack top flag.** A stack's flag comes from its host's summary: unhealthy workloads flag
+  `Verification failed: unhealthy` (solid), not-running workloads flag `VM stopped` (pale), an
+  unreachable host flags `VM unknown`. `TreeFlag` gained `detail` and `declared` (the builder
+  already decided this is a flag, so `topFlag` skips its per-family filter, which would otherwise
+  discard a stopped VM-family state). The flag rises to the VM row, node and realm like any other.
+- **D30. Tree shape.** `TreeKind` gained `stack` and `group`. The "Hosts" group (hosts whose
+  `vmid` is null or not in the inventory) is a `group` row at the end of the realm; it is never
+  the current row. Its stacks are named `<host>/<stack>`, since stack names alone can collide
+  across hosts; under a VM they are named by stack only. `buildEstateTree` takes the runtime
+  hosts as a fourth, optional argument. A deployment with no runtime (404) or a failed read gives
+  no stack level.
+- **D31. `runtimeHostListSchema`** added to `packages/contracts/src/runtime.ts` so the web client
+  parses `GET /api/runtime/hosts` without a direct zod dependency.
+- **D32. Stack page details.** The Logs tab shows only when the host reports `logs`; Restart shows
+  only with the `restart` capability; Stop only with `stop` and for a workload that is up (the
+  gate refuses a stop on a stopped one); none shows on an unreachable host. A single-workload
+  stack repeats its workload's actions in the header (spec US3). Uptime is the read time minus
+  the start time (no browser clock). Breadcrumb is Estate / node / VM / stack, or Estate / stack
+  for an unplaced host. The Changes tab is left out until the timeline exists (comment in
+  `entity-tabs.ts`).
+- **D33. Logs tab.** One workload at a time (a select, defaulting to the first). Search runs on
+  the server (`q`) and the page says the search covers at most the last 5,000 lines, and how many
+  it searched. Applying a search or switching workload
+  ends a running follow. The page keeps at most 5,000 lines while following. The stream ending or
+  failing says so and returns the button to Follow.
+- **D34. Red-first record.** `runtime-lib.test.ts` was written together with `lib/runtime.ts`
+  (a pure mapping, no red run). The tree, VM Overview stacks, Stack page and Logs tests were run
+  red first or written against the route before it existed (the Stack page tests failed first on
+  the missing modules). The merge was committed as a merge commit built from the merge-tree result
+  plus the four resolved files, after a `git stash` mid-merge dropped `MERGE_HEAD` (restored by
+  hand to the `origin/main` commit).
+- **D35. Review fixes.** (a) `LogStream`'s time column is now `HH:mm:ss` (24-hour, `formatClock`
+  in `packages/ui/src/lib/format.ts`) in a fixed 76 px mono tabular column, with the full ISO in a
+  `<time dateTime>` and a title; the grid is `44px / 76px / minmax(0,1fr)`, so number, time and
+  text cannot overlap at 390 px. The plan page's task log uses the same component. (b)
+  `docs/runtime-relay.md` states that `ALLOW_RESTARTS` also permits `kill`, that infra-plane never
+  calls it, and that a strict allow-list needs a path-level rule in front; `EVENTS` is set to "0".
+  (c) Estate tree rows no longer wrap: the name link is `min-w-0 flex-1 truncate` with a title and
+  the flag is `shrink-0`.
+- **D36. e2e.** `IP_RUNTIME_CONTROL_URL` (default `http://127.0.0.1:9502`) was added to turbo's
+  test `env` lists next to `IP_FAKE_CONTROL_URL`, so biome's turbo-env rule accepts the spec. T021
+  was written and lint-checked, not run (implementers do not run e2e). It uses the `proxy` stack
+  for the restart walk, as it has one workload and so its actions sit in the page header.
+  T022 stays unticked until TASK-69 is on main.
+- **D37. Merge of `origin/main` (TASK-69, TASK-92, TASK-99).** Both sides kept: runtime and
+  timeline services side by side in `OperationServices` and the env types; `formatClock` and
+  `formatTimeFixed` both live in `format.ts`; `LogStream` keeps the fixed-width `formatClock`
+  column. The agent default tool set is main's 20 plus the three runtime operations, 23 (19 when
+  no runtime is configured and `get_task_log` is off; 20 with no runtime).
+- **D38. Stack view and Changes tab.** `views.ts` gains `stackView` (layout) and `stackTabView`
+  (Changes, Logs) with the kinds `stack` and `stack-tab` and their suggested prompts. The stack
+  Changes tab is `estate.stacks.$stack.changes.tsx`, fixed to `stack:<host>/<stack>`, listed
+  before Logs in `entity-tabs.ts` and always shown on a known stack. The entity-key grammar
+  (`ENTITY_KEY_RE`) accepts `stack:<host>/<stack>` and `workload:<host>/<id>` (host without `/`).
+- **D39. T022: audit entities for workload plans. Resolved.** `ACTION_WORDS` gains `restart` and
+  `stop`. All three audit entries of a workload plan (`plan_change`, `approve`/`reject`,
+  `apply_change.outcome`) now carry the plan's full workload target (host, stack, workloadId,
+  workloadName, vmid): the API route and the `plan_change` operation set the produced target from
+  the created plan, and the gate writes the plan target (not the counter's) on the outcome entry.
+  The timeline maps them all to `stack:<host>/<stack>`, so the stack's Changes tab shows the whole
+  plan, and the proposal summary names the workload by its name.
+- **D40. Single-workload stack actions in the header only.** A single-workload stack shows its
+  workload's actions in the page header (US3) and not in the row of the Workloads table; the
+  row's actions cell and the table's last empty header are omitted when the stack has exactly one
+  workload (`estate.stacks.$stack._index.tsx`). The row duplicate was removed after CI e2e caught
+  a strict-mode duplicate on `getByRole('button', { name: 'Restart <workload>' })`.

@@ -59,7 +59,9 @@ export const createMiniStore = (): MiniStore => {
   const matches = (r: StoredRecord, f: QueryFilter): boolean => {
     if (f.from && r.createdAt < f.from) return false;
     if (f.to && r.createdAt > f.to) return false;
-    return Object.entries(f.where ?? {}).every(([k, v]) => r[k] === v);
+    return Object.entries(f.where ?? {}).every(([k, v]) =>
+      Array.isArray(v) ? v.includes(r[k]) : r[k] === v,
+    );
   };
 
   return {

@@ -1,47 +1,46 @@
-import { Wordmark } from "@infra-plane/ui/components/ds/wordmark";
-import { Button } from "@infra-plane/ui/components/ui/button";
-import { cn } from "@infra-plane/ui/lib/utils";
-import { Monitor, Moon, Sun } from "lucide-react";
-import { useState } from "react";
-import { NavLink, useLocation } from "react-router";
-import { applyThemeChoice, nextThemeChoice, type ThemeChoice } from "~/lib/theme";
+import { useMemo, useState } from "react";
+import { useLocation } from "react-router";
+import { AssistantPanel } from "~/components/assistant/assistant-panel";
+import { AssistantProvider, useAssistant } from "~/components/assistant/assistant-provider";
+import { EstateTree } from "~/components/shell/estate-tree";
+import { Header } from "~/components/shell/header";
+import { TreeDrawer, TreeDrawerContext } from "~/components/shell/tree-drawer";
+import type { AssistantMode } from "~/lib/assistant-mode";
+import { sectionFor } from "~/lib/sections";
+import { useEstateTree, useInboxCount, usePendingPlanCount } from "~/lib/shell-data";
+import type { ThemeChoice } from "~/lib/theme";
 
-const links = [
-  { to: "/", label: "Inventory", end: true },
-  { to: "/backups", label: "Backups", end: false },
-  { to: "/ask", label: "Ask", end: false },
-  { to: "/conversations", label: "Conversations", end: false },
-  { to: "/plans", label: "Plans", end: false },
-  { to: "/audit", label: "Audit", end: false },
-  { to: "/agent-keys", label: "Agent keys", end: false },
-] as const;
+export { ThemeToggle } from "~/components/shell/theme-toggle";
 
-const themeIcons = { system: Monitor, light: Sun, dark: Moon } as const;
-
-/** Cycles system, light, dark. The choice persists; "system" follows the operating system. */
-export function ThemeToggle({ initial }: { initial: ThemeChoice }) {
-  const [choice, setChoice] = useState<ThemeChoice>(initial);
-  const next = nextThemeChoice(choice);
-  const Icon = themeIcons[choice];
+/**
+ * The shell around every signed-in page (spec 032, SPEC 5): the header, then, on Estate and entity
+ * pages only, the estate tree as a column from 1000 px (a drawer below it, opened by the Tree
+ * button), then the main region, then the docked assistant panel (spec 033). The Ask screen fills
+ * the window under the header. While the panel is docked the tree column gives way under 1600 px.
+ */
+export function Shell({
+  displayName,
+  csrf,
+  theme,
+  assistantMode = "docked",
+  children,
+}: {
+  displayName: string;
+  csrf: string | null;
+  theme: ThemeChoice;
+  assistantMode?: AssistantMode;
+  children: React.ReactNode;
+}) {
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon"
-      data-testid="theme-toggle"
-      aria-label={`Theme: ${choice}. Switch to ${next}.`}
-      title={`Theme: ${choice}`}
-      onClick={() => {
-        applyThemeChoice(next);
-        setChoice(next);
-      }}
-    >
-      <Icon aria-hidden className="size-4" />
-    </Button>
+    <AssistantProvider initialMode={assistantMode}>
+      <ShellFrame displayName={displayName} csrf={csrf} theme={theme}>
+        {children}
+      </ShellFrame>
+    </AssistantProvider>
   );
 }
 
-export function Shell({
+function ShellFrame({
   displayName,
   csrf,
   theme,
@@ -52,46 +51,58 @@ export function Shell({
   theme: ThemeChoice;
   children: React.ReactNode;
 }) {
-  // The Ask screen fills the window under the header: rail, conversation and a docked prompt.
   const { pathname } = useLocation();
-  const fill = pathname === "/ask" || pathname.startsWith("/ask/");
+  const assistant = useAssistant();
+  // The Ask screen and the Inbox fill the window under the header; the Inbox scrolls its columns.
+  const fill =
+    pathname === "/ask" || pathname.startsWith("/ask/") || sectionFor(pathname) === "inbox";
+  const estate = sectionFor(pathname) === "estate";
+  const tree = useEstateTree(estate, pathname);
+  const planCount = usePendingPlanCount(pathname);
+  const inboxCount = useInboxCount(pathname);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawer = useMemo(() => ({ open: () => setDrawerOpen(true) }), []);
+  // The column is hidden while the panel is docked and the window is under 1600 px (spec 033 D7).
+  const dockedOpen = assistant.open && !assistant.narrow && assistant.mode === "docked";
+
   return (
-    <div className={fill ? "flex h-dvh flex-col" : "min-h-screen"}>
-      <header className="flex-none border-b">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:gap-6">
-          <Wordmark className="shrink-0 text-[15px] whitespace-nowrap" />
-          <nav aria-label="Main" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
-            {links.map((link) => (
-              <NavLink
-                key={link.to}
-                to={link.to}
-                end={link.end}
-                className={({ isActive }) =>
-                  cn(
-                    "shrink-0 rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-                    isActive && "bg-accent text-accent-foreground",
-                  )
-                }
-              >
-                {link.label}
-              </NavLink>
-            ))}
-          </nav>
-          <ThemeToggle initial={theme} />
-          <span className="text-sm text-muted-foreground max-sm:sr-only">{displayName}</span>
-          <form method="post" action="/auth/sign-out">
-            <input type="hidden" name="csrf" value={csrf ?? ""} />
-            <Button type="submit" variant="outline" size="sm">
-              Sign out
-            </Button>
-          </form>
+    <TreeDrawerContext.Provider value={drawer}>
+      <div className={fill ? "flex h-dvh flex-col" : "flex min-h-dvh flex-col"}>
+        <Header
+          displayName={displayName}
+          csrf={csrf}
+          theme={theme}
+          planCount={planCount}
+          inboxCount={inboxCount}
+        />
+        <div className="flex min-h-0 flex-1">
+          {estate ? (
+            <aside
+              aria-label="Estate tree"
+              className={`hidden w-72 flex-none border-r bg-[var(--bg-sidebar)] ${dockedOpen ? "wide:block" : "tree:block"}`}
+            >
+              <div className="sticky top-14 max-h-[calc(100dvh-3.5rem)] overflow-y-auto">
+                {tree ? (
+                  <EstateTree tree={tree} />
+                ) : (
+                  <p className="p-3 text-sm text-muted-foreground">Loading...</p>
+                )}
+              </div>
+            </aside>
+          ) : null}
+          {fill ? (
+            <main id="main" tabIndex={-1} className="min-h-0 flex-1 pb-12 outline-none nav:pb-0">
+              {children}
+            </main>
+          ) : (
+            <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
+              <div className="mx-auto max-w-6xl p-4 pb-16 nav:pb-4">{children}</div>
+            </main>
+          )}
+          <AssistantPanel />
         </div>
-      </header>
-      {fill ? (
-        <main className="min-h-0 flex-1">{children}</main>
-      ) : (
-        <main className="mx-auto max-w-6xl p-4">{children}</main>
-      )}
-    </div>
+      </div>
+      {estate ? <TreeDrawer tree={tree} open={drawerOpen} onOpenChange={setDrawerOpen} /> : null}
+    </TreeDrawerContext.Provider>
   );
 }

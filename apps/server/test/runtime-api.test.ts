@@ -246,6 +246,21 @@ describe("runtime routes with hosts configured", () => {
       host: HOST,
       workloadId: "demo-shop-web",
     });
+    // All three audit entries of the plan carry the plan's workload target, stack included (D39).
+    const stack = (plan.target as unknown as { stack: string }).stack;
+    expect(stack).toBeTruthy();
+    for (const tool of ["plan_change", "approve", "apply_change.outcome"]) {
+      const entry = (await h.audits())
+        .filter((a) => a.tool === tool && a.planId === plan.id && a.outcome !== "allowed")
+        .at(-1);
+      expect(entry?.target, tool).toMatchObject({
+        host: HOST,
+        stack,
+        workloadId: "demo-shop-web",
+        workloadName: expect.any(String),
+        vmid: 9001,
+      });
+    }
   });
 
   it("refuses a workload plan for an unknown host and a malformed request", async () => {

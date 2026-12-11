@@ -1,0 +1,19 @@
+// The registry of evidence bodies (spec 034 D1): an optional body per item kind, shown under the
+// evidence rows (a chart, a diff, grouped events). A kind without one shows rows only. A feature
+// slice registers its body with one call; neither the Inbox page nor the evidence view changes.
+import type { ComponentType } from "react";
+import type { InboxItem } from "~/lib/api";
+
+export type EvidenceBody = ComponentType<{ item: InboxItem }>;
+
+const bodies = new Map<string, EvidenceBody>();
+
+/** Registers the body for a kind id. Passing null removes it. */
+export function registerEvidenceBody(kind: string, body: EvidenceBody | null): void {
+  if (body === null) bodies.delete(kind);
+  else bodies.set(kind, body);
+}
+
+export function evidenceBodyFor(kind: string): EvidenceBody | null {
+  return bodies.get(kind) ?? null;
+}
