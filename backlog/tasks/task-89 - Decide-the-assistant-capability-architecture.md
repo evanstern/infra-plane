@@ -4,6 +4,7 @@ title: Decide the assistant capability architecture
 status: To Do
 assignee: []
 created_date: '2026-12-11T17:43:21Z'
+updated_date: '2026-12-11T19:39:16Z'
 labels:
   - roadmap
   - assistant
@@ -30,3 +31,9 @@ ordinal: 88000
 - [ ] #2 The five open decisions in the design note each have a recorded answer
 - [ ] #3 Cards that depend on a rejected decision are updated or closed
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Operator's answers 2026-12-11 (given in the product design thread, recorded in docs/decisions/task-96-product-ia.md; to be turned into ADRs here): (1) own-record writes: one confirm in chat; (2) profiles prioritise reads and restrict writes to the view; (3) NAS adapter in-process, read-only, behind a Storage port, and the port must allow several adapters and instances; (4) diagrams are structured graphs; (5) pass-through MCP tools after the auth gateway (TASK-73), and the plan must carry it so it is not forgotten. Also: approval in chat is accepted for non-destructive plans once the raw change is opened, destructive plans only on the plan page; starting an agent run keeps its own 'starts a run' mark for now, to be evaluated live.
+<!-- SECTION:NOTES:END -->

@@ -2,7 +2,7 @@
 task: TASK-96
 title: Product information architecture — Estate base with the Inbox as the queue
 date: 2026-12-11
-status: Direction decided; details open in round 2
+status: Decided
 decided-by: operator
 ---
 
@@ -42,14 +42,48 @@ capabilities, MCP servers and custom answer displays (tables, charts, diagrams),
 and adapters. That analysis runs in a separate thread and its findings roll back into the spec.
 Round 2 shows where such displays and tools appear; it does not decide the set.
 
-## Open, for round 2
+## Round 2: confirmed, with the operator's answers (2026-12-11)
 
-1. Which page is the landing page: the Inbox or the coverage matrix.
-2. How the assistant panel relates to the command bar and to the full Ask screen.
-3. The round-1 weak spots recorded on the card (diff removal contrast, overloaded dashed circle,
-   everything-is-solid-blue ranking, two inbox items for one decision, no home for expiry).
+Round 2 ([brief](../design/product/round-2/BRIEF.md),
+[amendment](../design/product/round-2/AMENDMENT.md),
+[overview](../design/product/round-2/index.html)) drew the hybrid on the assistant capabilities
+proposal (`docs/design/assistant/capabilities.md`) and the built backup proof. The operator
+answered its nine open decisions in the thread. Decisions 1 to 5 and 7 belong to TASK-89, which
+turns them into ADRs; they are recorded here as the operator's word, not as ADRs.
+
+| #   | Decision                                 | Operator's answer                                                                                         |
+| --- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 1   | How the assistant writes own records     | "Go with you rec": one confirm in chat, listing every record                                              |
+| 2   | What a profile does to tools             | "Sounds good": prioritise reads, restrict writes to the view                                              |
+| 3   | The NAS adapter                          | Agreed: in-process, read-only, behind a Storage port. The port must allow several adapters and instances  |
+| 4   | Diagrams in chat                         | Agreed: structured graphs                                                                                 |
+| 5   | Pass-through MCP tools                   | After the auth gateway (TASK-73). "Make sure that we update plans accordingly and don't forget it"        |
+| 6   | Approval in chat                         | "Yes, this is right": non-destructive plans approvable in the block once the raw change is opened; destructive plans only on the plan page |
+| 7   | Starting an agent run                    | As drawn for now (its own "starts a run" mark); the operator evaluates it live                            |
+| 8   | Landing page                             | Inbox                                                                                                     |
+| 9   | Docked or overlay                        | Docked by default, with a toggle in the product to switch the panel to overlay                            |
+
+### Required change from the operator's review
+
+"Tools here" sits at the top of the conversation and scrolls away; after a page change it updates
+out of sight. The operator rejected both clearing the chat on navigation and pinning the whole box.
+Resolution, to be drawn and specified:
+
+- A one-line **context bar** stays pinned under the panel header: the view's name and its tool
+  count. It expands to the "Tools here" list on demand and collapses again.
+- On a page change, the conversation gains a **"Now looking at" card at the bottom**, where the
+  reader is, carrying that view's suggested prompts. The suggestions also sit above the prompt
+  field while the conversation is at its end.
+- The conversation is never cleared by navigation.
+
+## Orchestrator's calls (the operator may overrule in review)
+
+1. A record confirmation and a plan block must not look alike: the confirmation is a compact
+   inline block with no card frame and no band; only a plan uses the plan card.
+2. The header must not crowd between the drawn widths: below about 1280 px the top bar links
+   collapse into a menu before the Assistant button is squeezed.
+3. The docked panel hides the estate tree under 1600 px (a Tree button opens it as a drawer).
 
 ## What the build inherits
 
-The product design spec is `docs/design/product/SPEC.md`, written after round 2 against this
-record.
+The product design spec is `docs/design/product/SPEC.md`, written against this record.

@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T18:01:15Z'
-updated_date: '2026-12-11T18:38:30Z'
+updated_date: '2026-12-11T19:39:16Z'
 labels:
   - design
   - roadmap
@@ -51,4 +51,6 @@ Pivot 2026-12-11 on the operator's word: main merged into the branch (assistant 
 
 Dispatch: tier=fable pinned=claude-fable-5-2 served=claude-fable-5-2
 Round 2 alignment pass (commit 620b5be), per AMENDMENT.md. served= is the implementer's self-report. Checked by the implementer: 566 page loads and 2910 checks with no failures at 1600, 1440, 1280, 820 and 390 in both themes; 93 interaction assertions. Chart tokens proposed as aliases (chart-1 ic-accent, chart-2 fg with a dash pattern, chart-threshold ic-neutral). Coverage gap icon is SquareX. Proof limit follows the built default (180 days). Tensions for the spec and TASK-89: approving a plan in chat against the plan page (TASK-86); runs.start has no effect class; the record confirmation and the plan block look alike; built Backup flag rungs (overdue on info) against inbox ranking; built backups count 11 subjects where Coverage counts 7 services; Tools here is a flat list of about 15.
+
+Decision 2026-12-11 (round 2): the operator confirmed the hybrid and answered the nine open decisions; record: docs/decisions/task-96-product-ia.md. Landing page Inbox; panel docked by default with a product toggle to overlay; non-destructive plans approvable in chat after the raw change is opened; record writes confirm in chat; structured-graph diagrams; Storage port must allow several adapters and instances; pass-through MCP tools after TASK-73 and must be carded so it is not forgotten; 'starts a run' stays as drawn until seen live. Required change: 'Tools here' must not scroll away or update out of sight (pinned one-line context bar plus a 'Now looking at' card at the bottom on page change). Next: a confirmed-design revision of the mock-up, SPEC.md, design-system additions, card updates; dispatched to Fable under the same checkpoint.
 <!-- SECTION:NOTES:END -->
