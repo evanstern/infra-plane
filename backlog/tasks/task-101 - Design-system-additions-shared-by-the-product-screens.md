@@ -1,9 +1,11 @@
 ---
 id: TASK-101
 title: Design-system additions shared by the product screens
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T19:44:33Z'
+updated_date: '2026-12-11T20:26:50Z'
 labels:
   - roadmap
   - foundation
@@ -33,3 +35,9 @@ ordinal: 100000
 - [ ] #3 The check fails when two solid-rung states that one view shows together share an icon, and the built table passes it
 - [ ] #4 The gallery shows each new pattern in both themes and the README documents it
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Claimed 2026-12-11 by the lane A orchestrator, product build sweep wave 1 (docs/design/product-build-sweep-2026-12-11-runbook.md). Spec 031. Branch claude/project-thread-moenit, worktree .worktrees/task-101.
+<!-- SECTION:NOTES:END -->
