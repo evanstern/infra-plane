@@ -25,7 +25,7 @@ function SheetContent({
     <Primitive.Portal>
       <Primitive.Overlay
         data-slot="sheet-overlay"
-        className="fixed inset-0 z-40 bg-[color-mix(in_srgb,var(--fg)_30%,transparent)]"
+        className="fixed inset-0 z-40 bg-foreground/30"
       />
       <Primitive.Content
         data-slot="sheet-content"

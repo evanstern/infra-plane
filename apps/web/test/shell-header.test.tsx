@@ -90,7 +90,7 @@ describe("Header", () => {
     const form = signOut.closest("form");
     expect(form?.getAttribute("action")).toBe("/auth/sign-out");
     expect(form?.getAttribute("method")).toBe("post");
-    expect((form?.querySelector('input[name="csrf"]') as HTMLInputElement).value).toBe("tok-1");
+    expect(form?.querySelector<HTMLInputElement>('input[name="csrf"]')?.value).toBe("tok-1");
   });
 
   it("renders the command bar and Assistant slots empty", () => {

@@ -14,6 +14,7 @@ import {
 } from "@infra-plane/ui/components/ui/table";
 import { useState } from "react";
 import { Link, useNavigate, useRevalidator } from "react-router";
+import { TreeButton } from "~/components/shell/tree-drawer";
 import { useCsrf } from "~/components/vm-actions";
 import {
   createBackupPlan,
@@ -54,6 +55,7 @@ export function BackupSubjectView({
   if (!detail) {
     return (
       <section className="space-y-4">
+        {embedded ? null : <TreeButton />}
         {embedded ? (
           <h2 className="text-xl font-semibold">Subject not found</h2>
         ) : (
@@ -101,6 +103,7 @@ export function BackupSubjectView({
 
   return (
     <section className="space-y-6">
+      {embedded ? null : <TreeButton />}
       <div className="flex flex-wrap items-center gap-3">
         {embedded ? null : <h1 className="text-2xl font-semibold">{subject.name}</h1>}
         <span className="mono text-sm text-muted-foreground">{subject.key}</span>

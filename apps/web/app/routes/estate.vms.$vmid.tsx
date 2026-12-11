@@ -1,6 +1,8 @@
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Link, Outlet } from "react-router";
-import { EntityTabList } from "~/components/entity-tab-list";
+import { nodePath } from "~/components/node-vms";
+import { EntityFrame } from "~/components/shell/entity-frame";
+import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
 import { VmActions } from "~/components/vm-actions";
 import {
@@ -65,6 +67,7 @@ export default function VmLayout({ loaderData }: Route.ComponentProps) {
   if (!vm) {
     return (
       <section className="space-y-4">
+        <TreeButton />
         <h1 className="text-2xl font-semibold">VM not found</h1>
         <p className="text-sm text-muted-foreground">No VM with id {vmid} is in the inventory.</p>
         <Link to="/estate" className="text-sm underline">
@@ -76,42 +79,44 @@ export default function VmLayout({ loaderData }: Route.ComponentProps) {
 
   const context: VmLayoutData = { vm, stale, confirmedAt, canBackUp };
   return (
-    <section className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">{vm.name}</h1>
-        <span className="mono text-sm text-muted-foreground">VMID {vm.vmid}</span>
-        <span className="text-sm text-muted-foreground">
-          on{" "}
-          <Link to={`/estate/nodes/${encodeURIComponent(vm.node)}`} className="underline">
-            {vm.node}
-          </Link>
-        </span>
-        <StatusBadge
-          family="VM"
-          state={vm.status}
-          stale={stale ? { confirmedAt, nowMs: Date.now() } : undefined}
-        />
-        {vm.lock ? (
-          <StatusBadge family="VM lock" state="locked" detail={vm.lock} />
-        ) : (
-          <StatusBadge family="VM lock" state="unlocked" />
-        )}
-        <div className="ml-auto">
-          <VmActions vm={vm} stale={stale} showDetails={false} canBackUp={canBackUp} />
-        </div>
-      </div>
-
-      {stale ? (
-        <p
-          role="alert"
-          className="rounded-md border border-destructive p-3 text-sm text-destructive"
-        >
-          Hypervisor unreachable. Changes are disabled until it responds.
-        </p>
-      ) : null}
-
-      <EntityTabList kind="vm" base={`/estate/vms/${vm.vmid}`} shown={tabs} />
+    <div className="space-y-6">
+      <EntityFrame
+        kind="vm"
+        base={`/estate/vms/${vm.vmid}`}
+        shown={tabs}
+        breadcrumb={[
+          { label: "Estate", to: "/estate" },
+          { label: vm.node, to: nodePath(vm.node) },
+          { label: vm.name, to: `/estate/vms/${vm.vmid}` },
+        ]}
+        name={vm.name}
+        pills={
+          <>
+            <span className="mono text-sm text-muted-foreground">VMID {vm.vmid}</span>
+            <StatusBadge
+              family="VM"
+              state={vm.status}
+              stale={stale ? { confirmedAt, nowMs: Date.now() } : undefined}
+            />
+            {vm.lock ? (
+              <StatusBadge family="VM lock" state="locked" detail={vm.lock} />
+            ) : (
+              <StatusBadge family="VM lock" state="unlocked" />
+            )}
+          </>
+        }
+        actions={<VmActions vm={vm} stale={stale} showDetails={false} canBackUp={canBackUp} />}
+      >
+        {stale ? (
+          <p
+            role="alert"
+            className="rounded-md border border-destructive p-3 text-sm text-destructive"
+          >
+            Hypervisor unreachable. Changes are disabled until it responds.
+          </p>
+        ) : null}
+      </EntityFrame>
       <Outlet context={context} />
-    </section>
+    </div>
   );
 }

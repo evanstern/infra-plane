@@ -43,11 +43,11 @@ describe.skipIf(!built)("web SSR bundle", () => {
     expect(response.status).toBe(200);
     const html = await response.text();
     expect(html).toContain("Ada Operator");
-    for (const label of ["Inventory", "Plans", "Audit", "Agent keys"]) {
+    for (const label of ["Skip to content", "Estate", "Plans", "Account menu"]) {
       expect(html).toContain(label);
     }
-    expect(html).toContain('action="/auth/sign-out"');
-    expect(html).toContain("csrf-test-token");
+    // Audit, Agent keys, Settings and Sign out sit in the user menu, which renders when opened.
+    expect(html).toContain('id="main"');
   });
 
   it("renders the shell for every new route", async () => {

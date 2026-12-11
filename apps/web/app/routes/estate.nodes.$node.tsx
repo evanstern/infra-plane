@@ -1,7 +1,8 @@
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Link, Outlet } from "react-router";
-import { EntityTabList } from "~/components/entity-tab-list";
 import { nodePath } from "~/components/node-vms";
+import { EntityFrame } from "~/components/shell/entity-frame";
+import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
 import { getBackupCapabilities, getInventory, isSignedOut, loadSignedIn } from "~/lib/api";
 import type { NodeLayoutData } from "~/lib/node-layout";
@@ -42,6 +43,7 @@ export default function NodeLayout({ loaderData }: Route.ComponentProps) {
   if (!node) {
     return (
       <section className="space-y-4">
+        <TreeButton />
         <h1 className="text-2xl font-semibold">Node not found</h1>
         <p className="text-sm text-muted-foreground">No node named {name} is in the inventory.</p>
         <Link to="/estate" className="text-sm underline">
@@ -52,13 +54,19 @@ export default function NodeLayout({ loaderData }: Route.ComponentProps) {
   }
   const context: NodeLayoutData = { node, inventory, canBackUp };
   return (
-    <section className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">{node.name}</h1>
-        <StatusBadge family="Node" state={node.status} />
-      </div>
-      <EntityTabList kind="node" base={nodePath(node.name)} shown={tabs} />
+    <div className="space-y-6">
+      <EntityFrame
+        kind="node"
+        base={nodePath(node.name)}
+        shown={tabs}
+        breadcrumb={[
+          { label: "Estate", to: "/estate" },
+          { label: node.name, to: nodePath(node.name) },
+        ]}
+        name={node.name}
+        pills={<StatusBadge family="Node" state={node.status} />}
+      />
       <Outlet context={context} />
-    </section>
+    </div>
   );
 }

@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/compon
 import { formatAgo } from "@infra-plane/ui/lib/format";
 import { Link } from "react-router";
 import { NodeVmTable, nodePath } from "~/components/node-vms";
+import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
 import {
   getBackupCapabilities,
@@ -63,6 +64,7 @@ function EstateView({
   const staleInfo = { confirmedAt, nowMs: nowMs || Date.now() };
   return (
     <section className="space-y-6">
+      <TreeButton />
       <h1 className="text-2xl font-semibold">Estate</h1>
 
       {stale ? (
