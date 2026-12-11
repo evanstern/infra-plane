@@ -3,7 +3,7 @@
 number: 0024
 title: Display blocks are filled by reference to a tool result
 date: 2026-12-11
-status: Proposed
+status: Accepted
 tags: [architecture, assistant, chat, ui]
 ---
 
@@ -55,6 +55,8 @@ patterns in the shared UI package (ADR-0019).
    (ADR-0022) never picks a richer kind.
 10. **A block stays plain.** Blocks follow the product's Signal rules: one series colour, the
     threshold in neutral, states as pills.
+11. **A block shown again later shows the stored result with its age.** It is not re-read
+    through its port; a fresh read is a new tool call.
 
 ## Consequences
 
@@ -63,8 +65,7 @@ patterns in the shared UI package (ADR-0019).
 - Old clients and MCP clients still get text, because every kind has a fallback.
 - A new kind is a small, local change, which keeps phases 2 and 3 cheap to add.
 - The server must keep tool results by handle for as long as a conversation can show them.
-- Open for the operator: whether a stored result should be re-read through its port when a
-  block is shown again later, or shown as it was. The sources do not say.
+- Operator's call (2026-12-11): a stored result is shown as it was, with its age (item 11).
 
 ## References
 

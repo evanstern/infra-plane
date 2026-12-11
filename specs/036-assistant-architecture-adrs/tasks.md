@@ -14,7 +14,7 @@
 
 ## Phase 2: Operator verdicts (orchestrator)
 
-- [ ] T007 Put the four ADRs to the operator (OC-3)
-- [ ] T008 Set each ADR's status and the index from the verdicts; apply amendments
+- [x] T007 Put the four ADRs to the operator (OC-3)
+- [x] T008 Set each ADR's status and the index from the verdicts; apply amendments
 - [ ] T009 Record the answers (five open decisions, Q1, Q2, Q11) on TASK-89; update dependent
       cards if any ADR is rejected

@@ -3,7 +3,7 @@
 number: 0022
 title: One capability registry with four effect classes
 date: 2026-12-11
-status: Proposed
+status: Accepted
 tags: [architecture, assistant, mcp, capabilities]
 ---
 
@@ -66,9 +66,9 @@ tool loop, display blocks and view profiles are ADR-0023, ADR-0024 and ADR-0025.
 9. **Starting an agent run keeps its own "starts a run" mark for now, and its effect class is
    deferred.** Operator, round 2 answer 7: "As drawn for now"; the operator evaluates it live.
    This settles SPEC Q1 as an explicit deferral. Interim rule: the operation is neither
-   `record` nor `change` in the registry. It is marked `starts-run`, always asks first in
-   chat, and is audited like a `change`. A later ADR sets its class once the operator has seen
-   it live.
+   `record` nor `change` in the registry; it carries only its own "starts a run" mark
+   (`starts-run`). How it confirms and how it is audited are part of the operator's live
+   evaluation. A later ADR sets its class once the operator has seen it live.
 10. **A suggestion carries the strongest effect its turn will have,** in the order `read`,
     `ui`, `record`, `change`. The same mark rule applies to a chip, a "Tools here" row and a
     tool row (SPEC 11.7).
@@ -104,10 +104,7 @@ tool loop, display blocks and view profiles are ADR-0023, ADR-0024 and ADR-0025.
 - The class of starting an agent run stays open, so the interim `starts-run` mark is code the
   operator may later replace.
 - Level 3 pass-through is not built until TASK-102; levels 1 and 2 need no new trust rule.
-- Open for the operator: the interim rule for `starts-run` (item 9) is this ADR's wording of
-  "as drawn for now"; the operator may prefer a different interim class.
-- Open for the operator: the `starts-run` operation is "audited like a `change`" in item 9;
-  the sources do not say how it is audited today.
+- Operator's call (2026-12-11): the interim rule in item 9 carries only the mark; nothing beyond it is decided until the live evaluation.
 
 ## References
 

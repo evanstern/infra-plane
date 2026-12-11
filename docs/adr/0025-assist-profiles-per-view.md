@@ -3,7 +3,7 @@
 number: 0025
 title: Assist profiles per view
 date: 2026-12-11
-status: Proposed
+status: Accepted
 tags: [architecture, assistant, ui, profiles]
 ---
 
@@ -42,7 +42,7 @@ confirmed where the view's context is shown, which differs from the capabilities
    - The prompt field holds a removable chip only for a selection.
    - "Leave this view out" is in the expanded context bar. The view's tools stay.
 
-   This is the proposal the operator is asked to confirm.
+   The operator confirmed this rule on 2026-12-11 (SPEC Q11).
 10. **A profile may state one limit in a sentence,** which the panel shows when it applies.
     The plan view's preamble says that the assistant never calls a plan safe to approve.
 
@@ -54,10 +54,8 @@ confirmed where the view's context is shown, which differs from the capabilities
 - Storing profile and context per turn makes an old turn explainable after the page has
   changed.
 - Profiles for views not yet drawn come from the cards that build those views.
-- Open for the operator: item 9 changes the capabilities proposal's wording. If rejected,
-  the prompt field shows the view as a removable chip as the proposal said.
-- Open for the operator: item 5's "about 15" is the proposal's number, and the Inbox profile
-  as drawn already has 17 tools.
+- Operator's call (2026-12-11): item 9 is confirmed.
+- Item 5's "about 15" is a per-turn budget; a profile may hold more (the drawn Inbox profile has 17), and the turn takes the profile's priority order.
 
 ## References
 

@@ -3,7 +3,7 @@
 number: 0023
 title: The core owns the chat tool loop
 date: 2026-12-11
-status: Proposed
+status: Accepted
 tags: [architecture, assistant, chat, safety]
 ---
 
@@ -65,8 +65,7 @@ ADR-0010 and ADR-0018 still hold. The tools come from the registry of ADR-0022.
 - Tool-using turns cost more time and tokens; the 8-call limit and the deadline bound it.
 - Redaction before the model means a secret value never enters a prompt, but a key-based
   redactor can miss a secret under an unexpected key. This needs a test per operation.
-- Open for the operator: the loop limits (8 calls, 120 s) are the proposal's numbers, not an
-  operator answer.
+- Operator's call (2026-12-11): the loop limits are 8 tool calls a turn inside the existing 120 s deadline.
 
 ## References
 

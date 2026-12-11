@@ -1,7 +1,6 @@
 # Assistant capabilities, tools and chat displays
 
-Status: proposal, 2026-12-11. The decisions are proposed as ADR-0022 to ADR-0025 (TASK-89).
-Once an ADR is accepted it wins over this note; until then nothing here is binding.
+Status: the decisions are Accepted as ADR-0022 to ADR-0025 (TASK-89, 2026-12-11). Where this note and those ADRs differ, the ADRs win.
 
 Read from `main` at `b39a33a`.
 
