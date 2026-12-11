@@ -20,7 +20,7 @@ Commit each task as `TASK-101 T0xx: <summary>`. Tests first where behaviour chan
 
 ## Phase 3: Gallery, README, report
 
-- [ ] T010 Add the "Diff view" and "Count as text" sections to `apps/web/app/routes/design.tsx`, placeholders only
+- [x] T010 Add the "Diff view" and "Count as text" sections to `apps/web/app/routes/design.tsx`, placeholders only
 - [ ] T011 Update `docs/design/design-system/README.md` (rule 4 wording, rule 5 and view sets, Diff view, Count as text)
 - [ ] T012 Regenerate `docs/design/design-system/token-check-report.md` with `pnpm tokens`; run `pnpm exec biome format --write docs/`
 - [ ] T013 Screenshot `/design` sections (Diff view, Count as text, Backup flag pills) in light and dark at 1280 px into `specs/031-signal-shared-additions/screens/`
