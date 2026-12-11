@@ -604,6 +604,19 @@ importers:
         specifier: workspace:*
         version: link:../hypervisor-fake
 
+  packages/source-runtime:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@infra-plane/runtime-fake':
+        specifier: workspace:*
+        version: link:../runtime-fake
+
   packages/store-memory:
     dependencies:
       '@infra-plane/core':
