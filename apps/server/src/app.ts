@@ -18,6 +18,7 @@ import {
   type BackupService,
   createAgentKeyService,
   createGate,
+  createInboxService,
   createInventoryService,
   createQa,
   createQaReview,
@@ -140,6 +141,12 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     backups,
     qa: qaPorts,
     qaReview: createQaReview(deps.store),
+    inbox: createInboxService({
+      store: deps.store,
+      clock: deps.clock,
+      backups,
+      inventory: domain.inventory,
+    }),
     qaService: deps.qaService ?? buildQaService(deps, qaPorts),
   };
   const storeUp = storeProbe(deps.store, deps.clock);

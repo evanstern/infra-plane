@@ -9,6 +9,7 @@ import type {
   BackupService,
   Gate,
   HypervisorPort,
+  InboxService,
   IdentityPort,
   InventoryService,
   Qa,
@@ -51,6 +52,8 @@ export interface AppServices extends AppDeps {
   readonly qaService: Qa;
   /** Read-only review of past conversations and answers. */
   readonly qaReview: QaReview;
+  /** The Inbox: ranked items from plans and backups, with snooze and dismiss. */
+  readonly inbox: InboxService;
 }
 
 export interface AppEnv {

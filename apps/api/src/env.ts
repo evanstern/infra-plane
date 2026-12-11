@@ -8,6 +8,7 @@ import type {
   BackupService,
   Gate,
   HypervisorPort,
+  InboxService,
   IdentityPort,
   InventoryService,
   Qa,
@@ -36,6 +37,7 @@ export interface ApiServices {
   readonly backups: BackupService;
   readonly qaService: Qa;
   readonly qaReview: QaReview;
+  readonly inbox: InboxService;
 }
 
 export interface ApiEnv {
