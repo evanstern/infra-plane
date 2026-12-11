@@ -168,7 +168,7 @@
   `entity-tabs.ts`).
 - **D33. Logs tab.** One workload at a time (a select, defaulting to the first). Search runs on
   the server (`q`) and the page says the search covers at most the last 5,000 lines, and how many
-  it searched. Follow is disabled during nothing special: applying a search or switching workload
+  it searched. Applying a search or switching workload
   ends a running follow. The page keeps at most 5,000 lines while following. The stream ending or
   failing says so and returns the button to Follow.
 - **D34. Red-first record.** `runtime-lib.test.ts` was written together with `lib/runtime.ts`
