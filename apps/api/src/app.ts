@@ -10,6 +10,7 @@ import { backupRoutes } from "./api/backups.js";
 import { inventoryRoutes } from "./api/inventory.js";
 import { planRoutes } from "./api/plans.js";
 import { qaRoutes } from "./api/qa.js";
+import { runtimeRoutes } from "./api/runtime.js";
 import { vmRoutes } from "./api/snapshots.js";
 import { authRoutes } from "./auth/routes.js";
 import { requireCsrf, requireSession } from "./auth/session.js";
@@ -49,6 +50,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/inventory", inventoryRoutes());
   app.route("/plans", planRoutes());
   app.route("/qa", qaRoutes());
+  app.route("/runtime", runtimeRoutes());
   app.route("/vms", vmRoutes());
   app.route("/audit", auditRoutes());
   app.all("*", notFound);
