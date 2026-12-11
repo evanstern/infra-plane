@@ -1,0 +1,461 @@
+/* Option B, Inbox: one ranked list, evidence in place, five top-level items. */
+.b-app {
+  display: flex;
+  flex-direction: column;
+}
+.b-nav {
+  display: flex;
+  gap: 4px;
+  margin-left: 12px;
+  min-width: 0;
+}
+.b-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg-muted);
+  text-decoration: none;
+  white-space: nowrap;
+  position: relative;
+}
+.b-nav a:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+.b-nav a[aria-current="page"] {
+  background: var(--bg-selected);
+  color: var(--fg);
+  font-weight: 600;
+}
+.menu {
+  position: relative;
+}
+.menu summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font-size: 12px;
+}
+.menu summary::-webkit-details-marker {
+  display: none;
+}
+.menu summary:hover {
+  background: var(--bg-hover);
+}
+.menu-pop {
+  position: absolute;
+  right: 0;
+  top: 38px;
+  z-index: 50;
+  width: 200px;
+  padding: 6px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+}
+.menu-h {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 6px 8px 2px;
+}
+.menu-pop a {
+  display: block;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--fg);
+  text-decoration: none;
+}
+.menu-pop a:hover {
+  background: var(--bg-hover);
+}
+.menu-pop hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 6px 0;
+}
+
+/* Inbox: master and detail. */
+.inbox {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(320px, 430px) minmax(0, 1fr);
+}
+.inbox-list {
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border);
+}
+.inbox-head {
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.inbox-head h1 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.quiet-line {
+  display: none;
+  margin-top: 8px;
+  font-size: 12px;
+}
+.inbox-item {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px 16px 10px 13px;
+  border-bottom: 1px solid var(--border);
+  border-left: 3px solid transparent;
+  color: var(--fg);
+  text-decoration: none;
+}
+.inbox-item:hover {
+  background: var(--bg-hover);
+}
+.inbox-item:focus-visible {
+  outline-offset: -2px;
+}
+.inbox-item[aria-current="true"] {
+  background: var(--bg-selected);
+  border-left-color: var(--ring);
+}
+.ii-rank {
+  font-size: 12px;
+  color: var(--fg-muted);
+  line-height: 20px;
+  text-align: right;
+}
+.ii-body {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.ii-top,
+.ii-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.ii-since,
+.ii-meta {
+  font-size: 12px;
+}
+.ii-since {
+  white-space: nowrap;
+}
+.ii-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ii-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--fg-accent);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ii-action .ic {
+  width: 12px;
+  height: 12px;
+}
+.inbox-foot {
+  padding: 10px 16px;
+  font-size: 12px;
+}
+.inbox-detail {
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 20px 24px 0;
+}
+.evidence,
+.quiet {
+  max-width: 1000px;
+  display: grid;
+  gap: 14px;
+  padding-bottom: 40px;
+}
+.quiet > h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.quiet > h2 + p {
+  margin-top: -10px;
+}
+.ev-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+.btn.ev-back {
+  display: none;
+}
+.ev-head {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.ev-head h2 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.ev-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+}
+.ev-h {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  margin-bottom: 6px;
+}
+.ev-facts {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.ev-facts td:first-child {
+  font-size: 13px;
+}
+.ev-facts thead th:first-child {
+  border-top-left-radius: var(--radius-lg);
+}
+.ev-facts thead th:last-child {
+  border-top-right-radius: var(--radius-lg);
+}
+.ev-facts td:not(:first-child) {
+  white-space: nowrap;
+}
+.ev-facts .age {
+  margin-left: 6px;
+}
+.reason {
+  position: relative;
+}
+.reason summary {
+  list-style: none;
+}
+.reason summary::-webkit-details-marker {
+  display: none;
+}
+.reason-pop {
+  position: absolute;
+  left: 0;
+  top: 34px;
+  z-index: 20;
+  width: 280px;
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+  font-size: 12px;
+}
+.reason-pop input,
+.search input {
+  height: 28px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+  padding: 0 8px;
+  min-width: 0;
+}
+.reason-pop .btn {
+  justify-self: start;
+}
+.evidence .plan-card .approve-bar {
+  bottom: 0;
+}
+
+/* Estate and the entity page. */
+.estate-tools {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 420px;
+  color: var(--ic-neutral);
+}
+.search input {
+  flex: 1;
+  color: var(--fg);
+}
+.estate-tools .filters {
+  margin: 0;
+}
+.svc-inbox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  background: var(--bg-focus);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+}
+.svc-inbox h2 {
+  font-size: 12px;
+  font-weight: 600;
+}
+.svc-inbox ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.svc-inbox-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg);
+  font-weight: 500;
+}
+
+/* Narrow: bottom tab bar; the evidence is a pushed page. */
+@container frame (max-width: 899px) {
+  .inbox {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .inbox-list {
+    border-right: 0;
+  }
+  html[data-item=""] .inbox-detail,
+  html:not([data-item=""]) .inbox-list {
+    display: none;
+  }
+  .btn.ev-back {
+    display: inline-flex;
+  }
+  .quiet-line {
+    display: block;
+  }
+  .inbox-detail {
+    padding: 14px 12px 0;
+  }
+  .ev-facts td:not(:first-child) {
+    white-space: normal;
+  }
+}
+@container frame (max-width: 699px) {
+  .b-app main {
+    margin-bottom: 56px;
+  }
+  .b-app .topbar {
+    position: static;
+  }
+  .b-nav {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    height: 56px;
+    margin: 0;
+    gap: 0;
+    background: var(--bg-panel);
+    border-top: 1px solid var(--border-strong);
+  }
+  .b-nav a {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    height: 100%;
+    padding: 0;
+    font-size: 11px;
+    border-radius: 0;
+  }
+  .b-nav a .ic {
+    width: 18px;
+    height: 18px;
+  }
+  .b-nav a[aria-current="page"] {
+    background: none;
+    box-shadow: inset 0 2px 0 var(--ring);
+  }
+  .b-nav .count {
+    position: absolute;
+    top: 5px;
+    left: 50%;
+    margin-left: 6px;
+  }
+  .menu .actor-name {
+    display: none;
+  }
+  .ev-facts thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+  .ev-facts,
+  .ev-facts tbody,
+  .ev-facts tr,
+  .ev-facts td {
+    display: block;
+  }
+  .ev-facts tr {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .ev-facts tr:last-child {
+    border-bottom: 0;
+  }
+  .ev-facts.tbl td {
+    padding: 0;
+    border: 0;
+  }
+  .ev-facts td:not(:first-child) {
+    display: inline;
+    margin-right: 10px;
+  }
+  .reason-pop {
+    width: 240px;
+  }
+}
+.ev-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+}
+.svc-inbox-item {
+  text-decoration: none;
+}
+.svc-inbox-item > span:not(.pill) {
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+}
