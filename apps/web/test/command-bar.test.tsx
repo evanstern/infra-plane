@@ -118,7 +118,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// A route with a loader renders nothing until the loader resolves, so the CommandBar (and its
+// window keydown listener) is not mounted yet. Wait for the header trigger before pressing keys,
+// or the key is dispatched to nothing and lost.
 async function openWithKeys(key = "{Control>}k{/Control}") {
+  await screen.findByRole("button", { name: "Go to, run or ask" });
   await userEvent.keyboard(key);
   await screen.findByRole("dialog");
 }
