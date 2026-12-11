@@ -3,11 +3,11 @@ id: TASK-96
 title: >-
   Design the long-term product: information architecture, key screens and
   design-system additions
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T18:01:15Z'
-updated_date: '2026-12-11T20:09:05Z'
+updated_date: '2026-12-11T20:13:26Z'
 labels:
   - design
   - roadmap
@@ -62,4 +62,12 @@ Dispatch: tier=fable pinned=claude-fable-5-2 served=claude-fable-5-2
 Three Fable dispatches after the operator's round-2 answers, served= being each implementer's self-report: the confirmed-design mock-up (4bd2ede, docs/design/product/confirmed/; 583 page loads and 64 behaviour assertions, no failures); SPEC.md, the design-system additions proposal and the board pass (7a5e37d, 325052f; 57 cards placed, TASK-97..102 created, inventory checked both ways against the board); and a reconciliation of the spec with the mock-up's panel and header detail (2ad5209). Not run anywhere: biome format (not installed in the worktree); the denylist script reports no deny-list configured, so CI is the first real scan. Open for the operator in review: SPEC.md section 17 (Q1 to Q11), including the prompt-field chip departing from capabilities.md (Q11, for TASK-89) and icon changes to four built Backup flag states (Q5).
 
 CI on PR 39, first run: 'check' failed at lint:root with 37 Biome errors, all formatting or import order in the mock-up sources, the round-1 brief and the decision record. Fixed with 'biome check --write' over docs/design/product, docs/decisions and the additions proposal, pages rebuilt from the formatted sources, lint:root then reports warnings only; nine pages reloaded with no console errors.
+
+CI evidence: PR 39 at a8d8ab9 passed check, e2e, gitleaks and the deny-list scan. The operator approved merging on green (2026-12-11).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Two design rounds settled the product's information architecture: an Estate base (tree, entity pages with tabs, coverage matrix, command bar) with a ranked Inbox as the landing page, and the assistant as a panel on every page, docked by default. Decision record: docs/decisions/task-96-product-ia.md. The long-term product design spec is docs/design/product/SPEC.md, pointing at the confirmed mock-up in docs/design/product/confirmed/; design-system changes are proposed in docs/design/design-system/additions-proposal.md. 57 roadmap cards say where their feature lives, and TASK-97 to TASK-102 add the shell, Inbox, assistant panel, command bar, shared design-system additions and pass-through MCP tools. Open questions are in SPEC.md section 17. PR #39.
+<!-- SECTION:FINAL_SUMMARY:END -->
