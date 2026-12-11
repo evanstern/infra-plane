@@ -2,11 +2,23 @@
 // transport per request, JSON responses. Agent keys are checked before the transport with the
 // SDK's requireBearerAuth; the key id rides in authInfo into every tool handler.
 //
-// Every tool is registered through registerAuditedTool, which writes an `allowed` entry when an
-// authenticated call is dispatched (and skips the handler if that write fails), then one outcome
-// entry: `succeeded`, `refused` (handler threw ToolRefusal) or `failed`.
+// Tools come from the core's operation registry (spec 037). Per request, the caller's tool set
+// (the key's tool-set id; none means the default agent set) is resolved against the ports'
+// capabilities: only operations in the set whose required port features hold are registered, so
+// anything else is unknown to this server (tools/list omits it, a call to it fails). The resolved
+// operations are walked in set order; registerOperation maps one operation to one MCP tool and
+// renders invokeOperation's result as a CallToolResult. The audit trail (`allowed`, then
+// `succeeded`, `refused` or `failed`) is written by invokeOperation. A key naming an unknown tool
+// set sees no tools, and the handler logs one warning for the request.
 import { defaultMessage, type ErrorCode, errorEnvelope } from "@infra-plane/contracts";
-import { type Actor, type AuditService, isPortError, type PortError } from "@infra-plane/core";
+import {
+  type AnyOperation,
+  invokeOperation,
+  type OperationRegistry,
+  operationRegistry,
+  portFeatures,
+  resolveKeyToolSet,
+} from "@infra-plane/core";
 import {
   type AuthInfo,
   type CallToolResult,
@@ -20,102 +32,21 @@ import {
 } from "@modelcontextprotocol/server";
 import type { Context } from "hono";
 import { getCookie } from "hono/cookie";
-import { z } from "zod";
 import type { McpServices } from "./env.js";
-import { registerAuditTools } from "./tools/audit.js";
-import { registerBackupTools } from "./tools/backups.js";
-import { registerInventoryTools } from "./tools/inventory.js";
-import { registerPlanTools } from "./tools/plans.js";
-import { registerQaTools } from "./tools/qa.js";
-import { registerSnapshotTools } from "./tools/snapshots.js";
 
 /** Seconds an authInfo stays valid inside one request. Keys never expire; each request re-verifies. */
 const AUTH_INFO_TTL_SEC = 300;
 
-export interface ToolCaller {
+interface ToolCaller {
   readonly keyId: string;
   readonly keyName: string;
-  readonly actor: Actor;
 }
-
-/** An McpServer bound to the audit service its tools write to. */
-export interface AuditedToolHost {
-  readonly mcp: McpServer;
-  readonly audit: AuditService;
-}
-
-/**
- * Thrown by a tool handler to refuse the call; the message becomes the tool error text and the
- * audit reason, and `code` (a registry code) rides in the tool error's structured content.
- */
-export class ToolRefusal extends Error {
-  constructor(
-    message: string,
-    readonly code: ErrorCode,
-    /** The human sentence for the structured content; defaults to the message. */
-    readonly detail: string = message,
-  ) {
-    super(message);
-    this.name = "ToolRefusal";
-  }
-}
-
-/** A gate or Q&A refusal as a tool refusal: the same registry code the HTTP API reports. */
-export const refusalOf = (err: {
-  readonly code: ErrorCode;
-  readonly message: string;
-}): ToolRefusal => new ToolRefusal(`${err.code}: ${err.message}`, err.code, err.message);
-
-/** The registry code for a PortError that escapes a tool (FR-006: this surface's own mapping). */
-export const portErrorToolCode = (err: PortError): ErrorCode => {
-  switch (err.code) {
-    case "Unreachable":
-      return "unreachable";
-    case "NotFound":
-      return "not-found";
-    case "Forbidden":
-      return "forbidden";
-    case "Invalid":
-      return "bad-input";
-    case "Conflict":
-    case "Exists":
-    case "VersionConflict":
-      return "stale-version";
-    case "Unsupported":
-      return "unsupported";
-  }
-};
-
-// biome-ignore lint/suspicious/noExplicitAny: any zod object shape is acceptable here
-type AnyObjectSchema = z.ZodObject<any>;
-
-export interface AuditedToolDef<S extends AnyObjectSchema> {
-  readonly description: string;
-  readonly title?: string;
-  /** Defaults to an empty object schema. */
-  readonly inputSchema?: S;
-  readonly annotations?: ToolAnnotations;
-  /** Audit `target` for a call, for example { vmid }. */
-  readonly target?: (args: z.infer<S>) => Readonly<Record<string, unknown>> | null;
-  /** Audit `target` taken from the result, for ids the call creates (the answer id of a question). */
-  readonly resultTarget?: (
-    result: Record<string, unknown>,
-  ) => Readonly<Record<string, unknown>> | null;
-  /** Audit `planId` for a call. */
-  readonly planId?: (args: z.infer<S>) => string | null;
-}
-
-/** The handler's return value becomes structuredContent plus a JSON text block. */
-export type AuditedToolHandler<S extends AnyObjectSchema> = (
-  args: z.infer<S>,
-  caller: ToolCaller,
-) => Promise<Record<string, unknown>>;
 
 const callerOf = (authInfo: AuthInfo | undefined): ToolCaller | null => {
   const keyId = authInfo?.extra?.keyId;
   const keyName = authInfo?.extra?.keyName;
   if (typeof keyId !== "string" || typeof keyName !== "string") return null;
-  return { keyId, keyName, actor: { kind: "agent", keyId } };
+  return { keyId, keyName };
 };
 
 /** The tool error: readable text as before, plus `{ error: { code, message } }` as structured content. */
@@ -125,100 +56,81 @@ const toolError = (text: string, code: ErrorCode, message?: string): CallToolRes
   structuredContent: errorEnvelope(code, message),
 });
 
-export const registerAuditedTool = <S extends AnyObjectSchema>(
-  host: AuditedToolHost,
-  name: string,
-  def: AuditedToolDef<S>,
-  handler: AuditedToolHandler<S>,
+/** An operation's hints as MCP annotations; none when the operation declares no hints. */
+const annotationsOf = (op: AnyOperation): ToolAnnotations | undefined => {
+  const h = op.hints;
+  if (!h) return undefined;
+  return {
+    ...(h.readOnly !== undefined ? { readOnlyHint: h.readOnly } : {}),
+    ...(h.destructive !== undefined ? { destructiveHint: h.destructive } : {}),
+    ...(h.idempotent !== undefined ? { idempotentHint: h.idempotent } : {}),
+    ...(h.openWorld !== undefined ? { openWorldHint: h.openWorld } : {}),
+  };
+};
+
+/** Registers one operation as an MCP tool of the same name. */
+export const registerOperation = (
+  mcp: McpServer,
+  registry: OperationRegistry,
+  op: AnyOperation,
+  services: McpServices,
 ): void => {
   // zod 4 objects implement Standard Schema with JSON Schema; the cast only erases the generic.
-  const schema = (def.inputSchema ?? z.object({})) as unknown as StandardSchemaWithJSON<
-    Record<string, unknown>
-  >;
-  host.mcp.registerTool(
-    name,
+  const schema = op.input as unknown as StandardSchemaWithJSON<Record<string, unknown>>;
+  const annotations = annotationsOf(op);
+  mcp.registerTool(
+    op.id,
     {
-      description: def.description,
+      description: op.description,
       inputSchema: schema,
-      ...(def.title !== undefined ? { title: def.title } : {}),
-      ...(def.annotations !== undefined ? { annotations: def.annotations } : {}),
+      ...(op.title !== undefined ? { title: op.title } : {}),
+      ...(annotations !== undefined ? { annotations } : {}),
     },
     async (args, ctx): Promise<CallToolResult> => {
-      const typedArgs = args as z.infer<S>;
       const caller = callerOf(ctx.http?.authInfo);
-      const base = {
-        surface: "mcp" as const,
-        tool: name,
-        args: typedArgs,
-        target: def.target?.(typedArgs) ?? null,
-        planId: def.planId?.(typedArgs) ?? null,
-      };
-      if (!caller) {
-        await host.audit.record({
-          ...base,
-          actor: { kind: "anonymous" },
-          outcome: "refused",
-          reason: "no agent key on the call",
-        });
-        return toolError("unauthenticated", "unauthenticated");
-      }
-      // Intent first: if the audit log cannot take it, the tool does not run.
-      await host.audit.record({ ...base, actor: caller.actor, outcome: "allowed" });
-      try {
-        const result = await handler(typedArgs, caller);
-        // A tool that creates a plan (plan_change) links its entry to the new plan.
-        const created =
-          base.planId === null &&
-          typeof result.id === "string" &&
-          result.id.startsWith("urn:infra-plane:plan:")
-            ? result.id
-            : null;
-        await host.audit.record({
-          ...base,
-          ...(created ? { planId: created } : {}),
-          ...(def.resultTarget ? { target: def.resultTarget(result) ?? base.target } : {}),
-          actor: caller.actor,
-          outcome: "succeeded",
-        });
-        return {
-          content: [{ type: "text", text: JSON.stringify(result) }],
-          structuredContent: result,
-        };
-      } catch (err) {
-        const refused = err instanceof ToolRefusal;
-        const reason = err instanceof Error ? err.message : "tool failed";
-        await host.audit.record({
-          ...base,
-          actor: caller.actor,
-          outcome: refused ? "refused" : "failed",
-          reason,
-        });
-        if (err instanceof ToolRefusal) return toolError(reason, err.code, err.detail);
-        // An unexpected failure keeps its text; the structured message is the code's fixed sentence.
-        const code = isPortError(err) ? portErrorToolCode(err) : "internal";
-        return toolError(`${name} failed: ${reason}`, code, defaultMessage(code));
+      const result = await invokeOperation(registry, op.id, args, {
+        services,
+        actor: caller ? { kind: "agent", keyId: caller.keyId } : { kind: "anonymous" },
+        surface: "mcp",
+        ...(caller ? { caller } : {}),
+      });
+      switch (result.kind) {
+        case "ok":
+          return {
+            content: [{ type: "text", text: JSON.stringify(result.value) }],
+            structuredContent: result.value,
+          };
+        case "unauthenticated":
+          return toolError("unauthenticated", "unauthenticated");
+        case "refused":
+          return toolError(result.message, result.code, result.detail);
+        case "failed":
+          // An unexpected failure keeps its text; the structured message is the code's fixed sentence.
+          return toolError(
+            `${op.id} failed: ${result.reason}`,
+            result.code,
+            defaultMessage(result.code),
+          );
+        case "invalid":
+          return toolError(
+            result.issues.map((i) => i.message).join("; "),
+            "bad-input",
+            defaultMessage("bad-input"),
+          );
+        case "unknown-operation":
+          return toolError(`unknown tool ${op.id}`, "not-found", defaultMessage("not-found"));
       }
     },
   );
 };
 
-/** Registers every agent tool. Later tasks add their tools here. */
-export const registerTools = (host: AuditedToolHost, services: McpServices): void => {
-  registerAuditedTool(
-    host,
-    "whoami",
-    {
-      description: "Returns the id and name of the agent key this session authenticates with.",
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
-    },
-    async (_args, caller) => ({ keyId: caller.keyId, name: caller.keyName }),
-  );
-  registerInventoryTools(host, services);
-  registerPlanTools(host, services);
-  registerSnapshotTools(host, services);
-  registerBackupTools(host, services);
-  registerAuditTools(host, services);
-  registerQaTools(host, services);
+/** Registers every operation of the registry, in order (or of its resolved subset). */
+export const registerTools = (
+  mcp: McpServer,
+  services: McpServices,
+  registry: OperationRegistry = operationRegistry,
+): void => {
+  for (const op of registry.list) registerOperation(mcp, registry, op, services);
 };
 
 export interface McpHandlerOptions {
@@ -264,7 +176,7 @@ export const createMcpHandler =
             clientId: key.id,
             scopes: [],
             expiresAt: Math.floor(Date.now() / 1000) + AUTH_INFO_TTL_SEC,
-            extra: { keyId: key.id, keyName: key.name },
+            extra: { keyId: key.id, keyName: key.name, toolSet: key.toolSet },
           };
         },
       },
@@ -276,7 +188,14 @@ export const createMcpHandler =
     }
 
     const mcp = new McpServer({ name: "infra-plane", version: "0.0.0" });
-    registerTools({ mcp, audit }, services);
+    const toolSetId = auth.extra?.toolSet;
+    const resolved = resolveKeyToolSet(
+      operationRegistry,
+      typeof toolSetId === "string" ? toolSetId : null,
+      portFeatures(services),
+    );
+    if (resolved.warning) console.warn(`mcp: ${resolved.warning}`);
+    registerTools(mcp, services, resolved.registry);
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
