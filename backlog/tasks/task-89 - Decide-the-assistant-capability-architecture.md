@@ -5,14 +5,14 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T17:43:21Z'
-updated_date: '2026-12-11T20:28:01Z'
+updated_date: '2026-12-11T20:31:12Z'
 labels:
   - roadmap
   - assistant
 milestone: m-3
 dependencies: []
 references:
-  - docs/design/assistant/capabilities.md
+  - specs/036-assistant-architecture-adrs/spec.md
 ordinal: 88000
 ---
 
@@ -47,4 +47,8 @@ Operator's answers 2026-12-11 (given in the product design thread, recorded in d
 Product design (TASK-96): No screen. Section 11 of docs/design/product/SPEC.md is written on the capabilities proposal and tags each rule that waits on this card. Two things for the ADRs that the design rounds found: starting an agent run has no effect class (SPEC Q1), and the rule that a suggestion carries the mark of its turn's strongest effect is proposed in section 11.7 and is not in the proposal.
 
 2026-12-11: claimed under the wave 1 product build sweep runbook (lane B). Spec number 036.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Phase 1 (T001-T006, commits 36bb750..6cbb00a): ADR-0022 to ADR-0025 written as Proposed, index and capabilities.md status line updated. served= from the implementer's report (subagent transcript not readable on this host). pnpm check locally: 90 of 91 tasks green, the one failure is store-postgres#test (no Docker, known baseline). Deny-list has no local config and skips; CI runs it. Open calls for the operator, listed in each ADR's Consequences: the interim rule for starting a run (0022 item 9), loop limits (0023), stored vs re-read results (0024), Q11 context rule and the ~15 tool budget (0025).
 <!-- SECTION:NOTES:END -->
