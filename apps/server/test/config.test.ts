@@ -300,6 +300,22 @@ describe("loadConfig", () => {
       expect(dev.fakeSource).not.toBeNull();
     });
 
+    it("reads IP_LLM_TOOL_CALLING into the openai config, absent by default", () => {
+      const env = {
+        ...base,
+        IP_LLM_KIND: "openai",
+        IP_LLM_URL: "https://llm.example.internal/v1",
+        IP_LLM_MODEL: "m",
+      };
+      expect(loadConfig(env).llm).not.toHaveProperty("toolCalling");
+      expect(loadConfig({ ...env, IP_LLM_TOOL_CALLING: "true" }).llm).toMatchObject({
+        toolCalling: true,
+      });
+      expect(failure({ ...env, IP_LLM_TOOL_CALLING: "maybe" }).message).toContain(
+        "IP_LLM_TOOL_CALLING",
+      );
+    });
+
     it("refuses an IP_LLM_URL that ends in /chat/completions, trailing slash tolerated", () => {
       for (const url of [
         "https://llm.example.internal/v1/chat/completions",

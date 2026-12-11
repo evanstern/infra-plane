@@ -55,6 +55,7 @@ export const realQaFactories: QaAdapterFactories = {
       apiKey: c.apiKey,
       model: c.model,
       judgeModel: c.judgeModel,
+      toolCalling: c.toolCalling === true,
     }),
   sourceAkashic: (c) =>
     createAkashicSource({ name: AKASHIC_SOURCE_NAME, url: c.url, token: c.token }),
