@@ -1,11 +1,11 @@
 ---
 id: TASK-69
 title: Unified change timeline
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T22:04:02Z'
+updated_date: '2026-12-11T22:14:40Z'
 labels:
   - roadmap
   - slice
@@ -31,7 +31,7 @@ ordinal: 68000
 - [x] #3 Phase 3: GET /api/timeline and MCP list_timeline, audited as reads
 - [x] #4 Phase 4: /timeline page with the timeline row, filters in the address, paging, Clear, empty and error states
 - [x] #5 Phase 5: Changes tab on the VM and node pages in TASK-97's entity frame
-- [ ] #6 Phase 6: e2e/timeline.spec.ts and docs; CI check, e2e, gitleaks and deny-list green
+- [x] #6 Phase 6: e2e/timeline.spec.ts and docs; CI check, e2e, gitleaks and deny-list green
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -67,4 +67,13 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
 (merge of origin/main after TASK-92: mechanical conflict resolution, haiku tier as a narrow mechanical slice; served= from the implementer's report.)
+
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+(view handles for the assistant panel after TASK-99 merged; served= from the implementer's report.)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Unified change timeline (spec 043). One newest-first list of change events read in place from the audit log and the backup service (no copied records, ADR-0011): plans proposed, approved and rejected; changes applied with outcome; backup runs; restore proofs; agent keys. Record-store where 'any of' in both stores. GET /api/timeline and the registry read operation list_timeline (TASK-90 merged first). /timeline page with the timeline row, filters in the address, paging, Clear, unreachable-source notice; Changes tab on VM and node pages in TASK-97's frame; Timeline in the top bar; view handles for the assistant panel. e2e/timeline.spec.ts. Deviations D1-D15 in specs/043-unified-timeline/deviations.md. CI: check, e2e, gitleaks and deny-list green on the merge commit before merge.
+<!-- SECTION:FINAL_SUMMARY:END -->
