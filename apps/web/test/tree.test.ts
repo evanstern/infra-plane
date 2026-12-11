@@ -1,0 +1,185 @@
+// Spec 032, T007: the estate tree's data (D7). The top flag of a row is the most urgent state
+// among its own and its children's: solid rung before mid before pale; within a rung, danger
+// before action before the rest; backup flags in the server's severity order.
+import type { BackupFlag, SubjectStateView } from "@infra-plane/contracts";
+import { describe, expect, it } from "vitest";
+import type { Inventory } from "../app/lib/api";
+import { buildEstateTree, type TreeFlag, topFlag } from "../app/lib/tree";
+
+const nodeFlag = (state: string): TreeFlag => ({ family: "Node", state });
+const vmFlag = (state: string): TreeFlag => ({ family: "VM", state });
+const backupFlag = (state: BackupFlag): TreeFlag => ({ family: "Backup flag", state });
+
+function vm(vmid: number, node: string, status: string): Inventory["vms"][number] {
+  return {
+    node,
+    vmid,
+    name: `vm-example-0${vmid}`,
+    status: status as Inventory["vms"][number]["status"],
+    lock: null,
+    cpu: { used: 0, count: 1 },
+    memory: { used: 0, max: 1 },
+    disk: { used: null, max: 1 },
+    uptimeSec: 0,
+    observedAt: "2026-12-11T00:00:00Z",
+  };
+}
+
+function inventory(
+  nodes: [string, string][],
+  vms: Inventory["vms"],
+  stale = false,
+): Inventory {
+  return {
+    nodes: nodes.map(([name, status]) => ({
+      id: name,
+      name,
+      status: status as Inventory["nodes"][number]["status"],
+    })),
+    vms,
+    confirmedAt: null,
+    stale,
+  };
+}
+
+function subject(vmid: number, flags: BackupFlag[]): SubjectStateView {
+  return {
+    subject: {
+      key: `vm:${vmid}`,
+      kind: "vm",
+      name: `vm-example-0${vmid}`,
+      intervalHours: 24,
+      graceRatio: 1.5,
+      notBackedUp: null,
+      origin: "inventory",
+    },
+    newest: null,
+    recent: [],
+    sizeTrend: [],
+    proof: { newestPassed: null, newest: null, ageDays: null },
+    flags,
+    stale: false,
+  };
+}
+
+describe("topFlag", () => {
+  it("is null with nothing", () => {
+    expect(topFlag([])).toBeNull();
+  });
+
+  it("puts a solid rung before a pale one", () => {
+    // no backup is action solid; a node offline is danger pale.
+    expect(topFlag([nodeFlag("offline"), backupFlag("no-backup")])).toEqual(
+      backupFlag("no-backup"),
+    );
+  });
+
+  it("puts mid before pale", () => {
+    expect(topFlag([backupFlag("unproven"), backupFlag("overdue")])).toEqual(
+      backupFlag("overdue"),
+    );
+  });
+
+  it("puts danger before action before the rest within one rung", () => {
+    // node offline (danger, pale) before VM unknown (unknown, pale)
+    expect(topFlag([vmFlag("unknown"), nodeFlag("offline")])).toEqual(nodeFlag("offline"));
+    // overdue (info, mid) and size drop (info, mid): the server's severity order breaks the tie.
+    expect(topFlag([backupFlag("size-drop"), backupFlag("overdue")])).toEqual(
+      backupFlag("overdue"),
+    );
+  });
+
+  it("follows the server's severity order among solid backup flags", () => {
+    expect(
+      topFlag([backupFlag("verification-failed"), backupFlag("restore-failed")]),
+    ).toEqual(backupFlag("restore-failed"));
+    expect(topFlag([backupFlag("restore-failed"), backupFlag("no-backup")])).toEqual(
+      backupFlag("no-backup"),
+    );
+  });
+
+  it("ignores states that are not flags", () => {
+    expect(topFlag([nodeFlag("online"), vmFlag("running"), vmFlag("stopped")])).toBeNull();
+  });
+});
+
+describe("buildEstateTree", () => {
+  const inv = inventory(
+    [
+      ["node-example-01", "online"],
+      ["node-example-02", "offline"],
+    ],
+    [vm(101, "node-example-01", "running"), vm(102, "node-example-01", "stopped"), vm(201, "node-example-02", "running")],
+  );
+
+  it("builds realm, nodes and VMs with their addresses", () => {
+    const tree = buildEstateTree(inv, []);
+    expect(tree).toMatchObject({ kind: "realm", name: "Estate", to: "/estate" });
+    expect(tree.children.map((n) => [n.kind, n.name, n.to])).toEqual([
+      ["node", "node-example-01", "/estate/nodes/node-example-01"],
+      ["node", "node-example-02", "/estate/nodes/node-example-02"],
+    ]);
+    const first = tree.children[0];
+    expect(first?.children.map((v) => [v.kind, v.name, v.to])).toEqual([
+      ["vm", "vm-example-0101", "/estate/vms/101"],
+      ["vm", "vm-example-0102", "/estate/vms/102"],
+    ]);
+  });
+
+  it("gives every row a distinct id", () => {
+    const ids: string[] = [];
+    const walk = (n: ReturnType<typeof buildEstateTree>) => {
+      ids.push(n.id);
+      for (const c of n.children) walk(c);
+    };
+    walk(buildEstateTree(inv, []));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("flags an offline node and carries it up to the realm", () => {
+    const tree = buildEstateTree(inv, []);
+    expect(tree.children[0]?.flag).toBeNull();
+    expect(tree.children[1]?.flag).toEqual(nodeFlag("offline"));
+    expect(tree.flag).toEqual(nodeFlag("offline"));
+  });
+
+  it("flags a VM with unknown status and a VM with a backup flag, and lifts the worst to its node", () => {
+    const withUnknown = inventory(
+      [["node-example-01", "online"]],
+      [vm(101, "node-example-01", "unknown"), vm(102, "node-example-01", "running")],
+    );
+    const tree = buildEstateTree(withUnknown, [subject(102, ["no-backup", "unproven"])]);
+    const node = tree.children[0];
+    expect(node?.children[0]?.flag).toEqual(vmFlag("unknown"));
+    expect(node?.children[1]?.flag).toEqual(backupFlag("no-backup"));
+    // no backup (action solid) outranks VM unknown (pale)
+    expect(node?.flag).toEqual(backupFlag("no-backup"));
+    expect(tree.flag).toEqual(backupFlag("no-backup"));
+  });
+
+  it("leaves a row with no flag without a pill", () => {
+    const clean = inventory([["node-example-01", "online"]], [vm(101, "node-example-01", "running")]);
+    const tree = buildEstateTree(clean, [subject(101, [])]);
+    expect(tree.flag).toBeNull();
+    expect(tree.children[0]?.children[0]?.flag).toBeNull();
+  });
+
+  it("ignores backup subjects that are not VMs in the inventory", () => {
+    const clean = inventory([["node-example-01", "online"]], [vm(101, "node-example-01", "running")]);
+    const service: SubjectStateView = {
+      ...subject(101, ["no-backup"]),
+      subject: { ...subject(101, []).subject, key: "service:wiki", kind: "service", name: "wiki" },
+    };
+    expect(buildEstateTree(clean, [service]).flag).toBeNull();
+  });
+
+  it("uses the realm name when one is given", () => {
+    expect(buildEstateTree(inv, [], "example-realm").name).toBe("example-realm");
+  });
+
+  it("builds an empty realm for an empty inventory", () => {
+    const tree = buildEstateTree(inventory([], []), []);
+    expect(tree.children).toEqual([]);
+    expect(tree.flag).toBeNull();
+  });
+});

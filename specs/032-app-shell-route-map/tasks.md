@@ -14,7 +14,7 @@ Commit each task as `TASK-97 T0xx: <summary>`. Tests first where behaviour chang
 
 ## Phase 2: Shell components (US1, US4, US5)
 
-- [ ] T007 [P] Tests for `lib/tree.ts` (build, top flag order per D7)
+- [x] T007 [P] Tests for `lib/tree.ts` (build, top flag order per D7)
 - [ ] T008 Build `lib/tree.ts`
 - [ ] T009 [P] Component tests: header (skip link first, aria-current, Plans count text and accessible name, user menu contents, empty slots render nothing visible), entity frame (hidden empty tab, roving focus with arrows/Home/End, narrow menu button), estate tree (aria tree roles, arrow keys, Enter navigates)
 - [ ] T010 Build `components/shell/*` and recompose `shell.tsx`; root loader adds the pending-plan count; tree column only on estate pages; drawer under 1000 px; top bar collapse 1000–1279; bottom tab bar under 700
