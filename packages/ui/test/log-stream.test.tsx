@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { TimeFormatContext } from "../src/lib/format";
 import { LogStream, lineText } from "../src/components/ds/log-stream";
+import { TimeFormatContext } from "../src/lib/format";
 
 const many = (n: number) =>
   Array.from({ length: n }, (_, i) => ({ text: `line ${i} for demo-vm` }));
