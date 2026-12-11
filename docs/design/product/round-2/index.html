@@ -1,0 +1,4478 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>infra-plane · product · round 2 overview</title>
+<meta name="claude:search" content="Overview of the second design round for a homelab control plane's product layout. It explains the hybrid of an estate view and an attention inbox, the two choices still open (landing page and assistant panel behaviour), the fixes to earlier weak spots, and the proposed design-system additions.">
+<script>document.documentElement.dataset.theme = location.hash.replace(/^#/, "").split("-").includes("dark") ? "dark" : "light";</script>
+<style>
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --row-h: 32px;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+}
+
+:root:not([data-theme]),
+[data-theme="light"] {
+  --bg: #f4f5f8;
+  --bg-panel: #ffffff;
+  --bg-sidebar: #f1f2f6;
+  --bg-sunken: #f5f6f9;
+  --bg-chip: #eef0f4;
+  --bg-hover: #f0f2f7;
+  --bg-focus: #e8edfd;
+  --bg-selected: #e4e7f0;
+  --bg-broken: #fde4e1;
+  --bg-warn-soft: #fff4e8;
+  --bg-input: #ffffff;
+  --bg-button: #ffffff;
+  --bg-primary: #2f55d4;
+  --bg-danger: #c42b1c;
+  --bg-disabled: #eceef2;
+  --bg-kbd: #e9ecf2;
+  --bg-banner-ok: #dcf5e5;
+  --bg-banner-bad: #c42b1c;
+  --fg: #171a21;
+  --fg-muted: #555b68;
+  --fg-accent: #2547b8;
+  --fg-on-primary: #ffffff;
+  --fg-on-danger: #ffffff;
+  --fg-danger: #a3221a;
+  --fg-ok: #11613a;
+  --fg-warn: #8a4304;
+  --fg-disabled: #5d6270;
+  --fg-code-str: #2547b8;
+  --border: #e1e4ea;
+  --border-strong: #c6cbd5;
+  --ring: #2f55d4;
+  --ic-neutral: #6f7584;
+  --ic-accent: #2f55d4;
+  --ic-ok: #1a8a4e;
+  --ic-warn: #b45309;
+  --ic-danger: #c42b1c;
+  --ic-actor: #171a21;
+  --avatar-bg: #2b2f3a;
+  --avatar-fg: #ffffff;
+  --brand-1: #2f55d4;
+  --brand-2: #b45309;
+  --pill-border: #737b8c;
+  --pill-neutral-bg: #e9ebf0;
+  --pill-neutral-fg: #3c414d;
+  --pill-ok-bg: #d6f3e1;
+  --pill-ok-fg: #0f5c37;
+  --pill-info-bg: #dde7fd;
+  --pill-info-fg: #1c47ad;
+  --pill-violet-bg: #ebe4fd;
+  --pill-violet-fg: #5530b0;
+  --pill-stale-bg: #e2e9f1;
+  --pill-stale-fg: #304b69;
+  --pill-dangerpale-bg: #fde2de;
+  --pill-dangerpale-fg: #9e2018;
+  --pill-action-bg: #2f55d4;
+  --pill-action-fg: #ffffff;
+  --pill-danger-bg: #c42b1c;
+  --pill-danger-fg: #ffffff;
+  --pill-warn-bg: #b45309;
+  --pill-warn-fg: #ffffff;
+  --pill-neutral-mid-bg: #999eaa;
+  --pill-neutral-mid-fg: #181c28;
+  --pill-ok-mid-bg: #66ac7d;
+  --pill-ok-mid-fg: #01220e;
+  --pill-info-mid-bg: #749afc;
+  --pill-info-mid-fg: #05036d;
+  --pill-violet-mid-bg: #a090f3;
+  --pill-violet-mid-fg: #25015d;
+}
+
+[data-theme="dark"] {
+  --bg: #0d0f14;
+  --bg-panel: #14171d;
+  --bg-sidebar: #101318;
+  --bg-sunken: #0f1217;
+  --bg-chip: #1d2129;
+  --bg-hover: #1a1e26;
+  --bg-focus: #182447;
+  --bg-selected: #232833;
+  --bg-broken: #3a1512;
+  --bg-warn-soft: #2a1a0c;
+  --bg-input: #0f1217;
+  --bg-button: #1d2129;
+  --bg-primary: #3a5fe0;
+  --bg-danger: #c3301f;
+  --bg-disabled: #1d2129;
+  --bg-kbd: #262b35;
+  --bg-banner-ok: #0f2e1f;
+  --bg-banner-bad: #c3301f;
+  --fg: #e7e9ee;
+  --fg-muted: #9aa1b0;
+  --fg-accent: #9dbdff;
+  --fg-on-primary: #ffffff;
+  --fg-on-danger: #ffffff;
+  --fg-danger: #ffa497;
+  --fg-ok: #7ee0a6;
+  --fg-warn: #f5b25c;
+  --fg-disabled: #8e95a3;
+  --fg-code-str: #9dbdff;
+  --border: #252a33;
+  --border-strong: #39404c;
+  --ring: #6f8ff5;
+  --ic-neutral: #8e95a3;
+  --ic-accent: #6f8ff5;
+  --ic-ok: #3fbf78;
+  --ic-warn: #e8913a;
+  --ic-danger: #f2604c;
+  --ic-actor: #e7e9ee;
+  --avatar-bg: #dfe2e9;
+  --avatar-fg: #14171d;
+  --brand-1: #6f8ff5;
+  --brand-2: #e8913a;
+  --pill-border: #6b7385;
+  --pill-neutral-bg: #262a33;
+  --pill-neutral-fg: #cdd1da;
+  --pill-ok-bg: #0f2e1f;
+  --pill-ok-fg: #7ee0a6;
+  --pill-info-bg: #14254a;
+  --pill-info-fg: #a6c2ff;
+  --pill-violet-bg: #261a48;
+  --pill-violet-fg: #c6b4ff;
+  --pill-stale-bg: #1b2836;
+  --pill-stale-fg: #adc4de;
+  --pill-dangerpale-bg: #3a1512;
+  --pill-dangerpale-fg: #ffa497;
+  --pill-action-bg: #4066e8;
+  --pill-action-fg: #ffffff;
+  --pill-danger-bg: #ce3c2a;
+  --pill-danger-fg: #ffffff;
+  --pill-warn-bg: #b3571a;
+  --pill-warn-fg: #ffffff;
+  --pill-neutral-mid-bg: #444954;
+  --pill-neutral-mid-fg: #cbcfd6;
+  --pill-ok-mid-bg: #07542c;
+  --pill-ok-mid-fg: #afd8bb;
+  --pill-info-mid-bg: #2340a1;
+  --pill-info-mid-fg: #bacffe;
+  --pill-violet-mid-bg: #4e3798;
+  --pill-violet-mid-fg: #cec9fe;
+}
+
+/* Shared by all pages (from round 1). Colours come from tokens.css (copied verbatim by build.mjs).
+   The control strip, buttons, pills, citation chip and Ask screen follow docs/design/chat/round-1. */
+:root {
+  --font-sans:
+    "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --shadow-pop: 0 8px 24px -12px var(--border-strong);
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+}
+html {
+  background: var(--bg-sidebar);
+  color: var(--fg);
+}
+body {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+dl,
+dd,
+blockquote,
+figure,
+pre {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+.mono,
+code,
+kbd,
+pre {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+.sans {
+  font-family: var(--font-sans);
+}
+.muted {
+  color: var(--fg-muted);
+}
+.strong {
+  font-weight: 600;
+}
+.fg {
+  color: var(--fg);
+}
+.grow {
+  flex: 1;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+[hidden] {
+  display: none !important;
+}
+a {
+  color: var(--fg-accent);
+  text-underline-offset: 2px;
+}
+kbd {
+  display: inline-block;
+  font-size: 11px;
+  line-height: 16px;
+  padding: 0 5px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-kbd);
+  color: var(--fg);
+  border: 1px solid var(--border-strong);
+  white-space: nowrap;
+}
+kbd + kbd {
+  margin-left: 3px;
+}
+.ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  --mk: var(--bg-panel);
+}
+
+/* ---- Control strip: not part of the design ---- */
+.round-controls {
+  flex: none;
+  background: var(--bg-sunken);
+  border-bottom: 2px solid var(--border-strong);
+  padding: 8px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+  font-size: 12px;
+}
+html[data-embed] .round-controls {
+  display: none;
+}
+.round-controls .rc-title {
+  font-weight: 600;
+}
+.round-controls .rc-note {
+  color: var(--fg-muted);
+}
+.rc-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rc-group > .rc-label {
+  color: var(--fg-muted);
+  font-weight: 500;
+}
+.seg {
+  display: inline-flex;
+  gap: 4px;
+}
+.seg button {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-button);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.seg button:hover {
+  background: var(--bg-hover);
+}
+.seg button[aria-pressed="true"] {
+  background: var(--bg-primary);
+  color: var(--fg-on-primary);
+  border-color: var(--bg-primary);
+}
+.rc-links {
+  margin-left: auto;
+  display: flex;
+  gap: 12px;
+  white-space: nowrap;
+}
+.stage {
+  flex: 1 1 0;
+  min-height: 480px;
+  padding: 16px;
+  display: flex;
+  justify-content: center;
+  background-color: var(--bg-sidebar);
+  background-image: radial-gradient(var(--border-strong) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+.frame {
+  position: relative;
+  width: 100%;
+  max-width: 1440px;
+  min-width: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--bg);
+  container: frame / inline-size;
+  box-shadow: var(--shadow-pop);
+}
+html[data-width="narrow"] .frame {
+  max-width: 390px;
+}
+html[data-embed] .stage {
+  padding: 0;
+  background: none;
+  min-height: 0;
+}
+html[data-embed] .frame {
+  border: 0;
+  border-radius: 0;
+}
+@media (max-width: 700px) {
+  .round-controls {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 6px 10px;
+    gap: 12px;
+  }
+  .round-controls > * {
+    flex: none;
+  }
+  .round-controls .rc-note {
+    display: none;
+  }
+  .stage {
+    padding: 0;
+    background: none;
+  }
+  .frame {
+    border-width: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+/* ---- App shell ---- */
+.app {
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  position: relative;
+}
+.skip {
+  position: absolute;
+  left: 8px;
+  top: -48px;
+  z-index: 100;
+  background: var(--bg-primary);
+  color: var(--fg-on-primary);
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+}
+.skip:focus {
+  top: 8px;
+}
+.topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 48px;
+  padding: 0 16px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+  position: relative;
+  z-index: 30;
+  min-width: 0;
+}
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.wordmark svg {
+  height: 1em;
+  width: auto;
+  flex: none;
+}
+.app-user {
+  font-size: 12px;
+  white-space: nowrap;
+}
+main {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  position: relative;
+}
+main:focus-visible {
+  outline-offset: -2px;
+}
+.screen {
+  display: none;
+}
+html[data-screen="inbox"] .screen[data-screen~="inbox"],
+html[data-screen="coverage"] .screen[data-screen~="coverage"],
+html[data-screen="service"] .screen[data-screen~="service"],
+html[data-screen="backups"] .screen[data-screen~="backups"],
+html[data-screen="plan"] .screen[data-screen~="plan"],
+html[data-screen="timeline"] .screen[data-screen~="timeline"],
+html[data-screen="run"] .screen[data-screen~="run"],
+html[data-screen="ask"] .screen[data-screen~="ask"] {
+  display: block;
+}
+html[data-screen] .screen.fill {
+  flex: 1;
+  min-height: 0;
+}
+html[data-screen="inbox"] .screen.fill[data-screen~="inbox"],
+html[data-screen="ask"] .screen.fill[data-screen~="ask"] {
+  display: flex;
+}
+.page {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 20px 24px 56px;
+}
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.page-head h1,
+.run-head h1 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.page-head p {
+  margin-top: 2px;
+}
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.crumbs [aria-current] {
+  color: var(--fg);
+  font-weight: 500;
+}
+.page-crumbs {
+  margin-bottom: 10px;
+}
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--bg-sunken) 70%, transparent);
+  z-index: 35;
+}
+.count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  min-width: 18px;
+  padding: 0 5px;
+  text-align: center;
+  border-radius: 999px;
+  background: var(--pill-action-bg);
+  color: var(--pill-action-fg);
+  font-weight: 600;
+}
+@container frame (max-width: 699px) {
+  .topbar {
+    gap: 8px;
+    padding: 0 10px;
+  }
+  .page {
+    padding: 14px 12px 40px;
+  }
+  .btn.signout {
+    display: none;
+  }
+}
+
+/* ---- Buttons ---- */
+.btn {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-button);
+  color: var(--fg);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.btn:hover {
+  background: var(--bg-hover);
+}
+.btn.primary {
+  background: var(--bg-primary);
+  border-color: var(--bg-primary);
+  color: var(--fg-on-primary);
+}
+.btn.primary:hover {
+  filter: brightness(1.08);
+}
+.btn.primary kbd {
+  background: transparent;
+  color: inherit;
+  border-color: currentColor;
+}
+.btn.ghost {
+  background: transparent;
+  border-color: transparent;
+}
+.btn.ghost:hover {
+  background: var(--bg-hover);
+}
+.btn.icon {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+}
+.btn[disabled] {
+  background: var(--bg-disabled);
+  color: var(--fg-disabled);
+  border-color: var(--border);
+  cursor: not-allowed;
+  filter: none;
+}
+.chip-btn {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-button);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.chip-btn[aria-pressed="true"] {
+  background: var(--bg-selected);
+  border-color: var(--fg);
+  font-weight: 600;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+.note {
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+/* ---- Status pill: hue and rung from the state table ---- */
+.pill,
+.chip {
+  --p-bg: var(--pill-neutral-bg);
+  --p-fg: var(--pill-neutral-fg);
+  --mk: var(--p-bg);
+}
+[data-hue="ok"][data-rung="mid"] {
+  --p-bg: var(--pill-ok-mid-bg);
+  --p-fg: var(--pill-ok-mid-fg);
+}
+[data-hue="ok"][data-rung="pale"] {
+  --p-bg: var(--pill-ok-bg);
+  --p-fg: var(--pill-ok-fg);
+}
+[data-hue="info"][data-rung="mid"] {
+  --p-bg: var(--pill-info-mid-bg);
+  --p-fg: var(--pill-info-mid-fg);
+}
+[data-hue="violet"][data-rung="pale"] {
+  --p-bg: var(--pill-violet-bg);
+  --p-fg: var(--pill-violet-fg);
+}
+[data-hue="stale"][data-rung="pale"] {
+  --p-bg: var(--pill-stale-bg);
+  --p-fg: var(--pill-stale-fg);
+}
+[data-hue="neutral"][data-rung="pale"],
+[data-hue="unknown"][data-rung="pale"] {
+  --p-bg: var(--pill-neutral-bg);
+  --p-fg: var(--pill-neutral-fg);
+}
+[data-hue="action"][data-rung="solid"] {
+  --p-bg: var(--pill-action-bg);
+  --p-fg: var(--pill-action-fg);
+}
+[data-hue="danger"][data-rung="solid"] {
+  --p-bg: var(--pill-danger-bg);
+  --p-fg: var(--pill-danger-fg);
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 8px 0 6px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: var(--p-bg);
+  color: var(--p-fg);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.pill[data-dashed],
+.chip[data-dashed] {
+  border: 1px dashed var(--pill-border);
+}
+.pill .ic {
+  width: 13px;
+  height: 13px;
+}
+/* Coverage cell: the same pill without its label. The label is the accessible name and tooltip. */
+.pill.compact {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  justify-content: center;
+}
+.pill.compact .ic {
+  width: 14px;
+  height: 14px;
+}
+.tally {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+/* ---- Actor tag (as built) ---- */
+.actor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.actor-sq {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  background: var(--avatar-bg);
+  color: var(--avatar-fg);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  flex: none;
+}
+.actor-ic {
+  width: 18px;
+  height: 18px;
+  color: var(--ic-actor);
+}
+.actor-ic.anon {
+  color: var(--ic-neutral);
+}
+.actor-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Cards, rows, tables ---- */
+.card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  min-width: 0;
+}
+.card-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.card-head h2 {
+  font-size: 13px;
+  font-weight: 600;
+}
+.card-head a,
+.card-meta {
+  font-size: 12px;
+}
+.card-body {
+  padding: 12px 14px;
+}
+.card-body.flush {
+  padding: 0;
+}
+h3.sub,
+h4.sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  margin: 10px 0 4px;
+}
+h3.sub:first-child {
+  margin-top: 0;
+}
+.rows > li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.rows > li:last-child {
+  border-bottom: 0;
+}
+.row-main {
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.row-age {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.row-ic {
+  color: var(--ic-neutral);
+  vertical-align: -2px;
+}
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  font-size: 12px;
+}
+.facts.wide {
+  font-size: 13px;
+  gap: 8px 16px;
+  align-items: center;
+}
+.facts dt {
+  color: var(--fg-muted);
+}
+.facts dd {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.bullets {
+  list-style: disc;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+}
+.ent {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--fg);
+  font-weight: 500;
+  text-decoration-color: var(--border-strong);
+  vertical-align: middle;
+}
+.ent .ic {
+  color: var(--ic-neutral);
+}
+.tbl-wrap {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow-x: auto;
+}
+.tbl {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+.tbl th,
+.tbl td {
+  text-align: left;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+  font-weight: 400;
+}
+.tbl thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  background: var(--bg-sunken);
+  white-space: nowrap;
+}
+.tbl tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.tbl.compact th,
+.tbl.compact td {
+  padding: 6px 14px;
+  font-size: 12px;
+}
+.cell-main {
+  display: block;
+}
+.cell-note {
+  display: block;
+  font-size: 12px;
+}
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.sum-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  margin-left: 8px;
+}
+.sum-label:first-child {
+  margin-left: 0;
+}
+.legend-note {
+  margin-top: 8px;
+  font-size: 12px;
+}
+.kv-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+}
+.kv {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kv .k {
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+.log {
+  padding: 10px 14px;
+  font-size: 12px;
+  line-height: 1.6;
+  background: var(--bg-sunken);
+  overflow-x: auto;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+/* Table that becomes a list of labelled rows on a narrow screen. */
+@container frame (max-width: 699px) {
+  .tbl.stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+  .tbl.stack,
+  .tbl.stack tbody,
+  .tbl.stack tr {
+    display: block;
+  }
+  .tbl.stack tr {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tbl.stack tr:last-child {
+    border-bottom: 0;
+  }
+  .tbl.stack th,
+  .tbl.stack td {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 0;
+    border: 0;
+    min-height: 26px;
+  }
+  .tbl.stack th {
+    display: block;
+    margin-bottom: 4px;
+  }
+  .tbl.stack td[data-label]::before {
+    content: attr(data-label);
+    flex: none;
+    width: 92px;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    color: var(--fg-muted);
+  }
+  .tbl.stack td.cell-action:empty {
+    display: none;
+  }
+}
+
+/* ---- Citation chip, hover card and cited answer (as in the Ask screen) ---- */
+.chip {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  padding: 0 6px 0 4px;
+  margin: 0 1px 0 3px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: var(--p-bg);
+  color: var(--p-fg);
+  vertical-align: 2px;
+  cursor: pointer;
+}
+.chip .ic {
+  width: 12px;
+  height: 12px;
+}
+.answer {
+  font-size: 14px;
+  line-height: 1.7;
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+}
+.sources-summary {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12px;
+}
+.ss-label {
+  font-weight: 600;
+}
+.ss-list {
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.hovercard {
+  position: absolute;
+  z-index: 80;
+  width: min(340px, calc(100% - 16px));
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  box-shadow: var(--shadow-pop);
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+}
+.hc-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.excerpt {
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+  padding: 6px 8px;
+}
+.fresh {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.scope-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 4px 0 7px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-chip);
+  font-size: 12px;
+  font-weight: 500;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.scope-chip .mono {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-right: 3px;
+}
+.scope-chip > .ic {
+  color: var(--ic-neutral);
+}
+.scope-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  background: none;
+  border-radius: 3px;
+  cursor: pointer;
+  padding: 0;
+  flex: none;
+}
+.scope-x:hover {
+  background: var(--bg-hover);
+}
+.scope-x .ic {
+  width: 12px;
+  height: 12px;
+}
+.scope-line {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+
+/* ---- Ask screen: the History rail (decision record task-36) ---- */
+.ask-layout {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+}
+.rail {
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.rail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.rail-head h2 {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.btn.rail-close,
+.btn.rail-toggle {
+  display: none;
+}
+.rail-new {
+  justify-content: center;
+}
+.rail-list {
+  display: grid;
+  gap: 2px;
+}
+.rail-item {
+  display: grid;
+  gap: 1px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border-left: 3px solid transparent;
+  text-decoration: none;
+  color: var(--fg);
+}
+.rail-item:hover {
+  background: var(--bg-hover);
+}
+.rail-item[aria-current="page"] {
+  background: var(--bg-selected);
+  border-left-color: var(--ring);
+}
+.ri-title {
+  font-size: 13px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ri-meta,
+.rail-all {
+  font-size: 12px;
+}
+.rail-all {
+  padding: 0 10px;
+}
+.ask-main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.conv-head {
+  flex: none;
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.conv-head .page-head {
+  margin: 0;
+}
+.head-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.col {
+  max-width: 72ch;
+  margin: 0 auto;
+}
+.conv-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 16px;
+}
+.conv-scroll:focus-visible {
+  outline-offset: -2px;
+}
+.turn {
+  display: grid;
+  gap: 12px;
+}
+.msg-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg-muted);
+  margin-bottom: 4px;
+}
+.q-text {
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.message[data-from="assistant"] {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 12px 14px;
+  min-width: 0;
+}
+.prompt-dock {
+  flex: none;
+  padding: 12px 16px 14px;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--border);
+}
+.prompt {
+  display: grid;
+  gap: 6px;
+}
+.prompt label {
+  font-size: 12px;
+  font-weight: 500;
+}
+.prompt textarea {
+  width: 100%;
+  min-height: 54px;
+  resize: none;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-input);
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.prompt textarea::placeholder,
+input::placeholder {
+  color: var(--fg-muted);
+}
+.prompt-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+@container frame (max-width: 899px) {
+  .ask-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rail {
+    display: none;
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: min(300px, 88%);
+    z-index: 40;
+    border-right: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-pop);
+  }
+  .ask-layout[data-rail="open"] .rail {
+    display: flex;
+  }
+  .btn.rail-close,
+  .btn.rail-toggle {
+    display: inline-flex;
+  }
+  .head-row {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .conv-head {
+    padding: 10px 12px;
+  }
+  .conv-head .page-head p:not(.scope-line) {
+    display: none;
+  }
+  .conv-scroll {
+    padding: 14px 12px;
+  }
+  .prompt-dock {
+    padding: 10px 12px 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+.ov-since,
+.ii-since {
+  font-variant-numeric: tabular-nums;
+}
+.backups td.mono {
+  white-space: nowrap;
+}
+.backups .age {
+  flex-wrap: nowrap;
+}
+.backups tr.gap > * {
+  background: var(--bg-focus);
+}
+.backups tr.gap > th {
+  box-shadow: inset 3px 0 0 var(--ic-accent);
+}
+@container frame (max-width: 699px) {
+  .backups .age {
+    flex-wrap: wrap;
+  }
+  .backups tr.gap {
+    background: var(--bg-focus);
+    box-shadow: inset 3px 0 0 var(--ic-accent);
+  }
+  .backups tr.gap > th {
+    box-shadow: none;
+  }
+}
+
+/* Proposed components (the brief's design-system additions). Tokens are existing ones. */
+
+/* ---- Sparkline ---- */
+.spark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  vertical-align: middle;
+}
+.spark svg {
+  flex: none;
+  overflow: visible;
+}
+.sp-line,
+.sp-forecast {
+  fill: none;
+  stroke: var(--ic-accent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sp-forecast {
+  stroke-dasharray: 2.5 3;
+}
+.sp-threshold {
+  stroke: var(--ic-neutral);
+  stroke-width: 1;
+}
+.sp-dot {
+  fill: var(--ic-accent);
+}
+.spark-val {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* ---- Age meter ---- */
+.age {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  vertical-align: middle;
+}
+.age-bar {
+  position: relative;
+  width: 64px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bg-chip);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  flex: none;
+}
+.age-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+  background: var(--ic-neutral);
+}
+.age-bar[data-over="true"] .age-fill {
+  background: var(--ic-accent);
+}
+.age-limit {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--fg);
+}
+.age-val {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* ---- Diff view: added on the ok tint; removed neutral and struck. Removal is not failure. ---- */
+.diff {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--bg-panel);
+}
+.diff figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  justify-content: space-between;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--fg-muted);
+  background: var(--bg-sunken);
+  border-bottom: 1px solid var(--border);
+}
+.diff-body {
+  overflow-x: auto;
+  font-size: 12px;
+  line-height: 20px;
+}
+.diff-body:focus-visible {
+  outline-offset: -2px;
+}
+.diff-lines {
+  display: inline-block;
+  min-width: 100%;
+  vertical-align: top;
+}
+.dl {
+  display: flex;
+  white-space: pre;
+}
+.dg {
+  flex: none;
+  width: 24px;
+  text-align: center;
+  font-weight: 700;
+  user-select: none;
+  border-right: 1px solid var(--border);
+}
+.dt {
+  padding: 0 10px;
+}
+.dl[data-t="add"] {
+  background: var(--pill-ok-bg);
+}
+.dl[data-t="add"] .dg {
+  color: var(--pill-ok-fg);
+}
+/* Fix 5: a removed line sits on the neutral pill pair, its text struck through, its gutter mark in
+   full ink. No red, no amber, no new token. Round 1 used --bg-sunken with --fg-muted. */
+.dl[data-t="del"] {
+  background: var(--pill-neutral-bg);
+  color: var(--pill-neutral-fg);
+}
+.dl[data-t="del"] .dg {
+  color: var(--fg);
+  border-right-color: var(--pill-border);
+}
+.dl[data-t="del"] .dx {
+  text-decoration: line-through;
+  text-decoration-color: var(--pill-border);
+}
+.diff.r1 .dl[data-t="del"] {
+  background: var(--bg-sunken);
+  color: var(--fg-muted);
+}
+.diff.r1 .dl[data-t="del"] .dg {
+  color: inherit;
+  border-right-color: var(--border);
+}
+.diff.r1 .dl[data-t="del"] .dx {
+  text-decoration: none;
+}
+.dl[data-t="hunk"] {
+  color: var(--fg-muted);
+  background: var(--bg-chip);
+}
+
+/* ---- Timeline row and incident group ---- */
+.tl-list {
+  container: tl / inline-size;
+}
+.tl-row {
+  display: grid;
+  grid-template-columns: 68px 168px 16px minmax(0, 1fr) auto;
+  grid-template-areas: "time actor kind text end";
+  gap: 4px 10px;
+  align-items: center;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  min-height: 38px;
+}
+.tl-list > li:last-child,
+.tl-group .tl-list > .tl-row:last-child {
+  border-bottom: 0;
+}
+.tl-time {
+  grid-area: time;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.tl-day {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: 11px;
+}
+.tl-actor {
+  grid-area: actor;
+  min-width: 0;
+  font-size: 12px;
+  display: flex;
+}
+.tl-kind {
+  grid-area: kind;
+  display: inline-flex;
+  color: var(--ic-neutral);
+}
+.tl-text {
+  grid-area: text;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tl-end {
+  grid-area: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tl-link {
+  font-size: 12px;
+}
+.tl-group {
+  border-bottom: 1px solid var(--border);
+  border-left: 3px solid var(--ic-accent);
+  background: var(--bg-sunken);
+}
+.tl-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 14px 8px 11px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.tl-group-head .strong {
+  font-size: 13px;
+}
+.tl-group .tl-row {
+  padding-left: 11px;
+}
+@container tl (max-width: 640px) {
+  .tl-row {
+    grid-template-columns: 52px 16px minmax(0, 1fr);
+    grid-template-areas:
+      "time kind text"
+      ". . actor"
+      ". . end";
+    align-items: start;
+  }
+  .tl-kind {
+    margin-top: 3px;
+  }
+  .tl-time {
+    margin-top: 1px;
+  }
+  .tl-end:empty {
+    display: none;
+  }
+}
+
+/* ---- Tool-call row ---- */
+.tool-row {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.tool-row:last-child {
+  border-bottom: 0;
+}
+.tool-head {
+  display: flex;
+  align-items: baseline;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.tool-n {
+  width: 16px;
+  color: var(--fg-muted);
+}
+.tool-mode {
+  display: inline-flex;
+  align-self: center;
+  color: var(--ic-neutral);
+}
+.tool-mode[data-mode="view"],
+.tool-mode[data-mode="write"] {
+  color: var(--ic-accent);
+}
+.tool-name {
+  font-weight: 600;
+  font-size: 13px;
+}
+.tool-args {
+  flex: 1 1 220px;
+  min-width: 0;
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+.tool-ms {
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+.tool-result,
+.tool-raw {
+  margin: 4px 0 0 48px;
+}
+.tool-raw summary {
+  font-size: 12px;
+  color: var(--fg-muted);
+  cursor: pointer;
+  width: max-content;
+  border-radius: var(--radius-sm);
+}
+.tool-raw pre {
+  margin-top: 4px;
+  padding: 6px 8px;
+  font-size: 12px;
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Entity header ---- */
+.entity-head,
+.run-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "main actions"
+    "pills pills";
+  gap: 10px 16px;
+  align-items: start;
+  margin-bottom: 16px;
+}
+.eh-main {
+  grid-area: main;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+.eh-kind {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  color: var(--ic-neutral);
+}
+.eh-kind .ic {
+  width: 20px;
+  height: 20px;
+}
+.eh-names {
+  min-width: 0;
+}
+.entity-head h1 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.eh-pills {
+  grid-area: pills;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+}
+.eh-actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.run-head {
+  grid-template-areas:
+    "main main"
+    "pills pills";
+}
+.run-head .eh-pills {
+  gap: 6px 12px;
+}
+@container frame (max-width: 699px) {
+  .entity-head {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "main" "pills" "actions";
+  }
+  .eh-actions {
+    justify-content: flex-start;
+  }
+}
+
+/* ---- Blast radius list ---- */
+.blast {
+  display: grid;
+  gap: 8px;
+}
+.blast li {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  gap: 2px 10px;
+  align-items: baseline;
+}
+.blast-rel {
+  font-size: 12px;
+  color: var(--fg-muted);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 0 6px;
+  justify-self: start;
+  white-space: nowrap;
+}
+.blast-effect {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.blast-effect:empty {
+  display: none;
+}
+
+/* ---- Plan card (anatomy as built) with the additions of the brief ---- */
+.plan-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  container: plan / inline-size;
+  min-width: 0;
+}
+.plan-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.plan-status h2 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.plan-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.plan-sec {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.plan-sec h3 {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.plan-sec h3 .muted {
+  font-weight: 400;
+}
+.plan-sec .raw {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.expected {
+  background: var(--bg-sunken);
+  border-radius: var(--radius-md);
+  padding: 8px;
+  font-weight: 500;
+}
+.plan-sec.guard {
+  background: var(--bg-sunken);
+  box-shadow: inset 3px 0 0 var(--ic-ok);
+}
+.plan-sec.guard h3 {
+  color: var(--fg);
+}
+.plan-sec.guard h3 .ic {
+  color: var(--ic-ok);
+}
+.cmdline {
+  padding: 8px 10px;
+  font-size: 12px;
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.steps {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.steps li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.steps li:last-child {
+  border-bottom: 0;
+}
+.step-main {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.approve-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 12px 18px;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--border-strong);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  font-size: 12px;
+}
+@container plan (min-width: 880px) {
+  .plan-cols {
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  }
+  .plan-col.ctx {
+    border-left: 1px solid var(--border);
+  }
+  .plan-col > .plan-sec:last-child {
+    border-bottom: 0;
+  }
+}
+
+/* ---- Service page sections ---- */
+.svc-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.svc-col {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.explain {
+  border-color: var(--border-strong);
+}
+@container frame (max-width: 999px) {
+  .svc-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- Agent run ---- */
+.paused {
+  border: 1px solid var(--border-strong);
+  box-shadow: inset 3px 0 0 var(--ic-accent);
+  background: var(--bg-focus);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  display: grid;
+  gap: 6px;
+}
+.paused h2 {
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.paused h2 .ic {
+  color: var(--ic-accent);
+  width: 16px;
+  height: 16px;
+}
+.paused p {
+  max-width: 80ch;
+}
+.run-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.run-col {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.hyps li {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  align-items: start;
+}
+.hyps li:first-child {
+  padding-top: 0;
+}
+.hyps li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.hyps li[data-hyp="ruled out"] .strong {
+  font-weight: 500;
+  color: var(--fg-muted);
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-chip);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  justify-self: start;
+}
+.tag .ic {
+  width: 12px;
+  height: 12px;
+}
+@container frame (max-width: 999px) {
+  .run-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container frame (max-width: 699px) {
+  .tool-result,
+  .tool-raw {
+    margin-left: 0;
+  }
+}
+
+/* Option B, Inbox: one ranked list, evidence in place, five top-level items. */
+.b-app {
+  display: flex;
+  flex-direction: column;
+}
+.b-nav {
+  display: flex;
+  gap: 4px;
+  margin-left: 12px;
+  min-width: 0;
+}
+.b-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg-muted);
+  text-decoration: none;
+  white-space: nowrap;
+  position: relative;
+}
+.b-nav a:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+.b-nav a[aria-current="page"] {
+  background: var(--bg-selected);
+  color: var(--fg);
+  font-weight: 600;
+}
+.menu {
+  position: relative;
+}
+.menu summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font-size: 12px;
+}
+.menu summary::-webkit-details-marker {
+  display: none;
+}
+.menu summary:hover {
+  background: var(--bg-hover);
+}
+.menu-pop {
+  position: absolute;
+  right: 0;
+  top: 38px;
+  z-index: 50;
+  width: 200px;
+  padding: 6px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+}
+.menu-h {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 6px 8px 2px;
+}
+.menu-pop a {
+  display: block;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--fg);
+  text-decoration: none;
+}
+.menu-pop a:hover {
+  background: var(--bg-hover);
+}
+.menu-pop hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 6px 0;
+}
+
+/* Inbox: master and detail. */
+.inbox {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(320px, 430px) minmax(0, 1fr);
+}
+.inbox-list {
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border);
+}
+.inbox-head {
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.inbox-head h1 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.quiet-line {
+  display: none;
+  margin-top: 8px;
+  font-size: 12px;
+}
+.inbox-item {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px 16px 10px 13px;
+  border-bottom: 1px solid var(--border);
+  border-left: 3px solid transparent;
+  color: var(--fg);
+  text-decoration: none;
+}
+.inbox-item:hover {
+  background: var(--bg-hover);
+}
+.inbox-item:focus-visible {
+  outline-offset: -2px;
+}
+.inbox-item[aria-current="true"] {
+  background: var(--bg-selected);
+  border-left-color: var(--ring);
+}
+.ii-rank {
+  font-size: 12px;
+  color: var(--fg-muted);
+  line-height: 20px;
+  text-align: right;
+}
+.ii-body {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.ii-top,
+.ii-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.ii-since,
+.ii-meta {
+  font-size: 12px;
+}
+.ii-since {
+  white-space: nowrap;
+}
+.ii-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ii-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--fg-accent);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ii-action .ic {
+  width: 12px;
+  height: 12px;
+}
+.inbox-foot {
+  padding: 10px 16px;
+  font-size: 12px;
+}
+.inbox-detail {
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 20px 24px 0;
+}
+.evidence,
+.quiet {
+  max-width: 1000px;
+  display: grid;
+  gap: 14px;
+  padding-bottom: 40px;
+}
+.quiet > h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.quiet > h2 + p {
+  margin-top: -10px;
+}
+.ev-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+.btn.ev-back {
+  display: none;
+}
+.ev-head {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.ev-head h2 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.ev-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+}
+.ev-h {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  margin-bottom: 6px;
+}
+.ev-facts {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.ev-facts td:first-child {
+  font-size: 13px;
+}
+.ev-facts thead th:first-child {
+  border-top-left-radius: var(--radius-lg);
+}
+.ev-facts thead th:last-child {
+  border-top-right-radius: var(--radius-lg);
+}
+.ev-facts td:not(:first-child) {
+  white-space: nowrap;
+}
+.ev-facts .age {
+  margin-left: 6px;
+}
+.reason {
+  position: relative;
+}
+.reason summary {
+  list-style: none;
+}
+.reason summary::-webkit-details-marker {
+  display: none;
+}
+.reason-pop {
+  position: absolute;
+  left: 0;
+  top: 34px;
+  z-index: 20;
+  width: 280px;
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+  font-size: 12px;
+}
+.reason-pop input,
+.search input {
+  height: 28px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+  padding: 0 8px;
+  min-width: 0;
+}
+.reason-pop .btn {
+  justify-self: start;
+}
+.evidence .plan-card .approve-bar {
+  bottom: 0;
+}
+
+/* Estate and the entity page. */
+.estate-tools {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 420px;
+  color: var(--ic-neutral);
+}
+.search input {
+  flex: 1;
+  color: var(--fg);
+}
+.estate-tools .filters {
+  margin: 0;
+}
+.svc-inbox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  background: var(--bg-focus);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+}
+.svc-inbox h2 {
+  font-size: 12px;
+  font-weight: 600;
+}
+.svc-inbox ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.svc-inbox-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg);
+  font-weight: 500;
+}
+
+/* Narrow: bottom tab bar; the evidence is a pushed page. */
+@container frame (max-width: 899px) {
+  .inbox {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .inbox-list {
+    border-right: 0;
+  }
+  html[data-item=""] .inbox-detail,
+  html:not([data-item=""]) .inbox-list {
+    display: none;
+  }
+  .btn.ev-back {
+    display: inline-flex;
+  }
+  .quiet-line {
+    display: block;
+  }
+  .inbox-detail {
+    padding: 14px 12px 0;
+  }
+  .ev-facts td:not(:first-child) {
+    white-space: normal;
+  }
+}
+@container frame (max-width: 699px) {
+  .b-app main {
+    margin-bottom: 56px;
+  }
+  .b-app .topbar {
+    position: static;
+  }
+  .b-nav {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    height: 56px;
+    margin: 0;
+    gap: 0;
+    background: var(--bg-panel);
+    border-top: 1px solid var(--border-strong);
+  }
+  .b-nav a {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    height: 100%;
+    padding: 0;
+    font-size: 11px;
+    border-radius: 0;
+  }
+  .b-nav a .ic {
+    width: 18px;
+    height: 18px;
+  }
+  .b-nav a[aria-current="page"] {
+    background: none;
+    box-shadow: inset 0 2px 0 var(--ring);
+  }
+  .b-nav .count {
+    position: absolute;
+    top: 5px;
+    left: 50%;
+    margin-left: 6px;
+  }
+  .menu .actor-name {
+    display: none;
+  }
+  .ev-facts thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+  .ev-facts,
+  .ev-facts tbody,
+  .ev-facts tr,
+  .ev-facts td {
+    display: block;
+  }
+  .ev-facts tr {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .ev-facts tr:last-child {
+    border-bottom: 0;
+  }
+  .ev-facts.tbl td {
+    padding: 0;
+    border: 0;
+  }
+  .ev-facts td:not(:first-child) {
+    display: inline;
+    margin-right: 10px;
+  }
+  .reason-pop {
+    width: 240px;
+  }
+}
+.ev-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+}
+.svc-inbox-item {
+  text-decoration: none;
+}
+.svc-inbox-item > span:not(.pill) {
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+}
+
+/* Round 2, the hybrid. Loaded after base.css, components.css, b.css (inbox) and c.css (estate):
+   this file holds what the hybrid adds or changes. Every colour is an existing Signal token. */
+
+/* ---- Shell: top bar, estate tree, main, assistant panel ---- */
+.h-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  position: relative;
+}
+.h-body > main {
+  container: main / inline-size;
+}
+.h-body > .tree {
+  flex: none;
+  width: 276px;
+}
+.home-link {
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+.h-nav {
+  margin-left: 4px;
+}
+.h-nav a {
+  padding: 0 10px;
+}
+.h-nav .ic {
+  display: none;
+}
+/* Fix 6: a count is plain text beside its label. */
+.n {
+  font-size: 0.92em;
+  font-weight: 600;
+  color: var(--fg);
+}
+.rc-group select {
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-button);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 500;
+}
+.seg button[disabled],
+.rc-group select[disabled] {
+  background: var(--bg-disabled);
+  color: var(--fg-disabled);
+  border-color: var(--border);
+  cursor: not-allowed;
+}
+.assistant-btn[aria-expanded="true"] {
+  background: var(--bg-selected);
+  border-color: var(--fg);
+}
+.assistant-btn .ic,
+.panel-head h2 .ic {
+  color: var(--ic-accent);
+}
+.assistant-btn[disabled] .ic {
+  color: inherit;
+}
+.linkish {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--fg-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  font-size: 12px;
+  border-radius: var(--radius-sm);
+}
+.cmd-ic {
+  color: var(--ic-neutral);
+}
+.tree-link {
+  cursor: pointer;
+}
+.tab-stack {
+  display: grid;
+  gap: 16px;
+  max-width: 820px;
+}
+.runs th[scope="row"] {
+  white-space: nowrap;
+}
+
+/* The estate tree shows on the Estate pages only; the other pages use the full width. */
+@container frame (min-width: 900px) {
+  html:not([data-screen="coverage"]):not([data-screen="service"]):not([data-screen="backups"]) .h-body > .tree {
+    display: none;
+  }
+}
+/* Docked panel and tree together under about 1280 px: the tree collapses to icons. */
+@container frame (min-width: 1000px) and (max-width: 1279px) {
+  .h-app[data-panel="open"][data-pv="docked"] .h-body > .tree {
+    width: 56px;
+    padding: 10px 6px;
+  }
+  .h-app[data-panel="open"][data-pv="docked"] .tree :is(.tree-head, .tree-name, .tree-more, .tree-note, .tree-toggle) {
+    display: none;
+  }
+  .h-app[data-panel="open"][data-pv="docked"] .tree-row {
+    padding: 0;
+    justify-content: center;
+    gap: 3px;
+    min-height: 30px;
+  }
+  .h-app[data-panel="open"][data-pv="docked"] .tree-link {
+    flex: none;
+    width: 18px;
+    justify-content: center;
+  }
+  .h-app[data-panel="open"][data-pv="docked"] .tree-row:not(:has(.pill)) .tree-link {
+    width: 100%;
+  }
+}
+
+/* ---- Inbox: three groups (fix 3), and the grouped view the assistant can produce ---- */
+.inbox-group h2 {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 16px 6px;
+  background: var(--bg-sunken);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+.inbox-group h2 .n {
+  margin-left: 2px;
+}
+.inbox-ranked .inbox-group:first-child h2 {
+  color: var(--fg);
+  font-weight: 700;
+}
+.inbox-grouped h2 {
+  color: var(--fg);
+}
+.inbox-grouped h2 > span:first-child {
+  font-family: var(--font-mono);
+}
+.ig-note {
+  font-weight: 400;
+  font-size: 11px;
+  text-align: right;
+}
+.inbox-grouped,
+.group-bar,
+.filter-bar,
+html[data-grouped="true"] .inbox-ranked {
+  display: none;
+}
+html[data-grouped="true"] .inbox-grouped {
+  display: block;
+}
+html[data-grouped="true"] .group-bar,
+html[data-filtered="true"] .filter-bar {
+  display: flex;
+}
+.group-bar,
+.filter-bar {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 8px 16px;
+  background: var(--bg-focus);
+  border-bottom: 1px solid var(--border-strong);
+  font-size: 12px;
+}
+.group-bar > .ic,
+.filter-bar > .ic,
+.view-act > .ic {
+  color: var(--ic-accent);
+}
+.group-bar > span,
+.filter-bar > span {
+  flex: 1 1 160px;
+}
+.filter-bar {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  margin-bottom: 12px;
+  padding: 8px 12px;
+}
+html[data-filtered="true"] .screen[data-screen~="timeline"] .card-body > .tl-list > .tl-row:not([data-on]) {
+  display: none;
+}
+.ev-more {
+  font-size: 12px;
+}
+.quiet .rows .pill + .row-main .pill {
+  margin-left: 4px;
+}
+
+/* ---- Coverage matrix: eight columns (fix 1) ---- */
+.matrix .mx-col,
+.matrix .mx-cell {
+  width: 8%;
+}
+.matrix .mx-col a {
+  display: inline-block;
+  text-decoration-color: var(--border-strong);
+}
+.matrix thead th {
+  white-space: normal;
+  vertical-align: bottom;
+  line-height: 1.25;
+}
+.gaps {
+  display: none;
+}
+.report-tabs,
+.gaps-reports ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.report-tabs {
+  margin-bottom: 12px;
+}
+.report-tabs a,
+a.chip-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-button);
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.report-tabs a[aria-current="page"] {
+  background: var(--bg-selected);
+  border-color: var(--fg);
+  font-weight: 600;
+}
+/* When main is squeezed (docked panel, tree): the "Needs you" column moves under the name. */
+@container main (max-width: 899px) {
+  .matrix th,
+  .matrix td {
+    padding: 7px 4px;
+  }
+  .matrix thead th:first-child,
+  .matrix tbody th,
+  .matrix tfoot th {
+    padding-left: 12px;
+  }
+  .matrix thead th {
+    font-size: 11px;
+  }
+  .matrix .mx-flags {
+    display: none;
+  }
+  .mx-flags-inline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    margin-top: 4px;
+  }
+  .mx-flags-inline .pill {
+    font-size: 11px;
+    height: 18px;
+    padding: 0 6px 0 4px;
+  }
+  .svc-grid,
+  .run-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container main (max-width: 759px) {
+  .inbox {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .inbox-list {
+    border-right: 0;
+  }
+  html[data-item=""] .inbox-detail,
+  html:not([data-item=""]) .inbox-list {
+    display: none;
+  }
+  .btn.ev-back {
+    display: inline-flex;
+  }
+  .quiet-line {
+    display: block;
+  }
+}
+
+/* A squeezed main stacks the report table, as a narrow frame does (rules from base.css). */
+@container main (max-width: 899px) {
+  .tbl.stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+  .tbl.stack,
+  .tbl.stack tbody,
+  .tbl.stack tr {
+    display: block;
+  }
+  .tbl.stack tr {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tbl.stack tr:last-child {
+    border-bottom: 0;
+  }
+  .tbl.stack th,
+  .tbl.stack td {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 0;
+    border: 0;
+    min-height: 26px;
+  }
+  .tbl.stack th {
+    display: block;
+    margin-bottom: 4px;
+  }
+  .tbl.stack td[data-label]::before {
+    content: attr(data-label);
+    flex: none;
+    width: 92px;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    color: var(--fg-muted);
+  }
+  .tbl.stack td.cell-action:empty {
+    display: none;
+  }
+}
+@container main (max-width: 899px) {
+  .backups .age {
+    flex-wrap: wrap;
+  }
+  .backups tr.gap {
+    background: var(--bg-focus);
+    box-shadow: inset 3px 0 0 var(--ic-accent);
+  }
+  .backups tr.gap > th {
+    box-shadow: none;
+  }
+}
+
+/* ---- Entity tabs as a menu button on narrow (fix 7) ---- */
+.tab-menu {
+  display: none;
+  position: relative;
+  margin-bottom: 14px;
+}
+.tab-menu-btn {
+  width: 100%;
+  height: 38px;
+  justify-content: flex-start;
+  font-size: 13px;
+}
+.tab-menu-btn .ic {
+  margin-left: auto;
+}
+.tab-menu-list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 42px;
+  z-index: 20;
+  padding: 4px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+}
+.tab-menu-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.tab-menu-list button:hover {
+  background: var(--bg-hover);
+}
+.tab-menu-list button[aria-checked="true"] {
+  background: var(--bg-selected);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--ring);
+}
+.tab-menu-list button:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ---- Assistant panel ---- */
+.panel {
+  flex: none;
+  width: 420px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-panel);
+  border-left: 1px solid var(--border-strong);
+  position: relative;
+  z-index: 20;
+}
+.panel:focus-visible {
+  outline-offset: -2px;
+}
+.h-app[data-pv="overlay"] .panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 45;
+  box-shadow:
+    -1px 0 0 var(--border-strong),
+    -28px 0 48px -20px var(--pill-border);
+}
+.panel-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 44px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+.panel-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.panel-head .btn[aria-disabled="true"] {
+  color: var(--fg-disabled);
+  cursor: not-allowed;
+}
+.panel-ctx {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 8px 14px;
+  background: var(--bg-sunken);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.pc-k {
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+.ctx-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.ctx-chip {
+  background: var(--bg-panel);
+}
+.ctx-chip[data-fallback] {
+  border-style: dashed;
+  padding-right: 7px;
+}
+.ctx-chip:not(:has(.scope-x)) {
+  padding-right: 7px;
+}
+.cc-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ctx-mode {
+  margin-left: auto;
+  font-size: 11px;
+  display: none;
+}
+.h-app[data-pv="docked"] .ctx-mode[data-for-pv="docked"],
+.h-app[data-pv="overlay"] .ctx-mode[data-for-pv="overlay"] {
+  display: inline;
+}
+.panel-offline {
+  flex: none;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border-strong);
+  box-shadow: inset 3px 0 0 var(--ic-danger);
+}
+.panel-offline .row-actions {
+  margin-top: 2px;
+}
+.panel-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px 16px;
+  position: relative;
+}
+.panel-scroll:focus-visible {
+  outline-offset: -2px;
+}
+.here {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+}
+.here summary {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 8px 12px;
+  cursor: pointer;
+  font-size: 13px;
+  border-radius: var(--radius-lg);
+}
+.here[open] summary {
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+.here-set {
+  padding: 10px 12px 12px;
+}
+.prompt-list {
+  display: grid;
+  gap: 6px;
+}
+.prompt-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 8px 5px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-button);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.prompt-chip:hover {
+  background: var(--bg-hover);
+  border-color: var(--ring);
+}
+.prompt-chip[disabled] {
+  background: var(--bg-disabled);
+  color: var(--fg-disabled);
+  border-color: var(--border);
+  cursor: not-allowed;
+}
+.pc-note,
+.tc-note {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+.pc-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px 0 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-panel);
+}
+.pc-note .ic {
+  width: 12px;
+  height: 12px;
+}
+.prompt-chip:is([data-kind="plan"], [data-kind="run"]) .pc-note .ic,
+.tool-chip:is([data-kind="plan"], [data-kind="run"]) > .ic {
+  color: var(--ic-accent);
+}
+.prompt-chip[disabled] .pc-note,
+.prompt-chip[disabled] .pc-note .ic {
+  color: inherit;
+}
+.here-sub {
+  margin: 12px 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+.tool-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tool-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 7px 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-chip);
+  font-size: 11px;
+}
+.tool-chip > .ic {
+  width: 12px;
+  height: 12px;
+  color: var(--ic-neutral);
+}
+.here-limit {
+  margin-top: 10px;
+  font-size: 12px;
+}
+.panel-conv {
+  display: grid;
+  gap: 16px;
+}
+.panel-conv:not(:empty) {
+  margin-top: 14px;
+}
+.panel .answer {
+  font-size: 13px;
+  line-height: 1.65;
+}
+.panel .q-text {
+  font-size: 13px;
+}
+.panel .message[data-from="assistant"] {
+  padding: 10px 12px;
+}
+.lead {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.ctx-marker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.ctx-marker::before,
+.ctx-marker::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--border-strong);
+}
+.ctx-marker .strong {
+  color: var(--fg);
+}
+.panel-dock {
+  flex: none;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--border);
+}
+.panel-dock textarea[disabled] {
+  background: var(--bg-disabled);
+  color: var(--fg-disabled);
+}
+.panel-dock .btn.primary {
+  width: 30px;
+  padding: 0;
+  justify-content: center;
+}
+
+/* Tool calls of a turn: one line, expandable to the round-1 tool-call rows. */
+.tool-sum {
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+  font-size: 12px;
+}
+.tool-sum summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--radius-md);
+}
+.tool-sum summary::-webkit-details-marker {
+  display: none;
+}
+.ts-caret {
+  width: 12px;
+  height: 12px;
+  color: var(--ic-neutral);
+}
+.tool-sum[open] .ts-caret {
+  transform: rotate(90deg);
+}
+.tool-sum .tools {
+  border-top: 1px solid var(--border);
+  background: var(--bg-panel);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+.tool-sum .tool-row {
+  padding: 8px 10px;
+}
+.tool-sum .tool-result,
+.tool-sum .tool-raw {
+  margin-left: 24px;
+}
+.streaming {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg-muted);
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.streaming .btn {
+  margin-left: auto;
+  height: 24px;
+}
+.spin {
+  color: var(--ic-accent);
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
+.is-streaming .streaming {
+  display: flex;
+}
+.is-streaming .turn-body > :not(.answer):not(.lead),
+.is-streaming .answer > span:nth-child(n + 2),
+.is-streaming .answer .chip {
+  display: none;
+}
+.is-streaming .answer > span:first-child::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 14px;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--ic-accent);
+}
+
+/* ---- Rich answer blocks: table, chart, diagram ---- */
+.blk {
+  margin-top: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  overflow: hidden;
+  max-width: 560px;
+}
+.blk-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--bg-sunken);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.blk-head .ic {
+  color: var(--ic-neutral);
+}
+.blk-kind {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--fg-muted);
+}
+.blk-title {
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.blk-scroll {
+  overflow-x: auto;
+}
+.blk .tbl.compact th,
+.blk .tbl.compact td {
+  padding: 5px 10px;
+}
+.blk .tbl .mono {
+  white-space: nowrap;
+}
+.blk .tbl tbody th {
+  font-weight: 500;
+}
+.blk figcaption {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+.blk-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.blk-src {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.blk-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.blk-open .ic {
+  width: 12px;
+  height: 12px;
+}
+[data-block="chart"] .blk-body {
+  padding: 10px 10px 4px;
+}
+.chart {
+  display: block;
+  width: 100%;
+  max-width: 440px;
+  height: auto;
+  margin: 0 auto;
+  overflow: visible;
+}
+.ch-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.ch-now {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+.ch-threshold {
+  stroke: var(--ic-neutral);
+  stroke-width: 1.25;
+}
+.ch-tick,
+.ch-label,
+.ch-value {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  fill: var(--fg-muted);
+}
+.ch-value {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--fg);
+}
+.chart .sp-line,
+.chart .sp-forecast {
+  stroke-width: 2;
+}
+.blk-data {
+  margin: 4px 0 6px;
+  font-size: 12px;
+}
+.blk-data summary {
+  cursor: pointer;
+  color: var(--fg-muted);
+  width: max-content;
+  border-radius: var(--radius-sm);
+}
+.blk-data table {
+  margin-top: 6px;
+  border: 1px solid var(--border);
+}
+[data-block="diagram"] .blk-body {
+  padding: 12px 10px;
+}
+.dgm {
+  display: grid;
+  max-width: 400px;
+  margin: 0 auto;
+}
+.dgm-row {
+  display: grid;
+  justify-items: center;
+}
+.dgm-row.two {
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.dgm-node {
+  width: 100%;
+  max-width: 190px;
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding: 7px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  font-size: 12px;
+  min-width: 0;
+}
+.dgm-node.target {
+  border: 2px solid var(--ring);
+  background: var(--bg-focus);
+}
+.dgm-node.quiet {
+  border-style: dashed;
+}
+.dgm-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.dgm-name .ic {
+  color: var(--ic-neutral);
+}
+.dgm-note {
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+.dgm-edges {
+  position: relative;
+  height: 34px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+}
+.dgm-edges[data-n="1"] {
+  grid-template-columns: 1fr;
+  align-items: center;
+}
+.dgm-edges svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.dgm-edges path {
+  fill: none;
+  stroke: var(--ic-neutral);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.dgm-rel {
+  position: relative;
+  z-index: 1;
+  justify-self: center;
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--fg-muted);
+  background: var(--bg-panel);
+}
+
+/* ---- Plan card stub, view action, refusal ---- */
+.stub {
+  margin-top: 10px;
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+  box-shadow: inset 3px 0 0 var(--ic-accent);
+  max-width: 560px;
+}
+.stub-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  font-size: 12px;
+}
+.stub-top > .ic {
+  color: var(--ic-neutral);
+}
+.stub-title {
+  font-weight: 600;
+}
+.stub-target {
+  font-size: 12px;
+}
+.stub-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.view-act {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--bg-focus);
+  font-size: 12px;
+}
+.view-act > span:not(.va-undone) {
+  flex: 1 1 180px;
+}
+.va-undone,
+html[data-grouped="false"] .view-act[data-flag="grouped"] .btn,
+html[data-filtered="false"] .view-act[data-flag="filtered"] .btn {
+  display: none;
+}
+html[data-grouped="false"] .view-act[data-flag="grouped"] .va-undone,
+html[data-filtered="false"] .view-act[data-flag="filtered"] .va-undone {
+  display: inline;
+}
+.refusal {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+/* ---- Ask, full screen: a conversation that began in the panel ---- */
+.ri-ctx {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 3px 0 2px;
+}
+.rail-item > * {
+  min-width: 0;
+}
+.ri-ctx .ctx-chip {
+  height: 20px;
+  font-size: 11px;
+  max-width: 100%;
+  min-width: 0;
+}
+.ask-back {
+  font-size: 12px;
+}
+#ask-conv {
+  display: grid;
+  gap: 20px;
+}
+
+/* ---- Widths ---- */
+@container frame (max-width: 1099px) {
+  .cmd-field {
+    flex: none;
+    width: 30px;
+    padding: 0;
+    justify-content: center;
+  }
+  .cmd-field .cf-text,
+  .cmd-field kbd,
+  .assistant-btn .ab-text,
+  .assistant-btn kbd {
+    display: none;
+  }
+  .assistant-btn {
+    width: 30px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+/* Under 1000 px the docked panel cannot push the page: it lies over it, and stays open. */
+@container frame (max-width: 999px) {
+  .panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    box-shadow:
+      -1px 0 0 var(--border-strong),
+      -28px 0 48px -20px var(--pill-border);
+  }
+  .menu .actor-name {
+    display: none;
+  }
+}
+@container frame (max-width: 699px) {
+  .h-nav .ic {
+    display: block;
+  }
+  .h-nav a {
+    padding: 0;
+  }
+  .h-app .topbar {
+    gap: 6px;
+  }
+  .cmd-field {
+    margin-left: auto;
+  }
+  .tree-toggle-btn {
+    margin-left: -4px;
+  }
+  /* The panel is a full-height sheet: over the top bar and the tab bar. */
+  .h-app .panel {
+    top: -48px;
+    left: 0;
+    width: auto;
+    z-index: 70;
+    border-left: 0;
+    box-shadow: none;
+  }
+  .panel-head {
+    height: 48px;
+  }
+  .panel-head .btn {
+    height: 36px;
+  }
+  .panel-head .btn.icon {
+    width: 36px;
+  }
+  .ctx-mode {
+    display: none !important;
+  }
+  .prompt-chip {
+    min-height: 40px;
+  }
+  .tabs {
+    display: none;
+  }
+  .tab-menu {
+    display: block;
+  }
+  /* Fix 1 on narrow: the matrix is a list of services with only their gaps. */
+  .mx-wrap,
+  .mx-legend,
+  .mx-note {
+    display: none;
+  }
+  .gaps {
+    display: block;
+  }
+  .gaps h2 {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+  .gaps-sub {
+    font-weight: 400;
+    font-size: 12px;
+    margin-left: 6px;
+  }
+  .gaps-list {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+  }
+  .gaps-list li + li {
+    border-top: 1px solid var(--border);
+  }
+  .gl-row {
+    display: grid;
+    gap: 2px;
+    padding: 10px 12px;
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .gl-row:focus-visible {
+    outline-offset: -2px;
+  }
+  .gl-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .gl-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    flex: 1;
+    min-width: 0;
+  }
+  .gl-name .ic,
+  .gl-go {
+    color: var(--ic-neutral);
+  }
+  .gl-count,
+  .gl-vm {
+    font-size: 12px;
+  }
+  .gl-gaps {
+    display: grid;
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .gl-gap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .gl-col {
+    flex: none;
+    width: 104px;
+    font-size: 12px;
+    color: var(--fg-muted);
+  }
+  .gaps-clean {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    margin: 12px 0 18px;
+    font-size: 12px;
+  }
+  .page-head .btn .ic + * {
+    display: inline;
+  }
+}
+
+/* The overview page. */
+body {
+  height: auto;
+  min-height: 100vh;
+  display: block;
+  background: var(--bg);
+}
+main.index {
+  display: block;
+  overflow: visible;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 32px 24px 72px;
+  width: 100%;
+}
+.index h1 {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.index > h2,
+.additions > h2 {
+  font-size: 17px;
+  font-weight: 600;
+  margin: 40px 0 6px;
+}
+.index h3 {
+  font-size: 13px;
+  font-weight: 600;
+}
+.lede {
+  color: var(--fg-muted);
+  max-width: 92ch;
+  margin-top: 6px;
+  font-size: 14px;
+}
+.top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.opts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 24px;
+}
+.opt {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+}
+.opt .body {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  font-size: 14px;
+}
+.opt .k {
+  font-size: 11px;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 500;
+}
+.opt h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+.opt .thesis {
+  font-weight: 500;
+}
+.opt b {
+  font-weight: 600;
+}
+.opt .links {
+  margin-top: auto;
+  padding-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 13px;
+}
+.opt .links a.primary {
+  font-weight: 600;
+}
+
+/* A schematic of each option's structure, drawn with boxes. Not a screenshot. */
+.wire {
+  height: 168px;
+  padding: 14px;
+  background: var(--bg-sunken);
+  border-bottom: 1px solid var(--border);
+}
+.wire-frame {
+  height: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  display: grid;
+  overflow: hidden;
+}
+.wire i {
+  display: block;
+  background: var(--bg-chip);
+  border-radius: 2px;
+}
+.wire i.on {
+  background: var(--pill-action-bg);
+}
+.wire .w-bar {
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border-strong);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 0 8px;
+}
+.wire .w-bar i {
+  width: 26px;
+  height: 6px;
+}
+.wire .w-side {
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border-strong);
+  padding: 8px 6px;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+.wire .w-side i {
+  height: 5px;
+}
+.wire .w-side i.gap {
+  background: none;
+  height: 2px;
+}
+.wire .w-main {
+  padding: 8px;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.wire .w-panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  padding: 5px;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+.wire .w-panel i {
+  height: 4px;
+}
+.wire-a .wire-frame {
+  grid-template-columns: 22% 1fr;
+}
+.wire-a .w-main {
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: 1fr 1fr;
+}
+.wire-b .wire-frame {
+  grid-template-rows: 16px 1fr;
+}
+.wire-b .w-main {
+  grid-template-columns: 38% 1fr;
+  padding: 0;
+  gap: 0;
+}
+.wire-b .w-list {
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border-strong);
+  display: grid;
+  align-content: start;
+}
+.wire-b .w-list span {
+  display: grid;
+  gap: 3px;
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.wire-b .w-list span.sel {
+  background: var(--bg-selected);
+  box-shadow: inset 2px 0 0 var(--ring);
+}
+.wire-b .w-list i {
+  height: 4px;
+}
+.wire-b .w-list i:first-child {
+  width: 40%;
+}
+.wire-b .w-detail {
+  padding: 8px;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.wire-c .wire-frame {
+  grid-template-rows: 16px 1fr;
+}
+.wire-c .w-body {
+  display: grid;
+  grid-template-columns: 24% 1fr;
+  min-height: 0;
+}
+.wire-c .w-side i:nth-child(2) {
+  margin-left: 6px;
+}
+.wire-c .w-side i:nth-child(n + 3) {
+  margin-left: 12px;
+}
+.wire-c .w-side i:nth-child(3n + 4) {
+  margin-left: 18px;
+}
+.wire-c .w-matrix {
+  display: grid;
+  grid-template-columns: 2.4fr repeat(7, 1fr);
+  gap: 5px 6px;
+  align-content: start;
+  padding: 10px;
+}
+.wire-c .w-matrix i {
+  height: 7px;
+}
+.wire-c .w-matrix i.dot {
+  width: 7px;
+  border-radius: 50%;
+  justify-self: center;
+}
+.wire-c .w-bar i.field {
+  width: 30%;
+  height: 8px;
+  background: var(--bg-input);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.index table.plain {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  margin-top: 10px;
+}
+.plain th,
+.plain td {
+  text-align: left;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.plain thead th {
+  font-weight: 600;
+  background: var(--bg-sunken);
+}
+.plain tbody th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.index code {
+  font-size: 12px;
+  background: var(--bg-sunken);
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+ul.plain-list {
+  list-style: disc;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  max-width: 92ch;
+  margin-top: 8px;
+}
+
+/* ---- Design-system additions ---- */
+.additions {
+  margin-top: 8px;
+}
+.fam {
+  margin-top: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.fam-row {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr) minmax(0, 1fr);
+  border-bottom: 1px solid var(--border);
+}
+.fam-row:last-child {
+  border-bottom: 0;
+}
+.fam-row.head {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  background: var(--bg-sunken);
+}
+.fam-row > * {
+  padding: 9px 12px;
+  min-width: 0;
+}
+.fam-name {
+  font-weight: 600;
+  background: var(--bg-panel);
+}
+.fam-name .muted {
+  display: block;
+  font-weight: 400;
+  font-size: 11px;
+}
+.fam-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  background: var(--bg-panel);
+  color: var(--fg);
+  border-left: 1px solid var(--border);
+}
+.fam-row.head > * {
+  background: var(--bg-sunken);
+}
+.comp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+  align-items: start;
+}
+.comp {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  min-width: 0;
+}
+.comp.span {
+  grid-column: 1 / -1;
+}
+.comp > header {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  display: grid;
+  gap: 2px;
+}
+.comp > header p {
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.comp-body {
+  padding: 14px;
+  display: grid;
+  gap: 12px;
+}
+.comp-body.flush {
+  padding: 0;
+}
+.comp-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  align-items: center;
+}
+.comp .entity-head {
+  margin: 0;
+}
+.comp .tbl-wrap {
+  border: 0;
+  border-radius: 0;
+}
+.mini-matrix th,
+.mini-matrix td {
+  padding: 6px 10px;
+  text-align: center;
+}
+.mini-matrix th:first-child {
+  text-align: left;
+}
+@media (max-width: 960px) {
+  .opts,
+  .comp-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  main.index {
+    padding: 20px 12px 48px;
+  }
+  .fam-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fam-row.head {
+    display: none;
+  }
+  .fam-pills {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+  .fam-pills::before {
+    content: attr(data-theme);
+    font-size: 11px;
+    color: var(--fg-muted);
+    width: 34px;
+  }
+  .plain {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+/* ---- Round 2 additions to the overview ---- */
+.opts.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.opt h3 {
+  font-size: 16px;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.index .plain tbody th {
+  white-space: normal;
+}
+/* Schematics of the hybrid: top bar, then tree or inbox list, the page, and the panel. */
+.wire-h .wire-frame {
+  grid-template-rows: 16px 1fr;
+}
+.wire-h .w-bar i.on {
+  margin-left: auto;
+  width: 18px;
+}
+.wire-h .w-body {
+  display: flex;
+  min-height: 0;
+  position: relative;
+}
+.wire-h .w-side {
+  width: 15%;
+  gap: 4px;
+  align-content: start;
+}
+.wire-h .w-side i {
+  height: 5px;
+}
+.wire-h .w-matrix {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 2fr repeat(8, 1fr);
+  gap: 6px 5px;
+  padding: 10px;
+  align-content: start;
+  min-width: 0;
+}
+.wire-h .w-matrix i {
+  height: 7px;
+}
+.wire-h .w-matrix i.dot {
+  width: 7px;
+  border-radius: 50%;
+  justify-self: center;
+}
+.wire-h .w-list {
+  width: 34%;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border-strong);
+  padding: 6px;
+  display: grid;
+  gap: 3px;
+  align-content: start;
+}
+.wire-h .w-list b {
+  display: block;
+  height: 4px;
+  width: 40%;
+  background: var(--pill-border);
+  border-radius: 2px;
+  margin-top: 3px;
+}
+.wire-h .w-list span {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 2px;
+}
+.wire-h .w-list span.sel {
+  background: var(--bg-selected);
+}
+.wire-h .w-list i {
+  height: 5px;
+  flex: 1;
+}
+.wire-h .w-list i:first-child {
+  flex: none;
+  width: 16px;
+}
+.wire-h .w-detail {
+  flex: 1;
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.wire-h .w-panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 6px;
+  display: grid;
+  gap: 4px;
+}
+.wire-h .w-panel i {
+  height: 5px;
+}
+.wire-h .w-pan {
+  width: 29%;
+  background: var(--bg-panel);
+  border-left: 1px solid var(--border-strong);
+  padding: 8px 6px;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+.wire-h .w-pan i {
+  height: 5px;
+}
+.wire-h .w-pan i.gap {
+  background: none;
+  height: 4px;
+}
+.wire-h .w-pan i.field {
+  margin-top: 30px;
+  height: 12px;
+  background: var(--bg-input);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.wire-h .w-pan.overlay {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  box-shadow: -10px 0 16px -10px var(--pill-border);
+}
+.changed td:nth-child(2),
+.changed td:nth-child(3) {
+  white-space: nowrap;
+  padding: 0;
+}
+.swatch {
+  display: inline-block;
+  padding: 9px 10px;
+  background: var(--bg-panel);
+  color: var(--fg);
+}
+.diff-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.diff-cmp {
+  padding: 10px 12px 12px;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  min-width: 0;
+}
+.diff-cmp-l {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  margin-bottom: 6px;
+}
+.demo-nav-a {
+  font-weight: 600;
+}
+.demo-group h2 {
+  position: static;
+}
+.demo-here .here-set {
+  padding: 0;
+  max-width: 400px;
+}
+.demo-va {
+  margin: 0;
+  max-width: 420px;
+}
+.comp .blk,
+.comp .stub {
+  margin-top: 0;
+  max-width: 420px;
+}
+.comp.span .blk {
+  max-width: 420px;
+}
+.additions .btn kbd {
+  margin-left: 2px;
+}
+@media (max-width: 960px) {
+  .opts.two,
+  .diff-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<main class="index" id="main" tabindex="-1">
+<div class="top"><div>
+<h1>Product · design round 2</h1>
+<p class="lede">TASK-88. Round 1 ended with the pick: <b>C, Estate, as the base, with B's Inbox as the queue</b>, and the idea of the assistant as a right-side panel on any page. This round draws that one design, <a href="hybrid.html#inbox" data-href="hybrid.html#inbox">the hybrid</a>, to be confirmed or changed. Two things in it are switchable because they are the operator's call: the landing page and how the panel behaves. The choice goes into <code>docs/decisions/task-88-product-ia.md</code>.</p>
+</div>
+<div class="rc-group"><span class="rc-label" id="th-l">Theme</span><div class="seg" role="group" aria-labelledby="th-l"><button type="button" data-theme-set="light" aria-pressed="true">Light</button><button type="button" data-theme-set="dark" aria-pressed="false">Dark</button></div></div></div>
+
+<h2>What changed since round 1</h2>
+<ul class="plain-list">
+<li><b>One product, not three.</b> The top bar is Inbox, Estate, Plans, Timeline, Agents. Audit, Policy, Secrets, Agent keys and Settings are in the user menu. The estate tree shows on the Estate pages only; the Inbox, Plans, Timeline and Agents use the full width.</li>
+<li><b>The Inbox is B's, regrouped.</b> Eight items, one per decision, under three headings. Its Quiet panel links every report.</li>
+<li><b>Estate is C's.</b> The coverage matrix, now with an Expiry column, is the Estate page. A column heading opens its report; the same six reports are in the command bar and in the Inbox's Quiet panel.</li>
+<li><b>The assistant is a panel.</b> It opens from the Assistant button, Ctrl or Cmd+J, any "Ask about this", or a question typed in the command bar. The command bar no longer shows answers: it goes, runs, and hands questions over.</li>
+<li><b>Ask stays, full screen.</b> It is not a top bar link. "Open in Ask" in the panel opens the same conversation there, and the History rail lists it with the context it began in.</li>
+<li><b>Approval is in one place.</b> The inbox's deploy item shows the evidence and links to the plan page; the panel shows plan stubs that link to the plan page. Nothing approves from the inbox or the panel.</li>
+</ul>
+
+<h2>Choice 1: where the operator lands</h2>
+<section class="opts two" aria-label="Landing variants">
+<article class="opt"><div class="wire wire-h wire-inbox" aria-hidden="true"><div class="wire-frame"><div class="w-bar"><i></i><i class="field"></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i></div><div class="w-body"><div class="w-list"><b></b><span><i class="on"></i><i></i></span><span class="sel"><i class="on"></i><i></i></span><span><i class="on"></i><i></i></span><b></b><span><i class="on"></i><i></i></span><span><i class="on"></i><i></i></span><span><i class="on"></i><i></i></span><span><i class="on"></i><i></i></span><b></b><span><i class="on"></i><i></i></span></div><div class="w-detail"><div class="w-panel"><i></i><i></i><i></i><i></i></div><div class="w-panel"><i class="on"></i><i></i><i></i></div></div></div></div></div><div class="body"><h3>Inbox (drawn as the default)</h3><p><b>For.</b> The first screen answers "what needs me" and each item carries its proof and its action. Nothing to scan.</p><p><b>Against.</b> What is fine is one panel of counts; trust rests on the ranking. The estate is a click away.</p><p><b>In the mock-up.</b> With nothing selected, more than half of the screen is the Quiet panel: calm, and a little empty.</p><div class="links"><a class="primary" href="hybrid.html#inbox" data-href="hybrid.html#inbox">Open with the Inbox first</a><a href="hybrid.html#inbox-narrow" data-href="hybrid.html#inbox-narrow">Narrow</a></div></div></article>
+<article class="opt"><div class="wire wire-h wire-matrix" aria-hidden="true"><div class="wire-frame"><div class="w-bar"><i></i><i class="field"></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i></div><div class="w-body"><div class="w-side"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="w-matrix"><i></i><i class="dot on"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot on"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot on"></i><i class="dot"></i><i></i><i class="dot on"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot on"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot on"></i><i class="dot"></i></div></div></div></div><div class="body"><h3>Coverage matrix</h3><p><b>For.</b> The whole estate and every gap on one screen; the tree is there from the first second. Closest to C as picked.</p><p><b>Against.</b> The operator reads 56 cells to find what the Inbox says in eight lines, and the three items that cannot wait look like any other flag. At 390 the landing page is a gaps list, which is a second, weaker inbox.</p><p><b>In the mock-up.</b> The nav order follows the landing page; nothing else changes.</p><div class="links"><a class="primary" href="hybrid.html#coverage-homecoverage" data-href="hybrid.html#coverage-homecoverage">Open with the matrix first</a><a href="hybrid.html#coverage-homecoverage-narrow" data-href="hybrid.html#coverage-homecoverage-narrow">Narrow</a></div></div></article>
+</section>
+
+<h2>Choice 2: how the assistant panel behaves</h2>
+<section class="opts two" aria-label="Panel variants">
+<article class="opt"><div class="wire wire-h wire-docked" aria-hidden="true"><div class="wire-frame"><div class="w-bar"><i></i><i class="field"></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i></div><div class="w-body"><div class="w-side"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="w-matrix"><i></i><i class="dot on"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot on"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot on"></i><i class="dot"></i><i></i><i class="dot on"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot on"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot on"></i><i class="dot"></i></div><div class="w-pan docked"><i class="on"></i><i></i><i></i><i class="gap"></i><i></i><i></i><i></i><i class="field"></i></div></div></div></div><div class="body"><h3>Docked (drawn as the default)</h3><p><b>For.</b> It pushes the page, so nothing is covered, and it stays open while the operator moves: the context chips follow, and the conversation says "Now looking at". A question can span several pages.</p><p><b>Against.</b> It takes 420 px. On the Estate pages at 1440 the page keeps 744 px: the matrix drops its "Needs you" column and the service page goes to one column. Under about 1280 the tree collapses to icons, which say little.</p><div class="links"><a class="primary" href="hybrid.html#service-panel-answered" data-href="hybrid.html#service-panel-answered">Docked on photos</a><a href="hybrid.html#coverage-panel" data-href="hybrid.html#coverage-panel">On the matrix</a></div></div></article>
+<article class="opt"><div class="wire wire-h wire-overlay" aria-hidden="true"><div class="wire-frame"><div class="w-bar"><i></i><i class="field"></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i></div><div class="w-body"><div class="w-side"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="w-matrix"><i></i><i class="dot on"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot on"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot on"></i><i class="dot"></i><i></i><i class="dot on"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot on"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot on"></i><i class="dot"></i></div><div class="w-pan overlay"><i class="on"></i><i></i><i></i><i class="gap"></i><i></i><i></i><i></i><i class="field"></i></div></div></div></div><div class="body"><h3>Overlay</h3><p><b>For.</b> The page keeps its full layout; the panel is a quick aside. Simpler to build: no reflow, no squeezed states.</p><p><b>Against.</b> It covers the right 420 px, which on the Inbox is half of the evidence and on a plan is the blast radius. It closes on navigation, so "Open in page" from a block closes the panel that showed the block.</p><div class="links"><a class="primary" href="hybrid.html#service-panel-answered-overlay" data-href="hybrid.html#service-panel-answered-overlay">Overlay on photos</a><a href="hybrid.html#coverage-panel-overlay" data-href="hybrid.html#coverage-panel-overlay">On the matrix</a></div></div></article>
+</section>
+<p class="lede">The drawings are schematics. On a narrow screen both variants are the same full-height sheet.</p>
+
+<h2>The round-1 weak spots, and the fix drawn for each</h2>
+<table class="plain">
+<thead><tr><th scope="col">Weak spot</th><th scope="col">Fix</th><th scope="col">Where to look</th></tr></thead>
+<tbody><tr><th scope="row">1. No home for expiry in the matrix</th><td>An Expiry column; the matrix is eight columns. With the panel docked the "Needs you" column folds under the service name. At 390 the matrix is a list of services with only their gaps.</td><td class="nowrap"><a href="hybrid.html#coverage" data-href="hybrid.html#coverage">Matrix</a><br><a href="hybrid.html#coverage-narrow" data-href="hybrid.html#coverage-narrow">Gaps list at 390</a></td></tr><tr><th scope="row">2. One inbox item per decision</th><td>"Deploy media-server 1.43.0" is one item; the update is its evidence. The investigator's plan belongs to its run. Eight items.</td><td class="nowrap"><a href="hybrid.html#inbox-deploy" data-href="hybrid.html#inbox-deploy">The deploy item</a><br><a href="hybrid.html#inbox-agent" data-href="hybrid.html#inbox-agent">The run item</a></td></tr><tr><th scope="row">3. Rank carried by order alone</th><td>Three headings with a count: Cannot wait, This week, When you can. Text only.</td><td class="nowrap"><a href="hybrid.html#inbox" data-href="hybrid.html#inbox">Inbox</a></td></tr><tr><th scope="row">4. Overloaded dashed circle</th><td>Five states get their own icon; Plan pending keeps the dashed circle.</td><td class="nowrap"><a href="#additions">The five icons</a><br><a href="hybrid.html#coverage" data-href="hybrid.html#coverage">In the matrix</a></td></tr><tr><th scope="row">5. Diff removal hard to see</th><td>Neutral pill pair, strike-through, gutter mark in full ink. No new token.</td><td class="nowrap"><a href="hybrid.html#inbox-drift" data-href="hybrid.html#inbox-drift">Drift diff</a><br><a href="hybrid.html#plan-dark" data-href="hybrid.html#plan-dark">Plan diff, dark</a></td></tr><tr><th scope="row">6. Count badges</th><td>"Inbox 8": plain text, with an accessible name that says what is counted.</td><td class="nowrap"><a href="hybrid.html#inbox" data-href="hybrid.html#inbox">Top bar</a><br><a href="hybrid.html#inbox-narrow" data-href="hybrid.html#inbox-narrow">Tab bar at 390</a></td></tr><tr><th scope="row">7. Tabs scroll sideways at 390</th><td>A menu button that shows the current tab.</td><td class="nowrap"><a href="hybrid.html#service-narrow" data-href="hybrid.html#service-narrow">photos at 390</a></td></tr><tr><th scope="row">8. "pinned" used twice</th><td>The Update state is "held"; the column stays Image-pinned.</td><td class="nowrap"><a href="hybrid.html#inbox" data-href="hybrid.html#inbox">Quiet panel, Updates line</a></td></tr></tbody>
+</table>
+
+<h2>The screens</h2>
+<table class="plain">
+<thead><tr><th scope="col">Screen</th><th scope="col">Panel closed</th><th scope="col">Panel open</th><th scope="col">Narrow</th></tr></thead>
+<tbody><tr><th scope="row">1. Inbox, nothing selected</th><td><a href="hybrid.html#inbox" data-href="hybrid.html#inbox">Open</a></td><td><a href="hybrid.html#inbox-panel" data-href="hybrid.html#inbox-panel">Empty</a> · <a href="hybrid.html#inbox-panel-answered" data-href="hybrid.html#inbox-panel-answered">Summary, cited</a></td><td><a href="hybrid.html#inbox-narrow" data-href="hybrid.html#inbox-narrow">390</a> · <a href="hybrid.html#inbox-panel-answered-narrow" data-href="hybrid.html#inbox-panel-answered-narrow">390 with the sheet</a></td></tr><tr><th scope="row">2. Inbox, incident selected</th><td><a href="hybrid.html#inbox-incident" data-href="hybrid.html#inbox-incident">Open</a></td><td><a href="hybrid.html#inbox-incident-panel" data-href="hybrid.html#inbox-incident-panel">Empty</a> · <a href="hybrid.html#inbox-incident-panel-answered" data-href="hybrid.html#inbox-incident-panel-answered">Chart block</a></td><td><a href="hybrid.html#inbox-incident-narrow" data-href="hybrid.html#inbox-incident-narrow">390</a> · <a href="hybrid.html#inbox-incident-panel-answered-narrow" data-href="hybrid.html#inbox-incident-panel-answered-narrow">390 with the sheet</a></td></tr><tr><th scope="row">3. Estate: coverage matrix</th><td><a href="hybrid.html#coverage" data-href="hybrid.html#coverage">Open</a></td><td><a href="hybrid.html#coverage-panel" data-href="hybrid.html#coverage-panel">Empty</a> · <a href="hybrid.html#coverage-panel-answered" data-href="hybrid.html#coverage-panel-answered">Cited answer</a></td><td><a href="hybrid.html#coverage-narrow" data-href="hybrid.html#coverage-narrow">390</a> · <a href="hybrid.html#coverage-panel-answered-narrow" data-href="hybrid.html#coverage-panel-answered-narrow">390 with the sheet</a></td></tr><tr><th scope="row">4. Service page, Overview</th><td><a href="hybrid.html#service" data-href="hybrid.html#service">Open</a></td><td><a href="hybrid.html#service-panel" data-href="hybrid.html#service-panel">Empty</a> · <a href="hybrid.html#service-panel-answered" data-href="hybrid.html#service-panel-answered">Table block</a></td><td><a href="hybrid.html#service-narrow" data-href="hybrid.html#service-narrow">390</a> · <a href="hybrid.html#service-panel-answered-narrow" data-href="hybrid.html#service-panel-answered-narrow">390 with the sheet</a></td></tr><tr><th scope="row">5. Service page, Backups tab</th><td><a href="hybrid.html#service-backups" data-href="hybrid.html#service-backups">Open</a></td><td><a href="hybrid.html#service-backups-panel" data-href="hybrid.html#service-backups-panel">Empty</a> · <a href="hybrid.html#service-backups-panel-stub" data-href="hybrid.html#service-backups-panel-stub">Plan stub</a></td><td><a href="hybrid.html#service-backups-narrow" data-href="hybrid.html#service-backups-narrow">390</a> · <a href="hybrid.html#service-backups-panel-stub-narrow" data-href="hybrid.html#service-backups-panel-stub-narrow">390 with the sheet</a></td></tr><tr><th scope="row">6. Backups report</th><td><a href="hybrid.html#backups" data-href="hybrid.html#backups">Open</a></td><td><a href="hybrid.html#backups-panel" data-href="hybrid.html#backups-panel">Empty</a> · <a href="hybrid.html#backups-panel-stub" data-href="hybrid.html#backups-panel-stub">Two plan stubs</a></td><td><a href="hybrid.html#backups-narrow" data-href="hybrid.html#backups-narrow">390</a> · <a href="hybrid.html#backups-panel-stub-narrow" data-href="hybrid.html#backups-panel-stub-narrow">390 with the sheet</a></td></tr><tr><th scope="row">7. Plan plan-0041</th><td><a href="hybrid.html#plan" data-href="hybrid.html#plan">Open</a></td><td><a href="hybrid.html#plan-panel" data-href="hybrid.html#plan-panel">Empty</a> · <a href="hybrid.html#plan-panel-answered" data-href="hybrid.html#plan-panel-answered">Diagram block</a></td><td><a href="hybrid.html#plan-narrow" data-href="hybrid.html#plan-narrow">390</a> · <a href="hybrid.html#plan-panel-answered-narrow" data-href="hybrid.html#plan-panel-answered-narrow">390 with the sheet</a></td></tr><tr><th scope="row">8. Timeline</th><td><a href="hybrid.html#timeline" data-href="hybrid.html#timeline">Open</a></td><td><a href="hybrid.html#timeline-panel" data-href="hybrid.html#timeline-panel">Empty</a> · <a href="hybrid.html#timeline-panel-answered" data-href="hybrid.html#timeline-panel-answered">Cited answer</a></td><td><a href="hybrid.html#timeline-narrow" data-href="hybrid.html#timeline-narrow">390</a> · <a href="hybrid.html#timeline-panel-answered-narrow" data-href="hybrid.html#timeline-panel-answered-narrow">390 with the sheet</a></td></tr><tr><th scope="row">9. Agent run</th><td><a href="hybrid.html#run" data-href="hybrid.html#run">Open</a></td><td><a href="hybrid.html#run-panel" data-href="hybrid.html#run-panel">Empty</a> · <a href="hybrid.html#run-panel-answered" data-href="hybrid.html#run-panel-answered">Cited answer</a></td><td><a href="hybrid.html#run-narrow" data-href="hybrid.html#run-narrow">390</a> · <a href="hybrid.html#run-panel-answered-narrow" data-href="hybrid.html#run-panel-answered-narrow">390 with the sheet</a></td></tr><tr><th scope="row">10. Ask, full screen</th><td><a href="hybrid.html#ask" data-href="hybrid.html#ask">Open</a></td><td>The panel is this screen</td><td><a href="hybrid.html#ask-narrow" data-href="hybrid.html#ask-narrow">390</a></td></tr></tbody>
+</table>
+<p class="lede">Panel states, on the photos page: <a href="hybrid.html#service-panel" data-href="hybrid.html#service-panel">empty</a>, <a href="hybrid.html#service-panel-streaming" data-href="hybrid.html#service-panel-streaming">streaming</a>, <a href="hybrid.html#service-panel-answered" data-href="hybrid.html#service-panel-answered">answered with a table</a>, <a href="hybrid.html#service-panel-stub" data-href="hybrid.html#service-panel-stub">a proposed plan</a>, <a href="hybrid.html#service-panel-refusal" data-href="hybrid.html#service-panel-refusal">a refusal</a>, <a href="hybrid.html#service-panel-offline" data-href="hybrid.html#service-panel-offline">model unavailable</a>. The view action: <a href="hybrid.html#inbox-panel-in2-grouped" data-href="hybrid.html#inbox-panel-in2-grouped">the inbox, grouped by the assistant</a>. Continuity: <a href="hybrid.html#ask" data-href="hybrid.html#ask">the incident conversation on Ask</a>, and <a href="hybrid.html#plan-panel-sv3" data-href="hybrid.html#plan-panel-sv3">a conversation from photos, carried to the plan page</a>.</p>
+
+<h2>Driving the page</h2>
+<p class="lede">The strip above the mock-up sets the screen, theme, width, landing page, panel variant, whether the panel is open, and what it shows. All of it is in the URL fragment as hyphen-joined words, for example <code>hybrid.html#service-backups-panel-answered-overlay-dark-narrow</code>; there is no query string.</p>
+<ul class="plain-list">
+<li>Click a suggested prompt in the panel: it answers after a moment with that view's canned turn. A typed question plays the view's first answer. "3 tool calls" expands.</li>
+<li>On the Inbox, "Group related items" regroups the list; "Undo grouping" is on the page and in the conversation.</li>
+<li>Ctrl or Cmd+J opens and closes the panel; Ctrl or Cmd+K opens the command bar; a question typed there (anything ending in "?", or with no match) goes to the panel.</li>
+<li>With the panel docked, move to another page: the chips change and the conversation marks it. With overlay, the panel closes.</li>
+<li>The fixture is placeholders only (<code>example.internal</code>, <code>vm-example-01</code>, <code>demo-operator</code>). Only <code>photos</code>, <code>plan-0041</code> and the Backups report have pages; other entity links do nothing.</li>
+</ul>
+
+<h2>What the mock-up showed</h2>
+<ul class="plain-list">
+<li><b>Docked costs the Estate pages their width.</b> At 1440 with the tree and the panel, the page keeps 744 px: the matrix folds "Needs you" under the service name and the service page becomes one column. On the Inbox, Plans, Timeline and Agents, which have no tree, docked is comfortable.</li>
+<li><b>The tree as icons says little.</b> Under about 1280 with the panel docked, the tree is a strip of kind icons and flags. Seven services share one icon, so the strip shows where the flags are and not what they are on. Hiding the tree behind its button in that state may be more honest.</li>
+<li><b>Overlay covers what the question is about.</b> On the Inbox it hides the right half of the evidence, on a run the hypotheses, on a plan the blast radius. It also closes on navigation, so "Open in page" on a block closes the panel that showed the block.</li>
+<li><b>Docked and overlay differ only from about 1000 px up.</b> Below that the docked panel cannot push the page and lies over it (it still stays open across pages). At 390 both are the same sheet.</li>
+<li><b>At 390 the sheet hides the page.</b> The context chips are the only sign of what it looks at; a view action such as "Group related items" happens out of sight until the sheet is closed; and the sheet closes on navigation, so "Now looking at" is never seen there. Four-column tables fit, with nothing to spare.</li>
+<li><b>Landing on the matrix works at 1440 and is weak at 390.</b> Wide, it shows the estate but the three items that cannot wait look like any other flag. Narrow, the matrix is a gaps list, which is a second inbox without ranking or actions.</li>
+<li><b>Grouping and ranking fight.</b> When the assistant groups the inbox by entity, the three rank headings go; only the rank numbers remain. "When you can" holds a single item now that the update belongs to its plan.</li>
+<li><b>"Snooze updates until Monday" has lost its target.</b> After fix 2 no update is an inbox item. The brief also asks both that snooze makes a plan and that it carries an audited reason like the operator's own snooze; it is drawn as a plan stub, and the two should be reconciled.</li>
+<li><b>Coverage gap is the weakest of the five new icons.</b> A dashed square at 14 px is distinct from the dashed circle side by side, less so at a glance.</li>
+<li><b>The removed diff line leans on the strike-through.</b> Its fill is a pale neutral, 1.19:1 against a context line in light and 1.25:1 in dark; the struck text and the gutter mark do the work.</li>
+<li><b>Two ways in on every page.</b> The top bar's Assistant button and a page's own "Ask about this" open the same panel with the same context. Only the inbox item's button adds a selection.</li>
+<li><b>The panel is not offered on Ask.</b> The Ask screen is the conversation at full width; the Assistant button is disabled there.</li>
+<li><b>Only one report is drawn.</b> Backups. Image-pinned opening the Updates report, and Documented and Log-capped both opening Hygiene, are guesses to be settled in the spec.</li>
+
+</ul>
+<section class="additions" id="additions" aria-labelledby="additions-h">
+<h2 id="additions-h">Design-system additions, updated</h2>
+<p class="lede">Round 1's proposals with the round-2 changes, and the pieces the assistant panel needs. They are evaluated in the spec, not picked in this round. Every colour is an existing Signal token: <b>no token was added</b>, including for the diff.</p>
+
+<h3 style="margin-top:20px">Fix 4: five states leave the dashed circle; fix 8: pinned becomes held</h3>
+<p class="lede"><code>CircleDashed</code> stays on Plan pending, which is built. No two needs-action states that can share a view now share an icon. Still on the dashed circle, both built and neither a needs-action state: Step pending (neutral, pale, on the plan card) and the anonymous actor tag.</p>
+<table class="plain changed"><thead><tr><th scope="col">Family</th><th scope="col">Round 1</th><th scope="col">Round 2</th><th scope="col">Icon</th><th scope="col">Why this one</th></tr></thead><tbody><tr><th scope="row">Backup</th><td><span data-theme="light" class="swatch"><span class="pill" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-dasharray="3.93 3.93"/></svg>missing</span></span><span data-theme="dark" class="swatch"><span class="pill" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-dasharray="3.93 3.93"/></svg>missing</span></span></td><td><span data-theme="light" class="swatch"><span class="pill" data-family="Backup" data-state="missing" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="m9.5 17 5-5M9.5 12l5 5"/></svg>missing</span></span><span data-theme="dark" class="swatch"><span class="pill" data-family="Backup" data-state="missing" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="m9.5 17 5-5M9.5 12l5 5"/></svg>missing</span></span></td><td><code>ArchiveX</code></td><td>The archive box with a cross: there is no backup. Appears beside Plan pending in the tree, the matrix and the inbox.</td></tr><tr><th scope="row">Proof age</th><td><span data-theme="light" class="swatch"><span class="pill" data-hue="unknown" data-rung="pale" data-dashed><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-dasharray="3.93 3.93"/></svg>none</span></span><span data-theme="dark" class="swatch"><span class="pill" data-hue="unknown" data-rung="pale" data-dashed><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-dasharray="3.93 3.93"/></svg>none</span></span></td><td><span data-theme="light" class="swatch"><span class="pill" data-family="Proof age" data-state="none" data-hue="unknown" data-rung="pale" data-dashed><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 2 20 20"/><path d="M5 5a1 1 0 0 0-1 1v7c0 5 3.5 7.5 7.67 8.94a1 1 0 0 0 .67.01c2.35-.82 4.48-1.97 5.9-3.71"/><path d="M9.31 3.65a12 12 0 0 0 1.93-1.37 1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1v7a10 10 0 0 1-.08 1.26"/></svg>none</span></span><span data-theme="dark" class="swatch"><span class="pill" data-family="Proof age" data-state="none" data-hue="unknown" data-rung="pale" data-dashed><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 2 20 20"/><path d="M5 5a1 1 0 0 0-1 1v7c0 5 3.5 7.5 7.67 8.94a1 1 0 0 0 .67.01c2.35-.82 4.48-1.97 5.9-3.71"/><path d="M9.31 3.65a12 12 0 0 0 1.93-1.37 1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1v7a10 10 0 0 1-.08 1.26"/></svg>none</span></span></td><td><code>ShieldOff</code></td><td>The family's shield, struck out: no proof exists. Sits with ShieldCheck and ShieldAlert.</td></tr><tr><th scope="row">Drift</th><td><span data-theme="light" class="swatch"><span class="pill" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-dasharray="3.93 3.93"/></svg>unchecked</span></span><span data-theme="dark" class="swatch"><span class="pill" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-dasharray="3.93 3.93"/></svg>unchecked</span></span></td><td><span data-theme="light" class="swatch"><span class="pill" data-family="Drift" data-state="unchecked" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.73 5.08A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a13.2 13.2 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.5 13.5 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.39-1.61"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="m2 2 20 20"/></svg>unchecked</span></span><span data-theme="dark" class="swatch"><span class="pill" data-family="Drift" data-state="unchecked" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.73 5.08A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a13.2 13.2 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.5 13.5 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.39-1.61"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="m2 2 20 20"/></svg>unchecked</span></span></td><td><code>EyeOff</code></td><td>An eye, struck out: nobody has looked.</td></tr><tr><th scope="row">Run</th><td><span data-theme="light" class="swatch"><span class="pill" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-dasharray="3.93 3.93"/></svg>submitted</span></span><span data-theme="dark" class="swatch"><span class="pill" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-dasharray="3.93 3.93"/></svg>submitted</span></span></td><td><span data-theme="light" class="swatch"><span class="pill" data-family="Run" data-state="submitted" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.54 21.69a.5.5 0 0 0 .94-.03l6.5-19a.5.5 0 0 0-.64-.63l-19 6.5a.5.5 0 0 0-.02.93l7.93 3.18a2 2 0 0 1 1.11 1.11z"/><path d="m21.85 2.15-10.94 10.94"/></svg>submitted</span></span><span data-theme="dark" class="swatch"><span class="pill" data-family="Run" data-state="submitted" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.54 21.69a.5.5 0 0 0 .94-.03l6.5-19a.5.5 0 0 0-.64-.63l-19 6.5a.5.5 0 0 0-.02.93l7.93 3.18a2 2 0 0 1 1.11 1.11z"/><path d="m21.85 2.15-10.94 10.94"/></svg>submitted</span></span></td><td><code>Send</code></td><td>A paper plane: sent, not yet picked up.</td></tr><tr><th scope="row">Update</th><td><span data-theme="light" class="swatch"><span class="pill" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>pinned</span></span><span data-theme="dark" class="swatch"><span class="pill" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>pinned</span></span></td><td><span data-theme="light" class="swatch"><span class="pill" data-family="Update" data-state="held" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>held</span></span><span data-theme="dark" class="swatch"><span class="pill" data-family="Update" data-state="held" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>held</span></span></td><td><code>Pin</code></td><td>Icon unchanged. Renamed from pinned (fix 8); the matrix column stays Image-pinned.</td></tr><tr><th scope="row">Coverage</th><td><span data-theme="light" class="swatch"><span class="pill" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-dasharray="3.93 3.93"/></svg>gap</span></span><span data-theme="dark" class="swatch"><span class="pill" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-dasharray="3.93 3.93"/></svg>gap</span></span></td><td><span data-theme="light" class="swatch"><span class="pill" data-family="Coverage" data-state="gap" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3a2 2 0 0 0-2 2M19 3a2 2 0 0 1 2 2M21 19a2 2 0 0 1-2 2M5 21a2 2 0 0 1-2-2M9 3h1M9 21h1M14 3h1M14 21h1M3 9v1M21 9v1M3 14v1M21 14v1"/></svg>gap</span></span><span data-theme="dark" class="swatch"><span class="pill" data-family="Coverage" data-state="gap" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3a2 2 0 0 0-2 2M19 3a2 2 0 0 1 2 2M21 19a2 2 0 0 1-2 2M5 21a2 2 0 0 1-2-2M9 3h1M9 21h1M14 3h1M14 21h1M3 9v1M21 9v1M3 14v1M21 14v1"/></svg>gap</span></span></td><td><code>SquareDashed</code></td><td>An empty, dashed slot: the cover is not there. A square, so it cannot be read as the dashed circle.</td></tr></tbody></table>
+
+<h3 style="margin-top:28px">Fix 5: a removed line in the diff</h3>
+<p class="lede">The smallest change that worked: the removed line moves from <code>--bg-sunken</code> with <code>--fg-muted</code> to the neutral pill pair, <code>--pill-neutral-bg</code> with <code>--pill-neutral-fg</code>; its text is struck through; its gutter mark is in <code>--fg</code>. No red, no amber, no new token.</p>
+<div class="diff-grid"><div class="diff-cmp" data-theme="light"><p class="diff-cmp-l">Round 1, light</p><figure class="diff r1"><figcaption><span>Repo against host</span><span class="mono">stacks/reverse-proxy/compose.yaml</span></figcaption><div class="diff-body mono" tabindex="0" role="group" aria-label="Diff of stacks/reverse-proxy/compose.yaml"><div class="diff-lines"><div class="dl" data-t="hunk"><span class="dg" aria-hidden="true"></span><span class="dt"><span class="dx">@@ -11,5 +11,5 @@ services:</span></span></div><div class="dl" data-t="ctx"><span class="dg" aria-hidden="true"> </span><span class="dt">    <span class="dx">ports:</span></span></div><div class="dl" data-t="ctx"><span class="dg" aria-hidden="true"> </span><span class="dt">      <span class="dx">- &quot;443:443&quot;</span></span></div><div class="dl" data-t="del"><span class="dg" aria-hidden="true">−</span><span class="dt"><span class="sr-only">removed: </span>      <span class="dx">- &quot;80:80&quot;</span></span></div><div class="dl" data-t="add"><span class="dg" aria-hidden="true">+</span><span class="dt"><span class="sr-only">added: </span>      <span class="dx">- &quot;8080:80&quot;</span></span></div><div class="dl" data-t="ctx"><span class="dg" aria-hidden="true"> </span><span class="dt">    <span class="dx">restart: unless-stopped</span></span></div></div></div></figure></div><div class="diff-cmp" data-theme="light"><p class="diff-cmp-l">Round 2, light</p><figure class="diff"><figcaption><span>Repo against host</span><span class="mono">stacks/reverse-proxy/compose.yaml</span></figcaption><div class="diff-body mono" tabindex="0" role="group" aria-label="Diff of stacks/reverse-proxy/compose.yaml"><div class="diff-lines"><div class="dl" data-t="hunk"><span class="dg" aria-hidden="true"></span><span class="dt"><span class="dx">@@ -11,5 +11,5 @@ services:</span></span></div><div class="dl" data-t="ctx"><span class="dg" aria-hidden="true"> </span><span class="dt">    <span class="dx">ports:</span></span></div><div class="dl" data-t="ctx"><span class="dg" aria-hidden="true"> </span><span class="dt">      <span class="dx">- &quot;443:443&quot;</span></span></div><div class="dl" data-t="del"><span class="dg" aria-hidden="true">−</span><span class="dt"><span class="sr-only">removed: </span>      <span class="dx">- &quot;80:80&quot;</span></span></div><div class="dl" data-t="add"><span class="dg" aria-hidden="true">+</span><span class="dt"><span class="sr-only">added: </span>      <span class="dx">- &quot;8080:80&quot;</span></span></div><div class="dl" data-t="ctx"><span class="dg" aria-hidden="true"> </span><span class="dt">    <span class="dx">restart: unless-stopped</span></span></div></div></div></figure></div><div class="diff-cmp" data-theme="dark"><p class="diff-cmp-l">Round 1, dark</p><figure class="diff r1"><figcaption><span>Repo against host</span><span class="mono">stacks/reverse-proxy/compose.yaml</span></figcaption><div class="diff-body mono" tabindex="0" role="group" aria-label="Diff of stacks/reverse-proxy/compose.yaml"><div class="diff-lines"><div class="dl" data-t="hunk"><span class="dg" aria-hidden="true"></span><span class="dt"><span class="dx">@@ -11,5 +11,5 @@ services:</span></span></div><div class="dl" data-t="ctx"><span class="dg" aria-hidden="true"> </span><span class="dt">    <span class="dx">ports:</span></span></div><div class="dl" data-t="ctx"><span class="dg" aria-hidden="true"> </span><span class="dt">      <span class="dx">- &quot;443:443&quot;</span></span></div><div class="dl" data-t="del"><span class="dg" aria-hidden="true">−</span><span class="dt"><span class="sr-only">removed: </span>      <span class="dx">- &quot;80:80&quot;</span></span></div><div class="dl" data-t="add"><span class="dg" aria-hidden="true">+</span><span class="dt"><span class="sr-only">added: </span>      <span class="dx">- &quot;8080:80&quot;</span></span></div><div class="dl" data-t="ctx"><span class="dg" aria-hidden="true"> </span><span class="dt">    <span class="dx">restart: unless-stopped</span></span></div></div></div></figure></div><div class="diff-cmp" data-theme="dark"><p class="diff-cmp-l">Round 2, dark</p><figure class="diff"><figcaption><span>Repo against host</span><span class="mono">stacks/reverse-proxy/compose.yaml</span></figcaption><div class="diff-body mono" tabindex="0" role="group" aria-label="Diff of stacks/reverse-proxy/compose.yaml"><div class="diff-lines"><div class="dl" data-t="hunk"><span class="dg" aria-hidden="true"></span><span class="dt"><span class="dx">@@ -11,5 +11,5 @@ services:</span></span></div><div class="dl" data-t="ctx"><span class="dg" aria-hidden="true"> </span><span class="dt">    <span class="dx">ports:</span></span></div><div class="dl" data-t="ctx"><span class="dg" aria-hidden="true"> </span><span class="dt">      <span class="dx">- &quot;443:443&quot;</span></span></div><div class="dl" data-t="del"><span class="dg" aria-hidden="true">−</span><span class="dt"><span class="sr-only">removed: </span>      <span class="dx">- &quot;80:80&quot;</span></span></div><div class="dl" data-t="add"><span class="dg" aria-hidden="true">+</span><span class="dt"><span class="sr-only">added: </span>      <span class="dx">- &quot;8080:80&quot;</span></span></div><div class="dl" data-t="ctx"><span class="dg" aria-hidden="true"> </span><span class="dt">    <span class="dx">restart: unless-stopped</span></span></div></div></div></figure></div></div>
+<table class="plain"><thead><tr><th scope="col">Pair</th><th scope="col">Light</th><th scope="col">Dark</th><th scope="col">Needs</th></tr></thead><tbody>
+<tr><th scope="row">Removed text on its line: <code>--pill-neutral-fg</code> on <code>--pill-neutral-bg</code></th><td class="mono">8.57:1</td><td class="mono">9.39:1</td><td>4.5:1 text</td></tr>
+<tr><th scope="row">Gutter mark: <code>--fg</code> on <code>--pill-neutral-bg</code></th><td class="mono">14.60:1</td><td class="mono">11.83:1</td><td>4.5:1 text</td></tr>
+<tr><th scope="row">Added text on its line: <code>--fg</code> on <code>--pill-ok-bg</code> (unchanged)</th><td class="mono">14.73:1</td><td class="mono">12.08:1</td><td>4.5:1 text</td></tr>
+<tr><th scope="row">Removed line against a context line: <code>--pill-neutral-bg</code> on <code>--bg-panel</code></th><td class="mono">1.19:1</td><td class="mono">1.25:1</td><td>no rule; round 1 was 1.08:1 and 1.05:1</td></tr>
+</tbody></table>
+<p class="lede">The fill alone is still a quiet difference (it is a pale neutral on purpose), so the strike-through and the gutter mark carry the line. Round 1's removed text was 6.30:1 light and 7.24:1 dark.</p>
+
+<h3 style="margin-top:28px">State families</h3>
+<p class="lede">As proposed in round 1, with the changes above applied. Amber does not appear. Red appears on failed, on <code>expired</code> and on <code>down</code>.</p>
+<div class="fam"><div class="fam-row head"><div>Family</div><div>Light</div><div>Dark</div></div><div class="fam-row"><div class="fam-name">Backup</div><div class="fam-pills" data-theme="light"><span class="pill" data-family="Backup" data-state="verified" data-hue="ok" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m8 12.5 3 3 5-6" style="stroke: var(--mk)"/></svg>verified</span><span class="pill" data-family="Backup" data-state="running" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 1 0 20z" fill="currentColor"/></svg>running</span><span class="pill" data-family="Backup" data-state="failed" data-hue="danger" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m15 9-6 6M9 9l6 6" style="stroke: var(--mk)"/></svg>failed</span><span class="pill" data-family="Backup" data-state="missing" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="m9.5 17 5-5M9.5 12l5 5"/></svg>missing</span><span class="pill" data-family="Backup" data-state="unverified" data-hue="unknown" data-rung="pale" data-dashed><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>unverified</span></div><div class="fam-pills" data-theme="dark"><span class="pill" data-family="Backup" data-state="verified" data-hue="ok" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m8 12.5 3 3 5-6" style="stroke: var(--mk)"/></svg>verified</span><span class="pill" data-family="Backup" data-state="running" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 1 0 20z" fill="currentColor"/></svg>running</span><span class="pill" data-family="Backup" data-state="failed" data-hue="danger" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m15 9-6 6M9 9l6 6" style="stroke: var(--mk)"/></svg>failed</span><span class="pill" data-family="Backup" data-state="missing" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="m9.5 17 5-5M9.5 12l5 5"/></svg>missing</span><span class="pill" data-family="Backup" data-state="unverified" data-hue="unknown" data-rung="pale" data-dashed><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>unverified</span></div></div><div class="fam-row"><div class="fam-name">Proof age</div><div class="fam-pills" data-theme="light"><span class="pill" data-family="Proof age" data-state="fresh" data-hue="ok" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>fresh</span><span class="pill" data-family="Proof age" data-state="due" data-hue="stale" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>due</span><span class="pill" data-family="Proof age" data-state="overdue" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>overdue</span><span class="pill" data-family="Proof age" data-state="none" data-hue="unknown" data-rung="pale" data-dashed><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 2 20 20"/><path d="M5 5a1 1 0 0 0-1 1v7c0 5 3.5 7.5 7.67 8.94a1 1 0 0 0 .67.01c2.35-.82 4.48-1.97 5.9-3.71"/><path d="M9.31 3.65a12 12 0 0 0 1.93-1.37 1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1v7a10 10 0 0 1-.08 1.26"/></svg>none</span></div><div class="fam-pills" data-theme="dark"><span class="pill" data-family="Proof age" data-state="fresh" data-hue="ok" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>fresh</span><span class="pill" data-family="Proof age" data-state="due" data-hue="stale" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>due</span><span class="pill" data-family="Proof age" data-state="overdue" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>overdue</span><span class="pill" data-family="Proof age" data-state="none" data-hue="unknown" data-rung="pale" data-dashed><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 2 20 20"/><path d="M5 5a1 1 0 0 0-1 1v7c0 5 3.5 7.5 7.67 8.94a1 1 0 0 0 .67.01c2.35-.82 4.48-1.97 5.9-3.71"/><path d="M9.31 3.65a12 12 0 0 0 1.93-1.37 1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1v7a10 10 0 0 1-.08 1.26"/></svg>none</span></div></div><div class="fam-row"><div class="fam-name">Expiry</div><div class="fam-pills" data-theme="light"><span class="pill" data-family="Expiry" data-state="valid" data-hue="ok" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/></svg>valid</span><span class="pill" data-family="Expiry" data-state="expiring" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22h14M5 2h14"/><path d="M17 22v-4.17a2 2 0 0 0-.59-1.42L12 12l-4.41 4.41A2 2 0 0 0 7 17.83V22"/><path d="M7 2v4.17a2 2 0 0 0 .59 1.42L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2"/></svg>expiring</span><span class="pill" data-family="Expiry" data-state="expired" data-hue="danger" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m15 9-6 6M9 9l6 6" style="stroke: var(--mk)"/></svg>expired</span></div><div class="fam-pills" data-theme="dark"><span class="pill" data-family="Expiry" data-state="valid" data-hue="ok" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/></svg>valid</span><span class="pill" data-family="Expiry" data-state="expiring" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22h14M5 2h14"/><path d="M17 22v-4.17a2 2 0 0 0-.59-1.42L12 12l-4.41 4.41A2 2 0 0 0 7 17.83V22"/><path d="M7 2v4.17a2 2 0 0 0 .59 1.42L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2"/></svg>expiring</span><span class="pill" data-family="Expiry" data-state="expired" data-hue="danger" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m15 9-6 6M9 9l6 6" style="stroke: var(--mk)"/></svg>expired</span></div></div><div class="fam-row"><div class="fam-name">Drift</div><div class="fam-pills" data-theme="light"><span class="pill" data-family="Drift" data-state="in-sync" data-hue="ok" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg>in sync</span><span class="pill" data-family="Drift" data-state="drifted" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M11 18H8a2 2 0 0 1-2-2V9"/></svg>drifted</span><span class="pill" data-family="Drift" data-state="unchecked" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.73 5.08A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a13.2 13.2 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.5 13.5 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.39-1.61"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="m2 2 20 20"/></svg>unchecked</span></div><div class="fam-pills" data-theme="dark"><span class="pill" data-family="Drift" data-state="in-sync" data-hue="ok" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg>in sync</span><span class="pill" data-family="Drift" data-state="drifted" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M11 18H8a2 2 0 0 1-2-2V9"/></svg>drifted</span><span class="pill" data-family="Drift" data-state="unchecked" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.73 5.08A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a13.2 13.2 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.5 13.5 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.39-1.61"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="m2 2 20 20"/></svg>unchecked</span></div></div><div class="fam-row"><div class="fam-name">Check</div><div class="fam-pills" data-theme="light"><span class="pill" data-family="Check" data-state="up" data-hue="ok" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/></svg>up</span><span class="pill" data-family="Check" data-state="down" data-hue="danger" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m15 9-6 6M9 9l6 6" style="stroke: var(--mk)"/></svg>down</span><span class="pill" data-family="Check" data-state="flapping" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h4l3-8 6 16 3-8h4"/></svg>flapping</span><span class="pill" data-family="Check" data-state="silent" data-hue="stale" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5"/><path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="m2 2 20 20"/></svg>silent</span></div><div class="fam-pills" data-theme="dark"><span class="pill" data-family="Check" data-state="up" data-hue="ok" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/></svg>up</span><span class="pill" data-family="Check" data-state="down" data-hue="danger" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m15 9-6 6M9 9l6 6" style="stroke: var(--mk)"/></svg>down</span><span class="pill" data-family="Check" data-state="flapping" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h4l3-8 6 16 3-8h4"/></svg>flapping</span><span class="pill" data-family="Check" data-state="silent" data-hue="stale" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5"/><path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="m2 2 20 20"/></svg>silent</span></div></div><div class="fam-row"><div class="fam-name">Incident</div><div class="fam-pills" data-theme="light"><span class="pill" data-family="Incident" data-state="open" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18v-6a5 5 0 1 1 10 0v6"/><path d="M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z"/><path d="M21 12h1M2 12h1M12 2v1M18.5 4.5 18 5M5.5 4.5 6 5M12 12v6"/></svg>open</span><span class="pill" data-family="Incident" data-state="acknowledged" data-hue="info" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 1 0 20z" fill="currentColor"/></svg>acknowledged</span><span class="pill" data-family="Incident" data-state="resolved" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>resolved</span></div><div class="fam-pills" data-theme="dark"><span class="pill" data-family="Incident" data-state="open" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18v-6a5 5 0 1 1 10 0v6"/><path d="M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z"/><path d="M21 12h1M2 12h1M12 2v1M18.5 4.5 18 5M5.5 4.5 6 5M12 12v6"/></svg>open</span><span class="pill" data-family="Incident" data-state="acknowledged" data-hue="info" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 1 0 20z" fill="currentColor"/></svg>acknowledged</span><span class="pill" data-family="Incident" data-state="resolved" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>resolved</span></div></div><div class="fam-row"><div class="fam-name">Run</div><div class="fam-pills" data-theme="light"><span class="pill" data-family="Run" data-state="submitted" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.54 21.69a.5.5 0 0 0 .94-.03l6.5-19a.5.5 0 0 0-.64-.63l-19 6.5a.5.5 0 0 0-.02.93l7.93 3.18a2 2 0 0 1 1.11 1.11z"/><path d="m21.85 2.15-10.94 10.94"/></svg>submitted</span><span class="pill" data-family="Run" data-state="working" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 1 0 20z" fill="currentColor"/></svg>working</span><span class="pill" data-family="Run" data-state="input-required" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>input required</span><span class="pill" data-family="Run" data-state="completed" data-hue="ok" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m8 12.5 3 3 5-6" style="stroke: var(--mk)"/></svg>completed</span><span class="pill" data-family="Run" data-state="failed" data-hue="danger" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m15 9-6 6M9 9l6 6" style="stroke: var(--mk)"/></svg>failed</span><span class="pill" data-family="Run" data-state="canceled" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>canceled</span></div><div class="fam-pills" data-theme="dark"><span class="pill" data-family="Run" data-state="submitted" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.54 21.69a.5.5 0 0 0 .94-.03l6.5-19a.5.5 0 0 0-.64-.63l-19 6.5a.5.5 0 0 0-.02.93l7.93 3.18a2 2 0 0 1 1.11 1.11z"/><path d="m21.85 2.15-10.94 10.94"/></svg>submitted</span><span class="pill" data-family="Run" data-state="working" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 1 0 20z" fill="currentColor"/></svg>working</span><span class="pill" data-family="Run" data-state="input-required" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>input required</span><span class="pill" data-family="Run" data-state="completed" data-hue="ok" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m8 12.5 3 3 5-6" style="stroke: var(--mk)"/></svg>completed</span><span class="pill" data-family="Run" data-state="failed" data-hue="danger" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m15 9-6 6M9 9l6 6" style="stroke: var(--mk)"/></svg>failed</span><span class="pill" data-family="Run" data-state="canceled" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>canceled</span></div></div><div class="fam-row"><div class="fam-name">Update</div><div class="fam-pills" data-theme="light"><span class="pill" data-family="Update" data-state="available" data-hue="info" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4"/><path d="M12 16V8"/></svg>available</span><span class="pill" data-family="Update" data-state="held" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>held</span><span class="pill" data-family="Update" data-state="current" data-hue="ok" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>current</span></div><div class="fam-pills" data-theme="dark"><span class="pill" data-family="Update" data-state="available" data-hue="info" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4"/><path d="M12 16V8"/></svg>available</span><span class="pill" data-family="Update" data-state="held" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>held</span><span class="pill" data-family="Update" data-state="current" data-hue="ok" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>current</span></div></div><div class="fam-row"><div class="fam-name">Coverage<span class="muted">needed by the matrix</span></div><div class="fam-pills" data-theme="light"><span class="pill" data-family="Coverage" data-state="covered" data-hue="ok" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>covered</span><span class="pill" data-family="Coverage" data-state="gap" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3a2 2 0 0 0-2 2M19 3a2 2 0 0 1 2 2M21 19a2 2 0 0 1-2 2M5 21a2 2 0 0 1-2-2M9 3h1M9 21h1M14 3h1M14 21h1M3 9v1M21 9v1M3 14v1M21 14v1"/></svg>gap</span><span class="pill" data-family="Coverage" data-state="not-applicable" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></svg>not applicable</span></div><div class="fam-pills" data-theme="dark"><span class="pill" data-family="Coverage" data-state="covered" data-hue="ok" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>covered</span><span class="pill" data-family="Coverage" data-state="gap" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3a2 2 0 0 0-2 2M19 3a2 2 0 0 1 2 2M21 19a2 2 0 0 1-2 2M5 21a2 2 0 0 1-2-2M9 3h1M9 21h1M14 3h1M14 21h1M3 9v1M21 9v1M3 14v1M21 14v1"/></svg>gap</span><span class="pill" data-family="Coverage" data-state="not-applicable" data-hue="neutral" data-rung="pale"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></svg>not applicable</span></div></div></div>
+
+<h3 style="margin-top:28px">New in round 2</h3>
+<p class="lede">Anatomy only. These follow the theme of this page: use the theme control at the top.</p>
+<div class="comp-grid">
+<section class="comp"><header><h3>Count as text (fix 6)</h3><p>A count is plain text beside its label. The accessible name says what is counted: "Inbox, 8 items need you".</p></header><div class="comp-body"><div class="comp-row demo-nav"><span class="demo-nav-a" aria-hidden="true">Inbox <span class="n mono">8</span></span><span class="demo-nav-a" aria-hidden="true">Plans <span class="n mono">2</span></span><span class="demo-nav-a" aria-hidden="true">Agents <span class="n mono">1</span></span><span class="muted">was: Inbox <span class="count">9</span></span></div></div></section>
+<section class="comp"><header><h3>Inbox group heading (fix 3)</h3><p>Rank as a heading with a count. Text only: no new hue.</p></header><div class="comp-body flush"><div class="inbox-group demo-group"><h2><span>Cannot wait <span class="n mono">3</span></span></h2></div><div class="inbox-group demo-group"><h2><span>This week <span class="n mono">4</span></span></h2></div><div class="inbox-group demo-group"><h2><span>When you can <span class="n mono">1</span></span></h2></div></div></section>
+<section class="comp"><header><h3>Context chips</h3><p>What the panel can see: the view, then the selection. Each can be removed; "whole realm" is the fallback, dashed.</p></header><div class="comp-body"><div class="comp-row"><span class="scope-chip ctx-chip"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="cc-label">Inbox</span><button type="button" class="scope-x" aria-label="Remove Inbox from the context"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></span><span class="scope-chip ctx-chip" data-selection><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg><span class="cc-label">item: Disk pressure on vm-example-03</span><button type="button" class="scope-x" aria-label="Remove the item from the context"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></span><span class="scope-chip ctx-chip" data-fallback><span class="sr-only">Context: </span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15 15 0 0 1 0 20a15 15 0 0 1 0-20"/></svg><span class="cc-label">whole realm</span></span></div></div></section>
+<section class="comp"><header><h3>Suggested prompt and tool chip</h3><p>A prompt says what it does when it is more than reading: changes this view, makes a plan, starts a run. A read-only tool has a plain eye.</p></header><div class="comp-body"><div class="demo-here"><div class="here-set" data-here="service"><ul class="prompt-list" aria-label="Suggested prompts for photos"><li><button type="button" class="prompt-chip" data-play="sv1" data-kind="read"><span class="pc-label">Explain photos</span></button></li><li><button type="button" class="prompt-chip" data-play="sv2" data-kind="run"><span class="pc-label">Why is it slow?</span><span class="pc-note"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2M20 14h2M9 13v2M15 13v2"/></svg>starts a run</span></button></li><li><button type="button" class="prompt-chip" data-play="sv3" data-kind="read"><span class="pc-label">Show the last 5 backups</span></button></li><li><button type="button" class="prompt-chip" data-play="sv4" data-kind="plan"><span class="pc-label">Schedule a restore test</span><span class="pc-note"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.83 2.83 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg>makes a plan</span></button></li></ul><p class="here-sub" id="tools-service">Tools on this view</p><ul class="tool-list" aria-labelledby="tools-service"><li class="tool-chip" data-kind="read"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="mono">inventory.get_service</span><span class="sr-only">read-only</span></li><li class="tool-chip" data-kind="read"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="mono">backups.list</span><span class="sr-only">read-only</span></li><li class="tool-chip" data-kind="read"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="mono">checks.query</span><span class="sr-only">read-only</span></li><li class="tool-chip" data-kind="read"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="mono">logs.search</span><span class="sr-only">read-only</span></li><li class="tool-chip" data-kind="run"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2M20 14h2M9 13v2M15 13v2"/></svg><span class="mono">runs.start</span><span class="tc-note">starts a run</span></li><li class="tool-chip" data-kind="plan"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.83 2.83 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg><span class="mono">plans.propose</span><span class="tc-note">makes a plan</span></li></ul></div></div></div></section>
+<section class="comp"><header><h3>Plan card stub</h3><p>A proposed change in a conversation. Title, target, state, and the link to the plan page, where approval stays.</p></header><div class="comp-body"><div class="stub" role="group" aria-label="Proposed plan plan-0045"><div class="stub-top"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2h6v4H9z"/><path d="m9 14 2 2 4-4"/></svg><span class="mono strong">plan-0045</span><span class="pill" data-family="Plan" data-state="pending" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-dasharray="3.93 3.93"/></svg>pending</span></div><p class="stub-title">Restore test of photos into a scratch VM</p><p class="muted stub-target">Target: photos on vm-example-02 · not destructive</p><div class="stub-foot"><a href="#plan" data-go="plan" class="btn">Review plan<span class="sr-only"> plan-0045</span></a><span class="muted">Nothing runs until you approve it there.</span></div></div></div></section>
+<section class="comp"><header><h3>View action line</h3><p>What the assistant did to the view itself, with its undo. Only for reversible view state.</p></header><div class="comp-body"><p class="view-act demo-va"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/></svg><span><span class="strong">View changed.</span> The inbox is grouped by related entity.</span><button type="button" class="btn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Undo grouping</button></p></div></section>
+<section class="comp"><header><h3>Answer block: table</h3><p>A typed figure: kind, title, body, caption, source, and "Open in page" where a page shows the same data.</p></header><div class="comp-body"><figure class="blk" data-block="table"><div class="blk-head"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg><span class="blk-kind">table</span><span class="blk-title">Last 5 backups of photos</span></div><div class="blk-body"><div class="blk-scroll"><table class="tbl compact runs"><thead><tr><th scope="col">Run</th><th scope="col">Size</th><th scope="col">Verify</th><th scope="col">Duration</th></tr></thead><tbody><tr><th scope="row" class="mono">Yesterday 14:40</th><td class="mono">212 GB</td><td><span class="pill" data-family="Backup" data-state="verified" data-hue="ok" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m8 12.5 3 3 5-6" style="stroke: var(--mk)"/></svg>verified</span></td><td class="mono">41 min</td></tr><tr><th scope="row" class="mono">2 d ago 14:40</th><td class="mono">209 GB</td><td><span class="pill" data-family="Backup" data-state="verified" data-hue="ok" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m8 12.5 3 3 5-6" style="stroke: var(--mk)"/></svg>verified</span></td><td class="mono">40 min</td></tr><tr><th scope="row" class="mono">3 d ago 14:40</th><td class="mono">207 GB</td><td><span class="pill" data-family="Backup" data-state="verified" data-hue="ok" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m8 12.5 3 3 5-6" style="stroke: var(--mk)"/></svg>verified</span></td><td class="mono">40 min</td></tr><tr><th scope="row" class="mono">4 d ago 14:41</th><td class="mono">204 GB</td><td><span class="pill" data-family="Backup" data-state="verified" data-hue="ok" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m8 12.5 3 3 5-6" style="stroke: var(--mk)"/></svg>verified</span></td><td class="mono">39 min</td></tr><tr><th scope="row" class="mono">5 d ago 14:40</th><td class="mono">202 GB</td><td><span class="pill" data-family="Backup" data-state="verified" data-hue="ok" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m8 12.5 3 3 5-6" style="stroke: var(--mk)"/></svg>verified</span></td><td class="mono">44 min</td></tr></tbody></table></div></div><figcaption><span class="blk-cap">All five verified. Size grows about 2.5 GB a day.</span><span class="blk-foot"><span class="blk-src"><span class="muted">Source</span> <span class="mono">backup repository, 2 min ago</span></span><a href="#service-backups" data-go="service" data-item="backups" class="blk-open"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>Open in page<span class="sr-only">: photos, Backups tab</span></a></span></figcaption></figure></div></section>
+<section class="comp"><header><h3>Answer block: chart</h3><p>One series in the accent, the forecast dashed, the limit in neutral, the last value as text, the data behind a disclosure.</p></header><div class="comp-body"><figure class="blk" data-block="chart"><div class="blk-head"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-5 3 3 5-7"/></svg><span class="blk-kind">chart</span><span class="blk-title">Disk use on vm-example-03, percent</span></div><div class="blk-body"><svg class="chart" viewBox="0 0 340 150" role="img" aria-label="Disk use on vm-example-03, percent, last 7 hours: from 71 to 87, rising. Forecast: reaches 95 percent in about 3 hours. The limit line is at 95 percent."><line class="ch-grid" x1="34" x2="296" y1="128" y2="128"/><text class="ch-tick" x="28" y="131" text-anchor="end">60</text><line class="ch-grid" x1="34" x2="296" y1="69" y2="69"/><text class="ch-tick" x="28" y="72" text-anchor="end">80</text><line class="ch-grid" x1="34" x2="296" y1="10" y2="10"/><text class="ch-tick" x="28" y="13" text-anchor="end">100</text><line class="ch-now" x1="217.4" x2="217.4" y1="10" y2="128"/><line class="ch-threshold" x1="34" x2="296" y1="24.8" y2="24.8"/><text class="ch-label" x="301" y="27.8">limit 95</text><polyline class="sp-line" points="34,95.5 60.2,92.6 86.4,86.7 112.6,80.8 138.8,72 165,63.1 191.2,54.3 217.4,48.4"/><polyline class="sp-forecast" points="217.4,48.4 256.7,36.5 296,24.8"/><circle class="sp-dot" cx="217.4" cy="48.4" r="3"/><text class="ch-value" x="211.4" y="41.4" text-anchor="end">87 %</text><text class="ch-label" x="262.7" y="48.5">forecast</text><text class="ch-tick" x="34" y="144" text-anchor="start">07:20</text><text class="ch-tick" x="217.4" y="144" text-anchor="middle">14:20 now</text><text class="ch-tick" x="296" y="144" text-anchor="end">17:20</text></svg><details class="blk-data"><summary>Show the data</summary><table class="tbl compact"><thead><tr><th scope="col">Time</th><th scope="col">Disk use</th><th scope="col"><span class="sr-only">Kind</span></th></tr></thead><tbody><tr><th scope="row" class="mono">07:20</th><td class="mono">71 %</td><td class="muted"></td></tr><tr><th scope="row" class="mono">08:20</th><td class="mono">72 %</td><td class="muted"></td></tr><tr><th scope="row" class="mono">09:20</th><td class="mono">74 %</td><td class="muted"></td></tr><tr><th scope="row" class="mono">10:20</th><td class="mono">76 %</td><td class="muted"></td></tr><tr><th scope="row" class="mono">11:20</th><td class="mono">79 %</td><td class="muted"></td></tr><tr><th scope="row" class="mono">12:20</th><td class="mono">82 %</td><td class="muted"></td></tr><tr><th scope="row" class="mono">13:20</th><td class="mono">85 %</td><td class="muted"></td></tr><tr><th scope="row" class="mono">14:20</th><td class="mono">87 %</td><td class="muted"></td></tr><tr><th scope="row" class="mono">15:50</th><td class="mono">91 %</td><td class="muted">forecast</td></tr><tr><th scope="row" class="mono">17:20</th><td class="mono">95 %</td><td class="muted">forecast</td></tr></tbody></table></details></div><figcaption><span class="blk-cap"><span class="pill" data-family="Incident" data-state="open" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18v-6a5 5 0 1 1 10 0v6"/><path d="M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z"/><path d="M21 12h1M2 12h1M12 2v1M18.5 4.5 18 5M5.5 4.5 6 5M12 12v6"/></svg>open</span> 87 percent now. At this rate it reaches the 95 percent limit at about 17:20.</span><span class="blk-foot"><span class="blk-src"><span class="muted">Source</span> <span class="mono">metrics: vm-example-03, 20 s ago</span></span><a href="#inbox-incident" data-go="inbox" data-item="incident" class="blk-open"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>Open in page<span class="sr-only">: the incident's evidence</span></a></span></figcaption></figure></div></section>
+<section class="comp span"><header><h3>Answer block: diagram</h3><p>Nodes are entities with their state as a pill. The target carries the focus ring colour; an unaffected node is dashed.</p></header><div class="comp-body"><figure class="blk" data-block="diagram"><div class="blk-head"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="5" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="8.5" y="16" width="7" height="5" rx="1"/><path d="M6.5 8v3a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V8M12 12v4"/></svg><span class="blk-kind">diagram</span><span class="blk-title">Blast radius of media-server</span></div><div class="blk-body"><div class="dgm" role="img" aria-label="reverse-proxy routes to media-server. photos calls the API of media-server. media-server reads share-example-01, which the plan does not change.">
+<div class="dgm-row two"><div class="dgm-node"><span class="dgm-name"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></svg><span class="mono">reverse-proxy</span></span><span class="pill" data-family="Check" data-state="up" data-hue="ok" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/></svg>up</span><span class="dgm-note">502 for about 40 s</span></div><div class="dgm-node"><span class="dgm-name"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></svg><span class="mono">photos</span></span><span class="pill" data-family="Check" data-state="up" data-hue="ok" data-rung="mid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/></svg>up</span><span class="dgm-note">album sync pauses</span></div></div>
+<div class="dgm-edges" data-n="2"><span class="dgm-rel">routes to</span><span class="dgm-rel">calls API of</span><svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="M25 0V15H75V0M50 15V30"/></svg></div>
+<div class="dgm-row"><div class="dgm-node target"><span class="dgm-name"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></svg><span class="mono">media-server</span></span><span class="pill" data-family="Plan" data-state="pending" data-hue="action" data-rung="solid"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-dasharray="3.93 3.93"/></svg>pending</span><span class="dgm-note">restarts on 1.43.0</span></div></div>
+<div class="dgm-edges" data-n="1"><span class="dgm-rel">reads, read-only</span><svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="M50 0V30"/></svg></div>
+<div class="dgm-row"><div class="dgm-node quiet"><span class="dgm-name"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M6 16h.01M10 16h.01"/></svg><span class="mono">share-example-01</span></span><span class="dgm-note">not changed</span></div></div>
+</div></div><figcaption><span class="blk-cap">Two services depend on media-server. Nothing depends on them in turn.</span><span class="blk-foot"><span class="blk-src"><span class="muted">Source</span> <span class="mono">inventory graph, 1 min ago</span></span><a href="#plan" data-go="plan" class="blk-open"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>Open in page<span class="sr-only">: plan-0041, Blast radius</span></a></span></figcaption></figure></div></section>
+</div>
+<p class="lede" style="margin-top:16px">Unchanged from round 1 and used as drawn there: blast radius list, sparkline, age meter, coverage cell, entity header, timeline row and incident group, tool-call row (now also collapsed to one line per turn in the panel). The panel button is <button type="button" class="btn assistant-btn" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 11.9 8.1 17 10l-5.1 1.9L10 17l-1.9-5.1L3 10l5.1-1.9z"/><path d="M19 15v4M17 17h4"/></svg><span class="ab-text">Assistant</span><kbd>Ctrl J</kbd></button></p>
+</section>
+</main>
+<script>
+// The overview keeps only the theme, in the fragment: index.html#dark.
+(() => {
+  const r = document.documentElement;
+  function theme(v, write) {
+    r.dataset.theme = v;
+    for (const b of document.querySelectorAll("[data-theme-set]")) b.setAttribute("aria-pressed", String(b.dataset.themeSet === v));
+    for (const a of document.querySelectorAll("a[data-href]")) a.href = `${a.dataset.href}${v === "dark" ? "-dark" : ""}`;
+    if (!write) return;
+    try {
+      history.replaceState(null, "", `#${v}`);
+    } catch {
+      // A sandboxed viewer may refuse; the page still works.
+    }
+  }
+  const read = () => (location.hash.replace(/^#/, "").split("-").includes("dark") ? "dark" : "light");
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-theme-set]");
+    if (b) theme(b.dataset.themeSet, true);
+    if (e.target.closest("a[data-inert]")) e.preventDefault();
+  });
+  addEventListener("hashchange", () => theme(read(), false));
+  theme(read(), false);
+})();
+
+</script>
+</body>
+</html>
