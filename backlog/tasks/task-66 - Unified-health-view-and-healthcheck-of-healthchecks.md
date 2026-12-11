@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T21:36:11Z'
+updated_date: '2026-12-11T21:39:54Z'
 labels:
   - roadmap
   - slice
@@ -30,7 +30,7 @@ ordinal: 65000
 - [x] #1 Phase 1: ADR-0027, contracts, ports and contract suites, logCap on the runtime port
 - [x] #2 Phase 2: fake, Gatus and Beszel adapters pass their suites against fixture servers
 - [x] #3 Phase 3: placement, rules, health service, operations, live Q&A source
-- [ ] #4 Phase 4: config, wiring and HTTP routes
+- [x] #4 Phase 4: config, wiring and HTTP routes
 - [ ] #5 Phase 5: Health report and Health tab (after TASK-97)
 - [ ] #6 Phase 6: Inbox kinds (after TASK-98), e2e and docs; CI check, e2e, gitleaks and deny-list green
 <!-- AC:END -->
@@ -53,4 +53,7 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (phase 3, T008-T012, plus the Gatus correction; served= from the implementer's report. Deviations D10-D17. Orchestrator: keep the check port as is (D12, never-fails stays conservative); host:<name> accepted for a runtime host with no VM; swap to TASK-69's entity-key parser when both are on main.)
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(phase 4, T013-T014; served= from the implementer's report. Deviations D18-D22; D19's strict file rules accepted. A health control port, if e2e needs one, is phase 6's call.)
 <!-- SECTION:NOTES:END -->
