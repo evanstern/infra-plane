@@ -25,7 +25,7 @@
 
 ## Phase 3: Adapter
 
-- [ ] T009 llm-openai: function calling for `completeWithTools`, opt-in config
+- [x] T009 llm-openai: function calling for `completeWithTools`, opt-in config
       `LLM_TOOL_CALLING`; adapter tests against recorded response shapes
 
 ## Phase 4: Stream and UI (US4)
