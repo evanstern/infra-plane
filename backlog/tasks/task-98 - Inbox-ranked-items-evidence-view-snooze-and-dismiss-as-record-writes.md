@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T19:44:30Z'
-updated_date: '2026-12-11T21:28:35Z'
+updated_date: '2026-12-11T21:42:58Z'
 labels:
   - roadmap
   - slice
@@ -48,4 +48,8 @@ Spec 034 (specs/034-inbox). Phases: 1 core, records, operations, API; 2 Check fa
 
 <!-- SECTION:NOTES:BEGIN -->
 Claimed 2026-12-11 by lane A. Q3 answered by the operator 2026-12-11 (decision card): no escalation, group fixed by kind. Q4 answered 2026-12-11: keep the built pills. Lane C (TASK-66) will register check.down and check.silent kinds via the core kind registry (spec D1) and reuse the Check family (D8).
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Phase 1 (T001-T008) by that dispatch; served= from the implementer's report. No Postgres migration (generic records table). Audit is written once per call at the surface (audited wrapper / invokeOperation), not in the service. Orchestrator call: inbox_snooze, inbox_dismiss and inbox_undo are NOT in the default agent tool set (agents stay read-only on the inbox until profiles, TASK-94, and confirmations, TASK-93, govern record writes); inbox_list and inbox_item are.
 <!-- SECTION:NOTES:END -->
