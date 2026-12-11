@@ -3,10 +3,10 @@ id: TASK-39
 title: >-
   Slice 3: Backup proof — backup status, coverage gaps and restore-proof age per
   service
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T02:42:00Z'
+updated_date: '2026-12-11T03:24:00Z'
 labels:
   - placeholder
   - roadmap
@@ -40,4 +40,6 @@ ordinal: 38000
 **Readiness:** buildable on APIs that exist today.
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
+
+Spec: specs/030-backup-proof
 <!-- SECTION:DESCRIPTION:END -->
