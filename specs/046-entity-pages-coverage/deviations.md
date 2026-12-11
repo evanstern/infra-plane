@@ -25,3 +25,25 @@
   The file adapter's `sourceId` is the entry name.
 - **D5. Duplicate names.** The port reports two entries with one name as two `unreadable` rows
   (`<name>#<index>` for the file adapter) with reason `duplicate name`; `get` returns null.
+- **D6. Shared MCP client lives in `source-akashic`.** The transport, connect, deadline and
+  tool-call code moved unchanged from `createAkashicSource` into
+  `packages/source-akashic/src/client.ts` (`createAkashicClient`, `ToolFailure`), exported from
+  the package; the source's tests pass untouched. `catalog-akashic` depends on `source-akashic`
+  and can take an existing client (`client` option) so one connection serves both.
+- **D7. Compose service lookup uses `list_resources`, not `find_resources_by_attribute`.** Akashic's
+  Compose parser (`internal/parser/compose`) emits kind `compose_service` with ref
+  `<compose file>#<service>` and title `compose_service:<service>`, and no `name` attribute, so an
+  attribute search by name finds nothing. The adapter lists `compose_service` resources (limit
+  1000) and adds the `about` relation only when exactly one ref ends in `#<name>`; none or
+  several (the same name in two repositories) gives no relation, and a failed lookup never fails
+  the write.
+- **D8. Akashic entry rewrite.** `put` rewrites the whole body (purpose paragraph + block); text an
+  operator added outside the block in Akashic is replaced. The block is the record; the editable
+  free text is the `notes` field. Existing tags beyond the two catalog tags are kept.
+- **D9. Unreadable reasons (Akashic).** `no infra-plane-service block`, `block is not closed`,
+  `block is not valid JSON`, `invalid fields: <paths>`, `name does not match the entry's tag`,
+  `duplicate name`. The parser reads the LAST fenced block, so a fence quoted in the purpose
+  cannot replace it. An Akashic error result becomes `PortError("Invalid")` without Akashic's text.
+- **D10. Lockfile.** `pnpm-lock.yaml` gained importers for `catalog-file` and `catalog-akashic`;
+  `--offline` lacked registry metadata for the new importer, so `--prefer-offline` was used.
+  The new packages are referenced from the root `tsconfig.json`.

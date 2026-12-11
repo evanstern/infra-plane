@@ -1,0 +1,16 @@
+{
+  "extends": "@infra-plane/config/tsconfig/base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../core"
+    },
+    {
+      "path": "../source-akashic"
+    }
+  ]
+}

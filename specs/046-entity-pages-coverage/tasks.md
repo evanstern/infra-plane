@@ -21,7 +21,7 @@
 ## Phase 2: Adapters
 
 - [x] T004 [P] packages/catalog-file (YAML file; writes atomically by rename) + demo catalog placed on the fake runtime's stacks (one service with an unpinned image, one with `backup.expected: none`)
-- [ ] T005 packages/catalog-akashic per research R2, tested against a fake MCP server; shared MCP client with source-akashic (no duplicate transport)
+- [x] T005 packages/catalog-akashic per research R2, tested against a fake MCP server; shared MCP client with source-akashic (no duplicate transport)
 
 ## Phase 3: Core
 
