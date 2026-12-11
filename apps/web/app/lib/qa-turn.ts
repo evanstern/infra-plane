@@ -13,11 +13,12 @@ import type {
   Level3Verdict,
   SentenceView,
   StreamErrorCode,
+  ToolStepView,
 } from "@infra-plane/contracts";
 import { isDeepEqualData } from "ai";
 import type { QaUIMessage } from "./qa-message";
 
-export type { AbstainReason, CitationView, Level3Reason, SentenceView };
+export type { AbstainReason, CitationView, Level3Reason, SentenceView, ToolStepView };
 /** A citation's level-3 state: the verdicts, `checking` while the judge runs. */
 export type Level3 = Level3Verdict;
 
@@ -49,6 +50,11 @@ export interface TurnState {
    * interrupted: it ended with neither.
    */
   status: "streaming" | "done" | "interrupted";
+  /**
+   * The turn's tool calls, in call order, for the steps line. Set only when there are any, so a
+   * turn without tools is the object it was before spec 038.
+   */
+  toolCalls?: ToolStepView[];
   /** Level-3 phase of a turn loaded from the server; unset for a turn streamed in this page. */
   level3?: "pending" | "running" | "finished" | "deadline";
 }
@@ -94,6 +100,7 @@ export function turnFromMessage(
   let sentences: SentenceView[] = [];
   let abstain: TurnState["abstain"] = null;
   let retracted = 0;
+  const toolCalls: ToolStepView[] = [];
   for (const part of message.parts) {
     switch (part.type) {
       case "data-sources":
@@ -115,6 +122,14 @@ export function turnFromMessage(
           sentences = [];
         }
         break;
+      case "data-tool": {
+        // One part per call id: the SDK replaces a running part with its settled one, and a
+        // repeat here keeps the step where the call first appeared.
+        const at = toolCalls.findIndex((c) => c.callId === part.data.callId);
+        if (at >= 0) toolCalls[at] = part.data;
+        else toolCalls.push(part.data);
+        break;
+      }
       default:
         break;
     }
@@ -136,6 +151,7 @@ export function turnFromMessage(
     error: ctx.streamError,
     cutOff: message.metadata?.cutOff === true,
     status,
+    ...(toolCalls.length > 0 ? { toolCalls } : {}),
   };
 }
 

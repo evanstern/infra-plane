@@ -107,4 +107,19 @@ describe("audit service", () => {
     store.rows[3] = { ...(store.rows[3] as AuditEntry), tool: "evil" };
     expect(await svc.verify()).toMatchObject({ intact: false, firstBrokenSeq: 3 });
   });
+
+  it("writes via, conversationId and turnId only when given, and the chain stays intact", async () => {
+    const svc = createAuditService(fakeStore());
+    const plain = await svc.record(input);
+    const chat = await svc.record({
+      ...input,
+      via: "assistant",
+      conversationId: "c1",
+      turnId: "a1",
+    });
+    expect(Object.keys(plain)).not.toContain("via");
+    expect(Object.keys(plain)).not.toContain("turnId");
+    expect(chat).toMatchObject({ via: "assistant", conversationId: "c1", turnId: "a1" });
+    expect(await svc.verify()).toEqual({ intact: true });
+  });
 });

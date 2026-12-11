@@ -153,7 +153,11 @@ const pause = (ms: number, deadline: Date): Promise<void> =>
 export const createDemoLlm = (options: DemoLlmOptions = {}): LlmProviderPort => {
   const answerDelay = options.answerDelayMs ?? 400;
   const judgeDelay = options.judgeDelayMs ?? 250;
-  const capabilities: LlmCapabilities = { streaming: true, nativeCitations: false };
+  const capabilities: LlmCapabilities = {
+    streaming: true,
+    nativeCitations: false,
+    toolCalling: false,
+  };
 
   async function* run(
     req: Parameters<LlmProviderPort["stream"]>[0],

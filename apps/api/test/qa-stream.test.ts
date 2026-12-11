@@ -134,6 +134,32 @@ describe("createQaStreamEmitter", () => {
     expect(e.chunksFor(verdict("S1", 0))).toHaveLength(1);
   });
 
+  it("maps a tool event to a data-tool part whose id is the call id, so a settled step replaces its running one", () => {
+    const e = createQaStreamEmitter();
+    const running = {
+      callId: "call-1",
+      operation: "get_vm",
+      arguments: { vm: "vm-example-01" },
+      state: "running" as const,
+      durationMs: null,
+      summary: null,
+      handle: null,
+    };
+    const settled = {
+      ...running,
+      state: "succeeded" as const,
+      durationMs: 14,
+      summary: "vm-example-01 running",
+      handle: "S2",
+    };
+    const first = e.chunksFor({ type: "tool", data: running });
+    const second = e.chunksFor({ type: "tool", data: settled });
+    expect(first).toEqual([{ type: "data-tool", id: "call-1", data: running }]);
+    expect(second).toEqual([{ type: "data-tool", id: "call-1", data: settled }]);
+    for (const c of [...first, ...second])
+      expect(qaStreamChunkSchema.safeParse(c).success).toBe(true);
+  });
+
   it("emits only chunks the contract schema accepts, and never a text chunk", () => {
     const e = createQaStreamEmitter();
     const chunks = [

@@ -52,7 +52,9 @@ export const askQuestion = defineOperation({
       throw err;
     }
     const events: QaEvent[] = [];
-    const { answer } = await qaService.run(claim, (e) => events.push(e));
+    const { answer } = await qaService.run(claim, (e) => events.push(e), {
+      surface: "mcp",
+    });
     const abstain = events.find((e) => e.type === "abstain");
     const error = events.find((e) => e.type === "error");
     const handles = new Map(answer.handles.map((h) => [h.handle, h]));
