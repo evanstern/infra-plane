@@ -12,8 +12,8 @@ type Result = "answered" | "no answer" | "unauthorized";
 
 const probeOne = async (source: SourceProbe, ctx: JobContext): Promise<JobRow> => {
   const started = ctx.clock().getTime();
-  const limit = Math.max(0, Math.min(PROBE_LIMIT_MS, ctx.deadline.getTime() - Date.now()));
-  const deadline = new Date(Date.now() + limit);
+  const limit = Math.max(0, Math.min(PROBE_LIMIT_MS, ctx.deadline.getTime() - started));
+  const deadline = new Date(started + limit);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error("deadline")), limit);

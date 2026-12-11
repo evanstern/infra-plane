@@ -5,10 +5,10 @@ Commit each task as `TASK-38 T0xx: <summary>`. Tests first where behaviour chang
 
 ## Phase 1: Core scheduler
 
-- [ ] T001 Tests: cadence math (every/daily/weekly, zones, DST), job registry (refuses change effect)
-- [ ] T002 `scheduler/cadence.ts`, `scheduler/jobs.ts`, `jobs/sources-check.ts`; record types `schedule`, `schedule-run` (port union, startup-checks, server record-types)
-- [ ] T003 Tests: service CRUD, claim race (two services, one store), catch-up once, overlap skip, timeout, recovery
-- [ ] T004 `scheduler/service.ts`, `scheduler/ticker.ts`
+- [x] T001 Tests: cadence math (every/daily/weekly, zones, DST), job registry (refuses change effect)
+- [x] T002 `scheduler/cadence.ts`, `scheduler/jobs.ts`, `jobs/sources-check.ts`; record types `schedule`, `schedule-run` (port union, startup-checks, server record-types)
+- [x] T003 Tests: service CRUD, claim race (two services, one store), catch-up once, overlap skip, timeout, recovery
+- [x] T004 `scheduler/service.ts`, `scheduler/ticker.ts`
 
 ## Phase 2: Registry, inbox, timeline, API, wiring
 

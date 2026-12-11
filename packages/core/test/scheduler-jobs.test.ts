@@ -1,13 +1,13 @@
 // TASK-38 T001/T002: the job registry (refuses any effect but read or record) and sources.check.
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { sourcesCheck } from "../src/app/scheduler/jobs/sources-check.js";
 import {
   createJobRegistry,
   DEFAULT_JOB_TIMEOUT_MS,
   JOB_KINDS,
   type JobKind,
 } from "../src/app/scheduler/jobs.js";
-import { sourcesCheck } from "../src/app/scheduler/jobs/sources-check.js";
 import { PortError } from "../src/ports/errors.js";
 
 const kind = (over: Partial<JobKind> & { effect?: string } = {}): JobKind =>
@@ -67,7 +67,10 @@ const ctxFor = (sources: { name: string; probe: (d: Date) => Promise<unknown> }[
     deadline: new Date("2026-03-10T10:10:00Z"),
     signal: new AbortController().signal,
     sources: reg.context.sources,
-    clock: () => new Date(Date.parse("2026-03-10T10:00:00Z") + (t += 7)),
+    clock: () => {
+      t += 7;
+      return new Date(Date.parse("2026-03-10T10:00:00Z") + t);
+    },
   };
 };
 
@@ -131,9 +134,13 @@ describe("sources.check", () => {
     expect(res.rows?.map((r) => r.name)).toEqual(["a", "b"]);
   });
 
+  const T = Date.parse("2026-03-10T10:00:00Z");
   it("treats a probe that outlives the job deadline as no answer", async () => {
     const ctx = ctxFor([{ name: "slow", probe: () => new Promise(() => undefined) }]);
-    const res = await sourcesCheck.run({ ...ctx, deadline: new Date(Date.now() + 20) }, {});
+    const res = await sourcesCheck.run(
+      { ...ctx, clock: () => new Date(T), deadline: new Date(T + 20) },
+      {},
+    );
     expect(res.outcome).toBe("failed");
     expect(res.summary).toBe("0 of 1 sources answered");
   });

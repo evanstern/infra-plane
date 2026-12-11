@@ -7,8 +7,8 @@ import { createJobRegistry, type JobKind } from "../src/app/scheduler/jobs.js";
 import {
   createSchedulerService,
   type Schedule,
-  type SchedulerService,
   type ScheduleRun,
+  type SchedulerService,
 } from "../src/app/scheduler/service.js";
 import { isGateError } from "../src/domain/plan.js";
 import type { RecordStorePort } from "../src/ports/record-store.js";
@@ -47,7 +47,7 @@ const setup = (
   const bad: JobKind = {
     id: "test.fail",
     title: "Always fails",
-    input: z.object({}),
+    input: z.record(z.string(), z.unknown()),
     effect: "read",
     run: async () => ({ outcome: "failed", summary: "1 of 2 sources answered" }),
   };
