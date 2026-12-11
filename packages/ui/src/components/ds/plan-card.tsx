@@ -333,7 +333,10 @@ export function PlanCard({
 
         <section>
           <h3 className="mb-1.5 text-sm font-semibold text-fg-muted">Steps</h3>
-          <ol className="divide-y divide-border rounded-md border border-border text-sm">
+          <ol
+            aria-label="Steps"
+            className="divide-y divide-border rounded-md border border-border text-sm"
+          >
             {plan.steps.map((step) => (
               <li
                 key={step.index}
