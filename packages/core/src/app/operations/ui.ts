@@ -3,6 +3,7 @@
 // calls `run`: it validates the input against the view's declared intents, records the step and
 // emits a `ui-intent` part for the browser. `run` refuses, so no other surface can execute one.
 import { type UiIntent, uiIntentInputSchemas } from "@infra-plane/contracts";
+import type { z } from "zod";
 import { defineOperation } from "./registry.js";
 import { type AnyOperation, OperationRefusal } from "./types.js";
 
@@ -19,13 +20,13 @@ export const intentOfOperation = (id: string): UiIntent | null => {
 const HINTS = { readOnly: true, destructive: false, idempotent: true } as const;
 
 const make = <K extends UiIntent>(intent: K, title: string, description: string): AnyOperation =>
-  defineOperation({
+  defineOperation<unknown, Record<string, unknown>>({
     id: uiOperationId(intent),
     title,
     description:
       `${description} Acts on the operator's current page only and writes nothing; it never ` +
       "fills in a form. The page applies it if this view supports it.",
-    input: uiIntentInputSchemas[intent],
+    input: uiIntentInputSchemas[intent] as z.ZodType<unknown>,
     effect: "ui",
     hints: HINTS,
     run: async () => {
@@ -34,7 +35,7 @@ const make = <K extends UiIntent>(intent: K, title: string, description: string)
         "unsupported",
       );
     },
-  }) as AnyOperation;
+  });
 
 export const uiSelect = make(
   "select",

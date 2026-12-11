@@ -193,3 +193,17 @@ describe("createQaStreamEmitter", () => {
     }
   });
 });
+
+describe("ui-intent events (spec 042)", () => {
+  it("maps to a data-ui-intent part whose id is the call id", () => {
+    const e = createQaStreamEmitter();
+    const data = {
+      callId: "call-1",
+      intent: "navigate" as const,
+      input: { to: "/inbox" },
+    };
+    expect(e.chunksFor({ type: "ui-intent", data })).toEqual([
+      { type: "data-ui-intent", id: "call-1", data },
+    ]);
+  });
+});

@@ -14,7 +14,7 @@
 - [x] T004 Core: `ui.*` intent operations recorded not run; `ui-intent` events; validation
       against the profile's intents
 - [x] T005 Core: profileId and context stored per turn; answer view
-- [ ] T006 API: turn request accepts profile and context; `GET /api/assist/profiles/:id`;
+- [x] T006 API: turn request accepts profile and context; `GET /api/assist/profiles/:id`;
       `ui-intent` parts; tests for AC #1-#4
 
 ## Phase 2: Web and UI
