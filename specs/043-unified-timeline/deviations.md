@@ -57,3 +57,31 @@ override). TASK-90's registry has not merged, so `list_timeline` is registered i
 
 The phase-2 type was widened (`?: T | undefined`) so a parsed query (zod output) and the MCP tool's
 arguments pass straight in under `exactOptionalPropertyTypes`. Type only; no behaviour changes.
+
+## D7. R6 outcome: no Timeline link added to the top bar
+
+research R6 allows the link "only if the shell lacks it". `apps/web/app/shell.tsx` does lack it,
+but lane A owns the shell and the top bar and adds the Timeline link in TASK-97. This task does not
+edit them. `/timeline` is registered and reachable by address until TASK-97 merges.
+
+## D8. The window preset is a `window` address parameter
+
+The contract lists `from`, `to`, `entity`, `kind`, `actor` for the page. A preset ("last hour",
+"last 24 hours", "last 7 days", "all") written as an absolute `from` would go stale on reload and
+make the default (7 days) show in every address. The page therefore carries `window=1h|24h|7d|all`
+(7d is the default and is left out) and computes `from` when it asks the API. An explicit `from` or
+`to` in the address is honoured and the window control then reads "Custom range". The API contract
+is unchanged.
+
+## D9. The list receives its first page; "Load older" fetches the rest
+
+`TimelineList` takes `initial` (the first page for the current address) and `error`, loaded by the
+route's `clientLoader` so a change of address reloads it and Back restores the earlier view. A 400
+from the API is returned to the page as an error message (naming the bad filter) rather than thrown
+to the error boundary. TASK-97's Changes tab supplies its own loader with `entity` fixed.
+
+## D10. Gallery entity links
+
+`TimelineRow` links only `vm:<vmid>` entities (to `/vms/<vmid>`); `node:` and `service:` entities
+have no page today and render as plain mono text. `running` has no entry in the Outcome state
+family, so the Step family's `running` pill is used; no new state or hue was added.

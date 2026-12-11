@@ -10,6 +10,7 @@ export default [
   route("ask", "routes/ask.tsx"),
   route("ask/:id", "routes/ask.$id.tsx"),
   route("conversations", "routes/conversations.tsx"),
+  route("timeline", "routes/timeline.tsx"),
   route("audit", "routes/audit.tsx"),
   route("agent-keys", "routes/agent-keys.tsx"),
   route("design", "routes/design.tsx"),

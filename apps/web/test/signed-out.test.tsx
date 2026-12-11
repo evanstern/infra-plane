@@ -7,6 +7,7 @@ import ConversationsPage from "../app/routes/conversations";
 import InventoryPage from "../app/routes/inventory";
 import PlansPage from "../app/routes/plans";
 import PlanPage from "../app/routes/plans.$id";
+import TimelinePage from "../app/routes/timeline";
 import VmDetailPage from "../app/routes/vms.$vmid";
 
 describe("loadSignedIn", () => {
@@ -48,6 +49,7 @@ describe("route default exports given SIGNED_OUT", () => {
     ["plans", PlansPage],
     ["plans.$id", PlanPage],
     ["audit", AuditPage],
+    ["timeline", TimelinePage],
     ["conversations", ConversationsPage],
   ] as const;
 
