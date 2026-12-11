@@ -7,7 +7,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T22:34:40Z'
+updated_date: '2026-12-11T22:50:02Z'
 labels:
   - roadmap
   - slice
@@ -77,6 +77,9 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
 CI e2e fix D40 (699e3d9): single-workload stacks show actions in the header only.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Merged origin/main (TASK-98 Inbox, spec 040) in 74cb76a; made plan display, plan-pending inbox kind and plan block workload-aware.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
