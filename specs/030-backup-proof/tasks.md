@@ -124,6 +124,8 @@ one story only. Untagged tasks serve several stories.
 - [ ] T047 Write e2e/backups.spec.ts covering quickstart.md sections 3–5 against the demo stack
 - [ ] T048 Run quickstart.md end to end against the demo stack, in light and dark; record results in specs/030-backup-proof/deviations.md (or "none") and tick this task
 
+- [ ] T049 Show a restore proof's outcome as "passed" or "failed" everywhere, matching the form and `restoreProofSchema`. The proof table and the Backups row badge now say "succeeded" (orchestrator review, 2026-12-10). Fix it in packages/ui/src/components/ds/ and apps/web/app/routes/backups*.tsx, with a test
+
 **Checkpoint**: quickstart passes; e2e passes; denylist clean.
 
 ---
