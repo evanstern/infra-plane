@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T21:44:46Z'
+updated_date: '2026-12-11T21:57:44Z'
 labels:
   - roadmap
   - slice
@@ -61,4 +61,7 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (merge of origin/main after TASK-97, phases 5-6 grouped, T021-T024; served= from the implementer's report. Deviations D12-D14. Changes-tab screenshots not taken (no dev stack running); the tab reuses the /timeline list screenshotted in phase 4.)
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(e2e fix: loadTimeline exported from a route module was split out of the client chunk in the production build; moved to lib/timeline-load.ts with a guard test (D15); shell e2e updated for the Changes tab. served= from the implementer's report.)
 <!-- SECTION:NOTES:END -->
