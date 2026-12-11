@@ -157,6 +157,8 @@ export function AssistantPanel() {
             variant="panel"
             conversationId={a.conversationId}
             onTurnClaimed={a.noteAsked}
+            incoming={a.askScreen ? null : a.pendingAsk}
+            onIncomingTaken={a.consumeAsk}
             panel={{
               markers: a.markers,
               promptRef,
