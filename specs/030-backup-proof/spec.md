@@ -137,8 +137,9 @@ are in the audit log with the operator's identity.
    subject is flagged "proof stale".
 4. **Given** a proof whose backup has since been pruned at its source, **When** the proof is
    shown, **Then** the proof keeps its record and notes that its backup is gone.
-5. **Given** an agent, **When** it tries to record a restore proof, **Then** it is refused, and
-   the refusal is audited.
+5. **Given** an agent, **When** it lists its tools, **Then** no tool records a restore proof.
+   **Given** a signed-in user who is not an operator, **When** they try to record one, **Then**
+   it is refused, and the refusal is audited.
 
 ---
 
@@ -268,8 +269,8 @@ Confirm the answer cites the backup state as live state with a read time, and ci
   and free-text evidence.
 - **FR-017**: Restore proofs MUST be stored as infra-plane records (ADR-0011), MUST NOT be edited
   after recording, and MUST be audited with the operator's identity. A correction is a new proof.
-- **FR-018**: Agents MUST NOT be able to record restore proofs in this slice. Refusals MUST be
-  audited.
+- **FR-018**: Only an operator MUST be able to record a restore proof in this slice. No agent tool
+  MUST offer it, and a refused attempt by any other user MUST be audited.
 - **FR-019**: A subject MUST show "unproven" when it has no passed proof, "restore failed" when its
   newest proof failed, and "proof stale" when its newest passed proof is older than the proof age
   limit (default 180 days, configurable).
