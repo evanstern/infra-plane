@@ -14,11 +14,11 @@
 
 ## Phase 2: UI and web (US1-US4)
 
-- [ ] T005 Chart tokens (`--chart-1`, `--chart-2`, `--chart-threshold` as aliases) and graphic
+- [x] T005 Chart tokens (`--chart-1`, `--chart-2`, `--chart-threshold` as aliases) and graphic
       contrast pairs; `size-trend` adopts them
-- [ ] T006 packages/ui: ChartBlock (shadcn Chart), StatBlock, DiffBlock (Diff view),
+- [x] T006 packages/ui: ChartBlock (shadcn Chart), StatBlock, DiffBlock (Diff view),
       DiagramBlock (React Flow + dagre, read-only, text list); registry lines; gallery; tests
       incl. 400 px layouts (AC #3)
-- [ ] T007 apps/web: Ask and the assistant panel render the new kinds live and on reload; tests
-- [ ] T008 Screens: each block in Ask at 1280 px and in the panel at 400 px, light and dark
-- [ ] T009 Biome, `pnpm check`, deny-list
+- [x] T007 apps/web: Ask and the assistant panel render the new kinds live and on reload; tests
+- [x] T008 Screens: each block in Ask at 1280 px and in the panel at 400 px, light and dark
+- [x] T009 Biome, `pnpm check`, deny-list
