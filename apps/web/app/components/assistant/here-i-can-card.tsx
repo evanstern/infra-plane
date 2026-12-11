@@ -1,11 +1,12 @@
-import { SuggestionChip } from "./suggestion-chip";
+import { SuggestionChip } from "@infra-plane/ui/components/ds/suggestion-chip";
+import type { PanelSuggestion } from "~/lib/assist";
 
 /** The empty panel's card (SPEC 11.4): the view's suggested prompts under "Here I can". */
 export function HereICanCard({
   suggestions,
   onPick,
 }: {
-  suggestions: readonly string[];
+  suggestions: readonly PanelSuggestion[];
   onPick: (text: string) => void;
 }) {
   return (
@@ -19,7 +20,7 @@ export function HereICanCard({
       </h3>
       <div className="grid gap-1.5 px-3 pt-2.5 pb-3">
         {suggestions.map((s) => (
-          <SuggestionChip key={s} text={s} onPick={onPick} />
+          <SuggestionChip key={s.text} text={s.text} effect={s.effect} onPick={onPick} />
         ))}
       </div>
     </section>

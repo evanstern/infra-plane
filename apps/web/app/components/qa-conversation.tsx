@@ -1,4 +1,5 @@
 import { useChat } from "@ai-sdk/react";
+import type { AssistProfileId } from "@infra-plane/contracts";
 import { Conversation, type ConversationState } from "@infra-plane/ui/components/ai/conversation";
 import {
   PromptInput,
@@ -14,6 +15,7 @@ import { DisplayBlock, type PlanHooks } from "@infra-plane/ui/components/ds/disp
 import { PlanBlock } from "@infra-plane/ui/components/ds/plan-block";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { StepsLine } from "@infra-plane/ui/components/ds/tool-steps";
+import { ViewActionLine } from "@infra-plane/ui/components/ds/view-action-line";
 import { Button } from "@infra-plane/ui/components/ui/button";
 import { Label } from "@infra-plane/ui/components/ui/label";
 import {
@@ -32,6 +34,7 @@ import { Link, useNavigate, useRouteLoaderData } from "react-router";
 import { ViewMarker } from "~/components/assistant/now-looking-card";
 import { useCsrf } from "~/components/vm-actions";
 import { ApiError, decidePlan, getPlan, type PlanDetail, settleConfirmation } from "~/lib/api";
+import { PROFILE_NAMES } from "~/lib/assist";
 import { renderInline } from "~/lib/inline-markdown";
 import { ask, findChat, type QaChatEntry } from "~/lib/qa-chat";
 import { loadFreshness } from "~/lib/qa-freshness";
@@ -49,6 +52,7 @@ import {
   type TurnState,
   turnsFromChat,
 } from "~/lib/qa-turn";
+import { applyUiIntent, undoUiIntent, useIntentOutcome } from "~/lib/ui-intents";
 import { useNowMs } from "~/lib/use-now";
 import type { loader as rootLoader } from "../root";
 
@@ -375,6 +379,19 @@ function TurnConfirmation({
   );
 }
 
+/** The view action line of one applied (or refused) page action, with its Undo. */
+function IntentLine({ outcomeKey }: { outcomeKey: string }) {
+  const outcome = useIntentOutcome(outcomeKey);
+  if (!outcome) return null;
+  return (
+    <ViewActionLine
+      text={outcome.text}
+      state={outcome.state}
+      onUndo={outcome.undo ? () => undoUiIntent(outcomeKey) : undefined}
+    />
+  );
+}
+
 export const TurnView = memo(function TurnView({ turn }: { turn: TurnState }) {
   const freshness = useFreshness(turn.answerId);
   const summary = citationSummary(
@@ -386,6 +403,11 @@ export const TurnView = memo(function TurnView({ turn }: { turn: TurnState }) {
       <h2 className="text-sm font-medium text-muted-foreground">
         {turn.turn ? `Question ${turn.turn}` : "Question"}
       </h2>
+      {turn.profileId && turn.profileId !== "base" ? (
+        <p data-slot="asked-on" className="mt-0.5 text-xs text-muted-foreground">
+          Asked on {PROFILE_NAMES[turn.profileId]}
+        </p>
+      ) : null}
       <p className="mt-1 whitespace-pre-wrap font-medium">{turn.question}</p>
       {turn.toolCalls ? <StepsLine className="mt-3 mb-0" steps={turn.toolCalls} /> : null}
       <div className="mt-3 max-w-answer text-md leading-answer">
@@ -405,6 +427,13 @@ export const TurnView = memo(function TurnView({ turn }: { turn: TurnState }) {
           ) : (
             turn.displays.map((d) => <DisplayBlock key={d.id} part={d} />)
           )}
+        </div>
+      ) : null}
+      {turn.uiIntents ? (
+        <div data-slot="view-actions" className="mt-3 grid max-w-answer gap-2">
+          {turn.uiIntents.map((u) => (
+            <IntentLine key={u.callId} outcomeKey={`${turn.key}:${u.callId}`} />
+          ))}
         </div>
       ) : null}
       {turn.confirmation && turn.answerId ? (
@@ -518,6 +547,12 @@ function LiveTurns({
     previous.current = next;
     return next;
   }, [messages, status, error, entry]);
+  // A page action the stream carried is applied once, as it arrives (spec 042).
+  useEffect(() => {
+    for (const t of live) {
+      for (const u of t.uiIntents ?? []) applyUiIntent(`${t.key}:${u.callId}`, u);
+    }
+  }, [live]);
   const turns = useMemo(() => mergeTurns(past, live), [past, live]);
   return <Turns turns={turns} conversationId={conversationId} markers={markers} />;
 }
@@ -538,6 +573,10 @@ export interface PanelSlots {
   end?: (state: PanelState) => ReactNode;
   /** Above the prompt field. Told where the reader is and whether an answer streams. */
   aboveInput?: (state: PanelState) => ReactNode;
+  /** Inside the prompt field, above the text: the selection chip, or the left-out chip. */
+  chips?: ReactNode;
+  /** What the next question carries: the view's profile and ids (spec 042). */
+  view?: { profileId: AssistProfileId; context: Record<string, unknown>; leftOut: boolean };
   /** The prompt field, so the panel can move focus to it. */
   promptRef?: RefObject<HTMLTextAreaElement | null>;
   /** Starts a new conversation, for the turn-limit refusal's link. */
@@ -607,7 +646,7 @@ export function QaConversation({
     setBusy(true);
     setRefusal(null);
     try {
-      const chat = await ask(text, conversationId, csrf, entry);
+      const chat = await ask(text, conversationId, csrf, entry, inPanel ? panel?.view : undefined);
       const id = chat.conversationId ?? conversationId;
       setAsked(chat);
       setQuestion("");
@@ -689,6 +728,11 @@ export function QaConversation({
       <div className="flex-none border-t py-3">
         {inPanel ? panel?.aboveInput?.(panelState) : null}
         <PromptInput onSubmit={submit} className={column}>
+          {inPanel && panel?.chips ? (
+            <div data-slot="context-chips" className="flex min-w-0 flex-wrap gap-1.5">
+              {panel.chips}
+            </div>
+          ) : null}
           <Label htmlFor={fieldId} className={inPanel ? "sr-only" : undefined}>
             {inPanel ? "Ask the assistant" : conversationId ? "Ask a follow-up" : "Ask a question"}
           </Label>

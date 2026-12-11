@@ -20,7 +20,7 @@ import {
 import { inboxItemView } from "~/lib/views";
 import type { Route } from "./+types/inbox.$item";
 
-export const handle = { view: inboxItemView };
+export const handle = { view: inboxItemView, assist: "inbox.item" as const };
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Inbox item - infra-plane" }];

@@ -25,6 +25,7 @@ export const listTimeline = defineOperation({
   output: timelinePageSchema,
   effect: "read",
   hints: READ_ONLY,
+  evidence: { target: (a) => (a.entity ? `timeline ${a.entity}` : "timeline") },
   run: async ({ services }, { kinds, ...rest }) => {
     try {
       return await services.timeline.list({ ...rest, ...(kinds ? { kind: kinds } : {}) });

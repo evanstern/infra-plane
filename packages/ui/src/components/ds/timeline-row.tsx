@@ -57,11 +57,14 @@ export function entityPath(entity: string): string | null {
 export function TimelineRow({
   event,
   showEntity = true,
+  selected = false,
   className,
 }: {
   event: TimelineEventView;
   /** False where the list is already fixed to one entity (the Changes tab). */
   showEntity?: boolean;
+  /** The assistant (or the operator) picked this row: marked in the page, never a state. */
+  selected?: boolean;
   className?: string;
 }) {
   const timeFormat = useTimeFormat();
@@ -72,7 +75,9 @@ export function TimelineRow({
     <li
       data-slot="timeline-row"
       data-kind={event.kind}
+      data-selected={selected ? "" : undefined}
       className={cn(
+        selected && "bg-bg-selected",
         "flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-2 py-2 text-base hover:bg-bg-hover",
         className,
       )}
