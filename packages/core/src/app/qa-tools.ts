@@ -22,6 +22,7 @@ import { createRegistry } from "./operations/registry.js";
 import { type AnyOperation, confirmedAtOf, type OperationServices } from "./operations/types.js";
 import { buildToolMessages } from "./qa-prompts.js";
 import type { QueryChunk } from "./qa-query.js";
+import { storeResult } from "./tool-results.js";
 
 /** Tool calls a turn may run (ADR-0023 decision 6). */
 export const MAX_TOOL_CALLS = 8;
@@ -57,7 +58,16 @@ export interface ToolPhaseInput {
   readonly emit: (step: ToolStepView) => void;
 }
 
+/** What a succeeded step keeps on the record (spec 039): server-only. */
+export interface StoredToolResult {
+  readonly result: unknown;
+  readonly resultCut: boolean;
+  readonly asOf: string;
+}
+
 export interface ToolPhaseResult {
+  /** The redacted structured result of each succeeded step, by call id. Never sent to a client. */
+  readonly stored: ReadonlyMap<string, StoredToolResult>;
   readonly chunks: readonly ToolChunk[];
   /** One settled step per call, in call order. `handle` is null until the answer path sets it. */
   readonly steps: readonly ToolStepView[];
@@ -106,7 +116,8 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
   const maxCalls = input.maxCalls ?? MAX_TOOL_CALLS;
   const chunks: ToolChunk[] = [];
   const steps: ToolStepView[] = [];
-  if (!llm.completeWithTools || operations.length === 0) return { chunks, steps };
+  const stored = new Map<string, StoredToolResult>();
+  if (!llm.completeWithTools || operations.length === 0) return { chunks, steps, stored };
 
   const registry = createRegistry(operations);
   const tools = toolDefinitions(operations);
@@ -188,6 +199,8 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
           kind: "live",
           text,
         };
+        const kept = storeResult(outcome.value);
+        stored.set(call.id, { result: kept.result, resultCut: kept.cut, asOf });
         return settle("succeeded", summaryOf(outcome.value), chunk, text);
       }
       case "refused": {
@@ -248,5 +261,5 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
     }
     rounds.push({ calls, results });
   }
-  return { chunks, steps };
+  return { chunks, steps, stored };
 };

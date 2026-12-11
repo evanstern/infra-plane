@@ -29,6 +29,7 @@ import {
   type ConversationRecord,
   type HandleEntry,
   type SentenceEntry,
+  type ToolCallRecord,
   truncateQuestion,
 } from "../domain/answer.js";
 import { type Actor, type AuditSurface, actorKeyOf } from "../domain/audit.js";
@@ -58,7 +59,7 @@ import {
 } from "./qa-prompts.js";
 import { createFetchCache, type FetchCache, type QueryChunk, runQuery } from "./qa-query.js";
 import { getAnswerRecord, pageAnswers } from "./qa-records.js";
-import { runToolPhase, type ToolChunk } from "./qa-tools.js";
+import { runToolPhase, type StoredToolResult, type ToolChunk } from "./qa-tools.js";
 
 /** The codes the stream's `error` event carries; all are registry codes. */
 export type StreamErrorCode = Extract<ErrorCode, ContractStreamErrorCode>;
@@ -363,10 +364,17 @@ export const createQa = (opts: QaOptions): Qa => {
     let failed: string[] = [];
     let budgetSkipped: AnswerRecord["budgetSkipped"] = [];
     let toolSteps: ToolStepView[] = [];
+    let toolStored: ReadonlyMap<string, StoredToolResult> = new Map();
+    /** The steps as stored: each succeeded one with its redacted result (spec 039). */
+    const toolRecords = (): ToolCallRecord[] =>
+      toolSteps.map((s) => {
+        const kept = toolStored.get(s.callId);
+        return kept ? { ...s, ...kept } : s;
+      });
     const sourcesPatch = (): Partial<AnswerRecord> => ({
       sources: { routed, timedOut, failed },
       budgetSkipped,
-      ...(toolSteps.length > 0 ? { toolCalls: toolSteps } : {}),
+      ...(toolSteps.length > 0 ? { toolCalls: toolRecords() } : {}),
     });
 
     /** New handles keep their text only when cited; carried ones always keep it (FR-010). */
@@ -492,6 +500,7 @@ export const createQa = (opts: QaOptions): Qa => {
           });
           toolChunks = phase.chunks;
           toolSteps = [...phase.steps];
+          toolStored = phase.stored;
         }
       }
 

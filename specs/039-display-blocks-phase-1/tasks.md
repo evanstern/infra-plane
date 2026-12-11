@@ -6,7 +6,7 @@
 
 - [x] T001 Contracts: payload schemas for table, entity, log, steps; `data-display` part in
       `qaDataPartSchemas`; `displays` on the answer view; wire test keys updated
-- [ ] T002 Core: stored redacted `result` on tool steps (256 KB cap), stripped from every view;
+- [x] T002 Core: stored redacted `result` on tool steps (256 KB cap), stripped from every view;
       redacted 16 KB raw result on the step view
 - [ ] T003 Core: `Operation.display` and projectors for the nine chat operations, with
       `openFullSize` hrefs to existing pages; unit tests incl. "every payload value exists in the

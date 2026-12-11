@@ -20,6 +20,7 @@ import { parseId } from "../domain/ids.js";
 import type { RecordStorePort } from "../ports/record-store.js";
 import { assertMayRead, citationView, QaError } from "./qa.js";
 import { getAnswerRecord, pageAnswers } from "./qa-records.js";
+import { stepViewOf } from "./tool-results.js";
 
 export const CONVERSATION_PAGE_SIZE = 50;
 const ANSWER_PAGE_SIZE = 100;
@@ -85,7 +86,7 @@ export const answerView = (a: AnswerRecord): AnswerView => {
     level3: a.level3,
     finishedAt: a.finishedAt,
     cutOff: a.cutOff,
-    ...(a.toolCalls && a.toolCalls.length > 0 ? { toolCalls: a.toolCalls } : {}),
+    ...(a.toolCalls && a.toolCalls.length > 0 ? { toolCalls: a.toolCalls.map(stepViewOf) } : {}),
   };
 };
 
