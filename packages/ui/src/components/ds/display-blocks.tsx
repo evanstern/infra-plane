@@ -174,6 +174,7 @@ export function LogBlock({ payload, title }: { payload: LogPayload; title: strin
     <LogStream
       title={title}
       maxHeight={240}
+      timeColumnPx={176}
       className="rounded-none border-0"
       lines={payload.lines.map((l) => ({ text: l.text, ...(l.at ? { at: l.at } : {}) }))}
       emptyText="No lines."
