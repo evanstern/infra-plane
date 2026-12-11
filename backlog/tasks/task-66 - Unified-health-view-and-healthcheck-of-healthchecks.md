@@ -1,11 +1,11 @@
 ---
 id: TASK-66
 title: Unified health view and healthcheck-of-healthchecks
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T23:03:26Z'
+updated_date: '2026-12-11T23:29:14Z'
 labels:
   - roadmap
   - slice
@@ -60,3 +60,9 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Merge of TASK-45 branch (5fa3b5c) and phases 5-6 (61956b2, f8a6792). AC 6 e2e proof rides CI on the PR. Rulings: control port stays unwired (D22, quickstart 3 walks the demo's silent check); screenshots deferred (D26).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Unified health (spec 045, ADR-0027): runtime-neutral check-source and metrics-source ports with fake, Gatus and Beszel adapters; core health service with state rules (up, down, flapping, silent), findings and placement; get_health_report and get_entity_health operations; /api/health routes; Health report at /estate/reports/health and a Health tab on nodes, VMs and stacks; Inbox kinds check.down and check.silent; e2e/health.spec.ts; docs/health-sources.md. Deviations D1-D32 in specs/045-unified-health/deviations.md. Deferred: control port for silencing a demo check (D22), 1440/390 screenshots (D26).
+<!-- SECTION:FINAL_SUMMARY:END -->
