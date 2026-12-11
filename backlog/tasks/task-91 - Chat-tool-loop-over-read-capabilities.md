@@ -1,10 +1,11 @@
 ---
 id: TASK-91
 title: Chat tool loop over read capabilities
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T17:43:23Z'
-updated_date: '2026-12-11T19:53:04Z'
+updated_date: '2026-12-11T21:00:42Z'
 labels:
   - roadmap
   - assistant
@@ -12,7 +13,7 @@ milestone: m-3
 dependencies:
   - TASK-90
 references:
-  - docs/design/assistant/capabilities.md
+  - specs/038-chat-tool-loop/spec.md
 ordinal: 90000
 ---
 
@@ -34,8 +35,16 @@ ordinal: 90000
 - [ ] #4 Every chat tool call is in the audit log with the operator as actor and the turn id
 <!-- AC:END -->
 
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 038. Three sonnet dispatches: phases 1-2 grouped (port, audit, contracts, core loop; recorded call: the loop's tests need the foundations in the same hands), phase 3 (openai adapter), phase 4 (stream and UI, screenshots). Orchestrator reviews after each and compares screens with docs/design/product/confirmed/.
+<!-- SECTION:PLAN:END -->
+
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Product design (TASK-96): Shows as the steps line and tool rows of a turn, citation cards that name the capability, target and age, and live sources in the sources line, in the panel and on Ask (docs/design/product/SPEC.md section 11.10). Carries the steps line (docs/design/design-system/additions-proposal.md section 4.10).
+
+2026-12-11: claimed under the wave 1 runbook, lane B, after TASK-90 merged (PR #43). Design call recorded in the spec: a tool phase before today's answer phase, so levels 1-3 and the no-tool path stay unchanged; tool calling is opt-in per deployment (LLM_TOOL_CALLING, default false).
 <!-- SECTION:NOTES:END -->
