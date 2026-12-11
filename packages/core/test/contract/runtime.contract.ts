@@ -15,6 +15,11 @@ export interface RuntimeContractFixtures {
   readonly ungrouped?: { readonly id: string };
   /** An id the runtime does not know. */
   readonly missingId: string;
+  /**
+   * A workload whose log cap the runtime reports (spec 045). `expected` is the whole `logCap`
+   * (`{ maxBytes: null }` for logs with no limit; null when the runtime does not say).
+   */
+  readonly logCap?: { readonly id: string; readonly expected: { maxBytes: number | null } | null };
   /** Present when the adapter supports logs. `texts` are all the lines in order, oldest first. */
   readonly logs?: {
     readonly id: string;
@@ -252,6 +257,25 @@ export const runtimeContract = (
       const a = await h.runtime.listWorkloads();
       const b = await h.runtime.listWorkloads();
       expect(b.map((x) => x.id).sort()).toEqual(a.map((x) => x.id).sort());
+    });
+
+    it("17. reports a log cap as a byte limit, no limit, or not at all", async () => {
+      for (const w of await h.runtime.listWorkloads()) {
+        if (w.logCap === undefined || w.logCap === null) continue;
+        if (w.logCap.maxBytes !== null) {
+          expect(Number.isInteger(w.logCap.maxBytes)).toBe(true);
+          expect(w.logCap.maxBytes).toBeGreaterThan(0);
+        }
+      }
+    });
+
+    it("18. reports the log cap of the logCap fixture on a list and on a get", async (ctx) => {
+      const f = h.fixtures.logCap;
+      if (!f) return ctx.skip();
+      const listed = (await h.runtime.listWorkloads()).find((x) => x.id === f.id);
+      expect(listed?.logCap ?? null).toEqual(f.expected);
+      const got = await h.runtime.getWorkload(f.id);
+      expect(got?.logCap ?? null).toEqual(f.expected);
     });
   });
 };

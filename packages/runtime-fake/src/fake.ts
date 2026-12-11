@@ -22,6 +22,8 @@ export interface FakeWorkloadSeed {
   /** Minutes the workload has been up. Default 120. */
   readonly uptimeMinutes?: number;
   readonly restartCount?: number;
+  /** The log cap the runtime reports (spec 045); omitted means the runtime does not say. */
+  readonly logCap?: { readonly maxBytes: number | null } | null;
 }
 
 export interface FakeRuntimeSeed {
@@ -56,6 +58,8 @@ export interface FakeRuntime extends WorkloadRuntimePort {
   stopWorkload(id: string): void;
   startWorkload(id: string): void;
   changeImage(id: string, ref: string, digest?: string | null): void;
+  /** Out of band: the log config changes (null: the runtime stops saying). */
+  setLogCap(id: string, cap: { maxBytes: number | null } | null): void;
   setState(id: string, state: WorkloadState): void;
   /** Appends one log line and delivers it to followers. */
   emitLine(id: string, text: string, stream?: "stdout" | "stderr"): void;
@@ -74,6 +78,7 @@ interface Entry {
   health: WorkloadHealth | null;
   startedAt: Date | null;
   restartCount: number;
+  logCap: { maxBytes: number | null } | null | undefined;
   lines: RuntimeLogLine[];
 }
 
@@ -113,6 +118,7 @@ export const createFakeRuntime = (seed: FakeRuntimeSeed): FakeRuntime => {
           ? new Date(now0.getTime() - (w.uptimeMinutes ?? 120) * 60_000)
           : null,
       restartCount: w.restartCount ?? 0,
+      logCap: w.logCap === undefined ? undefined : w.logCap && { ...w.logCap },
       lines: texts.map((text, i) => ({
         at: new Date(now0.getTime() - (texts.length - i) * 60_000),
         workloadId: w.id,
@@ -146,6 +152,7 @@ export const createFakeRuntime = (seed: FakeRuntimeSeed): FakeRuntime => {
     health: caps.health ? e.health : null,
     startedAt: e.startedAt,
     restartCount: e.restartCount,
+    ...(e.logCap === undefined ? {} : { logCap: e.logCap && { ...e.logCap } }),
     observedAt: clock(),
   });
   const log = (e: Entry, text: string, stream: "stdout" | "stderr" = "stdout"): void => {
@@ -263,6 +270,9 @@ export const createFakeRuntime = (seed: FakeRuntimeSeed): FakeRuntime => {
     },
     changeImage(id, ref, digest = null) {
       find(id).image = { ref, digest };
+    },
+    setLogCap(id, cap) {
+      find(id).logCap = cap && { ...cap };
     },
     setState(id, state) {
       find(id).state = state;

@@ -15,11 +15,23 @@ const build = () =>
             image: { ref: "example.internal/web:1.0", digest: "sha256:aaa" },
             health: "healthy",
           },
-          { id: "wl-web-2", name: "web-2", image: { ref: "example.internal/web:1.0" } },
+          {
+            id: "wl-web-2",
+            name: "web-2",
+            image: { ref: "example.internal/web:1.0" },
+            logCap: { maxBytes: 10_000_000 },
+          },
         ],
       },
     ],
-    ungrouped: [{ id: "wl-loose", name: "loose", image: { ref: "example.internal/tool:2" } }],
+    ungrouped: [
+      {
+        id: "wl-loose",
+        name: "loose",
+        image: { ref: "example.internal/tool:2" },
+        logCap: { maxBytes: null },
+      },
+    ],
     logs: { "wl-web-1": ["booting", "listening", "request ok", "request ok again"] },
   });
 
@@ -32,6 +44,7 @@ const harness = (rt: ReturnType<typeof build>) => async () => {
       running: { id: "wl-web-1", stack: "web" },
       ungrouped: { id: "wl-loose" },
       missingId: "nope",
+      logCap: { id: "wl-loose", expected: { maxBytes: null } },
       logs: {
         id: "wl-web-1",
         texts: ["booting", "listening", "request ok", "request ok again"],
