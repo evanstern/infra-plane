@@ -80,6 +80,9 @@ export const createQaStreamEmitter = (): QaStreamEmitter => {
           sent.set(next.index, next);
           return [sentenceChunk(next)];
         }
+        case "tool":
+          // The data-tool part is phase 4 of spec 038 (T010); until then the stream omits it.
+          return [];
         case "done":
           return [finish(event.data.cutOff)];
       }

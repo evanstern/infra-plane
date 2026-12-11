@@ -4,24 +4,24 @@
 
 ## Phase 1: Foundations
 
-- [ ] T001 LLM port: `toolCalling` capability, `ToolCompletionRequest`, `completeWithTools`
+- [x] T001 LLM port: `toolCalling` capability, `ToolCompletionRequest`, `completeWithTools`
       types; every adapter declares `toolCalling` (false)
-- [ ] T002 llm-fake: scripted tool-calling mode (a script of call batches then done), tests
-- [ ] T003 Audit: optional `via`, `conversationId`, `turnId` on `AuditBody` and the contract audit
+- [x] T002 llm-fake: scripted tool-calling mode (a script of call batches then done), tests
+- [x] T003 Audit: optional `via`, `conversationId`, `turnId` on `AuditBody` and the contract audit
       schema, hashed when present; old-entry chain verification test; `invokeOperation` accepts
       and writes them
-- [ ] T004 Contracts: `data-tool` part schema and `ToolStepView`; `AnswerRecord.toolCalls`
+- [x] T004 Contracts: `data-tool` part schema and `ToolStepView`; `AnswerRecord.toolCalls`
       optional
 
 ## Phase 2: Core loop (US1, US2, US3)
 
-- [ ] T005 `chat.base` tool set; `evidence` on its nine operations (title and as-of)
-- [ ] T006 `app/qa-tools.ts` tool phase with limits, failure handling, redaction and cap; unit
+- [x] T005 `chat.base` tool set; `evidence` on its nine operations (title and as-of)
+- [x] T006 `app/qa-tools.ts` tool phase with limits, failure handling, redaction and cap; unit
       tests with the fake LLM (tests first)
-- [ ] T007 qa.ts integration: tool chunks enter as live chunks; `tool` events emitted; tool steps
+- [x] T007 qa.ts integration: tool chunks enter as live chunks; `tool` events emitted; tool steps
       stored on the answer; tests for AC #1 (sentence cites the tool handle), #2 (levels run),
       #3 (toolCalling false: identical to today), #4 (audit entries)
-- [ ] T008 MCP `ask_question` uses the same loop (agent actor); test
+- [x] T008 MCP `ask_question` uses the same loop (agent actor); test
 
 ## Phase 3: Adapter
 
