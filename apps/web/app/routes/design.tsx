@@ -12,11 +12,13 @@ import { AuditRow, IntegrityBanner } from "@infra-plane/ui/components/ds/audit-r
 import { BackupFlagBadge, VerificationBadge } from "@infra-plane/ui/components/ds/backup-badges";
 import { BackupRow } from "@infra-plane/ui/components/ds/backup-row";
 import { CitationChip, type CitationState } from "@infra-plane/ui/components/ds/citation-chip";
+import { Confirmation } from "@infra-plane/ui/components/ds/confirmation";
 import { ConversationRail } from "@infra-plane/ui/components/ds/conversation-rail";
 import { CountText } from "@infra-plane/ui/components/ds/count-text";
 import { type DiffHunk, DiffView } from "@infra-plane/ui/components/ds/diff-view";
 import { DisplayBlock } from "@infra-plane/ui/components/ds/display-blocks";
 import { LogStream } from "@infra-plane/ui/components/ds/log-stream";
+import { PlanBlock, PlanBlockCompact, PlanRow } from "@infra-plane/ui/components/ds/plan-block";
 import { PlanCard } from "@infra-plane/ui/components/ds/plan-card";
 import { ProofForm } from "@infra-plane/ui/components/ds/proof-form";
 import { SizeTrend } from "@infra-plane/ui/components/ds/size-trend";
@@ -37,9 +39,13 @@ import {
   backupRecent,
   backupSubjects,
   chatAnswered,
+  chatPlanCompact,
+  chatPlanFull,
+  chatPlanRow,
   chatQuestion,
   chatRailItems,
   chatStreaming,
+  confirmationPending,
   logLines,
   planApplied,
   planBackup,
@@ -488,6 +494,44 @@ const DISPLAY_DEMOS: DisplayPart[] = [
   },
 ];
 
+const GALLERY_ACTOR = { kind: "operator", name: "demo-operator" } as const;
+
+function PlanInChatDemo() {
+  return (
+    <div className="grid max-w-xl gap-4">
+      <PlanBlock
+        plan={chatPlanFull}
+        nowMs={NOW}
+        onApprove={() => undefined}
+        onReject={() => undefined}
+      />
+      <PlanRow plan={chatPlanRow} />
+      <PlanBlockCompact plan={chatPlanCompact} />
+    </div>
+  );
+}
+
+function ConfirmationDemo() {
+  const noop = () => undefined;
+  const props = { actor: GALLERY_ACTOR, nowMs: NOW, onConfirm: noop, onCancel: noop, onUndo: noop };
+  return (
+    <div className="grid max-w-xl gap-4">
+      <Confirmation confirmation={confirmationPending} {...props} />
+      <Confirmation
+        confirmation={{
+          ...confirmationPending,
+          state: "confirmed",
+          canUndo: true,
+          reason: "noisy",
+        }}
+        {...props}
+      />
+      <Confirmation confirmation={{ ...confirmationPending, state: "undone" }} {...props} />
+      <Confirmation confirmation={{ ...confirmationPending, state: "cancelled" }} {...props} />
+    </div>
+  );
+}
+
 function DisplayBlocksDemo() {
   return (
     <div className="grid max-w-xl gap-4">
@@ -763,6 +807,22 @@ export default function DesignPage() {
           lede="The blocks an answer can show under its text: a table, an entity, a log, the tool calls, and the text fallback for a kind this page does not know. One plain bordered region on the panel colour, one column, a cap line when the result was cut, the source as a citation chip, and Open full size."
         >
           <DisplayBlocksDemo />
+        </Section>
+
+        <Section
+          id="plan-in-chat"
+          title="Plan in chat"
+          lede="A plan the assistant proposed. The first plan of a turn is the plan block: the plan card in one column, the raw change collapsed to its first lines, Approve disabled with its reason in text until the raw change is opened. A further plan is one row that opens in place. A destructive plan is compact: the amber band, the first loss line, and a link, with no approve control."
+        >
+          <PlanInChatDemo />
+        </Section>
+
+        <Section
+          id="confirmation"
+          title="Confirmation"
+          lede="A record write the assistant asked for. Inline, with no border, no fill and no band, so it never reads as a plan. Pending, then the one settled line: confirmed with Undo, undone, or cancelled."
+        >
+          <ConfirmationDemo />
         </Section>
 
         <Section
