@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T17:43:23Z'
-updated_date: '2026-12-11T21:00:42Z'
+updated_date: '2026-12-11T21:08:37Z'
 labels:
   - roadmap
   - assistant
@@ -47,4 +47,8 @@ Spec 038. Three sonnet dispatches: phases 1-2 grouped (port, audit, contracts, c
 Product design (TASK-96): Shows as the steps line and tool rows of a turn, citation cards that name the capability, target and age, and live sources in the sources line, in the panel and on Ask (docs/design/product/SPEC.md section 11.10). Carries the steps line (docs/design/design-system/additions-proposal.md section 4.10).
 
 2026-12-11: claimed under the wave 1 runbook, lane B, after TASK-90 merged (PR #43). Design call recorded in the spec: a tool phase before today's answer phase, so levels 1-3 and the no-tool path stay unchanged; tool calling is opt-in per deployment (LLM_TOOL_CALLING, default false).
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Phases 1-2 (T001-T008, commits 8a8b64c..89d942c): port toolCalling and completeWithTools, scripted fake, audit via/conversationId/turnId (hashed when present), data-tool contract, chat.base (nine reads) with evidence, app/qa-tools.ts tool phase, qa.ts integration, MCP ask_question. AC 1-4 proven in packages/core/test/qa-tool-turn.test.ts. Calls: toolCalling optional (absent = false); redactSecrets also runs on chunks; one deadline budget for tool and answer phases; extra answer-prompt rule only when tool chunks are present. served= from the implementer's report. Local pnpm check 90/91 (store-postgres needs Docker).
 <!-- SECTION:NOTES:END -->
