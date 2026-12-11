@@ -26,6 +26,10 @@ import {
 } from "~/lib/api";
 import type { Route } from "./+types/plans";
 
+// Workload targets (spec 044) carry workloadName; phase 5 gives them their own row.
+const planTargetName = (target: { name: string } | { workloadName: string }): string =>
+  "workloadName" in target ? target.workloadName : target.name;
+
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Plans - infra-plane" }];
 }
@@ -151,7 +155,7 @@ function PlansView({
                 <TableCell>{formatTime(p.createdAt)}</TableCell>
                 <TableCell className="mono">{p.action}</TableCell>
                 <TableCell>
-                  {p.target.name} <span className="mono">({p.vmid})</span>
+                  {planTargetName(p.target)} <span className="mono">({p.vmid})</span>
                 </TableCell>
                 <TableCell>
                   <StatusBadge family="Plan" state={p.status} />
@@ -163,7 +167,7 @@ function PlansView({
                   <Link
                     to={planPath(p.id)}
                     className="text-sm underline"
-                    aria-label={`Open plan ${p.action} ${p.target.name}`}
+                    aria-label={`Open plan ${p.action} ${planTargetName(p.target)}`}
                   >
                     Open
                   </Link>

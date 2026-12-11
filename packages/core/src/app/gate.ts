@@ -299,8 +299,15 @@ export const createGate = (opts: GateOptions): Gate => {
     readonly snapshotName: string | null;
   }
 
+  // Phase 3 (spec 044) replaces this with the workload action family; see deviations.md.
+  const workloadNotYet = (action: PlanAction): GateError =>
+    new GateError("unsupported", `${action} is not yet supported by the gate`);
+
   const prepare = (action: PlanAction, raw: Readonly<Record<string, unknown>>): Prepared => {
     switch (action) {
+      case "workload.restart":
+      case "workload.stop":
+        throw workloadNotYet(action);
       case "vm.start":
         return {
           params: {},
@@ -424,6 +431,9 @@ export const createGate = (opts: GateOptions): Gate => {
   const supported = (action: PlanAction): boolean => {
     const caps = hypervisor.capabilities();
     switch (action) {
+      case "workload.restart":
+      case "workload.stop":
+        return false;
       case "vm.start":
         return caps.power.start;
       case "vm.shutdown":
@@ -444,6 +454,9 @@ export const createGate = (opts: GateOptions): Gate => {
   const callStep = (ref: VmRef, step: PlanStep): Promise<TaskRef> => {
     const p = step.params as Record<string, unknown>;
     switch (step.kind) {
+      case "workload.restart":
+      case "workload.stop":
+        throw workloadNotYet(step.kind);
       case "vm.start":
         return hypervisor.start(ref);
       case "vm.shutdown":
@@ -737,6 +750,9 @@ export const createGate = (opts: GateOptions): Gate => {
       }
       let expectedResult: string;
       switch (action) {
+        case "workload.restart":
+        case "workload.stop":
+          throw workloadNotYet(action);
         case "vm.start":
           expectedResult = "The VM will be running.";
           break;

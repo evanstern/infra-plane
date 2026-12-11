@@ -71,10 +71,17 @@ export function backupSummary(plan: PlanDetail): string {
   const storage =
     typeof plan.params.storage === "string" ? plan.params.storage : "the default storage";
   const mode = typeof plan.params.mode === "string" ? plan.params.mode : "snapshot";
-  return `Back up ${plan.target.name} (VMID ${plan.target.vmid}) to ${storage}, ${mode} mode`;
+  return `Back up ${targetLabel(plan)} to ${storage}, ${mode} mode`;
 }
 
-const targetLabel = (plan: PlanDetail) => `${plan.target.name} (VMID ${plan.target.vmid})`;
+// Workload targets (spec 044) have no node or required VMID; phase 5 gives them their own card.
+const targetName = (plan: PlanDetail): string =>
+  plan.target.kind === "workload" ? plan.target.workloadName : plan.target.name;
+
+const targetLabel = (plan: PlanDetail) =>
+  plan.target.kind === "workload"
+    ? `${plan.target.workloadName} (on ${plan.target.host})`
+    : `${plan.target.name} (VMID ${plan.target.vmid})`;
 
 export interface PlanCardProps {
   plan: PlanDetail;
@@ -123,7 +130,7 @@ export function PlanCard({
           <TriangleAlert aria-hidden="true" className="size-5 shrink-0" />
           <h2 className="text-md font-bold tracking-widest uppercase">Destructive action</h2>
           <p className="font-medium">
-            {plan.action} on {plan.target.name}: loses {loss.summary}
+            {plan.action} on {targetName(plan)}: loses {loss.summary}
           </p>
           {live ? (
             <span className="ml-auto rounded-full border border-pill-warn-fg px-2.5 py-0.5 font-mono font-medium whitespace-nowrap">
@@ -153,11 +160,17 @@ export function PlanCard({
         <section className="flex flex-col gap-1.5 text-sm">
           <h3 className="text-sm font-semibold text-fg-muted">Target</h3>
           <p>
-            <span className="font-medium">{plan.target.name}</span>{" "}
-            <Link to={`/vms/${plan.target.vmid}`} className="font-mono underline">
-              VMID {plan.target.vmid}
-            </Link>{" "}
-            on node {plan.target.node}
+            <span className="font-medium">{targetName(plan)}</span>{" "}
+            {plan.target.kind === "workload" ? (
+              <>on host {plan.target.host}</>
+            ) : (
+              <>
+                <Link to={`/vms/${plan.target.vmid}`} className="font-mono underline">
+                  VMID {plan.target.vmid}
+                </Link>{" "}
+                on node {plan.target.node}
+              </>
+            )}
           </p>
           <p className="font-mono text-sm break-all">
             <span className="font-sans text-fg-muted">Raw action:</span> {plan.action}{" "}

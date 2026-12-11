@@ -47,6 +47,27 @@ export const ERROR_CODES = {
   },
   "model-unavailable": { status: 503, retryable: true, message: "The model is unavailable." },
   internal: { status: 500, retryable: false, message: "Something went wrong." },
+  // Workload runtime (spec 044).
+  "runtime.host_not_found": {
+    status: 404,
+    retryable: false,
+    message: "That runtime host is not configured.",
+  },
+  "runtime.workload_not_found": {
+    status: 404,
+    retryable: false,
+    message: "That workload was not found on the host.",
+  },
+  "runtime.unsupported": {
+    status: 409,
+    retryable: false,
+    message: "This runtime does not support that.",
+  },
+  "runtime.unreachable": {
+    status: 502,
+    retryable: true,
+    message: "The runtime host could not be reached.",
+  },
 } as const satisfies Record<
   string,
   { readonly status: number; readonly retryable: boolean; readonly message: string }

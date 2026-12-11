@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
 import { auditEntrySchema } from "./audit.js";
+import { workloadPlanTargetSchema } from "./runtime.js";
 
 export const PLAN_STATUSES = [
   "pending",
@@ -19,6 +20,8 @@ export const PLAN_ACTIONS = [
   "snapshot.create",
   "snapshot.rollback",
   "vm.backup",
+  "workload.restart",
+  "workload.stop",
 ] as const;
 export const PLAN_OUTCOMES = ["succeeded", "failed", "unknown"] as const;
 export const STEP_STATUSES = [
@@ -64,12 +67,17 @@ export const planStepSchema = z.object({
 });
 export type PlanStepView = z.infer<typeof planStepSchema>;
 
-export const planTargetSchema = z.object({
+/** The VM target. Records stored before the workload variant carry no `kind` and read as `vm`. */
+export const vmPlanTargetSchema = z.object({
+  kind: z.literal("vm").optional(),
   adapter: z.string(),
   node: z.string(),
   vmid: z.number(),
   name: z.string(),
 });
+
+/** A plan's target: a VM or, since spec 044, a workload (research R4). */
+export const planTargetSchema = z.union([vmPlanTargetSchema, workloadPlanTargetSchema]);
 
 export const fingerprintSchema = z.object({
   status: vmStatusSchema,
