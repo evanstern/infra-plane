@@ -1,9 +1,11 @@
 ---
 id: TASK-99
 title: 'Assistant panel: the conversation docked on any page'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T19:44:31Z'
+updated_date: '2026-12-11T21:08:57Z'
 labels:
   - roadmap
   - assistant
@@ -36,3 +38,15 @@ ordinal: 98000
 - [ ] #4 After a page change the newest thing in the conversation is a Now looking at card for the new view
 - [ ] #5 At 390 px the panel is a full-height sheet that can be minimised to a bar, and a conversation begun in the panel opens on the Ask screen with its history
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 033 (specs/033-assistant-panel). Phases: 1 registry, mode, provider; 2 panel UI; 3 e2e, screenshots, check. Planned dispatches: sonnet phase 1; sonnet phases 2-3.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Claimed 2026-12-11 by lane A, built on TASK-97's branch head (PR 44) while it waits for CI. Spec decisions D1-D9; interim until TASK-94: no tools (D3), static suggestions per view kind (D4), turn context not stored (D6).
+<!-- SECTION:NOTES:END -->
