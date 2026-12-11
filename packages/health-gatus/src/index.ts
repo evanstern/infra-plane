@@ -1,6 +1,6 @@
 // Gatus check source (ADR-0027, spec 045 R3): reads Gatus's status API and maps it to the neutral
 // check port. Read-only: only GET /api/v1/endpoints/statuses. Every failure leaves as a PortError;
-// the bearer token never appears in a message. Field names are recorded in
+// credentials never appear in a message. Field names are recorded in
 // specs/045-unified-health/deviations.md as assumptions to verify against a live Gatus.
 import {
   type CheckResult,
@@ -17,14 +17,16 @@ export interface GatusOptions {
   readonly name: string;
   /** Origin of Gatus, for example "http://gatus.example.internal:8080". */
   readonly baseUrl: string;
-  /** Sent as `Authorization: Bearer <token>` when set. */
+  /** Sent as `Authorization: Bearer <token>` when set (a fronting proxy). */
   readonly token?: string;
-  /** Endpoints per page. Default 100. */
+  /** Gatus's own basic auth; both are needed for the header to be sent. Wins over `token`. */
+  readonly username?: string;
+  readonly password?: string;
+  /** Results wanted per endpoint (Gatus's `pageSize`). Default 50; one request, page 1. */
   readonly pageSize?: number;
 }
 
-const DEFAULT_PAGE_SIZE = 100;
-const MAX_PAGES = 50;
+const DEFAULT_PAGE_SIZE = MAX_CHECK_RESULTS;
 const ROUTE = "/api/v1/endpoints/statuses";
 
 interface GatusConditionResult {
@@ -115,16 +117,22 @@ export const createGatusCheckSource = (opts: GatusOptions): CheckSourcePort => {
   const base = new URL(opts.baseUrl);
   const prefix = base.pathname.replace(/\/+$/, "");
   const pageSize = opts.pageSize ?? DEFAULT_PAGE_SIZE;
+  const authorization =
+    opts.username !== undefined && opts.password !== undefined
+      ? `Basic ${Buffer.from(`${opts.username}:${opts.password}`).toString("base64")}`
+      : opts.token
+        ? `Bearer ${opts.token}`
+        : null;
   const caps: CheckSourceCapabilities = { conditions: true, interval: true, history: true };
 
-  const getPage = async (page: number, deadline: Date): Promise<GatusEndpoint[]> => {
+  const getStatuses = async (deadline: Date): Promise<GatusEndpoint[]> => {
     const remaining = deadline.getTime() - Date.now();
     if (remaining <= 0) throw new PortError("Unreachable", `${opts.name} read past its deadline`);
     const url = new URL(`${prefix}${ROUTE}`, base.origin);
-    url.searchParams.set("page", String(page));
+    url.searchParams.set("page", "1");
     url.searchParams.set("pageSize", String(pageSize));
     const headers: Record<string, string> = { Accept: "application/json" };
-    if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
+    if (authorization) headers.Authorization = authorization;
     let res: Response;
     try {
       res = await fetch(url, { method: "GET", headers, signal: AbortSignal.timeout(remaining) });
@@ -163,20 +171,15 @@ export const createGatusCheckSource = (opts: GatusOptions): CheckSourcePort => {
     kind: "gatus",
     capabilities: () => ({ ...caps }),
     async listChecks(deadline) {
+      // `page` and `pageSize` window each endpoint's results, not the endpoint list: one request
+      // returns every endpoint.
       const out: SourceCheck[] = [];
       const seen = new Set<string>();
-      for (let page = 1; page <= MAX_PAGES; page++) {
-        const items = await getPage(page, deadline);
-        let fresh = 0;
-        for (const item of items) {
-          const c = mapEndpoint(item);
-          if (!c || seen.has(c.id)) continue;
-          seen.add(c.id);
-          out.push(c);
-          fresh++;
-        }
-        // A short page ends the walk; so does a page with nothing new (a server that ignores `page`).
-        if (items.length < pageSize || fresh === 0) break;
+      for (const item of await getStatuses(deadline)) {
+        const c = mapEndpoint(item);
+        if (!c || seen.has(c.id)) continue;
+        seen.add(c.id);
+        out.push(c);
       }
       return out;
     },

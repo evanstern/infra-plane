@@ -110,6 +110,8 @@ export const healthSourceConfigSchema = z.object({
   kind: z.enum(HEALTH_SOURCE_KINDS),
   url: z.string().optional(),
   tokenEnv: z.string().optional(),
+  /** Gatus basic auth (with `passwordEnv`). */
+  usernameEnv: z.string().optional(),
   identityEnv: z.string().optional(),
   passwordEnv: z.string().optional(),
   placement: z

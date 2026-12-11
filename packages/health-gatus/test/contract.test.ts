@@ -10,7 +10,6 @@ checkSourceContract("health-gatus over the status API fixture", async () => {
       name: "gatus-example",
       baseUrl: url,
       ...(token ? { token } : {}),
-      pageSize: 2,
     });
   const dead = await closedPort();
   return {

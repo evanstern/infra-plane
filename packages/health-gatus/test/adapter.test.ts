@@ -2,7 +2,10 @@ import { PortError } from "@infra-plane/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createGatusCheckSource } from "../src/index.js";
 import {
+  basicHeader,
+  FIXTURE_PASSWORD,
   FIXTURE_TOKEN,
+  FIXTURE_USER,
   type GatusFixture,
   startGatusFixture,
 } from "./fixtures/gatus-fixture-server.js";
@@ -73,16 +76,51 @@ describe("mapping", () => {
     expect(by.ungrouped?.intervalSec).toBeNull();
   });
 
-  it("walks pages until one comes back short, and sends the bearer token", async () => {
-    const checks = await make({ pageSize: 2 }).listChecks(deadline());
+  it("makes one request for every endpoint, windowing results, and sends the bearer token", async () => {
+    const checks = await make({ pageSize: 3 }).listChecks(deadline());
     expect(checks).toHaveLength(5);
+    expect(checks.find((c) => c.name === "shop")?.results).toHaveLength(3);
     const statusCalls = fx.requests.filter((r) => r.path === "/api/v1/endpoints/statuses");
-    expect(statusCalls.map((r) => new URLSearchParams(r.query).get("page"))).toEqual([
-      "1",
-      "2",
-      "3",
-    ]);
-    expect(statusCalls.every((r) => r.auth === `Bearer ${FIXTURE_TOKEN}`)).toBe(true);
+    expect(statusCalls).toHaveLength(1);
+    const q = new URLSearchParams(statusCalls[0]?.query);
+    expect(q.get("page")).toBe("1");
+    expect(q.get("pageSize")).toBe("3");
+    expect(statusCalls[0]?.auth).toBe(`Bearer ${FIXTURE_TOKEN}`);
+  });
+
+  it("asks for 50 results by default", async () => {
+    await make().listChecks(deadline());
+    expect(new URLSearchParams(fx.requests[0]?.query).get("pageSize")).toBe("50");
+  });
+
+  it("authenticates with basic auth when a username and password are given", async () => {
+    const guarded = await startGatusFixture({
+      basic: { user: FIXTURE_USER, pass: FIXTURE_PASSWORD },
+    });
+    try {
+      const src = createGatusCheckSource({
+        name: "g",
+        baseUrl: guarded.url,
+        username: FIXTURE_USER,
+        password: FIXTURE_PASSWORD,
+      });
+      expect(await src.listChecks(deadline())).toHaveLength(5);
+      expect(guarded.requests[0]?.auth).toBe(basicHeader(FIXTURE_USER, FIXTURE_PASSWORD));
+      const bad = createGatusCheckSource({
+        name: "g",
+        baseUrl: guarded.url,
+        username: FIXTURE_USER,
+        password: "wrong-password-value",
+      });
+      const err = await bad.listChecks(deadline()).then(
+        () => null,
+        (e: unknown) => e as PortError,
+      );
+      expect(err?.code).toBe("Forbidden");
+      expect(err?.message).not.toContain("wrong-password-value");
+    } finally {
+      await guarded.close();
+    }
   });
 
   it("sends no Authorization header without a token", async () => {
@@ -93,11 +131,6 @@ describe("mapping", () => {
     } finally {
       await open.close();
     }
-  });
-
-  it("makes one request when the first page is short", async () => {
-    const checks = await make({ pageSize: 1000 }).listChecks(deadline());
-    expect(checks).toHaveLength(5);
   });
 
   it("calls only the statuses route, read-only", async () => {

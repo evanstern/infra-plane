@@ -40,7 +40,7 @@ Finding[], metrics: MetricsSample[], sources: { name, kind, reachable, readAt, e
 ## Configuration (deployment file `IP_HEALTH_SOURCES_FILE`)
 
 ```text
-[{ name, kind: "gatus" | "beszel" | "fake", url?, tokenEnv?, identityEnv?, passwordEnv?,
+[{ name, kind: "gatus" | "beszel" | "fake", url?, tokenEnv?, usernameEnv?, identityEnv?, passwordEnv?,
    placement?: { group, name }, overrides?: Record<string, entityKey>,
    thresholds?: { downAfter, flapChanges, silentIntervals, neverFailsDays, diskWarn, diskCrit } }]
 ```

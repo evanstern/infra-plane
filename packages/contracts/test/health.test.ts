@@ -90,6 +90,14 @@ describe("health wire schemas", () => {
       thresholds: { downAfter: 3 },
     });
     expect(cfg.kind).toBe("gatus");
+    expect(
+      healthSourceConfigSchema.parse({
+        name: "g",
+        kind: "gatus",
+        usernameEnv: "IP_HEALTH_GATUS_USER",
+        passwordEnv: "IP_HEALTH_GATUS_PASSWORD",
+      }).usernameEnv,
+    ).toBe("IP_HEALTH_GATUS_USER");
     expect(healthSourceConfigSchema.safeParse({ name: "x", kind: "nagios" }).success).toBe(false);
   });
 

@@ -81,6 +81,16 @@
   `Forbidden`.
 - **B6.** Percentages are clamped to 100 and negative or non-numeric values read as null.
 
+### Gatus correction (orchestrator verification against Gatus's source)
+
+- **D10. Results paging and auth (supersedes G1, G6, G7).** On `GET /api/v1/endpoints/statuses`,
+  `page` and `pageSize` window each endpoint's RESULTS, not the endpoint list, and every call returns
+  all endpoints. The adapter makes one request, `page=1&pageSize=<n>` (default 50, option
+  `pageSize`), and the endpoint-paging walk is gone. The fixture server now windows results the same
+  way (page 1 = newest `pageSize`). Gatus protects its API with basic auth (or OIDC), so the adapter
+  takes optional `username` and `password` (Basic header; wins over a bearer) and keeps the optional
+  bearer for a fronting proxy. The source config gained `usernameEnv` (with `passwordEnv`) for it.
+
 ## Decisions needed
 
 - Whether the Gatus kind should also use the result's `hostname` shape (G5), and whether a

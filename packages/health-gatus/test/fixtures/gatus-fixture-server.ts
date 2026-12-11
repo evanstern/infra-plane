@@ -4,6 +4,10 @@
 import { createServer, type Server } from "node:http";
 
 export const FIXTURE_TOKEN = "fixture-gatus-token-do-not-leak";
+export const FIXTURE_USER = "fixture-user";
+export const FIXTURE_PASSWORD = "fixture-gatus-password-do-not-leak";
+export const basicHeader = (user: string, pass: string): string =>
+  `Basic ${Buffer.from(`${user}:${pass}`).toString("base64")}`;
 export const T0 = Date.parse("2026-12-11T10:00:00.000Z");
 
 export interface FxResult {
@@ -119,7 +123,7 @@ export interface GatusFixture {
 }
 
 export const startGatusFixture = (
-  opts: { token?: string; endpoints?: FxEndpoint[] } = {},
+  opts: { token?: string; basic?: { user: string; pass: string }; endpoints?: FxEndpoint[] } = {},
 ): Promise<GatusFixture> =>
   new Promise((resolve, reject) => {
     const endpoints = opts.endpoints ?? seedEndpoints();
@@ -138,21 +142,31 @@ export const startGatusFixture = (
         res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
       if (stalled) return;
       if (failing !== null) return send(failing, { message: "fixture failure" });
-      if (opts.token && req.headers.authorization !== `Bearer ${opts.token}`)
+      const accepted = [
+        ...(opts.token ? [`Bearer ${opts.token}`] : []),
+        ...(opts.basic ? [basicHeader(opts.basic.user, opts.basic.pass)] : []),
+      ];
+      if (accepted.length > 0 && !accepted.includes(req.headers.authorization ?? ""))
         return send(401, { message: "authentication required" });
       if (req.method !== "GET" || url.pathname !== "/api/v1/endpoints/statuses")
         return send(404, { message: "not found" });
       if (garbled !== null) return void res.writeHead(200).end(garbled);
       const page = Math.max(1, Number(url.searchParams.get("page") ?? "1"));
       const size = Math.max(1, Number(url.searchParams.get("pageSize") ?? "20"));
-      const slice = endpoints.slice((page - 1) * size, page * size);
+      // As Gatus does: page and pageSize window each endpoint's RESULTS (page 1 = the newest
+      // `size`, still oldest first); every call returns every endpoint.
+      const window = <T>(all: T[]): T[] =>
+        all.slice(
+          Math.max(0, all.length - page * size),
+          Math.max(0, all.length - (page - 1) * size),
+        );
       send(
         200,
-        slice.map((e) => ({
+        endpoints.map((e) => ({
           name: e.name,
           group: e.group,
           key: e.key,
-          results: e.results.map((r) => ({
+          results: window(e.results).map((r) => ({
             status: r.success ? 200 : 0,
             hostname: "service.example.internal",
             duration: r.durationNs ?? 0,
