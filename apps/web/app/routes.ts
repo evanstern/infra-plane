@@ -18,6 +18,7 @@ export default [
   ]),
   route("estate/stacks/:stack", "routes/estate.stacks.$stack.tsx", [
     index("routes/estate.stacks.$stack._index.tsx"),
+    route("changes", "routes/estate.stacks.$stack.changes.tsx"),
     route("logs", "routes/estate.stacks.$stack.logs.tsx"),
   ]),
   route("estate/reports/backups", "routes/estate.reports.backups.tsx"),

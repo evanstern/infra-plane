@@ -14,7 +14,10 @@ import {
 } from "~/lib/api";
 import { parseStackKey, stackAddress, stackFlagPill } from "~/lib/runtime";
 import type { StackLayoutData } from "~/lib/stack-layout";
+import { stackView } from "~/lib/views";
 import type { Route } from "./+types/estate.stacks.$stack";
+
+export const handle = { view: stackView };
 
 export function meta({ params }: Route.MetaArgs) {
   return [{ title: `Stack ${params.stack} - infra-plane` }];
@@ -40,7 +43,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       host,
       detail,
       vm: vm ? { vmid: vm.vmid, name: vm.name, node: vm.node } : null,
-      tabs: known ? ["overview", ...(host.capabilities.logs ? ["logs"] : [])] : [],
+      tabs: known ? ["overview", "changes", ...(host.capabilities.logs ? ["logs"] : [])] : [],
     };
   });
 }

@@ -29,10 +29,10 @@ export const ENTITY_TABS: Record<EntityKind, readonly EntityTab[]> = {
     { id: "snapshots", label: "Snapshots", path: "snapshots" },
     { id: "changes", label: "Changes", path: "changes" },
   ],
-  // SPEC 7.2: Overview, then Logs. The Changes tab (the timeline filtered to the stack, TASK-69)
-  // goes between them, before Logs, once the timeline exists; add it here with its route.
+  // SPEC 7.2: Overview, Changes (the timeline filtered to the stack), then Logs.
   stack: [
     { id: "overview", label: "Overview", path: "" },
+    { id: "changes", label: "Changes", path: "changes" },
     { id: "logs", label: "Logs", path: "logs" },
   ],
 };

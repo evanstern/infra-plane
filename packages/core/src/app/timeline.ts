@@ -110,7 +110,11 @@ export const createTimelineService = (opts: TimelineServiceOptions): TimelineSer
     let entity: EntityKey | undefined;
     if (input.entity !== undefined) {
       const parsed = parseEntityKey(input.entity);
-      if (!parsed) throw invalid("entity", "must be vm:<vmid>, node:<name> or service:<name>");
+      if (!parsed)
+        throw invalid(
+          "entity",
+          "must be vm:<vmid>, node:<name>, service:<name>, stack:<host>/<stack> or workload:<host>/<id>",
+        );
       entity = parsed;
     }
     const kinds = parseKinds(input.kind);

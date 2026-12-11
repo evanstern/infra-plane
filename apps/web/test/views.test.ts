@@ -9,6 +9,8 @@ import {
   nodeView,
   plansView,
   planView,
+  stackTabView,
+  stackView,
   suggestionsFor,
   timelineView,
   type ViewInfo,
@@ -279,5 +281,37 @@ describe("suggestionsFor", () => {
   it("never leaves a placeholder or an undefined in a prompt", () => {
     const s = suggestionsFor({ ...base, name: "Estate", kind: "estate" });
     for (const p of s) expect(p).not.toMatch(/undefined|null|\{|\}/);
+  });
+});
+
+describe("stack views (spec 044)", () => {
+  const layout = { key: "docker-example-01/demo-shop", detail: { name: "demo-shop" } };
+
+  it("names the stack from the layout's detail and keys it by host and stack", () => {
+    const view = stackView(layout, { params: { stack: layout.key }, ancestors: [] });
+    expect(view).toMatchObject({
+      key: "stack:docker-example-01/demo-shop",
+      name: "demo-shop",
+      kind: "stack",
+      subject: "demo-shop",
+    });
+    expect(suggestionsFor(view as ViewInfo).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("names a stack tab from an ancestor's detail, with prompts for Changes and Logs", () => {
+    const changes = stackTabView("changes")(undefined, {
+      params: { stack: layout.key },
+      ancestors: [layout],
+    }) as ViewInfo;
+    expect(changes).toMatchObject({
+      key: "stack:docker-example-01/demo-shop:changes",
+      name: "demo-shop · Changes tab",
+      kind: "stack-tab",
+      tab: "changes",
+    });
+    expect(suggestionsFor(changes)[0]).toContain("demo-shop");
+    const logs = stackTabView("logs")(undefined, { params: { stack: layout.key }, ancestors: [] });
+    expect(logs?.name).toBe("demo-shop · Logs tab");
+    expect(suggestionsFor(logs as ViewInfo)[0]).toContain("logs");
   });
 });

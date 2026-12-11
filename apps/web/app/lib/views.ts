@@ -14,6 +14,8 @@ export type ViewKind =
   | "node"
   | "vm"
   | "vm-tab"
+  | "stack"
+  | "stack-tab"
   | "backups"
   | "backup-subject"
   | "plans"
@@ -95,10 +97,18 @@ export const vmView: ViewHandle = (data, { params }) => {
   return { key: `vm:${vmid}`, name, icon: "vm", kind: "vm", subject: name };
 };
 
+export const stackView: ViewHandle = (data, { params }) => {
+  const key = params.stack ?? "";
+  const name = nameOf(record(data)?.detail) ?? key.slice(key.indexOf("/") + 1);
+  return { key: `stack:${key}`, name, icon: "view", kind: "stack", subject: name };
+};
+
 const TAB_LABELS: Record<string, string> = {
   backups: "Backups",
   snapshots: "Snapshots",
   changes: "Changes",
+  logs: "Logs",
+  overview: "Overview",
 };
 
 /** The view of one VM tab, named "demo-web · Backups tab". The VM's name comes from a parent. */
@@ -113,6 +123,30 @@ export function vmTabView(tab: string): ViewHandle {
       icon: "vm",
       kind: "vm-tab",
       subject: vm,
+      tab,
+    };
+  };
+}
+
+/** The view of one stack tab, named "demo-shop · Logs tab". The name comes from the layout's detail. */
+export function stackTabView(tab: string): ViewHandle {
+  return (data, { params, ancestors }) => {
+    const key = params.stack ?? "";
+    let stack = key.slice(key.indexOf("/") + 1);
+    for (const s of [data, ...ancestors]) {
+      const name = nameOf(record(s)?.detail);
+      if (name) {
+        stack = name;
+        break;
+      }
+    }
+    const label = TAB_LABELS[tab] ?? tab;
+    return {
+      key: `stack:${key}:${tab}`,
+      name: `${stack} · ${label} tab`,
+      icon: "view",
+      kind: "stack-tab",
+      subject: stack,
       tab,
     };
   };
@@ -221,6 +255,20 @@ export function suggestionsFor(view: ViewInfo): string[] {
         return [`What changed on ${s} recently?`, `Who last changed ${s}?`];
       }
       return [`When was ${s} last backed up?`, `How are backups of ${s} set up?`];
+    case "stack":
+      return [
+        `Which workloads does ${s} run?`,
+        `Is anything in ${s} stopped or unhealthy?`,
+        `What do the docs say about ${s}?`,
+      ];
+    case "stack-tab":
+      if (view.tab === "logs") {
+        return [`What do the latest ${s} logs show?`, `Are there errors in the ${s} logs?`];
+      }
+      if (view.tab === "changes") {
+        return [`What changed in ${s} recently?`, `Who last restarted or stopped ${s}?`];
+      }
+      return [`Which workloads does ${s} run?`, `Is anything in ${s} stopped or unhealthy?`];
     case "backups":
       return ["Which backups failed recently?", "How are backups scheduled?"];
     case "backup-subject":

@@ -6,6 +6,9 @@ import { useEffect, useRef, useState } from "react";
 import { useOutletContext } from "react-router";
 import { getWorkloadLogs, workloadLogsPath } from "~/lib/api";
 import type { StackLayoutData } from "~/lib/stack-layout";
+import { stackTabView } from "~/lib/views";
+
+export const handle = { view: stackTabView("logs") };
 
 // The stack's Logs tab (spec 044, US2): one workload at a time, the last 200 lines, a search over
 // at most the last 5,000, and Follow, which appends lines from the server's event stream until
