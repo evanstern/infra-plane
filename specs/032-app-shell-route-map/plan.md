@@ -28,7 +28,7 @@ dropdown, sheet/dialog for drawers), Tailwind, `@infra-plane/ui` (Signal: `Statu
 - `lib/user-menu.ts`: the user-menu entries (Audit, Agent keys, Settings), same availability
   idea; Sign out is the form post as today.
 - `lib/entity-tabs.ts`: `ENTITY_TABS: Record<"node" | "vm", { id, label, path }[]>` in SPEC §7.2
-  order. VM: overview (index), snapshots, backups. Node: overview. A tab's visibility is decided
+  order. VM: overview (index), backups, snapshots (SPEC §7.2 order). Node: overview. A tab's visibility is decided
   by the entity frame's loader data (`tabs: string[]` of ids that have content), not by the list.
   Document at the top of the file how a card adds a tab: add an entry here and a child route in
   `routes.ts`.

@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T19:44:29Z'
-updated_date: '2026-12-11T20:44:27Z'
+updated_date: '2026-12-11T20:53:20Z'
 labels:
   - roadmap
   - foundation
@@ -47,4 +47,8 @@ Spec 032 (specs/032-app-shell-route-map). Phases: 1 registries and routes, 2 she
 
 <!-- SECTION:NOTES:BEGIN -->
 Claimed 2026-12-11 by lane A (product build sweep wave 1). Spec decisions D1-D11 in spec 032. D1: top-bar links appear as their pages land (SPEC 5.4's rule applied to the top bar), so AC #1 is met for the links whose pages exist; Inbox arrives with TASK-98, Timeline with TASK-69, Agents with TASK-54. Q7 settled in D3 (301 redirects, no aliases). D4: tabs register in apps/web/app/lib/entity-tabs.ts plus a nested route (told lane C for TASK-69's Changes tab).
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Phase 1 (T001-T006) by that dispatch; served= from the implementer's report. Tab order follows SPEC 7.2 (Overview, Backups, Snapshots); plan corrected. Backups tab hidden if the backups call fails.
 <!-- SECTION:NOTES:END -->
