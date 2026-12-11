@@ -3,9 +3,8 @@
 // is absent when its evidence is (a stack the runtime has not seen, a runtime that reports no log
 // cap). Nothing is stored: the matrix is computed from the sources' last reads on every call.
 //
-// SEAM(needs-you): research R3 puts a "Needs you" column first, from the Inbox, when an inbox
-// service exists. None exists on this branch. When it lands, add the column to COVERAGE_COLUMNS
-// and push a cell here from `columnsOf`/`rowOf`; nothing else in this service changes.
+// The Needs you column (research R3) is first, from the Inbox, when an inbox service is given: a
+// count of the shown Inbox items that sit on the service, its backup subject or its placement.
 import type {
   BackupFlag,
   CheckState,
@@ -19,6 +18,7 @@ import type { Workload } from "../ports/workload-runtime.js";
 import type { BackupState } from "./backups.js";
 import type { CatalogService } from "./catalog.js";
 import type { HealthService } from "./health.js";
+import type { InboxService } from "./inbox/service.js";
 import type { RuntimeInventoryService } from "./runtime-inventory.js";
 
 export interface CoverageServiceOptions {
@@ -31,6 +31,8 @@ export interface CoverageServiceOptions {
     state(): BackupState;
     refreshNow?(): Promise<void>;
   };
+  /** Present: the Needs you column. A failed read leaves the column out. */
+  readonly inbox?: Pick<InboxService, "list">;
   /** Present: the Image-pinned and Log-capped columns. */
   readonly runtime?: Pick<RuntimeInventoryService, "stack" | "hosts">;
   /**
@@ -128,6 +130,21 @@ export const isPinnedImage = (ref: string): boolean => {
   const tag = last.slice(colon + 1);
   return tag !== "" && tag !== "latest";
 };
+
+const INBOX_HREF = "/inbox";
+
+/** `<kind>:<id>` of an Inbox item's entity; a service item's id already carries its prefix. */
+const itemKey = (entity: { kind: string; id: string }): string =>
+  entity.id.startsWith(`${entity.kind}:`) ? entity.id : `${entity.kind}:${entity.id}`;
+
+const needsYou = (n: number): CoverageCell => ({
+  column: "needs-you",
+  family: "count",
+  state: String(n),
+  label: n === 0 ? "Nothing" : n === 1 ? "1 needs you" : `${n} need you`,
+  href: INBOX_HREF,
+  reason: null,
+});
 
 const isGap = (c: CoverageCell): boolean => c.family === "backup-flag" || c.state === "gap";
 
@@ -294,15 +311,35 @@ export const createCoverageService = (opts: CoverageServiceOptions): CoverageSer
     );
   };
 
+  /** Shown Inbox items per entity key, or null when there is no inbox or it cannot be read. */
+  const inboxCounts = async (): Promise<Map<string, number> | null> => {
+    if (!opts.inbox) return null;
+    try {
+      const list = await opts.inbox.list();
+      const counts = new Map<string, number>();
+      for (const g of list.groups) {
+        for (const item of g.items) {
+          const key = itemKey(item.entity);
+          counts.set(key, (counts.get(key) ?? 0) + 1);
+        }
+      }
+      return counts;
+    } catch {
+      return null;
+    }
+  };
+
   return {
     async get() {
       const snap = await catalog.list();
+      const inboxByEntity = await inboxCounts();
       if (backups && backups.state().readAt === null)
         await backups.refreshNow?.().catch(() => undefined);
       const worst = health ? health.worstByEntity() : new Map<string, CheckState>();
       const backupState = backups?.state() ?? null;
 
       const columns: CoverageColumn[] = [
+        ...(inboxByEntity ? (["needs-you"] as const) : []),
         ...(health ? (["monitored"] as const) : []),
         ...(backups ? (["backed-up", "restore-tested"] as const) : []),
         "documented",
@@ -312,6 +349,15 @@ export const createCoverageService = (opts: CoverageServiceOptions): CoverageSer
       const rows: CoverageRow[] = snap.entries.map((e) => {
         const cells: CoverageCell[] = [];
         const byColumn = new Map<CoverageColumn, CoverageCell>();
+        if (inboxByEntity) {
+          const keys = new Set([`service:${e.name}`]);
+          const place = placementEntity(e);
+          if (place) keys.add(place);
+          if (e.backup?.expected === "subject") keys.add(e.backup.subject);
+          let n = 0;
+          for (const k of keys) n += inboxByEntity.get(k) ?? 0;
+          byColumn.set("needs-you", needsYou(n));
+        }
         if (health) byColumn.set("monitored", monitored(e, worst));
         if (backupState) for (const c of backupCells(e, backupState)) byColumn.set(c.column, c);
         byColumn.set("documented", documented(e));

@@ -368,3 +368,64 @@ describe("rows", () => {
     });
   });
 });
+
+describe("needs you", () => {
+  const item = (kind: string, id: string) => ({ entity: { kind, id, name: id, href: "/x" } });
+  const inboxOf = (...items: ReturnType<typeof item>[]) =>
+    ({
+      list: async () => ({
+        groups: [{ group: "cannot-wait", items }],
+        counts: { total: items.length },
+      }),
+    }) as never;
+
+  it("is absent without an inbox", async () => {
+    const cov = await make([entry("shop")]).get();
+    expect(cov.columns).not.toContain("needs-you");
+  });
+
+  it("leads the columns and counts the Inbox items on the service, its backup subject and its VM", async () => {
+    const cov = await make(
+      [
+        entry("shop", { placement: { vmid: 101 } }),
+        entry("proxy", { backup: { expected: "none", reason: "stateless" } }),
+        entry("wiki"),
+      ],
+      {
+        inbox: inboxOf(
+          item("service", "service:shop"),
+          item("vm", "101"),
+          item("vm", "999"),
+          item("service", "service:wiki"),
+        ),
+      },
+    ).get();
+    expect(cov.columns[0]).toBe("needs-you");
+    expect(cell(cov, "shop", "needs-you")).toMatchObject({
+      family: "count",
+      state: "2",
+      label: "2 need you",
+      href: "/inbox",
+    });
+    expect(cell(cov, "wiki", "needs-you")).toMatchObject({ state: "1", label: "1 needs you" });
+    expect(cell(cov, "proxy", "needs-you")).toMatchObject({ state: "0", label: "Nothing" });
+  });
+
+  it("does not count as a gap", async () => {
+    const cov = await make([entry("shop")], {
+      inbox: inboxOf(item("service", "service:shop")),
+    }).get();
+    expect(cov.rows[0]?.gaps).toBe(0);
+  });
+
+  it("drops the column when the Inbox cannot be read", async () => {
+    const cov = await make([entry("shop")], {
+      inbox: {
+        list: async () => {
+          throw new Error("down");
+        },
+      } as never,
+    }).get();
+    expect(cov.columns).not.toContain("needs-you");
+  });
+});

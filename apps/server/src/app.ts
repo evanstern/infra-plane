@@ -191,6 +191,15 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       inventory: domain.inventory,
       clock: deps.clock,
     });
+  const inbox =
+    deps.inbox ??
+    createInboxService({
+      store: deps.store,
+      clock: deps.clock,
+      backups,
+      inventory: domain.inventory,
+      ...(health ? { health } : {}),
+    });
   // Service catalog (spec 046): the configured one, and the coverage matrix over it. Both read the
   // services above; a catalog handed in without coverage gets the default coverage service.
   const builtCatalog = deps.catalog
@@ -198,6 +207,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     : buildCatalog(deps.config, {
         clock: deps.clock,
         backups,
+        inbox,
         ...(runtime ? { runtime } : {}),
         ...(health ? { health } : {}),
       });
@@ -209,6 +219,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       ? buildCoverage(catalog, {
           clock: deps.clock,
           backups,
+          inbox,
           ...(runtime ? { runtime } : {}),
           ...(health ? { health } : {}),
         })
@@ -240,15 +251,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(coverage ? { coverage } : {}),
     qa: qaPorts,
     qaReview: createQaReview(deps.store),
-    inbox:
-      deps.inbox ??
-      createInboxService({
-        store: deps.store,
-        clock: deps.clock,
-        backups,
-        inventory: domain.inventory,
-        ...(health ? { health } : {}),
-      }),
+    inbox,
     qaConfirmations:
       deps.qaConfirmations ??
       createQaConfirmations({

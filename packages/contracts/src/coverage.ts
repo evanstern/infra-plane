@@ -3,6 +3,7 @@
 import { z } from "zod";
 
 export const COVERAGE_COLUMNS = [
+  "needs-you",
   "monitored",
   "backed-up",
   "restore-tested",
@@ -11,9 +12,13 @@ export const COVERAGE_COLUMNS = [
   "log-capped",
 ] as const;
 export const COVERAGE_STATES = ["covered", "gap", "not-applicable"] as const;
-/** Which family's pill a cell uses: Coverage, Check, Backup flag, Verification, Restore proof. */
+/**
+ * Which family's pill a cell uses: Coverage, Check, Backup flag, Verification, Restore proof; or
+ * `count`, a number shown as text (the Needs you column; `state` is the count).
+ */
 export const COVERAGE_FAMILIES = [
   "coverage",
+  "count",
   "check",
   "backup-flag",
   "verification",

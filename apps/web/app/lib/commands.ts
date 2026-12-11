@@ -104,6 +104,7 @@ const vmPowerCommands: RunCommand[] = VM_POWER_ACTIONS.map((a) => ({
 export const RUN_COMMANDS: Record<EntityKind, readonly RunCommand[]> = {
   node: [],
   stack: [],
+  service: [],
   vm: [
     ...vmPowerCommands,
     {

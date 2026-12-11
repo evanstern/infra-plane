@@ -11,6 +11,7 @@ import {
   createCatalogService,
   createCoverageService,
   type HealthService,
+  type InboxService,
   type RuntimeInventoryService,
   type ServiceCatalogPort,
 } from "@infra-plane/core";
@@ -23,6 +24,8 @@ export interface CatalogWiringOptions {
   readonly runtime?: RuntimeInventoryService;
   /** Checks for the Monitored column. Absent: the column is left out. */
   readonly health?: HealthService;
+  /** The Inbox for the Needs you column. Absent: the column is left out. */
+  readonly inbox?: InboxService;
   /** Backup state for the Backed up and Restore-tested columns. */
   readonly backups?: BackupService;
   /** Test seam: the shared Akashic connection instead of one opened from the configuration. */
@@ -64,6 +67,7 @@ const withAkashicDocs = (
     ...(options.health ? { health: options.health } : {}),
     ...(options.backups ? { backups: options.backups } : {}),
     ...(options.runtime ? { runtime: options.runtime } : {}),
+    ...(options.inbox ? { inbox: options.inbox } : {}),
     docResolves: (ref) => {
       const m = AKASHIC_REF.exec(ref);
       if (m) return known.get(m[1] as string) === true;
@@ -142,4 +146,5 @@ export const buildCoverage = (
     ...(options.health ? { health: options.health } : {}),
     ...(options.backups ? { backups: options.backups } : {}),
     ...(options.runtime ? { runtime: options.runtime } : {}),
+    ...(options.inbox ? { inbox: options.inbox } : {}),
   });
