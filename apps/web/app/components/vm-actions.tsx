@@ -1,6 +1,7 @@
 import { Button } from "@infra-plane/ui/components/ui/button";
 import { useState } from "react";
 import { Link, useNavigate, useRouteLoaderData } from "react-router";
+import { availableVmPowerActions } from "~/lib/commands";
 import { createBackupPlan, createPlan, type PlanAction, planPath } from "~/lib/api";
 import type { loader as rootLoader } from "../root";
 
@@ -17,12 +18,6 @@ interface Props {
   canBackUp?: boolean;
 }
 
-const ACTIONS: { action: PlanAction; label: string; when: string }[] = [
-  { action: "vm.start", label: "Start", when: "stopped" },
-  { action: "vm.shutdown", label: "Shut down", when: "running" },
-  { action: "vm.reboot", label: "Reboot", when: "running" },
-];
-
 /** Power actions for one VM. Each click plans the change; nothing runs until the plan is approved. */
 export function VmActions({ vm, stale, showDetails = true, canBackUp = false }: Props) {
   const csrf = useCsrf();
@@ -30,7 +25,7 @@ export function VmActions({ vm, stale, showDetails = true, canBackUp = false }: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const available = stale || vm.lock ? [] : ACTIONS.filter((a) => a.when === vm.status);
+  const available = availableVmPowerActions(vm, stale);
 
   async function plan(action: PlanAction) {
     setBusy(true);
@@ -63,6 +58,7 @@ export function VmActions({ vm, stale, showDetails = true, canBackUp = false }: 
       {available.map((a) => (
         <Button
           key={a.action}
+          data-run={a.id}
           type="button"
           size="sm"
           variant="outline"
@@ -79,6 +75,7 @@ export function VmActions({ vm, stale, showDetails = true, canBackUp = false }: 
           size="sm"
           variant="outline"
           disabled={busy}
+          data-run="backup"
           aria-label={`Back up ${vm.name} now`}
           onClick={() => void backUp()}
         >

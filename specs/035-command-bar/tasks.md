@@ -5,8 +5,8 @@ Commit each task as `TASK-100 T0xx: <summary>`. Tests first where behaviour chan
 
 ## Phase 1: Search and registry
 
-- [ ] T001 [P] Tests for `lib/command-search.ts` and `lib/commands.ts`
-- [ ] T002 Build both modules (extract VM action availability into a shared helper if inline)
+- [x] T001 [P] Tests for `lib/command-search.ts` and `lib/commands.ts`
+- [x] T002 Build both modules (extract VM action availability into a shared helper if inline)
 
 ## Phase 2: The bar
 
