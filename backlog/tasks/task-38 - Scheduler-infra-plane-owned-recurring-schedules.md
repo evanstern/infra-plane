@@ -1,10 +1,11 @@
 ---
 id: TASK-38
 title: 'Scheduler: infra-plane-owned recurring schedules'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:41:00Z'
-updated_date: '2026-12-11T19:52:53Z'
+updated_date: '2026-12-11T23:27:34Z'
 labels:
   - placeholder
   - roadmap
@@ -32,6 +33,21 @@ ordinal: 37000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Schedules and runs are durable records; one in-process ticker claims due slots by compare-and-set, so no slot runs twice
+- [ ] #2 A job kind is read or record only; a change never runs from a schedule
+- [ ] #3 Missed runs catch up once, overlapping slots are skipped, timeouts and restarts close runs as failed
+- [ ] #4 A failed run raises a schedule.failed inbox item and every run shows on the Timeline
+- [ ] #5 The operator creates, edits, pauses, resumes, runs now and deletes schedules on /agents; writes are audited and operator-only
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/047-scheduler (D1-D11). Phase 1 T001-T004 core scheduler; phase 2 T005-T006 registry, inbox, timeline, API, wiring; phase 3 T007-T011 web, e2e, screenshots, check. One sonnet-implementer per phase.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 

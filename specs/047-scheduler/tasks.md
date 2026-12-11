@@ -1,0 +1,24 @@
+# Tasks: Scheduler
+
+**Input**: [spec.md](spec.md), [plan.md](plan.md). Task TASK-38, spec 047.
+Commit each task as `TASK-38 T0xx: <summary>`. Tests first where behaviour changes.
+
+## Phase 1: Core scheduler
+
+- [ ] T001 Tests: cadence math (every/daily/weekly, zones, DST), job registry (refuses change effect)
+- [ ] T002 `scheduler/cadence.ts`, `scheduler/jobs.ts`, `jobs/sources-check.ts`; record types `schedule`, `schedule-run` (port union, startup-checks, server record-types)
+- [ ] T003 Tests: service CRUD, claim race (two services, one store), catch-up once, overlap skip, timeout, recovery
+- [ ] T004 `scheduler/service.ts`, `scheduler/ticker.ts`
+
+## Phase 2: Registry, inbox, timeline, API, wiring
+
+- [ ] T005 Tests: operations (effects, previews, inverses, operator-only), `schedule.failed` kind, `schedule-runs` source, API routes
+- [ ] T006 Operations, inbox kind, timeline source, contracts, API routes, `IP_TIMEZONE`, server wiring (ticker start/stop, recover on start); regenerate MCP golden
+
+## Phase 3: Web
+
+- [ ] T007 Web tests: Agents section, row expansion, form validation, delete confirmation, Run now; Inbox evidence body
+- [ ] T008 `/agents` route and components; Agents available in sections; evidence body
+- [ ] T009 `e2e/schedules.spec.ts` (not run locally)
+- [ ] T010 Screenshots: `/agents` at 1440 light and dark, 390, expanded row, form, into `specs/047-scheduler/screens/`
+- [ ] T011 `pnpm check` and record totals

@@ -8,7 +8,7 @@ This runbook carries over everything in `docs/design/product-build-sweep-2026-12
 per-PR gates, OC-1, OC-2 and OC-7. Read that file first. This file adds wave 2's scope, order,
 checkpoints and log.
 
-**Status:** proposed · operator sign-off: pending
+**Status:** in progress · operator sign-off: 2026-12-11 (operator, decision card: "Sign off, lanes merge on green")
 
 ## State when this runbook was written (2026-12-11)
 
