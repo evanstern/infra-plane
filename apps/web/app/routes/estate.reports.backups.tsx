@@ -14,7 +14,10 @@ import { useEffect, useState } from "react";
 import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
 import { getBackups, isSignedOut, loadSignedIn, type SignedOut } from "~/lib/api";
+import { backupsReportView } from "~/lib/views";
 import type { Route } from "./+types/estate.reports.backups";
+
+export const handle = { view: backupsReportView };
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Backups - infra-plane" }];

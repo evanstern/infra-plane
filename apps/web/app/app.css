@@ -12,4 +12,16 @@
 @theme {
   --breakpoint-nav: 700px;
   --breakpoint-tree: 1000px;
+  /* With the assistant panel docked, the tree column shows again from 1600 px (spec 033 D7). */
+  --breakpoint-wide: 1600px;
+}
+
+/* The context bar's one flash when the view changes (SPEC 11.3). Used only under motion-safe. */
+@keyframes ctxb-flash {
+  from {
+    background: var(--bg-selected);
+  }
+  to {
+    background: transparent;
+  }
 }

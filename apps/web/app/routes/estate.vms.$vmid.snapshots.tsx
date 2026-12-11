@@ -2,8 +2,11 @@ import { useOutletContext } from "react-router";
 import { SignInCard } from "~/components/sign-in-card";
 import { VmSnapshots } from "~/components/vm-snapshots";
 import { getSnapshots, isSignedOut, loadSignedIn, type SnapshotList } from "~/lib/api";
+import { vmTabView } from "~/lib/views";
 import type { VmLayoutData } from "~/lib/vm-layout";
 import type { Route } from "./+types/estate.vms.$vmid.snapshots";
+
+export const handle = { view: vmTabView("snapshots") };
 
 export function meta({ params }: Route.MetaArgs) {
   return [{ title: `VM ${params.vmid} snapshots - infra-plane` }];

@@ -1,5 +1,5 @@
 import { useChat } from "@ai-sdk/react";
-import { Conversation } from "@infra-plane/ui/components/ai/conversation";
+import { Conversation, type ConversationState } from "@infra-plane/ui/components/ai/conversation";
 import {
   PromptInput,
   PromptInputFooter,
@@ -19,6 +19,7 @@ import {
   Fragment,
   memo,
   type ReactNode,
+  type RefObject,
   useCallback,
   useEffect,
   useMemo,
@@ -26,6 +27,7 @@ import {
   useState,
 } from "react";
 import { Link, useNavigate } from "react-router";
+import { ViewMarker } from "~/components/assistant/now-looking-card";
 import { useCsrf } from "~/components/vm-actions";
 import { ApiError } from "~/lib/api";
 import { renderInline } from "~/lib/inline-markdown";
@@ -44,6 +46,12 @@ import {
 } from "~/lib/qa-turn";
 
 const MAX_QUESTION = 2000;
+
+/** A one-line "Now looking at: <view>" marker kept before a turn (panel only). */
+export interface TurnMarker {
+  beforeTurn: number;
+  name: string;
+}
 
 /** A leading list marker: a bullet or a number. Group 1 is the marker. */
 const LIST_MARKER = /^([-*+]|\d+[.)])\s+/;
@@ -278,9 +286,11 @@ export const TurnView = memo(function TurnView({ turn }: { turn: TurnState }) {
 function Turns({
   turns,
   conversationId,
+  markers = [],
 }: {
   turns: readonly TurnState[];
   conversationId: string | null;
+  markers?: readonly TurnMarker[];
 }) {
   const historyStatus = useHistory(conversationId);
   return (
@@ -295,8 +305,15 @@ function Turns({
           Earlier turns of this conversation could not be loaded. You can still ask a follow-up.
         </p>
       ) : null}
-      {turns.map((t) => (
-        <TurnView key={t.key} turn={t} />
+      {turns.map((t, i) => (
+        <Fragment key={t.key}>
+          {markers
+            .filter((m) => m.beforeTurn === i)
+            .map((m) => (
+              <ViewMarker key={`marker-${m.beforeTurn}`} name={m.name} />
+            ))}
+          <TurnView turn={t} />
+        </Fragment>
       ))}
     </div>
   );
@@ -307,12 +324,20 @@ function LiveTurns({
   entry,
   past,
   conversationId,
+  markers,
+  onStreamingChange,
 }: {
   entry: QaChatEntry;
   past: readonly TurnState[];
   conversationId: string | null;
+  markers?: readonly TurnMarker[];
+  onStreamingChange?: (streaming: boolean) => void;
 }) {
   const { messages, status, error } = useChat({ chat: entry.chat });
+  const streaming = status === "submitted" || status === "streaming";
+  useEffect(() => {
+    onStreamingChange?.(streaming);
+  }, [streaming, onStreamingChange]);
   const previous = useRef<TurnState[]>([]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: status and error mark when streamErrors may have changed
   const live = useMemo(() => {
@@ -327,7 +352,29 @@ function LiveTurns({
     return next;
   }, [messages, status, error, entry]);
   const turns = useMemo(() => mergeTurns(past, live), [past, live]);
-  return <Turns turns={turns} conversationId={conversationId} />;
+  return <Turns turns={turns} conversationId={conversationId} markers={markers} />;
+}
+
+/** What the panel's slots are told: where the reader is, and how to fill the prompt field. */
+export interface PanelState {
+  atBottom: boolean;
+  scrollToBottom: () => void;
+  streaming: boolean;
+  fill: (text: string) => void;
+}
+
+/** What the assistant panel adds around the conversation (spec 033). The Ask screen passes none. */
+export interface PanelSlots {
+  /** The one-line "Now looking at" markers, each before the turn at `beforeTurn`. */
+  markers?: readonly TurnMarker[];
+  /** After the last turn, inside the scroll area: the "Here I can" and "Now looking at" cards. */
+  end?: (state: PanelState) => ReactNode;
+  /** Above the prompt field. Told where the reader is and whether an answer streams. */
+  aboveInput?: (state: PanelState) => ReactNode;
+  /** The prompt field, so the panel can move focus to it. */
+  promptRef?: RefObject<HTMLTextAreaElement | null>;
+  /** Starts a new conversation, for the turn-limit refusal's link. */
+  onNewConversation?: () => void;
 }
 
 /**
@@ -339,15 +386,31 @@ export function QaConversation({
   conversationId,
   railToggle,
   onTurnClaimed,
+  variant = "ask",
+  panel,
 }: {
   conversationId: string | null;
   /** Shown beside the heading on a narrow screen: the button that opens the rail. */
   railToggle?: ReactNode;
   /** Called with the conversation id once the server has claimed a turn. */
   onTurnClaimed?: (conversationId: string) => void;
+  /**
+   * `panel` is the assistant panel's column (spec 033): no heading, and the address never moves
+   * when a new conversation is claimed. The turns, streaming and citations are the same code.
+   */
+  variant?: "ask" | "panel";
+  panel?: PanelSlots;
 }) {
+  const inPanel = variant === "panel";
   const csrf = useCsrf();
   const navigate = useNavigate();
+  const ownPromptRef = useRef<HTMLTextAreaElement | null>(null);
+  const promptRef = panel?.promptRef ?? ownPromptRef;
+  const [scroll, setScroll] = useState<ConversationState>({
+    atBottom: true,
+    scrollToBottom: () => {},
+  });
+  const [streaming, setStreaming] = useState(false);
   const past = usePastTurns(conversationId);
   // The chat this page asked through. Found in the registry for a conversation asked about before;
   // held here for a new one until the address moves. Never created while rendering.
@@ -378,7 +441,9 @@ export function QaConversation({
       setAsked(chat);
       setQuestion("");
       if (id) onTurnClaimed?.(id);
-      if (id && id !== conversationId) await navigate(`/ask/${encodeURIComponent(id)}`);
+      if (!inPanel && id && id !== conversationId) {
+        await navigate(`/ask/${encodeURIComponent(id)}`);
+      }
     } catch (err) {
       setRefusal(refusalText(err));
     } finally {
@@ -386,48 +451,79 @@ export function QaConversation({
     }
   }
 
+  const fill = (text: string) => {
+    setQuestion(text);
+    promptRef.current?.focus();
+  };
+  const panelState: PanelState = {
+    atBottom: scroll.atBottom,
+    scrollToBottom: scroll.scrollToBottom,
+    streaming,
+    fill,
+  };
+  const fieldId = inPanel ? "assistant-question" : "qa-question";
+  const column = inPanel ? "w-full px-3.5" : "mx-auto w-full max-w-2xl px-4";
+
   return (
     <section className="flex h-full min-h-0 min-w-0 flex-col bg-bg-panel">
-      <header className="flex-none border-b py-3">
-        <div className="mx-auto flex w-full max-w-2xl items-start gap-3 px-4">
-          {railToggle}
-          <div className="min-w-0">
-            <h1 className="text-2xl font-semibold">Ask</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Answers cite the sources they draw on. Each citation shows whether it was checked.
-            </p>
+      {inPanel ? null : (
+        <header className="flex-none border-b py-3">
+          <div className="mx-auto flex w-full max-w-2xl items-start gap-3 px-4">
+            {railToggle}
+            <div className="min-w-0">
+              <h1 className="text-2xl font-semibold">Ask</h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Answers cite the sources they draw on. Each citation shows whether it was checked.
+              </p>
+            </div>
           </div>
-        </div>
-      </header>
-      <Conversation label="Conversation">
-        <div className="mx-auto w-full max-w-2xl px-4 pb-4">
+        </header>
+      )}
+      <Conversation
+        label="Conversation"
+        onScrollState={inPanel ? setScroll : undefined}
+        hideScrollButton={inPanel}
+      >
+        <div className={inPanel ? "w-full px-3.5 pb-4" : "mx-auto w-full max-w-2xl px-4 pb-4"}>
           {entry ? (
-            <LiveTurns entry={entry} past={past} conversationId={conversationId} />
+            <LiveTurns
+              entry={entry}
+              past={past}
+              conversationId={conversationId}
+              markers={panel?.markers}
+              onStreamingChange={inPanel ? setStreaming : undefined}
+            />
           ) : (
-            <Turns turns={past} conversationId={conversationId} />
+            <Turns turns={past} conversationId={conversationId} markers={panel?.markers} />
           )}
+          {inPanel && panel?.end ? <div className="pt-4">{panel.end(panelState)}</div> : null}
         </div>
       </Conversation>
       <div className="flex-none border-t py-3">
-        <PromptInput onSubmit={(e) => void submit(e)} className="mx-auto w-full max-w-2xl px-4">
-          <Label htmlFor="qa-question">
-            {conversationId ? "Ask a follow-up" : "Ask a question"}
+        {inPanel ? panel?.aboveInput?.(panelState) : null}
+        <PromptInput onSubmit={(e) => void submit(e)} className={column}>
+          <Label htmlFor={fieldId} className={inPanel ? "sr-only" : undefined}>
+            {inPanel ? "Ask the assistant" : conversationId ? "Ask a follow-up" : "Ask a question"}
           </Label>
           <PromptInputTextarea
-            id="qa-question"
+            id={fieldId}
+            ref={promptRef}
             value={question}
             maxLength={MAX_QUESTION}
             onChange={(e) => setQuestion(e.target.value)}
-            aria-describedby="qa-question-hint"
+            aria-describedby={`${fieldId}-hint`}
             className="field-sizing-content max-h-40 min-h-14 resize-none"
-            placeholder="How do I restart demo-web?"
+            placeholder={inPanel ? "Ask a question" : "How do I restart demo-web?"}
           />
-          <PromptInputFooter>
-            <p id="qa-question-hint" className="text-sm text-muted-foreground max-sm:sr-only">
+          <PromptInputFooter className={inPanel ? "justify-end" : undefined}>
+            <p
+              id={`${fieldId}-hint`}
+              className={inPanel ? "sr-only" : "text-sm text-muted-foreground max-sm:sr-only"}
+            >
               Ctrl or Cmd+Enter to send
             </p>
             <PromptInputTools>
-              {conversationId ? (
+              {conversationId && !inPanel ? (
                 <Button asChild variant="ghost">
                   <Link to="/ask">New conversation</Link>
                 </Button>
@@ -440,7 +536,15 @@ export function QaConversation({
           {refusal ? (
             <p role="alert" className="text-sm text-destructive" data-slot="refusal">
               {refusal.text}{" "}
-              {refusal.newConversation ? (
+              {refusal.newConversation && inPanel && panel?.onNewConversation ? (
+                <button
+                  type="button"
+                  className="font-medium underline"
+                  onClick={panel.onNewConversation}
+                >
+                  New conversation
+                </button>
+              ) : refusal.newConversation ? (
                 <Link to="/ask" className="font-medium underline">
                   New conversation
                 </Link>
