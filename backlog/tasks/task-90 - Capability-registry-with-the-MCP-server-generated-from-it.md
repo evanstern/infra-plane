@@ -4,6 +4,7 @@ title: Capability registry, with the MCP server generated from it
 status: To Do
 assignee: []
 created_date: '2026-12-11T17:43:22Z'
+updated_date: '2026-12-11T19:53:03Z'
 labels:
   - roadmap
   - assistant
@@ -31,3 +32,9 @@ ordinal: 89000
 - [ ] #2 A capability whose required port feature is missing is absent from every tool set
 - [ ] #3 The boundary check still passes: the core imports no MCP or AI SDK package
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Product design (TASK-96): Shows as the capability ids in the panel's 'Tools here' list and in every tool row, and as the tool set on each key on the Agent keys page (docs/design/product/SPEC.md sections 11.3, 11.10, 12). No design-system additions.
+<!-- SECTION:NOTES:END -->

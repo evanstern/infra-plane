@@ -4,7 +4,7 @@ title: Local-model mode
 status: To Do
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T02:43:00Z'
+updated_date: '2026-12-11T19:53:01Z'
 labels:
   - placeholder
   - roadmap
@@ -32,3 +32,9 @@ ordinal: 75000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Product design (TASK-96): Lives in Settings under models, and as two assistant panel states: model unavailable, and a model without tool calling (docs/design/product/SPEC.md sections 11.14, 14.5). No design-system additions.
+<!-- SECTION:NOTES:END -->

@@ -4,7 +4,7 @@ title: 'Answer-quality evals: a golden question set and citation-precision track
 status: To Do
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T17:43:27Z'
+updated_date: '2026-12-11T19:52:56Z'
 labels:
   - placeholder
   - roadmap
@@ -38,4 +38,6 @@ ordinal: 51000
 
 <!-- SECTION:NOTES:BEGIN -->
 Assistant design: add a tool-choice set: per assist profile, the right tool is called for a golden question. (Proposed 2026-12-11, docs/design/assistant/capabilities.md.)
+
+Product design (TASK-96): No operator screen beyond a results page under Settings; the tool-choice set runs per assist profile (docs/design/product/SPEC.md sections 11.6, 14.5). No design-system additions.
 <!-- SECTION:NOTES:END -->

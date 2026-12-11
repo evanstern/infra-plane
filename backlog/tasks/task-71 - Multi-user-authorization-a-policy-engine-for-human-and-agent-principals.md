@@ -4,7 +4,7 @@ title: 'Multi-user authorization: a policy engine for human and agent principals
 status: To Do
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T02:43:00Z'
+updated_date: '2026-12-11T19:53:00Z'
 labels:
   - placeholder
   - roadmap
@@ -35,3 +35,9 @@ ordinal: 70000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Product design (TASK-96): Lives on the Policy page in the user menu, and on the plan page as who may approve (docs/design/product/SPEC.md sections 12, 14.6). Until it lands the product is designed for one operator. No design-system additions.
+<!-- SECTION:NOTES:END -->

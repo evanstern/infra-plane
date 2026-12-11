@@ -1,0 +1,37 @@
+---
+id: TASK-98
+title: 'Inbox: ranked items, evidence view, snooze and dismiss as record writes'
+status: To Do
+assignee: []
+created_date: '2026-12-11T19:44:30Z'
+labels:
+  - roadmap
+  - slice
+  - web
+milestone: m-1
+dependencies:
+  - TASK-97
+references:
+  - docs/design/product/SPEC.md
+  - docs/decisions/task-96-product-ia.md
+ordinal: 97000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+**Outcome.** The operator lands on one ranked list of what needs them, one item per decision. Each item shows its evidence with sources and ages, and its next action.
+
+**Scope.** The inbox item record and its kinds as a registry that feature slices add to; the first kinds come from what is built (a pending plan, the backup flags); the three rank groups and the ranking rule of SPEC section 6.3; the evidence view (master-detail on wide screens, a pushed page on narrow); snooze and dismiss with a required reason, written as audited records and undoable; the Quiet panel and the sources-reporting list; the inbox count in the top bar; the inbox reads and record writes that the assistant later registers as capabilities (TASK-90).
+
+**Proposal.** Scope comes from docs/design/product/SPEC.md (2026-12-11), written against docs/decisions/task-96-product-ia.md. Write the spec with Spec Kit when its turn comes. Dependencies are proposed, not operator decisions.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A pending plan and each built backup flag appear as inbox items under the rank group the spec gives them, one item per decision
+- [ ] #2 Selecting an item shows its evidence rows, each with a source and an age, and its next action
+- [ ] #3 Snooze and dismiss need a reason, are written to the audit log with the operator as actor, and can be undone
+- [ ] #4 With nothing selected the Quiet panel lists what was checked and found fine, each line opening its report, and names every source with its last report time
+- [ ] #5 A new item kind is added by registering it, with no change to the inbox page
+<!-- AC:END -->

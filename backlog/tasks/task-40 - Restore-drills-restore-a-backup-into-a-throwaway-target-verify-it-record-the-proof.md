@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T02:42:00Z'
+updated_date: '2026-12-11T19:52:54Z'
 labels:
   - placeholder
   - roadmap
@@ -39,3 +39,9 @@ ordinal: 39000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Product design (TASK-96): Lives on the Backups tab of the subject's VM or service and in the Backups report; adds the action 'schedule a drill' to the 'proof stale' and 'unproven' inbox items, and a schedule row on Agents (docs/design/product/SPEC.md sections 6.2, 7.2, 14.2). Uses the built Restore proof and Backup flag families as they are (docs/design/design-system/additions-proposal.md section 2).
+<!-- SECTION:NOTES:END -->

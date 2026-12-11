@@ -4,6 +4,7 @@ title: Chat tool loop over read capabilities
 status: To Do
 assignee: []
 created_date: '2026-12-11T17:43:23Z'
+updated_date: '2026-12-11T19:53:04Z'
 labels:
   - roadmap
   - assistant
@@ -32,3 +33,9 @@ ordinal: 90000
 - [ ] #3 With toolCalling false, answers match today's behaviour
 - [ ] #4 Every chat tool call is in the audit log with the operator as actor and the turn id
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Product design (TASK-96): Shows as the steps line and tool rows of a turn, citation cards that name the capability, target and age, and live sources in the sources line, in the panel and on Ask (docs/design/product/SPEC.md section 11.10). Carries the steps line (docs/design/design-system/additions-proposal.md section 4.10).
+<!-- SECTION:NOTES:END -->

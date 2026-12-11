@@ -4,6 +4,7 @@ title: Plans and record writes in chat
 status: To Do
 assignee: []
 created_date: '2026-12-11T17:43:24Z'
+updated_date: '2026-12-11T19:53:04Z'
 labels:
   - roadmap
   - assistant
@@ -32,3 +33,9 @@ ordinal: 92000
 - [ ] #2 Approval of a chat-proposed plan is recorded on the plan with who and when
 - [ ] #3 A record write runs only after the operator confirms the listed records, and is audited with its reason
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Product design (TASK-96): Shows as the Confirmation (compact, inline, no card frame: it must not look like a plan) and the plan block. Operator, decision 6: a non-destructive plan is approvable in the block once its raw change has been opened; a destructive plan only on the plan page (docs/design/product/SPEC.md sections 8.2, 11.8, 11.11). Carries the Confirmation and the plan block (docs/design/design-system/additions-proposal.md sections 4.11, 4.12). Possible missing dependency, not added: the raw change section of the plan card (the I7 half of TASK-86) must exist before in-chat approval ships; build on it or build it here.
+<!-- SECTION:NOTES:END -->

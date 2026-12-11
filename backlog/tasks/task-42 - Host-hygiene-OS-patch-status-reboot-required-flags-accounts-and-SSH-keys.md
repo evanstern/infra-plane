@@ -4,7 +4,7 @@ title: 'Host hygiene: OS patch status, reboot-required flags, accounts and SSH k
 status: To Do
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T02:42:00Z'
+updated_date: '2026-12-11T19:52:54Z'
 labels:
   - placeholder
   - roadmap
@@ -36,3 +36,9 @@ ordinal: 41000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Product design (TASK-96): Lives as the hygiene section of the Health tab on VM and node pages, the host section of the Hygiene report, and an inbox item kind under When you can (docs/design/product/SPEC.md sections 6.2, 7.2, 7.3). Needs a state family this design does not define; propose it in this card's spec (docs/design/design-system/additions-proposal.md section 5).
+<!-- SECTION:NOTES:END -->

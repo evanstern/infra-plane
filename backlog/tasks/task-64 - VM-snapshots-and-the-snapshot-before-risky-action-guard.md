@@ -4,7 +4,7 @@ title: Snapshot delete and the risky-action snapshot guard
 status: To Do
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T17:52:00Z'
+updated_date: '2026-12-11T19:52:58Z'
 labels:
   - placeholder
   - roadmap
@@ -48,4 +48,6 @@ ordinal: 63000
 
 <!-- SECTION:NOTES:BEGIN -->
 Rescoped 2026-12-11. Snapshot create and rollback, and a hard-coded safety snapshot before rollback, shipped in slice 1. Snapshot delete comes from docs/design/assistant/capabilities.md. TASK-39 merged as PR #37.
+
+Product design (TASK-96): Lives on the VM page's Snapshots tab (safety snapshots apart) and as the snapshot guard on the plan page; snapshot delete is a destructive plan, approved only on the plan page, never in chat (docs/design/product/SPEC.md sections 7.2, 8.1, 8.2). No new family; uses the built plan card.
 <!-- SECTION:NOTES:END -->
