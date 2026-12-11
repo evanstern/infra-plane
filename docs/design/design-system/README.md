@@ -133,7 +133,7 @@ table is skipped, so a set can list families before their cards land. A failure 
 icon and both states: `state table rule 5: view Coverage matrix: Verification:failed (danger) and
 Backup flag:verification-failed (action) share the solid rung and the icon CircleX:filled`. Fix it
 by giving one state another icon, or by putting both on one hue. The rules live in
-`scripts/lib/state-rules.mjs` and are unit-tested in `packages/ui/test/state-rules.test.ts`.
+`packages/ui/src/lib/state-rules.mjs` and are unit-tested in `packages/ui/test/state-rules.test.ts`.
 
 `StatusBadge` takes an optional `detail` prop. The pill then renders `label: detail`. Pass the raw lock
 name as `detail`, for example `<StatusBadge family="VM lock" state="locked" detail="backup" />`. The

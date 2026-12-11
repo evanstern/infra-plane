@@ -9,7 +9,7 @@
 //   1. a theme block is missing, holds a non-hex value, or the two themes define different tokens;
 //   2. a declared text pair is below 4.5:1, or a graphic pair below 3:1, in either theme;
 //   3. adjacent rungs fall below 1.4:1, or pale and solid below 2.5:1, in either theme;
-//   4. the state table breaks a rule (scripts/lib/state-rules.mjs: rungs per family, states per
+//   4. the state table breaks a rule (packages/ui/src/lib/state-rules.mjs: rungs per family, states per
 //      rung, icon clash within a family, reserved hues, and rule 5, a solid-rung icon shared across
 //      families on different hues within a declared view set), or a pill pair is undefined or
 //      undeclared;
@@ -22,7 +22,7 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { checkStateRules } from "./lib/state-rules.mjs";
+import { checkStateRules } from "../packages/ui/src/lib/state-rules.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const UI = join(ROOT, "packages/ui/src");
@@ -237,7 +237,7 @@ for (const s of STATES) {
     fail(`state table: ${key} uses --${base}-fg on --${base}-bg, which no text pair declares`);
   }
 }
-// Rules 1 to 5 (and entry sanity) are pure: scripts/lib/state-rules.mjs.
+// Rules 1 to 5 (and entry sanity) are pure: packages/ui/src/lib/state-rules.mjs.
 for (const msg of checkStateRules(STATES, spec)) fail(msg);
 const reserved = spec.reservedHues ?? {};
 

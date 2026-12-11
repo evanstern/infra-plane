@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  checkStateRules,
-  type RuleSpec,
-  type RuleState,
-} from "../../../scripts/lib/state-rules.mjs";
+import { checkStateRules, type RuleSpec, type RuleState } from "../src/lib/state-rules.mjs";
 import { STATES } from "../src/lib/states";
 import pairs from "../src/styles/contrast-pairs.json";
 
