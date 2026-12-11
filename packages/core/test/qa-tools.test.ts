@@ -245,7 +245,7 @@ describe("runToolPhase", () => {
       clock: () => new Date(),
       emit: () => undefined,
     });
-    expect(out).toEqual({ chunks: [], steps: [], stored: new Map() });
+    expect(out).toEqual({ chunks: [], steps: [], stored: new Map(), displayRequests: [] });
   });
 
   it("offers the tools with JSON Schemas and frames the question as the user message", async () => {

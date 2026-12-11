@@ -14,6 +14,7 @@ import type {
   AbstainEventData,
   CitationView,
   StreamErrorCode as ContractStreamErrorCode,
+  DisplayPart,
   ErrorCode,
   Level3Reason,
   SentenceView,
@@ -41,6 +42,7 @@ import type { ContextSourcePort } from "../ports/context-source.js";
 import { isPortError } from "../ports/errors.js";
 import type { LlmProviderPort } from "../ports/llm-provider.js";
 import type { RecordStorePort } from "../ports/record-store.js";
+import { buildDisplays, displaySourcesOf } from "./displays.js";
 import {
   CHAT_BASE_TOOL_SET,
   type OperationRegistry,
@@ -49,6 +51,7 @@ import {
   resolveToolSet,
   type ToolSet,
 } from "./operations/index.js";
+import type { DisplayRequest, DisplaySource } from "./operations/types.js";
 import { answerFreshness, type FreshnessEntry } from "./qa-freshness.js";
 import { JUDGE_CONCURRENCY, JUDGE_DEADLINE_MS, judgeAnswer } from "./qa-judge.js";
 import {
@@ -120,6 +123,8 @@ export type QaEvent =
     }
   /** A tool call of the turn, once when it starts and again when it settles (spec 038). */
   | { type: "tool"; data: ToolStepView }
+  /** A display block of the answer, after its sentences (spec 039). */
+  | { type: "display"; data: DisplayPart }
   | { type: "done"; data: { answerId: string; cutOff: boolean } };
 
 export type QaEmit = (event: QaEvent) => void;
@@ -475,6 +480,8 @@ export const createQa = (opts: QaOptions): Qa => {
       // The tool phase (spec 038): only with a model that calls tools and a non-empty chat set.
       let toolChunks: readonly ToolChunk[] = [];
       let toolPhaseStart: Date | null = null;
+      let displayRequests: readonly DisplayRequest[] = [];
+      let priorSources: DisplaySource[] = [];
       if (opts.llm?.capabilities().toolCalling && opts.llm.completeWithTools && opts.tools) {
         const services = opts.tools.services();
         const operations = resolveToolSet(
@@ -484,6 +491,10 @@ export const createQa = (opts: QaOptions): Qa => {
         );
         if (operations.length > 0) {
           toolPhaseStart = clock();
+          priorSources = displaySourcesOf(
+            opts.tools.registry,
+            earlier.flatMap((a) => a.toolCalls ?? []),
+          );
           const phase = await runToolPhase({
             llm: opts.llm,
             operations,
@@ -496,11 +507,14 @@ export const createQa = (opts: QaOptions): Qa => {
             sourceTitles: [...new Set(q.chunks.map((n) => n.title))],
             deadline: new Date(toolPhaseStart.getTime() + answerDeadlineMs / 2),
             clock,
+            lastHandle,
+            priorSources,
             emit: (data) => send({ type: "tool", data }),
           });
           toolChunks = phase.chunks;
           toolSteps = [...phase.steps];
           toolStored = phase.stored;
+          displayRequests = phase.displayRequests;
         }
       }
 
@@ -536,6 +550,14 @@ export const createQa = (opts: QaOptions): Qa => {
           return withHandle;
         });
       }
+      // The blocks the model asked for, built now that each result's handle is final.
+      const displays =
+        displayRequests.length > 0 && opts.tools
+          ? buildDisplays(displayRequests, [
+              ...priorSources,
+              ...displaySourcesOf(opts.tools.registry, toolRecords()),
+            ])
+          : [];
       // One entry per item the budget skipped, in rank order (spec 021).
       const seen = new Set<string>();
       budgetSkipped = alloc.skipped.flatMap((n) => {
@@ -718,9 +740,12 @@ export const createQa = (opts: QaOptions): Qa => {
         sentences,
         state: "answered",
         cutOff,
+        ...(displays.length > 0 ? { displays } : {}),
         ...(open ? { level3: "running" as const } : closed()),
       });
       const answered = rec;
+      // Blocks follow the answer text, and only an answer that stands shows them.
+      for (const data of displays) send({ type: "display", data });
       if (!open) return { answer: answered, level3: Promise.resolve(answered) };
       const llm = opts.llm;
       const level3 = judgeAnswer(

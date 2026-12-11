@@ -11,7 +11,7 @@
 - [x] T003 Core: `Operation.display` and projectors for the nine chat operations, with
       `openFullSize` hrefs to existing pages; unit tests incl. "every payload value exists in the
       stored result" and column/filter validation
-- [ ] T004 Core: `show` operation in `chat.base` (strict input; unknown handle refused; audited);
+- [x] T004 Core: `show` operation in `chat.base` (strict input; unknown handle refused; audited);
       display requests projected after the tool phase; `display` events; `displays` on the record;
       MCP `ask_question` returns fallbacks; tests for AC #1-#3 with the fake LLM
 

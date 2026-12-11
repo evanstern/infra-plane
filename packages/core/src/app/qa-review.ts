@@ -86,6 +86,8 @@ export const answerView = (a: AnswerRecord): AnswerView => {
     level3: a.level3,
     finishedAt: a.finishedAt,
     cutOff: a.cutOff,
+    // A retracted or abstained turn shows no blocks; they were never stored then.
+    ...(!hidden && a.displays && a.displays.length > 0 ? { displays: a.displays } : {}),
     ...(a.toolCalls && a.toolCalls.length > 0 ? { toolCalls: a.toolCalls.map(stepViewOf) } : {}),
   };
 };

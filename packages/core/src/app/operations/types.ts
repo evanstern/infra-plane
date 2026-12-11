@@ -195,7 +195,7 @@ export interface Operation<I = unknown, O = Record<string, unknown>> {
   /** Port features this operation needs; all must hold for it to be offered (see resolveToolSet). */
   readonly requires?: Requirement | readonly Requirement[];
   /** How the output becomes a display block by handle (spec 039); unset: cannot be shown. */
-  readonly display?: OperationDisplay<I, O>;
+  readonly display?: OperationDisplay<NoInfer<I>, NoInfer<O>>;
   /** How the output becomes a cited chunk in the chat tool loop (spec 038); unset: not citable. */
   readonly evidence?: OperationEvidence<I, O>;
   readonly hints?: OperationHints;

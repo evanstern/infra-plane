@@ -83,6 +83,9 @@ export const createQaStreamEmitter = (): QaStreamEmitter => {
         case "tool":
           // The part id is the call id: a settled step replaces its running one (spec 038).
           return [{ type: "data-tool", id: event.data.callId, data: event.data }];
+        case "display":
+          // Phase 2 (T005) maps display events to data-display parts.
+          return [];
         case "done":
           return [finish(event.data.cutOff)];
       }
