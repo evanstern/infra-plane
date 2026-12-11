@@ -14,6 +14,7 @@ export const listSnapshots = defineOperation({
   effect: "read",
   hints: { readOnly: true, destructive: false, idempotent: true },
   audit: { target: (a) => ({ vmid: a.vmid }) },
+  evidence: { target: (a) => `vm ${a.vmid}` },
   run: async ({ services }, { vmid }) => {
     try {
       return { ...(await listVmSnapshots(services, vmid)) };

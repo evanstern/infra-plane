@@ -52,6 +52,7 @@ that contains the value. A trailing newline in the file is ignored. Never set bo
 | `IP_LLM_API_KEY` / `IP_LLM_API_KEY_FILE`               | no             | Gateway credential. Secret.                                                                                                                                                           |
 | `IP_LLM_MODEL`                                         | with `openai`  | Answering model name.                                                                                                                                                                 |
 | `IP_LLM_JUDGE_MODEL`                                   | no             | Model that checks citations (level 3). Default: the answering model.                                                                                                                  |
+| `IP_LLM_TOOL_CALLING`                                  | no             | `true` lets the model call the read tools while it answers (spec 038). Needs a model with function calling. Default `false`.                                                          |
 | `IP_QA_JUDGE_MAX_TOKENS`                               | no             | Token budget for each citation check (level 3), 16 to 4096. Default `256`.                                                                                                            |
 | `IP_AKASHIC_URL`                                       | no             | Akashic MCP endpoint. Unset: the Akashic source is off. The live source is always on.                                                                                                 |
 | `IP_AKASHIC_TOKEN` / `IP_AKASHIC_TOKEN_FILE`           | no             | Akashic bearer token. Secret.                                                                                                                                                         |
@@ -77,6 +78,8 @@ Set `IP_LLM_KIND=openai`, `IP_LLM_URL` and `IP_LLM_MODEL` to turn on answers. `I
 API base, for example `https://llm.example.internal/v1`. The adapter appends `/chat/completions`.
 Do not put `/chat/completions` in the URL: the server refuses to start. Put the gateway key
 in `IP_LLM_API_KEY_FILE`. Set `IP_LLM_JUDGE_MODEL` to use a different model for citation checks.
+Set `IP_LLM_TOOL_CALLING=true` when the model supports function calling: it can then read live state
+with the chat tool set before it answers, and each call is audited as made via the assistant.
 Set `IP_AKASHIC_URL` and `IP_AKASHIC_TOKEN_FILE` to add Akashic as a source.
 
 Each source call and each answer has a deadline. `IP_SOURCE_DEADLINE_MS` sets the source deadline.

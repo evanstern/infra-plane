@@ -10,6 +10,7 @@ import {
 import { AnswerSources } from "@infra-plane/ui/components/ds/answer-sources";
 import { type ChipFreshness, CitationChip } from "@infra-plane/ui/components/ds/citation-chip";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
+import { StepsLine } from "@infra-plane/ui/components/ds/tool-steps";
 import { Button } from "@infra-plane/ui/components/ui/button";
 import { Label } from "@infra-plane/ui/components/ui/label";
 import {
@@ -223,6 +224,7 @@ export const TurnView = memo(function TurnView({ turn }: { turn: TurnState }) {
         {turn.turn ? `Question ${turn.turn}` : "Question"}
       </h2>
       <p className="mt-1 whitespace-pre-wrap font-medium">{turn.question}</p>
+      {turn.toolCalls ? <StepsLine className="mt-3 mb-0" steps={turn.toolCalls} /> : null}
       <div className="mt-3 max-w-answer text-md leading-answer">
         {turn.sentences.map((s) => (
           <SentenceText key={s.index} sentence={s} answerId={turn.answerId} freshness={freshness} />
@@ -503,7 +505,7 @@ export function QaConversation({
             onChange={(e) => setQuestion(e.target.value)}
             aria-describedby={`${fieldId}-hint`}
             className="field-sizing-content max-h-40 min-h-14 resize-none"
-            placeholder={inPanel ? "Ask about this view" : "How do I restart demo-web?"}
+            placeholder={inPanel ? "Ask a question" : "How do I restart demo-web?"}
           />
           <PromptInputFooter className={inPanel ? "justify-end" : undefined}>
             <p

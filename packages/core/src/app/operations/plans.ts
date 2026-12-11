@@ -72,6 +72,7 @@ export const getPlan = defineOperation({
   effect: "read",
   hints: READ_ONLY,
   audit: { planId: (a) => a.planId },
+  evidence: { target: (a) => `plan ${a.planId}` },
   run: async ({ services }, { planId }) => view(await gated(() => services.gate.getPlan(planId))),
 });
 
@@ -115,6 +116,7 @@ export const getTaskLog = defineOperation({
   requires: { port: "hypervisor", feature: "taskLog" },
   hints: READ_ONLY,
   audit: { planId: (a) => a.planId },
+  evidence: { target: (a) => `plan ${a.planId}` },
   run: async ({ services }, { planId, step, fromLine }) => {
     const page = await gated(() =>
       services.gate.taskLog(planId, {
@@ -138,6 +140,10 @@ export const listPlans = defineOperation({
   }),
   effect: "read",
   hints: READ_ONLY,
+  evidence: {
+    target: (a) =>
+      a.vmid !== undefined ? `vm ${a.vmid}` : a.status ? `${a.status} plans` : "all plans",
+  },
   run: async ({ services }, { status, vmid, from, to, cursor }) => {
     const res = await gated(() =>
       services.gate.listPlans(

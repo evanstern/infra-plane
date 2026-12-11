@@ -235,4 +235,4 @@ styled only through the tokens above:
 not import the router) with its narrow-screen dialog; `ds/answer-sources.tsx` is the line under an
 answer: the cited sources, and one pill per citation state with its count. The patterns take props
 and children only. `ai` and `@ai-sdk/*` never enter `packages/ui` (`scripts/check-boundaries.mjs`).
-The gallery shows them in the "Chat patterns" section.
+`ds/tool-steps.tsx` is the steps line and the tool row (additions §4.10): a folded "N tool calls" disclosure that opens into rows (number, capability id, arguments, time, state pill, result summary), no effect mark on a read call. The gallery shows them in the "Chat patterns" and "Tool steps" sections.

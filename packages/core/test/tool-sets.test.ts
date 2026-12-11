@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
+  CHAT_BASE_TOOL_SET,
   createRegistry,
   DEFAULT_AGENT_TOOL_SET,
   defineOperation,
@@ -99,5 +100,65 @@ describe("resolveKeyToolSet", () => {
     expect(r.operations).toEqual([]);
     expect(r.registry.list).toEqual([]);
     expect(r.warning).toContain("agent.nope");
+  });
+});
+
+describe("chat.base (spec 038 FR-004, FR-005)", () => {
+  const all = { hypervisor: { taskLog: true } };
+
+  it("holds exactly the nine read operations over live state", () => {
+    expect(CHAT_BASE_TOOL_SET.id).toBe("chat.base");
+    expect(CHAT_BASE_TOOL_SET.operations).toEqual([
+      "list_nodes",
+      "list_vms",
+      "get_vm",
+      "list_snapshots",
+      "get_task_log",
+      "list_plans",
+      "get_plan",
+      "list_backups",
+      "get_backup_subject",
+    ]);
+  });
+
+  it("is read-only: every operation is effect read and none is a Q&A, audit or write call", () => {
+    const ops = resolveToolSet(operationRegistry, CHAT_BASE_TOOL_SET, all);
+    expect(ops).toHaveLength(9);
+    for (const o of ops) expect(o.effect).toBe("read");
+    for (const banned of [
+      "plan_change",
+      "apply_change",
+      "ask_question",
+      "get_answer",
+      "query_audit",
+      "verify_audit",
+      "whoami",
+    ]) {
+      expect(CHAT_BASE_TOOL_SET.operations).not.toContain(banned);
+    }
+  });
+
+  it("is not a set an agent key can name", () => {
+    expect(toolSets.has("chat.base")).toBe(false);
+  });
+
+  it("drops get_task_log when the hypervisor has no task log", () => {
+    const ids = resolveToolSet(operationRegistry, CHAT_BASE_TOOL_SET, {
+      hypervisor: { taskLog: false },
+    }).map((o) => o.id);
+    expect(ids).not.toContain("get_task_log");
+    expect(ids).toHaveLength(8);
+  });
+
+  it("every operation says how its result is titled; as-of reads the result when it has a time", () => {
+    for (const o of resolveToolSet(operationRegistry, CHAT_BASE_TOOL_SET, all)) {
+      expect(o.evidence, o.id).toBeDefined();
+    }
+    const get = (id: string) => operationRegistry.get(id)?.evidence;
+    expect(get("get_vm")?.target({ vmid: 100 })).toBe("vm 100");
+    expect(get("list_vms")?.target({})).toBe("all VMs");
+    expect(get("list_nodes")?.asOf?.({ confirmedAt: "2026-01-01T00:00:00.000Z" })).toBe(
+      "2026-01-01T00:00:00.000Z",
+    );
   });
 });

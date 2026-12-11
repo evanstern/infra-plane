@@ -242,6 +242,29 @@ describe("invokeOperation", () => {
     });
     expect(entries).toEqual([]);
   });
+
+  it("writes via, conversationId and turnId onto every entry of the call, and only then", async () => {
+    const { services, entries } = makeServices();
+    const reg = createRegistry([echo]);
+    await invokeOperation(reg, "echo", { vmid: 1 }, opts(services));
+    await invokeOperation(
+      reg,
+      "echo",
+      { vmid: 1 },
+      {
+        ...opts(services),
+        via: "assistant",
+        conversationId: "c1",
+        turnId: "a1",
+      },
+    );
+    const [plain, plain2, chat, chat2] = entries;
+    expect(Object.keys(plain ?? {})).not.toContain("via");
+    expect(Object.keys(plain2 ?? {})).not.toContain("turnId");
+    for (const e of [chat, chat2]) {
+      expect(e).toMatchObject({ via: "assistant", conversationId: "c1", turnId: "a1" });
+    }
+  });
 });
 
 describe("portErrorToolCode", () => {

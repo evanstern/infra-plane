@@ -24,6 +24,10 @@ export const listBackups = defineOperation({
   effect: "read",
   hints: READ_ONLY,
   audit: { target: (a) => (a.flaggedOnly ? { flaggedOnly: true } : null) },
+  evidence: {
+    target: (a) => (a.flaggedOnly ? "flagged subjects" : "all subjects"),
+    asOf: (r) => (typeof r.readAt === "string" ? r.readAt : null),
+  },
   run: async ({ services }, { flaggedOnly }) => {
     const { backups } = services;
     if (backups.state().readAt === null) await backups.refreshNow().catch(() => undefined);
@@ -49,6 +53,7 @@ export const getBackupSubject = defineOperation({
   effect: "read",
   hints: READ_ONLY,
   audit: { target: (a) => ({ key: a.key }) },
+  evidence: { target: (a) => a.key },
   run: async ({ services }, { key }) => {
     try {
       return { ...subjectDetailJson(await services.backups.subject(key)) };

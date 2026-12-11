@@ -15,6 +15,7 @@ import {
   type Level3State,
   type Level3Verdict,
   sourceRefSchema,
+  toolStepViewSchema,
 } from "@infra-plane/contracts";
 import { z } from "zod";
 
@@ -130,6 +131,10 @@ export const answerRecordSchema = z.object({
   budgetSkipped: z
     .array(z.object({ source: z.string(), itemId: z.string(), kind: z.enum(["document", "live"]) }))
     .default([]),
+  /**
+   * The turn's tool calls (spec 038). Absent on records written before it and on turns with none.
+   */
+  toolCalls: z.array(toolStepViewSchema).optional(),
 });
 export type AnswerRecord = z.infer<typeof answerRecordSchema>;
 
