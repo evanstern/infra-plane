@@ -1,11 +1,11 @@
 ---
 id: TASK-94
 title: Assist profiles and UI intents for the pop-out chat
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T17:43:25Z'
-updated_date: '2026-12-11T23:15:08Z'
+updated_date: '2026-12-11T23:31:56Z'
 labels:
   - roadmap
   - assistant
@@ -30,10 +30,10 @@ ordinal: 93000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Two views ship profiles and the assistant's tool set differs between them
-- [ ] #2 Context sent by the browser holds ids only, and the server reads the facts through ports
-- [ ] #3 A view with no profile gets the base tool set
-- [ ] #4 A ui intent changes the page and writes nothing on the server
+- [x] #1 Two views ship profiles and the assistant's tool set differs between them
+- [x] #2 Context sent by the browser holds ids only, and the server reads the facts through ports
+- [x] #3 A view with no profile gets the base tool set
+- [x] #4 A ui intent changes the page and writes nothing on the server
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -51,4 +51,13 @@ Product design (TASK-96): Fills the assistant panel that TASK-99 builds: the pro
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 1 (T001-T006, core and API) done: commits a05c574..bda3dfc. pnpm check 90/91 (store-postgres needs Docker). MCP golden unchanged. Judgment calls: wire names ui_filter etc. map back to ui.* ids; claims with no profile keep CHAT_BASE_TOOL_SET (MCP), the API defaults to base; intents emit at step time and write no audit entry; context chunks allocated after tool chunks; reads the spec lists with no existing operation (rank reason, plan dependencies, image history, log query, label, acknowledge) left out.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 2 (T007-T012, web and UI) done: commits 92cdd8f..b105dc7. Screens in specs/042-assist-profiles/screens (12, reviewed). pnpm check 90/91 (store-postgres needs Docker); panel e2e profile assertion proven by CI.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Assist profiles per view (ADR-0025): profile registry in core with per-turn tool sets (cap 15) and plan-kind scoping; six ui.* intent operations recorded, never run, and applied by page handlers with Undo; browser context is ids only and re-read through ports; no profile gets the base set. Web: route handles, Tools here bar with effect marks, Leave this view out, marked suggestions, selection chip, Asked on <view> in history. MCP tools/list unchanged.
+<!-- SECTION:FINAL_SUMMARY:END -->
