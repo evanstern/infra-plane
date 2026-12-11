@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T18:01:15Z'
-updated_date: '2026-12-11T18:01:16Z'
+updated_date: '2026-12-11T18:38:30Z'
 labels:
   - design
   - roadmap
@@ -48,4 +48,7 @@ Decision 2026-12-11: operator chose a hybrid, C Estate as the base with B's Inbo
 Dispatch: tier=fable pinned=claude-fable-5-2 served=claude-fable-5-2
 Round 2 first build (commit cca21da): docs/design/product/round-2/ hybrid.html and index.html. served= is the implementer's self-report. Checked by the implementer: 1757 Playwright assertions over 220 state loads, no console errors, no network requests, fragment-only state. No new tokens; removed diff lines use the neutral pill pair with a strike-through. Fix-4 icons: Backup missing ArchiveX, Coverage gap SquareDashed, Proof none ShieldOff, Drift unchecked EyeOff, Run submitted Send. Weak spots found: docked panel plus tree leaves the Estate pages 744 px at 1440; overlay covers the subject of the question; at 390 the sheet hides the page; grouping drops the rank headings; snooze is drawn as a plan but the brief also calls it an audited reason. Built before the assistant capabilities design (PR 38) reached this branch; an alignment pass follows on the operator's word ('pivot ... to add the new grounding').
 Pivot 2026-12-11 on the operator's word: main merged into the branch (assistant capabilities design, PR 38, TASK-89..95; backup proof built, TASK-39, PR 37). Amendment: docs/design/product/round-2/AMENDMENT.md. The round-2 pages get one alignment pass (assist profiles, four effect classes, record confirms in chat, plan block in chat, display blocks by phase, built backup screens and families, fixes for the docked squeeze, grouping and the narrow sheet) before they are shown. Dispatched to Fable under the same checkpoint.
+
+Dispatch: tier=fable pinned=claude-fable-5-2 served=claude-fable-5-2
+Round 2 alignment pass (commit 620b5be), per AMENDMENT.md. served= is the implementer's self-report. Checked by the implementer: 566 page loads and 2910 checks with no failures at 1600, 1440, 1280, 820 and 390 in both themes; 93 interaction assertions. Chart tokens proposed as aliases (chart-1 ic-accent, chart-2 fg with a dash pattern, chart-threshold ic-neutral). Coverage gap icon is SquareX. Proof limit follows the built default (180 days). Tensions for the spec and TASK-89: approving a plan in chat against the plan page (TASK-86); runs.start has no effect class; the record confirmation and the plan block look alike; built Backup flag rungs (overdue on info) against inbox ranking; built backups count 11 subjects where Coverage counts 7 services; Tools here is a flat list of about 15.
 <!-- SECTION:NOTES:END -->
