@@ -64,5 +64,6 @@ export function turnFromAnswer(a: AnswerView): TurnState {
     level3: a.level3,
     ...(a.toolCalls && a.toolCalls.length > 0 ? { toolCalls: a.toolCalls } : {}),
     ...(a.displays && a.displays.length > 0 ? { displays: a.displays } : {}),
+    ...(a.confirmation ? { confirmation: a.confirmation } : {}),
   };
 }

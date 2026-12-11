@@ -2,9 +2,11 @@
 // options; the payload is built on the server from a tool result the model named by its handle.
 // The model never writes a row, a fact or a line. Zod only (ADR-0021).
 import { z } from "zod";
+import { actorSchema } from "./actor.js";
+import { planActionSchema, planRawChangeSchema, planStatusSchema } from "./plans.js";
 
 /** Kinds phase 1 knows (ADR-0024 decision 3). */
-export const DISPLAY_KINDS = ["table", "entity", "log", "steps"] as const;
+export const DISPLAY_KINDS = ["table", "entity", "log", "steps", "plan"] as const;
 export type DisplayKind = (typeof DISPLAY_KINDS)[number];
 /** The kinds a `show` call can ask for; `steps` is the turn's own tool rows. */
 export const SHOWABLE_KINDS = ["table", "entity", "log"] as const;
@@ -68,6 +70,44 @@ export const stepsRowSchema = z.object({
 export const stepsPayloadSchema = z.object({ steps: z.array(stepsRowSchema) });
 export type StepsPayload = z.infer<typeof stepsPayloadSchema>;
 
+/**
+ * A plan the assistant proposed (spec 040, SPEC 11.11), built from the created plan read back
+ * from the store. First plan of a turn is `full`, a further one a `row`, a destructive one always
+ * `compact`.
+ */
+const planCommon = {
+  planId: z.string(),
+  version: z.number(),
+  status: planStatusSchema,
+  action: planActionSchema,
+  /** One line, for example "Reboot vm-example-01". */
+  title: z.string(),
+  target: z.object({ vmid: z.number(), name: z.string(), node: z.string() }),
+  destructive: z.boolean(),
+  /** An app path to the plan page. */
+  planPath: z.string(),
+};
+export const planPayloadSchema = z.discriminatedUnion("variant", [
+  z.object({
+    variant: z.literal("full"),
+    ...planCommon,
+    expectedResult: z.string(),
+    steps: z.array(z.object({ index: z.number(), kind: planActionSchema })),
+    expiresAt: z.string(),
+    proposedBy: actorSchema,
+    via: z.literal("assistant"),
+    rawChange: planRawChangeSchema,
+  }),
+  z.object({ variant: z.literal("row"), ...planCommon }),
+  z.object({
+    variant: z.literal("compact"),
+    ...planCommon,
+    /** The first line of what is lost; the loss list is read on the plan page. */
+    loss: z.string(),
+  }),
+]);
+export type PlanPayload = z.infer<typeof planPayloadSchema>;
+
 export const displayCapSchema = z.object({ shown: z.number(), total: z.number() });
 export type DisplayCap = z.infer<typeof displayCapSchema>;
 
@@ -92,6 +132,13 @@ const known = [
   z.object({ ...frame, kind: z.literal("entity"), payload: entityPayloadSchema }),
   z.object({ ...frame, kind: z.literal("log"), payload: logPayloadSchema }),
   z.object({ ...frame, kind: z.literal("steps"), payload: stepsPayloadSchema }),
+  z.object({
+    ...frame,
+    // A plan display is built from the created plan; its tool result may have got no handle.
+    handle: z.string().nullable(),
+    kind: z.literal("plan"),
+    payload: planPayloadSchema,
+  }),
 ] as const;
 
 /** A kind this version does not know: forward compatibility; the client shows `fallbackText`. */

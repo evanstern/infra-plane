@@ -10,10 +10,13 @@ import {
   createBackupService,
   createGate,
   createInventoryService,
+  createQaConfirmations,
   type Gate,
   GateError,
   type IdentityPort,
   type InventoryService,
+  type OperationRegistry,
+  type OperationServices,
   type RecordStorePort,
   type SubjectsConfig,
 } from "@infra-plane/core";
@@ -64,6 +67,8 @@ export const startHarness = async (
     /** An archive root to add as a second backup source. */
     archiveDir?: string;
     subjects?: SubjectsConfig;
+    /** A registry holding record operations: the confirmations service settles over it. */
+    recordRegistry?: OperationRegistry;
   } = {},
 ): Promise<Harness> => {
   const issuer = await startFakeIssuer({
@@ -155,6 +160,24 @@ export const startHarness = async (
     audit,
     clock,
     ...(opts.qa ? { qa: opts.qa } : {}),
+    ...(opts.recordRegistry
+      ? {
+          qaConfirmations: createQaConfirmations({
+            store,
+            registry: opts.recordRegistry,
+            services: () =>
+              ({
+                store,
+                hypervisor,
+                audit,
+                clock,
+                inventory,
+                gate,
+              }) as unknown as OperationServices,
+            clock,
+          }),
+        }
+      : {}),
     // The UI is off by default so test-only routes added below are reachable; web.test.ts
     // turns it on with an injected handler.
     web: opts.web ?? false,

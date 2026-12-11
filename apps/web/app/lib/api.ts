@@ -2,6 +2,7 @@
 import {
   type ActorView,
   type AgentKeyView,
+  type ApprovalVia,
   type ApprovalView,
   type AuditEntryView,
   type AuditPage,
@@ -11,7 +12,9 @@ import {
   type BackupStateView,
   backupCapabilitiesSchema,
   backupStateSchema,
+  type ConfirmationView,
   type CreatedAgentKey,
+  confirmationViewSchema,
   createdAgentKeySchema,
   type ErrorCode,
   errorEnvelopeSchema,
@@ -310,11 +313,29 @@ export function decidePlan(
   decision: "approve" | "reject",
   planVersion: number,
   csrf: string | null,
+  /** Where the operator decided; the plan page sends nothing, the chat block sends "chat". */
+  via?: ApprovalVia,
 ): Promise<Plan> {
   return request(`/api/plans/${encodeURIComponent(id)}/${decision}`, csrf, planSchema, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ planVersion }),
+    body: JSON.stringify(via ? { planVersion, via } : { planVersion }),
+  });
+}
+
+/** Settles a record write the assistant asked for (spec 040): confirm with a reason, cancel, or undo. */
+export function settleConfirmation(
+  answerId: string,
+  confirmationId: string,
+  action: "confirm" | "cancel" | "undo",
+  csrf: string | null,
+  reason?: string,
+): Promise<ConfirmationView> {
+  const path = `/api/qa/answers/${encodeURIComponent(answerId)}/confirmations/${encodeURIComponent(confirmationId)}/${action}`;
+  return request(path, csrf, confirmationViewSchema, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(action === "confirm" && reason ? { reason } : {}),
   });
 }
 

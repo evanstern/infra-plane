@@ -13,6 +13,7 @@ import type {
   InboxService,
   InventoryService,
   Qa,
+  QaConfirmations,
   QaReview,
   RecordStorePort,
   TimelineService,
@@ -39,6 +40,8 @@ export interface AppDeps {
   readonly qaService?: Qa;
   /** The Inbox service; createApp builds one when omitted (start-up builds it to share with the operations). */
   readonly inbox?: InboxService;
+  /** Confirm, cancel and undo of record writes; createApp builds one over the operation registry when omitted (tests inject one with record operations). */
+  readonly qaConfirmations?: QaConfirmations;
   /** UI bridge options; omit to serve the built web app (tests may inject a handler). */
   readonly web?: import("./web.js").WebOptions | false;
 }
@@ -57,6 +60,8 @@ export interface AppServices extends AppDeps {
   readonly qaReview: QaReview;
   /** The Inbox: ranked items from plans and backups, with snooze and dismiss. */
   readonly inbox: InboxService;
+  /** Settles the record writes the assistant asked for (spec 040). */
+  readonly qaConfirmations: QaConfirmations;
   /** The unified change timeline over the audit and backup event sources. */
   readonly timeline: TimelineService;
 }

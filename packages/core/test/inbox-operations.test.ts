@@ -11,7 +11,7 @@ import {
 } from "../src/app/operations/inbox.js";
 import { invokeOperation } from "../src/app/operations/invoke.js";
 import { createRegistry } from "../src/app/operations/registry.js";
-import type { OperationServices } from "../src/app/operations/types.js";
+import type { OperationContext, OperationServices } from "../src/app/operations/types.js";
 import type { AuditEntry } from "../src/domain/audit.js";
 import { agent, operator } from "./support/harness.js";
 import {
@@ -59,7 +59,7 @@ const setup = () => {
     (await store.query<AuditEntry>("audit", {}, { limit: 100 })).items.sort(
       (a, b) => a.seq - b.seq,
     );
-  return { call, audits, store };
+  return { call, audits, store, services };
 };
 
 describe("inbox operations", () => {
@@ -129,5 +129,39 @@ describe("inbox operations", () => {
       code: "bad-input",
     });
     expect(await store.get("inbox-disposition", ID)).toBeNull();
+  });
+
+  it("record previews name the one disposition record, read-only, with the reason flag", async () => {
+    const t = setup();
+    const ctx = { services: t.services, actor: operator } as unknown as OperationContext;
+    const until = new Date(NOW.getTime() + 2 * HOUR).toISOString();
+    const snooze = await inboxSnooze.preview?.(ctx, { itemId: ID, reason: "r", until });
+    const dismiss = await inboxDismiss.preview?.(ctx, { itemId: ID, reason: "r" });
+    const undo = await inboxUndo.preview?.(ctx, { itemId: ID });
+    expect([snooze?.reasonRequired, dismiss?.reasonRequired, undo?.reasonRequired]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    for (const p of [snooze, dismiss, undo]) {
+      expect(p?.records).toHaveLength(1);
+      expect(p?.records[0]).toMatchObject({ kind: "inbox-disposition", id: ID, state: "shown" });
+    }
+    expect(snooze?.summary).toBe(`Snooze ${snooze?.records[0]?.label} until ${until}`);
+    expect(dismiss?.summary).toBe(`Dismiss ${dismiss?.records[0]?.label}`);
+    expect(undo?.summary).toBe(`Return ${undo?.records[0]?.label} to its group`);
+    // Nothing was written by previewing.
+    expect(await t.store.get("inbox-disposition", ID)).toBeNull();
+    // Snooze and dismiss undo through inbox_undo with the item id.
+    const result = {} as never;
+    expect(inboxSnooze.inverse).toMatchObject({ operation: "inbox_undo" });
+    expect(inboxSnooze.inverse?.input({ itemId: ID, reason: "r", until }, result)).toEqual({
+      itemId: ID,
+    });
+    expect(inboxDismiss.inverse?.operation).toBe("inbox_undo");
+    expect(inboxDismiss.inverse?.input({ itemId: ID, reason: "r" }, result)).toEqual({
+      itemId: ID,
+    });
+    expect(inboxUndo.inverse).toBeUndefined();
   });
 });

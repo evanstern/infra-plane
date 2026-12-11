@@ -1,7 +1,13 @@
 // A Q&A turn with the chat tool phase over the stub hypervisor, shared by the display tests.
 import { createAuditService } from "../../src/app/audit-service.js";
+import { createGate } from "../../src/app/gate.js";
 import { createInventoryService } from "../../src/app/inventory.js";
-import { type OperationServices, operationRegistry } from "../../src/app/operations/index.js";
+import {
+  type OperationRegistry,
+  type OperationServices,
+  operationRegistry,
+  type ToolSet,
+} from "../../src/app/operations/index.js";
 import type { QaOptions } from "../../src/app/qa.js";
 import type { AuditEntry } from "../../src/domain/audit.js";
 import type { ToolCompletion } from "../../src/ports/llm-provider.js";
@@ -13,6 +19,9 @@ export interface ToolTurnOptions {
   readonly script: readonly ToolCompletion[];
   /** Answer sentences, given the prompt. Default: cites every live handle once. */
   readonly answer?: (messages: readonly { content: string }[]) => string[];
+  /** A registry and a set other than the production ones (spec 040: test-only record operations). */
+  readonly registry?: OperationRegistry;
+  readonly toolSet?: ToolSet;
 }
 
 export const callsOf = (...calls: { name: string; arguments: unknown }[]): ToolCompletion => ({
@@ -33,7 +42,8 @@ export const setupToolTurn = (opts: ToolTurnOptions) => {
   let services: OperationServices | null = null;
   const tools: Partial<QaOptions> = {
     tools: {
-      registry: operationRegistry,
+      registry: opts.registry ?? operationRegistry,
+      ...(opts.toolSet ? { toolSet: opts.toolSet } : {}),
       services: () => {
         if (!services) throw new Error("services not built");
         return services;
@@ -50,6 +60,14 @@ export const setupToolTurn = (opts: ToolTurnOptions) => {
     setTimer: () => 0,
     clearTimer: () => undefined,
   });
+  const gate = createGate({
+    store: h.store,
+    hypervisor: hv,
+    audit,
+    clock: () => new Date(),
+    adapter: "stub",
+    pollMs: 1,
+  });
   services = {
     store: h.store,
     hypervisor: hv,
@@ -57,10 +75,11 @@ export const setupToolTurn = (opts: ToolTurnOptions) => {
     clock: () => new Date(),
     inventory,
     qaService: h.qa,
+    gate,
   } as unknown as OperationServices;
   const auditEntries = async () =>
     (await h.store.query<AuditEntry>("audit", {}, { limit: 100 })).items.sort(
       (a, b) => a.seq - b.seq,
     );
-  return { h, hv, services, auditEntries };
+  return { h, hv, services, gate, auditEntries };
 };

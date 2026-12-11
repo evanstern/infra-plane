@@ -1,9 +1,12 @@
+import type { ApprovalView, PlanRawChange } from "@infra-plane/contracts";
 import {
   type DisplayPart,
   type EntityPayload,
   entityPayloadSchema,
   type LogPayload,
   logPayloadSchema,
+  type PlanStatus,
+  planPayloadSchema,
   type Scalar,
   type StepsPayload,
   stepsPayloadSchema,
@@ -19,6 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 import { type BlockCap, BlockFrame } from "./block-frame";
 import type { CitationChipProps } from "./citation-chip";
 import { LogStream } from "./log-stream";
+import { PlanBlock, PlanBlockCompact, PlanRow } from "./plan-block";
 import { StatusBadge } from "./status-badge";
 import { ToolRow } from "./tool-steps";
 
@@ -208,9 +212,35 @@ export function TextFallback({ text: body }: { text: string }) {
   );
 }
 
+/** What a page lends the plan blocks of its turns: the clock, the plans as they stand now, and the decisions. */
+export interface PlanHooks {
+  nowMs: number;
+  /** The plan as the page last read it; absent until it has. */
+  currentOf?: (planId: string) => {
+    status: PlanStatus;
+    version: number;
+    approval: ApprovalView | null;
+    rawChange?: PlanRawChange;
+  } | null;
+  busyOf?: (planId: string) => boolean;
+  errorOf?: (planId: string) => string | null;
+  onApprove?: (planId: string, planVersion: number) => void;
+  onReject?: (planId: string) => void;
+  /** A plan row opened: the page reads the plan it expands into. */
+  onOpenRow?: (planId: string) => void;
+  /** What a plan row expands to; the full block once the page has the plan. */
+  rowBody?: (planId: string) => ReactNode;
+}
+
+export interface DisplayContext {
+  plan?: PlanHooks;
+}
+
 interface Entry {
-  render: (payload: unknown, part: DisplayPart) => ReactNode | null;
+  render: (payload: unknown, part: DisplayPart, ctx: DisplayContext) => ReactNode | null;
   capUnit: string;
+  /** The renderer draws its own frame (a plan block is not a generic display block). */
+  frameless?: boolean;
 }
 
 const parsed = <T,>(
@@ -245,6 +275,42 @@ export const displayRegistry: Readonly<Record<string, Entry>> = {
       return p ? <LogBlock payload={p} title={part.caption} /> : null;
     },
   },
+  plan: {
+    capUnit: "",
+    frameless: true,
+    render: (payload, _part, ctx) => {
+      const p = parsed(planPayloadSchema, payload);
+      if (!p) return null;
+      const hooks = ctx.plan ?? { nowMs: 0 };
+      const current = hooks.currentOf?.(p.planId) ?? null;
+      switch (p.variant) {
+        case "full":
+          return (
+            <PlanBlock
+              plan={p}
+              current={current}
+              nowMs={hooks.nowMs}
+              busy={hooks.busyOf?.(p.planId) ?? false}
+              error={hooks.errorOf?.(p.planId) ?? null}
+              onApprove={(v) => hooks.onApprove?.(p.planId, v)}
+              onReject={() => hooks.onReject?.(p.planId)}
+            />
+          );
+        case "row":
+          return (
+            <PlanRow
+              plan={p}
+              {...(current ? { status: current.status } : {})}
+              onOpen={() => hooks.onOpenRow?.(p.planId)}
+            >
+              {hooks.rowBody?.(p.planId)}
+            </PlanRow>
+          );
+        case "compact":
+          return <PlanBlockCompact plan={p} />;
+      }
+    },
+  },
   steps: {
     capUnit: "calls",
     render: (payload) => {
@@ -256,7 +322,8 @@ export const displayRegistry: Readonly<Record<string, Entry>> = {
 
 /** The citation chip a block carries: the handle of the stored tool result it was built from. */
 const sourceOf = (part: DisplayPart): CitationChipProps => ({
-  handle: part.handle,
+  // A plan block has its own frame; this chip is for the other kinds.
+  handle: part.handle ?? "",
   // The payload is copied from the stored result by the server, so the chip reads as supported.
   state: "supported",
   snippet: part.fallbackText.slice(0, 240),
@@ -270,9 +337,18 @@ const sourceOf = (part: DisplayPart): CitationChipProps => ({
  * One display block (spec 039): the frame around the renderer its kind names, or around the
  * text fallback when the kind is unknown or the payload does not fit it.
  */
-export function DisplayBlock({ part, className }: { part: DisplayPart; className?: string }) {
+export function DisplayBlock({
+  part,
+  className,
+  context = {},
+}: {
+  part: DisplayPart;
+  className?: string;
+  context?: DisplayContext;
+}) {
   const entry = Object.hasOwn(displayRegistry, part.kind) ? displayRegistry[part.kind] : undefined;
-  const body = entry ? entry.render(part.payload, part) : null;
+  const body = entry ? entry.render(part.payload, part, context) : null;
+  if (entry?.frameless && body) return <>{body}</>;
   const cap: BlockCap | null = part.cap;
   return (
     <BlockFrame

@@ -4,7 +4,9 @@ import type {
   AuditEntryView as AuditEntry,
   BackupStateView,
   BackupView,
+  ConfirmationView,
   PlanDetailView as PlanDetail,
+  PlanPayload,
   SentenceView,
   SubjectStateView,
 } from "@infra-plane/contracts";
@@ -484,4 +486,85 @@ export const backupState: BackupStateView = {
   ],
   subjects: backupSubjects,
   readAt: "2026-12-09T12:00:00Z",
+};
+
+// ---- Plans and records in chat (spec 040) ----
+
+type Variant<V extends PlanPayload["variant"]> = Extract<PlanPayload, { variant: V }>;
+
+/** The first plan of a turn, as the assistant proposed it. */
+export const chatPlanFull: Variant<"full"> = {
+  variant: "full",
+  planId: "plan-demo-0041",
+  version: 1,
+  status: "pending",
+  action: "vm.reboot",
+  title: "Reboot demo-web",
+  target: { vmid: 9001, name: "demo-web", node: "node-a" },
+  destructive: false,
+  planPath: "/plans/plan-demo-0041",
+  expectedResult: "The VM restarts and is running again.",
+  steps: [{ index: 0, kind: "vm.reboot" }],
+  expiresAt: "2026-12-09T12:15:00Z",
+  proposedBy: {
+    kind: "operator",
+    subject: "demo-operator",
+    issuer: "https://idp.example.internal",
+  },
+  via: "assistant",
+  rawChange: {
+    action: "vm.reboot",
+    params: {},
+    steps: [{ index: 0, kind: "vm.reboot", params: {} }],
+    command: "qm reboot 9001",
+  },
+};
+
+/** A further plan of the same turn, folded to a row. */
+export const chatPlanRow: Variant<"row"> = {
+  variant: "row",
+  planId: "plan-demo-0042",
+  version: 1,
+  status: "pending",
+  action: "snapshot.create",
+  title: "Create a snapshot of demo-db",
+  target: { vmid: 9002, name: "demo-db", node: "node-a" },
+  destructive: false,
+  planPath: "/plans/plan-demo-0042",
+};
+
+/** A destructive plan, compact wherever it falls. */
+export const chatPlanCompact: Variant<"compact"> = {
+  variant: "compact",
+  planId: "plan-demo-0043",
+  version: 1,
+  status: "pending",
+  action: "snapshot.rollback",
+  title: "Roll back demo-db",
+  target: { vmid: 9002, name: "demo-db", node: "node-a" },
+  destructive: true,
+  planPath: "/plans/plan-demo-0043",
+  loss: "Everything since snapshot before-upgrade is lost, except the safety snapshot taken first.",
+};
+
+/** A record write the assistant asked for, waiting for one confirm. */
+export const confirmationPending: ConfirmationView = {
+  id: "confirmation-demo-1",
+  operation: "snooze_item",
+  summary: "Snooze 2 inbox items until Monday 09:00?",
+  records: [
+    {
+      kind: "inbox-item",
+      id: "item:drift",
+      label: "reverse-proxy compose file differs from the repo",
+      state: "drifted",
+    },
+    { kind: "inbox-item", id: "item:cert", label: "certificate expires in 12 days" },
+  ],
+  reasonRequired: true,
+  state: "pending",
+  expiresAt: "2026-12-09T12:15:00Z",
+  reason: null,
+  canUndo: false,
+  settledAt: null,
 };
