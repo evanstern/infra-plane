@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T21:15:22Z'
+updated_date: '2026-12-11T21:44:46Z'
 labels:
   - roadmap
   - slice
@@ -30,7 +30,7 @@ ordinal: 68000
 - [x] #2 Phase 2 core: merge and cursor, audit and backup event sources, timeline service with unreachable sources
 - [x] #3 Phase 3: GET /api/timeline and MCP list_timeline, audited as reads
 - [x] #4 Phase 4: /timeline page with the timeline row, filters in the address, paging, Clear, empty and error states
-- [ ] #5 Phase 5: Changes tab on the VM and node pages in TASK-97's entity frame
+- [x] #5 Phase 5: Changes tab on the VM and node pages in TASK-97's entity frame
 - [ ] #6 Phase 6: e2e/timeline.spec.ts and docs; CI check, e2e, gitleaks and deny-list green
 <!-- AC:END -->
 
@@ -58,4 +58,7 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (merge of origin/main after TASK-90, list_timeline as a registry operation (D11), deny-list-safe fixtures, fixed-width row time; served= from the implementer's report.)
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(merge of origin/main after TASK-97, phases 5-6 grouped, T021-T024; served= from the implementer's report. Deviations D12-D14. Changes-tab screenshots not taken (no dev stack running); the tab reuses the /timeline list screenshotted in phase 4.)
 <!-- SECTION:NOTES:END -->
