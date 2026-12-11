@@ -630,6 +630,22 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/source-health:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@infra-plane/health-fake':
+        specifier: workspace:*
+        version: link:../health-fake
+      '@infra-plane/runtime-fake':
+        specifier: workspace:*
+        version: link:../runtime-fake
+
   packages/source-hypervisor:
     dependencies:
       '@infra-plane/core':

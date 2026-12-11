@@ -26,11 +26,11 @@
 
 ## Phase 3: Core
 
-- [ ] T008 Placement (R7) tests then implementation in health-placement.ts
-- [ ] T009 State and finding rules (R5, R6) tests then implementation in health-rules.ts
-- [ ] T010 Health service (poll sources, join runtime container health, last-good per source, report and entity views, worst state per entity with roll-up to parents) tests then implementation
-- [ ] T011 Operations `get_health_report`, `get_entity_health` (requires a health source or a runtime); golden tool list; tests
-- [ ] T012 packages/source-health live context source; tests
+- [x] T008 Placement (R7) tests then implementation in health-placement.ts
+- [x] T009 State and finding rules (R5, R6) tests then implementation in health-rules.ts
+- [x] T010 Health service (poll sources, join runtime container health, last-good per source, report and entity views, worst state per entity with roll-up to parents) tests then implementation
+- [x] T011 Operations `get_health_report`, `get_entity_health` (requires a health source or a runtime); golden tool list; tests
+- [x] T012 packages/source-health live context source; tests
 
 ## Phase 4: Server and API
 

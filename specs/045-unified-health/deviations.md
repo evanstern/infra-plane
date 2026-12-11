@@ -91,7 +91,56 @@
   takes optional `username` and `password` (Basic header; wins over a bearer) and keeps the optional
   bearer for a fronting proxy. The source config gained `usernameEnv` (with `passwordEnv`) for it.
 
+## Phase 3
+
+- **D11. Entity key grammar without the timeline code.** TASK-69's `domain/timeline.ts` is not on
+  this branch, so there is nothing to extend: `health-placement.ts` owns a small parser for
+  `vm:<vmid>`, `node:<name>`, `host:<name>`, `stack:<host>/<stack>` and `workload:<host>/<id>` (the
+  first two as the timeline's `ENTITY_KEY_RE` has them, the stack and workload keys as spec 044
+  data-model names them). `host:<name>` is new here: a runtime host not placed on a VM. A host that
+  is placed on a VM is that VM (`vm:<vmid>`), so health rolls up workload, stack, VM. When TASK-69
+  merges, its parser should replace this one.
+- **D12. `never-fails` reads reachability from the kind.** The check port exposes only the
+  conditions that failed, so "its only condition is reachability" (R6) cannot be seen. The rule
+  fires for `http` and `tcp` checks (a status or connection first condition) with no failed result
+  in at least `neverFailsDays` of history. An http check that also has a body or response-time
+  condition is a false positive the port cannot rule out. With 50 results at most, only sparse
+  checks (about 14 hours or more apart) can ever span 30 days.
+- **D13. Placement semantics.** `group: "host"` tries a runtime host name, then a VM name; `"vm"`
+  the reverse; `"ignore"` places nothing from the group. `name: "stack"` and `"workload"` fall back
+  to the host or VM itself; `"ignore"` is the host or VM; `"service"` places nothing (no `service:`
+  entities yet). Names match case-insensitively. Overrides are keyed `"<group>/<name>"`, or the
+  bare name for a check without a group (and the bare system name for metrics); a value that is not
+  an entity key is ignored.
+- **D14. Rule details.** `silent` wins over `down`, `down` over `flapping`, and a check with no
+  result is `silent` with no `since`. `since` for `silent` is the newest result plus the silence
+  limit; for `flapping` the oldest result of the 20-result window; for `up` the oldest result of the
+  success run after any sub-threshold failures. `flapWindow` (20) and the 15-minute default silence
+  are constants, not configuration. Findings are one per kind per check or host, `misconfigured`
+  joining both reasons; ids are `<kind>:<check id>`, `disk-pressure:<source>:<host>` and
+  `logs-uncapped:<host>/<workload id>`.
+- **D15. Health service shape.** Container checks are computed from the runtime inventory on each
+  view (source `runtime`, id `runtime:<host>/<workload id>`, `since` null, a single-sample history);
+  each runtime host is a named source `runtime:<host>`. A view is computed from last reads on each
+  call; an unreachable source is evaluated at its last good read time so its checks do not age into
+  `silent`. Container samples from the metrics port are not served (the wire has no field for them).
+  Check and metrics sources share one name space. `findingsOnly` empties checks and metrics and
+  keeps sources; `state` filters checks only. An entity view keeps all sources. `worstByEntity()` is
+  an addition for the tab and tree rendering.
+- **D16. Operations gating.** The operations `requires` a `health` port feature `sources`, which
+  `portFeatures` sets when `services.health` exists; there is no OR in `requires`. Phase 4 must
+  create the health service whenever a health source or a runtime host is configured. The default
+  tool set grows from 22 to 24; the server golden (19 tools, no runtime) and the runtime test (22)
+  do not change because nothing wires the service yet. `health.bad_entity` joined `GateErrorCode`.
+- **D17. source-health.** Items are `report` and `entity/<encoded key>`; an entity item includes
+  everything below it. The version of an item is the oldest source read time. Citation links go to
+  `/estate/reports/health`. New workspace package with boundary rules like source-runtime.
+
 ## Decisions needed
 
 - Whether the Gatus kind should also use the result's `hostname` shape (G5), and whether a
   `containers` collection path for newer Beszel (B4) is worth a second adapter path now.
+- Whether to widen the check-source port with the check's condition texts so `never-fails` can see
+  more than reachability (D12).
+- Whether `host:<name>` is the right key for a runtime host with no VM, until TASK-46's entity pages
+  fix the grammar (D11).
