@@ -35,4 +35,4 @@
 - [x] T012 apps/web renders the steps line in answers, live and reloaded; tests
 - [x] T013 Screenshots: Ask with steps folded and expanded, 1280 px and 390 px, light and dark,
       into `specs/038-chat-tool-loop/screens/`
-- [ ] T014 Biome, `pnpm check`, deny-list
+- [x] T014 Biome, `pnpm check`, deny-list
