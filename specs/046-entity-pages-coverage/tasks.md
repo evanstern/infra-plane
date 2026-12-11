@@ -16,7 +16,7 @@
 
 - [x] T001 docs/adr/0028-service-catalog-port.md (Accepted; quote the operator's Q6 answer; extends ADR-0005, ADR-0011, ADR-0022, ADR-0026; states the check-then-write concurrency of the Akashic adapter) and README index
 - [x] T002 [P] packages/contracts/src/catalog.ts and coverage.ts; registry codes; tests
-- [ ] T003 Port types and the contract suite (create, get, list, version conflict, unreadable entries, read-only adapter)
+- [x] T003 Port types and the contract suite (create, get, list, version conflict, unreadable entries, read-only adapter)
 
 ## Phase 2: Adapters
 

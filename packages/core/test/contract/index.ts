@@ -32,3 +32,7 @@ export {
   type RuntimeContractHarness,
   runtimeContract,
 } from "./runtime.contract.js";
+export {
+  type ServiceCatalogHarness,
+  serviceCatalogContract,
+} from "./service-catalog.contract.js";
