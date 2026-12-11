@@ -2,7 +2,10 @@ import { SignInCard } from "~/components/sign-in-card";
 import { TimelineList } from "~/components/timeline-list";
 import { isSignedOut, loadSignedIn, type SignedOut } from "~/lib/api";
 import { loadTimeline } from "~/lib/timeline-load";
+import { timelineView } from "~/lib/views";
 import type { Route } from "./+types/timeline";
+
+export const handle = { view: timelineView };
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Timeline - infra-plane" }];

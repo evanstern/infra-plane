@@ -1,7 +1,10 @@
 import { EntityChanges } from "~/components/entity-changes";
 import { loadSignedIn } from "~/lib/api";
 import { loadTimeline } from "~/lib/timeline-load";
+import { vmTabView } from "~/lib/views";
 import type { Route } from "./+types/estate.vms.$vmid.changes";
+
+export const handle = { view: vmTabView("changes") };
 
 export function meta({ params }: Route.MetaArgs) {
   return [{ title: `VM ${params.vmid} changes - infra-plane` }];
