@@ -4,6 +4,8 @@ export * from "./actor.js";
 export * from "./agent-keys.js";
 export * from "./audit.js";
 export * from "./backups.js";
+export * from "./catalog.js";
+export * from "./coverage.js";
 export * from "./errors.js";
 export * from "./health.js";
 export * from "./inventory.js";
