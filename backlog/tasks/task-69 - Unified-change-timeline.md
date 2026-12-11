@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T20:31:44Z'
+updated_date: '2026-12-11T20:37:48Z'
 labels:
   - roadmap
   - slice
@@ -26,8 +26,8 @@ ordinal: 68000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Phase 1 contracts and store: timeline schemas, two registry codes, record-store where 'any of' in both stores with contract cases
-- [ ] #2 Phase 2 core: merge and cursor, audit and backup event sources, timeline service with unreachable sources
+- [x] #1 Phase 1 contracts and store: timeline schemas, two registry codes, record-store where 'any of' in both stores with contract cases
+- [x] #2 Phase 2 core: merge and cursor, audit and backup event sources, timeline service with unreachable sources
 - [ ] #3 Phase 3: GET /api/timeline and MCP list_timeline, audited as reads
 - [ ] #4 Phase 4: /timeline page with the timeline row, filters in the address, paging, Clear, empty and error states
 - [ ] #5 Phase 5: Changes tab on the VM and node pages in TASK-97's entity frame
@@ -46,4 +46,7 @@ Spec set at specs/043-unified-timeline (orchestrator-authored per the wave-1 run
 Product design (TASK-96): Lives at /timeline, and as the Changes tab of every entity (the same list, filtered). Rows the assistant caused carry the operator's tag with 'via assistant' (docs/design/product/SPEC.md sections 9.1, 11.15). Carries the timeline row (docs/design/design-system/additions-proposal.md section 4.7); the timeline display block (phase 3) is designed here.
 
 Spec: specs/043-unified-timeline
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(phases 1-2, T001-T013; served= from the implementer's report, the subagent transcript is not readable on this host. Deviations in specs/043-unified-timeline/deviations.md: thinner summaries, EventSource returns {events, unreachable}.)
 <!-- SECTION:NOTES:END -->
