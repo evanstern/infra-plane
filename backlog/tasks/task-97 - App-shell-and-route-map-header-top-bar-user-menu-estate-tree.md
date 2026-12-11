@@ -1,9 +1,11 @@
 ---
 id: TASK-97
 title: 'App shell and route map: header, top bar, user menu, estate tree'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T19:44:29Z'
+updated_date: '2026-12-11T20:44:27Z'
 labels:
   - roadmap
   - foundation
@@ -34,3 +36,15 @@ ordinal: 96000
 - [ ] #4 At 1600, 1440, 1280, 820 and 390 px no header control overlaps another, and below about 1280 px the top bar links collapse into a menu
 - [ ] #5 A count beside a link is plain text and its accessible name says what is counted
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 032 (specs/032-app-shell-route-map). Phases: 1 registries and routes, 2 shell components, 3 e2e, screenshots, check. Planned dispatches: sonnet phase 1; sonnet phases 2-3.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Claimed 2026-12-11 by lane A (product build sweep wave 1). Spec decisions D1-D11 in spec 032. D1: top-bar links appear as their pages land (SPEC 5.4's rule applied to the top bar), so AC #1 is met for the links whose pages exist; Inbox arrives with TASK-98, Timeline with TASK-69, Agents with TASK-54. Q7 settled in D3 (301 redirects, no aliases). D4: tabs register in apps/web/app/lib/entity-tabs.ts plus a nested route (told lane C for TASK-69's Changes tab).
+<!-- SECTION:NOTES:END -->
