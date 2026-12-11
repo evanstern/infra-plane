@@ -3,10 +3,10 @@ id: TASK-39
 title: >-
   Slice 3: Backup proof — backup status, coverage gaps and restore-proof age per
   service
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T15:37:00Z'
+updated_date: '2026-12-11T17:04:00Z'
 labels:
   - placeholder
   - roadmap
@@ -103,4 +103,14 @@ Re-ground: no-op. grounding-wiki plan reports 'not a corpus: docs/wiki/INDEX.md 
 
 CI e2e failure on PR #37 (D24 fixture-age race: db archive inside the 60 s in-progress window). Fix dispatched.
 Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+
+CI evidence: PR #37 run 48816168298 green at 3e472be/9596524 (check, e2e, gitleaks, deny-list). Token-check report regenerated and committed on operator instruction.
+
+spec-bridge sync: Contracts and ports: 12/12 · Adapters: 7/7 · Core service and gate: 9/9 · Server wiring and surfaces: 9/9 · Web: 6/6 · Demo, docs and e2e: 6/6 — status In Progress → Done
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+All spec tasks complete (Contracts and ports: 12/12 · Adapters: 7/7 · Core service and gate: 9/9 · Server wiring and surfaces: 9/9 · Web: 6/6 · Demo, docs and e2e: 6/6). Derived Done by spec-bridge sync.
+<!-- SECTION:FINAL_SUMMARY:END -->
