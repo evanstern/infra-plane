@@ -66,6 +66,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
       displayName={loaderData.operator.displayName}
       csrf={loaderData.csrf}
       theme={loaderData.theme}
+      assistantMode={loaderData.assistantMode}
     >
       <Outlet />
     </Shell>

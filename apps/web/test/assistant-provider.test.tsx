@@ -1,8 +1,8 @@
 // Spec 033, T003: the assistant provider. Open and close, overlay closes on navigation while docked
 // stays, the view follows the route handles, and the "Now looking at" rules of SPEC 11.4.
 import { act, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssistantProvider, useAssistant } from "../app/components/assistant/assistant-provider";
 import { estateView, nodeView, plansView, vmTabView, vmView } from "../app/lib/views";
 

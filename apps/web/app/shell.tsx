@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
 import { useLocation } from "react-router";
+import { AssistantProvider } from "~/components/assistant/assistant-provider";
 import { EstateTree } from "~/components/shell/estate-tree";
 import { Header } from "~/components/shell/header";
 import { TreeDrawer, TreeDrawerContext } from "~/components/shell/tree-drawer";
+import type { AssistantMode } from "~/lib/assistant-mode";
 import { sectionFor } from "~/lib/sections";
 import { useEstateTree, usePendingPlanCount } from "~/lib/shell-data";
 import type { ThemeChoice } from "~/lib/theme";
@@ -18,11 +20,13 @@ export function Shell({
   displayName,
   csrf,
   theme,
+  assistantMode = "docked",
   children,
 }: {
   displayName: string;
   csrf: string | null;
   theme: ThemeChoice;
+  assistantMode?: AssistantMode;
   children: React.ReactNode;
 }) {
   const { pathname } = useLocation();
@@ -34,36 +38,38 @@ export function Shell({
   const drawer = useMemo(() => ({ open: () => setDrawerOpen(true) }), []);
 
   return (
-    <TreeDrawerContext.Provider value={drawer}>
-      <div className={fill ? "flex h-dvh flex-col" : "flex min-h-dvh flex-col"}>
-        <Header displayName={displayName} csrf={csrf} theme={theme} planCount={planCount} />
-        <div className="flex min-h-0 flex-1">
-          {estate ? (
-            <aside
-              aria-label="Estate tree"
-              className="hidden w-72 flex-none border-r bg-[var(--bg-sidebar)] tree:block"
-            >
-              <div className="sticky top-0 max-h-dvh overflow-y-auto">
-                {tree ? (
-                  <EstateTree tree={tree} />
-                ) : (
-                  <p className="p-3 text-sm text-muted-foreground">Loading...</p>
-                )}
-              </div>
-            </aside>
-          ) : null}
-          {fill ? (
-            <main id="main" tabIndex={-1} className="min-h-0 flex-1 pb-12 outline-none nav:pb-0">
-              {children}
-            </main>
-          ) : (
-            <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
-              <div className="mx-auto max-w-6xl p-4 pb-16 nav:pb-4">{children}</div>
-            </main>
-          )}
+    <AssistantProvider initialMode={assistantMode}>
+      <TreeDrawerContext.Provider value={drawer}>
+        <div className={fill ? "flex h-dvh flex-col" : "flex min-h-dvh flex-col"}>
+          <Header displayName={displayName} csrf={csrf} theme={theme} planCount={planCount} />
+          <div className="flex min-h-0 flex-1">
+            {estate ? (
+              <aside
+                aria-label="Estate tree"
+                className="hidden w-72 flex-none border-r bg-[var(--bg-sidebar)] tree:block"
+              >
+                <div className="sticky top-0 max-h-dvh overflow-y-auto">
+                  {tree ? (
+                    <EstateTree tree={tree} />
+                  ) : (
+                    <p className="p-3 text-sm text-muted-foreground">Loading...</p>
+                  )}
+                </div>
+              </aside>
+            ) : null}
+            {fill ? (
+              <main id="main" tabIndex={-1} className="min-h-0 flex-1 pb-12 outline-none nav:pb-0">
+                {children}
+              </main>
+            ) : (
+              <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
+                <div className="mx-auto max-w-6xl p-4 pb-16 nav:pb-4">{children}</div>
+              </main>
+            )}
+          </div>
         </div>
-      </div>
-      {estate ? <TreeDrawer tree={tree} open={drawerOpen} onOpenChange={setDrawerOpen} /> : null}
-    </TreeDrawerContext.Provider>
+        {estate ? <TreeDrawer tree={tree} open={drawerOpen} onOpenChange={setDrawerOpen} /> : null}
+      </TreeDrawerContext.Provider>
+    </AssistantProvider>
   );
 }
