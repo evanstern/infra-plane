@@ -314,6 +314,41 @@ describe("what the SDK does with the wire (parser cases of the old client)", () 
   });
 });
 
+describe("tool calls on the stream", () => {
+  const call = (state: string, extra: object = {}) => [
+    "tool",
+    {
+      callId: "call-1",
+      operation: "get_vm",
+      arguments: { vm: "vm-example-01" },
+      state,
+      durationMs: state === "running" ? null : 14,
+      summary: state === "running" ? null : "vm-example-01 is running",
+      handle: null,
+      ...extra,
+    },
+  ];
+
+  it("shows one step per call id: the settled part replaces the running one", async () => {
+    const [t] = await run(
+      sse([
+        START,
+        call("running") as Step,
+        call("succeeded", { handle: "S2" }) as Step,
+        ["sentence", sentence(0)],
+        FINISH,
+      ]),
+    );
+    expect(t?.toolCalls).toHaveLength(1);
+    expect(t?.toolCalls?.[0]).toMatchObject({ state: "succeeded", durationMs: 14, handle: "S2" });
+  });
+
+  it("leaves a turn without tools with no toolCalls field", async () => {
+    const [t] = await run(sse([START, ["sentence", sentence(0)], FINISH]));
+    expect(t && "toolCalls" in t).toBe(false);
+  });
+});
+
 describe("a sentence sent again", () => {
   it("replaces the sentence in place, one part per sentence", async () => {
     const changed = { ...sentence(0), text: "Reworded [S1]." };

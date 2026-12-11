@@ -4,8 +4,11 @@ import { readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import {
   checkRecordOwnership,
+  createAgentKeyService,
   createAuditService,
+  createQaReview,
   type HypervisorPort,
+  type Qa,
   type RecordRouting,
   recoverQa,
 } from "@infra-plane/core";
@@ -110,7 +113,18 @@ const main = async (): Promise<void> => {
   }
 
   // One Q&A service: the app serves turns with it and shutdown waits on its background judges.
-  const qaService = buildQaService({ store, clock }, qaPorts);
+  const qaService: Qa = buildQaService({ store, clock }, qaPorts, () => ({
+    store,
+    hypervisor,
+    audit,
+    clock,
+    agentKeys: createAgentKeyService(store, clock),
+    inventory,
+    gate,
+    backups,
+    qaService,
+    qaReview: createQaReview(store),
+  }));
   const app = createApp({
     config,
     store,
