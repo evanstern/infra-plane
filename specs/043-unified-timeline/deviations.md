@@ -118,3 +118,12 @@ only the Timeline section's `available` flag was turned on.
 Quickstart step 6 (more than 50 events, scroll to the end) would need 50 plans created in CI.
 `e2e/timeline.spec.ts` instead pages `/api/timeline?limit=2` to the end and asserts no id repeats,
 and clicks "Load older" in the browser when the stack holds enough events to show it.
+
+## D15. The loader body moves out of the route module
+
+`loadTimeline` and `TimelineLoad` were exported from `routes/timeline.tsx` and imported by the two
+Changes routes. React Router's route-chunk splitting keeps a route file's non-route exports out of
+its client chunk, so in the production build `/timeline` failed with "loadTimeline is not defined"
+(the dev server hides this). They now live in `app/lib/timeline-load.ts`; behaviour is unchanged.
+`apps/web/test/route-exports.test.ts` fails if anything under `app/` imports from a route module.
+The entity-tabs e2e assertions now expect the Changes tab (D12) as the fourth VM tab.

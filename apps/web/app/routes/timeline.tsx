@@ -1,29 +1,11 @@
 import { SignInCard } from "~/components/sign-in-card";
 import { TimelineList } from "~/components/timeline-list";
-import { ApiError, isSignedOut, listTimeline, loadSignedIn, type SignedOut } from "~/lib/api";
-import { filtersFromParams, requestFromFilters } from "~/lib/timeline-filters";
+import { isSignedOut, loadSignedIn, type SignedOut } from "~/lib/api";
+import { loadTimeline } from "~/lib/timeline-load";
 import type { Route } from "./+types/timeline";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Timeline - infra-plane" }];
-}
-
-export type TimelineLoad =
-  | { page: Awaited<ReturnType<typeof listTimeline>>; error: null }
-  | { page: null; error: string };
-
-/** A refused filter (400) is shown on the page, not thrown to the error boundary. */
-export async function loadTimeline(search: string, entity?: string): Promise<TimelineLoad> {
-  const filters = filtersFromParams(new URLSearchParams(search));
-  try {
-    return {
-      page: await listTimeline(requestFromFilters(filters, Date.now(), entity)),
-      error: null,
-    };
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 400) return { page: null, error: e.message };
-    throw e;
-  }
 }
 
 export async function clientLoader({ request }: Route.ClientLoaderArgs) {

@@ -1,6 +1,6 @@
 import { EntityChanges } from "~/components/entity-changes";
 import { loadSignedIn } from "~/lib/api";
-import { loadTimeline } from "~/routes/timeline";
+import { loadTimeline } from "~/lib/timeline-load";
 import type { Route } from "./+types/estate.nodes.$node.changes";
 
 export function meta({ params }: Route.MetaArgs) {
