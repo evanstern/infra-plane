@@ -248,4 +248,15 @@ describe("EstateTree: stacks", () => {
     expect(item("Hosts").getAttribute("aria-current")).toBeNull();
     expect(item("Estate").getAttribute("aria-current")).toBeNull();
   });
+
+  it("keeps a row's flag on the same line: no wrapping, and the name truncates with its full text in a title", () => {
+    renderStacks("/estate");
+    const row = item("demo-shop").firstElementChild as HTMLElement;
+    expect(row.className).not.toContain("flex-wrap");
+    const link = row.querySelector("a") as HTMLElement;
+    expect(link.className).toContain("truncate");
+    expect(link.className).toContain("min-w-0");
+    expect(link.getAttribute("title")).toBe("demo-shop");
+    expect((link.nextElementSibling as HTMLElement).className).toContain("shrink-0");
+  });
 });
