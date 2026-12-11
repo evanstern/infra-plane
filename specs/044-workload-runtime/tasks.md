@@ -33,7 +33,7 @@
 
 ## Phase 2: Adapters
 
-- [ ] T006 [P] packages/runtime-fake: adapter + control (stop, start, change image, emit lines, unreachable, drop a capability) + demo data placed on the fake hypervisor's VMs; passes the suite
+- [x] T006 [P] packages/runtime-fake: adapter + control (stop, start, change image, emit lines, unreachable, drop a capability) + demo data placed on the fake hypervisor's VMs; passes the suite
 - [ ] T007 packages/runtime-docker tests: a local fixture HTTP server replaying recorded Engine API answers (containers list/inspect, logs multiplexed and TTY, volumes, networks, restart, stop, 403 from the relay → Unsupported/Forbidden, 404 → NotFound, connection refused → Unreachable); runs the suite
 - [ ] T008 packages/runtime-docker: the adapter (base URL, optional bearer token, optional mTLS; compose-label stacks; frame decoding; 4 KB line cap; only the allowed endpoints are ever called)
 
