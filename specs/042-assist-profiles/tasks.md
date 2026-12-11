@@ -25,7 +25,7 @@
       Here I can, Now looking at and the slot; context chip for selections
 - [x] T009 Web: intent handlers on Inbox (select, filter), Timeline (filter, select), backups
       report (filter), navigate everywhere; view action line with Undo; page undo controls
-- [ ] T010 Ask history shows where each question was asked; tests; the panel e2e gains a
+- [x] T010 Ask history shows where each question was asked; tests; the panel e2e gains a
       profile assertion
 - [ ] T011 Screens: panel on Inbox and on a VM page with Tools here expanded; a ui.filter on the
       Timeline with the action line; 1440 px docked and 390 px sheet; light and dark
