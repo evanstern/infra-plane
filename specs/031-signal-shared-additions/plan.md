@@ -103,6 +103,15 @@ allowlist (`reservedHues.warn.files`) is not extended
   set; Diff view and Count as text entries in the component list.
 - Run `pnpm tokens` to regenerate `docs/design/design-system/token-check-report.md`.
 
+## As built
+
+- The state-rules module lives at `packages/ui/src/lib/state-rules.mjs` (with `state-rules.d.mts`),
+  not `scripts/lib/`: the boundaries gate forbids a `packages/ui` test importing outside the
+  package. `check-tokens.mjs` imports it from there.
+- Count as text renders an `aria-hidden` visible span and an `sr-only` span with the full name
+  (Biome's a11y lint rejects `aria-label` on a plain span).
+- The gallery gained a small `#backup-flags` section for the flag family on its own.
+
 ## Files touched
 
 `scripts/check-tokens.mjs`, new `scripts/lib/state-rules.mjs` (+ `.d.mts` if needed),

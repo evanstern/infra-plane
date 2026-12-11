@@ -200,21 +200,21 @@ A later runbook takes the next wave. Proposed order, from the board's dependenci
 
 ## Execution log
 
-| Lane | Task     | Spec | Branch state | Dispatch | PR  | Merged | Notes |
-| ---- | -------- | ---- | ------------ | -------- | --- | ------ | ----- |
-| A    | TASK-101 | 031  | not started  |          |     |        |       |
-| A    | TASK-97  | 032  | not started  |          |     |        |       |
-| A    | TASK-99  | 033  | not started  |          |     |        |       |
-| A    | TASK-98  | 034  | not started  |          |     |        |       |
-| A    | TASK-100 | 035  | not started  |          |     |        |       |
-| B    | TASK-89  | 036  | not started  |          |     |        |       |
-| B    | TASK-90  | 037  | not started  |          |     |        |       |
-| B    | TASK-91  | 038  | not started  |          |     |        |       |
-| B    | TASK-92  | 039  | not started  |          |     |        |       |
-| B    | TASK-93  | 040  | not started  |          |     |        |       |
-| B    | TASK-95  | 041  | not started  |          |     |        |       |
-| B    | TASK-94  | 042  | not started  |          |     |        |       |
-| C    | TASK-69  | 043  | not started  |          |     |        |       |
-| C    | TASK-45  | 044  | not started  |          |     |        |       |
-| C    | TASK-66  | 045  | not started  |          |     |        |       |
-| C    | TASK-46  | 046  | not started  |          |     |        |       |
+| Lane | Task     | Spec | Branch state | Dispatch                     | PR  | Merged | Notes                                                     |
+| ---- | -------- | ---- | ------------ | ---------------------------- | --- | ------ | --------------------------------------------------------- |
+| A    | TASK-101 | 031  | PR open      | sonnet (phases 1-3, grouped) |     |        | Q5: all four icon changes. Local: 1464 passed, 40 skipped |
+| A    | TASK-97  | 032  | not started  |                              |     |        |                                                           |
+| A    | TASK-99  | 033  | not started  |                              |     |        |                                                           |
+| A    | TASK-98  | 034  | not started  |                              |     |        |                                                           |
+| A    | TASK-100 | 035  | not started  |                              |     |        |                                                           |
+| B    | TASK-89  | 036  | not started  |                              |     |        |                                                           |
+| B    | TASK-90  | 037  | not started  |                              |     |        |                                                           |
+| B    | TASK-91  | 038  | not started  |                              |     |        |                                                           |
+| B    | TASK-92  | 039  | not started  |                              |     |        |                                                           |
+| B    | TASK-93  | 040  | not started  |                              |     |        |                                                           |
+| B    | TASK-95  | 041  | not started  |                              |     |        |                                                           |
+| B    | TASK-94  | 042  | not started  |                              |     |        |                                                           |
+| C    | TASK-69  | 043  | not started  |                              |     |        |                                                           |
+| C    | TASK-45  | 044  | not started  |                              |     |        |                                                           |
+| C    | TASK-66  | 045  | not started  |                              |     |        |                                                           |
+| C    | TASK-46  | 046  | not started  |                              |     |        |                                                           |
