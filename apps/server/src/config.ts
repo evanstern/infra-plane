@@ -40,6 +40,15 @@ export type HealthConfig =
       readonly pollSeconds: number;
     };
 
+/**
+ * The service catalog (spec 046, ADR-0028): Akashic entries, a YAML file, or the demo's in-memory
+ * catalog. The Akashic connection is the one in `Config.akashic`; it is not repeated here.
+ */
+export type CatalogConfig =
+  | { readonly source: "akashic" }
+  | { readonly source: "file"; readonly file: string }
+  | { readonly source: "fake" };
+
 export interface Config {
   readonly port: number;
   /** Origin and base path the browser uses, without a trailing slash. */
@@ -93,6 +102,8 @@ export interface Config {
   readonly runtime: RuntimeConfig | null;
   /** Health sources (spec 045). Null when neither IP_HEALTH nor IP_HEALTH_SOURCES_FILE is set. */
   readonly health: HealthConfig | null;
+  /** The service catalog (spec 046). Null when neither IP_CATALOG nor IP_CATALOG_FILE is set. */
+  readonly catalog: CatalogConfig | null;
   /** Backup visibility (spec 030). */
   readonly backup: {
     /** Path of the declared list; null when none is configured. */
@@ -233,6 +244,10 @@ const schema = z.object({
     .min(5, { error: "must be a whole number from 5 to 3600" })
     .max(3600, { error: "must be a whole number from 5 to 3600" })
     .default(60),
+  IP_CATALOG: z
+    .enum(["akashic", "file", "fake"], { error: 'must be "akashic", "file" or "fake"' })
+    .optional(),
+  IP_CATALOG_FILE: optional,
   IP_BACKUP_SUBJECTS_FILE: optional,
   IP_BACKUP_ARCHIVE_DIR: optional,
   IP_BACKUP_REFRESH_SEC: z.coerce
@@ -655,6 +670,36 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       };
     }
   }
+  let catalog: CatalogConfig | null = null;
+  const catalogFile = e.IP_CATALOG_FILE;
+  const catalogKind = e.IP_CATALOG ?? (catalogFile !== undefined ? "file" : undefined);
+  if (catalogKind === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_CATALOG: fake is not allowed when NODE_ENV=production");
+    }
+    if (catalogFile !== undefined) {
+      problems.push("IP_CATALOG_FILE: not allowed with IP_CATALOG=fake; choose one");
+    }
+    catalog = { source: "fake" };
+  } else if (catalogKind === "file") {
+    // `catalogFile` is set whenever the kind came from the file variable; IP_CATALOG=file needs it.
+    if (catalogFile === undefined) {
+      problems.push("IP_CATALOG_FILE: is required when IP_CATALOG=file");
+    } else {
+      catalog = { source: "file", file: catalogFile };
+    }
+  } else if (catalogKind === "akashic") {
+    if (catalogFile !== undefined) {
+      problems.push("IP_CATALOG_FILE: not allowed with IP_CATALOG=akashic; choose one");
+    }
+    if (akashic === null) {
+      problems.push(
+        "IP_CATALOG: akashic needs the Akashic connection; set IP_AKASHIC_URL (and IP_AKASHIC_TOKEN when the endpoint needs one)",
+      );
+    } else {
+      catalog = { source: "akashic" };
+    }
+  }
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -678,6 +723,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     fakeSource,
     runtime,
     health,
+    catalog,
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
     qaMaxTurns: e.IP_QA_MAX_TURNS,
     qaJudgeMaxTokens: e.IP_QA_JUDGE_MAX_TOKENS,

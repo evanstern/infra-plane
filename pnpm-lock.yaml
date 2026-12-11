@@ -286,6 +286,12 @@ importers:
       '@infra-plane/backup-hypervisor':
         specifier: workspace:*
         version: link:../../packages/backup-hypervisor
+      '@infra-plane/catalog-akashic':
+        specifier: workspace:*
+        version: link:../../packages/catalog-akashic
+      '@infra-plane/catalog-file':
+        specifier: workspace:*
+        version: link:../../packages/catalog-file
       '@infra-plane/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

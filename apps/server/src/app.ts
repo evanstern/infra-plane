@@ -16,6 +16,8 @@ import {
 } from "@infra-plane/api";
 import {
   type BackupService,
+  type CatalogService,
+  type CoverageService,
   createAgentKeyService,
   createGate,
   createInventoryService,
@@ -30,6 +32,7 @@ import {
 import { createMcpHandler, type McpServices } from "@infra-plane/mcp";
 import { Hono } from "hono";
 import { buildBackupService } from "./backups-wiring.js";
+import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { buildHealth } from "./health-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
@@ -169,6 +172,28 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       inventory: domain.inventory,
       clock: deps.clock,
     });
+  // Service catalog (spec 046): the configured one, and the coverage matrix over it. Both read the
+  // services above; a catalog handed in without coverage gets the default coverage service.
+  const builtCatalog = deps.catalog
+    ? null
+    : buildCatalog(deps.config, {
+        clock: deps.clock,
+        backups,
+        ...(runtime ? { runtime } : {}),
+        ...(health ? { health } : {}),
+      });
+  const catalog: CatalogService | undefined = deps.catalog ?? builtCatalog?.catalog;
+  const coverage: CoverageService | undefined =
+    deps.coverage ??
+    builtCatalog?.coverage ??
+    (catalog
+      ? buildCoverage(catalog, {
+          clock: deps.clock,
+          backups,
+          ...(runtime ? { runtime } : {}),
+          ...(health ? { health } : {}),
+        })
+      : undefined);
   const qaPorts =
     deps.qa ??
     buildQaPorts(
@@ -192,6 +217,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     backups,
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
+    ...(catalog ? { catalog } : {}),
+    ...(coverage ? { coverage } : {}),
     qa: qaPorts,
     qaReview: createQaReview(deps.store),
     qaService: deps.qaService ?? buildQaService(deps, qaPorts),

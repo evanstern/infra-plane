@@ -6,6 +6,8 @@ import {
   type AuditEntry,
   type BackupService,
   type BackupSourcePort,
+  type CatalogService,
+  type CoverageService,
   createAuditService,
   createBackupService,
   createGate,
@@ -74,6 +76,9 @@ export const startHarness = async (
     runtime?: RuntimeInventoryService;
     /** The health service (spec 045); absent means createApp builds one when a runtime is given. */
     health?: HealthService;
+    /** The service catalog and its coverage matrix (spec 046); absent means no catalog. */
+    catalog?: CatalogService;
+    coverage?: CoverageService;
   } = {},
 ): Promise<Harness> => {
   const issuer = await startFakeIssuer({
@@ -167,6 +172,8 @@ export const startHarness = async (
     clock,
     ...(opts.runtime ? { runtime: opts.runtime } : {}),
     ...(opts.health ? { health: opts.health } : {}),
+    ...(opts.catalog ? { catalog: opts.catalog } : {}),
+    ...(opts.coverage ? { coverage: opts.coverage } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),
     // The UI is off by default so test-only routes added below are reachable; web.test.ts
     // turns it on with an injected handler.

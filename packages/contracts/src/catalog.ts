@@ -61,6 +61,10 @@ export type UnreadableEntry = z.infer<typeof unreadableEntrySchema>;
 export const catalogListSchema = z.object({
   entries: z.array(catalogEntrySchema),
   unreadable: z.array(unreadableEntrySchema),
+  /** The last good read (ISO time); null when never read. Optional so a bare list still parses. */
+  readAt: z.string().nullable().optional(),
+  /** Why a newer read failed; the list is then the last good one. */
+  unreachable: z.string().nullable().optional(),
 });
 export type CatalogList = z.infer<typeof catalogListSchema>;
 
