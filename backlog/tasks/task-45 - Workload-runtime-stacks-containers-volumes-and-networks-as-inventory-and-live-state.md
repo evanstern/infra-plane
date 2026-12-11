@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T21:54:51Z'
+updated_date: '2026-12-11T22:13:04Z'
 labels:
   - roadmap
   - slice
@@ -66,4 +66,7 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (merge of origin/main after TASK-97, phase 5 T018-T020; served= from the implementer's report. Deviations D28-D34.)
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(phase 6 T021, T023 plus orchestrator review fixes: fixed-width LogStream time, tree rows on one line, relay doc states ALLOW_RESTARTS also permits kill (verified against the upstream README) and sets EVENTS to 0; served= from the implementer's report. T022 waits for TASK-69 on main.)
 <!-- SECTION:NOTES:END -->
