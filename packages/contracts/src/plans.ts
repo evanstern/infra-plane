@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
 import { auditEntrySchema } from "./audit.js";
-import { workloadPlanTargetSchema } from "./runtime.js";
+import { workloadFingerprintSchema, workloadPlanTargetSchema } from "./runtime.js";
 
 export const PLAN_STATUSES = [
   "pending",
@@ -89,6 +89,9 @@ export const fingerprintSchema = z.object({
   snapshotPresent: z.boolean().nullable(),
 });
 
+/** A plan's fingerprint: VM-shaped or, for a workload plan, the workload fingerprint. */
+export const planFingerprintSchema = z.union([fingerprintSchema, workloadFingerprintSchema]);
+
 /** A plan as `planJson` serves it: every timestamp an ISO string. */
 export const planSchema = z.object({
   id: z.string(),
@@ -96,10 +99,11 @@ export const planSchema = z.object({
   createdAt: z.string(),
   action: planActionSchema,
   target: planTargetSchema,
-  vmid: z.number(),
+  /** Null for a workload on a host not placed on a VM. */
+  vmid: z.number().nullable(),
   params,
   requestedBy: actorSchema,
-  fingerprint: fingerprintSchema,
+  fingerprint: planFingerprintSchema,
   steps: z.array(planStepSchema),
   destructive: z.boolean(),
   /** What the operator should expect once the plan succeeds. */

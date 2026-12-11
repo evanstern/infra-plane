@@ -235,23 +235,39 @@ export function PlanCard({
         <section>
           <h3 className="mb-1.5 text-sm font-semibold text-fg-muted">Drift fingerprint</h3>
           <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
-            <dt className="text-fg-muted">State</dt>
-            <dd className="font-mono">{plan.fingerprint.status}</dd>
-            <dt className="text-fg-muted">Name</dt>
-            <dd className="font-mono">{plan.fingerprint.name}</dd>
-            <dt className="text-fg-muted">Node</dt>
-            <dd className="font-mono">{plan.fingerprint.node}</dd>
-            <dt className="text-fg-muted">Lock</dt>
-            <dd className="font-mono">{plan.fingerprint.lock ?? "none"}</dd>
-            {plan.fingerprint.snapshotPresent !== null ? (
+            {"workloadId" in plan.fingerprint ? (
               <>
-                <dt className="text-fg-muted">Snapshot present</dt>
-                <dd className="font-mono">{plan.fingerprint.snapshotPresent ? "yes" : "no"}</dd>
+                <dt className="text-fg-muted">State</dt>
+                <dd className="font-mono">{plan.fingerprint.state}</dd>
+                <dt className="text-fg-muted">Workload</dt>
+                <dd className="font-mono">{plan.fingerprint.workloadId}</dd>
+                <dt className="text-fg-muted">Image</dt>
+                <dd className="font-mono">{plan.fingerprint.imageRef ?? "none"}</dd>
+                <dt className="text-fg-muted">Image digest</dt>
+                <dd className="font-mono">{plan.fingerprint.imageDigest ?? "none"}</dd>
               </>
-            ) : null}
+            ) : (
+              <>
+                <dt className="text-fg-muted">State</dt>
+                <dd className="font-mono">{plan.fingerprint.status}</dd>
+                <dt className="text-fg-muted">Name</dt>
+                <dd className="font-mono">{plan.fingerprint.name}</dd>
+                <dt className="text-fg-muted">Node</dt>
+                <dd className="font-mono">{plan.fingerprint.node}</dd>
+                <dt className="text-fg-muted">Lock</dt>
+                <dd className="font-mono">{plan.fingerprint.lock ?? "none"}</dd>
+                {plan.fingerprint.snapshotPresent !== null ? (
+                  <>
+                    <dt className="text-fg-muted">Snapshot present</dt>
+                    <dd className="font-mono">{plan.fingerprint.snapshotPresent ? "yes" : "no"}</dd>
+                  </>
+                ) : null}
+              </>
+            )}
           </dl>
           <p className="mt-1.5 text-sm text-fg-muted">
-            Apply is refused if the VM no longer matches this state.
+            Apply is refused if the {"workloadId" in plan.fingerprint ? "workload" : "VM"} no longer
+            matches this state.
           </p>
         </section>
 

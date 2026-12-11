@@ -30,6 +30,12 @@ import type { Route } from "./+types/plans";
 const planTargetName = (target: { name: string } | { workloadName: string }): string =>
   "workloadName" in target ? target.workloadName : target.name;
 
+/** A workload plan shows its host and stack; a VM plan its VMID. A host not on a VM has none. */
+const planTargetPlace = (
+  target: { vmid: number } | { host: string; stack: string },
+  vmid: number | null,
+): string => ("host" in target ? `${target.host} / ${target.stack}` : String(vmid));
+
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Plans - infra-plane" }];
 }
@@ -155,7 +161,8 @@ function PlansView({
                 <TableCell>{formatTime(p.createdAt)}</TableCell>
                 <TableCell className="mono">{p.action}</TableCell>
                 <TableCell>
-                  {planTargetName(p.target)} <span className="mono">({p.vmid})</span>
+                  {planTargetName(p.target)}{" "}
+                  <span className="mono">({planTargetPlace(p.target, p.vmid)})</span>
                 </TableCell>
                 <TableCell>
                   <StatusBadge family="Plan" state={p.status} />

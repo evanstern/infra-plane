@@ -18,6 +18,7 @@ import {
   effectiveStatus,
   GateError,
   isLive,
+  isWorkloadTarget,
   newStep,
   outcomeOf,
   PLAN_ACTIONS,
@@ -36,8 +37,17 @@ import {
 import { isPortError } from "../ports/errors.js";
 import type { HypervisorAction, HypervisorPort, TaskRef, Vm, VmRef } from "../ports/hypervisor.js";
 import type { RecordStorePort, StoredRecord } from "../ports/record-store.js";
+import type { WorkloadRuntimePort } from "../ports/workload-runtime.js";
 import type { AuditService } from "./audit-service.js";
-import type { ActionFamily, PlannedChange, PlanInput, TargetCounterRef } from "./gate-family.js";
+import type {
+  ActionFamily,
+  GateKit,
+  PlanInput,
+  PlannedChange,
+  TargetCounterRef,
+} from "./gate-family.js";
+import { timeoutParam } from "./gate-family.js";
+import { createWorkloadFamily } from "./gate-workload.js";
 
 export type OperatorActor = Extract<Actor, { kind: "operator" }>;
 
@@ -65,7 +75,11 @@ export interface GateCaller {
 
 export interface PlanChangeInput {
   readonly action: string;
-  readonly vmid: number;
+  /** VM actions: the VM. */
+  readonly vmid?: number;
+  /** Workload actions: the runtime host and the workload on it. */
+  readonly host?: string;
+  readonly workloadId?: string;
   readonly params?: Readonly<Record<string, unknown>>;
 }
 
@@ -97,6 +111,11 @@ export interface GateOptions {
   readonly sleep?: (ms: number) => Promise<void>;
   /** Cap on stored task-log lines per step. Default TASK_LOG_MAX_LINES. */
   readonly taskLogMaxLines?: number;
+  /** Workload-runtime hosts by name: the port and the VM each is placed on (spec 044). */
+  readonly runtimes?: ReadonlyMap<
+    string,
+    { readonly port: WorkloadRuntimePort; readonly vmid: number | null }
+  >;
   /** Called after every apply ends (for example to refresh the inventory). */
   readonly onApplied?: (plan: PlanRecord) => void;
 }
@@ -278,15 +297,6 @@ export const createGate = (opts: GateOptions): Gate => {
 
   // ---- input validation -----------------------------------------------------------------
 
-  const timeoutParam = (params: Readonly<Record<string, unknown>>): { timeoutSec?: number } => {
-    const t = params.timeoutSec;
-    if (t === undefined) return {};
-    if (typeof t !== "number" || !Number.isInteger(t) || t < 1 || t > 600) {
-      throw new GateError("bad-input", "timeoutSec must be an integer from 1 to 600");
-    }
-    return { timeoutSec: t };
-  };
-
   const snapshotName = (v: unknown, field = "name"): string => {
     if (typeof v !== "string" || !SNAPSHOT_NAME.test(v) || v.length > 40) {
       throw new GateError(
@@ -304,9 +314,9 @@ export const createGate = (opts: GateOptions): Gate => {
     readonly snapshotName: string | null;
   }
 
-  // Phase 3 (spec 044) replaces this with the workload action family; see deviations.md.
-  const workloadNotYet = (action: PlanAction): GateError =>
-    new GateError("unsupported", `${action} is not yet supported by the gate`);
+  /** The workload actions belong to the workload family; the VM family never sees them. */
+  const workloadNotYet = (action: PlanAction): Error =>
+    new Error(`${action} is not a VM action (it belongs to the workload family)`);
 
   const prepare = (action: PlanAction, raw: Readonly<Record<string, unknown>>): Prepared => {
     switch (action) {
@@ -456,6 +466,14 @@ export const createGate = (opts: GateOptions): Gate => {
 
   // ---- step runner ------------------------------------------------------------------------
 
+  /** A VM plan's target, fingerprint and VM id; the VM family never holds a workload plan. */
+  const vmOf = (plan: PlanRecord) => {
+    if (isWorkloadTarget(plan.target) || plan.vmid === null) {
+      throw new Error(`plan ${plan.id} is not a VM plan`);
+    }
+    return { target: plan.target, fingerprint: plan.fingerprint as Fingerprint, vmid: plan.vmid };
+  };
+
   const callStep = (ref: VmRef, step: PlanStep): Promise<TaskRef> => {
     const p = step.params as Record<string, unknown>;
     switch (step.kind) {
@@ -563,7 +581,8 @@ export const createGate = (opts: GateOptions): Gate => {
 
   /** Runs one step to a final status. Never retries the action call itself. */
   const runVmStep = async (plan: PlanRecord, step: PlanStep): Promise<PlanStep["status"]> => {
-    const ref: VmRef = { node: plan.target.node, vmid: plan.target.vmid };
+    const { target } = vmOf(plan);
+    const ref: VmRef = { node: target.node, vmid: target.vmid };
     await setStep(plan.id, step.index, { status: "running", startedAt: iso() });
     let task: TaskRef;
     try {
@@ -716,7 +735,7 @@ export const createGate = (opts: GateOptions): Gate => {
 
   const vmFamily: ActionFamily = {
     noun: "VM",
-    owns: () => true,
+    owns: (action) => !action.startsWith("workload."),
 
     async plan(input: PlanInput, id: string): Promise<PlannedChange> {
       const action = input.action;
@@ -811,26 +830,41 @@ export const createGate = (opts: GateOptions): Gate => {
       };
     },
 
-    counterOf: (plan) => vmCounter(plan.vmid),
+    counterOf: (plan) => vmCounter(vmOf(plan).vmid),
 
     async currentFingerprint(plan) {
-      const ref: VmRef = { node: plan.target.node, vmid: plan.target.vmid };
+      const { target, fingerprint, vmid } = vmOf(plan);
+      const ref: VmRef = { node: target.node, vmid: target.vmid };
       const vm = await hv(() => hypervisor.getVm(ref));
       if (!vm) return null;
       const snap =
-        plan.fingerprint.snapshotPresent === null
+        fingerprint.snapshotPresent === null
           ? null
           : await snapshotExists(ref, plan.params.name as string);
-      return captureFingerprint(vm, await readCounter(vmCounter(plan.vmid)), snap);
+      return captureFingerprint(vm, await readCounter(vmCounter(vmid)), snap);
     },
 
-    driftFields,
+    driftFields: (planned, current) =>
+      driftFields(planned as Fingerprint, current as Fingerprint | null),
     runStep: (plan, step) => runVmStep(plan, step),
   };
 
+  const kit: GateKit = {
+    store,
+    clock,
+    iso,
+    stepDeadlineMs,
+    readCounter,
+    ensureCounter,
+    setStep,
+    errText,
+  };
+  const families: ActionFamily[] = [
+    createWorkloadFamily(kit, opts.runtimes ?? new Map()),
+    vmFamily,
+  ];
   const familyFor = (action: PlanAction): ActionFamily =>
     families.find((f) => f.owns(action)) ?? vmFamily;
-  const families: ActionFamily[] = [vmFamily];
 
   const gate: Gate = {
     async planChange(caller, input) {

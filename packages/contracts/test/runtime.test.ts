@@ -5,6 +5,7 @@ import {
   logQuerySchema,
   PLAN_ACTIONS,
   planActionSchema,
+  planSchema,
   planTargetSchema,
   runtimeHostStateSchema,
   stackDetailSchema,
@@ -127,6 +128,44 @@ describe("workload plans on the wire", () => {
         targetCounter: 0,
       }).success,
     ).toBe(true);
+  });
+
+  it("accept a whole workload plan with a null top-level vmid", () => {
+    const plan = {
+      id: "urn:infra-plane:plan:00000000-0000-4000-8000-000000000001",
+      version: 1,
+      createdAt: "2026-12-11T00:00:00.000Z",
+      action: "workload.stop",
+      target: {
+        kind: "workload",
+        host: "docker-example-01",
+        stack: "web",
+        workloadId: "c0ffee",
+        workloadName: "web-1",
+        vmid: null,
+      },
+      vmid: null,
+      params: {},
+      requestedBy: { kind: "agent", keyId: "key-1" },
+      fingerprint: {
+        workloadId: "c0ffee",
+        imageRef: "example.internal/web:1",
+        imageDigest: null,
+        state: "running",
+        targetCounter: 0,
+      },
+      steps: [],
+      destructive: true,
+      expectedResult: "stopped",
+      status: "pending",
+      expiresAt: "2026-12-11T00:15:00.000Z",
+      updatedAt: "2026-12-11T00:00:00.000Z",
+      approvalId: null,
+      outcome: null,
+      outcomeMessage: null,
+    };
+    expect(planSchema.safeParse(plan).success).toBe(true);
+    expect(planSchema.safeParse({ ...plan, vmid: "x" }).success).toBe(false);
   });
 
   it("add four registry codes at the end of the registry", () => {
