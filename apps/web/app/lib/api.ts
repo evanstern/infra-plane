@@ -7,6 +7,10 @@ import {
   type AuditPage,
   agentKeyListSchema,
   auditPageSchema,
+  type BackupCapabilitiesView,
+  type BackupStateView,
+  backupCapabilitiesSchema,
+  backupStateSchema,
   type CreatedAgentKey,
   createdAgentKeySchema,
   type ErrorCode,
@@ -25,11 +29,16 @@ import {
   planDetailSchema,
   planPageSchema,
   planSchema,
+  type RecordProofRequest,
+  type RestoreProofView,
+  restoreProofSchema,
   revokedAgentKeySchema,
   type SchemaOf,
   type SnapshotListView,
   type SnapshotView,
+  type SubjectDetailView,
   snapshotListSchema,
+  subjectDetailSchema,
   type VerifyResult,
   verifyResultSchema,
 } from "@infra-plane/contracts";
@@ -156,6 +165,48 @@ export async function revokeAgentKey(id: string, csrf: string | null): Promise<v
 
 export function getInventory(): Promise<Inventory> {
   return request("/api/inventory", null, inventorySchema);
+}
+
+// ---- Backups (spec 030) ----
+
+export type BackupState = BackupStateView;
+export type SubjectDetail = SubjectDetailView;
+export type BackupCapabilities = BackupCapabilitiesView;
+export type RestoreProof = RestoreProofView;
+export type { RecordProofRequest };
+
+export function getBackups(): Promise<BackupState> {
+  return request("/api/backups", null, backupStateSchema);
+}
+
+export function getBackupSubject(key: string): Promise<SubjectDetail> {
+  return request(`/api/backups/subjects/${encodeURIComponent(key)}`, null, subjectDetailSchema);
+}
+
+export function getBackupCapabilities(): Promise<BackupCapabilities> {
+  return request("/api/backups/capabilities", null, backupCapabilitiesSchema);
+}
+
+export function recordRestoreProof(
+  key: string,
+  input: RecordProofRequest,
+  csrf: string | null,
+): Promise<RestoreProof> {
+  return request(
+    `/api/backups/subjects/${encodeURIComponent(key)}/proofs`,
+    csrf,
+    restoreProofSchema,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+/** "Back up now": a `vm.backup` plan with the server's default storage and snapshot mode. */
+export function createBackupPlan(vmid: number, csrf: string | null): Promise<Plan> {
+  return createPlan("vm.backup", vmid, { mode: "snapshot" }, csrf);
 }
 
 // ---- Plans, snapshots, audit ----

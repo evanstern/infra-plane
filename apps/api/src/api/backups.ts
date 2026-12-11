@@ -5,10 +5,15 @@
 // GET  /api/backups/events                → SSE `snapshot`, then `change` with the full state
 //                                           (backups.watch, once per open)
 // GET  /api/backups/subjects/:key         → 200 subjectDetailSchema        (backups.subject)
+// GET  /api/backups/capabilities         → 200 backupCapabilitiesSchema   (backups.capabilities)
 // POST /api/backups/subjects/:key/proofs  → 201 restoreProofSchema         (backups.record_proof)
 //   non-operator → 403 not-operator; unknown backup → 400 bad-input; source unreadable → 503.
 // `:key` is a URL-encoded SubjectKey. "Back up now" is a `vm.backup` plan through POST /api/plans.
-import { recordProofRequestSchema, subjectKeyParamSchema } from "@infra-plane/contracts";
+import {
+  type BackupCapabilitiesView,
+  recordProofRequestSchema,
+  subjectKeyParamSchema,
+} from "@infra-plane/contracts";
 import {
   type BackupService,
   backupStateJson,
@@ -64,6 +69,15 @@ export const backupRoutes = (): Hono<ApiEnv> => {
         off();
       });
     }),
+  );
+
+  // The web shows "Back up now" only when this says so (FR-026). Declared before `/subjects/:key`.
+  r.get("/capabilities", (c) =>
+    audited(c, "backups.capabilities", {}, async () =>
+      c.json({
+        backupsCreate: c.get("services").hypervisor.capabilities().backups.create,
+      } satisfies BackupCapabilitiesView),
+    ),
   );
 
   r.get("/subjects/:key", (c) => {

@@ -94,6 +94,17 @@ describe("GET /api/backups", () => {
   });
 });
 
+describe("GET /api/backups/capabilities", () => {
+  it("reports whether the hypervisor can start a backup, and audits backups.capabilities", async () => {
+    expect((await h.app.request("/api/backups/capabilities")).status).toBe(401);
+    const op = await signInOperator();
+    const res = await call(op, "/api/backups/capabilities");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ backupsCreate: true });
+    expect(await lastAudit()).toMatchObject({ tool: "backups.capabilities", outcome: "succeeded" });
+  });
+});
+
 describe("GET /api/backups/subjects/:key", () => {
   it("returns the detail for a URL-encoded key and audits backups.subject", async () => {
     const op = await signInOperator();

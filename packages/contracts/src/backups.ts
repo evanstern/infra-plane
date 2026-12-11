@@ -140,3 +140,7 @@ export type RecordProofRequest = z.infer<typeof recordProofRequestSchema>;
 
 /** `:key` of /api/backups/subjects/:key. */
 export const subjectKeyParamSchema = z.object({ key: subjectKeySchema });
+
+/** GET /api/backups/capabilities: what the hypervisor can do for backups (FR-026). */
+export const backupCapabilitiesSchema = z.object({ backupsCreate: z.boolean() });
+export type BackupCapabilitiesView = z.infer<typeof backupCapabilitiesSchema>;
