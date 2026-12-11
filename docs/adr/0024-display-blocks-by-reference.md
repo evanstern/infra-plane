@@ -24,18 +24,18 @@ patterns in the shared UI package (ADR-0019).
 2. **A display part is a kind, a handle and view options.** It holds no data.
 3. **Kinds and phases.**
 
-   | Kind       | Shows                                         | Phase |
-   | ---------- | --------------------------------------------- | ----- |
-   | `table`    | Rows with typed columns                       | 1     |
-   | `entity`   | One VM, service, share or disk                | 1     |
-   | `log`      | Timestamped lines; can follow a live task     | 1     |
-   | `plan`     | The plan card with the approve guard          | 1     |
-   | `steps`    | The tool calls of a turn                      | 1     |
-   | `chart`    | A time series or a comparison                 | 2     |
-   | `diff`     | A unified diff                                | 2     |
-   | `diagram`  | A graph of nodes and edges, or an ordered flow | 2    |
-   | `stat`     | Up to four headline numbers                   | 2     |
-   | `timeline` | Events on a time axis                         | 3     |
+   | Kind       | Shows                                          | Phase |
+   | ---------- | ---------------------------------------------- | ----- |
+   | `table`    | Rows with typed columns                        | 1     |
+   | `entity`   | One VM, service, share or disk                 | 1     |
+   | `log`      | Timestamped lines; can follow a live task      | 1     |
+   | `plan`     | The plan card with the approve guard           | 1     |
+   | `steps`    | The tool calls of a turn                       | 1     |
+   | `chart`    | A time series or a comparison                  | 2     |
+   | `diff`     | A unified diff                                 | 2     |
+   | `diagram`  | A graph of nodes and edges, or an ordered flow | 2     |
+   | `stat`     | Up to four headline numbers                    | 2     |
+   | `timeline` | Events on a time axis                          | 3     |
 
 4. **Limits.** A table shows at most 200 rows and a log 500 lines; past that, a cap line
    names both numbers and links to the full page with the same filter. A chart shows two

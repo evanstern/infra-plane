@@ -29,15 +29,15 @@ tool loop, display blocks and view profiles are ADR-0023, ADR-0024 and ADR-0025.
    flags (ADR-0008, ADR-0015).
 2. **An operation has these fields.**
 
-   | Field             | Meaning                                                   |
-   | ----------------- | --------------------------------------------------------- |
-   | `id`              | Stable dotted name; the MCP tool name with underscores    |
-   | `input`, `output` | zod schemas from `packages/contracts` (ADR-0021)          |
-   | `effect`          | `read`, `ui`, `record` or `change`                        |
-   | `requires`        | The port and the feature flag it needs                    |
-   | `display`         | Default display block for the output (ADR-0024)           |
-   | `evidence`        | How the output becomes a cited chunk: locator and version |
-   | `audit`           | Which input fields form the audit target                  |
+   | Field             | Meaning                                                    |
+   | ----------------- | ---------------------------------------------------------- |
+   | `id`              | Stable dotted name; the MCP tool name with underscores     |
+   | `input`, `output` | zod schemas from `packages/contracts` (ADR-0021)           |
+   | `effect`          | `read`, `ui`, `record` or `change`                         |
+   | `requires`        | The port and the feature flag it needs                     |
+   | `display`         | Default display block for the output (ADR-0024)            |
+   | `evidence`        | How the output becomes a cited chunk: locator and version  |
+   | `audit`           | Which input fields form the audit target                   |
    | `run(ctx, input)` | The handler; receives ports and the actor, never a surface |
 
 3. **MCP tools, chat tools and UI actions are generated from the registry.** None is
@@ -82,11 +82,11 @@ tool loop, display blocks and view profiles are ADR-0023, ADR-0024 and ADR-0025.
     the same object a view profile uses (ADR-0025).
 13. **External MCP servers are consumed at three levels.**
 
-    | Level | The server acts as                        | Trust                                                  |
-    | ----- | ----------------------------------------- | ------------------------------------------------------ |
-    | 1     | A context source (`search`, `fetch`)      | Cited and validated like any source (ADR-0015)         |
-    | 2     | The backend of a typed port               | As an in-process adapter; results parsed with zod      |
-    | 3     | Pass-through tools, `ext.<server>.<tool>` | Low: untrusted output; `change` unless set to `read`   |
+    | Level | The server acts as                        | Trust                                                |
+    | ----- | ----------------------------------------- | ---------------------------------------------------- |
+    | 1     | A context source (`search`, `fetch`)      | Cited and validated like any source (ADR-0015)       |
+    | 2     | The backend of a typed port               | As an in-process adapter; results parsed with zod    |
+    | 3     | Pass-through tools, `ext.<server>.<tool>` | Low: untrusted output; `change` unless set to `read` |
 
 14. **Level 3 waits for the MCP auth gateway (TASK-73).** Operator, round 2 answer 5: after
     the auth gateway, and "Make sure that we update plans accordingly and don't forget it".

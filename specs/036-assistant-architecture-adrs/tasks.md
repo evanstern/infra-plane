@@ -4,13 +4,13 @@
 
 ## Phase 1: Write the ADRs (US1, US2)
 
-- [ ] T001 [US1] Write `docs/adr/0022-capability-registry-and-effect-classes.md` (Proposed)
-- [ ] T002 [US1] Write `docs/adr/0023-core-owned-chat-tool-loop.md` (Proposed)
-- [ ] T003 [US1] Write `docs/adr/0024-display-blocks-by-reference.md` (Proposed)
-- [ ] T004 [US1] Write `docs/adr/0025-assist-profiles-per-view.md` (Proposed)
-- [ ] T005 [US2] Add the four ADRs to the index in `docs/adr/README.md`; point the status line
+- [x] T001 [US1] Write `docs/adr/0022-capability-registry-and-effect-classes.md` (Proposed)
+- [x] T002 [US1] Write `docs/adr/0023-core-owned-chat-tool-loop.md` (Proposed)
+- [x] T003 [US1] Write `docs/adr/0024-display-blocks-by-reference.md` (Proposed)
+- [x] T004 [US1] Write `docs/adr/0025-assist-profiles-per-view.md` (Proposed)
+- [x] T005 [US2] Add the four ADRs to the index in `docs/adr/README.md`; point the status line
       of `docs/design/assistant/capabilities.md` at them
-- [ ] T006 Format with Biome, run `pnpm check` and the deny-list
+- [x] T006 Format with Biome, run `pnpm check` and the deny-list
 
 ## Phase 2: Operator verdicts (orchestrator)
 
