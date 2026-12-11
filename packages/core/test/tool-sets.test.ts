@@ -5,6 +5,7 @@ import {
   CHAT_BASE_TOOL_SET,
   createRegistry,
   DEFAULT_AGENT_TOOL_SET,
+  OPERATOR_ONLY_OPERATIONS,
   defineOperation,
   hasFeature,
   operationRegistry,
@@ -63,23 +64,29 @@ describe("resolveToolSet", () => {
 });
 
 describe("default agent tool set", () => {
-  it("lists every registered operation in registry order", () => {
+  it("lists every registered operation except the operator-only ones, in registry order", () => {
     expect(DEFAULT_AGENT_TOOL_SET.id).toBe("agent.default");
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toEqual(operationRegistry.list.map((o) => o.id));
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(24);
+    expect(OPERATOR_ONLY_OPERATIONS).toEqual(["inbox_snooze", "inbox_dismiss", "inbox_undo"]);
+    for (const id of OPERATOR_ONLY_OPERATIONS) expect(operationRegistry.get(id)).toBeDefined();
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toEqual(
+      operationRegistry.list
+        .map((o) => o.id)
+        .filter((id) => !OPERATOR_ONLY_OPERATIONS.includes(id)),
+    );
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(21);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 
-  it("offers all 24 when the hypervisor has every feature, and drops get_task_log without taskLog", () => {
+  it("offers all 21 when the hypervisor has every feature, and drops get_task_log without taskLog", () => {
     const full = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
     });
-    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(24);
+    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(21);
     const off = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: false }) } as never,
     });
     const ids = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, off).map((o) => o.id);
-    expect(ids).toHaveLength(23);
+    expect(ids).toHaveLength(20);
     expect(ids).not.toContain("get_task_log");
   });
 });
@@ -89,7 +96,7 @@ describe("resolveKeyToolSet", () => {
   it("null and undefined mean the default set", () => {
     for (const id of [null, undefined]) {
       const r = resolveKeyToolSet(operationRegistry, id, full);
-      expect(r.operations).toHaveLength(24);
+      expect(r.operations).toHaveLength(21);
       expect(r.warning).toBeUndefined();
       expect(r.registry.get("whoami")).toBeDefined();
     }
