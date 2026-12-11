@@ -37,3 +37,23 @@ data-model.md sketches `list(...): Promise<TimelineEvent[]>`. The backup source 
 configured sources and not others, and the spec asks for the unreachable one to be reported, not
 dropped. `list` therefore returns `{ events, unreachable? }`; a source that throws is still reported
 by the service under its own name. The wire contract (`TimelinePage`) is unchanged.
+
+## D4. Phase 3 tests live in apps/server/test
+
+T014 and T016 are in `apps/server/test/timeline.test.ts`, not under apps/api or apps/mcp: those
+packages have no app-level harness, and every existing route and tool test (`review.test.ts`) runs
+over `createApp` with the in-memory store. One file covers the API and the tool, so the two are
+checked against the same events.
+
+## D5. TimelineError is answered in `audited` and in `onError`
+
+`audited` records a refused entry and answers a TimelineError with its registry code through
+`sendError`, as it does for gate and Q&A refusals; `onError` has the same mapping for a timeline
+error that escapes an unaudited path. `timeline` is added to `ApiServices`, `McpServices` and the
+server's `AppServices`; `createApp` builds it from the audit and backup sources (no `AppDeps`
+override). TASK-90's registry has not merged, so `list_timeline` is registered in `registerTools`.
+
+## D6. `TimelineQueryInput` fields accept `undefined`
+
+The phase-2 type was widened (`?: T | undefined`) so a parsed query (zod output) and the MCP tool's
+arguments pass straight in under `exactOptionalPropertyTypes`. Type only; no behaviour changes.

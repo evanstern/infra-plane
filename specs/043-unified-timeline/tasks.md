@@ -47,10 +47,10 @@ implementer; small adjacent phases may be grouped by the orchestrator (recorded 
 
 ## Phase 3: API and MCP
 
-- [ ] T014 [P] [US4] API tests for `GET /api/timeline`: 200 page shape, filters, repeated and comma-separated `kind`, 400 codes, 401 signed out, audited as `timeline.list`
-- [ ] T015 [US4] Implement apps/api/src/api/timeline.ts, mount in apps/api/src/app.ts, add the service to `ApiServices`, wire it in apps/server/src (sources: audit, backups)
-- [ ] T016 [P] [US4] MCP tests for `list_timeline`: same events as the service for the same filters, audited with surface `mcp`
-- [ ] T017 [US4] Implement apps/mcp/src/tools/timeline.ts and register it (or a registry entry if TASK-90 has merged)
+- [x] T014 [P] [US4] API tests for `GET /api/timeline`: 200 page shape, filters, repeated and comma-separated `kind`, 400 codes, 401 signed out, audited as `timeline.list`
+- [x] T015 [US4] Implement apps/api/src/api/timeline.ts, mount in apps/api/src/app.ts, add the service to `ApiServices`, wire it in apps/server/src (sources: audit, backups)
+- [x] T016 [P] [US4] MCP tests for `list_timeline`: same events as the service for the same filters, audited with surface `mcp`
+- [x] T017 [US4] Implement apps/mcp/src/tools/timeline.ts and register it (or a registry entry if TASK-90 has merged)
 
 ## Phase 4: Web — `/timeline`
 

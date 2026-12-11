@@ -28,6 +28,7 @@ import { registerInventoryTools } from "./tools/inventory.js";
 import { registerPlanTools } from "./tools/plans.js";
 import { registerQaTools } from "./tools/qa.js";
 import { registerSnapshotTools } from "./tools/snapshots.js";
+import { registerTimelineTools } from "./tools/timeline.js";
 
 /** Seconds an authInfo stays valid inside one request. Keys never expire; each request re-verifies. */
 const AUTH_INFO_TTL_SEC = 300;
@@ -219,6 +220,7 @@ export const registerTools = (host: AuditedToolHost, services: McpServices): voi
   registerBackupTools(host, services);
   registerAuditTools(host, services);
   registerQaTools(host, services);
+  registerTimelineTools(host, services);
 };
 
 export interface McpHandlerOptions {
