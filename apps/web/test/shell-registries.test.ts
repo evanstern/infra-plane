@@ -23,14 +23,14 @@ describe("sections", () => {
     expect(ids).toContain("plans");
     expect(ids.indexOf("estate")).toBeLessThan(ids.indexOf("plans"));
     for (const s of availableSections()) expect(s.available).toBe(true);
-    // Inbox and Agents arrive with later cards.
-    expect(ids).not.toContain("inbox");
+    // The Inbox is first (spec 034 D10); Agents arrives with a later card.
+    expect(ids[0]).toBe("inbox");
     expect(ids).not.toContain("agents");
   });
 
-  it("lands on the first available section", () => {
+  it("lands on the first available section: the Inbox", () => {
     expect(landingPath()).toBe(availableSections()[0]?.to);
-    expect(landingPath()).toBe("/estate");
+    expect(landingPath()).toBe("/inbox");
   });
 
   it("maps a path to its section; entity pages and reports mark Estate", () => {

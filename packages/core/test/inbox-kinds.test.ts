@@ -184,6 +184,8 @@ describe("backup kinds", () => {
     for (const i of items) {
       expect(i.group).toBe("this-week");
       expect(i.action.label).toBe("Record a restore proof");
+      // The link lands on the proof form of the Backups tab (anchor id "restore-proof").
+      expect(i.action.href).toMatch(/#restore-proof$/);
     }
   });
 

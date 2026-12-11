@@ -235,7 +235,7 @@ export function BackupSubjectView({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="restore-proof" className="scroll-mt-20">
         <CardHeader>
           <CardTitle>
             <h2>Record restore proof</h2>

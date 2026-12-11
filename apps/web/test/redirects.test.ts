@@ -17,7 +17,7 @@ function run(loader: unknown, path: string, params: Record<string, string> = {})
 
 describe("redirects", () => {
   it("sends / to the first available section with a 302 (D2)", () => {
-    expect(run(homeLoader, "/")).toEqual({ status: 302, location: "/estate" });
+    expect(run(homeLoader, "/")).toEqual({ status: 302, location: "/inbox" });
   });
 
   it("sends /vms/:vmid to /estate/vms/:vmid with a 301, keeping the query", () => {

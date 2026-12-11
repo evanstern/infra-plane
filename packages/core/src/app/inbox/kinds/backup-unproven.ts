@@ -25,7 +25,7 @@ export const backupUnproven: InboxKind = {
         rankReason: stale
           ? `This week: the last passed restore test of ${name} is older than the limit.`
           : `This week: no restore test of ${name} has passed, so its backups are unproven.`,
-        action: { label: "Record a restore proof", href: subjectPaths(state).backupsHref },
+        action: { label: "Record a restore proof", href: `${subjectPaths(state).backupsHref}#restore-proof` },
         evidence: [
           {
             fact: stale
