@@ -23,5 +23,5 @@ Commit each task as `TASK-98 T0xx: <summary>`. Tests first where behaviour chang
 ## Phase 3: e2e, screenshots, check
 
 - [x] T012 `e2e/inbox.spec.ts`; update e2e that assumed `/` lands on Estate (not run locally)
-- [ ] T013 Screenshots: Inbox wide with an item selected and with the Quiet panel (1440, light and dark), snooze form, Show list, narrow list and pushed evidence page (390), into `specs/034-inbox/screens/`
+- [x] T013 Screenshots: Inbox wide with an item selected and with the Quiet panel (1440, light and dark), snooze form, Show list, narrow list and pushed evidence page (390), into `specs/034-inbox/screens/`
 - [ ] T014 `pnpm check` and record totals
