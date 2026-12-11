@@ -38,3 +38,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0023](0023-core-owned-chat-tool-loop.md)              | The core owns the chat tool loop                                          | Accepted           |
 | [0024](0024-display-blocks-by-reference.md)            | Display blocks are filled by reference to a tool result                   | Accepted           |
 | [0025](0025-assist-profiles-per-view.md)               | Assist profiles per view                                                  | Accepted           |
+| [0026](0026-workload-runtime-port.md)                  | Workload-runtime port, runtime-neutral, with a Docker adapter via a relay | Accepted           |

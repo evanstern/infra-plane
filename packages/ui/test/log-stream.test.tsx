@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { LogStream, lineText } from "../src/components/ds/log-stream";
+import { TimeFormatContext } from "../src/lib/format";
 
 const many = (n: number) =>
   Array.from({ length: n }, (_, i) => ({ text: `line ${i} for demo-vm` }));
@@ -30,9 +31,38 @@ describe("LogStream", () => {
 
   it("shows a timestamp column only when lines carry a time", () => {
     const { rerender } = render(<LogStream lines={[{ text: "a" }]} />);
-    expect(document.querySelector("[data-slot=log-line]")?.className).not.toContain("150px");
+    expect(document.querySelector("[data-slot=log-line]")?.className).not.toContain("76px");
     rerender(<LogStream lines={[{ text: "a", at: "2026-12-09T12:00:00Z" }]} />);
-    expect(document.querySelector("[data-slot=log-line]")?.className).toContain("150px");
+    expect(document.querySelector("[data-slot=log-line]")?.className).toContain("76px");
+  });
+
+  it("shows the time as fixed-width HH:mm:ss, with the full ISO in a time element and title", () => {
+    render(
+      <LogStream
+        lines={[{ text: "a", at: "2026-12-09T12:03:04Z" }]}
+        // pinned so the assertion does not depend on the machine's zone
+      />,
+      {
+        wrapper: ({ children }) => (
+          <TimeFormatContext.Provider value={{ locale: "en-US", timeZone: "UTC" }}>
+            {children}
+          </TimeFormatContext.Provider>
+        ),
+      },
+    );
+    const cell = document.querySelector("[data-slot=log-time]");
+    expect(cell?.textContent).toBe("12:03:04");
+    expect(cell?.getAttribute("title")).toBe("2026-12-09T12:03:04Z");
+    expect(cell?.querySelector("time")?.getAttribute("datetime")).toBe("2026-12-09T12:03:04Z");
+    expect(cell?.className).toContain("tabular-nums");
+    expect(cell?.className).toContain("mono");
+  });
+
+  it("keeps the number, time and text columns fixed and narrow so they cannot overlap", () => {
+    render(<LogStream lines={[{ text: "a", at: "2026-12-09T12:03:04Z" }]} />);
+    const row = document.querySelector("[data-slot=log-line]");
+    expect(row?.className).toContain("grid-cols-[44px_76px_minmax(0,1fr)]");
+    expect(row?.querySelector("[data-slot=log-time]")?.className).toContain("whitespace-nowrap");
   });
 
   it("renders only a window of thousands of lines", () => {

@@ -85,11 +85,28 @@ describe("entity keys", () => {
     expect(parseEntityKey("vm:101")).toBe("vm:101");
     expect(parseEntityKey("node:node-a")).toBe("node:node-a");
     expect(parseEntityKey("service:db")).toBe("service:db");
+    expect(parseEntityKey("stack:docker-example-01/demo-shop")).toBe(
+      "stack:docker-example-01/demo-shop",
+    );
+    expect(parseEntityKey("workload:docker-example-01/abc123")).toBe(
+      "workload:docker-example-01/abc123",
+    );
+    for (const bad of [
+      "stack:demo-shop",
+      "stack:/demo-shop",
+      "stack:host/",
+      "workload:host",
+      "workload:/x",
+    ]) {
+      expect(parseEntityKey(bad)).toBeNull();
+    }
     for (const bad of ["vm:0", "vm:x", "vm:", "node:", "host:a", "", "101"]) {
       expect(parseEntityKey(bad)).toBeNull();
     }
     expect(entityKindOf("vm:101")).toBe("vm");
     expect(entityKindOf("service:db")).toBe("service");
     expect(entityKindOf("node:n")).toBe("node");
+    expect(entityKindOf("stack:h/s")).toBe("stack");
+    expect(entityKindOf("workload:h/w")).toBe("workload");
   });
 });

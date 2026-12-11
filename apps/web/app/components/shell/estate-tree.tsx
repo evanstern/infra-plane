@@ -1,12 +1,18 @@
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { findState } from "@infra-plane/ui/lib/states";
 import { cn } from "@infra-plane/ui/lib/utils";
-import { ChevronDown, ChevronRight, Globe, Monitor, Server } from "lucide-react";
+import { ChevronDown, ChevronRight, Container, Globe, Layers, Monitor, Server } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import type { TreeKind, TreeNode } from "~/lib/tree";
 
-const KIND_ICONS: Record<TreeKind, typeof Server> = { realm: Globe, node: Server, vm: Monitor };
+const KIND_ICONS: Record<TreeKind, typeof Server> = {
+  realm: Globe,
+  group: Layers,
+  node: Server,
+  vm: Monitor,
+  stack: Container,
+};
 
 interface Row {
   node: TreeNode;
@@ -41,9 +47,11 @@ function currentId(root: TreeNode, pathname: string): string | null {
   let best: { id: string; length: number } | null = null;
   const walk = (node: TreeNode) => {
     const hit =
-      node.kind === "realm"
-        ? pathname === node.to
-        : pathname === node.to || pathname.startsWith(`${node.to}/`);
+      node.kind === "group"
+        ? false
+        : node.kind === "realm"
+          ? pathname === node.to
+          : pathname === node.to || pathname.startsWith(`${node.to}/`);
     if (hit && (!best || node.to.length > best.length))
       best = { id: node.id, length: node.to.length };
     for (const child of node.children) walk(child);
@@ -54,11 +62,12 @@ function currentId(root: TreeNode, pathname: string): string | null {
 
 function flagLabel(flag: TreeNode["flag"]): string | null {
   if (!flag) return null;
-  return findState(flag.family, flag.state)?.label ?? flag.state;
+  const label = findState(flag.family, flag.state)?.label ?? flag.state;
+  return flag.detail ? `${label}: ${flag.detail}` : label;
 }
 
 /**
- * The estate tree (SPEC 5.5, additions 4.1): a WAI-ARIA tree of realm, nodes and VMs. One row is in
+ * The estate tree (SPEC 5.5, additions 4.1): a WAI-ARIA tree of realm, nodes, VMs and stacks. One row is in
  * the tab order (the current one, else the first); arrow keys move and expand, Enter opens.
  * `onNavigate` runs when a row is chosen, so the drawer can close.
  */
@@ -154,7 +163,7 @@ export function EstateTree({ tree, onNavigate }: { tree: TreeNode; onNavigate?: 
       >
         <div
           className={cn(
-            "mx-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md py-1 pr-2 text-sm hover:bg-[var(--bg-hover)]",
+            "mx-1 flex items-center gap-1.5 rounded-md py-1 pr-2 text-sm hover:bg-[var(--bg-hover)]",
             node.id === current && "bg-[var(--bg-selected)]",
             "[[role=treeitem]:focus-visible>&]:ring-[3px] [[role=treeitem]:focus-visible>&]:ring-ring/50",
           )}
@@ -178,13 +187,18 @@ export function EstateTree({ tree, onNavigate }: { tree: TreeNode; onNavigate?: 
             to={node.to}
             tabIndex={-1}
             onClick={() => onNavigate?.()}
-            className="mono min-w-16 flex-1 truncate"
+            title={node.name}
+            className="mono min-w-0 flex-1 truncate"
           >
             {node.name}
           </Link>
           {node.flag ? (
-            <span className="ml-auto">
-              <StatusBadge family={node.flag.family} state={node.flag.state} />
+            <span className="ml-auto shrink-0">
+              <StatusBadge
+                family={node.flag.family}
+                state={node.flag.state}
+                detail={node.flag.detail}
+              />
             </span>
           ) : null}
         </div>

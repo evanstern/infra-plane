@@ -313,6 +313,12 @@ importers:
       '@infra-plane/mcp':
         specifier: workspace:*
         version: link:../mcp
+      '@infra-plane/runtime-docker':
+        specifier: workspace:*
+        version: link:../../packages/runtime-docker
+      '@infra-plane/runtime-fake':
+        specifier: workspace:*
+        version: link:../../packages/runtime-fake
       '@infra-plane/source-akashic':
         specifier: workspace:*
         version: link:../../packages/source-akashic
@@ -325,6 +331,9 @@ importers:
       '@infra-plane/source-hypervisor':
         specifier: workspace:*
         version: link:../../packages/source-hypervisor
+      '@infra-plane/source-runtime':
+        specifier: workspace:*
+        version: link:../../packages/source-runtime
       '@infra-plane/store-memory':
         specifier: workspace:*
         version: link:../../packages/store-memory
@@ -532,6 +541,26 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/runtime-docker:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/runtime-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/source-akashic:
     dependencies:
       '@infra-plane/core':
@@ -583,6 +612,19 @@ importers:
       '@infra-plane/hypervisor-fake':
         specifier: workspace:*
         version: link:../hypervisor-fake
+
+  packages/source-runtime:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@infra-plane/runtime-fake':
+        specifier: workspace:*
+        version: link:../runtime-fake
 
   packages/store-memory:
     dependencies:

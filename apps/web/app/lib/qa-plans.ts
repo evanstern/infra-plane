@@ -30,7 +30,10 @@ export function fullFromDetail(title: string, planPath: string, d: PlanDetail): 
     status: d.status,
     action: d.action,
     title,
-    target: { vmid: d.target.vmid, name: d.target.name, node: d.target.node },
+    target:
+      d.target.kind === "workload"
+        ? { vmid: d.target.vmid, name: d.target.workloadName, node: null }
+        : { vmid: d.target.vmid, name: d.target.name, node: d.target.node },
     destructive: d.destructive,
     planPath,
     expectedResult: d.expectedResult,

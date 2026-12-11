@@ -14,6 +14,12 @@
       "path": "packages/hypervisor-fake"
     },
     {
+      "path": "packages/runtime-fake"
+    },
+    {
+      "path": "packages/runtime-docker"
+    },
+    {
       "path": "packages/store-postgres"
     },
     {
@@ -45,6 +51,9 @@
     },
     {
       "path": "packages/source-backups"
+    },
+    {
+      "path": "packages/source-runtime"
     },
     {
       "path": "packages/source-fake"

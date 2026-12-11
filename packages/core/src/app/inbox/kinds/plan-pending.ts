@@ -16,19 +16,28 @@ export const planPending: InboxKind = {
     pendingPlans
       .filter((p) => effectiveStatus(p, now) === "pending")
       .map((p): InboxItem => {
+        const name = p.target.kind === "workload" ? p.target.workloadName : p.target.name;
         const created = p.createdAt instanceof Date ? p.createdAt : new Date(p.createdAt);
         return {
           id: `plan.pending:${p.id}`,
           kind: "plan.pending",
           group: "cannot-wait",
           pill: { family: "Plan", state: "pending" },
-          title: `${p.action} on ${p.target.name}: plan waiting for approval`,
-          entity: {
-            kind: "vm",
-            id: String(p.target.vmid),
-            name: p.target.name,
-            href: `/estate/vms/${p.target.vmid}`,
-          },
+          title: `${p.action} on ${name}: plan waiting for approval`,
+          entity:
+            p.target.kind === "workload"
+              ? {
+                  kind: "workload",
+                  id: p.target.workloadId,
+                  name,
+                  href: `/estate/stacks/${encodeURIComponent(p.target.stack)}`,
+                }
+              : {
+                  kind: "vm",
+                  id: String(p.target.vmid),
+                  name,
+                  href: `/estate/vms/${p.target.vmid}`,
+                },
           since: created,
           sinceWord: "waiting",
           deadline: new Date(p.expiresAt),
@@ -38,7 +47,7 @@ export const planPending: InboxKind = {
           secondary: null,
           evidence: [
             {
-              fact: `Plan ${p.action} on ${p.target.name} is pending approval`,
+              fact: `Plan ${p.action} on ${name} is pending approval`,
               source: "plans",
               at: created,
               stale: false,

@@ -69,7 +69,7 @@
   },
   {
     "name": "plan_change",
-    "description": "Plans a change to a VM. Nothing changes until an operator approves the plan in the UI and apply_change runs it. Actions: vm.start, vm.shutdown ({timeoutSec?}), vm.reboot ({timeoutSec?}), snapshot.create ({name, description?, includeMemory?}), snapshot.rollback ({name}; takes a safety snapshot first), vm.backup ({storage?, mode?: \"snapshot\"}; backs up a running VM to the named or default storage). Plans expire.",
+    "description": "Plans a change to a VM or a workload. Nothing changes until an operator approves the plan in the UI and apply_change runs it. VM actions (with vmid): vm.start, vm.shutdown ({timeoutSec?}), vm.reboot ({timeoutSec?}), snapshot.create ({name, description?, includeMemory?}), snapshot.rollback ({name}; takes a safety snapshot first), vm.backup ({storage?, mode?: \"snapshot\"}; backs up a running VM to the named or default storage). Workload actions (with host and workloadId from get_stack): workload.restart ({timeoutSec?}), workload.stop ({timeoutSec?}; refused unless the workload is running). Plans expire.",
     "inputSchema": {
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -82,15 +82,27 @@
             "vm.reboot",
             "snapshot.create",
             "snapshot.rollback",
-            "vm.backup"
+            "vm.backup",
+            "workload.restart",
+            "workload.stop"
           ],
           "description": "The change to plan."
         },
         "vmid": {
+          "description": "The VM's id (VM actions).",
           "type": "integer",
           "exclusiveMinimum": 0,
-          "maximum": 9007199254740991,
-          "description": "The VM's id."
+          "maximum": 9007199254740991
+        },
+        "host": {
+          "description": "The runtime host's name (workload actions).",
+          "type": "string",
+          "minLength": 1
+        },
+        "workloadId": {
+          "description": "The workload's id on that host (workload actions).",
+          "type": "string",
+          "minLength": 1
         },
         "params": {
           "description": "Action parameters; see the tool description.",
@@ -108,7 +120,7 @@
           ]
         }
       },
-      "required": ["action", "vmid"]
+      "required": ["action"]
     },
     "annotations": {
       "readOnlyHint": false,

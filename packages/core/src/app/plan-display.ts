@@ -10,7 +10,13 @@ const ACTION_LABEL: Record<PlanRecord["action"], string> = {
   "snapshot.create": "Create a snapshot of",
   "snapshot.rollback": "Roll back",
   "vm.backup": "Back up",
+  "workload.restart": "Restart",
+  "workload.stop": "Stop",
 };
+
+/** The name a plan's target goes by: a VM's name or a workload's. */
+const targetNameOf = (plan: PlanRecord): string =>
+  plan.target.kind === "workload" ? plan.target.workloadName : plan.target.name;
 
 /** The plan as it will run: its action, parameters and steps. Adapter text is not invented. */
 export const planRawChange = (plan: PlanRecord): PlanRawChange => ({
@@ -21,7 +27,7 @@ export const planRawChange = (plan: PlanRecord): PlanRawChange => ({
 
 /** One line naming the change, for example "Reboot vm-example-01". */
 export const planTitle = (plan: PlanRecord): string =>
-  `${ACTION_LABEL[plan.action]} ${plan.target.name}`;
+  `${ACTION_LABEL[plan.action]} ${targetNameOf(plan)}`;
 
 /** The first sentence of the expected result that says what is lost, else its first sentence. */
 export const lossLine = (plan: PlanRecord): string => {
@@ -44,7 +50,11 @@ export const planPayload = (plan: PlanRecord, variant: PlanVariant): PlanPayload
     status: plan.status,
     action: plan.action,
     title: planTitle(plan),
-    target: { vmid: plan.target.vmid, name: plan.target.name, node: plan.target.node },
+    target: {
+      vmid: plan.target.vmid,
+      name: targetNameOf(plan),
+      node: plan.target.kind === "workload" ? null : plan.target.node,
+    },
     destructive: plan.destructive,
     planPath: planPath(plan),
   };

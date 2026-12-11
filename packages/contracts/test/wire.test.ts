@@ -87,7 +87,7 @@ describe("the enums", () => {
     expect(LEVEL3_STATES).toEqual(["pending", "running", "finished", "deadline"]);
     expect(ANSWER_STATES).toHaveLength(5);
     expect(PLAN_STATUSES).toHaveLength(7);
-    expect(PLAN_ACTIONS).toHaveLength(6);
+    expect(PLAN_ACTIONS).toHaveLength(8);
     expect(PLAN_ACTIONS).toContain("vm.backup");
   });
 });
@@ -442,6 +442,38 @@ describe("the backup wire schemas", () => {
       true,
     );
     expect(vmBackupParamsSchema.safeParse({ mode: "stop" }).success).toBe(false);
+  });
+});
+
+describe("plan change request for workload actions (spec 044, D4/D14)", () => {
+  it("accepts host and workloadId for workload actions and refuses a vmid there", () => {
+    const ok = planChangeRequestSchema.safeParse({
+      action: "workload.restart",
+      host: "docker-example-01",
+      workloadId: "demo-shop-web",
+    });
+    expect(ok.success).toBe(true);
+    expect(
+      planChangeRequestSchema.safeParse({
+        action: "workload.stop",
+        host: "h",
+        workloadId: "w",
+        vmid: 9001,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("requires host and workloadId for workload actions, and vmid for VM actions", () => {
+    expect(planChangeRequestSchema.safeParse({ action: "workload.stop", host: "h" }).success).toBe(
+      false,
+    );
+    expect(planChangeRequestSchema.safeParse({ action: "vm.start" }).success).toBe(false);
+    expect(
+      planChangeRequestSchema.safeParse({ action: "vm.start", vmid: 9001, host: "h" }).success,
+    ).toBe(false);
+    expect(planChangeRequestSchema.safeParse({ action: "vm.start", vmid: 9001 }).success).toBe(
+      true,
+    );
   });
 });
 

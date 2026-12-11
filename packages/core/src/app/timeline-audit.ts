@@ -40,6 +40,8 @@ const ACTION_WORDS: Readonly<Record<string, string>> = {
   "snapshot.create": "snapshot",
   "snapshot.rollback": "snapshot rollback",
   "vm.backup": "backup",
+  "workload.restart": "restart",
+  "workload.stop": "stop",
 };
 
 const oneLine = (s: string): string => {
@@ -57,6 +59,19 @@ const isoOf = (v: Date | string): string => (v instanceof Date ? v : new Date(v)
 const vmidOf = (entry: AuditEntry): number | null => {
   const v = entry.target?.vmid;
   return typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null;
+};
+
+/**
+ * The entity of a workload plan target (spec 044): the stack when the target names it (the plan
+ * record's target does, and so do the proposal and outcome entries), else the workload.
+ */
+const workloadEntityOf = (entry: AuditEntry): EntityKey | null => {
+  const host = str(entry.target?.host);
+  if (host === null || host.includes("/")) return null;
+  const stack = str(entry.target?.stack);
+  if (stack !== null) return parseEntityKey(`stack:${host}/${stack}`);
+  const id = str(entry.target?.workloadId);
+  return id === null ? null : parseEntityKey(`workload:${host}/${id}`);
 };
 
 const eventId = (recordId: string): string => `audit:${parseId(recordId)?.uuid ?? recordId}`;
@@ -83,8 +98,14 @@ const mapEntry = (entry: AuditEntry): TimelineEvent | null => {
 
   const vmid = vmidOf(entry);
   const vmKey: EntityKey | null = vmid === null ? null : entityKeyOfVm(vmid);
-  const name = str(entry.target?.name) ?? vmKey ?? null;
-  let entity: EntityKey | null = vmKey;
+  const workloadKey = workloadEntityOf(entry);
+  const name =
+    str(entry.target?.name) ??
+    str(entry.target?.workloadName) ??
+    vmKey ??
+    str(entry.target?.workloadId) ??
+    null;
+  let entity: EntityKey | null = workloadKey ?? vmKey;
   let link: string | null = planLink(entry.planId);
   let summary: string;
 

@@ -29,6 +29,8 @@ import {
   inboxListSchema,
   inboxQuietSchema,
   inventorySchema,
+  type LogPage,
+  logPageSchema,
   type PlanAction,
   type PlanDetailView,
   type PlanOutcome,
@@ -41,13 +43,17 @@ import {
   planSchema,
   type RecordProofRequest,
   type RestoreProofView,
+  type RuntimeHostState,
   restoreProofSchema,
   revokedAgentKeySchema,
+  runtimeHostListSchema,
   type SchemaOf,
   type SnapshotListView,
   type SnapshotView,
+  type StackDetail,
   type SubjectDetailView,
   snapshotListSchema,
+  stackDetailSchema,
   subjectDetailSchema,
   type TimelinePage,
   timelinePageSchema,
@@ -388,6 +394,63 @@ export function verifyAudit(csrf: string | null): Promise<VerifyResult> {
 
 // Time formatting and the plan path moved into the UI package with the components that use them.
 export { formatTime, planPath, type TimeFormat } from "@infra-plane/ui/lib/format";
+
+// ---- Workload runtime (spec 044) ----
+
+export type { LogPage, RuntimeHostState, StackDetail };
+
+/** Every configured runtime host. A deployment with no runtime answers 404; that reads as none. */
+export async function getRuntimeHosts(): Promise<RuntimeHostState[]> {
+  try {
+    return await request("/api/runtime/hosts", null, runtimeHostListSchema);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return [];
+    throw e;
+  }
+}
+
+/** One stack's detail; null when the host or the stack is not known. */
+export async function getStackDetail(host: string, stack: string): Promise<StackDetail | null> {
+  try {
+    return await request(
+      `/api/runtime/hosts/${encodeURIComponent(host)}/stacks/${encodeURIComponent(stack)}`,
+      null,
+      stackDetailSchema,
+    );
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+export const workloadLogsPath = (host: string, workloadId: string): string =>
+  `/api/runtime/hosts/${encodeURIComponent(host)}/workloads/${encodeURIComponent(workloadId)}/logs`;
+
+export function getWorkloadLogs(
+  host: string,
+  workloadId: string,
+  query: { tail?: number; q?: string },
+): Promise<LogPage> {
+  const params = new URLSearchParams();
+  if (query.tail !== undefined) params.set("tail", String(query.tail));
+  if (query.q) params.set("q", query.q);
+  const qs = params.toString();
+  return request(`${workloadLogsPath(host, workloadId)}${qs ? `?${qs}` : ""}`, null, logPageSchema);
+}
+
+/** "Restart" / "Stop" on a workload: a plan, never a write on click. */
+export function createWorkloadPlan(
+  action: "workload.restart" | "workload.stop",
+  host: string,
+  workloadId: string,
+  csrf: string | null,
+): Promise<Plan> {
+  return request("/api/plans", csrf, planSchema, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action, host, workloadId, params: {} }),
+  });
+}
 
 export interface TimelineFilter {
   from?: string;

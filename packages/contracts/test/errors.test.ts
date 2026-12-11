@@ -37,6 +37,10 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "store-unavailable": [503, true],
   "model-unavailable": [503, true],
   internal: [500, false],
+  "runtime.host_not_found": [404, false],
+  "runtime.workload_not_found": [404, false],
+  "runtime.unsupported": [409, false],
+  "runtime.unreachable": [502, true],
 };
 
 describe("error registry", () => {

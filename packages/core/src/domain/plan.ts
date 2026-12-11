@@ -16,7 +16,7 @@ import {
   type StepStatus,
 } from "@infra-plane/contracts";
 import type { Actor } from "./audit.js";
-import type { Fingerprint } from "./fingerprint.js";
+import type { PlanFingerprint } from "./fingerprint.js";
 
 export { PLAN_ACTIONS, type PlanAction, type PlanOutcome, type PlanStatus, type StepStatus };
 export type StepKind = PlanAction;
@@ -32,12 +32,28 @@ export interface PlanStep {
   readonly message: string | null;
 }
 
-export interface PlanTarget {
+/** The VM target. Records stored before the workload variant carry no `kind` and read as `vm`. */
+export interface VmPlanTarget {
+  readonly kind?: "vm";
   readonly adapter: string;
   readonly node: string;
   readonly vmid: number;
   readonly name: string;
 }
+
+/** The workload target (research R4). `vmid` is null for a host not placed on a VM. */
+export interface WorkloadPlanTarget {
+  readonly kind: "workload";
+  readonly host: string;
+  readonly stack: string;
+  readonly workloadId: string;
+  readonly workloadName: string;
+  readonly vmid: number | null;
+}
+
+export type PlanTarget = VmPlanTarget | WorkloadPlanTarget;
+
+export const isWorkloadTarget = (t: PlanTarget): t is WorkloadPlanTarget => t.kind === "workload";
 
 export interface PlanRecord {
   readonly id: string;
@@ -46,10 +62,10 @@ export interface PlanRecord {
   readonly action: PlanAction;
   readonly target: PlanTarget;
   /** Top-level copy of target.vmid so record-store `where` filters can match it. */
-  readonly vmid: number;
+  readonly vmid: number | null;
   readonly params: Readonly<Record<string, unknown>>;
   readonly requestedBy: Actor;
-  readonly fingerprint: Fingerprint;
+  readonly fingerprint: PlanFingerprint;
   readonly steps: readonly PlanStep[];
   readonly destructive: boolean;
   /** What the operator should expect once the plan succeeds (FR-009). */
@@ -89,6 +105,10 @@ export type GateErrorCode = Extract<
   | "already-applied"
   | "drift"
   | "unreachable"
+  | "runtime.host_not_found"
+  | "runtime.workload_not_found"
+  | "runtime.unsupported"
+  | "runtime.unreachable"
 >;
 
 /** A refusal by the write gate. Surfaces map it to their own refusal (and audit it). */

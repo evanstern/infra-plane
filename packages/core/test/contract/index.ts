@@ -16,3 +16,8 @@ export {
 } from "./identity.contract.js";
 export { llmProviderContract } from "./llm-provider.contract.js";
 export { recordStoreContract } from "./record-store.contract.js";
+export {
+  type RuntimeContractFixtures,
+  type RuntimeContractHarness,
+  runtimeContract,
+} from "./runtime.contract.js";

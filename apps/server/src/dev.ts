@@ -27,6 +27,7 @@ import { createPostgresStore, migrate } from "@infra-plane/store-postgres";
 import { buildDomainServices, createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { RECORD_TYPES } from "./record-types.js";
+import { buildRuntime } from "./runtime-wiring.js";
 
 const HMR_PORT = 24678;
 const DEV_RESERVED = ["/api", "/auth", "/mcp", "/healthz", "/readyz"] as const;
@@ -99,12 +100,15 @@ const main = async (): Promise<void> => {
     return handler(request, context);
   };
 
+  // Workload-runtime hosts (spec 044): IP_RUNTIME=fake gives the demo's fake hosts.
+  const runtime = buildRuntime(config, { clock })?.inventory;
   const { inventory, gate, backups } = buildDomainServices({
     config,
     store,
     hypervisor,
     audit,
     clock,
+    ...(runtime ? { runtime } : {}),
   });
   await gate.recover();
   const app = createApp({
@@ -117,9 +121,11 @@ const main = async (): Promise<void> => {
     inventory,
     gate,
     backups,
+    ...(runtime ? { runtime } : {}),
     web: { loadHandler: async () => web },
   });
   backups.start();
+  runtime?.start();
   const hono = getRequestListener(app.fetch);
 
   const server = createServer((req, res) => {
@@ -144,6 +150,7 @@ const main = async (): Promise<void> => {
 
   const shutdown = () => {
     backups.stop();
+    runtime?.stop();
     server.close(() => {
       void Promise.allSettled([vite.close(), store.close()]).finally(() => process.exit(0));
     });

@@ -86,14 +86,14 @@ export const decodeCursor = (cursor: string): TimelinePosition | null => {
   }
 };
 
-/** `vm:<vmid>`, `node:<name>` or `service:<name>`; null for anything else. */
+/** An entity key (`vm:`, `node:`, `service:`, `stack:` or `workload:` form); null for anything else. */
 export const parseEntityKey = (s: string): EntityKey | null =>
   ENTITY_KEY_RE.test(s) ? (s as EntityKey) : null;
 
 export const entityKeyOfVm = (vmid: number): EntityKey => `vm:${vmid}` as EntityKey;
 
-/** The kind of an entity key: vm, node or service. */
-export const entityKindOf = (key: EntityKey): "vm" | "node" | "service" =>
+/** The kind of an entity key: vm, node, service, stack or workload. */
+export const entityKindOf = (key: EntityKey): "vm" | "node" | "service" | "stack" | "workload" =>
   key.slice(0, key.indexOf(":")) as "vm" | "node" | "service";
 
 export const isTimelineKind = (v: unknown): v is TimelineKind =>

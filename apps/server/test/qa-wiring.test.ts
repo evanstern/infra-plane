@@ -101,6 +101,7 @@ describe("Q&A wiring", () => {
       sourceAkashic: () => doc,
       sourceHypervisor: () => createFakeSource({ name: "hypervisor", kind: "live" }),
       sourceBackups: () => createFakeSource({ name: "backups", kind: "live" }),
+      sourceRuntime: () => createFakeSource({ name: "runtime", kind: "live" }),
     });
     await qa.probes.gateway?.(new Date());
     await qa.probes.akashic?.(new Date());
@@ -110,6 +111,7 @@ describe("Q&A wiring", () => {
       sourceAkashic: () => createFakeSource({ name: "akashic" }),
       sourceHypervisor: () => createFakeSource({ name: "hypervisor", kind: "live" }),
       sourceBackups: () => createFakeSource({ name: "backups", kind: "live" }),
+      sourceRuntime: () => createFakeSource({ name: "runtime", kind: "live" }),
     });
     expect(bare.probes).toEqual({});
   });
@@ -126,6 +128,7 @@ describe("Q&A wiring", () => {
       sourceAkashic: () => docSource,
       sourceHypervisor: () => liveSource,
       sourceBackups: () => createFakeSource({ name: "backups", kind: "live" }),
+      sourceRuntime: () => createFakeSource({ name: "runtime", kind: "live" }),
     });
     expect(qa.llm).toBe(real);
     expect(qa.sources).toEqual([docSource, liveSource]);

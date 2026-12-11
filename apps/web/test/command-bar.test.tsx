@@ -333,6 +333,7 @@ describe("VM Overview ?run= (D2)", () => {
                   stale,
                   confirmedAt: null,
                   canBackUp: true,
+                  stacks: [],
                 }}
               />
             </>
