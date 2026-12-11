@@ -9,8 +9,10 @@
 //   1. a theme block is missing, holds a non-hex value, or the two themes define different tokens;
 //   2. a declared text pair is below 4.5:1, or a graphic pair below 3:1, in either theme;
 //   3. adjacent rungs fall below 1.4:1, or pale and solid below 2.5:1, in either theme;
-//   4. the state table breaks a rule (rungs per family, states per rung, icon clash, reserved hues,
-//      a pill pair that is undefined or undeclared);
+//   4. the state table breaks a rule (scripts/lib/state-rules.mjs: rungs per family, states per
+//      rung, icon clash within a family, reserved hues, and rule 5, a solid-rung icon shared across
+//      families on different hues within a declared view set), or a pill pair is undefined or
+//      undeclared;
 //   5. an amber (warn) token is used outside the files allowed to use it;
 //   6. a colour literal appears outside tokens.css, or a var() names an undefined token.
 // It writes a Markdown report and exits 1 on any failure.
