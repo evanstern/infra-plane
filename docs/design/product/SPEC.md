@@ -169,6 +169,9 @@ Five links, in this order: **Inbox**, **Estate**, **Plans**, **Timeline**, **Age
   Estate.
 - Ask is not a top bar link. The Assistant button is the way in; the full Ask screen is reached
   from the panel's "Open in Ask" and from the command bar.
+- From 1280 px all five links show. Under that, the Inbox link stays with its count and the
+  other four become one **menu button** (§5.6). The button is labelled with the current section,
+  or "More" on the Inbox, and shows no counts; the menu's own rows do.
 
 ### 5.4 User menu
 
@@ -196,16 +199,16 @@ use the full width.
 
 ### 5.6 Responsive behaviour
 
-The mock-up was checked at 1600, 1440, 1280, 820 and 390 px. The pixel values below are the
-mock-up's; TASK-97 fixes them in its spec.
+The mock-ups were checked at 1600, 1440, 1280, 820 and 390 px. The pixel values below are the
+confirmed mock-up's; TASK-97 fixes them in its spec.
 
-| Width              | Header                                                                                                            | Estate tree                                                                           | Assistant panel                                                                 |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| 1600 and wider     | Full                                                                                                              | Shown, also with the panel docked                                                     | Docked beside the page, about 420 px                                            |
-| 1280 to 1599       | Full                                                                                                              | Shown; **hidden while the panel is docked**, opened by the Tree button (Orchestrator) | Docked beside the page                                                          |
-| about 1000 to 1279 | Top bar links collapse into one menu before the Assistant button is squeezed (Orchestrator)                       | Shown without the panel; a drawer with it                                             | Docked beside the page                                                          |
-| 700 to about 1000  | Links in the menu                                                                                                 | A drawer behind the Tree button                                                       | Docked cannot push the page: it lies over it, and still stays open across pages |
-| under 700          | Wordmark, command bar as an icon button, Assistant button, user menu. The five links move to a **bottom tab bar** | A drawer                                                                              | A full-height sheet with a minimised bar (§11.12)                               |
+| Width          | Header                                                                                                                                     | Estate tree                                                                           | Assistant panel                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 1600 and wider | Full: all five links                                                                                                                       | Shown, also with the panel docked                                                     | Docked beside the page, about 420 px                                                                               |
+| 1280 to 1599   | Full: all five links                                                                                                                       | Shown; **hidden while the panel is docked**, opened by the Tree button (Orchestrator) | Docked beside the page                                                                                             |
+| 1000 to 1279   | The Inbox link stays, with its count. The other four links become one menu button, before the Assistant button is squeezed (Orchestrator)  | Shown without the panel; a drawer with it                                             | Docked beside the page                                                                                             |
+| 700 to 999     | As above. Under 900 px the command bar field and the Assistant button lose their key hints; under 800 px the command bar is an icon button | A drawer behind the Tree button                                                       | It cannot push the page: it lies over it whatever the mode, and stays open across pages. The mode toggle is hidden |
+| under 700      | Wordmark, command bar as an icon button, Assistant button as an icon, user menu. The five links move to a **bottom tab bar**               | A drawer                                                                              | A full-height sheet with a minimised bar (§11.12)                                                                  |
 
 Also on narrow screens:
 
@@ -584,30 +587,43 @@ button stays in place, disabled, and says why in its accessible description.
 **Operator (decision 9).** Docked by default, with a toggle in the product to switch the panel
 to overlay.
 
-| Mode    | Layout                                                                                                                                                  | On navigation                                 |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Docked  | Pushes the page; about 420 px. Under 1600 px the estate tree is hidden behind the Tree button (Orchestrator). Under about 1000 px it lies over the page | Stays open. The context follows the page      |
-| Overlay | Floats over the right of the page with a shadow and no scrim                                                                                            | Closes. Reopening shows the same conversation |
+| Mode    | Layout                                                                                                                                            | On navigation                                 |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Docked  | Pushes the page; about 420 px. Under 1600 px the estate tree is hidden behind the Tree button (Orchestrator). Under 1000 px it lies over the page | Stays open. The context follows the page      |
+| Overlay | Floats over the right of the page with a shadow and no scrim                                                                                      | Closes. Reopening shows the same conversation |
 
-- The toggle is in the panel header's menu and in Settings. The choice is kept per operator,
-  the way the theme choice is. (Spec.)
+- The toggle is a button in the panel header, labelled with the current mode, "Docked" or
+  "Overlay"; its accessible name says the mode and what it switches to. The choice holds across
+  pages. It is also in Settings, and is kept per operator, the way the theme choice is. (Spec.)
+- Under 1000 px there is no mode to choose: the panel lies over the page and stays open across
+  pages, and the toggle is hidden.
 - On narrow screens both are the same sheet (§11.12).
 
 ### 11.3 Panel header and the context bar
 
 The header: the title "Assistant", **New conversation**, **Open in Ask**, the docked or overlay
-toggle, and Close.
+toggle (§11.2), and Close.
 
-**Operator (required change).** Under the header, a one-line **context bar** stays pinned while
-the conversation scrolls.
+**Operator (required change).** Under the header, a one-line **context bar** stays pinned
+between the header and the conversation while the conversation scrolls.
 
-- It shows the view's name and its tool count: "photos · Backups tab · 14 tools".
-- It is a disclosure button. Expanded, it shows the **"Tools here"** list: the view's tools
-  first, then the base set, each with its effect mark, and the plan kinds the view may propose
-  listed on `plan_change`. It collapses again; it is collapsed by default.
-- When the page changes, the bar's text changes in place. Because the bar is always in view, the
-  change is never out of sight.
-- The expanded list ends with the profile's id and the context that is sent, which is ids only.
+- It is a single disclosure button: the view's icon, the view's name and the tool count, "photos
+  · Backups tab", "14 tools". The count is the view's tools plus the base set. A selection with
+  its own profile is named after its view: "Inbox · the incident".
+- Expanded, it shows the **"Tools here"** list: the view's tools first, then the base set, each
+  with its effect mark, and the plan kinds the view may propose listed on `plan_change`. It
+  collapses again, also on Escape; it is collapsed by default.
+- The expanded list is no taller than 240 px or 32 percent of the window's height, whichever is
+  less, and scrolls inside itself. Opening or closing it does not move a reader who is at the
+  end of the conversation away from the end.
+- When the page changes, the bar's text changes in place, and the bar flashes briefly; the flash
+  is left out under reduced motion. Because the bar is always in view, the change is never out
+  of sight.
+- The change is announced politely to assistive technology, once the conversation has a turn:
+  "Now looking at photos · Backups tab. 14 tools here."
+- The expanded list ends with the profile's id, its tool count beside the limit of a turn
+  (§11.6), and the context that is sent, which is ids only. Its last line is "Leave this view
+  out" (§11.5).
 - The operator rejected pinning the whole "Tools here" box, and rejected clearing the chat on
   navigation. Do not build either.
 
@@ -621,15 +637,26 @@ the conversation scrolls.
   chips.
 - The suggestions also sit above the prompt field while the conversation is at its end.
 
-Details the record leaves to the spec (Spec):
+Details the record leaves to the spec, as the confirmed mock-up draws them (Spec):
 
-- An empty conversation opens with the card for the current view; that is the panel's empty
-  state.
-- If the operator moves through several pages without asking anything, the newest card replaces
-  the one before it, so cards do not stack.
-- If the reader has scrolled up, the card is still added at the bottom and the built "Scroll to
-  latest" button appears; the view does not jump.
-- The card is announced politely to assistive technology ("Now looking at photos, Backups tab").
+- The card is the last item of the conversation whenever the current view's profile differs
+  from the profile of the last turn. A change of selection inside one profile adds no card.
+- If the operator moves through several pages without asking anything, there is one card, for
+  the page the operator is on; cards do not stack. Going back to the view of the last turn
+  removes it.
+- Once the operator asks something, the card is gone and the history keeps a one-line marker
+  before the new turn: "Now looking at: photos, Backups tab".
+- An empty conversation has no "Now looking at" card. It opens with a **"Here I can"** card
+  holding the current view's suggested prompts; that is the panel's empty state.
+- **Scroll rule.** On a page change, a reader within 24 px of the end is kept at the end, with
+  the card in view; a card taller than the space shows from its heading. A reader who has
+  scrolled up is not moved.
+- **Suggestions above the prompt field.** Once the conversation has a turn, one slot of fixed
+  height sits above the prompt field, so that what it holds never moves the conversation. With
+  the reader at the end, it holds the view's prompts as one row that scrolls sideways. With the
+  reader scrolled up, it holds **"Jump to the end"**. It is left out while the card is the last
+  item and in view, so the prompts are not shown twice, and while an answer is streaming.
+- The page change is announced by the context bar's live region (§11.3), not by the card.
 - In overlay mode there is no page change while the panel is open; the card appears when the
   panel is reopened on a different view.
 - Each turn stores the profile id and the context it was asked with, so a conversation read
@@ -637,13 +664,18 @@ Details the record leaves to the spec (Spec):
 
 ### 11.5 Context chips
 
-**TASK-89.** The prompt field shows what the turn can see, as removable chips: the view
-("Inbox", "photos · Backups tab", "plan-0041", "Timeline, last 24 h") and, when something is
-selected, the selection ("item: Disk pressure on vm-example-03").
+**TASK-89, as the confirmed mock-up draws it.** The context bar is the one place the view is
+named (§11.3). The prompt field holds a chip only for a selection ("item: Disk pressure on
+vm-example-03"), and that chip can be removed.
 
-- Removing every chip leaves the fallback chip "whole realm", drawn dashed.
+- **"Leave this view out"** is the last line of the expanded context bar. When it is used, the
+  prompt field shows a dashed chip, "whole realm, not this view", with a control that sends the
+  view again; the bar's line then offers "Send this view again". The view's tools stay. The
+  choice lasts until the next page change.
+- This departs from the capabilities proposal, which shows the view as a removable chip in the
+  prompt field. TASK-89 mirrors it or overrules it (§17, Q11).
 - Context is ids, never facts. The server reads the facts again through ports.
-- The chips follow the page while the panel is docked.
+- The bar and the selection chip follow the page while the panel is docked.
 
 ### 11.6 Assist profiles
 
@@ -654,7 +686,8 @@ Each view exports one profile: id, context schema, tools, intents, suggestions, 
 - Every profile includes the base set: knowledge search and fetch, get entity, history events,
   `show`, and `ui.navigate`.
 - A view's record writes and plan kinds are only those that fit the view.
-- A turn sees at most about fifteen tools.
+- A turn sees at most about fifteen tools. A profile may hold more: the Inbox profile as drawn
+  has 17, and the context bar counts the profile's tools (§18).
 - A view with no profile gets the base set, and the context bar says "base tools".
 
 The profiles drawn, as the starting set. Tool names are capability ids from the mock-up fixture
@@ -702,20 +735,21 @@ rule was missing from the proposal; TASK-89 should adopt or replace it.)
 A record write (snooze, dismiss, label, acknowledge) shows a **Confirmation** in the
 conversation:
 
-1. What will be written, in one sentence ("Snooze 1 inbox item until Monday 09:00"), with the
-   "asks first" mark.
-2. Every record touched, one per line, each with its pill and id.
-3. A reason field, which is kept in the audit log. Confirm is disabled until a reason is given
-   where the write needs one.
-4. Confirm and Cancel.
+1. What will be written, as one bold question ("Snooze 1 inbox item until Monday 09:00?"), with
+   the "asks first" mark.
+2. Every record touched, as plain rows, one per line, each with its pill and id.
+3. One line saying that the record is infra-plane's own, so there is no plan.
+4. On one line: a reason field, which is kept in the audit log, then Confirm and Cancel. Confirm
+   is disabled until a reason is given where the write needs one, and a line of text says so.
 
 After Confirm, the block becomes one settled line: the operator's actor tag, "via assistant",
-what was written, and **Undo** while it can be undone. After Cancel: "Cancelled. Nothing was
-written."
+what was written, and an inline **Undo** while it can be undone. After Cancel: "Cancelled.
+Nothing was written." After Undo, the line says the write was undone and that both writes are in
+the audit log.
 
 **Orchestrator (call 1).** A confirmation and a plan block must not look alike. The
-confirmation is a compact inline block with no card frame and no band. Only a plan uses the
-plan card.
+confirmation is a compact inline block with no card frame and no band: as drawn, it has no
+border and no fill either, and reads as part of the answer. Only a plan uses the plan card.
 
 ### 11.9 UI intents
 
@@ -809,7 +843,7 @@ Below 700 px the panel is a full-height sheet, the same for docked and overlay.
 
 ### 11.14 Panel states
 
-Closed; open and empty (the "Now looking at" card with suggestions); streaming (the built
+Closed; open and empty (the "Here I can" card with suggestions); streaming (the built
 stream behaviour: follow only while the reader is at the bottom); answered with citations;
 answered with a display block; awaiting a confirmation; a plan block awaiting approval; a
 settled line; a refusal; abstain, as built; the model unavailable, with the page still usable
@@ -1066,46 +1100,54 @@ The full proposal, with each addition checked against Signal's rules, is
 
 Each is stated once here. Elsewhere the spec points to it.
 
-| #   | Question                                                                                                                                                                | Who decides                                    | Until then                                                  |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------- |
-| Q1  | Which effect class starting an agent run belongs to: a record write, a change, or its own class                                                                         | The operator, in TASK-89, after seeing it live | Its own mark, "starts a run", as drawn                      |
-| Q2  | Whether the four architecture decisions of the capabilities proposal are accepted as ADRs                                                                               | The operator, in TASK-89                       | §11 is a proposal wherever it is tagged TASK-89             |
-| Q3  | Whether an inbox item escalates to a more urgent group as a deadline nears, and at what limits                                                                          | The operator, in TASK-98's spec                | An item's group is fixed by its kind                        |
-| Q4  | Whether the built `proof stale`, `unproven` and `overdue` flags should sit on a rung that matches their inbox rank (see the additions proposal, "Rungs and inbox rank") | The operator, in TASK-98's spec                | The built rungs stand; rank is carried by the group heading |
-| Q5  | Whether to change the icons of four built Backup flag states to end shared icons                                                                                        | The operator, in TASK-101's spec               | The built icons stand                                       |
-| Q6  | Where per-service metadata lives (documented, purpose, expected backups): the IaC repo, deployment config or a context engine                                           | The operator, in TASK-46's spec                | The Documented column is absent                             |
-| Q7  | Route names, and whether `/vms/:vmid` and `/backups` redirect or stay as aliases                                                                                        | TASK-97's spec                                 | §5.7 as proposed                                            |
-| Q8  | What a household viewer signs in with, and what the status page may reveal                                                                                              | The operator, in TASK-84 and TASK-71           | Not designed beyond its place in §12                        |
-| Q9  | Whether the "Ask about this" control should be removed from pages where it adds no selection                                                                            | The operator, in review of this spec           | Removed, as §11.1 proposes                                  |
-| Q10 | Whether more than one plan in a turn should fold to plan rows, and a destructive plan render compact                                                                    | The operator, in TASK-93's spec                | As §11.11 proposes                                          |
+| #   | Question                                                                                                                                                                                                                                                                                                          | Who decides                                                | Until then                                                  |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------- |
+| Q1  | Which effect class starting an agent run belongs to: a record write, a change, or its own class                                                                                                                                                                                                                   | The operator, in TASK-89, after seeing it live             | Its own mark, "starts a run", as drawn                      |
+| Q2  | Whether the four architecture decisions of the capabilities proposal are accepted as ADRs                                                                                                                                                                                                                         | The operator, in TASK-89                                   | §11 is a proposal wherever it is tagged TASK-89             |
+| Q3  | Whether an inbox item escalates to a more urgent group as a deadline nears, and at what limits                                                                                                                                                                                                                    | The operator, in TASK-98's spec                            | An item's group is fixed by its kind                        |
+| Q4  | Whether the built `proof stale`, `unproven` and `overdue` flags should sit on a rung that matches their inbox rank (see the additions proposal, "Rungs and inbox rank")                                                                                                                                           | The operator, in TASK-98's spec                            | The built rungs stand; rank is carried by the group heading |
+| Q5  | Whether to change the icons of four built Backup flag states to end shared icons                                                                                                                                                                                                                                  | The operator, in TASK-101's spec                           | The built icons stand                                       |
+| Q6  | Where per-service metadata lives (documented, purpose, expected backups): the IaC repo, deployment config or a context engine                                                                                                                                                                                     | The operator, in TASK-46's spec                            | The Documented column is absent                             |
+| Q7  | Route names, and whether `/vms/:vmid` and `/backups` redirect or stay as aliases                                                                                                                                                                                                                                  | TASK-97's spec                                             | §5.7 as proposed                                            |
+| Q8  | What a household viewer signs in with, and what the status page may reveal                                                                                                                                                                                                                                        | The operator, in TASK-84 and TASK-71                       | Not designed beyond its place in §12                        |
+| Q9  | Whether the "Ask about this" control should be removed from pages where it adds no selection                                                                                                                                                                                                                      | The operator, in review of this spec                       | Removed, as §11.1 proposes                                  |
+| Q10 | Whether more than one plan in a turn should fold to plan rows, and a destructive plan render compact                                                                                                                                                                                                              | The operator, in TASK-93's spec                            | As §11.11 proposes                                          |
+| Q11 | Whether the capabilities proposal takes the confirmed design's context rule: the context bar is the one place the view is named, the prompt field holds a chip only for a selection, and "Leave this view out" is in the expanded bar. The proposal says "the prompt field shows the context as a removable chip" | The operator, in TASK-89, which mirrors it or overrules it | As §11.5 describes, following the confirmed mock-up         |
 
 ## 18. What the mock-ups showed to be weak
 
 From the round-2 findings. Each is answered, accepted or deferred.
 
-| Finding                                                                                                      | This spec                                                                                                                                                                  |
-| ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "Tools here" scrolled away and updated out of sight                                                          | **Answered** by the operator's required change: the pinned context bar and the "Now looking at" card (§11.3, §11.4)                                                        |
-| Docked costs the Estate pages their tree under 1600 px                                                       | **Accepted** (Orchestrator, call 3). The Tree button and the command bar are the ways through (§5.6)                                                                       |
-| The header crowds between the drawn widths                                                                   | **Answered** (Orchestrator, call 2): the links collapse into a menu below about 1280 px (§5.6)                                                                             |
-| In-chat approval strains with more than one plan; the destructive block is the tallest and holds no decision | **Answered as a proposal**: further plans fold to rows; a destructive block is compact (§11.11, Q10)                                                                       |
-| "Open the raw change, then approve" can be clicked through                                                   | **Accepted**, on the operator's decision 6. The gate enforces; the guard is friction (§8.2)                                                                                |
-| The confirmation and the plan block look alike                                                               | **Answered** (Orchestrator, call 1): the confirmation is an inline block with no frame and no band (§11.8)                                                                 |
-| A ui intent and a read arrive in one turn; the mark rule is missing                                          | **Answered as a proposal**: the mark is the turn's strongest effect (§11.7). TASK-89 adopts or replaces it                                                                 |
-| The built backup states do not rank the way the inbox does                                                   | **Deferred** to Q4. Rank is carried by the group heading, not the rung (§6.3)                                                                                              |
-| The built flags share icons with other states                                                                | **Deferred** to Q5, with a resolution proposed in the additions proposal                                                                                                   |
-| There is no restore-test plan to draw                                                                        | **Answered**: the action is "Record a restore proof" and opens the form; scheduling a drill arrives with TASK-40 (§6.2)                                                    |
-| The Backups page lists subjects, the matrix lists services                                                   | **Answered as a proposal**: from the column heading the report is filtered to services (§7.3)                                                                              |
-| Overlay covers the subject and closes on navigation                                                          | **Accepted** as the variant's trade-off. Docked is the default (Operator, decision 9)                                                                                      |
-| Docked and overlay differ only from about 1000 px up                                                         | **Accepted**; stated in §5.6 and §11.2                                                                                                                                     |
-| At 390 the minimised bar is one more bar                                                                     | **Accepted**, and limited: the bar shows only while a conversation has turns (§11.12)                                                                                      |
-| Grouping keeps rank, and bends it                                                                            | **Accepted**: each member keeps its own rank as a tag, and grouping is undoable view state (§6.3)                                                                          |
-| Landing on the matrix is weak at 390                                                                         | **Closed** by the operator's decision 8: the landing page is the Inbox. The gaps list stays unranked on purpose (§7.1)                                                     |
-| The removed diff line leans on the strike-through                                                            | **Accepted**: the fill differs by 1.19:1 (light) and 1.25:1 (dark); the strike-through and the gutter mark carry it, with no red or amber (additions proposal, Diff view)  |
-| Two ways in on every page                                                                                    | **Answered as a proposal**: "Ask about this" only where it adds a selection (§11.1, Q9)                                                                                    |
-| The panel is not offered on Ask                                                                              | **Accepted**: Ask is the conversation at full width (§11.1)                                                                                                                |
-| Only one report is drawn; two column-to-report mappings were guesses                                         | **Answered as a proposal**: Documented and Log-capped open Hygiene, Image-pinned opens Updates (§7.1, §7.3). The other five reports are not drawn; each card draws its own |
-| "Tools here" is a flat list of about fifteen                                                                 | **Partly answered**: view tools first, base set after, behind the context bar (§11.3). No further grouping is designed                                                     |
+| Finding                                                                                                      | This spec                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Tools here" scrolled away and updated out of sight                                                          | **Answered** by the operator's required change: the pinned context bar and the "Now looking at" card (§11.3, §11.4)                                                           |
+| Docked costs the Estate pages their tree under 1600 px                                                       | **Accepted** (Orchestrator, call 3). The Tree button and the command bar are the ways through (§5.6)                                                                          |
+| The header crowds between the drawn widths                                                                   | **Answered** (Orchestrator, call 2): below 1280 px the Inbox link stays and the other four links collapse into one menu button (§5.6)                                         |
+| In-chat approval strains with more than one plan; the destructive block is the tallest and holds no decision | **Answered as a proposal**: further plans fold to rows; a destructive block is compact (§11.11, Q10)                                                                          |
+| "Open the raw change, then approve" can be clicked through                                                   | **Accepted**, on the operator's decision 6. The gate enforces; the guard is friction (§8.2)                                                                                   |
+| The confirmation and the plan block look alike                                                               | **Answered** (Orchestrator, call 1): the confirmation is an inline block with no border, no fill and no band (§11.8)                                                          |
+| A ui intent and a read arrive in one turn; the mark rule is missing                                          | **Answered as a proposal**: the mark is the turn's strongest effect (§11.7). TASK-89 adopts or replaces it                                                                    |
+| The built backup states do not rank the way the inbox does                                                   | **Deferred** to Q4. Rank is carried by the group heading, not the rung (§6.3)                                                                                                 |
+| The built flags share icons with other states                                                                | **Deferred** to Q5, with a resolution proposed in the additions proposal                                                                                                      |
+| There is no restore-test plan to draw                                                                        | **Answered**: the action is "Record a restore proof" and opens the form; scheduling a drill arrives with TASK-40 (§6.2)                                                       |
+| The Backups page lists subjects, the matrix lists services                                                   | **Answered as a proposal**: from the column heading the report is filtered to services (§7.3)                                                                                 |
+| Overlay covers the subject and closes on navigation                                                          | **Accepted** as the variant's trade-off. Docked is the default (Operator, decision 9)                                                                                         |
+| Docked and overlay differ only from about 1000 px up                                                         | **Accepted**; stated in §5.6 and §11.2. Under 1000 px the mode toggle is hidden                                                                                               |
+| At 390 the minimised bar is one more bar                                                                     | **Accepted**, and limited: the bar shows only while a conversation has turns (§11.12)                                                                                         |
+| Grouping keeps rank, and bends it                                                                            | **Accepted**: each member keeps its own rank as a tag, and grouping is undoable view state (§6.3)                                                                             |
+| Landing on the matrix is weak at 390                                                                         | **Closed** by the operator's decision 8: the landing page is the Inbox. The gaps list stays unranked on purpose (§7.1)                                                        |
+| The removed diff line leans on the strike-through                                                            | **Accepted**: the fill differs by 1.19:1 (light) and 1.25:1 (dark); the strike-through and the gutter mark carry it, with no red or amber (additions proposal, Diff view)     |
+| Two ways in on every page                                                                                    | **Answered as a proposal**: "Ask about this" only where it adds a selection (§11.1, Q9)                                                                                       |
+| The panel is not offered on Ask                                                                              | **Accepted**: Ask is the conversation at full width (§11.1)                                                                                                                   |
+| Only one report is drawn; two column-to-report mappings were guesses                                         | **Answered as a proposal**: Documented and Log-capped open Hygiene, Image-pinned opens Updates (§7.1, §7.3). The other five reports are not drawn; each card draws its own    |
+| "Tools here" is a flat list of about fifteen                                                                 | **Partly answered**: view tools first, base set after, behind the context bar, in a list that scrolls inside itself (§11.3). No further grouping is designed                  |
+| The Inbox profile shows 17 tools; the proposal lets a turn see about 15                                      | **Deferred** to TASK-89 and TASK-94. The bar counts the profile's tools, and the list's last line gives the limit. Which tools drop out of a turn is not drawn (§11.3, §11.6) |
+| One card for a run of page changes loses the pages passed through                                            | **Accepted**: the card names the page the operator is on. A change of view between two turns stays as a one-line marker (§11.4)                                               |
+| The suggestion row shows one or two chips whole at 420 px                                                    | **Accepted**: the row scrolls sideways and holds the same prompts as the card, so nothing is lost (§11.4)                                                                     |
+| "Leave this view out" is two steps away                                                                      | **Accepted**: it is a rare action, and the view is named once, in the bar (§11.5, Q11)                                                                                        |
+| The menu button hides the counts on Plans and Agents                                                         | **Accepted**: both are also inbox items, so the Inbox count, which stays in view, covers them (§5.3, §5.6)                                                                    |
+| An inline confirmation is easier to scroll past in a long answer                                             | **Accepted**: the bold question, the "asks first" mark and the primary Confirm button carry it (§11.8)                                                                        |
+| Several record writes in one turn are not drawn                                                              | **Deferred** to TASK-93's spec. Decision 1 stands: one confirmation, listing every record (§11.8)                                                                             |
 
 Not drawn in any round, and so designed here in words only: the node, VM, stack and share pages
 in the new frame; every report but Backups; the incident page; the Agents list; Policy, Secrets

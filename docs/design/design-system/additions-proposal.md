@@ -394,32 +394,53 @@ Measured in round 2 and recomputed for this proposal from `tokens.css`:
 
 **Panel.**
 
-- Anatomy, top to bottom: header (title, New conversation, Open in Ask, a menu with the docked
-  or overlay toggle, Close); the context bar; the conversation (the built `Conversation` and
-  `Message`); suggestion chips above the prompt while the conversation is at its end; the
-  prompt (`PromptInput`) with its context chips.
+- Anatomy, top to bottom: header (title, New conversation, Open in Ask, the docked or overlay
+  toggle as a button labelled "Docked" or "Overlay", Close); the context bar; the conversation
+  (the built `Conversation` and `Message`); the suggestion slot; the prompt (`PromptInput`),
+  with a context chip only for a selection.
+- Suggestion slot: one slot of fixed height above the prompt, present once the conversation has
+  a turn. At the end of the conversation it holds the view's suggestion chips as one row that
+  scrolls sideways; scrolled up, it holds a "Jump to the end" button. It is left out while the
+  "Now looking at" card is the last item and in view.
 - Docked: a column with a left border. Overlay: the same column with `--shadow-pop` and no
-  scrim. Narrow: a full-height sheet; minimised, a bar above the tab bar with the view's name,
-  a one-line status and "Undo" after a view action.
+  scrim. Under 1000 px the column lies over the page in either mode and the toggle is hidden.
+  Narrow: a full-height sheet; minimised, a bar above the tab bar with the view's name, a
+  one-line status and "Undo" after a view action.
 - Tokens: `--bg-panel`, `--border`, `--shadow-pop`, `--fg`, `--fg-muted`, `--ring`.
 
 **Context bar.**
 
-- Anatomy: one line, pinned under the header: a view icon, the view's name, a separator, the
-  tool count, a chevron. It is a disclosure button. Expanded, it shows "Tools here": a "This
-  view puts first" list and a "Base set" list, each row a capability id in mono and its effect
-  mark, with plan kinds listed on `plan_change`; then the profile id and the context sent.
-- When the view changes, the text changes in place.
-- Tokens: `--bg-sunken` with `--fg` and `--fg-muted` (declared), `--border`, `--ring`.
+- Anatomy: one line, pinned between the header and the conversation: a view icon, the view's
+  name, the tool count ("14 tools"), a chevron. The whole line is one disclosure button.
+  Expanded, it shows "Tools here": a "This view puts first" list and a "Base set" list, each
+  row a capability id in mono and its effect mark, with plan kinds listed on `plan_change`;
+  then the profile id and the context sent; then, as its last line, a "Leave this view out"
+  link.
+- The expanded list is at most `min(240px, 32vh)` tall and scrolls inside itself. Escape
+  collapses it.
+- When the view changes, the text changes in place and the line flashes once on
+  `--bg-selected`, only where motion is not reduced. A polite live region says "Now looking at
+  <view>. <n> tools here."
+- Tokens, as the mock-up draws it: `--bg` (the line), `--bg-panel` (the expanded list), `--fg`,
+  `--fg-muted`, `--bg-selected` (the flash), `--border`, `--border-strong` (the bottom rule
+  while expanded), `--ring`.
 
 **"Now looking at" card.**
 
-- Anatomy: a quiet block in the conversation, not a message from either speaker: the label
-  "Now looking at", the view's name, and the view's suggestion chips. It is the last item of
-  the conversation after a page change, and the empty state of a new conversation.
-- It has a dashed top rule and no fill, so it does not read as an answer or as a plan card.
-- Tokens: `--fg-muted` (label), `--fg` (view name), `--border-strong` (the rule; decorative,
-  the label carries the meaning).
+- Anatomy: a quiet block in the conversation, not a message from either speaker: a heading
+  line with the view's icon, the label "Now looking at" and the view's name, then the view's
+  suggestion chips. It is the last item of the conversation while the current view differs
+  from the view of the last turn. There is at most one.
+- Once a turn follows it, it is replaced in the history by a one-line marker, "Now looking at:
+  <view>", centred between two rules.
+- A new conversation's empty state is not this card but a "Here I can" card: that heading and
+  the view's suggestion chips.
+- As the mock-up draws it, the card has a 1 px outline and the page background, with a rule
+  under its heading line; it has no band and no header strip, so it does not read as a plan
+  card.
+- Tokens: `--fg-muted` (label), `--fg` (view name), `--ic-accent` (the view icon),
+  `--border-strong` (the outline, and the marker's rules), `--border` (the rule under the
+  heading), `--bg`.
 
 ### 4.9 Suggestion chip, effect marks, context chip (TASK-94)
 
@@ -432,13 +453,16 @@ tool row. `read` has no mark. The others: "this view", "asks first", "makes a pl
   icons. A mark is not a state, so it takes no state hue, and "makes a plan" is not amber: a
   plan is not destructive by being a plan.
 
-**Suggestion chip.** A button: the prompt text, then its effect mark. Tokens: `--bg-button`,
-`--fg`, `--border`, `--bg-hover`, `--ring`.
+**Suggestion chip.** A button: the prompt text, then its effect mark. In the row above the
+prompt it is a pill on one line that does not wrap. Tokens: `--bg-button`, `--fg`, `--border`,
+`--bg-hover`, `--ring`.
 
-**Context chip.** In the prompt field: an icon, a label ("Inbox", "item: Disk pressure on
-vm-example-03") and a remove button named "Remove context: <label>". The fallback, "whole
-realm", has a dashed outline and cannot be removed. Tokens: `--bg-chip`, `--fg`, `--border`,
-`--pill-border` (dashed outline).
+**Context chip.** In the prompt field, for a selection only; the view is named by the context
+bar. An icon, a label ("item: Disk pressure on vm-example-03") and a remove button named
+"Remove <label> from the context". When the view has been left out, the field holds the
+fallback chip instead: "whole realm, not this view", with a dashed outline and a button that
+sends the view again. Tokens: `--bg-chip`, `--fg`, `--border`, `--pill-border` (dashed
+outline).
 
 ### 4.10 Tool row and the steps line (TASK-91, TASK-92)
 
@@ -453,18 +477,20 @@ realm", has a dashed outline and cannot be removed. Tokens: `--bg-chip`, `--fg`,
 
 ### 4.11 Confirmation (TASK-93)
 
-- Anatomy: one sentence saying what will be written, with the "asks first" mark; one line that
-  nothing outside infra-plane changes; the list of records, each with its pill and id; a reason
-  field labelled "Reason, kept in the audit log"; Confirm and Cancel, with a line of text
-  saying why Confirm is disabled.
-- **It must not look like a plan.** It is a compact inline block: no card frame, no band, a 2
-  px left rule in `--border-strong` and the conversation's own background. Confirm is a
-  secondary button (`--bg-button`), not the primary one; the primary button in a conversation
-  is reserved for a plan's Approve.
-- Settled line: `ActorTag` for the operator, "via assistant", what was written, and an "Undo"
-  link while it can be undone. Cancelled: "Cancelled. Nothing was written."
-- Tokens: `--border-strong`, `--fg`, `--fg-muted`, `--bg-input`, `--bg-button`,
-  `--bg-disabled` with `--fg-disabled`, `--fg-accent` (Undo).
+- Anatomy: one bold question saying what will be written, with the "asks first" mark; the
+  records as plain rows, each with its pill and id; one line that nothing outside infra-plane
+  changes; then, on one line, a reason field labelled "Reason, kept in the audit log", Confirm
+  and Cancel; and a line of text saying why Confirm is disabled.
+- **It must not look like a plan.** It is a compact inline block with no border, no fill and no
+  band, on the conversation's own background; it reads as part of the answer. As the mock-up
+  draws it, Confirm is the primary button (`--bg-primary`): with no frame, the button and the
+  "asks first" mark are what make the block noticed. An earlier draft of this proposal gave it
+  a 2 px left rule and a secondary Confirm.
+- Settled line: `ActorTag` for the operator, "via assistant", what was written, and an inline
+  "Undo" link while it can be undone. Cancelled: "Cancelled. Nothing was written."
+- Tokens: `--border-strong` (the reason field), `--fg`, `--fg-muted`, `--bg-input`,
+  `--bg-primary` with `--fg-on-primary`, `--bg-button` (Cancel), `--bg-disabled` with
+  `--fg-disabled`, `--fg-accent` (Undo), `--ic-ok` (the settled line's icon).
 
 ### 4.12 Display blocks (TASK-92, TASK-95)
 
