@@ -1,10 +1,11 @@
 ---
 id: TASK-92
 title: 'Display blocks, phase 1: table, entity, log, plan, steps'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T17:43:24Z'
-updated_date: '2026-12-11T19:53:04Z'
+updated_date: '2026-12-11T21:19:51Z'
 labels:
   - roadmap
   - assistant
@@ -12,7 +13,7 @@ milestone: m-3
 dependencies:
   - TASK-91
 references:
-  - docs/design/assistant/capabilities.md
+  - specs/039-display-blocks-phase-1/spec.md
 ordinal: 91000
 ---
 
@@ -34,8 +35,16 @@ ordinal: 91000
 - [ ] #4 New components pass the token and contrast checks
 <!-- AC:END -->
 
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 039. Two sonnet dispatches: phase 1 (contracts and core), phase 2 (API, UI, web, screens). Orchestrator reviews after each and compares screens with docs/design/product/confirmed/.
+<!-- SECTION:PLAN:END -->
+
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Product design (TASK-96): Shows as the table, entity, log and steps blocks, each with a caption, citation, cap line and 'Open full size', in one column (docs/design/product/SPEC.md section 11.11). Carries the block frame and the tool row (docs/design/design-system/additions-proposal.md sections 4.10, 4.12).
+
+2026-12-11: claimed under the wave 1 runbook, lane B, after TASK-91 merged (PR #45). Design calls in the spec: the model requests a block with a data-free show operation; the server projects the payload from the step's stored redacted result; raw results never reach the browser except as a redacted, capped 'Raw result' in the steps block.
 <!-- SECTION:NOTES:END -->
