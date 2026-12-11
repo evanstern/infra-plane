@@ -176,7 +176,7 @@ no Docker, so store-postgres tests fail locally and only CI proves them.
 - **OC-5. Spec open questions.** Q3, Q4 (TASK-98), Q5 (TASK-101), Q6 (TASK-46) and Q10
   (TASK-93) are asked once by decision card when the spec is written. The lane works on the
   "until then" answer of SPEC section 17 meanwhile, and does not merge until it is answered.
-- **OC-6. Production.** Nothing in this sweep deploys to vm-104 or writes to the real
+- **OC-6. Production.** Nothing in this sweep deploys to production or writes to the real
   Proxmox host. A deploy needs the operator's go-ahead.
 - **OC-7.** Tier escalation, and any gate that cannot go green without changing behaviour,
   stop the task. The orchestrator reports; it does not skip, disable or loosen a gate.
