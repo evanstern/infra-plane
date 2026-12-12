@@ -214,6 +214,22 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   [`docs/deploy-runners.md`](docs/deploy-runners.md), written so an AI setup flow can follow it.
   The walk-through is [`specs/058-deploy-stack/quickstart.md`](specs/058-deploy-stack/quickstart.md).
 
+## Proxy routes and DNS records
+
+- **From the repository, through the gate.** Reverse-proxy routes and DNS records are declared in
+  a file in git. The proxy's service page has a Routes tab and the DNS server's page a DNS records
+  tab, each listing every row as in sync, changed, missing or extra (and unmanaged records, which
+  are never touched). Plan sync shows a per-file diff or a record table and the blast radius.
+  Agents can propose it; only the operator approves and applies it. Each sync is a Timeline event,
+  and a proxy or DNS server that has drifted from the repository is one `network.out-of-sync`
+  Inbox item.
+- **Flexible adapters.** Instances are chosen in a network file (`IP_NETWORK_FILE`): Traefik file
+  provider (local or over SFTP) and Pi-hole v6, with a fake of each for the demo. Every key, a
+  copy-paste example and how to verify each adapter are in
+  [`docs/proxy-routes.md`](docs/proxy-routes.md) and [`docs/dns-records.md`](docs/dns-records.md),
+  written so an AI setup flow can follow them. The walk-through is
+  [`specs/074-routes-and-dns/quickstart.md`](specs/074-routes-and-dns/quickstart.md).
+
 ## Change timeline
 
 - **One list of changes.** The Timeline page shows plans proposed, approved and applied, backup
@@ -309,6 +325,7 @@ export IP_LOGS=fake      # optional: demo log store (the Logs report); needs IP_
 export IP_STORAGE=fake   # optional: demo NAS instances, mounts and capacity history (Shares, Storage report)
 export IP_DESIRED_STATE=fake   # optional: demo declarations (the Drift report; needs IP_RUNTIME=fake)
 export IP_DEPLOY=fake    # optional: demo deploy runners (the stack Deploy action; needs IP_DESIRED_STATE=fake)
+export IP_NETWORK=fake   # optional: demo proxy and DNS server (the Routes and DNS records tabs; needs IP_CATALOG=fake)
 IP_DEV_STORE=memory pnpm dev
 ```
 

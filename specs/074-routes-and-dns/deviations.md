@@ -59,3 +59,6 @@
   temporary Playwright config) on alternate ports: the 4 network specs passed, as did the gallery
   (97 states) and coverage specs. The quickstart specs need the hypervisor control port and Postgres
   and were not run. The walk needs a fresh server (it syncs the fakes).
+- **D17 (T014): docs.** `docs/proxy-routes.md` also holds the network file and the declarations file
+  (shared by both adapters); `docs/dns-records.md` links to it. `docs/deploy.md` gets two table rows and a
+  section; its table was re-aligned by the formatter, which widened the rows.

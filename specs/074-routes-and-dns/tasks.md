@@ -43,4 +43,4 @@
 ## Phase 6: E2E and docs
 
 - [x] T013 e2e/network.spec.ts (quickstart 1 to 4)
-- [ ] T014 docs/proxy-routes.md and docs/dns-records.md (keys, example, verify per adapter); README; deploy.md
+- [x] T014 docs/proxy-routes.md and docs/dns-records.md (keys, example, verify per adapter); README; deploy.md
