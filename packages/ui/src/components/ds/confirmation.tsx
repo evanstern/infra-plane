@@ -1,9 +1,11 @@
 import type { ConfirmationView } from "@infra-plane/contracts";
 import { Check, Pencil } from "lucide-react";
 import { useId, useState } from "react";
+import { Link } from "react-router";
 import { cn } from "../../lib/utils";
 import { ActorTag, type ActorTagProps } from "./actor-tag";
 import { StatePill } from "./display-blocks";
+import { EffectMark } from "./effect-mark";
 
 /** The mark of a `record` effect (additions 4.10): a write that asks first. */
 export function AsksFirstMark() {
@@ -71,7 +73,8 @@ export function Confirmation({
       {c.state === "pending" && !expired ? (
         <div className="grid gap-1.5">
           <p className="m-0 leading-normal">
-            <span className="font-bold">{c.summary}</span> <AsksFirstMark />
+            <span className="font-bold">{c.summary}</span>{" "}
+            {c.mark === "run" ? <EffectMark effect="run" /> : <AsksFirstMark />}
           </p>
           <ul
             aria-label="Records that will be written"
@@ -91,7 +94,9 @@ export function Confirmation({
             ))}
           </ul>
           <p className="m-0 text-sm text-fg-muted">
-            A record of infra-plane's own. Nothing outside it changes, so there is no plan.
+            {c.mark === "run"
+              ? "Starts an agent run that reads and proposes plans. It cannot change anything, so there is no plan to approve yet."
+              : "A record of infra-plane's own. Nothing outside it changes, so there is no plan."}
           </p>
           <div className="flex flex-wrap items-center gap-1.5">
             <label className="sr-only" htmlFor={reasonId}>
@@ -162,6 +167,18 @@ export function Confirmation({
                   >
                     Undo
                   </button>
+                </>
+              ) : null}
+              {c.link ? (
+                <>
+                  {" "}
+                  <Link
+                    to={c.link.href}
+                    data-slot="confirmation-link"
+                    className="font-medium text-fg-accent underline-offset-2 hover:underline"
+                  >
+                    {c.link.label}
+                  </Link>
                 </>
               ) : null}
               {c.message ? <span className="text-fg-muted"> {c.message}</span> : null}

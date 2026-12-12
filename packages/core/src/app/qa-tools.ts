@@ -132,6 +132,8 @@ export interface PendingConfirmation {
   readonly summary: string;
   readonly records: readonly ConfirmationRecordRow[];
   readonly reasonRequired: boolean;
+  /** "run" when the operation starts an agent run (spec 053 D3). */
+  readonly mark?: "run";
 }
 
 export interface ToolPhaseResult {
@@ -453,6 +455,7 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
           ...(r.state === undefined ? {} : { state: r.state }),
         })),
         reasonRequired: preview.reasonRequired,
+        ...(known.mark === undefined ? {} : { mark: known.mark }),
       };
       asked.pending = draft;
       return settle(

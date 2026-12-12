@@ -70,16 +70,34 @@ export const makeRecordOps = () => {
       return {};
     },
   });
+  /** A record operation that starts a run (spec 053): marked "run", answers the run's page. */
+  const testRun = defineOperation({
+    id: "test_run",
+    description: "Starts a test run.",
+    input: z.object({ subject: z.string() }),
+    effect: "record",
+    mark: "run",
+    preview: async (_ctx, a) => ({
+      summary: `Start an investigation of ${a.subject}?`,
+      reasonRequired: false,
+      records: [{ kind: "agent-run", id: a.subject, label: a.subject, state: "starts a run" }],
+    }),
+    run: async (_ctx, a) => {
+      stored.add(`run:${a.subject}`);
+      return { runId: "run_test", href: "/agents/runs/run_test" };
+    },
+  });
   const registry = createRegistry([
     ...operationRegistry.list,
     testSnooze,
     testUnsnooze,
     testLabel,
     testNoPreview,
+    testRun,
   ]);
   const toolSet: ToolSet = {
     id: "chat.test-records",
-    operations: ["list_vms", "test_snooze", "test_label", "test_no_preview"],
+    operations: ["list_vms", "test_snooze", "test_label", "test_no_preview", "test_run"],
   };
   return { stored, registry, toolSet };
 };

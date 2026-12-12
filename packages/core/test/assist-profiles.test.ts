@@ -60,6 +60,7 @@ describe("tool set per turn (AC #1)", () => {
       "list_timeline",
       "show",
       "ui.navigate",
+      "start_investigation",
       "plan_change",
     ]);
     expect(ids("inbox")).not.toEqual(ids("estate.vm"));
@@ -72,7 +73,7 @@ describe("tool set per turn (AC #1)", () => {
   it("offers plan_change only where writes name plan kinds, and no record op without writes", () => {
     for (const p of ASSIST_PROFILES) {
       expect(ids(p.id).includes("plan_change"), p.id).toBe(p.writes.planKinds.length > 0);
-      for (const r of ["inbox_snooze", "inbox_dismiss"]) {
+      for (const r of ["inbox_snooze", "inbox_dismiss", "start_investigation"]) {
         expect(ids(p.id).includes(r), `${p.id} ${r}`).toBe(p.writes.records.includes(r));
       }
     }
@@ -110,7 +111,12 @@ describe("tool set per turn (AC #1)", () => {
 
 describe("record operations (sanctioned move, operator answer 2)", () => {
   it("appear only in the inbox and inbox.item profiles (the schedule writes in none), never in an agent or chat.base set", () => {
-    const records = operationRegistry.list.filter((o) => o.effect === "record").map((o) => o.id);
+    const all = operationRegistry.list.filter((o) => o.effect === "record").map((o) => o.id);
+    // report_hypothesis is the agent's own record write (spec 053): the investigator's key only.
+    expect(all.filter((id) => !OPERATOR_ONLY_OPERATIONS.includes(id))).toEqual([
+      "report_hypothesis",
+    ]);
+    const records = all.filter((id) => OPERATOR_ONLY_OPERATIONS.includes(id));
     expect(records.sort()).toEqual(
       [
         "inbox_dismiss",
@@ -122,15 +128,24 @@ describe("record operations (sanctioned move, operator answer 2)", () => {
         "schedule_resume",
         "schedule_run_now",
         "schedule_update",
+        "start_investigation",
         "update_service",
       ].sort(),
     );
     for (const op of records) expect(OPERATOR_ONLY_OPERATIONS).toContain(op);
     for (const p of ASSIST_PROFILES) {
       const has = ids(p.id).filter((i) => records.includes(i));
-      expect(has, p.id).toEqual(
-        p.id === "inbox" || p.id === "inbox.item" ? ["inbox_snooze", "inbox_dismiss"] : [],
-      );
+      // start_investigation (spec 053 T008) is offered where the operator asks why something is
+      // down: an inbox item and a VM page. The base profile and the Inbox list do not carry it.
+      const expected =
+        p.id === "inbox"
+          ? ["inbox_snooze", "inbox_dismiss"]
+          : p.id === "inbox.item"
+            ? ["inbox_snooze", "inbox_dismiss", "start_investigation"]
+            : p.id === "estate.vm"
+              ? ["start_investigation"]
+              : [];
+      expect(has, p.id).toEqual(expected);
     }
     const agentOnly = [CHAT_BASE_TOOL_SET, ...toolSets.values(), DEFAULT_AGENT_TOOL_SET].flatMap(
       (s) => s.operations,
@@ -142,11 +157,16 @@ describe("record operations (sanctioned move, operator answer 2)", () => {
 describe("panel view", () => {
   it("carries names, titles, effects, plan kinds, count, limit, suggestions and intents", () => {
     const v = assistProfileView(operationRegistry, profileOrBase("estate.vm" as never), features);
-    expect(v).toMatchObject({ id: "estate.vm", name: "VM", count: 8, limit: 15 });
+    expect(v).toMatchObject({ id: "estate.vm", name: "VM", count: 9, limit: 15 });
     expect(v.planKinds).toContain("snapshot.rollback");
     expect(v.tools.find((t) => t.id === "plan_change")?.effect).toBe("change");
     expect(v.tools.find((t) => t.id === "ui.navigate")?.effect).toBe("ui");
     expect(v.intents).toEqual(["navigate"]);
+    // start_investigation is a record write marked "starts a run" (spec 053 D3).
+    expect(v.tools.find((t) => t.id === "start_investigation")).toMatchObject({
+      effect: "record",
+      mark: "run",
+    });
     expect(v.suggestions.length).toBeGreaterThan(0);
   });
 });

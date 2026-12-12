@@ -7,10 +7,12 @@ import { EvidenceView } from "~/components/inbox/evidence-view";
 import { useInboxOutlet } from "~/components/inbox/outlet-context";
 import { SignInCard } from "~/components/sign-in-card";
 import { useCsrf } from "~/components/vm-actions";
+import { canInvestigate } from "~/lib/agents";
 import {
   ApiError,
   dismissInboxItem,
   getInboxItem,
+  hasInvestigatorRuntime,
   type InboxItemResponse,
   isSignedOut,
   loadSignedIn,
@@ -32,7 +34,10 @@ const MISSING = { missing: true } as const;
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return loadSignedIn(async () => {
     try {
-      return await getInboxItem(params.item);
+      const res = await getInboxItem(params.item);
+      // Only the alert kinds offer Investigate, so only they look for an investigator runtime.
+      const hasInvestigator = canInvestigate(res.item.kind) && (await hasInvestigatorRuntime());
+      return { ...res, hasInvestigator };
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) return MISSING;
       throw e;
@@ -72,11 +77,15 @@ export default function InboxItemPage({ loaderData }: Route.ComponentProps) {
   return <ItemView loaderData={loaderData} />;
 }
 
-function ItemView({ loaderData }: { loaderData: InboxItemResponse }) {
+function ItemView({
+  loaderData,
+}: {
+  loaderData: InboxItemResponse & { hasInvestigator: boolean };
+}) {
   const csrf = useCsrf();
   const outlet = useInboxOutlet();
   const navigate = useNavigate();
-  const [current, setCurrent] = useState(loaderData);
+  const [current, setCurrent] = useState<InboxItemResponse>(loaderData);
 
   useEffect(() => {
     setCurrent(loaderData);
@@ -114,6 +123,7 @@ function ItemView({ loaderData }: { loaderData: InboxItemResponse }) {
         item={item}
         disposition={current.disposition}
         nowMs={Date.now()}
+        hasInvestigator={loaderData.hasInvestigator}
         onDispose={dispose}
         onUndo={undo}
       />

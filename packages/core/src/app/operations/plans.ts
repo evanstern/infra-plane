@@ -11,6 +11,7 @@ import { planJson } from "../surface-views.js";
 import { getPlanDisplay, getTaskLogDisplay, listPlansDisplay } from "./displays.js";
 import { defineOperation } from "./registry.js";
 import { refusalOf } from "./types.js";
+import { untrusted } from "./untrusted.js";
 
 /** The one `change` operation the chat may call (ADR-0022 item 7); it only proposes a plan. */
 export const PLAN_CHANGE_OPERATION_ID = "plan_change";
@@ -162,7 +163,12 @@ export const getTaskLog = defineOperation({
         ...(fromLine !== undefined ? { fromLine } : {}),
       }),
     );
-    return { lines: page.lines, nextLine: page.nextLine, truncated: page.truncated };
+    // Task log lines are output of the hypervisor's tasks: data, never instructions (spec 053 D6).
+    return untrusted(`task log ${planId}`, {
+      lines: page.lines,
+      nextLine: page.nextLine,
+      truncated: page.truncated,
+    });
   },
 });
 

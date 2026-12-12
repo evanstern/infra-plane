@@ -18,6 +18,7 @@ export * from "./app/detectors/kinds/activity.js";
 export * from "./app/detectors/kinds/heartbeat.js";
 export * from "./app/detectors/kinds.js";
 export * from "./app/detectors/service.js";
+export * from "./app/documents.js";
 export * from "./app/gate.js";
 export * from "./app/health.js";
 export * from "./app/health-placement.js";

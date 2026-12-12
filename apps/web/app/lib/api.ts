@@ -88,6 +88,7 @@ import {
   type SnapshotListView,
   type SnapshotView,
   type StackDetail,
+  type StartInvestigationRequest,
   type StartRunRequest,
   type SubjectDetailView,
   scheduleDeleteResponseSchema,
@@ -619,6 +620,25 @@ export function getRun(id: string): Promise<RunView> {
 
 export function startRun(input: StartRunRequest, csrf: string | null): Promise<RunView> {
   return request("/api/agents/runs", csrf, runSchema, jsonPost(input));
+}
+
+/** Starts an investigation of an inbox item or entity (spec 053); the answer is the new run. */
+export function startInvestigation(
+  input: StartInvestigationRequest,
+  csrf: string | null,
+): Promise<RunView> {
+  return request("/api/agents/investigations", csrf, runSchema, jsonPost(input));
+}
+
+/** True when an active runtime with the investigator role exists (spec 053 R2). */
+export async function hasInvestigatorRuntime(): Promise<boolean> {
+  try {
+    const list = await listAgentRuntimes();
+    return list.runtimes.some((r) => r.revokedAt === null && r.role === "investigator");
+  } catch {
+    // A failed read means none is offered: the button then says so.
+    return false;
+  }
 }
 
 export function cancelRun(id: string, csrf: string | null): Promise<RunView> {
