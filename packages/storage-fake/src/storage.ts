@@ -3,6 +3,7 @@
 import {
   PortError,
   type ShareProtocol,
+  type StorageAccessMode,
   type StorageCapabilities,
   type StoragePort,
   type StorageShare,
@@ -24,6 +25,8 @@ export interface FakeShareSeed {
   readonly protocols?: readonly ShareProtocol[];
   readonly usedBytes: number | null;
   readonly quotaBytes?: number | null;
+  /** The share exists but the read account cannot see it: `listShares` leaves it out. */
+  readonly hidden?: boolean;
 }
 
 export interface FakeStorageSeed {
@@ -33,6 +36,10 @@ export interface FakeStorageSeed {
   readonly volumes: readonly FakeVolumeSeed[];
   readonly shares: readonly FakeShareSeed[];
   readonly clock?: () => Date;
+  /** The access mode the fake reports. Default `admin`. */
+  readonly accessMode?: StorageAccessMode;
+  /** The read account's name the fake reports. Default `infra-plane-ro`. */
+  readonly account?: string;
 }
 
 export interface FakeStorage extends StoragePort {
@@ -45,6 +52,12 @@ export interface FakeStorage extends StoragePort {
   /** While on, every call throws Forbidden. */
   setForbidden(on: boolean): void;
   dropCapability(capability: keyof StorageCapabilities): void;
+  /** Puts the fake in either mode: `fileStation` is a plain reader (no quotas, readable shares only). */
+  setAccessMode(mode: StorageAccessMode): void;
+  /** Hides a share from the read account (or grants it again), as a permission change would. */
+  setShareHidden(name: string, hidden: boolean): void;
+  /** How many times `refresh` ran: a re-scan forgets the adapter's session. */
+  readonly refreshes: number;
 }
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -56,6 +69,8 @@ export const createFakeStorage = (seed: FakeStorageSeed): FakeStorage => {
   const caps: Mutable<StorageCapabilities> = { volumes: true, shares: true, quotas: true };
   let unreachable = false;
   let forbidden = false;
+  let mode: StorageAccessMode = seed.accessMode ?? "admin";
+  let refreshes = 0;
   const volumes = new Map<string, Mutable<FakeVolumeSeed>>();
   for (const v of seed.volumes) volumes.set(v.id, { ...v });
   const shares = new Map<string, Mutable<FakeShareSeed>>();
@@ -81,7 +96,18 @@ export const createFakeStorage = (seed: FakeStorageSeed): FakeStorage => {
   return {
     instance: seed.instance,
     kind: seed.kind ?? "fake",
-    capabilities: () => ({ ...caps }),
+    capabilities: () => ({ ...caps, quotas: caps.quotas && mode === "admin" }),
+    accessMode: () => mode,
+    account: () => seed.account ?? "infra-plane-ro",
+    async refresh() {
+      refreshes += 1;
+    },
+    get refreshes() {
+      return refreshes;
+    },
+    permissionFix: (name) =>
+      `On the NAS, give ${seed.account ?? "infra-plane-ro"} Read only on the shared folder ${name} ` +
+      "(demo wording; a real adapter words the steps for its own screens), then press Re-scan.",
     async listVolumes(deadline) {
       gate(deadline);
       if (!caps.volumes)
@@ -103,16 +129,18 @@ export const createFakeStorage = (seed: FakeStorageSeed): FakeStorage => {
       if (!caps.shares)
         throw new PortError("Unsupported", `${seed.instance} does not report shares`);
       const at = clock();
-      return [...shares.values()].map(
-        (s): StorageShare => ({
-          name: s.name,
-          volumeId: s.volumeId,
-          protocols: [...(s.protocols ?? ["nfs"])],
-          usedBytes: s.usedBytes,
-          quotaBytes: caps.quotas ? (s.quotaBytes ?? null) : null,
-          at,
-        }),
-      );
+      return [...shares.values()]
+        .filter((s) => s.hidden !== true)
+        .map(
+          (s): StorageShare => ({
+            name: s.name,
+            volumeId: s.volumeId,
+            protocols: [...(s.protocols ?? ["nfs"])],
+            usedBytes: s.usedBytes,
+            quotaBytes: caps.quotas && mode === "admin" ? (s.quotaBytes ?? null) : null,
+            at,
+          }),
+        );
     },
     setVolumeStatus(id, status) {
       volume(id).status = status;
@@ -134,6 +162,12 @@ export const createFakeStorage = (seed: FakeStorageSeed): FakeStorage => {
     },
     dropCapability(capability) {
       caps[capability] = false;
+    },
+    setAccessMode(next) {
+      mode = next;
+    },
+    setShareHidden(name, hidden) {
+      share(name).hidden = hidden;
     },
   };
 };

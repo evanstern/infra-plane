@@ -37,6 +37,12 @@ export interface StorageShare {
   readonly at: Date;
 }
 
+/**
+ * How the adapter reads the appliance (spec 082 D4): `admin` sees every shared folder; `fileStation`
+ * is a plain reader that lists only the folders it may read (spec 074).
+ */
+export type StorageAccessMode = "admin" | "fileStation";
+
 export interface StoragePort {
   /** The instance name from configuration; it contains no `/` (it is part of `share:<i>/<s>`). */
   readonly instance: string;
@@ -47,4 +53,21 @@ export interface StoragePort {
   listVolumes(deadline: Date): Promise<StorageVolume[]>;
   /** A `deadline` already past throws Unreachable. */
   listShares(deadline: Date): Promise<StorageShare[]>;
+  /**
+   * The mode the last read used, or null before the first read or when the adapter has no modes.
+   * It can change on a read (a 105 answer moves an admin read to File Station).
+   */
+  accessMode?(): StorageAccessMode | null;
+  /** The read account's user name (configuration, never a secret); null when not known. */
+  account?(): string | null;
+  /**
+   * Forgets what the adapter cached about the account (its session and mode), so the next read
+   * sees the account's rights as they are now (spec 082 D1). Called on a re-scan.
+   */
+  refresh?(): Promise<void>;
+  /**
+   * The steps that give the read account read access to one share, in the appliance's own screens.
+   * Wording lives with the adapter (spec 082 D4); the service has a plain fallback.
+   */
+  permissionFix?(shareName: string): string;
 }

@@ -161,6 +161,90 @@ describe("storage routes with storage configured", () => {
   });
 });
 
+describe("spec 082: re-scan and declared shares over HTTP", () => {
+  let h: Harness;
+  let op: Operator;
+  let demo: ReturnType<typeof createDemoStorage>;
+  beforeAll(async () => {
+    const clock = () => new Date();
+    demo = createDemoStorage({ clock });
+    const storage = createStorageService({
+      clock,
+      store: createMemoryStore(),
+      instances: demo.instances,
+      declaredShares: demo.declared.map((d) => ({ ...d })),
+    });
+    await storage.refreshNow();
+    h = await startHarness({ storage });
+    op = await operatorOf(h);
+  });
+  afterAll(async () => {
+    await h.close();
+  });
+  const nasB = () => demo.instances.find((i) => i.instance === "nas-b");
+  const lastAudit = async (tool: string) =>
+    (await h.audits()).filter((a) => a.tool === tool).at(-1);
+
+  it("lists an instance's shares with the hidden declared one and its reason", async () => {
+    const res = await call(h, op, "/api/storage/instances/nas-b/shares");
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      note: string | null;
+      instance: { hiddenCount: number; accessMode: string };
+      entries: { name: string; visibility: string; reason: { code: string; fix: string } | null }[];
+    };
+    expect(body.note).toBe("Only shares this account can read are listed.");
+    expect(body.instance).toMatchObject({ hiddenCount: 1, accessMode: "fileStation" });
+    const hidden = body.entries.find((e) => e.name === "downloads");
+    expect(hidden).toMatchObject({ visibility: "not-visible", reason: { code: "no-read-access" } });
+    expect(hidden?.reason?.fix).toContain("infra-plane-ro");
+    expect(body.entries.filter((e) => e.visibility === "visible")).toHaveLength(3);
+    expect((await call(h, op, "/api/storage/instances/nas-z/shares")).status).toBe(404);
+  });
+
+  it("a re-scan picks up a change and grants show a hidden share as normal; it is audited", async () => {
+    nasB()?.setShareUse("scratch", 123_000_000_000);
+    nasB()?.setShareHidden("downloads", false);
+    const res = await call(h, op, "/api/storage/rescan", "POST", { instance: "nas-b" });
+    expect(res.status).toBe(200);
+    const out = (await res.json()) as { instances: { name: string; hiddenCount: number }[] };
+    expect(out.instances).toMatchObject([{ name: "nas-b", hiddenCount: 0 }]);
+    expect((await lastAudit("storage.rescan"))?.target).toMatchObject({ instance: "nas-b" });
+    const shares = (await (await call(h, op, "/api/storage/shares")).json()) as {
+      key: string;
+      usedBytes: number;
+    }[];
+    expect(shares.find((s) => s.key === "share:nas-b/scratch")?.usedBytes).toBe(123_000_000_000);
+    expect(shares.some((s) => s.key === "share:nas-b/downloads")).toBe(true);
+    const all = await call(h, op, "/api/storage/rescan", "POST", {});
+    expect(((await all.json()) as { instances: unknown[] }).instances).toHaveLength(2);
+    expect((await call(h, op, "/api/storage/rescan", "POST", { instance: "x" })).status).toBe(404);
+  });
+
+  it("declares and removes a share; a file declaration is refused with 409", async () => {
+    const add = await call(h, op, "/api/storage/instances/nas-a/declared-shares", "POST", {
+      name: "archive",
+      note: "later",
+    });
+    expect(add.status).toBe(200);
+    expect(await add.json()).toMatchObject({ name: "archive", declared: "app", visibility: "not-visible" });
+    expect((await lastAudit("storage.declare_share"))?.outcome).toBe("succeeded");
+    const bad = await call(h, op, "/api/storage/instances/nas-a/declared-shares", "POST", {
+      name: "a/b",
+    });
+    expect(bad.status).toBe(400);
+    const del = await call(h, op, "/api/storage/instances/nas-a/declared-shares/archive", "DELETE");
+    expect(del.status).toBe(200);
+    expect(await del.json()).toEqual({ instance: "nas-a", name: "archive", removed: true });
+    const file = await call(h, op, "/api/storage/instances/nas-b/declared-shares/downloads", "DELETE");
+    expect(file.status).toBe(409);
+    expect(((await file.json()) as { error: { code: string } }).error.code).toBe(
+      "storage.share_from_file",
+    );
+    expect((await lastAudit("storage.undeclare_share"))?.outcome).toBe("refused");
+  });
+});
+
 describe("storage routes without storage", () => {
   let h: Harness;
   let op: Operator;
@@ -179,6 +263,7 @@ describe("storage routes without storage", () => {
       "/api/storage/shares",
       "/api/storage/shares/nas-a/media",
       "/api/storage/report",
+      "/api/storage/instances/nas-a/shares",
       `/api/storage/forecast/${enc("share:nas-a/media")}`,
     ]) {
       const res = await call(h, op, path);

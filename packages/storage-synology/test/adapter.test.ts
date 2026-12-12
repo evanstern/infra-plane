@@ -5,6 +5,7 @@ import {
   type DsmFixture,
   FIXTURE_PASSWORD,
   FIXTURE_USER,
+  seedFsShares,
   startDsmFixture,
 } from "./fixtures/dsm-fixture-server.js";
 
@@ -350,5 +351,56 @@ describe("account outside the administrators group (spec 074)", () => {
     )) as PortError;
     expect(err.message).not.toContain(FIXTURE_PASSWORD);
     expect(err.message).not.toMatch(/sid-\d/);
+  });
+});
+
+describe("spec 082: a permission granted after the first read", () => {
+  const nonAdminWith = async (fsShares: ReturnType<typeof seedFsShares>) => {
+    await fx.close();
+    fx = await startDsmFixture({ mode: "non-admin", fsShares });
+  };
+
+  it("reports the mode of the last read, the account and the fix steps", async () => {
+    await nonAdminWith(seedFsShares());
+    const p = make();
+    expect(p.accessMode?.()).toBeNull();
+    await p.listShares(deadline());
+    expect(p.accessMode?.()).toBe("fileStation");
+    expect(p.account?.()).toBe(FIXTURE_USER);
+    const fix = p.permissionFix?.("downloads") ?? "";
+    expect(fix).toContain("downloads");
+    expect(fix).toContain(FIXTURE_USER);
+    expect(fix).toContain("Read only");
+    expect(fix).not.toContain(FIXTURE_PASSWORD);
+    await fx.close();
+    fx = await startDsmFixture();
+    const admin = make();
+    await admin.listShares(deadline());
+    expect(admin.accessMode?.()).toBe("admin");
+  });
+
+  it("sees a share added to the account's rights only after refresh signs in again", async () => {
+    const list = seedFsShares();
+    await nonAdminWith(list);
+    const p = make();
+    const first = await p.listShares(deadline());
+    expect(first.map((s) => s.name)).not.toContain("downloads");
+    list.push({ name: "downloads", real_path: "/volume1/downloads", totalspace: 10, freespace: 5 });
+    // The same session is reused: one login so far.
+    expect(fx.calls.filter((c) => c === "SYNO.API.Auth.login")).toHaveLength(1);
+    await p.refresh?.();
+    expect(fx.logouts).toHaveLength(1);
+    const second = await p.listShares(deadline());
+    expect(second.map((s) => s.name)).toContain("downloads");
+    expect(fx.calls.filter((c) => c === "SYNO.API.Auth.login")).toHaveLength(2);
+  });
+
+  it("signs in again once the session is older than its maximum age", async () => {
+    const p = make({ sessionMaxAgeMs: 1 });
+    await p.listVolumes(deadline());
+    await new Promise((r) => setTimeout(r, 10));
+    await p.listVolumes(deadline());
+    expect(fx.calls.filter((c) => c === "SYNO.API.Auth.login")).toHaveLength(2);
+    expect(fx.logouts).toHaveLength(1);
   });
 });

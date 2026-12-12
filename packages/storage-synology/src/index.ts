@@ -11,6 +11,7 @@ import { request as httpsRequest } from "node:https";
 import {
   PortError,
   type ShareProtocol,
+  type StorageAccessMode,
   type StorageCapabilities,
   type StoragePort,
   type StorageShare,
@@ -31,6 +32,12 @@ export interface SynologyStorageOptions {
   readonly insecureTls?: boolean;
   /** Reported on every share; DSM's share list does not say. Default `["other"]`. */
   readonly protocols?: readonly ShareProtocol[];
+  /**
+   * How long one DSM session is kept before the adapter signs in again (spec 082 D1). A session
+   * keeps the rights the account had when it signed in, so a permission granted later is seen only
+   * after a new sign-in. Default five minutes; a re-scan signs in again at once.
+   */
+  readonly sessionMaxAgeMs?: number;
 }
 
 export interface SynologyStorage extends StoragePort {
@@ -69,6 +76,10 @@ export const createSynologyStorage = (opts: SynologyStorageOptions): SynologySto
   let mode: "admin" | "fs" = "admin";
   const protocols: readonly ShareProtocol[] = opts.protocols ?? ["other"];
   let sid: string | null = null;
+  let sidAt = 0;
+  const sessionMaxAgeMs = opts.sessionMaxAgeMs ?? 300_000;
+  /** The mode of the last good read; null before the first one. */
+  let lastMode: StorageAccessMode | null = null;
 
   const timeoutLeft = (deadline: Date): number => {
     const left = deadline.getTime() - Date.now();
@@ -168,8 +179,21 @@ export const createSynologyStorage = (opts: SynologyStorageOptions): SynologySto
     if (typeof got !== "string" || got === "")
       throw new PortError("Invalid", `${opts.instance} returned no session`);
     sid = got;
+    sidAt = Date.now();
     mode = "admin";
     return got;
+  };
+
+  /** Signs the session out (best effort) and forgets it. */
+  const dropSession = async (): Promise<void> => {
+    const id = sid;
+    sid = null;
+    if (id === null) return;
+    try {
+      await call({ api: "SYNO.API.Auth", version: "6", method: "logout", _sid: id }, 3000);
+    } catch {
+      // A logout that fails leaves a session that DSM expires on its own.
+    }
   };
 
   /** A data call with the session; on DSM 119 (session gone) logs in again once and retries. */
@@ -180,6 +204,7 @@ export const createSynologyStorage = (opts: SynologyStorageOptions): SynologySto
     soft = false,
   ): Promise<unknown> => {
     for (let attempt = 0; attempt < 2; attempt++) {
+      if (sid !== null && Date.now() - sidAt >= sessionMaxAgeMs) await dropSession();
       const id = sid ?? (await login(deadline));
       const reply = await call({ ...params, _sid: id }, timeoutLeft(deadline));
       if (reply.success) return reply.data;
@@ -354,28 +379,39 @@ export const createSynologyStorage = (opts: SynologyStorageOptions): SynologySto
     async listVolumes(deadline) {
       if (mode === "admin") {
         const volumes = await readVolumes(deadline);
-        if (volumes !== NO_RIGHT) return volumes.map((v) => v.volume);
+        if (volumes !== NO_RIGHT) {
+          lastMode = "admin";
+          return volumes.map((v) => v.volume);
+        }
         mode = "fs";
       }
-      return (await readFileStation(deadline)).volumes;
+      const read = await readFileStation(deadline);
+      lastMode = "fileStation";
+      return read.volumes;
     },
     async listShares(deadline) {
       if (mode === "admin") {
         const shares = await readAdminShares(deadline);
-        if (shares !== NO_RIGHT) return shares;
+        if (shares !== NO_RIGHT) {
+          lastMode = "admin";
+          return shares;
+        }
         mode = "fs";
       }
-      return (await readFileStation(deadline)).shares;
+      const read = await readFileStation(deadline);
+      lastMode = "fileStation";
+      return read.shares;
     },
-    async dispose() {
-      const id = sid;
-      sid = null;
-      if (id === null) return;
-      try {
-        await call({ api: "SYNO.API.Auth", version: "6", method: "logout", _sid: id }, 3000);
-      } catch {
-        // A logout that fails leaves a session that DSM expires on its own.
-      }
+    accessMode: () => lastMode,
+    account: () => opts.username,
+    async refresh() {
+      await dropSession();
+      mode = "admin";
     },
+    permissionFix: (name) =>
+      `In DSM, open Control Panel, then Shared Folder, select "${name}", choose Edit, then ` +
+      `Permissions. Set the local user ${opts.username} to Read only (never Read/Write) and save. ` +
+      "Then press Re-scan here.",
+    dispose: dropSession,
   };
 };

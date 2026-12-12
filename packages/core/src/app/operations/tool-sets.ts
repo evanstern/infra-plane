@@ -41,6 +41,7 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_health_report",
     "get_entity_health",
     "list_storage",
+    "storage_rescan",
     "get_share",
     "get_storage_forecast",
     "propose_remount",

@@ -19,17 +19,21 @@ import { detail, forecast, GB, report, share } from "./storage-fixtures";
 const createRemountPlan = vi.fn();
 const getStorageInstances = vi.fn();
 const getStorageProbes = vi.fn();
+const getInstanceShares = vi.fn();
 vi.mock("../app/lib/api", async (orig) => ({
   ...(await orig<typeof import("../app/lib/api")>()),
   createRemountPlan: (...a: unknown[]) => createRemountPlan(...a),
   getStorageInstances: (...a: unknown[]) => getStorageInstances(...a),
   getStorageProbes: (...a: unknown[]) => getStorageProbes(...a),
+  getInstanceShares: (...a: unknown[]) => getInstanceShares(...a),
 }));
 
 beforeEach(() => {
   createRemountPlan.mockReset();
   getStorageInstances.mockReset();
   getStorageProbes.mockReset();
+  getInstanceShares.mockReset();
+  getInstanceShares.mockResolvedValue(null);
 });
 afterEach(cleanup);
 
@@ -211,6 +215,18 @@ describe("Storage report", () => {
   });
 });
 
+function renderSettings() {
+  const router = createMemoryRouter([
+    {
+      id: "root",
+      path: "/",
+      loader: () => ({ csrf: "tok-1" }),
+      element: <StorageSettings />,
+    },
+  ]);
+  return render(<RouterProvider router={router} />);
+}
+
 describe("Settings: Storage", () => {
   it("lists instances and probes with adapter, last report and reachability", async () => {
     getStorageInstances.mockResolvedValue(report().instances);
@@ -225,7 +241,7 @@ describe("Settings: Storage", () => {
         error: null,
       },
     ]);
-    render(<StorageSettings />);
+    renderSettings();
     const instances = await screen.findByRole("table", { name: "Storage instances" });
     const rows = within(instances).getAllByRole("row").slice(1);
     expect(rows.map((r) => r.textContent)).toEqual([
@@ -239,14 +255,14 @@ describe("Settings: Storage", () => {
   it("renders nothing without storage, and an alert when the read fails", async () => {
     getStorageInstances.mockResolvedValue([]);
     getStorageProbes.mockResolvedValue([]);
-    const { container } = render(<StorageSettings />);
+    const { container } = renderSettings();
     await waitFor(() => expect(getStorageInstances).toHaveBeenCalled());
     await waitFor(() =>
       expect(container.querySelector('[data-slot="storage-settings"]')).toBeNull(),
     );
     cleanup();
     getStorageInstances.mockRejectedValue(new Error("down"));
-    render(<StorageSettings />);
+    renderSettings();
     await screen.findByRole("alert");
   });
 });

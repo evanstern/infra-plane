@@ -8,6 +8,12 @@ const TB = 1000 * GB;
 
 export interface DemoStorage {
   readonly instances: readonly FakeStorage[];
+  /** The shares the demo declares: one the read account cannot see (spec 082). */
+  readonly declared: readonly {
+    readonly instance: string;
+    readonly name: string;
+    readonly note: string;
+  }[];
 }
 
 export const createDemoStorage = (opts: { clock?: () => Date } = {}): DemoStorage => {
@@ -34,6 +40,9 @@ export const createDemoStorage = (opts: { clock?: () => Date } = {}): DemoStorag
     ...base,
     instance: "nas-b",
     kind: "fake",
+    // A plain reader: it lists only the folders it may read, and `downloads` is not one of them.
+    accessMode: "fileStation",
+    account: "infra-plane-ro",
     volumes: [
       { id: "volume_1", name: "Volume 1", totalBytes: 4 * TB, usedBytes: 1 * TB + 100 * GB },
     ],
@@ -41,9 +50,22 @@ export const createDemoStorage = (opts: { clock?: () => Date } = {}): DemoStorag
       { name: "backups", volumeId: "volume_1", protocols: ["nfs"], usedBytes: 900 * GB },
       { name: "photos", volumeId: "volume_1", protocols: ["smb"], usedBytes: 150 * GB },
       { name: "scratch", volumeId: "volume_1", protocols: ["nfs"], usedBytes: 30 * GB },
+      // On the NAS but hidden from the read account; the demo declares it (spec 082 D7).
+      {
+        name: "downloads",
+        volumeId: "volume_1",
+        protocols: ["smb"],
+        usedBytes: 80 * GB,
+        hidden: true,
+      },
     ],
   });
-  return { instances: [nasA, nasB] };
+  return {
+    instances: [nasA, nasB],
+    declared: [
+      { instance: "nas-b", name: "downloads", note: "Expected here; added for the demo." },
+    ],
+  };
 };
 
 export interface DemoSample {

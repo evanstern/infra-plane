@@ -120,6 +120,33 @@ describe("storage operations: registration and gating", () => {
   });
 });
 
+describe("storage_rescan (spec 082)", () => {
+  it("is a read operation in the default agent set, and not operator-only", () => {
+    const op = operationRegistry.get("storage_rescan");
+    expect(op?.effect).toBe("read");
+    expect(op?.hints?.readOnly).toBe(true);
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toContain("storage_rescan");
+    expect(OPERATOR_ONLY_OPERATIONS).not.toContain("storage_rescan");
+  });
+
+  it("re-scans one instance or all, audits who asked, and refuses an unknown instance", async () => {
+    const { call, entries } = await setup();
+    const r = await call("storage_rescan", { instance: "nas-a" });
+    if (r.kind !== "ok") throw new Error(`expected ok, got ${r.kind}`);
+    const out = r.value as { instances: { name: string; lastScanAt: string | null }[] };
+    expect(out.instances).toMatchObject([{ name: "nas-a", lastScanAt: NOW.toISOString() }]);
+    expect(entries.map((e) => [e.tool, e.outcome])).toEqual([
+      ["storage_rescan", "allowed"],
+      ["storage_rescan", "succeeded"],
+    ]);
+    expect(entries[0]?.target).toEqual({ instance: "nas-a" });
+    const all = await call("storage_rescan", {});
+    expect(all.kind).toBe("ok");
+    const bad = await call("storage_rescan", { instance: "nas-z" });
+    expect(bad.kind === "refused" && bad.code).toBe("storage.unknown_instance");
+  });
+});
+
 describe("storage read operations", () => {
   it("list_storage serves instances, probes and shares, and filters by instance", async () => {
     const { call, entries } = await setup();

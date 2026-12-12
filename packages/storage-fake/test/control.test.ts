@@ -71,3 +71,34 @@ describe("storage control endpoint", () => {
     ).toBe(404);
   });
 });
+
+describe("spec 082 controls", () => {
+  it("hides and grants a share, and switches the access mode", async () => {
+    const s = createFakeStorage({
+      instance: "nas-example",
+      volumes: [],
+      shares: [
+        { name: "media", volumeId: null, usedBytes: 1, quotaBytes: 5 },
+        { name: "downloads", volumeId: null, usedBytes: 1, hidden: true },
+      ],
+    });
+    control = await startStorageControl([s], 0);
+    const far = () => new Date(Date.now() + 5000);
+    expect((await s.listShares(far())).map((x) => x.name)).toEqual(["media"]);
+    expect(s.accessMode?.()).toBe("admin");
+    expect(
+      (await call(control, "/storage/nas-example/shares/downloads/hidden", "POST", { hidden: false }))
+        .status,
+    ).toBe(204);
+    expect((await s.listShares(far())).map((x) => x.name)).toEqual(["media", "downloads"]);
+    expect(
+      (await call(control, "/storage/nas-example/mode", "POST", { mode: "fileStation" })).status,
+    ).toBe(204);
+    expect(s.accessMode?.()).toBe("fileStation");
+    expect(s.capabilities().quotas).toBe(false);
+    expect((await s.listShares(far()))[0]?.quotaBytes).toBeNull();
+    expect((await call(control, "/storage/nas-example/mode", "POST", { mode: "x" })).status).toBe(400);
+    await s.refresh?.();
+    expect(s.refreshes).toBe(1);
+  });
+});

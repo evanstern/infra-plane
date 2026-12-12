@@ -5,7 +5,7 @@ import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
 import { getStorageProbes, getStorageShare, isSignedOut, loadSignedIn } from "~/lib/api";
 import type { ShareLayoutData } from "~/lib/share-layout";
-import { shareAddress } from "~/lib/storage";
+import { instanceAddress, SHARES_ADDRESS, shareAddress } from "~/lib/storage";
 import { shareView } from "~/lib/views";
 import type { Route } from "./+types/estate.shares.$instance.$share";
 
@@ -72,8 +72,9 @@ export default function ShareLayout({ loaderData }: Route.ComponentProps) {
         shown={TABS}
         breadcrumb={[
           { label: "Estate", to: "/estate" },
-          { label: "Storage report", to: "/estate/reports/storage" },
-          { label: `${s.instance}/${s.name}`, to: shareAddress(s.instance, s.name) },
+          { label: "Shares", to: SHARES_ADDRESS },
+          { label: s.instance, to: instanceAddress(s.instance) },
+          { label: s.name, to: shareAddress(s.instance, s.name) },
         ]}
         name={`${s.instance}/${s.name}`}
         pills={

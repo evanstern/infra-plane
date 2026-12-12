@@ -203,6 +203,7 @@ export type GateErrorCode = Extract<
   | "storage.unknown_share"
   | "storage.unknown_instance"
   | "storage.no_remount"
+  | "storage.share_from_file"
   | "routes.up_to_date"
   | "dns.up_to_date"
   | "network.unknown_instance"

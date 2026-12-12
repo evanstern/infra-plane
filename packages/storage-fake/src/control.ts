@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
-import { isPortError, type VolumeStatus } from "@infra-plane/core";
+import { isPortError, type StorageAccessMode, type VolumeStatus } from "@infra-plane/core";
 import type { FakeStorage } from "./storage.js";
 
 export interface StorageControl {
@@ -26,7 +26,9 @@ const STATUSES: readonly string[] = ["normal", "degraded", "crashed", "unknown"]
 /**
  * Demo hooks, all under /storage/:instance:
  * POST /volumes/:id/status {status}, POST /volumes/:id/use {usedBytes},
- * POST /shares/:name/use {usedBytes},
+ * POST /shares/:name/use {usedBytes}, POST /shares/:name/quota {quotaBytes},
+ * POST /shares/:name/hidden {hidden} (a permission change: the read account loses or gains the
+ * share), POST /mode {mode: "admin" | "fileStation"},
  * POST /unreachable makes the instance fail every call, DELETE restores it.
  */
 export const startStorageControl = (
@@ -48,6 +50,13 @@ export const startStorageControl = (
             inst.setUnreachable(method === "POST");
             return void res.writeHead(204).end();
           }
+          if (scope === "mode" && method === "POST") {
+            const body = await readJson(req);
+            if (body.mode !== "admin" && body.mode !== "fileStation")
+              return void res.writeHead(400).end("mode is admin or fileStation\n");
+            inst.setAccessMode(body.mode as StorageAccessMode);
+            return void res.writeHead(204).end();
+          }
           if (scope && id && verb && method === "POST") {
             const body = await readJson(req);
             const used = typeof body.usedBytes === "number" ? body.usedBytes : null;
@@ -55,6 +64,10 @@ export const startStorageControl = (
               inst.setVolumeStatus(id, body.status as VolumeStatus);
             else if (scope === "volumes" && verb === "use") inst.setVolumeUse(id, used);
             else if (scope === "shares" && verb === "use") inst.setShareUse(id, used);
+            else if (scope === "shares" && verb === "quota")
+              inst.setShareQuota(id, typeof body.quotaBytes === "number" ? body.quotaBytes : null);
+            else if (scope === "shares" && verb === "hidden")
+              inst.setShareHidden(id, body.hidden === true);
             else return void res.writeHead(404).end("not found\n");
             return void res.writeHead(204).end();
           }

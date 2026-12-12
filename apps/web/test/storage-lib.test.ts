@@ -93,11 +93,15 @@ describe("estate tree: Shares group", () => {
     expect(buildEstateTree(empty, []).children).toEqual([]);
   });
 
-  it("lists the shares of one instance directly under Shares", () => {
+  it("lists the shares of one instance under its instance row (Shares > instance > share)", () => {
     const tree = buildEstateTree(empty, [], undefined, [], { entries: [], rows: [] }, [a, b]);
     const group = tree.children.find((n) => n.name === "Shares");
     expect(group?.kind).toBe("group");
+    expect(group?.to).toBe("/estate/shares");
     expect(group?.children.map((n) => [n.kind, n.name, n.to])).toEqual([
+      ["group", "nas-a", "/estate/shares/nas-a"],
+    ]);
+    expect(group?.children[0]?.children.map((n) => [n.kind, n.name, n.to])).toEqual([
       ["share", "media", "/estate/shares/nas-a/media"],
       ["share", "data", "/estate/shares/nas-a/data"],
     ]);

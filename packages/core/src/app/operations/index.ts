@@ -62,7 +62,13 @@ import {
 import { listSecrets } from "./secrets.js";
 import { show } from "./show.js";
 import { listSnapshots } from "./snapshots.js";
-import { getShare, getStorageForecast, listStorage, proposeRemount } from "./storage.js";
+import {
+  getShare,
+  getStorageForecast,
+  listStorage,
+  proposeRemount,
+  storageRescan,
+} from "./storage.js";
 import { listTimeline } from "./timeline.js";
 import { uiOperations } from "./ui.js";
 import { vmResourceOperations } from "./vm-resources.js";
@@ -117,6 +123,7 @@ export const operationRegistry = createRegistry([
   getHealthReport,
   getEntityHealth,
   listStorage,
+  storageRescan,
   getShare,
   getStorageForecast,
   proposeRemount,

@@ -1,4 +1,5 @@
-// Storage operations (spec 060, ADR-0022): three reads and one change that only proposes.
+// Storage operations (spec 060, ADR-0022; spec 082): four reads and one change that only proposes.
+// storage_rescan re-reads the instances' shares now; it only reads the appliance, so it is a read.
 // list_storage, get_share and get_storage_forecast serve the bodies of the storage routes;
 // propose_remount plans a `storage.remount` through the gate and never approves it (an approval
 // exists only through the UI, and the gate refuses a non-operator actor). They need the storage
@@ -63,6 +64,27 @@ export const listStorage = defineOperation({
       );
       return { instances, probes: storage.probes(), shares };
     }),
+});
+
+export const storageRescan = defineOperation({
+  id: "storage_rescan",
+  description:
+    "Re-reads the share list and every share's facts from the storage instance now, instead of " +
+    "waiting for the next scheduled scan: use it after something changed on the NAS. `instance` " +
+    "scans only that instance; without it every instance is scanned. A scan already running is " +
+    "joined. It only reads the appliance. Returns each instance with when it was last scanned, " +
+    "when the next scheduled scan starts, its share count and how many declared shares it cannot " +
+    "see. An unreachable instance keeps its last good list and says why.",
+  input: z.object({
+    instance: z.string().min(1).optional().describe("Only this storage instance; default all."),
+  }),
+  effect: "read",
+  requires: REQUIRES,
+  hints: READ_ONLY,
+  audit: { target: (a) => ({ instance: a.instance ?? null }) },
+  evidence: { target: (a) => (a.instance ? `rescan ${a.instance}` : "rescan storage") },
+  run: async ({ services }, { instance }) =>
+    gated(async () => ({ ...(await storageOf(services).rescan(instance)) })),
 });
 
 export const getShare = defineOperation({

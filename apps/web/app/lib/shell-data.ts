@@ -11,6 +11,7 @@ import {
   getProvisioningProfiles,
   getRuntimeHosts,
   getServices,
+  getStorageInstances,
   getStorageShares,
   INBOX_CHANGED_EVENT,
   listPlans,
@@ -44,11 +45,20 @@ export function useEstateTree(enabled: boolean, pathname: string): TreeNode | nu
       ),
       // Without storage (none configured, or a failed read) the tree has no Shares group.
       getStorageShares().catch(() => []),
+      getStorageInstances().catch(() => []),
     ]).then(
-      ([inventory, subjects, hosts, entries, rows, shares]) => {
+      ([inventory, subjects, hosts, entries, rows, shares, storageInstances]) => {
         if (!cancelled) {
           setTree(
-            buildEstateTree(inventory, subjects, undefined, hosts, { entries, rows }, shares),
+            buildEstateTree(
+              inventory,
+              subjects,
+              undefined,
+              hosts,
+              { entries, rows },
+              shares,
+              storageInstances,
+            ),
           );
         }
       },

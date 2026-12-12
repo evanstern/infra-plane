@@ -4,24 +4,33 @@
 // views the API, the operations, the Inbox and the Q&A source read. It is also the `storage` check
 // source the health service joins (research R6). Nothing about the NAS is stored beyond the
 // `capacity-sample` records (ADR-0007): every view is computed from the last reads.
-import type {
-  ClientMountView,
-  DeclaredMount,
-  Forecast,
-  ForecastDetail,
-  ShareDetail,
-  ShareView,
-  StorageInstanceView,
-  StorageReport,
-  StorageSubject,
-  VmDiskRow,
-  VolumeRow,
+import {
+  type ClientMountView,
+  type DeclaredMount,
+  type DeclaredShareFile,
+  type DeclaredSharePutRequest,
+  type DeclaredShareSource,
+  type Forecast,
+  type ForecastDetail,
+  type InstanceShares,
+  type RescanResult,
+  type ShareDetail,
+  type ShareEntry,
+  type ShareReason,
+  type ShareView,
+  type StorageInstanceView,
+  type StorageReport,
+  type StorageSubject,
+  shareNameSchema,
+  type VmDiskRow,
+  type VolumeRow,
 } from "@infra-plane/contracts";
+import { type Actor, actorKeyOf } from "../../domain/audit.js";
 import { GateError } from "../../domain/plan.js";
 import type { CheckResult, CheckSourcePort, SourceCheck } from "../../ports/check-source.js";
 import { isPortError } from "../../ports/errors.js";
 import type { MountProbePort, ProbedMount } from "../../ports/mount-probe.js";
-import type { RecordStorePort } from "../../ports/record-store.js";
+import type { RecordStorePort, StoredRecord } from "../../ports/record-store.js";
 import type { StoragePort, StorageShare, StorageVolume } from "../../ports/storage.js";
 import {
   DEFAULT_FORECAST,
@@ -43,6 +52,22 @@ const DAY_MS = 86_400_000;
 /** Newest results kept per check (the same cap the check-source port promises). */
 const MAX_RESULTS = 50;
 
+/** A share the deployment file declares for an instance (spec 082 D3). */
+export interface DeclaredShareFileEntry extends DeclaredShareFile {
+  readonly instance: string;
+}
+
+/** The stored form of an app declaration. `removed` marks a remove (the store cannot delete). */
+export interface StorageShareRecord extends StoredRecord {
+  readonly instance: string;
+  readonly name: string;
+  readonly note: string | null;
+  readonly disabled: boolean;
+  readonly removed: boolean;
+  readonly updatedAt: string;
+  readonly updatedBy: string;
+}
+
 export interface StorageProbeConfig {
   readonly port: MountProbePort;
   /** Time one mount's stat may take; a host's deadline is this times the mounts on it plus one. */
@@ -57,6 +82,8 @@ export interface StorageServiceOptions {
   readonly probes?: readonly StorageProbeConfig[];
   /** The declared client mounts (deployment file). */
   readonly mounts?: readonly DeclaredMount[];
+  /** The declared shares of the deployment file: the baseline of the `storage-share` records. */
+  readonly declaredShares?: readonly DeclaredShareFileEntry[];
   readonly forecast?: Partial<ForecastOptions>;
   /** The VMs of the hypervisor: their configured disk size is the total of a VM disk sample. */
   readonly vms?: {
@@ -109,6 +136,25 @@ export interface StorageService {
   stop(): void;
   /** Reads every instance and probe now (joining a read in flight). */
   refreshNow(): Promise<void>;
+  /**
+   * Re-scans one instance, or every instance when `instance` is absent: forgets what the adapter
+   * cached, then reads the share list and every share's facts now. A scan already running for an
+   * instance is joined, not repeated (spec 082 D2). Throws GateError storage.unknown_instance.
+   */
+  rescan(instance?: string): Promise<RescanResult>;
+  /** One instance's shares: discovered and declared, merged by name, with visibility and reasons. */
+  instanceShares(instance: string): Promise<InstanceShares>;
+  /** Operator only. Declares a share (or changes its note or disabled flag) for an instance. */
+  declareShare(
+    actor: Actor,
+    instance: string,
+    request: DeclaredSharePutRequest,
+  ): Promise<ShareEntry>;
+  /**
+   * Operator only. Removes an app declaration. A declaration from the file is refused with
+   * `storage.share_from_file` (disable it instead, ADR-0043).
+   */
+  removeDeclaredShare(actor: Actor, instance: string, name: string): Promise<void>;
   /** Writes the capacity samples of this interval that are not written yet; the count. */
   sampleNow(): Promise<number>;
   instances(): StorageInstanceView[];
@@ -134,6 +180,10 @@ interface InstanceState {
   reachable: boolean;
   readAt: Date | null;
   error: string | null;
+  /** When the last scan finished, good or not. */
+  scanAt: Date | null;
+  /** The scan running now; later callers join it. */
+  scanning: Promise<void> | null;
 }
 
 interface MountEntry {
@@ -150,6 +200,8 @@ interface ProbeEntry {
 const errCode = (e: unknown): string => (isPortError(e) ? e.code : "Unreachable");
 
 const mountKey = (host: string, mountPoint: string): string => `${host}\u0000${mountPoint}`;
+
+const declaredKey = (instance: string, name: string): string => `${instance}\u0000${name}`;
 
 export const shareKeyOf = (instance: string, name: string): string => `share:${instance}/${name}`;
 
@@ -192,6 +244,8 @@ export const createStorageService = (opts: StorageServiceOptions): StorageServic
       reachable: false,
       readAt: null,
       error: null,
+      scanAt: null,
+      scanning: null,
     });
   }
   const probeEntries = new Map<string, ProbeEntry>();
@@ -236,6 +290,182 @@ export const createStorageService = (opts: StorageServiceOptions): StorageServic
     });
   };
 
+  // ---- declared shares (spec 082 D3) --------------------------------------------------------
+
+  const fileDeclared = new Map<string, DeclaredShareFileEntry>();
+  for (const d of opts.declaredShares ?? []) {
+    if (!instanceStates.has(d.instance)) {
+      throw new Error(`declared share ${d.name} names an unknown instance: ${d.instance}`);
+    }
+    fileDeclared.set(declaredKey(d.instance, d.name), d);
+  }
+  /** The app's records, kept in memory so the sync views (`instances()`) can count them. */
+  let appRecords = new Map<string, StorageShareRecord>();
+
+  const loadAppRecords = async (): Promise<void> => {
+    try {
+      const next = new Map<string, StorageShareRecord>();
+      let cursor: string | undefined;
+      for (let i = 0; i < 50; i++) {
+        const res = await opts.store.query<StorageShareRecord>(
+          "storage-share",
+          {},
+          { limit: 100, ...(cursor ? { cursor } : {}) },
+        );
+        for (const r of res.items) next.set(declaredKey(r.instance, r.name), r);
+        if (!res.nextCursor) break;
+        cursor = res.nextCursor;
+      }
+      appRecords = next;
+    } catch {
+      // The last read of the records stays; a store that is down is not a storage fault.
+    }
+  };
+
+  interface Declared {
+    readonly name: string;
+    readonly source: DeclaredShareSource;
+    readonly note: string | null;
+    readonly disabled: boolean;
+    readonly version: number | null;
+  }
+
+  /** The declared shares of an instance: the file's, overlaid by the app's records, by name. */
+  const declaredFor = (instance: string): Declared[] => {
+    const out = new Map<string, Declared>();
+    for (const d of fileDeclared.values()) {
+      if (d.instance !== instance) continue;
+      const rec = appRecords.get(declaredKey(instance, d.name));
+      const live = rec && !rec.removed ? rec : undefined;
+      out.set(d.name, {
+        name: d.name,
+        source: "file",
+        note: live ? (live.note ?? d.note ?? null) : (d.note ?? null),
+        disabled: live?.disabled ?? false,
+        version: live?.version ?? null,
+      });
+    }
+    for (const rec of appRecords.values()) {
+      if (rec.instance !== instance || rec.removed || out.has(rec.name)) continue;
+      out.set(rec.name, {
+        name: rec.name,
+        source: "app",
+        note: rec.note,
+        disabled: rec.disabled,
+        version: rec.version,
+      });
+    }
+    return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
+  };
+
+  const GENERIC_FIX =
+    "Give the read account read access to the shared folder in the appliance's admin screens, " +
+    "then press Re-scan. infra-plane never changes permissions.";
+
+  /** Why a declared share is not in the list the appliance gave (spec 082 D4). */
+  const reasonFor = (s: InstanceState, name: string): ShareReason => {
+    if (s.shares === null) {
+      return {
+        code: "not-scanned",
+        summary: `${s.port.instance} has not been read yet${s.error ? ` (${s.error})` : ""}, so ${name} cannot be checked.`,
+        fix: "Wait for the first scan or press Re-scan. If the instance stays unreachable, fix that first.",
+      };
+    }
+    const account = s.port.account?.() ?? null;
+    const who = account === null ? "the read account" : `the read account ${account}`;
+    if (s.port.accessMode?.() === "admin") {
+      return {
+        code: "not-found",
+        summary: `${s.port.instance} lists no shared folder named ${name}; ${who} sees every shared folder.`,
+        fix: "Check the name against the shared folder names on the appliance (a typo or a rename), or remove this declaration.",
+      };
+    }
+    return {
+      code: "no-read-access",
+      summary: `${who} lacks read access to ${name}, or no shared folder has that name; an account that is no administrator lists only the folders it can read.`,
+      fix: s.port.permissionFix?.(name) ?? GENERIC_FIX,
+    };
+  };
+
+  /** The entry list of one instance: discovered shares and declared ones, merged by name. */
+  const entriesOf = async (s: InstanceState): Promise<ShareEntry[]> => {
+    const instance = s.port.instance;
+    const declared = new Map(declaredFor(instance).map((d) => [d.name, d]));
+    const entries: ShareEntry[] = [];
+    for (const sh of s.shares ?? []) {
+      const d = declared.get(sh.name);
+      declared.delete(sh.name);
+      entries.push({
+        key: shareKeyOf(instance, sh.name),
+        name: sh.name,
+        visibility: "visible",
+        declared: d?.source ?? null,
+        disabled: d?.disabled ?? false,
+        note: d?.note ?? null,
+        version: d?.version ?? null,
+        share: await shareView(s, sh),
+        reason: null,
+      });
+    }
+    for (const d of declared.values()) {
+      entries.push({
+        key: shareKeyOf(instance, d.name),
+        name: d.name,
+        visibility: "not-visible",
+        declared: d.source,
+        disabled: d.disabled,
+        note: d.note,
+        version: d.version,
+        share: null,
+        reason: d.disabled ? null : reasonFor(s, d.name),
+      });
+    }
+    return entries.sort((a, b) => a.name.localeCompare(b.name));
+  };
+
+  const operatorOnly = (actor: Actor): void => {
+    if (actor.kind !== "operator") {
+      throw new GateError("not-operator", "only an operator can change declared shares");
+    }
+  };
+
+  const recordId = (instance: string, name: string): string => `storage-share:${instance}/${name}`;
+
+  /** Writes one record with compare-and-set; a lost race reads again and tries once more. */
+  const writeRecord = async (
+    actor: Actor,
+    instance: string,
+    name: string,
+    change: (
+      prev: StorageShareRecord | undefined,
+    ) => Pick<StorageShareRecord, "note" | "disabled" | "removed">,
+  ): Promise<void> => {
+    const id = recordId(instance, name);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const prev = await opts.store.get<StorageShareRecord>("storage-share", id);
+      const now = clock();
+      const next: StorageShareRecord = {
+        id,
+        version: prev ? prev.version + 1 : 1,
+        createdAt: prev?.createdAt ?? now,
+        instance,
+        name,
+        ...change(prev ?? undefined),
+        updatedAt: now.toISOString(),
+        updatedBy: actorKeyOf(actor),
+      };
+      try {
+        if (prev) await opts.store.compareAndSet("storage-share", id, prev.version, next);
+        else await opts.store.put("storage-share", next);
+        await loadAppRecords();
+        return;
+      } catch (e) {
+        if (!(isPortError(e, "Exists") || isPortError(e, "VersionConflict"))) throw e;
+      }
+    }
+    throw new GateError("storage.share_from_file", "The declared share changed; try again.");
+  };
+
   // ---- polling ------------------------------------------------------------------------------
 
   const pollInstance = async (s: InstanceState): Promise<void> => {
@@ -263,9 +493,32 @@ export const createStorageService = (opts: StorageServiceOptions): StorageServic
       // The last good data stays; only the reachability and the reason change.
       s.reachable = false;
       s.error = errCode(e);
+    } finally {
+      s.scanAt = clock();
     }
   };
 
+  /**
+   * One scan of one instance. A scan already running is joined (spec 082 D2). `fresh` makes the
+   * adapter forget its cached session first, so a permission granted on the appliance since the
+   * last login is seen now (spec 082 D1); the poll does not do this on every tick.
+   */
+  const scanInstance = (s: InstanceState, fresh: boolean): Promise<void> => {
+    s.scanning ??= (async () => {
+      if (fresh) {
+        try {
+          await s.port.refresh?.();
+        } catch {
+          // A session that will not log out is dropped by the appliance; the read below decides.
+        }
+      }
+      await Promise.all([pollInstance(s), loadAppRecords()]);
+    })().finally(() => {
+      forecasts.clear();
+      s.scanning = null;
+    });
+    return s.scanning;
+  };
   /** Probes the mounts of one host through one probe; a throw keeps each mount's last result. */
   const pollHost = async (
     probe: ProbeEntry,
@@ -306,22 +559,27 @@ export const createStorageService = (opts: StorageServiceOptions): StorageServic
 
   let running = false;
   let timer: unknown = null;
+  /** When the timer fires: the next scheduled scan. */
+  let nextAt: Date | null = null;
   let inflight: Promise<void> | null = null;
   const forecasts = new Map<string, ForecastDetail>();
 
   const schedule = (): void => {
     if (timer !== null) clearTimer(timer);
     timer = null;
+    nextAt = null;
     if (!running) return;
+    nextAt = new Date(clock().getTime() + intervalMs);
     timer = setTimer(() => {
       timer = null;
+      nextAt = null;
       void refreshNow();
     }, intervalMs);
   };
 
   const refreshNow = (): Promise<void> => {
     inflight ??= Promise.all([
-      ...[...instanceStates.values()].map(pollInstance),
+      ...[...instanceStates.values()].map((s) => scanInstance(s, false)),
       ...[...probeEntries.values()].map(pollProbe),
     ])
       .then(() => undefined)
@@ -331,6 +589,13 @@ export const createStorageService = (opts: StorageServiceOptions): StorageServic
         schedule();
       });
     return inflight;
+  };
+
+  const rescan = async (instance?: string): Promise<RescanResult> => {
+    const targets =
+      instance === undefined ? [...instanceStates.values()] : [instanceOrRefuse(instance)];
+    await Promise.all(targets.map((s) => scanInstance(s, true)));
+    return { scannedAt: clock().toISOString(), instances: targets.map(instanceView) };
   };
 
   // ---- readings and forecasts ---------------------------------------------------------------
@@ -415,14 +680,25 @@ export const createStorageService = (opts: StorageServiceOptions): StorageServic
 
   // ---- views --------------------------------------------------------------------------------
 
-  const instanceView = (s: InstanceState): StorageInstanceView => ({
-    name: s.port.instance,
-    kind: s.port.kind,
-    capabilities: { ...s.port.capabilities() },
-    reachable: s.reachable,
-    lastReadAt: s.readAt?.toISOString() ?? null,
-    error: s.error,
-  });
+  const instanceView = (s: InstanceState): StorageInstanceView => {
+    const declared = declaredFor(s.port.instance);
+    const seen = new Set((s.shares ?? []).map((sh) => sh.name));
+    return {
+      name: s.port.instance,
+      kind: s.port.kind,
+      capabilities: { ...s.port.capabilities() },
+      reachable: s.reachable,
+      lastReadAt: s.readAt?.toISOString() ?? null,
+      error: s.error,
+      lastScanAt: s.scanAt?.toISOString() ?? null,
+      nextScanAt: nextAt?.toISOString() ?? null,
+      scanning: s.scanning !== null,
+      accessMode: s.port.accessMode?.() ?? null,
+      account: s.port.account?.() ?? null,
+      shareCount: s.shares?.length ?? 0,
+      hiddenCount: declared.filter((d) => !d.disabled && !seen.has(d.name)).length,
+    };
+  };
 
   const mountViews = (instance: string, name: string): ClientMountView[] =>
     [...mountEntries.values()]
@@ -596,7 +872,68 @@ export const createStorageService = (opts: StorageServiceOptions): StorageServic
       sampler.stop();
     },
     refreshNow,
+    rescan,
     sampleNow,
+
+    async instanceShares(instance) {
+      const s = instanceOrRefuse(instance);
+      await loadAppRecords();
+      return {
+        instance: instanceView(s),
+        note:
+          s.port.accessMode?.() === "fileStation"
+            ? "Only shares this account can read are listed."
+            : null,
+        stale: !s.reachable && s.shares !== null,
+        entries: await entriesOf(s),
+      };
+    },
+
+    async declareShare(actor, instance, request) {
+      operatorOnly(actor);
+      const s = instanceOrRefuse(instance);
+      const parsed = shareNameSchema.safeParse(request.name);
+      if (!parsed.success) {
+        throw new GateError("storage.bad_share", "a share name has no slash or control character");
+      }
+      const name = parsed.data;
+      await writeRecord(actor, instance, name, (prev) => {
+        const live = prev && !prev.removed ? prev : undefined;
+        return {
+          note:
+            request.note === undefined
+              ? (live?.note ?? null)
+              : request.note === null || request.note === ""
+                ? null
+                : request.note,
+          disabled: request.disabled ?? live?.disabled ?? false,
+          removed: false,
+        };
+      });
+      const entry = (await entriesOf(s)).find((e) => e.name === name);
+      if (!entry) throw new GateError("storage.unknown_share", `no share ${name} on ${instance}`);
+      return entry;
+    },
+
+    async removeDeclaredShare(actor, instance, name) {
+      operatorOnly(actor);
+      instanceOrRefuse(instance);
+      if (fileDeclared.has(declaredKey(instance, name))) {
+        throw new GateError(
+          "storage.share_from_file",
+          `${name} is declared in the deployment file; disable it instead of removing it`,
+        );
+      }
+      const rec = appRecords.get(declaredKey(instance, name));
+      if (!rec || rec.removed) {
+        throw new GateError("storage.unknown_share", `no declared share ${name} on ${instance}`);
+      }
+      await writeRecord(actor, instance, name, () => ({
+        note: null,
+        disabled: false,
+        removed: true,
+      }));
+    },
 
     instances: () => [...instanceStates.values()].map(instanceView),
 
