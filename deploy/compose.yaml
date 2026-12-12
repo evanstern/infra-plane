@@ -63,12 +63,15 @@ services:
       IP_LLM_JUDGE_MODEL: ${IP_LLM_JUDGE_MODEL:-}
       IP_LLM_TOOL_CALLING: ${IP_LLM_TOOL_CALLING:-}
       IP_AKASHIC_URL: ${IP_AKASHIC_URL:-}
+      IP_HISTORY_REPOS: ${IP_HISTORY_REPOS:-}
+      IP_GITHUB_API_URL: ${IP_GITHUB_API_URL:-}
       IP_SOURCE_DEADLINE_MS: ${IP_SOURCE_DEADLINE_MS:-}
       IP_QA_MAX_TURNS: ${IP_QA_MAX_TURNS:-}
       IP_QA_JUDGE_MAX_TOKENS: ${IP_QA_JUDGE_MAX_TOKENS:-}
       # Optional secret files. Set each to /run/infra-plane/secrets/<file> only when the file exists.
       IP_LLM_API_KEY_FILE: ${IP_LLM_API_KEY_FILE:-}
       IP_AKASHIC_TOKEN_FILE: ${IP_AKASHIC_TOKEN_FILE:-}
+      IP_GITHUB_TOKEN_FILE: ${IP_GITHUB_TOKEN_FILE:-}
       # Backup proof (optional). Set the archive directory and mount it read-only below.
       IP_BACKUP_ARCHIVE_DIR: ${IP_BACKUP_ARCHIVE_DIR:-}
       IP_BACKUP_SUBJECTS_FILE: ${IP_BACKUP_SUBJECTS_FILE:-}

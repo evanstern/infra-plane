@@ -319,6 +319,12 @@ importers:
       '@infra-plane/drill-proxmox':
         specifier: workspace:*
         version: link:../../packages/drill-proxmox
+      '@infra-plane/forge-fake':
+        specifier: workspace:*
+        version: link:../../packages/forge-fake
+      '@infra-plane/forge-github':
+        specifier: workspace:*
+        version: link:../../packages/forge-github
       '@infra-plane/health-fake':
         specifier: workspace:*
         version: link:../../packages/health-fake

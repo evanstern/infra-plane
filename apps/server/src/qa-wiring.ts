@@ -31,6 +31,11 @@ import { createHealthSource } from "@infra-plane/source-health";
 import { createHypervisorSource } from "@infra-plane/source-hypervisor";
 import { createRuntimeSource } from "@infra-plane/source-runtime";
 import type { Config } from "./config.js";
+import {
+  fakeHistorySource,
+  type HistorySourceConfig,
+  realHistorySource,
+} from "./history-wiring.js";
 
 export type OpenAiLlmConfig = Extract<NonNullable<Config["llm"]>, { kind: "openai" }>;
 export type AkashicSourceConfig = NonNullable<Config["akashic"]>;
@@ -47,6 +52,7 @@ export type SourceAdapter = ContextSourcePort & { probe?: Probe };
 export interface QaAdapterFactories {
   llmOpenai: (config: OpenAiLlmConfig) => LlmAdapter;
   sourceAkashic: (config: AkashicSourceConfig, deadlineMs: number) => SourceAdapter;
+  sourceHistory: (config: HistorySourceConfig) => SourceAdapter;
   sourceHypervisor: (
     hypervisor: HypervisorPort,
     options: { readonly uiBaseUrl: string },
@@ -75,6 +81,7 @@ export const realQaFactories: QaAdapterFactories = {
     }),
   sourceAkashic: (c) =>
     createAkashicSource({ name: AKASHIC_SOURCE_NAME, url: c.url, token: c.token }),
+  sourceHistory: realHistorySource,
   sourceHypervisor: (hv, o) =>
     createHypervisorSource(hv, { name: LIVE_SOURCE_NAME, uiBaseUrl: o.uiBaseUrl }),
   sourceBackups: (backups, o) =>
@@ -100,7 +107,7 @@ export interface QaProbes {
 export interface QaPorts {
   /** Null when no model is configured: the Q&A surface answers "model unavailable". */
   readonly llm: LlmProviderPort | null;
-  /** Akashic (when configured), the live-state source, the backups source, the runtime source, then the health source and the alerts source. */
+  /** Akashic (when configured), the history source (when configured), the live-state source, the backups source, the runtime source, then the health source and the alerts source. */
   readonly sources: readonly ContextSourcePort[];
   readonly sourceDeadlineMs: number;
   readonly maxTurns: number;
@@ -118,6 +125,7 @@ export const BACKUPS_SOURCE_NAME = "backups";
 export const RUNTIME_SOURCE_NAME = "runtime";
 export const HEALTH_SOURCE_NAME = "health";
 export const ALERTS_SOURCE_NAME = "alerts";
+export const HISTORY_SOURCE_NAME = "history";
 
 export const buildQaPorts = (
   config: Config,
@@ -148,11 +156,15 @@ export const buildQaPorts = (
     // Demo only: a scripted document source stands in for Akashic (IP_FAKE_SOURCE).
     fakeSource = createFakeSource({ name: DEMO_SOURCE_NAME, kind: "document", items: DEMO_CORPUS });
     sources.push(fakeSource);
+    // The demo's commits and pull requests ride along with the demo documents (spec 070 D5).
+    sources.push(fakeHistorySource());
   } else if (config.akashic) {
     const adapter = factories.sourceAkashic(config.akashic, config.sourceDeadlineMs);
     sources.push(adapter);
     akashic = adapter.probe?.bind(adapter);
   }
+  // Commits and pull requests of the configured repositories (spec 070), next to the documents.
+  if (config.history) sources.push(factories.sourceHistory(config.history));
   // The hypervisor connection is always configured, so the live-state source is always on.
   sources.push(factories.sourceHypervisor(hypervisor, { uiBaseUrl: config.publicUrl }));
   // Backup state is live too, so it follows the hypervisor source (spec 030, R9).
