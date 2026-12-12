@@ -1,8 +1,10 @@
 // The read operation list_timeline (spec 043): the same events and filters as GET /api/timeline,
 // with the kinds as an array. A bad filter or cursor is a refusal carrying its registry code.
+
 import { timelinePageSchema } from "@infra-plane/contracts";
 import { z } from "zod";
 import { isTimelineError } from "../../domain/timeline.js";
+import { filterTimelineEvents } from "../authz/filters.js";
 import { defineOperation } from "./registry.js";
 import { refusalOf } from "./types.js";
 
@@ -26,6 +28,7 @@ export const listTimeline = defineOperation({
   effect: "read",
   hints: READ_ONLY,
   evidence: { target: (a) => (a.entity ? `timeline ${a.entity}` : "timeline") },
+  scopeFilter: async (r, allow) => ({ ...r, events: await filterTimelineEvents(r.events, allow) }),
   run: async ({ services }, { kinds, ...rest }) => {
     try {
       return await services.timeline.list({ ...rest, ...(kinds ? { kind: kinds } : {}) });

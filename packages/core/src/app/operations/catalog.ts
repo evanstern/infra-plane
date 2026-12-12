@@ -3,9 +3,11 @@
 // catalog (`requires`), so with none they are left out of every tool set (ADR-0022 point 4).
 // update_service is deliberately absent from the agent tool set (OPERATOR_ONLY_OPERATIONS): an
 // agent key never offers it, and the catalog service refuses a non-operator actor regardless.
+
 import { catalogNameSchema, catalogPutRequestSchema } from "@infra-plane/contracts";
 import { z } from "zod";
 import { GateError, isGateError } from "../../domain/plan.js";
+import { filterServices } from "../authz/filters.js";
 import { toCatalogRecord } from "../catalog-record.js";
 import { defineOperation } from "./registry.js";
 import { type OperationServices, refusalOf } from "./types.js";
@@ -39,6 +41,10 @@ export const listServices = defineOperation({
   effect: "read",
   requires: CONFIGURED,
   hints: READ_ONLY,
+  scopeFilter: async (r, allow) => ({
+    ...r,
+    entries: await filterServices(r.entries as readonly { name: string }[], allow),
+  }),
   run: ({ services }) =>
     gated(async () => {
       const s = await catalogOf(services).list();

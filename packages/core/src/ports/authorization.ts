@@ -2,23 +2,12 @@
 // action on which resource, for people and agents alike. Adapters: `legacy` (every operator may do
 // everything), `cedar` (the Cedar WASM engine, packages/authz-cedar) and a `fake` for tests.
 
-export const AUTHZ_ROLES = ["owner", "operator", "viewer"] as const;
+import { AUTHZ_ACTIONS, AUTHZ_ROLES, AUTHZ_TIERS } from "@infra-plane/contracts";
+
+export { AUTHZ_ACTIONS, AUTHZ_ROLES, AUTHZ_TIERS };
 export type AuthzRole = (typeof AUTHZ_ROLES)[number];
-
-export const AUTHZ_ACTIONS = [
-  "read",
-  "record",
-  "change",
-  "plan.propose",
-  "plan.approve",
-  "plan.apply",
-  "plan.reject",
-  "settings.manage",
-] as const;
 export type AuthzAction = (typeof AUTHZ_ACTIONS)[number];
-
 /** Agent tiers (ADR-0100 decision 5): what an agent key may do, whatever tools it lists. */
-export const AUTHZ_TIERS = ["read-only", "reversible", "destructive"] as const;
 export type AuthzTier = (typeof AUTHZ_TIERS)[number];
 
 /** The root every resource sits under; the scope `all` is a binding on it. */

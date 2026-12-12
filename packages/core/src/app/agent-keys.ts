@@ -6,8 +6,10 @@
 // secret. Timestamps other than createdAt are ISO strings: record stores only revive createdAt.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { newId } from "../domain/ids.js";
+import type { AuthzTier } from "../ports/authorization.js";
 import { isPortError } from "../ports/errors.js";
 import type { RecordStorePort, StoredRecord } from "../ports/record-store.js";
+import { tierOfToolSet } from "./authz/tier.js";
 
 export interface AgentKeyRecord extends StoredRecord {
   readonly name: string;
@@ -25,6 +27,8 @@ export interface AgentKeyRecord extends StoredRecord {
   readonly upstreams?: readonly string[];
   /** Repositories the key may open fix pull requests against (spec 117 D2); absent or empty: all. */
   readonly prRepos?: readonly string[];
+  /** What the key may do whatever its tool set lists (spec 113 D7); absent on old records. */
+  readonly tier?: AuthzTier;
 }
 
 /** The public view of a key: everything except the hash. */
@@ -42,6 +46,8 @@ export interface AgentKeyView {
   readonly upstreams?: readonly string[];
   /** Repositories the key may open fix pull requests against; empty means the deployment list. */
   readonly prRepos?: readonly string[];
+  /** The key's tier; a key made before tiers reads as the tier its tool set already allowed. */
+  readonly tier: AuthzTier;
 }
 
 export interface AgentKeyService {
@@ -52,8 +58,12 @@ export interface AgentKeyService {
     toolSet?: string | null,
     upstreams?: readonly string[],
     prRepos?: readonly string[],
+    /** Default `read-only` (spec 113 D7). */
+    tier?: AuthzTier,
   ): Promise<{ key: AgentKeyView; secret: string }>;
   list(): Promise<AgentKeyView[]>;
+  /** Sets the tier of a key; null when the id is unknown. */
+  setTier(id: string, tier: AuthzTier): Promise<AgentKeyView | null>;
   /** Idempotent: revoking a revoked key returns it unchanged. Null when the id is unknown. */
   revoke(id: string): Promise<AgentKeyView | null>;
   /** The key's record when the raw key is valid and not revoked, else null. */
@@ -90,6 +100,7 @@ const toView = (r: AgentKeyRecord): AgentKeyView => ({
   toolSet: r.toolSet ?? null,
   upstreams: r.upstreams ?? [],
   prRepos: r.prRepos ?? [],
+  tier: r.tier ?? tierOfToolSet(r.toolSet ?? null),
 });
 
 export class AgentKeyNameError extends Error {
@@ -116,7 +127,14 @@ export const createAgentKeyService = (
   };
 
   return {
-    async create(name, createdBy, toolSet = null, upstreams = [], prRepos = []) {
+    async create(
+      name,
+      createdBy,
+      toolSet = null,
+      upstreams = [],
+      prRepos = [],
+      tier = "read-only",
+    ) {
       const trimmed = name.trim();
       if (trimmed === "" || trimmed.length > MAX_NAME) {
         throw new AgentKeyNameError(`key name must be 1 to ${MAX_NAME} characters`);
@@ -136,6 +154,7 @@ export const createAgentKeyService = (
         toolSet,
         upstreams: [...new Set(upstreams.map((u) => u.trim()).filter((u) => u !== ""))],
         prRepos: [...new Set(prRepos.map((u) => u.trim()).filter((u) => u !== ""))],
+        tier,
       };
       await store.put("agent-key", record);
       return { key: toView(record), secret };
@@ -154,6 +173,20 @@ export const createAgentKeyService = (
         cursor = page.nextCursor ?? undefined;
       } while (cursor !== undefined);
       return out;
+    },
+
+    async setTier(id, tier) {
+      for (;;) {
+        const current = await store.get<AgentKeyRecord>("agent-key", id);
+        if (!current) return null;
+        const next: AgentKeyRecord = { ...current, version: current.version + 1, tier };
+        try {
+          await store.compareAndSet("agent-key", id, current.version, next);
+          return toView(next);
+        } catch (err) {
+          if (!isPortError(err, "VersionConflict")) throw err;
+        }
+      }
     },
 
     async revoke(id) {

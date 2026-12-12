@@ -4,6 +4,7 @@
 // There is deliberately NO approve or reject operation: an approval exists only through the UI,
 // and the gate refuses a non-operator actor even if one were added (defence in depth).
 // A GateError becomes an OperationRefusal, so the audit wrapper records it as `refused`.
+
 import {
   isExtPlanAction,
   planChangeShape,
@@ -12,6 +13,7 @@ import {
 } from "@infra-plane/contracts";
 import { z } from "zod";
 import { isGateError, type PlanRecord } from "../../domain/plan.js";
+import { filterPlans } from "../authz/filters.js";
 import { planJson } from "../surface-views.js";
 import { getPlanDisplay, getTaskLogDisplay, listPlansDisplay } from "./displays.js";
 import { defineOperation } from "./registry.js";
@@ -271,6 +273,10 @@ export const listPlans = defineOperation({
     target: (a) =>
       a.vmid !== undefined ? `vm ${a.vmid}` : a.status ? `${a.status} plans` : "all plans",
   },
+  scopeFilter: async (r, allow) => ({
+    ...r,
+    plans: await filterPlans(r.plans as Parameters<typeof filterPlans>[0], allow),
+  }),
   run: async ({ services }, { status, vmid, from, to, cursor }) => {
     const res = await gated(() =>
       services.gate.listPlans(

@@ -25,8 +25,8 @@ import {
 import type { Identity } from "../../ports/identity.js";
 import type { RecordStorePort, StoredRecord } from "../../ports/record-store.js";
 import type { AuditService } from "../audit-service.js";
-import { parseToolSetId } from "../operations/tool-sets.js";
 import { flatParentage, type Parentage } from "./resources.js";
+import { tierOfToolSet } from "./tier.js";
 
 interface BindingRecord extends StoredRecord {
   readonly principal: AuthzBindingPrincipal;
@@ -106,6 +106,8 @@ export interface AuthorizationService {
     context: AuthzContext | undefined,
     info: EnforceInfo,
   ): Promise<void>;
+  /** The `authz.denied` error for a decision; writes nothing (the calling surface audits it). */
+  refusal(action: AuthzAction, resource: string, decision: AuthzDecision): GateError;
   /** Writes the `authz.denied` audit entry for a denial and returns the error to throw. */
   denied(
     actor: Actor,
@@ -122,6 +124,11 @@ export interface AuthorizationService {
     items: readonly T[],
     keyOf: (item: T) => string | null | undefined,
   ): Promise<T[]>;
+  /**
+   * True when an agent key's tier alone permits the action (ignores bindings): the MCP tools/list
+   * filter, so a read-only key is not offered a tool it can never use.
+   */
+  tierAllows(keyId: string, action: AuthzAction, context?: AuthzContext): Promise<boolean>;
   /** True when the actor holds any binding, so a scope-filtered list may be served to them. */
   mayList(actor: Actor): Promise<boolean>;
   listBindings(): Promise<AuthzBinding[]>;
@@ -162,12 +169,6 @@ export class AuthzInputError extends Error {
     this.name = "AuthzInputError";
   }
 }
-
-/** The tier a key without one keeps: what its tool set allows today (spec 113 D7). */
-export const tierOfToolSet = (toolSet: string | null | undefined): AuthzTier => {
-  const base = toolSet == null ? null : parseToolSetId(toolSet).base;
-  return base === "agent.investigator" ? "reversible" : "destructive";
-};
 
 export const isAuthzTier = (v: unknown): v is AuthzTier =>
   (AUTHZ_TIERS as readonly unknown[]).includes(v);
@@ -275,6 +276,7 @@ export const createAuthorizationService = (
     action: AuthzAction,
     resource: string,
     context: AuthzContext,
+    forced?: readonly AuthzBinding[],
   ): Promise<AuthzDecision> => {
     if (!enforcing) {
       return port.decide({
@@ -285,7 +287,7 @@ export const createAuthorizationService = (
         bindings: [],
       });
     }
-    const bindings = relevant(principal, await loadBindings());
+    const bindings = forced ?? relevant(principal, await loadBindings());
     const ancestors =
       resource === ESTATE_RESOURCE || resource === SETTINGS_RESOURCE
         ? []
@@ -316,12 +318,17 @@ export const createAuthorizationService = (
     return decide(principal, action, resource, context);
   };
 
-  const denied: AuthorizationService["denied"] = async (actor, action, resource, d, info) => {
+  const refusal: AuthorizationService["refusal"] = (action, resource, d) => {
     const policies = d.policyIds.length > 0 ? ` (${d.policyIds.join(", ")})` : "";
     const message =
       d.reason !== "" && d.policyIds.length > 0
         ? `${d.reason}${policies}`
         : `${action} on ${resource} needs the ${roleNeeded(action)} role${resource === ESTATE_RESOURCE ? " over everything" : " in scope"}`;
+    return new GateError("authz.denied", message, { action, resource, policyIds: d.policyIds });
+  };
+
+  const denied: AuthorizationService["denied"] = async (actor, action, resource, d, info) => {
+    const err = refusal(action, resource, d);
     await audit.record({
       actor,
       surface: info.surface,
@@ -330,13 +337,9 @@ export const createAuthorizationService = (
       args: { action, resource, policyIds: d.policyIds },
       planId: info.planId ?? null,
       outcome: "refused",
-      reason: message,
+      reason: err.message,
     });
-    return new GateError("authz.denied", message, {
-      action,
-      resource,
-      policyIds: d.policyIds,
-    });
+    return err;
   };
 
   const validateInput = (input: BindingInput): void => {
@@ -380,6 +383,7 @@ export const createAuthorizationService = (
     engine: caps.engine,
     enforcing,
     check,
+    refusal,
     denied,
 
     async enforce(actor, action, resource, context, info) {
@@ -414,6 +418,27 @@ export const createAuthorizationService = (
         if (await may(key == null ? ESTATE_RESOURCE : key)) out.push(item);
       }
       return out;
+    },
+
+    async tierAllows(keyId, action, context = {}) {
+      if (!enforcing) return true;
+      const d = await decide(
+        { kind: "agent", id: keyId, tier: await tierOf(keyId) },
+        action,
+        ESTATE_RESOURCE,
+        context,
+        [
+          {
+            id: "tier-probe",
+            principal: { kind: "agent", id: keyId },
+            role: "operator",
+            scope: "all",
+            createdBy: "system",
+            createdAt: "",
+          },
+        ],
+      );
+      return d.decision === "allow";
     },
 
     async mayList(actor) {

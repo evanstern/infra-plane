@@ -25,6 +25,7 @@ import {
   type PlanWarning,
 } from "@infra-plane/contracts";
 import type { Actor } from "../domain/audit.js";
+import { actorKeyOf } from "../domain/audit.js";
 import { captureFingerprint, driftFields, type Fingerprint } from "../domain/fingerprint.js";
 import { newId } from "../domain/ids.js";
 import {
@@ -56,11 +57,14 @@ import {
   type TaskLogRecord,
   taskLogId,
 } from "../domain/task-log.js";
+import type { AuthzAction, AuthzContext } from "../ports/authorization.js";
 import { isPortError } from "../ports/errors.js";
 import type { HypervisorAction, HypervisorPort, TaskRef, Vm, VmRef } from "../ports/hypervisor.js";
 import type { RecordStorePort, StoredRecord } from "../ports/record-store.js";
 import type { WorkloadRuntimePort } from "../ports/workload-runtime.js";
 import type { AuditService } from "./audit-service.js";
+import { planResourceKey, resourceKeyOfInput } from "./authz/resources.js";
+import type { AuthorizationService } from "./authz/service.js";
 import { estimateBackup, planDisks, skipRefusal } from "./backups/skip-check.js";
 import type { BackupSkipService } from "./backups/skip-list.js";
 import { createDiskFamily } from "./gate-disk.js";
@@ -208,6 +212,11 @@ export interface GateOptions {
   readonly risk?: Readonly<Record<PlanAction, boolean>>;
   /** Called after every apply ends (for example to refresh the inventory). */
   readonly onApplied?: (plan: PlanRecord) => void;
+  /**
+   * The authorization service (spec 113). With roles enforced the gate asks it on plan, approve,
+   * reject and apply; absent, or under `legacy`, the gate's own rules apply unchanged.
+   */
+  readonly authz?: AuthorizationService;
 }
 
 /** Merges the radii of several targets into one: entries once each, the first target names it. */
@@ -897,6 +906,32 @@ export const createGate = (opts: GateOptions): Gate => {
     }
   };
 
+  // ---- authorization (spec 113) -----------------------------------------------------------
+
+  /** Asks the authorization service; throws `authz.denied`. A no-op under `legacy` or without it. */
+  const authorize = async (
+    actor: Actor,
+    action: AuthzAction,
+    resource: string,
+    context: AuthzContext,
+  ): Promise<void> => {
+    const authz = opts.authz;
+    if (!authz?.enforcing) return;
+    const d = await authz.check(actor, action, resource, { effect: "change", ...context });
+    if (d.decision === "deny") throw authz.refusal(action, resource, d);
+  };
+
+  /** Destructive per the plan's own hint, or risky per the risk table (ADR-0041). */
+  const isDestructive = (plan: PlanRecord): boolean =>
+    plan.destructive || (opts.risk ?? RISKY_ACTIONS)[plan.action] === true;
+
+  const planContext = (plan: PlanRecord, actor: Actor): AuthzContext => ({
+    effect: "change",
+    destructive: isDestructive(plan),
+    reversible: !isDestructive(plan),
+    proposedBySelf: actorKeyOf(plan.requestedBy) === actorKeyOf(actor),
+  });
+
   // ---- operations -------------------------------------------------------------------------
 
   const decide = async (
@@ -911,6 +946,12 @@ export const createGate = (opts: GateOptions): Gate => {
       throw new GateError("not-operator", "only an operator can approve or reject a plan");
     }
     const plan = await withExpiry(await load(id));
+    await authorize(
+      actor,
+      decision === "approve" ? "plan.approve" : "plan.reject",
+      planResourceKey(plan),
+      planContext(plan, actor),
+    );
     // ADR-0022 item 8: a destructive plan is approved on the plan page only.
     if (decision === "approve" && decisionOpts.via === "chat" && plan.destructive) {
       throw new GateError("bad-input", "a destructive plan can be approved only on the plan page");
@@ -1326,6 +1367,10 @@ export const createGate = (opts: GateOptions): Gate => {
         throw new GateError("bad-input", `action must be one of ${PLAN_ACTIONS.join(", ")}`);
       }
       const action = input.action as PlanAction;
+      await authorize(caller.actor, "plan.propose", resourceKeyOfInput(input), {
+        effect: "change",
+        reversible: true,
+      });
       const id = newId("plan");
       const risky = risk[action] === true;
       if (risky) guardable(action);
@@ -1408,6 +1453,12 @@ export const createGate = (opts: GateOptions): Gate => {
       if (isIacPlanAction(plan.action) && caller.actor.kind !== "operator") {
         throw new GateError("not-operator", "only an operator can apply IaC changes");
       }
+      await authorize(
+        caller.actor,
+        "plan.apply",
+        planResourceKey(plan),
+        planContext(plan, caller.actor),
+      );
       const refusal = applyRefusal(plan.status);
       if (refusal) throw refusal;
 

@@ -23,9 +23,9 @@ export interface Harness {
 export const makeHarness = (over: Partial<GateOptions> = {}): Harness => {
   let t = Date.parse("2026-01-01T00:00:00.000Z");
   const clock = () => new Date(t);
-  const store = createMiniStore();
+  const store = (over.store as MiniStore | undefined) ?? createMiniStore();
   const hv = createStubHypervisor();
-  const audit = createAuditService(store, clock);
+  const audit = over.audit ?? createAuditService(store, clock);
   // The sleep advances the injected clock and yields a macrotask so timers can fire.
   const sleep = async (ms: number) => {
     t += ms;
