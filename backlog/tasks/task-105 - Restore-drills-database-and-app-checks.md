@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-12T01:31:16Z'
-updated_date: '2026-12-12T09:26:06Z'
+updated_date: '2026-12-12T09:53:52Z'
 labels:
   - roadmap
   - slice
@@ -38,3 +38,9 @@ ordinal: 103000
 <!-- SECTION:PLAN:BEGIN -->
 Spec 067 (specs/067-drill-app-checks). Credentials answer by decision card (built on the recommendation: local user first, secret refs opt-in). Phase 1 back end (T001-T002) and phase 2 web/e2e (T003-T006), each dispatched to sonnet. ADR-0046.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Operator answer 2026-12-12 09:53Z (decision card): database checks log in as a local user first; secret references are opt-in. Phase 1 already built on this.
+<!-- SECTION:NOTES:END -->

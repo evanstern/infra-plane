@@ -13,7 +13,8 @@ app checks, declared per subject in `IP_DRILLS_FILE`. It is in lane A of wave 3.
 
 ## Operator answers
 
-- **Credentials for database checks** (decision card, 2026-12-12). Recommended and built on:
+- **Credentials for database checks** (decision card; Evan chose the recommended option on
+  2026-12-12 at 09:53Z, "Local admin first, secret refs opt-in"):
   checks run as a local user inside the guest (for example PostgreSQL peer login as
   `postgres`), with no secret. A check may instead name a secret reference that is resolved at
   apply time, when it must log in with a password.
