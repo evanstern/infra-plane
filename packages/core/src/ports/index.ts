@@ -9,5 +9,6 @@ export * from "./identity.js";
 export * from "./llm-provider.js";
 export * from "./metrics-source.js";
 export * from "./record-store.js";
+export * from "./secret-source.js";
 export * from "./service-catalog.js";
 export * from "./workload-runtime.js";
