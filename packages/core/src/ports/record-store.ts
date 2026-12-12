@@ -28,7 +28,8 @@ export type RecordType =
   | "host-facts"
   | "deploy"
   | "drift-check"
-  | "reconcile-setting";
+  | "reconcile-setting"
+  | "host-access";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {

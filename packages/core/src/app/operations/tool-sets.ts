@@ -45,6 +45,7 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_secrets",
     "get_host_hygiene",
     "list_host_hygiene",
+    "host_access_list",
     "list_drills",
     "list_deploys",
     "query_audit",
@@ -106,6 +107,11 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "inbox_undo",
   // The service catalog write (spec 046): an operator edits an entry through the web form.
   "update_service",
+  // Host access (spec 064): an operator edits how infra-plane logs in to hosts.
+  "host_access_set",
+  "host_access_disable",
+  "host_access_enable",
+  "host_access_reset",
   // Starts an agent run (spec 053 D3): an operator's decision, confirmed in chat or pressed on an
   // inbox item. No agent key starts a run, the investigator's included.
   "start_investigation",
@@ -169,6 +175,7 @@ export const portFeatures = (
         | "storage"
         | "dependencies"
         | "hygiene"
+        | "hostAccess"
         | "alerts"
         | "detectors"
         | "drills"
@@ -207,6 +214,10 @@ export const portFeatures = (
   ...(services.detectors ? { detectors: { list: true } } : {}),
   // The hygiene service exists when a host-facts source is configured (spec 048).
   ...(services.hygiene ? { hygiene: { hosts: true } } : {}),
+  // Host access exists with hygiene; `write` is false under the demo (spec 064).
+  ...(services.hostAccess
+    ? { hostAccess: { configured: true, write: !services.hostAccess.readOnly } }
+    : {}),
   // The log service exists when a log store is configured; `native` and `draft` say what it can do (spec 061).
   ...(services.logs
     ? {

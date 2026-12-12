@@ -23,6 +23,8 @@
     "@infra-plane/desired-iac-dir": "workspace:*",
     "@infra-plane/drill-fake": "workspace:*",
     "@infra-plane/drill-proxmox": "workspace:*",
+    "@infra-plane/forge-fake": "workspace:*",
+    "@infra-plane/forge-github": "workspace:*",
     "@infra-plane/health-fake": "workspace:*",
     "@infra-plane/health-gatus": "workspace:*",
     "@infra-plane/host-fake": "workspace:*",

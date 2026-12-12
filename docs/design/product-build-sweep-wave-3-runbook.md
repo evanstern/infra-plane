@@ -26,11 +26,11 @@ first. This file adds wave 3's scope, order, checkpoints, merge rule and log.
 
 ## Scope: wave 3
 
-20 tasks in four lanes (TASK-113 added to lane A on 2026-12-12). A lane starts when its first card's dependencies are merged.
+20 tasks in four lanes (TASK-125, first carded as TASK-113, added to lane A on 2026-12-12). A lane starts when its first card's dependencies are merged.
 
 | Lane | Thread                                    | Starts                     | Order                           |
 | ---- | ----------------------------------------- | -------------------------- | ------------------------------- |
-| A    | this thread                               | at sign-off                | TASK-104, 113, 41, 70, 105, 106 |
+| A    | this thread                               | at sign-off                | TASK-104, 125, 41, 70, 105, 106 |
 | B    | "Build the assistant core"                | at sign-off                | TASK-52, 51, 50, 49, 53         |
 | C    | "Build the estate data features"          | after its wave 2 (TASK-59) | TASK-60, 62, 61, 63             |
 | D    | "Build alerts, storage, logs and console" | after its wave 2 (TASK-65) | TASK-73, 102, 55, 57, 77        |
@@ -127,25 +127,25 @@ The parked cards (78, 81, 82, 83, 85, 87) stay parked.
 
 ## Execution log
 
-| Lane | Task     | Spec | Status      | Dispatches | PR  | Merged | Notes                                                            |
-| ---- | -------- | ---- | ----------- | ---------- | --- | ------ | ---------------------------------------------------------------- |
-| A    | TASK-104 | 063  | building    |            |     |        |                                                                  |
-| A    | TASK-113 |      | not started |            |     |        | Added 2026-12-12 on Evan's word: host access editable in the app |
-| A    | TASK-41  |      | not started |            |     |        |                                                                  |
-| A    | TASK-70  |      | not started |            |     |        |                                                                  |
-| A    | TASK-105 |      | not started |            |     |        |                                                                  |
-| A    | TASK-106 |      | not started |            |     |        |                                                                  |
-| B    | TASK-52  |      | not started |            |     |        |                                                                  |
-| B    | TASK-51  |      | not started |            |     |        |                                                                  |
-| B    | TASK-50  |      | not started |            |     |        |                                                                  |
-| B    | TASK-49  |      | not started |            |     |        |                                                                  |
-| B    | TASK-53  |      | not started |            |     |        |                                                                  |
-| C    | TASK-60  | 073  | merging     | sonnet x2  | #78 |        | Operator: Terraform/OpenTofu, with reconcile; ADR-0061           |
-| C    | TASK-62  |      | not started |            |     |        |                                                                  |
-| C    | TASK-61  |      | not started |            |     |        |                                                                  |
-| C    | TASK-63  |      | not started |            |     |        |                                                                  |
-| D    | TASK-73  |      | not started |            |     |        |                                                                  |
-| D    | TASK-102 |      | not started |            |     |        |                                                                  |
-| D    | TASK-55  |      | not started |            |     |        |                                                                  |
-| D    | TASK-57  |      | not started |            |     |        |                                                                  |
-| D    | TASK-77  |      | not started |            |     |        |                                                                  |
+| Lane | Task     | Spec | Status      | Dispatches | PR  | Merged  | Notes                                                                        |
+| ---- | -------- | ---- | ----------- | ---------- | --- | ------- | ---------------------------------------------------------------------------- |
+| A    | TASK-104 | 063  | done        | sonnet x2  | 72  | 1634879 | ADR-0042. e2e hang fixed: start-up never gave hygiene the actions port       |
+| A    | TASK-125 | 064  | PR open     | sonnet x2  | 77  |         | Added 2026-12-12 on Evan's word; ADR-0043. Was TASK-113 (id clash with main) |
+| A    | TASK-41  |      | not started |            |     |         |                                                                              |
+| A    | TASK-70  |      | not started |            |     |         |                                                                              |
+| A    | TASK-105 |      | not started |            |     |         |                                                                              |
+| A    | TASK-106 |      | not started |            |     |         |                                                                              |
+| B    | TASK-52  |      | not started |            |     |         |                                                                              |
+| B    | TASK-51  |      | not started |            |     |         |                                                                              |
+| B    | TASK-50  |      | not started |            |     |         |                                                                              |
+| B    | TASK-49  |      | not started |            |     |         |                                                                              |
+| B    | TASK-53  |      | not started |            |     |         |                                                                              |
+| C    | TASK-60  | 073  | merging     | sonnet x2  | #78 |         | Operator: Terraform/OpenTofu, with reconcile; ADR-0061                       |
+| C    | TASK-62  |      | not started |            |     |         |                                                                              |
+| C    | TASK-61  |      | not started |            |     |         |                                                                              |
+| C    | TASK-63  |      | not started |            |     |         |                                                                              |
+| D    | TASK-73  |      | not started |            |     |         |                                                                              |
+| D    | TASK-102 |      | not started |            |     |         |                                                                              |
+| D    | TASK-55  |      | not started |            |     |         |                                                                              |
+| D    | TASK-57  |      | not started |            |     |         |                                                                              |
+| D    | TASK-77  |      | not started |            |     |         |                                                                              |

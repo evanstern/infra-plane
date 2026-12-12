@@ -1,0 +1,15 @@
+{
+  "number": 11,
+  "title": "Pin the demo-web image",
+  "body": "A floating tag changed under demo-web on restart.",
+  "state": "closed",
+  "merged": true,
+  "merged_at": "2026-03-02T09:30:00Z",
+  "merge_commit_sha": "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b",
+  "created_at": "2026-03-01T10:00:00Z",
+  "updated_at": "2026-03-02T09:31:00Z",
+  "html_url": "https://github.example.internal/example/infra/pull/11",
+  "user": { "login": "example-user" },
+  "labels": [{ "name": "config" }],
+  "head": { "sha": "aa11bb22cc33dd44ee55ff66aa11bb22cc33dd44" }
+}

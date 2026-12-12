@@ -102,9 +102,14 @@ export interface HygienePatchEntry {
   readonly identityEnv: string;
 }
 
-/** Host hygiene (spec 048): none (the feature is absent), the demo's fake hosts, or a hosts file. */
+/**
+ * Host hygiene (spec 048): none (the feature is absent), the demo's fake hosts, SSH with hosts set
+ * up in the app (spec 064), or a hosts file (which implies SSH; the app may layer over it).
+ */
 export type HygieneConfig =
   | { readonly source: "fake" }
+  /** SSH collection and patching with hosts defined only in the app (spec 064, IP_HYGIENE=ssh). */
+  | { readonly source: "ssh" }
   | {
       readonly source: "file";
       readonly file: string;
@@ -327,6 +332,15 @@ export interface Config {
    */
   readonly fakeSource: { readonly controlPort: number | null } | null;
   /**
+   * The history source (spec 070): repositories whose commits and pull requests answer "why is it
+   * configured like this". Null when IP_HISTORY_REPOS is unset. The token is a secret.
+   */
+  readonly history: {
+    readonly repos: readonly string[];
+    readonly token: string;
+    readonly apiUrl: string;
+  } | null;
+  /**
    * Golden sets for answer-quality runs (spec 068), loaded at start-up from IP_EVAL_SETS. Empty
    * when unset. The repo's demo set is not here: it is offered whenever `fakeSource` is set.
    */
@@ -403,6 +417,7 @@ const SECRET_VARS = [
   "IP_PVE_TOKEN_SECRET",
   "IP_LLM_API_KEY",
   "IP_AKASHIC_TOKEN",
+  "IP_GITHUB_TOKEN",
 ] as const;
 
 export class ConfigError extends Error {
@@ -483,6 +498,11 @@ const schema = z.object({
   IP_AKASHIC_URL: optional,
   IP_AKASHIC_TOKEN: optional,
   IP_FAKE_SOURCE: bool,
+  // The history source (spec 070): comma-separated `owner/name` repositories, a read-only token,
+  // and the API root (a GitHub Enterprise host is `https://<host>/api/v3`).
+  IP_HISTORY_REPOS: optional,
+  IP_GITHUB_TOKEN: optional,
+  IP_GITHUB_API_URL: optional,
   // Golden sets of a deployment (spec 068): comma-separated `name=path` pairs. Each path is a
   // golden set JSON file outside the repo; the name must equal the file's own `name`. Checked at
   // start-up; changing a file takes a restart. Example: IP_EVAL_SETS=site=/etc/ip/evals/site.json
@@ -542,7 +562,7 @@ const schema = z.object({
   IP_STORAGE_FILE: optional,
   IP_ALERTS: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_ALERTS_FILE: optional,
-  IP_HYGIENE: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_HYGIENE: z.enum(["fake", "ssh"], { error: 'must be "fake" or "ssh"' }).optional(),
   IP_HYGIENE_HOSTS_FILE: optional,
   IP_DRILL: z.enum(["fake", "proxmox"], { error: 'must be "fake" or "proxmox"' }).optional(),
   IP_DRILL_VMID_RANGE: optional,
@@ -1023,6 +1043,55 @@ const endsInChatCompletions = (url: string): boolean => {
 };
 
 const defaultRead: ReadSecretFile = (path) => readFileSync(path, "utf8");
+
+/** A repository as the history source names it: `owner/name`, GitHub's own character sets. */
+const HISTORY_REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
+
+/**
+ * Reads IP_HISTORY_REPOS, IP_GITHUB_TOKEN and IP_GITHUB_API_URL (spec 070 D5). A malformed entry
+ * or a missing token refuses start-up; problems name the variable and the rule, never a value.
+ */
+const readHistory = (
+  e: {
+    readonly IP_HISTORY_REPOS?: string | undefined;
+    readonly IP_GITHUB_TOKEN?: string | undefined;
+    readonly IP_GITHUB_API_URL?: string | undefined;
+  },
+  problems: string[],
+): Config["history"] => {
+  const list = e.IP_HISTORY_REPOS;
+  if (list === undefined) {
+    if (e.IP_GITHUB_API_URL !== undefined || e.IP_GITHUB_TOKEN !== undefined) {
+      problems.push(
+        "IP_HISTORY_REPOS: is required when IP_GITHUB_TOKEN or IP_GITHUB_API_URL is set",
+      );
+    }
+    return null;
+  }
+  const start = problems.length;
+  const repos: string[] = [];
+  const entries = list.split(",").map((x) => x.trim());
+  entries.forEach((entry, i) => {
+    if (!HISTORY_REPO.test(entry)) {
+      problems.push(
+        `IP_HISTORY_REPOS: entry ${i + 1} must be owner/name, for example example/infra`,
+      );
+    } else if (repos.includes(entry)) {
+      problems.push(`IP_HISTORY_REPOS: entry ${i + 1} is listed twice`);
+    } else {
+      repos.push(entry);
+    }
+  });
+  if (e.IP_GITHUB_TOKEN === undefined) {
+    problems.push("IP_GITHUB_TOKEN: is required when IP_HISTORY_REPOS is set (a read-only token)");
+  }
+  const apiUrl = (e.IP_GITHUB_API_URL ?? "https://api.github.com").replace(/\/+$/, "");
+  if (!httpUrl.safeParse(apiUrl).success) {
+    problems.push("IP_GITHUB_API_URL: must be an http(s) URL");
+  }
+  if (problems.length > start || e.IP_GITHUB_TOKEN === undefined) return null;
+  return { repos, token: e.IP_GITHUB_TOKEN, apiUrl };
+};
 
 /** The name that the repo's demo golden set goes by; a deployment's set may not take it. */
 export const DEMO_EVAL_SET_NAME = "demo";
@@ -1969,6 +2038,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   } else if (e.IP_FAKE_SOURCE_CONTROL_PORT !== undefined) {
     problems.push("IP_FAKE_SOURCE_CONTROL_PORT: is only allowed with IP_FAKE_SOURCE=true");
   }
+  const history = readHistory(e, problems);
   const evalSets =
     e.IP_EVAL_SETS === undefined
       ? []
@@ -2084,7 +2154,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   }
   let hygiene: HygieneConfig | null = null;
   const hygieneFile = e.IP_HYGIENE_HOSTS_FILE;
-  if (e.IP_HYGIENE !== undefined && hygieneFile !== undefined) {
+  if (e.IP_HYGIENE === "fake" && hygieneFile !== undefined) {
     problems.push("IP_HYGIENE: not allowed together with IP_HYGIENE_HOSTS_FILE; choose one");
   } else if (e.IP_HYGIENE === "fake") {
     if (e.NODE_ENV === "production") {
@@ -2094,6 +2164,8 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   } else if (hygieneFile !== undefined) {
     const targets = readHygieneTargets(hygieneFile, read, values, problems);
     if (targets) hygiene = { source: "file", file: hygieneFile, targets };
+  } else if (e.IP_HYGIENE === "ssh") {
+    hygiene = { source: "ssh" };
   }
   let drill: DrillConfig | null = null;
   if (e.IP_DRILL === undefined) {
@@ -2273,6 +2345,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     llm,
     akashic,
     fakeSource,
+    history,
     evalSets,
     runtime,
     agentRuntime: e.IP_AGENT_RUNTIME === "fake" ? { kind: "fake" } : null,

@@ -3,6 +3,9 @@ import { loadSignedIn } from "~/lib/api";
 import { loadTimeline } from "~/lib/timeline-load";
 import type { Route } from "./+types/estate.nodes.$node.changes";
 
+// The node view comes from the node layout; this tab adds its assist profile (spec 070 D7).
+export const handle = { assist: "estate.changes" as const };
+
 export function meta({ params }: Route.MetaArgs) {
   return [{ title: `Node ${params.node} changes - infra-plane` }];
 }

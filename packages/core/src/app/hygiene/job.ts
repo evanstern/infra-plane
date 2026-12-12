@@ -80,6 +80,7 @@ export const createHygieneCollectJob = (opts: HygieneCollectOptions): JobKind =>
     input: z.object({}).strict(),
     effect: "record",
     async run(ctx) {
+      await opts.port.refresh?.();
       const all = opts.port.targets();
       const inInventory = all.filter((t) => hostNameOf(t.entity, opts.inventory) !== null);
       const ignored = all.filter((t) => !inInventory.includes(t)).map((t) => t.entity);

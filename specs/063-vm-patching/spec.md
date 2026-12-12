@@ -22,7 +22,7 @@ Asked once by decision cards. Evan answered both on 2026-12-12 at 03:13Z.
   deployment config. sudo lets it run one fixed patch script and nothing else. The hygiene
   account stays read-only. Evan: "the answer for US should be separate patch account", and
   which account applies patches must be configurable in the app as well as through config or
-  env vars. This card ships the config route (D3); TASK-113 adds editing host access in the app.
+  env vars. This card ships the config route (D3); TASK-125 adds editing host access in the app.
 - **Patch windows:** none. A patch plan applies when the operator approves and applies it.
 
 - **Already decided:** patching is a change to disk state, so under Evan's TASK-64 answer it is

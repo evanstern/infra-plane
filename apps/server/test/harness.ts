@@ -16,6 +16,7 @@ import {
   createBackupService,
   createDeployService,
   createGate,
+  createHostAccessService,
   createInventoryService,
   createQaConfirmations,
   type DeployRunners,
@@ -123,6 +124,10 @@ export const startHarness = async (
     };
     /** A host-facts port (spec 048); absent means host hygiene is off. */
     hygienePort?: HostFactsPort;
+    /** The environment host access reads key variables from (spec 064); default: none set. */
+    hostEnv?: Readonly<Record<string, string | undefined>>;
+    /** Hosts-file entries host access treats as the baseline (spec 064); default: none. */
+    hostFileTargets?: readonly import("@infra-plane/core").HostAccessFileTarget[];
     /** A host-actions port (spec 063); with `hygienePort` it turns on `host.patch` plans. */
     hostActionsPort?: import("@infra-plane/core").HostActionsPort;
     /** A drill-target port (spec 049); absent means restore drills are off. */
@@ -293,6 +298,16 @@ export const startHarness = async (
     ...(deployService ? { deploys: deployService } : {}),
     ...(opts.deploy ? { deployRunners: opts.deploy.runners } : {}),
   });
+  // Host access (spec 064): over the harness store, with the harness's own facts port for "test".
+  const hostAccess = opts.hygienePort
+    ? createHostAccessService({
+        store,
+        clock,
+        readEnv: (n) => opts.hostEnv?.[n],
+        ...(opts.hostFileTargets ? { fileTargets: opts.hostFileTargets } : {}),
+      })
+    : null;
+  if (hostAccess && opts.hygienePort) hostAccess.bindFacts(opts.hygienePort);
   const scheduler = buildScheduler({
     jobServices: reportBinding.services,
     store,
@@ -336,6 +351,7 @@ export const startHarness = async (
     ...(alertServices ? { alerts: alertServices.alerts } : {}),
     ...(alertServices?.detectors ? { detectors: alertServices.detectors } : {}),
     ...(hygiene ? { hygiene: hygiene.service } : {}),
+    ...(hostAccess ? { hostAccess } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(opts.catalog ? { catalog: opts.catalog } : {}),
     ...(opts.coverage ? { coverage: opts.coverage } : {}),

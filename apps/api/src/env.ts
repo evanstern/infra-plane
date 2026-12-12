@@ -20,6 +20,7 @@ import type {
   EvalService,
   Gate,
   HealthService,
+  HostAccessService,
   HygieneService,
   HypervisorPort,
   IdentityPort,
@@ -75,6 +76,8 @@ export interface ApiServices {
   readonly detectors?: DetectorService;
   /** The host hygiene service; absent when no hygiene source is configured (spec 048). */
   readonly hygiene?: HygieneService;
+  /** Host access settings (spec 064); absent when hygiene is not configured. */
+  readonly hostAccess?: HostAccessService;
   /** The restore-drill service; absent when drills are not configured (spec 049). */
   readonly drills?: DrillService;
   /** The keep rule of safety snapshots (spec 050 D5); the defaults when absent. */

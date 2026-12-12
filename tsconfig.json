@@ -149,6 +149,12 @@
       "path": "packages/source-fake"
     },
     {
+      "path": "packages/forge-fake"
+    },
+    {
+      "path": "packages/forge-github"
+    },
+    {
       "path": "apps/api"
     },
     {
