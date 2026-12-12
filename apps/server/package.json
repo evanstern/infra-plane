@@ -26,6 +26,8 @@
     "@infra-plane/drill-archive-fake": "workspace:*",
     "@infra-plane/drill-archive-ssh": "workspace:*",
     "@infra-plane/drill-fake": "workspace:*",
+    "@infra-plane/broker-github-app": "workspace:*",
+    "@infra-plane/broker-proxmox": "workspace:*",
     "@infra-plane/drill-proxmox": "workspace:*",
     "@infra-plane/dns-fake": "workspace:*",
     "@infra-plane/dns-pihole": "workspace:*",

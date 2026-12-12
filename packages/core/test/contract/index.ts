@@ -23,6 +23,10 @@ export {
 } from "./check-source.contract.js";
 export { contextSourceContract } from "./context-source.contract.js";
 export {
+  type CredentialBrokerHarness,
+  credentialBrokerContract,
+} from "./credential-broker.contract.js";
+export {
   type DeployRunnerHarness,
   deployRunnerContract,
 } from "./deploy-runner.contract.js";
@@ -91,6 +95,10 @@ export {
   proxyRoutesContract,
 } from "./proxy-routes.contract.js";
 export { recordStoreContract } from "./record-store.contract.js";
+export {
+  type RootSecretHarness,
+  rootSecretContract,
+} from "./root-secret.contract.js";
 export {
   type RuntimeContractFixtures,
   type RuntimeContractHarness,
