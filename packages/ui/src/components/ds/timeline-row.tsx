@@ -1,6 +1,9 @@
 import type { TimelineEventView, TimelineKind } from "@infra-plane/contracts";
 import {
   Archive,
+  Bell,
+  BellOff,
+  BellRing,
   ClipboardCheck,
   FilePlus,
   FileX,
@@ -24,6 +27,9 @@ const KIND_ICONS: Record<TimelineKind, { icon: LucideIcon; label: string }> = {
   "restore-proof.recorded": { icon: ShieldCheck, label: "Restore proof recorded" },
   "agent-key.created": { icon: KeyRound, label: "Agent key created" },
   "agent-key.revoked": { icon: KeyRound, label: "Agent key revoked" },
+  "alert.fired": { icon: BellRing, label: "Alert fired" },
+  "alert.resolved": { icon: BellOff, label: "Alert resolved" },
+  "notification.sent": { icon: Bell, label: "Notification sent" },
 };
 
 /** The human label of a kind, for filters and the icon's accessible name. */

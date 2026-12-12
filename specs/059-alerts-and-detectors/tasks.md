@@ -18,7 +18,7 @@
 ## Phase 1: Decision, contracts, ports
 
 - [x] T001 docs/adr/0029-alert-intake-and-notifier-ports.md (Accepted; extends ADR-0005, ADR-0011, ADR-0027; cites the runtime-neutral rule and several notifier instances) and README index
-- [ ] T002 [P] packages/contracts/src/alerts.ts: wire schemas, `IP_ALERTS_FILE` config schema (durations as `5m`/`2h`), registry codes; timeline kinds `alert.fired`, `alert.resolved`, `notification.sent`; health check kind `detector`; tests
+- [x] T002 [P] packages/contracts/src/alerts.ts: wire schemas, `IP_ALERTS_FILE` config schema (durations as `5m`/`2h`), registry codes; timeline kinds `alert.fired`, `alert.resolved`, `notification.sent`; health check kind `detector`; tests
 - [ ] T003 Port types alert-intake.ts and notifier.ts per research R2; contract suites; record types `alert`, `alert-group`, `heartbeat`, `notification` in core and both stores
 
 ## Phase 2: Adapters

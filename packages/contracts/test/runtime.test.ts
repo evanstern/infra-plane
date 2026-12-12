@@ -170,7 +170,8 @@ describe("workload plans on the wire", () => {
 
   it("add four registry codes after the existing ones (spec 045 appends after them)", () => {
     const keys = Object.keys(ERROR_CODES);
-    expect(keys.slice(-5, -1)).toEqual([
+    const at = keys.indexOf("runtime.host_not_found");
+    expect(keys.slice(at, at + 4)).toEqual([
       "runtime.host_not_found",
       "runtime.workload_not_found",
       "runtime.unsupported",
