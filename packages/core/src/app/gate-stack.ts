@@ -283,7 +283,14 @@ export const createStackFamily = (
         `revision ${short(target)} was never deployed successfully to ${host}/${stack}; a rollback returns to one that was`,
       );
     }
-    if (target === deployed) {
+    // A reconcile (spec 073) asks to redeploy the revision already deployed, to restore what drifted
+    // on the host; a plain deploy of the revision a stack already runs stays refused.
+    const redeploy = !rollback && input.params?.redeploy === true;
+    const requester =
+      typeof input.params?.requester === "string" && input.params.requester !== ""
+        ? input.params.requester.slice(0, 100)
+        : null;
+    if (target === deployed && !redeploy) {
       throw new GateError(
         "deploy.up_to_date",
         `${host}/${stack} already runs revision ${short(target)}`,
@@ -360,7 +367,11 @@ export const createStackFamily = (
         vmid: null,
       },
       vmid: null,
-      params: { revision: target },
+      params: {
+        revision: target,
+        ...(redeploy ? { redeploy: true } : {}),
+        ...(requester === null ? {} : { requester }),
+      },
       steps: [
         newStep(0, rollback ? "stack.rollback" : "stack.deploy", {
           revision: target,

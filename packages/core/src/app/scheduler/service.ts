@@ -301,6 +301,7 @@ export const createSchedulerService = (opts: SchedulerServiceOptions): Scheduler
     const job = kind.run(
       {
         ...jobs.context,
+        runId,
         now: startedAt,
         deadline: new Date(startedAt.getTime() + kind.timeoutMs),
         signal: abort.signal,

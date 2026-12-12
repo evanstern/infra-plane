@@ -25,7 +25,7 @@
 ## Phase 3: Core
 
 - [x] T005 drift-check service and records; config drift via deploy-runner `check-diff` at last deployed revision; overlap skip (R5)
-- [ ] T006 `drift.check` job kind; reconcile (one open plan per stack, declared revision, requester "drift.check"); `reconcile-setting` records layered over config
+- [x] T006 `drift.check` job kind; reconcile (one open plan per stack, declared revision, requester "drift.check"); `reconcile-setting` records layered over config
 - [ ] T007 Inbox: `drift.detected` evidence kinds, new `iac.drifted`; operations `get_drift` extended and `list_drift_checks`; golden tool lists; tests
 - [ ] T008 Redaction test (FR-012)
 

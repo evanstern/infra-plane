@@ -41,6 +41,8 @@ export interface JobServices {
 }
 
 export interface JobContext {
+  /** The schedule run this execution belongs to; absent when a job is run outside a schedule. */
+  readonly runId?: string;
   readonly now: Date;
   readonly deadline: Date;
   /** Aborted when the run times out. */

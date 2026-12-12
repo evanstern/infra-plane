@@ -34,3 +34,25 @@ lines), and `driftCheckSchema` an `error` field for a failed run.
 `checkDrift(workspace, deadline)` returns the finding; one runner instance serves many workspaces.
 An unknown workspace throws `NotFound`; a check that cannot finish is a `failed` result with an
 error word (ADR-0061).
+
+## D5 - Reconcile needs a `redeploy` plan param, and the plan carries its requester in params (T006)
+
+R4 says that when the declared revision equals the last deployed one and the stack still drifts, the
+plan redeploys the same revision. The spec 058 stack family refuses that (`deploy.up_to_date`), so
+`stack.deploy` gains an optional `params.redeploy: true` (deploy only, never rollback) that lets a
+plan target the revision already deployed; without it the refusal stands, as before. The plan's
+requester is the system actor (the gate's `requestedBy` has no free-text name), so the word
+"drift.check" rides in `params.requester` (stored on the plan, at most 100 characters). Both are
+optional keys of the existing `params` record; no contract schema changes.
+
+## D6 - `JobContext.runId` (T006)
+
+The scheduler gave a job no schedule run id, so a check could not link to its run (US1 acceptance 3).
+`JobContext` gains an optional `runId`, set by the scheduler service for each run; no existing kind
+reads it.
+
+## D7 - Check records live in a ring, with public ids `drift-check:<n>` (T005)
+
+The store has no delete, so `drift-check` records follow the `host-facts` ring pattern: 60 slots,
+run number N written over slot N % 60. A check's id is `drift-check:<N>`, which resolves until its
+slot is reused. `reconcile-setting` records are one per stack, id `reconcile-setting:<host>/<stack>`.
