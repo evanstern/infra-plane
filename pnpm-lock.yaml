@@ -289,6 +289,12 @@ importers:
       '@infra-plane/agent-runtime-hermes':
         specifier: workspace:*
         version: link:../../packages/agent-runtime-hermes
+      '@infra-plane/agent-runtime-openclaw':
+        specifier: workspace:*
+        version: link:../../packages/agent-runtime-openclaw
+      '@infra-plane/agent-runtime-paperclip':
+        specifier: workspace:*
+        version: link:../../packages/agent-runtime-paperclip
       '@infra-plane/alerts-intake':
         specifier: workspace:*
         version: link:../../packages/alerts-intake
@@ -612,6 +618,32 @@ importers:
         version: link:../config
 
   packages/agent-runtime-hermes:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/agent-runtime-openclaw:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+      ws:
+        specifier: 8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/ws':
+        specifier: 8.18.2
+        version: 8.18.2
+
+  packages/agent-runtime-paperclip:
     dependencies:
       '@infra-plane/core':
         specifier: workspace:*

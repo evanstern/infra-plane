@@ -16,7 +16,7 @@ const FORBIDDEN = [
   /^hono$/,
   /^@hono\//,
   /^@modelcontextprotocol\//, // includes @modelcontextprotocol/client (ADR-0015: source-akashic only)
-  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|source-storage|health-fake|health-gatus|metrics-beszel|storage-fake|storage-synology|mount-fake|mount-ssh|host-fake|host-ssh|logs-fake|media-fake|media-emby|logs-loki|logs-victoria|source-logs|mcp-upstream-fake|mcp-upstream-http|secrets-fake|secrets-vaultwarden|agent-runtime-fake|agent-runtime-hermes|deploy-fake|deploy-exec|iac-fake|iac-terraform|proxy-fake|proxy-traefik-file|dns-fake|dns-pihole|expiry-fake|expiry-tls|expiry-rdap|expiry-tailscale|image-updates-fake|image-updates-renovate|image-updates-registry)$/, // new adapters, named explicitly
+  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|source-storage|health-fake|health-gatus|metrics-beszel|storage-fake|storage-synology|mount-fake|mount-ssh|host-fake|host-ssh|logs-fake|media-fake|media-emby|logs-loki|logs-victoria|source-logs|mcp-upstream-fake|mcp-upstream-http|secrets-fake|secrets-vaultwarden|agent-runtime-fake|agent-runtime-hermes|agent-runtime-paperclip|agent-runtime-openclaw|deploy-fake|deploy-exec|iac-fake|iac-terraform|proxy-fake|proxy-traefik-file|dns-fake|dns-pihole|expiry-fake|expiry-tls|expiry-rdap|expiry-tailscale|image-updates-fake|image-updates-renovate|image-updates-registry)$/, // new adapters, named explicitly
   /^react/,
   /^@react-router\//,
   /^undici$/,
@@ -94,6 +94,13 @@ const PURE_ADAPTERS = [
   // Spec 052: the agent-runtime adapters follow the same rule (the core port only).
   { dir: "packages/agent-runtime-fake", testOnly: new Set(["vitest"]) },
   { dir: "packages/agent-runtime-hermes", testOnly: new Set(["vitest"]) },
+  // Spec 079: Paperclip (REST) imports the core only; OpenClaw (gateway WebSocket) adds `ws`.
+  { dir: "packages/agent-runtime-paperclip", testOnly: new Set(["vitest"]) },
+  {
+    dir: "packages/agent-runtime-openclaw",
+    testOnly: new Set(["vitest"]),
+    extra: new Set(["ws"]),
+  },
   {
     dir: "packages/source-runtime",
     testOnly: new Set(["vitest", "@infra-plane/runtime-fake"]),

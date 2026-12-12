@@ -124,6 +124,12 @@
       "path": "../../packages/agent-runtime-hermes"
     },
     {
+      "path": "../../packages/agent-runtime-openclaw"
+    },
+    {
+      "path": "../../packages/agent-runtime-paperclip"
+    },
+    {
       "path": "../../packages/runtime-docker"
     },
     {
