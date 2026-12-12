@@ -8,6 +8,7 @@ None reopens D1-D12. Each is a call the spec left open.
 - In fake mode the fake adapter serves both transports (`http` and `fake`) and finds the server by URL host: `demo.example.internal` is the demo server; any other host is unreachable. So Settings add and Check work in the demo.
 - The key check precedes the upstream-existence check: a key that does not list a name gets 403 `gateway.not_allowed` whether or not the server exists (no existence leak); 404 only for a key that lists it or `*`.
 - JSON-RPC refusals are HTTP 200 with the envelope in `error.data`; an invalid body is 400 with `-32600`; a refused notification returns the HTTP-status envelope; a non-POST is 405 with `Allow`.
+- The default policy is `allowList` with an empty `allowTools` (D5, operator decision pending), not the `readOnly` first written: a server's own `readOnlyHint` is not believed. The demo upstream names `echo` and `stats` in `allowTools`.
 - Under readOnly and allowList an unknown tool in `tools/call` is refused.
 - `AgentKeyView.upstreams` is optional in the core type, to avoid churn in test fakes.
 - A header value missing at call time gives `gateway.upstream_error` naming only the variable; config does not fail for an unset header variable.

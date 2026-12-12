@@ -182,7 +182,8 @@ describe("user story 2: /api/mcp-upstreams", () => {
     expect(list.mode).toBe("fake");
     expect(list.upstreams.find((u) => u.name === "demo")).toMatchObject({
       origin: "file",
-      policy: "readOnly",
+      policy: "allowList",
+      allowTools: ["echo", "stats"],
       status: "ok",
     });
     const check = mcpUpstreamCheckResultSchema.parse(

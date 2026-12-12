@@ -53,9 +53,13 @@ infra-plane, which authenticates and audits every call. It builds on:
   upstreams it lists. A session cookie without a bearer is refused (as `/mcp` does).
 - **D5. Tool policy per upstream.** Upstream tools have no effect class, so the gateway gates on
   what it can see:
-  - `readOnly` (default): `tools/call` is allowed only for tools whose `tools/list` entry says
-    `readOnlyHint: true`, plus any tool named in `allowTools`.
-  - `allowList`: only tools named in `allowTools`.
+  - `allowList` (default, with an empty `allowTools`): only tools named in `allowTools`, so a
+    newly added upstream exposes no callable tools until the operator names them. A server's own
+    `readOnlyHint` is not believed (docs/design/assistant/capabilities.md). Operator decision
+    pending: card 2026-12-12 ~08:15Z, recommended option.
+  - `readOnly` (explicit opt-in, "Trust the server's read-only marks"): `tools/call` is allowed
+    only for tools whose `tools/list` entry says `readOnlyHint: true`, plus any tool named in
+    `allowTools`.
   - `all`: every tool (shown with a warning badge in Settings).
   `tools/list` replies are filtered to the tools the policy allows, so a caller never sees a
   tool it cannot call. The gateway caches each upstream's `tools/list` for 60 s to decide.
@@ -98,9 +102,9 @@ to `/mcp/gateway/<name>` with its key, lists tools and calls a read-only one.
 **Acceptance**
 
 1. Given an enabled upstream and a key whose `upstreams` lists it, when the agent sends
-   `initialize`, `tools/list` and a `tools/call` for a read-only tool, then each reply is the
+   `initialize`, `tools/list` and a `tools/call` for a tool named in `allowTools`, then each reply is the
    upstream's, and the Audit page shows three gateway entries under that key.
-2. Given the same key, when it calls `restart_thing` (not read-only, not in `allowTools`), then
+2. Given the same key, when it calls `restart_thing` (not in `allowTools`), then
    the call is refused with `gateway.tool_not_allowed`, the upstream never sees it, and the
    refusal is audited. `tools/list` did not show `restart_thing`.
 3. Given a key without that upstream, any request is refused with `gateway.not_allowed`, 403.
@@ -148,7 +152,7 @@ to `/mcp/gateway/<name>` with its key, lists tools and calls a read-only one.
 ## Success Criteria
 
 - An agent key reaches a fake upstream end to end in e2e, and the calls appear on the Audit page.
-- A non-read-only tool is refused by default and allowed once named in `allowTools`.
+- A tool not named in `allowTools` is refused by default and allowed once named; a new upstream with the default policy lists no tools.
 - No upstream is reachable without a key that lists it.
 
 ## Assumptions

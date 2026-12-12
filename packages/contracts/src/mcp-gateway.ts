@@ -21,7 +21,7 @@ export const GATEWAY_ALL_UPSTREAMS = "*";
 export const TOOL_POLICIES = ["readOnly", "allowList", "all"] as const;
 export const toolPolicySchema = z.enum(TOOL_POLICIES);
 export type ToolPolicy = z.infer<typeof toolPolicySchema>;
-export const DEFAULT_TOOL_POLICY: ToolPolicy = "readOnly";
+export const DEFAULT_TOOL_POLICY: ToolPolicy = "allowList";
 
 /** The only transport today. The field is an open slug so a later adapter needs no schema change. */
 export const DEFAULT_UPSTREAM_TRANSPORT = "http";

@@ -66,7 +66,7 @@ tools is TASK-102.
 
 - `upstreams.ts`: `GatewayUpstreamService` (layering file baseline plus `mcp-upstream` records,
   per-field source, `list/get/set/disable/enable/reset`, `check`, `lastCheck` kept in memory).
-- `policy.ts`: pure tool policy (`readOnly`, `allowList`, `all`), the tool cache with a 60 s TTL
+- `policy.ts`: pure tool policy (`allowList` default, `readOnly`, `all`), the tool cache with a 60 s TTL
   on an injected clock, `filterTools`.
 - `relay.ts`: `createGateway`: `handle({authorization, hasSessionCookie, upstream, body, headers})`
   returns `{status, headers, body}`. Order: bearer (401) → key lists upstream (403, so a key never

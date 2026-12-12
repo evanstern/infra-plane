@@ -35,6 +35,7 @@ const setup = async (
   const entry: McpUpstreamFileEntry = {
     name: "demo",
     url: "http://demo.example.internal/mcp",
+    policy: "readOnly", // explicit: the default (allowList, empty) is tested below
     ...over,
   };
   const upstreams = createGatewayUpstreams({
@@ -149,6 +150,18 @@ describe("user story 1: an agent reaches an upstream", () => {
     const r = await t.call(rpc(2, "tools/call", { name: "restart_thing", arguments: {} }));
     expect(r.body).toMatchObject({ result: { content: [{ text: "ok" }] } });
     expect(t.stub.methods()).toContain("tools/call");
+  });
+
+  it("the default policy is allowList with no tools: nothing is listed or callable until named", async () => {
+    const t = await setup({ policy: undefined });
+    expect(toolNames(await t.call(rpc(1, "tools/list")))).toEqual([]);
+    const r = await t.call(rpc(2, "tools/call", { name: "echo", arguments: {} }));
+    expect(r.body).toMatchObject({
+      error: { data: { error: { code: "gateway.tool_not_allowed" } } },
+    });
+    expect(t.stub.methods()).not.toContain("tools/call");
+    const named = await setup({ policy: undefined, allowTools: ["echo"] });
+    expect(toolNames(await named.call(rpc(3, "tools/list")))).toEqual(["echo"]);
   });
 
   it("allowList allows only the named tools; all allows everything", async () => {

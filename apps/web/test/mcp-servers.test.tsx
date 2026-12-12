@@ -193,6 +193,21 @@ describe("Check", () => {
     expect(within(screen.getByTestId("tool-mystery")).getByText("not stated")).toBeTruthy();
   });
 
+  it("Allow adds a blocked tool to the allowed tools with the stored version", async () => {
+    await show(list());
+    checkMcpUpstream.mockResolvedValue(checked);
+    putMcpUpstream.mockResolvedValue(appUp);
+    await userEvent.click(within(rowOf("notes")).getByRole("button", { name: "Check" }));
+    await screen.findByText(/Check notes:/);
+    expect(screen.queryByRole("button", { name: "Allow echo" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Allow restart_thing" }));
+    await waitFor(() => expect(putMcpUpstream).toHaveBeenCalled());
+    const [name, fields, version] = putMcpUpstream.mock.calls[0] ?? [];
+    expect(name).toBe("notes");
+    expect((fields as { allowTools: string[] }).allowTools).toContain("restart_thing");
+    expect(version).toBe(appUp.version);
+  });
+
   it("says what failed and keeps the page", async () => {
     await show(list());
     checkMcpUpstream.mockResolvedValue({

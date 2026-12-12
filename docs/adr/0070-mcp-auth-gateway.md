@@ -34,8 +34,10 @@ rule is that no vendor or transport is assumed: each integration is a port with 
    `*`). No list means none. A session cookie without a bearer is refused, as on `/mcp`. A key that
    does not list an upstream gets the same refusal whether or not the upstream exists.
 4. **A tool policy per upstream.** Upstream tools carry no effect class, so the gateway gates on
-   what it can see: `readOnly` (default; only tools whose `tools/list` entry says
-   `readOnlyHint: true`, plus `allowTools`), `allowList` (only `allowTools`) or `all`. `tools/list`
+   what it can see: `allowList` (default; only `allowTools`, empty until the operator names tools),
+   `readOnly` (opt-in; only tools whose `tools/list` entry says `readOnlyHint: true`, plus
+   `allowTools`) or `all`. A server's own `readOnlyHint` is not believed by default
+   (docs/design/assistant/capabilities.md). `tools/list`
    replies are filtered to what a caller may call. A 60 s cache of each upstream's tool list
    decides, so a changed hint takes effect within a minute. Only the methods `initialize`,
    `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`,
@@ -55,8 +57,8 @@ rule is that no vendor or transport is assumed: each integration is a port with 
 
 - An agent with a key can use an internal tool server without that server holding credentials, and
   the operator sees every call; a call's arguments are not recoverable from the log, only matchable.
-- A tool that is not marked read-only is unreachable until the operator names it in `allowTools`;
-  upstream servers that never set `readOnlyHint` need an allow list or the `all` policy.
+- A newly added upstream exposes no callable tools until the operator names them in `allowTools`;
+  trusting the server's `readOnlyHint` (`readOnly`) or `all` are explicit opt-ins.
 - Progress notifications and server-initiated requests (sampling, elicitation) are dropped; a
   stateful upstream sees one HTTP request per message. A later card can lift either.
 - An OIDC token adapter, a stdio adapter and pass-through tools (TASK-102) are new adapters or

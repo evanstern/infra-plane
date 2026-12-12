@@ -27,6 +27,7 @@ import {
   disableMcpUpstream,
   enableMcpUpstream,
   getMcpUpstreams,
+  putMcpUpstream,
   resetMcpUpstream,
 } from "~/lib/api";
 import { parseUpstreamStatus, upstreamOverrideNames } from "~/lib/mcp-upstreams";
@@ -77,7 +78,16 @@ const CHECK_WORDS: Record<McpUpstreamCheckResult["result"], string> = {
   error: "error",
 };
 
-function CheckPanel({ result }: { result: McpUpstreamCheckResult }) {
+function CheckPanel({
+  result,
+  onAllow,
+  disabled,
+}: {
+  result: McpUpstreamCheckResult;
+  /** Adds the tool to the server's allowed tools. */
+  onAllow: (tool: string) => void;
+  disabled: boolean;
+}) {
   return (
     <div role="status" className="mt-2 space-y-2 rounded-md border p-3 text-sm">
       <p>
@@ -89,8 +99,11 @@ function CheckPanel({ result }: { result: McpUpstreamCheckResult }) {
           <TableHeader>
             <TableRow>
               <TableHead>Tool</TableHead>
-              <TableHead>Read-only</TableHead>
+              <TableHead>Read-only (the server's own mark, a hint only)</TableHead>
               <TableHead>Policy</TableHead>
+              <TableHead>
+                <span className="sr-only">Allow</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -110,6 +123,19 @@ function CheckPanel({ result }: { result: McpUpstreamCheckResult }) {
                     state={t.allowed ? "up" : "down"}
                     detail={t.allowed ? `allowed (${t.reason})` : `blocked (${t.reason})`}
                   />
+                </TableCell>
+                <TableCell>
+                  {t.allowed ? null : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={disabled}
+                      onClick={() => onAllow(t.name)}
+                    >
+                      Allow {t.name}
+                    </Button>
+                  )}
                 </TableCell>
               </TableRow>
             ))}
@@ -305,7 +331,24 @@ export function McpServersCard({
                               Check failed: {result}
                             </p>
                           ) : (
-                            <CheckPanel result={result} />
+                            <CheckPanel
+                              result={result}
+                              disabled={busy !== null}
+                              onAllow={(tool) =>
+                                void run(u.name, async () => {
+                                  await putMcpUpstream(
+                                    u.name,
+                                    { allowTools: [...u.allowTools, tool] },
+                                    u.version,
+                                    csrf,
+                                  );
+                                  setResults((all) => {
+                                    const { [u.name]: _gone, ...rest } = all;
+                                    return rest;
+                                  });
+                                })
+                              }
+                            />
                           )
                         ) : null}
                       </TableCell>

@@ -35,12 +35,13 @@ export interface GatewayWiringOptions {
   readonly env?: Env;
 }
 
-/** The demo's one baseline upstream: the in-process server, read-only policy. */
+/** The demo's one baseline upstream: the in-process server, its two read-only tools named. */
 export const DEMO_UPSTREAM: McpUpstreamFileEntry = {
   name: "demo",
   url: DEMO_URL,
   description: "The built-in demo MCP server (IP_MCP_UPSTREAMS=fake).",
-  policy: "readOnly",
+  policy: "allowList",
+  allowTools: ["echo", "stats"],
 };
 
 export const buildGateway = (config: Config, options: GatewayWiringOptions): GatewayService => {

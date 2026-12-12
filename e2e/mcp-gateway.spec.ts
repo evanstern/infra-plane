@@ -2,7 +2,7 @@
 // (IP_MCP_UPSTREAMS=fake, control port 9508):
 //   docker compose -f deploy/compose.demo.yaml up -d --build --wait
 // The demo upstream is in-process: `demo` has three tools (echo and stats read-only, restart_thing
-// not) and one resource. Nothing leaves the process. The walks undo what they change, so the suite
+// not; the demo config names echo and stats in allowTools under allowList) and one resource. Nothing leaves the process. The walks undo what they change, so the suite
 // can run again on the same stack.
 import { expect, type Page, test } from "@playwright/test";
 
@@ -100,7 +100,7 @@ test.describe("MCP auth gateway", () => {
     );
     expect(JSON.stringify(echoed.body?.result)).toContain("hi");
 
-    // A tool that is not read-only is refused, and the upstream never sees it.
+    // A tool that is not in allowTools is refused, and the upstream never sees it.
     const refused = await gw(
       key,
       "demo",
@@ -130,7 +130,7 @@ test.describe("MCP auth gateway", () => {
     await expect(table.getByText(/\bhi\b/)).toHaveCount(0);
     await expect(table.getByText("ui", { exact: true })).toHaveCount(0);
 
-    // Naming the tool in allowTools allows it (Settings → MCP servers), and Reset undoes it.
+    // The tool the policy forbids is not in the list; naming it in allowTools allows it (Settings → MCP servers), and Reset undoes it.
     await page.goto("/settings");
     await row(page, "demo").getByRole("button", { name: "Edit" }).click();
     await section(page).getByLabel("Allowed tools").fill("restart_thing");
@@ -158,7 +158,7 @@ test.describe("MCP auth gateway", () => {
     await signIn(page);
     const demo = row(page, "demo");
     await expect(demo).toContainText("from config");
-    await expect(demo).toContainText("readOnly");
+    await expect(demo).toContainText("allowList");
 
     await demo.getByRole("button", { name: "Check" }).click();
     const echo = page.getByTestId("tool-echo");
@@ -167,6 +167,13 @@ test.describe("MCP auth gateway", () => {
     const restart = page.getByTestId("tool-restart_thing");
     await expect(restart).toContainText("not read-only");
     await expect(restart).toContainText("blocked");
+    // The one-click Allow names the tool in allowTools (Reset undoes it).
+    await restart.getByRole("button", { name: "Allow restart_thing" }).click();
+    await expect(demo).toContainText("restart_thing");
+    await demo.getByRole("button", { name: "Reset" }).click();
+    await page.getByRole("button", { name: "Reset to file values" }).click();
+    await expect(demo).not.toContainText("restart_thing");
+    await demo.getByRole("button", { name: "Check" }).click();
     await expect(demo).toContainText("3");
 
     // Add a server whose header variable is not set: Check says so before connecting.
@@ -238,5 +245,37 @@ test.describe("MCP auth gateway", () => {
     await row(page, "e2e-slow").getByRole("button", { name: "Reset" }).click();
     await page.getByRole("button", { name: "Remove server" }).click();
     await expect(page.getByTestId("mcp-row-e2e-slow")).toHaveCount(0);
+  });
+
+  test("story 4: a new upstream with the default policy lists no tools until the operator names them", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.getByRole("button", { name: "Add server" }).click();
+    await section(page).getByLabel("Name", { exact: true }).fill("e2e-default");
+    await section(page).getByLabel("URL").fill("http://demo.example.internal/mcp");
+    await page.getByRole("button", { name: "Save server" }).click();
+    const added = row(page, "e2e-default");
+    await expect(added).toContainText("allowList");
+
+    // Check shows each tool's own read-only mark as a hint, and every tool blocked.
+    await added.getByRole("button", { name: "Check" }).click();
+    await expect(added.getByTestId("tool-echo")).toContainText("read-only");
+    await expect(added.getByTestId("tool-echo")).toContainText("blocked");
+    await expect(added.getByTestId("tool-stats")).toContainText("blocked");
+
+    const key = await createKey(page, `e2e-gw-default-${Date.now()}`, "e2e-default");
+    const list = await gw(key, "e2e-default", "tools/list");
+    expect((list.body?.result?.tools ?? []) as unknown[]).toEqual([]);
+    const call = await gw(key, "e2e-default", "tools/call", {
+      name: "echo",
+      arguments: { text: "hi" },
+    });
+    expect(errCode(call)).toBe("gateway.tool_not_allowed");
+
+    await page.goto("/settings");
+    await row(page, "e2e-default").getByRole("button", { name: "Reset" }).click();
+    await page.getByRole("button", { name: "Remove server" }).click();
+    await expect(page.getByTestId("mcp-row-e2e-default")).toHaveCount(0);
   });
 });

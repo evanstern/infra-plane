@@ -44,8 +44,8 @@ function Field({
 }
 
 const POLICIES: { value: McpUpstreamFormState["policy"]; label: string }[] = [
-  { value: "readOnly", label: "readOnly: only tools marked read-only" },
-  { value: "allowList", label: "allowList: only the tools named below" },
+  { value: "readOnly", label: "readOnly: trust the server's read-only marks" },
+  { value: "allowList", label: "allowList: only the tools named below (default)" },
   { value: "all", label: "all: every tool (use with care)" },
 ];
 

@@ -202,6 +202,12 @@ describe("check", () => {
     expect((await service.get("wiki"))?.lastCheck).toMatchObject({ result: "header-missing" });
   });
 
+  it("a file entry without a policy gets allowList with no allowed tools", async () => {
+    const { policy: _p, ...bare } = fileEntry;
+    const { service } = setup({}, [bare]);
+    expect(await service.resolve("wiki")).toMatchObject({ policy: "allowList", allowTools: [] });
+  });
+
   it("lists each tool with its annotations and whether the policy allows it", async () => {
     const { service, stub } = setup({ IP_MCP_WIKI_TOKEN: "x" });
     const r = await service.check("wiki");

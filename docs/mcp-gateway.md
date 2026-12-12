@@ -50,8 +50,8 @@ upstreams:
     description: Team wiki tools
     enabled: true # false keeps the entry but refuses calls
     timeoutMs: 15000 # 100 to 120000; default 15000
-    policy: readOnly # readOnly (default) | allowList | all
-    allowTools: [search_pages] # named tools are allowed under every policy
+    policy: allowList # allowList (default) | readOnly | all
+    allowTools: [search_pages] # named tools are allowed under every policy; the default is none
     headers: # sent to the server on every call
       - name: Authorization
         valueRef: { kind: env, name: IP_MCP_WIKI_TOKEN } # the NAME of an environment variable
@@ -66,16 +66,21 @@ variable is not set, Settings shows the header as "missing" and the server's sta
 
 Upstream tools carry no effect class, so the gateway gates on what it can see.
 
-| Policy               | A call to a tool is allowed when                                                                   |
-| -------------------- | -------------------------------------------------------------------------------------------------- |
-| `readOnly` (default) | the tool's `tools/list` entry has `annotations.readOnlyHint: true`, or the tool is in `allowTools` |
-| `allowList`          | the tool is in `allowTools`                                                                        |
-| `all`                | always. Settings shows a warning badge.                                                            |
+| Policy                | A call to a tool is allowed when                                                                   |
+| --------------------- | -------------------------------------------------------------------------------------------------- |
+| `allowList` (default) | the tool is in `allowTools`. With no `allowTools` (the default) no tool is callable.               |
+| `readOnly`            | the tool's `tools/list` entry has `annotations.readOnlyHint: true`, or the tool is in `allowTools` |
+| `all`                 | always. Settings shows a warning badge.                                                            |
+
+A server's own `readOnlyHint` is not believed by default, so a newly added server exposes no tools
+until the operator names them. `readOnly` ("Trust the server's read-only marks" in Settings) and
+`all` are explicit opt-ins. Check in Settings shows each tool's `readOnlyHint` as a hint only, with
+an Allow button that adds the tool to `allowTools`.
 
 `tools/list` replies are filtered to the tools the policy allows, so a caller never sees a tool it
 cannot call. The gateway keeps each server's tool list for 60 seconds to decide: if a server flips a
-tool's `readOnlyHint`, calls are refused within a minute. A server that never sets `readOnlyHint`
-needs `allowTools` (or `all`).
+tool's `readOnlyHint`, calls are refused within a minute. Under `readOnly`, a server that never sets
+`readOnlyHint` needs `allowTools` (or `all`).
 
 Methods that pass: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`,
 `resources/list`, `resources/read`, `prompts/list`, `prompts/get`. Anything else is refused with
@@ -129,8 +134,8 @@ An assistant helping an operator set this up should work through these steps and
    in Settings, MCP servers. Set `IP_MCP_UPSTREAMS_FILE` and the header variables in the deployment
    configuration, with values from the vault.
 4. Press **Check** on each server. Read the tools it lists and which ones the policy allows. For a
-   tool that changes state, decide with the operator whether it goes in `allowTools`; leave the policy
-   at `readOnly` unless told otherwise. Do not use `all` without an explicit decision.
+   tool that changes state, decide with the operator whether it goes in `allowTools`; name every tool the agent may call in `allowTools`
+   and keep the default `allowList` policy unless told otherwise; `readOnly` trusts the server's own marks. Do not use `all` without an explicit decision.
 5. Create one agent key per agent on the Agent keys page, listing only the servers that agent needs.
 6. Point the MCP client at `<IP_PUBLIC_URL>/mcp/gateway/<name>` with `Authorization: Bearer <key>`.
 7. Confirm in the Audit page (Surface: Gateway) that the first calls appear, then do the network
