@@ -1,10 +1,11 @@
 ---
 id: TASK-61
 title: 'Image update inbox: update findings to changelog summary to bump PR'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:52:58Z'
+updated_date: '2026-12-12T07:21:04Z'
 labels:
   - placeholder
   - roadmap
@@ -19,22 +20,24 @@ ordinal: 60000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-**Outcome.** Available image updates arrive in one inbox with a changelog summary, and the operator can open a bump pull request from it.
-
-**Scope (from the design research feature map):**
-- Image update inbox (D7).
-
-**Builds on:** the forge adapter (TASK-53) and the LLM port for summaries.
-
-**New ports or adapters:** an image-update source adapter (for example Diun, WUD or Renovate).
-
-**Open questions for the spec:**
-- If a realm already runs an update bot, read its PRs rather than open new ones.
-
-**Readiness:** needs a new component first.
-
-**Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
+Image update inbox with changelog summary and bump PR (spec specs/075-image-updates). New read port image-updates with adapters renovate-pr (reads an update bot's open PRs through the forge history port, so a realm with a bot gets no duplicate PRs), registry (OCI tags list against declared units) and fake. One image.update Inbox item per image and candidate (absorbed by a deploy plan's item, SPEC 3.2), model-written changelog summaries linked to their notes, an Updates page, and an operator-only draft bump PR through ForgeChangePort after a confirm card with the diff. Config IP_IMAGE_UPDATES_FILE / IP_IMAGE_UPDATES=fake. Source question put on the W3-OC-1/OC-2 card 2026-12-12; built on the recommended answer (Renovate PRs + registry check).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Phase 1: contracts, port and contract suite, tag comparison
+- [ ] #2 Phase 2: fake, renovate-pr and registry adapters
+- [ ] #3 Phase 3: service, records, summaries, Inbox kind, job, operations (read and bump), redaction
+- [ ] #4 Phase 4: config IP_IMAGE_UPDATES_FILE/IP_IMAGE_UPDATES, wiring, routes, demo
+- [ ] #5 Phase 5: Updates page, evidence body, stack section, Open bump PR confirm card
+- [ ] #6 Phase 6: e2e and docs per adapter; CI check, e2e, gitleaks and deny-list green
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 075 phases 1-6, dispatched to sonnet implementers.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
