@@ -1,11 +1,11 @@
 ---
 id: TASK-58
 title: 'Weekly ops digest: what changed, failed, drifted, or is unverified'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T01:20:42Z'
+updated_date: '2026-12-12T01:20:52Z'
 labels:
   - placeholder
   - roadmap
@@ -39,10 +39,10 @@ ordinal: 57000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A scheduled digest.weekly job stores an agent-report digest shown under Agents > Reports and on the Timeline
-- [ ] #2 Every fact cites its source, and overview sentences without a citation are dropped
-- [ ] #3 Without an LLM provider the digest is written with facts only and says so
-- [ ] #4 Write now produces a digest for the last seven days
+- [x] #1 A scheduled digest.weekly job stores an agent-report digest shown under Agents > Reports and on the Timeline
+- [x] #2 Every fact cites its source, and overview sentences without a citation are dropped
+- [x] #3 Without an LLM provider the digest is written with facts only and says so
+- [x] #4 Write now produces a digest for the last seven days
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -63,3 +63,9 @@ Operator answer 2026-12-12 (decision card): infra-plane's own scheduled job writ
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 2 (T006-T009) done: 5ec708f..f7dabf2. Full check 134/135 (store-postgres). Reports section, report page with citation chips, suggested weekly schedule, e2e/reports.spec.ts (CI proves).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Weekly ops digest: a record-only digest.weekly scheduler job gathers the period's changed, failed, drifted, unverified and health facts through existing services, each citing its source; the LLM port writes per-section overviews whose uncited sentences are dropped, or none without a model. Stored as an agent-report record (ADR-0011), listed under Agents > Reports with a report page, a Timeline row, Write now and a suggested Monday 07:00 schedule. Q1 stays open: no scheduled agent run.
+<!-- SECTION:FINAL_SUMMARY:END -->
