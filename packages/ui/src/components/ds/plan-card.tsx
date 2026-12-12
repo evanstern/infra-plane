@@ -321,13 +321,127 @@ export function PlanBand({
   );
 }
 
+// ---- the raw change's parameters (spec 093 D3) ----
+
+/** A value as one line of text: `null` is "none", a string stays plain, the rest is compact JSON. */
+const scalarText = (v: unknown): string =>
+  v === null
+    ? "none"
+    : typeof v === "string"
+      ? v
+      : typeof v === "number" || typeof v === "boolean"
+        ? String(v)
+        : (JSON.stringify(v) ?? "");
+
+/** An array as comma-separated values. */
+const listText = (v: unknown[]): string => v.map(scalarText).join(", ");
+
+/** Arrays longer than this show one value per line. */
+const INLINE_LIST_MAX = 3;
+
+/** The value of a row: plain text, one value per line, or one level of sub-rows. */
+type ParamValue =
+  | { kind: "text"; text: string }
+  | { kind: "lines"; items: string[] }
+  | { kind: "rows"; rows: ParamRow[] };
+interface ParamRow {
+  key: string;
+  value: ParamValue;
+}
+
+const paramValueOf = (v: unknown, nestable: boolean): ParamValue => {
+  if (Array.isArray(v)) {
+    return v.length > INLINE_LIST_MAX && nestable
+      ? { kind: "lines", items: v.map(scalarText) }
+      : { kind: "text", text: listText(v) };
+  }
+  if (isRecord(v) && nestable) {
+    return { kind: "rows", rows: paramRowsOf(v, false) };
+  }
+  return { kind: "text", text: scalarText(v) };
+};
+
+/** Parameters as rows in key order. `nestable` is true at the top level only: one level of sub-rows. */
+function paramRowsOf(params: Record<string, unknown>, nestable = true): ParamRow[] {
+  return Object.entries(params).map(([key, v]) => ({ key, value: paramValueOf(v, nestable) }));
+}
+
+/** Parameters as `key: value` text lines; a nested object is its key, then its keys indented. */
+export function rawParamLines(params: Record<string, unknown>, indent = ""): string[] {
+  const out: string[] = [];
+  for (const { key, value } of paramRowsOf(params)) {
+    if (value.kind === "text") out.push(`${indent}${key}: ${value.text}`);
+    else if (value.kind === "lines") out.push(`${indent}${key}: ${value.items.join(", ")}`);
+    else {
+      out.push(`${indent}${key}:`);
+      for (const r of value.rows) {
+        out.push(`${indent}  ${r.key}: ${r.value.kind === "text" ? r.value.text : ""}`);
+      }
+    }
+  }
+  return out;
+}
+
+const dlClass = "m-0 grid grid-cols-[max-content_1fr] gap-x-3 gap-y-0.5";
+
+function ParamValueView({ value }: { value: ParamValue }) {
+  if (value.kind === "text") return <>{value.text}</>;
+  if (value.kind === "lines") {
+    return (
+      <ul className="m-0 list-none p-0">
+        {value.items.map((item, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed, ordered list
+          <li key={i}>{item}</li>
+        ))}
+      </ul>
+    );
+  }
+  return (
+    <dl className={cn(dlClass, "pl-3")}>
+      {value.rows.map((r) => (
+        <ParamRowView key={r.key} row={r} />
+      ))}
+    </dl>
+  );
+}
+
+function ParamRowView({ row }: { row: ParamRow }) {
+  return (
+    <>
+      <dt className="font-sans text-fg-muted">{row.key}</dt>
+      <dd className="m-0 font-mono break-all">
+        <ParamValueView value={row.value} />
+      </dd>
+    </>
+  );
+}
+
+/** Parameters as labelled rows: the key as a label, the value formatted (spec 093 D3). */
+export function RawParams({ params, label }: { params: Record<string, unknown>; label: string }) {
+  const rows = paramRowsOf(params);
+  if (rows.length === 0) {
+    return <p className="m-0 font-sans text-sm text-fg-muted">No parameters</p>;
+  }
+  return (
+    <dl aria-label={label} data-slot="raw-params" className={cn(dlClass, "text-sm")}>
+      {rows.map((r) => (
+        <ParamRowView key={r.key} row={r} />
+      ))}
+    </dl>
+  );
+}
+
 /** The raw change as lines of text: the adapter's command or diff when known, else the action and steps. */
 export function rawChangeLines(raw: PlanRawChange): string[] {
   if (raw.command) return raw.command.split("\n").map((l) => `$ ${l}`);
   if (raw.diff) return raw.diff.split("\n");
   return [
-    `${raw.action} ${JSON.stringify(raw.params)}`,
-    ...raw.steps.map((st) => `step ${st.index + 1}: ${st.kind} ${JSON.stringify(st.params)}`),
+    raw.action,
+    ...rawParamLines(raw.params),
+    ...raw.steps.flatMap((st) => [
+      `step ${st.index + 1}: ${st.kind}`,
+      ...rawParamLines(st.params, "  "),
+    ]),
   ];
 }
 
@@ -337,31 +451,33 @@ export const RAW_PEEK_LINES = 3;
 /**
  * The raw change (spec 040, I7): the exact action, its parameters and each step, with the
  * command or diff where the adapter's own text is known. `view` keeps it open on the plan page.
- * `collapsed` is the chat block's: a closed section shows its first lines, and opening it calls
- * `onOpened` once, which is what enables Approve there.
+ * `collapsed` is the chat block's: closed by default, it shows its first lines. Opening it is a
+ * check, not a condition of Approve (ADR-0080).
  */
 export function RawChangeSection({
   raw,
   mode = "view",
-  onOpened,
 }: {
   raw: PlanRawChange;
   mode?: "view" | "collapsed";
-  onOpened?: () => void;
 }) {
   const [open, setOpen] = useState(mode === "view");
   const lines = rawChangeLines(raw);
   const body = (
     <div data-slot="raw-change-body" className="flex flex-col gap-1.5">
-      <p className="font-mono text-sm break-all">
-        <span className="font-sans text-fg-muted">Raw action:</span> {raw.action}{" "}
-        {JSON.stringify(raw.params)}
+      <p className="m-0 font-mono text-sm break-all">
+        <span className="font-sans text-fg-muted">Raw action:</span> {raw.action}
       </p>
-      <ol className="m-0 list-none p-0 font-mono text-sm break-all">
+      <RawParams params={raw.params} label="Raw action parameters" />
+      <ol className="m-0 flex list-none flex-col gap-1.5 p-0 font-mono text-sm break-all">
         {raw.steps.map((st) => (
           <li key={st.index}>
-            <span className="font-sans text-fg-muted">Step {st.index + 1}:</span> {st.kind}{" "}
-            {JSON.stringify(st.params)}
+            <span className="font-sans text-fg-muted">Step {st.index + 1}:</span> {st.kind}
+            {Object.keys(st.params).length > 0 ? (
+              <div className="pl-3">
+                <RawParams params={st.params} label={`Step ${st.index + 1} parameters`} />
+              </div>
+            ) : null}
           </li>
         ))}
       </ol>
@@ -393,14 +509,7 @@ export function RawChangeSection({
   }
   return (
     <section data-slot="raw-change" data-mode="collapsed" data-open={open ? "true" : "false"}>
-      <details
-        open={open}
-        onToggle={(e) => {
-          const now = (e.currentTarget as HTMLDetailsElement).open;
-          if (now && !open) onOpened?.();
-          setOpen(now);
-        }}
-      >
+      <details open={open} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
         <summary className="flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-fg-muted">
           <ChevronRight
             aria-hidden="true"

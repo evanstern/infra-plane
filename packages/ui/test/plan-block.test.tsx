@@ -267,7 +267,7 @@ describe("raw change formatting (spec 093 D3)", () => {
   it("lists each key as a label with a formatted value, in key order", () => {
     render(<RawChangeSection raw={raw} />);
     const section = document.querySelector('[data-slot="raw-change"]') as HTMLElement;
-    const list = within(section).getByRole("list", { name: "Raw action parameters" });
+    const list = section.querySelector('dl[aria-label="Raw action parameters"]') as HTMLElement;
     const terms = within(list)
       .getAllByRole("term")
       .map((t) => t.textContent);
