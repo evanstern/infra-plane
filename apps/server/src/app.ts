@@ -77,6 +77,7 @@ import { buildHygiene } from "./hygiene-wiring.js";
 import { hypervisorLabel } from "./hypervisor-label.js";
 import { buildDriftChecks } from "./iac-wiring.js";
 import { buildImageUpdatesWiring } from "./image-updates-wiring.js";
+import { buildIncidents } from "./incidents-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { sourceSettingsOf } from "./mcp-sources-wiring.js";
 import { buildMedia } from "./media-wiring.js";
@@ -161,7 +162,7 @@ export const buildDomainServices = (
     | "provisioning"
     | "iacRunners"
   > & {
-    readonly drillPort?: BuiltDrills["port"];
+    readonly drillPort?: import("@infra-plane/core").DrillTargetPort;
     readonly hostPorts?: BuiltHostPorts | null;
     /** The catalog, reached late: the network service resolves targets through it (spec 074). */
     readonly catalogHolder?: { current: CatalogService | undefined };
@@ -260,15 +261,16 @@ export const buildDomainServices = (
   healthRef = health;
   const alerts = deps.alerts ?? monitoring?.alerts ?? null;
   const detectors = deps.detectors ?? monitoring?.detectors ?? null;
-  const drills = buildDrills(deps.config, {
-    store: deps.store,
-    clock: deps.clock,
-    ...(deps.drillPort ? { port: deps.drillPort } : {}),
-  });
   const hostPorts =
     deps.hostPorts === undefined
       ? buildHostPorts(deps.config, { clock: deps.clock, store: deps.store })
       : deps.hostPorts;
+  const drills = buildDrills(deps.config, {
+    store: deps.store,
+    clock: deps.clock,
+    ...(deps.drillPort ? { port: deps.drillPort } : {}),
+    ...(hostPorts ? { hostAccess: hostPorts.hostAccess } : {}),
+  });
   // Deploy runners (spec 058): the gate's stack family and the deploy records share them.
   const deployWiring = buildDeployWiring(deps.config, { store: deps.store, clock: deps.clock });
   // Proxy routes and DNS records (spec 074): the gate's network family and the service share one.
@@ -316,15 +318,7 @@ export const buildDomainServices = (
     ...(storage ? { storage } : {}),
     // Each plan stores the blast radius it was made with (spec 055).
     blastRadius: dependencyWiring.blastRadiusForPlan,
-    ...(drills
-      ? {
-          drill: {
-            port: drills.port,
-            checksFor: (subject: string) => drills.service.checksFor(subject),
-            backups,
-          },
-        }
-      : {}),
+    ...(drills ? { drill: drills.gateOptions(backups) } : {}),
     ...(hostPorts ? { hostPatch: { actions: hostPorts.actions, facts: hostPorts.facts } } : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
@@ -621,6 +615,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       ...(hygiene ? { hygiene } : {}),
       ...(expiry ? { expiry } : {}),
       ...(drills ? { drills } : {}),
+      incidentSuggestAfterMs: deps.config.incident.suggestAfterMinutes * 60_000,
     });
   // Service catalog (spec 046): the configured one, and the coverage matrix over it. Both read the
   // services above; a catalog handed in without coverage gets the default coverage service.
@@ -652,6 +647,22 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       : undefined);
   dependencyWiring.bindCatalog(catalog);
   const capture = deps.capture ?? buildCaptureServices(deps.config);
+  // Incidents (spec 066): handed in by start-up, or built here over the Inbox and the model.
+  const builtIncidents = deps.incidents
+    ? null
+    : buildIncidents(deps.config, {
+        store: deps.store,
+        clock: deps.clock,
+        audit: deps.audit,
+        inbox,
+        llm: qaBase.llm,
+        knowledgeStore: capture.knowledgeStore,
+      });
+  const incidents =
+    deps.incidents ?? (builtIncidents as NonNullable<typeof builtIncidents>).service;
+  const incidentJob = deps.incidentJob ?? builtIncidents?.job;
+  // D4: a new alert group on an entity of an open incident joins it.
+  alerts?.onGroupOpened((g) => incidents.joinGroup(g));
   // The central log store (spec 061): the configured service, and its live Q&A source when this
   // function built the Q&A ports. Start-up that hands in its own ports adds the source itself.
   const builtLogs = deps.logs
@@ -765,6 +776,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     qa: qaPorts,
     qaReview: createQaReview(deps.store),
     inbox,
+    incidents,
     vmResources,
     consoleSessions,
     ...(transcodes ? { transcodes } : {}),
@@ -810,6 +822,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         ...(drillJob ? { drillJob } : {}),
         ...(networkJob ? { networkJob } : {}),
         ...(driftCheckJob ? { driftCheckJob } : {}),
+        ...(incidentJob ? { incidentJob } : {}),
         ...(provisioningJob ? { provisioningJob } : {}),
         ...(imageUpdatesJob ? { imageUpdatesJob } : {}),
       }),

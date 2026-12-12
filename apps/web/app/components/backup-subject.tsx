@@ -225,7 +225,9 @@ export function BackupSubjectView({
                       ) : null}
                     </TableCell>
                     <TableCell>{p.restoredTo}</TableCell>
-                    <TableCell className="whitespace-pre-wrap">{p.checks}</TableCell>
+                    <TableCell>
+                      <ProofChecks checks={p.checks} evidence={p.evidence} />
+                    </TableCell>
                     <TableCell>
                       {p.author.kind === "drill" ? (
                         <Link to={planPath(p.author.planId)} className="underline">
@@ -264,5 +266,31 @@ export function BackupSubjectView({
         </CardContent>
       </Card>
     </section>
+  );
+}
+
+/**
+ * A proof's checks, one per line ("database postgres: passed", "command x: failed (advisory)"),
+ * and, for a drill's proof, the detail each check recorded behind a disclosure (spec 067 D9).
+ */
+function ProofChecks({ checks, evidence }: { checks: string; evidence: string }) {
+  const lines = checks.split("\n").filter((l) => l !== "");
+  if (lines.length < 2 && evidence === "")
+    return <span className="whitespace-pre-wrap">{checks}</span>;
+  return (
+    <div className="space-y-1">
+      <ul aria-label="Proof checks">
+        {lines.map((l, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed, ordered list of lines
+          <li key={`${i}-${l}`}>{l}</li>
+        ))}
+      </ul>
+      {evidence === "" ? null : (
+        <details className="text-sm text-muted-foreground">
+          <summary className="cursor-pointer">Check detail</summary>
+          <pre className="whitespace-pre-wrap">{evidence}</pre>
+        </details>
+      )}
+    </div>
   );
 }
