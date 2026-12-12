@@ -12,4 +12,4 @@
 
 - [x] T006 Settings and start-up refusals (D6, SC6)
 - [x] T007 `docs/restore-drills.md` and `docs/deploy.md`
-- [ ] T008 `pnpm check` and the deny-list check pass
+- [x] T008 `pnpm check` and the deny-list check pass
