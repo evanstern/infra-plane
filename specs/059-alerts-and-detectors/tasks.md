@@ -50,5 +50,5 @@
 
 - [x] T017 Inbox kind `alert.group` with evidence body; `check.down` skips grouped checks; tests
 - [x] T018 Settings "Notifications" section; tests; screenshots 1440/390 light/dark
-- [ ] T019 e2e/alerts.spec.ts (quickstart 2, 3, 5, 6)
+- [x] T019 e2e/alerts.spec.ts (quickstart 2, 3, 5, 6)
 - [ ] T020 docs/alerts.md (file format, Gotify and Alertmanager sender setup) and README; biome format docs
