@@ -1,11 +1,11 @@
 ---
 id: TASK-42
 title: 'Host hygiene: OS patch status, reboot-required flags, accounts and SSH keys'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T00:43:53Z'
+updated_date: '2026-12-12T00:47:41Z'
 labels:
   - placeholder
   - roadmap
@@ -40,12 +40,12 @@ ordinal: 41000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A host-facts port with fake and SSH adapters collects patches, reboot flag, accounts and SSH keys, read-only, secrets named by environment variables only
-- [ ] #2 Collection runs as the hygiene.collect scheduler job; one failing host does not fail the run
-- [ ] #3 The Hygiene state family is in the state table and the token check passes
-- [ ] #4 VM and node Health tabs show a hygiene section; the Hygiene report lists hosts and a cross-host key table
-- [ ] #5 Security updates or a pending reboot raise a hygiene.attention inbox item that clears when fixed
-- [ ] #6 No key body, password hash or secret appears in any record, log or response
+- [x] #1 A host-facts port with fake and SSH adapters collects patches, reboot flag, accounts and SSH keys, read-only, secrets named by environment variables only
+- [x] #2 Collection runs as the hygiene.collect scheduler job; one failing host does not fail the run
+- [x] #3 The Hygiene state family is in the state table and the token check passes
+- [x] #4 VM and node Health tabs show a hygiene section; the Hygiene report lists hosts and a cross-host key table
+- [x] #5 Security updates or a pending reboot raise a hygiene.attention inbox item that clears when fixed
+- [x] #6 No key body, password hash or secret appears in any record, log or response
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -66,4 +66,13 @@ Phase 1 (T001-T002) done: 11dd04a, 07fc65f. Dispatch: tier=sonnet pinned=claude-
 Merge of TASK-38 branch + main; host-facts ADR renumbered to 0029 (50e77e9). Phase 2 (T003-T004) done: 430f0a7, 9a1daab. Retention is a 30-slot ring per target (store has no delete). Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Phase 3 (T005-T009) done: d7a578c..dc60d11. Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Main merge (TASK-38, TASK-54): 3a01452; gallery count 68. Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Follow-up card TASK-103 (patch a VM through a gated plan), per the operator's report-only answer.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Host hygiene (spec 048), report only, collected agentless over SSH (operator answers). HostFactsPort (ADR-0029) with host-fake and host-ssh (ssh2, strict known-hosts, one fixed read-only collector, optional sudo rule for the collector only; key bodies and hashes never kept). IP_HYGIENE_HOSTS_FILE (secrets named by env vars) and IP_HYGIENE=fake. hygiene.collect scheduler job (record; 4 parallel; partial failure tolerated; 30-slot ring per target). Hygiene state family (5 states), Health-tab hygiene section on VM and node pages, /estate/reports/hygiene with hosts and a cross-host SSH key table, inbox kind hygiene.attention, read operations get_host_hygiene and list_host_hygiene. pnpm check 142/143 (store-postgres no-Docker baseline); e2e/hygiene.spec.ts proven in CI. Patching is TASK-103.
+<!-- SECTION:FINAL_SUMMARY:END -->
