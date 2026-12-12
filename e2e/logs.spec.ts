@@ -22,7 +22,7 @@ test.describe("log store walk", () => {
     await page.getByLabel("Entities").fill(SHOP);
     await page.getByLabel("Terms (all must match)").fill("error");
     await page.getByLabel("Time window").selectOption("24h");
-    await page.getByRole("button", { name: "Run" }).click();
+    await page.getByRole("button", { name: "Run", exact: true }).click();
     await expect(page).toHaveURL(/term=error/);
     const log = page.getByRole("log", { name: "Log lines" });
     await expect(log).toContainText("payment gateway timeout");
@@ -48,7 +48,7 @@ test.describe("log store walk", () => {
     await expect(page.getByLabel("Terms (all must match)")).toHaveValue("error");
     await expect(page.getByLabel("Time window")).toHaveValue("1h");
     expect(reads).toHaveLength(0);
-    await page.getByRole("button", { name: "Run" }).click();
+    await page.getByRole("button", { name: "Run", exact: true }).click();
     await expect(page).toHaveURL(/entity=stack%3Adocker-example-01%2Fshop/);
     await expect(page.getByRole("log", { name: "Log lines" })).toContainText("error");
     expect(reads.length).toBeGreaterThan(0);
