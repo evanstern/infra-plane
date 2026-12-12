@@ -13,6 +13,9 @@
 import { defaultMessage, type ErrorCode, errorEnvelope } from "@infra-plane/contracts";
 import {
   type AnyOperation,
+  buildExtOperations,
+  createRegistry,
+  extToolName,
   invokeOperation,
   type OperationRegistry,
   operationRegistry,
@@ -68,7 +71,22 @@ const annotationsOf = (op: AnyOperation): ToolAnnotations | undefined => {
   };
 };
 
-/** Registers one operation as an MCP tool of the same name. */
+/** An object schema that only checks for an object and advertises `json` as its input schema. */
+const passThroughSchema = (
+  json: Readonly<Record<string, unknown>>,
+): StandardSchemaWithJSON<Record<string, unknown>> => ({
+  "~standard": {
+    version: 1,
+    vendor: "infra-plane",
+    validate: (value) =>
+      typeof value === "object" && value !== null && !Array.isArray(value)
+        ? { value: value as Record<string, unknown> }
+        : { issues: [{ message: "arguments must be an object" }] },
+    jsonSchema: { input: () => ({ ...json }), output: () => ({ ...json }) },
+  },
+});
+
+/** Registers one operation as an MCP tool (a pass-through tool as `ext_<server>_<tool>`). */
 export const registerOperation = (
   mcp: McpServer,
   registry: OperationRegistry,
@@ -76,10 +94,14 @@ export const registerOperation = (
   services: McpServices,
 ): void => {
   // zod 4 objects implement Standard Schema with JSON Schema; the cast only erases the generic.
-  const schema = op.input as unknown as StandardSchemaWithJSON<Record<string, unknown>>;
+  // A pass-through tool advertises its server's own schema (spec 078 D7); the operation validates
+  // the arguments itself, so a bad call gets `ext.arguments_invalid` and is audited.
+  const schema = op.inputJsonSchema
+    ? passThroughSchema(op.inputJsonSchema)
+    : (op.input as unknown as StandardSchemaWithJSON<Record<string, unknown>>);
   const annotations = annotationsOf(op);
   mcp.registerTool(
-    op.id,
+    extToolName(op),
     {
       description: op.description,
       inputSchema: schema,
@@ -176,7 +198,12 @@ export const createMcpHandler =
             clientId: key.id,
             scopes: [],
             expiresAt: Math.floor(Date.now() / 1000) + AUTH_INFO_TTL_SEC,
-            extra: { keyId: key.id, keyName: key.name, toolSet: key.toolSet },
+            extra: {
+              keyId: key.id,
+              keyName: key.name,
+              toolSet: key.toolSet,
+              upstreams: [...(key.upstreams ?? [])],
+            },
           };
         },
       },
@@ -195,7 +222,20 @@ export const createMcpHandler =
       portFeatures(services),
     );
     if (resolved.warning) console.warn(`mcp: ${resolved.warning}`);
-    registerTools(mcp, services, resolved.registry);
+    // Pass-through tools (spec 078 D3): only when the key's tool set names them and its upstreams
+    // reach the server; read once per request, so a tool set is fixed for the request.
+    const upstreams = auth.extra?.upstreams;
+    const ext = resolved.ext
+      ? await buildExtOperations(services, {
+          servers: resolved.ext,
+          callerUpstreams: Array.isArray(upstreams) ? upstreams.map(String) : [],
+        })
+      : [];
+    registerTools(
+      mcp,
+      services,
+      ext.length > 0 ? createRegistry([...resolved.operations, ...ext]) : resolved.registry,
+    );
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,

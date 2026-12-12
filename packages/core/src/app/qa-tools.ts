@@ -57,7 +57,11 @@ export const NOT_CALLABLE_FROM_CHAT = "not callable from chat";
  */
 export const isRefusedInChat = (id: string, op: AnyOperation | undefined): boolean =>
   id === APPLY_CHANGE_OPERATION_ID ||
-  (op !== undefined && op.effect === "change" && op.id !== PLAN_CHANGE_OPERATION_ID);
+  // A `change` pass-through tool only proposes an `ext.call` plan (spec 078 D5); it never runs.
+  (op !== undefined &&
+    op.ext === undefined &&
+    op.effect === "change" &&
+    op.id !== PLAN_CHANGE_OPERATION_ID);
 
 /** The audit reason and step text for a call the view's profile does not allow (spec 042). */
 export const NOT_ALLOWED_ON_VIEW = "not allowed on this view";
@@ -224,6 +228,14 @@ export const rereadPlanChunks = async (
 export const toolDefinitions = (ops: readonly AnyOperation[]): ToolDefinition[] =>
   ops.map((op) => {
     let schema: Record<string, unknown> = { type: "object", properties: {} };
+    // A pass-through tool carries its server's own schema (spec 078 D7).
+    if (op.inputJsonSchema) {
+      return {
+        name: wireToolName(op.id),
+        description: op.description,
+        inputSchema: { ...op.inputJsonSchema },
+      };
+    }
     try {
       const { $schema: _s, ...rest } = z.toJSONSchema(op.input, { io: "input" }) as Record<
         string,
@@ -273,7 +285,12 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
     question: input.question,
     sourceTitles: input.sourceTitles,
     canShow: operations.some((o) => o.id === SHOW_OPERATION_ID),
-    canPlan: operations.some((o) => o.id === PLAN_CHANGE_OPERATION_ID || o.effect === "record"),
+    canPlan: operations.some(
+      (o) =>
+        o.id === PLAN_CHANGE_OPERATION_ID ||
+        o.effect === "record" ||
+        (o.ext !== undefined && o.effect === "change"),
+    ),
     ...(input.scope?.preamble ? { preamble: input.scope.preamble } : {}),
     ...(input.scope?.limit ? { viewLimit: input.scope.limit } : {}),
   });
@@ -506,7 +523,10 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
             text,
           );
         }
-        if (call.name === PLAN_CHANGE_OPERATION_ID && typeof outcome.value.id === "string") {
+        const proposesPlan =
+          call.name === PLAN_CHANGE_OPERATION_ID ||
+          (op?.ext !== undefined && op.effect === "change");
+        if (proposesPlan && typeof outcome.value.id === "string") {
           // The block is built from the plan as stored, not from what the model asked for.
           try {
             createdPlans.push({
@@ -545,6 +565,9 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
           asOf,
         });
         if (source) sources.set(handle, source);
+        // A pass-through result is shown to the operator as the table or text it is, whatever the
+        // model does next (spec 078 D6): the server builds the block from the stored result.
+        if (source && op?.ext !== undefined) displayRequests.push({ callId: call.id, handle });
         const hint =
           showOffered && source
             ? `\n[handle ${handle}: call show with this handle to show the result as a ${source.display.kinds.join(" or ")} block]`

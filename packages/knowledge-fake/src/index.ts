@@ -33,7 +33,7 @@ export const createFakeKnowledgeStore = (
   return {
     name: options.name ?? "knowledge-fake",
     kind: "fake",
-    capabilities: () => ({ write: !options.readOnly, types: ["lesson", "decision"] }),
+    capabilities: () => ({ write: !options.readOnly, types: ["lesson", "decision", "postmortem"] }),
     records: () => [...held.values()].map(copy),
     setDown(d) {
       down = d;

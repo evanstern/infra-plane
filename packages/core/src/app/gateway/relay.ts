@@ -6,7 +6,9 @@
 import { createHash } from "node:crypto";
 import {
   type ErrorCode,
+  type ExtSurface,
   errorEnvelope,
+  extOperationId,
   GATEWAY_RPC_CODES,
   isGatewayMethod,
   MCP_UPSTREAM_NAME_PATTERN,
@@ -28,6 +30,14 @@ import {
   listAllTools,
   type UpstreamEnvReader,
 } from "./client.js";
+import {
+  type ExtCatalog,
+  type ExtRendered,
+  type ExtToolEntry,
+  extStateOf,
+  renderExtResult,
+  usableInputSchema,
+} from "./ext.js";
 import {
   filterToolsReply,
   policyNeedsTools,
@@ -65,7 +75,27 @@ export interface GatewayService {
   readonly mode: "http" | "fake";
   readonly upstreams: GatewayUpstreamService;
   handle(request: GatewayRequest): Promise<GatewayReply>;
+  /** Every configured offer with its state now (spec 078 D2, D7); one `tools/list` per server, cached 60 s. */
+  extCatalog(): Promise<ExtCatalog>;
+  /** One pass-through call, in process, through the same relay code as the HTTP route (D4). */
+  callExt(request: ExtCallRequest): Promise<ExtCallOutcome>;
 }
+
+/** One pass-through call (spec 078): who asks, through which surface, and what for. */
+export interface ExtCallRequest {
+  readonly actor: Actor;
+  readonly surface: ExtSurface;
+  readonly server: string;
+  readonly tool: string;
+  readonly arguments: Readonly<Record<string, unknown>>;
+  /** The key's reachable servers, for an agent on /mcp; absent for the operator's assistant. */
+  readonly callerUpstreams?: readonly string[];
+  readonly planId?: string | null;
+}
+
+export type ExtCallOutcome =
+  | { readonly ok: true; readonly rendered: ExtRendered }
+  | { readonly ok: false; readonly code: ErrorCode; readonly message: string };
 
 export interface GatewayOptions {
   readonly callerAuth: GatewayCallerAuthPort;
@@ -140,6 +170,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
     args: unknown,
     outcome: Outcome,
     reason: string | null,
+    planId: string | null = null,
   ): Promise<boolean> => {
     try {
       await opts.audit.record({
@@ -150,6 +181,7 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         args,
         outcome,
         reason,
+        ...(planId === null ? {} : { planId }),
       });
       return true;
     } catch {
@@ -158,6 +190,291 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
   };
 
   const auditDown = (): GatewayReply => envelopeReply("store-unavailable");
+
+  /** What one message needs once the caller is known (a key over HTTP, or the app in process). */
+  interface DispatchInput {
+    readonly actor: Actor;
+    /** True when the caller may reach this upstream name (a key's `upstreams`; the app: always). */
+    readonly reaches: (upstream: string) => boolean;
+    readonly upstream: string;
+    readonly body: unknown;
+    readonly bodyInvalid?: boolean;
+    readonly sessionId?: string;
+    readonly protocolVersion?: string;
+    /** Fields added to the audit target: the surface and operation of a pass-through call (D4). */
+    readonly auditExtra?: Readonly<Record<string, unknown>>;
+    readonly planId?: string | null;
+  }
+
+  const dispatch = async (req: DispatchInput): Promise<GatewayReply> => {
+    const actor = req.actor;
+    // The message, parsed once, so every later refusal can name its method and be audited.
+    const msg = req.bodyInvalid ? undefined : req.body;
+    const rpc =
+      isObject(msg) && msg.jsonrpc === "2.0" && typeof msg.method === "string"
+        ? (msg as unknown as JsonRpcMessage & { method: string })
+        : null;
+    const method = rpc?.method ?? "invalid";
+    const params = rpc && isObject(rpc.params) ? rpc.params : {};
+    const isTools = method === "tools/call";
+    const argsHash = sha256(isTools ? (params.arguments ?? {}) : (rpc?.params ?? null));
+    const subject: Record<string, unknown> = {};
+    if (isTools && typeof params.name === "string") subject.tool = params.name;
+    if (method === "resources/read" && typeof params.uri === "string")
+      subject.resource = params.uri;
+    if (method === "prompts/get" && typeof params.name === "string") subject.prompt = params.name;
+    const toolName = `gateway.${method}`;
+    const started = opts.clock().getTime();
+    const finish = async (
+      outcome: Outcome,
+      reason: string | null,
+      reply: GatewayReply,
+    ): Promise<GatewayReply> => {
+      const ok = await record(
+        actor,
+        toolName,
+        {
+          upstream: req.upstream,
+          ...subject,
+          ...(req.auditExtra ?? {}),
+          durationMs: Math.max(0, opts.clock().getTime() - started),
+        },
+        { argsSha256: argsHash },
+        outcome,
+        reason,
+        req.planId ?? null,
+      );
+      return ok ? reply : auditDown();
+    };
+
+    // 2. May this key reach the upstream? Checked before the upstream is looked up, so a key
+    //    that does not list a name learns nothing about whether the name exists.
+    if (!req.reaches(req.upstream)) {
+      return finish("refused", "gateway.not_allowed", envelopeReply("gateway.not_allowed"));
+    }
+    const up = MCP_UPSTREAM_NAME_PATTERN.test(req.upstream)
+      ? await opts.upstreams.resolve(req.upstream)
+      : null;
+    if (!up) {
+      return finish(
+        "refused",
+        "gateway.unknown_upstream",
+        envelopeReply("gateway.unknown_upstream"),
+      );
+    }
+    if (!up.enabled) {
+      return finish(
+        "refused",
+        "gateway.upstream_disabled",
+        envelopeReply("gateway.upstream_disabled"),
+      );
+    }
+
+    // 3. One JSON-RPC request or notification; no batches, no client responses.
+    if (!rpc) {
+      return finish("refused", "invalid-request", {
+        status: 400,
+        headers: HEADERS,
+        body: {
+          jsonrpc: "2.0",
+          id: null,
+          error: {
+            code: GATEWAY_RPC_CODES.invalidRequest,
+            message: "Send one JSON-RPC 2.0 request or notification.",
+          },
+        },
+      });
+    }
+    const isNotification = rpc.id === undefined;
+    const refuseRpc = (rpcCode: number, code: ErrorCode, message?: string) =>
+      finish(
+        "refused",
+        code,
+        isNotification ? envelopeReply(code) : rpcRefusal(rpc.id, rpcCode, code, message),
+      );
+
+    // 4. Method allow-list (D6).
+    if (!isGatewayMethod(rpc.method)) {
+      return refuseRpc(GATEWAY_RPC_CODES.methodNotFound, "gateway.method_not_allowed");
+    }
+
+    // 5. The upstream, its header values, and the tool policy for a call.
+    const built = buildTarget(up, readEnv);
+    let port: McpUpstreamPort;
+    try {
+      if (!built.ok) {
+        // A name only, never a value.
+        return finish(
+          "failed",
+          "gateway.upstream_error",
+          isNotification
+            ? envelopeReply("gateway.upstream_error")
+            : rpcRefusal(
+                rpc.id,
+                GATEWAY_RPC_CODES.upstream,
+                "gateway.upstream_error",
+                `Header variable not set: ${built.missing.join(", ")}`,
+              ),
+        );
+      }
+      port = adapterFor(opts.adapters, up.transport);
+    } catch {
+      return finish("failed", "gateway.upstream_error", envelopeReply("gateway.upstream_error"));
+    }
+    const options: McpSendOptions = {
+      ...(req.sessionId ? { sessionId: req.sessionId } : {}),
+      ...(req.protocolVersion ? { protocolVersion: req.protocolVersion } : {}),
+    };
+    const failure = (err: unknown): Promise<GatewayReply> => {
+      const code: ErrorCode = !isMcpUpstreamError(err)
+        ? "gateway.upstream_error"
+        : err.code === "unreachable"
+          ? "gateway.upstream_unreachable"
+          : err.code === "timeout"
+            ? "gateway.upstream_timeout"
+            : "gateway.upstream_error";
+      return finish(
+        "failed",
+        code,
+        isNotification ? envelopeReply(code) : rpcRefusal(rpc.id, GATEWAY_RPC_CODES.upstream, code),
+      );
+    };
+
+    try {
+      if (isTools) {
+        const name = typeof params.name === "string" ? params.name : "";
+        let tool: UpstreamTool | undefined;
+        if (policyNeedsTools(up.policy, up.allowTools, name)) {
+          const tools = await toolsFor(up, port, built.target, options);
+          tool = tools.find((t) => t.name === name);
+        }
+        if (!toolDecision(up.policy, up.allowTools, name, tool).allowed) {
+          return refuseRpc(GATEWAY_RPC_CODES.denied, "gateway.tool_not_allowed");
+        }
+      }
+
+      const res = await port.send(built.target, rpc, options);
+      if (res.kind === "accepted") return finish("succeeded", null, ACCEPTED);
+      const sessionHeader: Record<string, string> = res.sessionId
+        ? { "mcp-session-id": res.sessionId }
+        : {};
+      let reply = res.message;
+      if (rpc.method === "tools/list" && !reply.error) {
+        const listed = toolsOfReply(reply);
+        if (listed) {
+          const isFirstPage = !(typeof params.cursor === "string" && params.cursor !== "");
+          if (isFirstPage && listed.nextCursor === null) {
+            cache.set(up.name, cacheKey(up), listed.tools);
+            opts.upstreams.noteToolCount(up.name, listed.tools.length);
+          }
+          reply = filterToolsReply(reply, up.policy, up.allowTools);
+        }
+      }
+      const out: GatewayReply = {
+        status: 200,
+        headers: { ...HEADERS, ...sessionHeader },
+        body: reply,
+      };
+      return reply.error
+        ? finish("failed", "gateway.upstream_error", out)
+        : finish("succeeded", null, out);
+    } catch (err) {
+      return failure(err);
+    }
+  };
+
+  /** The catalog of offers: each upstream's tools are read once (cached) and judged (D2, D7). */
+  const extCatalog = async (): Promise<ExtCatalog> => {
+    const entries: ExtToolEntry[] = [];
+    for (const view of (await opts.upstreams.list()).upstreams) {
+      if (view.offered.length === 0) continue;
+      const up = await opts.upstreams.resolve(view.name);
+      if (!up) continue;
+      let tools: readonly UpstreamTool[] | null = null;
+      let reason = "The server could not be reached.";
+      if (up.enabled) {
+        const built = buildTarget(up, readEnv);
+        if (!built.ok) reason = `Header variable not set: ${built.missing.join(", ")}`;
+        else {
+          try {
+            tools = await toolsFor(up, adapterFor(opts.adapters, up.transport), built.target, {});
+          } catch {
+            tools = null;
+          }
+        }
+      }
+      for (const o of up.offered) {
+        const tool = tools?.find((t) => t.name === o.tool);
+        const judged =
+          up.enabled && tools === null
+            ? { state: "unreachable" as const, detail: reason }
+            : extStateOf(up, tool);
+        const schema =
+          judged.state === "offered" && tool && isObject(tool.raw)
+            ? usableInputSchema(tool.raw.inputSchema)
+            : null;
+        entries.push({
+          server: up.name,
+          tool: o.tool,
+          effect: o.effect,
+          state: judged.state,
+          detail: judged.detail,
+          description: tool?.description ?? "",
+          inputSchema: schema,
+        });
+      }
+    }
+    return { entries };
+  };
+
+  const callExt = async (req: ExtCallRequest): Promise<ExtCallOutcome> => {
+    const reaches = (name: string) =>
+      req.callerUpstreams === undefined ||
+      req.callerUpstreams.includes("*") ||
+      req.callerUpstreams.includes(name);
+    const entry = (await extCatalog()).entries.find(
+      (e) => e.server === req.server && e.tool === req.tool,
+    );
+    if (!entry || entry.state !== "offered" || !reaches(req.server)) {
+      return {
+        ok: false,
+        code: entry?.state === "schema-invalid" ? "ext.schema_invalid" : "ext.not_offered",
+        message: "That tool is not offered.",
+      };
+    }
+    const reply = await dispatch({
+      actor: req.actor,
+      reaches,
+      upstream: req.server,
+      body: {
+        jsonrpc: "2.0",
+        id: `ext-${req.server}-${req.tool}`,
+        method: "tools/call",
+        params: { name: req.tool, arguments: req.arguments },
+      },
+      auditExtra: {
+        surface: req.surface,
+        operation: extOperationId(req.server, req.tool),
+      },
+      planId: req.planId ?? null,
+    });
+    const body = isObject(reply.body) ? reply.body : {};
+    if (isObject(body.error)) {
+      const data = isObject(body.error.data) ? body.error.data : null;
+      const env =
+        data && isObject(data.error) ? data.error : isObject(body.error) ? body.error : {};
+      const code =
+        typeof env.code === "string" ? (env.code as ErrorCode) : "gateway.upstream_error";
+      const message = typeof env.message === "string" ? env.message : "The call failed.";
+      return { ok: false, code, message };
+    }
+    if (reply.status !== 200) {
+      return { ok: false, code: "gateway.upstream_error", message: "The call failed." };
+    }
+    return { ok: true, rendered: renderExtResult(body.result) };
+  };
+
+  const ext = { extCatalog, callExt };
 
   return {
     mode: opts.mode ?? "http",
@@ -209,181 +526,17 @@ export const createGateway = (opts: GatewayOptions): GatewayService => {
         });
       }
       const caller = auth.caller;
-      const actor: Actor = { kind: "agent", keyId: caller.id };
-
-      // The message, parsed once, so every later refusal can name its method and be audited.
-      const msg = req.bodyInvalid ? undefined : req.body;
-      const rpc =
-        isObject(msg) && msg.jsonrpc === "2.0" && typeof msg.method === "string"
-          ? (msg as unknown as JsonRpcMessage & { method: string })
-          : null;
-      const method = rpc?.method ?? "invalid";
-      const params = rpc && isObject(rpc.params) ? rpc.params : {};
-      const isTools = method === "tools/call";
-      const argsHash = sha256(isTools ? (params.arguments ?? {}) : (rpc?.params ?? null));
-      const subject: Record<string, unknown> = {};
-      if (isTools && typeof params.name === "string") subject.tool = params.name;
-      if (method === "resources/read" && typeof params.uri === "string")
-        subject.resource = params.uri;
-      if (method === "prompts/get" && typeof params.name === "string") subject.prompt = params.name;
-      const toolName = `gateway.${method}`;
-      const started = opts.clock().getTime();
-      const finish = async (
-        outcome: Outcome,
-        reason: string | null,
-        reply: GatewayReply,
-      ): Promise<GatewayReply> => {
-        const ok = await record(
-          actor,
-          toolName,
-          {
-            upstream: req.upstream,
-            ...subject,
-            durationMs: Math.max(0, opts.clock().getTime() - started),
-          },
-          { argsSha256: argsHash },
-          outcome,
-          reason,
-        );
-        return ok ? reply : auditDown();
-      };
-
-      // 2. May this key reach the upstream? Checked before the upstream is looked up, so a key
-      //    that does not list a name learns nothing about whether the name exists.
-      if (!callerReaches(caller, req.upstream)) {
-        return finish("refused", "gateway.not_allowed", envelopeReply("gateway.not_allowed"));
-      }
-      const up = MCP_UPSTREAM_NAME_PATTERN.test(req.upstream)
-        ? await opts.upstreams.resolve(req.upstream)
-        : null;
-      if (!up) {
-        return finish(
-          "refused",
-          "gateway.unknown_upstream",
-          envelopeReply("gateway.unknown_upstream"),
-        );
-      }
-      if (!up.enabled) {
-        return finish(
-          "refused",
-          "gateway.upstream_disabled",
-          envelopeReply("gateway.upstream_disabled"),
-        );
-      }
-
-      // 3. One JSON-RPC request or notification; no batches, no client responses.
-      if (!rpc) {
-        return finish("refused", "invalid-request", {
-          status: 400,
-          headers: HEADERS,
-          body: {
-            jsonrpc: "2.0",
-            id: null,
-            error: {
-              code: GATEWAY_RPC_CODES.invalidRequest,
-              message: "Send one JSON-RPC 2.0 request or notification.",
-            },
-          },
-        });
-      }
-      const isNotification = rpc.id === undefined;
-      const refuseRpc = (rpcCode: number, code: ErrorCode, message?: string) =>
-        finish(
-          "refused",
-          code,
-          isNotification ? envelopeReply(code) : rpcRefusal(rpc.id, rpcCode, code, message),
-        );
-
-      // 4. Method allow-list (D6).
-      if (!isGatewayMethod(rpc.method)) {
-        return refuseRpc(GATEWAY_RPC_CODES.methodNotFound, "gateway.method_not_allowed");
-      }
-
-      // 5. The upstream, its header values, and the tool policy for a call.
-      const built = buildTarget(up, readEnv);
-      let port: McpUpstreamPort;
-      try {
-        if (!built.ok) {
-          // A name only, never a value.
-          return finish(
-            "failed",
-            "gateway.upstream_error",
-            isNotification
-              ? envelopeReply("gateway.upstream_error")
-              : rpcRefusal(
-                  rpc.id,
-                  GATEWAY_RPC_CODES.upstream,
-                  "gateway.upstream_error",
-                  `Header variable not set: ${built.missing.join(", ")}`,
-                ),
-          );
-        }
-        port = adapterFor(opts.adapters, up.transport);
-      } catch {
-        return finish("failed", "gateway.upstream_error", envelopeReply("gateway.upstream_error"));
-      }
-      const options: McpSendOptions = {
+      return dispatch({
+        actor: { kind: "agent", keyId: caller.id },
+        reaches: (name) => callerReaches(caller, name),
+        upstream: req.upstream,
+        body: req.body,
+        ...(req.bodyInvalid ? { bodyInvalid: true } : {}),
         ...(req.sessionId ? { sessionId: req.sessionId } : {}),
         ...(req.protocolVersion ? { protocolVersion: req.protocolVersion } : {}),
-      };
-      const failure = (err: unknown): Promise<GatewayReply> => {
-        const code: ErrorCode = !isMcpUpstreamError(err)
-          ? "gateway.upstream_error"
-          : err.code === "unreachable"
-            ? "gateway.upstream_unreachable"
-            : err.code === "timeout"
-              ? "gateway.upstream_timeout"
-              : "gateway.upstream_error";
-        return finish(
-          "failed",
-          code,
-          isNotification
-            ? envelopeReply(code)
-            : rpcRefusal(rpc.id, GATEWAY_RPC_CODES.upstream, code),
-        );
-      };
-
-      try {
-        if (isTools) {
-          const name = typeof params.name === "string" ? params.name : "";
-          let tool: UpstreamTool | undefined;
-          if (policyNeedsTools(up.policy, up.allowTools, name)) {
-            const tools = await toolsFor(up, port, built.target, options);
-            tool = tools.find((t) => t.name === name);
-          }
-          if (!toolDecision(up.policy, up.allowTools, name, tool).allowed) {
-            return refuseRpc(GATEWAY_RPC_CODES.denied, "gateway.tool_not_allowed");
-          }
-        }
-
-        const res = await port.send(built.target, rpc, options);
-        if (res.kind === "accepted") return finish("succeeded", null, ACCEPTED);
-        const sessionHeader: Record<string, string> = res.sessionId
-          ? { "mcp-session-id": res.sessionId }
-          : {};
-        let reply = res.message;
-        if (rpc.method === "tools/list" && !reply.error) {
-          const listed = toolsOfReply(reply);
-          if (listed) {
-            const isFirstPage = !(typeof params.cursor === "string" && params.cursor !== "");
-            if (isFirstPage && listed.nextCursor === null) {
-              cache.set(up.name, cacheKey(up), listed.tools);
-              opts.upstreams.noteToolCount(up.name, listed.tools.length);
-            }
-            reply = filterToolsReply(reply, up.policy, up.allowTools);
-          }
-        }
-        const out: GatewayReply = {
-          status: 200,
-          headers: { ...HEADERS, ...sessionHeader },
-          body: reply,
-        };
-        return reply.error
-          ? finish("failed", "gateway.upstream_error", out)
-          : finish("succeeded", null, out);
-      } catch (err) {
-        return failure(err);
-      }
+      });
     },
+
+    ...ext,
   };
 };

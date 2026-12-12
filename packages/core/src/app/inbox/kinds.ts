@@ -15,6 +15,7 @@ import { expiryExpired, expiryExpiring, expiryUpcoming, tunnelDown } from "./kin
 import { hygieneAttention } from "./kinds/hygiene-attention.js";
 import { iacDrifted } from "./kinds/iac-drifted.js";
 import { imageUpdate } from "./kinds/image-update.js";
+import { incidentOpen } from "./kinds/incident-open.js";
 import { networkOutOfSync } from "./kinds/network-out-of-sync.js";
 import { planPending } from "./kinds/plan-pending.js";
 import { researchOpen } from "./kinds/research-open.js";
@@ -28,6 +29,7 @@ import type { InboxKind } from "./types.js";
 export type { CollectContext, InboxKind, StorageFact } from "./types.js";
 
 export const INBOX_KINDS: readonly InboxKind[] = [
+  incidentOpen,
   planPending,
   drillLeftover,
   deployFailed,

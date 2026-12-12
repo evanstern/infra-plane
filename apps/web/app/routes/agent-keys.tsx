@@ -44,6 +44,7 @@ export default function AgentKeysPage() {
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [upstreamsText, setUpstreamsText] = useState("");
+  const [extText, setExtText] = useState("");
   const [busy, setBusy] = useState(false);
   const [secret, setSecret] = useState<{ name: string; value: string } | null>(null);
   const [copied, setCopied] = useState(false);
@@ -69,14 +70,25 @@ export default function AgentKeysPage() {
       setError(parsed.error);
       return;
     }
+    const ext = parseKeyUpstreams(extText);
+    if (ext.error) {
+      setError(ext.error);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      const created = await createAgentKey(trimmed, csrf, parsed.upstreams);
+      const created = await createAgentKey(
+        trimmed,
+        csrf,
+        parsed.upstreams,
+        ext.upstreams.map((u) => `ext:${u}`),
+      );
       setSecret({ name: created.key.name, value: created.secret });
       setCopied(false);
       setName("");
       setUpstreamsText("");
+      setExtText("");
       await refresh();
     } catch (e) {
       setError(messageOf(e));
@@ -169,6 +181,21 @@ export default function AgentKeysPage() {
               />
               <p id="key-upstreams-hint" className="text-xs text-muted-foreground">
                 The gateway servers this key may reach, by name. Empty means none.
+              </p>
+            </div>
+            <div className="grid flex-1 gap-2">
+              <Label htmlFor="key-ext">Pass-through tools (optional)</Label>
+              <Input
+                id="key-ext"
+                value={extText}
+                onChange={(e) => setExtText(e.target.value)}
+                placeholder="demo (or * for all)"
+                aria-describedby="key-ext-hint"
+              />
+              <p id="key-ext-hint" className="text-xs text-muted-foreground">
+                Servers whose offered tools this key sees on /mcp as
+                ext_&lt;server&gt;_&lt;tool&gt;. It must also list the server above. Empty means
+                none.
               </p>
             </div>
             <Button type="submit" disabled={busy || name.trim() === ""}>

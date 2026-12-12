@@ -43,6 +43,14 @@ export interface HostPortsOptions {
   readonly store?: RecordStorePort;
 }
 
+/** The known-hosts source of a host: the app's lines, else the hosts file's path. */
+export const knownOf = (t: EffectiveHostAccess) => ({
+  ...(t.knownHosts.length > 0 ? { knownHosts: t.knownHosts } : {}),
+  ...(t.knownHostsPath !== null && t.knownHosts.length === 0
+    ? { knownHostsPath: t.knownHostsPath }
+    : {}),
+});
+
 /** The host ports for the configuration, or null when hygiene is not configured. */
 export const buildHostPorts = (
   config: Config,
@@ -65,12 +73,6 @@ export const buildHostPorts = (
     clock: options.clock,
     fileTargets: hc.source === "file" ? hc.targets : [],
     readEnv: (name) => env[name],
-  });
-  const knownOf = (t: EffectiveHostAccess) => ({
-    ...(t.knownHosts.length > 0 ? { knownHosts: t.knownHosts } : {}),
-    ...(t.knownHostsPath !== null && t.knownHosts.length === 0
-      ? { knownHostsPath: t.knownHostsPath }
-      : {}),
   });
   const readers = async (): Promise<SshTargetConfig[]> =>
     (await hostAccess.targets()).map((t) => ({

@@ -16,7 +16,7 @@ import type {
   TablePayload,
 } from "@infra-plane/contracts";
 import type { z } from "zod";
-import type { Actor } from "../../domain/audit.js";
+import type { Actor, AuditVia } from "../../domain/audit.js";
 import type { KeepRule } from "../../domain/safety-snapshots.js";
 import type { ForgeChangePort } from "../../ports/forge-change.js";
 import type { HypervisorPort } from "../../ports/hypervisor.js";
@@ -46,6 +46,7 @@ import type { HostAccessService } from "../hygiene/host-access.js";
 import type { HygieneService } from "../hygiene/service.js";
 import type { ImageUpdatesService } from "../image-updates/service.js";
 import type { InboxService } from "../inbox/service.js";
+import type { IncidentService } from "../incidents/service.js";
 import type { InventoryService } from "../inventory.js";
 import type { LogService } from "../logs/service.js";
 import type { NetworkService } from "../network/service.js";
@@ -116,6 +117,8 @@ export interface OperationServices {
   /** The image-updates service; present when an image-update source is configured (spec 075). */
   readonly imageUpdates?: ImageUpdatesService;
   readonly inbox: InboxService;
+  /** Incidents and postmortem drafts (spec 066). */
+  readonly incidents?: IncidentService;
   readonly scheduler: SchedulerService;
   readonly timeline: TimelineService;
   /** The alert service; present when `IP_ALERTS_FILE` or the demo configures alerts (spec 059). */
@@ -210,6 +213,8 @@ export class DisplayInputError extends Error {
  */
 export interface OperationDisplay<I = unknown, O = Record<string, unknown>> {
   readonly defaultKind: ShowableKind;
+  /** The kind a result gets when none is asked for; absent: `defaultKind` (pass-through tools, spec 078). */
+  kindFor?(result: O): ShowableKind;
   /** The kinds `project` can build; a request for another kind gets the default. */
   readonly kinds: readonly ShowableKind[];
   /**
@@ -307,6 +312,8 @@ export interface OperationInverse<I, O> {
 export interface OperationContext {
   readonly services: OperationServices;
   readonly actor: Actor;
+  /** Set to `assistant` in the chat tool loop (spec 078 D4: the gateway's audit entry names it). */
+  readonly via?: AuditVia;
   readonly caller?: OperationCaller;
   /** Present only in the chat tool loop. */
   readonly displays?: DisplayHost;
@@ -373,6 +380,13 @@ export interface Operation<I = unknown, O = Record<string, unknown>> {
   /** How the output becomes a cited chunk in the chat tool loop (spec 038); unset: not citable. */
   readonly evidence?: OperationEvidence<I, O>;
   readonly hints?: OperationHints;
+  /**
+   * The input's JSON Schema when it is not the zod schema's own: a pass-through tool's, as its
+   * server described it (spec 078 D7). Surfaces offer it to the model; `run` validates against it.
+   */
+  readonly inputJsonSchema?: Readonly<Record<string, unknown>>;
+  /** Set on a pass-through tool: its server and tool name (spec 078 D1). Absent on core operations. */
+  readonly ext?: { readonly server: string; readonly tool: string };
   /**
    * `record` operations only (spec 040): the records the write would touch, read-only. A chat
    * call to a `record` operation never runs; it records a pending confirmation built from this.

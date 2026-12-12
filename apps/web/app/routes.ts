@@ -97,6 +97,8 @@ export default [
   route("ask/:id", "routes/ask.$id.tsx"),
   route("conversations", "routes/conversations.tsx"),
   route("timeline", "routes/timeline.tsx"),
+  // An incident has a page and no list (spec 066 D7); the Timeline lists them by kind.
+  route("incidents/:id", "routes/incidents.$id.tsx"),
   route("audit", "routes/audit.tsx"),
   route("agent-keys", "routes/agent-keys.tsx"),
   route("design", "routes/design.tsx"),

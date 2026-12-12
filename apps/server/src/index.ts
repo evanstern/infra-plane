@@ -12,6 +12,7 @@ import {
   createConsoleSessions,
   createInboxService,
   createQaReview,
+  type GatewayService,
   type HypervisorPort,
   type Qa,
   type RecordRouting,
@@ -49,17 +50,19 @@ import {
 } from "./agent-runtime-wiring.js";
 import { startAlertsControl } from "./alerts-control.js";
 import { buildDomainServices, buildQaService, createApp } from "./app.js";
+import { buildCaptureServices } from "./capture-wiring.js";
 import { buildCatalog } from "./catalog-wiring.js";
 import { type Config, loadConfig } from "./config.js";
 import { seedDemoDeploys } from "./deploy-wiring.js";
 import { drain } from "./drain.js";
 import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
-import { assertNoPoolConflicts } from "./drill-wiring.js";
+import { assertArchiveHost, assertNoPoolConflicts } from "./drill-wiring.js";
 import { withEngines } from "./engines-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { hypervisorLabel } from "./hypervisor-label.js";
 import { buildDriftChecks } from "./iac-wiring.js";
 import { buildImageUpdatesWiring } from "./image-updates-wiring.js";
+import { buildIncidents } from "./incidents-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { startConfiguredProvisioningControl } from "./provisioning-control.js";
 import { buildQaPorts } from "./qa-wiring.js";
@@ -92,6 +95,7 @@ const main = async (): Promise<void> => {
   const config = loadConfig();
   // The catalog is built after the gate; the network service resolves targets through this.
   const catalogHolder: { current: CatalogService | undefined } = { current: undefined };
+  const gatewayHolder: { current: GatewayService | undefined } = { current: undefined };
   const clock = () => new Date();
 
   // Fail on the hypervisor setting before touching the database.
@@ -174,6 +178,7 @@ const main = async (): Promise<void> => {
     hostPorts,
   } = buildDomainServices({
     catalogHolder,
+    gatewayHolder,
     config,
     store,
     hypervisor,
@@ -261,6 +266,7 @@ const main = async (): Promise<void> => {
   }
   // Restore drills (spec 049): the pool must hold no VM that is not a drill target.
   await assertNoPoolConflicts(drills);
+  await assertArchiveHost(config, hostPorts?.hostAccess ?? null);
   const recovered = await gate.recover();
   if (recovered > 0) console.log(`recovered ${recovered} plan(s) left applying: outcome unknown`);
 
@@ -375,6 +381,17 @@ const main = async (): Promise<void> => {
     ...(network ? { network } : {}),
     ...(provisioningWiring ? { provisioning: provisioningWiring.service } : {}),
     ...(imageUpdates ? { imageUpdates } : {}),
+    incidentSuggestAfterMs: config.incident.suggestAfterMinutes * 60_000,
+  });
+  const capture = buildCaptureServices(config);
+  // Incidents (spec 066): built here so the scheduler can offer the `incident.draft` job.
+  const incidentsBuilt = buildIncidents(config, {
+    store,
+    clock,
+    audit,
+    inbox,
+    llm: qaPortsBase.llm,
+    knowledgeStore: capture.knowledgeStore,
   });
   // The service catalog (spec 046) and the central log store (spec 061), which places lines on
   // the catalog's services. The demo store is built here so its control port and the app share it.
@@ -448,6 +465,7 @@ const main = async (): Promise<void> => {
     ...(drillJob ? { drillJob } : {}),
     ...(networkWiring ? { networkJob: networkWiring.job } : {}),
     ...(driftChecksBuilt ? { driftCheckJob: driftChecksBuilt.job } : {}),
+    incidentJob: incidentsBuilt.job,
     ...(provisioningWiring ? { provisioningJob: provisioningWiring.job } : {}),
     ...(imageUpdatesWiring ? { imageUpdatesJob: imageUpdatesWiring.job } : {}),
   });
@@ -479,10 +497,13 @@ const main = async (): Promise<void> => {
     ),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
+    // The gateway is built inside createApp; the holder is read when a turn starts (spec 078).
+    ...(gatewayHolder.current ? { gateway: gatewayHolder.current } : {}),
     qaService,
     ...(qaPorts.engineService ? { engines: qaPorts.engineService } : {}),
     qaReview: createQaReview(store),
     inbox,
+    incidents: incidentsBuilt.service,
     ...(drift ? { drift } : {}),
     ...(driftChecks ? { driftChecks } : {}),
     ...(secrets ? { secrets } : {}),
@@ -534,6 +555,7 @@ const main = async (): Promise<void> => {
     ...(imageUpdates ? { imageUpdates } : {}),
     ...(imageUpdatesWiring ? { imageUpdatesJob: imageUpdatesWiring.job } : {}),
     catalogHolder,
+    gatewayHolder,
     ...(deployRunners ? { deployRunners } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
@@ -547,6 +569,9 @@ const main = async (): Promise<void> => {
     qa: qaPorts,
     qaService,
     inbox,
+    incidents: incidentsBuilt.service,
+    incidentJob: incidentsBuilt.job,
+    capture,
     scheduler,
     reportBinding,
   });

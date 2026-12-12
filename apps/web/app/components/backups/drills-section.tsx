@@ -1,9 +1,10 @@
-// The Drills section of a VM's Backups tab (spec 049 D7): the latest drill with its outcome, the
+// The Drills section of a VM's or a service's Backups tab (spec 049 D7, spec 082 D7): the latest drill with its outcome, the
 // "Plan a drill" action, the declared checks, and the not-configured and empty states. It reads
 // the drills itself, so a failed read shows nothing and the rest of the tab stands on its own.
 import type { DrillsResponse } from "@infra-plane/contracts";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Button } from "@infra-plane/ui/components/ui/button";
+import { UNPACK_SUMMARY } from "@infra-plane/ui/lib/drill-checks";
 import { formatAgo } from "@infra-plane/ui/lib/format";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
@@ -16,11 +17,13 @@ export function DrillsSection({
   nowMs,
 }: {
   subject: string;
-  vmid: number;
+  /** The VM's id; absent for a service, whose subject is `service:<name>`. */
+  vmid?: number;
   nowMs: number;
 }) {
   const [view, setView] = useState<DrillsResponse | null>(null);
-  const { busy, error, plan } = useDrillPlan(vmid, view?.configured === true);
+  const isService = vmid === undefined;
+  const { busy, error, plan } = useDrillPlan(vmid ?? subject, view?.configured === true);
   useEffect(() => {
     let cancelled = false;
     getDrills(subject).then(
@@ -72,7 +75,9 @@ export function DrillsSection({
       ) : null}
 
       {latest === null ? (
-        <p className="text-sm text-muted-foreground">No drill has run for this VM yet.</p>
+        <p className="text-sm text-muted-foreground">
+          No drill has run for this {isService ? "service" : "VM"} yet.
+        </p>
       ) : (
         <div className="space-y-1 text-sm">
           <div className="flex flex-wrap items-center gap-3">
@@ -95,6 +100,17 @@ export function DrillsSection({
           {latest.failedChecks.length > 0 ? (
             <p className="text-muted-foreground">Failed: {latest.failedChecks.join(", ")}</p>
           ) : null}
+          {latest.checks.length > 0 ? (
+            <ul aria-label="Latest drill checks">
+              {latest.checks.map((c) => (
+                <li key={c.name}>
+                  <span className="mono">{c.name}</span>: {c.status}
+                  {c.required ? "" : " (advisory)"}
+                  {c.detail ? <span className="text-muted-foreground">, {c.detail}</span> : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {latest.teardownFailed ? (
             <p className="text-muted-foreground">The tear-down did not finish.</p>
           ) : null}
@@ -103,13 +119,30 @@ export function DrillsSection({
 
       <div className="space-y-1 text-sm">
         <h3 className="font-semibold">Checks</h3>
-        {declared && declared.files.length > 0 ? (
+        {isService || (declared && (declared.files.length > 0 || declared.checks.length > 0)) ? (
           <ul aria-label="Declared checks">
-            <li>Boot and guest agent</li>
-            {declared.files.map((f) => (
+            {isService ? (
+              <li>
+                <span className="font-medium">unpack</span>{" "}
+                <span className="mono">{UNPACK_SUMMARY}</span>
+              </li>
+            ) : (
+              <li>Boot and guest agent</li>
+            )}
+            {(declared?.files ?? []).map((f) => (
               <li key={f.path}>
                 File <span className="mono">{f.path}</span>
                 {f.sha256 ? " with its checksum" : ""}
+              </li>
+            ))}
+            {(declared?.checks ?? []).map((c, i) => (
+              // Declared order is the order they run in; a summary can repeat, so the index keys.
+              // biome-ignore lint/suspicious/noArrayIndexKey: a fixed, ordered list
+              <li key={`${c.kind}-${i}`}>
+                <span className="font-medium">{c.kind}</span>{" "}
+                <span className="mono">{c.summary}</span>
+                {c.login ? <span className="text-muted-foreground">, {c.login}</span> : null}
+                {c.required ? null : <span className="text-muted-foreground"> (advisory)</span>}
               </li>
             ))}
           </ul>

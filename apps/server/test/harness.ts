@@ -32,6 +32,7 @@ import {
   type ExpirySourcePort,
   type Gate,
   GateError,
+  type GatewayService,
   type HealthService,
   type HostFactsPort,
   type IdentityPort,
@@ -155,6 +156,12 @@ export const startHarness = async (
     hostActionsPort?: import("@infra-plane/core").HostActionsPort;
     /** A drill-target port (spec 049); absent means restore drills are off. */
     drillPort?: import("@infra-plane/core").DrillTargetPort;
+    /** An archive drill port (spec 082); reads archives from `archiveDir`. */
+    drillArchivePort?: import("@infra-plane/core").DrillArchivePort;
+    drillArchiveMaxGb?: number;
+    /** Declared drill checks per subject (spec 067) and the environment secret references read. */
+    drillDeclarations?: readonly import("../src/config.js").DrillSubjectEntry[];
+    drillEnv?: Readonly<Record<string, string | undefined>>;
     /** The service catalog and its coverage matrix (spec 046); absent means no catalog. */
     catalog?: CatalogService;
     coverage?: CoverageService;
@@ -262,9 +269,38 @@ export const startHarness = async (
     clock,
     sources: config.dependencySources,
   });
-  const drills = opts.drillPort
-    ? buildDrills(config, { store, clock, port: opts.drillPort })
-    : null;
+  const declared = opts.drillDeclarations ?? [];
+  const drills =
+    opts.drillPort || opts.drillArchivePort
+      ? buildDrills(
+          {
+            ...config,
+            drill: opts.drillPort
+              ? {
+                  source: "fake",
+                  declarationsFile: null,
+                  declarations: declared.filter((d) => d.subject.startsWith("vm:")),
+                }
+              : null,
+            drillArchive: opts.drillArchivePort
+              ? {
+                  source: "fake",
+                  maxGb: opts.drillArchiveMaxGb ?? 50,
+                  declarationsFile: null,
+                  declarations: declared.filter((d) => d.subject.startsWith("service:")),
+                }
+              : null,
+          },
+          {
+            store,
+            clock,
+            ...(opts.drillPort ? { port: opts.drillPort } : {}),
+            ...(opts.drillArchivePort ? { archivePort: opts.drillArchivePort } : {}),
+            ...(opts.archiveDir ? { archiveDir: opts.archiveDir } : {}),
+            ...(opts.drillEnv ? { env: opts.drillEnv } : {}),
+          },
+        )
+      : null;
   const deployService = opts.deploy
     ? createDeployService({
         store,
@@ -277,7 +313,10 @@ export const startHarness = async (
   // Provision a VM through IaC (spec 076): built from the config (IP_IAC), with the gate's apply family.
   const provisioning = buildProvisioningWiring(config, { store, clock, hypervisor });
   const backupSkip = buildBackupSkip({ config, store, hypervisor, clock });
+  // The gateway the gate's ext family calls, reached late (spec 078); createApp sets it.
+  const gatewayHolder: { current: GatewayService | undefined } = { current: undefined };
   const gate = createGate({
+    ext: { gateway: () => gatewayHolder.current },
     store,
     hypervisor,
     audit,
@@ -305,15 +344,7 @@ export const startHarness = async (
     ...(opts.diskCeilingGiB !== undefined ? { diskCeilingGiB: opts.diskCeilingGiB } : {}),
     ...(opts.taskLogMaxLines === undefined ? {} : { taskLogMaxLines: opts.taskLogMaxLines }),
     blastRadius: dependencyWiring.blastRadiusForPlan,
-    ...(drills
-      ? {
-          drill: {
-            port: drills.port,
-            checksFor: (subject: string) => drills.service.checksFor(subject),
-            backups,
-          },
-        }
-      : {}),
+    ...(drills ? { drill: drills.gateOptions(backups) } : {}),
     ...(opts.runtime ? { runtimes: opts.runtime.runtimes() } : {}),
     ...(opts.storage ? { storage: opts.storage } : {}),
     ...(opts.hygienePort && opts.hostActionsPort
@@ -395,6 +426,7 @@ export const startHarness = async (
   });
   const consoleSessions = createConsoleSessions({ hypervisor, audit, clock });
   const app = createApp({
+    gatewayHolder,
     ...agent,
     consoleSessions,
     ...(opts.media ? { transcodes: createVmTranscodes({ placements: opts.media, clock }) } : {}),

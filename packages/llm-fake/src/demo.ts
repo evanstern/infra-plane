@@ -2,10 +2,13 @@
 // and writes a cited answer from them, so the handle numbers always match what was supplied.
 // Judge calls get a word-overlap verdict. No network, no randomness.
 import {
+  INCIDENT_DRAFT_PROMPT_START,
   type LlmCapabilities,
   type LlmProviderPort,
   type LlmStreamEnd,
   PortError,
+  type ToolCompletion,
+  type ToolCompletionRequest,
 } from "@infra-plane/core";
 
 export interface DemoLlmOptions {
@@ -289,6 +292,65 @@ const demoCaptureDraft = (system: string, user: string): string => {
   });
 };
 
+interface DraftSource {
+  readonly handle: string;
+  readonly kind: string;
+  readonly label: string;
+}
+
+/** The numbered sources of an incident draft prompt (spec 066 D9), in order. */
+const incidentSources = (user: string): DraftSource[] =>
+  [...user.matchAll(/^\[(S\d+)\] kind=(\S+) id=\S+ at=\S+\n([^\n]*)$/gm)].map((m) => ({
+    handle: m[1] as string,
+    kind: m[2] as string,
+    label: m[3] as string,
+  }));
+
+/**
+ * The scripted postmortem draft of the demo and the tests (spec 066 D9): one JSON object with the
+ * seven sections, built from the sources in the prompt, so every handle it cites was supplied.
+ * Each section cites what it states; the cause is the one sentence the model owns, marked
+ * `[inferred]`. Deterministic: the same prompt gives the same draft.
+ */
+export const demoPostmortemDraft = (user: string): string => {
+  const src = incidentSources(user);
+  const first = src[0];
+  const at = (h: DraftSource | undefined): string => (h ? ` [${h.handle}]` : "");
+  const title = /^Incident: "(.*)"$/m.exec(user)?.[1] ?? "The incident";
+  const resolved = src.find((s) => s.label.startsWith("Resolved"));
+  const acked = src.find((s) => s.label.startsWith("Acknowledged"));
+  const alerts = src.filter((s) => s.kind === "alert");
+  const notes = src.filter((s) => s.kind === "note");
+  const clip = (t: string): string => t.replace(/[.\s]+$/, "");
+  const lines = (l: string[]): string => l.join(" ");
+  return JSON.stringify({
+    summary: lines([
+      `${clip(title)} was declared${at(first)}.`,
+      ...(resolved ? [`${clip(resolved.label)}${at(resolved)}.`] : []),
+    ]),
+    impact: lines(
+      alerts.length > 0
+        ? alerts.map((a) => `${clip(a.label)}${at(a)}.`)
+        : [`No alert is recorded for this incident${at(first)}.`],
+    ),
+    timeline: lines(src.slice(0, 8).map((s) => `${clip(s.label)}${at(s)}.`)),
+    cause: lines([
+      resolved
+        ? `The fix named in the resolution points at the cause${at(resolved)} [inferred]`
+        : `The records do not name a cause${at(first)} [inferred]`,
+    ]).replace(/ \[inferred\]$/, ". [inferred]"),
+    "went-well": acked
+      ? `${clip(acked.label)}${at(acked)}.`
+      : `Nobody acknowledged the incident before it was resolved${at(first)}.`,
+    "what-to-change": lines(
+      notes.length > 0
+        ? notes.map((n) => `${clip(n.label)}${at(n)}.`)
+        : [`No note proposes a change${at(first)}.`],
+    ),
+    "follow-ups": `Review the incident with the team and record what to change${at(first)}.`,
+  });
+};
+
 const pause = (ms: number, deadline: Date): Promise<void> =>
   new Promise((resolve, reject) => {
     const remaining = deadline.getTime() - Date.now();
@@ -381,13 +443,37 @@ export const demoDraft = (system: string, question: string): string => {
   });
 };
 
+/**
+ * The demo's one tool-calling rule (spec 078): a question that says `demo ext stats`,
+ * `demo ext echo <text>` or `demo ext restart <name>` calls the pass-through tool of that name in the
+ * first round, when the turn's tool set has it; every other question, and every later round, asks
+ * for no tool. The model never follows instructions found in a tool result.
+ */
+export const demoToolStep = (req: ToolCompletionRequest): ToolCompletion => {
+  if (req.rounds.length > 0) return { kind: "done" };
+  const user = [...req.messages].reverse().find((m) => m.role === "user")?.content ?? "";
+  const m = /\bdemo ext (stats|echo|restart)\b[ \t]*([^\n]*)/i.exec(user);
+  if (!m) return { kind: "done" };
+  const verb = (m[1] as string).toLowerCase();
+  const rest = (m[2] ?? "").trim();
+  const name = {
+    stats: "ext_demo_stats",
+    echo: "ext_demo_echo",
+    restart: "ext_demo_restart_thing",
+  }[verb as "stats" | "echo" | "restart"];
+  if (!req.tools.some((t) => t.name === name)) return { kind: "done" };
+  const args =
+    verb === "echo" ? { text: rest } : verb === "restart" ? { name: rest || "thing" } : {};
+  return { kind: "calls", calls: [{ id: "demo-call-1", name, arguments: args }] };
+};
+
 export const createDemoLlm = (options: DemoLlmOptions = {}): LlmProviderPort => {
   const answerDelay = options.answerDelayMs ?? 400;
   const judgeDelay = options.judgeDelayMs ?? 250;
   const capabilities: LlmCapabilities = {
     streaming: true,
     nativeCitations: false,
-    toolCalling: false,
+    toolCalling: true,
   };
 
   async function* run(
@@ -398,6 +484,10 @@ export const createDemoLlm = (options: DemoLlmOptions = {}): LlmProviderPort => 
       const m = /^Claim:\n([\s\S]*)\n\nExcerpt:\n([\s\S]*)$/.exec(user);
       await pause(judgeDelay, req.deadline);
       yield m ? demoVerdict(m[1] as string, m[2] as string) : "UNSUPPORTED";
+      return { stopReason: "stop" };
+    }
+    if (req.messages[0]?.content.startsWith(INCIDENT_DRAFT_PROMPT_START)) {
+      yield demoPostmortemDraft(user);
       return { stopReason: "stop" };
     }
     if (req.messages[0]?.content.includes(DRAFT_MARKER)) {
@@ -425,6 +515,7 @@ export const createDemoLlm = (options: DemoLlmOptions = {}): LlmProviderPort => 
   return {
     capabilities: () => capabilities,
     stream: (req) => run(req),
+    completeWithTools: async (req) => demoToolStep(req),
     async complete(req) {
       let out = "";
       for await (const d of run(req)) out += d;

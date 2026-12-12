@@ -1,0 +1,27 @@
+---
+id: TASK-146
+title: 'Tests: no clock time bombs (injected clock everywhere, shifted-clock CI job)'
+status: To Do
+assignee: []
+created_date: '2026-12-12T12:25:44Z'
+labels:
+  - testing
+  - ci
+  - hygiene
+dependencies: []
+ordinal: 137000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Two tests went red on main on 2026-12-12 once real time passed their pinned clock plus a short deadline: packages/llm-fake/test/log-drafts.test.ts (fixed in PR 91) and apps/server/test/drift-check-redaction.test.ts (fixed in lane A's PR 98). Both pin the test clock, while a fake or adapter compares a deadline with the real Date.now(). A sweep of main d54de4a with a require-shim that moves every no-argument new Date() and Date.now() 2 hours ahead (NODE_OPTIONS=--require <shim>, which subclasses Date and overrides now()) failed 49 test files: core and server qa-*, gate-apply/storage/workload, eval-*, image-updates-propose, provisioning-proposer, settings/plans/review APIs, and one store-memory file. Not every one is a real bomb; many likely share one cause, where store-memory or the fakes read real time for leases and deadlines instead of the injected clock. Fix the cause once (fakes and stores take the injected clock), then guard it.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Fakes (llm-fake, iac-fake, deploy fakes) and store-memory compare deadlines and leases with the injected clock, never Date.now(), or the tests pass deadlines derived from real time
+- [ ] #2 The full test suite passes with the clock shifted +2 h and +3 days by a checked-in shim (scripts/clock-shift.cjs)
+- [ ] #3 A CI job runs the unit tests with the shifted clock, so a new time bomb fails at PR time
+- [ ] #4 docs (testing notes) say how to pin a clock without creating a bomb
+<!-- AC:END -->

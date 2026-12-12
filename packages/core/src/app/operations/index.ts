@@ -29,6 +29,22 @@ import {
 import { getHostHygiene, listHostHygiene } from "./hygiene.js";
 import { imageOpenBumpPr, listImageUpdates } from "./image-updates.js";
 import { inboxDismiss, inboxItem, inboxList, inboxSnooze, inboxUndo } from "./inbox.js";
+import {
+  getIncident,
+  incidentAcknowledge,
+  incidentDeclare,
+  incidentDelete,
+  incidentMembersSet,
+  incidentNoteAdd,
+  incidentNoteRemove,
+  incidentPlanLink,
+  incidentReopen,
+  incidentResolve,
+  listIncidents,
+  postmortemEdit,
+  postmortemFile,
+  postmortemUnfile,
+} from "./incidents.js";
 import { getVm, listNodes, listVms } from "./inventory.js";
 import { findRunbook, getDocument, reportHypothesis, startInvestigation } from "./investigation.js";
 import {
@@ -72,6 +88,7 @@ import { whoami } from "./whoami.js";
 
 export * from "./display-kinds.js";
 export * from "./displays.js";
+export * from "./ext.js";
 export {
   LIST_IMAGE_UPDATES_OPERATION_ID,
   OPEN_BUMP_PR_OPERATION_ID,
@@ -174,6 +191,20 @@ export const operationRegistry = createRegistry([
   listAlertGroups,
   getAlertGroup,
   listDetectors,
+  listIncidents,
+  getIncident,
+  incidentDeclare,
+  incidentAcknowledge,
+  incidentNoteAdd,
+  incidentNoteRemove,
+  incidentMembersSet,
+  incidentPlanLink,
+  incidentResolve,
+  incidentReopen,
+  incidentDelete,
+  postmortemEdit,
+  postmortemFile,
+  postmortemUnfile,
   findRunbook,
   getDocument,
   reportHypothesis,

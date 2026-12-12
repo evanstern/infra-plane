@@ -154,6 +154,57 @@ export const ERROR_CODES = {
     retryable: false,
     message: "Those host access settings are not valid.",
   },
+  // Incidents and postmortem drafts (spec 066).
+  "incident.not_found": {
+    status: 404,
+    retryable: false,
+    message: "That incident was not found.",
+  },
+  "incident.conflict": {
+    status: 409,
+    retryable: false,
+    message: "The incident changed; reload and try again.",
+  },
+  "incident.invalid": {
+    status: 400,
+    retryable: false,
+    message: "That incident request is not valid.",
+  },
+  "incident.bad_state": {
+    status: 409,
+    retryable: false,
+    message: "The incident is not in a state that allows this.",
+  },
+  "incident.source_not_found": {
+    status: 404,
+    retryable: false,
+    message: "The alert group or Inbox item to declare from was not found.",
+  },
+  "incident.not_deletable": {
+    status: 409,
+    retryable: false,
+    message: "An incident with notes or plans cannot be deleted.",
+  },
+  "postmortem.not_found": {
+    status: 404,
+    retryable: false,
+    message: "That incident has no postmortem draft.",
+  },
+  "postmortem.no_store": {
+    status: 409,
+    retryable: false,
+    message: "No knowledge store is configured to file postmortems in.",
+  },
+  "postmortem.store_failed": {
+    status: 502,
+    retryable: false,
+    message: "The knowledge store did not take the postmortem.",
+  },
+  "postmortem.confirm_replace": {
+    status: 409,
+    retryable: false,
+    message: "A postmortem is already filed; confirm to replace it.",
+  },
   // Backup skip list (spec 081).
   "backup_skip.conflict": {
     status: 409,
@@ -253,6 +304,22 @@ export const ERROR_CODES = {
     status: 400,
     retryable: false,
     message: "Those MCP server settings are not valid.",
+  },
+  // Pass-through tools (spec 078, ADR-0071). Gateway codes of a call pass through unchanged.
+  "ext.not_offered": {
+    status: 404,
+    retryable: false,
+    message: "That tool is not offered. Turn it on in Settings, under MCP servers.",
+  },
+  "ext.schema_invalid": {
+    status: 422,
+    retryable: false,
+    message: "The server's description of that tool's input is not usable, so it is not offered.",
+  },
+  "ext.arguments_invalid": {
+    status: 400,
+    retryable: false,
+    message: "The arguments do not match the tool's input schema.",
   },
   // Dependency map and blast radius (spec 055).
   "dependencies.bad_entity": {

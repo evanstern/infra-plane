@@ -157,6 +157,8 @@ export const assistProfileViewSchema = z.object({
       mark: z.literal("run").optional(),
       /** False for a tool the 15-tool limit leaves out of a turn. */
       inTurn: z.boolean(),
+      /** A pass-through tool's server name (spec 078 D8): the panel groups these under it. */
+      server: z.string().optional(),
     }),
   ),
   /** Plan kinds `plan_change` may propose here; empty when the view proposes none. */
