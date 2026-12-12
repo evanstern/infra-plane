@@ -3,7 +3,6 @@
 // app.ts).
 
 import type { SessionManager, SessionRecord } from "@infra-plane/api";
-import type { SourceSettingsEntry } from "@infra-plane/contracts";
 import type {
   AgentKeyService,
   AgentRunService,
@@ -13,6 +12,7 @@ import type {
   BackupService,
   CatalogService,
   ConsoleSessions,
+  ContextEngineService,
   CoverageService,
   DependencyService,
   DeployRunners,
@@ -224,8 +224,8 @@ export interface AppServices extends AppDeps {
   readonly knowledgeStore?: KnowledgeStorePort;
   /** The forge write side and the repositories a runbook change may target (spec 072). */
   readonly forgeChange?: ForgeChangeConfig;
-  /** Settings > Sources: the configured MCP sources and their last search outcome (spec 071). */
-  readonly sourceSettings: () => readonly SourceSettingsEntry[];
+  /** The context engines (spec 082); absent when none is configured. */
+  readonly engines?: ContextEngineService;
 }
 
 export interface AppEnv {

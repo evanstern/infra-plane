@@ -34,7 +34,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useInRouterContext, useNavigate } from "react-router";
 import { ViewMarker } from "~/components/assistant/now-looking-card";
 import { CaptureFlow } from "~/components/capture/capture-flow";
 import { TurnConfirmation } from "~/components/qa-confirmation";
@@ -42,7 +42,7 @@ import { useCsrf } from "~/components/vm-actions";
 import { ApiError, decidePlan, getPlan, openResearchItem, type PlanDetail } from "~/lib/api";
 import { PROFILE_NAMES } from "~/lib/assist";
 import { renderInline } from "~/lib/inline-markdown";
-import { sourceLabel, usePersonalSourceNames } from "~/lib/personal-sources";
+import { engineAddress, useEngineNames } from "~/lib/personal-sources";
 import { ask, findChat, type QaChatEntry } from "~/lib/qa-chat";
 import { loadFreshness } from "~/lib/qa-freshness";
 import { fullFromDetail, PLAN_MOVED, planNow, readablePlanIds } from "~/lib/qa-plans";
@@ -227,26 +227,91 @@ export function SentenceText({
   );
 }
 
+/** A source's name; an engine's name links to its page (spec 082 D12). Built-in sources stay plain. */
+function SourceName({
+  name,
+  engines,
+  personal,
+  inRouter,
+}: {
+  name: string;
+  engines: readonly string[];
+  personal: readonly string[];
+  inRouter: boolean;
+}) {
+  const suffix = personal.includes(name) ? " (personal)" : "";
+  if (!engines.includes(name)) return <>{`${name}${suffix}`}</>;
+  const to = engineAddress(name);
+  return (
+    <>
+      {inRouter ? (
+        <Link to={to} className="underline underline-offset-2" data-slot="engine-link">
+          {name}
+        </Link>
+      ) : (
+        <a href={to} className="underline underline-offset-2" data-slot="engine-link">
+          {name}
+        </a>
+      )}
+      {suffix}
+    </>
+  );
+}
+
+function joined(items: readonly React.ReactNode[]): React.ReactNode {
+  return items.map((item, i) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list of names, in order
+    <Fragment key={i}>
+      {i > 0 ? ", " : null}
+      {item}
+    </Fragment>
+  ));
+}
+
 function SourcesLine({ turn }: { turn: TurnState }) {
-  // A source's "(personal)" label comes from the configured sources, not from the turn.
-  const personal = usePersonalSourceNames();
+  // Which sources are engines, and which are personal, come from the configured engines, not from the turn.
+  const { all: engines, personal } = useEngineNames();
+  const inRouter = useInRouterContext();
   const searched = turn.abstain?.searched.length ? turn.abstain.searched : turn.searched;
   if (searched.length === 0 && turn.timedOut.length === 0 && turn.failed.length === 0) return null;
+  const name = (n: string) => (
+    <SourceName name={n} engines={engines} personal={personal} inRouter={inRouter} />
+  );
+  // An engine that was routed but did not answer is named under "Not searched" with its reason; a
+  // built-in source keeps the two lines it always had.
+  const isEngine = (n: string) => engines.includes(n);
+  const timedOutPlain = turn.timedOut.filter((n) => !isEngine(n));
+  const failedPlain = turn.failed.filter((n) => !isEngine(n));
+  const notSearched = [
+    ...turn.timedOut.filter(isEngine).map((n) => ({ n, reason: "did not answer in time" })),
+    ...turn.failed
+      .filter((n) => isEngine(n) && !turn.timedOut.includes(n))
+      .map((n) => ({ n, reason: "failed" })),
+  ];
   return (
     <div className="mt-3 space-y-0.5 text-xs text-muted-foreground" data-slot="sources">
       <p data-slot="sources-searched">
-        Sources searched:{" "}
-        {searched.length ? searched.map((n) => sourceLabel(n, personal)).join(", ") : "none"}
+        Sources searched: {searched.length ? joined(searched.map(name)) : "none"}
       </p>
-      {turn.timedOut.length ? (
-        <p data-slot="sources-timed-out">
-          Did not respond in time: {turn.timedOut.map((n) => sourceLabel(n, personal)).join(", ")}
+      {notSearched.length ? (
+        <p data-slot="sources-not-searched">
+          Not searched:{" "}
+          {joined(
+            notSearched.map(({ n, reason }) => (
+              <>
+                {name(n)} ({reason})
+              </>
+            )),
+          )}
         </p>
       ) : null}
-      {turn.failed.length ? (
-        <p data-slot="sources-failed">
-          Could not be reached: {turn.failed.map((n) => sourceLabel(n, personal)).join(", ")}
+      {timedOutPlain.length ? (
+        <p data-slot="sources-timed-out">
+          Did not respond in time: {joined(timedOutPlain.map(name))}
         </p>
+      ) : null}
+      {failedPlain.length ? (
+        <p data-slot="sources-failed">Could not be reached: {joined(failedPlain.map(name))}</p>
       ) : null}
     </div>
   );

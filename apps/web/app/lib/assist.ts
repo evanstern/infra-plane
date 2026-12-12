@@ -27,6 +27,8 @@ export const PROFILE_NAMES: Record<AssistProfileId, string> = {
   inbox: "Inbox",
   "inbox.item": "Inbox item",
   "estate.vm": "VM",
+  "estate.engines": "Context engines",
+  "estate.engine": "Context engine",
   "estate.changes": "Changes",
   "estate.drift": "Drift report",
   secrets: "Secrets",
@@ -76,6 +78,9 @@ export function buildAssistContext(input: ContextInput): {
       break;
     case "estate.vm":
       raw = { vmid: Number(params.vmid) };
+      break;
+    case "estate.engine":
+      raw = { engine: params.engine };
       break;
     case "estate.changes": {
       // The key of the entity whose Changes tab this is, from the route's own params.

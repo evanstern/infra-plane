@@ -54,6 +54,7 @@ import { seedDemoDeploys } from "./deploy-wiring.js";
 import { drain } from "./drain.js";
 import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { assertNoPoolConflicts } from "./drill-wiring.js";
+import { withEngines } from "./engines-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { hypervisorLabel } from "./hypervisor-label.js";
 import { buildDriftChecks } from "./iac-wiring.js";
@@ -414,7 +415,10 @@ const main = async (): Promise<void> => {
     ...(logsFakeStore ? { fakeStore: logsFakeStore } : {}),
   });
   const logs = builtLogs?.service;
-  const qaPorts = withLogsSource(qaPortsBase, builtLogs, { clock, uiBaseUrl: config.publicUrl });
+  const qaPorts = withEngines(
+    withLogsSource(qaPortsBase, builtLogs, { clock, uiBaseUrl: config.publicUrl }),
+    { store, clock },
+  );
   catalogRef = builtCatalog?.catalog;
   catalogHolder.current = catalogRef;
   // One scheduler service: the API routes and the schedule operations read and write through it,

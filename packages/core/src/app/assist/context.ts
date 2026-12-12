@@ -37,6 +37,9 @@ const READS: Record<AssistProfileId, (c: Record<string, unknown>) => ContextRead
   inbox: (c) => (c.itemId ? [{ operation: "inbox_item", input: { itemId: c.itemId } }] : []),
   "inbox.item": (c) => [{ operation: "inbox_item", input: { itemId: c.itemId } }],
   "estate.vm": (c) => [{ operation: "get_vm", input: { vmid: c.vmid } }],
+  // No operation reads an engine yet; the preamble tells the model it is on the page (spec 082 D14).
+  "estate.engines": () => [],
+  "estate.engine": () => [],
   "estate.changes": (c) => [
     {
       operation: "list_timeline",

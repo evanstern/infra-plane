@@ -65,6 +65,7 @@ import { buildDependencies, type DependencyWiring } from "./dependencies-wiring.
 import { buildDeployWiring } from "./deploy-wiring.js";
 import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
+import { withEngines } from "./engines-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { buildEvals } from "./evals-wiring.js";
 import { type BuiltExpiry, buildExpiry } from "./expiry-wiring.js";
@@ -75,7 +76,6 @@ import { hypervisorLabel } from "./hypervisor-label.js";
 import { buildDriftChecks } from "./iac-wiring.js";
 import { buildImageUpdatesWiring } from "./image-updates-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
-import { sourceSettingsOf } from "./mcp-sources-wiring.js";
 import { buildMedia } from "./media-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildNetworkWiring, type NetworkWiring } from "./network-wiring.js";
@@ -626,12 +626,15 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         ...(deps.logsFakeStore ? { fakeStore: deps.logsFakeStore } : {}),
       });
   const logs: LogService | undefined = deps.logs ?? builtLogs?.service;
-  const qaPorts = deps.qa
-    ? qaBase
-    : withLogsSource(qaBase, builtLogs, {
-        clock: deps.clock,
-        uiBaseUrl: deps.config.publicUrl,
-      });
+  const qaPorts = withEngines(
+    deps.qa
+      ? qaBase
+      : withLogsSource(qaBase, builtLogs, {
+          clock: deps.clock,
+          uiBaseUrl: deps.config.publicUrl,
+        }),
+    { store: deps.store, clock: deps.clock },
+  );
   const timeline = buildTimeline(
     deps.store,
     backups,
@@ -776,13 +779,15 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     timeline,
     reports,
     qaService,
-    sourceSettings: () => sourceSettingsOf(qaPorts.sources),
+    ...(qaPorts.engineService ? { engines: qaPorts.engineService } : {}),
     evals:
       deps.evals ??
       buildEvals({ config: deps.config, store: deps.store, clock: deps.clock, qa: qaService }),
   };
   // The scripted agent's tool calls run on these services (spec 053).
   agent.operations?.bind(() => services);
+  // An engine's Inbox items read through the Inbox by entity (spec 082 D7).
+  qaPorts.engineService?.bindInbox(async () => (await inbox.list()).groups.flatMap((g) => g.items));
   const storeUp = storeProbe(deps.store, deps.clock);
   // The hypervisor port has no ping; a node listing is the cheapest real read.
   const hypervisorUp = cachedProbe(async () => {

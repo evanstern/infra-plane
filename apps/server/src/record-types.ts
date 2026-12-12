@@ -39,4 +39,5 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "reconcile-setting",
   "expiry-reading",
   "expiry-windows",
+  "engine-call",
 ];
