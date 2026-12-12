@@ -10,6 +10,7 @@ import {
   stackPlanTargetSchema,
 } from "./deploys.js";
 import { HOST_ENTITY_PATTERN, HOST_PATCH_SCOPES } from "./host-hygiene.js";
+import { extFingerprintSchema, extPlanTargetSchema, isExtPlanAction } from "./mcp-gateway.js";
 import {
   isNetworkPlanAction,
   networkFingerprintSchema,
@@ -47,6 +48,7 @@ export const PLAN_ACTIONS = [
   "host.patch",
   "route.sync",
   "dns.sync",
+  "ext.call",
 ] as const;
 /**
  * The steps of the drill family (spec 049). They are step kinds only: a plan is never requested
@@ -140,6 +142,7 @@ export const planTargetSchema = z.union([
   drillPlanTargetSchema,
   stackPlanTargetSchema,
   networkPlanTargetSchema,
+  extPlanTargetSchema,
 ]);
 
 export const fingerprintSchema = z.object({
@@ -186,6 +189,7 @@ export const planFingerprintSchema = z.union([
   hostPatchFingerprintSchema,
   stackFingerprintSchema,
   networkFingerprintSchema,
+  extFingerprintSchema,
 ]);
 
 /** A plan as `planJson` serves it: every timestamp an ISO string. */
@@ -324,7 +328,28 @@ export const refinePlanChange = (
       message: "stack is only for stack actions",
     });
   }
-  if (isNetworkPlanAction(v.action)) {
+  if (isExtPlanAction(v.action)) {
+    // A pass-through call names its server and tool in params (spec 078 D5); no VM, host or workload.
+    for (const k of ["vmid", "host", "workloadId"] as const) {
+      if (v[k] !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: [k],
+          message: `${v.action} takes params.server and params.tool, not ${k}`,
+        });
+      }
+    }
+    for (const k of ["server", "tool"] as const) {
+      const value = v.params?.[k];
+      if (typeof value !== "string" || value.length === 0) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["params", k],
+          message: `${v.action} takes params.${k}`,
+        });
+      }
+    }
+  } else if (isNetworkPlanAction(v.action)) {
     // A sync names its instance in params: `proxy` for route.sync, `dns` for dns.sync.
     for (const k of ["vmid", "host", "workloadId"] as const) {
       if (v[k] !== undefined)

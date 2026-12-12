@@ -1,5 +1,6 @@
 // Agent keys on the wire (GET/POST /api/agent-keys, POST /api/agent-keys/:id/revoke).
 import { z } from "zod";
+import { EXT_ENTRY_PATTERN } from "./mcp-gateway.js";
 
 export const agentKeySchema = z.object({
   id: z.string(),
@@ -10,6 +11,8 @@ export const agentKeySchema = z.object({
   revokedAt: z.string().nullable(),
   /** Gateway upstream names the key may reach, or `*`; empty means none (spec 077 D4). */
   upstreams: z.array(z.string()).default([]),
+  /** The key's tool-set id, or null for the default agent set (spec 078 D3 adds `+ext:` entries). */
+  toolSet: z.string().nullable().default(null),
 });
 export type AgentKeyView = z.infer<typeof agentKeySchema>;
 
@@ -28,6 +31,14 @@ export const createAgentKeyRequestSchema = z.object({
   name: z.string().max(100),
   /** Upstream names or `*` (spec 077 D4). Omitted means none. */
   upstreams: z.array(z.string().min(1).max(64)).max(50).optional(),
+  /**
+   * Pass-through tool entries (spec 078 D3): `ext:*` or `ext:<server>`. Omitted means none. The
+   * key's tool set becomes the default agent set plus these entries.
+   */
+  extTools: z
+    .array(z.string().regex(EXT_ENTRY_PATTERN, "ext:* or ext:<server>"))
+    .max(50)
+    .optional(),
 });
 export type CreateAgentKeyRequest = z.infer<typeof createAgentKeyRequestSchema>;
 
