@@ -1,6 +1,9 @@
 // Hypervisor port — see specs/001-vm-lifecycle/contracts/hypervisor-port.md.
 // Adapters throw only PortError with codes Unreachable | NotFound | Forbidden | Conflict | Invalid.
 
+/** Spec 107: compression of a VM backup, by hypervisor-neutral name. */
+export type BackupCompress = "zstd" | "gzip" | "lzo" | "none";
+
 export interface VmRef {
   readonly node: string;
   readonly vmid: number;
@@ -68,6 +71,8 @@ export interface HypervisorBackup {
   readonly outcome: "ok" | "failed";
   readonly sizeBytes: number | null;
   readonly verification: "ok" | "failed" | null;
+  /** Spec 107: the compression a backup made through the port asked for (the fake records it). */
+  readonly compress?: BackupCompress;
 }
 
 /**
@@ -222,7 +227,12 @@ export type HypervisorAction =
     }
   | { readonly kind: "snapshot.rollback"; readonly name: string }
   | { readonly kind: "snapshot.delete"; readonly name: string }
-  | { readonly kind: "vm.backup"; readonly storage: string; readonly mode: "snapshot" };
+  | {
+      readonly kind: "vm.backup";
+      readonly storage: string;
+      readonly mode: "snapshot";
+      readonly compress: BackupCompress;
+    };
 
 export type PrecheckResult =
   | { readonly ok: true }
@@ -259,7 +269,10 @@ export interface HypervisorPort {
   /** Empty when capabilities().backups.list is false. */
   listBackups(): Promise<HypervisorBackup[]>;
   /** Throws Invalid when capabilities().backups.create is false. */
-  backup(ref: VmRef, opts: { storage: string; mode: "snapshot" }): Promise<TaskRef>;
+  backup(
+    ref: VmRef,
+    opts: { storage: string; mode: "snapshot"; compress: BackupCompress },
+  ): Promise<TaskRef>;
   taskStatus(task: TaskRef): Promise<TaskState>;
   taskLog(task: TaskRef, opts: { fromLine: number }): Promise<TaskLogPage>;
   /**

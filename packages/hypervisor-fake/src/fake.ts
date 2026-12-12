@@ -702,6 +702,7 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
           outcome: "ok",
           sizeBytes: Math.floor(sizeBytes / 5),
           verification: null,
+          compress: o.compress,
         });
       });
     },

@@ -75,7 +75,7 @@ describe("fake hypervisor", () => {
 
 describe("fake backups (spec 030)", () => {
   const ref = { node: "node-a", vmid: 9001 };
-  const backup = { storage: "backups", mode: "snapshot" } as const;
+  const backup = { storage: "backups", mode: "snapshot", compress: "zstd" } as const;
 
   it("seeds a failed verification, a failed run and an orphaned backup", async () => {
     const hv = createFakeHypervisor();
@@ -84,6 +84,13 @@ describe("fake backups (spec 030)", () => {
     expect(all.some((b) => b.outcome === "failed")).toBe(true);
     const inventory = new Set((await hv.listVms()).map((v) => v.ref.vmid));
     expect(all.some((b) => !inventory.has(b.vmid))).toBe(true);
+  });
+
+  it("records the compression mode on the backup it creates (spec 107)", async () => {
+    const hv = createFakeHypervisor({ taskDelayMs: 2 });
+    await done(hv, await hv.backup(ref, { ...backup, compress: "gzip" }));
+    const mine = (await hv.listBackups()).filter((b) => b.vmid === ref.vmid && b.compress);
+    expect(mine.map((b) => b.compress)).toEqual(["gzip"]);
   });
 
   it("appends a backup when the task finishes and honours failNext", async () => {
@@ -101,7 +108,7 @@ describe("fake backups (spec 030)", () => {
   it("refuses an unknown storage and a locked VM, and can be made unreachable", async () => {
     const hv = createFakeHypervisor();
     const pre = (storage: string) =>
-      hv.precheck(ref, { kind: "vm.backup", storage, mode: "snapshot" });
+      hv.precheck(ref, { kind: "vm.backup", storage, mode: "snapshot", compress: "zstd" });
     expect((await pre("nope")).ok).toBe(false);
     hv.setLock(9001, "backup");
     expect((await pre("backups")).ok).toBe(false);

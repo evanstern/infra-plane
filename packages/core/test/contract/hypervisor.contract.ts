@@ -315,9 +315,14 @@ export const hypervisorContract = (
       gated("starts a backup and waits for its task", "create", true, async () => {
         const ref = h.fixtures.running;
         const storage = (await h.hv.listBackups())[0]?.storage ?? "backups";
-        const pre = await h.hv.precheck(ref, { kind: "vm.backup", storage, mode: "snapshot" });
+        const pre = await h.hv.precheck(ref, {
+          kind: "vm.backup",
+          storage,
+          mode: "snapshot",
+          compress: "zstd",
+        });
         expect(pre.ok).toBe(true);
-        const task = await h.hv.backup(ref, { storage, mode: "snapshot" });
+        const task = await h.hv.backup(ref, { storage, mode: "snapshot", compress: "zstd" });
         await runOk(task);
         expect(await statusOf(ref)).toBe("running");
       });
@@ -327,6 +332,7 @@ export const hypervisorContract = (
           kind: "vm.backup",
           storage: "backups",
           mode: "snapshot",
+          compress: "zstd",
         });
         expect(result.ok).toBe(false);
         if (!result.ok) expect(result.reason.length).toBeGreaterThan(0);

@@ -93,10 +93,19 @@ export type VmStatus = z.infer<typeof vmStatusSchema>;
 
 const params = z.record(z.string(), z.unknown());
 
-/** Params of a `vm.backup` plan: the target storage and the mode (snapshot keeps the VM running). */
+/** Compression of a VM backup (spec 107): hypervisor-neutral names. */
+export const BACKUP_COMPRESS_MODES = ["zstd", "gzip", "lzo", "none"] as const;
+export const backupCompressSchema = z.enum(BACKUP_COMPRESS_MODES);
+export type BackupCompress = z.infer<typeof backupCompressSchema>;
+
+/**
+ * Params of a `vm.backup` plan: the target storage, the mode (snapshot keeps the VM running) and
+ * the compression (absent: the deployment's default, zstd unless IP_BACKUP_COMPRESS says otherwise).
+ */
 export const vmBackupParamsSchema = z.object({
   storage: z.string().min(1).optional(),
   mode: z.literal("snapshot").optional(),
+  compress: backupCompressSchema.optional(),
 });
 export type VmBackupParams = z.infer<typeof vmBackupParamsSchema>;
 
