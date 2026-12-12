@@ -1,9 +1,11 @@
 ---
 id: TASK-107
 title: 'Proxmox metrics adapter: node and VM history from rrddata'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T02:53:10Z'
+updated_date: '2026-12-12T20:19:15Z'
 labels:
   - proxmox
   - roadmap
@@ -31,3 +33,9 @@ ordinal: 105000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/106-hypervisor-load, ADR-0090: hypervisor port capabilities load (currentLoad) and nodeMetrics (nodeResources, nodeMetrics); Proxmox + fake; metrics-hypervisor adapter as a health source of kind hypervisor; HostSample.entity; get_node_resources/get_node_metrics; node Resources tab; docs. Built on the recommended option of the corrected decision card (health source + node history).
+<!-- SECTION:PLAN:END -->
