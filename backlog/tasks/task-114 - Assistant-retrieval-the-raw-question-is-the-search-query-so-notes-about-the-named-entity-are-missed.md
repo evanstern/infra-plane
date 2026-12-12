@@ -3,9 +3,11 @@ id: TASK-114
 title: >-
   Assistant retrieval: the raw question is the search query, so notes about the
   named entity are missed
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T03:42:00Z'
+updated_date: '2026-12-12T20:19:51Z'
 labels:
   - cited-qa
   - assistant
@@ -26,3 +28,9 @@ Found 2026-12-12 in live test 2 of assistant tool calling in production. The que
 - [ ] #2 A test reproduces the live case: a question with one entity name and common words, against a source that ranks by word match
 - [ ] #3 An answer does not state that no further notes exist, and an answer-quality eval case covers this
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 091: search each source with the question plus each known entity name found in it (inventory, catalog, stacks via QaOptions.entityNames), fused by RRF; a prompt rule against claiming no further notes exist; golden-case mustNotContain and a demo eval case. Assistant search tool carded separately. One sonnet dispatch.
+<!-- SECTION:PLAN:END -->
