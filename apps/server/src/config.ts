@@ -553,6 +553,8 @@ export interface Config {
   } | null;
   /** Pull requests one agent key may open per rolling 24 hours; 0 is no cap (IP_AGENT_PR_DAILY_MAX). */
   readonly agentPrDailyMax: number;
+  /** The credential broker (spec 115, ADR-0101). Every default keeps today's behaviour. */
+  readonly broker: BrokerConfig;
   /**
    * MCP search/fetch servers configured as context sources (spec 071), from IP_MCP_SOURCES_FILE.
    * Empty when unset. Each token comes from the variable its entry names (or that variable's
@@ -686,6 +688,32 @@ export type AgentRuntimeConfig =
       readonly token: string;
       readonly agent: string | undefined;
     };
+
+/** Where a broker reads its root secret: the variables the deployment holds, or an item in the vault. */
+export type BrokerRootConfig =
+  | { readonly source: "env" }
+  | { readonly source: "vaultwarden"; readonly item: string };
+
+/** The credential broker's configuration (spec 115). */
+export interface BrokerConfig {
+  readonly proxmox: {
+    /** `static`: today's token. `mint`: a token per action. `fake`: the demo's. */
+    readonly mode: "static" | "mint" | "fake";
+    readonly role: string | undefined;
+    readonly root: BrokerRootConfig;
+  };
+  readonly github: {
+    /** `static`: today's token. `app`: an installation token per change. `fake`: the demo's. */
+    readonly mode: "static" | "app" | "fake";
+    readonly appId: string | undefined;
+    /** A file holding the App's private key; read for one issue and dropped. */
+    readonly keyFile: string | undefined;
+    readonly installationId: string | undefined;
+    readonly root: BrokerRootConfig;
+  };
+  /** The operator's `bw serve` endpoint; null when unset. */
+  readonly vaultwardenServeUrl: string | null;
+}
 
 export type Env = Readonly<Record<string, string | undefined>>;
 export type ReadSecretFile = (path: string) => string;
@@ -835,6 +863,20 @@ const schema = z.object({
     .default(10),
   IP_GITHUB_TOKEN: optional,
   IP_GITHUB_API_URL: optional,
+  // The credential broker (spec 115, ADR-0101). Unset keeps today's long-lived credentials.
+  IP_BROKER_PROXMOX: z
+    .enum(["static", "mint", "fake"], { error: 'must be "static" or "mint"' })
+    .default("static"),
+  IP_BROKER_PVE_ROLE: optional,
+  IP_BROKER_GITHUB: z
+    .enum(["static", "app", "fake"], { error: 'must be "static" or "app"' })
+    .default("static"),
+  IP_BROKER_GITHUB_APP_ID: optional,
+  IP_BROKER_GITHUB_APP_KEY_FILE: optional,
+  IP_BROKER_GITHUB_INSTALLATION_ID: optional,
+  IP_VAULTWARDEN_SERVE_URL: optional,
+  IP_BROKER_ROOT_PROXMOX: optional,
+  IP_BROKER_ROOT_GITHUB: optional,
   // Golden sets of a deployment (spec 068): comma-separated `name=path` pairs. Each path is a
   // golden set JSON file outside the repo; the name must equal the file's own `name`. Checked at
   // start-up; changing a file takes a restart. Example: IP_EVAL_SETS=site=/etc/ip/evals/site.json
@@ -3308,6 +3350,114 @@ const readAlertsFile = (
   return problems.length > start ? null : c;
 };
 
+/** A Proxmox role name, spliced into an ACL call, so it is held strict. */
+const BROKER_ROLE = /^[A-Za-z0-9._-]{1,64}$/;
+
+/**
+ * Reads the credential broker's variables (spec 115). Problems name the variable and the rule,
+ * never a value. Static is the default for both kinds and needs nothing else.
+ */
+const readBroker = (
+  e: {
+    readonly NODE_ENV?: string | undefined;
+    readonly IP_BROKER_PROXMOX: "static" | "mint" | "fake";
+    readonly IP_BROKER_PVE_ROLE?: string | undefined;
+    readonly IP_BROKER_GITHUB: "static" | "app" | "fake";
+    readonly IP_BROKER_GITHUB_APP_ID?: string | undefined;
+    readonly IP_BROKER_GITHUB_APP_KEY_FILE?: string | undefined;
+    readonly IP_BROKER_GITHUB_INSTALLATION_ID?: string | undefined;
+    readonly IP_VAULTWARDEN_SERVE_URL?: string | undefined;
+    readonly IP_BROKER_ROOT_PROXMOX?: string | undefined;
+    readonly IP_BROKER_ROOT_GITHUB?: string | undefined;
+    readonly IP_CHANGE_REPOS?: string | undefined;
+    readonly IP_AGENT_PR_REPOS?: string | undefined;
+  },
+  hypervisor: Config["hypervisor"],
+  problems: string[],
+): BrokerConfig => {
+  const serve = e.IP_VAULTWARDEN_SERVE_URL;
+  if (serve !== undefined && !httpUrl.safeParse(serve).success) {
+    problems.push("IP_VAULTWARDEN_SERVE_URL: must be an http(s) URL");
+  }
+  const rootOf = (name: "IP_BROKER_ROOT_PROXMOX" | "IP_BROKER_ROOT_GITHUB"): BrokerRootConfig => {
+    const item = e[name];
+    if (item === undefined) return { source: "env" };
+    if (serve === undefined) {
+      problems.push(`${name}: needs IP_VAULTWARDEN_SERVE_URL (the vault the item is read from)`);
+    }
+    return { source: "vaultwarden", item };
+  };
+  const demoOnly = (name: string) => {
+    if (e.NODE_ENV === "production") {
+      problems.push(`${name}: fake is not allowed when NODE_ENV=production`);
+    }
+  };
+
+  const pveMode = e.IP_BROKER_PROXMOX;
+  if (pveMode === "mint") {
+    if (hypervisor.kind !== "proxmox") {
+      problems.push("IP_BROKER_PROXMOX: mint needs IP_HYPERVISOR=proxmox");
+    }
+    if (e.IP_BROKER_PVE_ROLE === undefined) {
+      problems.push("IP_BROKER_PVE_ROLE: is required when IP_BROKER_PROXMOX=mint");
+    } else if (!BROKER_ROLE.test(e.IP_BROKER_PVE_ROLE)) {
+      problems.push("IP_BROKER_PVE_ROLE: must be a Proxmox role name (letters, digits, . - _)");
+    }
+  } else {
+    if (e.IP_BROKER_PVE_ROLE !== undefined) {
+      problems.push("IP_BROKER_PVE_ROLE: is only used with IP_BROKER_PROXMOX=mint");
+    }
+    if (e.IP_BROKER_ROOT_PROXMOX !== undefined) {
+      problems.push("IP_BROKER_ROOT_PROXMOX: is only used with IP_BROKER_PROXMOX=mint");
+    }
+    if (pveMode === "fake") demoOnly("IP_BROKER_PROXMOX");
+  }
+
+  const ghMode = e.IP_BROKER_GITHUB;
+  const appVars = [
+    "IP_BROKER_GITHUB_APP_ID",
+    "IP_BROKER_GITHUB_APP_KEY_FILE",
+    "IP_BROKER_GITHUB_INSTALLATION_ID",
+    "IP_BROKER_ROOT_GITHUB",
+  ] as const;
+  if (ghMode === "app") {
+    if (e.IP_BROKER_GITHUB_APP_ID === undefined) {
+      problems.push("IP_BROKER_GITHUB_APP_ID: is required when IP_BROKER_GITHUB=app");
+    }
+    if (e.IP_BROKER_GITHUB_APP_KEY_FILE === undefined && e.IP_BROKER_ROOT_GITHUB === undefined) {
+      problems.push(
+        "IP_BROKER_GITHUB_APP_KEY_FILE: is required when IP_BROKER_GITHUB=app (or name the key's vault item in IP_BROKER_ROOT_GITHUB)",
+      );
+    }
+    if (e.IP_CHANGE_REPOS === undefined && e.IP_AGENT_PR_REPOS === undefined) {
+      problems.push(
+        "IP_BROKER_GITHUB: app needs IP_CHANGE_REPOS or IP_AGENT_PR_REPOS (the repositories it issues for)",
+      );
+    }
+  } else {
+    for (const v of appVars) {
+      if (e[v] !== undefined) problems.push(`${v}: is only used with IP_BROKER_GITHUB=app`);
+    }
+    if (ghMode === "fake") demoOnly("IP_BROKER_GITHUB");
+  }
+
+  return {
+    proxmox: {
+      mode: pveMode,
+      role: e.IP_BROKER_PVE_ROLE,
+      root: pveMode === "mint" ? rootOf("IP_BROKER_ROOT_PROXMOX") : { source: "env" },
+    },
+    github: {
+      mode: ghMode,
+      appId: e.IP_BROKER_GITHUB_APP_ID,
+      keyFile: e.IP_BROKER_GITHUB_APP_KEY_FILE,
+      installationId: e.IP_BROKER_GITHUB_INSTALLATION_ID,
+      root: ghMode === "app" ? rootOf("IP_BROKER_ROOT_GITHUB") : { source: "env" },
+    },
+    vaultwardenServeUrl: serve !== undefined ? serve.replace(/\/+$/, "") : null,
+  };
+};
+
 export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaultRead): Config => {
   const { values, problems } = resolveFiles(env, read);
   // Empty strings count as unset, so `X=` in a compose file means "use the default".
@@ -4031,6 +4181,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       };
     }
   }
+  const broker = readBroker(e, hypervisor, problems);
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -4060,6 +4211,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     change,
     agentPr,
     agentPrDailyMax: e.IP_AGENT_PR_DAILY_MAX,
+    broker,
     mcpSources,
     evalSets,
     runtime,
