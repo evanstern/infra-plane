@@ -14,6 +14,7 @@ import {
   planTargetSchema,
   provisioningProfileSchema,
   provisioningProfilesSchema,
+  summarizeIacChanges,
   TIMELINE_KINDS,
   templatePlaceholders,
   vmProposalSchema,
@@ -95,6 +96,22 @@ describe("plan summaries", () => {
     expect(describeIacCounts({ add: 1, change: 0, destroy: 0, replace: 0 })).toBe(
       "1 to add, 0 to change, 0 to destroy",
     );
+  });
+});
+
+describe("summarizeIacChanges", () => {
+  it("counts each action, drops reads and no-ops, and marks destroy or replace risky", () => {
+    const s = summarizeIacChanges([
+      { addr: "a", action: "create" },
+      { addr: "b", action: "update" },
+      { addr: "c", action: "read" },
+      { addr: "d", action: "no-op" },
+    ]);
+    expect(s.counts).toEqual({ add: 1, change: 1, destroy: 0, replace: 0 });
+    expect(s.changes.map((c) => c.addr)).toEqual(["a", "b"]);
+    expect(s.risky).toBe(false);
+    expect(summarizeIacChanges([{ addr: "x", action: "replace" }]).risky).toBe(true);
+    expect(summarizeIacChanges([{ addr: "x", action: "delete" }]).counts.destroy).toBe(1);
   });
 });
 

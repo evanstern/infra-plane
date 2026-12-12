@@ -32,7 +32,12 @@ import type {
   IacWorkspaceState,
 } from "@infra-plane/contracts";
 
-export { IAC_ERROR_WORDS, IAC_SENSITIVE_ATTRIBUTE } from "@infra-plane/contracts";
+export {
+  IAC_ERROR_WORDS,
+  IAC_RUN_ERROR_WORDS,
+  IAC_SENSITIVE_ATTRIBUTE,
+  summarizeIacChanges,
+} from "@infra-plane/contracts";
 export type {
   IacChangeAction,
   IacErrorWord,

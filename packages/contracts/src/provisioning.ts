@@ -224,6 +224,24 @@ export const IAC_RUN_ERROR_WORDS = [...IAC_ERROR_WORDS, "locked", "stale"] as co
 export const iacRunErrorWordSchema = z.enum(IAC_RUN_ERROR_WORDS);
 export type IacRunErrorWord = z.infer<typeof iacRunErrorWordSchema>;
 
+/** Counts and the risky flag for a list of planned changes (one place, so adapters agree). */
+export const summarizeIacChanges = (changes: readonly IacPlanChange[]): IacPlanSummary => {
+  const n = (a: IacChangeAction): number => changes.filter((c) => c.action === a).length;
+  const counts = {
+    add: n("create"),
+    change: n("update"),
+    destroy: n("delete"),
+    replace: n("replace"),
+  };
+  return {
+    counts,
+    changes: changes
+      .filter((c) => c.action !== "no-op" && c.action !== "read")
+      .map((c) => ({ ...c })),
+    risky: counts.destroy > 0 || counts.replace > 0,
+  };
+};
+
 /** The shortest text of a plan summary: "1 to add, 0 to change, 0 to destroy". */
 export const describeIacCounts = (c: IacPlanCounts): string =>
   `${c.add} to add, ${c.change} to change, ${c.destroy} to destroy` +
