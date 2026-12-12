@@ -190,6 +190,25 @@ describe("confirm", () => {
     });
   });
 
+  it("a run-marked write shows the mark and, once confirmed, links the new run (spec 053)", async () => {
+    const t = await setup({ name: "test_run", arguments: { subject: "check.down:vm-example-01" } });
+    const [pending] = confirmationsOf(t.out.events);
+    expect(pending).toMatchObject({ operation: "test_run", mark: "run", state: "pending" });
+    expect(pending?.link).toBeUndefined();
+    expect(confirmationViewSchema.safeParse(pending).success).toBe(true);
+    const view = await t.svc.confirm(operator, t.answerId, t.cid);
+    expect(view).toMatchObject({
+      state: "confirmed",
+      mark: "run",
+      link: { href: "/agents/runs/run_test", label: "Open the run" },
+    });
+    // A plain record write carries neither.
+    const plain = await setup(label);
+    const done = await plain.svc.confirm(operator, plain.answerId, plain.cid);
+    expect(done.mark).toBeUndefined();
+    expect(done.link).toBeUndefined();
+  });
+
   it("only the operator who asked may confirm", async () => {
     const t = await setup();
     for (const who of [otherOperator, agent]) {

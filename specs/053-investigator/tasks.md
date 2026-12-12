@@ -18,7 +18,7 @@
 
 - [x] T007 Web: Investigate on alert inbox items; Settings role choice; run page Hypotheses,
       Runbook loaded, subject; kind on the Agents page
-- [ ] T008 Chat: `start_investigation` offered with the "starts a run" mark, confirmation,
+- [x] T008 Chat: `start_investigation` offered with the "starts a run" mark, confirmation,
       link to the run
 - [ ] T009 e2e: investigate a check.down item to a hypothesis and a proposed plan
 - [ ] T010 Screens: run page with hypotheses and runbook, inbox item with Investigate, Settings
