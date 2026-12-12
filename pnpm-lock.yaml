@@ -445,6 +445,9 @@ importers:
       '@infra-plane/metrics-beszel':
         specifier: workspace:*
         version: link:../../packages/metrics-beszel
+      '@infra-plane/metrics-hypervisor':
+        specifier: workspace:*
+        version: link:../../packages/metrics-hypervisor
       '@infra-plane/mount-fake':
         specifier: workspace:*
         version: link:../../packages/mount-fake

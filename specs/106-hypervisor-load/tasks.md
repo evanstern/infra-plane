@@ -23,7 +23,7 @@
 
 ## Phase 2: App
 
-- [ ] T004 Config kind `hypervisor`, health wiring, start-up check, demo source (D6, R7)
+- [x] T004 Config kind `hypervisor`, health wiring, start-up check, demo source (D6, R7)
 - [ ] T005 Node resources service, operations, HTTP, tool sets and MCP goldens (D7)
 - [ ] T006 Node Resources tab and route (D8); e2e for SC3
 
