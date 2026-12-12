@@ -193,6 +193,12 @@
       "path": "../../packages/source-alerts"
     },
     {
+      "path": "../../packages/media-emby"
+    },
+    {
+      "path": "../../packages/media-fake"
+    },
+    {
       "path": "../../packages/forge-fake"
     },
     {

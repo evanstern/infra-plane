@@ -34,6 +34,7 @@ import { settingsRoutes } from "./api/settings.js";
 import { vmRoutes } from "./api/snapshots.js";
 import { storageRoutes } from "./api/storage.js";
 import { timelineRoutes } from "./api/timeline.js";
+import { vmResourceRoutes } from "./api/vm-resources.js";
 import { authRoutes } from "./auth/routes.js";
 import { requireCsrf, requireSession } from "./auth/session.js";
 import type { ApiEnv, ApiServices } from "./env.js";
@@ -102,6 +103,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/storage", storageRoutes());
   app.route("/services", catalogRoutes());
   app.route("/vms", vmRoutes());
+  app.route("/vms", vmResourceRoutes());
   app.route("/audit", auditRoutes());
   app.route("/timeline", timelineRoutes());
   app.all("*", notFound);

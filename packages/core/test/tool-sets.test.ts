@@ -105,8 +105,8 @@ describe("default agent tool set", () => {
             !INVESTIGATOR_ONLY_OPERATIONS.includes(id),
         ),
     );
-    // 41 before the four storage operations (spec 060), 45 before the four log operations (spec 061), 51 with list_secrets (spec 057) and list_deploys (spec 058), 52 with host_access_list (spec 064), 53 with list_drift_checks (spec 073), 55 with list_routes and list_dns_records (spec 074), 56 with list_image_updates (spec 075).
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(56);
+    // 41 before the four storage operations (spec 060), 45 before the four log operations (spec 061), 51 with list_secrets (spec 057) and list_deploys (spec 058), 52 with host_access_list (spec 064), 53 with list_drift_checks (spec 073), 55 with list_routes and list_dns_records (spec 074), 59 with the four resource, transcode, console and grow operations (spec 062), 60 with list_image_updates (spec 075).
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(60);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 

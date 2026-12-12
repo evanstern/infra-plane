@@ -52,6 +52,7 @@ import type { SchedulerService } from "../scheduler/service.js";
 import type { SecretsService } from "../secrets.js";
 import type { StorageService } from "../storage/service.js";
 import type { TimelineService } from "../timeline.js";
+import type { VmResourcesService } from "../vm-resources.js";
 
 /** The services operations read, as the core's own interface (was McpServices in apps/mcp). */
 export interface OperationServices {
@@ -110,6 +111,8 @@ export interface OperationServices {
   readonly agentRuns?: AgentRunService;
   /** Runbook search and document reads over the document sources (spec 053 D5). */
   readonly documents?: DocumentService;
+  /** VM resource views (spec 062); the operations build one over the hypervisor when absent. */
+  readonly vmResources?: VmResourcesService;
   /** Where lessons and decisions are written (spec 072 D3); absent: those captures are off. */
   readonly knowledgeStore?: KnowledgeStorePort;
   /** The forge write side and the repositories a runbook change may target (spec 072 D4, D6). */

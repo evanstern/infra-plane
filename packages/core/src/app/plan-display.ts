@@ -16,6 +16,7 @@ const ACTION_LABEL: Record<PlanRecord["action"], string> = {
   "storage.remount": "Remount",
   "drill.run": "Restore drill of",
   "drill.cleanup": "Clean up a drill VM:",
+  "vm.disk.grow": "Grow a disk of",
   "host.patch": "Patch",
   "stack.deploy": "Deploy",
   "stack.rollback": "Roll back",

@@ -6,7 +6,8 @@ import type { PlanAction } from "./plan.js";
 /**
  * Risky: the change can lose state the operator cannot get back by planning another change.
  * Rollback and `host.patch` are risky today; disk expansion and later config changes add themselves
- * as they are built. Shutdown, reboot, start, snapshot create, snapshot delete and backup stay unguarded.
+ * as they are built. Shutdown, reboot, start, snapshot create, snapshot delete, backup and disk grow
+ * (it only adds space and loses no state) stay unguarded.
  */
 export const RISKY_ACTIONS: Readonly<Record<PlanAction, boolean>> = {
   "vm.start": false,
@@ -16,6 +17,7 @@ export const RISKY_ACTIONS: Readonly<Record<PlanAction, boolean>> = {
   "snapshot.rollback": true,
   "snapshot.delete": false,
   "vm.backup": false,
+  "vm.disk.grow": false,
   "workload.restart": false,
   "workload.stop": false,
   "drill.run": false,

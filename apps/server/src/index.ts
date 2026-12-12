@@ -2,11 +2,13 @@
 // ownership, connect identity and the hypervisor, then listen.
 import { readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
+import { createConsoleUpgrade } from "@infra-plane/api";
 import {
   type CatalogService,
   checkRecordOwnership,
   createAgentKeyService,
   createAuditService,
+  createConsoleSessions,
   createInboxService,
   createQaReview,
   type HypervisorPort,
@@ -66,6 +68,8 @@ const createHypervisor = (config: Config): HypervisorPort => {
     tokenSecret: pve.tokenSecret,
     insecureTls: pve.insecureTls,
     ...(pve.caFile !== undefined ? { ca: readFileSync(pve.caFile, "utf8") } : {}),
+    // The console-only user (spec 062); read once from the environment by the configuration.
+    ...(pve.console !== undefined ? { console: pve.console } : {}),
   });
 };
 
@@ -421,6 +425,9 @@ const main = async (): Promise<void> => {
     ...(health ? { health } : {}),
     ...(storage ? { storage } : {}),
   }));
+  // Operator console sessions (spec 062): the app and the websocket upgrade share one service, so
+  // the one-per-VM-per-operator rule holds across both.
+  const consoleSessions = createConsoleSessions({ hypervisor, audit, clock });
   const app = createApp({
     config,
     store,
@@ -431,6 +438,7 @@ const main = async (): Promise<void> => {
     inventory,
     gate,
     backups,
+    consoleSessions,
     dependencyWiring,
     ...agent,
     ...(runtime ? { runtime } : {}),
@@ -473,6 +481,16 @@ const main = async (): Promise<void> => {
   alerts?.start();
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
     console.log(`infra-plane listening on :${info.port}`);
+  });
+
+  // The console websocket (GET /api/console/:vmid) is an HTTP upgrade, which Hono does not see.
+  const upgradeConsole = createConsoleUpgrade({ config, store, clock, audit, consoleSessions });
+  server.on("upgrade", (req, socket, head) => {
+    void upgradeConsole(req, socket, head)
+      .then((handled) => {
+        if (!handled) socket.destroy();
+      })
+      .catch(() => socket.destroy());
   });
 
   // Give running applies and Q&A judges a short grace period; anything still applying is recovered as
