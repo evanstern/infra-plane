@@ -6,6 +6,9 @@ import type {
   DesiredStateIssue,
   DesiredStatePort,
   DesiredStateRole,
+  StackFile,
+  StackRef,
+  StackRevision,
 } from "../../src/ports/desired-state.js";
 import { PortError } from "../../src/ports/errors.js";
 
@@ -15,6 +18,13 @@ export interface StubDesired extends DesiredStatePort {
   /** When set, `list` throws Unreachable with this message. */
   fail: string | null;
   reads: number;
+  /**
+   * Revisions by `host/stack`, oldest first (spec 058). The last is current. A stack with none is
+   * served as Unsupported, like a placement-only source.
+   */
+  revisions: Record<string, { revision: string; files: StackFile[] }[]>;
+  /** Whether old revisions can be served; default true. */
+  history: boolean;
 }
 
 export const declared = (
@@ -45,6 +55,8 @@ export const createStubDesired = (
     issues: [],
     fail: null,
     reads: 0,
+    revisions: {},
+    history: true,
     describe: () => ({
       id,
       adapter: over.adapter ?? "stub",
@@ -55,6 +67,24 @@ export const createStubDesired = (
       s.reads += 1;
       if (s.fail !== null) throw new PortError("Unreachable", s.fail);
       return { stacks: [...s.stacks], issues: [...s.issues] };
+    },
+    revision: async (ref: StackRef): Promise<StackRevision> => {
+      if (s.fail !== null) throw new PortError("Unreachable", s.fail);
+      const list = s.revisions[`${ref.host}/${ref.stack}`];
+      const last = list?.[list.length - 1];
+      if (!last) throw new PortError("Unsupported", "the stub holds no files for this stack");
+      return { revision: last.revision, kind: "git", history: s.history };
+    },
+    files: async (ref: StackRef, revision: string): Promise<readonly StackFile[]> => {
+      if (s.fail !== null) throw new PortError("Unreachable", s.fail);
+      const list = s.revisions[`${ref.host}/${ref.stack}`];
+      if (!list?.length) throw new PortError("Unsupported", "the stub holds no files for this stack");
+      const hit = list.find((r) => r.revision === revision);
+      if (!hit) throw new PortError("NotFound", `no revision ${revision}`);
+      if (!s.history && hit !== list[list.length - 1]) {
+        throw new PortError("Unsupported", "the stub keeps no history");
+      }
+      return hit.files;
     },
   };
   return s;

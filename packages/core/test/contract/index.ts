@@ -23,6 +23,10 @@ export {
 } from "./check-source.contract.js";
 export { contextSourceContract } from "./context-source.contract.js";
 export {
+  type DeployRunnerHarness,
+  deployRunnerContract,
+} from "./deploy-runner.contract.js";
+export {
   type DesiredStateHarness,
   desiredStateContract,
 } from "./desired-state.contract.js";
