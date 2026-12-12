@@ -17,6 +17,7 @@ import VmOverview from "../app/routes/estate.vms.$vmid._index";
 import VmChangesTab, {
   clientLoader as vmChangesLoader,
 } from "../app/routes/estate.vms.$vmid.changes";
+import { TWO_DEPLOYS } from "./deploy-fixtures";
 import { IMAGE_DRIFT } from "./drift-fixtures";
 
 const listTimeline = vi.fn();
@@ -217,6 +218,43 @@ describe("Changes tab", () => {
       />,
     );
     await screen.findByText("Summary s");
+  });
+
+  it("shows the stack's deploys above the timeline, and the loader reads them (spec 058)", async () => {
+    const key = "docker-example-01/demo-shop";
+    listTimeline.mockResolvedValue(page([ev("s", `stack:${key}`)]));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        String(url).startsWith("/api/deploys")
+          ? Response.json(TWO_DEPLOYS)
+          : Response.json({ error: { code: "not-found", message: "no" } }, { status: 404 }),
+      ),
+    );
+    const data = await stackChangesLoader({
+      request: request(`/estate/stacks/${encodeURIComponent(key)}/changes`),
+      params: { stack: key },
+    } as never);
+    expect(vi.mocked(fetch).mock.calls.map((c) => c[0])).toContain(
+      `/api/deploys?stack=${encodeURIComponent(key)}`,
+    );
+    const Stack = StackChangesTab as unknown as LooseTab;
+    render(
+      <RouterProvider
+        router={createMemoryRouter(
+          [
+            {
+              path: "/estate/stacks/:stack/changes",
+              element: <Stack loaderData={data} params={{ stack: key }} />,
+            },
+          ],
+          { initialEntries: [`/estate/stacks/${encodeURIComponent(key)}/changes`] },
+        )}
+      />,
+    );
+    await screen.findByRole("table", { name: "Deploy history" });
+    await screen.findByText("Summary s");
+    vi.unstubAllGlobals();
   });
 
   it("shows the empty state with a wider window", async () => {

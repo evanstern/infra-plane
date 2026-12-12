@@ -36,7 +36,7 @@
 ## Phase 5: Web
 
 - [x] T010 Stack Deploy action; plan previews; tests
-- [ ] T011 Changes tab deploy history with rollback; `deploy.failed` evidence body; tests
+- [x] T011 Changes tab deploy history with rollback; `deploy.failed` evidence body; tests
 
 ## Phase 6: E2E and docs
 
