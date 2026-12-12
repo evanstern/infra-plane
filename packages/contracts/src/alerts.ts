@@ -1,4 +1,4 @@
-// Alerts and silent-failure detectors on the wire (spec 059, ADR-0029): intake bodies, served
+// Alerts and silent-failure detectors on the wire (spec 059, ADR-0030): intake bodies, served
 // views, the `IP_ALERTS_FILE` config schema and the notifier capability record. Runtime-neutral:
 // nothing here names a sender or a notifier product beyond the adapter kind strings.
 import { z } from "zod";

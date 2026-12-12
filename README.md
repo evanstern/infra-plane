@@ -94,7 +94,7 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   check, an Inbox item and a push.
 - **Configured in a file.** The file format, how to point a sender or Gotify at it, and the demo
   are in [`docs/alerts.md`](docs/alerts.md); the decision is
-  [ADR-0029](docs/adr/0029-alert-intake-and-notifier-ports.md). The walk-through is
+  [ADR-0030](docs/adr/0030-alert-intake-and-notifier-ports.md). The walk-through is
   [`specs/059-alerts-and-detectors/quickstart.md`](specs/059-alerts-and-detectors/quickstart.md).
 ## What service pages and coverage do
 

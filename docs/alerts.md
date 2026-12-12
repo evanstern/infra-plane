@@ -3,7 +3,7 @@
 infra-plane receives alerts from the monitors you already run, groups them per entity, shows each
 group in the Inbox and pushes it to your phone. It also watches for what stays quiet: a job that
 stopped checking in, a workload that is up but idle, a backup that stopped running. The decision is
-[ADR-0029](adr/0029-alert-intake-and-notifier-ports.md); the design is
+[ADR-0030](adr/0030-alert-intake-and-notifier-ports.md); the design is
 `specs/059-alerts-and-detectors/`.
 
 infra-plane only receives alerts and sends pushes. It never writes to a monitor, and it never

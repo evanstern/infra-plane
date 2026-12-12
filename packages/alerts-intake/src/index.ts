@@ -1,4 +1,4 @@
-// Alert-intake formats (ADR-0029, spec 059): `generic` (infra-plane's own JSON) and `alertmanager`
+// Alert-intake formats (ADR-0030, spec 059): `generic` (infra-plane's own JSON) and `alertmanager`
 // (the webhook v4 payload). Pure parsers behind the AlertIntakeFormat port. A bad payload throws
 // PortError("Invalid", "<field>: <why>"); a rejected value is never echoed.
 import { createHash } from "node:crypto";

@@ -1,4 +1,4 @@
-// Notifier port (ADR-0029, spec 059): sends one neutral push to a configured notifier. Gotify is
+// Notifier port (ADR-0030, spec 059): sends one neutral push to a configured notifier. Gotify is
 // the first adapter; ntfy is the natural second. The only outward effect of the alerts feature.
 // Adapters throw only PortError with codes Unreachable | Forbidden | Invalid, and never put a
 // credential in a message.

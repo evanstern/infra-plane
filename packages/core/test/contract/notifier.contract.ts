@@ -1,4 +1,4 @@
-// Contract suite for NotifierPort (ADR-0029, spec 059). A case whose harness hook is omitted is
+// Contract suite for NotifierPort (ADR-0030, spec 059). A case whose harness hook is omitted is
 // skipped.
 import { describe, expect, it } from "vitest";
 import {

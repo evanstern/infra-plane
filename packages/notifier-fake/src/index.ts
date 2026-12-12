@@ -1,4 +1,4 @@
-// In-memory notifier (ADR-0029): serves the contract suite, the tests of the layers above and the
+// In-memory notifier (ADR-0030): serves the contract suite, the tests of the layers above and the
 // demo stack. Records what it was asked to send; control methods fail or slow it out of band.
 import {
   type Notification,

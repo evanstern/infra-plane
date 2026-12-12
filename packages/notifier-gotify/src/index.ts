@@ -1,4 +1,4 @@
-// Gotify notifier (ADR-0029, spec 059 R1): pushes a neutral notification with POST /message.
+// Gotify notifier (ADR-0030, spec 059 R1): pushes a neutral notification with POST /message.
 // The application token travels only in `X-Gotify-Key`. Gotify has no action buttons, so the
 // push carries one markdown link and the click URL instead. Every failure leaves as a PortError;
 // the token never appears in a message. Field names are recorded in

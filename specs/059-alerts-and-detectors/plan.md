@@ -4,7 +4,7 @@
 
 ## Summary
 
-Two new ports (alert-intake format, notifier; ADR-0029) with `generic` and `alertmanager` intake
+Two new ports (alert-intake format, notifier; ADR-0030) with `generic` and `alertmanager` intake
 formats, a Gotify notifier (pending Q-A) and a fake notifier; an alert service that stores alerts
 and per-entity groups as infra-plane records, dedupes, folds down checks in, and routes to
 notifiers through a retrying queue; a detector service with a kind registry (heartbeat, activity,
@@ -23,7 +23,7 @@ never contact a real notifier or sender in tests. **Scale**: 500 open alerts, 10
 ## Constitution Check
 
 - [x] I. No site data: senders, notifiers, routes and detectors in a deployment file; placeholders.
-- [x] II. Ports and adapters: two new ports with contract suites and fakes; ADR-0029; several
+- [x] II. Ports and adapters: two new ports with contract suites and fakes; ADR-0030; several
       notifier instances.
 - [x] III. Gate writes: no estate writes; records are infra-plane's own; the only outward effect is
       a push; test-send is operator-only and audited.
@@ -33,7 +33,7 @@ never contact a real notifier or sender in tests. **Scale**: 500 open alerts, 10
 ## Project Structure
 
 ```text
-docs/adr/0029-alert-intake-and-notifier-ports.md
+docs/adr/0030-alert-intake-and-notifier-ports.md
 docs/alerts.md                                       # IP_ALERTS_FILE format
 packages/contracts/src/alerts.ts                     # wire schemas, config schema, codes
 packages/contracts/src/timeline.ts                   # + alert.fired, alert.resolved, notification.sent
@@ -56,7 +56,7 @@ e2e/alerts.spec.ts
 
 ## Phases
 
-1. ADR-0029, contracts (wire, config, codes, timeline kinds, `detector` check kind), port types,
+1. ADR-0030, contracts (wire, config, codes, timeline kinds, `detector` check kind), port types,
    contract suites, record types.
 2. Adapters: intake formats (generic, alertmanager), notifier-fake, notifier-gotify (fixture server).
 3. Core alerts: placement, grouping and dedupe, routing, delivery queue, alert service.

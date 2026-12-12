@@ -1,4 +1,4 @@
-// Alert-intake format port (ADR-0029, spec 059): reads one sender's payload into neutral alerts.
+// Alert-intake format port (ADR-0030, spec 059): reads one sender's payload into neutral alerts.
 // `generic` and `alertmanager` are the first formats; others are later adapters. A format is pure:
 // it reads a body and nothing else. It throws only PortError("Invalid", "<field>: <why>") on a bad
 // payload, and never echoes a value that could be a secret.

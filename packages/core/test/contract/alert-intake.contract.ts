@@ -1,4 +1,4 @@
-// Contract suite for AlertIntakeFormat (ADR-0029, spec 059). A case whose fixture the harness omits
+// Contract suite for AlertIntakeFormat (ADR-0030, spec 059). A case whose fixture the harness omits
 // is skipped.
 import { describe, expect, it } from "vitest";
 import { type AlertIntakeFormat, PortError } from "../../src/index.js";

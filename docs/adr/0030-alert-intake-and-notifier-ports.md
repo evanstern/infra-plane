@@ -1,13 +1,13 @@
 ---
 
-number: 0029
+number: 0030
 title: Alert-intake and notifier ports, runtime-neutral, with Gotify first
 date: 2026-12-12
 status: Accepted
 tags: [architecture, ports, alerts, notifier, detectors, gotify]
 ---
 
-# ADR-0029: Alert-intake and notifier ports, runtime-neutral, with Gotify first
+# ADR-0030: Alert-intake and notifier ports, runtime-neutral, with Gotify first
 
 ## Context
 
