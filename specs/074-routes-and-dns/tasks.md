@@ -34,7 +34,7 @@
 
 ## Phase 4: Server and API
 
-- [ ] T011 Config `IP_NETWORK_FILE`, `IP_NETWORK=fake`; wiring; routes; demo compose; tests
+- [x] T011 Config `IP_NETWORK_FILE`, `IP_NETWORK=fake`; wiring; routes; demo compose; tests
 
 ## Phase 5: Web
 

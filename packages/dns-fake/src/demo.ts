@@ -10,12 +10,12 @@ export const DEMO_RECORDS: readonly DnsRecord[] = [
   { name: "wiki.example.internal", type: "A", value: "192.0.2.30" },
 ];
 
-export const createDemoDns = (id = "lan"): FakeDns =>
+export const createDemoDns = (id = "lan", managedNow?: () => readonly string[]): FakeDns =>
   createFakeDns({
     id,
     records: [
       { name: "shop.example.internal", type: "A", value: "192.0.2.30" },
       { name: "printer.example.internal", type: "A", value: "192.0.2.77" },
     ],
-    managed: ["shop.example.internal A"],
+    managed: () => [...new Set(["shop.example.internal A", ...(managedNow?.() ?? [])])],
   });

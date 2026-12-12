@@ -78,6 +78,7 @@ describe("tools/list golden with a catalog", () => {
     const out = await rpc("tools/call", { name: "list_services", arguments: {} });
     const r = out.result as { structuredContent?: { entries: { name: string }[] } };
     expect(r.structuredContent?.entries.map((e) => e.name).sort()).toEqual([
+      "dns",
       "proxy",
       "scratch",
       "shop",

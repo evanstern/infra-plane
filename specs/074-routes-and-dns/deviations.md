@@ -27,3 +27,17 @@
   changed route (`target: service:<name>`, or a record whose name a route serves) and merges them
   (`PlannedChange.blastEntities`). The sentences are the dependency map's existing ones for
   `unavailable`.
+- **D8 (T011): declarations path.** The declarations file is read as a plain path from the checkout the
+  deployment keeps fresh (not through an iac-dir root object of spec 056, which models stacks, not a
+  free file). Its revision is the commit of the enclosing git working tree (read from `.git`, no
+  command run), else `sha256:<16 hex>` of the text.
+- **D9 (T011): host-access entity.** On this branch host access is the host hygiene hosts file
+  (`IP_HYGIENE_HOSTS_FILE`); a proxy's `host` names one of its `entity` keys and the ssh transport
+  reuses that entry's address, user, key variable and known-hosts file (no credential is copied). Host
+  access that comes from Settings (lane A) is not on this branch; when it lands, only the lookup in
+  `apps/server/src/network-wiring.ts` changes. A bad `host` refuses start-up naming the key.
+- **D10 (T011): demo catalog.** The demo catalog gains a fourth service, `dns` (placed on
+  `docker-example-01/dns`), so the fake DNS instance has a service page; the fake proxy maps to the
+  existing `proxy` service. Tests that listed three demo services now list four.
+- **D11 (T011): CA file.** A Pi-hole `caFile` becomes a small `node:https` based `fetch` (`caFetch`) in the
+  server wiring, so no HTTP library is added (D6).

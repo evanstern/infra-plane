@@ -24,6 +24,16 @@ export const demoCatalogEntries = (): CatalogEntryInput[] => [
     dependsOn: [{ service: "shop", label: "routes to" }],
   },
   {
+    name: "dns",
+    displayName: "Local DNS",
+    purpose: "Answers names for the local network.",
+    placement: { stack: "docker-example-01/dns" },
+    docs: [],
+    backup: { expected: "none", reason: "Stateless; rebuilt from its Compose file." },
+    notes: "",
+    dependsOn: [],
+  },
+  {
     name: "scratch",
     displayName: "Scratch tool",
     purpose: "A throwaway tool run by hand; its image is not pinned.",

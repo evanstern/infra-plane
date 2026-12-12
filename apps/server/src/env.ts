@@ -29,6 +29,7 @@ import type {
   JobKind,
   KeepRule,
   LogService,
+  NetworkService,
   Qa,
   QaConfirmations,
   QaReview,
@@ -99,6 +100,10 @@ export interface AppDeps {
   readonly secrets?: SecretsService;
   /** Deploy records and runners (spec 058); createApp builds them from the configuration when omitted. */
   readonly deploys?: DeployService;
+  /** Proxy routes and DNS records (spec 074); createApp builds them from the configuration when omitted. */
+  readonly network?: NetworkService;
+  /** The `network.read` job kind; present with the network service. */
+  readonly networkJob?: JobKind;
   /** Cited Q&A ports; createApp builds them from the configuration when omitted. */
   readonly qa?: QaPorts;
   /** The Q&A service; createApp builds one when omitted (start-up builds it to drain it on shutdown). */

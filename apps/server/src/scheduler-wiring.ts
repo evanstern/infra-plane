@@ -35,6 +35,8 @@ export interface SchedulerWiringDeps {
   readonly hygieneJob?: JobKind;
   /** The `drill.propose` job kind; present only when restore drills are configured (spec 049). */
   readonly drillJob?: JobKind;
+  /** The `network.read` job kind; present only when a proxy or DNS instance is configured (spec 074). */
+  readonly networkJob?: JobKind;
 }
 
 /** The probes of the sources this deployment has, reusing the readiness and quiet-panel checks. */
@@ -88,6 +90,7 @@ export const buildScheduler = (d: SchedulerWiringDeps): SchedulerService =>
         }),
         ...(d.hygieneJob ? [d.hygieneJob] : []),
         ...(d.drillJob ? [d.drillJob] : []),
+        ...(d.networkJob ? [d.networkJob] : []),
       ],
       sources: buildSourceProbes(d),
       ...(d.jobServices ? { services: d.jobServices } : {}),

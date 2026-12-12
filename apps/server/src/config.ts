@@ -14,6 +14,8 @@ import {
   healthSourceConfigSchema,
   type LogsConfig,
   logsConfigSchema,
+  type NetworkFile,
+  networkFileSchema,
   type StorageConfigFile,
   storageConfigFileSchema,
 } from "@infra-plane/contracts";
@@ -209,6 +211,41 @@ export type SecretsConfig =
       }[];
     };
 
+/** One proxy instance of the network file (spec 074, docs/proxy-routes.md). */
+export interface NetworkProxyEntry {
+  readonly id: string;
+  readonly adapter: "traefik-file" | "fake";
+  readonly service?: string;
+  readonly dir?: string;
+  readonly transport: "local" | "ssh";
+  readonly host?: string;
+  readonly prefix: string;
+}
+
+/** One DNS instance of the network file (spec 074, docs/dns-records.md). */
+export interface NetworkDnsEntry {
+  readonly id: string;
+  readonly adapter: "pihole" | "fake";
+  readonly service?: string;
+  readonly url?: string;
+  /** The name of the environment variable that holds the app password. */
+  readonly passwordEnv?: string;
+  /** A file that holds the app password. */
+  readonly passwordFile?: string;
+  readonly caFile: string | null;
+}
+
+/** Proxy routes and DNS records (spec 074): none, the demo's fakes, or a network file. */
+export type NetworkConfig =
+  | { readonly source: "fake" }
+  | {
+      readonly source: "file";
+      readonly file: string;
+      readonly declarations: string;
+      readonly proxies: readonly NetworkProxyEntry[];
+      readonly dns: readonly NetworkDnsEntry[];
+    };
+
 /** One runner of the deploy file (spec 058, docs/deploy-runners.md). */
 export interface DeployRunnerSettings {
   readonly id: string;
@@ -345,6 +382,8 @@ export interface Config {
   readonly secrets: SecretsConfig | null;
   /** Deploy runners (spec 058). Null when neither IP_DEPLOY nor IP_DEPLOY_FILE is set. */
   readonly deploy: DeployConfig | null;
+  /** Proxy routes and DNS records (spec 074). Null when neither IP_NETWORK nor IP_NETWORK_FILE is set. */
+  readonly network: NetworkConfig | null;
   /**
    * Dependency sources switched on (spec 055, FR-014). Null when IP_DEPENDENCY_SOURCES is unset:
    * every source whose port is configured.
@@ -534,6 +573,8 @@ const schema = z.object({
   IP_SECRETS_FILE: optional,
   IP_DEPLOY: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_DEPLOY_FILE: optional,
+  IP_NETWORK: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_NETWORK_FILE: optional,
   IP_DEPENDENCY_SOURCES: optional,
   IP_BACKUP_SUBJECTS_FILE: optional,
   IP_BACKUP_ARCHIVE_DIR: optional,
@@ -1434,6 +1475,135 @@ const readSecretsFile = (
   };
 };
 
+const PROXY_DOC = "docs/proxy-routes.md";
+const DNS_DOC = "docs/dns-records.md";
+
+/**
+ * Parses and checks the network file (spec 074); problems name the file, the instance and the key,
+ * and point at docs/proxy-routes.md or docs/dns-records.md. Nothing here is a value: the Pi-hole
+ * app password is named by `passwordEnv` or `passwordFile`, never written here.
+ */
+const readNetworkFile = (
+  file: string,
+  read: ReadSecretFile,
+  env: Readonly<Record<string, string | undefined>>,
+  hygiene: HygieneConfig | null,
+  problems: string[],
+): Extract<NetworkConfig, { source: "file" }> | null => {
+  const start = problems.length;
+  const add = (doc: string, where: string, msg: string) =>
+    problems.push(`IP_NETWORK_FILE: ${file}: ${where}${msg} (see ${doc})`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add(
+      PROXY_DOC,
+      "",
+      `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`,
+    );
+    return null;
+  }
+  const parsed = networkFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const [top, i] = issue.path;
+      const doc = top === "dns" ? DNS_DOC : PROXY_DOC;
+      if ((top === "proxies" || top === "dns") && typeof i === "number") {
+        const rest = issue.path.slice(2).join(".");
+        add(doc, `${top}[${i}]: ${rest}${rest ? ": " : ""}`, issue.message);
+      } else {
+        const where = issue.path.join(".");
+        add(doc, where ? `${where}: ` : "", issue.message);
+      }
+    }
+    return null;
+  }
+  const data: NetworkFile = parsed.data;
+  const production = env.NODE_ENV === "production";
+  const hostEntities =
+    hygiene?.source === "file" ? new Set(hygiene.targets.map((t) => t.entity)) : new Set<string>();
+  const proxies: NetworkProxyEntry[] = [];
+  const seenProxy = new Set<string>();
+  data.proxies.forEach((p, i) => {
+    const at = `proxies[${i}] "${p.id}": `;
+    if (seenProxy.has(p.id)) add(PROXY_DOC, at, "duplicate instance id");
+    seenProxy.add(p.id);
+    if (p.adapter === "traefik-file") {
+      if (p.dir === undefined) {
+        add(PROXY_DOC, at, "dir is required (the directory Traefik's file provider watches)");
+      } else if (p.transport === "ssh" && !p.dir.startsWith("/")) {
+        add(PROXY_DOC, at, "dir must be an absolute path for transport ssh");
+      }
+      if (p.transport === "ssh") {
+        if (p.host === undefined) {
+          add(PROXY_DOC, at, "host is required for transport ssh (a host-access entity)");
+        } else if (!hostEntities.has(p.host)) {
+          add(
+            PROXY_DOC,
+            at,
+            `host ${p.host} is not a target of the host hygiene file (IP_HYGIENE_HOSTS_FILE)`,
+          );
+        }
+      } else if (p.host !== undefined) {
+        add(PROXY_DOC, at, "host is only used by transport ssh");
+      }
+    } else {
+      for (const k of ["dir", "host"] as const) {
+        if (p[k] !== undefined) add(PROXY_DOC, at, `${k} is not used by adapter fake`);
+      }
+      if (production) add(PROXY_DOC, at, "adapter fake is not allowed when NODE_ENV=production");
+    }
+    proxies.push({
+      id: p.id,
+      adapter: p.adapter,
+      transport: p.transport,
+      prefix: p.prefix,
+      ...(p.service !== undefined ? { service: p.service } : {}),
+      ...(p.dir !== undefined ? { dir: p.dir } : {}),
+      ...(p.host !== undefined ? { host: p.host } : {}),
+    });
+  });
+  const dns: NetworkDnsEntry[] = [];
+  const seenDns = new Set<string>();
+  data.dns.forEach((d, i) => {
+    const at = `dns[${i}] "${d.id}": `;
+    if (seenDns.has(d.id)) add(DNS_DOC, at, "duplicate instance id");
+    seenDns.add(d.id);
+    if (d.adapter === "pihole") {
+      if (d.url === undefined) add(DNS_DOC, at, "url is required (the Pi-hole base URL)");
+      else if (!/^https?:\/\//.test(d.url)) add(DNS_DOC, at, "url must be an http(s) URL");
+      if (d.passwordEnv === undefined && d.passwordFile === undefined) {
+        add(DNS_DOC, at, "passwordEnv or passwordFile is required (the Pi-hole v6 app password)");
+      } else if (d.passwordEnv !== undefined && d.passwordFile !== undefined) {
+        add(DNS_DOC, at, "set either passwordEnv or passwordFile, not both");
+      } else if (d.passwordEnv !== undefined && (env[d.passwordEnv] ?? "") === "") {
+        add(DNS_DOC, at, `passwordEnv ${d.passwordEnv} is not set`);
+      }
+    } else {
+      for (const k of ["url", "passwordEnv", "passwordFile"] as const) {
+        if (d[k] !== undefined) add(DNS_DOC, at, `${k} is not used by adapter fake`);
+      }
+      if (d.caFile !== null) add(DNS_DOC, at, "caFile is not used by adapter fake");
+      if (production) add(DNS_DOC, at, "adapter fake is not allowed when NODE_ENV=production");
+    }
+    dns.push({
+      id: d.id,
+      adapter: d.adapter,
+      caFile: d.caFile,
+      ...(d.service !== undefined ? { service: d.service } : {}),
+      ...(d.url !== undefined ? { url: d.url } : {}),
+      ...(d.passwordEnv !== undefined ? { passwordEnv: d.passwordEnv } : {}),
+      ...(d.passwordFile !== undefined ? { passwordFile: d.passwordFile } : {}),
+    });
+  });
+  if (proxies.length === 0 && dns.length === 0) {
+    add(PROXY_DOC, "", "list at least one proxy or one dns instance");
+  }
+  if (problems.length > start) return null;
+  return { source: "file", file, declarations: data.declarations, proxies, dns };
+};
+
 /**
  * Parses and checks the deploy file (spec 058); problems name the file, the runner and the key, and
  * point at docs/deploy-runners.md. Nothing here is a value: a token is named by `tokenEnv`.
@@ -2051,6 +2221,20 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   } else if (deployFile !== undefined) {
     deploy = readDeployFile(deployFile, read, values, desiredState !== null, problems);
   }
+  let network: NetworkConfig | null = null;
+  const networkFile = e.IP_NETWORK_FILE;
+  if (e.IP_NETWORK !== undefined && networkFile !== undefined) {
+    problems.push(
+      `IP_NETWORK: not allowed together with IP_NETWORK_FILE; choose one (see ${PROXY_DOC})`,
+    );
+  } else if (e.IP_NETWORK === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_NETWORK: fake is not allowed when NODE_ENV=production");
+    }
+    network = { source: "fake" };
+  } else if (networkFile !== undefined) {
+    network = readNetworkFile(networkFile, read, values, hygiene, problems);
+  }
   let dependencySources: Config["dependencySources"] = null;
   const depList = e.IP_DEPENDENCY_SOURCES;
   if (depList !== undefined) {
@@ -2115,6 +2299,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     desiredState,
     secrets,
     deploy,
+    network,
     dependencySources,
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
     qaMaxTurns: e.IP_QA_MAX_TURNS,
