@@ -29,6 +29,7 @@ export * from "./app/qa-recover.js";
 export * from "./app/qa-review.js";
 export * from "./app/qa-tools.js";
 export * from "./app/runtime-inventory.js";
+export * from "./app/logs/index.js";
 export * from "./app/runtime-logs.js";
 export * from "./app/runtime-views.js";
 export * from "./app/scheduler/cadence.js";

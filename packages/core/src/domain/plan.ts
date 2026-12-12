@@ -115,6 +115,11 @@ export type GateErrorCode = Extract<
   | "catalog.not_found"
   | "catalog.read_only"
   | "catalog.invalid"
+  | "logs.bad_query"
+  | "logs.unplaced_entity"
+  | "logs.store_refused"
+  | "logs.no_native"
+  | "logs.draft_failed"
   | "agent.run_finished"
   | "forbidden"
 >;
