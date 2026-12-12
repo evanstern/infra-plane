@@ -604,7 +604,7 @@
   },
   {
     "name": "list_timeline",
-    "description": "List recent changes across the estate, newest first: plans, applied changes, backup runs, restore proofs and agent keys. Filter by time window, entity, kind and actor.",
+    "description": "List recent changes across the estate, newest first: plans, applied changes, backup runs, restore proofs and agent keys. Filter by time window, entity, kind and actor. To find a change by a name, such as a snapshot name, pass q: a case-insensitive text search over the summary, the entity and the parameters. entity takes an entity key (vm:101), not a name.",
     "inputSchema": {
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -625,6 +625,9 @@
           }
         },
         "actor": {
+          "type": "string"
+        },
+        "q": {
           "type": "string"
         },
         "limit": {
