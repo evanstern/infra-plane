@@ -1,4 +1,5 @@
 // Job kind types shared by the registry and the job modules (kept apart to avoid an import cycle).
+import type { DigestJobInput } from "@infra-plane/contracts";
 import type { z } from "zod";
 
 export const DEFAULT_JOB_TIMEOUT_MS = 600_000;
@@ -21,6 +22,24 @@ export interface JobResult {
   readonly rows?: readonly JobRow[];
 }
 
+/** What a digest job reports back: the stored report and how many facts each section holds. */
+export interface DigestWritten {
+  readonly reportId: string;
+  readonly sections: readonly {
+    readonly id: string;
+    readonly facts: number;
+    readonly omitted: number;
+  }[];
+  /** Why overviews are missing, or null. */
+  readonly note: string | null;
+}
+
+/** Services a job kind may need beyond the sources; the wiring fills in what the deployment has. */
+export interface JobServices {
+  /** Writes a weekly digest (spec 054). Absent when no report service is wired. */
+  readonly writeDigest?: (input: DigestJobInput) => Promise<DigestWritten>;
+}
+
 export interface JobContext {
   readonly now: Date;
   readonly deadline: Date;
@@ -28,6 +47,7 @@ export interface JobContext {
   readonly signal: AbortSignal;
   readonly clock: () => Date;
   readonly sources: readonly SourceProbe[];
+  readonly services?: JobServices;
 }
 
 export interface JobKind<I = unknown> {

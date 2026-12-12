@@ -6,11 +6,13 @@ import type {
   AgentKeyService,
   AgentRunService,
   AgentRuntimeService,
+  AlertService,
   AuditService,
   BackupService,
   CatalogService,
   CoverageService,
   DependencyService,
+  DetectorService,
   DrillService,
   Gate,
   HealthService,
@@ -23,6 +25,7 @@ import type {
   QaConfirmations,
   QaReview,
   RecordStorePort,
+  ReportService,
   RuntimeInventoryService,
   SchedulerService,
   TimelineService,
@@ -53,6 +56,10 @@ export interface ApiServices {
   readonly runtime?: RuntimeInventoryService;
   /** The health service; absent when no health source and no runtime is configured (spec 045). */
   readonly health?: HealthService;
+  /** The alert service; absent when alerts are not configured: every alert route is 404 (spec 059). */
+  readonly alerts?: AlertService;
+  /** The detector service; present with the alert service. */
+  readonly detectors?: DetectorService;
   /** The host hygiene service; absent when no hygiene source is configured (spec 048). */
   readonly hygiene?: HygieneService;
   /** The restore-drill service; absent when drills are not configured (spec 049). */
@@ -71,6 +78,8 @@ export interface ApiServices {
   /** Confirm, cancel and undo of a record write the assistant asked for (spec 040). */
   readonly qaConfirmations: QaConfirmations;
   readonly timeline: TimelineService;
+  /** Agent reports: weekly digests (spec 054). */
+  readonly reports: ReportService;
 }
 
 export interface ApiEnv {

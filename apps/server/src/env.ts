@@ -7,11 +7,13 @@ import type {
   AgentKeyService,
   AgentRunService,
   AgentRuntimeService,
+  AlertService,
   AuditService,
   BackupService,
   CatalogService,
   CoverageService,
   DependencyService,
+  DetectorService,
   DocumentService,
   DrillService,
   Gate,
@@ -26,6 +28,7 @@ import type {
   QaConfirmations,
   QaReview,
   RecordStorePort,
+  ReportService,
   RuntimeInventoryService,
   SchedulerService,
   TimelineService,
@@ -33,6 +36,7 @@ import type {
 import type { Config } from "./config.js";
 import type { DependencyWiring } from "./dependencies-wiring.js";
 import type { QaPorts } from "./qa-wiring.js";
+import type { ReportBinding } from "./reports-wiring.js";
 
 export interface AppDeps {
   readonly config: Config;
@@ -61,6 +65,10 @@ export interface AppDeps {
   readonly operations?: import("./agent-runtime-wiring.js").OperationsBinding;
   /** Health service; absent when no health source and no runtime is configured (spec 045). Start-up builds and starts it. */
   readonly health?: HealthService;
+  /** Alert service; absent when alerts are not configured (spec 059). Start-up builds and starts it. */
+  readonly alerts?: AlertService;
+  /** Detector service, the `detectors` health source; absent with the alert service. */
+  readonly detectors?: DetectorService;
   /** Host hygiene service (spec 048); createApp builds it from the configuration when omitted. */
   readonly hygiene?: HygieneService;
   /** Restore drills (spec 049); absent when IP_DRILL is unset. Start-up builds it for the gate; createApp builds it from the configuration when omitted. */
@@ -79,6 +87,10 @@ export interface AppDeps {
   readonly inbox?: InboxService;
   /** The scheduler service; createApp builds one when omitted (start-up builds it to recover and tick). */
   readonly scheduler?: SchedulerService;
+  /** The report service (spec 054); createApp builds one when omitted. */
+  readonly reports?: ReportService;
+  /** Start-up passes the late binding of the scheduler it built; createApp binds its report service to it. */
+  readonly reportBinding?: ReportBinding;
   /** Confirm, cancel and undo of record writes; createApp builds one over the operation registry when omitted (tests inject one with record operations). */
   readonly qaConfirmations?: QaConfirmations;
   /** UI bridge options; omit to serve the built web app (tests may inject a handler). */
@@ -105,10 +117,12 @@ export interface AppServices extends AppDeps {
   readonly scheduler: SchedulerService;
   /** Settles the record writes the assistant asked for (spec 040). */
   readonly qaConfirmations: QaConfirmations;
-  /** The unified change timeline over the audit and backup event sources. */
+  /** The unified change timeline over the audit, backup, schedule-run and report sources. */
   readonly timeline: TimelineService;
   /** The dependency map and blast radius (spec 055); wired whenever the hypervisor is. */
   readonly dependencies?: DependencyService;
+  /** Agent reports: weekly digests (spec 054). */
+  readonly reports: ReportService;
   /** Runbook search and document reads over the document sources (spec 053). */
   readonly documents: DocumentService;
 }

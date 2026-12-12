@@ -3,14 +3,20 @@ import {
   type ActorView,
   type AddAgentRuntimeRequest,
   type AgentKeyView,
+  type AgentReportList,
+  type AgentReportView,
   type AgentRuntimeList,
   type AgentRuntimeView,
+  type AlertGroupView,
   type ApprovalVia,
   type ApprovalView,
   type AuditEntryView,
   type AuditPage,
   agentKeyListSchema,
+  agentReportListSchema,
+  agentReportSchema,
   agentRuntimeListSchema,
+  alertGroupViewSchema,
   auditPageSchema,
   type BackupCapabilitiesView,
   type BackupStateView,
@@ -60,6 +66,8 @@ import {
   inventorySchema,
   type LogPage,
   logPageSchema,
+  type NotificationSettingsView,
+  notificationSettingsViewSchema,
   type PlanAction,
   type PlanDetailView,
   type PlanOutcome,
@@ -103,7 +111,9 @@ import {
   snapshotListSchema,
   stackDetailSchema,
   subjectDetailSchema,
+  type TestSendResult,
   type TimelinePage,
+  testSendResultSchema,
   timelinePageSchema,
   type VerifyResult,
   verifyResultSchema,
@@ -651,6 +661,27 @@ export function cancelRun(id: string, csrf: string | null): Promise<RunView> {
 
 export const runPath = (id: string): string => `/agents/runs/${encodeURIComponent(id)}`;
 
+// ---- Agent reports (spec 054) ----
+
+export type ReportList = AgentReportList;
+export type Report = AgentReportView;
+
+export function listReports(cursor?: string | null): Promise<ReportList> {
+  const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+  return request(`/api/agents/reports${q}`, null, agentReportListSchema);
+}
+
+export function getReport(id: string): Promise<Report> {
+  return request(`/api/agents/reports/${encodeURIComponent(id)}`, null, agentReportSchema);
+}
+
+/** "Write now": a digest of the last seven days, all sections. */
+export function writeReport(csrf: string | null): Promise<Report> {
+  return request("/api/agents/reports", csrf, agentReportSchema, jsonPost({}));
+}
+
+export const reportPath = (id: string): string => `/agents/reports/${encodeURIComponent(id)}`;
+
 // ---- Unified health (spec 045) ----
 
 export type HealthReport = HealthReportView;
@@ -664,6 +695,39 @@ export function getHealthReport(): Promise<HealthReport> {
 /** GET /api/health/entities/:key: the entity's checks, metrics and findings, with its children's. */
 export function getEntityHealth(key: string): Promise<EntityHealth> {
   return request(`/api/health/entities/${encodeURIComponent(key)}`, null, entityHealthSchema);
+}
+
+// ---- Alerts and detectors (spec 059) ----
+
+export type NotificationSettings = NotificationSettingsView;
+export type AlertGroup = AlertGroupView;
+
+/**
+ * GET /api/alerts/settings. Null when the deployment has no alerts (the routes answer 404), so the
+ * Notifications section is hidden rather than shown empty.
+ */
+export async function getNotificationSettings(): Promise<NotificationSettings | null> {
+  try {
+    return await request("/api/alerts/settings", null, notificationSettingsViewSchema);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** GET /api/alerts/groups/:id. */
+export function getAlertGroup(id: string): Promise<AlertGroup> {
+  return request(`/api/alerts/groups/${encodeURIComponent(id)}`, null, alertGroupViewSchema);
+}
+
+/** POST /api/alerts/notifiers/:name/test: one test push, recorded either way. */
+export function sendTestNotification(name: string, csrf: string | null): Promise<TestSendResult> {
+  return request(
+    `/api/alerts/notifiers/${encodeURIComponent(name)}/test`,
+    csrf,
+    testSendResultSchema,
+    { method: "POST" },
+  );
 }
 
 // ---- Host hygiene (spec 048) ----

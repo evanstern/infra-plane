@@ -50,6 +50,9 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_blast_radius",
     "inbox_list",
     "inbox_item",
+    "list_alert_groups",
+    "get_alert_group",
+    "list_detectors",
     "schedule_list",
     "schedule_runs",
   ],
@@ -145,7 +148,14 @@ export const portFeatures = (
     Partial<
       Pick<
         OperationServices,
-        "runtime" | "health" | "catalog" | "dependencies" | "hygiene" | "drills"
+        | "runtime"
+        | "health"
+        | "catalog"
+        | "dependencies"
+        | "hygiene"
+        | "alerts"
+        | "detectors"
+        | "drills"
       >
     >,
 ): PortFeatures => ({
@@ -156,6 +166,9 @@ export const portFeatures = (
   ...(services.health ? { health: { sources: true } } : {}),
   // The dependency service exists whenever the hypervisor is configured (spec 055).
   ...(services.dependencies ? { dependencies: { graph: true } } : {}),
+  // The alert and detector services exist when alerts are configured (spec 059).
+  ...(services.alerts ? { alerts: { groups: true } } : {}),
+  ...(services.detectors ? { detectors: { list: true } } : {}),
   // The hygiene service exists when a host-facts source is configured (spec 048).
   ...(services.hygiene ? { hygiene: { hosts: true } } : {}),
   // The drill service exists when restore drills are configured (spec 049).

@@ -14,11 +14,17 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   answer: ["transactions", "conditionalWrite"],
   "restore-proof": ["appendOnly"],
   "inbox-disposition": ["conditionalWrite"],
+  alert: ["conditionalWrite"],
+  "alert-group": ["conditionalWrite"],
+  heartbeat: ["conditionalWrite"],
+  notification: ["conditionalWrite"],
   schedule: ["conditionalWrite"],
   "schedule-run": ["conditionalWrite"],
   "host-facts": ["conditionalWrite"],
   "agent-runtime": ["conditionalWrite"],
   "agent-run": ["conditionalWrite"],
+  // Written once and never updated (D1): no compare-and-set, but it must not be a lossy store.
+  "agent-report": ["conditionalWrite"],
 };
 
 /** Refuses a routing table that splits plan/approval/target-counter or lacks capabilities. */

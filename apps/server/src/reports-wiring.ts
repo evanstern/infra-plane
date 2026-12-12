@@ -1,0 +1,95 @@
+// The weekly digest's wiring (spec 054): the timeline every surface reads, the report service over
+// the services a digest gathers from, and the late binding that lets a scheduler built before the
+// app (start-up builds it to recover and tick) still run `digest.weekly`.
+import {
+  type AgentRunService,
+  type BackupService,
+  type CoverageService,
+  createAlertEventSource,
+  createAuditEventSource,
+  createBackupEventSource,
+  createReportEventSource,
+  createReportService,
+  createScheduleEventSource,
+  createTimelineService,
+  type Gate,
+  type HealthService,
+  type JobServices,
+  type LlmProviderPort,
+  type RecordStorePort,
+  type ReportService,
+  type TimelineService,
+} from "@infra-plane/core";
+import type { Config } from "./config.js";
+
+/** The change timeline over the audit, backup, schedule-run and report sources. */
+export const buildTimeline = (
+  store: RecordStorePort,
+  backups: Pick<BackupService, "runs">,
+  alerts = false,
+): TimelineService =>
+  createTimelineService({
+    sources: [
+      createAuditEventSource(store),
+      createBackupEventSource(backups as BackupService),
+      createScheduleEventSource(store),
+      createReportEventSource(store),
+      ...(alerts ? [createAlertEventSource(store)] : []),
+    ],
+  });
+
+/** A label for the digest record; the model name or "fake", never a URL or a key. */
+export const modelLabel = (config: Pick<Config, "llm">): string | null =>
+  config.llm?.kind === "openai" ? config.llm.model : config.llm?.kind === "fake" ? "fake" : null;
+
+export interface ReportsDeps {
+  readonly config: Pick<Config, "llm" | "timeZone">;
+  readonly store: RecordStorePort;
+  readonly clock: () => Date;
+  readonly gate: Gate;
+  readonly backups: BackupService;
+  readonly timeline: TimelineService;
+  readonly runs: AgentRunService;
+  readonly health?: HealthService | undefined;
+  readonly coverage?: CoverageService | undefined;
+  readonly llm: LlmProviderPort | null;
+}
+
+export const buildReports = (d: ReportsDeps): ReportService =>
+  createReportService({
+    store: d.store,
+    clock: d.clock,
+    timeZone: d.config.timeZone,
+    llm: d.llm,
+    modelName: modelLabel(d.config),
+    sources: {
+      timeline: d.timeline,
+      gate: d.gate,
+      backups: d.backups,
+      runs: d.runs,
+      ...(d.health ? { health: d.health } : {}),
+      ...(d.coverage ? { coverage: d.coverage } : {}),
+    },
+  });
+
+/** Job services handed to a scheduler before the report service exists; `bind` completes them. */
+export interface ReportBinding {
+  readonly services: JobServices;
+  bind(reports: ReportService): void;
+}
+
+export const createReportBinding = (): ReportBinding => {
+  let bound: ReportService | undefined;
+  return {
+    services: {
+      writeDigest: async (input) => {
+        const write = bound?.jobServices().writeDigest;
+        if (!write) throw new Error("reports are not ready");
+        return write(input);
+      },
+    },
+    bind: (reports) => {
+      bound = reports;
+    },
+  };
+};
