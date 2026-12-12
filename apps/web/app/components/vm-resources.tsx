@@ -193,79 +193,71 @@ function Allocation({
             </div>
           ))}
         </dl>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Disk</TableHead>
-              <TableHead>Bus</TableHead>
-              <TableHead>Storage</TableHead>
-              <TableHead>Size</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {resources.disks.map((d) => (
-              <TableRow key={d.id}>
-                <TableCell className="mono">{d.id}</TableCell>
-                <TableCell>{d.bus}</TableCell>
-                <TableCell>{d.storage ?? "-"}</TableCell>
-                <TableCell>{d.sizeGiB} GiB</TableCell>
-                <TableCell className="text-right">
-                  {canGrow ? (
-                    growing?.disk === d.id ? (
-                      <form
-                        className="flex flex-wrap items-end justify-end gap-2"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          onGrow(d.id, growing.size);
-                        }}
-                      >
-                        <div className="space-y-1 text-left">
-                          <Label htmlFor={`grow-${d.id}`}>New size of {d.id}, in GiB</Label>
-                          <Input
-                            id={`grow-${d.id}`}
-                            type="number"
-                            inputMode="numeric"
-                            min={d.sizeGiB + 1}
-                            step={1}
-                            required
-                            className="w-28"
-                            value={growing.size}
-                            onChange={(e) =>
-                              setGrowing({ disk: d.id, size: Number(e.target.value) })
-                            }
-                          />
-                        </div>
-                        <Button type="submit" size="sm" disabled={busy}>
-                          Make a plan
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setGrowing(null)}
-                        >
-                          Cancel
-                        </Button>
-                      </form>
-                    ) : (
+        <ul aria-label="Disks" className="divide-y border-y text-sm">
+          {resources.disks.map((d) => (
+            <li
+              key={d.id}
+              className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3"
+            >
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                <span className="mono font-medium">{d.id}</span>
+                <span className="text-muted-foreground">{d.bus}</span>
+                <span className="text-muted-foreground">{d.storage ?? "-"}</span>
+                <span>{d.sizeGiB} GiB</span>
+              </div>
+              <div className="min-w-0 max-w-full">
+                {canGrow ? (
+                  growing?.disk === d.id ? (
+                    <form
+                      className="flex flex-wrap items-end justify-end gap-2"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        onGrow(d.id, growing.size);
+                      }}
+                    >
+                      <div className="space-y-1 text-left">
+                        <Label htmlFor={`grow-${d.id}`}>New size of {d.id}, in GiB</Label>
+                        <Input
+                          id={`grow-${d.id}`}
+                          type="number"
+                          inputMode="numeric"
+                          min={d.sizeGiB + 1}
+                          step={1}
+                          required
+                          className="w-28"
+                          value={growing.size}
+                          onChange={(e) => setGrowing({ disk: d.id, size: Number(e.target.value) })}
+                        />
+                      </div>
+                      <Button type="submit" size="sm" disabled={busy}>
+                        Make a plan
+                      </Button>
                       <Button
                         type="button"
                         size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        aria-label={`Grow disk ${d.id} of ${vmName}`}
-                        onClick={() => setGrowing({ disk: d.id, size: d.sizeGiB + 8 })}
+                        variant="ghost"
+                        onClick={() => setGrowing(null)}
                       >
-                        Grow disk
+                        Cancel
                       </Button>
-                    )
-                  ) : null}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+                    </form>
+                  ) : (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      aria-label={`Grow disk ${d.id} of ${vmName}`}
+                      onClick={() => setGrowing({ disk: d.id, size: d.sizeGiB + 8 })}
+                    >
+                      Grow disk
+                    </Button>
+                  )
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ul>
         <p className="text-xs text-muted-foreground">
           A disk can only be grown. The guest's filesystem is not grown; do that inside the VM. Read{" "}
           {when(resources.readAt)}.
