@@ -1,11 +1,11 @@
 ---
 id: TASK-67
 title: Central log store and log queries
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T02:46:39Z'
+updated_date: '2026-12-12T04:12:06Z'
 labels:
   - placeholder
   - roadmap
@@ -41,11 +41,11 @@ ordinal: 66000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Log-query port with a fake and the operator's first adapter; read-only, retention is the store's
-- [ ] #2 Logs report queries across the estate with count over time; Logs tabs read the store (node, VM, stack, service) with the runtime kept as live mode
-- [ ] #3 New since yesterday lists new and rising patterns
-- [ ] #4 Natural-language questions draft an editable query shown with its native text; nothing runs until Run
-- [ ] #5 Read operations serve agents and the assistant; log lines are cited and untrusted
+- [x] #1 Log-query port with a fake and the operator's first adapter; read-only, retention is the store's
+- [x] #2 Logs report queries across the estate with count over time; Logs tabs read the store (node, VM, stack, service) with the runtime kept as live mode
+- [x] #3 New since yesterday lists new and rising patterns
+- [x] #4 Natural-language questions draft an editable query shown with its native text; nothing runs until Run
+- [x] #5 Read operations serve agents and the assistant; log lines are cited and untrusted
 - [x] #6 Open questions Q-A and Q-B answered by the operator
 <!-- AC:END -->
 
@@ -73,4 +73,12 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (phase 3, T011-T015; served= from the implementer's report)
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (review fixes: ADR-0033 Loki first, stale-results notice after Draft, counts chart; served= from the implementer's report)
+
+Merged origin/main (alerts, drift, drills, dependencies) as a union; logs demo control port moved to 9506 (9503 alerts; 9504 and 9505 reserved for storage and mount). pnpm check green except store-postgres#test (no Docker). e2e logs, gallery, alerts specs pass against a native demo stack.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Central log store: log-query port with fake, Loki and VictoriaLogs adapters (read-only), Logs report with counts and native query, New since yesterday patterns, drafted queries shown before Run, Logs tabs on the store, assistant and agent operations with cited untrusted lines. ADR-0033, spec 061. Up to date with main; demo control port 9506.
+<!-- SECTION:FINAL_SUMMARY:END -->
