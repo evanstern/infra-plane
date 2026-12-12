@@ -16,6 +16,8 @@ export const TIMELINE_KINDS = [
   "alert.fired",
   "alert.resolved",
   "notification.sent",
+  "schedule.run",
+  "schedule.change",
 ] as const;
 export const timelineKindSchema = z.enum(TIMELINE_KINDS);
 export type TimelineKind = z.infer<typeof timelineKindSchema>;

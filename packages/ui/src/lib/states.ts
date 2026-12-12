@@ -17,7 +17,9 @@ export type Family =
   | "Verification"
   | "Backup flag"
   | "Restore proof"
-  | "Check";
+  | "Check"
+  | "Coverage"
+  | "Run";
 
 export type Hue =
   | "ok"
@@ -65,7 +67,11 @@ export type IconKey =
   | "ShieldQuestion"
   | "TrendingDown"
   | "Activity"
-  | "BellOff";
+  | "BellOff"
+  | "SquareX"
+  | "CircleMinus"
+  | "Send"
+  | "Hand";
 
 export interface StateEntry {
   readonly family: Family;
@@ -172,6 +178,21 @@ export const STATES: readonly StateEntry[] = [
   entry("Check", "down", "CircleX:filled", "danger", "solid"),
   entry("Check", "flapping", "Activity", "action", "solid"),
   entry("Check", "silent", "BellOff", "stale", "pale"),
+
+  // Coverage (additions-proposal §1.2, spec 046): the matrix's columns with no family of their own.
+  entry("Coverage", "covered", "CircleCheck:ring", "ok", "mid"),
+  entry("Coverage", "gap", "SquareX", "action", "solid"),
+  entry("Coverage", "not-applicable", "CircleMinus", "neutral", "pale", {
+    label: "not applicable",
+  }),
+
+  // Run (additions-proposal §1.2, spec 052): the A2A task states of ADR-0008.
+  entry("Run", "submitted", "Send", "neutral", "pale"),
+  entry("Run", "working", "HalfCircle", "action", "solid"),
+  entry("Run", "input-required", "Hand", "action", "solid", { label: "input required" }),
+  entry("Run", "completed", "CircleCheck:filled", "ok", "mid"),
+  entry("Run", "failed", "CircleX:filled", "danger", "solid"),
+  entry("Run", "canceled", "Ban", "neutral", "pale"),
 ];
 
 /**

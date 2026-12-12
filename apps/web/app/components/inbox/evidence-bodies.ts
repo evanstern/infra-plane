@@ -2,6 +2,7 @@
 // evidence rows (a chart, a diff, grouped events). A kind without one shows rows only. A feature
 // slice registers its body with one call; neither the Inbox page nor the evidence view changes.
 import type { ComponentType } from "react";
+import { ScheduleFailedBody } from "~/components/schedules/failed-run-body";
 import type { InboxItem } from "~/lib/api";
 import { AlertGroupBody } from "./alert-group-body";
 import { CheckHistoryBody } from "./check-history-body";
@@ -20,6 +21,8 @@ export function evidenceBodyFor(kind: string): EvidenceBody | null {
   return bodies.get(kind) ?? null;
 }
 
+// Kinds that ship their own body register it here, at module load (spec 047 D8).
+registerEvidenceBody("schedule.failed", ScheduleFailedBody);
 // The check kinds of spec 045 show the check's recent results.
 registerEvidenceBody("check.down", CheckHistoryBody);
 registerEvidenceBody("check.silent", CheckHistoryBody);

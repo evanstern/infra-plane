@@ -3,17 +3,17 @@
 // read is the inventory service's last good state, and the version of an item is that state's
 // read time, so a citation is "as of <time>" and a stale host is said to be stale in the text.
 // One item per stack (workloads, volumes, networks), plus an inventory overview of all hosts.
-import {
-  type ContextSourcePort,
-  type CurrentVersion,
-  type RuntimeHostSnapshot,
-  type RuntimeInventoryService,
-  type RuntimeStackDetail,
-  type SourceCapabilities,
-  type SourceHit,
-  type SourceItem,
-  type SourceRef,
-  type Workload,
+import type {
+  ContextSourcePort,
+  CurrentVersion,
+  RuntimeHostSnapshot,
+  RuntimeInventoryService,
+  RuntimeStackDetail,
+  SourceCapabilities,
+  SourceHit,
+  SourceItem,
+  SourceRef,
+  Workload,
 } from "@infra-plane/core";
 
 export interface RuntimeSourceOptions {

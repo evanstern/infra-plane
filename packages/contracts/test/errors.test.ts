@@ -49,6 +49,11 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "alerts.rate_limited": [429, true],
   "alerts.unknown_group": [404, false],
   "alerts.unknown_notifier": [404, false],
+  "catalog.conflict": [409, false],
+  "catalog.not_found": [404, false],
+  "catalog.read_only": [409, false],
+  "catalog.invalid": [400, false],
+  "agent.run_finished": [409, false],
 };
 
 describe("error registry", () => {

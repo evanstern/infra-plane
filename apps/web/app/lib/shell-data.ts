@@ -5,9 +5,11 @@
 import { useEffect, useState } from "react";
 import {
   getBackups,
+  getCoverage,
   getInbox,
   getInventory,
   getRuntimeHosts,
+  getServices,
   INBOX_CHANGED_EVENT,
   listPlans,
 } from "~/lib/api";
@@ -29,9 +31,20 @@ export function useEstateTree(enabled: boolean, pathname: string): TreeNode | nu
       ),
       // Without runtime hosts (none configured, or a failed read) the tree has no stack level.
       getRuntimeHosts().catch(() => []),
+      // Without a catalog (none configured, or a failed read) the tree has no service level.
+      getServices().then(
+        (l) => l.entries,
+        () => [],
+      ),
+      getCoverage().then(
+        (c) => c.rows,
+        () => [],
+      ),
     ]).then(
-      ([inventory, subjects, hosts]) => {
-        if (!cancelled) setTree(buildEstateTree(inventory, subjects, undefined, hosts));
+      ([inventory, subjects, hosts, entries, rows]) => {
+        if (!cancelled) {
+          setTree(buildEstateTree(inventory, subjects, undefined, hosts, { entries, rows }));
+        }
       },
       () => {},
     );

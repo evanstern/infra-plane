@@ -17,7 +17,11 @@ export type RecordType =
   | "alert"
   | "alert-group"
   | "heartbeat"
-  | "notification";
+  | "notification"
+  | "schedule"
+  | "schedule-run"
+  | "agent-runtime"
+  | "agent-run";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {

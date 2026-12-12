@@ -58,7 +58,7 @@ afterAll(async () => {
 describe("tool sets over MCP (T010)", () => {
   it("an adapter with taskLog off drops get_task_log and nothing else", async () => {
     const names = await toolNames(secret);
-    expect(names).toHaveLength(21);
+    expect(names).toHaveLength(23);
     expect(names).not.toContain("get_task_log");
     expect(names).toContain("list_plans");
   });
@@ -73,6 +73,25 @@ describe("tool sets over MCP (T010)", () => {
     expect(out.error !== undefined || out.result?.isError === true).toBe(true);
     expect(text.toLowerCase()).toContain("not found");
     expect((await h.audits()).slice(before).filter((e) => e.tool === "get_task_log")).toEqual([]);
+  });
+
+  it("an agent key sees the schedule reads and cannot call a schedule write", async () => {
+    const names = await toolNames(secret);
+    expect(names).toEqual(expect.arrayContaining(["schedule_list", "schedule_runs"]));
+    for (const w of ["create", "update", "pause", "resume", "delete", "run_now"]) {
+      expect(names).not.toContain(`schedule_${w}`);
+    }
+    const out = await rpc(secret, "tools/call", {
+      name: "schedule_create",
+      arguments: {
+        title: "x",
+        jobKind: "sources.check",
+        cadence: { kind: "every", n: 15, unit: "minutes" },
+      },
+    });
+    expect(out.error !== undefined || out.result?.isError === true).toBe(true);
+    expect(JSON.stringify(out).toLowerCase()).toContain("not found");
+    expect(await h.scheduler.list()).toEqual([]);
   });
 
   it("a key naming an unknown tool set sees no tools", async () => {

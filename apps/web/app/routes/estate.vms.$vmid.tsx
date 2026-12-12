@@ -1,5 +1,6 @@
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Link, Outlet } from "react-router";
+import { ExplainButton } from "~/components/explain-button";
 import { nodePath } from "~/components/node-vms";
 import { EntityFrame } from "~/components/shell/entity-frame";
 import { TreeButton } from "~/components/shell/tree-drawer";
@@ -11,6 +12,7 @@ import {
   getInventory,
   getRuntimeHosts,
   isSignedOut,
+  listAgentRuntimes,
   loadSignedIn,
 } from "~/lib/api";
 import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
@@ -29,7 +31,7 @@ export function meta({ params }: Route.MetaArgs) {
 // shows only when the VM has something to show on it, so the loader reports the tab ids.
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return loadSignedIn(async () => {
-    const [inventory, canBackUp, subjects, hosts, health] = await Promise.all([
+    const [inventory, canBackUp, subjects, hosts, hasAgentRuntime, health] = await Promise.all([
       getInventory(),
       getBackupCapabilities().then(
         (c) => c.backupsCreate,
@@ -42,6 +44,11 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       ),
       // Without a runtime (none configured, or a failed read) the VM simply has no stacks.
       getRuntimeHosts().catch(() => []),
+      // A failed read means no runtime is offered: the button then says so.
+      listAgentRuntimes().then(
+        (l) => l.runtimes.some((r) => r.revokedAt === null),
+        () => false,
+      ),
       // The Health tab shows only when something reports on the VM (SPEC 7.2); a failed read hides it.
       loadEntityHealthOrNull(`vm:${params.vmid}`),
     ]);
@@ -75,6 +82,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       vmid: params.vmid,
       canBackUp,
       tabs,
+      hasAgentRuntime,
     };
   });
 }
@@ -91,7 +99,7 @@ export function HydrateFallback() {
 
 export default function VmLayout({ loaderData }: Route.ComponentProps) {
   if (isSignedOut(loaderData)) return <SignInCard />;
-  const { vm, stale, confirmedAt, vmid, canBackUp, tabs, stacks } = loaderData;
+  const { vm, stale, confirmedAt, vmid, canBackUp, tabs, stacks, hasAgentRuntime } = loaderData;
 
   if (!vm) {
     return (
@@ -106,7 +114,7 @@ export default function VmLayout({ loaderData }: Route.ComponentProps) {
     );
   }
 
-  const context: VmLayoutData = { vm, stale, confirmedAt, canBackUp, stacks };
+  const context: VmLayoutData = { vm, stale, confirmedAt, canBackUp, stacks, hasAgentRuntime };
   return (
     <div className="space-y-6">
       <EntityFrame
@@ -134,7 +142,12 @@ export default function VmLayout({ loaderData }: Route.ComponentProps) {
             )}
           </>
         }
-        actions={<VmActions vm={vm} stale={stale} showDetails={false} canBackUp={canBackUp} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <ExplainButton kind="VM" name={vm.name} />
+            <VmActions vm={vm} stale={stale} showDetails={false} canBackUp={canBackUp} />
+          </div>
+        }
       >
         {stale ? (
           <p

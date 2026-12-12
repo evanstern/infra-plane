@@ -39,12 +39,17 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_answer_freshness",
     "list_conversations",
     "get_conversation",
+    "list_services",
+    "get_service",
+    "get_coverage",
     "list_timeline",
     "inbox_list",
     "inbox_item",
     "list_alert_groups",
     "get_alert_group",
     "list_detectors",
+    "schedule_list",
+    "schedule_runs",
   ],
 };
 
@@ -57,6 +62,14 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "inbox_snooze",
   "inbox_dismiss",
   "inbox_undo",
+  // The service catalog write (spec 046): an operator edits an entry through the web form.
+  "update_service",
+  "schedule_create",
+  "schedule_update",
+  "schedule_pause",
+  "schedule_resume",
+  "schedule_delete",
+  "schedule_run_now",
 ];
 
 /**
@@ -95,7 +108,7 @@ export type PortFeatures = Readonly<Record<string, unknown>>;
 /** The features of the ports the services hold. */
 export const portFeatures = (
   services: Pick<OperationServices, "hypervisor"> &
-    Partial<Pick<OperationServices, "runtime" | "health" | "alerts" | "detectors">>,
+    Partial<Pick<OperationServices, "runtime" | "health" | "catalog" | "alerts" | "detectors">>,
 ): PortFeatures => ({
   hypervisor: services.hypervisor.capabilities(),
   // The runtime "port" is present when the inventory service exists, i.e. hosts are configured.
@@ -105,6 +118,10 @@ export const portFeatures = (
   // The alert and detector services exist when alerts are configured (spec 059).
   ...(services.alerts ? { alerts: { groups: true } } : {}),
   ...(services.detectors ? { detectors: { list: true } } : {}),
+  // The catalog service exists when a catalog is configured; `write` says its adapter can write (spec 046).
+  ...(services.catalog
+    ? { catalog: { configured: true, write: services.catalog.writable() } }
+    : {}),
 });
 
 /** True when the dotted path resolves to `true` in that port's capabilities; missing is false. */

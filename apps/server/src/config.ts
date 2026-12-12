@@ -8,7 +8,7 @@ import {
   type HealthSourceConfig,
   healthSourceConfigSchema,
 } from "@infra-plane/contracts";
-import type { SubjectsConfig } from "@infra-plane/core";
+import { isValidTimeZone, type SubjectsConfig } from "@infra-plane/core";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 
@@ -51,6 +51,15 @@ export type AlertsSettings =
   | { readonly source: "fake" }
   | { readonly source: "file"; readonly file: string; readonly config: AlertsConfig };
 
+/**
+ * The service catalog (spec 046, ADR-0028): Akashic entries, a YAML file, or the demo's in-memory
+ * catalog. The Akashic connection is the one in `Config.akashic`; it is not repeated here.
+ */
+export type CatalogConfig =
+  | { readonly source: "akashic" }
+  | { readonly source: "file"; readonly file: string }
+  | { readonly source: "fake" };
+
 export interface Config {
   readonly port: number;
   /** Origin and base path the browser uses, without a trailing slash. */
@@ -67,6 +76,8 @@ export interface Config {
     readonly allowInsecureHttp: boolean;
   };
   readonly planTtlMinutes: number;
+  /** IANA zone the scheduler reads times of day in (IP_TIMEZONE, spec 047); UTC when unset. */
+  readonly timeZone: string;
   readonly hypervisor:
     | { readonly kind: "fake" }
     | {
@@ -104,10 +115,20 @@ export interface Config {
   readonly qaJudgeMaxTokens: number;
   /** Workload-runtime hosts (spec 044). Null when neither IP_RUNTIME nor IP_RUNTIME_HOSTS_FILE is set. */
   readonly runtime: RuntimeConfig | null;
+  /**
+   * Agent runtimes (spec 052). `fake` is the demo's scripted runtime, added as a configured
+   * runtime at start-up; null offers only the real adapter kinds. Real runtimes are added in
+   * Settings, not here.
+   */
+  readonly agentRuntime: { readonly kind: "fake" } | null;
+  /** How often the follower reads runs that are not final. */
+  readonly agentPollSeconds: number;
   /** Health sources (spec 045). Null when neither IP_HEALTH nor IP_HEALTH_SOURCES_FILE is set. */
   readonly health: HealthConfig | null;
   /** Alerts and detectors (spec 059). Null when neither IP_ALERTS nor IP_ALERTS_FILE is set. */
   readonly alerts: AlertsSettings | null;
+  /** The service catalog (spec 046). Null when neither IP_CATALOG nor IP_CATALOG_FILE is set. */
+  readonly catalog: CatalogConfig | null;
   /** Backup visibility (spec 030). */
   readonly backup: {
     /** Path of the declared list; null when none is configured. */
@@ -193,6 +214,7 @@ const schema = z.object({
     .min(1, { error: "must be a whole number from 1 to 120" })
     .max(120, { error: "must be a whole number from 1 to 120" })
     .default(15),
+  IP_TIMEZONE: z.string().trim().min(1).default("UTC"),
   IP_HYPERVISOR: z.enum(["proxmox", "fake"], { error: 'must be "proxmox" or "fake"' }),
   IP_PVE_URL: optional,
   IP_PVE_TOKEN_ID: optional,
@@ -235,6 +257,13 @@ const schema = z.object({
     .default(256),
   IP_RUNTIME: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_RUNTIME_HOSTS_FILE: optional,
+  IP_AGENT_RUNTIME: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_AGENT_POLL_SECONDS: z.coerce
+    .number({ error: "must be a whole number from 1 to 60" })
+    .int({ error: "must be a whole number from 1 to 60" })
+    .min(1, { error: "must be a whole number from 1 to 60" })
+    .max(60, { error: "must be a whole number from 1 to 60" })
+    .default(2),
   IP_RUNTIME_POLL_SECONDS: z.coerce
     .number({ error: "must be a whole number from 5 to 3600" })
     .int({ error: "must be a whole number from 5 to 3600" })
@@ -251,6 +280,10 @@ const schema = z.object({
     .default(60),
   IP_ALERTS: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_ALERTS_FILE: optional,
+  IP_CATALOG: z
+    .enum(["akashic", "file", "fake"], { error: 'must be "akashic", "file" or "fake"' })
+    .optional(),
+  IP_CATALOG_FILE: optional,
   IP_BACKUP_SUBJECTS_FILE: optional,
   IP_BACKUP_ARCHIVE_DIR: optional,
   IP_BACKUP_REFRESH_SEC: z.coerce
@@ -582,6 +615,9 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   if (e.IP_OIDC_ALLOW_INSECURE_HTTP && e.NODE_ENV === "production") {
     problems.push("IP_OIDC_ALLOW_INSECURE_HTTP: not allowed when NODE_ENV=production");
   }
+  if (!isValidTimeZone(e.IP_TIMEZONE)) {
+    problems.push("IP_TIMEZONE: must be an IANA time zone name such as UTC or Europe/Berlin");
+  }
   let hypervisor: Config["hypervisor"] = { kind: "fake" };
   if (e.IP_HYPERVISOR === "proxmox") {
     const missing = (["IP_PVE_URL", "IP_PVE_TOKEN_ID", "IP_PVE_TOKEN_SECRET"] as const).filter(
@@ -744,6 +780,39 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     const parsedAlerts = readAlertsFile(alertsFile, read, values, problems);
     if (parsedAlerts) alerts = { source: "file", file: alertsFile, config: parsedAlerts };
   }
+  let catalog: CatalogConfig | null = null;
+  const catalogFile = e.IP_CATALOG_FILE;
+  const catalogKind = e.IP_CATALOG ?? (catalogFile !== undefined ? "file" : undefined);
+  if (catalogKind === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_CATALOG: fake is not allowed when NODE_ENV=production");
+    }
+    if (catalogFile !== undefined) {
+      problems.push("IP_CATALOG_FILE: not allowed with IP_CATALOG=fake; choose one");
+    }
+    catalog = { source: "fake" };
+  } else if (catalogKind === "file") {
+    // `catalogFile` is set whenever the kind came from the file variable; IP_CATALOG=file needs it.
+    if (catalogFile === undefined) {
+      problems.push("IP_CATALOG_FILE: is required when IP_CATALOG=file");
+    } else {
+      catalog = { source: "file", file: catalogFile };
+    }
+  } else if (catalogKind === "akashic") {
+    if (catalogFile !== undefined) {
+      problems.push("IP_CATALOG_FILE: not allowed with IP_CATALOG=akashic; choose one");
+    }
+    if (akashic === null) {
+      problems.push(
+        "IP_CATALOG: akashic needs the Akashic connection; set IP_AKASHIC_URL (and IP_AKASHIC_TOKEN when the endpoint needs one)",
+      );
+    } else {
+      catalog = { source: "akashic" };
+    }
+  }
+  if (e.IP_AGENT_RUNTIME === "fake" && e.NODE_ENV === "production") {
+    problems.push("IP_AGENT_RUNTIME: fake is not allowed when NODE_ENV=production");
+  }
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -761,13 +830,17 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       allowInsecureHttp: e.IP_OIDC_ALLOW_INSECURE_HTTP,
     },
     planTtlMinutes: e.IP_PLAN_TTL_MINUTES,
+    timeZone: e.IP_TIMEZONE,
     hypervisor,
     llm,
     akashic,
     fakeSource,
     runtime,
+    agentRuntime: e.IP_AGENT_RUNTIME === "fake" ? { kind: "fake" } : null,
+    agentPollSeconds: e.IP_AGENT_POLL_SECONDS,
     health,
     alerts,
+    catalog,
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
     qaMaxTurns: e.IP_QA_MAX_TURNS,
     qaJudgeMaxTokens: e.IP_QA_JUDGE_MAX_TOKENS,

@@ -17,7 +17,9 @@ import {
 import {
   type AlertService,
   type BackupService,
+  type CatalogService,
   CHAT_BASE_TOOL_SET,
+  type CoverageService,
   createAgentKeyService,
   createGate,
   createInboxService,
@@ -36,13 +38,16 @@ import {
 } from "@infra-plane/core";
 import { createMcpHandler, type McpServices } from "@infra-plane/mcp";
 import { Hono } from "hono";
+import { buildAgentServices } from "./agent-runtime-wiring.js";
 import { buildMonitoring, timelineFor } from "./alerts-wiring.js";
 import { buildBackupService } from "./backups-wiring.js";
+import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
 import { readiness } from "./readiness.js";
 import { buildRuntime } from "./runtime-wiring.js";
+import { buildScheduler } from "./scheduler-wiring.js";
 import { mountWeb } from "./web.js";
 
 export type { AppDeps, AppEnv, AppServices } from "./env.js";
@@ -211,6 +216,51 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   const health = deps.health ?? domain.health ?? monitoring?.health?.service ?? null;
   const alerts = deps.alerts ?? domain.alerts ?? monitoring?.alerts ?? null;
   const detectors = deps.detectors ?? domain.detectors ?? monitoring?.detectors ?? null;
+  const agentKeys = createAgentKeyService(deps.store, deps.clock);
+  const agent =
+    deps.agentRuntimes && deps.agentRuns
+      ? { agentRuntimes: deps.agentRuntimes, agentRuns: deps.agentRuns }
+      : buildAgentServices({
+          config: deps.config,
+          store: deps.store,
+          clock: deps.clock,
+          gate: deps.gate ?? domain.gate,
+          agentKeys,
+        });
+  const inbox =
+    deps.inbox ??
+    createInboxService({
+      store: deps.store,
+      clock: deps.clock,
+      backups,
+      inventory: domain.inventory,
+      runs: agent.agentRuns,
+      ...(health ? { health } : {}),
+    });
+  // Service catalog (spec 046): the configured one, and the coverage matrix over it. Both read the
+  // services above; a catalog handed in without coverage gets the default coverage service.
+  const builtCatalog = deps.catalog
+    ? null
+    : buildCatalog(deps.config, {
+        clock: deps.clock,
+        backups,
+        inbox,
+        ...(runtime ? { runtime } : {}),
+        ...(health ? { health } : {}),
+      });
+  const catalog: CatalogService | undefined = deps.catalog ?? builtCatalog?.catalog;
+  const coverage: CoverageService | undefined =
+    deps.coverage ??
+    builtCatalog?.coverage ??
+    (catalog
+      ? buildCoverage(catalog, {
+          clock: deps.clock,
+          backups,
+          inbox,
+          ...(runtime ? { runtime } : {}),
+          ...(health ? { health } : {}),
+        })
+      : undefined);
   const qaPorts =
     deps.qa ??
     buildQaPorts(
@@ -229,7 +279,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       clock: deps.clock,
       publicUrl: deps.config.publicUrl,
     }),
-    agentKeys: createAgentKeyService(deps.store, deps.clock),
+    agentKeys,
+    ...agent,
     inventory: domain.inventory,
     gate: deps.gate ?? domain.gate,
     backups,
@@ -237,17 +288,11 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(health ? { health } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
+    ...(catalog ? { catalog } : {}),
+    ...(coverage ? { coverage } : {}),
     qa: qaPorts,
     qaReview: createQaReview(deps.store),
-    inbox:
-      deps.inbox ??
-      createInboxService({
-        store: deps.store,
-        clock: deps.clock,
-        backups,
-        inventory: domain.inventory,
-        ...(health ? { health } : {}),
-      }),
+    inbox,
     qaConfirmations:
       deps.qaConfirmations ??
       createQaConfirmations({
@@ -255,6 +300,16 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         registry: operationRegistry,
         services: () => services,
         clock: deps.clock,
+      }),
+    scheduler:
+      deps.scheduler ??
+      buildScheduler({
+        store: deps.store,
+        hypervisor: deps.hypervisor,
+        backups,
+        probes: qaPorts.probes,
+        clock: deps.clock,
+        timeZone: deps.config.timeZone,
       }),
     timeline: timelineFor(deps.store, backups, alerts !== null),
     qaService: deps.qaService ?? buildQaService(deps, qaPorts, () => services),

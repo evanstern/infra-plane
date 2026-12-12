@@ -17,6 +17,18 @@
       "path": "packages/runtime-fake"
     },
     {
+      "path": "packages/agent-runtime-fake"
+    },
+    {
+      "path": "packages/agent-runtime-hermes"
+    },
+    {
+      "path": "packages/catalog-file"
+    },
+    {
+      "path": "packages/catalog-akashic"
+    },
+    {
       "path": "packages/metrics-beszel"
     },
     {

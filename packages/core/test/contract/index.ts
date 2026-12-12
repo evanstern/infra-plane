@@ -1,3 +1,7 @@
+export {
+  type AgentRuntimeContractHarness,
+  agentRuntimeContract,
+} from "./agent-runtime.contract.js";
 // Contract suites shared by adapter packages. Other suites are added here as they are written.
 
 export {
@@ -42,3 +46,7 @@ export {
   type RuntimeContractHarness,
   runtimeContract,
 } from "./runtime.contract.js";
+export {
+  type ServiceCatalogHarness,
+  serviceCatalogContract,
+} from "./service-catalog.contract.js";

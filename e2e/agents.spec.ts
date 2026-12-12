@@ -1,0 +1,89 @@
+// End-to-end walk of the agent runtime (specs/052-agent-runtime), against the demo stack:
+//   docker compose -f deploy/compose.demo.yaml up -d --build --wait
+// The demo stack configures a scripted `demo-agent` runtime (IP_AGENT_RUNTIME=fake). Its agent
+// proposes a real plan through the gate for every task (the demo's default script is "plan"; the
+// words "propose a plan" in the Check this VM task match the script's pattern too, so the walk
+// reaches a plan either way), then pauses. The run service holds the run in input-required until an
+// operator decides the plan, resumes the agent with the decision, and the run completes. Nothing
+// here applies the plan: approving it is the decision the run waits for.
+import { expect, type Page, test } from "@playwright/test";
+
+const WIDE = { width: 1440, height: 900 };
+
+async function signIn(page: Page, returnTo: string): Promise<void> {
+  await page.goto(`/auth/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
+  await expect(page.getByRole("main")).toBeVisible();
+}
+
+/** The Run pill in the run page's header. */
+const runPill = (page: Page) => page.locator("header [data-slot=status-badge]").first();
+
+test.describe("agent runs", () => {
+  test("Check this VM: start, follow, plan pause, approve, complete; inbox item meanwhile", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize(WIDE);
+    await signIn(page, "/estate/vms/9001");
+    await expect(page.getByRole("heading", { name: "demo-web", level: 1 })).toBeVisible();
+
+    // The button carries the "starts a run" mark and is enabled: the demo has a runtime.
+    const check = page.getByRole("button", { name: "Check this VM" });
+    await expect(check).toBeEnabled();
+    await expect(page.locator("[data-slot=effect-mark][data-effect=run]")).toContainText(
+      "starts a run",
+    );
+    await check.click();
+
+    // It opens the run page; the agent reads, proposes a plan, and the run pauses on it.
+    await page.waitForURL(/\/agents\/runs\/[^/]+$/);
+    const runId = decodeURIComponent(page.url().split("/agents/runs/")[1] ?? "");
+    await expect(page.getByRole("heading", { name: "Agent run", level: 1 })).toBeVisible();
+    await expect(runPill(page)).toHaveText("input required", { timeout: 60_000 });
+    const waiting = page.locator("[data-slot=run-waiting]");
+    await expect(waiting).toContainText("waits on approval of the plan");
+    await expect(page.locator("[data-slot=tool-row]").first()).toContainText("get_vm");
+    await expect(page.getByRole("button", { name: "Cancel run" })).toBeVisible();
+
+    // The Agents page lists it, newest first, with its pill.
+    await page
+      .getByRole("navigation", { name: "Main", exact: true })
+      .getByRole("link", { name: /^Agents/ })
+      .click();
+    await expect(page).toHaveURL(/\/agents$/);
+    const table = page.getByRole("table", { name: "Runs", exact: true });
+    const row = table.getByRole("row").nth(1);
+    await expect(row).toContainText("Check VM demo-web");
+    await expect(row.locator("[data-slot=status-badge]")).toHaveText("input required");
+
+    // The paused run is an inbox item under This week, with the run and the plan one click away.
+    await page.goto("/inbox");
+    const item = page.locator(`a[href="/inbox/${encodeURIComponent(`run.waiting:${runId}`)}"]`);
+    await expect(item).toBeVisible();
+    await item.click();
+    const evidence = page.getByRole("article", { name: /Run waits on plan approval/ });
+    await expect(evidence.getByRole("region", { name: "The run" })).toBeVisible();
+    await expect(evidence.getByRole("link", { name: "Open the run" }).first()).toBeVisible();
+
+    // Approving the plan is the operator's decision; the agent cannot make it.
+    await evidence.getByRole("link", { name: "Review the plan" }).click();
+    await page.waitForURL(/\/plans\/[^/]+$/);
+    await expect(page.getByLabel("Plan status: pending")).toBeVisible();
+    await page.getByRole("button", { name: "Approve" }).click();
+    await expect(page.getByLabel("Plan status: approved")).toBeVisible();
+
+    // The run resumes on its next poll and completes; the notice and Cancel are gone.
+    await page.goto(`/agents/runs/${encodeURIComponent(runId)}`);
+    await expect(runPill(page)).toHaveText("completed", { timeout: 60_000 });
+    await expect(page.locator("[data-slot=run-waiting]")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Cancel run" })).toHaveCount(0);
+  });
+
+  test("Settings lists the demo runtime with its key prefix and no secret", async ({ page }) => {
+    await page.setViewportSize(WIDE);
+    await signIn(page, "/settings");
+    const table = page.getByRole("table", { name: "Agent runtimes" });
+    await expect(table.getByRole("row", { name: /demo-agent/ })).toContainText("fake");
+    await expect(page.getByLabel("API key variable name")).toBeVisible();
+  });
+});

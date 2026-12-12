@@ -4,6 +4,8 @@ import {
   Bell,
   BellOff,
   BellRing,
+  CalendarClock,
+  CalendarCog,
   ClipboardCheck,
   FilePlus,
   FileX,
@@ -30,6 +32,8 @@ const KIND_ICONS: Record<TimelineKind, { icon: LucideIcon; label: string }> = {
   "alert.fired": { icon: BellRing, label: "Alert fired" },
   "alert.resolved": { icon: BellOff, label: "Alert resolved" },
   "notification.sent": { icon: Bell, label: "Notification sent" },
+  "schedule.run": { icon: CalendarClock, label: "Schedule run" },
+  "schedule.change": { icon: CalendarCog, label: "Schedule changed" },
 };
 
 /** The human label of a kind, for filters and the icon's accessible name. */

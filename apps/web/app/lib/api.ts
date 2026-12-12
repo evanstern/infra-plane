@@ -1,23 +1,36 @@
 // Browser-side client for the agent-key endpoints. Response shapes follow the server contract.
 import {
   type ActorView,
+  type AddAgentRuntimeRequest,
   type AgentKeyView,
   type AlertGroupView,
+  type AgentRuntimeList,
+  type AgentRuntimeView,
   type ApprovalVia,
   type ApprovalView,
   type AuditEntryView,
   type AuditPage,
   agentKeyListSchema,
   alertGroupViewSchema,
+  agentRuntimeListSchema,
   auditPageSchema,
   type BackupCapabilitiesView,
   type BackupStateView,
   backupCapabilitiesSchema,
   backupStateSchema,
+  type CatalogEntryView,
+  type CatalogList,
+  type CatalogPutRequest,
   type ConfirmationView,
+  type Coverage,
   type CreatedAgentKey,
+  type CreatedAgentRuntime,
+  catalogEntrySchema,
+  catalogListSchema,
   confirmationViewSchema,
+  coverageSchema,
   createdAgentKeySchema,
+  createdAgentRuntimeSchema,
   type EntityHealthView,
   type ErrorCode,
   entityHealthSchema,
@@ -51,15 +64,33 @@ import {
   planSchema,
   type RecordProofRequest,
   type RestoreProofView,
+  type RunList,
   type RuntimeHostState,
+  type RunView,
   restoreProofSchema,
   revokedAgentKeySchema,
+  revokedAgentRuntimeSchema,
+  runListSchema,
+  runSchema,
   runtimeHostListSchema,
+  type ScheduleCreateRequest,
+  type ScheduleJobKindView,
+  type ScheduleListView,
+  type ScheduleRunsPage,
+  type ScheduleRunView,
+  type ScheduleUpdateRequest,
+  type ScheduleView,
   type SchemaOf,
   type SnapshotListView,
   type SnapshotView,
   type StackDetail,
+  type StartRunRequest,
   type SubjectDetailView,
+  scheduleDeleteResponseSchema,
+  scheduleListSchema,
+  scheduleRunSchema,
+  scheduleRunsPageSchema,
+  scheduleSchema,
   snapshotListSchema,
   stackDetailSchema,
   subjectDetailSchema,
@@ -98,6 +129,10 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly code: ErrorCode | null,
+    /** The envelope's `details`, when it had any (a catalog conflict carries the stored entry). */
+    readonly details?: unknown,
+    /** The envelope's own message, without the "Request failed" prefix; null when it had none. */
+    readonly detail: string | null = null,
   ) {
     super(message);
   }
@@ -109,10 +144,13 @@ export class ApiError extends Error {
  */
 export async function readErrorEnvelope(
   response: Response,
-): Promise<{ code: ErrorCode | null; message: string | null }> {
+): Promise<{ code: ErrorCode | null; message: string | null; details?: unknown }> {
   try {
     const parsed = errorEnvelopeSchema.safeParse(await response.json());
-    if (parsed.success) return { code: parsed.data.error.code, message: parsed.data.error.message };
+    if (parsed.success) {
+      const { code, message, details } = parsed.data.error;
+      return { code, message, ...(details !== undefined ? { details } : {}) };
+    }
   } catch {
     // Body was not JSON; the status line is enough.
   }
@@ -137,9 +175,15 @@ export async function request<T>(
   }
   const response = await fetch(path, { ...init, headers, credentials: "same-origin" });
   if (!response.ok) {
-    const { code, message } = await readErrorEnvelope(response);
+    const { code, message, details } = await readErrorEnvelope(response);
     const detail = message === null ? "" : `: ${message}`;
-    throw new ApiError(`Request failed (${response.status})${detail}`, response.status, code);
+    throw new ApiError(
+      `Request failed (${response.status})${detail}`,
+      response.status,
+      code,
+      details,
+      message,
+    );
   }
   let body: unknown;
   try {
@@ -287,6 +331,50 @@ export function undoInboxItem(id: string, csrf: string | null): Promise<InboxIte
 
 /** Fired on `window` after a snooze, dismiss or undo, so the top bar count reloads. */
 export const INBOX_CHANGED_EVENT = "infra-plane:inbox-changed";
+
+// ---- Schedules (spec 047) ----
+
+export type Schedule = ScheduleView;
+export type ScheduleRun = ScheduleRunView;
+export type ScheduleList = ScheduleListView;
+export type ScheduleJobKind = ScheduleJobKindView;
+export type { ScheduleCreateRequest, ScheduleRunsPage, ScheduleUpdateRequest };
+
+const schedulePath = (id: string): string => `/api/schedules/${encodeURIComponent(id)}`;
+
+export function getSchedules(): Promise<ScheduleList> {
+  return request("/api/schedules", null, scheduleListSchema);
+}
+
+/** Newest first. */
+export function getScheduleRuns(id: string, limit = 10): Promise<ScheduleRunsPage> {
+  return request(`${schedulePath(id)}/runs?limit=${limit}`, null, scheduleRunsPageSchema);
+}
+
+export function createSchedule(body: ScheduleCreateRequest, csrf: string | null) {
+  return request("/api/schedules", csrf, scheduleSchema, jsonPost(body));
+}
+
+export function updateSchedule(id: string, body: ScheduleUpdateRequest, csrf: string | null) {
+  return request(schedulePath(id), csrf, scheduleSchema, { ...jsonPost(body), method: "PATCH" });
+}
+
+export function pauseSchedule(id: string, csrf: string | null) {
+  return request(`${schedulePath(id)}/pause`, csrf, scheduleSchema, { method: "POST" });
+}
+
+export function resumeSchedule(id: string, csrf: string | null) {
+  return request(`${schedulePath(id)}/resume`, csrf, scheduleSchema, { method: "POST" });
+}
+
+/** Starts a run and returns it (state running, or skipped); the job ends in the background. */
+export function runScheduleNow(id: string, csrf: string | null): Promise<ScheduleRun> {
+  return request(`${schedulePath(id)}/run`, csrf, scheduleRunSchema, { method: "POST" });
+}
+
+export async function deleteSchedule(id: string, csrf: string | null): Promise<void> {
+  await request(schedulePath(id), csrf, scheduleDeleteResponseSchema, { method: "DELETE" });
+}
 
 // ---- Plans, snapshots, audit ----
 
@@ -483,6 +571,60 @@ export function listTimeline(filter: TimelineFilter): Promise<TimelinePage> {
   return request(`/api/timeline?${q.toString()}`, null, timelinePageSchema);
 }
 
+// ---- Agent runtimes and runs (spec 052) ----
+
+export type AgentRuntime = AgentRuntimeView;
+export type {
+  AddAgentRuntimeRequest,
+  AgentRuntimeList,
+  CreatedAgentRuntime,
+  RunList,
+  RunView,
+  StartRunRequest,
+};
+
+export function listAgentRuntimes(): Promise<AgentRuntimeList> {
+  return request("/api/agents/runtimes", null, agentRuntimeListSchema);
+}
+
+export function addAgentRuntime(
+  input: AddAgentRuntimeRequest,
+  csrf: string | null,
+): Promise<CreatedAgentRuntime> {
+  return request("/api/agents/runtimes", csrf, createdAgentRuntimeSchema, jsonPost(input));
+}
+
+export async function revokeAgentRuntime(id: string, csrf: string | null): Promise<AgentRuntime> {
+  const body = await request(
+    `/api/agents/runtimes/${encodeURIComponent(id)}/revoke`,
+    csrf,
+    revokedAgentRuntimeSchema,
+    { method: "POST" },
+  );
+  return body.runtime;
+}
+
+export function listRuns(cursor?: string | null): Promise<RunList> {
+  const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+  return request(`/api/agents/runs${q}`, null, runListSchema);
+}
+
+export function getRun(id: string): Promise<RunView> {
+  return request(`/api/agents/runs/${encodeURIComponent(id)}`, null, runSchema);
+}
+
+export function startRun(input: StartRunRequest, csrf: string | null): Promise<RunView> {
+  return request("/api/agents/runs", csrf, runSchema, jsonPost(input));
+}
+
+export function cancelRun(id: string, csrf: string | null): Promise<RunView> {
+  return request(`/api/agents/runs/${encodeURIComponent(id)}/cancel`, csrf, runSchema, {
+    method: "POST",
+  });
+}
+
+export const runPath = (id: string): string => `/agents/runs/${encodeURIComponent(id)}`;
+
 // ---- Unified health (spec 045) ----
 
 export type HealthReport = HealthReportView;
@@ -529,4 +671,54 @@ export function sendTestNotification(name: string, csrf: string | null): Promise
     testSendResultSchema,
     { method: "POST" },
   );
+}
+
+// ---- Service catalog and coverage (spec 046) ----
+
+export type CatalogEntry = CatalogEntryView;
+export type { CatalogList, CatalogPutRequest, Coverage };
+
+/** GET /api/services. A deployment with no catalog answers an empty list. */
+export function getServices(): Promise<CatalogList> {
+  return request("/api/services", null, catalogListSchema);
+}
+
+/** One catalog entry; null when the catalog has none by that name. */
+export async function getService(name: string): Promise<CatalogEntry | null> {
+  try {
+    return await request(`/api/services/${encodeURIComponent(name)}`, null, catalogEntrySchema);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** GET /api/coverage: the matrix. With no catalog, no rows. */
+export function getCoverage(): Promise<Coverage> {
+  return request("/api/coverage", null, coverageSchema);
+}
+
+/**
+ * PUT /api/services/:name, a record write (operator, CSRF). `expectedVersion` null creates. A
+ * stale version answers 409 `catalog.conflict` with `details.current` (see `conflictCurrent`).
+ */
+export function putService(
+  name: string,
+  body: CatalogPutRequest,
+  csrf: string | null,
+): Promise<CatalogEntry> {
+  return request(`/api/services/${encodeURIComponent(name)}`, csrf, catalogEntrySchema, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+/** The stored entry a `catalog.conflict` answer carries, or null when it has none or it is unreadable. */
+export function conflictCurrent(error: unknown): CatalogEntry | null {
+  if (!(error instanceof ApiError) || error.code !== "catalog.conflict") return null;
+  const details = error.details;
+  if (typeof details !== "object" || details === null) return null;
+  const parsed = catalogEntrySchema.safeParse((details as { current?: unknown }).current);
+  return parsed.success ? parsed.data : null;
 }

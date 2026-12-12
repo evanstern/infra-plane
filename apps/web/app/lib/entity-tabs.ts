@@ -9,7 +9,7 @@
 //      only when the entity has something to show there. The frame hides ids that are missing.
 // Nothing in the shell, the header or the frame changes.
 
-export type EntityKind = "node" | "vm" | "stack";
+export type EntityKind = "node" | "vm" | "stack" | "service";
 
 export interface EntityTab {
   id: string;
@@ -37,6 +37,15 @@ export const ENTITY_TABS: Record<EntityKind, readonly EntityTab[]> = {
     { id: "health", label: "Health", path: "health" },
     { id: "changes", label: "Changes", path: "changes" },
     { id: "logs", label: "Logs", path: "logs" },
+  ],
+  // SPEC 7.2 (spec 046): Overview, Backups, Health, Changes, Logs, Docs; each only with content.
+  service: [
+    { id: "overview", label: "Overview", path: "" },
+    { id: "backups", label: "Backups", path: "backups" },
+    { id: "health", label: "Health", path: "health" },
+    { id: "changes", label: "Changes", path: "changes" },
+    { id: "logs", label: "Logs", path: "logs" },
+    { id: "docs", label: "Docs", path: "docs" },
   ],
 };
 

@@ -1,4 +1,5 @@
 import { Link, Outlet } from "react-router";
+import { ExplainButton } from "~/components/explain-button";
 import { nodePath, vmPath } from "~/components/node-vms";
 import { Pill } from "~/components/pill";
 import { EntityFrame } from "~/components/shell/entity-frame";
@@ -116,7 +117,12 @@ export default function StackLayout({ loaderData }: Route.ComponentProps) {
             {flag ? <Pill spec={flag} /> : null}
           </>
         }
-        actions={only ? <WorkloadActions host={host} workload={only} /> : undefined}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <ExplainButton kind="stack" name={detail.name} />
+            {only ? <WorkloadActions host={host} workload={only} /> : null}
+          </div>
+        }
       />
       <Outlet context={context} />
     </div>

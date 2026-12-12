@@ -9,6 +9,10 @@ import type {
   AuditService,
   BackupService,
   DetectorService,
+  AgentRunService,
+  AgentRuntimeService,
+  CatalogService,
+  CoverageService,
   Gate,
   HealthService,
   HypervisorPort,
@@ -20,6 +24,7 @@ import type {
   QaReview,
   RecordStorePort,
   RuntimeInventoryService,
+  SchedulerService,
   TimelineService,
 } from "@infra-plane/core";
 import type { Config } from "./config.js";
@@ -40,18 +45,27 @@ export interface AppDeps {
   readonly backups?: BackupService;
   /** Workload-runtime inventory; absent when no runtime is configured (spec 044). Start-up builds and starts it. */
   readonly runtime?: RuntimeInventoryService;
+  /** Agent runtimes and runs (spec 052); createApp builds them when omitted (start-up builds them to run the follower). */
+  readonly agentRuntimes?: AgentRuntimeService;
+  readonly agentRuns?: AgentRunService;
   /** Health service; absent when no health source and no runtime is configured (spec 045). Start-up builds and starts it. */
   readonly health?: HealthService;
   /** Alert service; absent when alerts are not configured (spec 059). Start-up builds and starts it. */
   readonly alerts?: AlertService;
   /** Detector service, the `detectors` health source; absent with the alert service. */
   readonly detectors?: DetectorService;
+  /** Service catalog (spec 046); createApp builds it from the configuration when omitted. */
+  readonly catalog?: CatalogService;
+  /** Coverage matrix over the catalog; createApp builds it when a catalog exists and this is omitted. */
+  readonly coverage?: CoverageService;
   /** Cited Q&A ports; createApp builds them from the configuration when omitted. */
   readonly qa?: QaPorts;
   /** The Q&A service; createApp builds one when omitted (start-up builds it to drain it on shutdown). */
   readonly qaService?: Qa;
   /** The Inbox service; createApp builds one when omitted (start-up builds it to share with the operations). */
   readonly inbox?: InboxService;
+  /** The scheduler service; createApp builds one when omitted (start-up builds it to recover and tick). */
+  readonly scheduler?: SchedulerService;
   /** Confirm, cancel and undo of record writes; createApp builds one over the operation registry when omitted (tests inject one with record operations). */
   readonly qaConfirmations?: QaConfirmations;
   /** UI bridge options; omit to serve the built web app (tests may inject a handler). */
@@ -65,6 +79,8 @@ export interface AppServices extends AppDeps {
   readonly inventory: InventoryService;
   readonly gate: Gate;
   readonly backups: BackupService;
+  readonly agentRuntimes: AgentRuntimeService;
+  readonly agentRuns: AgentRunService;
   readonly qa: QaPorts;
   /** The cited Q&A operation over `qa`: owns the fetch cache and the background judge. */
   readonly qaService: Qa;
@@ -72,6 +88,8 @@ export interface AppServices extends AppDeps {
   readonly qaReview: QaReview;
   /** The Inbox: ranked items from plans and backups, with snooze and dismiss. */
   readonly inbox: InboxService;
+  /** Schedules and their runs (spec 047). The ticker is started by start-up, not here. */
+  readonly scheduler: SchedulerService;
   /** Settles the record writes the assistant asked for (spec 040). */
   readonly qaConfirmations: QaConfirmations;
   /** The unified change timeline over the audit and backup event sources. */

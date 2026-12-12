@@ -1,0 +1,299 @@
+import { ActorTag } from "@infra-plane/ui/components/ds/actor-tag";
+import { RunToolRow } from "@infra-plane/ui/components/ds/run-tool-row";
+import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
+import { Button } from "@infra-plane/ui/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
+import { formatClock, useTimeFormat } from "@infra-plane/ui/lib/format";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router";
+import { SignInCard } from "~/components/sign-in-card";
+import { useCsrf } from "~/components/vm-actions";
+import { isRunFinal, type RunTimelineItem, runTimeline, waitingNotice } from "~/lib/agents";
+import {
+  cancelRun,
+  formatTime,
+  getPlan,
+  getRun,
+  isSignedOut,
+  loadSignedIn,
+  type PlanStatus,
+  planPath,
+  type RunView,
+  type SignedOut,
+} from "~/lib/api";
+import type { Route } from "./+types/agents.runs.$id";
+
+export function meta(_: Route.MetaArgs) {
+  return [{ title: "Agent run - infra-plane" }];
+}
+
+export async function clientLoader({ params }: Route.ClientLoaderArgs) {
+  return loadSignedIn(() => getRun(params.id));
+}
+clientLoader.hydrate = true as const;
+
+export function HydrateFallback() {
+  return (
+    <section>
+      <h1 className="text-2xl font-semibold">Agent run</h1>
+      <p className="mt-2 text-sm text-muted-foreground">Loading...</p>
+    </section>
+  );
+}
+
+export default function RunPage({ loaderData }: Route.ComponentProps) {
+  if (isSignedOut(loaderData)) return <SignInCard />;
+  return <RunPageView loaderData={loaderData} />;
+}
+
+const REFRESH_MS = 2000;
+
+function RunPageView({
+  loaderData,
+}: {
+  loaderData: Exclude<Route.ComponentProps["loaderData"], SignedOut>;
+}) {
+  const csrf = useCsrf();
+  const [run, setRun] = useState<RunView>(loaderData);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [planStatus, setPlanStatus] = useState<Record<string, PlanStatus>>({});
+  const runId = loaderData.id;
+
+  useEffect(() => {
+    setRun(loaderData);
+  }, [loaderData]);
+
+  const final = isRunFinal(run.state);
+  // Refreshes while the run can still change; a failed read keeps what is shown.
+  useEffect(() => {
+    if (final) return;
+    const id = setInterval(() => {
+      void getRun(runId).then(setRun, () => undefined);
+    }, REFRESH_MS);
+    return () => clearInterval(id);
+  }, [final, runId]);
+
+  // The state of each proposed plan, as a pill beside its link. A failed read shows the link alone.
+  const planKey = run.planIds.join(",");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: planKey stands for run.planIds
+  useEffect(() => {
+    let live = true;
+    for (const id of run.planIds) {
+      void getPlan(id).then(
+        (p) => live && setPlanStatus((prev) => ({ ...prev, [id]: p.status })),
+        () => undefined,
+      );
+    }
+    return () => {
+      live = false;
+    };
+  }, [planKey, run.state]);
+
+  const cancel = useCallback(async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      setRun(await cancelRun(runId, csrf));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unexpected error");
+    } finally {
+      setBusy(false);
+    }
+  }, [runId, csrf]);
+
+  const notice = waitingNotice(run);
+  const timeline = runTimeline(run.events);
+  let calls = 0;
+
+  return (
+    <section className="space-y-6">
+      <div className="space-y-1">
+        <Link to="/agents" className="text-sm text-fg-accent underline-offset-2 hover:underline">
+          Agents
+        </Link>
+        <h1 className="text-2xl font-semibold">Agent run</h1>
+      </div>
+
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+        <StatusBadge family="Run" state={run.state} />
+        <ActorTag kind="agent" name={run.runtimeName} />
+        <span className="text-fg-muted">started {formatTime(run.createdAt)}</span>
+        <span className="text-fg-muted tabular-nums">
+          {run.toolCalls} tool {run.toolCalls === 1 ? "call" : "calls"}
+        </span>
+        {final ? null : (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => void cancel()}
+          >
+            Cancel run
+          </Button>
+        )}
+      </header>
+
+      {error ? (
+        <p
+          role="alert"
+          className="rounded-md border border-destructive p-3 text-sm text-destructive"
+        >
+          {error}
+        </p>
+      ) : null}
+
+      {notice ? (
+        <p
+          role="status"
+          data-slot="run-waiting"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border-strong bg-bg-sunken p-3 text-sm"
+        >
+          <span>{notice}</span>
+          {run.waitingOnPlanId ? (
+            <Link
+              to={planPath(run.waitingOnPlanId)}
+              className="font-medium text-fg-accent underline-offset-2 hover:underline"
+            >
+              Review the plan
+            </Link>
+          ) : null}
+        </p>
+      ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Asked</h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          <p className="[overflow-wrap:anywhere]">{run.task}</p>
+          {run.contextIds.length > 0 ? (
+            <p className="text-fg-muted">
+              About{" "}
+              {run.contextIds.map((c, i) => (
+                <span key={c}>
+                  {i > 0 ? ", " : ""}
+                  <span className="mono">{c}</span>
+                </span>
+              ))}
+            </p>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      {run.planIds.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>Proposed {run.planIds.length === 1 ? "plan" : "plans"}</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-2 text-sm">
+              {run.planIds.map((id) => (
+                <li key={id} className="flex flex-wrap items-center gap-2">
+                  {planStatus[id] ? <StatusBadge family="Plan" state={planStatus[id]} /> : null}
+                  <Link
+                    to={planPath(id)}
+                    className="text-fg-accent underline-offset-2 hover:underline"
+                  >
+                    Open the plan
+                  </Link>
+                  <span className="mono text-xs text-fg-muted [overflow-wrap:anywhere]">{id}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs text-fg-muted">
+              The agent can propose a plan. Only you approve it, on the plan page.
+            </p>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {run.result ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>Result</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-sm [overflow-wrap:anywhere]">
+            <p>{run.result}</p>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>What it did</h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {run.eventsDropped > 0 ? (
+            <p className="mb-2 text-sm text-fg-muted">
+              {run.eventsDropped} earlier {run.eventsDropped === 1 ? "event is" : "events are"} not
+              shown.
+            </p>
+          ) : null}
+          {timeline.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Nothing yet. The agent has not reported.
+            </p>
+          ) : (
+            <ol aria-label="Run events" className="m-0 grid list-none gap-1 p-0">
+              {timeline.map((item) => {
+                if (item.kind === "tool") calls += 1;
+                return <TimelineRow key={item.seq} item={item} n={calls} />;
+              })}
+            </ol>
+          )}
+        </CardContent>
+      </Card>
+    </section>
+  );
+}
+
+function Clock({ at }: { at: string }) {
+  const format = useTimeFormat();
+  return (
+    <time dateTime={at} className="mono w-[4.5rem] flex-none text-fg-muted tabular-nums">
+      {formatClock(at, format)}
+    </time>
+  );
+}
+
+function TimelineRow({ item, n }: { item: RunTimelineItem; n: number }) {
+  if (item.kind === "tool") {
+    return (
+      <li data-kind="tool" className="rounded-md border border-border bg-bg-sunken">
+        <RunToolRow n={n} call={item.call} />
+      </li>
+    );
+  }
+  return (
+    <li data-kind={item.kind} className="flex items-start gap-2 px-2.5 py-1.5 text-sm">
+      <Clock at={item.at} />
+      {item.kind === "message" ? (
+        <p className="m-0 min-w-0 [overflow-wrap:anywhere]">{item.text}</p>
+      ) : item.kind === "status" ? (
+        <StatusBadge family="Run" state={item.state} />
+      ) : item.kind === "plan" ? (
+        <p className="m-0">
+          Proposed a plan.{" "}
+          <Link
+            to={planPath(item.planId)}
+            className="text-fg-accent underline-offset-2 hover:underline"
+          >
+            Open the plan
+          </Link>
+        </p>
+      ) : (
+        <p className="m-0 min-w-0 text-destructive [overflow-wrap:anywhere]">{item.message}</p>
+      )}
+    </li>
+  );
+}

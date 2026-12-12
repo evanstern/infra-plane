@@ -7,7 +7,7 @@ infra-plane puts one operator-facing UI, API and MCP server over the systems you
 It covers hypervisors and VMs, container deployments, logs and monitoring, and a knowledge
 layer that answers questions with citations back to the original sources.
 
-**Status:** slice 1 (VM inventory and lifecycle actions), slice 2 (cited Q&A) slice 3 (backup proof) the workload runtime (spec 044) and unified health (spec 045) are built. Decisions live in
+**Status:** slice 1 (VM inventory and lifecycle actions), slice 2 (cited Q&A) slice 3 (backup proof) the workload runtime (spec 044), unified health (spec 045) and service pages with the coverage matrix (spec 046) are built. Decisions live in
 [`docs/adr/`](docs/adr/); work is tracked on a [Backlog.md](https://github.com/MrLesk/Backlog.md)
 board in `backlog/`.
 
@@ -96,6 +96,25 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   are in [`docs/alerts.md`](docs/alerts.md); the decision is
   [ADR-0029](docs/adr/0029-alert-intake-and-notifier-ports.md). The walk-through is
   [`specs/059-alerts-and-detectors/quickstart.md`](specs/059-alerts-and-detectors/quickstart.md).
+## What service pages and coverage do
+
+- **Every service has a page.** At `/estate/services/<name>`: purpose, where it runs, the backup
+  row, the checks that cover it, its documents and recent changes. Tabs show only when they have
+  content: Backups, Health, Changes, Logs and Docs. Services sit under their stack in the estate
+  tree.
+- **A matrix of what is not covered.** Estate lists every service against Needs you, Monitored,
+  Backed up, Restore-tested, Documented, Image-pinned and Log-capped. Each cell is one icon with
+  its label in the tooltip and links to the tab that explains it. On a narrow screen it is a list
+  of each service's gaps.
+- **Edit the facts.** "Edit facts" and "Add a service" write the catalog: an audited record write
+  that an operator makes with the version it saw. A stale save is refused and shows the stored
+  entry. There is no delete.
+- **Explain this.** A service, stack or VM page offers "Explain <name>", which asks the assistant
+  with that entity as context.
+- **Where the facts live.** Behind a catalog port: Akashic (read and write) or a file. Setup and
+  the Akashic entry format are in [`docs/service-catalog.md`](docs/service-catalog.md); the
+  decision is [ADR-0028](docs/adr/0028-service-catalog-port.md). The walk-through is
+  [`specs/046-entity-pages-coverage/quickstart.md`](specs/046-entity-pages-coverage/quickstart.md).
 
 ## Change timeline
 

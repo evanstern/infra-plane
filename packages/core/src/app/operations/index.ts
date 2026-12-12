@@ -3,6 +3,7 @@
 import { getAlertGroup, listAlertGroups, listDetectors } from "./alerts.js";
 import { queryAudit, verifyAudit } from "./audit.js";
 import { getBackupSubject, listBackups } from "./backups.js";
+import { getCoverage, getService, listServices, updateService } from "./catalog.js";
 import { getEntityHealth, getHealthReport } from "./health.js";
 import { inboxDismiss, inboxItem, inboxList, inboxSnooze, inboxUndo } from "./inbox.js";
 import { getVm, listNodes, listVms } from "./inventory.js";
@@ -16,6 +17,16 @@ import {
 } from "./qa.js";
 import { createRegistry } from "./registry.js";
 import { getStack, getWorkloadLogs, listRuntimeHosts } from "./runtime.js";
+import {
+  scheduleCreate,
+  scheduleDelete,
+  scheduleList,
+  schedulePause,
+  scheduleResume,
+  scheduleRunNow,
+  scheduleRuns,
+  scheduleUpdate,
+} from "./schedules.js";
 import { show } from "./show.js";
 import { listSnapshots } from "./snapshots.js";
 import { listTimeline } from "./timeline.js";
@@ -58,6 +69,10 @@ export const operationRegistry = createRegistry([
   getAnswerFreshness,
   listConversations,
   getConversation,
+  listServices,
+  getService,
+  getCoverage,
+  updateService,
   listTimeline,
   show,
   inboxList,
@@ -68,5 +83,13 @@ export const operationRegistry = createRegistry([
   listAlertGroups,
   getAlertGroup,
   listDetectors,
+  scheduleList,
+  scheduleRuns,
+  scheduleCreate,
+  scheduleUpdate,
+  schedulePause,
+  scheduleResume,
+  scheduleDelete,
+  scheduleRunNow,
   ...uiOperations,
 ]);

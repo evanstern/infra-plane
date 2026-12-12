@@ -277,6 +277,12 @@ importers:
       '@hono/node-server':
         specifier: 2.1.11
         version: 2.1.11(hono@5.0.0)
+      '@infra-plane/agent-runtime-fake':
+        specifier: workspace:*
+        version: link:../../packages/agent-runtime-fake
+      '@infra-plane/agent-runtime-hermes':
+        specifier: workspace:*
+        version: link:../../packages/agent-runtime-hermes
       '@infra-plane/alerts-intake':
         specifier: workspace:*
         version: link:../../packages/alerts-intake
@@ -289,6 +295,12 @@ importers:
       '@infra-plane/backup-hypervisor':
         specifier: workspace:*
         version: link:../../packages/backup-hypervisor
+      '@infra-plane/catalog-akashic':
+        specifier: workspace:*
+        version: link:../../packages/catalog-akashic
+      '@infra-plane/catalog-file':
+        specifier: workspace:*
+        version: link:../../packages/catalog-file
       '@infra-plane/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -451,6 +463,26 @@ importers:
         specifier: ^8.4.1
         version: 8.4.1(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)
 
+  packages/agent-runtime-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/agent-runtime-hermes:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/alerts-intake:
     dependencies:
       '@infra-plane/contracts':
@@ -486,6 +518,38 @@ importers:
       '@infra-plane/hypervisor-fake':
         specifier: workspace:*
         version: link:../hypervisor-fake
+
+  packages/catalog-akashic:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+      '@infra-plane/source-akashic':
+        specifier: workspace:*
+        version: link:../source-akashic
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@modelcontextprotocol/client':
+        specifier: 2.5.0
+        version: 2.5.0
+      '@modelcontextprotocol/server':
+        specifier: 2.5.0
+        version: 2.5.0
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
+  packages/catalog-file:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
 
   packages/config: {}
 

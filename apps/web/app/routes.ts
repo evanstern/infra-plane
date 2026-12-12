@@ -28,6 +28,16 @@ export default [
     route("changes", "routes/estate.stacks.$stack.changes.tsx"),
     route("logs", "routes/estate.stacks.$stack.logs.tsx"),
   ]),
+  // Services (spec 046): "new" is a static segment, so it ranks above `:service`.
+  route("estate/services/new", "routes/estate.services.new.tsx"),
+  route("estate/services/:service", "routes/estate.services.$service.tsx", [
+    index("routes/estate.services.$service._index.tsx"),
+    route("backups", "routes/estate.services.$service.backups.tsx"),
+    route("health", "routes/estate.services.$service.health.tsx"),
+    route("changes", "routes/estate.services.$service.changes.tsx"),
+    route("logs", "routes/estate.services.$service.logs.tsx"),
+    route("docs", "routes/estate.services.$service.docs.tsx"),
+  ]),
   route("estate/reports/backups", "routes/estate.reports.backups.tsx"),
   route("estate/reports/backups/:key", "routes/estate.reports.backups.$key.tsx"),
   route("estate/reports/health", "routes/estate.reports.health.tsx"),
@@ -36,6 +46,9 @@ export default [
   route("vms/:vmid", "routes/redirect.vms.$vmid.tsx"),
   route("backups", "routes/redirect.backups.tsx"),
   route("backups/:key", "routes/redirect.backups.$key.tsx"),
+
+  route("agents", "routes/agents.tsx"),
+  route("agents/runs/:id", "routes/agents.runs.$id.tsx"),
 
   route("settings", "routes/settings.tsx"),
 

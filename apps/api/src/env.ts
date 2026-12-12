@@ -8,6 +8,10 @@ import type {
   AuditService,
   BackupService,
   DetectorService,
+  AgentRunService,
+  AgentRuntimeService,
+  CatalogService,
+  CoverageService,
   Gate,
   HealthService,
   HypervisorPort,
@@ -19,6 +23,7 @@ import type {
   QaReview,
   RecordStorePort,
   RuntimeInventoryService,
+  SchedulerService,
   TimelineService,
 } from "@infra-plane/core";
 import type { SessionManager, SessionRecord } from "./auth/session.js";
@@ -51,7 +56,15 @@ export interface ApiServices {
   readonly alerts?: AlertService;
   /** The detector service; present with the alert service. */
   readonly detectors?: DetectorService;
+  /** The service catalog; absent when none is configured (spec 046). */
+  readonly catalog?: CatalogService;
+  /** The coverage matrix; absent when no catalog is configured (spec 046). */
+  readonly coverage?: CoverageService;
   readonly inbox: InboxService;
+  readonly scheduler: SchedulerService;
+  /** Configured agent runtimes and the runs started on them (spec 052). */
+  readonly agentRuntimes: AgentRuntimeService;
+  readonly agentRuns: AgentRunService;
   /** Confirm, cancel and undo of a record write the assistant asked for (spec 040). */
   readonly qaConfirmations: QaConfirmations;
   readonly timeline: TimelineService;

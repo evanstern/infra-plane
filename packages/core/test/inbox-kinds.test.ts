@@ -21,7 +21,7 @@ const collect = async (ctx = ctxOf()): Promise<InboxItem[]> =>
 const ofKind = (items: InboxItem[], kind: string) => items.filter((i) => i.kind === kind);
 
 describe("the kind registry", () => {
-  it("has the six kinds of D2, the two check kinds of spec 045 and alert.group, with unique ids", () => {
+  it("has the eleven kinds (six of D2, schedule.failed, the two check kinds of spec 045, run.waiting of spec 052, and alert.group of spec 059) with unique ids", () => {
     expect(INBOX_KINDS.map((k) => k.id)).toEqual([
       "plan.pending",
       "backup.verification-failed",
@@ -29,9 +29,11 @@ describe("the kind registry", () => {
       "backup.no-backup",
       "backup.behind",
       "backup.unproven",
+      "schedule.failed",
       "check.down",
       "check.silent",
       "alert.group",
+      "run.waiting",
     ]);
   });
 
@@ -242,5 +244,49 @@ describe("backup kinds", () => {
     const base = await fp([b1], []);
     expect(await fp([b1], [])).toBe(base);
     expect(await fp([b1, backup("b2", web, ago(HOUR))], [])).not.toBe(base);
+  });
+});
+
+describe("run.waiting (spec 052)", () => {
+  const run = (over: Record<string, unknown> = {}) =>
+    ({
+      id: "urn:infra-plane:agent-run:r1",
+      runtimeName: "demo",
+      task: "Check vm-example-01",
+      state: "input-required",
+      waitingOnPlanId: "urn:infra-plane:plan:p1",
+      createdAt: ago(2 * HOUR),
+      updatedAt: ago(HOUR).toISOString(),
+      ...over,
+    }) as never;
+
+  it("lists a run held on a plan under This week and points at the plan", async () => {
+    const [item] = ofKind(await collect(ctxOf({ waitingRuns: [run()] })), "run.waiting");
+    expect(item).toMatchObject({
+      id: "run.waiting:urn:infra-plane:agent-run:r1",
+      group: "this-week",
+      pill: { family: "Run", state: "input-required" },
+      action: { href: "/plans/urn%3Ainfra-plane%3Aplan%3Ap1" },
+    });
+    expect(item?.secondary?.href).toBe("/agents/runs/urn%3Ainfra-plane%3Aagent-run%3Ar1");
+    expect(item?.since?.getTime()).toBe(ago(HOUR).getTime());
+  });
+
+  it("points at the run when no plan is involved, and ignores runs not in input-required", async () => {
+    const items = ofKind(
+      await collect(
+        ctxOf({
+          waitingRuns: [run({ waitingOnPlanId: null }), run({ id: "r2", state: "working" })],
+        }),
+      ),
+      "run.waiting",
+    );
+    expect(items).toHaveLength(1);
+    expect(items[0]?.action.label).toBe("Open the run");
+    expect(items[0]?.secondary).toBeNull();
+  });
+
+  it("collects nothing without a run service", async () => {
+    expect(ofKind(await collect(), "run.waiting")).toEqual([]);
   });
 });

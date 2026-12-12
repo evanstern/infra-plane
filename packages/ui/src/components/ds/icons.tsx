@@ -11,10 +11,12 @@ import {
   CircleCheck,
   CircleDashed,
   CircleHelp,
+  CircleMinus,
   CirclePause,
   CircleX,
   Clock,
   FileX,
+  Hand,
   History,
   Hourglass,
   LoaderCircle,
@@ -22,9 +24,11 @@ import {
   LockOpen,
   Circle as LucideCircle,
   type LucideProps,
+  Send,
   ShieldQuestion,
   ShieldX,
   SkipForward,
+  SquareX,
   TrendingDown,
   TriangleAlert,
 } from "lucide-react";
@@ -128,6 +132,10 @@ const ICONS: Record<IconKey, React.ComponentType<LucideProps>> = {
   TrendingDown,
   Activity,
   BellOff,
+  SquareX,
+  CircleMinus,
+  Send,
+  Hand,
 };
 
 /** Draws the icon for a state-table key. The icon is decorative: the label carries the meaning. */

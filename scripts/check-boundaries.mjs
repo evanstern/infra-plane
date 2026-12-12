@@ -16,7 +16,7 @@ const FORBIDDEN = [
   /^hono$/,
   /^@hono\//,
   /^@modelcontextprotocol\//, // includes @modelcontextprotocol/client (ADR-0015: source-akashic only)
-  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|health-fake|health-gatus|metrics-beszel)$/, // new adapters, named explicitly
+  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|health-fake|health-gatus|metrics-beszel|agent-runtime-fake|agent-runtime-hermes)$/, // new adapters, named explicitly
   /^react/,
   /^@react-router\//,
   /^undici$/,
@@ -91,6 +91,9 @@ const PURE_ADAPTERS = [
   },
   { dir: "packages/backup-archive", testOnly: new Set(["vitest"]) },
   { dir: "packages/source-backups", testOnly: new Set(["vitest"]) },
+  // Spec 052: the agent-runtime adapters follow the same rule (the core port only).
+  { dir: "packages/agent-runtime-fake", testOnly: new Set(["vitest"]) },
+  { dir: "packages/agent-runtime-hermes", testOnly: new Set(["vitest"]) },
   {
     dir: "packages/source-runtime",
     testOnly: new Set(["vitest", "@infra-plane/runtime-fake"]),

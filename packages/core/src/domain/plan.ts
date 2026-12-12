@@ -110,6 +110,11 @@ export type GateErrorCode = Extract<
   | "runtime.unsupported"
   | "runtime.unreachable"
   | "health.bad_entity"
+  | "catalog.conflict"
+  | "catalog.not_found"
+  | "catalog.read_only"
+  | "catalog.invalid"
+  | "agent.run_finished"
 >;
 
 /** A refusal by the write gate. Surfaces map it to their own refusal (and audit it). */
@@ -117,6 +122,8 @@ export class GateError extends Error {
   constructor(
     readonly code: GateErrorCode,
     message: string,
+    /** Optional structured detail a surface may send in the error envelope (never a secret). */
+    readonly details?: unknown,
   ) {
     super(message);
     this.name = "GateError";

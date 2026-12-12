@@ -18,12 +18,15 @@ export type ViewKind =
   | "vm-tab"
   | "stack"
   | "stack-tab"
+  | "service"
+  | "service-tab"
   | "backups"
   | "backup-subject"
   | "health"
   | "plans"
   | "plan"
   | "timeline"
+  | "schedules"
   | "audit"
   | "settings"
   | "other";
@@ -123,7 +126,14 @@ export const stackView: ViewHandle = (data, { params }) => {
   return { key: `stack:${key}`, name, icon: "view", kind: "stack", subject: name };
 };
 
+export const serviceView: ViewHandle = (data, { params }) => {
+  const name = params.service ?? "";
+  const shown = nameOf(record(data)?.entry) ?? name;
+  return { key: `service:${name}`, name: shown, icon: "view", kind: "service", subject: shown };
+};
+
 const TAB_LABELS: Record<string, string> = {
+  docs: "Docs",
   backups: "Backups",
   snapshots: "Snapshots",
   changes: "Changes",
@@ -173,6 +183,30 @@ export function stackTabView(tab: string): ViewHandle {
   };
 }
 
+/** The view of one service tab, named "shop · Docs tab". The name comes from the layout's entry. */
+export function serviceTabView(tab: string): ViewHandle {
+  return (data, { params, ancestors }) => {
+    const key = params.service ?? "";
+    let service = key;
+    for (const s of [data, ...ancestors]) {
+      const name = nameOf(record(s)?.entry);
+      if (name) {
+        service = name;
+        break;
+      }
+    }
+    const label = TAB_LABELS[tab] ?? tab;
+    return {
+      key: `service:${key}:${tab}`,
+      name: `${service} · ${label} tab`,
+      icon: "view",
+      kind: "service-tab",
+      subject: service,
+      tab,
+    };
+  };
+}
+
 export const backupsReportView: ViewHandle = () => {
   return { key: "estate:backups", name: "Backups", icon: "backups", kind: "backups" };
 };
@@ -203,6 +237,11 @@ export const planView: ViewHandle = (_data, { params }) => {
 
 export const timelineView: ViewHandle = () => {
   return { key: "timeline", name: "Timeline", icon: "view", kind: "timeline" };
+};
+
+/** The Agents page: its Runs list and Schedules section (spec 047 D10, spec 052). The view kind stays "schedules", the one that carries the page's assistant context. */
+export const agentsView: ViewHandle = () => {
+  return { key: "agents:schedules", name: "Agents · Schedules", icon: "view", kind: "schedules" };
 };
 
 export const auditView: ViewHandle = () => {
@@ -302,6 +341,23 @@ export function suggestionsFor(view: ViewInfo): string[] {
         return [`What changed in ${s} recently?`, `Who last restarted or stopped ${s}?`];
       }
       return [`Which workloads does ${s} run?`, `Is anything in ${s} stopped or unhealthy?`];
+    case "service":
+      return [
+        `What is ${s} for?`,
+        `Is ${s} backed up and restore-tested?`,
+        `What do the docs say about ${s}?`,
+      ];
+    case "service-tab":
+      if (view.tab === "changes") {
+        return [`What changed in ${s} recently?`, `Who last changed ${s}?`];
+      }
+      if (view.tab === "backups") {
+        return [`When was ${s} last backed up?`, `Has a restore of ${s} been tested?`];
+      }
+      if (view.tab === "logs") {
+        return [`What do the latest ${s} logs show?`, `Are there errors in the ${s} logs?`];
+      }
+      return [`What is ${s} for?`, `What do the docs say about ${s}?`];
     case "backups":
       return ["Which backups failed recently?", "How are backups scheduled?"];
     case "backup-subject":
@@ -312,6 +368,8 @@ export function suggestionsFor(view: ViewInfo): string[] {
       return ["What would this plan change?", "Why does this plan need approval?"];
     case "timeline":
       return ["What changed in the last 24 hours?", "Which changes were made recently?"];
+    case "schedules":
+      return ["Which schedules failed recently?", "When does each schedule run next?"];
     case "audit":
       return ["What does the audit log record?", "How is the audit log kept intact?"];
     case "settings":

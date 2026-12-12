@@ -19,6 +19,7 @@ import {
   createAuditEventSource,
   createBackupEventSource,
   createDetectorService,
+  createScheduleEventSource,
   createTimelineService,
   type DetectorService,
   detectorHealthSource,
@@ -163,7 +164,11 @@ export const timelineFor = (
   backups: BackupService,
   alerts: boolean,
 ): TimelineService => {
-  const sources: EventSource[] = [createAuditEventSource(store), createBackupEventSource(backups)];
+  const sources: EventSource[] = [
+    createAuditEventSource(store),
+    createBackupEventSource(backups),
+    createScheduleEventSource(store),
+  ];
   if (alerts) sources.push(createAlertEventSource(store));
   return createTimelineService({ sources });
 };

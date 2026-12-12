@@ -112,6 +112,33 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That notifier is not configured.",
   },
+  // Service catalog (spec 046).
+  "catalog.conflict": {
+    status: 409,
+    retryable: false,
+    message: "The service entry changed; reload and try again.",
+  },
+  "catalog.not_found": {
+    status: 404,
+    retryable: false,
+    message: "That service is not in the catalog.",
+  },
+  "catalog.read_only": {
+    status: 409,
+    retryable: false,
+    message: "The service catalog cannot be written.",
+  },
+  "catalog.invalid": {
+    status: 400,
+    retryable: false,
+    message: "That service entry is not valid.",
+  },
+  // Agent runs (spec 052).
+  "agent.run_finished": {
+    status: 409,
+    retryable: false,
+    message: "The run has already finished.",
+  },
 } as const satisfies Record<
   string,
   { readonly status: number; readonly retryable: boolean; readonly message: string }

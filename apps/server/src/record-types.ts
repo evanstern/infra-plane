@@ -17,4 +17,8 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "alert-group",
   "heartbeat",
   "notification",
+  "schedule",
+  "schedule-run",
+  "agent-runtime",
+  "agent-run",
 ];
