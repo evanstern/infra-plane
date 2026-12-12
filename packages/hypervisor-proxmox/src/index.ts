@@ -19,7 +19,12 @@ import * as resources from "./resources.js";
 import * as snapshots from "./snapshots.js";
 import * as tasks from "./tasks.js";
 
-export { createPveClient, type PveClient, type PveClientOptions } from "./client.js";
+export {
+  createPveClient,
+  type PveClient,
+  type PveClientOptions,
+  type PveFormValue,
+} from "./client.js";
 export type { ConsoleCredential } from "./console.js";
 export { taskStatus as pveTaskStatus } from "./tasks.js";
 
@@ -32,7 +37,15 @@ export interface ProxmoxHypervisorOptions extends PveClientOptions {
    * the console routes. Values come from the composition root; absent turns the console off.
    */
   readonly console?: ConsoleCredential;
+  /**
+   * A local storage for fleecing (spec 081 D12): guest writes during a backup go there first, so
+   * a slow backup storage does not stall a running VM. Absent: no fleecing option is sent.
+   */
+  readonly fleecingStorage?: string;
 }
+
+/** A Proxmox storage id: it is spliced into the vzdump `fleecing` option, so it is held strict. */
+const STORAGE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
 const BASE_CAPABILITIES: HypervisorCapabilities = {
   power: { start: true, shutdown: true, reboot: true },
@@ -73,6 +86,9 @@ const vmStatus = (s: string | undefined): VmStatus =>
 export const createProxmoxHypervisor = (opts: ProxmoxHypervisorOptions): HypervisorPort => {
   const client = opts.client ?? createPveClient(opts);
   const clock = opts.clock ?? (() => new Date());
+  if (opts.fleecingStorage !== undefined && !STORAGE_ID.test(opts.fleecingStorage)) {
+    throw new Error("fleecingStorage must be a storage id: letters, digits, . - _");
+  }
   const capabilities: HypervisorCapabilities = {
     ...BASE_CAPABILITIES,
     console: opts.console !== undefined,
@@ -141,7 +157,7 @@ export const createProxmoxHypervisor = (opts: ProxmoxHypervisorOptions): Hypervi
 
     async precheck(ref, action) {
       const current = await readVm(ref, false);
-      return actions.precheck(client, ref, action, current);
+      return actions.precheck(client, ref, action, current, opts.fleecingStorage);
     },
 
     start: (ref) => actions.start(client, ref),
@@ -151,10 +167,11 @@ export const createProxmoxHypervisor = (opts: ProxmoxHypervisorOptions): Hypervi
     rollback: (ref, o) => snapshots.rollback(client, ref, o),
     deleteSnapshot: (ref, o) => snapshots.deleteSnapshot(client, ref, o),
     listBackups: () => backups.listBackups(client),
-    backup: (ref, o) => backups.backup(client, ref, o),
+    backup: (ref, o) => backups.backup(client, ref, o, opts.fleecingStorage),
     taskStatus: (task) => tasks.taskStatus(client, task),
     taskLog: (task, o) => tasks.taskLog(client, task, o),
 
+    backupDisks: (ref) => backups.backupDisks(client, ref),
     vmResources: (ref) => resources.vmResources(client, ref, clock()),
     vmMetrics: (ref, timeframe) => resources.vmMetrics(client, ref, timeframe, clock()),
     resizeDisk: (ref, disk, newSizeGiB) => resources.resizeDisk(client, ref, disk, newSizeGiB),

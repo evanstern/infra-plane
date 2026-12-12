@@ -18,6 +18,7 @@ import type {
   TaskLogPage,
   TaskState,
   Vm,
+  VmBackupDisk,
   VmMetrics,
   VmRef,
   VmResources,
@@ -77,6 +78,8 @@ export interface StubHypervisor extends HypervisorPort {
   failAction(action: ActionName, error: Error): void;
   /** While held, every task stays running. Returns the release function. */
   hold(): () => void;
+  /** Spec 081: the disks of a VM as a backup sees them, served by `backupDisks`; default none. */
+  readonly backupDiskFacts: Map<number, readonly VmBackupDisk[]>;
   /** Spec 062: allocation per VM, served by `vmResources` (enable with caps.resources). */
   readonly resources: Map<number, VmResources>;
   /** Spec 062: metric points per VM and timeframe, served by `vmMetrics` (caps.metrics). */
@@ -138,6 +141,8 @@ export const createStubHypervisor = (): StubHypervisor => {
     calls,
     vms,
     snapshots,
+    backupDiskFacts: new Map<number, readonly VmBackupDisk[]>(),
+    backupDisks: async (ref) => [...(stub.backupDiskFacts.get(ref.vmid) ?? [])],
     resources: new Map<number, VmResources>(),
     metrics: new Map<string, readonly MetricPoint[]>(),
     setMetrics: (vmid, timeframe, points) => {

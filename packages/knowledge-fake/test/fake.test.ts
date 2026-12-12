@@ -50,3 +50,27 @@ describe("knowledge-fake", () => {
     });
   });
 });
+
+describe("knowledge-fake postmortems (spec 066)", () => {
+  const INCIDENT = "0197a000-0000-7000-8000-000000000001";
+  const postmortem = (): KnowledgeRecord =>
+    ({
+      ...lesson(),
+      id: `urn:infra-plane:postmortem:${INCIDENT}`,
+      type: "postmortem",
+      incidentId: INCIDENT,
+      conversationId: undefined,
+    }) as unknown as KnowledgeRecord;
+
+  it("declares the postmortem type", () => {
+    expect(createFakeKnowledgeStore().capabilities().types).toContain("postmortem");
+  });
+
+  it("puts, gets and deletes a postmortem by its URN", async () => {
+    const s = createFakeKnowledgeStore();
+    const r = postmortem();
+    await s.put(r, soon());
+    expect((await s.get(r.id, soon()))?.id).toBe(r.id);
+    expect(await s.delete(r.id, soon())).toBe(true);
+  });
+});

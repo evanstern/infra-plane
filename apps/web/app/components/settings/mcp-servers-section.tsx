@@ -4,6 +4,8 @@
 // with its annotations and whether the policy allows it. Headers appear as variable NAMES with a
 // "set" or "missing" mark, never a value.
 import type {
+  ExtOffered,
+  ExtToolState,
   McpUpstreamCheckResult,
   McpUpstreamList,
   McpUpstreamView,
@@ -78,14 +80,29 @@ const CHECK_WORDS: Record<McpUpstreamCheckResult["result"], string> = {
   error: "error",
 };
 
+const OFFER_STATE_WORDS: Record<ExtToolState, string> = {
+  offered: "offered",
+  "not-allowed": "not allowed by the policy",
+  missing: "missing upstream",
+  "schema-invalid": "input schema not usable",
+  disabled: "server disabled",
+  unreachable: "server unreachable",
+};
+
 function CheckPanel({
   result,
+  offered,
   onAllow,
+  onOffer,
   disabled,
 }: {
   result: McpUpstreamCheckResult;
+  /** What the operator offers now, so a toggle writes the whole list. */
+  offered: readonly ExtOffered[];
   /** Adds the tool to the server's allowed tools. */
   onAllow: (tool: string) => void;
+  /** Writes the offered list (spec 078 D8). */
+  onOffer: (next: ExtOffered[]) => void;
   disabled: boolean;
 }) {
   return (
@@ -104,6 +121,8 @@ function CheckPanel({
               <TableHead>
                 <span className="sr-only">Allow</span>
               </TableHead>
+              <TableHead>Offer to the assistant</TableHead>
+              <TableHead>Effect</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -137,10 +156,70 @@ function CheckPanel({
                     </Button>
                   )}
                 </TableCell>
+                <TableCell>
+                  {t.allowed ? (
+                    <label className="flex items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        aria-label={`Offer ${t.name} to the assistant`}
+                        checked={offered.some((o) => o.tool === t.name)}
+                        disabled={disabled}
+                        onChange={(e) =>
+                          onOffer(
+                            e.target.checked
+                              ? [...offered, { tool: t.name, effect: "change" }]
+                              : offered.filter((o) => o.tool !== t.name),
+                          )
+                        }
+                      />
+                      {t.offer ? OFFER_STATE_WORDS[t.offer.state] : "off"}
+                    </label>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">allow the tool first</span>
+                  )}
+                </TableCell>
+                <TableCell>
+                  {offered.some((o) => o.tool === t.name) ? (
+                    <div className="space-y-1">
+                      <select
+                        aria-label={`Effect of ${t.name}`}
+                        className="rounded border bg-background px-1 py-0.5 text-sm"
+                        value={offered.find((o) => o.tool === t.name)?.effect ?? "change"}
+                        disabled={disabled}
+                        onChange={(e) =>
+                          onOffer(
+                            offered.map((o) =>
+                              o.tool === t.name
+                                ? { tool: t.name, effect: e.target.value as ExtOffered["effect"] }
+                                : o,
+                            ),
+                          )
+                        }
+                      >
+                        <option value="change">change (plan and approve)</option>
+                        <option value="read">read (no approval)</option>
+                      </select>
+                      {offered.find((o) => o.tool === t.name)?.effect === "read" ? (
+                        <p
+                          className="max-w-56 text-xs font-medium"
+                          data-testid={`read-warning-${t.name}`}
+                        >
+                          A read tool runs without approval. The server's own read-only mark is not
+                          believed; you are vouching for it.
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
+      ) : null}
+      {result.missingOffered.length > 0 ? (
+        <p data-testid="missing-upstream" className="text-sm">
+          Missing upstream, no longer offered: {result.missingOffered.join(", ")}.
+        </p>
       ) : null}
     </div>
   );
@@ -272,7 +351,18 @@ export function McpServersCard({
                           <span className="mono ml-1 text-xs">+ {u.allowTools.join(", ")}</span>
                         ) : null}
                       </TableCell>
-                      <TableCell>{u.toolCount ?? "-"}</TableCell>
+                      <TableCell className="whitespace-normal">
+                        {u.toolCount ?? "-"}
+                        {u.offered.length > 0 ? (
+                          <ul data-testid={`offered-${u.name}`} className="mono mt-1 text-xs">
+                            {u.offered.map((o) => (
+                              <li key={o.tool}>
+                                ext.{u.name}.{o.tool} ({o.effect})
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                      </TableCell>
                       <TableCell className="whitespace-normal text-sm">
                         {u.lastCheck
                           ? `${CHECK_WORDS[u.lastCheck.result]}, ${formatTime(u.lastCheck.at)}`
@@ -333,12 +423,23 @@ export function McpServersCard({
                           ) : (
                             <CheckPanel
                               result={result}
+                              offered={u.offered}
                               disabled={busy !== null}
+                              onOffer={(next) =>
+                                void run(u.name, () =>
+                                  putMcpUpstream(
+                                    u.name,
+                                    { ...u.overrides, offered: next },
+                                    u.version,
+                                    csrf,
+                                  ),
+                                )
+                              }
                               onAllow={(tool) =>
                                 void run(u.name, async () => {
                                   await putMcpUpstream(
                                     u.name,
-                                    { allowTools: [...u.allowTools, tool] },
+                                    { ...u.overrides, allowTools: [...u.allowTools, tool] },
                                     u.version,
                                     csrf,
                                   );

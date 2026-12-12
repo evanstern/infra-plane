@@ -23,6 +23,7 @@ const ACTION_LABEL: Record<PlanRecord["action"], string> = {
   "route.sync": "Sync routes of",
   "dns.sync": "Sync DNS records of",
   "iac.apply": "Apply IaC changes to",
+  "ext.call": "Call a pass-through tool:",
 };
 
 /** The name a plan's target goes by: a VM's name, a workload's, a stack's or a mount's. */
@@ -88,6 +89,7 @@ export const planPayload = (plan: PlanRecord, variant: PlanVariant): PlanPayload
         rawChange: planRawChange(plan),
         ...(plan.blastRadius ? { blastRadius: plan.blastRadius } : {}),
         ...(plan.previews && plan.previews.length > 0 ? { previews: [...plan.previews] } : {}),
+        ...(plan.warnings && plan.warnings.length > 0 ? { warnings: [...plan.warnings] } : {}),
       };
     case "row":
       return { variant, ...common };

@@ -92,6 +92,53 @@ export const upstreamHeaderSchema = z
 export type UpstreamHeader = z.infer<typeof upstreamHeaderSchema>;
 
 const allowToolsSchema = z.array(z.string().min(1).max(128)).max(200);
+
+/**
+ * Pass-through tools (spec 078, ADR-0071). An upstream tool is offered to the assistant and to
+ * agents as `ext.<server>.<tool>` only when the operator turns it on; its effect class is the
+ * operator's, never the server's own `readOnlyHint` (D2).
+ */
+export const EXT_EFFECTS = ["change", "read"] as const;
+export const extEffectSchema = z.enum(EXT_EFFECTS);
+export type ExtEffect = z.infer<typeof extEffectSchema>;
+export const DEFAULT_EXT_EFFECT: ExtEffect = "change";
+
+export const extOfferedSchema = z
+  .object({ tool: z.string().min(1).max(128), effect: extEffectSchema })
+  .strict();
+export type ExtOffered = z.infer<typeof extOfferedSchema>;
+const offeredSchema = z.array(extOfferedSchema).max(200);
+
+/** The operation id of a pass-through tool: `ext.<server>.<tool>` (D1). */
+export const EXT_PREFIX = "ext.";
+export const extOperationId = (server: string, tool: string): string =>
+  `${EXT_PREFIX}${server}.${tool}`;
+/** The MCP tool name (MCP names cannot hold dots): `ext_<server>_<tool>`. */
+export const extMcpName = (server: string, tool: string): string => `ext_${server}_${tool}`;
+export const isExtOperationId = (id: string): boolean => id.startsWith(EXT_PREFIX);
+
+/** Largest table a pass-through result renders as, and the longest text (D6). */
+export const EXT_TABLE_MAX_ROWS = 200;
+export const EXT_TEXT_MAX_BYTES = 32 * 1024;
+
+/**
+ * Why an offered tool is, or is not, in the tool set right now (D2, D7). `offered` is the only
+ * state that puts the tool in a set.
+ */
+export const EXT_TOOL_STATES = [
+  "offered",
+  "not-allowed",
+  "missing",
+  "schema-invalid",
+  "disabled",
+  "unreachable",
+] as const;
+export const extToolStateSchema = z.enum(EXT_TOOL_STATES);
+export type ExtToolState = z.infer<typeof extToolStateSchema>;
+
+/** A tool-set entry for the `ext` namespace: `ext:*` (every server) or `ext:<server>` (D3). */
+export const EXT_ENTRY_PATTERN = /^ext:(\*|[a-z0-9][a-z0-9-]{0,39})$/;
+export const isExtEntry = (entry: string): boolean => EXT_ENTRY_PATTERN.test(entry);
 const timeoutSchema = z.number().int().min(MIN_UPSTREAM_TIMEOUT_MS).max(MAX_UPSTREAM_TIMEOUT_MS);
 
 /**
@@ -108,6 +155,8 @@ export const mcpUpstreamFieldsSchema = z
     timeoutMs: timeoutSchema.optional(),
     policy: toolPolicySchema.optional(),
     allowTools: allowToolsSchema.optional(),
+    /** Tools offered to the assistant and to agents as `ext.<server>.<tool>` (spec 078 D8). */
+    offered: offeredSchema.optional(),
   })
   .strict();
 export type McpUpstreamFields = z.infer<typeof mcpUpstreamFieldsSchema>;
@@ -150,6 +199,7 @@ export const mcpUpstreamSourcesSchema = z
     timeoutMs: sourceOrNull,
     policy: sourceOrNull,
     allowTools: sourceOrNull,
+    offered: sourceOrNull,
   })
   .strict();
 export type McpUpstreamSources = z.infer<typeof mcpUpstreamSourcesSchema>;
@@ -195,6 +245,8 @@ export const checkedToolSchema = z
     annotations: z.record(z.string(), z.unknown()),
     allowed: z.boolean(),
     reason: z.enum(TOOL_ALLOW_REASONS),
+    /** The operator's offer for this tool (spec 078), with its state now; null when not offered. */
+    offer: z.object({ effect: extEffectSchema, state: extToolStateSchema }).strict().nullable(),
   })
   .strict();
 export type CheckedTool = z.infer<typeof checkedToolSchema>;
@@ -210,6 +262,8 @@ export const mcpUpstreamCheckResultSchema = z
     /** Variable names (never values) a header needs that are not set. */
     missingHeaders: z.array(z.string()),
     tools: z.array(checkedToolSchema),
+    /** Offered tools the upstream no longer lists (spec 078 edge case): "missing upstream". */
+    missingOffered: z.array(z.string()).default([]),
   })
   .strict();
 export type McpUpstreamCheckResult = z.infer<typeof mcpUpstreamCheckResultSchema>;
@@ -233,6 +287,8 @@ export const mcpUpstreamViewSchema = z
     timeoutMs: z.number().int(),
     policy: toolPolicySchema,
     allowTools: z.array(z.string()),
+    /** The tools offered as `ext.<name>.<tool>`, each with the operator's effect class. */
+    offered: z.array(extOfferedSchema),
     sources: mcpUpstreamSourcesSchema,
     status: mcpUpstreamStatusSchema,
     /** Tools seen by the last Check or relayed `tools/list`; null before either. */
@@ -265,3 +321,49 @@ export const mcpUpstreamResetResultSchema = z
   })
   .strict();
 export type McpUpstreamResetResult = z.infer<typeof mcpUpstreamResetResultSchema>;
+
+// ---- the `ext` plan family (spec 078 D5) -------------------------------------------------------
+
+/** The plan action of a `change` pass-through tool: it runs only after approval (D5). */
+export const EXT_PLAN_ACTIONS = ["ext.call"] as const;
+export const isExtPlanAction = (action: string): boolean =>
+  (EXT_PLAN_ACTIONS as readonly string[]).includes(action);
+
+/** Which surface asked for a pass-through call; the gateway's audit entry names it (D4). */
+export const EXT_SURFACES = ["assistant", "mcp"] as const;
+export const extSurfaceSchema = z.enum(EXT_SURFACES);
+export type ExtSurface = z.infer<typeof extSurfaceSchema>;
+
+/** `params` of an `ext.call` plan: the server, the tool and the arguments, as the model sent them. */
+export const extCallParamsSchema = z
+  .object({
+    server: mcpUpstreamNameSchema,
+    tool: z.string().min(1).max(128),
+    arguments: z.record(z.string(), z.unknown()),
+    surface: extSurfaceSchema,
+  })
+  .strict();
+export type ExtCallParams = z.infer<typeof extCallParamsSchema>;
+
+/** The plan target of `ext.call`: one tool of one server. `name` is its operation id. */
+export const extPlanTargetSchema = z.object({
+  kind: z.literal("ext"),
+  server: z.string(),
+  tool: z.string(),
+  name: z.string(),
+  vmid: z.null(),
+});
+export type ExtPlanTarget = z.infer<typeof extPlanTargetSchema>;
+
+/**
+ * The fingerprint of an `ext.call` plan: a hash of the arguments, whether the tool is still
+ * offered as a `change` tool, and the per-target counter. Drift on any refuses apply.
+ */
+export const extFingerprintSchema = z.object({
+  server: z.string(),
+  tool: z.string(),
+  argsSha256: z.string(),
+  offered: z.boolean(),
+  targetCounter: z.number(),
+});
+export type ExtFingerprint = z.infer<typeof extFingerprintSchema>;

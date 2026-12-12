@@ -38,7 +38,9 @@ const ATTR_AFTER = ["placeholder", "attr", "after", "7e2a"].join("-");
 const NEVER = [ENV_SECRET, FILE_SECRET, ATTR_BEFORE, ATTR_AFTER];
 
 const H = "docker-example-01";
-const NOW = new Date("2026-12-12T12:00:00.000Z");
+// The IaC runner checks the run deadline (clock + budget) against the real time, so the clock is
+// the real time: a fixed instant made every plan fail once the wall clock passed it.
+const NOW = new Date();
 const compose = (tag: string, extra = "") =>
   `services:\n  web:\n    image: registry.example.internal/shop/web:${tag}\n${extra}`;
 

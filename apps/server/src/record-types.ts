@@ -21,6 +21,7 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "schedule-run",
   "host-facts",
   "host-access",
+  "backup-skip",
   "mcp-upstream",
   "agent-runtime",
   "agent-run",
@@ -37,6 +38,8 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "research-item",
   "drift-check",
   "reconcile-setting",
+  "incident",
+  "postmortem",
   "expiry-reading",
   "expiry-windows",
 ];

@@ -1,7 +1,8 @@
+import type { AlertSeverity } from "@infra-plane/contracts";
 import { formatTime } from "@infra-plane/ui/lib/format";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import type { Disposition } from "~/components/inbox/disposition-form";
 import { EvidenceView } from "~/components/inbox/evidence-view";
 import { useInboxOutlet } from "~/components/inbox/outlet-context";
@@ -10,6 +11,7 @@ import { useCsrf } from "~/components/vm-actions";
 import { canInvestigate } from "~/lib/agents";
 import {
   ApiError,
+  declareIncident,
   dismissInboxItem,
   getInboxItem,
   hasInvestigatorRuntime,
@@ -19,6 +21,7 @@ import {
   snoozeInboxItem,
   undoInboxItem,
 } from "~/lib/api";
+import { incidentPagePath } from "~/lib/incidents";
 import { inboxItemView } from "~/lib/views";
 import type { Route } from "./+types/inbox.$item";
 
@@ -85,6 +88,7 @@ function ItemView({
   const csrf = useCsrf();
   const outlet = useInboxOutlet();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [current, setCurrent] = useState<InboxItemResponse>(loaderData);
 
   useEffect(() => {
@@ -108,6 +112,12 @@ function ItemView({
     await navigate("/inbox");
   }
 
+  async function declare(input: { title: string; severity: AlertSeverity }) {
+    const incident = await declareIncident({ ...input, from: item.id }, csrf);
+    await outlet.refresh();
+    await navigate(incidentPagePath(incident.id));
+  }
+
   async function undo() {
     setCurrent(await undoInboxItem(item.id, csrf));
     outlet.notify(null);
@@ -126,6 +136,8 @@ function ItemView({
         hasInvestigator={loaderData.hasInvestigator}
         onDispose={dispose}
         onUndo={undo}
+        onDeclare={declare}
+        declareOnArrival={params.get("declare") === "incident"}
       />
     </div>
   );

@@ -1,0 +1,34 @@
+---
+id: TASK-136
+title: >-
+  Context engines in the Estate: tree group, list, and the engine page with its
+  Overview
+status: To Do
+assignee: []
+created_date: '2026-12-12T10:44:29Z'
+labels:
+  - roadmap
+  - context-engines
+milestone: m-2
+dependencies: []
+ordinal: 127000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+**Outcome.** The operator sees every context engine in the Estate. A tree group "Context engines" sits under the realm beside the shares, `/estate/engines` lists each engine (adapter, state, last search latency, version reporting, citations in 7 days, flags), and each engine has an entity page whose Overview holds its facts, one line per other section, and the capabilities table read from the adapter's `capabilities()`. An engine name on an answer's Sources line links to its page, and an engine that was not searched is named with the reason. The Sources section of Settings is replaced by one line that links to the list. The design-system proposals the screens need (Engine and Capability families, tag, engine icon, stacking table) go into the additions proposal first. The assist profiles `estate.engines` and `estate.engine` ship with read-only suggestions.
+
+**Depends on.** TASK-97 (shell, tree, entity frame; done), TASK-49 (`source-mcp`, Settings > Sources; done).
+
+From TASK-135 (design round, decision record docs/decisions/task-135-context-engines.md, SPEC.md §7.4). Card CE-1 in docs/design/context-engines/CARDS.md. Write the Spec Kit spec when its turn comes.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 With Akashic and two `source-mcp` engines configured, the tree group and the list show three rows; two instances of one adapter show as two rows. With no engine configured the group is absent and the list says so.
+- [ ] #2 The engine page's Overview shows the capabilities table with one row per capability the port defines today (search, fetch, versions), each from `capabilities()`, and no section that needs a capability the adapter does not report.
+- [ ] #3 An engine name on an answer's Sources line opens `/estate/engines/:engine`; an engine that timed out or was not searched is named on the line with its reason.
+- [ ] #4 The Settings page no longer lists sources and links to `/estate/engines`; no token and no secret value appears on any engine screen or in any response behind it.
+- [ ] #5 At 390 px the list is stacked rows with labels and the page's tabs are the menu button.
+<!-- AC:END -->

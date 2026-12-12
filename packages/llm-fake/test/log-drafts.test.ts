@@ -4,6 +4,8 @@ import { createLogService, type LogQueryPort, type LogWorld } from "@infra-plane
 import { describe, expect, it } from "vitest";
 import { createFakeLlm, type FakeReply } from "../src/index.js";
 
+// The fake LLM checks the deadline (clock + timeout) against the real time, so the clock must be
+// the real time too: a fixed instant made every draft fail once the wall clock passed it.
 const NOW = new Date();
 const world: LogWorld = {
   nodes: ["pve-example-01"],

@@ -156,7 +156,7 @@ export const createAkashicKnowledgeStore = (
   return {
     name: options.name ?? "akashic",
     kind: "akashic",
-    capabilities: () => ({ write: !options.readOnly, types: ["lesson", "decision"] }),
+    capabilities: () => ({ write: !options.readOnly, types: ["lesson", "decision", "postmortem"] }),
 
     async put(record, deadline) {
       requireWrite();

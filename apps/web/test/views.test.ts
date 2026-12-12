@@ -7,6 +7,7 @@ import {
   backupsReportView,
   estateView,
   healthReportView,
+  incidentView,
   nodeView,
   plansView,
   planView,
@@ -180,6 +181,18 @@ describe("viewFromMatches", () => {
       name: "demo-web · Changes tab",
       kind: "vm-tab",
       tab: "changes",
+    });
+  });
+
+  it("names an incident page after the incident, and falls back without its title", () => {
+    expect(
+      incidentView(
+        { incident: { title: "demo-web is down" } },
+        { params: { id: "i1" }, ancestors: [] },
+      ),
+    ).toMatchObject({ key: "incident:i1", name: "Incident · demo-web is down" });
+    expect(incidentView(undefined, { params: { id: "i1" }, ancestors: [] })).toMatchObject({
+      name: "Incident · Incident",
     });
   });
 

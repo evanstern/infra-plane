@@ -21,9 +21,14 @@ import {
   alertGroupViewSchema,
   auditPageSchema,
   type BackupCapabilitiesView,
+  type BackupSkipFields,
+  type BackupSkipList,
+  type BackupSkipWriteResult,
   type BackupStateView,
   type BlastRadiusView,
   backupCapabilitiesSchema,
+  backupSkipListSchema,
+  backupSkipWriteResultSchema,
   backupStateSchema,
   blastRadiusSchema,
   type CaptureDraft,
@@ -103,6 +108,9 @@ import {
   type InboxItemView,
   type InboxListView,
   type InboxQuietView,
+  type IncidentAcknowledgeRequest,
+  type IncidentDeclareRequest,
+  type IncidentView,
   type Inventory,
   type InventoryNode,
   type InventoryVm,
@@ -111,6 +119,7 @@ import {
   inboxItemResponseSchema,
   inboxListSchema,
   inboxQuietSchema,
+  incidentViewSchema,
   inventorySchema,
   type LogCountInput,
   type LogCounts,
@@ -147,12 +156,15 @@ import {
   type PlanStatus,
   type PlanStepView,
   type PlanView,
+  type PostmortemEditRequest,
+  type PostmortemView,
   type ProvisioningProfilesResponse,
   type ProvisioningProfileView,
   patternReportSchema,
   planDetailSchema,
   planPageSchema,
   planSchema,
+  postmortemViewSchema,
   provisioningProfilesResponseSchema,
   type QueryDraft,
   queryDraftSchema,
@@ -349,11 +361,16 @@ export function createAgentKey(
   name: string,
   csrf: string | null,
   upstreams: readonly string[] = [],
+  extTools: readonly string[] = [],
 ): Promise<CreatedAgentKey> {
   return request("/api/agent-keys", csrf, createdAgentKeySchema, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ name, ...(upstreams.length > 0 ? { upstreams } : {}) }),
+    body: JSON.stringify({
+      name,
+      ...(upstreams.length > 0 ? { upstreams } : {}),
+      ...(extTools.length > 0 ? { extTools } : {}),
+    }),
   });
 }
 
@@ -547,11 +564,17 @@ export function decidePlan(
   csrf: string | null,
   /** Where the operator decided; the plan page sends nothing, the chat block sends "chat". */
   via?: ApprovalVia,
+  /** The plan warnings the operator accepted (spec 081 D10); only the plan page sends them. */
+  overrideWarnings?: string[],
 ): Promise<Plan> {
   return request(`/api/plans/${encodeURIComponent(id)}/${decision}`, csrf, planSchema, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(via ? { planVersion, via } : { planVersion }),
+    body: JSON.stringify({
+      planVersion,
+      ...(via ? { via } : {}),
+      ...(overrideWarnings && overrideWarnings.length > 0 ? { overrideWarnings } : {}),
+    }),
   });
 }
 
@@ -1163,6 +1186,15 @@ export function createDrillPlan(vmid: number, csrf: string | null): Promise<Plan
   return createPlan("drill.run", vmid, {}, csrf);
 }
 
+/** "Plan a drill" for a service (spec 082): a `drill.run` plan naming `service:<name>`. */
+export function createServiceDrillPlan(subject: string, csrf: string | null): Promise<Plan> {
+  return request("/api/plans", csrf, planSchema, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action: "drill.run", params: { subject } }),
+  });
+}
+
 /** "Plan a drill clean-up": a `drill.cleanup` plan for a target a drill left behind. */
 export function createDrillCleanupPlan(targetId: string, csrf: string | null): Promise<Plan> {
   return request("/api/plans", csrf, planSchema, {
@@ -1618,4 +1650,164 @@ export function proposeImageBump(id: string, csrf: string | null): Promise<Captu
     captureSubmitResponseSchema,
     { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
   );
+}
+
+// ---- Skipped disks (spec 081) ----
+
+const backupSkipPath = (vmid: number, disk: string) =>
+  `/api/backup-skip/${vmid}/${encodeURIComponent(disk)}`;
+
+/** GET /api/backup-skip: the effective skip list, each entry with its source and its state. */
+export function getBackupSkip(): Promise<BackupSkipList> {
+  return request("/api/backup-skip", null, backupSkipListSchema);
+}
+
+/** PUT /api/backup-skip/:vmid/:disk: writes the app record as given; an empty record drops it. */
+export function putBackupSkip(
+  vmid: number,
+  disk: string,
+  fields: BackupSkipFields,
+  expectedVersion: number | null,
+  csrf: string | null,
+): Promise<BackupSkipWriteResult> {
+  return request(backupSkipPath(vmid, disk), csrf, backupSkipWriteResultSchema, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ...fields, expectedVersion }),
+  });
+}
+
+/** DELETE /api/backup-skip/:vmid/:disk: removes an app entry, or disables a file entry. */
+export function removeBackupSkip(
+  vmid: number,
+  disk: string,
+  version: number | null,
+  csrf: string | null,
+): Promise<BackupSkipWriteResult> {
+  return request(backupSkipPath(vmid, disk), csrf, backupSkipWriteResultSchema, {
+    ...jsonPost({ expectedVersion: version }),
+    method: "DELETE",
+  });
+}
+
+// ---- Incidents and postmortem drafts (spec 066) ----
+
+export type { IncidentView, PostmortemView };
+
+const incidentPath = (id: string) => `/api/incidents/${encodeURIComponent(id)}`;
+
+const incidentWrite = (path: string, csrf: string | null, body: unknown, method = "POST") =>
+  request(path, csrf, incidentViewSchema, { ...jsonPost(body), method });
+
+export function getIncident(id: string): Promise<IncidentView> {
+  return request(incidentPath(id), null, incidentViewSchema);
+}
+
+/** Declares an incident from an Inbox item id or an alert group id (D2). Operator only. */
+export function declareIncident(
+  input: IncidentDeclareRequest,
+  csrf: string | null,
+): Promise<IncidentView> {
+  return incidentWrite("/api/incidents", csrf, input);
+}
+
+export function acknowledgeIncident(
+  id: string,
+  input: IncidentAcknowledgeRequest,
+  csrf: string | null,
+): Promise<IncidentView> {
+  return incidentWrite(`${incidentPath(id)}/acknowledge`, csrf, input);
+}
+
+export function addIncidentNote(
+  id: string,
+  text: string,
+  version: number,
+  csrf: string | null,
+): Promise<IncidentView> {
+  return incidentWrite(`${incidentPath(id)}/notes`, csrf, { text, expectedVersion: version });
+}
+
+/** Removes (or adds) members of the incident: alert groups, Inbox items and Timeline events. */
+export function setIncidentMembers(
+  id: string,
+  input: {
+    add?: { kind: IncidentView["members"][number]["kind"]; id: string }[];
+    remove?: { kind: IncidentView["members"][number]["kind"]; id: string }[];
+  },
+  version: number,
+  csrf: string | null,
+): Promise<IncidentView> {
+  return incidentWrite(`${incidentPath(id)}/members`, csrf, { ...input, expectedVersion: version });
+}
+
+export function linkIncidentPlan(
+  id: string,
+  planId: string,
+  version: number,
+  csrf: string | null,
+): Promise<IncidentView> {
+  return incidentWrite(`${incidentPath(id)}/plans`, csrf, { planId, expectedVersion: version });
+}
+
+export function resolveIncident(
+  id: string,
+  resolution: string,
+  version: number,
+  csrf: string | null,
+): Promise<IncidentView> {
+  return incidentWrite(`${incidentPath(id)}/resolve`, csrf, {
+    resolution,
+    expectedVersion: version,
+  });
+}
+
+export function reopenIncident(
+  id: string,
+  version: number,
+  csrf: string | null,
+): Promise<IncidentView> {
+  return incidentWrite(`${incidentPath(id)}/reopen`, csrf, { expectedVersion: version });
+}
+
+/** The postmortem draft, or null when the incident has none yet (404 `postmortem.not_found`). */
+export async function getPostmortem(id: string): Promise<PostmortemView | null> {
+  try {
+    return await request(`${incidentPath(id)}/postmortem`, null, postmortemViewSchema);
+  } catch (e) {
+    if (e instanceof ApiError && e.code === "postmortem.not_found") return null;
+    throw e;
+  }
+}
+
+export function editPostmortem(
+  id: string,
+  input: PostmortemEditRequest,
+  csrf: string | null,
+): Promise<PostmortemView> {
+  return request(`${incidentPath(id)}/postmortem`, csrf, postmortemViewSchema, {
+    ...jsonPost(input),
+    method: "PUT",
+  });
+}
+
+/** Files the draft to the knowledge store. A filed one is replaced only with `confirmReplace`. */
+export function filePostmortem(
+  id: string,
+  input: { confirmReplace?: boolean },
+  csrf: string | null,
+): Promise<PostmortemView> {
+  return request(
+    `${incidentPath(id)}/postmortem/file`,
+    csrf,
+    postmortemViewSchema,
+    jsonPost(input),
+  );
+}
+
+/** The inverse of filing: deletes the filed record from the knowledge store. */
+export function unfilePostmortem(id: string, csrf: string | null): Promise<PostmortemView> {
+  return request(`${incidentPath(id)}/postmortem/file`, csrf, postmortemViewSchema, {
+    method: "DELETE",
+  });
 }

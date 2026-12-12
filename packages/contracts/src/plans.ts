@@ -10,6 +10,7 @@ import {
   stackPlanTargetSchema,
 } from "./deploys.js";
 import { HOST_ENTITY_PATTERN, HOST_PATCH_SCOPES } from "./host-hygiene.js";
+import { extFingerprintSchema, extPlanTargetSchema, isExtPlanAction } from "./mcp-gateway.js";
 import {
   isNetworkPlanAction,
   networkFingerprintSchema,
@@ -49,6 +50,7 @@ export const PLAN_ACTIONS = [
   "route.sync",
   "dns.sync",
   "iac.apply",
+  "ext.call",
 ] as const;
 /**
  * The steps of the drill family (spec 049). They are step kinds only: a plan is never requested
@@ -128,6 +130,8 @@ export const drillPlanTargetSchema = z.object({
   targetId: z.string(),
   name: z.string(),
   vmid: z.null(),
+  /** A `drill.run` of a service (spec 082): the subject `service:<name>`. */
+  subject: z.string().optional(),
 });
 export type DrillPlanTarget = z.infer<typeof drillPlanTargetSchema>;
 
@@ -143,6 +147,7 @@ export const planTargetSchema = z.union([
   stackPlanTargetSchema,
   networkPlanTargetSchema,
   iacPlanTargetSchema,
+  extPlanTargetSchema,
 ]);
 
 export const fingerprintSchema = z.object({
@@ -163,6 +168,9 @@ export const drillFingerprintSchema = z.object({
   backupId: z.string().nullable(),
   backupExists: z.boolean(),
   targetCounter: z.number(),
+  /** An archive drill (spec 082): the archive's size and sidecar hash at plan time. */
+  archiveSize: z.number().nullable().optional(),
+  archiveSha256: z.string().nullable().optional(),
 });
 export type DrillFingerprint = z.infer<typeof drillFingerprintSchema>;
 
@@ -190,7 +198,37 @@ export const planFingerprintSchema = z.union([
   stackFingerprintSchema,
   networkFingerprintSchema,
   iacFingerprintSchema,
+  extFingerprintSchema,
 ]);
+
+/**
+ * A disk of a backup plan (spec 081 D6): a disk key and a size. `skipped` is the skip list's reason
+ * or "marked in Proxmox, not on the list" for a disk the backup skips, and null for an included
+ * disk. There is no device path: a path holds a serial number.
+ */
+export const planDiskSchema = z.object({
+  key: z.string(),
+  sizeBytes: z.number().nullable(),
+  skipped: z.string().nullable(),
+});
+export type PlanDisk = z.infer<typeof planDiskSchema>;
+
+export const backupPlanDisksSchema = z.object({
+  included: z.array(planDiskSchema),
+  skipped: z.array(planDiskSchema),
+});
+export type BackupPlanDisks = z.infer<typeof backupPlanDisksSchema>;
+
+/** The size a backup is expected to have (spec 081 D7) and which figure was used. */
+export const backupEstimateSchema = z.object({
+  bytes: z.number(),
+  basis: z.enum(["last-backup", "disk-sizes"]),
+});
+export type BackupEstimateView = z.infer<typeof backupEstimateSchema>;
+
+/** A warning on a plan (spec 081 D9): the approval must name its code to override it. */
+export const planWarningSchema = z.object({ code: z.string().min(1), message: z.string() });
+export type PlanWarning = z.infer<typeof planWarningSchema>;
 
 /** A plan as `planJson` serves it: every timestamp an ISO string. */
 export const planSchema = z.object({
@@ -218,6 +256,12 @@ export const planSchema = z.object({
   blastRadius: blastRadiusSchema.optional(),
   /** What a stack plan shows before approval (spec 058): each preview the runner offers. */
   previews: z.array(deployPreviewSchema).optional(),
+  /** Warnings an approval must override (spec 081); absent on plans without one. */
+  warnings: z.array(planWarningSchema).optional(),
+  /** A backup plan's disks (spec 081 D6); absent on older plans and on other actions. */
+  backupDisks: backupPlanDisksSchema.optional(),
+  /** A backup plan's size estimate (spec 081 D7); absent when none is known. */
+  backupEstimate: backupEstimateSchema.optional(),
 });
 export type PlanView = z.infer<typeof planSchema>;
 
@@ -250,6 +294,8 @@ export const approvalSchema = z.object({
   planVersion: z.number(),
   decidedAt: z.string(),
   via: approvalViaSchema.optional(),
+  /** The plan warnings the approval overrode (spec 081 D10); absent when it overrode none. */
+  overriddenWarnings: z.array(z.string()).optional(),
 });
 export type ApprovalView = z.infer<typeof approvalSchema>;
 
@@ -289,6 +335,9 @@ export const isStoragePlanAction = (action: string): boolean =>
 export const DRILL_PLAN_ACTIONS = ["drill.run", "drill.cleanup"] as const;
 export const isDrillPlanAction = (action: string): boolean =>
   (DRILL_PLAN_ACTIONS as readonly string[]).includes(action);
+
+/** A service backup subject as a drill names it (spec 082): `service:<name>`, a plain folder name. */
+export const SERVICE_SUBJECT = /^service:[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
 /** The host action (spec 063): `host.patch` names a VM by `vmid`, or a host entity by `host`. */
 export const HOST_PLAN_ACTIONS = ["host.patch"] as const;
@@ -348,6 +397,27 @@ export const refinePlanChange = (
         path: ["params"],
         message: `${v.action} takes params.proposal, or params.workspace and params.revision`,
       });
+    }
+  } else if (isExtPlanAction(v.action)) {
+    // A pass-through call names its server and tool in params (spec 078 D5); no VM, host or workload.
+    for (const k of ["vmid", "host", "workloadId"] as const) {
+      if (v[k] !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: [k],
+          message: `${v.action} takes params.server and params.tool, not ${k}`,
+        });
+      }
+    }
+    for (const k of ["server", "tool"] as const) {
+      const value = v.params?.[k];
+      if (typeof value !== "string" || value.length === 0) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["params", k],
+          message: `${v.action} takes params.${k}`,
+        });
+      }
     }
   } else if (isNetworkPlanAction(v.action)) {
     // A sync names its instance in params: `proxy` for route.sync, `dns` for dns.sync.
@@ -423,6 +493,24 @@ export const refinePlanChange = (
           message: `drill.cleanup takes params.targetId, not ${k}`,
         });
       }
+    }
+  } else if (v.action === "drill.run" && v.params?.subject !== undefined) {
+    // A service drill (spec 082) names its subject in params; no VM, host or workload.
+    for (const k of ["vmid", "host", "workloadId"] as const) {
+      if (v[k] !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: [k],
+          message: `drill.run takes vmid or params.subject, not ${k} with a subject`,
+        });
+      }
+    }
+    if (typeof v.params.subject !== "string" || !SERVICE_SUBJECT.test(v.params.subject)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["params", "subject"],
+        message: "params.subject must be service:<name>",
+      });
     }
   } else if (isHostPlanAction(v.action)) {
     // One target: a VM by `vmid`, or a host entity (`vm:<vmid>`, `node:<name>`) by `host`. A node
@@ -506,6 +594,8 @@ export const planDecisionRequestSchema = z.object({
   planVersion: z.number(),
   /** Where the operator decided; absent means the plan page. */
   via: approvalViaSchema.optional(),
+  /** Spec 081 D10: the codes of the plan's warnings that the operator overrides; approve only. */
+  overrideWarnings: z.array(z.string().min(1)).max(20).optional(),
 });
 export type PlanDecisionRequest = z.infer<typeof planDecisionRequestSchema>;
 

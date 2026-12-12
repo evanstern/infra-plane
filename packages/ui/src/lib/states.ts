@@ -27,7 +27,8 @@ export type Family =
   | "Hypothesis"
   | "Provenance"
   | "Secret"
-  | "Network";
+  | "Network"
+  | "Incident";
 
 export type Hue =
   | "ok"
@@ -87,7 +88,9 @@ export type IconKey =
   | "HardDrive"
   | "FileText"
   | "Lightbulb"
-  | "GitCompareArrows";
+  | "GitCompareArrows"
+  | "Siren"
+  | "UserCheck";
 
 export interface StateEntry {
   readonly family: Family;
@@ -271,6 +274,12 @@ export const STATES: readonly StateEntry[] = [
   entry("Network", "conflict", "CircleX", "action", "solid"),
   entry("Network", "unmanaged", "Lock", "neutral", "pale"),
   entry("Network", "unknown", "CircleHelp", "unknown", "pale", { dashed: true }),
+
+  // Incident (additions-proposal §1.2, spec 066): an open incident needs action; an acknowledged
+  // one is being worked; a resolved one is settled.
+  entry("Incident", "open", "Siren", "action", "solid"),
+  entry("Incident", "acknowledged", "UserCheck", "info", "mid"),
+  entry("Incident", "resolved", "CircleCheck:ring", "neutral", "pale"),
 ];
 
 /**

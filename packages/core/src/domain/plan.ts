@@ -8,10 +8,13 @@
 // Every timestamp except createdAt is an ISO string: record stores revive only createdAt as a
 // Date, so a Date field would compare as a string on one store and a Date on another.
 import {
+  type BackupEstimateView,
+  type BackupPlanDisks,
   type BlastRadiusView,
   type DeployPreview,
   type DrillPlanTarget,
   type ErrorCode,
+  type ExtPlanTarget,
   type IacPlanTarget,
   type NetworkPlanTarget,
   PLAN_ACTIONS,
@@ -19,6 +22,7 @@ import {
   type PlanOutcome,
   type PlanStatus,
   type PlanStepKind,
+  type PlanWarning,
   type StackPlanTarget,
   type StepStatus,
 } from "@infra-plane/contracts";
@@ -27,6 +31,7 @@ import type { PlanFingerprint } from "./fingerprint.js";
 
 export {
   type DrillPlanTarget,
+  type ExtPlanTarget,
   type IacPlanTarget,
   type NetworkPlanTarget,
   PLAN_ACTIONS,
@@ -88,7 +93,8 @@ export type PlanTarget =
   | DrillPlanTarget
   | StackPlanTarget
   | NetworkPlanTarget
-  | IacPlanTarget;
+  | IacPlanTarget
+  | ExtPlanTarget;
 
 export const isWorkloadTarget = (t: PlanTarget): t is WorkloadPlanTarget => t.kind === "workload";
 export const isMountTarget = (t: PlanTarget): t is MountPlanTarget => t.kind === "mount";
@@ -96,6 +102,7 @@ export const isDrillTarget = (t: PlanTarget): t is DrillPlanTarget => t.kind ===
 export const isStackTarget = (t: PlanTarget): t is StackPlanTarget => t.kind === "stack";
 export const isNetworkTarget = (t: PlanTarget): t is NetworkPlanTarget => t.kind === "network";
 export const isIacTarget = (t: PlanTarget): t is IacPlanTarget => t.kind === "iac";
+export const isExtTarget = (t: PlanTarget): t is ExtPlanTarget => t.kind === "ext";
 
 /** The name a plan's target goes by: a VM's name, a workload's, a drill target's or `<stack>`. */
 export const planTargetName = (t: PlanTarget): string =>
@@ -126,6 +133,12 @@ export interface PlanRecord {
   readonly blastRadius?: BlastRadiusView;
   /** What a stack plan shows before approval (spec 058): each preview the runner offers. */
   readonly previews?: readonly DeployPreview[];
+  /** Warnings an approval must override (spec 081 D9); absent on plans without one. */
+  readonly warnings?: readonly PlanWarning[];
+  /** A backup plan's included and skipped disks (spec 081 D6); no device path. */
+  readonly backupDisks?: BackupPlanDisks;
+  /** A backup plan's size estimate (spec 081 D7). */
+  readonly backupEstimate?: BackupEstimateView;
   readonly [field: string]: unknown;
 }
 
@@ -171,6 +184,20 @@ export type GateErrorCode = Extract<
   | "host_access.not_found"
   | "host_access.read_only"
   | "host_access.invalid"
+  | "incident.not_found"
+  | "incident.conflict"
+  | "incident.invalid"
+  | "incident.bad_state"
+  | "incident.source_not_found"
+  | "incident.not_deletable"
+  | "postmortem.not_found"
+  | "postmortem.no_store"
+  | "postmortem.store_failed"
+  | "postmortem.confirm_replace"
+  | "backup_skip.conflict"
+  | "backup_skip.not_found"
+  | "backup_skip.invalid"
+  | "plan.warning-not-overridden"
   | "expiry.conflict"
   | "expiry.invalid"
   | "expiry.not_configured"
@@ -186,6 +213,9 @@ export type GateErrorCode = Extract<
   | "gateway.upstream_unreachable"
   | "gateway.upstream_timeout"
   | "gateway.upstream_error"
+  | "ext.not_offered"
+  | "ext.schema_invalid"
+  | "ext.arguments_invalid"
   | "logs.bad_query"
   | "logs.unplaced_entity"
   | "logs.store_refused"

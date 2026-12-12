@@ -100,6 +100,40 @@ describe("layering", () => {
     expect(eff?.patch?.user).toBe("ip-patch");
   });
 
+  it("an app record adds a drill account like the patch account (spec 082 D2)", async () => {
+    const { service } = setup({ IP_KEY_HYGIENE: SENTINEL, IP_KEY_DRILL: SENTINEL });
+    const before = await service.get("vm:9001");
+    expect(before?.drill).toBeNull();
+    expect(before?.sources).toMatchObject({ drillUser: null, drillKey: null });
+    const v = await service.set(
+      operator,
+      "vm:9001",
+      { drill: { user: "ip-drill", keyRef: { kind: "env", name: "IP_KEY_DRILL" } } },
+      null,
+    );
+    expect(v.drill).toEqual({ user: "ip-drill", keyRef: { kind: "env", name: "IP_KEY_DRILL" } });
+    expect(v.sources).toMatchObject({ drillUser: "app", drillKey: "app" });
+    const eff = (await service.targets()).find((t) => t.entity === "vm:9001");
+    expect(eff?.drill).toEqual({ user: "ip-drill", keyRef: { kind: "env", name: "IP_KEY_DRILL" } });
+    expect(eff?.patch).toBeNull();
+  });
+
+  it("a file's drill account shows as file, and a missing drill key makes the host's status name it", async () => {
+    const withDrill = { ...fileHost, drill: { user: "ip-drill", identityEnv: "IP_KEY_DRILL" } };
+    const { service } = setup({ IP_KEY_HYGIENE: SENTINEL }, [withDrill]);
+    const v = await service.get("vm:9001");
+    expect(v?.drill).toEqual({ user: "ip-drill", keyRef: { kind: "env", name: "IP_KEY_DRILL" } });
+    expect(v?.sources).toMatchObject({ drillUser: "file", drillKey: "file" });
+    expect(v?.status).toBe("key-not-available:IP_KEY_DRILL");
+  });
+
+  it("refuses a half drill account", async () => {
+    const { service } = setup();
+    expect(
+      await codeOf(service.set(operator, "vm:9001", { drill: { user: "ip-drill" } }, null)),
+    ).toBe("host_access.invalid");
+  });
+
   it("app known-hosts lines replace the file's path for that host", async () => {
     const { service } = setup({ IP_KEY_HYGIENE: SENTINEL });
     const v = await service.set(operator, "vm:9001", { knownHosts: [LINE] }, null);

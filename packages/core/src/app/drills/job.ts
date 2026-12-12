@@ -49,20 +49,32 @@ export const createDrillProposeJob = (opts: DrillProposeOptions): JobKind =>
           skip(d.subject, "proof is current");
           continue;
         }
-        const vmid = Number(d.subject.slice("vm:".length));
-        if (!Number.isInteger(vmid) || vmid < 1) {
+        const service = d.subject.startsWith("service:");
+        const vmid = service ? 0 : Number(d.subject.slice("vm:".length));
+        if (!service && (!Number.isInteger(vmid) || vmid < 1)) {
           skip(d.subject, "not a VM");
           continue;
         }
-        const plans = await opts.gate.listPlans({ vmid }, { limit: 100 });
-        if (plans.items.some((p) => p.action === "drill.run" && OPEN.has(p.status))) {
+        const plans = service
+          ? await opts.gate.listPlans({}, { limit: 200 })
+          : await opts.gate.listPlans({ vmid }, { limit: 100 });
+        if (
+          plans.items.some(
+            (p) =>
+              p.action === "drill.run" &&
+              OPEN.has(p.status) &&
+              (!service || p.params.subject === d.subject),
+          )
+        ) {
           skip(d.subject, "a drill plan is already open");
           continue;
         }
         try {
           await opts.gate.planChange(
             { actor: { kind: "system" }, surface: "system" },
-            { action: "drill.run", vmid },
+            service
+              ? { action: "drill.run", params: { subject: d.subject } }
+              : { action: "drill.run", vmid },
           );
           rows.push({ subject: d.subject, result: "proposed", detail: null });
           proposed.push(d.subject);
