@@ -66,6 +66,7 @@ import {
   listConversations,
 } from "./qa.js";
 import { createRegistry } from "./registry.js";
+import { runbookOperations } from "./runbooks.js";
 import { getStack, getWorkloadLogs, listRuntimeHosts } from "./runtime.js";
 import {
   scheduleCreate,
@@ -232,4 +233,5 @@ export const operationRegistry = createRegistry([
   vmPropose,
   imageOpenBumpPr,
   ...uiOperations,
+  ...runbookOperations,
 ]);

@@ -44,4 +44,5 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "expiry-reading",
   "expiry-windows",
   "engine-call",
+  "runbook-run",
 ];

@@ -44,6 +44,7 @@ const KIND_ICONS: Record<TimelineKind, { icon: LucideIcon; label: string }> = {
   "notification.sent": { icon: Bell, label: "Notification sent" },
   "schedule.run": { icon: CalendarClock, label: "Schedule run" },
   "schedule.change": { icon: CalendarCog, label: "Schedule changed" },
+  "runbook.run": { icon: ClipboardCheck, label: "Runbook run" },
   "storage.remount": { icon: HardDrive, label: "Share remounted" },
   "report.written": { icon: FileText, label: "Report written" },
   "deploy.started": { icon: Rocket, label: "Deploy started" },

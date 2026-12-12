@@ -9,6 +9,10 @@ export const DEFAULT_RUNBOOK_MATCH = "runbook";
 /** Hits per source that are fetched to see whether they are runbooks. */
 export const RUNBOOK_CANDIDATES_PER_SOURCE = 10;
 export const RUNBOOK_RESULTS_MAX = 10;
+/** Runbooks `listRunbooks` returns. */
+export const RUNBOOK_LIST_MAX = 50;
+/** The word a runnable block carries in its fence, searched for by `listRunbooks` (spec 118). */
+export const RUNBOOK_CELL_QUERY = "infra-plane";
 /** Characters of a document `get_document` returns; the rest is cut and says so. */
 export const DOCUMENT_TEXT_MAX = 50_000;
 const SNIPPET_MAX = 300;
@@ -41,6 +45,12 @@ export interface DocumentRead {
 export interface DocumentService {
   /** Ranked documents whose title or path mark them as runbooks. */
   findRunbooks(query: string): Promise<{ hits: RunbookHit[]; skipped: string[] }>;
+  /**
+   * Every runbook the sources hold, for the Runbooks list (spec 118): documents that match the
+   * runbook word, and documents that carry a runnable `infra-plane` block, whose own title marks
+   * them as runbooks. Unranked beyond source order.
+   */
+  listRunbooks(): Promise<{ hits: RunbookHit[]; skipped: string[] }>;
   /** Null when no source has the document. */
   get(id: string): Promise<DocumentRead | null>;
 }
@@ -80,19 +90,25 @@ export const createDocumentService = (opts: DocumentServiceOptions): DocumentSer
     };
   };
 
-  return {
-    async findRunbooks(query) {
-      const skipped: string[] = [];
-      const hits: RunbookHit[] = [];
-      for (const source of sources) {
-        try {
+  const collect = async (
+    queries: readonly string[],
+    max: number,
+  ): Promise<{ hits: RunbookHit[]; skipped: string[] }> => {
+    const skipped: string[] = [];
+    const hits: RunbookHit[] = [];
+    const seen = new Set<string>();
+    for (const source of sources) {
+      try {
+        for (const query of queries) {
           const found = (await source.search(query, deadline())).slice(
             0,
             RUNBOOK_CANDIDATES_PER_SOURCE,
           );
           for (const h of found) {
+            if (seen.has(idOf(source, h.id))) continue;
             const item = await source.fetch(h.id, deadline());
             if (!item || !marksRunbook(item.title, item.ref.locator, item.id)) continue;
+            seen.add(idOf(source, h.id));
             hits.push({
               id: idOf(source, item.id),
               title: item.title,
@@ -102,15 +118,17 @@ export const createDocumentService = (opts: DocumentServiceOptions): DocumentSer
               rank: 0,
             });
           }
-        } catch {
-          skipped.push(source.name);
         }
+      } catch {
+        skipped.push(source.name);
       }
-      return {
-        hits: hits.slice(0, RUNBOOK_RESULTS_MAX).map((h, i) => ({ ...h, rank: i + 1 })),
-        skipped,
-      };
-    },
+    }
+    return { hits: hits.slice(0, max).map((h, i) => ({ ...h, rank: i + 1 })), skipped };
+  };
+
+  return {
+    findRunbooks: (query) => collect([query], RUNBOOK_RESULTS_MAX),
+    listRunbooks: () => collect([match, RUNBOOK_CELL_QUERY], RUNBOOK_LIST_MAX),
 
     async get(id) {
       // The source name is the longest configured name that prefixes `<name>:`.

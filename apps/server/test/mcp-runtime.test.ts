@@ -83,7 +83,7 @@ describe("runtime tools with hosts configured", () => {
     // The health service exists whenever a runtime does (spec 045, D16): two more read tools.
     expect(n).toContain("get_health_report");
     expect(n).toContain("get_entity_health");
-    expect(n).toHaveLength(39);
+    expect(n).toHaveLength(42);
     for (const t of tools.filter((x) =>
       ["list_runtime_hosts", "get_stack", "get_workload_logs"].includes(x.name),
     )) {
@@ -174,7 +174,7 @@ describe("runtime tools without hosts", () => {
 
   it("leaves the runtime tools out of tools/list and makes a call to them unknown", async () => {
     const n = (await names(h, secret)).map((t) => t.name);
-    expect(n).toHaveLength(34);
+    expect(n).toHaveLength(37);
     for (const t of ["list_runtime_hosts", "get_stack", "get_workload_logs"])
       expect(n).not.toContain(t);
     const before = (await h.audits()).length;
