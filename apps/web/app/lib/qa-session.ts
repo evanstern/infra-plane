@@ -3,6 +3,7 @@
 // these when shown. Lives in the browser only; it is never filled on the server. A reload empties
 // it; `loadHistory` brings the stored turns back (spec 007, US4).
 import { useSyncExternalStore } from "react";
+import { resetPersonalChoices } from "./personal-sources";
 import { resetChats } from "./qa-chat";
 import { resetFreshness } from "./qa-freshness";
 import { getConversation, isFinal, turnFromAnswer } from "./qa-review";
@@ -120,5 +121,6 @@ export function resetSession(): void {
   watching.clear();
   resetFreshness();
   resetChats();
+  resetPersonalChoices();
   emit();
 }

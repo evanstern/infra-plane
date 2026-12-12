@@ -115,6 +115,7 @@ import {
   type ShareView,
   type SnapshotListView,
   type SnapshotView,
+  type SourceSettingsList,
   type StackDetail,
   type StackDrift,
   type StartInvestigationRequest,
@@ -130,6 +131,7 @@ import {
   shareDetailSchema,
   shareViewSchema,
   snapshotListSchema,
+  sourceSettingsListSchema,
   stackDetailSchema,
   stackDriftSchema,
   storageInstanceViewSchema,
@@ -983,4 +985,12 @@ export function createDrillCleanupPlan(targetId: string, csrf: string | null): P
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ action: "drill.cleanup", params: { targetId } }),
   });
+}
+
+// ---- Settings > Sources (spec 071) ----
+
+export type { SourceSettingsList };
+
+export function getSourceSettings(): Promise<SourceSettingsList> {
+  return request("/api/settings/sources", null, sourceSettingsListSchema);
 }

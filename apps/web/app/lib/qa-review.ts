@@ -49,6 +49,7 @@ export function turnFromAnswer(a: AnswerView): TurnState {
     searched: a.sources.searched,
     timedOut: a.sources.timedOut,
     failed: a.sources.failed,
+    ...(a.sources.optedIn && a.sources.optedIn.length > 0 ? { optedIn: a.sources.optedIn } : {}),
     sentences: a.sentences,
     abstain: a.abstain,
     retracted: 0,

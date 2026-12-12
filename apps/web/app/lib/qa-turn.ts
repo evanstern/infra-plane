@@ -50,6 +50,8 @@ export interface TurnState {
   searched: string[];
   timedOut: string[];
   failed: string[];
+  /** Personal sources the operator switched on for this turn (spec 071). */
+  optedIn?: string[];
   sentences: SentenceView[];
   abstain: { reason: AbstainReason; searched: string[] } | null;
   /** How many released sentences a late abstention took back. */
@@ -126,6 +128,7 @@ export function turnFromMessage(
   let searched: string[] = [];
   let timedOut: string[] = [];
   let failed: string[] = [];
+  let optedIn: string[] = [];
   let sentences: SentenceView[] = [];
   let abstain: TurnState["abstain"] = null;
   let retracted = 0;
@@ -139,6 +142,7 @@ export function turnFromMessage(
         searched = part.data.searched;
         timedOut = part.data.timedOut;
         failed = part.data.failed;
+        optedIn = part.data.optedIn ?? [];
         break;
       case "data-sentence":
         // A repeated index replaces the earlier sentence; the stream never reorders.
@@ -195,6 +199,7 @@ export function turnFromMessage(
     searched,
     timedOut,
     failed,
+    ...(optedIn.length > 0 ? { optedIn } : {}),
     sentences: status === "streaming" ? sentences : settleOpen(sentences),
     abstain,
     retracted,

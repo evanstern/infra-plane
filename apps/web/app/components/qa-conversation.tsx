@@ -37,10 +37,17 @@ import {
 } from "react";
 import { Link, useNavigate, useRouteLoaderData } from "react-router";
 import { ViewMarker } from "~/components/assistant/now-looking-card";
+import { PersonalSourcesToggle } from "~/components/personal-sources-toggle";
 import { useCsrf } from "~/components/vm-actions";
 import { ApiError, decidePlan, getPlan, type PlanDetail, settleConfirmation } from "~/lib/api";
 import { PROFILE_NAMES } from "~/lib/assist";
 import { renderInline } from "~/lib/inline-markdown";
+import {
+  personalChoice,
+  rememberPersonalChoice,
+  sourceLabel,
+  usePersonalSourceNames,
+} from "~/lib/personal-sources";
 import { ask, findChat, type QaChatEntry } from "~/lib/qa-chat";
 import { loadFreshness } from "~/lib/qa-freshness";
 import { fullFromDetail, PLAN_MOVED, planNow, readablePlanIds } from "~/lib/qa-plans";
@@ -242,13 +249,19 @@ function SourcesLine({ turn }: { turn: TurnState }) {
   return (
     <div className="mt-3 space-y-0.5 text-xs text-muted-foreground" data-slot="sources">
       <p data-slot="sources-searched">
-        Sources searched: {searched.length ? searched.join(", ") : "none"}
+        Sources searched:{" "}
+        {searched.length ? searched.map((n) => sourceLabel(n, turn.optedIn)).join(", ") : "none"}
       </p>
       {turn.timedOut.length ? (
-        <p data-slot="sources-timed-out">Did not respond in time: {turn.timedOut.join(", ")}</p>
+        <p data-slot="sources-timed-out">
+          Did not respond in time:{" "}
+          {turn.timedOut.map((n) => sourceLabel(n, turn.optedIn)).join(", ")}
+        </p>
       ) : null}
       {turn.failed.length ? (
-        <p data-slot="sources-failed">Could not be reached: {turn.failed.join(", ")}</p>
+        <p data-slot="sources-failed">
+          Could not be reached: {turn.failed.map((n) => sourceLabel(n, turn.optedIn)).join(", ")}
+        </p>
       ) : null}
     </div>
   );
@@ -660,6 +673,13 @@ export function QaConversation({
     (conversationId ? findChat(conversationId) : undefined) ??
     (asked && (conversationId === null || asked.conversationId === conversationId) ? asked : null);
   const [question, setQuestion] = useState("");
+  // Personal sources (spec 071 D4): off by default, remembered per conversation. With none
+  // configured the toggle is absent and nothing is ever sent.
+  const personalNames = usePersonalSourceNames();
+  const [personalOn, setPersonalOn] = useState(() => personalChoice(conversationId));
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a conversation change re-reads its choice
+  useEffect(() => setPersonalOn(personalChoice(conversationId)), [conversationId]);
+  const personal = personalNames.length > 0 && personalOn;
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<ReturnType<typeof refusalText> | null>(null);
 
@@ -676,8 +696,16 @@ export function QaConversation({
     setBusy(true);
     setRefusal(null);
     try {
-      const chat = await ask(text, conversationId, csrf, entry, inPanel ? panel?.view : undefined);
+      const chat = await ask(
+        text,
+        conversationId,
+        csrf,
+        entry,
+        inPanel ? panel?.view : undefined,
+        personal,
+      );
       const id = chat.conversationId ?? conversationId;
+      if (id) rememberPersonalChoice(id, personal);
       setAsked(chat);
       setQuestion("");
       if (id) onTurnClaimed?.(id);
@@ -776,6 +804,17 @@ export function QaConversation({
             className="field-sizing-content max-h-40 min-h-14 resize-none"
             placeholder={inPanel ? "Ask a question" : "How do I restart demo-web?"}
           />
+          {personalNames.length > 0 ? (
+            <PersonalSourcesToggle
+              id={fieldId}
+              names={personalNames}
+              checked={personalOn}
+              onChange={(on) => {
+                setPersonalOn(on);
+                if (conversationId) rememberPersonalChoice(conversationId, on);
+              }}
+            />
+          ) : null}
           <PromptInputFooter className={inPanel ? "justify-end" : undefined}>
             <p
               id={`${fieldId}-hint`}
