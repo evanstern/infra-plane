@@ -1,9 +1,11 @@
 ---
 id: TASK-132
 title: 'Network: the Traefik ssh transport reads hosts from Settings host access'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T06:56:25Z'
+updated_date: '2026-12-12T20:02:56Z'
 labels:
   - roadmap
   - slice
@@ -24,3 +26,9 @@ Follow-up of TASK-62 (spec 074 D9). The traefik-file adapter's ssh transport fin
 - [ ] #2 A host added only in Settings works for a route.sync plan and apply against the fake SFTP server in tests
 - [ ] #3 docs/proxy-routes.md says where the host comes from
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/105-proxy-host-access: host-ssh managed-dir transport takes a per-session target provider (known-hosts lines, lazy key); network-wiring resolves the proxy host through HostAccessService per call with the hygiene account; app.ts passes host access; docs/proxy-routes.md.
+<!-- SECTION:PLAN:END -->
