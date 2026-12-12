@@ -41,6 +41,7 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_host_hygiene",
     "list_host_hygiene",
     "list_drills",
+    "list_deploys",
     "query_audit",
     "verify_audit",
     "ask_question",
@@ -165,6 +166,7 @@ export const portFeatures = (
         | "drills"
         | "drift"
         | "secrets"
+        | "deploys"
       >
     >,
 ): PortFeatures => ({
@@ -193,6 +195,8 @@ export const portFeatures = (
   ...(services.detectors ? { detectors: { list: true } } : {}),
   // The hygiene service exists when a host-facts source is configured (spec 048).
   ...(services.hygiene ? { hygiene: { hosts: true } } : {}),
+  // The deploy service exists when deploy runners are configured (spec 058).
+  ...(services.deploys ? { deploys: { configured: true } } : {}),
   // The drill service exists when restore drills are configured (spec 049).
   ...(services.drills ? { drill: { configured: true } } : {}),
   // The catalog service exists when a catalog is configured; `write` says its adapter can write (spec 046).

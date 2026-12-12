@@ -17,6 +17,12 @@
       "path": "packages/runtime-fake"
     },
     {
+      "path": "packages/deploy-exec"
+    },
+    {
+      "path": "packages/deploy-fake"
+    },
+    {
       "path": "packages/desired-fake"
     },
     {

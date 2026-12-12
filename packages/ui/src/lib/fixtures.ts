@@ -245,6 +245,78 @@ export const planRollback: PlanDetail = {
   ],
 };
 
+/** A stack deploy plan (spec 058): the revision pair, three previews and the runner's command. */
+export const planStackDeploy: PlanDetail = {
+  ...base,
+  id: "plan-demo-0010",
+  action: "stack.deploy",
+  target: {
+    kind: "stack",
+    host: "demo-docker-01",
+    stack: "shop",
+    revision: "3c7d09e8f1a24b56",
+    previousRevision: "9f2c41ab77d0e1c3",
+    vmid: null,
+  },
+  vmid: null,
+  params: { revision: "3c7d09e8f1a24b56" },
+  requestedBy: {
+    kind: "operator",
+    subject: "demo-operator",
+    issuer: "https://idp.example.internal",
+  },
+  fingerprint: {
+    host: "demo-docker-01",
+    stack: "shop",
+    revision: "3c7d09e8f1a24b56",
+    images: ["registry.example.internal/shop/web:4.1.0"],
+    targetCounter: 3,
+  },
+  steps: [
+    {
+      index: 0,
+      kind: "stack.deploy",
+      params: { revision: "3c7d09e8f1a24b56", runnerId: "demo-runner" },
+      status: "pending",
+      taskRef: null,
+      startedAt: null,
+      endedAt: null,
+      message: null,
+    },
+  ],
+  expectedResult: "Stack shop on demo-docker-01 is deployed at revision 3c7d09e8f1a24b56.",
+  rawChange: {
+    action: "stack.deploy",
+    params: { revision: "3c7d09e8f1a24b56" },
+    steps: [{ index: 0, kind: "stack.deploy", params: { revision: "3c7d09e8f1a24b56" } }],
+    command: "demo-runner deploy demo-docker-01/shop at 3c7d09e8f1a24b56",
+  },
+  previews: [
+    {
+      kind: "compose-diff",
+      ok: true,
+      text: [
+        "--- a/shop/compose.yaml",
+        "+++ b/shop/compose.yaml",
+        "@@ -1,3 +1,3 @@",
+        " services:",
+        "   web:",
+        "-    image: registry.example.internal/shop/web:4.1.0",
+        "+    image: registry.example.internal/shop/web:4.2.0",
+      ].join("\n"),
+      error: null,
+      truncated: false,
+    },
+    {
+      kind: "check-diff",
+      ok: false,
+      text: "",
+      error: "the check mode exited with status 2",
+      truncated: false,
+    },
+  ],
+};
+
 export const planApplied: PlanDetail = {
   ...base,
   id: "plan-demo-0003",

@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
 import { blastRadiusSchema } from "./dependencies.js";
+import { deployPreviewSchema } from "./deploys.js";
 import {
   planActionSchema,
   planRawChangeSchema,
@@ -193,6 +194,8 @@ export const planPayloadSchema = z.discriminatedUnion("variant", [
     rawChange: planRawChangeSchema,
     /** Computed when the plan was made (spec 055); absent on plans made before it. */
     blastRadius: blastRadiusSchema.optional(),
+    /** What a stack plan shows before approval (spec 058): each preview the runner offers. */
+    previews: z.array(deployPreviewSchema).optional(),
   }),
   z.object({ variant: z.literal("row"), ...planCommon }),
   z.object({

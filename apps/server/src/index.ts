@@ -40,6 +40,7 @@ import { startAlertsControl } from "./alerts-control.js";
 import { buildDomainServices, buildQaService, createApp } from "./app.js";
 import { buildCatalog } from "./catalog-wiring.js";
 import { type Config, loadConfig } from "./config.js";
+import { seedDemoDeploys } from "./deploy-wiring.js";
 import { drain } from "./drain.js";
 import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { assertNoPoolConflicts } from "./drill-wiring.js";
@@ -136,6 +137,7 @@ const main = async (): Promise<void> => {
     dependencyWiring,
     drills,
     drillJob,
+    deploys,
     monitoring,
     storage,
     builtStorage,
@@ -252,6 +254,8 @@ const main = async (): Promise<void> => {
       ...(runtime ? { runtime } : {}),
       catalog: () => catalogRef,
     }) ?? undefined;
+  // The demo's earlier deploys, so a first deploy has a revision pair (IP_DEPLOY=fake only).
+  if (deploys) await seedDemoDeploys(config, deploys, clock);
   // Secret inventory (spec 057): names, folders and ages; no value is ever read.
   const secrets =
     buildSecrets(config, {
@@ -288,6 +292,7 @@ const main = async (): Promise<void> => {
     ...(drills ? { drills: drills.service } : {}),
     ...(drift ? { drift } : {}),
     ...(secrets ? { secrets } : {}),
+    ...(deploys ? { deploys } : {}),
   });
   const builtCatalog = buildCatalog(config, {
     clock,
@@ -325,7 +330,7 @@ const main = async (): Promise<void> => {
     inventory,
     gate,
     backups,
-    timeline: buildTimeline(store, backups, alerts !== undefined),
+    timeline: buildTimeline(store, backups, alerts !== undefined, deploys ?? undefined),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     qaService,
@@ -333,6 +338,7 @@ const main = async (): Promise<void> => {
     inbox,
     ...(drift ? { drift } : {}),
     ...(secrets ? { secrets } : {}),
+    ...(deploys ? { deploys } : {}),
     scheduler,
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
@@ -356,6 +362,7 @@ const main = async (): Promise<void> => {
     ...(builtCatalog ? { catalog: builtCatalog.catalog, coverage: builtCatalog.coverage } : {}),
     ...(drift ? { drift } : {}),
     ...(secrets ? { secrets } : {}),
+    ...(deploys ? { deploys } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),

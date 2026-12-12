@@ -1,4 +1,5 @@
 import { Link, Outlet } from "react-router";
+import { StackDeployAction } from "~/components/deploy/stack-deploy-action";
 import { ExplainButton } from "~/components/explain-button";
 import { nodePath, vmPath } from "~/components/node-vms";
 import { Pill } from "~/components/pill";
@@ -14,6 +15,7 @@ import {
   loadSignedIn,
 } from "~/lib/api";
 import { hasDependencyEdges, loadDependenciesOrNull } from "~/lib/dependencies";
+import { loadDeploysOrNull } from "~/lib/deploys";
 import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
 import { parseStackKey, stackAddress, stackFlagPill } from "~/lib/runtime";
 import { hasSecretRows, loadSecretsOrNull } from "~/lib/secrets";
@@ -33,8 +35,10 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return loadSignedIn(async () => {
     const key = params.stack;
     const parsed = parseStackKey(key);
-    if (!parsed) return { key, host: null, detail: null, vm: null, tabs: [] as string[] };
-    const [hosts, detail, inventory, health, deps, secrets] = await Promise.all([
+    if (!parsed) {
+      return { key, host: null, detail: null, vm: null, deploys: null, tabs: [] as string[] };
+    }
+    const [hosts, detail, inventory, health, deps, secrets, deploys] = await Promise.all([
       getRuntimeHosts(),
       getStackDetail(parsed.host, parsed.stack),
       getInventory().catch(() => null),
@@ -44,6 +48,8 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       loadDependenciesOrNull(`stack:${key}`),
       // The Secrets tab shows only when the stack has a secret row (spec 057).
       loadSecretsOrNull(key),
+      // Deploy shows only where a runner serves the stack (spec 058).
+      loadDeploysOrNull(parsed.host, parsed.stack),
     ]);
     const host = hosts.find((h) => h.name === parsed.host) ?? null;
     const vm = inventory?.vms.find((v) => v.vmid === host?.vmid) ?? null;
@@ -53,6 +59,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       host,
       detail,
       vm: vm ? { vmid: vm.vmid, name: vm.name, node: vm.node } : null,
+      deploys,
       tabs: known
         ? [
             "overview",
@@ -79,7 +86,7 @@ export function HydrateFallback() {
 
 export default function StackLayout({ loaderData }: Route.ComponentProps) {
   if (isSignedOut(loaderData)) return <SignInCard />;
-  const { key, host, detail, vm, tabs } = loaderData;
+  const { key, host, detail, vm, tabs, deploys = null } = loaderData;
 
   if (!host || !detail) {
     return (
@@ -99,7 +106,7 @@ export default function StackLayout({ loaderData }: Route.ComponentProps) {
   const summary = host.stacks.find((s) => s.name === detail.name);
   const flag = summary ? stackFlagPill(host, summary) : null;
   const base = stackAddress(host.name, detail.name);
-  const context: StackLayoutData = { host, detail, vm, key };
+  const context: StackLayoutData = { host, detail, vm, key, deploys };
   // A single-workload stack gets its workload's actions in the header (spec 044, US3).
   const only = detail.workloads.length === 1 ? detail.workloads[0] : undefined;
   return (
@@ -128,6 +135,7 @@ export default function StackLayout({ loaderData }: Route.ComponentProps) {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <ExplainButton kind="stack" name={detail.name} />
+            <StackDeployAction host={host.name} stack={detail.name} deploys={deploys} />
             {only ? <WorkloadActions host={host} workload={only} /> : null}
           </div>
         }

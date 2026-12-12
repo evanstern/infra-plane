@@ -203,6 +203,47 @@ export type SecretsConfig =
       }[];
     };
 
+/** One runner of the deploy file (spec 058, docs/deploy-runners.md). */
+export interface DeployRunnerSettings {
+  readonly id: string;
+  readonly kind: "ansible" | "compose" | "script" | "fake";
+  /** Globs over `<host>/<stack>`; the first runner whose glob matches serves the stack. */
+  readonly stacks: readonly string[];
+  /** The program (ansible, compose, script). */
+  readonly command?: readonly string[];
+  readonly args?: readonly string[];
+  /** Names of environment variables the child may see; their values are redacted from output. */
+  readonly env?: readonly string[];
+  /** Names of environment variables that hold tokens; allowed like `env`. */
+  readonly tokenEnv?: readonly string[];
+  /** Regular expressions whose matches are redacted from output. */
+  readonly redact?: readonly string[];
+  readonly deadlineSec?: number;
+  readonly keyFile?: string;
+  readonly cwd?: string;
+  readonly previews?: readonly "check-diff"[];
+  /** ansible */
+  readonly playbook?: string;
+  readonly inventory?: string;
+  readonly extraVars?: string;
+  readonly stdoutCallback?: string;
+  /** compose */
+  readonly transport?: readonly string[];
+  readonly directory?: string;
+  readonly deployArgs?: readonly string[];
+  /** script */
+  readonly dryRunArgs?: readonly string[];
+}
+
+/** Deploy runners (spec 058): none, the demo's fake runners, or a deploy file. */
+export type DeployConfig =
+  | { readonly source: "fake" }
+  | {
+      readonly source: "file";
+      readonly file: string;
+      readonly runners: readonly DeployRunnerSettings[];
+    };
+
 export interface Config {
   readonly port: number;
   /** Origin and base path the browser uses, without a trailing slash. */
@@ -294,6 +335,8 @@ export interface Config {
   readonly desiredState: DesiredStateConfig | null;
   /** Secret inventory (spec 057). Null when neither IP_SECRETS nor IP_SECRETS_FILE is set. */
   readonly secrets: SecretsConfig | null;
+  /** Deploy runners (spec 058). Null when neither IP_DEPLOY nor IP_DEPLOY_FILE is set. */
+  readonly deploy: DeployConfig | null;
   /**
    * Dependency sources switched on (spec 055, FR-014). Null when IP_DEPENDENCY_SOURCES is unset:
    * every source whose port is configured.
@@ -479,6 +522,8 @@ const schema = z.object({
   IP_DESIRED_STATE_FILE: optional,
   IP_SECRETS: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_SECRETS_FILE: optional,
+  IP_DEPLOY: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_DEPLOY_FILE: optional,
   IP_DEPENDENCY_SOURCES: optional,
   IP_BACKUP_SUBJECTS_FILE: optional,
   IP_BACKUP_ARCHIVE_DIR: optional,
@@ -668,6 +713,75 @@ const secretsFileSchema = z
   .strict();
 
 const SECRETS_DOC = "docs/secrets.md";
+
+const DEPLOY_DOC = "docs/deploy-runners.md";
+
+const envName = z
+  .string()
+  .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be an environment variable name");
+const argList = z.array(z.string().min(1, "must not be empty"));
+
+/**
+ * The deploy file (spec 058). Strict, so a misspelled key is an error. No key holds a value: a
+ * token or key is named by `tokenEnv` or `keyFile`, never written here. Which keys each runner kind
+ * may use is checked after parsing.
+ */
+const deployFileSchema = z
+  .object({
+    runners: z
+      .array(
+        z
+          .object({
+            id: z
+              .string()
+              .regex(
+                /^[A-Za-z0-9][A-Za-z0-9_.-]*$/,
+                "must start with a letter or digit and use only letters, digits, _ . -",
+              ),
+            kind: z.enum(["ansible", "compose", "script", "fake"], {
+              error: 'must be "ansible", "compose", "script" or "fake"',
+            }),
+            stacks: z.array(z.string().min(1)).min(1, "must list at least one glob"),
+            command: argList.min(1, "must not be empty").optional(),
+            args: argList.optional(),
+            env: z.array(envName).optional(),
+            tokenEnv: z.union([envName, z.array(envName)]).optional(),
+            redact: z.array(z.string().min(1)).optional(),
+            deadlineSec: z
+              .number({ error: "must be a whole number of seconds from 1 to 86400" })
+              .int({ error: "must be a whole number of seconds from 1 to 86400" })
+              .min(1, { error: "must be a whole number of seconds from 1 to 86400" })
+              .max(86400, { error: "must be a whole number of seconds from 1 to 86400" })
+              .optional(),
+            keyFile: z.string().min(1).optional(),
+            cwd: z.string().min(1).optional(),
+            previews: z.array(z.enum(["check-diff"], { error: 'must be "check-diff"' })).optional(),
+            playbook: z.string().min(1).optional(),
+            inventory: z.string().min(1).optional(),
+            extraVars: z.string().min(1).optional(),
+            stdoutCallback: z
+              .string()
+              .regex(/^[A-Za-z0-9_.:-]+$/, "must be a callback name such as json_lines")
+              .optional(),
+            transport: argList.optional(),
+            directory: z.string().min(1).optional(),
+            deployArgs: argList.optional(),
+            dryRunArgs: argList.optional(),
+          })
+          .strict(),
+      )
+      .min(1, "must list at least one runner"),
+  })
+  .strict();
+
+/** Keys each runner kind uses besides the ones every kind but `fake` shares. */
+const DEPLOY_KIND_KEYS = {
+  ansible: ["command", "args", "playbook", "inventory", "extraVars", "stdoutCallback", "previews"],
+  compose: ["command", "transport", "directory", "deployArgs"],
+  script: ["command", "args", "dryRunArgs"],
+  fake: [],
+} as const;
+const DEPLOY_COMMON_KEYS = ["env", "tokenEnv", "redact", "deadlineSec", "keyFile", "cwd"] as const;
 
 /**
  * The hygiene hosts file (spec 048). Strict. The private key never appears here: `identityEnv`
@@ -1264,6 +1378,140 @@ const readSecretsFile = (
   };
 };
 
+/**
+ * Parses and checks the deploy file (spec 058); problems name the file, the runner and the key, and
+ * point at docs/deploy-runners.md. Nothing here is a value: a token is named by `tokenEnv`.
+ */
+const readDeployFile = (
+  file: string,
+  read: ReadSecretFile,
+  env: Readonly<Record<string, string | undefined>>,
+  hasDesiredState: boolean,
+  problems: string[],
+): Extract<DeployConfig, { source: "file" }> | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_DEPLOY_FILE: ${file}: ${where}${msg} (see ${DEPLOY_DOC})`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add("", `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = deployFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const [top, i] = issue.path;
+      if (top === "runners" && typeof i === "number") {
+        const rest = issue.path.slice(2).join(".");
+        add(`runners[${i}]: ${rest}${rest ? ": " : ""}`, issue.message);
+      } else {
+        const where = issue.path.join(".");
+        add(where ? `${where}: ` : "", issue.message);
+      }
+    }
+    return null;
+  }
+  if (!hasDesiredState) {
+    add(
+      "",
+      "deploys read the declared files and revisions from the desired-state sources; set IP_DESIRED_STATE_FILE (docs/desired-state.md)",
+    );
+  }
+  const seen = new Set<string>();
+  const runners: DeployRunnerSettings[] = [];
+  parsed.data.runners.forEach((r, i) => {
+    const at = `runners[${i}] "${r.id}": `;
+    if (seen.has(r.id)) add(at, "duplicate runner id");
+    seen.add(r.id);
+    const allowed = new Set<string>([
+      ...DEPLOY_KIND_KEYS[r.kind],
+      ...(r.kind === "fake" ? [] : DEPLOY_COMMON_KEYS),
+    ]);
+    for (const key of Object.keys(r)) {
+      if (["id", "kind", "stacks"].includes(key)) continue;
+      if (!allowed.has(key)) add(at, `${key} is not used by kind ${r.kind}`);
+    }
+    r.stacks.forEach((g, j) => {
+      if (!g.includes("/")) {
+        add(
+          at,
+          `stacks[${j}] "${g}" must be a glob over <host>/<stack>, such as docker-example-01/* or */shop`,
+        );
+      }
+    });
+    if (r.kind === "ansible" && r.playbook === undefined) add(at, "playbook is required");
+    if (r.kind === "compose" && r.directory === undefined) {
+      add(
+        at,
+        "directory is required (the stack's directory on the host, such as /srv/stacks/{stack})",
+      );
+    }
+    if (r.kind === "script" && r.command === undefined) add(at, "command is required");
+    for (const [j, p] of (r.redact ?? []).entries()) {
+      try {
+        new RegExp(p);
+      } catch {
+        add(at, `redact[${j}] is not a valid regular expression`);
+      }
+    }
+    const tokenEnv = r.tokenEnv === undefined ? undefined : [r.tokenEnv].flat();
+    for (const name of tokenEnv ?? []) {
+      if ((env[name] ?? "") === "") add(at, `tokenEnv ${name} is not set`);
+    }
+    // A {keyFile} placeholder needs a keyFile to fill it.
+    const templated = [
+      r.playbook,
+      r.inventory,
+      r.extraVars,
+      r.directory,
+      ...(r.command ?? []),
+      ...(r.args ?? []),
+      ...(r.transport ?? []),
+      ...(r.deployArgs ?? []),
+      ...(r.dryRunArgs ?? []),
+    ];
+    if (r.keyFile === undefined && templated.some((t) => t?.includes("{keyFile}"))) {
+      add(at, "{keyFile} is used but keyFile is not set");
+    }
+    const placeholder = /\{([A-Za-z]+)\}/g;
+    for (const t of templated) {
+      for (const m of (t ?? "").matchAll(placeholder)) {
+        if (!["host", "stack", "revision", "keyFile"].includes(m[1] ?? "")) {
+          add(at, `{${m[1]}} is not a placeholder; use {host}, {stack}, {revision} or {keyFile}`);
+        }
+      }
+    }
+    if (r.kind === "fake" && env.NODE_ENV === "production") {
+      add(at, "kind fake is not allowed when NODE_ENV=production");
+    }
+    runners.push({
+      id: r.id,
+      kind: r.kind,
+      stacks: r.stacks,
+      ...(r.command !== undefined ? { command: r.command } : {}),
+      ...(r.args !== undefined ? { args: r.args } : {}),
+      ...(r.env !== undefined ? { env: r.env } : {}),
+      ...(tokenEnv !== undefined ? { tokenEnv } : {}),
+      ...(r.redact !== undefined ? { redact: r.redact } : {}),
+      ...(r.deadlineSec !== undefined ? { deadlineSec: r.deadlineSec } : {}),
+      ...(r.keyFile !== undefined ? { keyFile: r.keyFile } : {}),
+      ...(r.cwd !== undefined ? { cwd: r.cwd } : {}),
+      ...(r.previews !== undefined ? { previews: r.previews } : {}),
+      ...(r.playbook !== undefined ? { playbook: r.playbook } : {}),
+      ...(r.inventory !== undefined ? { inventory: r.inventory } : {}),
+      ...(r.extraVars !== undefined ? { extraVars: r.extraVars } : {}),
+      ...(r.stdoutCallback !== undefined ? { stdoutCallback: r.stdoutCallback } : {}),
+      ...(r.transport !== undefined ? { transport: r.transport } : {}),
+      ...(r.directory !== undefined ? { directory: r.directory } : {}),
+      ...(r.deployArgs !== undefined ? { deployArgs: r.deployArgs } : {}),
+      ...(r.dryRunArgs !== undefined ? { dryRunArgs: r.dryRunArgs } : {}),
+    });
+  });
+  return problems.length > start ? null : { source: "file", file, runners };
+};
+
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /**
@@ -1720,6 +1968,20 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   } else if (secretsFile !== undefined) {
     secrets = readSecretsFile(secretsFile, read, values, desiredState !== null, problems);
   }
+  let deploy: DeployConfig | null = null;
+  const deployFile = e.IP_DEPLOY_FILE;
+  if (e.IP_DEPLOY !== undefined && deployFile !== undefined) {
+    problems.push(
+      `IP_DEPLOY: not allowed together with IP_DEPLOY_FILE; choose one (see ${DEPLOY_DOC})`,
+    );
+  } else if (e.IP_DEPLOY === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_DEPLOY: fake is not allowed when NODE_ENV=production");
+    }
+    deploy = { source: "fake" };
+  } else if (deployFile !== undefined) {
+    deploy = readDeployFile(deployFile, read, values, desiredState !== null, problems);
+  }
   let dependencySources: Config["dependencySources"] = null;
   const depList = e.IP_DEPENDENCY_SOURCES;
   if (depList !== undefined) {
@@ -1782,6 +2044,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     catalog,
     desiredState,
     secrets,
+    deploy,
     dependencySources,
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
     qaMaxTurns: e.IP_QA_MAX_TURNS,

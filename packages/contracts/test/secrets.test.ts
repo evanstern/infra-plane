@@ -104,9 +104,9 @@ describe("secret schemas", () => {
     ).toBe(false);
   });
 
-  it("registers secrets.bad_entity as a 400, appended last", () => {
+  it("registers secrets.bad_entity as a 400, ahead of the deploy codes", () => {
     const keys = Object.keys(ERROR_CODES);
-    expect(keys.at(-1)).toBe("secrets.bad_entity");
+    expect(keys.indexOf("secrets.bad_entity")).toBe(keys.length - 4);
     expect(ERROR_CODES["secrets.bad_entity"].status).toBe(400);
   });
 });

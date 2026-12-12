@@ -95,7 +95,7 @@ describe("default agent tool set", () => {
         ),
     );
     // 41 before the four storage operations (spec 060); they need a storage service.
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(46);
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(47);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 

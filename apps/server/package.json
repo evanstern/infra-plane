@@ -15,6 +15,8 @@
     "@infra-plane/catalog-file": "workspace:*",
     "@infra-plane/contracts": "workspace:*",
     "@infra-plane/core": "workspace:*",
+    "@infra-plane/deploy-exec": "workspace:*",
+    "@infra-plane/deploy-fake": "workspace:*",
     "@infra-plane/desired-fake": "workspace:*",
     "@infra-plane/desired-iac-dir": "workspace:*",
     "@infra-plane/drill-fake": "workspace:*",

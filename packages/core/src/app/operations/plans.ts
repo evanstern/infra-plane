@@ -64,14 +64,19 @@ export const planChange = defineOperation({
     "fixed patch script, after a safety snapshot of the VM; refused when none are pending, for " +
     "a node, and for a host with no patch account; a reboot it may need is planned separately). " +
     "Only an operator approves a patch plan, on the plan page. " +
+    "Stack actions, when deploy runners are configured (with host and stack from get_stack): " +
+    "stack.deploy ({revision?}; deploys the declared revision of the stack through its runner; " +
+    "the plan shows the previews the runner offers) and stack.rollback ({revision}; returns to a " +
+    "revision deployed before). You can plan these; only an operator can approve and apply them. " +
     "Plans expire.",
   input: planChangeShape
     .extend({
       action: planChangeShape.shape.action.describe("The change to plan."),
       vmid: planChangeShape.shape.vmid.describe("The VM's id (VM actions)."),
       host: planChangeShape.shape.host.describe(
-        "The runtime host's name (workload actions), or vm:<vmid> (host.patch).",
+        "The runtime host's name (workload and stack actions), or vm:<vmid> (host.patch).",
       ),
+      stack: planChangeShape.shape.stack.describe("The stack's name on that host (stack actions)."),
       workloadId: planChangeShape.shape.workloadId.describe(
         "The workload's id on that host (workload actions).",
       ),
@@ -88,12 +93,16 @@ export const planChange = defineOperation({
           ? { action: a.action }
           : a.action === "drill.cleanup"
             ? { drillTarget: typeof a.params?.targetId === "string" ? a.params.targetId : null }
-            : { host: a.host ?? null, workloadId: a.workloadId ?? null },
+            : a.stack !== undefined
+              ? { host: a.host ?? null, stack: a.stack }
+              : { host: a.host ?? null, workloadId: a.workloadId ?? null },
     // A workload plan's entry carries the plan's own target (stack included), as approve does.
     resultTarget: (r) => {
       const t = r.target;
       const kind = t !== null && typeof t === "object" ? (t as { kind?: unknown }).kind : null;
-      return kind === "workload" || kind === "mount" ? { ...(t as Record<string, unknown>) } : null;
+      return kind === "workload" || kind === "stack" || kind === "mount"
+        ? { ...(t as Record<string, unknown>) }
+        : null;
     },
   },
   evidence: {
@@ -106,7 +115,9 @@ export const planChange = defineOperation({
             ? "plan to clean up a drill VM"
             : a.action === "host.patch"
               ? `plan to patch ${a.host ?? ""}`
-              : `plan for workload ${a.workloadId ?? ""} on ${a.host ?? ""}`,
+              : a.stack !== undefined
+                ? `plan for stack ${a.host ?? ""}/${a.stack}`
+                : `plan for workload ${a.workloadId ?? ""} on ${a.host ?? ""}`,
   },
   run: async ({ services, actor }, args) => {
     const plan = await gated(() =>
@@ -117,6 +128,7 @@ export const planChange = defineOperation({
           ...(args.vmid !== undefined ? { vmid: args.vmid } : {}),
           ...(args.host !== undefined ? { host: args.host } : {}),
           ...(args.workloadId !== undefined ? { workloadId: args.workloadId } : {}),
+          ...(args.stack !== undefined ? { stack: args.stack } : {}),
           params: args.params ?? {},
         },
       ),

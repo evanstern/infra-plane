@@ -171,7 +171,9 @@ function PlanView({
       if (e instanceof ApiError && (e.code === "drift" || e.code === "invalid")) {
         setApplyRequested(false);
         setNotice(
-          "The VM changed after this plan was made, so the plan is invalidated. Plan the change again.",
+          plan.target.kind === "stack"
+            ? "The stack changed after this plan was made (a new declared revision, or a running image differs), so the plan is invalidated. Plan the deploy again."
+            : "The VM changed after this plan was made, so the plan is invalidated. Plan the change again.",
         );
       } else {
         setError(e instanceof Error ? e.message : "Unexpected error");

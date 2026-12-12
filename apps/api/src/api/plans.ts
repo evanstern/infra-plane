@@ -1,7 +1,8 @@
 // Plans through the write gate (T066). Operator session only; mounted under /api, so every POST
 // also passes the CSRF check.
 //
-// POST /api/plans                 { action, vmid, params? }  → 201 PlanJson      (plan_change)
+// POST /api/plans                 { action, vmid | host+workloadId | host+stack, params? }
+//                                                            → 201 PlanJson      (plan_change)
 // GET  /api/plans                 ?status&vmid&cursor        → { plans, nextCursor }
 // GET  /api/plans/:id                                        → PlanJson + trail
 // POST /api/plans/:id/approve     { planVersion }            → PlanJson
@@ -69,11 +70,16 @@ export const planRoutes = (): Hono<ApiEnv> => {
       "plan_change",
       workload
         ? {
-            target: { host: b.host ?? null, workloadId: b.workloadId ?? null },
+            target: {
+              host: b.host ?? null,
+              workloadId: b.workloadId ?? null,
+              ...(typeof b.stack === "string" ? { stack: b.stack } : {}),
+            },
             args: {
               action: b.action,
               host: b.host,
               workloadId: b.workloadId,
+              stack: b.stack,
               params: b.params ?? {},
             },
           }
@@ -92,6 +98,7 @@ export const planRoutes = (): Hono<ApiEnv> => {
             ...(input.vmid !== undefined ? { vmid: input.vmid } : {}),
             ...(input.host !== undefined ? { host: input.host } : {}),
             ...(input.workloadId !== undefined ? { workloadId: input.workloadId } : {}),
+            ...(input.stack !== undefined ? { stack: input.stack } : {}),
             params: input.params ?? {},
           },
         );
