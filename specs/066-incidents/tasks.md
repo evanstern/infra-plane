@@ -11,6 +11,6 @@ Commit as `TASK-70 T0xx: <summary>`. Tests first.
 ## Phase 2: Web
 
 - [x] T003 Web tests, then build: incident page, Declare dialog from Inbox items, Acknowledge with note, notes, plan links, resolve, postmortem editor and File, Incident pills and gallery, Timeline group row
-- [ ] T004 e2e: declare from a suggested alert group, acknowledge, resolve, edit and file the draft in the demo
-- [ ] T005 Screenshots into `specs/066-incidents/screens/` (page light and dark, postmortem editor)
+- [x] T004 e2e: declare from a suggested alert group, acknowledge, resolve, edit and file the draft in the demo
+- [x] T005 Screenshots into `specs/066-incidents/screens/` (page light and dark, postmortem editor)
 - [ ] T006 `pnpm check` and record totals

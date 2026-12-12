@@ -65,3 +65,18 @@ available. See `docs/deploy.md` for the settings and `docs/knowledge-capture.md`
 Incident events (declared, acknowledged, note, resolved, reopened, postmortem filed) appear on the
 Timeline with kind `incident`; events of member alert groups are grouped under the incident with a
 link to it. Filtering the Timeline by kind `incident` lists every incident.
+
+## In the app
+
+- **Declare incident** is on every Inbox item's evidence view, and is the secondary action of an
+  alert group once the suggestion applies. It opens a dialog that names what will be grouped; nothing
+  is written until you press Declare.
+- `/incidents/:id` shows the pill, severity, entities, evidence, members, the incident's events as
+  one Timeline group, notes, plans, the resolution and the postmortem draft. There is no list page;
+  the Timeline filtered by kind `incident` lists them.
+- **Open a reboot plan** on the page creates the plan, links it to the incident and lands on the
+  plan, which links back. Nothing runs until the plan is approved on its own page.
+- The postmortem editor shows the seven sections, the sources and an `[inferred]` count. File
+  shows the store and URN first; replacing a filed postmortem asks again.
+- The demo stack offers the suggestion after one minute and files to a fake store
+  (`deploy/compose.demo.yaml`).
