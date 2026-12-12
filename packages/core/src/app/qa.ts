@@ -92,6 +92,8 @@ export const ENTITY_NAMES_TTL_MS = 60_000;
 
 import { getAnswerRecord, pageAnswers } from "./qa-records.js";
 import {
+  NOT_ALLOWED_ON_VIEW,
+  proposedFromSentence,
   rereadPlanChunks,
   runToolPhase,
   type StoredToolResult,
@@ -305,6 +307,19 @@ export const citationView = (h: HandleEntry, c: CitationEntry): CitationView => 
   // Records written before spec 011 have no reason.
   level3Reason: c.level3Reason ?? null,
 });
+
+/** Steps the view refused, as short uncited lines for the answer prompt (spec 092). */
+const refusedLines = (steps: readonly ToolStepView[]): string[] =>
+  steps
+    .filter((s) => s.state === "refused" && s.summary === NOT_ALLOWED_ON_VIEW)
+    .map((s) => {
+      const action = (s.arguments as { action?: unknown } | null)?.action;
+      if (s.operation === "plan_change" && typeof action === "string") {
+        const kind = action.slice(0, 40);
+        return `plan_change ${kind}: ${NOT_ALLOWED_ON_VIEW}. ${proposedFromSentence(kind)}`;
+      }
+      return `${s.operation}: ${NOT_ALLOWED_ON_VIEW}`;
+    });
 
 const viewNoteOf = (p: AssistProfile): string =>
   p.limit ? `${p.preamble} ${p.limit}` : p.preamble;
@@ -851,7 +866,13 @@ export const createQa = (opts: QaOptions): Qa => {
         chunks: promptChunks,
         history,
         ...(toolChunks.length > 0 || contextChunks.length > 0 ? { toolOutput: true } : {}),
-        ...(c.profile ? { viewNote: viewNoteOf(c.profile) } : {}),
+        ...(c.profile
+          ? {
+              viewNote: viewNoteOf(c.profile),
+              viewPlanKinds: c.profile.writes.planKinds,
+              refused: refusedLines(toolSteps),
+            }
+          : {}),
         ...(createdPlans.length > 0 || confirmation ? { planOutput: true } : {}),
       });
 

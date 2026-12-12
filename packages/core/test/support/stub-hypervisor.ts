@@ -213,13 +213,15 @@ export const createStubHypervisor = (): StubHypervisor => {
       points: stub.metrics.get(`${ref.vmid}:${timeframe}`) ?? [],
       readAt: new Date(0),
     }),
-    resizeDisk: async (ref, disk, newSizeGiB) => {
+    resizeDisk: async (ref, disk, newSizeGiB, o) => {
+      const withCredential = o?.credential ? { credential: o.credential } : {};
       if (stub.resizeRef === null)
         return action<{ disk: string; newSizeGiB: number }>("resizeDisk")(ref, {
           disk,
           newSizeGiB,
+          ...withCredential,
         });
-      calls.push({ action: "resizeDisk", ref, args: { disk, newSizeGiB } });
+      calls.push({ action: "resizeDisk", ref, args: { disk, newSizeGiB, ...withCredential } });
       const err = failures.get("resizeDisk");
       if (err) {
         failures.delete("resizeDisk");

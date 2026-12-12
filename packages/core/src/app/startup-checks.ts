@@ -47,6 +47,8 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "runbook-run": ["conditionalWrite"],
   // The output of one approved host command, written once under its plan id (spec 119).
   "host-command-run": ["conditionalWrite"],
+  // One record per issued credential: ids and times, updated as it is revoked (spec 115).
+  credential: ["conditionalWrite"],
   // A ring of reads, and one record per finding that is updated as a summary or a bump arrives (spec 075).
   "image-update-check": ["conditionalWrite"],
   "image-update": ["conditionalWrite"],

@@ -123,8 +123,8 @@ The context-engines thread picks its own number outside these blocks.
 | Lane | Task     | Spec | Status      | Dispatches | PR  | Merged   | Notes                                                                |
 | ---- | -------- | ---- | ----------- | ---------- | --- | -------- | -------------------------------------------------------------------- |
 | A    | TASK-113 | 090  | merged      | 1 sonnet   | 109 | 37b14c58 | shared-claim judging, empty-reply retry, unparsed log                |
-| A    | TASK-114 | 091  | PR open     | 1 sonnet   |     |          | entity-aware retrieval; no "no further notes" claims; mustNotContain |
-| A    | TASK-115 |      | not started |            |     |          |                                                                      |
+| A    | TASK-114 | 091  | merged      | 1 sonnet   | 114 | 5775c34b | entity-aware retrieval; no "no further notes" claims; mustNotContain |
+| A    | TASK-115 | 092  | PR open     | 1 sonnet   |     |          | refusal names the page; unique step ids for reused provider call ids |
 | A    | TASK-116 |      | not started |            |     |          |                                                                      |
 | A    | TASK-118 |      | not started |            |     |          |                                                                      |
 | A    | TASK-119 |      | not started |            |     |          |                                                                      |
