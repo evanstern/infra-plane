@@ -35,7 +35,7 @@
 
 ## Phase 5: Web
 
-- [ ] T010 Drift report Last checked and Infrastructure section; stack Changes config diff; stack reconcile switch (operator only, shows its source); `iac.drifted` evidence body; tests
+- [x] T010 Drift report Last checked and Infrastructure section; stack Changes config diff; stack reconcile switch (operator only, shows its source); `iac.drifted` evidence body; tests
 
 ## Phase 6: E2E and docs
 
