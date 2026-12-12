@@ -24,6 +24,7 @@ import {
   createConsoleSessions,
   createDocumentService,
   createGate,
+  createImageBumpProposer,
   createInboxService,
   createInventoryService,
   createQa,
@@ -40,6 +41,7 @@ import {
   type Gate,
   type HealthService,
   type HygieneService,
+  type ImageUpdatesService,
   type InventoryService,
   type JobKind,
   type LogService,
@@ -68,6 +70,7 @@ import { buildGateway } from "./gateway-wiring.js";
 import { type BuiltHostPorts, buildHostPorts } from "./host-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { buildDriftChecks } from "./iac-wiring.js";
+import { buildImageUpdatesWiring } from "./image-updates-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { sourceSettingsOf } from "./mcp-sources-wiring.js";
 import { buildMedia } from "./media-wiring.js";
@@ -455,6 +458,32 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   const drillJob: JobKind | undefined = deps.drillJob ?? domain.drillJob ?? undefined;
   const networkJob: JobKind | undefined =
     deps.networkJob ?? (domain.network ? domain.network.job : undefined);
+  // Image updates (spec 075): handed in, or built over the desired-state ports, the model and the gate.
+  // The model is the Q&A ports' (the demo's fake or the configured one), so the Q&A ports come first.
+  const qaBase =
+    deps.qa ??
+    buildQaPorts(
+      deps.config,
+      deps.hypervisor,
+      undefined,
+      backups,
+      runtime ?? undefined,
+      health ?? undefined,
+      storage ?? undefined,
+      alerts ? { service: alerts, ...(detectors ? { detectors } : {}) } : undefined,
+    );
+  const builtImageUpdates = deps.imageUpdates
+    ? null
+    : buildImageUpdatesWiring(deps.config, {
+        store: deps.store,
+        clock: deps.clock,
+        llm: qaBase.llm,
+        desired: buildDesiredPorts(deps.config, { catalog: () => catalogRef }),
+        gate: deps.gate ?? domain.gate,
+      });
+  const imageUpdates: ImageUpdatesService | undefined =
+    deps.imageUpdates ?? builtImageUpdates?.service;
+  const imageUpdatesJob: JobKind | undefined = deps.imageUpdatesJob ?? builtImageUpdates?.job;
   const agentKeys = createAgentKeyService(deps.store, deps.clock);
   const agent =
     deps.agentRuntimes && deps.agentRuns
@@ -509,6 +538,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       ...(secrets ? { secrets } : {}),
       ...(deploys ? { deploys } : {}),
       ...(network ? { network } : {}),
+      ...(imageUpdates ? { imageUpdates } : {}),
       ...(hygiene ? { hygiene } : {}),
       ...(expiry ? { expiry } : {}),
       ...(drills ? { drills } : {}),
@@ -542,18 +572,6 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         })
       : undefined);
   dependencyWiring.bindCatalog(catalog);
-  const qaBase =
-    deps.qa ??
-    buildQaPorts(
-      deps.config,
-      deps.hypervisor,
-      undefined,
-      backups,
-      runtime ?? undefined,
-      health ?? undefined,
-      storage ?? undefined,
-      alerts ? { service: alerts, ...(detectors ? { detectors } : {}) } : undefined,
-    );
   const capture = deps.capture ?? buildCaptureServices(deps.config);
   // The central log store (spec 061): the configured service, and its live Q&A source when this
   // function built the Q&A ports. Start-up that hands in its own ports adds the source itself.
@@ -574,7 +592,14 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         clock: deps.clock,
         uiBaseUrl: deps.config.publicUrl,
       });
-  const timeline = buildTimeline(deps.store, backups, alerts !== null, deploys, network);
+  const timeline = buildTimeline(
+    deps.store,
+    backups,
+    alerts !== null,
+    deploys,
+    network,
+    imageUpdates,
+  );
   // VM resource views, media-server transcodes and operator console sessions (spec 062).
   const vmResources =
     deps.vmResources ??
@@ -641,6 +666,13 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
+    ...(imageUpdates ? { imageUpdates } : {}),
+    imageBumps: createImageBumpProposer({
+      store: deps.store,
+      registry: operationRegistry,
+      services: () => services,
+      clock: deps.clock,
+    }),
     dependencies: dependencyWiring.service,
     qa: qaPorts,
     qaReview: createQaReview(deps.store),
@@ -690,6 +722,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         ...(drillJob ? { drillJob } : {}),
         ...(networkJob ? { networkJob } : {}),
         ...(driftCheckJob ? { driftCheckJob } : {}),
+        ...(imageUpdatesJob ? { imageUpdatesJob } : {}),
       }),
     timeline,
     reports,

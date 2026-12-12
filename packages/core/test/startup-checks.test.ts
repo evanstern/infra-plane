@@ -41,6 +41,8 @@ const routing = (over: Record<string, { ownerId: string; store: RecordStorePort 
     deploy: s,
     "network-sync": s,
     "dns-managed": s,
+    "image-update-check": s,
+    "image-update": s,
     "eval-run": s,
     "research-item": s,
     "drift-check": s,

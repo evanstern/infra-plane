@@ -10,6 +10,7 @@ import {
   FilePlus,
   FileText,
   FileX,
+  GitPullRequest,
   HardDrive,
   KeyRound,
   type LucideIcon,
@@ -45,6 +46,7 @@ const KIND_ICONS: Record<TimelineKind, { icon: LucideIcon; label: string }> = {
   "deploy.failed": { icon: Rocket, label: "Deploy failed" },
   "network.synced": { icon: Network, label: "Routes or DNS synced" },
   "network.sync-failed": { icon: Network, label: "Routes or DNS sync failed" },
+  "image.bump-opened": { icon: GitPullRequest, label: "Image bump pull request opened" },
 };
 
 /** The human label of a kind, for filters and the icon's accessible name. */

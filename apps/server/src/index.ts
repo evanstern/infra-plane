@@ -56,6 +56,7 @@ import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { assertNoPoolConflicts } from "./drill-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { buildDriftChecks } from "./iac-wiring.js";
+import { buildImageUpdatesWiring } from "./image-updates-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { buildQaPorts } from "./qa-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
@@ -314,6 +315,15 @@ const main = async (): Promise<void> => {
       catalog: () => catalogRef,
     }) ?? undefined;
   const network = networkWiring?.service;
+  // Available image updates (spec 075): sources from the file, summaries by the configured model.
+  const imageUpdatesWiring = buildImageUpdatesWiring(config, {
+    store,
+    clock,
+    llm: qaPortsBase.llm,
+    desired: buildDesiredPorts(config, { catalog: () => catalogRef }),
+    gate,
+  });
+  const imageUpdates = imageUpdatesWiring?.service;
   const agent = buildAgentServices({
     config,
     store,
@@ -349,6 +359,7 @@ const main = async (): Promise<void> => {
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
+    ...(imageUpdates ? { imageUpdates } : {}),
   });
   // The service catalog (spec 046) and the central log store (spec 061), which places lines on
   // the catalog's services. The demo store is built here so its control port and the app share it.
@@ -418,6 +429,7 @@ const main = async (): Promise<void> => {
     ...(drillJob ? { drillJob } : {}),
     ...(networkWiring ? { networkJob: networkWiring.job } : {}),
     ...(driftChecksBuilt ? { driftCheckJob: driftChecksBuilt.job } : {}),
+    ...(imageUpdatesWiring ? { imageUpdatesJob: imageUpdatesWiring.job } : {}),
   });
   // Expiry watch (spec 065): the collect schedule exists from the first start (never re-created).
   if (builtExpiry && (await seedExpirySchedule(scheduler, store, builtExpiry.collectEvery))) {
@@ -435,7 +447,14 @@ const main = async (): Promise<void> => {
     inventory,
     gate,
     backups,
-    timeline: buildTimeline(store, backups, alerts !== undefined, deploys ?? undefined, network),
+    timeline: buildTimeline(
+      store,
+      backups,
+      alerts !== undefined,
+      deploys ?? undefined,
+      network,
+      imageUpdates,
+    ),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     qaService,
@@ -446,6 +465,7 @@ const main = async (): Promise<void> => {
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
+    ...(imageUpdates ? { imageUpdates } : {}),
     scheduler,
     ...(logs ? { logs } : {}),
     ...(runtime ? { runtime } : {}),
@@ -480,6 +500,8 @@ const main = async (): Promise<void> => {
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
     ...(networkWiring ? { networkJob: networkWiring.job } : {}),
+    ...(imageUpdates ? { imageUpdates } : {}),
+    ...(imageUpdatesWiring ? { imageUpdatesJob: imageUpdatesWiring.job } : {}),
     catalogHolder,
     ...(deployRunners ? { deployRunners } : {}),
     ...(alerts ? { alerts } : {}),

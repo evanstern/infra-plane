@@ -4,7 +4,8 @@
 // `IP_FAKE_SOURCE=true` (the demo) wires the fake store and the fake forge change side, with the
 // demo repository `example/infra` holding a demo runbook file.
 import type { ForgeChangeConfig, KnowledgeStorePort } from "@infra-plane/core";
-import { createDemoForgeChange } from "@infra-plane/forge-fake";
+import { DEMO_DECLARED_FILES } from "@infra-plane/desired-fake";
+import { createDemoForgeChange, DEMO_FORGE_REPO } from "@infra-plane/forge-fake";
 import { createGithubChange } from "@infra-plane/forge-github";
 import { createAkashicKnowledgeStore } from "@infra-plane/knowledge-akashic";
 import { createFakeKnowledgeStore } from "@infra-plane/knowledge-fake";
@@ -39,7 +40,10 @@ export const buildForgeChange = (config: Config): ForgeChangeConfig | undefined 
   }
   if (config.fakeSource) {
     const forge = createDemoForgeChange();
-    return { port: forge, repos: ["example/infra"] };
+    // The demo's declared compose files are also on the demo repository's base branch, so an
+    // image bump pull request (spec 075) has files to change and a diff to show.
+    for (const f of DEMO_DECLARED_FILES) forge.putFile(DEMO_FORGE_REPO, "main", f.path, f.content);
+    return { port: forge, repos: [DEMO_FORGE_REPO] };
   }
   return undefined;
 };
