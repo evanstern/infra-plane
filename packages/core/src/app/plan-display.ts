@@ -19,6 +19,8 @@ const ACTION_LABEL: Record<PlanRecord["action"], string> = {
   "host.patch": "Patch",
   "stack.deploy": "Deploy",
   "stack.rollback": "Roll back",
+  "route.sync": "Sync routes of",
+  "dns.sync": "Sync DNS records of",
 };
 
 /** The name a plan's target goes by: a VM's name, a workload's, a stack's or a mount's. */

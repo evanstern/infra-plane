@@ -13,6 +13,7 @@ import {
   HardDrive,
   KeyRound,
   type LucideIcon,
+  Network,
   Rocket,
   ShieldCheck,
   Wrench,
@@ -42,6 +43,8 @@ const KIND_ICONS: Record<TimelineKind, { icon: LucideIcon; label: string }> = {
   "deploy.started": { icon: Rocket, label: "Deploy started" },
   "deploy.succeeded": { icon: Rocket, label: "Deploy succeeded" },
   "deploy.failed": { icon: Rocket, label: "Deploy failed" },
+  "network.synced": { icon: Network, label: "Routes or DNS synced" },
+  "network.sync-failed": { icon: Network, label: "Routes or DNS sync failed" },
 };
 
 /** The human label of a kind, for filters and the icon's accessible name. */

@@ -48,6 +48,8 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "host_access_list",
     "list_drills",
     "list_deploys",
+    "list_routes",
+    "list_dns_records",
     "query_audit",
     "verify_audit",
     "ask_question",
@@ -191,6 +193,7 @@ export const portFeatures = (
         | "logs"
         | "secrets"
         | "deploys"
+        | "network"
       >
     >,
 ): PortFeatures => ({
@@ -237,6 +240,8 @@ export const portFeatures = (
     : {}),
   // The deploy service exists when deploy runners are configured (spec 058).
   ...(services.deploys ? { deploys: { configured: true } } : {}),
+  // The network service exists when a proxy or DNS instance is configured (spec 074).
+  ...(services.network ? { network: { configured: true } } : {}),
   // The drill service exists when restore drills are configured (spec 049).
   ...(services.drills ? { drill: { configured: true } } : {}),
   // The catalog service exists when a catalog is configured; `write` says its adapter can write (spec 046).

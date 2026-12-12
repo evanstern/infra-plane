@@ -30,7 +30,9 @@ export type RecordType =
   | "deploy"
   | "drift-check"
   | "reconcile-setting"
-  | "host-access";
+  | "host-access"
+  | "network-sync"
+  | "dns-managed";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {

@@ -30,6 +30,10 @@ export {
   type DesiredStateHarness,
   desiredStateContract,
 } from "./desired-state.contract.js";
+export {
+  type DnsRecordsHarness,
+  dnsRecordsContract,
+} from "./dns-records.contract.js";
 export { type DrillTargetHarness, drillTargetContract } from "./drill-target.contract.js";
 export { type HostActionsHarness, hostActionsContract } from "./host-actions.contract.js";
 export { type HostFactsHarness, hostFactsContract } from "./host-facts.contract.js";
@@ -62,6 +66,10 @@ export {
   notifierContract,
   sampleNotification,
 } from "./notifier.contract.js";
+export {
+  type ProxyRoutesHarness,
+  proxyRoutesContract,
+} from "./proxy-routes.contract.js";
 export { recordStoreContract } from "./record-store.contract.js";
 export {
   type RuntimeContractFixtures,

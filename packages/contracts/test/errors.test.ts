@@ -75,6 +75,9 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "deploy.no_runner": [409, false],
   "deploy.up_to_date": [409, false],
   "deploy.bad_entity": [400, false],
+  "routes.up_to_date": [409, false],
+  "dns.up_to_date": [409, false],
+  "network.unknown_instance": [404, false],
 };
 
 describe("error registry", () => {

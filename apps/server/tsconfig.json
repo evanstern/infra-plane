@@ -40,6 +40,18 @@
       "path": "../../packages/secrets-vaultwarden"
     },
     {
+      "path": "../../packages/proxy-fake"
+    },
+    {
+      "path": "../../packages/proxy-traefik-file"
+    },
+    {
+      "path": "../../packages/dns-fake"
+    },
+    {
+      "path": "../../packages/dns-pihole"
+    },
+    {
       "path": "../../packages/core"
     },
     {

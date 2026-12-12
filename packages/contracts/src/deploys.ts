@@ -4,7 +4,14 @@
 import { z } from "zod";
 
 /** What a plan shows before approval. `compose-diff` is made by the core from the desired state. */
-export const DEPLOY_PREVIEW_KINDS = ["compose-diff", "check-diff", "dry-run"] as const;
+export const DEPLOY_PREVIEW_KINDS = [
+  "compose-diff",
+  "check-diff",
+  "dry-run",
+  // The network family (spec 074): a per-file unified diff, and a table of record changes.
+  "route-diff",
+  "record-table",
+] as const;
 export const deployPreviewKindSchema = z.enum(DEPLOY_PREVIEW_KINDS);
 export type DeployPreviewKind = z.infer<typeof deployPreviewKindSchema>;
 

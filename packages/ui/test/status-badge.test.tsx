@@ -40,6 +40,23 @@ describe("StatusBadge", () => {
     expect(secret.find((s) => s.state === "unknown")?.dashed).toBe(true);
   });
 
+  it("has the Network family of spec 074, each state with its own icon and a label", () => {
+    const network = STATES.filter((s) => s.family === "Network");
+    expect(network.map((s) => s.state)).toEqual([
+      "in-sync",
+      "changed",
+      "missing",
+      "extra",
+      "unresolved",
+      "conflict",
+      "unmanaged",
+      "unknown",
+    ]);
+    expect(network[0]?.label).toBe("in sync");
+    expect(new Set(network.map((s) => s.icon)).size).toBe(8);
+    expect(network.find((s) => s.state === "unknown")?.dashed).toBe(true);
+  });
+
   it("draws unknown states with a dashed outline", () => {
     const { container } = render(<StatusBadge family="VM" state="unknown" />);
     expect(container.querySelector("[data-slot=status-badge]")?.className).toContain(

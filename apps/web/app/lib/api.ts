@@ -112,6 +112,7 @@ import {
   logStoreViewSchema,
   type MountProbeStatusView,
   mountProbeStatusSchema,
+  type NetworkSource,
   type NewSinceQuery,
   type NotificationSettingsView,
   notificationSettingsViewSchema,
@@ -131,16 +132,20 @@ import {
   queryDraftSchema,
   type ReconcileView,
   type RecordProofRequest,
+  type RecordsResponse,
   type ResearchOpened,
   type RestoreProofView,
+  type RoutesResponse,
   type RunList,
   type RuntimeHostState,
   type RunView,
   reconcileViewSchema,
+  recordsResponseSchema,
   researchOpenedSchema,
   restoreProofSchema,
   revokedAgentKeySchema,
   revokedAgentRuntimeSchema,
+  routesResponseSchema,
   runListSchema,
   runSchema,
   runtimeHostListSchema,
@@ -1310,5 +1315,37 @@ export function setReconcile(
     method: "PUT",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ enabled }),
+  });
+}
+
+// ---- Proxy routes and DNS records (spec 074): rows against the declarations, and the sync plans ----
+
+export type { NetworkSource, RecordsResponse, RoutesResponse };
+
+/** GET /api/network/routes: the declared and live route files; `proxy` keeps one instance. */
+export function getNetworkRoutes(proxy?: string): Promise<RoutesResponse> {
+  const q = proxy ? `?proxy=${encodeURIComponent(proxy)}` : "";
+  return request(`/api/network/routes${q}`, null, routesResponseSchema);
+}
+
+/** GET /api/network/records: the declared and live DNS records; `dns` keeps one instance. */
+export function getNetworkRecords(dns?: string): Promise<RecordsResponse> {
+  const q = dns ? `?dns=${encodeURIComponent(dns)}` : "";
+  return request(`/api/network/records${q}`, null, recordsResponseSchema);
+}
+
+/** Plans a sync of one proxy (`route.sync`) or DNS instance (`dns.sync`). Nothing is written until an operator applies it. */
+export function createNetworkPlan(
+  action: "route.sync" | "dns.sync",
+  instance: string,
+  csrf: string | null,
+): Promise<Plan> {
+  return request("/api/plans", csrf, planSchema, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      action,
+      params: { [action === "route.sync" ? "proxy" : "dns"]: instance },
+    }),
   });
 }

@@ -252,6 +252,22 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That is not a valid stack key (host/stack).",
   },
+  // Proxy routes and DNS records (spec 074).
+  "routes.up_to_date": {
+    status: 409,
+    retryable: false,
+    message: "Every declared route is already in sync.",
+  },
+  "dns.up_to_date": {
+    status: 409,
+    retryable: false,
+    message: "Every declared record is already in sync.",
+  },
+  "network.unknown_instance": {
+    status: 404,
+    retryable: false,
+    message: "That proxy or DNS instance is not configured.",
+  },
 } as const satisfies Record<
   string,
   { readonly status: number; readonly retryable: boolean; readonly message: string }

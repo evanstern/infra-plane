@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { getRequestListener } from "@hono/node-server";
 import {
+  type CatalogService,
   checkRecordOwnership,
   createAgentKeyService,
   createAuditService,
@@ -110,6 +111,8 @@ const main = async (): Promise<void> => {
 
   // Workload-runtime hosts (spec 044): IP_RUNTIME=fake gives the demo's fake hosts.
   const runtime = buildRuntime(config, { clock })?.inventory;
+  // The catalog is built inside createApp; the network service resolves targets through this.
+  const catalogHolder: { current: CatalogService | undefined } = { current: undefined };
   const {
     inventory,
     gate,
@@ -118,11 +121,13 @@ const main = async (): Promise<void> => {
     drills,
     drillJob,
     deploys,
+    network: networkWiring,
     deployRunners,
     monitoring,
     storage,
     builtStorage,
   } = buildDomainServices({
+    catalogHolder,
     config,
     store,
     hypervisor,
@@ -171,6 +176,8 @@ const main = async (): Promise<void> => {
     ...(drills ? { drills: drills.service } : {}),
     ...(drillJob ? { drillJob } : {}),
     ...(deploys ? { deploys } : {}),
+    ...(networkWiring ? { network: networkWiring.service, networkJob: networkWiring.job } : {}),
+    catalogHolder,
     ...(deployRunners ? { deployRunners } : {}),
     web: { loadHandler: async () => web },
   });

@@ -35,6 +35,7 @@ import type {
   KeepRule,
   KnowledgeStorePort,
   LogService,
+  NetworkService,
   Qa,
   QaCapture,
   QaConfirmations,
@@ -111,6 +112,12 @@ export interface AppDeps {
   readonly secrets?: SecretsService;
   /** Deploy records and runners (spec 058); createApp builds them from the configuration when omitted. */
   readonly deploys?: DeployService;
+  /** Proxy routes and DNS records (spec 074); createApp builds them from the configuration when omitted. */
+  readonly network?: NetworkService;
+  /** The reference the network service resolves catalog targets through; createApp sets it when the catalog is built. */
+  readonly catalogHolder?: { current: CatalogService | undefined };
+  /** The `network.read` job kind; present with the network service. */
+  readonly networkJob?: JobKind;
   /** Scheduled drift checks (spec 073); createApp builds them from the configuration when omitted. */
   readonly driftChecks?: DriftCheckService;
   /** The opt-in reconcile setting and hook (spec 073); built with the drift checks. */
