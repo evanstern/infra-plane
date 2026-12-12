@@ -39,6 +39,7 @@ export * from "./app/expiry/index.js";
 export * from "./app/gate.js";
 export * from "./app/gate-drill.js";
 export * from "./app/gate-host.js";
+export * from "./app/gate-host-command.js";
 export * from "./app/gate-iac.js";
 export * from "./app/gate-network.js";
 export * from "./app/gate-stack.js";

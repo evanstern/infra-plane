@@ -75,7 +75,7 @@ import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { buildEvals } from "./evals-wiring.js";
 import { type BuiltExpiry, buildExpiry } from "./expiry-wiring.js";
 import { buildGateway } from "./gateway-wiring.js";
-import { type BuiltHostPorts, buildHostPorts } from "./host-wiring.js";
+import { type BuiltHostPorts, buildHostCommand, buildHostPorts } from "./host-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { hypervisorLabel } from "./hypervisor-label.js";
 import { buildDriftChecks } from "./iac-wiring.js";
@@ -166,6 +166,8 @@ export const buildDomainServices = (
   > & {
     readonly drillPort?: import("@infra-plane/core").DrillTargetPort;
     readonly hostPorts?: BuiltHostPorts | null;
+    /** The runbook host-command port (spec 119); undefined builds it from the configuration. */
+    readonly hostCommand?: import("@infra-plane/core").HostCommandPort | null;
     /** The catalog, reached late: the network service resolves targets through it (spec 074). */
     readonly catalogHolder?: { current: CatalogService | undefined };
     /** The gateway, reached late: the gate's `ext` family calls it (spec 078). */
@@ -202,6 +204,8 @@ export const buildDomainServices = (
   drillJob: JobKind | null;
   /** The host-facts and host-actions ports (spec 063), shared by the gate and hygiene; null without hygiene. */
   hostPorts: BuiltHostPorts | null;
+  /** The runbook host-command port (spec 119, ADR-0075); null when IP_RUNBOOK_COMMANDS is unset. */
+  hostCommand: import("@infra-plane/core").HostCommandPort | null;
   /** Null when no deploy runner is configured (spec 058). */
   deploys: DeployService | null;
   /** Null when no proxy or DNS instance is configured (spec 074). */
@@ -268,6 +272,13 @@ export const buildDomainServices = (
     deps.hostPorts === undefined
       ? buildHostPorts(deps.config, { clock: deps.clock, store: deps.store })
       : deps.hostPorts;
+  const hostCommand =
+    deps.hostCommand === undefined
+      ? buildHostCommand(deps.config, {
+          clock: deps.clock,
+          hostAccess: hostPorts?.hostAccess,
+        })
+      : deps.hostCommand;
   const drills = buildDrills(deps.config, {
     store: deps.store,
     clock: deps.clock,
@@ -324,6 +335,7 @@ export const buildDomainServices = (
     blastRadius: dependencyWiring.blastRadiusForPlan,
     ...(drills ? { drill: drills.gateOptions(backups) } : {}),
     ...(hostPorts ? { hostPatch: { actions: hostPorts.actions, facts: hostPorts.facts } } : {}),
+    ...(hostCommand ? { hostCommand: { port: hostCommand } } : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
       void backups.refreshNow().catch(() => undefined);
@@ -348,6 +360,7 @@ export const buildDomainServices = (
     drills,
     drillJob: drills ? drills.job({ gate, backups }) : null,
     hostPorts,
+    hostCommand,
     deploys: deployWiring?.service ?? null,
     network: networkWiring,
     provisioning: provisioningWiring,
@@ -406,6 +419,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     drills?: BuiltDrills | null;
     drillJob?: JobKind | null;
     hostPorts?: BuiltHostPorts | null;
+    hostCommand?: import("@infra-plane/core").HostCommandPort | null;
     deploys?: DeployService | null;
     network?: NetworkWiring | null;
     provisioning?: ProvisioningWiring | null;
@@ -514,6 +528,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   const driftChecks = deps.driftChecks ?? builtDriftChecks?.service;
   const reconciler = deps.reconciler ?? builtDriftChecks?.reconciler;
   const driftCheckJob = deps.driftCheckJob ?? builtDriftChecks?.job;
+  const runbookHostCommand = domain.hostCommand ?? deps.hostCommand ?? null;
   const known = deps.health ?? domain.health;
   const monitoring =
     known !== undefined || domain.health === null
@@ -827,6 +842,19 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     // Executable runbooks (spec 118): runs are records; every step is an operation call.
     runbooks: createRunbookService({
       store: deps.store,
+      ...(runbookHostCommand
+        ? {
+            hostCommands: {
+              on: true,
+              account: async (entity: string) => {
+                await runbookHostCommand.refresh?.();
+                return (
+                  runbookHostCommand.targets().find((t) => t.entity === entity)?.account ?? null
+                );
+              },
+            },
+          }
+        : {}),
       documents,
       registry: operationRegistry,
       services: () => services,

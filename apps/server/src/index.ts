@@ -177,6 +177,7 @@ const main = async (): Promise<void> => {
     expiry,
     builtExpiry,
     hostPorts,
+    hostCommand,
   } = buildDomainServices({
     catalogHolder,
     gatewayHolder,
@@ -568,6 +569,8 @@ const main = async (): Promise<void> => {
     ...(expiry ? { expiry } : {}),
     ...(builtExpiry ? { expiryJob: builtExpiry.job } : {}),
     ...(hostPorts ? { hostAccess: hostPorts.hostAccess } : {}),
+    // The runbook run service reads the host-command port from createApp's deps (spec 119).
+    ...(hostCommand ? { hostCommand } : {}),
     ...(logs ? { logs } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(drillJob ? { drillJob } : {}),
