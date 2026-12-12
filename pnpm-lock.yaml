@@ -738,6 +738,16 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/media-emby:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/media-fake:
     dependencies:
       '@infra-plane/core':

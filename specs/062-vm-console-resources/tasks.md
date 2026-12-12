@@ -25,7 +25,7 @@ and run red.
 ## Phase 2: Real adapters
 
 - [x] T005 hypervisor-proxmox: config, rrddata, resize, console ticket + vncproxy + websocket (R1, R2) against fixture servers
-- [ ] T006 packages/media-emby against a fixture server (R5)
+- [x] T006 packages/media-emby against a fixture server (R5)
 
 ## Phase 3: Core
 
