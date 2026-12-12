@@ -42,14 +42,36 @@ import { type BuiltHealth, buildHealth, type HealthWiringOptions } from "./healt
 export const DEMO_SENDER_TOKEN = "demo-token";
 export const DEMO_SENDER = "demo";
 export const DEMO_NOTIFIER = "demo-push";
+/** The demo's second fake notifier: takes the expiry detectors' pushes (spec 065 D9), so the shared `demo-push` count stays the alerts walk's own. */
+export const DEMO_EXPIRY_NOTIFIER = "demo-expiry-push";
 export const DEMO_HEARTBEAT = "demo-heartbeat";
 
 /** The demo's configuration: a fake notifier, one sender, one route and one detector of each kind. */
 export const demoAlertsConfig = (): AlertsConfig =>
   alertsConfigSchema.parse({
     senders: [{ name: DEMO_SENDER, format: "generic", tokenEnv: "IP_DEMO_UNUSED" }],
-    notifiers: [{ name: DEMO_NOTIFIER, kind: "fake" }],
-    routes: [{ name: "default", match: {}, notifiers: [DEMO_NOTIFIER], sendResolved: true }],
+    notifiers: [
+      { name: DEMO_NOTIFIER, kind: "fake" },
+      { name: DEMO_EXPIRY_NOTIFIER, kind: "fake" },
+    ],
+    // First match wins. A route cannot match a detector's kind, but the expiry detectors are the
+    // only detectors left unplaced (no entity), so: placed alerts take `default`, an unplaced
+    // `detectors` alert (an expiry one) takes `demo-expiry`, and anything else falls through.
+    routes: [
+      {
+        name: "default",
+        match: { entityPrefix: ["vm:", "node:", "service:", "stack:", "workload:", "share:"] },
+        notifiers: [DEMO_NOTIFIER],
+        sendResolved: true,
+      },
+      {
+        name: "demo-expiry",
+        match: { sender: ["detectors"] },
+        notifiers: [DEMO_EXPIRY_NOTIFIER],
+        sendResolved: true,
+      },
+      { name: "demo-fallback", match: {}, notifiers: [DEMO_NOTIFIER], sendResolved: true },
+    ],
     detectors: [
       {
         name: DEMO_HEARTBEAT,

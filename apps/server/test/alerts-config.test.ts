@@ -130,7 +130,7 @@ describe("alerts wiring", () => {
     const m = await monitoringFor({ IP_ALERTS: "fake" });
     expect(m.alerts).not.toBeNull();
     expect(m.detectors?.views().map((d) => d.kind)).toEqual(["heartbeat", "activity", "freshness"]);
-    expect(m.fakeNotifiers).toHaveLength(1);
+    expect(m.fakeNotifiers.map((n) => n.name)).toEqual(["demo-push", "demo-expiry-push"]);
     expect(m.health?.service.report().checks).toBeDefined();
     const settings = await m.alerts?.settings();
     expect(settings?.senders.map((s) => s.name)).toEqual(["demo"]);

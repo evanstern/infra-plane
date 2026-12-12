@@ -1,8 +1,11 @@
 // Spec 065 T001: the expiry Inbox kinds (D8): upcoming (When you can), expiring (This week),
 // expired and tunnel.down (Cannot wait). One item per subject, its kind moves as time passes, no
 // write action, and a renewal clears it.
+
+import type { HealthCheckView, HealthReportView } from "@infra-plane/contracts";
 import { describe, expect, it } from "vitest";
 import { createExpiryService } from "../src/app/expiry/service.js";
+import type { HealthService } from "../src/app/health.js";
 import { INBOX_KINDS } from "../src/app/inbox/kinds.js";
 import { createInboxService } from "../src/app/inbox/service.js";
 import { emptyBackups } from "./support/inbox-fixtures.js";
@@ -11,7 +14,7 @@ import { certItem, createStubExpiry, DAY } from "./support/stub-expiry.js";
 
 const T0 = new Date("2026-12-12T12:00:00.000Z");
 
-const setup = () => {
+const setup = (health?: Pick<HealthService, "report">) => {
   let now = T0;
   const store = createMiniStore();
   const src = createStubExpiry(
@@ -31,6 +34,7 @@ const setup = () => {
     backups: { state: () => emptyBackups(), refreshNow: async () => undefined } as never,
     inventory: { snapshot: () => ({ nodes: [], vms: [], confirmedAt: T0, stale: false }) },
     expiry,
+    ...(health ? { health } : {}),
   });
   return {
     src,
@@ -192,5 +196,59 @@ describe("tunnel.down", () => {
     ];
     await s.collect();
     expect(await s.items()).toEqual([]);
+  });
+});
+
+// Spec 065 D9: the generated expiry detectors only push through alert routes. The Inbox shows the
+// subject's expiry.* item, not a check.down or check.silent item next to it.
+describe("generated expiry detectors", () => {
+  const detector = (over: Partial<HealthCheckView>): HealthCheckView => ({
+    id: "detectors:expiry:tls-a:wiki.example.internal:expired",
+    source: "detectors",
+    name: "expiry:tls-a:wiki.example.internal:expired",
+    group: null,
+    entity: null,
+    kind: "detector",
+    intervalSec: 60,
+    state: "down",
+    since: T0.toISOString(),
+    last: null,
+    history: [],
+    ...over,
+  });
+  const reportOf = (checks: HealthCheckView[]): HealthReportView => ({
+    checks,
+    findings: [],
+    metrics: [],
+    sources: [
+      {
+        name: "detectors",
+        kind: "detector",
+        reachable: true,
+        readAt: T0.toISOString(),
+        error: null,
+      },
+    ],
+  });
+
+  it("yields no check.* item for a fired expiry detector, and the expiry item stays", async () => {
+    const heartbeat = detector({
+      id: "detectors:demo-heartbeat",
+      name: "demo-heartbeat",
+      entity: "vm:9003",
+    });
+    const checks = [
+      detector({}),
+      detector({ id: "detectors:expiry:x:soon", name: "expiry:x:soon", state: "silent" }),
+      heartbeat,
+    ];
+    const s = setup({ report: () => reportOf(checks) });
+    await s.collect();
+    s.set(s.at(21));
+    const ids = (await s.items()).map(([, i]) => i.id);
+    expect(ids.filter((id) => id.startsWith("check."))).toEqual([
+      "check.down:detectors:demo-heartbeat",
+    ]);
+    expect(ids.some((id) => id.startsWith("expiry."))).toBe(true);
   });
 });

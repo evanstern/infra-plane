@@ -10,7 +10,7 @@ import type { RecordStorePort } from "../../../ports/record-store.js";
 import { alertGroupFingerprint } from "../../alerts/routing.js";
 import { type AlertGroupRecord, type AlertRecord, alertGroupItemId } from "../../alerts/types.js";
 import type { CollectContext, InboxKind } from "../types.js";
-import { checkHref, HEALTH_REPORT, pageOf } from "./check-common.js";
+import { checkHref, HEALTH_REPORT, isExpiryDetectorCheck, pageOf } from "./check-common.js";
 
 const PAGE = 100;
 const MAX_PAGES = 50;
@@ -45,7 +45,7 @@ const itemOf = async (
   );
   const alerts = records.filter((a): a is AlertRecord => a !== null && a.status === "firing");
   const checks = (ctx.health?.checks ?? []).filter(
-    (c) => g.memberChecks.includes(c.id) && c.state === "down",
+    (c) => g.memberChecks.includes(c.id) && c.state === "down" && !isExpiryDetectorCheck(c),
   );
   const members = alerts.length + checks.length;
   if (members === 0) return null;
