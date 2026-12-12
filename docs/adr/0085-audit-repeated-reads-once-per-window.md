@@ -24,9 +24,10 @@ ADR-0009 stays Accepted.
 
 1. **Every change, approval, refusal and failure is written.** Nothing about writes, decisions or
    refused and failed calls of any kind changes.
-2. **A successful read is written once per window.** A read with outcome `succeeded` is not
-   written when a row with the same actor, surface, `via`, tool, target and arguments was written
-   less than the window ago. The window runs from the last row actually written. The window is
+2. **A read's `allowed` and `succeeded` rows are each written once per window.** A read row with
+   outcome `allowed` or `succeeded` is not written when a row with the same outcome, actor,
+   surface, `via`, tool, target and arguments was written less than the window ago. Refused and
+   failed read rows are always written. The window runs from the last row actually written. The window is
    `IP_AUDIT_READ_WINDOW_SEC` (default 600; 0 writes every read; whole number 0 to 86400,
    checked at startup).
 3. **Rows carry a kind.** Each new row has `kind: "read" | "change"`, hashed like the other
@@ -45,8 +46,9 @@ ADR-0009 stays Accepted.
 - The remembered keys live in memory, bounded to 5,000 with the oldest dropped first (one process,
   ADR-0012). A restart only means one more row.
 - A skipped read returns the last written entry for its key, so callers keep their type.
-- The `allowed` intent row an operation call writes before it runs is not a `succeeded` outcome,
-  so it is still written for every call, reads included; only the `succeeded` row is collapsed.
+- The `allowed` intent row a read writes before it runs is collapsed on its own, as is the
+  `succeeded` row, because the remembered key includes the outcome. Refused and failed reads are
+  always written.
 - Rows written before this release have no `kind` and appear only when the view shows everything.
 - Setting the window to 0 restores the old behaviour.
 
