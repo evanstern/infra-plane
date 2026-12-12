@@ -18,6 +18,7 @@ import { DeclareIncidentDialog } from "~/components/incidents/declare-dialog";
 import { canInvestigate } from "~/lib/agents";
 import type { InboxItemResponse } from "~/lib/api";
 import { sinceText } from "~/lib/inbox";
+import { useTimeZone } from "~/lib/use-time-zone";
 import { canDeclareFrom, defaultSeverity, isDeclareSuggestion } from "~/lib/incidents";
 import { type Disposition, DispositionForm } from "./disposition-form";
 import { evidenceBodyFor } from "./evidence-bodies";
@@ -55,6 +56,7 @@ export function EvidenceView({
   declareOnArrival?: boolean;
 }) {
   const assistant = useAssistant();
+  const timeZone = useTimeZone();
   const [mode, setMode] = useState<"snooze" | "dismiss" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -191,6 +193,7 @@ export function EvidenceView({
           mode={mode}
           busy={busy}
           error={error}
+          timeZone={timeZone}
           onCancel={() => {
             setMode(null);
             setError(null);
