@@ -17,3 +17,12 @@ before production:
 - `limit` semantics: the adapter asks for `limit + 1` lines to learn whether more exist.
 - Retention is never read from the store; it comes from the configured `retentionDays` or is null.
 - Bearer and basic authentication headers.
+
+## D2. Wire names that collide with the display block (T002)
+
+`display.ts` already exports `logLineSchema` and `logPageSchema`/`LogPage` (the assistant log block).
+The contract's `LogPage` is therefore `logQueryPageSchema` / `LogQueryPage` in `logs.ts`, and the
+store line is `storeLogLineSchema` / `StoreLogLineView`. Shapes follow the contract. Beyond the
+contract's text, the schemas add: `LogQueryPage.retentionDays` (edge case: window longer than
+retention), `PatternReport.scanned/sampled` (US3 scenario 3), `QueryDraft.kind/metric` (R6), and
+registry retryable flags (`store_refused` and `draft_failed` retryable).

@@ -15,6 +15,7 @@ export * from "./host-hygiene.js";
 export * from "./hygiene.js";
 export * from "./inbox.js";
 export * from "./inventory.js";
+export * from "./logs.js";
 export * from "./plans.js";
 export * from "./qa.js";
 export * from "./runtime.js";

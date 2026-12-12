@@ -16,7 +16,7 @@
 ## Phase 1: Decision, contracts, port, adapters
 
 - [x] T001 docs/adr/0033-log-query-port.md (Accepted; extends ADR-0005, ADR-0007, ADR-0026; read-only; Q-B) and README index
-- [ ] T002 packages/contracts/src/logs.ts (wire, config, codes); tests
+- [x] T002 packages/contracts/src/logs.ts (wire, config, codes); tests
 - [ ] T003 Port log-query.ts (R1); contract suite
 - [ ] T004 [P] packages/logs-fake with control and demo lines on demo entities (some patterns new today, one rising)
 - [ ] T005 packages/logs-victoria: compile tests, fixture-server tests, adapter (R2)
