@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T00:08:30Z'
+updated_date: '2026-12-12T00:23:27Z'
 labels:
   - placeholder
   - roadmap
@@ -44,7 +44,7 @@ ordinal: 67000
 - [ ] #3 Routes send group openings, severity rises, repeats and resolutions to configured notifiers (several instances) with retry; the first real notifier adapter is the operator's pick, plus a fake
 - [ ] #4 Declared silent-failure detectors (heartbeat, activity, freshness) appear as checks in the Health report and reach the Inbox and notifier
 - [ ] #5 Settings shows Notifications; Timeline has alert.fired, alert.resolved, notification.sent; read operations list alert groups and detectors
-- [ ] #6 Open questions Q-A and Q-B answered by the operator
+- [x] #6 Open questions Q-A and Q-B answered by the operator
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -60,4 +60,8 @@ Product design (TASK-96): Feeds the Inbox: alerts become items after dedupe, and
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (phases 1+2, T001-T006; served= from the implementer's report, transcript not readable on this host)
+
+Operator answers 2026-12-12: Q-A notifier = Gotify (first real adapter; built in notifier-gotify). Q-B = declared now, learned later; follow-up card created for learned baselines.
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(phases 3+4, T007-T014; served= from the implementer's report)
 <!-- SECTION:NOTES:END -->
