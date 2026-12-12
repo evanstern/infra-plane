@@ -62,6 +62,7 @@ interface RuntimeRow {
   id: string;
   name: string;
   kind: string;
+  role: string;
   baseUrl: string | null;
   apiKeyEnv: string | null;
   keyId: string;
@@ -74,6 +75,7 @@ const RUNTIME: RuntimeRow = {
   id: "rt-1",
   name: "demo-agent",
   kind: "fake",
+  role: "general",
   baseUrl: null,
   apiKeyEnv: null,
   keyId: "key-1",

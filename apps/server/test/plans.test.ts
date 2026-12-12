@@ -299,7 +299,7 @@ describe("MCP: agents plan and apply, never approve", () => {
     const log = await mcp(secret, "get_task_log", { planId: planned.data.id });
     expect(log.isError).toBe(false);
     expect(log.data).toMatchObject({ untrusted: true, source: expect.any(String) });
-    const logged = (log.data as { content: unknown }).content as unknown as {
+    const logged = (log.data as unknown as { content: unknown }).content as unknown as {
       lines: { n: number; text: string; at: string | null }[];
       nextLine: number;
       truncated: boolean;

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   addAgentRuntimeRequestSchema,
+  HYPOTHESES_MAX,
+  hypothesisSchema,
   isRunFinal,
   RUN_EVENT_TYPES,
   RUN_STATES,
-  HYPOTHESES_MAX,
-  hypothesisSchema,
-  reportHypothesisInputSchema,
   RUNBOOKS_MAX,
+  reportHypothesisInputSchema,
   runbookRefSchema,
   runEventSchema,
   runSchema,
@@ -101,7 +101,13 @@ describe("agent run contracts", () => {
       kind: "investigation",
       subject: "check.down:chk-1",
       hypotheses: [
-        { id: "h1", statement: "Disk is full", state: "supported", evidence: ["e1"], updatedAt: at },
+        {
+          id: "h1",
+          statement: "Disk is full",
+          state: "supported",
+          evidence: ["e1"],
+          updatedAt: at,
+        },
       ],
       runbooks: [{ id: "docs:runbook", title: "Backup runbook", source: "docs", loadedAt: at }],
       state: "working",
@@ -136,7 +142,9 @@ describe("agent run contracts", () => {
       untrustedEnvelopeSchema.safeParse({ untrusted: true, source: "logs", content: { lines: [] } })
         .success,
     ).toBe(true);
-    expect(untrustedEnvelopeSchema.safeParse({ untrusted: false, source: "x" }).success).toBe(false);
+    expect(untrustedEnvelopeSchema.safeParse({ untrusted: false, source: "x" }).success).toBe(
+      false,
+    );
     expect(startInvestigationRequestSchema.safeParse({ subject: " " }).success).toBe(false);
     expect(startInvestigationRequestSchema.parse({ subject: " vm:101 " }).subject).toBe("vm:101");
   });

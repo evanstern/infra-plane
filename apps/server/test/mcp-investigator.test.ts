@@ -51,7 +51,9 @@ const call = async (secret: string, name: string, args: unknown) => {
 };
 
 const toolNames = async (secret: string) =>
-  ((await rpc(secret, "tools/list", {})).result?.tools as { name: string }[]).map((t) => t.name);
+  (((await rpc(secret, "tools/list", {})).result?.tools ?? []) as { name: string }[]).map(
+    (t) => t.name,
+  );
 
 const addRuntime = async (name: string, role: "general" | "investigator") => {
   const res = await operator("POST", "/api/agents/runtimes", { name, kind: "fake", role });
