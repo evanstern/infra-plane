@@ -7,7 +7,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-12T10:44:29Z'
-updated_date: '2026-12-12T12:21:03Z'
+updated_date: '2026-12-12T12:51:38Z'
 labels:
   - roadmap
   - context-engines
@@ -53,6 +53,10 @@ served= is the implementer's own report: the subagent transcript is not readable
 Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
 
 Haiku dispatch: drift-check redaction test time bomb (fixed NOW 2026-12-12T12:00Z vs real-clock terraform deadlines) broke main CI from 12:10Z; fixed on this branch.
+
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+
+Haiku dispatch: alerts-routing test planted 'abc' as a secret, which random UUID record ids can contain; CI failed on it at e4b3b453. Marker changed.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
