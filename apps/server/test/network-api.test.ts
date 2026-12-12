@@ -165,7 +165,7 @@ describe("proxy routes and DNS records over HTTP with the demo fakes", () => {
       return (await res.json()) as { result?: Record<string, unknown> };
     };
     const list = await rpc("tools/list", {});
-    const names = (list.result?.tools as { name: string }[]).map((t) => t.name);
+    const names = ((list.result?.tools ?? []) as { name: string }[]).map((t) => t.name);
     expect(names).toEqual(expect.arrayContaining(["list_routes", "list_dns_records"]));
     const out = await rpc("tools/call", { name: "list_dns_records", arguments: {} });
     expect(JSON.stringify(out.result)).toContain("printer.example.internal");

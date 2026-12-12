@@ -260,7 +260,7 @@ export const STATES: readonly StateEntry[] = [
   entry("Network", "changed", "CircleAlert", "action", "solid"),
   entry("Network", "missing", "CircleDashed", "action", "solid"),
   entry("Network", "extra", "CircleMinus", "info", "mid"),
-  entry("Network", "unresolved", "TriangleAlert", "action", "mid"),
+  entry("Network", "unresolved", "TriangleAlert", "neutral", "mid"),
   entry("Network", "conflict", "CircleX", "action", "solid"),
   entry("Network", "unmanaged", "Lock", "neutral", "pale"),
   entry("Network", "unknown", "CircleHelp", "unknown", "pale", { dashed: true }),
