@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T02:24:31Z'
+updated_date: '2026-12-12T02:46:39Z'
 labels:
   - placeholder
   - roadmap
@@ -68,4 +68,9 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (T005a, T005b, phase 2 T006-T010; served= from the implementer's report)
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(phase 3, T011-T015; served= from the implementer's report)
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(review fixes: ADR-0033 Loki first, stale-results notice after Draft, counts chart; served= from the implementer's report)
 <!-- SECTION:NOTES:END -->
