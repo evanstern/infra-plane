@@ -447,8 +447,22 @@
     }
   },
   {
+    "name": "gateway_upstreams_list",
+    "description": "Lists the MCP servers behind infra-plane's auth gateway: name, URL, whether it is enabled, its tool policy (readOnly, allowList or all), the tools it last listed, where each setting comes from (the config file or the app) and a status: ok, disabled or header-missing:<NAME>. Header values are never shown, only the names of the environment variables that hold them.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
     "name": "query_audit",
-    "description": "Queries the audit log, newest first, 50 per page. Filters: from/to (ISO-8601), actor (actorKey: operator:<issuer>|<subject>, agent:<keyId>, system, anonymous), vmid, outcome (allowed, refused, succeeded, failed, unknown), planId. Pass nextCursor back as cursor.",
+    "description": "Queries the audit log, newest first, 50 per page. Filters: from/to (ISO-8601), actor (actorKey: operator:<issuer>|<subject>, agent:<keyId>, system, anonymous), vmid, outcome (allowed, refused, succeeded, failed, unknown), planId, surface (ui, mcp, system, gateway; \"gateway\" is the MCP gateway). Pass nextCursor back as cursor.",
     "inputSchema": {
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -471,6 +485,9 @@
           "type": "string"
         },
         "planId": {
+          "type": "string"
+        },
+        "surface": {
           "type": "string"
         },
         "cursor": {

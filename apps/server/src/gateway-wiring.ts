@@ -1,0 +1,79 @@
+// MCP auth gateway wiring (spec 077, ADR-0070): builds the upstream registry, the caller-auth adapter
+// and the relay. The core sees only the two ports. The baseline is the config file's entries (or the
+// demo's single upstream); app records layer over it (ADR-0043). With `IP_MCP_UPSTREAMS=fake` every
+// transport is served by the in-process fake, so nothing leaves the process; otherwise the
+// Streamable HTTP adapter serves `http`. Header values are read from the environment by the core at
+// the moment of a call and never pass through this file.
+
+import type { McpUpstreamFileEntry } from "@infra-plane/contracts";
+import {
+  type AgentKeyService,
+  type AuditService,
+  createAgentKeyCallerAuth,
+  createGateway,
+  createGatewayUpstreams,
+  type GatewayService,
+  type McpUpstreamPort,
+  type RecordStorePort,
+} from "@infra-plane/core";
+import {
+  createFakeMcpUpstream,
+  DEMO_URL,
+  type FakeMcpUpstream,
+} from "@infra-plane/mcp-upstream-fake";
+import { createHttpMcpUpstream } from "@infra-plane/mcp-upstream-http";
+import type { Config, Env } from "./config.js";
+
+export interface GatewayWiringOptions {
+  readonly clock: () => Date;
+  readonly store: RecordStorePort;
+  readonly audit: Pick<AuditService, "record">;
+  readonly agentKeys: AgentKeyService;
+  /** A demo upstream built by start-up (so its control port and the app share one); else built here. */
+  readonly fake?: FakeMcpUpstream;
+  /** Where header variables are read from. Default: process.env. */
+  readonly env?: Env;
+}
+
+/** The demo's one baseline upstream: the in-process server, read-only policy. */
+export const DEMO_UPSTREAM: McpUpstreamFileEntry = {
+  name: "demo",
+  url: DEMO_URL,
+  description: "The built-in demo MCP server (IP_MCP_UPSTREAMS=fake).",
+  policy: "readOnly",
+};
+
+export const buildGateway = (config: Config, options: GatewayWiringOptions): GatewayService => {
+  const cfg = config.mcpUpstreams;
+  const env = options.env ?? process.env;
+  const readEnv = (name: string): string | undefined => env[name];
+  let adapters: Record<string, McpUpstreamPort>;
+  let fileEntries: readonly McpUpstreamFileEntry[] = [];
+  let mode: "http" | "fake" = "http";
+  if (cfg?.source === "fake") {
+    const fake = options.fake ?? createFakeMcpUpstream();
+    adapters = { http: fake, fake };
+    fileEntries = [DEMO_UPSTREAM];
+    mode = "fake";
+  } else {
+    adapters = { http: createHttpMcpUpstream() };
+    if (cfg?.source === "file") fileEntries = cfg.entries;
+  }
+  const upstreams = createGatewayUpstreams({
+    store: options.store,
+    clock: options.clock,
+    mode,
+    fileEntries,
+    adapters,
+    readEnv,
+  });
+  return createGateway({
+    callerAuth: createAgentKeyCallerAuth(options.agentKeys),
+    upstreams,
+    adapters,
+    audit: options.audit,
+    clock: options.clock,
+    readEnv,
+    mode,
+  });
+};
