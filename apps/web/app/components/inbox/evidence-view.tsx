@@ -17,6 +17,7 @@ import type { InboxItemResponse } from "~/lib/api";
 import { sinceText } from "~/lib/inbox";
 import { type Disposition, DispositionForm } from "./disposition-form";
 import { evidenceBodyFor } from "./evidence-bodies";
+import "./register-bodies";
 
 /**
  * The evidence view of one item (SPEC 6.4), top to bottom: title, pill, entity link and since; the
