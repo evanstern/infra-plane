@@ -2,7 +2,8 @@
 
 infra-plane can search any server that speaks the MCP `search` and `fetch` tool convention, next to
 Akashic and the other sources. You add one by writing an entry in a file. There is no code to
-write. Each source you add shows in the Sources line of an answer, and its documents are cited and
+write. Each source you add is a **context engine**: it has a row in the Estate under Context engines
+(`/estate/engines`), shows in the Sources line of an answer, and its documents are cited and
 checked like any other. The design is `specs/071-second-context-engine/`.
 
 A source can be marked **personal**: your own notes or memory. `personal` is a label only. Every
@@ -50,15 +51,15 @@ key.
 ]
 ```
 
-| Key          | Required | Meaning                                                                                                                                                                                                     |
-| ------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`       | yes      | Shown in the Sources line and in Settings. Letters, digits, `_`, `.`, `-`. Not one of the built-in names (`akashic`, `docs`, `hypervisor`, `backups`, `runtime`, `health`, `alerts`, `storage`, `history`). |
-| `url`        | yes      | The server's MCP endpoint, `http` or `https`. Use `https` for anything but a local test.                                                                                                                    |
-| `tokenEnv`   | yes      | The **name** of the environment variable that holds the bearer token. Never the token itself.                                                                                                               |
-| `kind`       | yes      | `document`. The only kind today.                                                                                                                                                                            |
-| `personal`   | yes      | `true`: a label, shown in Settings and as `(personal)` on the Sources line. It changes no search behaviour.                                                                                                 |
-| `maxResults` | no       | Hits kept from one search, 1 to 50. Default 10.                                                                                                                                                             |
-| `timeoutMs`  | no       | Own limit for one call, 100 to 60000 ms. The server-wide source deadline (`IP_SOURCE_DEADLINE_MS`) still applies if it is sooner.                                                                           |
+| Key          | Required | Meaning                                                                                                                                                                                                                                                                                                                                    |
+| ------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`       | yes      | Shown in the Sources line and as the engine's name in the Estate, and its address (`/estate/engines/<name>`). Letters, digits, `_`, `.`, `-`. Not one of the built-in names (`akashic`, `docs`, `hypervisor`, `backups`, `runtime`, `health`, `alerts`, `storage`, `history`), and not `new`, which is the address of the Add engine form. |
+| `url`        | yes      | The server's MCP endpoint, `http` or `https`. Use `https` for anything but a local test.                                                                                                                                                                                                                                                   |
+| `tokenEnv`   | yes      | The **name** of the environment variable that holds the bearer token. Never the token itself.                                                                                                                                                                                                                                              |
+| `kind`       | yes      | `document`. The only kind today.                                                                                                                                                                                                                                                                                                           |
+| `personal`   | yes      | `true`: a label, shown as a "personal" tag on the engine's row and page and as `(personal)` on the Sources line. It changes no search behaviour.                                                                                                                                                                                           |
+| `maxResults` | no       | Hits kept from one search, 1 to 50. Default 10.                                                                                                                                                                                                                                                                                            |
+| `timeoutMs`  | no       | Own limit for one call, 100 to 60000 ms. The server-wide source deadline (`IP_SOURCE_DEADLINE_MS`) still applies if it is sooner.                                                                                                                                                                                                          |
 
 ### The token and its `_FILE` twin
 
@@ -75,29 +76,47 @@ the `_FILE` form, and never write a token in the sources file or in this reposit
 - Agents see it too. A question from an agent key, an agent run, a schedule, the weekly digest or an
   evaluation run searches every configured source, personal or not. Anyone who can ask a question can
   get your notes quoted in an answer.
-- The Sources line of an answer marks a personal source, for example `notes (personal)`, and
-  Settings > Sources shows it as personal.
+- The Sources line of an answer marks a personal source, for example `notes (personal)`, and the
+  engine's row and page carry a "personal" tag.
 - To keep a source out of answers, leave it out of the file (or remove its entry and restart).
 - Evaluation runs (Settings > Answer quality) search the configured sources like any question. The
   demo set has one case that cites the demo notes. A golden set of your own is yours to write.
 
-## Settings > Sources
+## Context engines in the Estate
 
-Settings > Sources lists the sources added through the file, read-only: the name, the kind, whether
-it is personal, the version basis and the outcome of the last search (answered, failed, did not
-respond in time, or not searched yet). The URL and the token are never shown. To change a source,
-edit the file and restart.
+Settings > Sources is retired. When at least one engine is configured, Settings shows one line,
+"Context engines are now in the Estate.", with a link to `/estate/engines`. The tree has a
+**Context engines** group under the realm, one row per engine, and `/estate/engines` lists them:
+the name (with a "personal" tag), the adapter (`akashic` or `source-mcp`), the state, the latency
+of the last search, how versions are reported (exact, as indexed, unknown), the citations of the
+last 7 days and what needs you. Two entries of this file are two engines. infra-plane's own
+built-in sources get no row.
+
+The **state** comes from infra-plane's own search calls, recorded as `engine-call` records (a
+ring of 500 per engine, read over 8 days): `not searched yet` before the first search,
+`unreachable` when the last 3 searches all failed or timed out, `slow` when the median of the last
+10 searches is over half of the search deadline, else `reachable`. The record keeps the engine's
+name, the call, its outcome and timing and a short error code. It never holds the URL, the token,
+a header or the text of an error, and no screen or API response behind the engine pages does
+either. To change an engine, edit the file and restart.
+
+Open an engine to see its facts and a table of what its adapter reports through
+`capabilities()` (search, fetch, versions). An engine's name on an answer's Sources line links to
+its page; an engine that was routed but did not answer is named under "Not searched" with its
+reason.
 
 ## Check that it works
 
 1. Restart the server. A problem in the file stops start-up with a message that names
    `IP_MCP_SOURCES_FILE`, the entry and the key.
-2. Open Settings > Sources. Your source is listed with "Not searched yet".
+2. Open the Estate and find your source under Context engines (`/estate/engines`). Its state
+   reads "not searched yet".
 3. Ask a question that your server holds the answer to. The Sources line shows the source
    (marked personal when it is), and the answer cites its documents.
-4. Back in Settings > Sources, the last search reads "Answered" with a time. "Failed" means the
-   server refused the token, was unreachable or answered something other than the convention.
-   "Did not respond in time" means it missed its deadline.
+4. Back on the engine's page, the last search reads "answered" with a time and the state reads
+   "reachable". After three failed searches in a row it reads "unreachable": the server refused
+   the token, was unreachable or answered something other than the convention, or missed its
+   deadline.
 
 ## Guide for an AI-assisted setup
 

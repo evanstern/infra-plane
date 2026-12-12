@@ -3,7 +3,6 @@
 // app.ts).
 
 import type { SessionManager, SessionRecord } from "@infra-plane/api";
-import type { SourceSettingsEntry } from "@infra-plane/contracts";
 import type {
   AgentKeyService,
   AgentRunService,
@@ -14,6 +13,7 @@ import type {
   BackupSkipService,
   CatalogService,
   ConsoleSessions,
+  ContextEngineService,
   CoverageService,
   DependencyService,
   DeployRunners,
@@ -148,6 +148,8 @@ export interface AppDeps {
   readonly imageUpdatesJob?: JobKind;
   /** The reference the network service resolves catalog targets through; createApp sets it when the catalog is built. */
   readonly catalogHolder?: { current: CatalogService | undefined };
+  /** The gateway the gate's `ext` family calls, reached late; createApp sets it (spec 078). */
+  readonly gatewayHolder?: { current: GatewayService | undefined };
   /** The `network.read` job kind; present with the network service. */
   readonly networkJob?: JobKind;
   /** Scheduled drift checks (spec 073); createApp builds them from the configuration when omitted. */
@@ -234,8 +236,8 @@ export interface AppServices extends AppDeps {
   readonly knowledgeStore?: KnowledgeStorePort;
   /** The forge write side and the repositories a runbook change may target (spec 072). */
   readonly forgeChange?: ForgeChangeConfig;
-  /** Settings > Sources: the configured MCP sources and their last search outcome (spec 071). */
-  readonly sourceSettings: () => readonly SourceSettingsEntry[];
+  /** The context engines (spec 082); absent when none is configured. */
+  readonly engines?: ContextEngineService;
 }
 
 export interface AppEnv {

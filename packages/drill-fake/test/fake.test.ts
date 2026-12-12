@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { type DrillBackup, isPortError } from "@infra-plane/core";
+import { type DrillVmBackup, isPortError } from "@infra-plane/core";
 import { describe, expect, it } from "vitest";
 import {
   createFakeDrillTarget,
@@ -10,7 +10,7 @@ import {
 } from "../src/index.js";
 
 const later = () => new Date(Date.now() + 60_000);
-const backup = (id: string): DrillBackup => ({
+const backup = (id: string): DrillVmBackup => ({
   kind: "hypervisor-vm",
   id,
   vmid: 9001,

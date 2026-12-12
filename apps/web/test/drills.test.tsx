@@ -16,17 +16,20 @@ import { evidenceBodyFor } from "../app/components/inbox/evidence-bodies";
 const getDrills = vi.fn();
 const createDrillPlan = vi.fn();
 const createDrillCleanupPlan = vi.fn();
+const createServiceDrillPlan = vi.fn();
 vi.mock("../app/lib/api", async (orig) => ({
   ...(await orig<typeof import("../app/lib/api")>()),
   getDrills: (...args: unknown[]) => getDrills(...args),
   createDrillPlan: (...args: unknown[]) => createDrillPlan(...args),
   createDrillCleanupPlan: (...args: unknown[]) => createDrillCleanupPlan(...args),
+  createServiceDrillPlan: (...args: unknown[]) => createServiceDrillPlan(...args),
 }));
 
 beforeEach(() => {
   getDrills.mockReset();
   createDrillPlan.mockReset();
   createDrillCleanupPlan.mockReset();
+  createServiceDrillPlan.mockReset();
 });
 afterEach(cleanup);
 
@@ -292,6 +295,99 @@ describe("Drills section", () => {
     renderAt(<DrillsSection subject="vm:9001" vmid={9001} nowMs={NOW_MS} />, "/x?plan=drill.run");
     await section();
     expect(createDrillPlan).not.toHaveBeenCalled();
+  });
+});
+
+describe("Drills section on a service's Backups view (spec 082 D7)", () => {
+  const wiki = (over: Partial<DrillsResponse> = {}) =>
+    response({
+      declared: [
+        {
+          subject: "service:wiki",
+          bootTimeoutSec: 60,
+          files: [{ path: "data/db.sqlite" }],
+          checks: [{ kind: "command", summary: "run ls data", login: null, required: true }],
+        },
+      ],
+      drills: [drill({ subject: "service:wiki" })],
+      ...over,
+    });
+  const serviceSection = () =>
+    renderAt(<DrillsSection subject="service:wiki" nowMs={NOW_MS} />, "/x");
+
+  it("reads the service's drills and lists unpack first, then its files and commands", async () => {
+    getDrills.mockResolvedValue(wiki());
+    serviceSection();
+    const s = await section();
+    expect(getDrills).toHaveBeenCalledWith("service:wiki");
+    const items = within(within(s).getByRole("list", { name: "Declared checks" })).getAllByRole(
+      "listitem",
+    );
+    expect(items.map((i) => i.textContent)).toEqual([
+      "unpack the archive into the scratch folder",
+      "File data/db.sqlite",
+      "command run ls data",
+    ]);
+    expect(within(s).queryByText(/boot and guest agent/i)).toBeNull();
+  });
+
+  it("lists unpack alone when nothing else is declared, and words the empty state for a service", async () => {
+    getDrills.mockResolvedValue(wiki({ declared: [], drills: [] }));
+    serviceSection();
+    const s = await section();
+    expect(
+      within(within(s).getByRole("list", { name: "Declared checks" })).getAllByRole("listitem"),
+    ).toHaveLength(1);
+    expect(within(s).getByText(/No drill has run for this service yet/)).toBeTruthy();
+  });
+
+  it("Plan a drill creates a drill.run plan for the service subject", async () => {
+    getDrills.mockResolvedValue(wiki());
+    createServiceDrillPlan.mockResolvedValue({ id: "urn:example:plan:svc" });
+    serviceSection();
+    const s = await section();
+    await userEvent.click(within(s).getByRole("button", { name: "Plan a drill" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("where").textContent).toBe("/plans/urn%3Aexample%3Aplan%3Asvc"),
+    );
+    expect(createServiceDrillPlan).toHaveBeenCalledWith("service:wiki", "tok");
+    expect(createDrillPlan).not.toHaveBeenCalled();
+  });
+
+  it("?plan=drill.run plans the service drill once on arrival (the inbox action)", async () => {
+    getDrills.mockResolvedValue(wiki());
+    createServiceDrillPlan.mockResolvedValue({ id: "s9" });
+    renderAt(<DrillsSection subject="service:wiki" nowMs={NOW_MS} />, "/x?plan=drill.run");
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/plans/s9"));
+    expect(createServiceDrillPlan).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the drill's unpack result among the latest checks", async () => {
+    getDrills.mockResolvedValue(
+      wiki({
+        drills: [
+          drill({
+            subject: "service:wiki",
+            checks: [
+              {
+                name: "unpack",
+                kind: "unpack",
+                status: "passed",
+                required: true,
+                detail: "tar.gz, 2 entries",
+              },
+            ],
+          }),
+        ],
+      }),
+    );
+    serviceSection();
+    const s = await section();
+    const rows = within(within(s).getByRole("list", { name: "Latest drill checks" })).getAllByRole(
+      "listitem",
+    );
+    expect(rows[0]?.textContent).toContain("unpack: passed");
+    expect(rows[0]?.textContent).toContain("tar.gz, 2 entries");
   });
 });
 

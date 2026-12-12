@@ -93,6 +93,7 @@ import { whoami } from "./whoami.js";
 
 export * from "./display-kinds.js";
 export * from "./displays.js";
+export * from "./ext.js";
 export {
   LIST_IMAGE_UPDATES_OPERATION_ID,
   OPEN_BUMP_PR_OPERATION_ID,

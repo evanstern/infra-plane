@@ -64,6 +64,9 @@ import {
   driftChecksResponseSchema,
   driftReportSchema,
   drillsResponseSchema,
+  type EngineDetail,
+  type EngineList,
+  type EngineSummary,
   type EntityHealthView,
   type ErrorCode,
   type EvalRunList,
@@ -72,6 +75,8 @@ import {
   type ExpiryReportView,
   type ExpiryWindowsPatch,
   type ExpiryWindowsView,
+  engineDetailSchema,
+  engineListSchema,
   entityHealthSchema,
   errorEnvelopeSchema,
   evalRunListSchema,
@@ -204,7 +209,6 @@ import {
   type ShareView,
   type SnapshotListView,
   type SnapshotView,
-  type SourceSettingsList,
   type StackDetail,
   type StackDrift,
   type StartInvestigationRequest,
@@ -222,7 +226,6 @@ import {
   shareEntrySchema,
   shareViewSchema,
   snapshotListSchema,
-  sourceSettingsListSchema,
   stackDetailSchema,
   stackDriftSchema,
   storageInstanceViewSchema,
@@ -366,11 +369,16 @@ export function createAgentKey(
   name: string,
   csrf: string | null,
   upstreams: readonly string[] = [],
+  extTools: readonly string[] = [],
 ): Promise<CreatedAgentKey> {
   return request("/api/agent-keys", csrf, createdAgentKeySchema, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ name, ...(upstreams.length > 0 ? { upstreams } : {}) }),
+    body: JSON.stringify({
+      name,
+      ...(upstreams.length > 0 ? { upstreams } : {}),
+      ...(extTools.length > 0 ? { extTools } : {}),
+    }),
   });
 }
 
@@ -1233,6 +1241,15 @@ export function createDrillPlan(vmid: number, csrf: string | null): Promise<Plan
   return createPlan("drill.run", vmid, {}, csrf);
 }
 
+/** "Plan a drill" for a service (spec 082): a `drill.run` plan naming `service:<name>`. */
+export function createServiceDrillPlan(subject: string, csrf: string | null): Promise<Plan> {
+  return request("/api/plans", csrf, planSchema, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action: "drill.run", params: { subject } }),
+  });
+}
+
 /** "Plan a drill clean-up": a `drill.cleanup` plan for a target a drill left behind. */
 export function createDrillCleanupPlan(targetId: string, csrf: string | null): Promise<Plan> {
   return request("/api/plans", csrf, planSchema, {
@@ -1242,12 +1259,21 @@ export function createDrillCleanupPlan(targetId: string, csrf: string | null): P
   });
 }
 
-// ---- Settings > Sources (spec 071) ----
+// ---- Context engines (spec 082) ----
 
-export type { SourceSettingsList };
+export type { EngineDetail, EngineList, EngineSummary };
 
-export function getSourceSettings(): Promise<SourceSettingsList> {
-  return request("/api/settings/sources", null, sourceSettingsListSchema);
+/** The engine list. A failed read rejects; none configured is an empty list. */
+export function getEngines(): Promise<EngineList> {
+  return request("/api/engines", null, engineListSchema);
+}
+
+/** One engine's Overview facts; null when no engine has the name. */
+export function getEngine(name: string): Promise<EngineDetail | null> {
+  return orAbsent(
+    () => request(`/api/engines/${encodeURIComponent(name)}`, null, engineDetailSchema),
+    null,
+  );
 }
 
 // ---- Patching (spec 063) ----

@@ -30,7 +30,7 @@ const stubFetch = (routes: Record<string, (call: Call) => Response>) => {
         method: init?.method ?? "GET",
         body: init?.body ? JSON.parse(String(init.body)) : undefined,
       };
-      if (!url.endsWith("/api/settings/sources")) calls.push(call);
+      if (!url.endsWith("/api/engines")) calls.push(call);
       const handler = routes[`${call.method} ${url}`];
       return handler ? handler(call) : json({ error: { code: "not-found", message: "no" } }, 404);
     }),

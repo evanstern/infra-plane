@@ -4,13 +4,18 @@
 // There is deliberately NO approve or reject operation: an approval exists only through the UI,
 // and the gate refuses a non-operator actor even if one were added (defence in depth).
 // A GateError becomes an OperationRefusal, so the audit wrapper records it as `refused`.
-import { planChangeShape, planIdSchema, refinePlanChange } from "@infra-plane/contracts";
+import {
+  isExtPlanAction,
+  planChangeShape,
+  planIdSchema,
+  refinePlanChange,
+} from "@infra-plane/contracts";
 import { z } from "zod";
 import { isGateError, type PlanRecord } from "../../domain/plan.js";
 import { planJson } from "../surface-views.js";
 import { getPlanDisplay, getTaskLogDisplay, listPlansDisplay } from "./displays.js";
 import { defineOperation } from "./registry.js";
-import { refusalOf } from "./types.js";
+import { OperationRefusal, refusalOf } from "./types.js";
 import { untrusted } from "./untrusted.js";
 
 /** The one `change` operation the chat may call (ADR-0022 item 7); it only proposes a plan. */
@@ -57,8 +62,11 @@ export const planChange = defineOperation({
     "Mount action: storage.remount (params {host, mountPoint, share} of a declared client mount; " +
     "propose_remount is the shorter way). " +
     "Restore drills, when configured: drill.run (with vmid; {backupId?}; restores a backup of the " +
-    "VM into a throwaway VM, checks it, records a restore proof and removes it) and drill.cleanup " +
-    "({targetId}; no vmid; removes a throwaway VM a drill left behind). " +
+    "VM into a throwaway VM, checks it, records a restore proof and removes it; for a service, " +
+    "with no vmid and params {subject: service:<name>}, it unpacks the newest verified archive of " +
+    "the service into a scratch folder on the drill host, checks the declared files and commands " +
+    "and removes the folder) and drill.cleanup " +
+    "({targetId}; no vmid; removes a throwaway VM or scratch folder a drill left behind). " +
     "Host patching, when a patch account is configured: host.patch (with vmid, or host as " +
     'vm:<vmid>; {scope: "all" | "security"}; installs the pending package updates through a ' +
     "fixed patch script, after a safety snapshot of the VM; refused when none are pending, for " +
@@ -147,6 +155,13 @@ export const planChange = defineOperation({
                     : `plan for workload ${a.workloadId ?? ""} on ${a.host ?? ""}`,
   },
   run: async ({ services, actor }, args) => {
+    // `ext.call` plans come from the `ext.<server>.<tool>` tools, which check the key's reach (spec 078).
+    if (isExtPlanAction(args.action)) {
+      throw new OperationRefusal(
+        "forbidden: ext.call plans are made by calling the ext.<server>.<tool> tool itself",
+        "forbidden",
+      );
+    }
     const plan = await gated(() =>
       services.gate.planChange(
         { actor, surface: "mcp" },

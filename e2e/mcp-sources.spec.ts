@@ -4,7 +4,7 @@
 // The demo stack runs the fake model and the fake sources (IP_LLM_KIND=fake, IP_FAKE_SOURCE=true),
 // which include a personal source `notes` served by an in-process fake MCP server. A configured
 // source is searched for every question; `personal` is a label. A question about a demo note cites
-// `notes`, and the Sources line reads "notes (personal)". Settings > Sources lists the source. CI only.
+// `notes`, and the Sources line reads "notes (personal)". Settings points at the context engines in the Estate (spec 082) and no longer lists sources. CI only.
 import { expect, type Page, test } from "@playwright/test";
 
 const QUESTION = "Where is my spare disk kept?";
@@ -38,15 +38,14 @@ test.describe("personal sources", () => {
     await expect(turn).toContainText("spare disk");
   });
 
-  test("Settings > Sources lists the source, read-only", async ({ page }) => {
+  test("Settings no longer lists sources: it links to the context engines", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page, "/settings");
-    const table = page.getByRole("table", { name: "Configured sources" });
-    await expect(table).toBeVisible();
-    const row = table.locator("[data-slot=source-row]", { hasText: "notes" });
-    await expect(row).toContainText("Documents");
-    await expect(row).toContainText("Yes");
-    await expect(row).toContainText("As indexed");
+    await expect(page.getByText("Context engines are now in the Estate.")).toBeVisible();
+    await expect(page.getByRole("table", { name: "Configured sources" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /add source|edit source/i })).toHaveCount(0);
+    await page.getByRole("link", { name: "Open the context engines" }).click();
+    await expect(page).toHaveURL(/\/estate\/engines$/);
+    await expect(page.getByRole("heading", { name: "Context engines", level: 1 })).toBeVisible();
   });
 });

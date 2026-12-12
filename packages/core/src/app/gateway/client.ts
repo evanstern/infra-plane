@@ -25,6 +25,8 @@ export interface EffectiveUpstream {
   readonly timeoutMs: number;
   readonly policy: import("@infra-plane/contracts").ToolPolicy;
   readonly allowTools: readonly string[];
+  /** Tools offered as `ext.<name>.<tool>` with the operator's effect class (spec 078). */
+  readonly offered: readonly import("@infra-plane/contracts").ExtOffered[];
 }
 
 export type BuiltTarget =

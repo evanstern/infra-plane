@@ -18,6 +18,9 @@ export interface HostAccessFormState {
   sudo: boolean;
   patchUser: string;
   patchKey: string;
+  /** The drill account (spec 082): the user that owns the drill base folder, and its key's name. */
+  drillUser: string;
+  drillKey: string;
   /** One known_hosts line per row. */
   knownHosts: string;
 }
@@ -31,6 +34,8 @@ export const EMPTY_HOST_FORM: HostAccessFormState = {
   sudo: false,
   patchUser: "",
   patchKey: "",
+  drillUser: "",
+  drillKey: "",
   knownHosts: "",
 };
 
@@ -46,6 +51,8 @@ export function formFromHost(host: HostAccessView | null): HostAccessFormState {
     sudo: host.hygiene.sudo,
     patchUser: host.patch?.user ?? "",
     patchKey: host.patch?.keyRef?.name ?? "",
+    drillUser: host.drill?.user ?? "",
+    drillKey: host.drill?.keyRef?.name ?? "",
     knownHosts: host.knownHosts.join("\n"),
   };
 }
@@ -65,6 +72,7 @@ function fieldOf(path: readonly PropertyKey[]): string {
   const [a, b] = path.map(String);
   if (a === "hygiene") return b === "keyRef" ? "hygieneKey" : b === "sudo" ? "sudo" : "hygieneUser";
   if (a === "patch") return b === "keyRef" ? "patchKey" : "patchUser";
+  if (a === "drill") return b === "keyRef" ? "drillKey" : "drillUser";
   return a ?? "form";
 }
 
@@ -99,6 +107,12 @@ export function fieldsFromForm(
   if ((patchUser === "") !== (patchKey === "")) {
     errors[patchUser === "" ? "patchUser" : "patchKey"] =
       "Patching needs both a user and a key variable name, or neither.";
+  }
+  const drillUser = form.drillUser.trim();
+  const drillKey = form.drillKey.trim();
+  if ((drillUser === "") !== (drillKey === "")) {
+    errors[drillUser === "" ? "drillUser" : "drillKey"] =
+      "Archive drills need both a user and a key variable name, or neither.";
   }
   const known = lines(form.knownHosts);
   if (known.length === 0 && (host === null || host.knownHostsPath === null)) {
@@ -148,6 +162,23 @@ export function fieldsFromForm(
     next.patch = patch;
   }
 
+  if (drillUser === "" && drillKey === "") {
+    delete next.drill;
+  } else {
+    const drill = { ...(base.drill ?? {}) };
+    if (host === null || drillUser !== (host.drill?.user ?? "") || drill.user !== undefined) {
+      drill.user = drillUser;
+    }
+    if (
+      host === null ||
+      drillKey !== (host.drill?.keyRef?.name ?? "") ||
+      drill.keyRef !== undefined
+    ) {
+      drill.keyRef = { kind: "env", name: drillKey };
+    }
+    next.drill = drill;
+  }
+
   if (known.length > 0) next.knownHosts = known;
   else delete next.knownHosts;
 
@@ -184,6 +215,7 @@ export function overrideNames(overrides: HostAccessFields): string[] {
   if (overrides.hygiene?.keyRef !== undefined) names.push("the hygiene key name");
   if (overrides.hygiene?.sudo !== undefined) names.push("the sudo setting");
   if (overrides.patch !== undefined) names.push("the patch account");
+  if (overrides.drill !== undefined) names.push("the drill account");
   if (overrides.knownHosts !== undefined) names.push("the known-hosts lines");
   if (overrides.enabled === false) names.push("the disabled setting");
   return names;

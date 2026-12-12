@@ -3,6 +3,7 @@
 // available right now: unknown ids drop out, and so does every operation whose `requires` names a
 // port feature the configured adapter does not have.
 
+import { isExtEntry } from "@infra-plane/contracts";
 import { createRegistry, type OperationRegistry } from "./registry.js";
 import type { AnyOperation, OperationServices, Requirement } from "./types.js";
 
@@ -340,7 +341,33 @@ export const resolveToolSet = (
   return out;
 };
 
+/**
+ * A key's tool-set id may carry pass-through entries after a `+` (spec 078 D3):
+ * `agent.default+ext:*` or `agent.default+ext:demo+ext:ops`. The part before the first `+` is a
+ * named set (empty: the default agent set); each `ext:` entry names a server or `*`.
+ */
+export const parseToolSetId = (
+  id: string,
+): {
+  readonly base: string | null;
+  readonly ext: "*" | string[] | null;
+  readonly bad: string | null;
+} => {
+  const [head = "", ...rest] = id.split("+");
+  const entries = rest.filter((e) => e !== "");
+  const bad = entries.find((e) => !isExtEntry(e)) ?? null;
+  const names = entries.filter(isExtEntry).map((e) => e.slice("ext:".length));
+  const ext = names.length === 0 ? null : names.includes("*") ? "*" : [...new Set(names)];
+  return { base: head === "" ? null : head, ext, bad };
+};
+
+/** The tool-set id for a key with these `ext:` entries; null (the default set) when there are none. */
+export const toolSetIdWithExt = (entries: readonly string[]): string | null =>
+  entries.length === 0 ? null : [DEFAULT_AGENT_TOOL_SET.id, ...new Set(entries)].join("+");
+
 export interface KeyToolSetResolution {
+  /** Servers whose offered tools join the set (`ext:*` or `ext:<server>`); absent: none (spec 078). */
+  readonly ext?: "*" | readonly string[];
   /** The operations offered; a registry restricted to them, for invoking. */
   readonly operations: AnyOperation[];
   readonly registry: OperationRegistry;
@@ -355,8 +382,10 @@ export const resolveKeyToolSet = (
   features: PortFeatures,
   catalog: ReadonlyMap<string, ToolSet> = toolSets,
 ): KeyToolSetResolution => {
-  const set = toolSetId == null ? DEFAULT_AGENT_TOOL_SET : catalog.get(toolSetId);
-  if (!set) {
+  const parsed = toolSetId == null ? null : parseToolSetId(toolSetId);
+  const set =
+    parsed === null || parsed.base === null ? DEFAULT_AGENT_TOOL_SET : catalog.get(parsed.base);
+  if (!set || parsed?.bad) {
     return {
       operations: [],
       registry: createRegistry([]),
@@ -364,5 +393,9 @@ export const resolveKeyToolSet = (
     };
   }
   const operations = resolveToolSet(registry, set, features);
-  return { operations, registry: createRegistry(operations) };
+  return {
+    operations,
+    registry: createRegistry(operations),
+    ...(parsed?.ext ? { ext: parsed.ext } : {}),
+  };
 };

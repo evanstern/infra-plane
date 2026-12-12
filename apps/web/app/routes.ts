@@ -61,6 +61,11 @@ export default [
     route("dependencies", "routes/estate.shares.$instance.$share.dependencies.tsx"),
     route("changes", "routes/estate.shares.$instance.$share.changes.tsx"),
   ]),
+  // Context engines (spec 082): the list, and one engine with its tabs. "new" is reserved for Add engine.
+  route("estate/engines", "routes/estate.engines.tsx"),
+  route("estate/engines/:engine", "routes/estate.engines.$engine.tsx", [
+    index("routes/estate.engines.$engine._index.tsx"),
+  ]),
   route("estate/reports/storage", "routes/estate.reports.storage.tsx"),
   route("estate/reports/expiry", "routes/estate.reports.expiry.tsx"),
   route("estate/map", "routes/estate.map.tsx"),

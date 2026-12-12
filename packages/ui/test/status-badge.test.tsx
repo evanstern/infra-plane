@@ -57,6 +57,27 @@ describe("StatusBadge", () => {
     expect(network.find((s) => s.state === "unknown")?.dashed).toBe(true);
   });
 
+  it("has the Engine and Capability families of spec 082", () => {
+    const engine = STATES.filter((s) => s.family === "Engine");
+    expect(engine.map((s) => s.state)).toEqual([
+      "reachable",
+      "slow",
+      "unreachable",
+      "not-searched",
+    ]);
+    expect(engine.find((s) => s.state === "not-searched")?.label).toBe("not searched yet");
+    expect(new Set(engine.map((s) => s.icon)).size).toBe(4);
+    const capability = STATES.filter((s) => s.family === "Capability");
+    expect(capability.map((s) => s.state)).toEqual([
+      "reported",
+      "in-part",
+      "not-reported",
+      "unknown",
+    ]);
+    expect(capability.find((s) => s.state === "in-part")?.label).toBe("in part");
+    expect(new Set(capability.map((s) => s.icon)).size).toBe(4);
+  });
+
   it("has the Incident family of spec 066: open, acknowledged and resolved", () => {
     const incident = STATES.filter((s) => s.family === "Incident");
     expect(incident.map((s) => [s.state, s.icon, s.hue, s.rung])).toEqual([

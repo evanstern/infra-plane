@@ -12,6 +12,7 @@ import {
 } from "@infra-plane/contracts";
 import {
   assistProfileView,
+  buildExtOperations,
   getAssistProfile,
   operationRegistry,
   portFeatures,
@@ -27,6 +28,7 @@ export const assistRoutes = (): Hono<ApiEnv> => {
   r.get("/profiles/:id", (c) => {
     const id = c.req.param("id");
     return audited(c, "assist.profile", { target: { profileId: id } }, async () => {
+      const ext = await buildExtOperations(c.get("services"), { servers: "*" });
       const { id: profileId } = parseInput(assistProfileParamSchema, c.req.param());
       const profile = getAssistProfile(profileId);
       if (!profile) throw new Error("profile registry lacks a declared id");
@@ -36,6 +38,7 @@ export const assistRoutes = (): Hono<ApiEnv> => {
           operationRegistry,
           profile,
           features,
+          ext,
         ) satisfies DeepReadonly<AssistProfileView>,
       );
     });

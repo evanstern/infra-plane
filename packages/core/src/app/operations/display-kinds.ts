@@ -70,7 +70,8 @@ export const resolveKind = (
   const d = display as OperationDisplay<unknown, unknown>;
   const supported =
     asked !== undefined && d.kinds.includes(asked) && (d.supports?.(asked, result) ?? true);
-  return { kind: asked !== undefined && supported ? asked : d.defaultKind, supported };
+  const fallback = d.kindFor?.(result) ?? d.defaultKind;
+  return { kind: asked !== undefined && supported ? asked : fallback, supported };
 };
 
 // ------------------------------------------------------------------------------------ chart

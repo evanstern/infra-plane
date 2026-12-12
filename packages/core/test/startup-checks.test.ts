@@ -55,6 +55,7 @@ const routing = (over: Record<string, { ownerId: string; store: RecordStorePort 
     "expiry-reading": s,
     "expiry-windows": s,
     "storage-share": s,
+    "engine-call": s,
     ...over,
   } as Parameters<typeof checkRecordOwnership>[0];
 };

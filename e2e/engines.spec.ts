@@ -1,0 +1,152 @@
+// End-to-end walk of the context engines in the Estate (specs/082-context-engines-estate), against
+// the demo stack:
+//   docker compose -f deploy/compose.demo.yaml up -d --build --wait
+// The demo stack runs the fake model and the fake sources (IP_LLM_KIND=fake, IP_FAKE_SOURCE=true):
+// the scripted document source `docs` stands in for Akashic (adapter akashic) and the personal
+// notes are served by an in-process fake MCP server (adapter source-mcp). Two engines, two
+// adapters. Built-in sources (hypervisor, history, backups, ...) get no row. CI only.
+import { expect, type Page, test } from "@playwright/test";
+
+async function signIn(page: Page, returnTo: string): Promise<void> {
+  await page.goto(`/auth/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
+  await expect(page.getByRole("main")).toBeVisible();
+}
+
+test.describe("context engines", () => {
+  test.setTimeout(120_000);
+
+  test("the tree group and the list show both demo engines, and no built-in source", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, "/estate/engines");
+    await expect(page.getByRole("heading", { name: "Context engines", level: 1 })).toBeVisible();
+    await expect(
+      page.getByText("2 engines, 2 adapters. Every question searches all of them."),
+    ).toBeVisible();
+
+    // The tree: a Context engines group with one row per engine.
+    const tree = page.getByRole("tree", { name: "Estate" });
+    await expect(tree.getByRole("treeitem", { name: /^Context engines/ })).toBeVisible();
+    await expect(tree.getByRole("treeitem", { name: /^docs/ })).toBeVisible();
+    await expect(tree.getByRole("treeitem", { name: /^notes, personal/ })).toBeVisible();
+    await expect(tree.getByRole("treeitem", { name: /^hypervisor/ })).toHaveCount(0);
+
+    // The list: a row per engine with the adapter, the state and the columns of SPEC 7.4.
+    const table = page.getByRole("table", { name: "Context engines" });
+    await expect(table.getByRole("columnheader")).toHaveText([
+      "Engine",
+      "Adapter",
+      "State",
+      "Last search latency",
+      "Versions",
+      "Citations, 7 days",
+      "Needs you",
+    ]);
+    const docs = table.locator("[data-slot=engine-row][data-engine=docs]");
+    const notes = table.locator("[data-slot=engine-row][data-engine=notes]");
+    await expect(docs).toContainText("akashic");
+    await expect(notes).toContainText("source-mcp");
+    await expect(notes).toContainText("personal");
+    await expect(notes).toContainText("as indexed");
+    await expect(notes).toContainText("nothing");
+    await expect(table.locator("[data-slot=engine-row]")).toHaveCount(2);
+  });
+
+  test("an answer's Sources line links to the engine, whose Overview reports its capabilities", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, "/ask");
+    // Fill again until the page has hydrated and the composer holds the question.
+    const ask = page.getByRole("button", { name: "Ask", exact: true });
+    await expect(async () => {
+      await page.getByLabel("Ask a question").fill("Where is my spare disk kept?");
+      await expect(ask).toBeEnabled({ timeout: 1_000 });
+    }).toPass({ timeout: 30_000 });
+    await ask.click();
+    const turn = page.locator("[data-slot=turn]").first();
+    await expect(turn).toHaveAttribute("data-status", "done", { timeout: 40_000 });
+    await turn.locator("[data-slot=sources-searched] a", { hasText: "notes" }).click();
+    await expect(page).toHaveURL(/\/estate\/engines\/notes$/);
+
+    // The header: breadcrumb, kind label, name in mono, the Engine pill and the personal tag.
+    const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
+    await expect(crumbs).toContainText("Estate");
+    await expect(crumbs).toContainText("Context engines");
+    await expect(page.getByRole("heading", { name: "notes", level: 1 })).toBeVisible();
+    await expect(page.getByText("Context engine", { exact: true })).toBeVisible();
+    await expect(page.locator("[data-slot=personal-tag]").first()).toBeVisible();
+    // The question searched it, so it is no longer "not searched yet".
+    await expect(
+      page.locator("[data-slot=status-badge]", { hasText: "reachable" }).first(),
+    ).toBeVisible();
+
+    // The Overview, in SPEC order: Engine, At a glance, What this engine reports.
+    await expect(page.locator("[data-slot=engine-facts]")).toContainText("A label only");
+    await expect(page.locator("[data-slot=engine-facts]")).toContainText(
+      "Outside the estate. infra-plane sees only its endpoint.",
+    );
+    await expect(page.locator("[data-slot=engine-glance]")).toContainText(
+      "This engine does not report its corpus.",
+    );
+    const rows = page.locator("[data-slot=capability-row]");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0)).toContainText("Search");
+    await expect(rows.nth(1)).toContainText("Fetch");
+    await expect(rows.nth(2)).toContainText("Versions");
+    await expect(rows.nth(2)).toContainText("in part");
+
+    // No URL, token or header on the engine's screen.
+    const text = (await page.locator("main").innerText()).toLowerCase();
+    expect(text).not.toMatch(/https?:\/\//);
+    expect(text).not.toMatch(/bearer|authorization/);
+  });
+
+  test("Settings links to the engines and lists no source", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, "/settings");
+    await expect(page.getByText("Context engines are now in the Estate.")).toBeVisible();
+    await expect(page.getByRole("table", { name: "Configured sources" })).toHaveCount(0);
+    await page.getByRole("link", { name: "Open the context engines" }).click();
+    await expect(page).toHaveURL(/\/estate\/engines$/);
+  });
+
+  test("at 390 px the list is stacked rows with labels and the page's tabs are the menu button", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, "/estate/engines");
+    await expect(page.getByRole("heading", { name: "Context engines", level: 1 })).toBeVisible();
+
+    // The table is hidden; the stack shows a card per engine, each cell under its column label.
+    await expect(page.locator("[data-view=table]")).toBeHidden();
+    const cards = page.locator("[data-slot=engine-card]");
+    await expect(cards).toHaveCount(2);
+    const notes = page.locator("[data-slot=engine-card][data-engine=notes]");
+    for (const label of [
+      "Adapter",
+      "State",
+      "Last search latency",
+      "Versions",
+      "Citations, 7 days",
+      "Needs you",
+    ]) {
+      await expect(notes.locator("dt", { hasText: label })).toBeVisible();
+    }
+    // Nothing scrolls sideways.
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+
+    // The engine page: the tab list is replaced by the menu button.
+    await notes.getByRole("link", { name: "notes" }).click();
+    await expect(page).toHaveURL(/\/estate\/engines\/notes$/);
+    await expect(page.getByRole("navigation", { name: "Tabs" })).toBeHidden();
+    const menu = page.getByRole("button", { name: /^Section: Overview/ });
+    await expect(menu).toBeVisible();
+    await menu.click();
+    await expect(page.getByRole("menuitemradio", { name: "Overview" })).toBeVisible();
+  });
+});

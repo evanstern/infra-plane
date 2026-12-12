@@ -3,16 +3,23 @@
 // refuses one outside the adapter's pool (PortError Forbidden), and `teardown` also refuses a
 // target that does not carry the drill marker. Adapters throw PortError, never a client string
 // that could hold a credential.
-/** The kinds of backup an adapter can restore. The first is a hypervisor VM backup. */
-export type DrillSourceKind = "hypervisor-vm";
+/**
+ * The kinds of backup an adapter can restore: a hypervisor VM backup, or (spec 082) an archive
+ * file of the archive backup source.
+ */
+export type DrillSourceKind = "hypervisor-vm" | "archive";
 
-/** The kinds of check an adapter can run in a restored target. */
-export type DrillCheckKind = "boot" | "agent" | "file" | "command" | "http" | "database";
+/**
+ * The kinds of check an adapter can run in a restored target. `unpack` (spec 082) is the first
+ * check of an archive drill: the archive arrived intact and unpacked safely.
+ */
+export type DrillCheckKind = "boot" | "agent" | "file" | "command" | "http" | "database" | "unpack";
 
 /** The kinds that run a command in the guest and so need the `exec` capability (spec 067, ADR-0046). */
 export const DRILL_EXEC_CHECK_KINDS = ["command", "http", "database"] as const;
 export type DrillExecCheckKind = (typeof DRILL_EXEC_CHECK_KINDS)[number];
 
+/** The check kinds of a VM drill. An archive drill's are `unpack`, `file` and `command`. */
 export const DRILL_CHECK_KINDS: readonly DrillCheckKind[] = [
   "boot",
   "agent",
@@ -40,6 +47,7 @@ export interface DrillExecCommon {
 /** One check to run. A file check reads a path in the guest and may compare a SHA-256. */
 export type DrillCheck =
   | { readonly kind: "boot" }
+  | { readonly kind: "unpack" }
   | { readonly kind: "agent" }
   | { readonly kind: "file"; readonly path: string; readonly sha256?: string }
   | (DrillExecCommon & {
@@ -122,13 +130,53 @@ export type DrillExecFn = (req: DrillExecRequest) => Promise<DrillExecResult>;
 export type DrillSecrets = Readonly<Record<string, string>>;
 
 /** The backup to restore, as the hypervisor lists it. */
-export interface DrillBackup {
-  readonly kind: DrillSourceKind;
+export interface DrillVmBackup {
+  readonly kind: "hypervisor-vm";
   /** The hypervisor's volume id. */
   readonly id: string;
   readonly vmid: number;
   readonly node: string;
   readonly storage: string;
+}
+
+/** An archive file of the archive backup source (spec 082). */
+export interface DrillArchiveBackup {
+  readonly kind: "archive";
+  /** `<service>/<file>`, the archive source's backup id. */
+  readonly id: string;
+  readonly service: string;
+  /** The file name: letters, digits and `._+-` only. */
+  readonly file: string;
+  readonly sizeBytes: number;
+  /** The checksum sidecar's SHA-256, lower-case hex. */
+  readonly sha256: string;
+}
+
+export type DrillBackup = DrillVmBackup | DrillArchiveBackup;
+
+/**
+ * Reads the archive folder the backup source reads (spec 082). The gate asks `describe` at plan
+ * time and again before apply (drift); the SSH adapter streams `open` to the drill host.
+ */
+export interface DrillArchiveStore {
+  /** Size and sidecar SHA-256 of an archive; null when the file or a well-formed sidecar is gone. */
+  describe(
+    service: string,
+    file: string,
+  ): Promise<{ readonly sizeBytes: number; readonly sha256: string } | null>;
+  /** The archive's bytes, in order. Never writes. */
+  open(service: string, file: string): AsyncIterable<Uint8Array>;
+}
+
+/** Where an archive adapter runs a drill: the host entity and the base folder on it. */
+export interface DrillArchiveLocation {
+  readonly host: string;
+  readonly base: string;
+}
+
+/** A drill adapter for archives: it also says where it runs, for the plan preview. */
+export interface DrillArchivePort extends DrillTargetPort {
+  location(): DrillArchiveLocation;
 }
 
 export interface DrillPrepareOptions {

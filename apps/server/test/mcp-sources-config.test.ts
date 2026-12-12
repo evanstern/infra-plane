@@ -74,6 +74,9 @@ describe("MCP sources configuration", () => {
     expect(problemsOf([entry, entry])).toContain("duplicate source name");
     expect(problemsOf([{ ...entry, name: "akashic" }])).toContain("used by a built-in source");
     expect(problemsOf([{ ...entry, name: "storage" }])).toContain("used by a built-in source");
+    // `new` is the address of the Add engine form (spec 082 D10), so no engine may take it.
+    expect(problemsOf([{ ...entry, name: "new" }])).toContain("reserved for the Add engine");
+    expect(problemsOf([{ ...entry, name: "new" }])).toContain("engine-name-reserved");
     expect(() => load([{ ...entry, name: "notes" }], { ...env, IP_FAKE_SOURCE: "true" })).toThrow(
       /IP_FAKE_SOURCE/,
     );

@@ -12,6 +12,9 @@ export interface DrillCheckRow {
   advisory: boolean;
 }
 
+/** What the unpack check of a service drill does (spec 082), after the word "unpack". */
+export const UNPACK_SUMMARY = "the archive into the scratch folder";
+
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -22,6 +25,8 @@ const summaryOf = (c: Record<string, unknown>): string => {
       return "boot";
     case "agent":
       return "guest agent answers";
+    case "unpack":
+      return UNPACK_SUMMARY;
     case "file":
       return c.sha256 === undefined ? `file ${str(c.path)}` : `file ${str(c.path)}, checksum`;
     case "command":

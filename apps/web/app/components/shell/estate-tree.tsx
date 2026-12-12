@@ -9,6 +9,7 @@ import {
   Globe,
   HardDrive,
   Layers,
+  Library,
   Monitor,
   Plus,
   Server,
@@ -26,6 +27,7 @@ const KIND_ICONS: Record<TreeKind, typeof Server> = {
   stack: Container,
   service: Boxes,
   share: HardDrive,
+  engine: Library,
 };
 
 interface Row {
@@ -72,6 +74,12 @@ function currentId(root: TreeNode, pathname: string): string | null {
   };
   walk(root);
   return (best as { id: string } | null)?.id ?? null;
+}
+
+/** The row's spoken name: the name, "personal" where it applies, then the flag. */
+function treeLabel(node: TreeNode, flag: string | null): string {
+  const parts = [node.name, ...(node.personal ? ["personal"] : []), ...(flag ? [flag] : [])];
+  return parts.join(", ");
 }
 
 function flagLabel(flag: TreeNode["flag"]): string | null {
@@ -177,7 +185,7 @@ export function EstateTree({
         aria-level={level}
         aria-expanded={hasChildren ? isOpen : undefined}
         aria-current={node.id === current ? "page" : undefined}
-        aria-label={label ? `${node.name}, ${label}` : node.name}
+        aria-label={treeLabel(node, label)}
         tabIndex={node.id === tabStop ? 0 : -1}
         onFocus={(event) => {
           if (event.target === event.currentTarget) setFocused(node.id);
@@ -215,6 +223,14 @@ export function EstateTree({
           >
             {node.name}
           </Link>
+          {node.personal ? (
+            <span
+              data-slot="personal-mark"
+              className="shrink-0 rounded border px-1 text-[10px] leading-4 text-muted-foreground"
+            >
+              personal
+            </span>
+          ) : null}
           {node.flag ? (
             <span className="ml-auto shrink-0">
               <StatusBadge

@@ -1,15 +1,16 @@
 ---
-id: TASK-146
+id: TASK-147
 title: 'Shares: re-scan, add a share, permission reasons, group by NAS then folder'
 status: Done
 assignee: []
-created_date: '2026-12-12T10:48:14Z'
-updated_date: '2026-12-12T12:11:20Z'
+created_date: '2026-12-12T13:18:36Z'
+updated_date: '2026-12-12T13:18:45Z'
 labels:
   - storage
   - feedback
 dependencies: []
-ordinal: 126000
+priority: medium
+ordinal: 138000
 ---
 
 ## Description
@@ -37,7 +38,11 @@ Spec 082. D1 root cause and fix in deviations.md (DSM session kept for the proce
 <!-- SECTION:NOTES:BEGIN -->
 Spec 082 (specs/082-shares-rescan-and-grouping). Operator feedback 2026-12-12 10:09Z via coordinator.
 
-Proof: e2e/storage.spec.ts (4 new tests: grouping and breadcrumb, hidden declared share reason then grant and re-scan, change after re-scan with Last scanned moving, add and remove a share); full e2e 208 passed; unit tests packages/core/test/storage-shares.test.ts, storage-operations.test.ts, packages/storage-synology/test/adapter.test.ts, apps/server/test/storage-api.test.ts, apps/web/test/shares-pages.test.tsx. Card renumbered from TASK-145 by backlog doctor (id clash with the backup skip-list card on main).
+Proof: e2e/storage.spec.ts (4 new tests: grouping and breadcrumb, hidden declared share reason then grant and re-scan, change after re-scan with Last scanned moving, add and remove a share); full e2e 208 passed; unit tests packages/core/test/storage-shares.test.ts, storage-operations.test.ts, packages/storage-synology/test/adapter.test.ts, apps/server/test/storage-api.test.ts, apps/web/test/shares-pages.test.tsx. Card renumbered to TASK-147 (id clash with the clock time-bomb card TASK-146 on main; originally TASK-145 vs the backup skip-list card).
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

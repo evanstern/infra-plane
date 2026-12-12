@@ -52,5 +52,5 @@ read is seen after a re-scan and after the session ages) and `packages/core/test
   the demo declares; the report still counts five shares because a hidden share is not a subject.
 - The unreachable-instance edge case uses the existing keep-last-good behaviour; the entry list
   carries `stale: true` and the page says so.
-- The card was TASK-145 when this spec was written; main later gave TASK-145 to the backup skip-list card (spec 081), so `backlog doctor --fix` renumbered this card to TASK-146. Commits made before the renumbering are prefixed TASK-145.
+- The card was TASK-145 when this spec was written; main later gave TASK-145 to the backup skip-list card (spec 081), so the card became TASK-146, and a second clash with the clock time-bomb card on main (PR 99) moved it to TASK-147. Commits made before the renumbering are prefixed TASK-145 or TASK-146.
 - Found by the full e2e run: nothing failed in the 208 tests; the unit run showed `alerts-routing` (a 5 s/30 s backoff test) failing once while the e2e stack and the check ran together, and passing alone.

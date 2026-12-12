@@ -42,6 +42,7 @@ import {
   type DrillService,
   type ExpiryService,
   type Gate,
+  type GatewayService,
   type HealthService,
   type HygieneService,
   type ImageUpdatesService,
@@ -67,6 +68,7 @@ import { buildDependencies, type DependencyWiring } from "./dependencies-wiring.
 import { buildDeployWiring } from "./deploy-wiring.js";
 import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
+import { withEngines } from "./engines-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { buildEvals } from "./evals-wiring.js";
 import { type BuiltExpiry, buildExpiry } from "./expiry-wiring.js";
@@ -78,7 +80,6 @@ import { buildDriftChecks } from "./iac-wiring.js";
 import { buildImageUpdatesWiring } from "./image-updates-wiring.js";
 import { buildIncidents } from "./incidents-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
-import { sourceSettingsOf } from "./mcp-sources-wiring.js";
 import { buildMedia } from "./media-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildNetworkWiring, type NetworkWiring } from "./network-wiring.js";
@@ -161,10 +162,12 @@ export const buildDomainServices = (
     | "provisioning"
     | "iacRunners"
   > & {
-    readonly drillPort?: BuiltDrills["port"];
+    readonly drillPort?: import("@infra-plane/core").DrillTargetPort;
     readonly hostPorts?: BuiltHostPorts | null;
     /** The catalog, reached late: the network service resolves targets through it (spec 074). */
     readonly catalogHolder?: { current: CatalogService | undefined };
+    /** The gateway, reached late: the gate's `ext` family calls it (spec 078). */
+    readonly gatewayHolder?: { current: GatewayService | undefined };
   },
 ): {
   inventory: InventoryService;
@@ -258,15 +261,16 @@ export const buildDomainServices = (
   healthRef = health;
   const alerts = deps.alerts ?? monitoring?.alerts ?? null;
   const detectors = deps.detectors ?? monitoring?.detectors ?? null;
-  const drills = buildDrills(deps.config, {
-    store: deps.store,
-    clock: deps.clock,
-    ...(deps.drillPort ? { port: deps.drillPort } : {}),
-  });
   const hostPorts =
     deps.hostPorts === undefined
       ? buildHostPorts(deps.config, { clock: deps.clock, store: deps.store })
       : deps.hostPorts;
+  const drills = buildDrills(deps.config, {
+    store: deps.store,
+    clock: deps.clock,
+    ...(deps.drillPort ? { port: deps.drillPort } : {}),
+    ...(hostPorts ? { hostAccess: hostPorts.hostAccess } : {}),
+  });
   // Deploy runners (spec 058): the gate's stack family and the deploy records share them.
   const deployWiring = buildDeployWiring(deps.config, { store: deps.store, clock: deps.clock });
   // Proxy routes and DNS records (spec 074): the gate's network family and the service share one.
@@ -300,6 +304,7 @@ export const buildDomainServices = (
     ...(deployWiring ? { stack: deployWiring.stack } : {}),
     ...(networkWiring ? { network: networkWiring.gate } : {}),
     ...(provisioningService ? { iac: { provisioning: provisioningService } } : {}),
+    ...(deps.gatewayHolder ? { ext: { gateway: () => deps.gatewayHolder?.current } } : {}),
     planTtlMinutes: deps.config.planTtlMinutes,
     ...(deps.config.diskCeilingGiB !== null ? { diskCeilingGiB: deps.config.diskCeilingGiB } : {}),
     ...(deps.config.backup.vmStorage !== undefined
@@ -313,16 +318,7 @@ export const buildDomainServices = (
     ...(storage ? { storage } : {}),
     // Each plan stores the blast radius it was made with (spec 055).
     blastRadius: dependencyWiring.blastRadiusForPlan,
-    ...(drills
-      ? {
-          drill: {
-            port: drills.port,
-            checksFor: (subject: string) => drills.service.checksFor(subject),
-            resolveSecret: drills.resolveSecret,
-            backups,
-          },
-        }
-      : {}),
+    ...(drills ? { drill: drills.gateOptions(backups) } : {}),
     ...(hostPorts ? { hostPatch: { actions: hostPorts.actions, facts: hostPorts.facts } } : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
@@ -387,6 +383,9 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   const catalogHolder: { current: CatalogService | undefined } = deps.catalogHolder ?? {
     current: undefined,
   };
+  const gatewayHolder: { current: GatewayService | undefined } = deps.gatewayHolder ?? {
+    current: undefined,
+  };
   const domain: {
     backupSkip?: BackupSkipService;
     inventory: InventoryService;
@@ -410,7 +409,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   } =
     deps.inventory && deps.gate
       ? { inventory: deps.inventory, gate: deps.gate }
-      : buildDomainServices({ ...deps, catalogHolder });
+      : buildDomainServices({ ...deps, catalogHolder, gatewayHolder });
   const runtime = deps.runtime ?? domain.runtime ?? null;
   const storage = deps.storage ?? domain.storage ?? null;
   const expiry: ExpiryService | undefined = deps.expiry ?? domain.expiry ?? undefined;
@@ -594,6 +593,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       agentKeys,
       ...(deps.mcpUpstreamFake ? { fake: deps.mcpUpstreamFake } : {}),
     });
+  gatewayHolder.current = gateway;
   const inbox =
     deps.inbox ??
     createInboxService({
@@ -676,12 +676,15 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         ...(deps.logsFakeStore ? { fakeStore: deps.logsFakeStore } : {}),
       });
   const logs: LogService | undefined = deps.logs ?? builtLogs?.service;
-  const qaPorts = deps.qa
-    ? qaBase
-    : withLogsSource(qaBase, builtLogs, {
-        clock: deps.clock,
-        uiBaseUrl: deps.config.publicUrl,
-      });
+  const qaPorts = withEngines(
+    deps.qa
+      ? qaBase
+      : withLogsSource(qaBase, builtLogs, {
+          clock: deps.clock,
+          uiBaseUrl: deps.config.publicUrl,
+        }),
+    { store: deps.store, clock: deps.clock },
+  );
   const timeline = buildTimeline(
     deps.store,
     backups,
@@ -829,13 +832,15 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     timeline,
     reports,
     qaService,
-    sourceSettings: () => sourceSettingsOf(qaPorts.sources),
+    ...(qaPorts.engineService ? { engines: qaPorts.engineService } : {}),
     evals:
       deps.evals ??
       buildEvals({ config: deps.config, store: deps.store, clock: deps.clock, qa: qaService }),
   };
   // The scripted agent's tool calls run on these services (spec 053).
   agent.operations?.bind(() => services);
+  // An engine's Inbox items read through the Inbox by entity (spec 082 D7).
+  qaPorts.engineService?.bindInbox(async () => (await inbox.list()).groups.flatMap((g) => g.items));
   const storeUp = storeProbe(deps.store, deps.clock);
   // The hypervisor port has no ping; a node listing is the cheapest real read.
   const hypervisorUp = cachedProbe(async () => {

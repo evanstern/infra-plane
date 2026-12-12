@@ -14,6 +14,8 @@ export const ASSIST_PROFILE_IDS = [
   "inbox",
   "inbox.item",
   "estate.vm",
+  "estate.engines",
+  "estate.engine",
   "estate.changes",
   "estate.drift",
   "secrets",
@@ -37,6 +39,8 @@ export const assistContextSchemas = {
   inbox: z.object({ itemId: inboxItemIdSchema.optional() }).strict(),
   "inbox.item": z.object({ itemId: inboxItemIdSchema }).strict(),
   "estate.vm": z.object({ vmid: vmidSchema }).strict(),
+  "estate.engines": z.object({}).strict(),
+  "estate.engine": z.object({ engine: z.string().min(1).max(100) }).strict(),
   "estate.changes": z.object({ entity: entityKeySchema }).strict(),
   "estate.drift": z.object({}).strict(),
   secrets: z.object({}).strict(),
@@ -153,6 +157,8 @@ export const assistProfileViewSchema = z.object({
       mark: z.literal("run").optional(),
       /** False for a tool the 15-tool limit leaves out of a turn. */
       inTurn: z.boolean(),
+      /** A pass-through tool's server name (spec 078 D8): the panel groups these under it. */
+      server: z.string().optional(),
     }),
   ),
   /** Plan kinds `plan_change` may propose here; empty when the view proposes none. */

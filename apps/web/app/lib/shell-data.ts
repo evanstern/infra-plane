@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import {
   getBackups,
   getCoverage,
+  getEngines,
   getInbox,
   getInventory,
   getProvisioningProfiles,
@@ -46,8 +47,13 @@ export function useEstateTree(enabled: boolean, pathname: string): TreeNode | nu
       // Without storage (none configured, or a failed read) the tree has no Shares group.
       getStorageShares().catch(() => []),
       getStorageInstances().catch(() => []),
+      // Without engines (none configured, or a failed read) the tree has no Context engines group.
+      getEngines().then(
+        (l) => l.engines,
+        () => [],
+      ),
     ]).then(
-      ([inventory, subjects, hosts, entries, rows, shares, storageInstances]) => {
+      ([inventory, subjects, hosts, entries, rows, shares, storageInstances, engines]) => {
         if (!cancelled) {
           setTree(
             buildEstateTree(
@@ -58,6 +64,7 @@ export function useEstateTree(enabled: boolean, pathname: string): TreeNode | nu
               { entries, rows },
               shares,
               storageInstances,
+              engines,
             ),
           );
         }

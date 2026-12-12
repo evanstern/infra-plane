@@ -21,6 +21,8 @@
     "@infra-plane/iac-terraform": "workspace:*",
     "@infra-plane/desired-fake": "workspace:*",
     "@infra-plane/desired-iac-dir": "workspace:*",
+    "@infra-plane/drill-archive-fake": "workspace:*",
+    "@infra-plane/drill-archive-ssh": "workspace:*",
     "@infra-plane/drill-fake": "workspace:*",
     "@infra-plane/drill-proxmox": "workspace:*",
     "@infra-plane/dns-fake": "workspace:*",

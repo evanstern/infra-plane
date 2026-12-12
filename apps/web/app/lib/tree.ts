@@ -4,6 +4,7 @@ import {
   BACKUP_FLAGS,
   type CatalogEntryView,
   type CoverageRow,
+  type EngineSummary,
   type RuntimeHostState,
   type ShareView,
   type StorageInstanceView,
@@ -15,7 +16,7 @@ import { type PillSpec, stackAddress, stackFlagPill } from "~/lib/runtime";
 import { isGapCell, serviceAddress } from "~/lib/services";
 import { instanceAddress, SHARES_ADDRESS, shareAddress } from "~/lib/storage";
 
-export type TreeKind = "realm" | "group" | "node" | "vm" | "stack" | "service" | "share";
+export type TreeKind = "realm" | "group" | "node" | "vm" | "stack" | "service" | "share" | "engine";
 
 /** A state worth a pill on a tree row: a family and a state of the state table. */
 export interface TreeFlag {
@@ -27,7 +28,8 @@ export interface TreeFlag {
     | "Step"
     | "Check"
     | "Coverage"
-    | "Capacity";
+    | "Capacity"
+    | "Engine";
   state: string;
   /** The runtime's own word, shown after the table's label (a stack's "unhealthy"). */
   detail?: string;
@@ -43,6 +45,8 @@ export interface TreeNode {
   /** The most urgent flag among this row's own and its children's, or null. */
   flag: TreeFlag | null;
   children: TreeNode[];
+  /** An engine row labelled personal: the row shows a small "personal" mark (spec 082 D9). */
+  personal?: true;
 }
 
 const RUNG_RANK: Record<Rung, number> = { solid: 0, mid: 1, pale: 2 };
@@ -53,6 +57,8 @@ const NODE_FLAG_STATES = new Set(["offline", "unknown"]);
 const VM_FLAG_STATES = new Set(["unknown"]);
 // Capacity is a flag only when storage is filling or full; ok and unknown are plain states.
 const CAPACITY_FLAG_STATES = new Set(["filling", "full"]);
+// An engine is a flag when it is slow or unreachable; reachable and not searched yet are plain states.
+const ENGINE_FLAG_STATES = new Set(["slow", "unreachable"]);
 
 function urgency(flag: TreeFlag): [number, number, number] | null {
   const entry = findState(flag.family, flag.state);
@@ -78,6 +84,7 @@ export function topFlag(flags: readonly TreeFlag[]): TreeFlag | null {
     if (!flag.declared && flag.family === "VM" && !VM_FLAG_STATES.has(flag.state)) continue;
     if (!flag.declared && flag.family === "Capacity" && !CAPACITY_FLAG_STATES.has(flag.state))
       continue;
+    if (!flag.declared && flag.family === "Engine" && !ENGINE_FLAG_STATES.has(flag.state)) continue;
     const rank = urgency(flag);
     if (!rank) continue;
     const better =
@@ -219,6 +226,35 @@ function sharesGroup(
   };
 }
 
+export const ENGINES_ADDRESS = "/estate/engines";
+export const engineAddress = (name: string): string =>
+  `${ENGINES_ADDRESS}/${encodeURIComponent(name)}`;
+
+/**
+ * The "Context engines" group (spec 082 D9): one row per engine, in configuration order. Null when
+ * no engine is configured, so there is no group.
+ */
+function enginesGroup(engines: readonly EngineSummary[]): TreeNode | null {
+  if (engines.length === 0) return null;
+  const children: TreeNode[] = engines.map((e) => ({
+    id: `engine:${e.name}`,
+    kind: "engine" as const,
+    name: e.name,
+    to: engineAddress(e.name),
+    flag: topFlag([{ family: "Engine", state: e.state }]),
+    children: [],
+    ...(e.personal ? { personal: true as const } : {}),
+  }));
+  return {
+    id: "group:engines",
+    kind: "group",
+    name: "Context engines",
+    to: ENGINES_ADDRESS,
+    flag: worst(children),
+    children,
+  };
+}
+
 /**
  * Builds the tree from the inventory, the backup subjects, (spec 044) the runtime hosts and (spec
  * 046) the service catalog. Rows keep the inventory's order. A host's stacks sit under the VM it
@@ -235,6 +271,7 @@ export function buildEstateTree(
   catalog: ServiceTreeInput = { entries: [], rows: [] },
   shares: readonly ShareView[] = [],
   storageInstances: readonly StorageInstanceView[] = [],
+  engines: readonly EngineSummary[] = [],
 ): TreeNode {
   const backupFlags = new Map(subjects.map((s) => [s.subject.key, s.flags]));
   const vmids = new Set(inventory.vms.map((vm) => vm.vmid));
@@ -318,6 +355,8 @@ export function buildEstateTree(
   }
   const sharesRow = sharesGroup(shares, storageInstances);
   if (sharesRow) children.push(sharesRow);
+  const enginesRow = enginesGroup(engines);
+  if (enginesRow) children.push(enginesRow);
   return {
     id: "realm",
     kind: "realm",
