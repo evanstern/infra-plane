@@ -1,11 +1,11 @@
 ---
 id: TASK-138
 title: 'Retrieval tab: how answers use an engine, from infra-plane''s own records'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-12T10:44:31Z'
-updated_date: '2026-12-12T12:20:04Z'
+updated_date: '2026-12-12T12:20:24Z'
 labels:
   - roadmap
   - context-engines
@@ -44,4 +44,14 @@ Spec 084 (specs/084-engine-retrieval-tab). No operator question open. Built on t
 
 <!-- SECTION:NOTES:BEGIN -->
 Implemented per specs/084-engine-retrieval-tab (plan.md D1 findings: citation engine and routed/timedOut/failed already stored; freshness outcomes were not, so AnswerRecord.freshness added and stored on check). Deviations in specs/084-engine-retrieval-tab/deviations.md. Gates: turbo lint lint:root boundaries tokens build typecheck test eval:demo green except the known local drift-check-redaction failure; e2e engines.spec.ts (8) and qa.spec.ts (2) pass.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+served= is the implementer's own report: the subagent transcript is not readable from this cloud container.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Retrieval tab (spec 084): read model from answer records and engine calls (stat row, 14-day chart with text table, most cited, evaluation filtered by mustCite engine, where it did not help), GET /api/engines/:engine/retrieval, citation check results now stored on the answer record (stale/gone count from then).
+<!-- SECTION:FINAL_SUMMARY:END -->
