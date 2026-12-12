@@ -10,7 +10,6 @@ import {
 } from "@infra-plane/ui/components/ai/prompt-input";
 import { AnswerSources } from "@infra-plane/ui/components/ds/answer-sources";
 import { type ChipFreshness, CitationChip } from "@infra-plane/ui/components/ds/citation-chip";
-import { Confirmation } from "@infra-plane/ui/components/ds/confirmation";
 import { DisplayBlock, type PlanHooks } from "@infra-plane/ui/components/ds/display-blocks";
 import { PlanBlock } from "@infra-plane/ui/components/ds/plan-block";
 import {
@@ -35,21 +34,21 @@ import {
   useRef,
   useState,
 } from "react";
-import { Link, useNavigate, useRouteLoaderData } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { ViewMarker } from "~/components/assistant/now-looking-card";
+import { CaptureFlow } from "~/components/capture/capture-flow";
+import { TurnConfirmation } from "~/components/qa-confirmation";
 import { useCsrf } from "~/components/vm-actions";
-import { ApiError, decidePlan, getPlan, type PlanDetail, settleConfirmation } from "~/lib/api";
+import { ApiError, decidePlan, getPlan, openResearchItem, type PlanDetail } from "~/lib/api";
 import { PROFILE_NAMES } from "~/lib/assist";
 import { renderInline } from "~/lib/inline-markdown";
 import { sourceLabel, usePersonalSourceNames } from "~/lib/personal-sources";
 import { ask, findChat, type QaChatEntry } from "~/lib/qa-chat";
 import { loadFreshness } from "~/lib/qa-freshness";
 import { fullFromDetail, PLAN_MOVED, planNow, readablePlanIds } from "~/lib/qa-plans";
-import { reasonText } from "~/lib/qa-reason-text";
+import { ABSTAIN_TEXT, reasonText } from "~/lib/qa-reason-text";
 import { loadHistory, stopHistory, useHistory, usePastTurns } from "~/lib/qa-session";
 import {
-  type AbstainReason,
-  type ConfirmationView,
   citationSummary,
   type DisplayPart,
   mergeTurns,
@@ -60,7 +59,6 @@ import {
 } from "~/lib/qa-turn";
 import { applyUiIntent, undoUiIntent, useIntentOutcome } from "~/lib/ui-intents";
 import { useNowMs } from "~/lib/use-now";
-import type { loader as rootLoader } from "../root";
 
 const MAX_QUESTION = 2000;
 
@@ -72,14 +70,6 @@ export interface TurnMarker {
 
 /** A leading list marker: a bullet or a number. Group 1 is the marker. */
 const LIST_MARKER = /^([-*+]|\d+[.)])\s+/;
-
-const ABSTAIN_TEXT: Record<AbstainReason, string> = {
-  "no-hits": "No source supports an answer to this question.",
-  "no-support": "The sources searched do not support an answer.",
-  "all-citations-failed": "Every citation the draft answer made failed its checks.",
-  uncited: "The draft answer made claims without citing a source.",
-  "sources-down": "No source could be reached, so no model was asked.",
-};
 
 /** The text of a refusal that arrives before the stream starts. */
 export function refusalText(err: unknown): { text: string; newConversation: boolean } {
@@ -365,58 +355,6 @@ function PlanDisplays({ displays }: { displays: readonly DisplayPart[] }) {
   );
 }
 
-/**
- * The record write the assistant asked for (spec 040): the Confirmation, settled by the operator
- * through the confirmation endpoints. The view the server returns replaces the one shown, so a
- * second click can never write twice.
- */
-function TurnConfirmation({
-  answerId,
-  confirmation,
-}: {
-  answerId: string;
-  confirmation: ConfirmationView;
-}) {
-  const csrf = useCsrf();
-  const root = useRouteLoaderData<typeof rootLoader>("root");
-  const [view, setView] = useState(confirmation);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const nowMs = useNowMs();
-  // A confirmation the stream sent again (settled elsewhere) replaces the one held here.
-  useEffect(() => setView(confirmation), [confirmation]);
-
-  async function settle(action: "confirm" | "cancel" | "undo", reason?: string) {
-    setBusy(true);
-    setError(null);
-    try {
-      setView(await settleConfirmation(answerId, view.id, action, csrf, reason));
-    } catch (e) {
-      if (e instanceof ApiError && e.code === "expired") {
-        setError("This confirmation expired. Ask again.");
-      } else if (e instanceof ApiError && e.code === "not-pending") {
-        setError("This confirmation was already settled. Reload to see how.");
-      } else {
-        setError(message(e));
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Confirmation
-      confirmation={view}
-      actor={{ kind: "operator", name: root?.operator?.displayName ?? "operator" }}
-      nowMs={nowMs}
-      busy={busy}
-      error={error}
-      onConfirm={(reason) => void settle("confirm", reason)}
-      onCancel={() => void settle("cancel")}
-      onUndo={() => void settle("undo")}
-    />
-  );
-}
-
 /** The view action line of one applied (or refused) page action, with its Undo. */
 function IntentLine({ outcomeKey }: { outcomeKey: string }) {
   const outcome = useIntentOutcome(outcomeKey);
@@ -427,6 +365,60 @@ function IntentLine({ outcomeKey }: { outcomeKey: string }) {
       state={outcome.state}
       onUndo={outcome.undo ? () => undoUiIntent(outcomeKey) : undefined}
     />
+  );
+}
+
+/**
+ * "Open a research item" on an abstained answer (spec 072 D5): one click puts the question, the
+ * sources searched and the reason in the inbox. It is the operator's own inbox, so there is no
+ * confirmation; asking twice opens one item.
+ */
+function OpenResearch({ answerId }: { answerId: string }) {
+  const csrf = useCsrf();
+  const [state, setState] = useState<
+    | { step: "idle" }
+    | { step: "busy" }
+    | { step: "opened"; href: string }
+    | { step: "failed"; text: string }
+  >({ step: "idle" });
+  async function open() {
+    setState({ step: "busy" });
+    try {
+      const out = await openResearchItem(answerId, csrf);
+      setState({ step: "opened", href: out.href });
+    } catch (e) {
+      setState({
+        step: "failed",
+        text: e instanceof ApiError ? (e.detail ?? e.message) : message(e),
+      });
+    }
+  }
+  return (
+    <div data-slot="open-research" className="mt-2 text-sm">
+      {state.step === "opened" ? (
+        <p role="status" className="m-0">
+          Research item opened.{" "}
+          <Link to={state.href} className="font-medium underline underline-offset-2">
+            See it in the inbox
+          </Link>
+        </p>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={state.step === "busy"}
+          onClick={() => void open()}
+        >
+          {state.step === "busy" ? "Opening..." : "Open a research item"}
+        </Button>
+      )}
+      {state.step === "failed" ? (
+        <p role="alert" className="mt-1 mb-0 text-destructive">
+          {state.text}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -493,6 +485,9 @@ export const TurnView = memo(function TurnView({ turn }: { turn: TurnState }) {
           <span className="font-medium">No answer.</span> {ABSTAIN_TEXT[turn.abstain.reason]}
         </p>
       ) : null}
+      {turn.abstain && turn.answerId && turn.status !== "streaming" ? (
+        <OpenResearch answerId={turn.answerId} />
+      ) : null}
       {turn.error ? (
         <p role="alert" className="mt-2 text-sm text-destructive" data-slot="turn-error">
           {turn.error.code === "model-unavailable"
@@ -527,6 +522,12 @@ function Turns({
   markers?: readonly TurnMarker[];
 }) {
   const historyStatus = useHistory(conversationId);
+  // The Capture menu rides on the last turn, once it has finished with an answer (spec 072 D1).
+  const last = turns[turns.length - 1];
+  const captureTurn =
+    last && last.status === "done" && last.sentences.length > 0 && !last.abstain && !last.error
+      ? last
+      : null;
   return (
     <div className="grid gap-4 pt-4">
       {conversationId && historyStatus === "loading" && turns.length === 0 ? (
@@ -549,6 +550,9 @@ function Turns({
           <TurnView turn={t} />
         </Fragment>
       ))}
+      {conversationId && captureTurn?.answerId ? (
+        <CaptureFlow conversationId={conversationId} answerId={captureTurn.answerId} />
+      ) : null}
     </div>
   );
 }
