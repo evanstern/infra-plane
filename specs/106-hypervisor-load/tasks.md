@@ -29,4 +29,4 @@
 
 ## Phase 3: Docs and gates
 
-- [ ] T007 docs (R8); full check
+- [x] T007 docs (R8); full check
