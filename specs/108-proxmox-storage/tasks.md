@@ -21,4 +21,4 @@
 - [x] T002 Proxmox storage adapter and fixture routes (D2); SC1, SC4
 - [x] T003 Forecast backfill in the storage service (D4); SC2
 - [x] T004 Config kind `proxmox`, wiring, start-up check (D5); SC3
-- [ ] T005 Docs (D7); full check
+- [x] T005 Docs (D7); full check
