@@ -26,6 +26,12 @@ export {
   type PveFormValue,
 } from "./client.js";
 export type { ConsoleCredential } from "./console.js";
+export {
+  createProxmoxHousekeeping,
+  type ProxmoxHousekeepingOptions,
+  smartStateOf,
+  wearoutUsedPct,
+} from "./housekeeping.js";
 export { taskStatus as pveTaskStatus } from "./tasks.js";
 
 export interface ProxmoxHypervisorOptions extends PveClientOptions {
