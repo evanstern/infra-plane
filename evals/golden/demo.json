@@ -75,6 +75,50 @@
       "question": "Who owns the backup runbook?",
       "expect": "abstain",
       "tags": ["no-support"]
+    },
+    {
+      "id": "provenance-observed",
+      "question": "Which VMs are running on node-a right now?",
+      "expect": "answer",
+      "mustCite": ["inventory"],
+      "mustContain": ["demo-web", "demo-db"],
+      "tags": ["live", "provenance"],
+      "expectProvenance": {
+        "are running on node-a": "observed"
+      }
+    },
+    {
+      "id": "provenance-documented",
+      "question": "Where is the backup runbook kept?",
+      "expect": "answer",
+      "mustCite": ["runbook"],
+      "mustContain": ["runbooks/demo-web.md"],
+      "tags": ["document", "provenance"],
+      "expectProvenance": {
+        "is kept at runbooks/demo-web.md": "documented"
+      }
+    },
+    {
+      "id": "provenance-inferred",
+      "question": "When will the next backups run?",
+      "expect": "answer",
+      "mustCite": ["runbook"],
+      "tags": ["document", "provenance"],
+      "expectProvenance": {
+        "nightly at 02:00": "documented",
+        "the next backups": "inferred"
+      }
+    },
+    {
+      "id": "provenance-disagreement",
+      "question": "Which node is demo-web on, by the roster and by live state?",
+      "expect": "answer",
+      "mustCite": ["roster"],
+      "mustContain": ["node-b", "node-a"],
+      "tags": ["live", "document", "provenance"],
+      "expectProvenance": {
+        "in the roster": "observed"
+      }
     }
   ]
 }

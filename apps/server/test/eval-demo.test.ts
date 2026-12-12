@@ -15,7 +15,7 @@ const thresholds = parseThresholds(
 describe("the demo golden set", () => {
   it("holds answer cases with mustCite and abstain cases", () => {
     expect(set.cases.length).toBeGreaterThanOrEqual(8);
-    expect(set.cases.length).toBeLessThanOrEqual(12);
+    expect(set.cases.length).toBeLessThanOrEqual(16);
     expect(set.cases.some((c) => c.expect === "answer" && c.mustCite.length > 0)).toBe(true);
     expect(set.cases.some((c) => c.expect === "abstain")).toBe(true);
   });
@@ -31,7 +31,19 @@ describe("the demo golden set", () => {
       citationRecall: 1,
       abstentionAccuracy: 1,
       judgeVerifiedRate: 1,
+      provenanceAccuracy: 1,
     });
+    // One case each for observed, documented, inferred and a disagreement (spec 069 D7).
+    const declared = new Set(set.cases.flatMap((c) => Object.values(c.expectProvenance ?? {})));
+    expect([...declared].sort()).toEqual(["documented", "inferred", "observed"]);
+    expect(result.cases.filter((c) => c.provenance !== null).map((c) => c.caseId)).toEqual(
+      expect.arrayContaining([
+        "provenance-observed",
+        "provenance-documented",
+        "provenance-inferred",
+        "provenance-disagreement",
+      ]),
+    );
     expect(result.totals.citations.reasons.parse ?? 0).toBe(0);
   });
 

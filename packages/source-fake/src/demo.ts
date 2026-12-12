@@ -45,4 +45,12 @@ export const DEMO_CORPUS: readonly FakeItemSeed[] = [
     content: "Both nodes share one management network. Name resolution uses example.internal.",
     hitWords: ["network", "subnet", "dns", "management"],
   },
+  {
+    id: "roster",
+    title: "Node roster",
+    locator: "docs/roster.md",
+    url: "https://example.internal/docs/roster",
+    content: "The roster places demo-web on node-b.",
+    hitWords: ["roster"],
+  },
 ];

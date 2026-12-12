@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AnswerQualitySection, RateTrend } from "../app/components/settings/answer-quality-section";
-import { failureText, pct, trendDirection, trendPoints } from "../app/lib/evals";
+import { caseProvenance, failureText, pct, trendDirection, trendPoints } from "../app/lib/evals";
 
 afterEach(() => {
   cleanup();
@@ -21,6 +21,7 @@ const totals = (precision: number): EvalTotals => ({
   citationRecall: 0.5,
   abstentionAccuracy: 1,
   judgeVerifiedRate: 1,
+  provenanceAccuracy: 0.75,
   citations: { ...counts, reasons: { parse: 1 } },
   answerLatency: { meanMs: 400, maxMs: 500 },
   judgeLatency: { meanMs: 250, maxMs: 300 },
@@ -36,6 +37,7 @@ const good: EvalCaseScore = {
   citations: counts,
   mustCite: { required: 1, cited: 1, missing: [] },
   phrasesMissing: [],
+  provenance: null,
   answerMs: 400,
   judgeMs: 250,
   passed: true,
@@ -71,6 +73,17 @@ describe("answer quality helpers", () => {
     expect(failureText(bad)).toContain("A required source was not cited");
     expect(failureText(bad)).toContain("missing: network");
     expect(failureText(good)).toBe("-");
+    expect(
+      failureText({
+        ...bad,
+        failures: ["wrong-provenance"],
+        provenance: { declared: 2, correct: 1, wrong: ["next backups"] },
+      }),
+    ).toContain("provenance: next backups");
+    expect(caseProvenance(good)).toBe("n/a");
+    expect(caseProvenance({ ...good, provenance: { declared: 4, correct: 3, wrong: ["x"] } })).toBe(
+      "75%",
+    );
     const runs = [
       run("b", "2026-12-02T00:00:00.000Z", 0.9),
       run("a", "2026-12-01T00:00:00.000Z", 1),
@@ -154,8 +167,11 @@ describe("AnswerQualitySection", () => {
     const runs = await screen.findByRole("table", { name: "Eval runs" }, { timeout: 8000 });
     await waitFor(() => expect(within(runs).getByText("Finished")).toBeTruthy(), { timeout: 8000 });
     expect(within(runs).getByText("90%")).toBeTruthy();
+    expect(within(runs).getByRole("columnheader", { name: "Provenance accuracy" })).toBeTruthy();
+    expect(within(runs).getByText("75%")).toBeTruthy();
     const cases = await screen.findByRole("table", { name: "Cases of the run" });
     expect(within(cases).getByText("restart-procedure")).toBeTruthy();
+    expect(within(cases).getByRole("columnheader", { name: "Provenance" })).toBeTruthy();
     expect(within(cases).getByText(/Failed: A required source was not cited/)).toBeTruthy();
     expect(
       within(cases).getAllByRole("link", { name: "Open answer" })[0]?.getAttribute("href"),

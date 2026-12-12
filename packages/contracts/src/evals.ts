@@ -84,6 +84,8 @@ export const evalThresholdsSchema = z
     minCitationRecall: rate.optional(),
     minAbstentionAccuracy: rate.optional(),
     minJudgeVerifiedRate: rate.optional(),
+    /** Declared provenance phrases whose sentence carried the declared value (spec 069). */
+    minProvenanceAccuracy: rate.optional(),
     /** Citations that ended not-verified for reason `parse`. */
     maxParseReasons: nonNegInt.optional(),
     /** Cases that did not pass. */
@@ -115,6 +117,7 @@ export const EVAL_FAILURES = [
   "missing-phrase",
   "unsupported-citation",
   "judge-unsettled",
+  "wrong-provenance",
   "timeout",
   "cancelled",
 ] as const;
@@ -138,6 +141,15 @@ export const evalCaseScoreSchema = z.object({
   /** Required items, and how many of them the answer cited. */
   mustCite: z.object({ required: nonNegInt, cited: nonNegInt, missing: z.array(z.string()) }),
   phrasesMissing: z.array(z.string()),
+  /**
+   * Provenance of the phrases the case declared in `expectProvenance` (spec 069): how many it
+   * declared, how many sat in a sentence with that value, and the phrases that did not. Null when
+   * the case declares none. Absent in older records.
+   */
+  provenance: z
+    .object({ declared: nonNegInt, correct: nonNegInt, wrong: z.array(z.string()) })
+    .nullable()
+    .default(null),
   /** Time to the standing answer, and the judge's time after it; null when not reached. */
   answerMs: nonNegInt.nullable(),
   judgeMs: nonNegInt.nullable(),
@@ -161,6 +173,8 @@ export const evalTotalsSchema = z.object({
   abstentionAccuracy: nullableRate,
   /** Judged citations over all citations; null with no citations. */
   judgeVerifiedRate: nullableRate,
+  /** Declared provenance phrases right over declared; null when no case declares any (spec 069). */
+  provenanceAccuracy: nullableRate.default(null),
   citations: citationCountsSchema,
   answerLatency: latencySchema,
   judgeLatency: latencySchema,
