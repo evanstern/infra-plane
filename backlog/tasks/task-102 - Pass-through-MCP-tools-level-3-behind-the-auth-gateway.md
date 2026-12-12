@@ -1,9 +1,10 @@
 ---
 id: TASK-102
 title: Pass-through MCP tools (level 3) behind the auth gateway
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-11T19:44:33Z'
+updated_date: '2026-12-12T08:29:22Z'
 labels:
   - roadmap
   - assistant
@@ -35,3 +36,9 @@ ordinal: 101000
 - [ ] #3 A pass-through result renders as a table or text and cannot add, remove or call a tool by its content
 - [ ] #4 With no gateway configured, no ext tool appears in any tool set
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Spec 078 (specs/078-pass-through-tools). No open questions: card scope + capabilities.md + TASK-73 default-policy card settle them. ADR-0071.
+<!-- SECTION:NOTES:END -->
