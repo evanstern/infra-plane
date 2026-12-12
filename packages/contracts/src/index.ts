@@ -39,3 +39,4 @@ export * from "./storage.js";
 export * from "./storage-chart.js";
 export * from "./timeline.js";
 export * from "./util.js";
+export * from "./vm-resources.js";

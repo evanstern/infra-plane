@@ -19,6 +19,8 @@ export interface PveClientOptions {
 export interface PveClient {
   get(path: string, query?: Record<string, string | number>): Promise<unknown>;
   post(path: string, form?: Record<string, string | number>): Promise<unknown>;
+  /** PUT with a form body, as PVE expects. Used by disk resize (spec 062). */
+  put(path: string, form?: Record<string, string | number>): Promise<unknown>;
   /** DELETE; parameters ride the query string, as PVE expects. Used by the restore-drill adapter. */
   delete(path: string, query?: Record<string, string | number>): Promise<unknown>;
 }
@@ -31,8 +33,9 @@ interface RawResponse {
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 
-const redact = (text: string, secret: string): string => {
-  const safe = secret === "" ? text : text.split(secret).join("[redacted]");
+const redact = (text: string, secrets: readonly string[]): string => {
+  let safe = text;
+  for (const secret of secrets) if (secret !== "") safe = safe.split(secret).join("[redacted]");
   return safe.length > 300 ? `${safe.slice(0, 300)}…` : safe;
 };
 
@@ -51,8 +54,8 @@ const errorText = (res: RawResponse): string => {
   return parts.filter((p) => p !== "").join(" - ");
 };
 
-const mapStatus = (res: RawResponse, secret: string): PortError => {
-  const text = redact(errorText(res), secret);
+const mapStatus = (res: RawResponse, secrets: readonly string[]): PortError => {
+  const text = redact(errorText(res), secrets);
   if (res.status === 401) return new PortError("Forbidden", "authentication failed");
   if (res.status === 403) return new PortError("Forbidden", text || "permission denied");
   if (res.status === 404 || /does not exist|no such (task|file)/i.test(text)) {
@@ -63,39 +66,54 @@ const mapStatus = (res: RawResponse, secret: string): PortError => {
   return new PortError("Unreachable", `hypervisor error ${res.status}: ${text}`);
 };
 
-export const createPveClient = (opts: PveClientOptions): PveClient => {
+export type PveConnectionOptions = Pick<
+  PveClientOptions,
+  "baseUrl" | "ca" | "insecureTls" | "timeoutMs"
+>;
+
+/**
+ * The client over any authentication: `headers` ride every request and each of `secrets` is
+ * scrubbed from every error message. The token client and the console's ticket client (spec 062)
+ * are built on it.
+ */
+export const createRawPveClient = (
+  opts: PveConnectionOptions,
+  headers: Readonly<Record<string, string>>,
+  secrets: readonly string[],
+): PveClient => {
   const base = new URL(opts.baseUrl);
   const secure = base.protocol === "https:";
   const prefix = `${base.pathname.replace(/\/+$/, "").replace(/\/api2\/json$/, "")}/api2/json`;
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const auth = `PVEAPIToken=${opts.tokenId}=${opts.tokenSecret}`;
 
   const send = (
-    method: "GET" | "POST" | "DELETE",
+    method: "GET" | "POST" | "PUT" | "DELETE",
     path: string,
     params: Record<string, string | number> | undefined,
   ): Promise<RawResponse> =>
     new Promise((resolve, reject) => {
       const qs = new URLSearchParams(
-        Object.entries(method === "POST" ? {} : (params ?? {})).map(([k, v]) => [k, String(v)]),
+        Object.entries(method === "POST" || method === "PUT" ? {} : (params ?? {})).map(
+          ([k, v]) => [k, String(v)],
+        ),
       ).toString();
       const form =
-        method === "POST"
+        method === "POST" || method === "PUT"
           ? new URLSearchParams(
               Object.entries(params ?? {}).map(([k, v]) => [k, String(v)]),
             ).toString()
           : "";
-      const headers: Record<string, string> = { Authorization: auth, Accept: "application/json" };
-      if (method === "POST") {
-        headers["Content-Type"] = "application/x-www-form-urlencoded";
-        headers["Content-Length"] = String(Buffer.byteLength(form));
+      const reqHeaders: Record<string, string> = { ...headers, Accept: "application/json" };
+      if (method === "POST" || method === "PUT") {
+        reqHeaders["Content-Type"] = "application/x-www-form-urlencoded";
+        reqHeaders["Content-Length"] = String(Buffer.byteLength(form));
       }
       const common = {
         method,
         hostname: base.hostname,
         port: base.port === "" ? (secure ? 443 : 80) : Number(base.port),
         path: `${prefix}${path}${qs === "" ? "" : `?${qs}`}`,
-        headers,
+        headers: reqHeaders,
       };
       const req = secure
         ? httpsRequest({
@@ -125,11 +143,11 @@ export const createPveClient = (opts: PveClientOptions): PveClient => {
         clearTimeout(timer);
         reject(e);
       });
-      req.end(method === "POST" ? form : undefined);
+      req.end(method === "POST" || method === "PUT" ? form : undefined);
     });
 
   const call = async (
-    method: "GET" | "POST" | "DELETE",
+    method: "GET" | "POST" | "PUT" | "DELETE",
     path: string,
     params?: Record<string, string | number>,
   ): Promise<unknown> => {
@@ -144,12 +162,9 @@ export const createPveClient = (opts: PveClientOptions): PveClient => {
           : typeof code === "string"
             ? code
             : "connection failed";
-      throw new PortError(
-        "Unreachable",
-        `hypervisor unreachable: ${redact(reason, opts.tokenSecret)}`,
-      );
+      throw new PortError("Unreachable", `hypervisor unreachable: ${redact(reason, secrets)}`);
     }
-    if (res.status < 200 || res.status >= 300) throw mapStatus(res, opts.tokenSecret);
+    if (res.status < 200 || res.status >= 300) throw mapStatus(res, secrets);
     try {
       return (JSON.parse(res.body) as { data?: unknown }).data ?? null;
     } catch {
@@ -160,6 +175,12 @@ export const createPveClient = (opts: PveClientOptions): PveClient => {
   return {
     get: (path, query) => call("GET", path, query),
     post: (path, form) => call("POST", path, form),
+    put: (path, form) => call("PUT", path, form),
     delete: (path, query) => call("DELETE", path, query),
   };
 };
+
+export const createPveClient = (opts: PveClientOptions): PveClient =>
+  createRawPveClient(opts, { Authorization: `PVEAPIToken=${opts.tokenId}=${opts.tokenSecret}` }, [
+    opts.tokenSecret,
+  ]);

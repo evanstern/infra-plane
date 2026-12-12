@@ -11,6 +11,7 @@ import type {
   AuditService,
   BackupService,
   CatalogService,
+  ConsoleSessions,
   CoverageService,
   DependencyService,
   DeployService,
@@ -42,6 +43,8 @@ import type {
   SecretsService,
   StorageService,
   TimelineService,
+  VmResourcesService,
+  VmTranscodesService,
 } from "@infra-plane/core";
 import type { SessionManager, SessionRecord } from "./auth/session.js";
 
@@ -106,6 +109,12 @@ export interface ApiServices {
   /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
   readonly dependencies?: DependencyService;
   readonly inbox: InboxService;
+  /** VM allocation, metric series and right-sizing hints (spec 062). */
+  readonly vmResources: VmResourcesService;
+  /** Operator console sessions (spec 062). */
+  readonly consoleSessions: ConsoleSessions;
+  /** Transcodes of the media servers placed on a VM; absent when none is configured (spec 062). */
+  readonly transcodes?: VmTranscodesService;
   readonly scheduler: SchedulerService;
   /** Configured agent runtimes and the runs started on them (spec 052). */
   readonly agentRuntimes: AgentRuntimeService;

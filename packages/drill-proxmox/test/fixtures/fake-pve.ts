@@ -165,6 +165,9 @@ export const createFakePve = (seed: FxVm[] = []): FakePve => {
       throw new PortError("NotFound", `no route POST ${path}`);
     },
 
+    async put(path) {
+      throw new PortError("Invalid", `PUT ${path} is not used by the drill adapter`);
+    },
     async delete(path, query) {
       calls.push({ method: "DELETE", path, params: query });
       const vm = vmFrom(path);

@@ -2,7 +2,13 @@
 // status is the registry's status for its code. A PortError that escapes an operation is mapped
 // to a registry code here, and only here, for the API.
 import { type ErrorCode, errorEnvelope, statusOf } from "@infra-plane/contracts";
-import { isAlertsError, isPortError, isTimelineError, type PortError } from "@infra-plane/core";
+import {
+  isAlertsError,
+  isPortError,
+  isTimelineError,
+  type PortError,
+  VmViewError,
+} from "@infra-plane/core";
 import type { Context, ErrorHandler, NotFoundHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { isInputError } from "./api/input.js";
@@ -43,6 +49,7 @@ export const onError: ErrorHandler = (err, c) => {
   if (err instanceof HTTPException) return err.getResponse();
   if (isInputError(err)) return sendError(c, "bad-input", err.message, err.details);
   if (isTimelineError(err)) return sendError(c, err.code, err.message);
+  if (err instanceof VmViewError) return sendError(c, err.code, err.message);
   if (isAlertsError(err)) return sendError(c, err.code, err.message);
   console.error(err);
   return sendError(c, isPortError(err) ? portErrorCode(err) : "internal");

@@ -1,3 +1,9 @@
+export {
+  CONSOLE_PATH,
+  type ConsoleUpgrade,
+  type ConsoleUpgradeDeps,
+  createConsoleUpgrade,
+} from "./api/console.js";
 export { HEARTBEAT_MS } from "./api/sse.js";
 export { createApiApp, createAuthApp } from "./app.js";
 export {
