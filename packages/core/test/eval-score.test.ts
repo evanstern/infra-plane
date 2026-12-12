@@ -43,6 +43,7 @@ const answer = (cites: readonly Cite[], over: Partial<AnswerRecord> = {}): Answe
     uncited: false,
     droppedMarkers: 0,
     heading: false,
+    provenance: null,
     citations: [
       {
         handle: c.handle,
