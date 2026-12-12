@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-12T02:34:00Z'
-updated_date: '2026-12-12T02:35:00Z'
+updated_date: '2026-12-12T02:43:00Z'
 labels:
   - agents
 dependencies: []
@@ -21,18 +21,22 @@ Found 2026-12-12 by reading the Hermes Agent source (v0.23.4 installed, v1.0.2 s
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A plan_change call made with a runtime's key puts that runtime's open run in input-required without any help from the event stream
-- [ ] #2 Resume sends session_id and not previous_response_id
-- [ ] #3 Events after a resume are kept when the earlier stream is gone
-- [ ] #4 Tool rows show the preview text Hermes sends
-- [ ] #5 docs/deploy.md names the two ways to run the main channel and that each merge reaches a pull-timer deployment
-- [ ] #6 Spec phase: Phase 1: Core
-- [ ] #7 Spec phase: Phase 2: Adapter
-- [ ] #8 Spec phase: Phase 3: Docs and gates
+- [x] #1 A plan_change call made with a runtime's key puts that runtime's open run in input-required without any help from the event stream
+- [x] #2 Resume sends session_id and not previous_response_id
+- [x] #3 Events after a resume are kept when the earlier stream is gone
+- [x] #4 Tool rows show the preview text Hermes sends
+- [x] #5 docs/deploy.md names the two ways to run the main channel and that each merge reaches a pull-timer deployment
+- [x] #6 Spec phase: Phase 1: Core
+- [x] #7 Spec phase: Phase 2: Adapter
+- [x] #8 Spec phase: Phase 3: Docs and gates
 <!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Spec: specs/060-hermes-real-api
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Verified 2026-12-12: pnpm check 167 of 167 tasks pass; deny-list clean. The built adapter ran against a real Hermes v1.0.2 container with a stand-in model and MCP server: submit, events and resume worked, and the resumed run saw both user turns. The recordPlan path is covered by core tests only; the joint live session is its first run against a real agent.
 <!-- SECTION:NOTES:END -->
