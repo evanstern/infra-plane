@@ -1,11 +1,11 @@
 ---
 id: TASK-107
 title: 'Hermes adapter: match the real runs API before the first live run'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-12T02:34:00Z'
-updated_date: '2026-12-12T02:43:00Z'
+updated_date: '2026-12-12T02:52:00Z'
 labels:
   - agents
 dependencies: []
@@ -39,4 +39,14 @@ Spec: specs/060-hermes-real-api
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Verified 2026-12-12: pnpm check 167 of 167 tasks pass; deny-list clean. The built adapter ran against a real Hermes v1.0.2 container with a stand-in model and MCP server: submit, events and resume worked, and the resumed run saw both user turns. The recordPlan path is covered by core tests only; the joint live session is its first run against a real agent.
+
+Advisor: phase=unscheduled-approach served=claude-fable-5-2 outcome=adopted
+
+Advisor: phase=unscheduled-completion served=claude-fable-5-2 outcome=adopted
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+All spec 060 tasks complete. The Hermes adapter matches the real runs API: plan proposals put a run on hold from the plan record, resume keeps the conversation, event cursors survive a resume, and tool rows use the preview text. The first run against a production agent is the joint live session.
+<!-- SECTION:FINAL_SUMMARY:END -->
