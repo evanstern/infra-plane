@@ -1,10 +1,11 @@
 ---
 id: TASK-72
 title: 'Secrets broker: short-lived credentials for actions'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:53:00Z'
+updated_date: '2026-12-12T22:34:14Z'
 labels:
   - placeholder
   - roadmap
@@ -38,4 +39,6 @@ ordinal: 71000
 
 <!-- SECTION:NOTES:BEGIN -->
 Product design (TASK-96): Lives on the Secrets page as the broker's state, and as a line on the plan page saying credentials are issued at apply (docs/design/product/SPEC.md sections 12, 14.4). No design-system additions.
+
+Lane D wave 4. Evan's W4-OC-2 pick 2026-12-12 20:53Z: credentials minted by each target system, roots in Vaultwarden. ADR-0101, spec 115 (specs/115-credential-broker). Drafted on task-71-local's worktree; moves to its own branch after TASK-71 merges.
 <!-- SECTION:NOTES:END -->
