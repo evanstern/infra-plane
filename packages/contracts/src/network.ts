@@ -62,15 +62,15 @@ export const routeDeclarationSchema = z
   .strict();
 export type RouteDeclaration = z.infer<typeof routeDeclarationSchema>;
 
-export const RECORD_TYPES = ["A", "AAAA", "CNAME"] as const;
-export const recordTypeSchema = z.enum(RECORD_TYPES);
-export type RecordType = z.infer<typeof recordTypeSchema>;
+export const DNS_RECORD_TYPES = ["A", "AAAA", "CNAME"] as const;
+export const dnsRecordTypeSchema = z.enum(DNS_RECORD_TYPES);
+export type DnsRecordType = z.infer<typeof dnsRecordTypeSchema>;
 
 export const recordDeclarationSchema = z
   .object({
     name: z.string().regex(DNS_NAME_RE, "a DNS name"),
     dns: instanceRef,
-    type: recordTypeSchema,
+    type: dnsRecordTypeSchema,
     value: z.string().min(1).max(255),
     adopt: z.boolean().default(false),
   })
@@ -178,7 +178,7 @@ export type RecordState = z.infer<typeof recordStateSchema>;
 
 export const recordRowSchema = z.object({
   name: z.string(),
-  type: recordTypeSchema,
+  type: dnsRecordTypeSchema,
   state: recordStateSchema,
   declared: z.string().nullable(),
   live: z.string().nullable(),

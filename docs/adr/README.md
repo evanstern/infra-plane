@@ -50,3 +50,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0042](0042-host-actions-port.md)                      | Host-actions port, a separate patch account and a fixed patch script      | Accepted           |
 | [0050](0050-sentence-provenance.md)                    | Sentence provenance and source disagreement                               | Accepted           |
 | [0060](0060-deploy-runner-port.md)                     | Deploy-runner port and the stack action family                            | Accepted           |
+| [0062](0062-proxy-routes-and-dns-ports.md)             | Proxy-routes and dns-records ports and the network gate family            | Accepted           |
