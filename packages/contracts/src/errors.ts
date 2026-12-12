@@ -105,6 +105,17 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That service entry is not valid.",
   },
+  // Dependency map and blast radius (spec 055).
+  "dependencies.bad_entity": {
+    status: 400,
+    retryable: false,
+    message: "That is not a valid entity key.",
+  },
+  "dependencies.not_found": {
+    status: 404,
+    retryable: false,
+    message: "That entity is not in the dependency graph.",
+  },
 } as const satisfies Record<
   string,
   { readonly status: number; readonly retryable: boolean; readonly message: string }

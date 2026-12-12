@@ -7,6 +7,7 @@ export * from "./audit.js";
 export * from "./backups.js";
 export * from "./catalog.js";
 export * from "./coverage.js";
+export * from "./dependencies.js";
 export * from "./display.js";
 export * from "./errors.js";
 export * from "./health.js";
