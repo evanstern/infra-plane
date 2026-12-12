@@ -121,9 +121,11 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto("/ask");
       await ask(page, "Ask a question", Q1);
       await page.waitForURL(/\/ask\/.+/);
-      await expect(page.locator("[data-slot=sources-timed-out]")).toContainText("docs", {
-        timeout: 30_000,
-      });
+      // docs is an engine (spec 082 D12): named under "Not searched" with its reason, as a link.
+      await expect(page.locator("[data-slot=sources-not-searched]")).toContainText(
+        "docs (did not answer in time)",
+        { timeout: 30_000 },
+      );
       await done(page, 0);
       await expect(turn(page, 0)).toContainText("demo-web and demo-db are running on node-a");
       await demoQa("up", "docs");

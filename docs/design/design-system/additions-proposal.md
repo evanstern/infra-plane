@@ -15,27 +15,27 @@ on design-system additions.
 
 ## Summary
 
-| Addition                                            | Kind             | New tokens                 | Card             |
-| --------------------------------------------------- | ---------------- | -------------------------- | ---------------- |
-| Seven state families, 25 states                     | State table      | None                       | See §1           |
-| `expired` and `down` allowed on the danger hue      | Rule change      | None                       | TASK-101         |
-| Solid states shown together do not share an icon    | New rule         | None                       | TASK-101         |
-| Four icon changes in the built Backup flag family   | State table      | None                       | TASK-101         |
-| Diff view                                           | Component        | None; two pairs to declare | TASK-101         |
-| Count as text                                       | Pattern          | None                       | TASK-101         |
-| Shell: entity header, entity tabs, estate tree      | Components       | None                       | TASK-97          |
-| Command bar                                         | Component        | None                       | TASK-100         |
-| Inbox item, rank heading, evidence view             | Components       | None                       | TASK-98          |
-| Coverage cell                                       | Component        | None                       | TASK-46          |
-| Blast radius list                                   | Component        | None                       | TASK-47          |
-| Timeline row and incident group                     | Components       | None                       | TASK-69, TASK-70 |
-| Assistant panel, context bar, "Now looking at" card | Components       | None                       | TASK-99          |
-| Suggestion chip, effect marks, context chip         | Components       | None                       | TASK-94          |
-| Tool row and the steps line                         | Component        | None                       | TASK-91, TASK-92 |
-| Confirmation and its settled line                   | Component        | None                       | TASK-93          |
-| Display blocks, phase 1 and phase 2                 | Components       | None in phase 1            | TASK-92, TASK-95 |
-| Three chart tokens                                  | Tokens (aliases) | Three names, no new colour | TASK-95          |
-| Engine and Capability families, adapter tag, engine icon, stacking table | State table, patterns | None | TASK-136 (§5a) |
+| Addition                                                                 | Kind                  | New tokens                 | Card             |
+| ------------------------------------------------------------------------ | --------------------- | -------------------------- | ---------------- |
+| Seven state families, 25 states                                          | State table           | None                       | See §1           |
+| `expired` and `down` allowed on the danger hue                           | Rule change           | None                       | TASK-101         |
+| Solid states shown together do not share an icon                         | New rule              | None                       | TASK-101         |
+| Four icon changes in the built Backup flag family                        | State table           | None                       | TASK-101         |
+| Diff view                                                                | Component             | None; two pairs to declare | TASK-101         |
+| Count as text                                                            | Pattern               | None                       | TASK-101         |
+| Shell: entity header, entity tabs, estate tree                           | Components            | None                       | TASK-97          |
+| Command bar                                                              | Component             | None                       | TASK-100         |
+| Inbox item, rank heading, evidence view                                  | Components            | None                       | TASK-98          |
+| Coverage cell                                                            | Component             | None                       | TASK-46          |
+| Blast radius list                                                        | Component             | None                       | TASK-47          |
+| Timeline row and incident group                                          | Components            | None                       | TASK-69, TASK-70 |
+| Assistant panel, context bar, "Now looking at" card                      | Components            | None                       | TASK-99          |
+| Suggestion chip, effect marks, context chip                              | Components            | None                       | TASK-94          |
+| Tool row and the steps line                                              | Component             | None                       | TASK-91, TASK-92 |
+| Confirmation and its settled line                                        | Component             | None                       | TASK-93          |
+| Display blocks, phase 1 and phase 2                                      | Components            | None in phase 1            | TASK-92, TASK-95 |
+| Three chart tokens                                                       | Tokens (aliases)      | Three names, no new colour | TASK-95          |
+| Engine and Capability families, adapter tag, engine icon, stacking table | State table, patterns | None                       | TASK-136 (§5a)   |
 
 No colour is added to Signal. Every new piece uses tokens that exist. The only new token names
 are three chart aliases.
@@ -555,12 +555,12 @@ rung-gap check is unaffected.
 Derived from infra-plane's own search calls, never stored (spec 082 D3). `unreachable` and `slow`
 are the flags; `reachable` and `not-searched` are plain states.
 
-| Family | State          | Label            | Icon              | Hue     | Rung  |
-| ------ | -------------- | ---------------- | ----------------- | ------- | ----- |
-| Engine | `reachable`    | reachable        | `Circle:filled`   | ok      | mid   |
-| Engine | `slow`         | slow             | `Hourglass`       | info    | mid   |
-| Engine | `unreachable`  | unreachable      | `CircleAlert`     | action  | solid |
-| Engine | `not-searched` | not searched yet | `CircleDashed`    | neutral | pale  |
+| Family | State          | Label            | Icon            | Hue     | Rung  |
+| ------ | -------------- | ---------------- | --------------- | ------- | ----- |
+| Engine | `reachable`    | reachable        | `Circle:filled` | ok      | mid   |
+| Engine | `slow`         | slow             | `Hourglass`     | info    | mid   |
+| Engine | `unreachable`  | unreachable      | `CircleAlert`   | action  | solid |
+| Engine | `not-searched` | not searched yet | `CircleDashed`  | neutral | pale  |
 
 Rules: three rungs; at most two states on one rung (`reachable`, `slow` on mid); the two mid
 states differ in icon; no amber and no red (`unreachable` is a state to act on, not a failure of
@@ -600,9 +600,9 @@ The engine list is its first user; any later table may reuse the pattern.
 
 ### 5a.6 What the card carries
 
-| Card     | Carries                                                                      |
-| -------- | ---------------------------------------------------------------------------- |
-| TASK-136 | Engine and Capability families, adapter tag, engine icon, stacking table      |
+| Card     | Carries                                                                  |
+| -------- | ------------------------------------------------------------------------ |
+| TASK-136 | Engine and Capability families, adapter tag, engine icon, stacking table |
 
 ## 6. Not checked
 
