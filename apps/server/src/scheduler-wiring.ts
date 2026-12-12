@@ -8,6 +8,7 @@ import {
   type HypervisorPort,
   JOB_KINDS,
   type JobKind,
+  type JobServices,
   type RecordStorePort,
   type SchedulerService,
   type SourceProbe,
@@ -21,6 +22,8 @@ export interface SchedulerWiringDeps {
   readonly probes: QaProbes;
   readonly clock: () => Date;
   readonly timeZone: string;
+  /** What `digest.weekly` writes through (spec 054); absent: that job kind fails its run. */
+  readonly jobServices?: JobServices;
   /** The `hygiene.collect` job kind; present only when host hygiene is configured (spec 048). */
   readonly hygieneJob?: JobKind;
   /** The `drill.propose` job kind; present only when restore drills are configured (spec 049). */
@@ -74,5 +77,6 @@ export const buildScheduler = (d: SchedulerWiringDeps): SchedulerService =>
         ...(d.drillJob ? [d.drillJob] : []),
       ],
       sources: buildSourceProbes(d),
+      ...(d.jobServices ? { services: d.jobServices } : {}),
     }),
   });

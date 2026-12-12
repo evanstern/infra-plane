@@ -8,6 +8,7 @@ import {
   CalendarCog,
   ClipboardCheck,
   FilePlus,
+  FileText,
   FileX,
   KeyRound,
   type LucideIcon,
@@ -34,6 +35,7 @@ const KIND_ICONS: Record<TimelineKind, { icon: LucideIcon; label: string }> = {
   "notification.sent": { icon: Bell, label: "Notification sent" },
   "schedule.run": { icon: CalendarClock, label: "Schedule run" },
   "schedule.change": { icon: CalendarCog, label: "Schedule changed" },
+  "report.written": { icon: FileText, label: "Report written" },
 };
 
 /** The human label of a kind, for filters and the icon's accessible name. */
@@ -84,8 +86,8 @@ export function TimelineRow({
   return (
     <li
       data-slot="timeline-row"
-      data-kind={event.kind}
       data-event-id={event.id}
+      data-kind={event.kind}
       data-selected={selected ? "" : undefined}
       className={cn(
         selected && "bg-bg-selected",

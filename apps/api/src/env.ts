@@ -24,6 +24,7 @@ import type {
   QaConfirmations,
   QaReview,
   RecordStorePort,
+  ReportService,
   RuntimeInventoryService,
   SchedulerService,
   TimelineService,
@@ -74,6 +75,8 @@ export interface ApiServices {
   /** Confirm, cancel and undo of a record write the assistant asked for (spec 040). */
   readonly qaConfirmations: QaConfirmations;
   readonly timeline: TimelineService;
+  /** Agent reports: weekly digests (spec 054). */
+  readonly reports: ReportService;
 }
 
 export interface ApiEnv {

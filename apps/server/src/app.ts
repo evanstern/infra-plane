@@ -21,8 +21,6 @@ import {
   CHAT_BASE_TOOL_SET,
   type CoverageService,
   createAgentKeyService,
-  createAuditEventSource,
-  createBackupEventSource,
   createDocumentService,
   createGate,
   createInboxService,
@@ -30,8 +28,6 @@ import {
   createQa,
   createQaConfirmations,
   createQaReview,
-  createScheduleEventSource,
-  createTimelineService,
   type DetectorService,
   type DrillService,
   type Gate,
@@ -47,7 +43,7 @@ import {
 import { createMcpHandler, type McpServices } from "@infra-plane/mcp";
 import { Hono } from "hono";
 import { buildAgentServices } from "./agent-runtime-wiring.js";
-import { buildMonitoring, timelineFor } from "./alerts-wiring.js";
+import { buildMonitoring } from "./alerts-wiring.js";
 import { buildBackupService } from "./backups-wiring.js";
 import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
 import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
@@ -56,6 +52,7 @@ import { buildHygiene } from "./hygiene-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
 import { readiness } from "./readiness.js";
+import { buildReports, buildTimeline } from "./reports-wiring.js";
 import { buildRuntime } from "./runtime-wiring.js";
 import { buildScheduler } from "./scheduler-wiring.js";
 import { mountWeb } from "./web.js";
@@ -329,6 +326,23 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       health ?? undefined,
       alerts ? { service: alerts, ...(detectors ? { detectors } : {}) } : undefined,
     );
+  const timeline = buildTimeline(deps.store, backups, alerts !== null);
+  const reports =
+    deps.reports ??
+    buildReports({
+      config: deps.config,
+      store: deps.store,
+      clock: deps.clock,
+      gate: deps.gate ?? domain.gate,
+      backups,
+      timeline,
+      runs: agent.agentRuns,
+      health: health ?? undefined,
+      coverage,
+      llm: qaPorts.llm,
+    });
+  // A scheduler built at start-up (before this app) runs `digest.weekly` through its binding.
+  deps.reportBinding?.bind(reports);
   const services: AppServices = {
     ...deps,
     sessions: createSessionManager({
@@ -375,10 +389,12 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         probes: qaPorts.probes,
         clock: deps.clock,
         timeZone: deps.config.timeZone,
+        jobServices: reports.jobServices(),
         ...(builtHygiene ? { hygieneJob: builtHygiene.job } : {}),
         ...(drillJob ? { drillJob } : {}),
       }),
-    timeline: timelineFor(deps.store, backups, alerts !== null),
+    timeline,
+    reports,
     qaService: deps.qaService ?? buildQaService(deps, qaPorts, () => services),
   };
   // The scripted agent's tool calls run on these services (spec 053).

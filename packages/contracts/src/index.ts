@@ -2,6 +2,7 @@
 // wire surface. Depends on zod and nothing else.
 export * from "./actor.js";
 export * from "./agent-keys.js";
+export * from "./agent-reports.js";
 export * from "./agent-runs.js";
 export * from "./alerts.js";
 export * from "./assist.js";

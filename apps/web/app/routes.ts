@@ -50,6 +50,7 @@ export default [
 
   route("agents", "routes/agents.tsx"),
   route("agents/runs/:id", "routes/agents.runs.$id.tsx"),
+  route("agents/reports/:id", "routes/agents.reports.$id.tsx"),
 
   route("settings", "routes/settings.tsx"),
 
