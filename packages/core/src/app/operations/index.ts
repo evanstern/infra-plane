@@ -67,6 +67,7 @@ import { whoami } from "./whoami.js";
 
 export * from "./display-kinds.js";
 export * from "./displays.js";
+export * from "./ext.js";
 export { START_INVESTIGATION_OPERATION_ID } from "./investigation.js";
 export * from "./invoke.js";
 export {

@@ -12,6 +12,7 @@ import {
   type DeployPreview,
   type DrillPlanTarget,
   type ErrorCode,
+  type ExtPlanTarget,
   type NetworkPlanTarget,
   PLAN_ACTIONS,
   type PlanAction,
@@ -26,6 +27,7 @@ import type { PlanFingerprint } from "./fingerprint.js";
 
 export {
   type DrillPlanTarget,
+  type ExtPlanTarget,
   type NetworkPlanTarget,
   PLAN_ACTIONS,
   type PlanAction,
@@ -85,13 +87,15 @@ export type PlanTarget =
   | MountPlanTarget
   | DrillPlanTarget
   | StackPlanTarget
-  | NetworkPlanTarget;
+  | NetworkPlanTarget
+  | ExtPlanTarget;
 
 export const isWorkloadTarget = (t: PlanTarget): t is WorkloadPlanTarget => t.kind === "workload";
 export const isMountTarget = (t: PlanTarget): t is MountPlanTarget => t.kind === "mount";
 export const isDrillTarget = (t: PlanTarget): t is DrillPlanTarget => t.kind === "drill";
 export const isStackTarget = (t: PlanTarget): t is StackPlanTarget => t.kind === "stack";
 export const isNetworkTarget = (t: PlanTarget): t is NetworkPlanTarget => t.kind === "network";
+export const isExtTarget = (t: PlanTarget): t is ExtPlanTarget => t.kind === "ext";
 
 /** The name a plan's target goes by: a VM's name, a workload's, a drill target's or `<stack>`. */
 export const planTargetName = (t: PlanTarget): string =>
@@ -179,6 +183,9 @@ export type GateErrorCode = Extract<
   | "gateway.upstream_unreachable"
   | "gateway.upstream_timeout"
   | "gateway.upstream_error"
+  | "ext.not_offered"
+  | "ext.schema_invalid"
+  | "ext.arguments_invalid"
   | "logs.bad_query"
   | "logs.unplaced_entity"
   | "logs.store_refused"

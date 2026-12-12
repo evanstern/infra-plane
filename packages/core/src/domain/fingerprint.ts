@@ -163,6 +163,33 @@ export const networkDriftFields = (
   return NETWORK_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
 };
 
+/**
+ * Fingerprint of an `ext.call` plan (spec 078): a hash of the arguments, whether the tool is still
+ * offered as a `change` tool, and the per-target counter.
+ */
+export interface ExtFingerprint {
+  readonly server: string;
+  readonly tool: string;
+  readonly argsSha256: string;
+  readonly offered: boolean;
+  readonly targetCounter: number;
+}
+
+export const EXT_DRIFT_FIELDS = [
+  "argsSha256",
+  "offered",
+  "targetCounter",
+] as const satisfies readonly (keyof ExtFingerprint)[];
+
+/** Names of the drift fields that differ; a server that is gone (null) is ["missing"]. */
+export const extDriftFields = (
+  planned: ExtFingerprint,
+  current: ExtFingerprint | null,
+): string[] => {
+  if (current === null) return ["missing"];
+  return EXT_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
+};
+
 /** What a plan's fingerprint can be. */
 export type PlanFingerprint =
   | Fingerprint
@@ -171,7 +198,8 @@ export type PlanFingerprint =
   | DrillFingerprint
   | HostPatchFingerprint
   | StackFingerprint
-  | NetworkFingerprint;
+  | NetworkFingerprint
+  | ExtFingerprint;
 
 export const HOST_PATCH_DRIFT_FIELDS = [
   "pendingHash",

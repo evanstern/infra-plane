@@ -14,6 +14,7 @@ import {
   type ApprovalVia,
   type BlastRadiusView,
   isDrillPlanAction,
+  isExtPlanAction,
   isNetworkPlanAction,
   isStackPlanAction,
   isStoragePlanAction,
@@ -27,6 +28,7 @@ import {
   effectiveStatus,
   GateError,
   isDrillTarget,
+  isExtTarget,
   isLive,
   isMountTarget,
   isNetworkTarget,
@@ -56,6 +58,7 @@ import type { WorkloadRuntimePort } from "../ports/workload-runtime.js";
 import type { AuditService } from "./audit-service.js";
 import { createDiskFamily } from "./gate-disk.js";
 import { createDrillFamily, type DrillGateOptions } from "./gate-drill.js";
+import { createExtFamily, type ExtGateOptions } from "./gate-ext.js";
 import type {
   ActionFamily,
   GateKit,
@@ -168,6 +171,8 @@ export interface GateOptions {
   readonly stack?: StackGateOptions;
   /** Proxy routes and DNS records (spec 074); absent: `route.sync` and `dns.sync` are refused as unsupported. */
   readonly network?: NetworkGateOptions;
+  /** Pass-through tools (spec 078); absent: `ext.call` is refused as unsupported. */
+  readonly ext?: ExtGateOptions;
   /**
    * Which plan actions are risky and get a safety snapshot step first (spec 050 D3). Defaults to
    * RISKY_ACTIONS; tests inject a table to prove the guard gives a risky kind its step.
@@ -423,6 +428,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "vm.disk.grow":
       case "route.sync":
       case "dns.sync":
+      case "ext.call":
         throw workloadNotYet(action);
       case "vm.start":
         return {
@@ -573,6 +579,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "vm.disk.grow":
       case "route.sync":
       case "dns.sync":
+      case "ext.call":
         return false;
       case "vm.start":
         return caps.power.start;
@@ -601,6 +608,7 @@ export const createGate = (opts: GateOptions): Gate => {
       isDrillTarget(plan.target) ||
       isStackTarget(plan.target) ||
       isNetworkTarget(plan.target) ||
+      isExtTarget(plan.target) ||
       plan.vmid === null
     ) {
       throw new Error(`plan ${plan.id} is not a VM plan`);
@@ -623,6 +631,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "vm.disk.grow":
       case "route.sync":
       case "dns.sync":
+      case "ext.call":
       case "drill.restore":
       case "drill.start":
       case "drill.check":
@@ -914,7 +923,8 @@ export const createGate = (opts: GateOptions): Gate => {
       !action.startsWith("stack.") &&
       action !== "vm.disk.grow" &&
       !action.startsWith("route.") &&
-      !action.startsWith("dns."),
+      !action.startsWith("dns.") &&
+      !action.startsWith("ext."),
 
     async plan(input: PlanInput): Promise<PlannedChange> {
       const action = input.action;
@@ -972,6 +982,7 @@ export const createGate = (opts: GateOptions): Gate => {
         case "vm.disk.grow":
         case "route.sync":
         case "dns.sync":
+        case "ext.call":
           throw workloadNotYet(action);
         case "vm.start":
           expectedResult = "The VM will be running.";
@@ -1084,6 +1095,7 @@ export const createGate = (opts: GateOptions): Gate => {
       : []),
     ...(opts.stack ? [createStackFamily(kit, opts.stack, opts.runtimes ?? new Map())] : []),
     ...(opts.network ? [createNetworkFamily(kit, opts.network)] : []),
+    ...(opts.ext ? [createExtFamily(kit, opts.ext)] : []),
     vmFamily,
   ];
   const familyFor = (action: PlanAction): ActionFamily => {
@@ -1100,6 +1112,9 @@ export const createGate = (opts: GateOptions): Gate => {
         "unsupported",
         "proxy routes and DNS records are not configured (set IP_NETWORK_FILE)",
       );
+    }
+    if (action.startsWith("ext.")) {
+      throw new GateError("unsupported", "pass-through tools are not configured");
     }
     if (action.startsWith("stack.")) {
       throw new GateError("unsupported", "stack deploys are not configured (set IP_DEPLOY_FILE)");
@@ -1128,7 +1143,14 @@ export const createGate = (opts: GateOptions): Gate => {
       return mergeRadii(views);
     }
     // A drill target is a disposable restore VM, not an entity of the map: no radius (D20).
-    if (!opts.blastRadius || isDrillTarget(target) || isMountTarget(target)) return null;
+    if (
+      !opts.blastRadius ||
+      isDrillTarget(target) ||
+      isMountTarget(target) ||
+      isExtTarget(target)
+    ) {
+      return null;
+    }
     const entity = isWorkloadTarget(target)
       ? `workload:${target.host}/${target.workloadId}`
       : isStackTarget(target)
@@ -1156,6 +1178,7 @@ export const createGate = (opts: GateOptions): Gate => {
       isDrillPlanAction(action) ||
       isStackPlanAction(action) ||
       isNetworkPlanAction(action) ||
+      isExtPlanAction(action) ||
       !hypervisor.capabilities().snapshots.create
     ) {
       throw new GateError("unsupported", NO_SAFETY_SNAPSHOT);
@@ -1170,7 +1193,8 @@ export const createGate = (opts: GateOptions): Gate => {
       isDrillTarget(t) ||
       isStackTarget(t) ||
       isMountTarget(t) ||
-      isNetworkTarget(t)
+      isNetworkTarget(t) ||
+      isExtTarget(t)
     )
       throw new GateError("unsupported", NO_SAFETY_SNAPSHOT);
     const safety = {

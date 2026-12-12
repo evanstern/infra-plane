@@ -56,6 +56,7 @@ import {
 import { CONFIRMATION_TTL_MS, confirmationView } from "./confirmation-view.js";
 import { buildDisplays, displaySourcesOf } from "./displays.js";
 import {
+  buildExtOperations,
   CHAT_BASE_TOOL_SET,
   type OperationRegistry,
   type OperationServices,
@@ -610,16 +611,27 @@ export const createQa = (opts: QaOptions): Qa => {
       if (opts.llm?.capabilities().toolCalling && opts.llm.completeWithTools && opts.tools) {
         const services = opts.tools.services();
         // A turn with a profile gets its own set; one without keeps the chat set (spec 042).
+        // Pass-through tools (spec 078): the offered ones, read once now, so the set is fixed for
+        // the turn. Nothing a tool returns can change it.
+        const ext = await buildExtOperations(services, { servers: "*" });
         const operations = c.profile
           ? [
-              ...resolveProfileToolSet(opts.tools.registry, c.profile, portFeatures(services))
-                .operations,
+              ...resolveProfileToolSet(
+                opts.tools.registry,
+                c.profile,
+                portFeatures(services),
+                undefined,
+                ext,
+              ).operations,
             ]
-          : resolveToolSet(
-              opts.tools.registry,
-              opts.tools.toolSet ?? CHAT_BASE_TOOL_SET,
-              portFeatures(services),
-            );
+          : [
+              ...resolveToolSet(
+                opts.tools.registry,
+                opts.tools.toolSet ?? CHAT_BASE_TOOL_SET,
+                portFeatures(services),
+              ),
+              ...ext,
+            ];
         if (operations.length > 0) {
           toolPhaseStart = clock();
           priorSources = displaySourcesOf(

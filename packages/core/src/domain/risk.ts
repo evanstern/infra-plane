@@ -31,4 +31,7 @@ export const RISKY_ACTIONS: Readonly<Record<PlanAction, boolean>> = {
   // A route or record sync is read back and reverted by syncing the repository again (ADR-0062).
   "route.sync": false,
   "dns.sync": false,
+  // A pass-through call has no snapshot and no inverse: infra-plane cannot undo what another
+  // server did (ADR-0071). It is unguarded, and the plan says so.
+  "ext.call": false,
 };
