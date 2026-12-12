@@ -8,7 +8,7 @@ import {
   type ConsoleSessions,
   createConsoleSessions,
 } from "../src/app/console-sessions.js";
-import type { Actor } from "../src/domain/audit.js";
+import type { Actor, AuditEntry } from "../src/domain/audit.js";
 import type { ConsoleHandle, ConsoleStream } from "../src/ports/hypervisor.js";
 import { agent, operator } from "./support/harness.js";
 import { createMiniStore } from "./support/mini-store.js";
@@ -98,13 +98,9 @@ const setup = (over: { connect?: () => Promise<ConsoleStream> } = {}) => {
       }
     },
     entries: async () =>
-      (
-        await store.query<{ tool: string; seq: number } & Record<string, unknown>>(
-          "audit",
-          {},
-          { limit: 100 },
-        )
-      ).items.sort((a, b) => a.seq - b.seq),
+      (await store.query<AuditEntry>("audit", {}, { limit: 100 })).items.sort(
+        (a, b) => a.seq - b.seq,
+      ),
   };
 };
 

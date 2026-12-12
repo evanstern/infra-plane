@@ -96,3 +96,65 @@ dependencies; the lockfile diff is the two importer entries. `@hono/node-ws` and
 
 `pnpm lint:root` (biome over `docs/design/chat/round-1/src/base.css`) exits 1 on unmodified files;
 it does not involve this change.
+
+## Phase 3 (T007 to T010)
+
+## D10. Right-sizing details R3 leaves open
+
+- vCPUs are `cores * sockets`; the CPU proposal is `max(1, ceil(p95 * vCPUs / 0.6))` as a `cores`
+  value. A point series spanning less than 3 days (first to last point) yields no CPU or memory hint.
+- Severities (R3 gives none): `cpu-over` and `mem-under` are `info`; `mem-over` is `warning`, `critical`
+  at p95 of 98% or more; `disk-full` is `warning`, `critical` at 95% or more.
+- Memory hints are exclusive (over above 90%, under below 30%). `mem-over` proposes `ceil(memory * 1.5)`
+  rounded up to a whole GiB; `mem-under` proposes `ceil(memory / 2)` MiB.
+- Disk: TASK-43's forecast is not on this branch, so only R3's fallback is built: the hypervisor's
+  used share of the VM's disk (`getVm().disk.used / max`, the boot disk). A hint at 90% or more
+  proposes `newSizeGiB = ceil(first disk * 1.25)`. This rule reads the current state and needs no
+  history, so the 3-day minimum does not apply to it. Joining a TASK-43 forecast is a later change.
+- p95 is nearest rank over non-null points; gaps are ignored.
+
+## D11. `vm.disk.grow` family
+
+- `gate-disk.ts` is a separate family, owned ahead of the VM family; the gate lends it its VM
+  fingerprint, counter and a task follower (`followTask`, the VM runner's body, now shared). The interim
+  `vm.disk.grow` cases in the VM family's switches (D7) stay only to keep them exhaustive and are
+  unreachable; the plan label in `plan-display.ts` is kept as written.
+- Plan time needs `capabilities().resources` and `resizeDisk`. A size not larger than the current one
+  (equal included) is refused as `vm.disk_shrink`; above `GateOptions.diskCeilingGiB` as
+  `vm.disk_ceiling` (the ceiling itself is allowed; no option means no ceiling). An unknown disk is
+  `precheck-failed`. The plan's params are `{ disk, newSizeGiB, fromSizeGiB }`; the step's are
+  `{ disk, newSizeGiB }`. `GateErrorCode` gained the two refusal codes.
+- Drift is the VM fingerprint (status, node, name, lock, config digest, counter); a resize changes the
+  config digest, so a second plan made before the first applied is refused as drift.
+- The timeline words the proposal as "disk grow".
+
+## D12. Console sessions
+
+- `createConsoleSessions({ hypervisor, audit, clock?, idleMs?, timers? })` returns
+  `{ open(actor, vmid), active() }`; `open` returns a session with `send`, `onMessage` (one listener),
+  `onClose`, `close(reason)` and `view()`. Reasons: `operator | idle | vm-stopped | error`; a remote end
+  with a reason other than `vm-stopped` is `error` (the code is kept as `detail` in the close audit).
+- Refusals are `ConsoleError` with a registry code: `forbidden` (not an operator), `console.busy`,
+  `console.unavailable` (no capability, VM not running, sign-in refused, connect failed,
+  `console-auth-failed`), `not-found`, `unreachable`. Refused opens are audited as `console.open`
+  with outcome `refused`.
+- `console-auth-failed` is caught only if the stream reports it while `open` is still setting up
+  (two microtask turns after `connect()`). The Proxmox shim answers the hypervisor's challenge
+  after `connect()` resolves, so in practice it arrives later and ends the session with reason
+  `error` and detail `console-auth-failed`; the server phase should show that as unavailable. Unverified
+  live (see D1).
+- Audit: `console.open` (args `{ sessionId }`) and `console.close` (args `{ sessionId, reason,
+  durationSec }`), surface `ui`, outcome `succeeded`, target `{ vmid }`, actor the operator. Frames
+  never reach the audit service. Idle is 15 minutes (`CONSOLE_IDLE_MS`), reset by traffic either way.
+
+## D13. Operations
+
+- `plan_change` keeps `vm.disk.grow` in its enum, as `snapshot.delete` (spec 050) and the other
+  actions sit there; the five goldens from D7 stay as T002 left them. `propose_disk_grow` is the
+  dedicated door (`{ vmid, disk, newSizeGiB }`), `change` effect, never approves. Both are offered
+  only where the adapter has the capability (`requires`).
+- `get_vm_resources`, `get_vm_metrics` (timeframe default `day`), `get_rightsizing_hints` return
+  `{ supported: true, ... }` or `{ supported: false, reason }`; the service is
+  `OperationServices.vmResources` when set, else built over the hypervisor port. The four are in the
+  default agent tool set (after `plan_change`), hence in the investigator set; not in the chat set. There is no console operation.
+  The five tools/list goldens gained the four tools.

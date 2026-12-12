@@ -34,6 +34,7 @@ import { show } from "./show.js";
 import { listSnapshots } from "./snapshots.js";
 import { listTimeline } from "./timeline.js";
 import { uiOperations } from "./ui.js";
+import { vmResourceOperations } from "./vm-resources.js";
 import { whoami } from "./whoami.js";
 
 export * from "./display-kinds.js";
@@ -55,6 +56,7 @@ export const operationRegistry = createRegistry([
   listVms,
   getVm,
   planChange,
+  ...vmResourceOperations,
   getPlan,
   applyChange,
   getTaskLog,

@@ -32,7 +32,7 @@ and run red.
 - [x] T007 Resource views and right-sizing rules (R3); tests
 - [x] T008 Gate family `vm.disk.grow` (preview, shrink and ceiling refusal, apply, task follow, Timeline); tests
 - [x] T009 Console session service (one per VM per operator, idle timeout, audit open/close); tests
-- [ ] T010 Operations `get_vm_resources`, `get_vm_metrics`, `get_rightsizing_hints`, `propose_disk_grow`; golden tool lists; tests
+- [x] T010 Operations `get_vm_resources`, `get_vm_metrics`, `get_rightsizing_hints`, `propose_disk_grow`; golden tool lists; tests
 
 ## Phase 4: Server and API
 
