@@ -93,7 +93,7 @@ after 73), knowledge 49 to 52, and 79, 80, 84. Parked cards (78, 81, 82, 83, 85,
 | B    | TASK-56 |      | not started |                                     |     |            |                                                                                                |
 | B    | TASK-58 |      | not started |                                     |     |            |                                                                                                |
 | C    | TASK-47 | 055  | merged      | sonnet x2 (phases 1-3, 3b-6)        | #61 | 2026-12-12 | W2-OC-1 answered 2026-12-12 (all four): config-first, sources toggled by IP_DEPENDENCY_SOURCES |
-| C    | TASK-48 | 056  | merging     | sonnet x2, haiku x1 (phases 1-5)    |     |            | Desired-state port: iac-dir, catalog, fake adapters in a sources file; docs/desired-state.md   |
+| C    | TASK-48 | 056  | merging     | sonnet x2, haiku x1 (phases 1-5)    | #69 |            | Desired-state port: iac-dir, catalog, fake adapters in a sources file; docs/desired-state.md   |
 | C    | TASK-44 | 057  | not started |                                     |     |            |                                                                                                |
 | C    | TASK-59 | 058  | not started |                                     |     |            |                                                                                                |
 | D    | TASK-68 | 059  | not started |                                     |     |            |                                                                                                |
