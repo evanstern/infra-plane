@@ -124,7 +124,7 @@ function StorageReport({ report }: { report: StorageReportView | null }) {
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">No storage subject matches.</p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <Table aria-label="Storage subjects">
             <TableHeader>
               <TableRow>

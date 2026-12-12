@@ -336,6 +336,15 @@ describe("Evidence view", () => {
   });
 });
 
+/** Opens "Pick a time", chooses the day and the time, and presses Set. */
+async function pickTime(form: HTMLElement, day: RegExp, time: string) {
+  await userEvent.click(within(form).getByRole("button", { name: "Pick a time" }));
+  const dialog = await screen.findByRole("dialog", { name: "Pick a time" });
+  await userEvent.click(within(dialog).getByRole("button", { name: day }));
+  fireEvent.change(within(dialog).getByLabelText("Time"), { target: { value: time } });
+  await userEvent.click(within(dialog).getByRole("button", { name: "Set" }));
+}
+
 describe("Snooze and dismiss", () => {
   const open = (item = FAILED_ITEM) => {
     const fake = createFakeInbox();
@@ -343,7 +352,7 @@ describe("Snooze and dismiss", () => {
     return fake;
   };
 
-  it("needs a reason and an end time in the future within 90 days before it sends anything", async () => {
+  it("needs a reason and an end time before it sends anything", async () => {
     const fake = open();
     await userEvent.click(await screen.findByRole("button", { name: "Snooze" }));
     const form = screen.getByRole("form", { name: "Snooze" });
@@ -351,25 +360,42 @@ describe("Snooze and dismiss", () => {
     expect(within(form).getByText("Give a reason.")).toBeTruthy();
     expect(within(form).getByText("Choose when the snooze ends.")).toBeTruthy();
 
+    // A time picked earlier today is already past.
     await userEvent.type(within(form).getByLabelText("Reason"), "Waiting on the vendor");
-    const until = within(form).getByLabelText("Snooze until");
-    fireEvent.change(until, { target: { value: "2026-12-10T09:00" } });
+    await pickTime(form, /December 11/, "09:00");
     await userEvent.click(within(form).getByRole("button", { name: "Confirm" }));
     expect(within(form).getByText("The end time must be in the future.")).toBeTruthy();
-    fireEvent.change(until, { target: { value: "2027-06-10T09:00" } });
-    await userEvent.click(within(form).getByRole("button", { name: "Confirm" }));
-    expect(within(form).getByText(/at most 90 days/)).toBeTruthy();
     expect(POSTS(fake)).toHaveLength(0);
   });
 
-  it("snoozes with a reason and an end time: one POST with the CSRF token, and the item leaves the list", async () => {
+  it("offers 1 hour, 12 hours, 24 hours and next week, and shows the chosen end time", async () => {
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Snooze" }));
+    const form = screen.getByRole("form", { name: "Snooze" });
+    for (const name of ["1 hour", "12 hours", "24 hours", "Next week", "Pick a time"]) {
+      expect(within(form).getByRole("button", { name })).toBeTruthy();
+    }
+    expect(within(form).getByRole("group", { name: "Snooze until" })).toBeTruthy();
+    expect(form.querySelector('input[type="datetime-local"]')).toBeNull();
+    await userEvent.click(within(form).getByRole("button", { name: "24 hours" }));
+    expect(within(form).getByText("Until Sat 12 Dec, 12:00")).toBeTruthy();
+    expect(
+      within(form).getByRole("button", { name: "24 hours" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    // NOW is Friday 11 Dec 12:00 UTC: next week is Monday 14 Dec, 09:00.
+    await userEvent.click(within(form).getByRole("button", { name: "Next week" }));
+    expect(within(form).getByText("Until Mon 14 Dec, 09:00")).toBeTruthy();
+    expect(
+      within(form).getByRole("button", { name: "24 hours" }).getAttribute("aria-pressed"),
+    ).toBe("false");
+  });
+
+  it("snoozes with a quick choice: one POST with the CSRF token, and the item leaves the list", async () => {
     const fake = open();
     await userEvent.click(await screen.findByRole("button", { name: "Snooze" }));
     const form = screen.getByRole("form", { name: "Snooze" });
     await userEvent.type(within(form).getByLabelText("Reason"), "  Waiting on the vendor  ");
-    fireEvent.change(within(form).getByLabelText("Snooze until"), {
-      target: { value: "2026-12-12T09:00" },
-    });
+    await userEvent.click(within(form).getByRole("button", { name: "24 hours" }));
     await userEvent.click(within(form).getByRole("button", { name: "Confirm" }));
 
     expect(await screen.findByText(/3 items need you/)).toBeTruthy();
@@ -378,13 +404,43 @@ describe("Snooze and dismiss", () => {
     expect(posts[0]).toMatchObject({
       url: `/api/inbox/${encodeURIComponent(FAILED_ITEM.id)}/snooze`,
       csrf: "tok-1",
-      body: {
-        reason: "Waiting on the vendor",
-        until: new Date("2026-12-12T09:00").toISOString(),
-      },
+      body: { reason: "Waiting on the vendor", until: "2026-12-12T12:00:00.000Z" },
     });
     expect(screen.queryByRole("link", { name: /failed verification/ })).toBeNull();
     expect(screen.getByRole("status").textContent).toMatch(/Snoozed/);
+  });
+
+  it("snoozes with the picker: a day and a time fill the same end time", async () => {
+    const fake = open();
+    await userEvent.click(await screen.findByRole("button", { name: "Snooze" }));
+    const form = screen.getByRole("form", { name: "Snooze" });
+    await userEvent.type(within(form).getByLabelText("Reason"), "Maintenance window");
+    await pickTime(form, /December 16/, "14:30");
+    expect(within(form).getByText("Until Wed 16 Dec, 14:30")).toBeTruthy();
+    await userEvent.click(within(form).getByRole("button", { name: "Confirm" }));
+
+    expect(await screen.findByText(/3 items need you/)).toBeTruthy();
+    expect(POSTS(fake)[0]).toMatchObject({
+      body: { reason: "Maintenance window", until: "2026-12-16T14:30:00.000Z" },
+    });
+  });
+
+  it("opens the picker from the keyboard, moves between days with the arrows and closes on Escape", async () => {
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Snooze" }));
+    const form = screen.getByRole("form", { name: "Snooze" });
+    const trigger = within(form).getByRole("button", { name: "Pick a time" });
+    trigger.focus();
+    await userEvent.keyboard("{Enter}");
+    const dialog = await screen.findByRole("dialog", { name: "Pick a time" });
+    expect(within(dialog).getByLabelText("Time")).toBeTruthy();
+    const day = within(dialog).getByRole("button", { name: /December 12/ });
+    day.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(document.activeElement?.textContent).toBe("13");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Pick a time" })).toBeNull());
+    expect(document.activeElement).toBe(trigger);
   });
 
   it("dismisses with a reason only", async () => {

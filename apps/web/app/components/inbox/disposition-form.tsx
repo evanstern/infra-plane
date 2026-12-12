@@ -1,9 +1,12 @@
 import { Button } from "@infra-plane/ui/components/ui/button";
+import { Calendar } from "@infra-plane/ui/components/ui/calendar";
 import { Input } from "@infra-plane/ui/components/ui/input";
 import { Label } from "@infra-plane/ui/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@infra-plane/ui/components/ui/popover";
 import { Textarea } from "@infra-plane/ui/components/ui/textarea";
 import { useId, useState } from "react";
 import { checkReason, checkUntil } from "~/lib/inbox";
+import { pickedUntil, quickChoices, safeZone, todayIn, untilText } from "~/lib/snooze";
 
 export type Disposition =
   | { kind: "snooze"; reason: string; until: string }
@@ -19,6 +22,7 @@ export function DispositionForm({
   busy = false,
   error = null,
   now = Date.now,
+  timeZone = "UTC",
   onSubmit,
   onCancel,
 }: {
@@ -27,12 +31,17 @@ export function DispositionForm({
   error?: string | null;
   /** The clock; a test passes its own. */
   now?: () => number;
+  /** The deployment time zone: "Next week" and the picked time are wall times in it. */
+  timeZone?: string;
   onSubmit: (disposition: Disposition) => void;
   onCancel: () => void;
 }) {
   const id = useId();
   const [reason, setReason] = useState("");
+  // The one end time every path sets: an ISO time with an offset, or "" while none is chosen.
   const [until, setUntil] = useState("");
+  const [choice, setChoice] = useState<string | null>(null);
+  const zone = safeZone(timeZone);
   const [problems, setProblems] = useState<{ reason?: string; until?: string }>({});
   const title = mode === "snooze" ? "Snooze" : "Dismiss";
 
@@ -83,16 +92,44 @@ export function DispositionForm({
       </div>
       {mode === "snooze" ? (
         <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-until`}>Snooze until</Label>
-          <Input
-            id={`${id}-until`}
-            type="datetime-local"
-            className="w-60"
-            value={until}
-            aria-invalid={problems.until ? true : undefined}
+          <Label id={`${id}-until-label`}>Snooze until</Label>
+          <fieldset
+            aria-labelledby={`${id}-until-label`}
             aria-describedby={problems.until ? `${id}-until-err` : undefined}
-            onChange={(e) => setUntil(e.target.value)}
-          />
+            className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0"
+          >
+            {quickChoices(now(), zone).map((q) => (
+              <Button
+                key={q.id}
+                type="button"
+                size="sm"
+                variant={choice === q.id ? "default" : "outline"}
+                aria-pressed={choice === q.id}
+                onClick={() => {
+                  // From the clock at the click, not at the render.
+                  const fresh = quickChoices(now(), zone).find((c) => c.id === q.id);
+                  setUntil((fresh ?? q).until);
+                  setChoice(q.id);
+                }}
+              >
+                {q.label}
+              </Button>
+            ))}
+            <TimePicker
+              pressed={choice === "picked"}
+              zone={zone}
+              nowMs={now()}
+              onPick={(iso) => {
+                setUntil(iso);
+                setChoice("picked");
+              }}
+            />
+          </fieldset>
+          {until ? (
+            <p data-testid="snooze-until" aria-live="polite" className="text-sm text-fg-muted">
+              {untilText(until, zone)}
+            </p>
+          ) : null}
           {problems.until ? (
             <p id={`${id}-until-err`} className="text-sm text-destructive">
               {problems.until}
@@ -114,5 +151,71 @@ export function DispositionForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+/** "Pick a time": a calendar and a time field in a popover; Set fills the end time. */
+function TimePicker({
+  pressed,
+  zone,
+  nowMs,
+  onPick,
+}: {
+  pressed: boolean;
+  zone: string;
+  nowMs: number;
+  onPick: (iso: string) => void;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [day, setDay] = useState<Date | undefined>();
+  const [time, setTime] = useState("09:00");
+  const [problem, setProblem] = useState<string | null>(null);
+
+  function set() {
+    if (!day) return setProblem("Choose a day.");
+    const iso = pickedUntil(day, time, zone);
+    if (!iso) return setProblem("Choose a time.");
+    setProblem(null);
+    onPick(iso);
+    setOpen(false);
+  }
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button type="button" size="sm" variant={pressed ? "default" : "outline"}>
+          Pick a time
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent aria-label="Pick a time" className="grid gap-3">
+        <Calendar
+          mode="single"
+          selected={day}
+          onSelect={setDay}
+          disabled={{ before: todayIn(nowMs, zone) }}
+          defaultMonth={day ?? todayIn(nowMs, zone)}
+        />
+        <div className="grid gap-1.5">
+          <Label htmlFor={`${id}-time`}>Time</Label>
+          <Input
+            id={`${id}-time`}
+            type="time"
+            className="w-32"
+            value={time}
+            onChange={(e) => setTime(e.target.value)}
+          />
+          <p className="text-xs text-fg-muted">In the deployment time zone ({zone}).</p>
+        </div>
+        {problem ? (
+          <p role="alert" className="text-sm text-destructive">
+            {problem}
+          </p>
+        ) : null}
+        <Button type="button" size="sm" onClick={set}>
+          Set
+        </Button>
+      </PopoverContent>
+    </Popover>
   );
 }

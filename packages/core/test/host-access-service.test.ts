@@ -134,6 +134,66 @@ describe("layering", () => {
     ).toBe("host_access.invalid");
   });
 
+  it("an app record adds a runbook account, separate from every other account (spec 119 D4)", async () => {
+    const { service } = setup({ IP_KEY_HYGIENE: SENTINEL, IP_KEY_RUNBOOK: SENTINEL });
+    const before = await service.get("vm:9001");
+    expect(before?.runbook).toBeNull();
+    expect(before?.sources).toMatchObject({ runbookUser: null, runbookKey: null });
+    const v = await service.set(
+      operator,
+      "vm:9001",
+      { runbook: { user: "ip-runbook", keyRef: { kind: "env", name: "IP_KEY_RUNBOOK" } } },
+      null,
+    );
+    expect(v.runbook).toEqual({
+      user: "ip-runbook",
+      keyRef: { kind: "env", name: "IP_KEY_RUNBOOK" },
+    });
+    expect(v.sources).toMatchObject({ runbookUser: "app", runbookKey: "app" });
+    const eff = (await service.targets()).find((t) => t.entity === "vm:9001");
+    expect(eff?.runbook).toEqual({
+      user: "ip-runbook",
+      keyRef: { kind: "env", name: "IP_KEY_RUNBOOK" },
+    });
+    // The other accounts are not touched: the runbook account never stands in for them.
+    expect(eff?.patch).toBeNull();
+    expect(eff?.drill).toBeNull();
+    expect(eff?.hygiene.user).toBe("ip-hygiene");
+    expect(JSON.stringify(v)).not.toContain(SENTINEL);
+  });
+
+  it("a file's runbook account shows as file, and a missing runbook key makes the status name it", async () => {
+    const withRunbook = {
+      ...fileHost,
+      runbook: { user: "ip-runbook", identityEnv: "IP_KEY_RUNBOOK" },
+    };
+    const { service } = setup({ IP_KEY_HYGIENE: SENTINEL }, [withRunbook]);
+    const v = await service.get("vm:9001");
+    expect(v?.runbook).toEqual({
+      user: "ip-runbook",
+      keyRef: { kind: "env", name: "IP_KEY_RUNBOOK" },
+    });
+    expect(v?.sources).toMatchObject({ runbookUser: "file", runbookKey: "file" });
+    expect(v?.status).toBe("key-not-available:IP_KEY_RUNBOOK");
+  });
+
+  it("refuses a half runbook account, and an agent cannot set one", async () => {
+    const { service } = setup();
+    expect(
+      await codeOf(service.set(operator, "vm:9001", { runbook: { user: "ip-runbook" } }, null)),
+    ).toBe("host_access.invalid");
+    expect(
+      await codeOf(
+        service.set(
+          agent,
+          "vm:9001",
+          { runbook: { user: "u", keyRef: { kind: "env", name: "IP_KEY_RUNBOOK" } } },
+          null,
+        ),
+      ),
+    ).toBe("not-operator");
+  });
+
   it("app known-hosts lines replace the file's path for that host", async () => {
     const { service } = setup({ IP_KEY_HYGIENE: SENTINEL });
     const v = await service.set(operator, "vm:9001", { knownHosts: [LINE] }, null);
