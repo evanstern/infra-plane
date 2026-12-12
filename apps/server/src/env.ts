@@ -110,6 +110,8 @@ export interface AppDeps {
   readonly hygiene?: HygieneService;
   /** Host access settings (spec 064); createApp takes the host ports' service when omitted. */
   readonly hostAccess?: HostAccessService;
+  /** The runbook host-command port (spec 119); createApp takes the domain's when omitted. */
+  readonly hostCommand?: import("@infra-plane/core").HostCommandPort | null;
   /** The backup skip list (spec 081); createApp builds it from the configuration when omitted. */
   readonly backupSkip?: BackupSkipService;
   /** The MCP auth gateway (spec 077); createApp builds it from the configuration when omitted. */
