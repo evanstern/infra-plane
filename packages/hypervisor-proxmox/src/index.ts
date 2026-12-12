@@ -155,6 +155,7 @@ export const createProxmoxHypervisor = (opts: ProxmoxHypervisorOptions): Hypervi
     taskStatus: (task) => tasks.taskStatus(client, task),
     taskLog: (task, o) => tasks.taskLog(client, task, o),
 
+    backupDisks: (ref) => backups.backupDisks(client, ref),
     vmResources: (ref) => resources.vmResources(client, ref, clock()),
     vmMetrics: (ref, timeframe) => resources.vmMetrics(client, ref, timeframe, clock()),
     resizeDisk: (ref, disk, newSizeGiB) => resources.resizeDisk(client, ref, disk, newSizeGiB),

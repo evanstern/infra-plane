@@ -17,10 +17,12 @@ import {
 import {
   type AlertService,
   type BackupService,
+  type BackupSkipService,
   type CatalogService,
   CHAT_BASE_TOOL_SET,
   type CoverageService,
   createAgentKeyService,
+  createBackupSkipService,
   createConsoleSessions,
   createDocumentService,
   createGate,
@@ -118,6 +120,25 @@ const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T> =>
  * The inventory poll and the write gate, wired together: every finished apply refreshes the
  * inventory. Start-up calls this itself so it can run gate.recover() before listening.
  */
+/**
+ * The backup skip list (spec 081): the file is the baseline, app records overlay it. The gate
+ * checks it on every backup plan; the settings page reads each entry's disk state through it.
+ */
+export const buildBackupSkip = (
+  deps: Pick<AppDeps, "config" | "store" | "hypervisor" | "clock">,
+): BackupSkipService =>
+  createBackupSkipService({
+    store: deps.store,
+    clock: deps.clock,
+    fileEntries: deps.config.backup.skipEntries,
+    readDisks: async (vmid) => {
+      const read = deps.hypervisor.backupDisks;
+      if (!read) return null;
+      const vm = (await deps.hypervisor.listVms()).find((v) => v.ref.vmid === vmid);
+      return vm ? read.call(deps.hypervisor, vm.ref) : null;
+    },
+  });
+
 export const buildDomainServices = (
   deps: Pick<
     AppDeps,
@@ -127,6 +148,7 @@ export const buildDomainServices = (
     | "audit"
     | "clock"
     | "inventory"
+    | "backupSkip"
     | "runtime"
     | "health"
     | "storage"
@@ -146,6 +168,8 @@ export const buildDomainServices = (
 ): {
   inventory: InventoryService;
   gate: Gate;
+  /** The backup skip list (spec 081), shared by the gate and the settings routes. */
+  backupSkip: BackupSkipService;
   backups: BackupService;
   /** Null when no runtime is configured. Start-up starts and stops it. */
   runtime: RuntimeInventoryService | null;
@@ -264,9 +288,11 @@ export const buildDomainServices = (
         ...(deps.iacRunners ? { runners: deps.iacRunners } : {}),
       });
   const provisioningService = deps.provisioning ?? provisioningWiring?.service;
+  const backupSkip = deps.backupSkip ?? buildBackupSkip(deps);
   const gate = createGate({
     store: deps.store,
     hypervisor: deps.hypervisor,
+    backupSkip,
     audit: deps.audit,
     clock: deps.clock,
     adapter: deps.config.hypervisor.kind,
@@ -302,6 +328,7 @@ export const buildDomainServices = (
   return {
     inventory,
     gate,
+    backupSkip,
     backups,
     runtime,
     health,
@@ -356,6 +383,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     current: undefined,
   };
   const domain: {
+    backupSkip?: BackupSkipService;
     inventory: InventoryService;
     gate: Gate;
     backups?: BackupService;
@@ -696,6 +724,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),
     ...(hostAccess ? { hostAccess } : {}),
+    backupSkip: deps.backupSkip ?? domain.backupSkip ?? buildBackupSkip(deps),
     gateway,
     ...(logs ? { logs } : {}),
     ...(drills ? { drills } : {}),

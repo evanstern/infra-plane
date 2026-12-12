@@ -633,6 +633,8 @@ describe("loadConfig", () => {
           verifyBytes: 2147483648,
           proofMaxAgeDays: 180,
           vmStorage: undefined,
+          skipFile: null,
+          skipEntries: [],
           stepDeadlineMs: 240 * 60_000,
         });
       });
@@ -710,6 +712,40 @@ describe("loadConfig", () => {
           expect(err.problems.join("\n")).toContain("IP_BACKUP_SUBJECTS_FILE");
           expect(err.problems.join("\n")).toContain("/etc/subjects.json");
         }
+      });
+
+      describe("the skip file (spec 081)", () => {
+        const skip = { ...base, IP_BACKUP_SKIP_FILE: "/etc/skip.json" };
+
+        it("reads the entries as the baseline", () => {
+          const list = [{ vmid: 101, disk: "scsi1", reason: "scratch disk" }];
+          const c = loadConfig(skip, () => JSON.stringify(list));
+          expect(c.backup.skipFile).toBe("/etc/skip.json");
+          expect(c.backup.skipEntries).toEqual(list);
+        });
+
+        it("names the variable and the path for an unreadable, malformed or invalid file", () => {
+          for (const read of [
+            () => {
+              throw new Error("nope");
+            },
+            () => "{not json",
+            () => JSON.stringify([{ vmid: 101, disk: "/dev/sda", reason: "x" }]),
+            () => JSON.stringify([{ vmid: 101, disk: "scsi1", reason: "" }]),
+            () => JSON.stringify([{ vmid: 101, disk: "scsi1", reason: "x".repeat(201) }]),
+            () => JSON.stringify([{ vmid: 0, disk: "scsi1", reason: "x" }]),
+            () =>
+              JSON.stringify([
+                { vmid: 101, disk: "scsi1", reason: "a" },
+                { vmid: 101, disk: "scsi1", reason: "b" },
+              ]),
+            () => JSON.stringify([{ vmid: 101, disk: "scsi1", reason: "x", extra: 1 }]),
+          ]) {
+            const text = failure(skip, read).problems.join("\n");
+            expect(text).toContain("IP_BACKUP_SKIP_FILE");
+            expect(text).toContain("/etc/skip.json");
+          }
+        });
       });
     });
   });

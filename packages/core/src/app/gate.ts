@@ -12,6 +12,7 @@
 import { randomBytes } from "node:crypto";
 import {
   type ApprovalVia,
+  type BackupPlanDisks,
   type BlastRadiusView,
   isDrillPlanAction,
   isIacPlanAction,
@@ -56,6 +57,8 @@ import type { HypervisorAction, HypervisorPort, TaskRef, Vm, VmRef } from "../po
 import type { RecordStorePort, StoredRecord } from "../ports/record-store.js";
 import type { WorkloadRuntimePort } from "../ports/workload-runtime.js";
 import type { AuditService } from "./audit-service.js";
+import { planDisks, skipRefusal } from "./backups/skip-check.js";
+import type { BackupSkipService } from "./backups/skip-list.js";
 import { createDiskFamily } from "./gate-disk.js";
 import { createDrillFamily, type DrillGateOptions } from "./gate-drill.js";
 import type {
@@ -144,6 +147,11 @@ export interface GateOptions {
   readonly backupStepDeadlineMs?: number;
   /** Target storage of a `vm.backup` plan that names none (IP_BACKUP_VM_STORAGE). */
   readonly backupDefaultStorage?: string;
+  /**
+   * The skip list (spec 081): a `vm.backup` plan is refused when a listed disk of the VM has no
+   * false `backup` option. Absent: no entries.
+   */
+  readonly backupSkip?: Pick<BackupSkipService, "entriesFor">;
   /** Injected for tests; defaults to a real timer. */
   readonly sleep?: (ms: number) => Promise<void>;
   /** Cap on stored task-log lines per step. Default TASK_LOG_MAX_LINES. */
@@ -938,9 +946,23 @@ export const createGate = (opts: GateOptions): Gate => {
       let prepared = prepare(action, input.params ?? {});
       const vm = await locate(vmid);
       let backupTarget: BackupTarget | null = null;
+      let backupDisks: BackupPlanDisks | undefined;
       if (action === "vm.backup") {
         backupTarget = await finishBackup(vm, prepared);
         prepared = backupTarget.prepared;
+        // Spec 081 D4 and D6: a listed disk without the mark refuses the plan before the adapter's
+        // own checks, so the reason names the entry and the command. The facts hold no device path.
+        const facts = hypervisor.backupDisks
+          ? await hv(() =>
+              (hypervisor.backupDisks as NonNullable<typeof hypervisor.backupDisks>)(vm.ref),
+            )
+          : null;
+        if (facts !== null) {
+          const entries = (await opts.backupSkip?.entriesFor(vm.ref.vmid)) ?? [];
+          const refusal = skipRefusal(vm.ref.vmid, entries, facts);
+          if (refusal !== null) throw new GateError("precheck-failed", redactSecrets(refusal));
+          backupDisks = planDisks(entries, facts);
+        }
       }
       if (
         prepared.snapshotName !== null &&
@@ -1029,6 +1051,7 @@ export const createGate = (opts: GateOptions): Gate => {
         ),
         destructive: action === "snapshot.rollback" || action === "snapshot.delete",
         expectedResult,
+        ...(backupDisks ? { backupDisks } : {}),
       };
     },
 
@@ -1247,6 +1270,7 @@ export const createGate = (opts: GateOptions): Gate => {
         outcomeMessage: null,
         ...(blastRadius ? { blastRadius } : {}),
         ...(planned.previews ? { previews: planned.previews } : {}),
+        ...(planned.backupDisks ? { backupDisks: planned.backupDisks } : {}),
       };
       await store.put("plan", plan as PlanRecord & StoredRecord);
       return plan;

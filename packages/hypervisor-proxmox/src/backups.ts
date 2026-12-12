@@ -1,6 +1,12 @@
 // Backups on Proxmox VE (spec 030, research R3). Reads storages and vzdump tasks; starts vzdump.
-import type { HypervisorBackup, PrecheckResult, TaskRef, VmRef } from "@infra-plane/core";
-import { includedDisks, isPhysical } from "./backup-disks.js";
+import type {
+  HypervisorBackup,
+  PrecheckResult,
+  TaskRef,
+  VmBackupDisk,
+  VmRef,
+} from "@infra-plane/core";
+import { backupDiskFacts, includedDisks, isPhysical } from "./backup-disks.js";
 import type { PveClient } from "./client.js";
 import { vmPath } from "./snapshots.js";
 
@@ -123,6 +129,10 @@ export const backup = async (
       mode: opts.mode,
     }),
   );
+
+/** The disks of a VM as a backup sees them (spec 081 D4). No volume or device path is returned. */
+export const backupDisks = async (client: PveClient, ref: VmRef): Promise<VmBackupDisk[]> =>
+  backupDiskFacts(((await client.get(`${vmPath(ref)}/config`)) ?? {}) as Record<string, unknown>);
 
 const GIB = 1024 ** 3;
 const RESERVE_CAP = 10 * GIB;

@@ -2,9 +2,9 @@
 
 ## Phase 1: Skip list
 
-- [ ] T001 Contracts, record kind, file and layering service (D1, D2)
-- [ ] T002 Operations and routes (D3, SC2, SC8)
-- [ ] T003 Disk facts on the hypervisor port and the plan check (D4, D5, SC1, SC7)
+- [x] T001 Contracts, record kind, file and layering service (D1, D2)
+- [x] T002 Operations and routes (D3, SC2, SC8)
+- [x] T003 Disk facts on the hypervisor port and the plan check (D4, D5, SC1, SC7)
 
 ## Phase 2: Size warning
 

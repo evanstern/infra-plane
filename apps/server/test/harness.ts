@@ -56,7 +56,7 @@ import { createDemoLlm } from "@infra-plane/llm-fake";
 import { createMemoryStore } from "@infra-plane/store-memory";
 import type { Hono } from "hono";
 import { buildAgentServices } from "../src/agent-runtime-wiring.js";
-import { createApp } from "../src/app.js";
+import { buildBackupSkip, createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { buildDependencies } from "../src/dependencies-wiring.js";
 import { buildDesiredPorts } from "../src/drift-wiring.js";
@@ -276,12 +276,14 @@ export const startHarness = async (
   const network = opts.network?.({ store, clock });
   // Provision a VM through IaC (spec 076): built from the config (IP_IAC), with the gate's apply family.
   const provisioning = buildProvisioningWiring(config, { store, clock, hypervisor });
+  const backupSkip = buildBackupSkip({ config, store, hypervisor, clock });
   const gate = createGate({
     store,
     hypervisor,
     audit,
     clock,
     adapter: "fake",
+    backupSkip,
     ...(opts.deploy && deployService
       ? {
           stack: {
@@ -397,6 +399,7 @@ export const startHarness = async (
     hypervisor,
     inventory,
     gate,
+    backupSkip,
     backups,
     dependencyWiring,
     scheduler,

@@ -199,4 +199,49 @@ describe("proxmox backups", () => {
       expect((await check()).ok).toBe(true);
     });
   });
+  describe("disk facts (spec 081)", () => {
+    const vm = () => {
+      const v = fixture.vms.find((x) => x.vmid === 101);
+      if (!v) throw new Error("fixture vm missing");
+      return v;
+    };
+    afterEach(() => {
+      delete vm().extraConfig.scsi1;
+      delete vm().extraConfig.sata0;
+    });
+
+    it("reports each disk with size, the backup option and whether it is physical (D4)", async () => {
+      vm().extraConfig.scsi1 = "/dev/disk/by-id/ata-EXAMPLE,backup=0,size=3907018584K";
+      vm().extraConfig.sata0 = "none,media=cdrom";
+      const facts = await hv.backupDisks?.({ node: "pve-a", vmid: 101 });
+      const by = (k: string) => facts?.find((d) => d.key === k);
+      expect(by("scsi1")).toEqual({
+        key: "scsi1",
+        sizeBytes: 3907018584 * 1024,
+        included: false,
+        backupOption: "off",
+        physical: true,
+      });
+      expect(by("sata0")).toMatchObject({ included: false, backupOption: null, physical: false });
+      expect(by("virtio1")).toMatchObject({ included: true, backupOption: null, physical: false });
+    });
+
+    it("a true backup option reads as on", async () => {
+      vm().extraConfig.scsi1 = "local-lvm:vm-disk-x,backup=1,size=1G";
+      const facts = await hv.backupDisks?.({ node: "pve-a", vmid: 101 });
+      expect(facts?.find((d) => d.key === "scsi1")).toMatchObject({
+        included: true,
+        backupOption: "on",
+      });
+    });
+
+    it("never returns a device path or serial (SC7)", async () => {
+      vm().extraConfig.scsi1 = "/dev/disk/by-id/ata-EXAMPLE-SERIAL123,size=1G";
+      const facts = await hv.backupDisks?.({ node: "pve-a", vmid: 101 });
+      const text = JSON.stringify(facts);
+      expect(text).not.toContain("/dev");
+      expect(text).not.toContain("EXAMPLE");
+      expect(text).not.toContain("SERIAL123");
+    });
+  });
 });
