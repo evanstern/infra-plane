@@ -71,7 +71,7 @@ describe("audit event source", () => {
     await add({ tool: "apply_change.outcome", target, planId: "plan-9", outcome: "succeeded" }, 2);
     const events = await list();
     expect(events.map((e) => e.kind)).toEqual(["change.applied", "plan.proposed"]);
-    expect(events[1]?.summary).toBe("Proposed disk grow of vm:101");
+    expect(events[1]?.summary).toBe("Proposed disk grow scsi0 to 60 GiB of vm:101");
   });
 
   it("maps a settled fix pull request, with its actor, link and a context entity (spec 117 D11)", async () => {

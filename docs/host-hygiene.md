@@ -207,6 +207,7 @@ and `@revoked` lines are ignored.
 | `knownHostsPath` | yes      | Path of the known-hosts file (section 3).                                                                                                   |
 | `sudo`           | no       | `true` to run the installed collector under `sudo -n` (section 2). Default `false`.                                                         |
 | `patch`          | no       | `{"user", "identityEnv"}`: the patch account (section 5). Absent: the host cannot be patched.                                               |
+| `runbook`        | no       | `{"user", "identityEnv"}`: the runbook account (section 6). Absent: runbook host commands cannot run on this host.                          |
 | `drill`          | no       | `{"user", "identityEnv"}`: the archive-drill account (`docs/restore-drills.md`, "Archive drills"). Absent: the host cannot be a drill host. |
 
 The private key never appears in the file. An unset `identityEnv` variable stops start-up and names
@@ -411,6 +412,28 @@ A patch fails with one of the same five words as a collection (`unreachable`, `u
 `host-key-mismatch`, `unsupported`) fails the step. A lost connection or a timeout leaves it
 unknown, because the host may be partly patched: check it before planning again. A host key
 mismatch is never auto-accepted.
+
+## 6. The runbook account
+
+Runbook host command cells (`docs/runbooks.md`, "Host command cells"; ADR-0075) run as a separate
+`runbook` account, never as the hygiene, patch or drill account. infra-plane gives it no sudo rule;
+what it may do is what you grant that account on the host, so make it as unprivileged as the
+runbooks you write allow.
+
+```sh
+# an account that nobody logs in to by password
+sudo adduser --disabled-password --gecos "" ip-runbook
+sudo install -d -m 700 -o ip-runbook -g ip-runbook /home/ip-runbook/.ssh
+# paste the PUBLIC key of the runbook key pair; the private key lives in Vaultwarden
+sudo tee /home/ip-runbook/.ssh/authorized_keys >/dev/null
+sudo chown ip-runbook:ip-runbook /home/ip-runbook/.ssh/authorized_keys
+sudo chmod 600 /home/ip-runbook/.ssh/authorized_keys
+```
+
+Name the account in the hosts file (`"runbook": {"user": "ip-runbook", "identityEnv": "IP_KEY_RUNBOOK"}`)
+or in the app (Settings, Host access, Runbook user and key variable name). A user without a key
+name, or the reverse, is refused. Then set `IP_RUNBOOK_COMMANDS=ssh`. Each command still needs an
+approved plan.
 
 ## Set up hosts in the app
 

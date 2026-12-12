@@ -35,6 +35,8 @@ export interface HostAccessFileTarget {
   readonly patch?: { readonly user: string; readonly identityEnv: string };
   /** The drill account (spec 082): owns the archive drill base folder on this host. */
   readonly drill?: { readonly user: string; readonly identityEnv: string };
+  /** The runbook account (spec 119): the user a runbook's host command runs as. */
+  readonly runbook?: { readonly user: string; readonly identityEnv: string };
 }
 
 /** The stored form of an app override. `removed` marks a reset (the store cannot delete). */
@@ -59,6 +61,8 @@ export interface EffectiveHostAccess {
   readonly patch: { readonly user: string; readonly keyRef: HostKeyRefView } | null;
   /** The drill account (spec 082); null when the host has none. */
   readonly drill: { readonly user: string; readonly keyRef: HostKeyRefView } | null;
+  /** The runbook account (spec 119); null when the host has none. */
+  readonly runbook: { readonly user: string; readonly keyRef: HostKeyRefView } | null;
   /** Public known-hosts lines held by the app; empty when the file's path is used. */
   readonly knownHosts: readonly string[];
   readonly knownHostsPath: string | null;
@@ -129,6 +133,8 @@ const EMPTY_SOURCES: HostAccessSources = {
   patchKey: null,
   drillUser: null,
   drillKey: null,
+  runbookUser: null,
+  runbookKey: null,
   knownHosts: null,
   enabled: null,
 };
@@ -171,6 +177,11 @@ export const mergeHostAccess = (
     app.drill?.keyRef,
     file?.drill ? { kind: "env", name: file.drill.identityEnv } : undefined,
   );
+  const rUser = pick(app.runbook?.user, file?.runbook?.user);
+  const rKey = pick<HostKeyRefView>(
+    app.runbook?.keyRef,
+    file?.runbook ? { kind: "env", name: file.runbook.identityEnv } : undefined,
+  );
   const lines = app.knownHosts && app.knownHosts.length > 0 ? [...app.knownHosts] : [];
   const knownSrc: Src = lines.length > 0 ? "app" : file ? "file" : null;
   const enabled = app.enabled ?? true;
@@ -178,11 +189,15 @@ export const mergeHostAccess = (
 
   const patch = pUser.v !== null && pKey.v !== null ? { user: pUser.v, keyRef: pKey.v } : null;
   const drill = dUser.v !== null && dKey.v !== null ? { user: dUser.v, keyRef: dKey.v } : null;
+  const runbook = rUser.v !== null && rKey.v !== null ? { user: rUser.v, keyRef: rKey.v } : null;
   const knownHostsPath = lines.length > 0 ? null : (file?.knownHostsPath ?? null);
 
-  const keyNames = [hKey.v, patch?.keyRef ?? null, drill?.keyRef ?? null].filter(
-    (k): k is HostKeyRefView => k !== null,
-  );
+  const keyNames = [
+    hKey.v,
+    patch?.keyRef ?? null,
+    drill?.keyRef ?? null,
+    runbook?.keyRef ?? null,
+  ].filter((k): k is HostKeyRefView => k !== null);
   const missing = keyNames.find((k) => !keyAvailable(k));
   const status = !enabled
     ? "disabled"
@@ -201,6 +216,7 @@ export const mergeHostAccess = (
     hygiene: { user: hUser.v, keyRef: hKey.v, sudo: hSudo.v ?? false },
     patch: pUser.v !== null || pKey.v !== null ? { user: pUser.v, keyRef: pKey.v } : null,
     drill: dUser.v !== null || dKey.v !== null ? { user: dUser.v, keyRef: dKey.v } : null,
+    runbook: rUser.v !== null || rKey.v !== null ? { user: rUser.v, keyRef: rKey.v } : null,
     knownHosts: lines,
     knownHostsPath,
     enabled,
@@ -215,6 +231,8 @@ export const mergeHostAccess = (
       patchKey: pKey.s,
       drillUser: dUser.s,
       drillKey: dKey.s,
+      runbookUser: rUser.s,
+      runbookKey: rKey.s,
       knownHosts: knownSrc,
       enabled: enabledSrc,
     },
@@ -230,6 +248,7 @@ export const mergeHostAccess = (
           hygiene: { user: hUser.v, keyRef: hKey.v, sudo: hSudo.v ?? false },
           patch,
           drill,
+          runbook,
           knownHosts: lines,
           knownHostsPath,
         }
@@ -442,6 +461,8 @@ export const createHostAccessService = (opts: HostAccessServiceOptions): HostAcc
       if (p && (p.user === null || p.keyRef === null)) bad.push("patch");
       const d = trial?.view.drill;
       if (d && (d.user === null || d.keyRef === null)) bad.push("drill");
+      const r = trial?.view.runbook;
+      if (r && (r.user === null || r.keyRef === null)) bad.push("runbook");
       if (bad.length > 0) throw invalid(bad);
       const view = await write(actor, entity, next, record, expectedVersion);
       if (!view)

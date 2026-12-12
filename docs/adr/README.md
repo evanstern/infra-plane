@@ -64,6 +64,7 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0070](0070-mcp-auth-gateway.md)                       | MCP auth gateway, closed by default, hash-only audit                                 | Accepted           |
 | [0071](0071-pass-through-tools.md)                     | Pass-through tools: ext namespace, change by plan, untrusted results                 | Accepted           |
 | [0072](0072-more-agent-runtimes.md)                    | More agent runtimes behind an unchanged port: Paperclip polled, OpenClaw streamed    | Accepted           |
-| [0073](0073-agent-fix-pull-requests.md)                | Agent fix pull requests: draft only, the forge's review is the gate                  | Proposed           |
-| [0074](0074-executable-runbooks.md)                    | Executable runbooks, Markdown cells that run infra-plane's own tools                 | Proposed           |
+| [0073](0073-agent-fix-pull-requests.md)                | Agent fix pull requests: draft only, the forge's review is the gate                  | Accepted           |
+| [0074](0074-executable-runbooks.md)                    | Executable runbooks, Markdown cells that run infra-plane's own tools                 | Accepted           |
+| [0075](0075-runbook-host-commands.md)                  | Runbook host commands, an operator-only exception to the no-arbitrary-command rule   | Accepted           |
 | [0085](0085-audit-repeated-reads-once-per-window.md)   | Audit repeated reads once per window                                                 | Accepted           |

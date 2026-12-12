@@ -63,6 +63,7 @@ import { buildDependencies } from "../src/dependencies-wiring.js";
 import { buildDesiredPorts } from "../src/drift-wiring.js";
 import { type BuiltDrills, buildDrills } from "../src/drill-wiring.js";
 import type { AppEnv } from "../src/env.js";
+import { buildHostCommand } from "../src/host-wiring.js";
 import { type BuiltHygiene, buildHygiene } from "../src/hygiene-wiring.js";
 import { buildDriftChecks } from "../src/iac-wiring.js";
 import { buildImageUpdatesWiring } from "../src/image-updates-wiring.js";
@@ -157,6 +158,11 @@ export const startHarness = async (
     hostEnv?: Readonly<Record<string, string | undefined>>;
     /** Hosts-file entries host access treats as the baseline (spec 064); default: none. */
     hostFileTargets?: readonly import("@infra-plane/core").HostAccessFileTarget[];
+    /**
+     * A host-command port (spec 119); absent, `IP_RUNBOOK_COMMANDS=fake` in `configEnv` builds the
+     * demo's, and otherwise host commands are off.
+     */
+    hostCommandPort?: import("@infra-plane/core").HostCommandPort;
     /** A host-actions port (spec 063); with `hygienePort` it turns on `host.patch` plans. */
     hostActionsPort?: import("@infra-plane/core").HostActionsPort;
     /** A drill-target port (spec 049); absent means restore drills are off. */
@@ -322,6 +328,7 @@ export const startHarness = async (
   const backupSkip = buildBackupSkip({ config, store, hypervisor, clock });
   // The gateway the gate's ext family calls, reached late (spec 078); createApp sets it.
   const gatewayHolder: { current: GatewayService | undefined } = { current: undefined };
+  const hostCommand = opts.hostCommandPort ?? buildHostCommand(config, { clock });
   const gate = createGate({
     ext: { gateway: () => gatewayHolder.current },
     store,
@@ -357,6 +364,7 @@ export const startHarness = async (
     ...(opts.hygienePort && opts.hostActionsPort
       ? { hostPatch: { actions: opts.hostActionsPort, facts: opts.hygienePort } }
       : {}),
+    ...(hostCommand ? { hostCommand: { port: hostCommand } } : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
       void backups.refreshNow().catch(() => undefined);
@@ -460,6 +468,7 @@ export const startHarness = async (
     ...(hygiene ? { hygiene: hygiene.service } : {}),
     ...(expiry ? { expiry } : {}),
     ...(hostAccess ? { hostAccess } : {}),
+    ...(hostCommand ? { hostCommand } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(opts.catalog ? { catalog: opts.catalog } : {}),
     ...(opts.coverage ? { coverage: opts.coverage } : {}),

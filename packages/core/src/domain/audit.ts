@@ -11,7 +11,13 @@ import {
 import type { StoredRecord } from "../ports/record-store.js";
 
 export type Actor =
-  | { readonly kind: "operator"; readonly subject: string; readonly issuer: string }
+  | {
+      readonly kind: "operator";
+      readonly subject: string;
+      readonly issuer: string;
+      /** Display name from the identity claims; only on entries written after spec 099. */
+      readonly name?: string;
+    }
   | { readonly kind: "agent"; readonly keyId: string }
   | { readonly kind: "anonymous" }
   | { readonly kind: "system" };

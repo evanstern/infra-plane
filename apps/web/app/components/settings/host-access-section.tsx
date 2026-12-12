@@ -131,6 +131,7 @@ export function HostAccessCard({
                   <TableHead>Hygiene account</TableHead>
                   <TableHead>Patch account</TableHead>
                   <TableHead>Drill account</TableHead>
+                  <TableHead>Runbook account</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>
                     <span className="sr-only">Actions</span>
@@ -178,6 +179,21 @@ export function HostAccessCard({
                           </>
                         ) : (
                           "no archive drills"
+                        )}
+                      </TableCell>
+                      <TableCell className="whitespace-normal">
+                        {h.runbook ? (
+                          <>
+                            <span>{h.runbook.user ?? "-"}</span>
+                            <SourceMark source={h.sources.runbookUser} />
+                            <br />
+                            <span className="mono text-xs">
+                              {h.runbook.keyRef?.name ?? "no key"}
+                            </span>
+                            <SourceMark source={h.sources.runbookKey} />
+                          </>
+                        ) : (
+                          "no host commands"
                         )}
                       </TableCell>
                       <TableCell>

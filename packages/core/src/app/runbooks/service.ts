@@ -5,6 +5,8 @@
 // that makes a plan waits (`waiting-plan`) until the plan settles. Only an operator starts or
 // steps a run (D7); agents read.
 import {
+  HOST_COMMAND_OUTPUT_MAX,
+  type HostCommandRunView,
   RUNBOOK_RAW_MAX,
   type RunbookCellView,
   type RunbookListView,
@@ -27,7 +29,14 @@ import type { OperationRegistry } from "../operations/registry.js";
 import { DEFAULT_AGENT_TOOL_SET } from "../operations/tool-sets.js";
 import type { OperationServices } from "../operations/types.js";
 import { OperationRefusal } from "../operations/types.js";
-import { type ParsedCell, parseRunbook, substitute, withDerived } from "./parse.js";
+import {
+  type ParsedCell,
+  parseRunbook,
+  type ResolvedCommand,
+  resolveCommand,
+  substitute,
+  withDerived,
+} from "./parse.js";
 
 /** Operations a cell may name: the default tool set, minus applying a plan (D2). */
 const NEVER_IN_A_CELL = new Set(["apply_change"]);
@@ -35,9 +44,12 @@ const CAS_ATTEMPTS = 5;
 const RUNS_PAGE = 100;
 const ERROR_MESSAGE_MAX = 500;
 const SUMMARY_MAX = 300;
+const NO_ACCOUNT = "no runbook account on this host, set it up in Settings › Host access";
 
 export interface RunbookStepRecord {
   readonly index: number;
+  /** Absent on runs stored before spec 119: a tool step. */
+  readonly kind?: "tool" | "command";
   readonly title: string | null;
   readonly tool: string | null;
   readonly effect: "read" | "ui" | "record" | "change" | null;
@@ -55,6 +67,14 @@ export interface RunbookStepRecord {
   readonly planState: string | null;
   readonly skipReason: string | null;
   readonly invalid: boolean;
+  /** A command step's host and the account its plan named (spec 119). */
+  readonly host?: string | null;
+  readonly account?: string | null;
+  readonly exitCode?: number | null;
+  readonly durationMs?: number | null;
+  readonly stdout?: string | null;
+  readonly stderr?: string | null;
+  readonly outputTruncated?: boolean;
 }
 
 export interface RunbookRunRecord extends StoredRecord {
@@ -110,8 +130,18 @@ export interface RunbookService {
   ): Promise<RunbookRunView>;
 }
 
+/** What the run service needs to know of host commands (spec 119): the switch, and who may run one. */
+export interface RunbookHostCommands {
+  /** IP_RUNBOOK_COMMANDS is set (`ssh` or `fake`). */
+  readonly on: boolean;
+  /** The host's runbook account user name, or null when the host has none. */
+  account(entity: string): Promise<string | null>;
+}
+
 export interface RunbookServiceOptions {
   readonly store: RecordStorePort;
+  /** Absent: host commands are off. */
+  readonly hostCommands?: RunbookHostCommands;
   readonly documents: DocumentService;
   readonly registry: OperationRegistry;
   readonly services: () => OperationServices;
@@ -141,12 +171,15 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
 
   const cellView = (c: ParsedCell): RunbookCellView => ({
     index: c.index,
+    kind: c.kind,
     title: c.title,
     tool: c.tool,
+    host: c.host,
+    timeoutSec: c.timeoutSec,
     input: c.input,
     valid: c.reason === null,
     reason: c.reason,
-    effect: c.reason === null ? effectOf(c.tool) : null,
+    effect: c.reason === null ? (c.kind === "command" ? "change" : effectOf(c.tool)) : null,
     line: c.line,
   });
 
@@ -168,6 +201,7 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
       runnableSteps: p.cells.filter((c) => c.reason === null).length,
       invalidSteps: p.cells.filter((c) => c.reason !== null).length,
       truncated: doc.truncated,
+      hostCommands: opts.hostCommands?.on ? "on" : "off",
     };
   };
 
@@ -255,11 +289,76 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
     ...(r.params.entity ? { entity: r.params.entity } : {}),
   });
 
+  /** The stored result of an approved command, by its plan id; null when none was written. */
+  const commandRunOf = async (planId: string): Promise<HostCommandRunView | null> => {
+    const rec = await store.get<StoredRecord & HostCommandRunView>("host-command-run", planId);
+    return rec ?? null;
+  };
+
+  /** The step's change once its command plan was applied: exit 0 succeeds, anything else fails (D7). */
+  const commandSettled = (
+    s: RunbookStepRecord,
+    plan: PlanRecord,
+    at: string,
+    ran: HostCommandRunView | null,
+  ): Partial<RunbookStepRecord> => {
+    const base = { planState: "applied", finishedAt: at };
+    if (ran === null) {
+      return {
+        ...base,
+        state: "failed",
+        errorCode: `plan.${plan.outcome ?? "applied"}`,
+        errorMessage:
+          plan.outcomeMessage?.slice(0, ERROR_MESSAGE_MAX) ??
+          "the plan ended without running the command",
+      };
+    }
+    const output = {
+      account: ran.account,
+      exitCode: ran.exitCode,
+      durationMs: ran.durationMs,
+      stdout: ran.stdout.slice(0, HOST_COMMAND_OUTPUT_MAX),
+      stderr: ran.stderr.slice(0, HOST_COMMAND_OUTPUT_MAX),
+      outputTruncated: ran.truncated,
+    };
+    if (ran.error !== null) {
+      return {
+        ...base,
+        ...output,
+        state: "failed",
+        errorCode: `host.${ran.error}`,
+        errorMessage: (ran.errorMessage ?? `the command did not run (${ran.error})`).slice(
+          0,
+          ERROR_MESSAGE_MAX,
+        ),
+      };
+    }
+    if (ran.exitCode === 0) {
+      return {
+        ...base,
+        ...output,
+        state: "succeeded",
+        summary: `Ran on ${ran.entity} as ${ran.account}: exit code 0 after ${ran.durationMs ?? 0} ms.`,
+        errorCode: null,
+        errorMessage: null,
+      };
+    }
+    return {
+      ...base,
+      ...output,
+      state: "failed",
+      summary: `Ran on ${ran.entity} as ${ran.account}: exit code ${ran.exitCode} after ${ran.durationMs ?? 0} ms.`,
+      errorCode: `exit.${ran.exitCode}`,
+      errorMessage: `the command exited with code ${ran.exitCode}`,
+    };
+  };
+
   /** Reads the plan of each waiting step and settles the ones that were decided. */
   const settlePlans = async (r: RunbookRunRecord): Promise<RunbookRunRecord> => {
     let cur = r;
     for (const s of r.steps) {
       if (s.state !== "waiting-plan" || s.planId === null) continue;
+      const ran = s.kind === "command" ? await commandRunOf(s.planId) : null;
       let plan: PlanRecord | null = null;
       try {
         plan = await opts.services().gate.getPlan(s.planId);
@@ -269,6 +368,10 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
       const status = plan === null ? "missing" : effectiveStatus(plan, clock());
       if (status === s.planState) continue;
       const at = clock().toISOString();
+      if (s.kind === "command" && plan !== null && status === "applied") {
+        cur = await save(cur, (x) => patchStep(x, s.index, commandSettled(s, plan, at, ran)));
+        continue;
+      }
       if (plan !== null && status === "applied" && plan.outcome === "succeeded") {
         cur = await save(cur, (x) =>
           patchStep(x, s.index, {
@@ -296,7 +399,29 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
     return withFinish(null, cur);
   };
 
-  const stepView = (s: RunbookStepRecord): RunbookStepView => ({ ...s });
+  /** Why a command step cannot run now; null when it can (or is not a command step). */
+  const blockedOf = async (s: RunbookStepRecord): Promise<string | null> => {
+    if (s.kind !== "command" || s.invalid) return null;
+    if (s.state !== "pending" && s.state !== "failed") return null;
+    if (!opts.hostCommands?.on) {
+      return "host commands are off (IP_RUNBOOK_COMMANDS is not set), so this step cannot run";
+    }
+    const account = s.host ? await opts.hostCommands.account(s.host).catch(() => null) : null;
+    return account === null ? NO_ACCOUNT : null;
+  };
+
+  const stepView = async (s: RunbookStepRecord): Promise<RunbookStepView> => ({
+    ...s,
+    kind: s.kind ?? "tool",
+    host: s.host ?? null,
+    account: s.account ?? null,
+    exitCode: s.exitCode ?? null,
+    durationMs: s.durationMs ?? null,
+    stdout: s.stdout ?? null,
+    stderr: s.stderr ?? null,
+    outputTruncated: s.outputTruncated ?? false,
+    blocked: await blockedOf(s),
+  });
 
   const runView = async (r: RunbookRunRecord): Promise<RunbookRunView> => {
     let currentVersion: string | null = null;
@@ -316,7 +441,7 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
       startedAt: r.startedAt,
       finishedAt: r.finishedAt,
       state: r.state,
-      steps: r.steps.map(stepView),
+      steps: await Promise.all(r.steps.map(stepView)),
       documentChanged: currentVersion !== null && currentVersion !== r.docVersion,
       currentVersion,
       nextStep: nextOf(r),
@@ -363,10 +488,39 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
     return null;
   };
 
+  /** A command step's host account, or a refusal saying why it cannot run (spec 119 D4, D5). */
+  const commandReady = async (
+    step: RunbookStepRecord,
+  ): Promise<{ host: string; account: string }> => {
+    const host = step.host ?? "";
+    if (!opts.hostCommands?.on) {
+      throw new GateError(
+        "unsupported",
+        "host commands are off (IP_RUNBOOK_COMMANDS is not set), so this step cannot run",
+      );
+    }
+    const account = await opts.hostCommands.account(host).catch(() => null);
+    if (account === null) throw new GateError("unsupported", NO_ACCOUNT);
+    return { host, account };
+  };
+
   const previewOf = async (
     ctx: RunbookCallContext,
     step: RunbookStepRecord,
   ): Promise<RunbookStepPreview> => {
+    if (step.kind === "command") {
+      const { host, account } = await commandReady(step);
+      const input = step.input ?? {};
+      const timeoutSec = Number(input.timeoutSec ?? 60);
+      return {
+        operation: "host.command",
+        summary: `Plan a command on ${host} as ${account}. Nothing runs until you approve the plan on its plan page.`,
+        effect: "change",
+        records: [],
+        reasonRequired: false,
+        command: { host, account, timeoutSec, text: String(input.command ?? "") },
+      };
+    }
     const op = registry.get(step.tool ?? "");
     if (!op || (op.effect !== "record" && op.effect !== "change")) {
       throw new GateError("precheck-failed", "this step does not write");
@@ -383,6 +537,7 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
         effect,
         records: p.records.map((x) => ({ kind: x.kind, id: x.id, label: x.label })),
         reasonRequired: p.reasonRequired,
+        command: null,
       };
     }
     const action = typeof step.input?.action === "string" ? step.input.action : null;
@@ -395,7 +550,59 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
       effect,
       records: [],
       reasonRequired: false,
+      command: null,
     };
+  };
+
+  /** Makes the plan of a command step: nothing runs here; the plan page approves it (D6). */
+  const planCommand = async (
+    ctx: RunbookCallContext,
+    r: RunbookRunRecord,
+    step: RunbookStepRecord,
+  ): Promise<Partial<RunbookStepRecord>> => {
+    const input = step.input ?? {};
+    const command = String(input.command ?? "");
+    const timeoutSec = Number(input.timeoutSec ?? 60);
+    try {
+      const plan = await opts.services().gate.planChange(
+        { actor: ctx.actor, surface: ctx.surface === "gateway" ? "mcp" : ctx.surface },
+        {
+          action: "host.command",
+          host: step.host ?? "",
+          params: { command, timeoutSec, runId: r.id, stepIndex: step.index },
+        },
+      );
+      const target = plan.target as { account?: string };
+      await opts
+        .services()
+        .audit.record({
+          actor: ctx.actor,
+          surface: ctx.surface,
+          tool: "runbook.command.plan",
+          target: { ...targetOf(r), entity: step.host ?? "", stepIndex: step.index },
+          args: { command, timeoutSec },
+          planId: plan.id,
+          outcome: "succeeded",
+        })
+        .catch(() => undefined);
+      return {
+        state: "waiting-plan",
+        finishedAt: null,
+        summary: `Proposed a plan to run the command on ${step.host} as ${target.account ?? "the runbook account"}.`,
+        planId: plan.id,
+        planState: "pending",
+        account: target.account ?? null,
+      };
+    } catch (e) {
+      const code = e instanceof GateError ? e.code : "internal";
+      const message = redactSecrets(e instanceof Error ? e.message : "the plan could not be made");
+      return {
+        state: "failed",
+        finishedAt: clock().toISOString(),
+        errorCode: code,
+        errorMessage: message.slice(0, ERROR_MESSAGE_MAX),
+      };
+    }
   };
 
   /** Runs one step: claims it, calls the operation, records the outcome. */
@@ -419,8 +626,19 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
         planId: null,
         planState: null,
         auditEntryId: null,
+        exitCode: null,
+        durationMs: null,
+        stdout: null,
+        stderr: null,
+        outputTruncated: false,
+        account: null,
       }),
     );
+    if (step.kind === "command") {
+      const patch = await planCommand(ctx, r, step);
+      r = await save(r, (x) => patchStep(x, step.index, patch));
+      return withFinish(ctx, r);
+    }
     let auditEntryId: string | null = null;
     let patch: Partial<RunbookStepRecord>;
     try {
@@ -567,6 +785,7 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
       for (const c of parsed.cells) {
         const base = {
           index: c.index,
+          kind: c.kind,
           title: c.title,
           tool: c.tool,
           startedAt: null,
@@ -592,8 +811,12 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
           continue;
         }
         let resolved: Record<string, unknown>;
+        let command: ResolvedCommand | null = null;
         try {
-          resolved = substitute(c.input, all);
+          if (c.kind === "command") {
+            command = resolveCommand(c.input, all);
+            resolved = { ...command };
+          } else resolved = substitute(c.input, all);
         } catch (e) {
           const label = c.title ?? c.tool ?? `step ${c.index + 1}`;
           throw new GateError(
@@ -603,11 +826,12 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
         }
         steps.push({
           ...base,
-          effect: effectOf(c.tool),
+          effect: command ? "change" : effectOf(c.tool),
           state: "pending",
           input: resolved,
           skipReason: null,
           invalid: false,
+          ...(command ? { host: command.host } : {}),
         });
       }
       if (!steps.some((s) => !s.invalid)) {
@@ -667,6 +891,7 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
           });
           break;
         }
+        if (step.kind === "command") await commandReady(step);
         r = await execute(ctx, r, step, writes ? req.reason : undefined);
         const after = r.steps[idx] as RunbookStepRecord;
         if (req.toNextWrite !== true || after.state !== "succeeded") break;

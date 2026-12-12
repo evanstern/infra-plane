@@ -784,6 +784,7 @@ export interface TimelineFilter {
   entity?: string;
   kind?: string[];
   actor?: string;
+  q?: string;
   limit?: number;
   cursor?: string | null;
 }

@@ -11,6 +11,8 @@ export interface Identity {
   readonly subject: string;
   readonly issuer: string;
   readonly displayName: string;
+  /** The `name` claim, else `preferred_username`; recorded on audit entries (spec 099 D5). */
+  readonly name?: string;
   readonly groups: readonly string[];
   /** Raw ID token, kept only to build a sign-out URL. */
   readonly idToken: string;
