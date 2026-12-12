@@ -23,7 +23,7 @@ interface FxSnapshot {
   parent?: string;
 }
 
-interface FxVm {
+export interface FxVm {
   vmid: number;
   node: string;
   name: string;
@@ -107,13 +107,29 @@ interface FxBackup {
   verification?: { state: string; upid: string };
 }
 
+export interface FxStorage {
+  name: string;
+  enabled: 0 | 1;
+  active: 0 | 1;
+  type: string;
+  total?: number;
+  avail?: number;
+}
+
 /** Backup storages per node. "off" is disabled and must not be listed. */
-const BACKUP_STORAGES: Record<string, { name: string; enabled: 0 | 1; active: 0 | 1 }[]> = {
-  "pve-a": [
-    { name: "backups", enabled: 1, active: 1 },
-    { name: "off", enabled: 0, active: 0 },
-  ],
-  "pve-b": [{ name: "backups", enabled: 1, active: 1 }],
+const seedStorages = (): Record<string, FxStorage[]> => {
+  const dir = (name: string, enabled: 0 | 1): FxStorage => ({
+    name,
+    enabled,
+    active: enabled,
+    type: "dir",
+    total: 1000 * GIB,
+    avail: 500 * GIB,
+  });
+  return {
+    "pve-a": [dir("backups", 1), dir("off", 0)],
+    "pve-b": [dir("backups", 1)],
+  };
 };
 
 const seedBackups = (): FxBackup[] => [
@@ -149,6 +165,15 @@ export interface PveFixture {
   readonly requests: string[];
   /** Raw form bodies of POST and PUT requests, keyed by "METHOD path". */
   readonly bodies: Map<string, string>;
+  /** Backup storage rows per node; tests may change `type`, `total` and `avail` (spec 079). */
+  readonly storages: Record<string, FxStorage[]>;
+  /**
+   * What `GET /access/permissions?path=` answers, per path. A path with no entry holds every
+   * privilege the backup checks need. `null` makes the read fail with 403. Spec 079.
+   */
+  readonly permissions: Map<string, Record<string, number> | null>;
+  /** The VMs, so a test can change a configuration (restore it after). */
+  readonly vms: FxVm[];
   /** Console sign-ins seen (spec 062): the user names only. */
   readonly consoleLogins: string[];
   /** Websocket upgrades seen: request path with query, cookie header, subprotocols. */
@@ -162,6 +187,8 @@ export const startPveFixture = async (): Promise<PveFixture> => {
   const vms = seedVms();
   const tasks = new Map<string, FxTask>();
   const backups = seedBackups();
+  const BACKUP_STORAGES = seedStorages();
+  const permissions: PveFixture["permissions"] = new Map();
   const failedTasks = [
     {
       upid: "UPID:pve-a:0001:0002:6A000001:vzdump:103:root@pam:",
@@ -284,6 +311,15 @@ export const startPveFixture = async (): Promise<PveFixture> => {
       );
     }
 
+    if (method === "GET" && path === "/access/permissions") {
+      const at = query.get("path") ?? "";
+      const held = permissions.has(at)
+        ? permissions.get(at)
+        : { "VM.Backup": 1, "VM.Audit": 1, "Datastore.AllocateSpace": 1, "Datastore.Audit": 1 };
+      if (held === null) return fail(res, 403, "Permission check failed");
+      return reply(res, held && Object.keys(held).length > 0 ? { [at]: held } : {});
+    }
+
     if (method === "POST" && path === "/access/ticket") {
       const user = body.get("username") ?? "";
       if (user === FIXTURE_CONSOLE_USER && body.get("password") === FIXTURE_CONSOLE_PASSWORD) {
@@ -352,9 +388,11 @@ export const startPveFixture = async (): Promise<PveFixture> => {
             .filter((x) => !onlyEnabled || x.enabled === 1)
             .map((x) => ({
               storage: x.name,
-              type: "dir",
+              type: x.type,
               enabled: x.enabled,
               active: x.active,
+              ...(x.total !== undefined ? { total: x.total } : {}),
+              ...(x.avail !== undefined ? { avail: x.avail, used: (x.total ?? 0) - x.avail } : {}),
               content: wantBackup || x.enabled ? "backup,iso" : "iso",
             })),
         );
@@ -681,6 +719,9 @@ export const startPveFixture = async (): Promise<PveFixture> => {
   if (address === null || typeof address === "string") throw new Error("fixture did not bind");
   return {
     baseUrl: `http://127.0.0.1:${address.port}`,
+    storages: BACKUP_STORAGES,
+    permissions,
+    vms,
     requests,
     bodies,
     consoleLogins,

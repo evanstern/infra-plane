@@ -1,5 +1,5 @@
 import { PortError } from "@infra-plane/core";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createProxmoxHypervisor } from "../src/index.js";
 import {
   FIXTURE_TOKEN_ID,
@@ -92,5 +92,111 @@ describe("proxmox backups", () => {
     await expect(
       hv.backup({ node: "pve-a", vmid: 101 }, { storage: "nope", mode: "snapshot" }),
     ).rejects.toSatisfy((e: unknown) => e instanceof PortError && e.code === "Invalid");
+  });
+
+  describe("plan checks (spec 079)", () => {
+    const GIB = 1024 ** 3;
+    const check = (vmid = 101, storage = "backups") =>
+      hv.precheck({ node: "pve-a", vmid }, { kind: "vm.backup", storage, mode: "snapshot" });
+    const row = () => {
+      const r = fixture.storages["pve-a"]?.find((s) => s.name === "backups");
+      if (!r) throw new Error("fixture storage missing");
+      return r;
+    };
+    const vm = () => {
+      const v = fixture.vms.find((x) => x.vmid === 101);
+      if (!v) throw new Error("fixture vm missing");
+      return v;
+    };
+    const reasonOf = (r: { ok: boolean; reason?: string }) => (r.ok ? "" : (r.reason ?? ""));
+
+    afterEach(() => {
+      fixture.permissions.clear();
+      Object.assign(row(), { type: "dir", total: 1000 * GIB, avail: 500 * GIB });
+      delete vm().extraConfig.scsi1;
+      delete vm().extraConfig.sata0;
+      vm().disks.virtio1 = { volume: "local-lvm:vm-disk-b", sizeGiB: 0.5 };
+    });
+
+    it("refuses without VM.Backup and names the privilege and path (SC1)", async () => {
+      fixture.permissions.set("/vms/101", { "VM.Audit": 1 });
+      const r = await check();
+      expect(r.ok).toBe(false);
+      expect(reasonOf(r)).toContain("VM.Backup");
+      expect(reasonOf(r)).toContain("/vms/101");
+      expect(reasonOf(r)).toContain("administrator");
+    });
+
+    it("refuses without Datastore.AllocateSpace, and treats an empty answer as no right (SC1)", async () => {
+      fixture.permissions.set("/storage/backups", {});
+      const r = await check();
+      expect(reasonOf(r)).toContain("Datastore.AllocateSpace");
+      expect(reasonOf(r)).toContain("/storage/backups");
+    });
+
+    it("names every missing privilege", async () => {
+      fixture.permissions.set("/vms/101", {});
+      fixture.permissions.set("/storage/backups", { "Datastore.AllocateSpace": 0 });
+      const r = reasonOf(await check());
+      expect(r).toContain("VM.Backup on /vms/101");
+      expect(r).toContain("Datastore.AllocateSpace on /storage/backups");
+    });
+
+    it("throws when the permission read fails (SC4)", async () => {
+      fixture.permissions.set("/vms/101", null);
+      await expect(check()).rejects.toBeInstanceOf(PortError);
+    });
+
+    it("refuses a physical disk by key and holds no device path (SC2, SC5)", async () => {
+      vm().extraConfig.scsi1 = "/dev/disk/by-id/ata-EXAMPLE,size=3907018584K";
+      const r = reasonOf(await check());
+      expect(r).toContain("scsi1");
+      expect(r).toContain("backup=0");
+      expect(r).not.toContain("/dev");
+      expect(r).not.toContain("EXAMPLE");
+    });
+
+    it("passes a physical disk with backup=0, and it adds nothing to the need (SC2)", async () => {
+      vm().extraConfig.scsi1 = "/dev/disk/by-id/ata-EXAMPLE,backup=0,size=3907018584K";
+      row().avail = 20 * GIB;
+      row().total = 20 * GIB;
+      expect((await check()).ok).toBe(true);
+    });
+
+    it("ignores a cdrom and a none volume", async () => {
+      vm().extraConfig.sata0 = "none,media=cdrom";
+      expect((await check()).ok).toBe(true);
+    });
+
+    it("refuses when the disks exceed the free space less the reserve, with both sizes (SC3)", async () => {
+      // Need 10.5 GiB. Reserve is min(5% of 100 GiB, 10 GiB) = 5 GiB.
+      row().total = 100 * GIB;
+      row().avail = 15 * GIB;
+      const r = reasonOf(await check());
+      expect(r).toContain("10.5 GiB");
+      expect(r).toContain("15.0 GiB");
+      expect(r).toContain("backups");
+      expect(r).toContain("up to");
+    });
+
+    it("passes when the need fits the free space less the reserve exactly (SC3)", async () => {
+      row().total = 100 * GIB;
+      row().avail = 15.5 * GIB;
+      expect((await check()).ok).toBe(true);
+    });
+
+    it("skips the space check when it cannot be known (SC4)", async () => {
+      row().total = 100 * GIB;
+      row().avail = 1 * GIB;
+      row().type = "pbs";
+      expect((await check()).ok).toBe(true);
+      row().type = "dir";
+      expect((await check()).ok).toBe(false);
+      delete row().avail;
+      expect((await check()).ok).toBe(true);
+      row().avail = 1 * GIB;
+      vm().extraConfig.sata0 = "local-lvm:vm-disk-c";
+      expect((await check()).ok).toBe(true);
+    });
   });
 });
