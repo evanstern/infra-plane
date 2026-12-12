@@ -47,3 +47,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0040](0040-restore-drill-target-port.md)              | Restore-drill target port                                                 | Accepted           |
 | [0041](0041-risky-action-snapshot-guard.md)            | Risky-action snapshot guard and propose-only retention                    | Accepted           |
 | [0050](0050-sentence-provenance.md)                    | Sentence provenance and source disagreement                               | Accepted           |
+| [0051](0051-knowledge-capture-approval.md)             | Knowledge capture is approved by one confirmation with Undo               | Accepted           |
