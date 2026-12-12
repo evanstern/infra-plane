@@ -24,7 +24,7 @@
 
 ## Phase 2: Core and app
 
-- [ ] T004 Housekeeping service and check source (D4); SC2
+- [x] T004 Housekeeping service and check source (D4); SC2
 - [ ] T005 Gate family and plan action (D5); SC3
 - [ ] T006 Config, wiring, HTTP, operation, goldens, demo (D6)
 - [ ] T007 Node Overview panel; e2e (D7); SC4
