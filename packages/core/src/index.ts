@@ -84,6 +84,7 @@ export * from "./domain/fingerprint.js";
 export * from "./domain/handles.js";
 export * from "./domain/ids.js";
 export * from "./domain/inbox.js";
+export * from "./domain/knowledge.js";
 export * from "./domain/plan.js";
 export * from "./domain/provenance.js";
 export * from "./domain/redact.js";
