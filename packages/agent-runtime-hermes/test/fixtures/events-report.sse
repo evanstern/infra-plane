@@ -1,0 +1,22 @@
+: keepalive
+
+event: message.delta
+data: {"delta": "Reading "}
+
+event: message.delta
+data: {"delta": "the state."}
+
+event: tool.started
+data: {"tool": "get_vm", "arguments": {"vmid": 101}, "tool_call_id": "c1"}
+
+: keepalive
+
+event: tool.completed
+data: {"tool": "get_vm", "tool_call_id": "c1", "result": "state read"}
+
+event: message.delta
+data: {"delta": "Nothing needs a change."}
+
+event: run.completed
+data: {"output": "Nothing needs a change."}
+

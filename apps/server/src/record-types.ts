@@ -15,4 +15,6 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "inbox-disposition",
   "schedule",
   "schedule-run",
+  "agent-runtime",
+  "agent-run",
 ];

@@ -7,6 +7,7 @@ import { backupVerificationFailed } from "./kinds/backup-verification-failed.js"
 import { checkDown } from "./kinds/check-down.js";
 import { checkSilent } from "./kinds/check-silent.js";
 import { planPending } from "./kinds/plan-pending.js";
+import { runWaiting } from "./kinds/run-waiting.js";
 import { scheduleFailed } from "./kinds/schedule-failed.js";
 import type { InboxKind } from "./types.js";
 
@@ -22,4 +23,5 @@ export const INBOX_KINDS: readonly InboxKind[] = [
   scheduleFailed,
   checkDown,
   checkSilent,
+  runWaiting,
 ];

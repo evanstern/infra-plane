@@ -70,6 +70,12 @@
       "path": "../../packages/runtime-fake"
     },
     {
+      "path": "../../packages/agent-runtime-fake"
+    },
+    {
+      "path": "../../packages/agent-runtime-hermes"
+    },
+    {
       "path": "../../packages/runtime-docker"
     },
     {
