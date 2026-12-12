@@ -2,6 +2,7 @@
 // the shell already loads. Entities from the estate tree, pages from the section and user-menu
 // registries, reports from `REPORTS`, conversations from the built conversations list.
 import type { ConversationSummary } from "@infra-plane/contracts";
+import { reportPath } from "~/lib/api";
 import type { GoTarget } from "~/lib/command-search";
 import { ENTITY_TABS } from "~/lib/entity-tabs";
 import { availableSections } from "~/lib/sections";
@@ -34,13 +35,37 @@ export function reportTargets(): GoTarget[] {
   }));
 }
 
-/** The top bar's sections, the user menu's pages, Ask and All conversations. */
-export function pageTargets(): GoTarget[] {
-  const pages: { id: string; name: string; to: string }[] = [
-    ...availableSections().map((s) => ({ id: s.id, name: s.label, to: s.to })),
-    ...userMenuEntries().map((e) => ({ id: e.id, name: e.label, to: e.to })),
-    { id: "ask", name: "Ask", to: "/ask" },
-    { id: "conversations", name: "All conversations", to: "/conversations" },
+/** Where the Agents page's sections live (spec 100 D2, D3). */
+export const AGENTS_SCHEDULES_PATH = "/agents#schedules";
+export const AGENTS_REPORTS_PATH = "/agents#reports";
+export const AGENTS_NEW_SCHEDULE_PATH = "/agents?new=schedule";
+
+/**
+ * Schedules, New schedule, Weekly digest and Reports (spec 100 D1): pages inside the Agents page
+ * that no top bar link names. The weekly digest opens the latest report, or the Reports section
+ * (its empty state) when none exists.
+ */
+export function agentPageTargets(latestReportId: string | null): GoTarget[] {
+  const pages: { id: string; name: string; to: string; keywords: string[] }[] = [
+    {
+      id: "schedules",
+      name: "Schedules",
+      to: AGENTS_SCHEDULES_PATH,
+      keywords: ["schedule", "cron", "job", "timer"],
+    },
+    {
+      id: "new-schedule",
+      name: "New schedule",
+      to: AGENTS_NEW_SCHEDULE_PATH,
+      keywords: ["schedule", "cron", "job", "timer", "create", "add"],
+    },
+    {
+      id: "weekly-digest",
+      name: "Weekly digest",
+      to: latestReportId ? reportPath(latestReportId) : AGENTS_REPORTS_PATH,
+      keywords: ["digest", "report", "weekly", "summary"],
+    },
+    { id: "agent-reports", name: "Reports", to: AGENTS_REPORTS_PATH, keywords: ["report"] },
   ];
   return pages.map((p) => ({
     id: `page:${p.id}`,
@@ -48,7 +73,28 @@ export function pageTargets(): GoTarget[] {
     kind: "Page",
     name: p.name,
     to: p.to,
+    keywords: p.keywords,
   }));
+}
+
+/** The top bar's sections, the user menu's pages, Ask and All conversations. */
+export function pageTargets(latestReportId: string | null = null): GoTarget[] {
+  const pages: { id: string; name: string; to: string }[] = [
+    ...availableSections().map((s) => ({ id: s.id, name: s.label, to: s.to })),
+    ...userMenuEntries().map((e) => ({ id: e.id, name: e.label, to: e.to })),
+    { id: "ask", name: "Ask", to: "/ask" },
+    { id: "conversations", name: "All conversations", to: "/conversations" },
+  ];
+  return [
+    ...pages.map((p) => ({
+      id: `page:${p.id}`,
+      group: "pages" as const,
+      kind: "Page",
+      name: p.name,
+      to: p.to,
+    })),
+    ...agentPageTargets(latestReportId),
+  ];
 }
 
 export function conversationTargets(items: readonly ConversationSummary[]): GoTarget[] {

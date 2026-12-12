@@ -87,3 +87,34 @@ test.describe("agent runs", () => {
     await expect(page.getByLabel("API key variable name")).toBeVisible();
   });
 });
+
+test.describe("agents page sections (spec 100)", () => {
+  test("the subtitle and section nav lead to Schedules and Reports; deep links focus the heading", async ({
+    page,
+  }) => {
+    await page.setViewportSize(WIDE);
+    await signIn(page, "/agents");
+    await expect(page.getByText("Agent runs, schedules and reports")).toBeVisible();
+    const nav = page.getByRole("navigation", { name: "Agents sections" });
+    await nav.getByRole("link", { name: "Reports" }).click();
+    await expect(page).toHaveURL(/\/agents#reports$/);
+    await expect(page.getByRole("heading", { name: "Reports", level: 2 })).toBeFocused();
+    await nav.getByRole("link", { name: "Schedules" }).click();
+    await expect(page.getByRole("heading", { name: "Schedules", level: 2 })).toBeFocused();
+
+    await page.goto("/agents?new=schedule");
+    await expect(page.getByRole("form", { name: "New schedule" })).toBeVisible();
+    await page.goto("/agents#schedules");
+    await expect(page.getByRole("heading", { name: "Schedules", level: 2 })).toBeFocused();
+  });
+
+  test("the Agents link in the top bar is described", async ({ page }) => {
+    await page.setViewportSize(WIDE);
+    await signIn(page, "/inbox");
+    await expect(
+      page
+        .getByRole("navigation", { name: "Main", exact: true })
+        .getByRole("link", { name: "Agents" }),
+    ).toHaveAccessibleDescription("Agent runs, schedules and reports");
+  });
+});

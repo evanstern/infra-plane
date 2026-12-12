@@ -59,6 +59,7 @@ import { drain } from "./drain.js";
 import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { assertArchiveHost, assertNoPoolConflicts } from "./drill-wiring.js";
 import { withEngines } from "./engines-wiring.js";
+import { buildEntityNames } from "./entity-names.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { hypervisorLabel } from "./hypervisor-label.js";
 import { buildDriftChecks } from "./iac-wiring.js";
@@ -482,47 +483,52 @@ const main = async (): Promise<void> => {
   const interrupted = await scheduler.recover();
   if (interrupted > 0)
     console.log(`recovered ${interrupted} schedule run(s) interrupted by a restart`);
-  const qaService: Qa = buildQaService({ store, clock }, qaPorts, () => ({
-    store,
-    hypervisor,
-    audit,
-    clock,
-    agentKeys: createAgentKeyService(store, clock),
-    inventory,
-    gate,
-    backups,
-    timeline: buildTimeline(
+  const qaService: Qa = buildQaService(
+    { store, clock },
+    qaPorts,
+    () => ({
       store,
+      hypervisor,
+      audit,
+      clock,
+      agentKeys: createAgentKeyService(store, clock),
+      inventory,
+      gate,
       backups,
-      alerts !== undefined,
-      deploys ?? undefined,
-      network,
-      provisioningWiring?.service,
-      imageUpdates,
-      qaPorts.engineService,
-    ),
-    ...(alerts ? { alerts } : {}),
-    ...(detectors ? { detectors } : {}),
-    // The gateway is built inside createApp; the holder is read when a turn starts (spec 078).
-    ...(gatewayHolder.current ? { gateway: gatewayHolder.current } : {}),
-    qaService,
-    ...(qaPorts.engineService ? { engines: qaPorts.engineService } : {}),
-    qaReview: createQaReview(store),
-    inbox,
-    incidents: incidentsBuilt.service,
-    ...(drift ? { drift } : {}),
-    ...(driftChecks ? { driftChecks } : {}),
-    ...(secrets ? { secrets } : {}),
-    ...(deploys ? { deploys } : {}),
-    ...(network ? { network } : {}),
-    ...(provisioningWiring ? { provisioning: provisioningWiring.service } : {}),
-    ...(imageUpdates ? { imageUpdates } : {}),
-    scheduler,
-    ...(logs ? { logs } : {}),
-    ...(runtime ? { runtime } : {}),
-    ...(health ? { health } : {}),
-    ...(storage ? { storage } : {}),
-  }));
+      timeline: buildTimeline(
+        store,
+        backups,
+        alerts !== undefined,
+        deploys ?? undefined,
+        network,
+        provisioningWiring?.service,
+        imageUpdates,
+        qaPorts.engineService,
+      ),
+      ...(alerts ? { alerts } : {}),
+      ...(detectors ? { detectors } : {}),
+      // The gateway is built inside createApp; the holder is read when a turn starts (spec 078).
+      ...(gatewayHolder.current ? { gateway: gatewayHolder.current } : {}),
+      qaService,
+      ...(qaPorts.engineService ? { engines: qaPorts.engineService } : {}),
+      qaReview: createQaReview(store),
+      inbox,
+      incidents: incidentsBuilt.service,
+      ...(drift ? { drift } : {}),
+      ...(driftChecks ? { driftChecks } : {}),
+      ...(secrets ? { secrets } : {}),
+      ...(deploys ? { deploys } : {}),
+      ...(network ? { network } : {}),
+      ...(provisioningWiring ? { provisioning: provisioningWiring.service } : {}),
+      ...(imageUpdates ? { imageUpdates } : {}),
+      scheduler,
+      ...(logs ? { logs } : {}),
+      ...(runtime ? { runtime } : {}),
+      ...(health ? { health } : {}),
+      ...(storage ? { storage } : {}),
+    }),
+    buildEntityNames({ inventory, ...(builtCatalog ? { catalog: builtCatalog.catalog } : {}) }),
+  );
   // Operator console sessions (spec 062): the app and the websocket upgrade share one service, so
   // the one-per-VM-per-operator rule holds across both.
   const consoleSessions = createConsoleSessions({ hypervisor, audit, clock });
