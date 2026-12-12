@@ -164,13 +164,29 @@ export type HostAccessView = z.infer<typeof hostAccessViewSchema>;
 
 export const hostAccessListSchema = z
   .object({
-    /** True under IP_HYGIENE=fake: the settings are shown, and writes are refused. */
+    /**
+     * Why host access reads as it does: `ssh` (editable), `fake` (the demo: read-only, with a
+     * note) or `none` (no hygiene configured: read-only, empty).
+     */
+    mode: z.enum(["ssh", "fake", "none"]),
+    /** True under IP_HYGIENE=fake or without hygiene: the settings are shown, and writes are refused. */
     readOnly: z.boolean(),
     note: z.string().nullable(),
     hosts: z.array(hostAccessViewSchema),
   })
   .strict();
 export type HostAccessList = z.infer<typeof hostAccessListSchema>;
+
+/** `DELETE /api/host-access/:entity`: what the reset dropped, and the host as it is now. */
+export const hostAccessResetResultSchema = z
+  .object({
+    entity: z.string().regex(HOST_ENTITY_PATTERN),
+    removed: hostAccessFieldsSchema,
+    /** Null when the host is gone (an app-only host); the file's values otherwise. */
+    host: hostAccessViewSchema.nullable(),
+  })
+  .strict();
+export type HostAccessResetResult = z.infer<typeof hostAccessResetResultSchema>;
 
 /** The result of `POST /api/host-access/:entity/test`: one read-only collection, not stored. */
 export const hostAccessTestResultSchema = z

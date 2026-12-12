@@ -68,7 +68,7 @@ describe("/api/host-access", () => {
     const list = hostAccessListSchema.parse(
       await (await call(h, "GET", "/api/host-access")).json(),
     );
-    expect(list).toEqual({ readOnly: false, note: null, hosts: [] });
+    expect(list).toEqual({ mode: "ssh", readOnly: false, note: null, hosts: [] });
   });
 
   it("puts a host, lists it with sources and status, and the missing patch key is named", async () => {
@@ -163,7 +163,7 @@ describe("/api/host-access", () => {
       readOnly: boolean;
       hosts: unknown[];
     };
-    expect(list).toMatchObject({ readOnly: true, hosts: [] });
+    expect(list).toMatchObject({ mode: "none", readOnly: true, hosts: [] });
     const res = await call(bare, "PUT", "/api/host-access/vm:9001", hostBody(null));
     expect(res.status).toBe(409);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe(

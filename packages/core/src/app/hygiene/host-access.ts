@@ -380,7 +380,7 @@ export const createHostAccessService = (opts: HostAccessServiceOptions): HostAcc
 
     async list() {
       const all = await mergedAll();
-      return { readOnly: false, note: null, hosts: all.map((m) => m.view) };
+      return { mode: "ssh", readOnly: false, note: null, hosts: all.map((m) => m.view) };
     },
 
     async get(entity) {
@@ -491,6 +491,7 @@ export const createReadOnlyHostAccess = (): HostAccessService => {
   return {
     readOnly: true,
     list: async () => ({
+      mode: "fake",
       readOnly: true,
       note: "Host access is read-only in the demo (IP_HYGIENE=fake). Set IP_HYGIENE=ssh to edit it.",
       hosts: [],

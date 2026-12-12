@@ -327,7 +327,7 @@ describe("the demo's read-only service", () => {
   it("lists nothing, says it is read-only, and refuses every write with a clear message", async () => {
     const s = createReadOnlyHostAccess();
     expect(s.readOnly).toBe(true);
-    expect(await s.list()).toMatchObject({ readOnly: true, hosts: [] });
+    expect(await s.list()).toMatchObject({ mode: "fake", readOnly: true, hosts: [] });
     const err = await s.set(operator, "vm:9001", {}, null).catch((e: unknown) => e);
     expect(err).toMatchObject({ code: "host_access.read_only" });
     expect((err as Error).message).toContain("IP_HYGIENE=ssh");

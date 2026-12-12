@@ -41,6 +41,7 @@ export const hostAccessRoutes = (): Hono<ApiEnv> => {
       const s = c.get("services").hostAccess;
       if (!s) {
         return c.json({
+          mode: "none",
           readOnly: true,
           note: "Host access is not configured: set IP_HYGIENE=ssh.",
           hosts: [],
