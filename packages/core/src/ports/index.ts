@@ -6,6 +6,7 @@ export * from "./context-source.js";
 export * from "./desired-state.js";
 export * from "./drill-target.js";
 export * from "./errors.js";
+export * from "./forge-history.js";
 export * from "./host-facts.js";
 export * from "./hypervisor.js";
 export * from "./identity.js";
