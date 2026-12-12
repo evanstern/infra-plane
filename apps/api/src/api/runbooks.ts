@@ -80,11 +80,7 @@ export const runbookRoutes = (): Hono<ApiEnv> => {
       async (actor) => {
         const req = parseInput(runbookStepRequestSchema, body);
         return c.json(
-          await svc(c).runStep(
-            { actor, surface: "ui" },
-            parseInput(runbookRunIdSchema, id),
-            req,
-          ),
+          await svc(c).runStep({ actor, surface: "ui" }, parseInput(runbookRunIdSchema, id), req),
         );
       },
     );

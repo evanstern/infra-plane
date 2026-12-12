@@ -7,6 +7,7 @@ import type { DocumentRead, DocumentService } from "../src/app/documents.js";
 import { createRegistry } from "../src/app/operations/registry.js";
 import { OperationRefusal, type OperationServices } from "../src/app/operations/types.js";
 import { createRunbookService } from "../src/app/runbooks/service.js";
+import type { AuditEntry } from "../src/domain/audit.js";
 import { GateError, type PlanRecord } from "../src/domain/plan.js";
 import { agent, operator } from "./support/harness.js";
 import { createMiniStore } from "./support/mini-store.js";
@@ -170,11 +171,7 @@ describe("runbook service", () => {
     expect(s?.raw).toContain("[redacted]");
     expect(s?.raw).not.toContain("tok-secret-value");
     expect(s?.auditEntryId).toBeTruthy();
-    const entries = await store.query<{ tool: string; target: Record<string, unknown> | null }>(
-      "audit",
-      { where: {} },
-      { limit: 50 },
-    );
+    const entries = await store.query<AuditEntry>("audit", { where: {} }, { limit: 50 });
     const tools = entries.items.map((e) => e.tool);
     expect(tools).toContain("runbook.run.started");
     const stepEntry = entries.items.find((e) => e.tool === "get_vm");
