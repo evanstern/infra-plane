@@ -1,7 +1,7 @@
 // plan.pending (D2): a plan waiting for approval. Cannot wait; the next action opens the plan
 // page. The Inbox never approves.
 import { fingerprintOf, type InboxItem } from "../../../domain/inbox.js";
-import { effectiveStatus } from "../../../domain/plan.js";
+import { effectiveStatus, planTargetName } from "../../../domain/plan.js";
 import type { InboxKind } from "../types.js";
 
 const hhmm = (iso: string): string => {
@@ -16,7 +16,7 @@ export const planPending: InboxKind = {
     pendingPlans
       .filter((p) => effectiveStatus(p, now) === "pending")
       .map((p): InboxItem => {
-        const name = p.target.kind === "workload" ? p.target.workloadName : p.target.name;
+        const name = planTargetName(p.target);
         const created = p.createdAt instanceof Date ? p.createdAt : new Date(p.createdAt);
         return {
           id: `plan.pending:${p.id}`,

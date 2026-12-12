@@ -14,6 +14,7 @@ import {
   type ApprovalVia,
   type BlastRadiusView,
   isDrillPlanAction,
+  isStackPlanAction,
   isWorkloadPlanAction,
 } from "@infra-plane/contracts";
 import type { Actor } from "../domain/audit.js";
@@ -25,6 +26,7 @@ import {
   GateError,
   isDrillTarget,
   isLive,
+  isStackTarget,
   isWorkloadTarget,
   newStep,
   outcomeOf,
@@ -57,6 +59,7 @@ import type {
   TargetCounterRef,
 } from "./gate-family.js";
 import { timeoutParam } from "./gate-family.js";
+import { createStackFamily, type StackGateOptions } from "./gate-stack.js";
 import { createWorkloadFamily } from "./gate-workload.js";
 
 export type { ApprovalVia };
@@ -101,6 +104,8 @@ export interface PlanChangeInput {
   /** Workload actions: the runtime host and the workload on it. */
   readonly host?: string;
   readonly workloadId?: string;
+  /** Stack actions (spec 058): with `host`, the stack. */
+  readonly stack?: string;
   readonly params?: Readonly<Record<string, unknown>>;
 }
 
@@ -145,6 +150,8 @@ export interface GateOptions {
   readonly blastRadius?: (entity: string, action: PlanAction) => Promise<BlastRadiusView>;
   /** Restore drills (spec 049); absent: `drill.run` and `drill.cleanup` are refused as unsupported. */
   readonly drill?: DrillGateOptions;
+  /** Stack deploys (spec 058); absent: `stack.deploy` and `stack.rollback` are refused as unsupported. */
+  readonly stack?: StackGateOptions;
   /**
    * Which plan actions are risky and get a safety snapshot step first (spec 050 D3). Defaults to
    * RISKY_ACTIONS; tests inject a table to prove the guard gives a risky kind its step.
@@ -543,7 +550,12 @@ export const createGate = (opts: GateOptions): Gate => {
 
   /** A VM plan's target, fingerprint and VM id; the VM family never holds a workload plan. */
   const vmOf = (plan: PlanRecord) => {
-    if (isWorkloadTarget(plan.target) || isDrillTarget(plan.target) || plan.vmid === null) {
+    if (
+      isWorkloadTarget(plan.target) ||
+      isDrillTarget(plan.target) ||
+      isStackTarget(plan.target) ||
+      plan.vmid === null
+    ) {
       throw new Error(`plan ${plan.id} is not a VM plan`);
     }
     return { target: plan.target, fingerprint: plan.fingerprint as Fingerprint, vmid: plan.vmid };
@@ -833,7 +845,10 @@ export const createGate = (opts: GateOptions): Gate => {
 
   const vmFamily: ActionFamily = {
     noun: "VM",
-    owns: (action) => !action.startsWith("workload.") && !action.startsWith("drill."),
+    owns: (action) =>
+      !action.startsWith("workload.") &&
+      !action.startsWith("drill.") &&
+      !action.startsWith("stack."),
 
     async plan(input: PlanInput): Promise<PlannedChange> {
       const action = input.action;
@@ -973,6 +988,7 @@ export const createGate = (opts: GateOptions): Gate => {
   const families: ActionFamily[] = [
     createWorkloadFamily(kit, opts.runtimes ?? new Map()),
     ...(opts.drill ? [createDrillFamily(kit, { ...opts.drill, hypervisor, adapter })] : []),
+    ...(opts.stack ? [createStackFamily(kit, opts.stack, opts.runtimes ?? new Map())] : []),
     vmFamily,
   ];
   const familyFor = (action: PlanAction): ActionFamily => {
@@ -980,6 +996,9 @@ export const createGate = (opts: GateOptions): Gate => {
     if (found) return found;
     if (action.startsWith("drill.")) {
       throw new GateError("unsupported", "restore drills are not configured");
+    }
+    if (action.startsWith("stack.")) {
+      throw new GateError("unsupported", "stack deploys are not configured (set IP_DEPLOY_FILE)");
     }
     return vmFamily;
   };
@@ -993,7 +1012,9 @@ export const createGate = (opts: GateOptions): Gate => {
     if (!opts.blastRadius || isDrillTarget(target)) return null;
     const entity = isWorkloadTarget(target)
       ? `workload:${target.host}/${target.workloadId}`
-      : `vm:${target.vmid}`;
+      : isStackTarget(target)
+        ? `stack:${target.host}/${target.stack}`
+        : `vm:${target.vmid}`;
     try {
       return await opts.blastRadius(entity, action);
     } catch {
@@ -1013,6 +1034,7 @@ export const createGate = (opts: GateOptions): Gate => {
     if (
       isWorkloadPlanAction(action) ||
       isDrillPlanAction(action) ||
+      isStackPlanAction(action) ||
       !hypervisor.capabilities().snapshots.create
     ) {
       throw new GateError("unsupported", NO_SAFETY_SNAPSHOT);
@@ -1022,7 +1044,7 @@ export const createGate = (opts: GateOptions): Gate => {
   /** Puts the safety snapshot step in front of a risky plan's steps, prechecked like any step. */
   const withSafetyStep = async (planned: PlannedChange, planId: string): Promise<PlannedChange> => {
     const t = planned.target;
-    if (isWorkloadTarget(t) || isDrillTarget(t))
+    if (isWorkloadTarget(t) || isDrillTarget(t) || isStackTarget(t))
       throw new GateError("unsupported", NO_SAFETY_SNAPSHOT);
     const safety = {
       name: `${SAFETY_SNAPSHOT_PREFIX}${randomBytes(4).toString("hex")}`,
@@ -1078,6 +1100,7 @@ export const createGate = (opts: GateOptions): Gate => {
         outcome: null,
         outcomeMessage: null,
         ...(blastRadius ? { blastRadius } : {}),
+        ...(planned.previews ? { previews: planned.previews } : {}),
       };
       await store.put("plan", plan as PlanRecord & StoredRecord);
       return plan;
@@ -1242,6 +1265,18 @@ export const createGate = (opts: GateOptions): Gate => {
         return { lines: [], nextLine: fromLine, truncated: false };
       }
       const taskRef = step.taskRef;
+      // A stack step streams into the stored log itself (spec 058); the hypervisor knows no such task.
+      if (isStackTarget(plan.target)) {
+        const rec = await store.get<TaskLogRecord>("task-log", taskLogId(plan.id, step.index));
+        const stored = (rec?.lines ?? [])
+          .slice(fromLine)
+          .map((l) => ({ n: l.n, text: l.text, at: l.at }));
+        return {
+          lines: stored,
+          nextLine: fromLine + stored.length,
+          truncated: rec?.truncated ?? false,
+        };
+      }
       const live = async (from: number) => {
         const page = await hv(() => hypervisor.taskLog(taskRef, { fromLine: from }));
         return {
@@ -1315,6 +1350,7 @@ export const createGate = (opts: GateOptions): Gate => {
                 );
               }
             }
+            await family.recovered?.(done);
             await audit.record({
               actor: { kind: "system" },
               surface: "system",

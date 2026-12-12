@@ -1,7 +1,7 @@
 // The plan display block of a chat turn (spec 040, SPEC 11.11) and the raw change view of a plan.
 // Both are built from the plan as the store holds it, never from the model's arguments.
 import type { DisplayPart, PlanPayload, PlanRawChange } from "@infra-plane/contracts";
-import type { PlanRecord } from "../domain/plan.js";
+import { isStackTarget, type PlanRecord, planTargetName } from "../domain/plan.js";
 
 const ACTION_LABEL: Record<PlanRecord["action"], string> = {
   "vm.start": "Start",
@@ -19,16 +19,22 @@ const ACTION_LABEL: Record<PlanRecord["action"], string> = {
   "stack.rollback": "Roll back",
 };
 
-/** The name a plan's target goes by: a VM's name or a workload's. */
-const targetNameOf = (plan: PlanRecord): string =>
-  plan.target.kind === "workload" ? plan.target.workloadName : plan.target.name;
+/** The name a plan's target goes by: a VM's name, a workload's, a stack's. */
+const targetNameOf = (plan: PlanRecord): string => planTargetName(plan.target);
 
 /** The plan as it will run: its action, parameters and steps. Adapter text is not invented. */
-export const planRawChange = (plan: PlanRecord): PlanRawChange => ({
-  action: plan.action,
-  params: plan.params,
-  steps: plan.steps.map((s) => ({ index: s.index, kind: s.kind, params: s.params })),
-});
+export const planRawChange = (plan: PlanRecord): PlanRawChange => {
+  // A stack plan's step carries the runner's command line, secrets elided (spec 058).
+  const command = isStackTarget(plan.target)
+    ? (plan.steps[0]?.params as { command?: unknown } | undefined)?.command
+    : undefined;
+  return {
+    action: plan.action,
+    params: plan.params,
+    steps: plan.steps.map((s) => ({ index: s.index, kind: s.kind, params: s.params })),
+    ...(typeof command === "string" ? { command } : {}),
+  };
+};
 
 /** One line naming the change, for example "Reboot vm-example-01". */
 export const planTitle = (plan: PlanRecord): string =>
@@ -58,8 +64,7 @@ export const planPayload = (plan: PlanRecord, variant: PlanVariant): PlanPayload
     target: {
       vmid: plan.target.vmid,
       name: targetNameOf(plan),
-      node:
-        plan.target.kind === "workload" || plan.target.kind === "drill" ? null : plan.target.node,
+      node: plan.target.kind === "vm" || plan.target.kind === undefined ? plan.target.node : null,
     },
     destructive: plan.destructive,
     planPath: planPath(plan),

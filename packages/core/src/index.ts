@@ -89,5 +89,6 @@ export * from "./domain/rrf.js";
 export * from "./domain/safety-snapshots.js";
 export * from "./domain/sentences.js";
 export * from "./domain/task-log.js";
+export * from "./domain/text-diff.js";
 export * from "./domain/timeline.js";
 export * from "./ports/index.js";
