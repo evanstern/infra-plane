@@ -78,6 +78,15 @@
     },
     {
       "path": "apps/server"
+    },
+    {
+      "path": "packages/alerts-intake"
+    },
+    {
+      "path": "packages/notifier-fake"
+    },
+    {
+      "path": "packages/notifier-gotify"
     }
   ]
 }

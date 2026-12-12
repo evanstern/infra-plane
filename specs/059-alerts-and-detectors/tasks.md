@@ -23,7 +23,7 @@
 
 ## Phase 2: Adapters
 
-- [ ] T004 [P] packages/alerts-intake: `generic` and `alertmanager` formats, fixtures (firing, resolved, malformed, oversize), contract suite
+- [x] T004 [P] packages/alerts-intake: `generic` and `alertmanager` formats, fixtures (firing, resolved, malformed, oversize), contract suite
 - [ ] T005 [P] packages/notifier-fake: records sends, control to fail or slow, contract suite
 - [ ] T006 packages/notifier-gotify: fixture-server tests then adapter per research R1 (markdown, click URL, priority by severity; 401 → Forbidden)
 

@@ -436,6 +436,19 @@ importers:
         specifier: ^8.4.1
         version: 8.4.1(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)
 
+  packages/alerts-intake:
+    dependencies:
+      '@infra-plane/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/backup-archive:
     dependencies:
       '@infra-plane/core':
@@ -574,6 +587,26 @@ importers:
         version: link:../config
 
   packages/metrics-beszel:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/notifier-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/notifier-gotify:
     dependencies:
       '@infra-plane/core':
         specifier: workspace:*
