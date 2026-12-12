@@ -93,6 +93,10 @@ An agent key has an optional `upstreams` list of server names, or `*` for all. S
 page ("MCP servers") or in `POST /api/agent-keys` as `{"name": "...", "upstreams": ["wiki"]}`. No list
 means no server: the gateway is closed by default. A key may reach only enabled servers it lists.
 
+A key also has an optional `prRepos` list that narrows `IP_AGENT_PR_REPOS` for `forge_open_fix_pr`; it is
+refused when saved with a repository outside that list (`docs/agent-fix-pull-requests.md`, which also lists
+the paths an agent may never change).
+
 | Situation                                                   | Answer                                                                                                     |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | No bearer, or an invalid or revoked key                     | 401 `unauthenticated`                                                                                      |
