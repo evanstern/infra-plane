@@ -37,6 +37,26 @@ export type RuntimeConfig =
       readonly pollSeconds: number;
     };
 
+/** One server of the media servers file (spec 062, FR-003). */
+export interface MediaServerEntry {
+  readonly name: string;
+  readonly kind: "emby" | "fake";
+  readonly url?: string;
+  /** Name of the environment variable that holds the server's API key. */
+  readonly tokenEnv?: string;
+  /** `vm:<vmid>` or `stack:<host>/<stack>`: where the server runs. */
+  readonly entity: string;
+}
+
+/** Media servers: none, the demo's fake server, or a servers file. */
+export type MediaConfig =
+  | { readonly source: "fake" }
+  | {
+      readonly source: "file";
+      readonly file: string;
+      readonly servers: readonly MediaServerEntry[];
+    };
+
 /** Health sources (spec 045): none, the demo's fake sources, or a sources file. */
 export type HealthConfig =
   | { readonly source: "fake"; readonly pollSeconds: number }
@@ -143,7 +163,13 @@ export interface Config {
         readonly tokenSecret: string;
         readonly caFile: string | undefined;
         readonly insecureTls: boolean;
+        /** The console-only user (spec 062, Q-A); absent turns the console off. */
+        readonly console?: { readonly user: string; readonly password: string };
       };
+  /** Largest disk size, in GiB, a `vm.disk.grow` plan may ask for (IP_DISK_CEILING_GIB); null: no ceiling. */
+  readonly diskCeilingGiB: number | null;
+  /** Media servers for the transcode view (spec 062). Null when neither IP_MEDIA nor IP_MEDIA_FILE is set. */
+  readonly media: MediaConfig | null;
   /** Answering model for cited Q&A. Null when IP_LLM_KIND is unset: Q&A answers "model unavailable". */
   readonly llm:
     | { readonly kind: "fake" }
@@ -215,6 +241,7 @@ const SECRET_VARS = [
   "IP_SESSION_SECRET",
   "IP_OIDC_CLIENT_SECRET",
   "IP_PVE_TOKEN_SECRET",
+  "IP_PVE_CONSOLE_PASSWORD",
   "IP_LLM_API_KEY",
   "IP_AKASHIC_TOKEN",
 ] as const;
@@ -282,6 +309,17 @@ const schema = z.object({
   IP_PVE_TOKEN_ID: optional,
   // Not trimmed: whitespace is refused below (for proxmox) instead of silently dropped.
   IP_PVE_TOKEN_SECRET: z.string().min(1).optional(),
+  IP_PVE_CONSOLE_USER: optional,
+  // Not trimmed, like the token secret: a password may carry spaces.
+  IP_PVE_CONSOLE_PASSWORD: z.string().min(1).optional(),
+  IP_DISK_CEILING_GIB: z.coerce
+    .number({ error: "must be a whole number of GiB, 1 or more" })
+    .int({ error: "must be a whole number of GiB, 1 or more" })
+    .min(1, { error: "must be a whole number of GiB, 1 or more" })
+    .max(1_000_000, { error: "must be a whole number of GiB, 1 or more" })
+    .optional(),
+  IP_MEDIA: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_MEDIA_FILE: optional,
   IP_PVE_CA_FILE: optional,
   IP_PVE_INSECURE_TLS: bool,
   IP_LLM_KIND: z.enum(["openai", "fake"], { error: 'must be "openai" or "fake"' }).optional(),
@@ -442,6 +480,32 @@ const runtimeHostsFileSchema = z
       .strict(),
   )
   .min(1, "must list at least one host");
+
+/**
+ * The media servers file (spec 062). Strict. API keys never appear here: `tokenEnv` names the
+ * environment variable that holds one.
+ */
+const mediaServersFileSchema = z
+  .array(
+    z
+      .object({
+        name: hostName,
+        kind: z.enum(["emby", "fake"], { error: 'must be "emby" or "fake"' }),
+        url: z.string().optional(),
+        tokenEnv: z
+          .string()
+          .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be an environment variable name")
+          .optional(),
+        entity: z
+          .string()
+          .regex(
+            /^(vm:[1-9][0-9]*|stack:[^/\s]+\/[^/\s]+)$/,
+            "entity must be vm:<vmid> or stack:<host>/<stack>",
+          ),
+      })
+      .strict(),
+  )
+  .min(1, "must list at least one server");
 
 /**
  * The hygiene hosts file (spec 048). Strict. The private key never appears here: `identityEnv`
@@ -646,6 +710,51 @@ const readRuntimeHosts = (
     }
   });
   return problems.length > start ? null : hosts.map((h) => ({ ...h }) as RuntimeHostEntry);
+};
+
+/** Parses and checks the media servers file; problems name the file, the server and the rule, never a key. */
+const readMediaServers = (
+  file: string,
+  read: ReadSecretFile,
+  env: Readonly<Record<string, string | undefined>>,
+  problems: string[],
+): MediaServerEntry[] | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_MEDIA_FILE: ${file}: ${where}${msg}`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add("", `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = mediaServersFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      add(issue.path.length ? `${issue.path.join(".")}: ` : "", issue.message);
+    }
+    return null;
+  }
+  const seen = new Set<string>();
+  parsed.data.forEach((m, i) => {
+    const at = `[${i}] "${m.name}": `;
+    if (seen.has(m.name)) add(at, "duplicate server name");
+    seen.add(m.name);
+    if (m.kind === "emby") {
+      if (m.url === undefined) add(at, "url is required for kind emby");
+      else if (!httpUrl.safeParse(m.url).success) add(at, "url must be an http(s) URL");
+      if (m.tokenEnv === undefined) add(at, "tokenEnv is required for kind emby");
+    } else {
+      for (const k of ["url", "tokenEnv"] as const) {
+        if (m[k] !== undefined) add(at, `${k} is not used by kind fake`);
+      }
+    }
+    if (m.tokenEnv !== undefined && (env[m.tokenEnv] ?? "") === "") {
+      add(at, `tokenEnv ${m.tokenEnv} is not set`);
+    }
+  });
+  return problems.length > start ? null : parsed.data.map((m) => ({ ...m }) as MediaServerEntry);
 };
 
 /**
@@ -871,6 +980,13 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     if (e.IP_PVE_URL !== undefined && !httpUrl.safeParse(e.IP_PVE_URL).success) {
       problems.push("IP_PVE_URL: must be an http(s) URL");
     }
+    if ((e.IP_PVE_CONSOLE_USER === undefined) !== (e.IP_PVE_CONSOLE_PASSWORD === undefined)) {
+      problems.push(
+        e.IP_PVE_CONSOLE_USER === undefined
+          ? "IP_PVE_CONSOLE_USER: is required when IP_PVE_CONSOLE_PASSWORD is set"
+          : "IP_PVE_CONSOLE_PASSWORD: is required when IP_PVE_CONSOLE_USER is set",
+      );
+    }
     if (e.IP_PVE_URL && e.IP_PVE_TOKEN_ID && e.IP_PVE_TOKEN_SECRET) {
       hypervisor = {
         kind: "proxmox",
@@ -879,6 +995,9 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
         tokenSecret: e.IP_PVE_TOKEN_SECRET,
         caFile: e.IP_PVE_CA_FILE,
         insecureTls: e.IP_PVE_INSECURE_TLS,
+        ...(e.IP_PVE_CONSOLE_USER !== undefined && e.IP_PVE_CONSOLE_PASSWORD !== undefined
+          ? { console: { user: e.IP_PVE_CONSOLE_USER, password: e.IP_PVE_CONSOLE_PASSWORD } }
+          : {}),
       };
     }
   }
@@ -987,6 +1106,19 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
         pollSeconds: e.IP_RUNTIME_POLL_SECONDS,
       };
     }
+  }
+  let media: MediaConfig | null = null;
+  const mediaFile = e.IP_MEDIA_FILE;
+  if (e.IP_MEDIA !== undefined && mediaFile !== undefined) {
+    problems.push("IP_MEDIA: not allowed together with IP_MEDIA_FILE; choose one");
+  } else if (e.IP_MEDIA === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_MEDIA: fake is not allowed when NODE_ENV=production");
+    }
+    media = { source: "fake" };
+  } else if (mediaFile !== undefined) {
+    const servers = readMediaServers(mediaFile, read, values, problems);
+    if (servers) media = { source: "file", file: mediaFile, servers };
   }
   let health: HealthConfig | null = null;
   const healthFile = e.IP_HEALTH_SOURCES_FILE;
@@ -1131,6 +1263,8 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     planTtlMinutes: e.IP_PLAN_TTL_MINUTES,
     timeZone: e.IP_TIMEZONE,
     hypervisor,
+    diskCeilingGiB: e.IP_DISK_CEILING_GIB ?? null,
+    media,
     llm,
     akashic,
     fakeSource,

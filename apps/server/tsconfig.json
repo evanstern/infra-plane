@@ -116,6 +116,12 @@
     },
     {
       "path": "../../packages/source-alerts"
+    },
+    {
+      "path": "../../packages/media-emby"
+    },
+    {
+      "path": "../../packages/media-fake"
     }
   ]
 }

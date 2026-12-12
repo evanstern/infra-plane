@@ -108,3 +108,21 @@ export const vmDiskGrowParamsSchema = z.object({
   newSizeGiB: z.number().int().positive(),
 });
 export type VmDiskGrowParams = z.infer<typeof vmDiskGrowParamsSchema>;
+
+/** One media server's state in a VM's transcode read. */
+export const vmTranscodeServerSchema = z.object({
+  name: z.string(),
+  kind: z.string(),
+  /** False when the server could not be read; its transcodes are then missing, not zero. */
+  reachable: z.boolean(),
+});
+export type VmTranscodeServerView = z.infer<typeof vmTranscodeServerSchema>;
+
+/** GET /api/vms/:vmid/transcodes: transcodes of the media servers placed on the VM (or a stack on it). */
+export const vmTranscodesSchema = z.object({
+  vmid: z.number(),
+  servers: z.array(vmTranscodeServerSchema),
+  transcodes: z.array(transcodeSchema),
+  readAt: z.string(),
+});
+export type VmTranscodesView = z.infer<typeof vmTranscodesSchema>;

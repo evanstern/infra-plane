@@ -97,6 +97,9 @@ services:
       # Workload runtime (spec 044): two fake hosts placed on the fake hypervisor's VMs.
       IP_RUNTIME: fake
       IP_RUNTIME_CONTROL_PORT: "9502"
+      # VM console and resources (spec 062): a fake media server on the GPU VM (two transcodes,
+      # one in software). The fake hypervisor already serves resources, metrics and a console.
+      IP_MEDIA: fake
       # Agent runs (spec 052): a scripted agent runtime, configured at start-up. It proposes a
       # plan through the gate and pauses until an operator decides; no real agent is involved.
       IP_AGENT_RUNTIME: fake
