@@ -46,6 +46,7 @@ import {
   buildAgentServices,
   buildRunFollower,
   ensureConfiguredAgentRuntime,
+  startPaperclipFixture,
 } from "./agent-runtime-wiring.js";
 import { startAlertsControl } from "./alerts-control.js";
 import { buildDomainServices, buildQaService, createApp } from "./app.js";
@@ -346,6 +347,10 @@ const main = async (): Promise<void> => {
     gate,
     agentKeys: createAgentKeyService(store, clock),
   });
+  const paperclipFixture = await startPaperclipFixture(config);
+  if (paperclipFixture) {
+    console.log(`demo paperclip fixture listening on 127.0.0.1:${paperclipFixture.port}`);
+  }
   await ensureConfiguredAgentRuntime(config, agent);
   const follower = buildRunFollower(config, agent);
   // Host hygiene (spec 048): the facts port named by the configuration, its service and job kind.
@@ -618,6 +623,7 @@ const main = async (): Promise<void> => {
     void provisioningControl?.close();
     void logsControl?.close();
     void mcpUpstreamControl?.close();
+    void paperclipFixture?.close();
     server.close(() => {
       void drain([gate.idle(), qaService.idle()], SHUTDOWN_GRACE_MS)
         .then(() => store.close())

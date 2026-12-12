@@ -11,6 +11,7 @@ import { useCsrf } from "~/components/vm-actions";
 import {
   isRunFinal,
   isUntrustedTool,
+  paperclipIssueUrl,
   type RunTimelineItem,
   runKindLabel,
   runTimeline,
@@ -18,11 +19,13 @@ import {
   waitingNotice,
 } from "~/lib/agents";
 import {
+  type AgentRuntime,
   cancelRun,
   formatTime,
   getPlan,
   getRun,
   isSignedOut,
+  listAgentRuntimes,
   loadSignedIn,
   type PlanStatus,
   planPath,
@@ -66,7 +69,21 @@ function RunPageView({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [planStatus, setPlanStatus] = useState<Record<string, PlanStatus>>({});
+  const [runtime, setRuntime] = useState<AgentRuntime | null>(null);
   const runId = loaderData.id;
+  const runtimeId = loaderData.runtimeId;
+
+  // The runtime's kind and address (spec 079 D6); a failed read leaves the name alone.
+  useEffect(() => {
+    let live = true;
+    void listAgentRuntimes().then(
+      (l) => live && setRuntime(l.runtimes.find((r) => r.id === runtimeId) ?? null),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [runtimeId]);
 
   useEffect(() => {
     setRun(loaderData);
@@ -110,6 +127,7 @@ function RunPageView({
     }
   }, [runId, csrf]);
 
+  const issueUrl = paperclipIssueUrl(runtime, run.externalRef);
   const notice = waitingNotice(run);
   const timeline = runTimeline(run.events);
   let calls = 0;
@@ -126,6 +144,10 @@ function RunPageView({
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
         <StatusBadge family="Run" state={run.state} />
         <ActorTag kind="agent" name={run.runtimeName} />
+        <span data-slot="run-runtime" className="text-fg-muted">
+          Runtime: {run.runtimeName}
+          {runtime ? ` (${runtime.kind})` : ""}
+        </span>
         <span data-slot="run-kind" className="font-medium">
           {runKindLabel(run.kind)}
         </span>
@@ -145,6 +167,12 @@ function RunPageView({
           </Button>
         )}
       </header>
+
+      {issueUrl ? (
+        <p data-slot="run-issue-url" className="text-sm text-fg-muted">
+          Paperclip issue: <span className="mono [overflow-wrap:anywhere]">{issueUrl}</span>
+        </p>
+      ) : null}
 
       {error ? (
         <p

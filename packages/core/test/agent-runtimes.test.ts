@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createAgentRuntimeService, DEFAULT_AGENT_TOOL_SET, GateError } from "../src/index.js";
+import {
+  createAgentRuntimeService,
+  DEFAULT_AGENT_TOOL_SET,
+  GateError,
+  PortError,
+} from "../src/index.js";
 import { createMiniStore } from "./support/mini-store.js";
 import { createStubAgentRuntime } from "./support/stub-agent-runtime.js";
 
@@ -156,5 +161,74 @@ describe("agent runtimes", () => {
     expect(err).toBeInstanceOf(GateError);
     expect((err as GateError).message).toBe("HERMES_KEY is not set");
     await refused(svc.port("missing"), "not-found");
+  });
+});
+
+describe("agent runtime check and capabilities (spec 079 D4)", () => {
+  const withProbe = (probe: () => Promise<unknown>) => {
+    const store = createMiniStore();
+    const env: Record<string, string> = { K: "key-value" };
+    const svc = createAgentRuntimeService({
+      store,
+      agentKeys: {
+        create: async (name, createdBy) => ({
+          key: {
+            id: "key-1",
+            name,
+            prefix: "pfx",
+            createdBy,
+            createdAt: new Date(),
+            revokedAt: null,
+            lastUsedAt: null,
+            toolSet: null,
+          },
+          secret: "ipk_secret",
+        }),
+        revoke: async () => null,
+      },
+      factories: {
+        fake: () => createStubAgentRuntime(),
+        hermes: () => Object.assign(createStubAgentRuntime(), { probe }),
+      },
+      env: (n) => env[n],
+    });
+    return svc;
+  };
+  const hermes = { name: "h", kind: "hermes", baseUrl: "https://h.example.internal" };
+
+  it("reports reachable for an adapter without a probe, and the probe's outcome otherwise", async () => {
+    const plain = withProbe(async () => ({}));
+    const { runtime: fake } = await plain.add("op", { name: "f", kind: "fake" });
+    expect(await plain.check(fake.id)).toMatchObject({ ok: true, status: "Reachable" });
+    expect((await plain.capabilities(fake.id))?.cancel).toBeTypeOf("boolean");
+
+    const { runtime } = await plain.add("op", { ...hermes, apiKeyEnv: "K" });
+    expect(await plain.check(runtime.id)).toMatchObject({ ok: true, status: "Reachable" });
+
+    const down = withProbe(async () => {
+      throw new PortError("Unreachable", "the agent runtime could not be reached");
+    });
+    const { runtime: r2 } = await down.add("op", { ...hermes, apiKeyEnv: "K" });
+    const out = await down.check(r2.id);
+    expect(out).toEqual({
+      ok: false,
+      status: "Unreachable",
+      detail: "the agent runtime could not be reached",
+    });
+    expect(JSON.stringify(out)).not.toContain("key-value");
+  });
+
+  it("names the variable when the key is not set, and is null for an unknown runtime", async () => {
+    const svc = withProbe(async () => ({}));
+    const { runtime } = await svc.add("op", { ...hermes, apiKeyEnv: "MISSING_KEY" });
+    expect(await svc.check(runtime.id)).toEqual({
+      ok: false,
+      status: "NotConfigured",
+      detail: "MISSING_KEY is not set",
+    });
+    expect(await svc.capabilities(runtime.id)).toBeNull();
+    expect(await svc.check("nope")).toBeNull();
+    await svc.revoke(runtime.id);
+    expect(await svc.check(runtime.id)).toMatchObject({ ok: false, status: "Revoked" });
   });
 });

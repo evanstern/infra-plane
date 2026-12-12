@@ -1,0 +1,18 @@
+# DEMO ONLY. An override of compose.demo.yaml that selects the Paperclip runtime (spec 079), served
+# by the built-in fixture Paperclip the app starts on a loopback port. No real Paperclip is
+# contacted. Every value below is public.
+#
+#   docker compose -f deploy/compose.demo.yaml -f deploy/compose.paperclip.yaml up -d --build --wait
+#   pnpm exec playwright test e2e/paperclip.spec.ts
+#
+# One runtime at a time: this replaces the demo's scripted `demo-agent`, so the specs that walk the
+# scripted agent (agents, investigator) are for the default stack, not this one.
+services:
+  app:
+    environment:
+      IP_AGENT_RUNTIME: paperclip
+      IP_PAPERCLIP_URL: http://127.0.0.1:9509
+      IP_PAPERCLIP_API_KEY: demo-only-paperclip-key # DEMO ONLY
+      IP_PAPERCLIP_COMPANY: company-example
+      IP_PAPERCLIP_AGENT: agent-example
+      IP_PAPERCLIP_FIXTURE_PORT: "9509"

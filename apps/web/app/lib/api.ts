@@ -5,6 +5,7 @@ import {
   type AgentKeyView,
   type AgentReportList,
   type AgentReportView,
+  type AgentRuntimeCheck,
   type AgentRuntimeList,
   type AgentRuntimeView,
   type AlertGroupView,
@@ -15,6 +16,7 @@ import {
   agentKeyListSchema,
   agentReportListSchema,
   agentReportSchema,
+  agentRuntimeCheckSchema,
   agentRuntimeListSchema,
   alertGroupViewSchema,
   auditPageSchema,
@@ -785,6 +787,7 @@ export function listTimeline(filter: TimelineFilter): Promise<TimelinePage> {
 export type AgentRuntime = AgentRuntimeView;
 export type {
   AddAgentRuntimeRequest,
+  AgentRuntimeCheck,
   AgentRuntimeList,
   CreatedAgentRuntime,
   RunList,
@@ -811,6 +814,16 @@ export async function revokeAgentRuntime(id: string, csrf: string | null): Promi
     { method: "POST" },
   );
   return body.runtime;
+}
+
+/** Settings → Check (spec 079 D4): a cheap read on the runtime; the answer never holds a secret. */
+export function checkAgentRuntime(id: string, csrf: string | null): Promise<AgentRuntimeCheck> {
+  return request(
+    `/api/agents/runtimes/${encodeURIComponent(id)}/check`,
+    csrf,
+    agentRuntimeCheckSchema,
+    { method: "POST" },
+  );
 }
 
 export function listRuns(cursor?: string | null): Promise<RunList> {

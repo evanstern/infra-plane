@@ -108,6 +108,19 @@ export function subjectLink(subject: string): { href: string; label: string } | 
   return null;
 }
 
+/**
+ * Where a Paperclip run's issue is, built from the runtime's base URL and the run's external ref
+ * (the issue id; spec 079 D6). Shown as text only, never fetched or linked. The path is the
+ * adapter's assumption (`ISSUE_URL_PATH` in packages/agent-runtime-paperclip/src/fields.ts).
+ */
+export const paperclipIssueUrl = (
+  runtime: { kind: string; baseUrl: string | null } | null,
+  externalRef: string | null,
+): string | null =>
+  runtime?.kind === "paperclip" && runtime.baseUrl && externalRef
+    ? `${runtime.baseUrl.replace(/\/+$/, "")}/issues/${encodeURIComponent(externalRef)}`
+    : null;
+
 /** What the Agents page row and run page call a run's kind. */
 export const runKindLabel = (kind: RunView["kind"]): string =>
   kind === "investigation" ? "Investigation" : "Check";
