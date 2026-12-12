@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T00:01:05Z'
+updated_date: '2026-12-12T00:16:40Z'
 labels:
   - placeholder
   - roadmap
@@ -60,4 +60,6 @@ Spec specs/048-host-hygiene (D1-D8; operator: agentless SSH, report only). Phase
 Product design (TASK-96): Lives as the hygiene section of the Health tab on VM and node pages, the host section of the Hygiene report, and an inbox item kind under When you can (docs/design/product/SPEC.md sections 6.2, 7.2, 7.3). Needs a state family this design does not define; propose it in this card's spec (docs/design/design-system/additions-proposal.md section 5).
 
 Operator 2026-12-11 (decision cards): collection agentless over SSH (host-access port, SSH adapter, read-only account, key via deployment config); report only, patching is a later card.
+
+Phase 1 (T001-T002) done: 11dd04a, 07fc65f. Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
