@@ -295,7 +295,14 @@ describe("the list page", () => {
   const renderPage = async (loaderData: { engines: EngineSummary[]; adapters: number }) => {
     const { default: EnginesPage } = await import("../app/routes/estate.engines");
     const router = createMemoryRouter([
-      { path: "/", element: <EnginesPage {...({ loaderData } as never)} /> },
+      {
+        path: "/",
+        element: (
+          <EnginesPage
+            {...({ loaderData } as unknown as React.ComponentProps<typeof EnginesPage>)}
+          />
+        ),
+      },
     ]);
     return render(<RouterProvider router={router} />);
   };
