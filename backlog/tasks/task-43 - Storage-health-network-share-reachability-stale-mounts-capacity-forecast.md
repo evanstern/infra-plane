@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T01:46:33Z'
+updated_date: '2026-12-12T01:52:11Z'
 labels:
   - placeholder
   - roadmap
@@ -69,4 +69,7 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (phases 4+5, T013-T018; served= from the implementer's report)
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(review fix: time-scaled capacity chart, legend, status wording; served= from the implementer's report)
 <!-- SECTION:NOTES:END -->
