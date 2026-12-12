@@ -144,6 +144,13 @@ export interface AgentRunService {
    * no single open investigation).
    */
   recordRunbook(keyId: string, input: RunbookInput): Promise<string[]>;
+  /**
+   * Notes a plan the caller's `plan_change` created (spec 060 D1) on the runtime's only open run
+   * and holds that run in input-required. Returns the id of the run it was recorded on, or null
+   * when the key belongs to no runtime, or the runtime has zero or several open runs, or the plan
+   * is already on the run. Never throws for those cases.
+   */
+  recordPlan(keyId: string, planId: string): Promise<string | null>;
   /** Runs held in input-required: the inbox's `run.waiting` items. */
   waiting(): Promise<AgentRunRecord[]>;
   /** Throws GateError not-found, or agent.run_finished when the run is final. */
@@ -486,8 +493,11 @@ export const createAgentRunService = (opts: AgentRunServiceOptions): AgentRunSer
     await update(run.id, (r) => {
       // Cancelled meanwhile, or read by someone else: drop this read.
       if (isRunFinal(r.state) || r.cursor !== run.cursor) return null;
-      const proposed = added.flatMap((e) => (e.type === "plan.proposed" ? [e.planId] : []));
-      const planIds = [...r.planIds, ...proposed.filter((p) => !r.planIds.includes(p))];
+      // One hold per plan (spec 060 D2): a plan already on the run never holds it again.
+      const proposed = added
+        .flatMap((e) => (e.type === "plan.proposed" ? [e.planId] : []))
+        .filter((p) => !r.planIds.includes(p));
+      const planIds = [...r.planIds, ...proposed.filter((p, i) => proposed.indexOf(p) === i)];
       const waiting =
         proposed.length > 0 ? (proposed[proposed.length - 1] as string) : r.waitingOnPlanId;
       const at = clock().toISOString();
@@ -662,6 +672,30 @@ export const createAgentRunService = (opts: AgentRunServiceOptions): AgentRunSer
         if (done) recorded.push(t.id);
       }
       return recorded;
+    },
+
+    async recordPlan(keyId, planId) {
+      const runtime = (await runtimes.list()).find(
+        (r) => r.keyId === keyId && r.revokedAt === null,
+      );
+      if (!runtime) return null;
+      const open = await store.query<AgentRunRecord>(
+        "agent-run",
+        { where: { runtimeId: runtime.id, state: NON_FINAL } },
+        { limit: 20 },
+      );
+      const only = open.items.length === 1 ? (open.items[0] as AgentRunRecord) : null;
+      if (only === null || only.externalRef === null) return null;
+      const done = await update(only.id, (r) => {
+        if (isRunFinal(r.state) || r.planIds.includes(planId)) return null;
+        return {
+          ...r,
+          planIds: [...r.planIds, planId],
+          waitingOnPlanId: planId,
+          state: "input-required" as const,
+        };
+      });
+      return done ? only.id : null;
     },
 
     get: load,
