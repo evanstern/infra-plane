@@ -133,6 +133,27 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That service entry is not valid.",
   },
+  // Host access settings (spec 064).
+  "host_access.conflict": {
+    status: 409,
+    retryable: false,
+    message: "The host access settings changed; reload and try again.",
+  },
+  "host_access.not_found": {
+    status: 404,
+    retryable: false,
+    message: "That host is not set up for access.",
+  },
+  "host_access.read_only": {
+    status: 409,
+    retryable: false,
+    message: "Host access cannot be changed in this mode.",
+  },
+  "host_access.invalid": {
+    status: 400,
+    retryable: false,
+    message: "Those host access settings are not valid.",
+  },
   // Dependency map and blast radius (spec 055).
   "dependencies.bad_entity": {
     status: 400,

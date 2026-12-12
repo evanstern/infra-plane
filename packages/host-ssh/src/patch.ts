@@ -20,9 +20,17 @@ import {
   type PatchRequest,
   redactSecrets,
 } from "@infra-plane/core";
-import { checkHostKey, parseKnownHosts } from "./known-hosts.js";
+import { checkHostKey, type parseKnownHosts } from "./known-hosts.js";
 import { PATCH_PATH, PATCH_VERSION } from "./patch-script.js";
 import { type SshExec, ssh2Exec } from "./ssh.js";
+import {
+  createTargetSource,
+  type KeySource,
+  KeyUnavailable,
+  loadKnownHosts,
+  resolvePrivateKey,
+  type TargetProvider,
+} from "./targets.js";
 
 /** One host to patch. `privateKey` is the key text, resolved from the patch account's identityEnv. */
 export interface SshPatchTargetConfig {
@@ -31,8 +39,9 @@ export interface SshPatchTargetConfig {
   readonly port: number;
   /** The patch account, not the read-only hygiene account. */
   readonly user: string;
-  readonly privateKey: string;
-  readonly knownHostsPath: string;
+  readonly privateKey: KeySource;
+  readonly knownHostsPath?: string | undefined;
+  readonly knownHosts?: readonly string[] | undefined;
 }
 
 const HEADER = /^@@([a-z][a-z-]*)(?: (.*))?$/;
@@ -118,7 +127,7 @@ export const parsePatchOutput = (text: string): HostPatchResult => {
 
 export interface SshHostActionsOptions {
   /** Only these hosts can be patched: the targets whose entry has a patch account. */
-  readonly targets: readonly SshPatchTargetConfig[];
+  readonly targets: TargetProvider<SshPatchTargetConfig>;
   readonly clock?: () => Date;
   /** The SSH transport. Default: the ssh2 client. Tests inject recorded output. */
   readonly exec?: SshExec;
@@ -141,11 +150,19 @@ export const createSshHostActions = (opts: SshHostActionsOptions): HostActionsPo
   const clock = opts.clock ?? (() => new Date());
   const exec = opts.exec ?? ssh2Exec;
   const readFile = opts.readFile ?? ((p: string) => readFileSync(p, "utf8"));
-  const byEntity = new Map(opts.targets.map((t) => [t.entity, t]));
+  const source = createTargetSource(opts.targets);
   return {
     kind: "ssh",
     capabilities: () => ({ actions: ["patch"], scopes: [...HOST_PATCH_SCOPES] }),
-    targets: () => opts.targets.map((t) => ({ entity: t.entity })),
+    targets: () => source.current().map((t) => ({ entity: t.entity })),
+    // A fixed list has nothing to re-read; only a provider gets `refresh`.
+    ...(typeof opts.targets === "function"
+      ? {
+          refresh: async (): Promise<void> => {
+            await source.load();
+          },
+        }
+      : {}),
     async patch(
       target: HostTarget,
       request: PatchRequest,
@@ -154,16 +171,25 @@ export const createSshHostActions = (opts: SshHostActionsOptions): HostActionsPo
       // The scope is one of two words before it goes anywhere near a command line.
       const scope: unknown = request?.scope;
       if (!isScope(scope)) throw unsupported("the scope must be all or security");
-      const cfg = byEntity.get(target.entity);
+      const cfg = (await source.load()).find((t) => t.entity === target.entity);
       if (!cfg) throw unsupported("the target is not configured for patching");
       if (deadline.getTime() <= clock().getTime()) {
         throw new HostActionsError("timeout", MESSAGES.timeout);
       }
       let known: ReturnType<typeof parseKnownHosts>;
       try {
-        known = parseKnownHosts(readFile(cfg.knownHostsPath));
+        known = loadKnownHosts(cfg, readFile);
       } catch {
-        throw new HostActionsError("host-key-mismatch", "the known-hosts file cannot be read");
+        throw new HostActionsError("host-key-mismatch", "the known-hosts entries cannot be read");
+      }
+      let privateKey: string;
+      try {
+        privateKey = await resolvePrivateKey(cfg.privateKey);
+      } catch (err) {
+        throw new HostActionsError(
+          "unauthorized",
+          err instanceof KeyUnavailable ? err.message : "the credential cannot be read",
+        );
       }
       let res: Awaited<ReturnType<SshExec>>;
       try {
@@ -171,7 +197,7 @@ export const createSshHostActions = (opts: SshHostActionsOptions): HostActionsPo
           address: cfg.address,
           port: cfg.port,
           user: cfg.user,
-          privateKey: cfg.privateKey,
+          privateKey,
           command: `sudo -n ${PATCH_PATH} ${scope}`,
           stdin: null,
           deadline,

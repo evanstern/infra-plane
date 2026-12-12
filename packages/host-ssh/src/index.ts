@@ -5,3 +5,4 @@ export * from "./parse.js";
 export * from "./patch.js";
 export * from "./patch-script.js";
 export * from "./ssh.js";
+export * from "./targets.js";

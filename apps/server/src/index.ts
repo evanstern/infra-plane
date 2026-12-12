@@ -284,6 +284,8 @@ const main = async (): Promise<void> => {
     inventory,
     ...(hostPorts ? { port: hostPorts.facts, actions: hostPorts.actions } : {}),
   });
+  // Host access (spec 064): prime the effective targets so the first plan sees the app's hosts.
+  await hostPorts?.hostAccess.targets();
   const hygiene = hygieneBuilt?.service;
   const inbox = createInboxService({
     store,
@@ -396,6 +398,7 @@ const main = async (): Promise<void> => {
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),
+    ...(hostPorts ? { hostAccess: hostPorts.hostAccess } : {}),
     ...(logs ? { logs } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(drillJob ? { drillJob } : {}),
