@@ -4,7 +4,7 @@ title: LXC containers and multi-node clusters
 status: To Do
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:53:02Z'
+updated_date: '2026-12-12T02:53:24Z'
 labels:
   - placeholder
   - roadmap
@@ -33,4 +33,6 @@ ordinal: 80000
 
 <!-- SECTION:NOTES:BEGIN -->
 Product design (TASK-96): Parked. When picked up: a cluster level and system containers in the estate tree, and a node page per node (docs/design/product/SPEC.md sections 5.5, 14.3). No design-system additions.
+
+2026-12-12 Proxmox API review: for multi-node, also read cluster and HA state (`GET /cluster/status`, `GET /cluster/ha/resources`, `/cluster/ha/status/current`). The adapter filters `/cluster/resources` to qemu today; LXC lives under `/nodes/{node}/lxc`.
 <!-- SECTION:NOTES:END -->
