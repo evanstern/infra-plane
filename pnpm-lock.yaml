@@ -803,6 +803,19 @@ importers:
         specifier: workspace:*
         version: link:../hypervisor-fake
 
+  packages/source-logs:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@infra-plane/logs-fake':
+        specifier: workspace:*
+        version: link:../logs-fake
+
   packages/source-runtime:
     dependencies:
       '@infra-plane/core':

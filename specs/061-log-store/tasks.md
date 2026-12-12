@@ -30,7 +30,7 @@
 - [x] T007 Log service: query, native, count, redaction and cut (shared with runtime-logs), limits, unreachable naming; tests
 - [x] T008 Patterns and new-since (R4); tests
 - [x] T009 Draft (R5, R6) with the LLM port and the fake LLM; SC-002's ten questions; tests
-- [ ] T010 Operations (`query_logs`, `count_logs`, `log_patterns`, `draft_log_query`, operator-only `query_logs_native`); golden tool list; packages/source-logs; tests
+- [x] T010 Operations (`query_logs`, `count_logs`, `log_patterns`, `draft_log_query`, operator-only `query_logs_native`); golden tool list; packages/source-logs; tests
 
 ## Phase 3: Server, API, web, e2e, docs
 

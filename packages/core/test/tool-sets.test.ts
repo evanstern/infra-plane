@@ -79,6 +79,7 @@ describe("default agent tool set", () => {
       "schedule_resume",
       "schedule_delete",
       "schedule_run_now",
+      "query_logs_native",
     ]);
     for (const id of OPERATOR_ONLY_OPERATIONS) expect(operationRegistry.get(id)).toBeDefined();
     // `show` is registered for the chat set only; no agent key sees it (spec 039). The `ui`
@@ -94,7 +95,7 @@ describe("default agent tool set", () => {
             !INVESTIGATOR_ONLY_OPERATIONS.includes(id),
         ),
     );
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(34);
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(38);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 
@@ -115,6 +116,21 @@ describe("default agent tool set", () => {
       hygiene: {} as never,
     });
     expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withHygiene)).toHaveLength(34);
+    // The four log operations (spec 061) need a log service, and draft_log_query a model as well.
+    const withLogs = portFeatures({
+      hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
+      runtime: {} as never,
+      health: {} as never,
+      catalog: { writable: () => true } as never,
+      hygiene: {} as never,
+      logs: { view: () => ({ nativeQuery: true }), draftAvailable: true } as never,
+    });
+    expect(
+      resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withLogs).map((o) => o.id),
+    ).toEqual(
+      expect.arrayContaining(["query_logs", "count_logs", "log_patterns", "draft_log_query"]),
+    );
+    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withLogs)).toHaveLength(38);
     const off = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: false }) } as never,
     });

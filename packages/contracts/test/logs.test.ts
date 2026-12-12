@@ -191,6 +191,13 @@ describe("IP_LOGS_FILE schema", () => {
     expect(logsConfigSchema.parse(minimal)).toEqual(minimal);
   });
 
+  it("accepts a Loki store with a tenant", () => {
+    const loki = {
+      store: { kind: "loki", name: "logs", url: "https://loki.example.internal", tenant: "infra" },
+    };
+    expect(logsConfigSchema.parse(loki)).toEqual(loki);
+  });
+
   it("rejects an unknown kind, a missing store and an out-of-range limit", () => {
     expect(logsConfigSchema.safeParse({ store: { ...cfg.store, kind: "splunk" } }).success).toBe(
       false,

@@ -5,7 +5,7 @@ import { z } from "zod";
 
 export const LOG_LEVELS = ["error", "warn", "info", "debug"] as const;
 export const LOG_WINDOWS = ["15m", "1h", "24h", "7d"] as const;
-export const LOG_STORE_KINDS = ["victorialogs", "fake"] as const;
+export const LOG_STORE_KINDS = ["loki", "victorialogs", "fake"] as const;
 export const PATTERN_CHANGES = ["new", "rising"] as const;
 export const DRAFT_KINDS = ["logs", "metric"] as const;
 export const DRAFT_METRICS = ["cpu", "memory", "disk"] as const;
@@ -156,6 +156,8 @@ export const logStoreConfigSchema = z.object({
   usernameEnv: z.string().optional(),
   passwordEnv: z.string().optional(),
   retentionDays: z.number().positive().optional(),
+  /** Loki's `X-Scope-OrgID` (multi-tenant); not a secret. */
+  tenant: z.string().min(1).optional(),
 });
 export type LogStoreConfig = z.infer<typeof logStoreConfigSchema>;
 

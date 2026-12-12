@@ -30,6 +30,10 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_runtime_hosts",
     "get_stack",
     "get_workload_logs",
+    "query_logs",
+    "count_logs",
+    "log_patterns",
+    "draft_log_query",
     "get_health_report",
     "get_entity_health",
     "get_host_hygiene",
@@ -97,6 +101,9 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "schedule_resume",
   "schedule_delete",
   "schedule_run_now",
+  // A native query (the store's own language) is harder to bound than a neutral one (spec 061 R7):
+  // the operator runs it through the web app; no agent key is offered it.
+  "query_logs_native",
 ];
 
 /**
@@ -136,7 +143,7 @@ export type PortFeatures = Readonly<Record<string, unknown>>;
 /** The features of the ports the services hold. */
 export const portFeatures = (
   services: Pick<OperationServices, "hypervisor"> &
-    Partial<Pick<OperationServices, "runtime" | "health" | "catalog" | "hygiene">>,
+    Partial<Pick<OperationServices, "runtime" | "health" | "catalog" | "hygiene" | "logs">>,
 ): PortFeatures => ({
   hypervisor: services.hypervisor.capabilities(),
   // The runtime "port" is present when the inventory service exists, i.e. hosts are configured.
@@ -145,6 +152,16 @@ export const portFeatures = (
   ...(services.health ? { health: { sources: true } } : {}),
   // The hygiene service exists when a host-facts source is configured (spec 048).
   ...(services.hygiene ? { hygiene: { hosts: true } } : {}),
+  // The log service exists when a log store is configured; `native` and `draft` say what it can do (spec 061).
+  ...(services.logs
+    ? {
+        logs: {
+          configured: true,
+          native: services.logs.view().nativeQuery,
+          draft: services.logs.draftAvailable,
+        },
+      }
+    : {}),
   // The catalog service exists when a catalog is configured; `write` says its adapter can write (spec 046).
   ...(services.catalog
     ? { catalog: { configured: true, write: services.catalog.writable() } }

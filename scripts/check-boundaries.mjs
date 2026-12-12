@@ -16,8 +16,8 @@ const FORBIDDEN = [
   /^hono$/,
   /^@hono\//,
   /^@modelcontextprotocol\//, // includes @modelcontextprotocol/client (ADR-0015: source-akashic only)
-  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|health-fake|health-gatus|metrics-beszel|host-fake|host-ssh|logs-fake|logs-loki|logs-victoria)$/, // new adapters, named explicitly
-  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|health-fake|health-gatus|metrics-beszel|logs-fake|logs-loki|logs-victoria|agent-runtime-fake|agent-runtime-hermes)$/, // new adapters, named explicitly
+  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|health-fake|health-gatus|metrics-beszel|host-fake|host-ssh|logs-fake|logs-loki|logs-victoria|source-logs)$/, // new adapters, named explicitly
+  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|health-fake|health-gatus|metrics-beszel|logs-fake|logs-loki|logs-victoria|source-logs|agent-runtime-fake|agent-runtime-hermes)$/, // new adapters, named explicitly
   /^react/,
   /^@react-router\//,
   /^undici$/,
@@ -110,6 +110,8 @@ const PURE_ADAPTERS = [
   { dir: "packages/metrics-beszel", testOnly: new Set(["vitest"]) },
   // Spec 061 (ADR-0033): the log-store adapters import the core port and nothing else.
   { dir: "packages/logs-fake", testOnly: new Set(["vitest"]) },
+  // Spec 061: the live log context source imports the core only (ADR-0015); its tests use the fake store.
+  { dir: "packages/source-logs", testOnly: new Set(["vitest", "@infra-plane/logs-fake"]) },
   { dir: "packages/logs-loki", testOnly: new Set(["vitest"]) },
   { dir: "packages/logs-victoria", testOnly: new Set(["vitest"]) },
 ];

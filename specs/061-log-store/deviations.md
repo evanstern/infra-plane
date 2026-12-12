@@ -144,3 +144,34 @@ starts at point minus step. The first and last buckets can include lines up to o
 - SC-002's ten questions run through `createFakeLlm` with scripted replies, in
   `packages/llm-fake/test/log-drafts.test.ts` (core tests cannot import the fake package); the
   core tests use the in-test stub LLM, whose `complete` is the judge path.
+
+## D12. Operations, source and wiring details (T010)
+
+- `query_logs`, `count_logs`, `log_patterns`, `draft_log_query` join the default agent set (after
+  `get_workload_logs`, in registry order, which makes it 38 operations with every service present);
+  `query_logs_native` is in `OPERATOR_ONLY_OPERATIONS`. Each needs `logs.configured`;
+  `draft_log_query` also `logs.draft` (a model is configured), `query_logs_native` also
+  `logs.native` (the store declares `nativeQuery`). `portFeatures` reads these from the log
+  service's `view().nativeQuery` and `draftAvailable`.
+- `query_logs`, `log_patterns` and `query_logs_native` return an untrusted envelope
+  (`{ untrusted: true, source: "log store <name>", content }`); `count_logs` and
+  `draft_log_query` carry no log text and are plain. `query_logs`, `count_logs` and `log_patterns`
+  declare evidence with the page's `readAt` as the as-of time. `apps/web/app/lib/agents.ts`
+  `UNTRUSTED_TOOLS` should gain `query_logs`, `log_patterns` and `query_logs_native` (web phase).
+- Not built here: `display` projectors for `query_logs` (a log block) and `count_logs` (a chart),
+  and the "Open full size" link. They belong with the web phase (T013, T014), which owns the
+  report URL they must open.
+- New `GateErrorCode`s `logs.bad_query`, `logs.unplaced_entity`, `logs.store_refused`,
+  `logs.no_native`, `logs.draft_failed` (all already in the contracts registry). Error mapping in
+  the service: Unreachable is the existing `unreachable` code with a message that names the store;
+  Forbidden is `logs.store_refused`; Invalid is `logs.bad_query` for a neutral query and
+  `logs.store_refused` (the store's redacted text) for a native one; Unsupported is `logs.no_native`.
+- `LOG_STORE_KINDS` gains `loki`, and the store config gains an optional `tenant`
+  (`X-Scope-OrgID`), neither in the contract text; both are needed to configure the Loki adapter.
+- `packages/source-logs` serves two live items through the log service: `entity/<key>` (the last
+  hour of one entity, newest 60 lines) and `new-since` (24 h patterns). Search is by log words and
+  entity names. A store that cannot be reached yields an item that says so, not an error and not
+  old lines.
+- `LogService.view()` tracks the last good read and the last failure in memory only, so
+  `reachable` is true until a read fails and `lastRead` is null until one succeeds; there is no
+  background probe.
