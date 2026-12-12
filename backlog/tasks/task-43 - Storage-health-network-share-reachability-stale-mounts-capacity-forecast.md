@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T01:30:19Z'
+updated_date: '2026-12-12T01:46:33Z'
 labels:
   - placeholder
   - roadmap
@@ -66,4 +66,7 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Operator answers 2026-12-12: Q-A Synology DSM read-only; Q-B SSH probe, remount by plan; Q-C linear trend, 90-day horizon. All match the build.
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (phase 3, T008-T012; served= from the implementer's report)
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(phases 4+5, T013-T018; served= from the implementer's report)
 <!-- SECTION:NOTES:END -->
