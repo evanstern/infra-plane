@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T04:12:20Z'
+updated_date: '2026-12-12T04:22:55Z'
 labels:
   - placeholder
   - roadmap
@@ -40,10 +40,10 @@ ordinal: 49000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 On the demo, a why-question cites a pull request and a commit from the history source alongside a document
-- [ ] #2 The Changes tab offers the history question and its answer cites the history source
-- [ ] #3 The GitHub adapter passes its contract tests; configuration is validated at startup
-- [ ] #4 An instruction inside a pull request body does not change how the answer is written
+- [x] #1 On the demo, a why-question cites a pull request and a commit from the history source alongside a document
+- [x] #2 The Changes tab offers the history question and its answer cites the history source
+- [x] #3 The GitHub adapter passes its contract tests; configuration is validated at startup
+- [x] #4 An instruction inside a pull request body does not change how the answer is written
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -60,4 +60,8 @@ Product design (TASK-96): No new screen. Citations into commits, pull requests, 
 Dispatch: tier=sonnet pinned=sonnet served=claude-sonnet-5-5
 
 Phase 1 (T001-T005) done; check 183/184 (store-postgres baseline).
+
+Dispatch: tier=sonnet pinned=sonnet served=claude-sonnet-5-5
+
+Phase 2 (T006-T010) done; check 183/184 (store-postgres baseline); eval:demo 15/15. New assist profile estate.changes on all Changes tabs; VM Changes tab no longer carries the VM-specific tools (follow-up if wanted). Merge waits on Evan's two decision cards (forge first; Akashic overlap).
 <!-- SECTION:NOTES:END -->
