@@ -13,4 +13,10 @@ Commit each task as `TASK-115 T0xx: <summary>`. Tests first.
     the record holds two steps with the same `callId`. Fix: the tool phase gives a repeated id a
     unique step id (`call_0~2`) and keeps the provider's id only in the round sent back to the model.
 - [x] T002 Fix the record (D1), refusal content (D2), answer prompt refused list and rule (D3), web if needed
-- [ ] T003 `pnpm check` and record totals here
+- [x] T003 `pnpm check` and record totals here
+
+## Totals (T003)
+
+`pnpm check --continue`: 332 of 332 turbo tasks successful (lint, typecheck, tests, build).
+core 213 files / 2798 passed (5 skipped); server 108 files / 1010 passed; web 107 files / 1160 passed.
+No golden fixture changed (the new prompt text only appears on profile turns the goldens do not pin).
