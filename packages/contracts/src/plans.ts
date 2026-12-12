@@ -40,6 +40,7 @@ export const PLAN_ACTIONS = [
   "workload.stop",
   "drill.run",
   "drill.cleanup",
+  "vm.disk.grow",
   "stack.deploy",
   "stack.rollback",
   "storage.remount",

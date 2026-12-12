@@ -61,7 +61,7 @@ describe("tools/list golden for an investigator key", () => {
   it("matches the pinned names, titles, descriptions, schemas and annotations", async () => {
     const secret = await mintInvestigator();
     const tools = (await rpc(secret, "tools/list", {})).result?.tools as { name: string }[];
-    expect(tools).toHaveLength(28);
+    expect(tools).toHaveLength(32);
     const text = `${JSON.stringify(tools, null, 2)}\n`;
     if (process.env.UPDATE_GOLDEN === "1") writeFileSync(GOLDEN, text);
     expect(JSON.parse(text)).toEqual(JSON.parse(readFileSync(GOLDEN, "utf8")));

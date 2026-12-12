@@ -10,10 +10,12 @@ import {
   type BackupService,
   type BackupSourcePort,
   type CatalogService,
+  type ConsoleSessions,
   type CoverageService,
   createAgentKeyService,
   createAuditService,
   createBackupService,
+  createConsoleSessions,
   createDeployService,
   createExpiryCollectJob,
   createExpiryService,
@@ -21,6 +23,7 @@ import {
   createHostAccessService,
   createInventoryService,
   createQaConfirmations,
+  createVmTranscodes,
   type DeployRunners,
   type DesiredStatePort,
   type DetectorService,
@@ -34,6 +37,7 @@ import {
   type IdentityPort,
   type InventoryService,
   type LogService,
+  type MediaPlacement,
   type NetworkService,
   type OperationRegistry,
   type OperationServices,
@@ -95,6 +99,10 @@ export interface Harness {
   readonly expiry: ExpiryService | null;
   /** Restore drills (spec 049): the service, job kind and port, when the harness was given a port. */
   readonly drills: BuiltDrills | null;
+  /** The audit service and console sessions the app serves (spec 062), for the websocket tests. */
+  readonly audit: ReturnType<typeof createAuditService>;
+  readonly consoleSessions: ConsoleSessions;
+  readonly clock: () => Date;
   /** Moves the app clock (sessions, keys, probe cache) forward. */
   advance(ms: number): void;
   setStoreUp(up: boolean): void;
@@ -160,6 +168,10 @@ export const startHarness = async (
     ticker?: boolean;
     /** IP_TIMEZONE for the harness config. */
     timeZone?: string;
+    /** Media servers placed on entities (spec 062); absent means no transcode view. */
+    media?: readonly MediaPlacement[];
+    /** The disk ceiling the gate enforces (IP_DISK_CEILING_GIB). */
+    diskCeilingGiB?: number;
     /** IP_AGENT_RUNTIME=fake: the scripted agent runtime is offered and configured (spec 052). */
     agentRuntime?: "fake";
     /** Extra config variables, such as IP_FAKE_SOURCE and IP_LLM_KIND for the demo eval set. */
@@ -271,6 +283,7 @@ export const startHarness = async (
       : {}),
     ...(network ? { network: { network } } : {}),
     pollMs: 10,
+    ...(opts.diskCeilingGiB !== undefined ? { diskCeilingGiB: opts.diskCeilingGiB } : {}),
     ...(opts.taskLogMaxLines === undefined ? {} : { taskLogMaxLines: opts.taskLogMaxLines }),
     blastRadius: dependencyWiring.blastRadiusForPlan,
     ...(drills
@@ -349,8 +362,11 @@ export const startHarness = async (
     gate,
     agentKeys: createAgentKeyService(store, clock),
   });
+  const consoleSessions = createConsoleSessions({ hypervisor, audit, clock });
   const app = createApp({
     ...agent,
+    consoleSessions,
+    ...(opts.media ? { transcodes: createVmTranscodes({ placements: opts.media, clock }) } : {}),
     config,
     store,
     identity,
@@ -428,6 +444,9 @@ export const startHarness = async (
     hygiene,
     expiry,
     drills,
+    audit,
+    consoleSessions,
+    clock,
     advance: (ms) => {
       offset += ms;
     },

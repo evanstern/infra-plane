@@ -12,11 +12,13 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { getRequestListener } from "@hono/node-server";
+import { createConsoleUpgrade } from "@infra-plane/api";
 import {
   type CatalogService,
   checkRecordOwnership,
   createAgentKeyService,
   createAuditService,
+  createConsoleSessions,
   type RecordRouting,
   type RecordStorePort,
   type WebLoadContext,
@@ -157,8 +159,10 @@ const main = async (): Promise<void> => {
   const health = monitoring?.health?.service;
   const alerts = monitoring?.alerts ?? undefined;
   const detectors = monitoring?.detectors ?? undefined;
+  const consoleSessions = createConsoleSessions({ hypervisor, audit, clock });
   const app = createApp({
     config,
+    consoleSessions,
     store,
     identity,
     hypervisor,
@@ -206,6 +210,15 @@ const main = async (): Promise<void> => {
       }
       void hono(req, res);
     });
+  });
+  // The console websocket upgrade (spec 062); Vite's HMR socket has its own port.
+  const upgradeConsole = createConsoleUpgrade({ config, store, clock, audit, consoleSessions });
+  server.on("upgrade", (req, socket, head) => {
+    void upgradeConsole(req, socket, head)
+      .then((handled) => {
+        if (!handled) socket.destroy();
+      })
+      .catch(() => socket.destroy());
   });
   server.listen(config.port, () => {
     console.log(`infra-plane dev server listening on :${config.port} (HMR on :${HMR_PORT})`);

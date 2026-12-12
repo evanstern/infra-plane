@@ -98,6 +98,12 @@
       "path": "packages/mount-ssh"
     },
     {
+      "path": "packages/media-fake"
+    },
+    {
+      "path": "packages/media-emby"
+    },
+    {
       "path": "packages/runtime-docker"
     },
     {

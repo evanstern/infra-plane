@@ -88,6 +88,7 @@
             "workload.stop",
             "drill.run",
             "drill.cleanup",
+            "vm.disk.grow",
             "stack.deploy",
             "stack.rollback",
             "storage.remount",
@@ -135,6 +136,104 @@
         }
       },
       "required": ["action"]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "get_vm_resources",
+    "description": "Reads one VM's allocation from the hypervisor: vCPUs, memory, disks and passed-through devices, with the time it was read.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "vmid": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["vmid"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "get_vm_metrics",
+    "description": "Reads one VM's metric history (CPU and memory percent, disk and network throughput) for the last hour, day or week (default day). Gaps are null.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "vmid": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "timeframe": {
+          "default": "day",
+          "type": "string",
+          "enum": ["hour", "day", "week"]
+        }
+      },
+      "required": ["vmid"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "get_rightsizing_hints",
+    "description": "Right-sizing hints for one VM from a week of metrics and its allocation: CPU or memory over-allocated, memory short, disk nearly full. Each hint carries its evidence and a proposed value; nothing changes by reading it.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "vmid": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["vmid"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "propose_disk_grow",
+    "description": "Proposes growing one disk of a VM to an absolute size in GiB. Only proposes: nothing changes until an operator approves the plan in the UI and apply_change runs it. Refused for a shrink or a size above the configured ceiling. The guest filesystem is not resized.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "vmid": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "disk": {
+          "type": "string",
+          "minLength": 1
+        },
+        "newSizeGiB": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["vmid", "disk", "newSizeGiB"]
     },
     "annotations": {
       "readOnlyHint": false,
@@ -605,6 +704,7 @@
             "workload.stop",
             "drill.run",
             "drill.cleanup",
+            "vm.disk.grow",
             "stack.deploy",
             "stack.rollback",
             "storage.remount",

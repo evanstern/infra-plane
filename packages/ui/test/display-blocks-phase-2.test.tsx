@@ -117,6 +117,13 @@ const staysInFrame = (container: HTMLElement) => {
   expect(container.querySelector("[data-slot=block-body]")?.className).toContain("min-w-0");
 };
 
+describe("chart axis labels", () => {
+  it("labels the time of day (UTC) for a series within a day or two, days beyond", () => {
+    expect(fmtSpanTick("2026-12-12T03:30:00.000Z", 0)).toBe("03:30");
+    expect(fmtSpanTick("2026-12-12T03:30:00.000Z", 7 * 86_400_000)).toBe("12-12");
+  });
+});
+
 describe("chart block", () => {
   it("prints the last value as text, with the unit formatted, and a data table behind a disclosure", () => {
     const { container } = render(<DisplayBlock part={chart} />);

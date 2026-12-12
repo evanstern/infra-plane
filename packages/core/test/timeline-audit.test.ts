@@ -55,6 +55,23 @@ const setup = () => {
 };
 
 describe("audit event source", () => {
+  it("words a disk grow proposal and its applied outcome (spec 062)", async () => {
+    const { add, list } = setup();
+    await add(
+      {
+        tool: "plan_change",
+        target: { vmid: 101 },
+        args: { action: "vm.disk.grow", vmid: 101, params: { disk: "scsi0", newSizeGiB: 60 } },
+        planId: "plan-9",
+      },
+      1,
+    );
+    await add({ tool: "apply_change.outcome", target, planId: "plan-9", outcome: "succeeded" }, 2);
+    const events = await list();
+    expect(events.map((e) => e.kind)).toEqual(["change.applied", "plan.proposed"]);
+    expect(events[1]?.summary).toBe("Proposed disk grow of vm:101");
+  });
+
   it("maps each tool to its kind, entity, link and summary", async () => {
     const { add, list } = setup();
     const plan = await add(

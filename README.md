@@ -322,6 +322,11 @@ Both checks print only locations, never matched values. Run them before pushing:
 bash scripts/check-denylist.sh
 ```
 
+## VM console and resources
+
+The VM page has a Resources tab and an operator-only console. Setup of the console user, the
+media-server list and disk growth: [docs/console.md](docs/console.md).
+
 ## Development
 
 `pnpm dev` builds the workspace, then runs the server with Vite in middleware mode: the UI
@@ -342,6 +347,7 @@ export IP_OIDC_OPERATOR_GROUP=infra-plane-operators IP_OIDC_ALLOW_INSECURE_HTTP=
 export IP_HYPERVISOR=fake
 export IP_RUNTIME=fake   # optional: demo workload-runtime hosts (stacks, logs, restart plans)
 export IP_HEALTH=fake    # optional: demo check and metrics sources (the Health report)
+export IP_MEDIA=fake     # optional: a demo media server on the GPU VM (transcodes on its Resources tab)
 export IP_LOGS=fake      # optional: demo log store (the Logs report); needs IP_LLM_KIND=fake to draft
 export IP_STORAGE=fake   # optional: demo NAS instances, mounts and capacity history (Shares, Storage report)
 export IP_DESIRED_STATE=fake   # optional: demo declarations (the Drift report; needs IP_RUNTIME=fake)
