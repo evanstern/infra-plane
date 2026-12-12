@@ -36,9 +36,7 @@ export interface BuiltAuthorization {
 /** Thrown at start-up when the policy set does not validate; names each policy and its error. */
 export class AuthzPolicyError extends Error {
   constructor(readonly problems: readonly { policyId: string; message: string }[]) {
-    super(
-      `IP_AUTHZ_POLICY_FILE: ${problems.map((p) => `${p.policyId}: ${p.message}`).join("; ")}`,
-    );
+    super(`IP_AUTHZ_POLICY_FILE: ${problems.map((p) => `${p.policyId}: ${p.message}`).join("; ")}`);
     this.name = "AuthzPolicyError";
   }
 }
@@ -74,7 +72,10 @@ export const buildAuthorization = (
       return null;
     },
     servicePlacement: async (name) => {
-      const entry = await world.current.catalog?.()?.get(name).catch(() => null);
+      const entry = await world.current
+        .catalog?.()
+        ?.get(name)
+        .catch(() => null);
       const p = entry?.placement;
       if (!p) return null;
       if ("vmid" in p) return `vm:${p.vmid}`;

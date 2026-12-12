@@ -16,13 +16,13 @@ import {
 } from "@infra-plane/api";
 import {
   type AlertService,
+  type AuthorizationService,
   type BackupService,
   type BackupSkipService,
   type CatalogService,
   CHAT_BASE_TOOL_SET,
   type ContextEngineService,
   type CoverageService,
-  type AuthorizationService,
   createAgentKeyService,
   createBackupSkipService,
   createConsoleSessions,
@@ -64,6 +64,7 @@ import { createGatewayHandler, createMcpHandler, type McpServices } from "@infra
 import { Hono } from "hono";
 import { buildAgentServices } from "./agent-runtime-wiring.js";
 import { type BuiltMonitoring, buildMonitoring } from "./alerts-wiring.js";
+import { type BuiltAuthorization, buildAuthorization } from "./authz-wiring.js";
 import { buildBackupService } from "./backups-wiring.js";
 import { buildCaptureServices } from "./capture-wiring.js";
 import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
@@ -72,7 +73,6 @@ import { buildDeployWiring } from "./deploy-wiring.js";
 import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
 import { withEngines } from "./engines-wiring.js";
-import { type BuiltAuthorization, buildAuthorization } from "./authz-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { buildEvals } from "./evals-wiring.js";
 import { type BuiltExpiry, buildExpiry } from "./expiry-wiring.js";

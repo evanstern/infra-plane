@@ -92,9 +92,20 @@ describe("sign-in and Settings (SC6, SC7)", () => {
       expect(add.status).toBe(403);
     }
     expect((await as("operator", "GET", "/api/agent-keys")).status).toBe(200);
-    const me = (await (await as("viewer", "GET", "/api/authz/me")).json()) as Record<string, unknown>;
-    expect(me).toMatchObject({ engine: "cedar", enforcing: true, settings: false, canChange: false });
-    const mine = (await (await as("operator", "GET", "/api/authz/me")).json()) as Record<string, unknown>;
+    const me = (await (await as("viewer", "GET", "/api/authz/me")).json()) as Record<
+      string,
+      unknown
+    >;
+    expect(me).toMatchObject({
+      engine: "cedar",
+      enforcing: true,
+      settings: false,
+      canChange: false,
+    });
+    const mine = (await (await as("operator", "GET", "/api/authz/me")).json()) as Record<
+      string,
+      unknown
+    >;
     expect(mine).toMatchObject({ settings: true, canChange: true });
   });
 
@@ -190,7 +201,12 @@ describe("a scoped operator sees and acts only in scope (SC3)", () => {
     const timeline = (await (await as("media", "GET", "/api/timeline?limit=200")).json()) as {
       events: { entity: string | null }[];
     };
-    expect(timeline.events.every((e) => e.entity === "vm:9003" || e.entity === "vm:9004" || e.entity?.startsWith("node:node-b"))).toBe(true);
+    expect(
+      timeline.events.every(
+        (e) =>
+          e.entity === "vm:9003" || e.entity === "vm:9004" || e.entity?.startsWith("node:node-b"),
+      ),
+    ).toBe(true);
     const audit = (await (await as("media", "GET", "/api/audit")).json()) as {
       entries: { target: { vmid?: number } | null }[];
     };
@@ -208,16 +224,25 @@ describe("a scoped operator sees and acts only in scope (SC3)", () => {
     const plan = await as("media", "POST", "/api/plans", { action: "vm.reboot", vmid: 9003 });
     expect(plan.status).toBe(201);
     const p = (await plan.json()) as { id: string; version: number };
-    const approved = await as("media", "POST", `/api/plans/${p.id}/approve`, { planVersion: p.version });
+    const approved = await as("media", "POST", `/api/plans/${p.id}/approve`, {
+      planVersion: p.version,
+    });
     expect(approved.status).toBe(200);
     const out = await as("media", "POST", "/api/plans", { action: "vm.reboot", vmid: 9001 });
     expect(out.status).toBe(403);
-    const ownerPlan = await as("operator", "POST", "/api/plans", { action: "vm.reboot", vmid: 9001 });
+    const ownerPlan = await as("operator", "POST", "/api/plans", {
+      action: "vm.reboot",
+      vmid: 9001,
+    });
     const op = (await ownerPlan.json()) as { id: string; version: number };
-    const refused = await as("media", "POST", `/api/plans/${op.id}/approve`, { planVersion: op.version });
+    const refused = await as("media", "POST", `/api/plans/${op.id}/approve`, {
+      planVersion: op.version,
+    });
     expect(refused.status).toBe(403);
     expect(await codeOf(refused)).toBe("authz.denied");
-    const viewerApprove = await as("viewer", "POST", `/api/plans/${op.id}/approve`, { planVersion: op.version });
+    const viewerApprove = await as("viewer", "POST", `/api/plans/${op.id}/approve`, {
+      planVersion: op.version,
+    });
     expect(viewerApprove.status).toBe(403);
   });
 });
@@ -247,11 +272,15 @@ describe("the proposer of a destructive plan cannot approve it (SC4)", () => {
     expect(plan.status, JSON.stringify(await plan.clone().json())).toBe(201);
     const p = (await plan.json()) as { id: string; version: number; destructive: boolean };
     expect(p.destructive).toBe(true);
-    const self = await as("media", "POST", `/api/plans/${p.id}/approve`, { planVersion: p.version });
+    const self = await as("media", "POST", `/api/plans/${p.id}/approve`, {
+      planVersion: p.version,
+    });
     expect(self.status).toBe(403);
     const body = (await self.json()) as { error: { message: string } };
     expect(body.error.message).toContain("cannot approve");
-    const other = await as("viewer", "POST", `/api/plans/${p.id}/approve`, { planVersion: p.version });
+    const other = await as("viewer", "POST", `/api/plans/${p.id}/approve`, {
+      planVersion: p.version,
+    });
     expect(other.status).toBe(200);
     // The owner can too, as another person.
     const owner = await as("operator", "POST", "/api/plans", {
@@ -260,8 +289,13 @@ describe("the proposer of a destructive plan cannot approve it (SC4)", () => {
       params: { name: "before" },
     });
     const o = (await owner.json()) as { id: string; version: number };
-    expect((await as("operator", "POST", `/api/plans/${o.id}/approve`, { planVersion: o.version })).status).toBe(403);
-    expect((await as("media", "POST", `/api/plans/${o.id}/approve`, { planVersion: o.version })).status).toBe(200);
+    expect(
+      (await as("operator", "POST", `/api/plans/${o.id}/approve`, { planVersion: o.version }))
+        .status,
+    ).toBe(403);
+    expect(
+      (await as("media", "POST", `/api/plans/${o.id}/approve`, { planVersion: o.version })).status,
+    ).toBe(200);
   });
 });
 
@@ -272,9 +306,13 @@ describe("the Inbox is cut to scope", () => {
       counts: { total: number };
     };
     const items = inbox.groups.flatMap((g) => g.items);
-    expect(items.every((i) => i.entity.kind === "vm" ? ["9003", "9004"].includes(i.entity.id) : false)).toBe(true);
+    expect(
+      items.every((i) => (i.entity.kind === "vm" ? ["9003", "9004"].includes(i.entity.id) : false)),
+    ).toBe(true);
     expect(inbox.counts.total).toBe(items.length);
-    const all = (await (await as("viewer", "GET", "/api/inbox")).json()) as { counts: { total: number } };
+    const all = (await (await as("viewer", "GET", "/api/inbox")).json()) as {
+      counts: { total: number };
+    };
     expect(all.counts.total).toBeGreaterThanOrEqual(items.length);
   });
 
@@ -297,7 +335,12 @@ describe("agent keys and tiers over MCP (SC5)", () => {
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, ...(params ? { params } : {}) }),
     });
     return (await res.json()) as {
-      error?: unknown; result?: { tools?: { name: string }[]; isError?: boolean; structuredContent?: Record<string, unknown> };
+      error?: unknown;
+      result?: {
+        tools?: { name: string }[];
+        isError?: boolean;
+        structuredContent?: Record<string, unknown>;
+      };
     };
   };
   const makeKey = async (tier: string | undefined) => {
@@ -343,7 +386,11 @@ describe("agent keys and tiers over MCP (SC5)", () => {
 
   it("the tier is checked server-side even when a hidden tool is called", async () => {
     const ro = await makeKey("read-only");
-    const planId = ((await (await as("operator", "POST", "/api/plans", { action: "vm.reboot", vmid: 9003 })).json()) as { id: string }).id;
+    const planId = (
+      (await (
+        await as("operator", "POST", "/api/plans", { action: "vm.reboot", vmid: 9003 })
+      ).json()) as { id: string }
+    ).id;
     const res = await rpc(ro.secret, "tools/call", { name: "apply_change", arguments: { planId } });
     expect(res.error !== undefined || res.result?.isError === true).toBe(true);
     const last = (await h.audits()).filter((e) => e.actor.kind === "agent").at(-1);
@@ -373,10 +420,15 @@ describe("agent keys and tiers over MCP (SC5)", () => {
 
   it("the tier can be changed by an owner and only by an owner", async () => {
     const k = await makeKey("read-only");
-    const set = await as("operator", "PUT", `/api/agent-keys/${k.key.id}/tier`, { tier: "reversible" });
+    const set = await as("operator", "PUT", `/api/agent-keys/${k.key.id}/tier`, {
+      tier: "reversible",
+    });
     expect(set.status).toBe(200);
     expect(((await set.json()) as { key: { tier: string } }).key.tier).toBe("reversible");
-    expect((await as("viewer", "PUT", `/api/agent-keys/${k.key.id}/tier`, { tier: "destructive" })).status).toBe(403);
+    expect(
+      (await as("viewer", "PUT", `/api/agent-keys/${k.key.id}/tier`, { tier: "destructive" }))
+        .status,
+    ).toBe(403);
   });
 });
 
@@ -385,11 +437,18 @@ describe("legacy is unchanged (SC1)", () => {
     const legacy = await startHarness();
     try {
       const c = (await signIn(legacy, "operator@example.internal")).cookie ?? "";
-      const ctx = await legacy.app.request("/__test/web-context", { headers: { cookie: `ip_session=${c}` } });
+      const ctx = await legacy.app.request("/__test/web-context", {
+        headers: { cookie: `ip_session=${c}` },
+      });
       const csrf = ((await ctx.json()) as { csrfToken: string }).csrfToken;
       const res = await legacy.app.request("/api/plans", {
         method: "POST",
-        headers: { cookie: `ip_session=${c}`, origin: ORIGIN, "x-csrf-token": csrf, "content-type": "application/json" },
+        headers: {
+          cookie: `ip_session=${c}`,
+          origin: ORIGIN,
+          "x-csrf-token": csrf,
+          "content-type": "application/json",
+        },
         body: JSON.stringify({ action: "vm.reboot", vmid: 9001 }),
       });
       expect(res.status).toBe(201);

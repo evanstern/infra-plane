@@ -4,8 +4,8 @@
 import { readFileSync } from "node:fs";
 import {
   type AlertsConfig,
-  alertsConfigSchema,
   type AuthzBindingInput,
+  alertsConfigSchema,
   authzBindingInputSchema,
   type BackupSkipEntry,
   backupSkipFileSchema,
