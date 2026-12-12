@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T00:50:16Z'
+updated_date: '2026-12-12T00:52:03Z'
 labels:
   - placeholder
   - roadmap
@@ -71,6 +71,8 @@ Main merge (TASK-38, TASK-54): 3a01452; gallery count 68. Dispatch: tier=sonnet 
 Follow-up card TASK-103 (patch a VM through a gated plan), per the operator's report-only answer.
 
 CI gitleaks fix: fake key and secret test values built at runtime (2955b5a). Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+
+CI gitleaks fix 2: commit-pinned fingerprints for the two removed fake values in branch history (bbf1b4a), per the TASK-9 precedent. Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
