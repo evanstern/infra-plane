@@ -219,8 +219,16 @@ Add these to the role in "Proxmox access".
 | `Sys.Audit`                               | `/nodes/<node>`                        | See failed backup tasks that the token did not start. |
 | `VM.Backup` and `Datastore.AllocateSpace` | `/vms/<vmid>` and `/storage/<storage>` | Start a backup with "Back up now".                    |
 
-Without `Sys.Audit`, the failed-run list shows only the tasks that the token started. Without
-`VM.Backup` and `Datastore.AllocateSpace`, Proxmox refuses the backup, and the plan ends failed.
+Without `Sys.Audit`, the failed-run list shows only the tasks that the token started.
+
+The app checks a backup plan before it asks for approval. It refuses the plan with a reason in these cases:
+
+- **Missing right.** The token lacks `VM.Backup` on `/vms/<vmid>` or `Datastore.AllocateSpace` on `/storage/<storage>`. The reason names each missing privilege and path. An administrator must grant it in Proxmox. The app never grants a right.
+- **Physical disk.** The VM has a disk on a device path, such as `/dev/disk/by-id/...`. The reason names the disk key. Set the option `backup=0` on that disk in Proxmox to exclude it, or remove the disk.
+- **Not enough space.** The disks need up to more than the storage has free, less a reserve. The reserve is the smaller of 5% of the storage and 10 GiB. Free space on the storage, or choose another storage.
+
+The app skips the space check when Proxmox reports no free space, when a disk has no readable size,
+and for a Proxmox Backup Server storage. Disks with `media=cdrom`, `backup=0` or no volume do not count.
 
 ## Service catalog
 
