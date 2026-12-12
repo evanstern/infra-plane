@@ -37,10 +37,12 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_storage_forecast",
     "propose_remount",
     "get_drift",
+    "list_secrets",
     "get_host_hygiene",
     "list_host_hygiene",
     "host_access_list",
     "list_drills",
+    "list_deploys",
     "query_audit",
     "verify_audit",
     "ask_question",
@@ -170,6 +172,8 @@ export const portFeatures = (
         | "detectors"
         | "drills"
         | "drift"
+        | "secrets"
+        | "deploys"
       >
     >,
 ): PortFeatures => ({
@@ -189,6 +193,8 @@ export const portFeatures = (
     : {}),
   // The drift service exists when a desired-state source is configured (spec 056).
   ...(services.drift ? { drift: { sources: true } } : {}),
+  // The secrets service exists when a secret source is configured (spec 057).
+  ...(services.secrets ? { secrets: { sources: true } } : {}),
   // The dependency service exists whenever the hypervisor is configured (spec 055).
   ...(services.dependencies ? { dependencies: { graph: true } } : {}),
   // The alert and detector services exist when alerts are configured (spec 059).
@@ -200,6 +206,8 @@ export const portFeatures = (
   ...(services.hostAccess
     ? { hostAccess: { configured: true, write: !services.hostAccess.readOnly } }
     : {}),
+  // The deploy service exists when deploy runners are configured (spec 058).
+  ...(services.deploys ? { deploys: { configured: true } } : {}),
   // The drill service exists when restore drills are configured (spec 049).
   ...(services.drills ? { drill: { configured: true } } : {}),
   // The catalog service exists when a catalog is configured; `write` says its adapter can write (spec 046).

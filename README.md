@@ -170,6 +170,36 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   The walk-through is
   [`specs/056-desired-vs-actual/quickstart.md`](specs/056-desired-vs-actual/quickstart.md).
 
+## Secret inventory
+
+- **Names, never values.** The Secrets page (`/secrets`, in the user menu) lists the secrets your
+  stacks use by name only: where each is referenced, its entry in your secrets manager (folder,
+  created and revised times), its age, its rotation rule and a state, worst first: overdue, due,
+  unmanaged, unknown, no rule, fresh. A value written in a Compose file is flagged as a finding.
+  No page, API or tool can show a secret's value; asking the assistant for one is refused.
+- **Stacks and Inbox.** A stack or service page with secrets has a Secrets tab. An overdue secret
+  is one `secret.rotation-overdue` Inbox item under When you can, whose action opens the rule's
+  runbook. "Which secrets are overdue?" in Ask calls `list_secrets`.
+- **Flexible sources, read only.** Sources are chosen in a secrets file (`IP_SECRETS_FILE`):
+  `stack-refs` reads secret names from your Compose files through the desired-state sources,
+  `vaultwarden` reads entry names and times through `bw serve`, and `fake` is the demo. Mapping and
+  rotation rules, every key, a copy-paste example and how to verify each adapter are in
+  [`docs/secrets.md`](docs/secrets.md), written so an AI setup flow can follow it. The walk-through
+  is [`specs/057-secret-inventory/quickstart.md`](specs/057-secret-inventory/quickstart.md).
+
+## Deploy a stack
+
+- **Through the gate, never around it.** A stack page has a Deploy action that plans a deploy of
+  the declared revision. The plan shows the revision pair, a compose diff, a check-mode preview
+  and the exact command line. Agents can propose it; only the operator approves and applies. The
+  Changes tab keeps a deploy history, and each earlier revision offers a rollback, which is also a
+  plan. A failed deploy is one `deploy.failed` Inbox item with the last redacted runner events.
+- **Flexible runners.** Runners are chosen in a deploy file (`IP_DEPLOY_FILE`): `ansible`,
+  `compose` and `script` run your own tool without a shell, and `fake` is the demo. Every key, a
+  copy-paste example and how to verify each runner are in
+  [`docs/deploy-runners.md`](docs/deploy-runners.md), written so an AI setup flow can follow it.
+  The walk-through is [`specs/058-deploy-stack/quickstart.md`](specs/058-deploy-stack/quickstart.md).
+
 ## Change timeline
 
 - **One list of changes.** The Timeline page shows plans proposed, approved and applied, backup
@@ -263,6 +293,7 @@ export IP_RUNTIME=fake   # optional: demo workload-runtime hosts (stacks, logs, 
 export IP_HEALTH=fake    # optional: demo check and metrics sources (the Health report)
 export IP_STORAGE=fake   # optional: demo NAS instances, mounts and capacity history (Shares, Storage report)
 export IP_DESIRED_STATE=fake   # optional: demo declarations (the Drift report; needs IP_RUNTIME=fake)
+export IP_DEPLOY=fake    # optional: demo deploy runners (the stack Deploy action; needs IP_DESIRED_STATE=fake)
 IP_DEV_STORE=memory pnpm dev
 ```
 

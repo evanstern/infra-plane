@@ -12,6 +12,7 @@ import type {
   CatalogService,
   CoverageService,
   DependencyService,
+  DeployService,
   DetectorService,
   DriftService,
   DrillService,
@@ -32,6 +33,7 @@ import type {
   ReportService,
   RuntimeInventoryService,
   SchedulerService,
+  SecretsService,
   StorageService,
   TimelineService,
 } from "@infra-plane/core";
@@ -81,6 +83,10 @@ export interface ApiServices {
   readonly coverage?: CoverageService;
   /** The drift service; absent when no desired-state source is configured (spec 056). */
   readonly drift?: DriftService;
+  /** The secret inventory; absent when no secret source is configured (spec 057). */
+  readonly secrets?: SecretsService;
+  /** Deploy records and the runner per stack; absent when no deploy runner is configured (spec 058). */
+  readonly deploys?: DeployService;
   /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
   readonly dependencies?: DependencyService;
   readonly inbox: InboxService;

@@ -17,6 +17,12 @@
       "path": "packages/runtime-fake"
     },
     {
+      "path": "packages/deploy-exec"
+    },
+    {
+      "path": "packages/deploy-fake"
+    },
+    {
       "path": "packages/desired-fake"
     },
     {
@@ -42,6 +48,12 @@
     },
     {
       "path": "packages/health-fake"
+    },
+    {
+      "path": "packages/secrets-fake"
+    },
+    {
+      "path": "packages/secrets-vaultwarden"
     },
     {
       "path": "packages/storage-fake"

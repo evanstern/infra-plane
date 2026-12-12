@@ -28,9 +28,12 @@ import {
 import { plansView } from "~/lib/views";
 import type { Route } from "./+types/plans";
 
-// Workload targets (spec 044) carry workloadName; mount targets (spec 060) carry a name like a VM.
-const planTargetName = (target: { name: string } | { workloadName: string }): string =>
-  "workloadName" in target ? target.workloadName : target.name;
+// Workload targets (spec 044) carry workloadName; mount targets (spec 060) carry a name like a VM;
+// stack targets (spec 058) carry the stack name.
+const planTargetName = (
+  target: { name: string } | { workloadName: string } | { stack: string },
+): string =>
+  "workloadName" in target ? target.workloadName : "stack" in target ? target.stack : target.name;
 
 /**
  * A workload plan shows its host and stack, a mount plan its share, a VM plan its VMID. A host not

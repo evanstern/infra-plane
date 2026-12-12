@@ -14,10 +14,13 @@ import {
   createAgentKeyService,
   createAuditService,
   createBackupService,
+  createDeployService,
   createGate,
   createHostAccessService,
   createInventoryService,
   createQaConfirmations,
+  type DeployRunners,
+  type DesiredStatePort,
   type DetectorService,
   type DriftService,
   type Gate,
@@ -31,6 +34,7 @@ import {
   type RecordStorePort,
   type RuntimeInventoryService,
   type SchedulerService,
+  type SecretsService,
   type StorageService,
   type SubjectsConfig,
   startTicker,
@@ -129,6 +133,10 @@ export const startHarness = async (
     coverage?: CoverageService;
     /** The drift service (spec 056); absent means no desired-state source. */
     drift?: DriftService;
+    /** The secret inventory (spec 057); absent means no secret source. */
+    secrets?: SecretsService;
+    /** Deploy runners and the declared sources they read (spec 058); absent means deploys are off. */
+    deploy?: { runners: DeployRunners; desired: readonly DesiredStatePort[] };
     /** A registry holding record operations: the confirmations service settles over it. */
     recordRegistry?: OperationRegistry;
     /** Start the scheduler's ticker (off by default so no test sees a run it did not ask for). */
@@ -220,12 +228,29 @@ export const startHarness = async (
   const drills = opts.drillPort
     ? buildDrills(config, { store, clock, port: opts.drillPort })
     : null;
+  const deployService = opts.deploy
+    ? createDeployService({
+        store,
+        clock,
+        runners: opts.deploy.runners,
+        desired: opts.deploy.desired,
+      })
+    : null;
   const gate = createGate({
     store,
     hypervisor,
     audit,
     clock,
     adapter: "fake",
+    ...(opts.deploy && deployService
+      ? {
+          stack: {
+            runners: opts.deploy.runners,
+            desired: opts.deploy.desired,
+            journal: deployService,
+          },
+        }
+      : {}),
     pollMs: 10,
     ...(opts.taskLogMaxLines === undefined ? {} : { taskLogMaxLines: opts.taskLogMaxLines }),
     blastRadius: dependencyWiring.blastRadiusForPlan,
@@ -316,6 +341,8 @@ export const startHarness = async (
     ...(opts.catalog ? { catalog: opts.catalog } : {}),
     ...(opts.coverage ? { coverage: opts.coverage } : {}),
     ...(opts.drift ? { drift: opts.drift } : {}),
+    ...(opts.secrets ? { secrets: opts.secrets } : {}),
+    ...(deployService ? { deploys: deployService } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),
     ...(opts.recordRegistry
       ? {

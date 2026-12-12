@@ -37,6 +37,7 @@ const routing = (over: Record<string, { ownerId: string; store: RecordStorePort 
     "agent-run": s,
     "capacity-sample": s,
     "agent-report": s,
+    deploy: s,
     "eval-run": s,
     ...over,
   } as Parameters<typeof checkRecordOwnership>[0];

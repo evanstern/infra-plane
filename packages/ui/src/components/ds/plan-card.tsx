@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 import { ActorTag, toActorTag } from "./actor-tag";
 import { ApproveGuard } from "./approve-guard";
 import { BlastRadiusList } from "./blast-radius-list";
+import { PlanPreviews } from "./plan-previews";
 import { StatusBadge } from "./status-badge";
 
 export const ACTION_TEXT: Record<string, string> = {
@@ -19,6 +20,8 @@ export const ACTION_TEXT: Record<string, string> = {
   "snapshot.delete": "Delete snapshots of the VM",
   "vm.backup": "Back up the VM to a backup storage",
   "host.patch": "Install pending package updates on the VM",
+  "stack.deploy": "Deploy the stack",
+  "stack.rollback": "Roll the stack back to an earlier revision",
 };
 
 export function formatRemaining(ms: number): string {
@@ -236,17 +239,27 @@ export function backupSummary(plan: PlanDetail): string {
 
 // Workload targets (spec 044) have no node or required VMID; phase 5 gives them their own card.
 // A drill clean-up's target (spec 049) is a throwaway target by its label.
+// A stack target (spec 058) goes by its stack name.
 const targetName = (plan: PlanDetail): string =>
-  plan.target.kind === "workload" ? plan.target.workloadName : plan.target.name;
+  plan.target.kind === "workload"
+    ? plan.target.workloadName
+    : plan.target.kind === "stack"
+      ? plan.target.stack
+      : plan.target.name;
+
+/** A revision id as the page shows it: a long commit id is cut to 12 characters. */
+export const shortRevision = (rev: string): string => (rev.length > 12 ? rev.slice(0, 12) : rev);
 
 const targetLabel = (plan: PlanDetail) =>
   plan.target.kind === "workload"
     ? `${plan.target.workloadName} (on ${plan.target.host})`
-    : plan.target.kind === "mount"
-      ? plan.target.name
-      : plan.target.kind === "drill"
-        ? `${plan.target.name} (drill target ${plan.target.targetId})`
-        : `${plan.target.name} (VMID ${plan.target.vmid})`;
+    : plan.target.kind === "stack"
+      ? `${plan.target.stack} (on ${plan.target.host})`
+      : plan.target.kind === "mount"
+        ? plan.target.name
+        : plan.target.kind === "drill"
+          ? `${plan.target.name} (drill target ${plan.target.targetId})`
+          : `${plan.target.name} (VMID ${plan.target.vmid})`;
 
 /**
  * The amber band of a destructive plan. The one place the hue is drawn, so the plan page and the
@@ -459,6 +472,16 @@ export function PlanCard({
             <span className="font-medium">{targetName(plan)}</span>{" "}
             {plan.target.kind === "workload" ? (
               <>on host {plan.target.host}</>
+            ) : plan.target.kind === "stack" ? (
+              <>
+                on host {plan.target.host}, revision{" "}
+                <span data-slot="revision-pair" className="font-mono">
+                  {plan.target.previousRevision
+                    ? `${shortRevision(plan.target.previousRevision)} → ${shortRevision(plan.target.revision)}`
+                    : shortRevision(plan.target.revision)}
+                </span>
+                {plan.target.previousRevision ? "" : " (no earlier deploy is recorded)"}
+              </>
             ) : plan.target.kind === "mount" ? (
               <span data-slot="mount-target">
                 at mount point <span className="font-mono">{plan.target.mountPoint}</span> of share{" "}
@@ -519,6 +542,9 @@ export function PlanCard({
         </section>
 
         {plan.action === "host.patch" ? <PatchPackages plan={plan} /> : null}
+        {plan.previews && plan.previews.length > 0 ? (
+          <PlanPreviews previews={plan.previews} />
+        ) : null}
 
         {plan.rawChange ? <RawChangeSection raw={plan.rawChange} /> : null}
 
@@ -581,6 +607,13 @@ export function PlanCard({
                 <dt className="text-fg-muted">Image digest</dt>
                 <dd className="font-mono">{plan.fingerprint.imageDigest ?? "none"}</dd>
               </>
+            ) : "images" in plan.fingerprint ? (
+              <>
+                <dt className="text-fg-muted">Declared revision</dt>
+                <dd className="font-mono">{plan.fingerprint.revision}</dd>
+                <dt className="text-fg-muted">Running images</dt>
+                <dd className="font-mono">{plan.fingerprint.images.join(", ") || "none"}</dd>
+              </>
             ) : "mountPoint" in plan.fingerprint ? (
               <>
                 <dt className="text-fg-muted">State</dt>
@@ -633,7 +666,9 @@ export function PlanCard({
                 ? "mount"
                 : "backupExists" in plan.fingerprint
                   ? "backup"
-                  : "VM"}{" "}
+                  : "images" in plan.fingerprint
+                    ? "stack"
+                    : "VM"}{" "}
             no longer matches this state.
           </p>
         </section>

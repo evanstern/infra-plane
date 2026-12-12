@@ -65,3 +65,56 @@ desiredStateContract("desired-fake (on-host, no units)", async () => ({
   },
   async cleanup() {},
 }));
+
+const web = { host: "docker-example-01", stack: "web" };
+const compose = (tag: string) => `services:\n  app:\n    image: example.internal/web:${tag}\n`;
+const revisions = {
+  "docker-example-01/web": [
+    { revision: "rev-a", files: [{ path: "web/compose.yaml", content: compose("1.0") }] },
+    { revision: "rev-b", files: [{ path: "web/compose.yaml", content: compose("2.0") }] },
+  ],
+};
+const expected = {
+  id: "fake-repo",
+  adapter: "fake",
+  role: "declared",
+  units: true,
+  stacks,
+} as const;
+
+desiredStateContract("desired-fake (revisions, with history)", async () => ({
+  port: createFakeDesiredState({ id: "fake-repo", stacks, revisions }),
+  expected,
+  revisions: {
+    stack: web,
+    kind: "git",
+    history: true,
+    current: { path: "web/compose.yaml", contains: "web:2.0" },
+    older: {
+      revision: "rev-a",
+      path: "web/compose.yaml",
+      contains: "web:1.0",
+      notContains: "web:2.0",
+    },
+  },
+  async cleanup() {},
+}));
+
+desiredStateContract("desired-fake (revisions, no history)", async () => ({
+  port: createFakeDesiredState({ id: "fake-repo", stacks, revisions, history: false }),
+  expected,
+  revisions: {
+    stack: web,
+    kind: "git",
+    history: false,
+    current: { path: "web/compose.yaml", contains: "web:2.0" },
+  },
+  async cleanup() {},
+}));
+
+desiredStateContract("desired-fake (no files)", async () => ({
+  port: createFakeDesiredState({ id: "fake-repo", stacks }),
+  expected,
+  noFiles: true,
+  async cleanup() {},
+}));

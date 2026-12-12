@@ -5,6 +5,7 @@ import { queryAudit, verifyAudit } from "./audit.js";
 import { getBackupSubject, listBackups } from "./backups.js";
 import { getCoverage, getService, listServices, updateService } from "./catalog.js";
 import { getBlastRadius, getDependencies } from "./dependencies.js";
+import { listDeploys } from "./deploys.js";
 import { getDrift } from "./drift.js";
 import { listDrills } from "./drills.js";
 import { getEntityHealth, getHealthReport } from "./health.js";
@@ -39,6 +40,7 @@ import {
   scheduleRuns,
   scheduleUpdate,
 } from "./schedules.js";
+import { listSecrets } from "./secrets.js";
 import { show } from "./show.js";
 import { listSnapshots } from "./snapshots.js";
 import { getShare, getStorageForecast, listStorage, proposeRemount } from "./storage.js";
@@ -82,6 +84,7 @@ export const operationRegistry = createRegistry([
   getStorageForecast,
   proposeRemount,
   getDrift,
+  listSecrets,
   getHostHygiene,
   listHostHygiene,
   hostAccessList,
@@ -90,6 +93,7 @@ export const operationRegistry = createRegistry([
   hostAccessEnable,
   hostAccessReset,
   listDrills,
+  listDeploys,
   queryAudit,
   verifyAudit,
   askQuestion,

@@ -6,6 +6,7 @@ import {
   type DesiredStateRole,
   PortError,
   type PortErrorCode,
+  type StackRef,
 } from "../../src/index.js";
 
 export interface DesiredStateHarness {
@@ -37,6 +38,28 @@ export interface DesiredStateHarness {
   }>;
   /** A source of the same kind whose store cannot be read at all (a missing directory). */
   unreachable?(): DesiredStatePort;
+  /**
+   * What the source serves for `revision` and `files` (spec 058). `stack` is one it declares;
+   * `older`, when it keeps history, names a revision before the current one and a file that
+   * revision held with text it contained. A source with no files omits `revisions` and sets
+   * `noFiles` instead.
+   */
+  readonly revisions?: {
+    readonly stack: StackRef;
+    readonly kind: "git" | "content-hash";
+    readonly history: boolean;
+    /** A path the current files hold, and text that file contains now. */
+    readonly current: { readonly path: string; readonly contains: string };
+    readonly older?: {
+      readonly revision: string;
+      readonly path: string;
+      readonly contains: string;
+      /** Text the older file must not contain (it changed since). */
+      readonly notContains?: string;
+    };
+  };
+  /** True for a source that holds no files: `revision` and `files` throw Unsupported. */
+  readonly noFiles?: boolean;
   cleanup(): Promise<void>;
 }
 
@@ -139,6 +162,65 @@ export const desiredStateContract = (
     it("throws Unreachable when the source cannot be read at all", async () => {
       if (!h.unreachable) return;
       await expectPortError(h.unreachable().list(), "Unreachable");
+    });
+
+    it("names the stack's current revision, the same on every read", async () => {
+      const r = h.revisions;
+      if (!r) return;
+      const a = await h.port.revision(r.stack);
+      const b = await h.port.revision(r.stack);
+      expect(a.revision.length).toBeGreaterThan(0);
+      expect(b).toEqual(a);
+      expect(a.kind).toBe(r.kind);
+      expect(a.history).toBe(r.history);
+    });
+
+    it("serves the stack's declared files at the current revision, sorted by path", async () => {
+      const r = h.revisions;
+      if (!r) return;
+      const { revision } = await h.port.revision(r.stack);
+      const files = await h.port.files(r.stack, revision);
+      expect(files.length).toBeGreaterThan(0);
+      const paths = files.map((f) => f.path);
+      expect(paths).toEqual([...paths].sort());
+      expect(new Set(paths).size).toBe(paths.length);
+      const hit = files.find((f) => f.path === r.current.path);
+      expect(hit?.content).toContain(r.current.contains);
+      expect(await h.port.files(r.stack, revision)).toEqual(files);
+    });
+
+    it("serves an older revision's files when it keeps history, and says so when it does not", async () => {
+      const r = h.revisions;
+      if (!r) return;
+      if (r.history && r.older) {
+        const files = await h.port.files(r.stack, r.older.revision);
+        const hit = files.find((f) => f.path === r.older?.path);
+        expect(hit?.content).toContain(r.older.contains);
+        if (r.older.notContains) expect(hit?.content).not.toContain(r.older.notContains);
+        const { revision } = await h.port.revision(r.stack);
+        expect(revision).not.toBe(r.older.revision);
+      } else if (!r.history) {
+        await expectPortError(h.port.files(r.stack, "0".repeat(40)), "Unsupported");
+      }
+    });
+
+    it("throws NotFound for an unknown stack, and for an unknown revision of one with history", async () => {
+      const r = h.revisions;
+      if (!r) return;
+      const none = { host: "no-such-host", stack: "no-such-stack" };
+      await expectPortError(h.port.revision(none), "NotFound");
+      await expectPortError(h.port.files(none, "x"), "NotFound");
+      if (r.history) {
+        await expectPortError(h.port.files(r.stack, "0".repeat(40)), "NotFound");
+      }
+    });
+
+    it("throws Unsupported for revision and files when the source holds no files", async () => {
+      if (!h.noFiles) return;
+      const stack = h.expected.stacks[0];
+      if (!stack) return;
+      await expectPortError(h.port.revision(stack), "Unsupported");
+      await expectPortError(h.port.files(stack, "x"), "Unsupported");
     });
   });
 };
