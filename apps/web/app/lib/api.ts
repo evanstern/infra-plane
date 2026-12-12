@@ -13,6 +13,11 @@ import {
   type ApprovalView,
   type AuditEntryView,
   type AuditPage,
+  type AuthzBindingInput,
+  type AuthzBindingView,
+  type AuthzMe,
+  type AuthzOverview,
+  type AuthzTierView,
   agentKeyListSchema,
   agentReportListSchema,
   agentReportSchema,
@@ -20,6 +25,9 @@ import {
   agentRuntimeListSchema,
   alertGroupViewSchema,
   auditPageSchema,
+  authzBindingSchema,
+  authzMeSchema,
+  authzOverviewSchema,
   type BackupCapabilitiesView,
   type BackupSkipFields,
   type BackupSkipList,
@@ -38,6 +46,8 @@ import {
   type CatalogEntryView,
   type CatalogList,
   type CatalogPutRequest,
+  type CheckAccessRequest,
+  type CheckAccessResult,
   type ConfirmationView,
   type Coverage,
   type CreatedAgentKey,
@@ -47,6 +57,7 @@ import {
   captureSubmitResponseSchema,
   catalogEntrySchema,
   catalogListSchema,
+  checkAccessResultSchema,
   confirmationViewSchema,
   coverageSchema,
   createdAgentKeySchema,
@@ -383,6 +394,7 @@ export function createAgentKey(
   upstreams: readonly string[] = [],
   extTools: readonly string[] = [],
   prRepos: readonly string[] = [],
+  tier?: AuthzTierView,
 ): Promise<CreatedAgentKey> {
   return request("/api/agent-keys", csrf, createdAgentKeySchema, {
     method: "POST",
@@ -392,6 +404,7 @@ export function createAgentKey(
       ...(upstreams.length > 0 ? { upstreams } : {}),
       ...(extTools.length > 0 ? { extTools } : {}),
       ...(prRepos.length > 0 ? { prRepos } : {}),
+      ...(tier !== undefined ? { tier } : {}),
     }),
   });
 }
@@ -1955,4 +1968,76 @@ export function unfilePostmortem(id: string, csrf: string | null): Promise<Postm
   return request(`${incidentPath(id)}/postmortem/file`, csrf, postmortemViewSchema, {
     method: "DELETE",
   });
+}
+
+// Authorization (ADR-0100, spec 113).
+
+/** GET /api/authz/me: what the signed-in person may do; every signed-in person may ask. */
+export function getAuthzMe(): Promise<AuthzMe> {
+  return request("/api/authz/me", null, authzMeSchema);
+}
+
+/** GET /api/authz: the People and access page's data (owners only). */
+export function getAuthz(): Promise<AuthzOverview> {
+  return request("/api/authz", null, authzOverviewSchema);
+}
+
+export function createAuthzBinding(
+  input: AuthzBindingInput,
+  csrf: string | null,
+): Promise<AuthzBindingView> {
+  return request("/api/authz/bindings", csrf, authzBindingSchema, jsonPost(input));
+}
+
+export function updateAuthzBinding(
+  id: string,
+  input: AuthzBindingInput,
+  csrf: string | null,
+): Promise<AuthzBindingView> {
+  return request(`/api/authz/bindings/${encodeURIComponent(id)}`, csrf, authzBindingSchema, {
+    ...jsonPost(input),
+    method: "PUT",
+  });
+}
+
+/** DELETE /api/authz/bindings/:id answers 204; the last owner cannot be removed (409). */
+export async function deleteAuthzBinding(id: string, csrf: string | null): Promise<void> {
+  const response = await fetch(`/api/authz/bindings/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: { accept: "application/json", "x-csrf-token": csrf ?? "" },
+    credentials: "same-origin",
+  });
+  if (!response.ok) {
+    const { code, message, details } = await readErrorEnvelope(response);
+    const detail = message === null ? "" : `: ${message}`;
+    throw new ApiError(
+      `Request failed (${response.status})${detail}`,
+      response.status,
+      code,
+      details,
+      message,
+    );
+  }
+}
+
+export function checkAuthzAccess(
+  input: CheckAccessRequest,
+  csrf: string | null,
+): Promise<CheckAccessResult> {
+  return request("/api/authz/check", csrf, checkAccessResultSchema, jsonPost(input));
+}
+
+/** PUT /api/agent-keys/:id/tier: the most a key's agent may do (owners only). */
+export async function setAgentKeyTier(
+  id: string,
+  tier: AuthzTierView,
+  csrf: string | null,
+): Promise<AgentKey> {
+  const body = await request(
+    `/api/agent-keys/${encodeURIComponent(id)}/tier`,
+    csrf,
+    revokedAgentKeySchema,
+    { ...jsonPost({ tier }), method: "PUT" },
+  );
+  return body.key;
 }

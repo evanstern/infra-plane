@@ -161,6 +161,9 @@ function PlanView({
         setNotice(
           "This plan changed while you were reviewing it. Review it again before deciding.",
         );
+      } else if (e instanceof ApiError && e.code === "authz.denied") {
+        // ADR-0100 D8: say why the decision is unavailable, with the server's reason.
+        setNotice(`You cannot ${decision} this plan. ${e.detail ?? e.message}`);
       } else {
         setError(e instanceof Error ? e.message : "Unexpected error");
       }

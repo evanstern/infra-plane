@@ -1,0 +1,426 @@
+// Settings → People and access (ADR-0100, spec 113 D12): who holds which role over what, the
+// engine and its policy sources, the people who have signed in, and a form that asks what a
+// principal may do without doing it. Owners only; the server refuses everyone else.
+import {
+  AUTHZ_ACTIONS,
+  AUTHZ_ROLES,
+  type AuthzActionView,
+  type AuthzBindingInput,
+  type AuthzBindingView,
+  type AuthzOverview,
+  type AuthzRoleView,
+  type CheckAccessResult,
+} from "@infra-plane/contracts";
+import { Button } from "@infra-plane/ui/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
+import { Input } from "@infra-plane/ui/components/ui/input";
+import { Label } from "@infra-plane/ui/components/ui/label";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@infra-plane/ui/components/ui/table";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
+import {
+  checkAuthzAccess,
+  createAuthzBinding,
+  deleteAuthzBinding,
+  getAuthz,
+  updateAuthzBinding,
+} from "~/lib/api";
+
+type Kind = AuthzBindingInput["principal"]["kind"];
+
+const messageOf = (e: unknown): string => (e instanceof Error ? e.message : "Unexpected error");
+
+/** "all", or the entity keys separated by commas or spaces. */
+export function parseScope(text: string): AuthzBindingInput["scope"] | null {
+  const t = text.trim();
+  if (t === "" || t.toLowerCase() === "all") return "all";
+  const keys = t.split(/[\s,]+/).filter((k) => k !== "");
+  return keys.length > 0 ? keys : null;
+}
+
+export const scopeText = (scope: AuthzBindingInput["scope"]): string =>
+  scope === "all" ? "all" : scope.join(", ");
+
+const selectClass = "h-9 rounded-md border bg-background px-2 text-sm";
+
+function BindingForm({
+  csrf,
+  existing,
+  onDone,
+  onCancel,
+}: {
+  csrf: string | null;
+  existing: AuthzBindingView | null;
+  onDone: () => void;
+  onCancel?: () => void;
+}) {
+  const [kind, setKind] = useState<Kind>(existing?.principal.kind ?? "user");
+  const [id, setId] = useState(existing?.principal.id ?? "");
+  const [role, setRole] = useState<AuthzRoleView>(existing?.role ?? "viewer");
+  const [scope, setScope] = useState(existing ? scopeText(existing.scope) : "all");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const suffix = existing ? `-${existing.id}` : "";
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const parsed = parseScope(scope);
+    if (parsed === null || id.trim() === "") return;
+    const input: AuthzBindingInput = { principal: { kind, id: id.trim() }, role, scope: parsed };
+    setBusy(true);
+    setError(null);
+    try {
+      if (existing) await updateAuthzBinding(existing.id, input, csrf);
+      else await createAuthzBinding(input, csrf);
+      if (!existing) setId("");
+      onDone();
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
+      <div className="grid gap-1">
+        <Label htmlFor={`bind-kind${suffix}`}>Principal</Label>
+        <select
+          id={`bind-kind${suffix}`}
+          className={selectClass}
+          value={kind}
+          onChange={(e) => setKind(e.target.value as Kind)}
+        >
+          <option value="user">Person (subject)</option>
+          <option value="group">Group</option>
+          <option value="agent">Agent key (id)</option>
+        </select>
+      </div>
+      <div className="grid gap-1">
+        <Label htmlFor={`bind-id${suffix}`}>Subject, group or key id</Label>
+        <Input
+          id={`bind-id${suffix}`}
+          value={id}
+          onChange={(e) => setId(e.target.value)}
+          placeholder="person-subject"
+          required
+        />
+      </div>
+      <div className="grid gap-1">
+        <Label htmlFor={`bind-role${suffix}`}>Role</Label>
+        <select
+          id={`bind-role${suffix}`}
+          className={selectClass}
+          value={role}
+          onChange={(e) => setRole(e.target.value as AuthzRoleView)}
+        >
+          {AUTHZ_ROLES.map((r) => (
+            <option key={r} value={r}>
+              {r}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="grid gap-1">
+        <Label htmlFor={`bind-scope${suffix}`}>Scope</Label>
+        <Input
+          id={`bind-scope${suffix}`}
+          value={scope}
+          onChange={(e) => setScope(e.target.value)}
+          placeholder="all, or vm:101, stack:host/name"
+        />
+      </div>
+      <Button type="submit" disabled={busy || id.trim() === ""}>
+        {existing ? "Save" : "Add binding"}
+      </Button>
+      {onCancel ? (
+        <Button type="button" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+      ) : null}
+      {error ? (
+        <p role="alert" className="w-full text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
+export function CheckAccessForm({ csrf }: { csrf: string | null }) {
+  const [kind, setKind] = useState<Kind>("user");
+  const [id, setId] = useState("");
+  const [action, setAction] = useState<AuthzActionView>("change");
+  const [resource, setResource] = useState("estate");
+  const [destructive, setDestructive] = useState(false);
+  const [result, setResult] = useState<CheckAccessResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setResult(null);
+    try {
+      setResult(
+        await checkAuthzAccess(
+          {
+            principal: { kind, id: id.trim() },
+            action,
+            resource: resource.trim(),
+            ...(destructive ? { destructive: true } : {}),
+          },
+          csrf,
+        ),
+      );
+    } catch (err) {
+      setError(messageOf(err));
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-wrap items-end gap-2" aria-label="Check access">
+      <div className="grid gap-1">
+        <Label htmlFor="check-kind">Who</Label>
+        <select
+          id="check-kind"
+          className={selectClass}
+          value={kind}
+          onChange={(e) => setKind(e.target.value as Kind)}
+        >
+          <option value="user">Person (subject)</option>
+          <option value="group">Group</option>
+          <option value="agent">Agent key (id)</option>
+        </select>
+      </div>
+      <div className="grid gap-1">
+        <Label htmlFor="check-id">Principal id</Label>
+        <Input id="check-id" value={id} onChange={(e) => setId(e.target.value)} required />
+      </div>
+      <div className="grid gap-1">
+        <Label htmlFor="check-action">May they</Label>
+        <select
+          id="check-action"
+          className={selectClass}
+          value={action}
+          onChange={(e) => setAction(e.target.value as AuthzActionView)}
+        >
+          {AUTHZ_ACTIONS.map((a) => (
+            <option key={a} value={a}>
+              {a}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="grid gap-1">
+        <Label htmlFor="check-resource">On</Label>
+        <Input
+          id="check-resource"
+          value={resource}
+          onChange={(e) => setResource(e.target.value)}
+          placeholder="estate, vm:101, stack:host/name"
+          required
+        />
+      </div>
+      <div className="flex items-center gap-1 pb-2">
+        <input
+          id="check-destructive"
+          type="checkbox"
+          checked={destructive}
+          onChange={(e) => setDestructive(e.target.checked)}
+        />
+        <Label htmlFor="check-destructive">Destructive</Label>
+      </div>
+      <Button type="submit" disabled={id.trim() === ""}>
+        Check access
+      </Button>
+      {error ? (
+        <p role="alert" className="w-full text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+      {result ? (
+        <p role="status" className="w-full text-sm" data-slot="check-result">
+          <strong>{result.decision === "allow" ? "Allowed" : "Denied"}</strong>. {result.reason}
+          {result.policyIds.length > 0 ? ` (${result.policyIds.join(", ")})` : ""}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
+export function PeopleAccessCard({
+  overview,
+  csrf,
+  onChanged,
+}: {
+  overview: AuthzOverview;
+  csrf: string | null;
+  onChanged: () => void;
+}) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const { status } = overview;
+  const keyName = (id: string) => overview.agentKeys.find((k) => k.id === id)?.name ?? id;
+  const personName = (sub: string) =>
+    overview.people.find((p) => p.subject === sub)?.displayName ?? sub;
+  const who = (b: AuthzBindingView) =>
+    b.principal.kind === "agent"
+      ? `${keyName(b.principal.id)} (agent key)`
+      : b.principal.kind === "group"
+        ? `${b.principal.id} (group)`
+        : personName(b.principal.id);
+
+  async function remove(b: AuthzBindingView) {
+    setError(null);
+    try {
+      await deleteAuthzBinding(b.id, csrf);
+      onChanged();
+    } catch (e) {
+      setError(messageOf(e));
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <p className="text-sm text-muted-foreground" data-slot="authz-status">
+        Engine: <strong>{status.engine}</strong>
+        {status.enforcing ? "" : " (not enforcing: every signed-in operator may do everything)"}.
+        {status.policySources.length > 0
+          ? ` Policy files: ${status.policySources.join(", ")}.`
+          : ""}
+        {status.policiesValid ? "" : " The policy set does not validate."}
+      </p>
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+      <div className="space-y-2">
+        <h3 className="text-sm font-medium">Role bindings</h3>
+        {overview.bindings.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No bindings yet.</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Who</TableHead>
+                <TableHead>Role</TableHead>
+                <TableHead>Scope</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {overview.bindings.map((b) => (
+                <TableRow key={b.id}>
+                  {editing === b.id ? (
+                    <TableCell colSpan={4}>
+                      <BindingForm
+                        csrf={csrf}
+                        existing={b}
+                        onDone={() => {
+                          setEditing(null);
+                          onChanged();
+                        }}
+                        onCancel={() => setEditing(null)}
+                      />
+                    </TableCell>
+                  ) : (
+                    <>
+                      <TableCell>{who(b)}</TableCell>
+                      <TableCell>{b.role}</TableCell>
+                      <TableCell className="mono text-sm">{scopeText(b.scope)}</TableCell>
+                      <TableCell className="space-x-2 text-right">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setEditing(b.id)}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          aria-label={`Remove binding for ${who(b)}`}
+                          onClick={() => remove(b)}
+                        >
+                          Remove
+                        </Button>
+                      </TableCell>
+                    </>
+                  )}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+        <BindingForm csrf={csrf} existing={null} onDone={onChanged} />
+      </div>
+      <div className="space-y-2">
+        <h3 className="text-sm font-medium">People who have signed in</h3>
+        {overview.people.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No one yet.</p>
+        ) : (
+          <ul className="text-sm">
+            {overview.people.map((p) => (
+              <li key={p.subject}>
+                {p.displayName}{" "}
+                <span className="mono text-xs text-muted-foreground">
+                  {p.subject}
+                  {p.groups.length > 0 ? `, groups: ${p.groups.join(", ")}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="space-y-2">
+        <h3 className="text-sm font-medium">Check access</h3>
+        <CheckAccessForm csrf={csrf} />
+      </div>
+    </div>
+  );
+}
+
+export function PeopleAccessSection({ csrf }: { csrf: string | null }) {
+  const [overview, setOverview] = useState<AuthzOverview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    try {
+      setOverview(await getAuthz());
+      setError(null);
+    } catch (e) {
+      setError(messageOf(e));
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  return (
+    <Card data-slot="people-access">
+      <CardHeader>
+        <CardTitle>
+          <h2>People and access</h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        {error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        ) : overview === null ? (
+          <p className="text-sm text-muted-foreground">Loading...</p>
+        ) : (
+          <PeopleAccessCard overview={overview} csrf={csrf} onChanged={() => void load()} />
+        )}
+      </CardContent>
+    </Card>
+  );
+}
