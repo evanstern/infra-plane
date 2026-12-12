@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T00:16:40Z'
+updated_date: '2026-12-12T00:30:51Z'
 labels:
   - placeholder
   - roadmap
@@ -62,4 +62,6 @@ Product design (TASK-96): Lives as the hygiene section of the Health tab on VM a
 Operator 2026-12-11 (decision cards): collection agentless over SSH (host-access port, SSH adapter, read-only account, key via deployment config); report only, patching is a later card.
 
 Phase 1 (T001-T002) done: 11dd04a, 07fc65f. Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Merge of TASK-38 branch + main; host-facts ADR renumbered to 0029 (50e77e9). Phase 2 (T003-T004) done: 430f0a7, 9a1daab. Retention is a 30-slot ring per target (store has no delete). Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
