@@ -36,7 +36,6 @@ import {
   ensureConfiguredAgentRuntime,
 } from "./agent-runtime-wiring.js";
 import { startAlertsControl } from "./alerts-control.js";
-import { buildMonitoring } from "./alerts-wiring.js";
 import { buildDomainServices, buildQaService, createApp } from "./app.js";
 import { type Config, loadConfig } from "./config.js";
 import { drain } from "./drain.js";
@@ -126,15 +125,24 @@ const main = async (): Promise<void> => {
   }
 
   // Plans left applying by a previous process are closed as unknown, never retried (FR-014).
-  const { inventory, gate, backups, dependencyWiring, drills, drillJob, monitoring, storage, builtStorage } =
-    buildDomainServices({
-      config,
-      store,
-      hypervisor,
-      audit,
-      clock,
-      ...(runtime ? { runtime } : {}),
-    });
+  const {
+    inventory,
+    gate,
+    backups,
+    dependencyWiring,
+    drills,
+    drillJob,
+    monitoring,
+    storage,
+    builtStorage,
+  } = buildDomainServices({
+    config,
+    store,
+    hypervisor,
+    audit,
+    clock,
+    ...(runtime ? { runtime } : {}),
+  });
 
   // Demo only: the fake storage instances and the fake mount probe have control ports, and the
   // demo history is seeded as capacity samples (quickstart step 1).
