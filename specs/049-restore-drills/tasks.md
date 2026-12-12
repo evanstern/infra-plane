@@ -16,6 +16,6 @@ Commit each task as `TASK-40 T0xx: <summary>`. Tests first where behaviour chang
 ## Phase 3: Web
 
 - [x] T005 Web tests, then the build: Drills section on the VM Backups tab, "by drill" in the proof list, leftover evidence body, the "Plan a drill" action, not-configured state
-- [ ] T006 `e2e/drills.spec.ts` (not run locally); gallery count if it changes
+- [x] T006 `e2e/drills.spec.ts` (not run locally); gallery count if it changes
 - [ ] T007 Screenshots into `specs/049-restore-drills/screens/`
 - [ ] T008 `pnpm check` and record totals
