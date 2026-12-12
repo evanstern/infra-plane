@@ -14,6 +14,7 @@ export const SYSTEM_PROMPT = [
   "4. When you quote a source, copy the words exactly, inside double quotes.",
   `5. When no supplied source supports an answer, reply with the single line ${NO_SUPPORTED_ANSWER} and nothing else.`,
   "6. Be brief. Write plain sentences, each ending with its marker. When a sentence is your own conclusion from cited facts rather than something a source states, write its markers and then [inferred] at the end, exactly in that form.",
+  "9. Never state that no other or no further notes, documents or sources exist about something. The sources supplied are a sample of a search, not everything. Say only what the supplied sources show.",
 ].join("\n");
 
 export interface PromptChunk {

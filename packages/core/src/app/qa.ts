@@ -79,7 +79,17 @@ import {
   type PriorTurn,
   type PromptChunk,
 } from "./qa-prompts.js";
-import { createFetchCache, type FetchCache, type QueryChunk, runQuery } from "./qa-query.js";
+import {
+  createFetchCache,
+  type FetchCache,
+  type QueryChunk,
+  runQuery,
+  withDeadline,
+} from "./qa-query.js";
+
+/** How long a resolved entity-name list is kept (spec 091). */
+export const ENTITY_NAMES_TTL_MS = 60_000;
+
 import { getAnswerRecord, pageAnswers } from "./qa-records.js";
 import {
   rereadPlanChunks,
@@ -199,6 +209,12 @@ export interface QaOptions {
   readonly judgeMaxTokens?: number;
   readonly cache?: FetchCache;
   /**
+   * Names of the things the estate knows (VM, node, host, service and stack names), for entity-aware
+   * retrieval (spec 091). A throw, or no answer within `sourceDeadlineMs`, counts as no names. The
+   * list is cached for `ENTITY_NAMES_TTL_MS`.
+   */
+  readonly entityNames?: () => Promise<readonly string[]>;
+  /**
    * Called once when the background level-3 judge stops on an error. Carries the answer id and a
    * port error code (or "unknown"), never question, sentence or chunk text. A throwing hook is
    * ignored.
@@ -296,6 +312,22 @@ const viewNoteOf = (p: AssistProfile): string =>
 export const createQa = (opts: QaOptions): Qa => {
   const { store, clock } = opts;
   const cache = opts.cache ?? createFetchCache(clock);
+  let namesCache: { names: readonly string[]; at: number } | null = null;
+  // Entity names for retrieval (spec 091): cached, and never a reason to fail the turn.
+  const entityNames = async (): Promise<readonly string[]> => {
+    const read = opts.entityNames;
+    if (!read) return [];
+    const now = clock().getTime();
+    if (namesCache && now - namesCache.at < ENTITY_NAMES_TTL_MS) return namesCache.names;
+    let names: readonly string[] = [];
+    try {
+      names = await withDeadline(read, opts.sourceDeadlineMs);
+    } catch {
+      names = [];
+    }
+    namesCache = { names, at: now };
+    return names;
+  };
   const answerDeadlineMs = opts.answerDeadlineMs ?? ANSWER_DEADLINE_MS;
   const judgeDeadlineMs = opts.judgeDeadlineMs ?? JUDGE_DEADLINE_MS;
   const inflight = new Set<Promise<unknown>>();
@@ -589,6 +621,7 @@ export const createQa = (opts: QaOptions): Qa => {
           deadlineMs: opts.sourceDeadlineMs,
           clock,
           cache,
+          entityNames: await entityNames(),
         },
         rec.question,
       );
