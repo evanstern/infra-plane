@@ -324,6 +324,8 @@ export const createProxmoxDrillTarget = (opts: ProxmoxDrillTargetOptions): Proxm
           ? done("passed", "the guest agent answered")
           : done("failed", "the guest agent did not answer");
       }
+      case "unpack":
+        return done("failed", "an unpack check is for archive drills");
       case "command":
       case "http":
       case "database": {

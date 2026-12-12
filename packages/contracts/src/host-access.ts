@@ -84,6 +84,11 @@ export const hostAccessFieldsSchema = z
       .object({ user: userSchema.optional(), keyRef: hostKeyRefSchema.optional() })
       .strict()
       .optional(),
+    /** The drill account (spec 082): an unprivileged user that owns the drill base folder. */
+    drill: z
+      .object({ user: userSchema.optional(), keyRef: hostKeyRefSchema.optional() })
+      .strict()
+      .optional(),
     knownHosts: z.array(knownHostsLineSchema).max(MAX_KNOWN_HOSTS_LINES).optional(),
     enabled: z.boolean().optional(),
   })
@@ -116,6 +121,8 @@ export const hostAccessSourcesSchema = z
     hygieneSudo: hostAccessSourceSchema.nullable(),
     patchUser: hostAccessSourceSchema.nullable(),
     patchKey: hostAccessSourceSchema.nullable(),
+    drillUser: hostAccessSourceSchema.nullable(),
+    drillKey: hostAccessSourceSchema.nullable(),
     knownHosts: hostAccessSourceSchema.nullable(),
     enabled: hostAccessSourceSchema.nullable(),
   })
@@ -146,6 +153,11 @@ export const hostAccessViewSchema = z
       .strict(),
     /** The patch account; null means "no patching". */
     patch: z
+      .object({ user: z.string().nullable(), keyRef: hostKeyRefViewSchema.nullable() })
+      .strict()
+      .nullable(),
+    /** The drill account (spec 082); null means "no archive drills on this host". */
+    drill: z
       .object({ user: z.string().nullable(), keyRef: hostKeyRefViewSchema.nullable() })
       .strict()
       .nullable(),

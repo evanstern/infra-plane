@@ -57,8 +57,11 @@ export const planChange = defineOperation({
     "Mount action: storage.remount (params {host, mountPoint, share} of a declared client mount; " +
     "propose_remount is the shorter way). " +
     "Restore drills, when configured: drill.run (with vmid; {backupId?}; restores a backup of the " +
-    "VM into a throwaway VM, checks it, records a restore proof and removes it) and drill.cleanup " +
-    "({targetId}; no vmid; removes a throwaway VM a drill left behind). " +
+    "VM into a throwaway VM, checks it, records a restore proof and removes it; for a service, " +
+    "with no vmid and params {subject: service:<name>}, it unpacks the newest verified archive of " +
+    "the service into a scratch folder on the drill host, checks the declared files and commands " +
+    "and removes the folder) and drill.cleanup " +
+    "({targetId}; no vmid; removes a throwaway VM or scratch folder a drill left behind). " +
     "Host patching, when a patch account is configured: host.patch (with vmid, or host as " +
     'vm:<vmid>; {scope: "all" | "security"}; installs the pending package updates through a ' +
     "fixed patch script, after a safety snapshot of the VM; refused when none are pending, for " +

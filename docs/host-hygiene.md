@@ -197,16 +197,17 @@ and `@revoked` lines are ignored.
 ]
 ```
 
-| Key              | Required | Meaning                                                                                           |
-| ---------------- | -------- | ------------------------------------------------------------------------------------------------- |
-| `entity`         | yes      | The inventory entity the host is placed on: `vm:<vmid>` or `node:<name>`. Unique in the file.     |
-| `address`        | yes      | Host name or address to connect to.                                                               |
-| `port`           | no       | SSH port, 1 to 65535. Default `22`.                                                               |
-| `user`           | yes      | The read-only account.                                                                            |
-| `identityEnv`    | yes      | Name of the environment variable that holds the private key, or the path of a file that holds it. |
-| `knownHostsPath` | yes      | Path of the known-hosts file (section 3).                                                         |
-| `sudo`           | no       | `true` to run the installed collector under `sudo -n` (section 2). Default `false`.               |
-| `patch`          | no       | `{"user", "identityEnv"}`: the patch account (section 5). Absent: the host cannot be patched.     |
+| Key              | Required | Meaning                                                                                                                                     |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entity`         | yes      | The inventory entity the host is placed on: `vm:<vmid>` or `node:<name>`. Unique in the file.                                               |
+| `address`        | yes      | Host name or address to connect to.                                                                                                         |
+| `port`           | no       | SSH port, 1 to 65535. Default `22`.                                                                                                         |
+| `user`           | yes      | The read-only account.                                                                                                                      |
+| `identityEnv`    | yes      | Name of the environment variable that holds the private key, or the path of a file that holds it.                                           |
+| `knownHostsPath` | yes      | Path of the known-hosts file (section 3).                                                                                                   |
+| `sudo`           | no       | `true` to run the installed collector under `sudo -n` (section 2). Default `false`.                                                         |
+| `patch`          | no       | `{"user", "identityEnv"}`: the patch account (section 5). Absent: the host cannot be patched.                                               |
+| `drill`          | no       | `{"user", "identityEnv"}`: the archive-drill account (`docs/restore-drills.md`, "Archive drills"). Absent: the host cannot be a drill host. |
 
 The private key never appears in the file. An unset `identityEnv` variable stops start-up and names
 the variable, never its value. Unknown keys in the file are errors. Unset `IP_HYGIENE_HOSTS_FILE`

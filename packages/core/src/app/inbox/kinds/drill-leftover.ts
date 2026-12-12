@@ -18,7 +18,7 @@ export const drillLeftover: InboxKind = {
         kind: "drill.leftover",
         group: "cannot-wait",
         pill: { family: "Step", state: "failed" },
-        title: `A drill VM was left behind: ${l.label}`,
+        title: `A drill ${l.source === "archive" ? "folder" : "VM"} was left behind: ${l.label}`,
         entity: {
           kind: "drill-target",
           id: l.targetId,
@@ -28,7 +28,7 @@ export const drillLeftover: InboxKind = {
         since: l.at,
         sinceWord: "left",
         deadline: null,
-        rankReason: `Cannot wait: a restore drill left ${l.label} in the drill pool, and it holds a copy of a backup.`,
+        rankReason: `Cannot wait: a restore drill left ${l.label} ${l.source === "archive" ? "on the drill host" : "in the drill pool"}, and it holds a copy of a backup.`,
         fingerprint: fingerprintOf(["drill.leftover", l.targetId, l.planId]),
         action: { label: "Plan a drill clean-up", href: drillCleanupHref(l.targetId) },
         secondary: l.planId
