@@ -56,3 +56,18 @@ unknown sender.
 Research R7 says `notification` records are kept 30 days "where supported". Neither store has a
 retention mechanism beyond the `retention` capability flag, so no pruning is added in this card;
 the record type is stored like `inbox-disposition`.
+
+## D7. Two optional fields on `alert-group` (T008, T009)
+
+The data model lists the group fields without these two, both optional so existing readers are
+unaffected: `source: "detector"` marks a group a detector check opened (the Timeline source needs it
+to say `system:detectors` fired it), and `resolvedNotifiedAt` records when the resolved push was
+queued, so it is sent once even when the group closed in the same millisecond as its opening push.
+
+## D8. `groupWindow` is subsumed by the join rule (T008)
+
+Research R4 joins a new alert to the open group with the same key "opened within `groupWindow`, or
+an open group with the same key of any age". The second clause contains the first, so the window
+never changes an outcome. Implemented as written (join the open group with the key). `groupWindow`
+is still read from configuration and held in the service defaults for a later rule (for example
+re-joining a group closed within the window); it is not applied today.
