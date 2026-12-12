@@ -675,7 +675,9 @@ export const createAgentRunService = (opts: AgentRunServiceOptions): AgentRunSer
     },
 
     async recordPlan(keyId, planId) {
-      const runtime = (await runtimes.list()).find((r) => r.keyId === keyId && r.revokedAt === null);
+      const runtime = (await runtimes.list()).find(
+        (r) => r.keyId === keyId && r.revokedAt === null,
+      );
       if (!runtime) return null;
       const open = await store.query<AgentRunRecord>(
         "agent-run",

@@ -8,9 +8,9 @@
 
 ## Phase 2: Adapter
 
-- [ ] T004 Field names and previews (D7), fixtures in the true wire shape
-- [ ] T005 Seq from the payload (D5, D6), cursor never below `after`, `replay.truncated`
-- [ ] T006 Resume by session (D4)
+- [x] T004 Field names and previews (D7), fixtures in the true wire shape
+- [x] T005 Seq from the payload (D5, D6), cursor never below `after`, `replay.truncated`
+- [x] T006 Resume by session (D4)
 
 ## Phase 3: Docs and gates
 

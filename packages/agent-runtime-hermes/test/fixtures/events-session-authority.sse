@@ -1,0 +1,24 @@
+id: 0
+data: {"event": "tool.started", "run_id": "run_example_1", "seq": 0, "tool": "mcp_infra_plan_change", "preview": "plan a reboot", "tool_call_id": "c1"}
+
+id: 1
+data: {"event": "tool.completed", "run_id": "run_example_1", "seq": 1, "tool": "mcp_infra_plan_change", "duration": 0.4, "error": false, "preview": "", "tool_call_id": "c1"}
+
+id: 2
+data: {"event": "tool.started", "run_id": "run_example_1", "seq": 2, "tool": "get_vm", "preview": "vm 101", "tool_call_id": "c2"}
+
+id: 3
+data: {"event": "tool.completed", "run_id": "run_example_1", "seq": 3, "tool": "get_vm", "duration": 0.1, "error": true, "preview": "not found", "tool_call_id": "c2"}
+
+id: 4
+data: {"event": "message.delta", "run_id": "run_example_1", "seq": 4, "delta": "Done."}
+
+id: 5
+data: {"event": "message.interim", "run_id": "run_example_1", "seq": 5, "text": "Done.", "already_streamed": true}
+
+id: 6
+data: {"event": "message.interim", "run_id": "run_example_1", "seq": 6, "text": "Checking.", "already_streamed": false}
+
+id: 7
+data: {"event": "replay.truncated", "run_id": "run_example_1", "seq": 7}
+
