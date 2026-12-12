@@ -37,7 +37,7 @@
 ## Phase 4: Core detectors, operations, timeline, Q&A
 
 - [x] T011 Detector kind registry and `heartbeat`, `activity`, `freshness` (R6); tests per kind
-- [ ] T012 Detector service as `CheckSourcePort` named `detectors`; joins the health service; tests
+- [x] T012 Detector service as `CheckSourcePort` named `detectors`; joins the health service; tests
 - [ ] T013 Operations `list_alert_groups`, `get_alert_group`, `list_detectors`; golden tool list; tests
 - [ ] T014 Timeline source for the three kinds; packages/source-alerts live context source; tests
 
