@@ -18,7 +18,7 @@
 
 ## Phase 1: Port and adapters
 
-- [ ] T001 Port and contract suite (D1)
+- [x] T001 Port and contract suite (D1)
 - [ ] T002 Proxmox adapter, fixture routes, research.md wearout finding (D2); SC1
 - [ ] T003 Fake (D3)
 
