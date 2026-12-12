@@ -38,6 +38,11 @@ export const workloadSchema = z.object({
   stack: z.string(),
   id: z.string(),
   name: z.string(),
+  /**
+   * The runtime-neutral name of the workload's definition (a compose service, a unit), so a running
+   * workload can be matched to a declared one (spec 056). Absent or null when the adapter cannot say.
+   */
+  unit: z.string().nullable().optional(),
   image: z.object({ ref: z.string(), digest: z.string().nullable() }).nullable(),
   state: workloadStateSchema,
   /** Null when the adapter or the workload reports no health. */

@@ -16,6 +16,8 @@ import {
 export interface FakeWorkloadSeed {
   readonly id: string;
   readonly name: string;
+  /** The name of the workload's definition, as a Compose service name would be (spec 056). */
+  readonly unit?: string;
   readonly image?: { readonly ref: string; readonly digest?: string | null } | null;
   readonly state?: WorkloadState;
   readonly health?: WorkloadHealth | null;
@@ -72,6 +74,7 @@ export interface FakeRuntime extends WorkloadRuntimePort {
 interface Entry {
   id: string;
   name: string;
+  unit: string | null;
   stack: string;
   image: { ref: string; digest: string | null } | null;
   state: WorkloadState;
@@ -109,6 +112,7 @@ export const createFakeRuntime = (seed: FakeRuntimeSeed): FakeRuntime => {
     entries.set(w.id, {
       id: w.id,
       name: w.name,
+      unit: w.unit ?? null,
       stack,
       image: w.image ? { ref: w.image.ref, digest: w.image.digest ?? null } : null,
       state,
@@ -147,6 +151,7 @@ export const createFakeRuntime = (seed: FakeRuntimeSeed): FakeRuntime => {
     stack: caps.stacks ? e.stack : UNGROUPED_STACK,
     id: e.id,
     name: e.name,
+    unit: e.unit,
     image: e.image ? { ...e.image } : null,
     state: e.state,
     health: caps.health ? e.health : null,

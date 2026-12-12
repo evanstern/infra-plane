@@ -27,6 +27,7 @@ export const PROFILE_NAMES: Record<AssistProfileId, string> = {
   inbox: "Inbox",
   "inbox.item": "Inbox item",
   "estate.vm": "VM",
+  "estate.drift": "Drift report",
   "estate.map": "Dependency map",
   "estate.report.backups": "Backups report",
   "plans.plan": "Plan",

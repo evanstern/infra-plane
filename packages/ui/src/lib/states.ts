@@ -19,6 +19,7 @@ export type Family =
   | "Restore proof"
   | "Check"
   | "Coverage"
+  | "Drift"
   | "Hygiene"
   | "Run"
   | "Hypothesis";
@@ -190,6 +191,12 @@ export const STATES: readonly StateEntry[] = [
   entry("Coverage", "not-applicable", "CircleMinus", "neutral", "pale", {
     label: "not applicable",
   }),
+
+  // Drift (additions-proposal §1.2, spec 056): a stack's declared, on-host and running columns.
+  entry("Drift", "in-sync", "CircleCheck:ring", "ok", "mid", { label: "in sync" }),
+  entry("Drift", "drifted", "CircleAlert", "action", "solid"),
+  entry("Drift", "missing", "CircleDashed", "action", "solid"),
+  entry("Drift", "unknown", "CircleHelp", "unknown", "pale", { dashed: true }),
 
   // Hygiene (additions-proposal §5, spec 048 D5): a host's worst state; no danger hue.
   entry("Hygiene", "current", "CircleCheck:ring", "ok", "mid", { label: "up to date" }),

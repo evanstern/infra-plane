@@ -114,6 +114,9 @@ services:
       IP_DRILL: fake
       # Service catalog (spec 046): the demo's in-memory catalog, placed on the fake runtime's stacks.
       IP_CATALOG: fake
+      # Desired vs actual (spec 056): a fake declared source for the demo stacks, with one image
+      # bumped, one unit left out and one stack undeclared.
+      IP_DESIRED_STATE: fake
       # Cited Q&A without a real model or knowledge source: the scripted demo model, and a
       # scripted document source with a placeholder corpus, next to the live hypervisor source.
       IP_LLM_KIND: fake
