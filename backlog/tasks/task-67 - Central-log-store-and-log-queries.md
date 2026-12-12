@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T05:04:25Z'
+updated_date: '2026-12-12T05:15:34Z'
 labels:
   - placeholder
   - roadmap
@@ -79,6 +79,8 @@ Merged origin/main (alerts, drift, drills, dependencies) as a union; logs demo c
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
