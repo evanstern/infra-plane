@@ -151,10 +151,11 @@ describe("Quiet panel", () => {
     const quiet = await screen.findByRole("region", { name: /Quiet/ });
     const line = within(quiet).getByRole("link", { name: /8 of 11 backup subjects/ });
     expect(line.getAttribute("href")).toBe("/estate/reports/backups");
-    expect(within(quiet).getByText("1 of 3 sources reporting")).toBeTruthy();
-    const sources = within(quiet).getByRole("list", { name: "Sources reporting" });
+    expect(within(quiet).getByText("1 of 3 reads answered")).toBeTruthy();
+    const sources = within(quiet).getByRole("list", { name: "Reads" });
     const rows = within(sources).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
+    expect(within(rows[0] as HTMLElement).getByText("Proxmox: VMs")).toBeTruthy();
     expect(within(rows[0] as HTMLElement).getByText("up")).toBeTruthy();
     expect(within(rows[0] as HTMLElement).getByText(/1m ago/)).toBeTruthy();
     expect(within(rows[1] as HTMLElement).getByText("down")).toBeTruthy();
@@ -162,6 +163,40 @@ describe("Quiet panel", () => {
     expect(within(rows[2] as HTMLElement).getByText("silent")).toBeTruthy();
     expect(within(rows[2] as HTMLElement).getByText(/no report yet/)).toBeTruthy();
     expect(within(quiet).getByText(/Nothing moves up by itself/)).toBeTruthy();
+  });
+
+  it("lists the inventory read and the backup read of one host as two distinct rows", async () => {
+    const fake = createFakeInbox();
+    fake.quiet.sources = [
+      {
+        name: "hypervisor",
+        kind: "hypervisor",
+        reads: "inventory",
+        label: "Proxmox: VMs",
+        check: "up",
+        lastReadAt: null,
+        reason: null,
+      },
+      {
+        name: "hypervisor",
+        kind: "hypervisor",
+        reads: "backups",
+        label: "Proxmox: backups",
+        check: "up",
+        lastReadAt: null,
+        reason: null,
+      },
+    ];
+    fake.quiet.reporting = { up: 2, total: 2 };
+    mount("/inbox", fake);
+    const quiet = await screen.findByRole("region", { name: /Quiet/ });
+    const rows = within(within(quiet).getByRole("list", { name: "Reads" })).getAllByRole(
+      "listitem",
+    );
+    expect(rows.map((r) => within(r).getByText(/^Proxmox: /).textContent)).toEqual([
+      "Proxmox: VMs",
+      "Proxmox: backups",
+    ]);
   });
 
   it("is replaced by the evidence view when an item is selected", async () => {
