@@ -77,6 +77,11 @@ export const precheck = async (
       return (await listSnapshots(client, ref)).some((s) => s.name === action.name)
         ? { ok: true }
         : no(`snapshot "${action.name}" does not exist`);
+    case "snapshot.delete":
+      if (action.name === "current") return no("current is not a snapshot");
+      return (await listSnapshots(client, ref)).some((s) => s.name === action.name)
+        ? { ok: true }
+        : no(`snapshot "${action.name}" does not exist`);
     case "vm.backup":
       return precheckBackup(client, ref, action.storage);
   }

@@ -59,7 +59,14 @@ export interface FakeSeed {
   backups?: FakeBackupSeed[];
 }
 
-export type FakeOp = "start" | "shutdown" | "reboot" | "createSnapshot" | "rollback" | "backup";
+export type FakeOp =
+  | "start"
+  | "shutdown"
+  | "reboot"
+  | "createSnapshot"
+  | "rollback"
+  | "deleteSnapshot"
+  | "backup";
 
 export interface FakeOptions {
   seed?: FakeSeed;
@@ -243,7 +250,7 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
 
   const capabilities: HypervisorCapabilities = {
     power: { start: true, shutdown: true, reboot: true },
-    snapshots: { create: true, rollback: true, memoryState: true },
+    snapshots: { create: true, rollback: true, delete: true, memoryState: true },
     configDigest: true,
     taskLog: true,
     backups: { list: true, create: true },
@@ -340,6 +347,13 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
         return null;
       }
       case "snapshot.rollback":
+        return vm.snapshots.some((s) => s.name === action.name)
+          ? null
+          : { code: "NotFound", reason: `snapshot '${action.name}' does not exist` };
+      case "snapshot.delete":
+        if (action.name === "current") {
+          return { code: "Invalid", reason: "current is not a snapshot" };
+        }
         return vm.snapshots.some((s) => s.name === action.name)
           ? null
           : { code: "NotFound", reason: `snapshot '${action.name}' does not exist` };
@@ -452,6 +466,16 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
         const snap = vm.snapshots.find((s) => s.name === o.name);
         // Memory state resumes running by design; otherwise the VM is left stopped.
         setRunning(vm, snap?.includesMemory === true);
+        vm.configRev++;
+      });
+    },
+    deleteSnapshot: async (ref, o) => {
+      const vm = act(ref, { kind: "snapshot.delete", name: o.name });
+      return startTask("deleteSnapshot", () => {
+        const at = vm.snapshots.findIndex((s) => s.name === o.name);
+        if (at < 0) return;
+        const [gone] = vm.snapshots.splice(at, 1);
+        for (const s of vm.snapshots) if (s.parent === o.name) s.parent = gone?.parent ?? null;
         vm.configRev++;
       });
     },

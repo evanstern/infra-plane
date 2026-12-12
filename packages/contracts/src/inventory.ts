@@ -42,6 +42,12 @@ export const snapshotSchema = z.object({
   description: z.string(),
   includesMemory: z.boolean(),
   parent: z.string().nullable(),
+  /** The name starts with `ip-safety-`: infra-plane took it before a risky change (spec 050 D4). */
+  safety: z.boolean(),
+  /** The plan that took a safety snapshot, read from its description; null when none is named. */
+  planId: z.string().nullable(),
+  /** A safety snapshot past the keep rule: a candidate for the clean-up job (spec 050 D5). */
+  pastKeepRule: z.boolean(),
 });
 export type SnapshotView = z.infer<typeof snapshotSchema>;
 

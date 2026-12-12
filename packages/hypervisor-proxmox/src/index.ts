@@ -26,7 +26,7 @@ export interface ProxmoxHypervisorOptions extends PveClientOptions {
 
 const CAPABILITIES: HypervisorCapabilities = {
   power: { start: true, shutdown: true, reboot: true },
-  snapshots: { create: true, rollback: true, memoryState: true },
+  snapshots: { create: true, rollback: true, delete: true, memoryState: true },
   configDigest: true,
   taskLog: true,
   backups: { list: true, create: true },
@@ -128,6 +128,7 @@ export const createProxmoxHypervisor = (opts: ProxmoxHypervisorOptions): Hypervi
     reboot: (ref, o) => actions.reboot(client, ref, o),
     createSnapshot: (ref, o) => snapshots.createSnapshot(client, ref, o),
     rollback: (ref, o) => snapshots.rollback(client, ref, o),
+    deleteSnapshot: (ref, o) => snapshots.deleteSnapshot(client, ref, o),
     listBackups: () => backups.listBackups(client),
     backup: (ref, o) => backups.backup(client, ref, o),
     taskStatus: (task) => tasks.taskStatus(client, task),
