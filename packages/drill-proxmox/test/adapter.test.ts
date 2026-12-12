@@ -288,3 +288,18 @@ describe("proxmox drill: leftovers and pool conflicts", () => {
     expect(await port.findPoolConflicts()).toEqual([9902]);
   });
 });
+
+describe("proxmox drill: capacity", () => {
+  it("counts a VM of someone else in the range as a used id", async () => {
+    const { port } = make(createFakePve([ordinaryVm(9900), ordinaryVm(9901)]));
+    expect(await port.hasFreeId()).toBe(true);
+    await port.prepare(BACKUP, { planId: "p" });
+    expect(await port.hasFreeId()).toBe(false);
+  });
+
+  it("changes nothing when asked", async () => {
+    const { fx, port } = make();
+    await port.hasFreeId();
+    expect(fx.calls.every((c) => c.method === "GET")).toBe(true);
+  });
+});

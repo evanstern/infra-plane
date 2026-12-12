@@ -71,6 +71,28 @@ export const drillTargetContract = (
       expect((await port.listLeftovers()).map((t) => t.id)).not.toContain(target.id);
     });
 
+    it("reports a free id while the pool has room, and none once it is full", async () => {
+      const { port, backup } = await harness();
+      expect(await port.hasFreeId()).toBe(true);
+      const made: DrillTarget[] = [];
+      try {
+        // Fill the pool: prepare until the port reports a Conflict (no free id).
+        for (let i = 0; i < 64; i++) {
+          if (!(await port.hasFreeId())) break;
+          made.push(await port.prepare(backup, { planId: "plan-contract-full" }));
+        }
+        expect(await port.hasFreeId()).toBe(false);
+        const err = await port.prepare(backup, { planId: "plan-contract-over" }).then(
+          () => null,
+          (e: unknown) => e,
+        );
+        expect(isPortError(err, "Conflict")).toBe(true);
+      } finally {
+        for (const t of made) await port.teardown(t).catch(() => undefined);
+      }
+      expect(await port.hasFreeId()).toBe(true);
+    });
+
     it("refuses every operation on a target outside the pool", async () => {
       const { port, outside } = await harness();
       await refused(port.start(outside));

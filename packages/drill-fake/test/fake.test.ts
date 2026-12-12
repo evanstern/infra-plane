@@ -118,3 +118,38 @@ describe("fake drill target", () => {
     expect(FAKE_DRILL_POOL.length).toBeGreaterThanOrEqual(4);
   });
 });
+
+describe("fake drill target capacity", () => {
+  it("has a free id until the pool is used up, a foreign id never counts as free", async () => {
+    const port = createFakeDrillTarget({ pool: ["9900", "9901"], foreign: ["9901"] });
+    expect(await port.hasFreeId()).toBe(true);
+    await port.prepare(backup(FAKE_DRILL_BACKUPS.passes), { planId: "p" });
+    expect(await port.hasFreeId()).toBe(false);
+  });
+});
+
+describe("fake drill target demo seeding", () => {
+  it("restores an unknown backup by its VM's scenario, else the fallback, else NotFound", async () => {
+    const port = createFakeDrillTarget({
+      byVmid: { 9003: "missingFile" },
+      fallback: "passes",
+    });
+    const a = await port.prepare({ ...backup("hv:vzdump-1"), vmid: 9003 }, { planId: "p" });
+    await port.start(a);
+    const res = await port.probe(
+      a,
+      [{ kind: "boot" }, { kind: "file", path: "/etc/app/app.conf" }],
+      later(),
+    );
+    expect(res.map((r) => r.status)).toEqual(["passed", "failed"]);
+    const b = await port.prepare({ ...backup("hv:vzdump-2"), vmid: 9001 }, { planId: "p" });
+    await port.start(b);
+    expect(
+      (await port.probe(b, [{ kind: "file", path: "/etc/app/app.conf" }], later()))[0]?.status,
+    ).toBe("passed");
+    const strict = createFakeDrillTarget();
+    await expect(strict.prepare(backup("hv:unknown"), { planId: "p" })).rejects.toSatisfy(
+      (e: unknown) => isPortError(e, "NotFound"),
+    );
+  });
+});

@@ -10,7 +10,7 @@ Commit each task as `TASK-40 T0xx: <summary>`. Tests first where behaviour chang
 
 ## Phase 2: Gate family, proof, job, inbox, operations, API
 
-- [ ] T003 Tests: always-run steps in the gate (the VM and workload families unchanged), `drill.run` and `drill.cleanup` plan and apply paths (pass, failed check, failed restore, failed teardown, drift on a pruned backup, pool full), proof author `drill`, `drill.propose` job, `drill.leftover` kind, `backup.unproven` second action, `list_drills`, API
+- [x] T003 Tests: always-run steps in the gate (the VM and workload families unchanged), `drill.run` and `drill.cleanup` plan and apply paths (pass, failed check, failed restore, failed teardown, drift on a pruned backup, pool full), proof author `drill`, `drill.propose` job, `drill.leftover` kind, `backup.unproven` second action, `list_drills`, API
 - [ ] T004 Build: gate `alwaysRun`, `gate-drill.ts`, proof author, job kind, inbox kinds, operation (MCP golden), API routes, server wiring, demo compose
 
 ## Phase 3: Web
