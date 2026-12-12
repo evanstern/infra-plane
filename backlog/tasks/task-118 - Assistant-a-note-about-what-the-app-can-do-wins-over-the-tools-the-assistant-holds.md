@@ -3,9 +3,11 @@ id: TASK-118
 title: >-
   Assistant: a note about what the app can do wins over the tools the assistant
   holds
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T04:46:00Z'
+updated_date: '2026-12-12T21:38:12Z'
 labels:
   - cited-qa
   - assistant
@@ -26,3 +28,9 @@ Found 2026-12-12 in live tests 3 and 4 of assistant tool calling in production. 
 - [ ] #2 When a note contradicts the offered operations, the answer says the note is out of date
 - [ ] #3 A test or eval case reproduces the live case: a note that denies an action the view offers
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 094: a live 'live:capabilities' chunk on turns with tools lists the view's plan kinds, record writes and reads (and where other plan kinds live); answer rule: claims about what the app can do cite it, a contradicting note is called out of date via the disagreement form. One sonnet dispatch.
+<!-- SECTION:PLAN:END -->
