@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T01:21:24Z'
+updated_date: '2026-12-12T01:27:16Z'
 labels:
   - placeholder
   - roadmap
@@ -40,7 +40,7 @@ ordinal: 43000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Phase 1: strict no-value contracts, secret-source port and contract suite
+- [x] #1 Phase 1: strict no-value contracts, secret-source port and contract suite
 - [ ] #2 Phase 2: fake, vaultwarden (bw serve) and stack-refs adapters
 - [ ] #3 Phase 3: inventory service, list_secrets, inbox kind, config, routes, redaction test
 - [ ] #4 Phase 4: /secrets page, Secrets tab, Secret family
@@ -59,4 +59,7 @@ Spec set at specs/057-secret-inventory (orchestrator-authored on the operator's 
 Product design (TASK-96): Lives on the Secrets tab of stack and service pages, on the Secrets page in the user menu, and as an inbox item kind 'rotation overdue' under When you can. Names, age and rotation only, never a value (docs/design/product/SPEC.md sections 6.2, 7.2, 12). Needs a state family this design does not define; propose it in this card's spec (docs/design/design-system/additions-proposal.md section 5).
 
 Spec: specs/057-secret-inventory. Operator 2026-12-12 01:13Z: 'Yes, all four' (stack references, Vaultwarden metadata opt-in, fake; separate from the TASK-72 broker).
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+T001-T004 (9881de6..593d432), deviations D1-D9; bw serve response shape is an assumption (D6) to verify before any live run.
 <!-- SECTION:NOTES:END -->
