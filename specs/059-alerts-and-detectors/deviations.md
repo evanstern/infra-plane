@@ -167,3 +167,13 @@ reports `{ sent, attempts }` of a fake notifier so the e2e can count pushes. The
 - The rate limit is an in-memory sliding window per sender in the API process (60 per minute).
 - The test-send answer is 202 `{ outcome, error }`; a failed push is still a 202 (it was
   attempted and recorded).
+
+## D19. CI fixes after the TASK-42 merge
+
+- `e2e/alerts.spec.ts` quickstart 3 sent `"warning"` as the status; it now sends a firing alert of
+  severity warning.
+- Timeline rows of the alerts source read identically when two events of one kind shared an
+  entity and a time to the millisecond (the e2e key is the `datetime` plus the row text). Each
+  summary now carries what tells it apart: the alert fingerprint and opening number, the detector
+  group key, and for a push the reason, attempt, route and what it was about (the group key, or a
+  test). The `at` of each event was already a full-precision ISO time from the record.

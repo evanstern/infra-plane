@@ -37,6 +37,13 @@ const linkOf = (groupId: string): string | null =>
 const entityOf = (key: string | null): EntityKey | null =>
   key === null ? null : parseEntityKey(key);
 
+/** Which opening of its fingerprint an alert record is: the id ends `:<n>` (n counts reopenings). */
+const reopening = (a: AlertRecord): string => a.id.slice(a.id.lastIndexOf(":") + 1);
+
+/** What a push was about: the group's key, or `test` for a test push. */
+const groupLabel = (groupId: string, groups: ReadonlyMap<string, AlertGroupRecord>): string =>
+  groupId === "test" ? "a test" : (groups.get(groupId)?.key ?? groupId);
+
 const alertEvents = (a: AlertRecord): TimelineEvent[] => {
   const base = {
     actor: { kind: "system" } as const,
@@ -51,7 +58,9 @@ const alertEvents = (a: AlertRecord): TimelineEvent[] => {
       id: `alert:${a.id}:fired`,
       at: a.firstSeen,
       kind: "alert.fired",
-      summary: clip(`Alert ${a.name} (${a.severity}) from sender ${a.sender}`),
+      summary: clip(
+        `Alert ${a.name} (${a.severity}) from sender ${a.sender} [${a.fingerprint}, opening ${reopening(a)}]`,
+      ),
       outcome: null,
     },
   ];
@@ -64,8 +73,8 @@ const alertEvents = (a: AlertRecord): TimelineEvent[] => {
       kind: "alert.resolved",
       summary: clip(
         stale
-          ? `Alert ${a.name} from sender ${a.sender} resolved as stale: not repeated in time`
-          : `Alert ${a.name} from sender ${a.sender} resolved`,
+          ? `Alert ${a.name} from sender ${a.sender} resolved as stale: not repeated in time [${a.fingerprint}, opening ${reopening(a)}]`
+          : `Alert ${a.name} from sender ${a.sender} resolved [${a.fingerprint}, opening ${reopening(a)}]`,
       ),
       outcome: stale ? "unknown" : "ok",
     });
@@ -88,7 +97,7 @@ const detectorGroupEvents = (g: AlertGroupRecord): TimelineEvent[] => {
       id: `alert-group:${g.id}:fired`,
       at: g.openedAt,
       kind: "alert.fired",
-      summary: clip(`Detector check failing on ${g.entity ?? g.key} (${g.severity})`),
+      summary: clip(`Detector check failing on ${g.entity ?? g.key} (${g.severity}) [${g.key}]`),
       outcome: null,
     },
   ];
@@ -98,7 +107,7 @@ const detectorGroupEvents = (g: AlertGroupRecord): TimelineEvent[] => {
       id: `alert-group:${g.id}:resolved`,
       at: g.closedAt,
       kind: "alert.resolved",
-      summary: clip(`Detector check recovered on ${g.entity ?? g.key}`),
+      summary: clip(`Detector check recovered on ${g.entity ?? g.key} [${g.key}]`),
       outcome: "ok",
     });
   }
@@ -117,7 +126,7 @@ const notificationEvent = (
     actor: { kind: "system" },
     via: null,
     summary: clip(
-      `Push to ${n.notifier} (${n.reason}, attempt ${n.attempt}): ${n.outcome}${
+      `Push to ${n.notifier} (${n.reason}, attempt ${n.attempt}, route ${n.route === "" ? "none" : n.route}) for ${groupLabel(n.groupId, groups)}: ${n.outcome}${
         n.error ? ` (${n.error})` : ""
       }`,
     ),

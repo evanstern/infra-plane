@@ -161,4 +161,46 @@ describe("alerts event source", () => {
     expect(second.events).toHaveLength(1);
     expect(second.nextCursor).toBeNull();
   });
+
+  it("pages events that share a timestamp with no repeat and no gap, each reading differently", async () => {
+    const s = setup();
+    // One intake: two alerts first seen at the very same instant.
+    await s.service.ingest("uptime", {
+      alerts: [
+        { id: "a", name: "Same", entity: "vm:101" },
+        { id: "b", name: "Same", entity: "vm:102" },
+        { id: "c", name: "Same", entity: "vm:103" },
+      ],
+    });
+    const all = await s.timeline.list({ kind: "alert.fired", limit: 50 });
+    expect(all.events).toHaveLength(3);
+    expect(new Set(all.events.map((e) => e.at)).size).toBe(1);
+    expect(new Set(all.events.map((e) => e.summary)).size).toBe(3);
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    for (let i = 0; i < 5; i++) {
+      const page = await s.timeline.list({
+        kind: "alert.fired",
+        limit: 1,
+        ...(cursor ? { cursor } : {}),
+      });
+      seen.push(...page.events.map((e) => e.id));
+      if (!page.nextCursor) break;
+      cursor = page.nextCursor;
+    }
+    expect(seen).toEqual(all.events.map((e) => e.id));
+    expect(new Set(seen).size).toBe(3);
+  });
+
+  it("tells pushes of one group apart by reason, attempt and route, and a test push from a group push", async () => {
+    const s = setup();
+    await s.service.ingest("uptime", { alerts: [{ id: "a", name: "A", entity: "vm:101" }] });
+    await s.service.idle();
+    await s.service.testNotifier("phone");
+    const pushes = (await s.timeline.list({ kind: "notification.sent", limit: 50 })).events;
+    expect(pushes).toHaveLength(2);
+    expect(new Set(pushes.map((e) => e.summary)).size).toBe(2);
+    expect(pushes.map((e) => e.summary).join("|")).toMatch(/opened, attempt 1, route default/);
+    expect(pushes.map((e) => e.summary).join("|")).toMatch(/test, attempt 1/);
+  });
 });

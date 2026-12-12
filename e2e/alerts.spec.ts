@@ -56,7 +56,7 @@ test.describe("alerts and detectors walk", () => {
     const before = await pushesSent(page);
     const res = await page.request.post("/api/alerts/intake/demo", {
       headers: AUTH,
-      data: alert("e2e-load", "Load high", "warning"),
+      data: alert("e2e-load", "Load high", "firing", "warning"),
     });
     expect(res.status()).toBe(202);
 
