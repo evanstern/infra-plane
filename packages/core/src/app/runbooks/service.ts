@@ -576,6 +576,7 @@ export const createRunbookService = (opts: RunbookServiceOptions): RunbookServic
       await opts
         .services()
         .audit.record({
+          kind: "change",
           actor: ctx.actor,
           surface: ctx.surface,
           tool: "runbook.command.plan",
