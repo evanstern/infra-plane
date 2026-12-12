@@ -229,3 +229,14 @@ starts at point minus step. The first and last buckets can include lines up to o
   on `window=24h`; Draft only fills the fields (window `1h`) and must not run, so the chart and
   lines were the earlier 24-hour run. Run did apply the window (tested). After a Draft the report
   now says the chart and lines are from the previous query until Run is pressed.
+
+## D16. Runtime stream stays behind the toggle; e2e follows (CI fix)
+
+- The spec already settles the stack Logs tab: with a store it opens on the store view and keeps
+  "Live from the runtime" as a switch (spec.md, Built logs stay and US2); both stay reachable on the
+  one "Logs" tab. No product change was needed.
+- `e2e/runtime.spec.ts` quickstart 4 gained one step before its walk: tick "Live from the runtime".
+  Every assertion in the walk (lines, search, Follow, Stop) is unchanged.
+- `e2e/shell.spec.ts`: the VM tab list gains "Logs" after "Changes", and End now lands on "Logs".
+- `e2e/logs.spec.ts` quickstart 3 counted the Run's read right after a text check that the earlier
+  results already satisfied (it failed once in a full-suite run, passed alone). The count now polls.

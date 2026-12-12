@@ -51,7 +51,7 @@ test.describe("log store walk", () => {
     await page.getByRole("button", { name: "Run", exact: true }).click();
     await expect(page).toHaveURL(/entity=stack%3Adocker-example-01%2Fshop/);
     await expect(page.getByRole("log", { name: "Log lines" })).toContainText("error");
-    expect(reads.length).toBeGreaterThan(0);
+    await expect.poll(() => reads.length).toBeGreaterThan(0);
   });
 
   test("quickstart 4: New since yesterday lists the new pattern and the rising one", async ({
