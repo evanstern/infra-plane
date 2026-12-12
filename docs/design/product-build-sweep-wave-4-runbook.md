@@ -37,7 +37,9 @@ Four lanes. Lanes A to C reuse the wave-3 threads, which are idle. Lane D finish
 - **Lane B: web and operations polish (live-testing bugs).** TASK-117 (panel chip scrolls the
   page), 120 (snooze picker), 121 (Timeline search and rows), 122 (schedules and digest hard to
   find), 124 (audit log filled by polling reads), 130 (proof passed but still "unverified"),
-  126 (flaky host-ssh keys) and 146 (no clock time bombs in tests; shifted-clock CI job).
+  126 (flaky host-ssh keys) and the clock time-bomb card (no clock time bombs in tests; shifted-clock
+  CI job; carded by lane C as TASK-146, an id lane D's Shares card also took, so one of them is
+  renumbered).
 - **Lane C: Proxmox depth.**
   - TASK-107: metrics from rrddata.
   - TASK-108: storage capacity source.
@@ -68,14 +70,14 @@ TASK-131 and 132 come first because they are small.
   and 103. A wave-5 runbook proposes them.
 - **Parked cards:** 78, 81, 82, 83, 85 and 87 stay parked.
 
-**Spec numbers.** Wave 3 and the other threads used up to 082, and 082 is used twice:
-`082-archive-drills` and `082-context-engines-estate`. Wave 4 blocks start at 090, leaving 083
+**Spec numbers.** Wave 3 and the other threads used up to 082, and 082 is used more than once (lane A's
+`082-archive-drills`, the context-engines thread and lane D). Wave 4 blocks start at 090, leaving 083
 to 089 to the context-engines thread:
 
 - A: 090 to 096
 - B: 097 to 104
 - C: 105 to 112
-- D: 113 to 116
+- D: 113 to 116 for TASK-71 and 72, and 117 to 119 for its remaining wave-3 tasks (TASK-57, 77)
 
 **ADR numbers.** Wave 4 blocks are:
 
