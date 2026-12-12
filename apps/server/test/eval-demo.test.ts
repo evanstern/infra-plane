@@ -48,6 +48,7 @@ describe("the demo golden set", () => {
   });
 
   it("cites the personal notes, which every run searches (spec 071 D4)", async () => {
+    const { result } = await runDemoEval(set, thresholds);
     const notes = set.cases.find((c) => c.id === "personal-notes");
     expect(notes?.mustCite).toContain("notes:note-spare");
     expect(set.cases.map((c) => c.id)).not.toContain("personal-notes-off");

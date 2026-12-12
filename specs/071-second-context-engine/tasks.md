@@ -21,4 +21,4 @@
       filter, `sources.optedIn`, the composer toggle, golden-case `personalSources` and the off
       case; a configured personal source is searched for everyone; `personal` stays a label
       (Settings > Sources, "(personal)" on the Sources line); update docs, plan, e2e, screens
-- [ ] T011 Merge main (TASK-50 merged state); `pnpm check`, eval:demo, token check
+- [x] T011 Merge main (TASK-50 merged state); `pnpm check`, eval:demo, token check

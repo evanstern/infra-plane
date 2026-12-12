@@ -98,7 +98,7 @@ describe("GET /api/settings/sources", () => {
     const gets = (await h.audits())
       .slice(before)
       .filter((e) => e.tool === "settings.sources.list" && e.outcome === "succeeded");
-    expect(gets).toHaveLength(3);
+    expect(gets).toHaveLength(2);
   });
 });
 
