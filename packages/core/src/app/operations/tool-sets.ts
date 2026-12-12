@@ -46,6 +46,8 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_service",
     "get_coverage",
     "list_timeline",
+    "get_dependencies",
+    "get_blast_radius",
     "inbox_list",
     "inbox_item",
     "list_alert_groups",
@@ -121,6 +123,9 @@ export const CHAT_BASE_TOOL_SET: ToolSet = {
     "get_plan",
     "list_backups",
     "get_backup_subject",
+    // What an action on an entity takes with it (spec 055).
+    "get_dependencies",
+    "get_blast_radius",
     // Proposes a plan the operator approves (spec 040); the plan block shows itself.
     "plan_change",
     // After the reads, so a model sees the handle it can show (spec 039).
@@ -143,7 +148,14 @@ export const portFeatures = (
     Partial<
       Pick<
         OperationServices,
-        "runtime" | "health" | "catalog" | "hygiene" | "alerts" | "detectors" | "drills"
+        | "runtime"
+        | "health"
+        | "catalog"
+        | "dependencies"
+        | "hygiene"
+        | "alerts"
+        | "detectors"
+        | "drills"
       >
     >,
 ): PortFeatures => ({
@@ -152,6 +164,8 @@ export const portFeatures = (
   ...(services.runtime ? { runtime: { hosts: true } } : {}),
   // The health service exists when a health source or a runtime host is configured (spec 045).
   ...(services.health ? { health: { sources: true } } : {}),
+  // The dependency service exists whenever the hypervisor is configured (spec 055).
+  ...(services.dependencies ? { dependencies: { graph: true } } : {}),
   // The alert and detector services exist when alerts are configured (spec 059).
   ...(services.alerts ? { alerts: { groups: true } } : {}),
   ...(services.detectors ? { detectors: { list: true } } : {}),

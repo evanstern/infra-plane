@@ -550,6 +550,65 @@
     }
   },
   {
+    "name": "get_dependencies",
+    "description": "Reads what an entity needs and what needs it: the runtime host a VM carries, the stacks that share a volume or a network, the services placed on a stack and the links an operator declared between services. Each edge says whether it was discovered or declared. `missing` names a source that could not be read, so the answer may be incomplete.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "minLength": 1,
+          "description": "An entity key: vm:<vmid>, node:<name>, host:<name>, stack:<host>/<stack>, workload:<host>/<id> or service:<name>."
+        }
+      },
+      "required": ["entity"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "get_blast_radius",
+    "description": "Reads what an action on an entity would take with it: every entity that needs it, directly or through another, with the relation it was reached by, the hop count and a sentence on what happens to it, then how many entities are not touched. Without `action` the entity is taken as gone (unavailable). `complete` is false when a source could not be read; `missing` says which.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "minLength": 1,
+          "description": "An entity key: vm:<vmid>, node:<name>, host:<name>, stack:<host>/<stack>, workload:<host>/<id> or service:<name>."
+        },
+        "action": {
+          "description": "A plan action, for example vm.reboot.",
+          "type": "string",
+          "enum": [
+            "vm.start",
+            "vm.shutdown",
+            "vm.reboot",
+            "snapshot.create",
+            "snapshot.rollback",
+            "snapshot.delete",
+            "vm.backup",
+            "workload.restart",
+            "workload.stop",
+            "drill.run",
+            "drill.cleanup"
+          ]
+        }
+      },
+      "required": ["entity"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
     "name": "inbox_list",
     "description": "Lists what needs the operator: items ranked in three groups (cannot-wait, this-week, when-you-can), oldest first within a group, with counts and a summary of snoozed and dismissed items. Each item names its pill, entity, next action and the reason for its rank.",
     "inputSchema": {

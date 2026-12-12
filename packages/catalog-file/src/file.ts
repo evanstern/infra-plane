@@ -173,6 +173,7 @@ export const createFileCatalog = (options: FileCatalogOptions): ServiceCatalogPo
         }
         const stored: CatalogEntry = {
           ...input,
+          dependsOn: input.dependsOn ?? [],
           version: (current?.version ?? 0) + 1,
           updatedAt: clock(),
           updatedBy: actor,

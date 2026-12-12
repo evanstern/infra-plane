@@ -170,7 +170,7 @@ describe("workload plans on the wire", () => {
     expect(planSchema.safeParse({ ...plan, vmid: "x" }).success).toBe(false);
   });
 
-  it("add four registry codes after the existing ones (specs 045, 046 and 048 append after them)", () => {
+  it("add four registry codes after the existing ones (specs 045, 046, 048, 052 and 055 append after them)", () => {
     const keys = Object.keys(ERROR_CODES);
     const at = keys.indexOf("runtime.host_not_found");
     expect(keys.slice(at, at + 4)).toEqual([

@@ -13,6 +13,7 @@ import {
   getStackDetail,
   listTimeline,
 } from "~/lib/api";
+import { hasDependencyEdges, loadDependenciesOrNull } from "~/lib/dependencies";
 import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
 import { parseStackKey } from "~/lib/runtime";
 import {
@@ -67,7 +68,7 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
   const placement = entry.placement;
   const placeKey = placementEntityKey(placement);
   const subject = backupSubjectKey(entry);
-  const [coverage, inventory, hosts, ownHealth, placedHealth, backupKnown, recent] =
+  const [coverage, inventory, hosts, ownHealth, placedHealth, backupKnown, recent, deps] =
     await Promise.all([
       getCoverage().catch(() => null),
       getInventory().catch(() => null),
@@ -84,6 +85,7 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
         (page) => page.events,
         () => [],
       ),
+      loadDependenciesOrNull(`service:${name}`),
     ]);
 
   let stack: StackLayoutData | null = null;
@@ -130,6 +132,7 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
       health: health !== null,
       logs: stack?.host.capabilities.logs === true,
       docs: entry.docs.length > 0,
+      dependencies: hasDependencyEdges(deps),
     }),
     stack,
     placementMissing,

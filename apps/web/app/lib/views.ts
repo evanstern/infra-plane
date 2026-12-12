@@ -139,6 +139,7 @@ const TAB_LABELS: Record<string, string> = {
   changes: "Changes",
   logs: "Logs",
   health: "Health",
+  dependencies: "Dependencies",
   overview: "Overview",
 };
 
@@ -209,6 +210,10 @@ export function serviceTabView(tab: string): ViewHandle {
 
 export const backupsReportView: ViewHandle = () => {
   return { key: "estate:backups", name: "Backups", icon: "backups", kind: "backups" };
+};
+
+export const dependencyMapView: ViewHandle = () => {
+  return { key: "estate:map", name: "Dependency map", icon: "estate", kind: "estate" };
 };
 
 export const healthReportView: ViewHandle = () => {

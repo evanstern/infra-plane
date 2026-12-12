@@ -6,6 +6,7 @@ import { formatTime, useTimeFormat } from "../../lib/format";
 import { cn } from "../../lib/utils";
 import { ActorTag, toActorTag } from "./actor-tag";
 import { ApproveGuard } from "./approve-guard";
+import { BlastRadiusList } from "./blast-radius-list";
 import { StatusBadge } from "./status-badge";
 
 export const ACTION_TEXT: Record<string, string> = {
@@ -355,6 +356,8 @@ export function PlanCard({
         </section>
 
         {plan.rawChange ? <RawChangeSection raw={plan.rawChange} /> : null}
+
+        {plan.blastRadius ? <BlastRadiusList radius={plan.blastRadius} /> : null}
 
         {plan.destructive ? (
           <section className="rounded-md border border-border border-l-[3px] border-l-ic-warn bg-bg-warn-soft px-4 py-3">

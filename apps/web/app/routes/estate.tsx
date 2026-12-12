@@ -59,6 +59,9 @@ export function HydrateFallback() {
         <Link to="/estate/reports/health" className="underline-offset-2 hover:underline">
           Health report
         </Link>
+        <Link to="/estate/map" className="underline-offset-2 hover:underline">
+          Dependency map
+        </Link>
       </nav>
       <p className="mt-2 text-sm text-muted-foreground">Loading...</p>
     </section>
@@ -99,7 +102,15 @@ function EstateView({
 
       <ServicesSection catalog={catalog} coverage={coverage} nowMs={nowMs} />
 
-      <h2 className="text-lg font-semibold">Nodes and VMs</h2>
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="text-lg font-semibold">Nodes and VMs</h2>
+        <Link
+          to="/estate/map"
+          className="text-sm text-[var(--fg-accent)] underline-offset-2 hover:underline"
+        >
+          Dependency map
+        </Link>
+      </div>
       {nodes.length === 0 ? (
         <p className="text-sm text-muted-foreground">No nodes reported.</p>
       ) : null}

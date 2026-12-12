@@ -40,6 +40,7 @@ import type { Hono } from "hono";
 import { buildAgentServices } from "../src/agent-runtime-wiring.js";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
+import { buildDependencies } from "../src/dependencies-wiring.js";
 import { type BuiltDrills, buildDrills } from "../src/drill-wiring.js";
 import type { AppEnv } from "../src/env.js";
 import { type BuiltHygiene, buildHygiene } from "../src/hygiene-wiring.js";
@@ -192,6 +193,12 @@ export const startHarness = async (
       return realBackups.recordProof(actor, key, input);
     },
   };
+  const dependencyWiring = buildDependencies({
+    inventory,
+    runtime: opts.runtime ?? null,
+    clock,
+    sources: config.dependencySources,
+  });
   const drills = opts.drillPort
     ? buildDrills(config, { store, clock, port: opts.drillPort })
     : null;
@@ -202,6 +209,7 @@ export const startHarness = async (
     clock,
     adapter: "fake",
     pollMs: 10,
+    blastRadius: dependencyWiring.blastRadiusForPlan,
     ...(drills
       ? {
           drill: {
@@ -253,6 +261,7 @@ export const startHarness = async (
     inventory,
     gate,
     backups,
+    dependencyWiring,
     scheduler,
     reportBinding,
     audit,

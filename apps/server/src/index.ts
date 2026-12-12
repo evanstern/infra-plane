@@ -123,7 +123,7 @@ const main = async (): Promise<void> => {
   }
 
   // Plans left applying by a previous process are closed as unknown, never retried (FR-014).
-  const { inventory, gate, backups, drills, drillJob } = buildDomainServices({
+  const { inventory, gate, backups, dependencyWiring, drills, drillJob } = buildDomainServices({
     config,
     store,
     hypervisor,
@@ -269,6 +269,7 @@ const main = async (): Promise<void> => {
     inventory,
     gate,
     backups,
+    dependencyWiring,
     ...agent,
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),

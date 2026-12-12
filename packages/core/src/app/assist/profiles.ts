@@ -136,6 +136,22 @@ export const ASSIST_PROFILES: readonly AssistProfile[] = [
       "operator confirms before an agent run starts.",
   }),
   profile({
+    id: "estate.map",
+    name: "Dependency map",
+    tools: ["get_dependencies", "get_blast_radius"],
+    writes: none,
+    intents: ["select", "navigate"],
+    suggestions: [
+      { prompt: "What breaks if this goes away?", effect: "read" },
+      { prompt: "What does this need?", effect: "read" },
+    ],
+    preamble:
+      "The operator is looking at the dependency map. Read what the selected entity needs and " +
+      "what its blast radius is, and cite the sources the answer was read from. A source that " +
+      "was missing means the list may be incomplete; say so.",
+    limit: "On the map the assistant only reads; a change is planned from the entity's own page.",
+  }),
+  profile({
     id: "estate.report.backups",
     name: "Backups report",
     tools: ["list_backups", "get_backup_subject"],

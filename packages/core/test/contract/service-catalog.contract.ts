@@ -42,6 +42,7 @@ const input = (name: string, over: Partial<CatalogEntryInput> = {}): CatalogEntr
   docs: [{ title: "Runbook", ref: "https://docs.example.internal/sample" }],
   backup: { expected: "subject", subject: "service:sample" },
   notes: "",
+  dependsOn: [],
   ...over,
 });
 
@@ -159,6 +160,15 @@ export const serviceCatalogContract = (
           { placement: null, backup: { expected: "none", reason: "Rebuilt from source." } },
         ],
         ["india", { displayName: null, docs: [] }],
+        [
+          "kilo",
+          {
+            dependsOn: [
+              { service: "alpha", label: "reads" },
+              { service: "not-in-catalog-yet", label: "routes to" },
+            ],
+          },
+        ],
       ];
       for (const [n, over] of forms) {
         const put = await h.port.put(input(n, over), null, null, soon());
@@ -166,6 +176,29 @@ export const serviceCatalogContract = (
         expect(got).toEqual(put);
         expect(got?.placement).toEqual("placement" in over ? over.placement : input(n).placement);
       }
+    });
+
+    it("round-trips dependsOn (spec 055) and reads an entry without it as empty", async () => {
+      const links = [
+        { service: "alpha", label: "reads" },
+        { service: "bravo", label: 'calls "v2"\nline' },
+      ];
+      const put = await h.port.put(input("lima", { dependsOn: links }), null, null, soon());
+      expect(put.dependsOn).toEqual(links);
+      expect((await h.port.get("lima", soon()))?.dependsOn).toEqual(links);
+      const plain = await h.port.put(input("mike"), null, null, soon());
+      expect(plain.dependsOn).toEqual([]);
+      const v2 = await h.port.put(input("lima", { dependsOn: [] }), put.version, null, soon());
+      expect(v2.dependsOn).toEqual([]);
+      await expectPortError(
+        h.port.put(
+          input("november", { dependsOn: [{ service: "alpha", label: "" }] }),
+          null,
+          null,
+          soon(),
+        ),
+        "Invalid",
+      );
     });
 
     it("throws Unreachable for a deadline already past", async () => {

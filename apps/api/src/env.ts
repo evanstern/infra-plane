@@ -11,6 +11,7 @@ import type {
   BackupService,
   CatalogService,
   CoverageService,
+  DependencyService,
   DetectorService,
   DrillService,
   Gate,
@@ -70,6 +71,8 @@ export interface ApiServices {
   readonly catalog?: CatalogService;
   /** The coverage matrix; absent when no catalog is configured (spec 046). */
   readonly coverage?: CoverageService;
+  /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
+  readonly dependencies?: DependencyService;
   readonly inbox: InboxService;
   readonly scheduler: SchedulerService;
   /** Configured agent runtimes and the runs started on them (spec 052). */

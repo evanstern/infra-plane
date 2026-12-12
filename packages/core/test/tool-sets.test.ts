@@ -94,7 +94,7 @@ describe("default agent tool set", () => {
             !INVESTIGATOR_ONLY_OPERATIONS.includes(id),
         ),
     );
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(38);
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(40);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 
@@ -104,17 +104,19 @@ describe("default agent tool set", () => {
       runtime: {} as never,
       health: {} as never,
       catalog: { writable: () => true } as never,
+      dependencies: {} as never,
     });
-    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(32);
+    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(34);
     // The two host hygiene operations (spec 048) need a hygiene service as well.
     const withHygiene = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
       runtime: {} as never,
       health: {} as never,
       catalog: { writable: () => true } as never,
+      dependencies: {} as never,
       hygiene: {} as never,
     });
-    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withHygiene)).toHaveLength(34);
+    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withHygiene)).toHaveLength(36);
     // With the alert and detector services (spec 059) the three alert reads join: 35.
     const withAlerts = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
@@ -204,7 +206,7 @@ describe("resolveKeyToolSet", () => {
 describe("chat.base (spec 038 FR-004, FR-005)", () => {
   const all = { hypervisor: { taskLog: true } };
 
-  it("holds the nine read operations over live state, plan_change, then show", () => {
+  it("holds the read operations over live state, plan_change, then show", () => {
     expect(CHAT_BASE_TOOL_SET.id).toBe("chat.base");
     expect(CHAT_BASE_TOOL_SET.operations).toEqual([
       "list_nodes",
@@ -216,6 +218,8 @@ describe("chat.base (spec 038 FR-004, FR-005)", () => {
       "get_plan",
       "list_backups",
       "get_backup_subject",
+      "get_dependencies",
+      "get_blast_radius",
       "plan_change",
       "show",
     ]);

@@ -15,6 +15,7 @@ const entry: CatalogEntry = {
   docs: [{ title: "Runbook", ref: "akashic:abc" }],
   backup: { expected: "none", reason: "Rebuilt from source." },
   notes: "n",
+  dependsOn: [{ service: "proxy", label: "routes to" }],
   version: 2,
   updatedAt: new Date("2026-12-11T10:00:00.000Z"),
   updatedBy: "operator:alice",
@@ -27,6 +28,12 @@ describe("catalog record codec", () => {
     expect(rec.updatedAt).toBe("2026-12-11T10:00:00.000Z");
     const back = parseCatalogRecord(JSON.parse(JSON.stringify(rec)));
     expect(back).toEqual({ ok: true, entry });
+  });
+
+  it("reads a record stored before dependsOn as empty", () => {
+    const { dependsOn: _d, ...old } = toCatalogRecord(entry);
+    const back = parseCatalogRecord(JSON.parse(JSON.stringify(old)));
+    expect(back.ok && back.entry.dependsOn).toEqual([]);
   });
 
   it("reports why a record does not parse", () => {
