@@ -18,6 +18,6 @@
 
 - [x] T001 Ports and contract cases (D1)
 - [x] T002 Proxmox jobs and fixture (D2); fake and backup-hypervisor (D3); SC1
-- [ ] T003 Backup service flag, contracts, coverage (D4, D5); SC2, SC3
+- [x] T003 Backup service flag, contracts, coverage (D4, D5); SC2, SC3
 - [ ] T004 Web: schedule display and flag (D6); SC4
 - [ ] T005 Docs (D7); full check
