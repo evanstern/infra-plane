@@ -37,6 +37,8 @@ export const goldenCaseSchema = z
     mustCite: z.array(mustCiteSchema).default([]),
     /** Phrases the answer text must contain, case-insensitive. */
     mustContain: z.array(z.string().min(1).max(200)).default([]),
+    /** Phrases the answer text must not contain, case-insensitive (spec 091). */
+    mustNotContain: z.array(z.string().min(1).max(200)).default([]),
     tags: z.array(z.string().min(1).max(64)).default([]),
     /** Phrase in the answer sentence, to the provenance that sentence must carry (spec 069). */
     expectProvenance: z.record(z.string().min(1).max(200), provenanceSchema).optional(),
@@ -115,6 +117,7 @@ export const EVAL_FAILURES = [
   "wrong-abstention",
   "missing-citation",
   "missing-phrase",
+  "forbidden-phrase",
   "unsupported-citation",
   "judge-unsettled",
   "wrong-provenance",
@@ -141,6 +144,8 @@ export const evalCaseScoreSchema = z.object({
   /** Required items, and how many of them the answer cited. */
   mustCite: z.object({ required: nonNegInt, cited: nonNegInt, missing: z.array(z.string()) }),
   phrasesMissing: z.array(z.string()),
+  /** `mustNotContain` phrases found in the answer text. Absent in older records. */
+  phrasesForbidden: z.array(z.string()).default([]),
   /**
    * Provenance of the phrases the case declared in `expectProvenance` (spec 069): how many it
    * declared, how many sat in a sentence with that value, and the phrases that did not. Null when

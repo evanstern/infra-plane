@@ -57,6 +57,7 @@
     "@infra-plane/media-emby": "workspace:*",
     "@infra-plane/media-fake": "workspace:*",
     "@infra-plane/metrics-beszel": "workspace:*",
+    "@infra-plane/metrics-hypervisor": "workspace:*",
     "@infra-plane/mount-fake": "workspace:*",
     "@infra-plane/mount-ssh": "workspace:*",
     "@infra-plane/notifier-fake": "workspace:*",

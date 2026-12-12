@@ -36,6 +36,7 @@ export const vmResourceRoutes = (): Hono<ApiEnv> => {
         metrics: caps.metrics === true,
         resizeDisk: caps.resizeDisk === true,
         console: caps.console === true,
+        nodeMetrics: caps.nodeMetrics === true,
       } satisfies VmCapabilitiesView);
     }),
   );

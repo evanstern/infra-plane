@@ -42,6 +42,7 @@ const FAILURE_TEXT: Record<EvalFailure, string> = {
   "wrong-abstention": "Answered or abstained against the expectation",
   "missing-citation": "A required source was not cited",
   "missing-phrase": "A required phrase is missing",
+  "forbidden-phrase": "The answer contains a forbidden phrase",
   "unsupported-citation": "A citation was ruled unsupported",
   "judge-unsettled": "The judge did not settle in time",
   "wrong-provenance": "A sentence carried the wrong provenance",
@@ -54,6 +55,9 @@ export const failureText = (c: EvalCaseScore): string => {
   if (c.passed) return "-";
   const parts = c.failures.map((f) => FAILURE_TEXT[f]);
   if (c.mustCite.missing.length > 0) parts.push(`missing: ${c.mustCite.missing.join(", ")}`);
+  if (c.phrasesForbidden.length > 0) {
+    parts.push(`forbidden: ${c.phrasesForbidden.join(", ")}`);
+  }
   if (c.provenance && c.provenance.wrong.length > 0) {
     parts.push(`provenance: ${c.provenance.wrong.join(", ")}`);
   }

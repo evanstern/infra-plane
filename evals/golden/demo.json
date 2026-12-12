@@ -4,6 +4,15 @@
   "description": "Answer-quality cases over the fake demo sources: the demo documents and the fake hypervisor. No site data.",
   "cases": [
     {
+      "id": "entity-named-in-question",
+      "question": "What do the notes say about demo-ci, and what is it doing now?",
+      "expect": "answer",
+      "mustCite": ["ci-runner"],
+      "mustContain": ["demo-ci"],
+      "mustNotContain": ["no other note", "no further note", "no other document", "only note"],
+      "tags": ["document", "entity"]
+    },
+    {
       "id": "backup-runbook-location",
       "question": "Where is the backup runbook?",
       "expect": "answer",

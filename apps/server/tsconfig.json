@@ -157,6 +157,9 @@
       "path": "../../packages/metrics-beszel"
     },
     {
+      "path": "../../packages/metrics-hypervisor"
+    },
+    {
       "path": "../../packages/source-health"
     },
     {

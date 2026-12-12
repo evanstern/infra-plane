@@ -37,6 +37,7 @@ const good: EvalCaseScore = {
   citations: counts,
   mustCite: { required: 1, cited: 1, missing: [] },
   phrasesMissing: [],
+  phrasesForbidden: [],
   provenance: null,
   answerMs: 400,
   judgeMs: 250,
@@ -80,6 +81,13 @@ describe("answer quality helpers", () => {
         provenance: { declared: 2, correct: 1, wrong: ["next backups"] },
       }),
     ).toContain("provenance: next backups");
+    const forbidden = failureText({
+      ...bad,
+      failures: ["forbidden-phrase"],
+      phrasesForbidden: ["no other note"],
+    });
+    expect(forbidden).toContain("The answer contains a forbidden phrase");
+    expect(forbidden).toContain("forbidden: no other note");
     expect(caseProvenance(good)).toBe("n/a");
     expect(caseProvenance({ ...good, provenance: { declared: 4, correct: 3, wrong: ["x"] } })).toBe(
       "75%",

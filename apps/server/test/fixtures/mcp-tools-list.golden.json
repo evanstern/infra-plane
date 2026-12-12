@@ -245,6 +245,53 @@
     }
   },
   {
+    "name": "get_node_resources",
+    "description": "Reads one hypervisor node's allocation: cores, sockets, memory, root disk and uptime, with the time it was read.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "node": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": ["node"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "get_node_metrics",
+    "description": "Reads one hypervisor node's metric history (CPU and memory percent, network throughput) for the last hour, day or week (default day). Gaps are null.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "node": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "timeframe": {
+          "default": "day",
+          "type": "string",
+          "enum": ["hour", "day", "week"]
+        }
+      },
+      "required": ["node"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
     "name": "get_plan",
     "description": "Reads a plan: status, steps with task refs, outcome and expiry.",
     "inputSchema": {
