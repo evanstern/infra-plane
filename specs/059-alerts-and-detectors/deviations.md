@@ -125,3 +125,45 @@ an alert can name `host:<name>` and group with that host's checks.
 
 `accepted[].fingerprint` is the fingerprint the format produced (what the sender knows), not the
 stored `<sender>:<fingerprint>`. `groupId` is empty for a `resolved` payload that matched nothing.
+
+## D15. The `alert.group` kind declares a default group; each item carries its own (T017)
+
+The Inbox kind registry fixes one `group` per kind (spec 034 D6), but the contract puts a critical
+group in Cannot wait and a warning or info group in This week. The kind declares `this-week` and
+each item sets its own `group` from the severity. Nothing in the Inbox service reads the kind's
+`group` beyond the declaration, and the registry test that checks "item group equals kind group"
+holds because no fixture there has an alert group.
+
+## D16. The e2e and screenshots read demo state through a control port (T015, T019)
+
+`IP_ALERTS_CONTROL_PORT` (demo compose publishes 9503, only with `IP_ALERTS=fake`) is the demo
+control the quickstart asks for in step 5: `POST /heartbeats/<name>/lapse` ages the last ping by
+three days and re-evaluates; `POST /heartbeats/<name>/ping` restores it; `GET /notifiers/<name>`
+reports `{ sent, attempts }` of a fake notifier so the e2e can count pushes. The dev server
+(`dev.ts`) has no control port.
+
+## D17. Wiring choices beyond the plan (T015)
+
+- `buildMonitoring` (apps/server/src/alerts-wiring.ts) replaces `buildHealth` at the three roots.
+  Detectors are built inside the health service's construction (a callback receives the metrics
+  ports) because the health service takes its check sources at construction. The service is built
+  when a detector is declared even with no health source and no runtime.
+- A notifier's `linkBase` defaults to `IP_PUBLIC_URL` (the contract leaves it unset, which would
+  make every push link a bare path).
+- The file is parsed with the `yaml` package (added to apps/server; JSON is valid YAML), and the
+  lockfile entry was written by hand because the sandbox cannot run `pnpm install` against this
+  lockfile (it is a two-document lockfile that the sandbox's pnpm rejects).
+- The demo's activity detector uses a 2-minute window so it is up shortly after start (a 30-minute
+  window would leave a silent check, and an Inbox item, for the first half hour).
+- `QaAdapterFactories` gains a required `sourceAlerts` (the factories type has no optional keys).
+
+## D18. The machine endpoints (T016)
+
+- Audit entries for intake and heartbeat use `surface: "system"` and actor `system` with the sender
+  or detector as `target`; refused bad-token requests are audited too, rate-limited and oversize
+  requests are not (they would let a flood grow the audit chain).
+- Order of checks: feature absent (404), unknown sender (404), token (401), rate limit (429), size
+  (413), JSON (400), format (400). A heartbeat detector with no `token` can never be pinged (401).
+- The rate limit is an in-memory sliding window per sender in the API process (60 per minute).
+- The test-send answer is 202 `{ outcome, error }`; a failed push is still a 202 (it was
+  attempted and recorded).
