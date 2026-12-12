@@ -1,8 +1,11 @@
-// Synology storage adapter (ADR-0032, spec 060 R2): reads volumes and shares from the DSM web API
-// with a read-only account. Read-only: the only calls are login, SYNO.Storage.CGI.Storage
-// load_info, SYNO.Core.Share list and logout. Every failure leaves as a PortError; neither the
-// password nor the session id appears in a message or a request URL. Field names are recorded in
-// specs/060-storage-health/deviations.md as assumptions to verify against a live DSM.
+// Synology storage adapter (ADR-0032, spec 060 R2, spec 074): reads volumes and shares from the
+// DSM web API with a read-only account. Read-only: the only calls are login, SYNO.Storage.CGI.Storage
+// load_info, SYNO.Core.Share list, SYNO.FileStation.List list_share and logout. An account outside
+// the administrators group gets DSM 105 on the first two; the adapter then reads File Station
+// instead (spec 074 D2): volumes are derived from the shares, and quotas and share use are not
+// known. Every failure leaves as a PortError; neither the password nor the session id appears in a
+// message or a request URL. Field names are recorded in specs/060-storage-health/deviations.md as
+// assumptions to verify against a live DSM.
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import {
@@ -20,7 +23,7 @@ export interface SynologyStorageOptions {
   readonly instance: string;
   /** Origin of DSM, for example "https://nas.example.internal:5001". */
   readonly baseUrl: string;
-  /** A read-only DSM account. */
+  /** A read-only DSM account; it need not be an administrator (spec 074). */
   readonly username: string;
   readonly password: string;
   /** PEM bundle that signed the server certificate (as the hypervisor adapter takes it). */
@@ -35,9 +38,9 @@ export interface SynologyStorage extends StoragePort {
   dispose(): Promise<void>;
 }
 
-const SESSION = "infra-plane";
 const MB = 1_048_576;
 const ENTRY = "/webapi/entry.cgi";
+const NO_RIGHT = Symbol("DSM 105");
 
 interface DsmReply {
   readonly success: boolean;
@@ -62,7 +65,8 @@ export const createSynologyStorage = (opts: SynologyStorageOptions): SynologySto
   const base = new URL(opts.baseUrl);
   const secure = base.protocol === "https:";
   const prefix = base.pathname.replace(/\/+$/, "");
-  const caps: StorageCapabilities = { volumes: true, shares: true, quotas: true };
+  /** "admin" until DSM answers 105 to an admin call; a new login starts over (spec 074 D2). */
+  let mode: "admin" | "fs" = "admin";
   const protocols: readonly ShareProtocol[] = opts.protocols ?? ["other"];
   let sid: string | null = null;
 
@@ -150,7 +154,6 @@ export const createSynologyStorage = (opts: SynologyStorageOptions): SynologySto
         method: "login",
         account: opts.username,
         passwd: opts.password,
-        session: SESSION,
         format: "sid",
       },
       timeoutLeft(deadline),
@@ -165,11 +168,17 @@ export const createSynologyStorage = (opts: SynologyStorageOptions): SynologySto
     if (typeof got !== "string" || got === "")
       throw new PortError("Invalid", `${opts.instance} returned no session`);
     sid = got;
+    mode = "admin";
     return got;
   };
 
   /** A data call with the session; on DSM 119 (session gone) logs in again once and retries. */
-  const data = async (params: Record<string, string>, deadline: Date): Promise<unknown> => {
+  const data = async (
+    params: Record<string, string>,
+    deadline: Date,
+    /** Return `NO_RIGHT` on DSM 105 instead of throwing, so the caller can change mode. */
+    soft = false,
+  ): Promise<unknown> => {
     for (let attempt = 0; attempt < 2; attempt++) {
       const id = sid ?? (await login(deadline));
       const reply = await call({ ...params, _sid: id }, timeoutLeft(deadline));
@@ -180,6 +189,7 @@ export const createSynologyStorage = (opts: SynologyStorageOptions): SynologySto
         if (attempt === 0) continue;
         throw new PortError("Forbidden", `${opts.instance} would not keep a session (DSM ${c})`);
       }
+      if (c === 105 && soft) return NO_RIGHT;
       if (c === 105 || (c >= 400 && c <= 410))
         throw new PortError("Forbidden", `${opts.instance} refused the request (DSM ${c})`);
       throw new PortError("Invalid", `${opts.instance} returned an error (DSM ${c})`);
@@ -192,11 +202,14 @@ export const createSynologyStorage = (opts: SynologyStorageOptions): SynologySto
     readonly path: string | null;
   }
 
-  const readVolumes = async (deadline: Date): Promise<RawVolume[]> => {
+  /** The admin volume list, or `NO_RIGHT` when DSM answers 105 (the account is no administrator). */
+  const readVolumes = async (deadline: Date): Promise<RawVolume[] | typeof NO_RIGHT> => {
     const d = await data(
       { api: "SYNO.Storage.CGI.Storage", version: "1", method: "load_info" },
       deadline,
+      true,
     );
+    if (d === NO_RIGHT) return NO_RIGHT;
     const list = isRecord(d) ? d.volumes : undefined;
     if (!Array.isArray(list))
       throw new PortError("Invalid", `${opts.instance} returned an unexpected volume list`);
@@ -226,57 +239,140 @@ export const createSynologyStorage = (opts: SynologyStorageOptions): SynologySto
     return out;
   };
 
+  /**
+   * File Station mode (spec 074 D4, D5, D7): one list of the shares the account may read. Volumes
+   * come from the `real_path` of each share; a share is kept at `/volume<n>/<name>` (this drops the
+   * account's home) or at `/<mount>/<name>` (a USB disk, with no volume).
+   */
+  const readFileStation = async (
+    deadline: Date,
+  ): Promise<{ volumes: StorageVolume[]; shares: StorageShare[] }> => {
+    const d = await data(
+      {
+        api: "SYNO.FileStation.List",
+        version: "2",
+        method: "list_share",
+        additional: JSON.stringify(["volume_status", "real_path"]),
+      },
+      deadline,
+    );
+    const list = isRecord(d) ? d.shares : undefined;
+    if (!Array.isArray(list))
+      throw new PortError("Invalid", `${opts.instance} returned an unexpected share list`);
+    const at = new Date();
+    const volumes = new Map<string, StorageVolume>();
+    const shares: StorageShare[] = [];
+    const seen = new Set<string>();
+    for (const raw of list) {
+      if (!isRecord(raw) || typeof raw.name !== "string" || raw.name === "") continue;
+      const extra = isRecord(raw.additional) ? raw.additional : {};
+      const real = typeof extra.real_path === "string" ? extra.real_path : "";
+      const onVolume = /^\/volume(\d+)\//.exec(real);
+      if (onVolume) {
+        const id = `volume_${onVolume[1]}`;
+        const prev = volumes.get(id);
+        if (prev === undefined || prev.totalBytes === null) {
+          const st = isRecord(extra.volume_status) ? extra.volume_status : {};
+          const total = num(st.totalspace);
+          const free = num(st.freespace);
+          volumes.set(id, {
+            id,
+            name: `Volume ${onVolume[1]}`,
+            status: "unknown",
+            totalBytes: total,
+            usedBytes: total === null || free === null ? null : Math.max(0, total - free),
+            at,
+          });
+        }
+      }
+      const own = /^\/volume(\d+)\/[^/]+$/.exec(real);
+      const mount = own ? null : /^\/[^/]+\/[^/]+$/.exec(real);
+      if ((!own && !mount) || seen.has(raw.name)) continue;
+      seen.add(raw.name);
+      shares.push({
+        name: raw.name,
+        volumeId: own ? `volume_${own[1]}` : null,
+        protocols: [...protocols],
+        usedBytes: null,
+        quotaBytes: null,
+        at,
+      });
+    }
+    if (shares.length === 0)
+      throw new PortError("Forbidden", `${opts.instance} lets the account read no shared folder`);
+    return { volumes: [...volumes.values()], shares };
+  };
+
+  /** The admin share list, or `NO_RIGHT` when DSM answers 105 to it or to the volume list. */
+  const readAdminShares = async (deadline: Date): Promise<StorageShare[] | typeof NO_RIGHT> => {
+    const volumes = await readVolumes(deadline);
+    if (volumes === NO_RIGHT) return NO_RIGHT;
+    const byPath = new Map(volumes.flatMap((v) => (v.path ? [[v.path, v.volume.id]] : [])));
+    const d = await data(
+      {
+        api: "SYNO.Core.Share",
+        version: "1",
+        method: "list",
+        additional: JSON.stringify(["vol_path", "share_quota", "quota_value"]),
+      },
+      deadline,
+      true,
+    );
+    if (d === NO_RIGHT) return NO_RIGHT;
+    const list = isRecord(d) ? d.shares : undefined;
+    if (!Array.isArray(list))
+      throw new PortError("Invalid", `${opts.instance} returned an unexpected share list`);
+    const at = new Date();
+    const out: StorageShare[] = [];
+    const seen = new Set<string>();
+    for (const raw of list) {
+      if (!isRecord(raw) || typeof raw.name !== "string" || raw.name === "" || seen.has(raw.name))
+        continue;
+      seen.add(raw.name);
+      const quotaMb = num(raw.quota_value);
+      const usedMb = num(raw.share_quota_used);
+      out.push({
+        name: raw.name,
+        volumeId: typeof raw.vol_path === "string" ? (byPath.get(raw.vol_path) ?? null) : null,
+        protocols: [...protocols],
+        usedBytes: usedMb === null ? null : Math.round(usedMb * MB),
+        quotaBytes: quotaMb === null || quotaMb === 0 ? null : Math.round(quotaMb * MB),
+        at,
+      });
+    }
+    return out;
+  };
+
   return {
     instance: opts.instance,
     kind: "synology",
-    capabilities: () => ({ ...caps }),
+    capabilities: (): StorageCapabilities => ({
+      volumes: true,
+      shares: true,
+      quotas: mode === "admin",
+    }),
     async listVolumes(deadline) {
-      return (await readVolumes(deadline)).map((v) => v.volume);
+      if (mode === "admin") {
+        const volumes = await readVolumes(deadline);
+        if (volumes !== NO_RIGHT) return volumes.map((v) => v.volume);
+        mode = "fs";
+      }
+      return (await readFileStation(deadline)).volumes;
     },
     async listShares(deadline) {
-      const volumes = await readVolumes(deadline);
-      const byPath = new Map(volumes.flatMap((v) => (v.path ? [[v.path, v.volume.id]] : [])));
-      const d = await data(
-        {
-          api: "SYNO.Core.Share",
-          version: "1",
-          method: "list",
-          additional: JSON.stringify(["vol_path", "share_quota", "quota_value"]),
-        },
-        deadline,
-      );
-      const list = isRecord(d) ? d.shares : undefined;
-      if (!Array.isArray(list))
-        throw new PortError("Invalid", `${opts.instance} returned an unexpected share list`);
-      const at = new Date();
-      const out: StorageShare[] = [];
-      const seen = new Set<string>();
-      for (const raw of list) {
-        if (!isRecord(raw) || typeof raw.name !== "string" || raw.name === "" || seen.has(raw.name))
-          continue;
-        seen.add(raw.name);
-        const quotaMb = num(raw.quota_value);
-        const usedMb = num(raw.share_quota_used);
-        out.push({
-          name: raw.name,
-          volumeId: typeof raw.vol_path === "string" ? (byPath.get(raw.vol_path) ?? null) : null,
-          protocols: [...protocols],
-          usedBytes: usedMb === null ? null : Math.round(usedMb * MB),
-          quotaBytes: quotaMb === null || quotaMb === 0 ? null : Math.round(quotaMb * MB),
-          at,
-        });
+      if (mode === "admin") {
+        const shares = await readAdminShares(deadline);
+        if (shares !== NO_RIGHT) return shares;
+        mode = "fs";
       }
-      return out;
+      return (await readFileStation(deadline)).shares;
     },
     async dispose() {
       const id = sid;
       sid = null;
       if (id === null) return;
       try {
-        await call(
-          { api: "SYNO.API.Auth", version: "6", method: "logout", session: SESSION, _sid: id },
-          3000,
-        );
+        await call({ api: "SYNO.API.Auth", version: "6", method: "logout", _sid: id }, 3000);
       } catch {
         // A logout that fails leaves a session that DSM expires on its own.
       }
