@@ -3,7 +3,7 @@
 number: 0073
 title: Agent-authored fix pull requests: draft only, the forge's review is the gate
 date: 2026-12-12
-status: Proposed
+status: Accepted
 tags: [architecture, agents, security, forge]
 ---
 

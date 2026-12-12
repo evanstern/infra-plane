@@ -86,6 +86,8 @@ export const PLAN_WORDS: Readonly<Record<PlanAction, PlanWords>> = {
           : null;
     },
   },
+  // The command text is never echoed; the row names the host it ran on.
+  "host.command": { label: "command", main: (i) => quoted(i.target?.name) },
   "route.sync": { label: "route sync", main: (i) => quoted(i.params.proxy) },
   "dns.sync": { label: "DNS sync", main: (i) => quoted(i.params.dns) },
   "iac.apply": {
