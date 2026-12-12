@@ -92,6 +92,7 @@ that contains the value. A trailing newline in the file is ignored. Never set bo
 | `IP_DEPLOY`                                            | no                      | Demo only: `fake` configures a fake deploy runner for the demo stacks (a deploy and a rollback succeed; one stack fails with a redacted log). Not allowed together with `IP_DEPLOY_FILE`, or when `NODE_ENV=production`. Writes only against fakes.                                                                                                                                                                                                                                                                                                                                                                                              |
 | `IP_IAC_FILE`                                          | no                      | Path of a JSON file that lists IaC workspaces (adapters `terraform`, which runs `terraform` or `tofu`, and `fake`) for scheduled drift checks, and the `host/stack` keys opted in to reconcile by configuration; format, every key, a copy-paste example and a verification step per adapter in `docs/iac-runners.md` and `docs/drift-checks.md`. A file that is not valid refuses start-up, naming the key. The file holds no secret: the tool's credentials are named by `env` and read from the environment. A missing binary does not stop start-up. Unset: no IaC drift (stack and config drift still come from the desired-state sources). |
 | `IP_IAC`                                               | no                      | Demo only: `fake` configures two fake IaC workspaces for the demo (`network` in sync, `compute` drifted). Not allowed together with `IP_IAC_FILE`, or when `NODE_ENV=production`. Reads only against fakes.                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `IP_PROVISIONING_CONTROL_PORT`                         | no                      | Demo only: a local port (with `IP_IAC=fake`) whose `POST /pulls/<n>/merge` and `/close` stand in for the forge's merge and close buttons, for the provisioning walk. Refused without `IP_IAC=fake` and when `NODE_ENV=production`. Not published outside the demo compose file's loopback mapping.                                                                                                                                                                                                                                                                                                                                               |
 | `IP_SECRETS_FILE`                                      | no                      | Path of a JSON file that lists secret sources (adapters `stack-refs`, `vaultwarden`, `fake`) with mapping and rotation rules; format, every key and a verification step per adapter in `docs/secrets.md`. A file that is not valid refuses start-up, naming the key. The file holds no secret: a token is named by `tokenEnv`. Unset: no inventory data; `GET /api/secrets` answers an empty inventory.                                                                                                                                                                                                                                          |
 | `IP_SECRETS`                                           | no                      | Demo only: `fake` configures a fake source of secret names and ages with demo rotation rules (the Secrets page shows every state). Not allowed together with `IP_SECRETS_FILE`, or when `NODE_ENV=production`.                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `IP_NETWORK_FILE`                                      | no                      | Path of a JSON file that lists proxy instances (adapters `traefik-file`, `fake`), DNS instances (adapters `pihole`, `fake`) and the path of the declarations file; format, every key and a verification step per adapter in `docs/proxy-routes.md` and `docs/dns-records.md`. A file that is not valid refuses start-up, naming the key. The file holds no secret: a Pi-hole app password is named by `passwordEnv` or `passwordFile`. Unset: routes and DNS records are not managed; `GET /api/network/routes` answers no rows.                                                                                                                 |
@@ -513,12 +514,25 @@ verification are in [`deploy-runners.md`](deploy-runners.md).
 
 `IP_IAC_FILE` and `IP_IAC` (table above) add infrastructure workspaces to the **Drift check** job
 kind of the scheduler, and list the stacks that opt in to reconcile by configuration. A check only
-reads: it never applies IaC, and reconcile only creates a deploy plan that an operator approves
+reads: it never applies IaC (apply exists only for provisioning and other approved plans, behind
+`terraform.apply` in the file), and reconcile only creates a deploy plan that an operator approves
 and applies. A workspace's tool (`terraform` or `tofu`) and its directories must be reachable from
 the container; its credentials arrive as environment variables named by `env` in the file, filled
 from your secret store, never written in the file. The format, every key per adapter, examples and
 verification are in [`iac-runners.md`](iac-runners.md); the schedule, reconcile and the checks'
 results are in [`drift-checks.md`](drift-checks.md).
+
+## Provisioning VMs
+
+The IaC file's `profiles` list and its `terraform` object (`apply`, `planTtlSec`, `planDir`) turn
+on **New VM**. It needs: the workspace's `root` to be a git checkout kept current (the apply is
+refused with `iac.behind` otherwise; see
+[`iac-runners.md`](iac-runners.md#keeping-the-checkout-current)); the profile's repository in
+`IP_CHANGE_REPOS` with forge credentials as for the other change proposals; the tool and a
+writable `planDir` inside the container; and the **vm-proposals.read** schedule (added on
+**Agents**) so merged proposals are noticed. The demo compose file also sets
+`IP_PROVISIONING_CONTROL_PORT=9510` (loopback only). Format, every key and the verification order
+are in [`provisioning.md`](provisioning.md).
 
 ## Proxy routes and DNS records
 

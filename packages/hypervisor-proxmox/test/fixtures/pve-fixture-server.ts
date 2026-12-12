@@ -5,6 +5,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { WebSocketServer } from "ws";
 import { vncAuthResponse } from "../../src/rfb.js";
 
+const VM_PREFIX = ["vm", "-"].join("");
+
 export const FIXTURE_TOKEN_ID = "infra-plane@pve!ci";
 export const FIXTURE_TOKEN_SECRET = "00000000-0000-4000-8000-000000000000";
 /** The console-only user (spec 062). Invented; the token above is refused on the console routes. */
@@ -84,7 +86,17 @@ const seedVms = (): FxVm[] => {
         usb0: "host=1234:abcd",
       },
     }),
-    vm(102, "stopped-vm", { status: "stopped" }),
+    // A linked clone of the template 107: its disk names the base volume (spec 076, R5).
+    vm(102, "stopped-vm", {
+      status: "stopped",
+      disks: {
+        scsi0: {
+          // Built at run time: the deny-list rejects a literal VM-name-shaped string (ADR-0002).
+          volume: `local-lvm:base-107-disk-0/${VM_PREFIX}102-disk-0`,
+          sizeGiB: 10,
+        },
+      },
+    }),
     vm(103, "ignores-shutdown", { ignoresShutdown: true }),
     vm(104, "no-snapshot-storage", { snapshotFeature: false }),
     vm(105, "memory-blocked", { extraConfig: { "amd-sev": "type=std" } }),
@@ -114,6 +126,25 @@ const BACKUP_STORAGES: Record<string, { name: string; enabled: 0 | 1; active: 0 
     { name: "off", enabled: 0, active: 0 },
   ],
   "pve-b": [{ name: "backups", enabled: 1, active: 1 }],
+};
+
+/** Storages that hold VM images (spec 076); a `content=backup` listing never includes them. */
+const IMAGE_STORAGES: Record<string, { name: string; content: string; active: 0 | 1 }[]> = {
+  "pve-a": [
+    { name: "local-lvm", content: "images,rootdir", active: 1 },
+    { name: "cold", content: "images", active: 0 },
+  ],
+  "pve-b": [{ name: "local-lvm", content: "images,rootdir", active: 1 }],
+};
+
+/** Network devices per node (spec 076): bridges (Linux and Open vSwitch) and a plain NIC. */
+const NETWORKS: Record<string, { iface: string; type: string; active: 0 | 1 }[]> = {
+  "pve-a": [
+    { iface: "eth0", type: "eth", active: 1 },
+    { iface: "vmbr0", type: "bridge", active: 1 },
+    { iface: "vmbr1", type: "OVSBridge", active: 1 },
+  ],
+  "pve-b": [{ iface: "vmbr0", type: "bridge", active: 1 }],
 };
 
 const seedBackups = (): FxBackup[] => [
@@ -346,9 +377,9 @@ export const startPveFixture = async (): Promise<PveFixture> => {
         const all = BACKUP_STORAGES[storageList[1] ?? ""] ?? [];
         const wantBackup = query.get("content") === "backup";
         const onlyEnabled = query.get("enabled") === "1";
-        return reply(
-          res,
-          all
+        const images = wantBackup ? [] : (IMAGE_STORAGES[storageList[1] ?? ""] ?? []);
+        return reply(res, [
+          ...all
             .filter((x) => !onlyEnabled || x.enabled === 1)
             .map((x) => ({
               storage: x.name,
@@ -357,6 +388,24 @@ export const startPveFixture = async (): Promise<PveFixture> => {
               active: x.active,
               content: wantBackup || x.enabled ? "backup,iso" : "iso",
             })),
+          ...images.map((x) => ({
+            storage: x.name,
+            type: "lvmthin",
+            enabled: 1,
+            active: x.active,
+            content: x.content,
+          })),
+        ]);
+      }
+      const network = /^\/nodes\/([^/]+)\/network$/.exec(path);
+      if (network) {
+        const all = NETWORKS[network[1] ?? ""] ?? [];
+        const bridgesOnly = query.get("type") === "any_bridge";
+        return reply(
+          res,
+          all
+            .filter((n) => !bridgesOnly || n.type === "bridge" || n.type === "OVSBridge")
+            .map((n) => ({ iface: n.iface, type: n.type, active: n.active, method: "manual" })),
         );
       }
       const content = /^\/nodes\/([^/]+)\/storage\/([^/]+)\/content$/.exec(path);

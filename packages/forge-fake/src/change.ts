@@ -7,7 +7,15 @@ import {
   type OpenPullRequestRequest,
   PortError,
 } from "@infra-plane/core";
-import { DEMO_FORGE_REPO, DEMO_RUNBOOK_CONTENT, DEMO_RUNBOOK_PATH } from "./demo.js";
+import {
+  DEMO_CLOUD_INIT_CONTENT,
+  DEMO_CLOUD_INIT_PATH,
+  DEMO_FORGE_REPO,
+  DEMO_RUNBOOK_CONTENT,
+  DEMO_RUNBOOK_PATH,
+  DEMO_VM_TEMPLATE_CONTENT,
+  DEMO_VM_TEMPLATE_PATH,
+} from "./demo.js";
 
 export interface FakeOpenedPullRequest extends OpenPullRequestRequest {
   readonly number: number;
@@ -33,11 +41,18 @@ export interface FakeForgeChangeOptions {
   readonly files?: readonly { repo: string; path: string; content: string }[];
 }
 
-/** The demo's change side: `example/infra` holding the demo runbook file. */
+/**
+ * The demo's change side: `example/infra` holding the demo runbook file and the demo VM and
+ * cloud-init templates of the provisioning profile (spec 076).
+ */
 export const createDemoForgeChange = (): FakeForgeChange =>
   createFakeForgeChange({
     repos: [DEMO_FORGE_REPO],
-    files: [{ repo: DEMO_FORGE_REPO, path: DEMO_RUNBOOK_PATH, content: DEMO_RUNBOOK_CONTENT }],
+    files: [
+      { repo: DEMO_FORGE_REPO, path: DEMO_RUNBOOK_PATH, content: DEMO_RUNBOOK_CONTENT },
+      { repo: DEMO_FORGE_REPO, path: DEMO_VM_TEMPLATE_PATH, content: DEMO_VM_TEMPLATE_CONTENT },
+      { repo: DEMO_FORGE_REPO, path: DEMO_CLOUD_INIT_PATH, content: DEMO_CLOUD_INIT_CONTENT },
+    ],
   });
 
 export const FAKE_CHANGE_URL = "https://forge.example.internal";

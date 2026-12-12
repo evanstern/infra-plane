@@ -6,10 +6,12 @@ whose real state differs are listed in the Drift report's **Infrastructure** sec
 `iac.drifted` Inbox item per workspace. The design is `specs/073-scheduled-drift/` and
 [ADR-0061](adr/0061-iac-runner-port.md).
 
-**It reads; it never applies.** The runner is called with `plan` only. There is no apply method
-anywhere in infra-plane for IaC, and a drift check never changes infrastructure, the tool's state
-or a lock. What to do about IaC drift is the operator's. How a check is scheduled, and the opt-in
-reconcile of stacks, are in [`drift-checks.md`](drift-checks.md).
+**A check reads; it never applies.** A drift check calls the runner with `plan` only and never
+changes infrastructure, the tool's state or a lock. What to do about IaC drift is the operator's.
+Since spec 076 a runner can also **apply a saved plan**, but only when you turn it on
+([Apply the saved plan](#apply-the-saved-plan)), only for a plan an operator approved through the
+write gate, and never from a check. How a check is scheduled, and the opt-in reconcile of stacks,
+are in [`drift-checks.md`](drift-checks.md); provisioning a VM is in [`provisioning.md`](provisioning.md).
 
 This page is written to be followed step by step, by a person or by an AI setup flow. Each adapter
 has the same four parts: what it runs, every config key, a copy-paste example, and how to verify.
@@ -70,6 +72,8 @@ manager), never written in the file.
 | Key          | Required | Meaning                                                                                                                                                                                                              |
 | ------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `workspaces` | no       | A list of workspaces (below). Default none.                                                                                                                                                                          |
+| `terraform`  | no       | Apply settings for the `terraform` adapter (below). Default `{ "apply": false }`.                                                                                                                                    |
+| `profiles`   | no       | Provisioning profiles; see [`provisioning.md`](provisioning.md). Default none.                                                                                                                                       |
 | `reconcile`  | no       | A list of `host/stack` keys, such as `docker-example-01/shop`, that opt in to reconcile by configuration. Default none. Needs deploy runners (`IP_DEPLOY_FILE`). See [`drift-checks.md`](drift-checks.md#reconcile). |
 
 At least one workspace or one `reconcile` key must be listed. A workspace has these keys; the rest
@@ -108,13 +112,15 @@ In the workspace's directory, as an argument vector with no shell:
 
 ### Keys
 
-| Key          | Required | Meaning                                                                                                                                                                                 |
-| ------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `root`       | yes      | The directory the plan runs in (where the `.tf` files and the backend configuration are), as the infra-plane process sees it.                                                           |
-| `binary`     | no       | `terraform` (default), `tofu`, or a path to either, for example `/usr/local/bin/tofu`. Letters, digits and `. / _ + @ -` only; it may not start with `-`.                               |
-| `varFiles`   | no       | A list of variable files, each passed as `-var-file=<file>` (relative to `root` or absolute). They may name secrets; the file's content is never read.                                  |
-| `env`        | no       | Names of environment variables of the infra-plane process that the tool may see: provider credentials (for example `PROVIDER_TOKEN`), `TF_VAR_*`, a backend token. Values are redacted. |
-| `timeoutSec` | no       | Longest one check may run, in seconds (1 to 86400). Default 300.                                                                                                                        |
+| Key               | Required | Meaning                                                                                                                                                                                            |
+| ----------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`            | yes      | The directory the plan runs in (where the `.tf` files and the backend configuration are), as the infra-plane process sees it.                                                                      |
+| `binary`          | no       | `terraform` (default), `tofu`, or a path to either, for example `/usr/local/bin/tofu`. Letters, digits and `. / _ + @ -` only; it may not start with `-`.                                          |
+| `varFiles`        | no       | A list of variable files, each passed as `-var-file=<file>` (relative to `root` or absolute). They may name secrets; the file's content is never read.                                             |
+| `env`             | no       | Names of environment variables of the infra-plane process that the tool may see: provider credentials (for example `PROVIDER_TOKEN`), `TF_VAR_*`, a backend token. Values are redacted.            |
+| `timeoutSec`      | no       | Longest one check may run, in seconds (1 to 86400). Default 300.                                                                                                                                   |
+| `applyTimeoutSec` | no       | Longest one apply may run, in seconds (1 to 86400). Default 1800. Only used when `terraform.apply` is true.                                                                                        |
+| `copyExclude`     | no       | Names (a file or directory name, no `/`) skipped when a speculative plan copies `root`. Default `[".git"]`; setting it replaces the default, so keep `.git` in the list unless you want it copied. |
 
 ### Example
 
@@ -173,6 +179,58 @@ Deployment steps, in order:
 5. To see a drifted result, change one thing outside the tool (for example rename a tag in the
    provider's console) in a workspace you may disturb, and run the check again. An `iac.drifted`
    item appears in the Inbox under **This week**, naming the resource and the attribute names.
+
+## Apply the saved plan
+
+Provisioning (and any later change) needs the runner to **apply**. It is off until you turn it on,
+in the IaC file's top-level `terraform` object:
+
+```json
+{ "terraform": { "apply": true, "planTtlSec": 3600, "planDir": "/var/lib/infra-plane/plans" } }
+```
+
+| Key          | Required | Meaning                                                                                                                                                  |
+| ------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apply`      | no       | `true` lets the `terraform` adapter save a plan and apply it. Default `false`: an apply is refused as unsupported (`iac.apply_unsupported`).             |
+| `planTtlSec` | no       | How long a saved plan lives before it is deleted, in seconds (1 to 86400). Default 3600.                                                                 |
+| `planDir`    | no       | The directory that holds the saved plans' private (0700) subdirectory. Default the OS temporary directory. Saved plans may name values: keep it private. |
+
+What runs, as an argument vector with no shell, in the workspace's `root`:
+
+```
+<binary> plan  -input=false -no-color -detailed-exitcode -json -out=<saved plan> [-var-file=<file> ...]
+<binary> apply -input=false -no-color -json <saved plan>
+```
+
+- The **plan** is made when an operator asks for it, at a recorded git revision of the checkout;
+  its content is fingerprinted. The operator approves _that_ plan.
+- The **apply** runs the saved plan exactly. A plan that is spent, expired, or whose fingerprint or
+  revision no longer matches is refused as stale; nothing else is ever applied. A failed apply is
+  recorded with an error word and never retried by itself.
+- The apply runs under `applyTimeoutSec` of its workspace (default 1800), and the process group is
+  killed when it passes. Credentials arrive as the variables named in `env`, as for a check.
+- What infra-plane keeps and shows about a plan or an apply is names and counts: resource
+  addresses, actions, attribute names. A plan with a delete or a replace is marked risky.
+- A speculative plan (the form's preview) runs in a **copy** of `root` (skipping `copyExclude`),
+  never in the checkout itself, and is never applied.
+
+## Keeping the checkout current
+
+The saved plan after a merge is made in the workspace's `root`, so that directory must be a git
+checkout that **contains the merge**. infra-plane never pulls, fetches or checks out: it reads
+`git rev-parse HEAD` and `git merge-base --is-ancestor <merge> HEAD`, and when the merge is not in
+the checkout it refuses the plan with `iac.behind`, naming the workspace, the checkout's revision and
+the merge revision. Bring the checkout up to date yourself, then plan again:
+
+- A **scheduled job** on the host that runs `git -C /srv/iac/infra pull --ff-only` (a systemd timer
+  or cron entry), every few minutes, with a deploy key that can only read the repository; or
+- a **forge webhook** or CI step that does the same after a merge; or
+- by hand, once, for a one-off.
+
+Use `--ff-only` so a checkout that diverged fails loudly instead of merging. Keep the checkout
+clean: a local edit in it is planned too. If the checkout is a bind mount, the infra-plane process
+needs read access to it and write access to the tool's own `.terraform` directory. Verify with
+`git -C /srv/iac/infra log -1` that the revision is the one on the forge's default branch.
 
 ## Adapter `fake`: a workspace that is always in sync
 

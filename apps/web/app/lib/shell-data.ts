@@ -8,6 +8,7 @@ import {
   getCoverage,
   getInbox,
   getInventory,
+  getProvisioningProfiles,
   getRuntimeHosts,
   getServices,
   getStorageShares,
@@ -58,6 +59,28 @@ export function useEstateTree(enabled: boolean, pathname: string): TreeNode | nu
     };
   }, [enabled, pathname]);
   return tree;
+}
+
+/**
+ * Whether a provisioning profile is configured, so the tree offers "New VM" (spec 076). Read once
+ * while `enabled`; a failed read means no offer.
+ */
+export function useProvisioningOffered(enabled: boolean): boolean {
+  const [offered, setOffered] = useState(false);
+  useEffect(() => {
+    if (!enabled || offered) return;
+    let cancelled = false;
+    getProvisioningProfiles().then(
+      (r) => {
+        if (!cancelled) setOffered(r.profiles.length > 0);
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, offered]);
+  return offered;
 }
 
 /**

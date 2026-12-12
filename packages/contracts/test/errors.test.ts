@@ -101,6 +101,13 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "image.not_literal": [422, false],
   "image.has_proposal": [409, false],
   "image.unknown": [404, false],
+  "vm.name_taken": [409, false],
+  "vm.field_invalid": [400, false],
+  "vm.template_missing": [409, false],
+  "iac.behind": [409, false],
+  "iac.plan_stale": [409, false],
+  "iac.plan_failed": [502, false],
+  "iac.apply_unsupported": [422, false],
 };
 
 describe("error registry", () => {

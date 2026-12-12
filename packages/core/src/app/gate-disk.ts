@@ -7,6 +7,7 @@ import { captureFingerprint, driftFields, type Fingerprint } from "../domain/fin
 import {
   GateError,
   isDrillTarget,
+  isIacTarget,
   isMountTarget,
   isNetworkTarget,
   isStackTarget,
@@ -54,6 +55,7 @@ export const createDiskFamily = (kit: GateKit, deps: DiskFamilyDeps): ActionFami
       isMountTarget(plan.target) ||
       isStackTarget(plan.target) ||
       isNetworkTarget(plan.target) ||
+      isIacTarget(plan.target) ||
       plan.vmid === null
     ) {
       throw new Error(`plan ${plan.id} is not a VM plan`);

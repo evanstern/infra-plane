@@ -29,6 +29,8 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "deploy",
   "network-sync",
   "dns-managed",
+  "vm-proposal",
+  "iac-apply",
   "image-update-check",
   "image-update",
   "eval-run",

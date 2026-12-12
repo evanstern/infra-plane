@@ -90,6 +90,35 @@ export interface HypervisorCapabilities {
   readonly metrics?: boolean;
   readonly resizeDisk?: boolean;
   readonly console?: boolean;
+  /**
+   * Spec 076 (ADR-0064). Absent reads as false. Each gates one optional read method below; a call
+   * whose capability is false throws `Invalid`.
+   */
+  readonly templates?: boolean;
+  readonly storages?: boolean;
+  readonly bridges?: boolean;
+}
+
+/** A VM template (spec 076 C7): a VM the hypervisor marks as a template, with its clones if known. */
+export interface HvTemplate {
+  readonly node: string;
+  readonly vmid: number;
+  readonly name: string;
+  /** VM ids cloned from it when the hypervisor reports lineage; null when it cannot (R5). */
+  readonly clones: readonly number[] | null;
+}
+
+/** A storage a node offers, with the kinds of content it holds (for example "images"). */
+export interface HvStorage {
+  readonly node: string;
+  readonly id: string;
+  readonly content: readonly string[];
+}
+
+/** A network bridge of a node. */
+export interface HvBridge {
+  readonly node: string;
+  readonly name: string;
 }
 
 export type HvDeviceKind = "gpu" | "usb" | "other";
@@ -231,4 +260,10 @@ export interface HypervisorPort {
    * ticket and credential inside the adapter.
    */
   openConsole?(ref: VmRef): Promise<ConsoleHandle>;
+  /** Present when capabilities().templates. VM templates only; read only. */
+  listTemplates?(): Promise<HvTemplate[]>;
+  /** Present when capabilities().storages. Read only. */
+  listStorages?(): Promise<HvStorage[]>;
+  /** Present when capabilities().bridges. Read only. */
+  listBridges?(): Promise<HvBridge[]>;
 }
