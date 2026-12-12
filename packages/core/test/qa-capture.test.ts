@@ -1,5 +1,6 @@
 // Spec 072 T006: capture from a conversation in the core: ownership, the open confirmation, the
 // 15-minute Undo window, the settled link, and old confirmation records that carry no entry.
+import type { CaptureDraft } from "@infra-plane/contracts";
 import { describe, expect, it } from "vitest";
 import { createAuditService } from "../src/app/audit-service.js";
 import { operationRegistry } from "../src/app/operations/index.js";
@@ -10,13 +11,13 @@ import { answerRecordSchema, confirmationRecordSchema } from "../src/domain/answ
 import { agent, ask, makeQa, operator, otherOperator, readAnswer } from "./support/qa-harness.js";
 import { createStubForge, createStubKnowledge } from "./support/stub-knowledge.js";
 
-const draft = {
+const draft: CaptureDraft = {
   kind: "lesson",
   title: "Restore time",
   body: "Ten minutes.",
   tags: [],
   sources: [],
-} as const;
+};
 
 const setup = async () => {
   const h = makeQa();

@@ -14,4 +14,4 @@
 - [x] T007 Web: Capture menu, draft editor, confirmations (diff for runbook), settled line, Undo
 - [x] T008 `research.open` inbox kind and the abstain action
 - [x] T009 Docs: `docs/knowledge-capture.md`, deploy variables, token scopes
-- [ ] T010 e2e; screens 1440 and 390, light and dark; Biome, `pnpm check`, token check
+- [x] T010 e2e; screens 1440 and 390, light and dark; Biome, `pnpm check`, token check
