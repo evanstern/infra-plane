@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T03:07:49Z'
+updated_date: '2026-12-12T03:21:52Z'
 labels:
   - placeholder
   - roadmap
@@ -65,4 +65,7 @@ Operator answer 2026-12-12: Q-A = console-only Proxmox user with ticket login (p
 Operator answer 2026-12-12: Q-B = media-server port, Emby first; GPU passthrough from the VM's hypervisor config.
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (phases 1+2, T001-T006; served= from the implementer's report)
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(phase 3, T007-T010; served= from the implementer's report)
 <!-- SECTION:NOTES:END -->
