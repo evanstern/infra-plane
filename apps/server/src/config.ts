@@ -638,6 +638,8 @@ export interface Config {
     readonly proofMaxAgeDays: number;
     /** Default target storage for `vm.backup`. */
     readonly vmStorage: string | undefined;
+    /** Default compression of a `vm.backup` plan (spec 107). */
+    readonly compress: "zstd" | "gzip" | "lzo" | "none";
     /** Path of the skip list file (spec 081); null when none is configured. */
     readonly skipFile: string | null;
     /** The skip file's entries: the baseline the app's records overlay. Empty without a file. */
@@ -990,6 +992,11 @@ const schema = z.object({
       error: "must be a storage id: letters, digits, . - _, at most 100 characters",
     })
     .optional(),
+  IP_BACKUP_COMPRESS: z
+    .enum(["zstd", "gzip", "lzo", "none"], {
+      error: "must be one of zstd, gzip, lzo, none (see docs/backups.md)",
+    })
+    .default("zstd"),
   IP_BACKUP_WARN_SIZE_GB: z.coerce
     .number({ error: "must be a number from 0 to 100000 (0 turns the warning off)" })
     .min(0, { error: "must be a number from 0 to 100000 (0 turns the warning off)" })
@@ -4050,6 +4057,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       skipEntries,
       warnSizeBytes: e.IP_BACKUP_WARN_SIZE_GB === 0 ? null : e.IP_BACKUP_WARN_SIZE_GB * 1e9,
       fleecingStorage: e.IP_BACKUP_FLEECING_STORAGE,
+      compress: e.IP_BACKUP_COMPRESS,
       stepDeadlineMs: e.IP_BACKUP_STEP_DEADLINE_MIN * 60_000,
     },
   };

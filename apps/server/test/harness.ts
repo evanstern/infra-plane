@@ -326,6 +326,7 @@ export const startHarness = async (
     ...(config.backup.vmStorage !== undefined
       ? { backupDefaultStorage: config.backup.vmStorage }
       : {}),
+    backupCompress: config.backup.compress,
     ...(config.backup.warnSizeBytes !== null
       ? { backupWarnBytes: config.backup.warnSizeBytes }
       : {}),

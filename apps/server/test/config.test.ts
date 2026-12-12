@@ -691,6 +691,7 @@ describe("loadConfig", () => {
           skipEntries: [],
           warnSizeBytes: 200e9,
           fleecingStorage: undefined,
+          compress: "zstd",
           stepDeadlineMs: 240 * 60_000,
         });
       });
@@ -728,9 +729,20 @@ describe("loadConfig", () => {
           ["IP_BACKUP_WARN_SIZE_GB", "-1"],
           ["IP_BACKUP_WARN_SIZE_GB", "x"],
           ["IP_BACKUP_WARN_SIZE_GB", "100001"],
+          ["IP_BACKUP_COMPRESS", "bzip2"],
+          ["IP_BACKUP_COMPRESS", "ZSTD"],
         ] as const) {
           expect(failure({ ...base, [k]: v }).message).toContain(k);
         }
+      });
+
+      it("reads IP_BACKUP_COMPRESS and names docs/backups.md when it is wrong (spec 107 SC4)", () => {
+        for (const mode of ["zstd", "gzip", "lzo", "none"] as const) {
+          expect(loadConfig({ ...base, IP_BACKUP_COMPRESS: mode }).backup.compress).toBe(mode);
+        }
+        expect(failure({ ...base, IP_BACKUP_COMPRESS: "bzip2" }).message).toContain(
+          "docs/backups.md",
+        );
       });
 
       const file = { ...base, IP_BACKUP_SUBJECTS_FILE: "/etc/subjects.json" };

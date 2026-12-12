@@ -17,6 +17,6 @@
 ## Phase 1
 
 - [x] T001 Contracts and port: compression modes; fake and Proxmox adapter (D1, D2); SC1
-- [ ] T002 Gate, config and wiring: default, param, fingerprint, start-up check (D3, D5); SC2, SC4
+- [x] T002 Gate, config and wiring: default, param, fingerprint, start-up check (D3, D5); SC2, SC4
 - [ ] T003 Expected result text, tool schema/plan form, goldens (D4, D6); SC3
 - [ ] T004 Docs (D7); full check
