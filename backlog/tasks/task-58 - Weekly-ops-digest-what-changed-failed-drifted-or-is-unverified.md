@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T01:40:43Z'
+updated_date: '2026-12-12T01:48:14Z'
 labels:
   - placeholder
   - roadmap
@@ -68,6 +68,9 @@ Merge of main (TASK-56, TASK-42) resolved in d476292; full check 142/143 (store-
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 CI e2e fix (cf2f339): the timeline no-repeat check first ran once digest rows pushed the demo timeline past one page, and found two demo backup fixtures with the same CI-set mtime rendering identical rows. CI now backdates each fixture to its file-name date (scripts/backdate-demo-backups.sh); server tests prove no id repeats.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Correction: the backdating script broke e2e/backups.spec.ts (wiki's newest archive changed), so 7a518a6 reverts ci.yml to main's uniform touch, deletes the script, and keys the timeline Load-older no-repeat check on a new data-event-id row attribute instead of time and text.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
