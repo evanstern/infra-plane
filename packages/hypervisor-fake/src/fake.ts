@@ -1,10 +1,16 @@
 import { createHash } from "node:crypto";
 import {
+  type ConsoleHandle,
+  type ConsoleStream,
+  type HvDevice,
+  type HvDisk,
   type HvNode,
   type HypervisorAction,
   type HypervisorBackup,
   type HypervisorCapabilities,
   type HypervisorPort,
+  type MetricPoint,
+  type MetricTimeframe,
   type NodeStatus,
   PortError,
   type PrecheckResult,
@@ -13,7 +19,9 @@ import {
   type TaskRef,
   type TaskState,
   type Vm,
+  type VmMetrics,
   type VmRef,
+  type VmResources,
   type VmStatus,
 } from "@infra-plane/core";
 
@@ -36,6 +44,12 @@ export interface FakeVmSeed {
   cpuCount?: number;
   memoryMax?: number;
   diskMax?: number;
+  /** Allocation details for the resource views; defaults derive from the fields above. */
+  sockets?: number;
+  balloonMiB?: number | null;
+  devices?: HvDevice[];
+  /** Typical use for the synthetic history, in percent. Default: 10 CPU and 25 memory. */
+  usage?: { cpuPct: number; memPct: number };
 }
 
 /** A backup (or failed backup run) that exists before the fake starts. */
@@ -65,8 +79,9 @@ export type FakeOp =
   | "reboot"
   | "createSnapshot"
   | "rollback"
-  | "deleteSnapshot"
-  | "backup";
+  | "backup"
+  | "resizeDisk"
+  | "deleteSnapshot";
 
 export interface FakeOptions {
   seed?: FakeSeed;
@@ -84,6 +99,14 @@ export interface FakeVmState {
 }
 
 export interface FakeHypervisor extends HypervisorPort {
+  vmResources(ref: VmRef): Promise<VmResources>;
+  vmMetrics(ref: VmRef, timeframe: MetricTimeframe): Promise<VmMetrics>;
+  resizeDisk(ref: VmRef, disk: string, newSizeGiB: number): Promise<TaskRef>;
+  openConsole(ref: VmRef): Promise<ConsoleHandle>;
+  /** Frames the client side sent over consoles of this VM, oldest first. */
+  consoleFrames(vmid: number): Uint8Array[];
+  /** Console streams currently open. */
+  openConsoles(): number;
   setStatus(target: string | number, status: "running" | "stopped"): void;
   setLock(vmid: number, lock: string | null): void;
   /** The next task of this kind fails with the message. */
@@ -109,6 +132,7 @@ export const defaultSeed = (): FakeSeed => ({
       cpuCount: 2,
       memoryMax: 2 * GiB,
       diskMax: 20 * GiB,
+      usage: { cpuPct: 20, memPct: 50 },
     },
     {
       vmid: 9002,
@@ -118,6 +142,8 @@ export const defaultSeed = (): FakeSeed => ({
       cpuCount: 4,
       memoryMax: 8 * GiB,
       diskMax: 100 * GiB,
+      // Over-allocated on CPU.
+      usage: { cpuPct: 5, memPct: 45 },
     },
     {
       vmid: 9003,
@@ -127,6 +153,9 @@ export const defaultSeed = (): FakeSeed => ({
       cpuCount: 4,
       memoryMax: 4 * GiB,
       diskMax: 50 * GiB,
+      // Starved of memory, with a passed-through GPU.
+      usage: { cpuPct: 35, memPct: 92 },
+      devices: [{ id: "hostpci0", kind: "gpu", name: "Example GPU (0000:01:00)" }],
     },
     {
       vmid: 9004,
@@ -136,6 +165,7 @@ export const defaultSeed = (): FakeSeed => ({
       cpuCount: 1,
       memoryMax: GiB,
       diskMax: 10 * GiB,
+      usage: { cpuPct: 0, memPct: 0 },
     },
     // Hidden entries: listVms must filter these out (R3).
     { vmid: 9100, name: "demo-template", node: "node-a", status: "stopped", template: true },
@@ -174,6 +204,10 @@ interface FakeVm {
   cpuCount: number;
   memoryMax: number;
   diskMax: number;
+  sockets: number;
+  balloonMiB: number | null;
+  devices: HvDevice[];
+  usage: { cpuPct: number; memPct: number };
   startedAt: Date | null;
   configRev: number;
   snapshots: FakeSnapshot[];
@@ -211,6 +245,10 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
       cpuCount: s.cpuCount ?? 1,
       memoryMax: s.memoryMax ?? GiB,
       diskMax: s.diskMax ?? 10 * GiB,
+      sockets: s.sockets ?? 1,
+      balloonMiB: s.balloonMiB ?? null,
+      devices: s.devices ?? [],
+      usage: s.usage ?? { cpuPct: 10, memPct: 25 },
       startedAt: s.status === "running" ? clock() : null,
       configRev: 0,
       snapshots: [],
@@ -254,6 +292,137 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
     configDigest: true,
     taskLog: true,
     backups: { list: true, create: true },
+    resources: true,
+    metrics: true,
+    resizeDisk: true,
+    console: true,
+  };
+
+  // ---- consoles (spec 062): an in-process duplex speaking a minimal RFB greeting ------------
+  const RFB_GREETING = new TextEncoder().encode("RFB 003.008\n");
+  interface OpenConsole {
+    vmid: number;
+    close(reason: string | null): void;
+  }
+  const consoles = new Set<OpenConsole>();
+  const clientFrames = new Map<number, Uint8Array[]>();
+
+  const FRAME_W = 640;
+  const FRAME_H = 400;
+  /** ServerInit: 640x400, 32 bpp true colour (red 16, green 8, blue 0), and the screen's name. */
+  const serverInit = (vmid: number): Uint8Array => {
+    const name = new TextEncoder().encode(`fake console of VM ${vmid}`);
+    const out = new Uint8Array(24 + name.length);
+    const v = new DataView(out.buffer);
+    v.setUint16(0, FRAME_W);
+    v.setUint16(2, FRAME_H);
+    out.set([32, 24, 0, 1], 4);
+    v.setUint16(8, 255);
+    v.setUint16(10, 255);
+    v.setUint16(12, 255);
+    out.set([16, 8, 0], 14);
+    v.setUint32(20, name.length);
+    out.set(name, 24);
+    return out;
+  };
+  /** One raw rectangle covering the screen: a dark terminal with a few rows of "text". */
+  const framebufferUpdate = (): Uint8Array => {
+    const out = new Uint8Array(16 + FRAME_W * FRAME_H * 4);
+    const v = new DataView(out.buffer);
+    v.setUint16(2, 1);
+    v.setUint16(8, FRAME_W);
+    v.setUint16(10, FRAME_H);
+    v.setInt32(12, 0);
+    for (let y = 0; y < FRAME_H; y++) {
+      const row = Math.floor(y / 16);
+      const inText = y % 16 >= 4 && y % 16 < 12;
+      const textEnd = 40 + ((row * 97) % 400);
+      for (let x = 0; x < FRAME_W; x++) {
+        const lit = y < 16 ? 1 : inText && x >= 8 && x < textEnd && (x >> 3) % 7 !== 6 ? 2 : 0;
+        const [r, g, b] = lit === 1 ? [40, 90, 150] : lit === 2 ? [170, 210, 170] : [14, 20, 28];
+        const o = 16 + (y * FRAME_W + x) * 4;
+        out[o] = b;
+        out[o + 1] = g;
+        out[o + 2] = r;
+      }
+    }
+    return out;
+  };
+
+  const makeStream = (vmid: number): { stream: ConsoleStream; entry: OpenConsole } => {
+    const messageListeners: ((d: Uint8Array) => void)[] = [];
+    const closeListeners: ((r: string | null) => void)[] = [];
+    const pending: Uint8Array[] = [];
+    let closedWith: { reason: string | null } | null = null;
+    let sentCount = 0;
+    let framed = false;
+    const deliver = (data: Uint8Array): void => {
+      if (closedWith) return;
+      if (messageListeners.length === 0) pending.push(data);
+      else for (const l of messageListeners) l(data);
+    };
+    const entry: OpenConsole = {
+      vmid,
+      close(reason) {
+        if (closedWith) return;
+        closedWith = { reason };
+        consoles.delete(entry);
+        for (const l of closeListeners) l(reason);
+      },
+    };
+    const stream: ConsoleStream = {
+      send(data) {
+        if (closedWith) return;
+        const list = clientFrames.get(vmid) ?? [];
+        list.push(new Uint8Array(data));
+        clientFrames.set(vmid, list);
+        sentCount += 1;
+        // The browser-facing RFB handshake the Proxmox adapter also presents (spec 062 D2): the
+        // client's version reply gets one security type, None; its choice gets SecurityResult OK.
+        if (sentCount === 1) setTimeout(() => deliver(new Uint8Array([1, 1])), 0).unref();
+        if (sentCount === 2) setTimeout(() => deliver(new Uint8Array([0, 0, 0, 0])), 0).unref();
+        // ClientInit gets a ServerInit, and the first FramebufferUpdateRequest one raw frame, so a
+        // real RFB client reaches "connected" and shows a screen (demo and screenshots).
+        if (sentCount === 3) setTimeout(() => deliver(serverInit(vmid)), 0).unref();
+        if (sentCount > 3 && data[0] === 3 && !framed) {
+          framed = true;
+          setTimeout(() => deliver(framebufferUpdate()), 0).unref();
+        }
+      },
+      onMessage(listener) {
+        messageListeners.push(listener);
+        while (pending.length > 0) {
+          const d = pending.shift();
+          if (d) listener(d);
+        }
+      },
+      onClose(listener) {
+        if (closedWith) queueMicrotask(() => listener(closedWith?.reason ?? null));
+        else closeListeners.push(listener);
+      },
+      close() {
+        entry.close("closed");
+      },
+    };
+    consoles.add(entry);
+    setTimeout(() => deliver(RFB_GREETING.slice()), 0).unref();
+    return { stream, entry };
+  };
+
+  const diskList = (vm: FakeVm): HvDisk[] => [
+    { id: "scsi0", sizeGiB: Math.round(vm.diskMax / GiB), storage: "local-example", bus: "scsi" },
+  ];
+
+  const SLOT_MS: Record<MetricTimeframe, { step: number; count: number }> = {
+    hour: { step: 60_000, count: 60 },
+    day: { step: 30 * 60_000, count: 48 },
+    week: { step: 30 * 60_000, count: 336 },
+  };
+
+  /** Deterministic wave around the VM's typical use: a function of the absolute time slot. */
+  const wave = (base: number, slot: number, amp: number, phase: number): number => {
+    const v = base + amp * Math.sin(slot / 7 + phase) + (amp / 3) * Math.sin(slot / 2.3 + phase);
+    return Math.min(100, Math.max(0, Math.round(v * 10) / 10));
   };
 
   const find = (ref: VmRef): FakeVm => {
@@ -412,6 +581,9 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
   const setRunning = (vm: FakeVm, running: boolean): void => {
     vm.status = running ? "running" : "stopped";
     vm.startedAt = running ? clock() : null;
+    if (!running) {
+      for (const c of [...consoles]) if (c.vmid === vm.seed.vmid) c.close("vm-stopped");
+    }
   };
 
   return {
@@ -514,6 +686,77 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
         nextLine: Math.max(from, t.log.length),
       };
     },
+    vmResources: async (ref): Promise<VmResources> => {
+      const vm = find(ref);
+      return {
+        ref: { ...ref },
+        cores: vm.cpuCount,
+        sockets: vm.sockets,
+        memoryMiB: Math.round(vm.memoryMax / (1024 * 1024)),
+        balloonMiB: vm.balloonMiB,
+        disks: diskList(vm),
+        devices: vm.devices.map((d) => ({ ...d })),
+        readAt: clock(),
+      };
+    },
+    vmMetrics: async (ref, timeframe): Promise<VmMetrics> => {
+      const vm = find(ref);
+      const now = clock();
+      const { step, count } = SLOT_MS[timeframe];
+      const lastSlot = Math.floor(now.getTime() / step);
+      const idle = vm.usage.cpuPct === 0 && vm.usage.memPct === 0;
+      const points: MetricPoint[] = [];
+      for (let i = count - 1; i >= 0; i--) {
+        const slot = lastSlot - i;
+        const phase = vm.seed.vmid % 11;
+        points.push({
+          at: new Date(slot * step),
+          cpuPct: wave(vm.usage.cpuPct, slot, idle ? 0 : 2, phase),
+          memPct: wave(vm.usage.memPct, slot, idle ? 0 : 2, phase + 1),
+          diskReadBps: idle ? 0 : Math.round(wave(20, slot, 15, phase) * 1024),
+          diskWriteBps: idle ? 0 : Math.round(wave(40, slot, 25, phase + 2) * 1024),
+          netInBps: idle ? 0 : Math.round(wave(30, slot, 20, phase + 3) * 1024),
+          netOutBps: idle ? 0 : Math.round(wave(15, slot, 10, phase + 4) * 1024),
+        });
+      }
+      return { ref: { ...ref }, timeframe, points, readAt: now };
+    },
+    resizeDisk: async (ref, disk, newSizeGiB): Promise<TaskRef> => {
+      const vm = find(ref);
+      const current = diskList(vm).find((d) => d.id === disk);
+      if (!current) throw new PortError("NotFound", `disk '${disk}' does not exist`);
+      if (!Number.isInteger(newSizeGiB) || newSizeGiB <= current.sizeGiB) {
+        throw new PortError(
+          "Invalid",
+          `new size ${newSizeGiB} GiB must be larger than the current ${current.sizeGiB} GiB`,
+        );
+      }
+      if (vm.lock) throw new PortError("Conflict", `VM is locked (${vm.lock})`);
+      return startTask("resizeDisk", () => {
+        vm.diskMax = newSizeGiB * GiB;
+        vm.configRev++;
+      });
+    },
+    openConsole: async (ref): Promise<ConsoleHandle> => {
+      const vm = find(ref);
+      if (vm.status !== "running") throw new PortError("Conflict", "VM is not running");
+      let opened: { stream: ConsoleStream; entry: OpenConsole } | null = null;
+      let closed = false;
+      return {
+        connect: async () => {
+          if (closed) throw new PortError("Conflict", "console session is closed");
+          if (opened) throw new PortError("Conflict", "console session already connected");
+          opened = makeStream(vm.seed.vmid);
+          return opened.stream;
+        },
+        close: async () => {
+          closed = true;
+          opened?.entry.close("closed");
+        },
+      };
+    },
+    consoleFrames: (vmid) => (clientFrames.get(vmid) ?? []).map((f) => f.slice()),
+    openConsoles: () => consoles.size,
     setStatus: (target, status) => setRunning(lookup(target), status === "running"),
     setLock: (vmid, lock) => {
       lookup(vmid).lock = lock;

@@ -18,3 +18,4 @@ None reopens D1-D12. Each is a call the spec left open.
 - `IP_MCP_UPSTREAMS_CONTROL_PORT` is read from `process.env` in `index.ts`, like the logs control port.
 - The amber `warn` tokens are reserved by `check-tokens`, so the `all` policy mark is bold and heavy-bordered, not amber.
 - Found by the e2e run: the web client sent POST for a save where the API serves PUT; fixed, with a unit test.
+- The demo control port of the fake upstream is 9508, not the 9507 first written in D11: spec 063 (expiry watch) claimed 9507. `IP_MCP_UPSTREAMS_CONTROL_PORT` is 9508 in the demo compose file, `docs/mcp-gateway.md`, the plan and the e2e helper.

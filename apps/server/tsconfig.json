@@ -22,6 +22,12 @@
       "path": "../../packages/deploy-fake"
     },
     {
+      "path": "../../packages/iac-fake"
+    },
+    {
+      "path": "../../packages/iac-terraform"
+    },
+    {
       "path": "../../packages/desired-fake"
     },
     {
@@ -32,6 +38,18 @@
     },
     {
       "path": "../../packages/secrets-vaultwarden"
+    },
+    {
+      "path": "../../packages/proxy-fake"
+    },
+    {
+      "path": "../../packages/proxy-traefik-file"
+    },
+    {
+      "path": "../../packages/dns-fake"
+    },
+    {
+      "path": "../../packages/dns-pihole"
     },
     {
       "path": "../../packages/core"
@@ -71,6 +89,9 @@
     },
     {
       "path": "../../packages/source-akashic"
+    },
+    {
+      "path": "../../packages/source-mcp"
     },
     {
       "path": "../../packages/source-hypervisor"
@@ -167,6 +188,18 @@
     },
     {
       "path": "../../packages/mcp-upstream-http"
+    },
+    {
+      "path": "../../packages/media-emby"
+    },
+    {
+      "path": "../../packages/media-fake"
+    },
+    {
+      "path": "../../packages/forge-fake"
+    },
+    {
+      "path": "../../packages/forge-github"
     }
   ]
 }

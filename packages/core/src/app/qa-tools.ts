@@ -7,7 +7,9 @@
 // whose reason goes back to the model; the turn goes on. The phase ends when the model says it is
 // done, after `maxCalls` calls, or at its deadline. Tool output is data, never instructions.
 import type {
+  ConfirmationEntry,
   ConfirmationRecordRow,
+  DiffPayload,
   ToolStepView,
   UiIntent,
   UiIntentPart,
@@ -22,6 +24,7 @@ import type {
   ToolResult,
   ToolRound,
 } from "../ports/llm-provider.js";
+import { confirmationExtras } from "./confirmation-view.js";
 import { makeDisplaySource } from "./displays.js";
 import { invokeOperation } from "./operations/invoke.js";
 import { APPLY_CHANGE_OPERATION_ID, PLAN_CHANGE_OPERATION_ID } from "./operations/plans.js";
@@ -134,6 +137,10 @@ export interface PendingConfirmation {
   readonly reasonRequired: boolean;
   /** "run" when the operation starts an agent run (spec 053 D3). */
   readonly mark?: "run";
+  /** Spec 072: what the operation's preview adds (the exact entry, the diff, a note). */
+  readonly entry?: ConfirmationEntry;
+  readonly diff?: DiffPayload;
+  readonly note?: string;
 }
 
 export interface ToolPhaseResult {
@@ -456,6 +463,7 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
         })),
         reasonRequired: preview.reasonRequired,
         ...(known.mark === undefined ? {} : { mark: known.mark }),
+        ...confirmationExtras(preview),
       };
       asked.pending = draft;
       return settle(

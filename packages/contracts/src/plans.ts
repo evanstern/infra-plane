@@ -10,6 +10,12 @@ import {
   stackPlanTargetSchema,
 } from "./deploys.js";
 import { HOST_ENTITY_PATTERN, HOST_PATCH_SCOPES } from "./host-hygiene.js";
+import {
+  isNetworkPlanAction,
+  networkFingerprintSchema,
+  networkParamKey,
+  networkPlanTargetSchema,
+} from "./network.js";
 import { workloadFingerprintSchema, workloadPlanTargetSchema } from "./runtime.js";
 import { mountFingerprintSchema, mountPlanTargetSchema, remountParamsSchema } from "./storage.js";
 
@@ -34,10 +40,13 @@ export const PLAN_ACTIONS = [
   "workload.stop",
   "drill.run",
   "drill.cleanup",
+  "vm.disk.grow",
   "stack.deploy",
   "stack.rollback",
   "storage.remount",
   "host.patch",
+  "route.sync",
+  "dns.sync",
 ] as const;
 /**
  * The steps of the drill family (spec 049). They are step kinds only: a plan is never requested
@@ -130,6 +139,7 @@ export const planTargetSchema = z.union([
   mountPlanTargetSchema,
   drillPlanTargetSchema,
   stackPlanTargetSchema,
+  networkPlanTargetSchema,
 ]);
 
 export const fingerprintSchema = z.object({
@@ -175,6 +185,7 @@ export const planFingerprintSchema = z.union([
   drillFingerprintSchema,
   hostPatchFingerprintSchema,
   stackFingerprintSchema,
+  networkFingerprintSchema,
 ]);
 
 /** A plan as `planJson` serves it: every timestamp an ISO string. */
@@ -313,7 +324,25 @@ export const refinePlanChange = (
       message: "stack is only for stack actions",
     });
   }
-  if (isStackPlanAction(v.action)) {
+  if (isNetworkPlanAction(v.action)) {
+    // A sync names its instance in params: `proxy` for route.sync, `dns` for dns.sync.
+    for (const k of ["vmid", "host", "workloadId"] as const) {
+      if (v[k] !== undefined)
+        ctx.addIssue({
+          code: "custom",
+          path: [k],
+          message: `${v.action} takes params.${networkParamKey(v.action)}, not ${k}`,
+        });
+    }
+    const instance = v.params?.[networkParamKey(v.action)];
+    if (typeof instance !== "string" || instance.length === 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["params", networkParamKey(v.action)],
+        message: `${v.action} takes params.${networkParamKey(v.action)}: the instance id`,
+      });
+    }
+  } else if (isStackPlanAction(v.action)) {
     for (const k of ["host", "stack"] as const) {
       if (v[k] === undefined)
         ctx.addIssue({ code: "custom", path: [k], message: `${k} is required for ${v.action}` });

@@ -59,7 +59,7 @@ tools is TASK-102.
   response whose `id` matches wins; notifications and other events are dropped); `Mcp-Session-Id`
   and `MCP-Protocol-Version` pass through.
 - `packages/mcp-upstream-fake`: in-process demo server (tools `echo`, `stats`, `restart_thing`;
-  resource `demo://notes`), `setDown`, `setDelayMs`, a call log, and a control server (port 9507).
+  resource `demo://notes`), `setDown`, `setDelayMs`, a call log, and a control server (port 9508).
   Addressed by URL host: `demo.example.internal` is the demo server; any other host is unreachable.
 
 ### Core (`packages/core/src/app/gateway/`)

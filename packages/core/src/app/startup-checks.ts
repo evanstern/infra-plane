@@ -30,8 +30,17 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "agent-report": ["conditionalWrite"],
   // A running deploy is updated as events arrive (spec 058).
   deploy: ["conditionalWrite"],
+  // One record per applied network sync, and the managed names of a DNS instance (spec 074).
+  "network-sync": ["conditionalWrite"],
+  "dns-managed": ["conditionalWrite"],
   // Updated as each case is scored (spec 068), so compare-and-set is needed.
   "eval-run": ["conditionalWrite"],
+  // An open research item the operator asked for on an abstained answer (spec 072 D5).
+  "research-item": ["conditionalWrite"],
+  // A check is written into a ring slot over the oldest (spec 073), so compare-and-set is needed.
+  "drift-check": ["conditionalWrite"],
+  // One record per stack, switched on and off in place (spec 073).
+  "reconcile-setting": ["conditionalWrite"],
 };
 
 /** Refuses a routing table that splits plan/approval/target-counter or lacks capabilities. */

@@ -46,6 +46,30 @@ describe("Q&A wiring", () => {
     expect(qa.sources.map((s) => s.name)).toEqual(["akashic", "hypervisor"]);
   });
 
+  it("adds the history source after Akashic when repositories are configured (spec 070)", () => {
+    const qa = buildQaPorts(
+      loadConfig({
+        ...base,
+        ...akashic,
+        IP_HISTORY_REPOS: "example/infra",
+        IP_GITHUB_TOKEN: "ghp-placeholder-token",
+      }),
+      hv,
+    );
+    expect(qa.sources.map((s) => s.name)).toEqual(["akashic", "history", "hypervisor"]);
+    expect(qa.sources[1]?.capabilities().kind).toBe("document");
+  });
+
+  it("adds the fake history source next to the demo documents under IP_FAKE_SOURCE", async () => {
+    const qa = buildQaPorts(loadConfig({ ...base, IP_FAKE_SOURCE: "true" }), hv);
+    expect(qa.sources.map((s) => s.name)).toEqual(["docs", "history", "notes", "hypervisor"]);
+    const hits = await qa.sources[1]?.search(
+      "why is demo-web configured like this",
+      new Date(Date.now() + 2000),
+    );
+    expect(hits?.some((h) => h.id.startsWith("pr:example/infra#"))).toBe(true);
+  });
+
   it("every configured LLM adapter declares nativeCitations: false", () => {
     for (const env of [{ ...base, IP_LLM_KIND: "fake" }, openai]) {
       const qa = buildQaPorts(loadConfig(env), hv);
@@ -105,6 +129,8 @@ describe("Q&A wiring", () => {
       sourceHealth: () => createFakeSource({ name: "health", kind: "live" }),
       sourceStorage: () => createFakeSource({ name: "storage", kind: "live" }),
       sourceAlerts: () => createFakeSource({ name: "alerts", kind: "live" }),
+      sourceHistory: () => createFakeSource({ name: "history", kind: "document" }),
+      sourceMcp: (e) => createFakeSource({ name: e.name, kind: "document" }),
     });
     await qa.probes.gateway?.(new Date());
     await qa.probes.akashic?.(new Date());
@@ -118,6 +144,8 @@ describe("Q&A wiring", () => {
       sourceHealth: () => createFakeSource({ name: "health", kind: "live" }),
       sourceStorage: () => createFakeSource({ name: "storage", kind: "live" }),
       sourceAlerts: () => createFakeSource({ name: "alerts", kind: "live" }),
+      sourceHistory: () => createFakeSource({ name: "history", kind: "document" }),
+      sourceMcp: (e) => createFakeSource({ name: e.name, kind: "document" }),
     });
     expect(bare.probes).toEqual({});
   });
@@ -138,6 +166,8 @@ describe("Q&A wiring", () => {
       sourceHealth: () => createFakeSource({ name: "health", kind: "live" }),
       sourceStorage: () => createFakeSource({ name: "storage", kind: "live" }),
       sourceAlerts: () => createFakeSource({ name: "alerts", kind: "live" }),
+      sourceHistory: () => createFakeSource({ name: "history", kind: "document" }),
+      sourceMcp: (e) => createFakeSource({ name: e.name, kind: "document" }),
     });
     expect(qa.llm).toBe(real);
     expect(qa.sources).toEqual([docSource, liveSource]);
@@ -170,7 +200,7 @@ describe("Q&A wiring", () => {
       loadConfig({ ...base, IP_FAKE_SOURCE: "true", IP_LLM_KIND: "fake" }),
       hv,
     );
-    expect(qa.sources.map((s) => s.name)).toEqual(["docs", "hypervisor"]);
+    expect(qa.sources.map((s) => s.name)).toEqual(["docs", "history", "notes", "hypervisor"]);
     expect(qa.sources[0]).toBe(qa.fakeSource);
     const hits = await qa.sources[0]?.search(
       "Where is the backup runbook?",

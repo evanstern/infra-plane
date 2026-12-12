@@ -6,6 +6,7 @@ import { EntityFrame } from "~/components/shell/entity-frame";
 import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
 import { VmActions } from "~/components/vm-actions";
+import { ConsoleAction } from "~/components/vm-console";
 import {
   getBackupCapabilities,
   getBackups,
@@ -22,6 +23,7 @@ import { hasHygieneContent, loadHygieneOrNull } from "~/lib/hygiene";
 import { stackFlagPill } from "~/lib/runtime";
 import { vmView } from "~/lib/views";
 import type { VmLayoutData, VmStackRow } from "~/lib/vm-layout";
+import { getVmCapabilities } from "~/lib/vm-resources";
 import type { Route } from "./+types/estate.vms.$vmid";
 
 export const handle = { view: vmView, assist: "estate.vm" as const };
@@ -44,6 +46,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       diskForecast,
       hygiene,
       logStore,
+      caps,
     ] = await Promise.all([
       getInventory(),
       getBackupCapabilities().then(
@@ -70,12 +73,16 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       loadHygieneOrNull(`vm:${params.vmid}`),
       // The Logs tab shows only when a log store exists (spec 061).
       getLogStore(),
+      // What the adapter offers (spec 062): the Resources tab and the Console action show only
+      // where it works; a failed read hides both.
+      getVmCapabilities().catch(() => null),
     ]);
     const vm = inventory.vms.find((v) => String(v.vmid) === params.vmid) ?? null;
     const tabs = vm
       ? [
           "overview",
           "snapshots",
+          ...(caps?.resources ? ["resources"] : []),
           ...(hasHealthContent(health) || hasHygieneContent(hygiene) ? ["health"] : []),
           "changes",
           ...(logStore ? ["logs"] : []),
@@ -103,6 +110,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       canBackUp,
       tabs,
       hasAgentRuntime,
+      canConsole: caps?.console === true,
       diskForecast,
     };
   });
@@ -120,8 +128,18 @@ export function HydrateFallback() {
 
 export default function VmLayout({ loaderData }: Route.ComponentProps) {
   if (isSignedOut(loaderData)) return <SignInCard />;
-  const { vm, stale, confirmedAt, vmid, canBackUp, tabs, stacks, hasAgentRuntime, diskForecast } =
-    loaderData;
+  const {
+    vm,
+    stale,
+    confirmedAt,
+    vmid,
+    canBackUp,
+    tabs,
+    stacks,
+    hasAgentRuntime,
+    canConsole,
+    diskForecast,
+  } = loaderData;
 
   if (!vm) {
     return (
@@ -143,6 +161,7 @@ export default function VmLayout({ loaderData }: Route.ComponentProps) {
     canBackUp,
     stacks,
     hasAgentRuntime,
+    canConsole,
     diskForecast,
   };
   return (
@@ -175,6 +194,7 @@ export default function VmLayout({ loaderData }: Route.ComponentProps) {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <ExplainButton kind="VM" name={vm.name} />
+            <ConsoleAction vm={vm} canConsole={canConsole} />
             <VmActions vm={vm} stale={stale} showDetails={false} canBackUp={canBackUp} />
           </div>
         }

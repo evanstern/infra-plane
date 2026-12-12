@@ -18,12 +18,14 @@ export interface DemoLlmOptions {
 interface PromptSource {
   readonly handle: string;
   readonly kind: "document" | "live";
+  /** The source's name, for example `docs` or `history`. */
+  readonly source: string;
   readonly title: string;
   readonly text: string;
 }
 
 const HEADER =
-  /^\[(S\d+)\] kind=(document|live) source=\S+ title=("(?:[^"\\]|\\.)*") version=\S*\n([\s\S]*)$/;
+  /^\[(S\d+)\] kind=(document|live) source=(\S+) title=("(?:[^"\\]|\\.)*") version=\S*\n([\s\S]*)$/;
 
 /** Sources and question out of the user message built by the core's answer prompt. */
 const readPrompt = (user: string): { sources: PromptSource[]; question: string } => {
@@ -37,8 +39,9 @@ const readPrompt = (user: string): { sources: PromptSource[]; question: string }
     sources.push({
       handle: m[1] as string,
       kind: m[2] as "document" | "live",
-      title: JSON.parse(m[3] as string) as string,
-      text: m[4] as string,
+      source: m[3] as string,
+      title: JSON.parse(m[4] as string) as string,
+      text: m[5] as string,
     });
   }
   return { sources, question };
@@ -90,9 +93,12 @@ const lastSentence = (text: string): string =>
 /** The sentences of the answer, markers included. Null: the model declines. */
 export const demoAnswer = (question: string, sources: readonly PromptSource[]): string[] | null => {
   const q = question.toLowerCase();
+  const byHandle = (a: PromptSource, b: PromptSource) => num(a.handle) - num(b.handle);
+  // Commits and pull requests of the history source (spec 070) are cited only by a why-question.
+  const history = sources.filter((s) => s.kind === "document" && s.source === "history");
   const docs = sources
-    .filter((s) => s.kind === "document")
-    .sort((a, b) => num(a.handle) - num(b.handle));
+    .filter((s) => s.kind === "document" && s.source !== "history")
+    .sort(byHandle);
   const live = sources.filter((s) => s.kind === "live");
 
   // Declines although sources were found.
@@ -116,6 +122,23 @@ export const demoAnswer = (question: string, sources: readonly PromptSource[]): 
           `${vm} is on ${places[2]} in the roster and on ${where.node} live [${rosterDoc.handle} differs ${where.handle}].`,
         ];
       }
+    }
+  }
+
+  // Why is something configured as it is: the document that records it, then the pull request
+  // that changed it, each cited by its own handle (spec 070 AC 1).
+  if (/\bwhy\b/.test(q) && /\bconfigured\b/.test(q)) {
+    const decision = docs[0];
+    const pr = history
+      .filter((s) => /^Pull request #\d+/.test(s.text) && /^State: merged$/m.test(s.text))
+      .sort(byHandle)[0];
+    if (decision && pr) {
+      const why = /^Description:\n(.*)$/m.exec(pr.text)?.[1] ?? "";
+      const number = /^Pull request #(\d+)/.exec(pr.text)?.[1] ?? "";
+      return [
+        `${firstSentence(decision.text)} [${decision.handle}].`,
+        `Pull request #${number} made the change: ${firstSentence(why)} [${pr.handle}].`,
+      ];
     }
   }
 
@@ -185,6 +208,54 @@ export const demoVerdict = (claim: string, excerpt: string): "SUPPORTED" | "UNSU
   const want = tokens(claim);
   if (want.length === 0) return "SUPPORTED";
   return want.filter((w) => have.has(w)).length / want.length >= 0.6 ? "SUPPORTED" : "UNSUPPORTED";
+};
+
+/** The system prompt the core's capture drafting sends (spec 072 D1). */
+const DRAFT_MARKER = "You turn a finished conversation about an infrastructure environment";
+
+const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
+
+/**
+ * The scripted draft of a capture: a JSON object built from the conversation in the prompt, so the
+ * demo can show the draft editor and the confirmation. The last question and answer carry it.
+ */
+const demoCaptureDraft = (system: string, user: string): string => {
+  const conversation = user.slice(user.indexOf("Conversation:\n") + "Conversation:\n".length);
+  const turns = [
+    ...conversation.matchAll(
+      /Question: ([^\n]*)\nAnswer: ([\s\S]*?)(?=\n\nQuestion: |\n\nFile: |$)/g,
+    ),
+  ];
+  const last = turns[turns.length - 1];
+  const question = oneLine(last?.[1] ?? "the question");
+  const answer = oneLine(last?.[2] ?? "");
+  const short = question.length > 80 ? `${question.slice(0, 79)}…` : question;
+  const firstSentence = answer.split(/(?<=[.!?])\s/)[0] ?? answer;
+  if (system.includes("Write a decision record")) {
+    return JSON.stringify({
+      title: `Decision: ${short}`,
+      body: "",
+      tags: ["demo", "decision"],
+      context: question,
+      options: [],
+      choice: firstSentence,
+      reasons: answer === firstSentence ? [] : [answer],
+    });
+  }
+  if (system.includes("Write the new content of one runbook file")) {
+    const file = /\n\nFile: ([^\n]+)/.exec(user)?.[1] ?? "runbook.md";
+    const current = /Current content:\n"""\n([\s\S]*)\n"""/.exec(user)?.[1] ?? `# ${file}\n`;
+    return JSON.stringify({
+      title: `Runbook: ${short}`,
+      body: `Adds what the conversation found about: ${question}`,
+      content: `${current.trimEnd()}\n\n## Lesson from a conversation\n\n${answer || question}\n`,
+    });
+  }
+  return JSON.stringify({
+    title: `Lesson: ${short}`,
+    body: answer || question,
+    tags: ["demo", "lesson"],
+  });
 };
 
 const pause = (ms: number, deadline: Date): Promise<void> =>
@@ -296,6 +367,10 @@ export const createDemoLlm = (options: DemoLlmOptions = {}): LlmProviderPort => 
       const m = /^Claim:\n([\s\S]*)\n\nExcerpt:\n([\s\S]*)$/.exec(user);
       await pause(judgeDelay, req.deadline);
       yield m ? demoVerdict(m[1] as string, m[2] as string) : "UNSUPPORTED";
+      return { stopReason: "stop" };
+    }
+    if (req.messages[0]?.content.includes(DRAFT_MARKER)) {
+      yield demoCaptureDraft(req.messages[0].content, user);
       return { stopReason: "stop" };
     }
     const system = req.messages[0];

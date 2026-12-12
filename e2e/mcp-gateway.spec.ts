@@ -1,13 +1,13 @@
 // End-to-end walk of specs/077-mcp-auth-gateway, user stories 1 to 3, against the demo stack
-// (IP_MCP_UPSTREAMS=fake, control port 9507):
+// (IP_MCP_UPSTREAMS=fake, control port 9508):
 //   docker compose -f deploy/compose.demo.yaml up -d --build --wait
 // The demo upstream is in-process: `demo` has three tools (echo and stats read-only, restart_thing
 // not) and one resource. Nothing leaves the process. The walks undo what they change, so the suite
 // can run again on the same stack.
 import { expect, type Page, test } from "@playwright/test";
 
-// The demo compose file publishes the control port on 9507 (spec 077 D11).
-const CONTROL = "http://127.0.0.1:9507";
+// The demo compose file publishes the control port on 9508 (spec 077 D11).
+const CONTROL = "http://127.0.0.1:9508";
 const BASE = "http://localhost:8080";
 
 async function signIn(page: Page, returnTo = "/settings"): Promise<void> {

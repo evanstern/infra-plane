@@ -10,15 +10,18 @@ import {
   type BackupService,
   type BackupSourcePort,
   type CatalogService,
+  type ConsoleSessions,
   type CoverageService,
   createAgentKeyService,
   createAuditService,
   createBackupService,
+  createConsoleSessions,
   createDeployService,
   createGate,
   createHostAccessService,
   createInventoryService,
   createQaConfirmations,
+  createVmTranscodes,
   type DeployRunners,
   type DesiredStatePort,
   type DetectorService,
@@ -30,6 +33,8 @@ import {
   type IdentityPort,
   type InventoryService,
   type LogService,
+  type MediaPlacement,
+  type NetworkService,
   type OperationRegistry,
   type OperationServices,
   type RecordStorePort,
@@ -52,6 +57,7 @@ import { buildDependencies } from "../src/dependencies-wiring.js";
 import { type BuiltDrills, buildDrills } from "../src/drill-wiring.js";
 import type { AppEnv } from "../src/env.js";
 import { type BuiltHygiene, buildHygiene } from "../src/hygiene-wiring.js";
+import { buildDriftChecks } from "../src/iac-wiring.js";
 import type { QaPorts } from "../src/qa-wiring.js";
 import { createReportBinding } from "../src/reports-wiring.js";
 import { buildScheduler } from "../src/scheduler-wiring.js";
@@ -87,6 +93,10 @@ export interface Harness {
   readonly hygiene: BuiltHygiene | null;
   /** Restore drills (spec 049): the service, job kind and port, when the harness was given a port. */
   readonly drills: BuiltDrills | null;
+  /** The audit service and console sessions the app serves (spec 062), for the websocket tests. */
+  readonly audit: ReturnType<typeof createAuditService>;
+  readonly consoleSessions: ConsoleSessions;
+  readonly clock: () => Date;
   /** Moves the app clock (sessions, keys, probe cache) forward. */
   advance(ms: number): void;
   setStoreUp(up: boolean): void;
@@ -136,16 +146,24 @@ export const startHarness = async (
     coverage?: CoverageService;
     /** The drift service (spec 056); absent means no desired-state source. */
     drift?: DriftService;
+    /** Knowledge capture ports (spec 072); absent means createApp builds them from the config. */
+    capture?: import("../src/capture-wiring.js").CaptureServices;
     /** The secret inventory (spec 057); absent means no secret source. */
     secrets?: SecretsService;
     /** Deploy runners and the declared sources they read (spec 058); absent means deploys are off. */
     deploy?: { runners: DeployRunners; desired: readonly DesiredStatePort[] };
+    /** Proxy routes and DNS records (spec 074); absent means no instance is configured. */
+    network?: (ctx: { store: RecordStorePort; clock: () => Date }) => NetworkService;
     /** A registry holding record operations: the confirmations service settles over it. */
     recordRegistry?: OperationRegistry;
     /** Start the scheduler's ticker (off by default so no test sees a run it did not ask for). */
     ticker?: boolean;
     /** IP_TIMEZONE for the harness config. */
     timeZone?: string;
+    /** Media servers placed on entities (spec 062); absent means no transcode view. */
+    media?: readonly MediaPlacement[];
+    /** The disk ceiling the gate enforces (IP_DISK_CEILING_GIB). */
+    diskCeilingGiB?: number;
     /** IP_AGENT_RUNTIME=fake: the scripted agent runtime is offered and configured (spec 052). */
     agentRuntime?: "fake";
     /** Extra config variables, such as IP_FAKE_SOURCE and IP_LLM_KIND for the demo eval set. */
@@ -241,6 +259,7 @@ export const startHarness = async (
         desired: opts.deploy.desired,
       })
     : null;
+  const network = opts.network?.({ store, clock });
   const gate = createGate({
     store,
     hypervisor,
@@ -256,7 +275,9 @@ export const startHarness = async (
           },
         }
       : {}),
+    ...(network ? { network: { network } } : {}),
     pollMs: 10,
+    ...(opts.diskCeilingGiB !== undefined ? { diskCeilingGiB: opts.diskCeilingGiB } : {}),
     ...(opts.taskLogMaxLines === undefined ? {} : { taskLogMaxLines: opts.taskLogMaxLines }),
     blastRadius: dependencyWiring.blastRadiusForPlan,
     ...(drills
@@ -290,6 +311,15 @@ export const startHarness = async (
         ...(opts.hostActionsPort ? { actions: opts.hostActionsPort } : {}),
       })
     : null;
+  // Scheduled drift checks (spec 073): built from the config (IP_IAC), the drift service and deploys.
+  const driftChecks = buildDriftChecks(config, {
+    store,
+    clock,
+    gate,
+    ...(opts.drift ? { drift: opts.drift } : {}),
+    ...(deployService ? { deploys: deployService } : {}),
+    ...(opts.deploy ? { deployRunners: opts.deploy.runners } : {}),
+  });
   // Host access (spec 064): over the harness store, with the harness's own facts port for "test".
   const hostAccess = opts.hygienePort
     ? createHostAccessService({
@@ -312,6 +342,7 @@ export const startHarness = async (
     timeZone: config.timeZone,
     ...(hygiene ? { hygieneJob: hygiene.job } : {}),
     ...(drills ? { drillJob: drills.job({ gate, backups }) } : {}),
+    ...(driftChecks ? { driftCheckJob: driftChecks.job } : {}),
   });
   const stopTicker = opts.ticker ? startTicker({ service: scheduler }) : () => undefined;
   const agent = buildAgentServices({
@@ -321,8 +352,11 @@ export const startHarness = async (
     gate,
     agentKeys: createAgentKeyService(store, clock),
   });
+  const consoleSessions = createConsoleSessions({ hypervisor, audit, clock });
   const app = createApp({
     ...agent,
+    consoleSessions,
+    ...(opts.media ? { transcodes: createVmTranscodes({ placements: opts.media, clock }) } : {}),
     ...(opts.mcpUpstreamFake ? { mcpUpstreamFake: opts.mcpUpstreamFake } : {}),
     config,
     store,
@@ -348,9 +382,14 @@ export const startHarness = async (
     ...(opts.catalog ? { catalog: opts.catalog } : {}),
     ...(opts.coverage ? { coverage: opts.coverage } : {}),
     ...(opts.drift ? { drift: opts.drift } : {}),
+    ...(driftChecks
+      ? { driftChecks: driftChecks.service, reconciler: driftChecks.reconciler }
+      : {}),
     ...(opts.secrets ? { secrets: opts.secrets } : {}),
     ...(deployService ? { deploys: deployService } : {}),
+    ...(network ? { network } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),
+    ...(opts.capture ? { capture: opts.capture } : {}),
     ...(opts.recordRegistry
       ? {
           qaConfirmations: createQaConfirmations({
@@ -394,6 +433,9 @@ export const startHarness = async (
     health: opts.health ?? null,
     hygiene,
     drills,
+    audit,
+    consoleSessions,
+    clock,
     advance: (ms) => {
       offset += ms;
     },

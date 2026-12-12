@@ -1,4 +1,8 @@
-import type { DeployPreview, DeployPreviewKind } from "@infra-plane/contracts";
+import {
+  type DeployPreview,
+  type DeployPreviewKind,
+  parseRecordTable,
+} from "@infra-plane/contracts";
 import { cn } from "../../lib/utils";
 import { type DiffHunk, type DiffLine, DiffView } from "./diff-view";
 
@@ -7,6 +11,8 @@ export const PREVIEW_TITLE: Record<DeployPreviewKind, string> = {
   "compose-diff": "Compose diff",
   "check-diff": "Check-mode diff",
   "dry-run": "Dry run",
+  "route-diff": "Route diff",
+  "record-table": "DNS records",
 };
 
 /** One line on where each preview comes from, so the operator knows what it can and cannot prove. */
@@ -14,6 +20,9 @@ export const PREVIEW_NOTE: Record<DeployPreviewKind, string> = {
   "compose-diff": "The declared files at the target revision against the last deployed revision.",
   "check-diff": "What the runner's check mode reports it would change. Nothing was changed.",
   "dry-run": "What the runner's dry run reports. Nothing was changed.",
+  "route-diff": "The route files the repository declares against the files the proxy serves now.",
+  "record-table":
+    "The DNS records the repository declares against the records the server holds now.",
 };
 
 export interface ParsedDiff {
@@ -70,6 +79,59 @@ export function parseUnifiedDiff(text: string): ParsedDiff {
   return out;
 }
 
+const OP_WORD = { add: "Add", change: "Change", remove: "Remove" } as const;
+
+/** The rows of a `record-table` preview: what is added, changed and removed, before and after. */
+function RecordTable({ text }: { text: string }) {
+  const rows = parseRecordTable(text);
+  if (rows.length === 0) {
+    return (
+      <pre
+        data-slot="preview-text"
+        className="m-0 rounded-md bg-bg-sunken p-2 font-mono text-sm break-all whitespace-pre-wrap"
+      >
+        {text === "" ? "The preview is empty." : text}
+      </pre>
+    );
+  }
+  return (
+    <div className="overflow-x-auto rounded-md border border-border">
+      <table data-slot="record-table" className="w-full border-collapse text-left text-sm">
+        <thead className="bg-bg-sunken text-fg-muted">
+          <tr>
+            <th scope="col" className="px-2 py-1 font-medium">
+              Change
+            </th>
+            <th scope="col" className="px-2 py-1 font-medium">
+              Name
+            </th>
+            <th scope="col" className="px-2 py-1 font-medium">
+              Type
+            </th>
+            <th scope="col" className="px-2 py-1 font-medium">
+              Before
+            </th>
+            <th scope="col" className="px-2 py-1 font-medium">
+              After
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={`${r.name}\u0000${r.type}`} data-op={r.op} className="border-t border-border">
+              <td className="px-2 py-1">{OP_WORD[r.op]}</td>
+              <td className="mono px-2 py-1 break-all">{r.name}</td>
+              <td className="mono px-2 py-1">{r.type}</td>
+              <td className="mono px-2 py-1 break-all">{r.before === "" ? "-" : r.before}</td>
+              <td className="mono px-2 py-1 break-all">{r.after === "" ? "-" : r.after}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function PreviewBody({ preview }: { preview: DeployPreview }) {
   if (!preview.ok) {
     return (
@@ -83,6 +145,7 @@ function PreviewBody({ preview }: { preview: DeployPreview }) {
       </p>
     );
   }
+  if (preview.kind === "record-table") return <RecordTable text={preview.text} />;
   const asDiff = preview.kind !== "dry-run" ? parseUnifiedDiff(preview.text) : null;
   if (asDiff && asDiff.files.length > 0) {
     return (

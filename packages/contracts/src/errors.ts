@@ -260,6 +260,27 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That is not a valid host entity (vm:<vmid> or node:<name>).",
   },
+  // VM console and resources (spec 062).
+  "vm.disk_shrink": {
+    status: 422,
+    retryable: false,
+    message: "A disk can only be grown, not shrunk.",
+  },
+  "vm.disk_ceiling": {
+    status: 422,
+    retryable: false,
+    message: "That size is above the configured disk ceiling.",
+  },
+  "console.unavailable": {
+    status: 409,
+    retryable: false,
+    message: "A console is not available for this VM.",
+  },
+  "console.busy": {
+    status: 409,
+    retryable: false,
+    message: "You already have a console open on this VM.",
+  },
   // Central log store (spec 061).
   "logs.bad_query": {
     status: 400,
@@ -313,6 +334,22 @@ export const ERROR_CODES = {
     status: 400,
     retryable: false,
     message: "That is not a valid stack key (host/stack).",
+  },
+  // Proxy routes and DNS records (spec 074).
+  "routes.up_to_date": {
+    status: 409,
+    retryable: false,
+    message: "Every declared route is already in sync.",
+  },
+  "dns.up_to_date": {
+    status: 409,
+    retryable: false,
+    message: "Every declared record is already in sync.",
+  },
+  "network.unknown_instance": {
+    status: 404,
+    retryable: false,
+    message: "That proxy or DNS instance is not configured.",
   },
 } as const satisfies Record<
   string,

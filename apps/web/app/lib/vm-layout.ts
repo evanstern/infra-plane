@@ -18,6 +18,8 @@ export interface VmLayoutData {
   stacks: VmStackRow[];
   /** An agent runtime is configured, so "Check this VM" can start a run (spec 052). */
   hasAgentRuntime: boolean;
+  /** The hypervisor adapter offers a console (spec 062): the header shows "Console". */
+  canConsole: boolean;
   /** The disk's capacity forecast where samples exist (spec 060); null otherwise. */
   diskForecast: ForecastDetail | null;
 }

@@ -584,7 +584,10 @@ export const createQa = (opts: QaOptions): Qa => {
       routed = [...q.routed];
       timedOut = [...q.timedOut];
       failed = [...q.failed];
-      send({ type: "sources", data: { searched: routed, timedOut, failed } });
+      send({
+        type: "sources",
+        data: { searched: routed, timedOut, failed },
+      });
 
       // The tool phase (spec 038): only with a model that calls tools and a non-empty chat set.
       let toolChunks: readonly ToolChunk[] = [];
@@ -666,6 +669,11 @@ export const createQa = (opts: QaOptions): Qa => {
               records: [...phase.confirmation.records],
               reasonRequired: phase.confirmation.reasonRequired,
               ...(phase.confirmation.mark === undefined ? {} : { mark: phase.confirmation.mark }),
+              ...(phase.confirmation.entry === undefined
+                ? {}
+                : { entry: phase.confirmation.entry }),
+              ...(phase.confirmation.diff === undefined ? {} : { diff: phase.confirmation.diff }),
+              ...(phase.confirmation.note === undefined ? {} : { note: phase.confirmation.note }),
               state: "pending",
               requestedAt: at.toISOString(),
               expiresAt: new Date(at.getTime() + CONFIRMATION_TTL_MS).toISOString(),

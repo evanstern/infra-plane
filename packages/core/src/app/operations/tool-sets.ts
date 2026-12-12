@@ -20,6 +20,10 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_vms",
     "get_vm",
     "plan_change",
+    "get_vm_resources",
+    "get_vm_metrics",
+    "get_rightsizing_hints",
+    "propose_disk_grow",
     "get_plan",
     "apply_change",
     "get_task_log",
@@ -41,6 +45,7 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_storage_forecast",
     "propose_remount",
     "get_drift",
+    "list_drift_checks",
     "list_secrets",
     "get_host_hygiene",
     "list_host_hygiene",
@@ -48,6 +53,8 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "gateway_upstreams_list",
     "list_drills",
     "list_deploys",
+    "list_routes",
+    "list_dns_records",
     "query_audit",
     "verify_audit",
     "ask_question",
@@ -126,6 +133,13 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "schedule_resume",
   "schedule_delete",
   "schedule_run_now",
+  // Knowledge capture (spec 072, ADR-0051): the operator confirms the exact entry or the diff.
+  // The forge's review is the gate for a runbook change; no agent key writes knowledge.
+  "knowledge_capture_lesson",
+  "knowledge_capture_decision",
+  "knowledge_undo_capture",
+  "forge_open_runbook_change",
+  "inbox_open_research",
   // A native query (the store's own language) is harder to bound than a neutral one (spec 061 R7):
   // the operator runs it through the web app; no agent key is offered it.
   "query_logs_native",
@@ -186,9 +200,11 @@ export const portFeatures = (
         | "detectors"
         | "drills"
         | "drift"
+        | "driftChecks"
         | "logs"
         | "secrets"
         | "deploys"
+        | "network"
       >
     >,
 ): PortFeatures => ({
@@ -208,6 +224,8 @@ export const portFeatures = (
     : {}),
   // The drift service exists when a desired-state source is configured (spec 056).
   ...(services.drift ? { drift: { sources: true } } : {}),
+  // The drift-check service exists when a desired-state source or an IaC workspace is configured (spec 073).
+  ...(services.driftChecks ? { driftChecks: { configured: true } } : {}),
   // The secrets service exists when a secret source is configured (spec 057).
   ...(services.secrets ? { secrets: { sources: true } } : {}),
   // The dependency service exists whenever the hypervisor is configured (spec 055).
@@ -235,6 +253,8 @@ export const portFeatures = (
   ...(services.deploys ? { deploys: { configured: true } } : {}),
   // The gateway exists on the server; writes are always open (the demo's server is editable too).
   ...(services.gateway ? { gateway: { configured: true, write: true } } : {}),
+  // The network service exists when a proxy or DNS instance is configured (spec 074).
+  ...(services.network ? { network: { configured: true } } : {}),
   // The drill service exists when restore drills are configured (spec 049).
   ...(services.drills ? { drill: { configured: true } } : {}),
   // The catalog service exists when a catalog is configured; `write` says its adapter can write (spec 046).

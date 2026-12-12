@@ -32,6 +32,8 @@ export const createStubSource = (opts: {
   items: readonly StubItem[];
   /** Hit ids in rank order. Default: items sharing a word with the query, in input order. */
   hitIds?: readonly string[];
+  /** Marks the source personal (spec 071): searched only when the operator opts in. */
+  personal?: boolean;
 }): StubSource => {
   const kind = opts.kind ?? "document";
   const calls = { search: 0, fetch: 0 };
@@ -46,6 +48,7 @@ export const createStubSource = (opts: {
       currentVersion: true,
       versionBasis: kind === "live" ? "live" : "exact",
       kind,
+      ...(opts.personal ? { personal: true } : {}),
     }),
     async search(query): Promise<SourceHit[]> {
       calls.search++;

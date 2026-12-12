@@ -29,7 +29,7 @@ this repository.
 | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `IP_MCP_UPSTREAMS_FILE`         | Path of a YAML or JSON file that lists the servers (the baseline). Optional: servers can also be added only in the app (Settings, MCP servers).                                        |
 | `IP_MCP_UPSTREAMS`              | Demo only: `fake` serves one built-in upstream, `demo`, in process. Not allowed with `IP_MCP_UPSTREAMS_FILE` or when `NODE_ENV=production`.                                            |
-| `IP_MCP_UPSTREAMS_CONTROL_PORT` | Demo only, with `IP_MCP_UPSTREAMS=fake`: a port (the demo compose file uses 9507) that makes the demo upstream slow or down and lists what reached it.                                 |
+| `IP_MCP_UPSTREAMS_CONTROL_PORT` | Demo only, with `IP_MCP_UPSTREAMS=fake`: a port (the demo compose file uses 9508) that makes the demo upstream slow or down and lists what reached it.                                 |
 | Header variables                | One environment variable per secret header, named in the file or in the app. The value lives in your deployment config (from your vault); infra-plane stores only the variable's name. |
 
 The file is the baseline and the app overrides it field by field (ADR-0043): a server from the file

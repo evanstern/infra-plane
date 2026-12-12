@@ -12,6 +12,7 @@ import {
   type DeployPreview,
   type DrillPlanTarget,
   type ErrorCode,
+  type NetworkPlanTarget,
   PLAN_ACTIONS,
   type PlanAction,
   type PlanOutcome,
@@ -25,6 +26,7 @@ import type { PlanFingerprint } from "./fingerprint.js";
 
 export {
   type DrillPlanTarget,
+  type NetworkPlanTarget,
   PLAN_ACTIONS,
   type PlanAction,
   type PlanOutcome,
@@ -82,12 +84,14 @@ export type PlanTarget =
   | WorkloadPlanTarget
   | MountPlanTarget
   | DrillPlanTarget
-  | StackPlanTarget;
+  | StackPlanTarget
+  | NetworkPlanTarget;
 
 export const isWorkloadTarget = (t: PlanTarget): t is WorkloadPlanTarget => t.kind === "workload";
 export const isMountTarget = (t: PlanTarget): t is MountPlanTarget => t.kind === "mount";
 export const isDrillTarget = (t: PlanTarget): t is DrillPlanTarget => t.kind === "drill";
 export const isStackTarget = (t: PlanTarget): t is StackPlanTarget => t.kind === "stack";
+export const isNetworkTarget = (t: PlanTarget): t is NetworkPlanTarget => t.kind === "network";
 
 /** The name a plan's target goes by: a VM's name, a workload's, a drill target's or `<stack>`. */
 export const planTargetName = (t: PlanTarget): string =>
@@ -153,6 +157,8 @@ export type GateErrorCode = Extract<
   | "runtime.unreachable"
   | "health.bad_entity"
   | "hygiene.bad_entity"
+  | "vm.disk_shrink"
+  | "vm.disk_ceiling"
   | "catalog.conflict"
   | "catalog.not_found"
   | "catalog.read_only"
@@ -190,6 +196,9 @@ export type GateErrorCode = Extract<
   | "storage.unknown_share"
   | "storage.unknown_instance"
   | "storage.no_remount"
+  | "routes.up_to_date"
+  | "dns.up_to_date"
+  | "network.unknown_instance"
   | "forbidden"
 >;
 

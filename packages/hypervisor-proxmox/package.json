@@ -14,7 +14,8 @@
     "dist"
   ],
   "dependencies": {
-    "@infra-plane/core": "workspace:*"
+    "@infra-plane/core": "workspace:*",
+    "ws": "8.23.1"
   },
   "scripts": {
     "build": "tsc -b",
@@ -24,6 +25,7 @@
     "test:live": "vitest run live"
   },
   "devDependencies": {
-    "@infra-plane/config": "workspace:*"
+    "@infra-plane/config": "workspace:*",
+    "@types/ws": "8.18.2"
   }
 }

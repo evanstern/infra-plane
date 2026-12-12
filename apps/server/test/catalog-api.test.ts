@@ -91,7 +91,7 @@ describe("catalog routes with a catalog", () => {
       readAt: string | null;
       unreachable: string | null;
     };
-    expect(body.entries.map((e) => e.name).sort()).toEqual(["proxy", "scratch", "shop"]);
+    expect(body.entries.map((e) => e.name).sort()).toEqual(["dns", "proxy", "scratch", "shop"]);
     expect(body.unreadable).toEqual([]);
     expect(body.readAt).toEqual(expect.any(String));
     expect(body.unreachable).toBeNull();

@@ -6,7 +6,7 @@ import { getBackupSubject, listBackups } from "./backups.js";
 import { getCoverage, getService, listServices, updateService } from "./catalog.js";
 import { getBlastRadius, getDependencies } from "./dependencies.js";
 import { listDeploys } from "./deploys.js";
-import { getDrift } from "./drift.js";
+import { getDrift, listDriftChecks } from "./drift.js";
 import { listDrills } from "./drills.js";
 import {
   gatewayUpstreamDisable,
@@ -27,7 +27,15 @@ import { getHostHygiene, listHostHygiene } from "./hygiene.js";
 import { inboxDismiss, inboxItem, inboxList, inboxSnooze, inboxUndo } from "./inbox.js";
 import { getVm, listNodes, listVms } from "./inventory.js";
 import { findRunbook, getDocument, reportHypothesis, startInvestigation } from "./investigation.js";
+import {
+  forgeOpenRunbookChange,
+  inboxOpenResearch,
+  knowledgeCaptureDecision,
+  knowledgeCaptureLesson,
+  knowledgeUndoCapture,
+} from "./knowledge.js";
 import { countLogs, draftLogQuery, logPatterns, queryLogs, queryLogsNative } from "./logs.js";
+import { listDnsRecords, listRoutes } from "./network.js";
 import { applyChange, getPlan, getTaskLog, listPlans, planChange } from "./plans.js";
 import {
   askQuestion,
@@ -54,12 +62,20 @@ import { listSnapshots } from "./snapshots.js";
 import { getShare, getStorageForecast, listStorage, proposeRemount } from "./storage.js";
 import { listTimeline } from "./timeline.js";
 import { uiOperations } from "./ui.js";
+import { vmResourceOperations } from "./vm-resources.js";
 import { whoami } from "./whoami.js";
 
 export * from "./display-kinds.js";
 export * from "./displays.js";
 export { START_INVESTIGATION_OPERATION_ID } from "./investigation.js";
 export * from "./invoke.js";
+export {
+  CAPTURE_DECISION_OPERATION_ID,
+  CAPTURE_LESSON_OPERATION_ID,
+  OPEN_RESEARCH_OPERATION_ID,
+  OPEN_RUNBOOK_CHANGE_OPERATION_ID,
+  UNDO_CAPTURE_OPERATION_ID,
+} from "./knowledge.js";
 export { APPLY_CHANGE_OPERATION_ID, PLAN_CHANGE_OPERATION_ID } from "./plans.js";
 export * from "./registry.js";
 export { SHOW_OPERATION_ID, show } from "./show.js";
@@ -75,6 +91,7 @@ export const operationRegistry = createRegistry([
   listVms,
   getVm,
   planChange,
+  ...vmResourceOperations,
   getPlan,
   applyChange,
   getTaskLog,
@@ -97,6 +114,7 @@ export const operationRegistry = createRegistry([
   getStorageForecast,
   proposeRemount,
   getDrift,
+  listDriftChecks,
   listSecrets,
   getHostHygiene,
   listHostHygiene,
@@ -112,6 +130,8 @@ export const operationRegistry = createRegistry([
   gatewayUpstreamReset,
   listDrills,
   listDeploys,
+  listRoutes,
+  listDnsRecords,
   queryAudit,
   verifyAudit,
   askQuestion,
@@ -147,5 +167,10 @@ export const operationRegistry = createRegistry([
   scheduleResume,
   scheduleDelete,
   scheduleRunNow,
+  knowledgeCaptureLesson,
+  knowledgeCaptureDecision,
+  knowledgeUndoCapture,
+  forgeOpenRunbookChange,
+  inboxOpenResearch,
   ...uiOperations,
 ]);

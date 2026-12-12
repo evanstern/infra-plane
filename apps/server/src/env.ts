@@ -3,6 +3,7 @@
 // app.ts).
 
 import type { SessionManager, SessionRecord } from "@infra-plane/api";
+import type { SourceSettingsEntry } from "@infra-plane/contracts";
 import type {
   AgentKeyService,
   AgentRunService,
@@ -11,14 +12,18 @@ import type {
   AuditService,
   BackupService,
   CatalogService,
+  ConsoleSessions,
   CoverageService,
   DependencyService,
+  DeployRunners,
   DeployService,
   DetectorService,
   DocumentService,
+  DriftCheckService,
   DriftService,
   DrillService,
   EvalService,
+  ForgeChangeConfig,
   Gate,
   GatewayService,
   HealthService,
@@ -30,10 +35,14 @@ import type {
   InventoryService,
   JobKind,
   KeepRule,
+  KnowledgeStorePort,
   LogService,
+  NetworkService,
   Qa,
+  QaCapture,
   QaConfirmations,
   QaReview,
+  Reconciler,
   RecordStorePort,
   ReportService,
   RuntimeInventoryService,
@@ -41,6 +50,8 @@ import type {
   SecretsService,
   StorageService,
   TimelineService,
+  VmResourcesService,
+  VmTranscodesService,
 } from "@infra-plane/core";
 import type { FakeLogStore } from "@infra-plane/logs-fake";
 import type { FakeMcpUpstream } from "@infra-plane/mcp-upstream-fake";
@@ -104,10 +115,26 @@ export interface AppDeps {
   readonly logsFakeStore?: FakeLogStore;
   /** Drift service (spec 056); createApp builds it from the configuration when omitted. */
   readonly drift?: DriftService;
+  /** Knowledge capture ports (spec 072); createApp builds them from the configuration when omitted. */
+  readonly capture?: import("./capture-wiring.js").CaptureServices;
   /** Secret inventory (spec 057); createApp builds it from the configuration when omitted. */
   readonly secrets?: SecretsService;
   /** Deploy records and runners (spec 058); createApp builds them from the configuration when omitted. */
   readonly deploys?: DeployService;
+  /** Proxy routes and DNS records (spec 074); createApp builds them from the configuration when omitted. */
+  readonly network?: NetworkService;
+  /** The reference the network service resolves catalog targets through; createApp sets it when the catalog is built. */
+  readonly catalogHolder?: { current: CatalogService | undefined };
+  /** The `network.read` job kind; present with the network service. */
+  readonly networkJob?: JobKind;
+  /** Scheduled drift checks (spec 073); createApp builds them from the configuration when omitted. */
+  readonly driftChecks?: DriftCheckService;
+  /** The opt-in reconcile setting and hook (spec 073); built with the drift checks. */
+  readonly reconciler?: Reconciler;
+  /** The `drift.check` job kind (spec 073); built with the drift checks and given to the scheduler. */
+  readonly driftCheckJob?: JobKind;
+  /** The deploy runners, for each stack's check mode in a drift check (spec 073); omitted: built with the gate. */
+  readonly deployRunners?: DeployRunners;
   /** Cited Q&A ports; createApp builds them from the configuration when omitted. */
   readonly qa?: QaPorts;
   /** The Q&A service; createApp builds one when omitted (start-up builds it to drain it on shutdown). */
@@ -124,6 +151,12 @@ export interface AppDeps {
   readonly reportBinding?: ReportBinding;
   /** Confirm, cancel and undo of record writes; createApp builds one over the operation registry when omitted (tests inject one with record operations). */
   readonly qaConfirmations?: QaConfirmations;
+  /** VM resource views (spec 062); createApp builds one over the hypervisor when omitted. */
+  readonly vmResources?: VmResourcesService;
+  /** Transcodes of the configured media servers (spec 062); absent when none is configured. */
+  readonly transcodes?: VmTranscodesService;
+  /** Operator console sessions (spec 062); createApp builds the service over the hypervisor when omitted. */
+  readonly consoleSessions?: ConsoleSessions;
   /** UI bridge options; omit to serve the built web app (tests may inject a handler). */
   readonly web?: import("./web.js").WebOptions | false;
 }
@@ -146,6 +179,8 @@ export interface AppServices extends AppDeps {
   readonly qaReview: QaReview;
   /** The Inbox: ranked items from plans and backups, with snooze and dismiss. */
   readonly inbox: InboxService;
+  readonly vmResources: VmResourcesService;
+  readonly consoleSessions: ConsoleSessions;
   /** Schedules and their runs (spec 047). The ticker is started by start-up, not here. */
   readonly scheduler: SchedulerService;
   /** Settles the record writes the assistant asked for (spec 040). */
@@ -160,6 +195,14 @@ export interface AppServices extends AppDeps {
   readonly evals: EvalService;
   /** Runbook search and document reads over the document sources (spec 053). */
   readonly documents: DocumentService;
+  /** Capture from a conversation: draft, submit, open a research item (spec 072). */
+  readonly qaCapture: QaCapture;
+  /** Where lessons and decisions are written (spec 072); absent: those captures are off. */
+  readonly knowledgeStore?: KnowledgeStorePort;
+  /** The forge write side and the repositories a runbook change may target (spec 072). */
+  readonly forgeChange?: ForgeChangeConfig;
+  /** Settings > Sources: the configured MCP sources and their last search outcome (spec 071). */
+  readonly sourceSettings: () => readonly SourceSettingsEntry[];
 }
 
 export interface AppEnv {

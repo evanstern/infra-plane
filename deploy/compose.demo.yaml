@@ -92,7 +92,7 @@ services:
       - "127.0.0.1:9505:9505"
       # Out-of-band control of the demo MCP upstream behind the gateway (spec 077: make it slow or
       # down, list what reached it; see packages/mcp-upstream-fake).
-      - "127.0.0.1:9507:9507"
+      - "127.0.0.1:9508:9508"
     environment:
       # The image sets NODE_ENV=production, which forbids plain-HTTP OIDC. The demo needs it.
       NODE_ENV: development
@@ -109,6 +109,9 @@ services:
       # Workload runtime (spec 044): two fake hosts placed on the fake hypervisor's VMs.
       IP_RUNTIME: fake
       IP_RUNTIME_CONTROL_PORT: "9502"
+      # VM console and resources (spec 062): a fake media server on the GPU VM (two transcodes,
+      # one in software). The fake hypervisor already serves resources, metrics and a console.
+      IP_MEDIA: fake
       # Agent runs (spec 052): a scripted agent runtime, configured at start-up. It proposes a
       # plan through the gate and pauses until an operator decides; no real agent is involved.
       IP_AGENT_RUNTIME: fake
@@ -122,7 +125,7 @@ services:
       # MCP auth gateway (spec 077): an in-process demo upstream ("demo", three tools and a
       # resource) behind /mcp/gateway/demo; no network is used.
       IP_MCP_UPSTREAMS: fake
-      IP_MCP_UPSTREAMS_CONTROL_PORT: "9507"
+      IP_MCP_UPSTREAMS_CONTROL_PORT: "9508"
       # Alerts and detectors (spec 059): a fake notifier, a sender "demo" with the public demo
       # token "demo-token", a default route and one detector of each kind on demo entities.
       IP_ALERTS: fake
@@ -149,6 +152,14 @@ services:
       # after its first event), over the fake declared source's two revisions of each. Nothing runs
       # and no host is contacted.
       IP_DEPLOY: fake
+      # Proxy routes and DNS records (spec 074): a fake proxy (one changed, one missing, one extra
+      # route) and a fake DNS server (one missing, one unmanaged record), mapped to the demo's
+      # proxy and dns services. Nothing is written to a real proxy or DNS server.
+      IP_NETWORK: fake
+      # Scheduled drift checks (spec 073): two fake IaC workspaces, one in sync and one drifted
+      # (placeholder resource names). Nothing runs and no repository is read. Reconcile is switched
+      # per stack in the app (quickstart 3).
+      IP_IAC: fake
       # Cited Q&A without a real model or knowledge source: the scripted demo model, and a
       # scripted document source with a placeholder corpus, next to the live hypervisor source.
       IP_LLM_KIND: fake

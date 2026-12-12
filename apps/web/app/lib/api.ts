@@ -24,6 +24,10 @@ import {
   backupCapabilitiesSchema,
   backupStateSchema,
   blastRadiusSchema,
+  type CaptureDraft,
+  type CaptureDraftRequest,
+  type CaptureOptions,
+  type CaptureSubmitResponse,
   type CatalogEntryView,
   type CatalogList,
   type CatalogPutRequest,
@@ -31,6 +35,9 @@ import {
   type Coverage,
   type CreatedAgentKey,
   type CreatedAgentRuntime,
+  captureDraftSchema,
+  captureOptionsSchema,
+  captureSubmitResponseSchema,
   catalogEntrySchema,
   catalogListSchema,
   confirmationViewSchema,
@@ -40,11 +47,15 @@ import {
   type DependenciesResponse,
   type DependencyGraphView,
   type DeploysResponse,
+  type DriftChecksResponse,
+  type DriftCheckView,
   type DriftReport,
   type DrillsResponse,
   dependenciesResponseSchema,
   dependencyGraphSchema,
   deploysResponseSchema,
+  driftCheckSchema,
+  driftChecksResponseSchema,
   driftReportSchema,
   drillsResponseSchema,
   type EntityHealthView,
@@ -110,6 +121,7 @@ import {
   mcpUpstreamResetResultSchema,
   mcpUpstreamViewSchema,
   mountProbeStatusSchema,
+  type NetworkSource,
   type NewSinceQuery,
   type NotificationSettingsView,
   notificationSettingsViewSchema,
@@ -127,14 +139,22 @@ import {
   planSchema,
   type QueryDraft,
   queryDraftSchema,
+  type ReconcileView,
   type RecordProofRequest,
+  type RecordsResponse,
+  type ResearchOpened,
   type RestoreProofView,
+  type RoutesResponse,
   type RunList,
   type RuntimeHostState,
   type RunView,
+  reconcileViewSchema,
+  recordsResponseSchema,
+  researchOpenedSchema,
   restoreProofSchema,
   revokedAgentKeySchema,
   revokedAgentRuntimeSchema,
+  routesResponseSchema,
   runListSchema,
   runSchema,
   runtimeHostListSchema,
@@ -151,6 +171,7 @@ import {
   type ShareView,
   type SnapshotListView,
   type SnapshotView,
+  type SourceSettingsList,
   type StackDetail,
   type StackDrift,
   type StartInvestigationRequest,
@@ -167,6 +188,7 @@ import {
   shareDetailSchema,
   shareViewSchema,
   snapshotListSchema,
+  sourceSettingsListSchema,
   stackDetailSchema,
   stackDriftSchema,
   storageInstanceViewSchema,
@@ -524,6 +546,57 @@ export function settleConfirmation(
     headers: { "content-type": "application/json" },
     body: JSON.stringify(action === "confirm" && reason ? { reason } : {}),
   });
+}
+
+/** The capture kinds this deployment offers, and the repositories a runbook change may target (spec 072). */
+export function getCaptureOptions(): Promise<CaptureOptions> {
+  return request("/api/qa/capture", null, captureOptionsSchema);
+}
+
+/** The assistant's draft of a capture from a conversation, for the operator to edit. */
+export function draftCapture(
+  conversationId: string,
+  body: CaptureDraftRequest,
+  csrf: string | null,
+): Promise<CaptureDraft> {
+  return request(
+    `/api/qa/conversations/${encodeURIComponent(conversationId)}/capture/draft`,
+    csrf,
+    captureDraftSchema,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    },
+  );
+}
+
+/** Puts the edited draft on the conversation as one confirmation to settle. */
+export function submitCapture(
+  conversationId: string,
+  body: { answerId?: string; draft: CaptureDraft },
+  csrf: string | null,
+): Promise<CaptureSubmitResponse> {
+  return request(
+    `/api/qa/conversations/${encodeURIComponent(conversationId)}/capture`,
+    csrf,
+    captureSubmitResponseSchema,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    },
+  );
+}
+
+/** Opens a research item in the inbox for an abstained answer (spec 072 D5). */
+export function openResearchItem(answerId: string, csrf: string | null): Promise<ResearchOpened> {
+  return request(
+    `/api/qa/answers/${encodeURIComponent(answerId)}/research`,
+    csrf,
+    researchOpenedSchema,
+    { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
+  );
 }
 
 export function applyPlan(id: string, csrf: string | null): Promise<Plan> {
@@ -1065,6 +1138,14 @@ export function createDrillCleanupPlan(targetId: string, csrf: string | null): P
   });
 }
 
+// ---- Settings > Sources (spec 071) ----
+
+export type { SourceSettingsList };
+
+export function getSourceSettings(): Promise<SourceSettingsList> {
+  return request("/api/settings/sources", null, sourceSettingsListSchema);
+}
+
 // ---- Patching (spec 063) ----
 
 /** "Plan security updates" / "Plan all updates": a `host.patch` plan for a VM; nothing runs until approved. */
@@ -1285,6 +1366,84 @@ export function createStackPlan(
       host,
       stack,
       params: revision === undefined ? {} : { revision },
+    }),
+  });
+}
+
+// ---- Scheduled drift checks (spec 073): the latest runs, one run, and the per-stack reconcile switch ----
+
+export type { DriftChecksResponse, DriftCheckView, ReconcileView };
+
+/** GET /api/drift-checks: the latest checks, newest first, counts only. No source answers an empty list. */
+export function getDriftChecks(limit = 10): Promise<DriftChecksResponse> {
+  return request(`/api/drift-checks?limit=${limit}`, null, driftChecksResponseSchema);
+}
+
+/** GET /api/drift-checks/:id: one run with its findings; null when its id is unknown (or reused). */
+export async function getDriftCheck(id: string): Promise<DriftCheckView | null> {
+  try {
+    return await request(`/api/drift-checks/${encodeURIComponent(id)}`, null, driftCheckSchema);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+const reconcilePath = (host: string, stack: string): string =>
+  `/api/stacks/${encodeURIComponent(host)}/${encodeURIComponent(stack)}/reconcile`;
+
+/** The stack's reconcile setting and what applies; null when drift checks are not configured. */
+export async function getReconcile(host: string, stack: string): Promise<ReconcileView | null> {
+  try {
+    return await request(reconcilePath(host, stack), null, reconcileViewSchema);
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 404 || e.status === 422)) return null;
+    throw e;
+  }
+}
+
+/** PUT: switches reconcile on or off for the stack. Operator only; it records a setting, nothing runs. */
+export function setReconcile(
+  host: string,
+  stack: string,
+  enabled: boolean,
+  csrf: string | null,
+): Promise<ReconcileView> {
+  return request(reconcilePath(host, stack), csrf, reconcileViewSchema, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
+}
+
+// ---- Proxy routes and DNS records (spec 074): rows against the declarations, and the sync plans ----
+
+export type { NetworkSource, RecordsResponse, RoutesResponse };
+
+/** GET /api/network/routes: the declared and live route files; `proxy` keeps one instance. */
+export function getNetworkRoutes(proxy?: string): Promise<RoutesResponse> {
+  const q = proxy ? `?proxy=${encodeURIComponent(proxy)}` : "";
+  return request(`/api/network/routes${q}`, null, routesResponseSchema);
+}
+
+/** GET /api/network/records: the declared and live DNS records; `dns` keeps one instance. */
+export function getNetworkRecords(dns?: string): Promise<RecordsResponse> {
+  const q = dns ? `?dns=${encodeURIComponent(dns)}` : "";
+  return request(`/api/network/records${q}`, null, recordsResponseSchema);
+}
+
+/** Plans a sync of one proxy (`route.sync`) or DNS instance (`dns.sync`). Nothing is written until an operator applies it. */
+export function createNetworkPlan(
+  action: "route.sync" | "dns.sync",
+  instance: string,
+  csrf: string | null,
+): Promise<Plan> {
+  return request("/api/plans", csrf, planSchema, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      action,
+      params: { [action === "route.sync" ? "proxy" : "dns"]: instance },
     }),
   });
 }

@@ -73,6 +73,10 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "dependencies.bad_entity": [400, false],
   "dependencies.not_found": [404, false],
   "agent.run_finished": [409, false],
+  "vm.disk_shrink": [422, false],
+  "vm.disk_ceiling": [422, false],
+  "console.unavailable": [409, false],
+  "console.busy": [409, false],
   "logs.bad_query": [400, false],
   "logs.unplaced_entity": [400, false],
   "logs.store_refused": [502, true],
@@ -87,6 +91,9 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "deploy.no_runner": [409, false],
   "deploy.up_to_date": [409, false],
   "deploy.bad_entity": [400, false],
+  "routes.up_to_date": [409, false],
+  "dns.up_to_date": [409, false],
+  "network.unknown_instance": [404, false],
 };
 
 describe("error registry", () => {

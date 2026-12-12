@@ -82,8 +82,8 @@ infra-plane, which authenticates and audits every call. It builds on:
   assistant can answer "what MCP servers are behind the gateway". Edits are operator-only
   (`OPERATOR_ONLY_OPERATIONS`), like inbox writes.
 - **D11. Demo and tests.** The fake upstream exposes three tools (`echo` read-only, `stats`
-  read-only, `restart_thing` not read-only) and one resource. Demo control port 9507 (9503
-  alerts, 9504 storage, 9505 mount, 9506 logs) lets e2e make the upstream slow or down. A
+  read-only, `restart_thing` not read-only) and one resource. Demo control port 9508 (9503
+  alerts, 9504 storage, 9505 mount, 9506 logs, 9507 expiry watch) lets e2e make the upstream slow or down. A
   contract suite for `McpUpstreamPort` runs against the fake and against the HTTP adapter with
   a fixture MCP server.
 - **D12. ADR-0070** records D1, D2, D4, D5 and D7.

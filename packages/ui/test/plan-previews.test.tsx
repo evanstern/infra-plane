@@ -123,3 +123,46 @@ describe("PlanBlock in chat, with previews", () => {
     expect(screen.getByRole("region", { name: "Check-mode diff" })).toBeTruthy();
   });
 });
+
+describe("network previews (spec 074)", () => {
+  it("shows a route-diff per file and a record-table as rows", () => {
+    render(
+      <PlanPreviews
+        previews={[
+          {
+            kind: "route-diff",
+            ok: true,
+            truncated: false,
+            error: null,
+            text: [
+              "--- a/ip-wiki.yml",
+              "+++ b/ip-wiki.yml",
+              "@@ -1,1 +1,1 @@",
+              '-target: "http://192.0.2.1:80"',
+              '+target: "http://192.0.2.2:80"',
+            ].join("\n"),
+          },
+          {
+            kind: "record-table",
+            ok: true,
+            truncated: false,
+            error: null,
+            text: [
+              "add\twiki.example.internal\tA\t\t192.0.2.30",
+              "change\tshop.example.internal\tA\t192.0.2.1\t192.0.2.2",
+              "remove\told.example.internal\tA\t192.0.2.9\t",
+            ].join("\n"),
+          },
+        ]}
+      />,
+    );
+    const routes = screen.getByRole("region", { name: "Route diff" });
+    expect(within(routes).getByText("ip-wiki.yml")).toBeTruthy();
+    const dns = screen.getByRole("region", { name: "DNS records" });
+    const rows = within(dns).getAllByRole("row");
+    expect(rows).toHaveLength(4);
+    expect(rows[1]?.getAttribute("data-op")).toBe("add");
+    expect(within(rows[2] as HTMLElement).getByText("192.0.2.2")).toBeTruthy();
+    expect(rows[3]?.getAttribute("data-op")).toBe("remove");
+  });
+});

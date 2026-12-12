@@ -4,7 +4,8 @@
 // Dispositions are `inbox-disposition` records, one per item id, written with compare-and-set.
 // The service does not write audit entries: each surface audits its own calls (the UI route's
 // `audited` wrapper, the operation invoker), like the write gate, so nothing is audited twice.
-import type { Actor } from "../../domain/audit.js";
+import { type Actor, actorKeyOf } from "../../domain/audit.js";
+import { newId } from "../../domain/ids.js";
 import {
   type ActiveDisposition,
   activeDispositionOf,
@@ -23,16 +24,24 @@ import {
   validateUntil,
 } from "../../domain/inbox.js";
 import { effectiveStatus, GateError, type PlanRecord } from "../../domain/plan.js";
+import {
+  RESEARCH_QUESTION_MAX,
+  RESEARCH_SCHEMA_VERSION,
+  RESEARCH_SOURCES_MAX,
+  type ResearchItemRecord,
+} from "../../domain/research.js";
 import { isPortError } from "../../ports/errors.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import type { AgentRunService } from "../agent-runs/runs.js";
 import type { BackupService } from "../backups.js";
 import type { DeployService } from "../deploys.js";
 import type { DriftService } from "../drift.js";
+import type { DriftCheckService } from "../drift-checks/service.js";
 import type { DrillService } from "../drills/service.js";
 import type { HealthService } from "../health.js";
 import type { HygieneService } from "../hygiene/service.js";
 import type { InventoryService } from "../inventory.js";
+import type { NetworkService } from "../network/service.js";
 import type { SecretsService } from "../secrets.js";
 import type { StorageService } from "../storage/service.js";
 import { INBOX_KINDS } from "./kinds.js";
@@ -78,6 +87,10 @@ export type CheckState = "up" | "down" | "silent";
 export interface SourceLine {
   readonly name: string;
   readonly kind: "hypervisor" | "archive";
+  /** What the line reads: the live inventory, or a backup source. One host can have both. */
+  readonly reads: "inventory" | "backups";
+  /** What the operator sees: the product and what is read, for example "Proxmox: VMs". */
+  readonly label: string;
   readonly check: CheckState;
   /** Last successful read; null when there has been none. */
   readonly lastReadAt: Date | null;
@@ -109,6 +122,20 @@ export interface InboxService {
   dismiss(actor: Actor, id: string, input: { reason: unknown }): Promise<InboxItemDetail>;
   /** Returns a snoozed or dismissed item to its group. */
   undo(actor: Actor, id: string): Promise<InboxItemDetail>;
+  /**
+   * Opens a `research.open` item for an abstained question (spec 072 D5). The same question of the
+   * same conversation opens one item, however many times it is asked for. Throws GateError
+   * bad-input and not-operator.
+   */
+  openResearch(
+    actor: Actor,
+    input: {
+      readonly conversationId: string;
+      readonly question: string;
+      readonly sourcesSearched: readonly string[];
+      readonly abstainReason: string;
+    },
+  ): Promise<InboxItemDetail>;
   quiet(): Promise<InboxQuiet>;
   counts(): Promise<InboxCounts>;
 }
@@ -118,6 +145,8 @@ export interface InboxServiceOptions {
   readonly clock: () => Date;
   readonly backups: Pick<BackupService, "state" | "refreshNow">;
   readonly inventory: Pick<InventoryService, "snapshot">;
+  /** The hypervisor product named in the Quiet panel, for example "Proxmox". Absent: "Hypervisor". */
+  readonly hypervisorLabel?: string;
   /** The agent runs held in input-required, for `run.waiting` (spec 052). Absent: none. */
   readonly runs?: Pick<AgentRunService, "waiting">;
   /** The health service (spec 045); without it the check kinds collect nothing. */
@@ -126,6 +155,8 @@ export interface InboxServiceOptions {
   readonly storage?: Pick<StorageService, "report" | "forecast">;
   /** The drift service (spec 056); without it the drift kind collects nothing. */
   readonly drift?: Pick<DriftService, "report">;
+  /** The drift checks (spec 073); without them the config evidence and `iac.drifted` are absent. */
+  readonly driftChecks?: Pick<DriftCheckService, "latestSucceeded">;
   /** The secrets service (spec 057); without it the secret kind collects nothing. */
   readonly secrets?: Pick<SecretsService, "inventory">;
   /** The host hygiene service (spec 048); without it the hygiene kind collects nothing. */
@@ -134,6 +165,8 @@ export interface InboxServiceOptions {
   readonly drills?: Pick<DrillService, "leftovers">;
   /** The deploy records (spec 058); without them the deploy kind collects nothing. */
   readonly deploys?: Pick<DeployService, "failures">;
+  /** The network service (spec 074); without it `network.out-of-sync` collects nothing. */
+  readonly network?: Pick<NetworkService, "drift">;
   /** Defaults to the built kinds; a slice (or a test) passes its own list. */
   readonly kinds?: readonly InboxKind[];
 }
@@ -201,6 +234,10 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
     if (backups.state().readAt === null) await backups.refreshNow().catch(() => undefined);
     // A drift report that cannot be built leaves its kind quiet; it never takes the Inbox down.
     const driftReport = drift ? await drift.report().catch(() => undefined) : undefined;
+    // The latest check that succeeded; one that cannot be read leaves its evidence out.
+    const driftCheck = opts.driftChecks
+      ? await opts.driftChecks.latestSucceeded().catch(() => null)
+      : null;
     // Likewise an unreadable inventory leaves the secret kind quiet.
     const secretInventory = opts.secrets
       ? await opts.secrets.inventory().catch(() => undefined)
@@ -214,6 +251,7 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
       ...(health ? { health: health.report() } : {}),
       ...(opts.storage ? { storage: await storageFacts() } : {}),
       ...(driftReport ? { drift: driftReport } : {}),
+      ...(driftCheck ? { driftCheck } : {}),
       ...(secretInventory ? { secrets: secretInventory } : {}),
       ...(hygiene ? { hygiene: await hygiene.report() } : {}),
       ...(opts.drills
@@ -223,6 +261,7 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
           }
         : {}),
       ...(opts.deploys ? { failedDeploys: await opts.deploys.failures().catch(() => []) } : {}),
+      ...(opts.network ? { networkDrift: await opts.network.drift().catch(() => []) } : {}),
       store,
     };
     const collected = await Promise.all(kinds.map((k) => k.collect(ctx)));
@@ -325,6 +364,49 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
       return write(actor, id, "cleared", "undone", null);
     },
 
+    async openResearch(actor, input) {
+      requireActor(actor);
+      const question = input.question.trim();
+      if (question === "" || question.length > RESEARCH_QUESTION_MAX) {
+        throw new GateError("bad-input", "the question is empty or too long");
+      }
+      if (input.conversationId.trim() === "" || input.abstainReason.trim() === "") {
+        throw new GateError("bad-input", "a conversation and an abstain reason are required");
+      }
+      if (input.sourcesSearched.length > RESEARCH_SOURCES_MAX) {
+        throw new GateError("bad-input", "too many sources listed");
+      }
+      const found = await store.query<ResearchItemRecord>(
+        "research-item",
+        { where: { conversationId: input.conversationId } },
+        { limit: PAGE },
+      );
+      let record = found.items.find((r) => r.question === question);
+      if (!record) {
+        record = {
+          id: newId("research"),
+          version: 1,
+          createdAt: clock(),
+          schema: RESEARCH_SCHEMA_VERSION,
+          state: "open",
+          conversationId: input.conversationId,
+          question,
+          sourcesSearched: [...input.sourcesSearched],
+          abstainReason: input.abstainReason,
+          createdBy: actorKeyOf(actor),
+        };
+        try {
+          await store.put("research-item", record);
+        } catch (e) {
+          if (isPortError(e, "Unreachable")) {
+            throw new GateError("unreachable", "record store unreachable; try again");
+          }
+          throw e;
+        }
+      }
+      return detailOf(`research.open:${record.id}`);
+    },
+
     async counts() {
       return (await list()).counts;
     },
@@ -356,10 +438,13 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
       }
 
       const inv = ctx.inventory;
+      const product = opts.hypervisorLabel ?? "Hypervisor";
       const sources: SourceLine[] = [
         {
           name: "hypervisor",
           kind: "hypervisor",
+          reads: "inventory",
+          label: `${product}: VMs`,
           check: inv.confirmedAt === null ? "silent" : inv.stale ? "down" : "up",
           lastReadAt: inv.confirmedAt,
           reason:
@@ -375,6 +460,13 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
           return {
             name: s.name,
             kind: s.kind,
+            reads: "backups",
+            label:
+              s.kind === "hypervisor"
+                ? `${product}: backups`
+                : s.name === "archive"
+                  ? "Backup archive"
+                  : `Backup archive: ${s.name}`,
             check,
             lastReadAt: s.lastReadAt,
             reason: check === "down" ? s.error : check === "silent" ? "no report yet" : null,

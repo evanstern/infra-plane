@@ -2,16 +2,21 @@
 // Core tests cannot import an adapter package, so the gate tests run against this.
 import { PortError, type PortErrorCode } from "../../src/ports/errors.js";
 import type {
+  ConsoleHandle,
   HypervisorAction,
   HypervisorBackup,
   HypervisorCapabilities,
   HypervisorPort,
+  MetricPoint,
+  MetricTimeframe,
   PrecheckResult,
   Snapshot,
   TaskLogPage,
   TaskState,
   Vm,
+  VmMetrics,
   VmRef,
+  VmResources,
 } from "../../src/ports/hypervisor.js";
 
 export type ActionName =
@@ -20,8 +25,9 @@ export type ActionName =
   | "reboot"
   | "createSnapshot"
   | "rollback"
-  | "deleteSnapshot"
-  | "backup";
+  | "backup"
+  | "resizeDisk"
+  | "deleteSnapshot";
 
 export interface TaskScript {
   /** taskStatus answers "running" this many times before the final answer. Default 0. */
@@ -67,6 +73,15 @@ export interface StubHypervisor extends HypervisorPort {
   failAction(action: ActionName, error: Error): void;
   /** While held, every task stays running. Returns the release function. */
   hold(): () => void;
+  /** Spec 062: allocation per VM, served by `vmResources` (enable with caps.resources). */
+  readonly resources: Map<number, VmResources>;
+  /** Spec 062: metric points per VM and timeframe, served by `vmMetrics` (caps.metrics). */
+  readonly metrics: Map<string, readonly MetricPoint[]>;
+  setMetrics(vmid: number, timeframe: MetricTimeframe, points: readonly MetricPoint[]): void;
+  /** What the next resizeDisk call returns as its task ref instead of a scripted task id. */
+  resizeRef: string | null;
+  /** What `openConsole` answers (caps.console); set by a test. */
+  consoleOpener: ((ref: VmRef) => Promise<ConsoleHandle>) | null;
 }
 
 const mkVm = (vmid: number, name: string, status: Vm["status"]): Vm => ({
@@ -114,6 +129,13 @@ export const createStubHypervisor = (): StubHypervisor => {
     calls,
     vms,
     snapshots,
+    resources: new Map<number, VmResources>(),
+    metrics: new Map<string, readonly MetricPoint[]>(),
+    setMetrics: (vmid, timeframe, points) => {
+      stub.metrics.set(`${vmid}:${timeframe}`, points);
+    },
+    resizeRef: null,
+    consoleOpener: null,
     backupList: [],
     caps: {
       power: { start: true, shutdown: true, reboot: true },
@@ -137,6 +159,35 @@ export const createStubHypervisor = (): StubHypervisor => {
     reboot: action("reboot"),
     createSnapshot: action("createSnapshot"),
     rollback: action("rollback"),
+    vmResources: async (ref) => {
+      const r = stub.resources.get(ref.vmid);
+      if (!r) throw new PortError("NotFound", `no VM ${ref.vmid}`);
+      return r;
+    },
+    vmMetrics: async (ref, timeframe): Promise<VmMetrics> => ({
+      ref,
+      timeframe,
+      points: stub.metrics.get(`${ref.vmid}:${timeframe}`) ?? [],
+      readAt: new Date(0),
+    }),
+    resizeDisk: async (ref, disk, newSizeGiB) => {
+      if (stub.resizeRef === null)
+        return action<{ disk: string; newSizeGiB: number }>("resizeDisk")(ref, {
+          disk,
+          newSizeGiB,
+        });
+      calls.push({ action: "resizeDisk", ref, args: { disk, newSizeGiB } });
+      const err = failures.get("resizeDisk");
+      if (err) {
+        failures.delete("resizeDisk");
+        throw err;
+      }
+      return stub.resizeRef;
+    },
+    openConsole: async (ref) => {
+      if (!stub.consoleOpener) throw new PortError("Unsupported", "no console");
+      return stub.consoleOpener(ref);
+    },
     deleteSnapshot: async (ref, o) => {
       const task = await action<{ name: string }>("deleteSnapshot")(ref, o);
       // The stub applies the delete when the call is accepted, so drift tests see it gone.
@@ -149,6 +200,8 @@ export const createStubHypervisor = (): StubHypervisor => {
     listBackups: async () => [...stub.backupList],
     backup: action("backup"),
     taskStatus: async (task): Promise<TaskState> => {
+      // The adapter's synthetic ref for a resize the hypervisor answered synchronously (D3).
+      if (task.startsWith("RESIZED:")) return { status: "ok", exitMessage: null };
       const t = tasks.get(task);
       if (!t) throw new PortError("NotFound", `no task ${task}`);
       if (t.errs > 0) {

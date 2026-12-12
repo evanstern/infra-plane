@@ -2,11 +2,13 @@
 // ownership, connect identity and the hypervisor, then listen.
 import { readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
+import { createConsoleUpgrade } from "@infra-plane/api";
 import {
   type CatalogService,
   checkRecordOwnership,
   createAgentKeyService,
   createAuditService,
+  createConsoleSessions,
   createInboxService,
   createQaReview,
   type HypervisorPort,
@@ -51,6 +53,7 @@ import { drain } from "./drain.js";
 import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { assertNoPoolConflicts } from "./drill-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
+import { buildDriftChecks } from "./iac-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { buildQaPorts } from "./qa-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
@@ -69,11 +72,15 @@ const createHypervisor = (config: Config): HypervisorPort => {
     tokenSecret: pve.tokenSecret,
     insecureTls: pve.insecureTls,
     ...(pve.caFile !== undefined ? { ca: readFileSync(pve.caFile, "utf8") } : {}),
+    // The console-only user (spec 062); read once from the environment by the configuration.
+    ...(pve.console !== undefined ? { console: pve.console } : {}),
   });
 };
 
 const main = async (): Promise<void> => {
   const config = loadConfig();
+  // The catalog is built after the gate; the network service resolves targets through this.
+  const catalogHolder: { current: CatalogService | undefined } = { current: undefined };
   const clock = () => new Date();
 
   // Fail on the hypervisor setting before touching the database.
@@ -145,11 +152,14 @@ const main = async (): Promise<void> => {
     drills,
     drillJob,
     deploys,
+    network: networkWiring,
+    deployRunners,
     monitoring,
     storage,
     builtStorage,
     hostPorts,
   } = buildDomainServices({
+    catalogHolder,
     config,
     store,
     hypervisor,
@@ -266,6 +276,17 @@ const main = async (): Promise<void> => {
     }) ?? undefined;
   // The demo's earlier deploys, so a first deploy has a revision pair (IP_DEPLOY=fake only).
   if (deploys) await seedDemoDeploys(config, deploys, clock);
+  // Scheduled drift checks (spec 073): stack, config and IaC evidence, and the opt-in reconcile.
+  const driftChecksBuilt =
+    buildDriftChecks(config, {
+      store,
+      clock,
+      gate,
+      ...(drift ? { drift } : {}),
+      ...(deploys ? { deploys } : {}),
+      ...(deployRunners ? { deployRunners } : {}),
+    }) ?? undefined;
+  const driftChecks = driftChecksBuilt?.service;
   // Secret inventory (spec 057): names, folders and ages; no value is ever read.
   const secrets =
     buildSecrets(config, {
@@ -273,6 +294,7 @@ const main = async (): Promise<void> => {
       desired: () => buildDesiredPorts(config, { catalog: () => catalogRef }),
       catalog: () => catalogRef,
     }) ?? undefined;
+  const network = networkWiring?.service;
   const agent = buildAgentServices({
     config,
     store,
@@ -303,8 +325,10 @@ const main = async (): Promise<void> => {
     ...(hygiene ? { hygiene } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(drift ? { drift } : {}),
+    ...(driftChecks ? { driftChecks } : {}),
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
+    ...(network ? { network } : {}),
   });
   // The service catalog (spec 046) and the central log store (spec 061), which places lines on
   // the catalog's services. The demo store is built here so its control port and the app share it.
@@ -354,6 +378,7 @@ const main = async (): Promise<void> => {
   const logs = builtLogs?.service;
   const qaPorts = withLogsSource(qaPortsBase, builtLogs, { clock, uiBaseUrl: config.publicUrl });
   catalogRef = builtCatalog?.catalog;
+  catalogHolder.current = catalogRef;
   // One scheduler service: the API routes and the schedule operations read and write through it,
   // and the ticker runs what is due. Runs left running by a stopped process close as interrupted.
   const reportBinding = createReportBinding();
@@ -369,6 +394,8 @@ const main = async (): Promise<void> => {
     jobServices: reportBinding.services,
     ...(hygieneBuilt ? { hygieneJob: hygieneBuilt.job } : {}),
     ...(drillJob ? { drillJob } : {}),
+    ...(networkWiring ? { networkJob: networkWiring.job } : {}),
+    ...(driftChecksBuilt ? { driftCheckJob: driftChecksBuilt.job } : {}),
   });
   const interrupted = await scheduler.recover();
   if (interrupted > 0)
@@ -382,21 +409,26 @@ const main = async (): Promise<void> => {
     inventory,
     gate,
     backups,
-    timeline: buildTimeline(store, backups, alerts !== undefined, deploys ?? undefined),
+    timeline: buildTimeline(store, backups, alerts !== undefined, deploys ?? undefined, network),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     qaService,
     qaReview: createQaReview(store),
     inbox,
     ...(drift ? { drift } : {}),
+    ...(driftChecks ? { driftChecks } : {}),
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
+    ...(network ? { network } : {}),
     scheduler,
     ...(logs ? { logs } : {}),
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
     ...(storage ? { storage } : {}),
   }));
+  // Operator console sessions (spec 062): the app and the websocket upgrade share one service, so
+  // the one-per-VM-per-operator rule holds across both.
+  const consoleSessions = createConsoleSessions({ hypervisor, audit, clock });
   const app = createApp({
     ...(mcpUpstreamFake ? { mcpUpstreamFake } : {}),
     config,
@@ -408,6 +440,7 @@ const main = async (): Promise<void> => {
     inventory,
     gate,
     backups,
+    consoleSessions,
     dependencyWiring,
     ...agent,
     ...(runtime ? { runtime } : {}),
@@ -415,8 +448,14 @@ const main = async (): Promise<void> => {
     ...(storage ? { storage } : {}),
     ...(builtCatalog ? { catalog: builtCatalog.catalog, coverage: builtCatalog.coverage } : {}),
     ...(drift ? { drift } : {}),
+    ...(driftChecks ? { driftChecks } : {}),
+    ...(driftChecksBuilt ? { reconciler: driftChecksBuilt.reconciler } : {}),
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
+    ...(network ? { network } : {}),
+    ...(networkWiring ? { networkJob: networkWiring.job } : {}),
+    catalogHolder,
+    ...(deployRunners ? { deployRunners } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),
@@ -442,6 +481,16 @@ const main = async (): Promise<void> => {
   alerts?.start();
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
     console.log(`infra-plane listening on :${info.port}`);
+  });
+
+  // The console websocket (GET /api/console/:vmid) is an HTTP upgrade, which Hono does not see.
+  const upgradeConsole = createConsoleUpgrade({ config, store, clock, audit, consoleSessions });
+  server.on("upgrade", (req, socket, head) => {
+    void upgradeConsole(req, socket, head)
+      .then((handled) => {
+        if (!handled) socket.destroy();
+      })
+      .catch(() => socket.destroy());
   });
 
   // Give running applies and Q&A judges a short grace period; anything still applying is recovered as

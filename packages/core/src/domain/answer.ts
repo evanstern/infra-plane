@@ -10,7 +10,9 @@ import {
   actorSchema,
   assistProfileIdSchema,
   CONFIRMATION_STATES,
+  confirmationEntrySchema,
   confirmationRecordRowSchema,
+  diffPayloadSchema,
   disagreementSchema,
   displayPartSchema,
   LEVEL3_REASONS,
@@ -148,6 +150,14 @@ export const confirmationRecordSchema = z.object({
   mark: z.literal("run").optional(),
   /** Where the confirmed write's result lives (spec 053: the new run's page). */
   link: z.object({ href: z.string(), label: z.string() }).optional(),
+  /** The exact entry a knowledge capture writes (spec 072). Records written before it have none. */
+  entry: confirmationEntrySchema.optional(),
+  /** Undo is refused after this time (spec 072); absent: no limit. */
+  undoUntil: iso.optional(),
+  /** The file change of a runbook change, as a `diff` block payload (spec 072). */
+  diff: diffPayloadSchema.optional(),
+  /** A line shown after the summary (spec 072). */
+  note: z.string().optional(),
 });
 export type ConfirmationRecord = z.infer<typeof confirmationRecordSchema>;
 

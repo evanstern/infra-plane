@@ -30,6 +30,10 @@ export {
   type DesiredStateHarness,
   desiredStateContract,
 } from "./desired-state.contract.js";
+export {
+  type DnsRecordsHarness,
+  dnsRecordsContract,
+} from "./dns-records.contract.js";
 export { type DrillTargetHarness, drillTargetContract } from "./drill-target.contract.js";
 export {
   type GatewayCallerAuthHarness,
@@ -38,6 +42,7 @@ export {
 export { type HostActionsHarness, hostActionsContract } from "./host-actions.contract.js";
 export { type HostFactsHarness, hostFactsContract } from "./host-facts.contract.js";
 export { hypervisorContract } from "./hypervisor.contract.js";
+export { type IacRunnerHarness, iacRunnerContract } from "./iac-runner.contract.js";
 export {
   type ContractUser,
   type IdentityContractHarness,
@@ -51,6 +56,11 @@ export {
   logQueryContract,
 } from "./log-query.contract.js";
 export { type McpUpstreamHarness, mcpUpstreamContract } from "./mcp-upstream.contract.js";
+export {
+  type MediaServerFixtures,
+  type MediaServerHarness,
+  mediaServerContract,
+} from "./media-server.contract.js";
 export {
   type MetricsSourceFixtures,
   type MetricsSourceHarness,
@@ -66,6 +76,10 @@ export {
   notifierContract,
   sampleNotification,
 } from "./notifier.contract.js";
+export {
+  type ProxyRoutesHarness,
+  proxyRoutesContract,
+} from "./proxy-routes.contract.js";
 export { recordStoreContract } from "./record-store.contract.js";
 export {
   type RuntimeContractFixtures,

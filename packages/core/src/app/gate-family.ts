@@ -34,6 +34,8 @@ export interface PlannedChange {
   readonly expectedResult: string;
   /** Stack plans (spec 058): the previews the plan shows, stored on the plan record. */
   readonly previews?: readonly DeployPreview[];
+  /** Network plans (spec 074): catalog entity keys (`service:<name>`) whose blast radius the plan carries. */
+  readonly blastEntities?: readonly string[];
 }
 
 export interface ActionFamily {

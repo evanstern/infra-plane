@@ -19,7 +19,7 @@ Tests first. No push. No real MCP server is contacted.
 - [x] T006 Upstream service: layering, per-field source, disable, reset, check, header status; tests
 - [x] T007 Tool policy and 60 s cache; relay (method allow-list, errors, audit per D7); tests
 - [x] T008 Operations (`gateway_upstreams_list` and the operator-only edits), tool-set, port features; goldens
-- [x] T009 Config (`IP_MCP_UPSTREAMS_FILE`, `IP_MCP_UPSTREAMS=fake`, control port), wiring, the route, `/api/mcp-upstreams`, agent-key API; demo compose (9507)
+- [x] T009 Config (`IP_MCP_UPSTREAMS_FILE`, `IP_MCP_UPSTREAMS=fake`, control port), wiring, the route, `/api/mcp-upstreams`, agent-key API; demo compose (9508)
 
 ## Phase 4: Web, e2e, docs
 

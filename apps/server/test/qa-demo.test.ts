@@ -85,7 +85,7 @@ describe("demo walk", () => {
     const { ask } = setup();
     const r = await ask("What is the warranty on the coffee machine?");
     expect(r.final).toMatchObject({ state: "abstained", abstainReason: "no-hits" });
-    expect(r.final.sources.routed).toEqual(["docs", "hypervisor"]);
+    expect(r.final.sources.routed).toEqual(["docs", "history", "notes", "hypervisor"]);
   });
 
   it("names the document source that timed out when it is slow", async () => {

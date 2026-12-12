@@ -214,6 +214,43 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   [`docs/deploy-runners.md`](docs/deploy-runners.md), written so an AI setup flow can follow it.
   The walk-through is [`specs/058-deploy-stack/quickstart.md`](specs/058-deploy-stack/quickstart.md).
 
+## Scheduled drift checks
+
+- **Drift found without anyone running anything.** A "Drift check" schedule on Agents compares each
+  stack's declaration with its host and what runs, asks each stack's deploy runner for its
+  check-mode diff at the last deployed revision, and asks each configured IaC workspace for a
+  refresh-only plan. The Drift report shows **Last checked** with a link to the run, a Config column
+  and an **Infrastructure** section; the Inbox holds one `drift.detected` item per drifted stack
+  (naming its evidence) and one `iac.drifted` item per drifted workspace.
+- **Reads, never applies.** A check stores names only: resource addresses, actions and attribute
+  names, never a value. The IaC runner has no apply method; credentials reach the tool as
+  environment variables you name, and their values are redacted.
+- **Opt-in reconcile, through the gate.** For a stack you opt in (the `reconcile` list of the IaC
+  file, or the Reconcile switch on the stack page, which wins), a check that finds stack or config
+  drift proposes one deploy plan to the declared revision. It waits in the Inbox, shows "via
+  drift.check", and only an operator approves and applies it. One open plan per stack.
+- **Flexible runners.** IaC workspaces are chosen in an IaC file (`IP_IAC_FILE`): the `terraform`
+  adapter runs `terraform` or `tofu`. Every key, a copy-paste example and how to verify are in
+  [`docs/iac-runners.md`](docs/iac-runners.md) and [`docs/drift-checks.md`](docs/drift-checks.md),
+  written so an AI setup flow can follow them. The walk-through is
+  [`specs/073-scheduled-drift/quickstart.md`](specs/073-scheduled-drift/quickstart.md).
+
+## Proxy routes and DNS records
+
+- **From the repository, through the gate.** Reverse-proxy routes and DNS records are declared in
+  a file in git. The proxy's service page has a Routes tab and the DNS server's page a DNS records
+  tab, each listing every row as in sync, changed, missing or extra (and unmanaged records, which
+  are never touched). Plan sync shows a per-file diff or a record table and the blast radius.
+  Agents can propose it; only the operator approves and applies it. Each sync is a Timeline event,
+  and a proxy or DNS server that has drifted from the repository is one `network.out-of-sync`
+  Inbox item.
+- **Flexible adapters.** Instances are chosen in a network file (`IP_NETWORK_FILE`): Traefik file
+  provider (local or over SFTP) and Pi-hole v6, with a fake of each for the demo. Every key, a
+  copy-paste example and how to verify each adapter are in
+  [`docs/proxy-routes.md`](docs/proxy-routes.md) and [`docs/dns-records.md`](docs/dns-records.md),
+  written so an AI setup flow can follow them. The walk-through is
+  [`specs/074-routes-and-dns/quickstart.md`](specs/074-routes-and-dns/quickstart.md).
+
 ## Change timeline
 
 - **One list of changes.** The Timeline page shows plans proposed, approved and applied, backup
@@ -285,6 +322,11 @@ Both checks print only locations, never matched values. Run them before pushing:
 bash scripts/check-denylist.sh
 ```
 
+## VM console and resources
+
+The VM page has a Resources tab and an operator-only console. Setup of the console user, the
+media-server list and disk growth: [docs/console.md](docs/console.md).
+
 ## Development
 
 `pnpm dev` builds the workspace, then runs the server with Vite in middleware mode: the UI
@@ -305,11 +347,14 @@ export IP_OIDC_OPERATOR_GROUP=infra-plane-operators IP_OIDC_ALLOW_INSECURE_HTTP=
 export IP_HYPERVISOR=fake
 export IP_RUNTIME=fake   # optional: demo workload-runtime hosts (stacks, logs, restart plans)
 export IP_HEALTH=fake    # optional: demo check and metrics sources (the Health report)
+export IP_MEDIA=fake     # optional: a demo media server on the GPU VM (transcodes on its Resources tab)
 export IP_LOGS=fake      # optional: demo log store (the Logs report); needs IP_LLM_KIND=fake to draft
 export IP_MCP_UPSTREAMS=fake   # optional: demo MCP server behind the auth gateway (/mcp/gateway/demo)
 export IP_STORAGE=fake   # optional: demo NAS instances, mounts and capacity history (Shares, Storage report)
 export IP_DESIRED_STATE=fake   # optional: demo declarations (the Drift report; needs IP_RUNTIME=fake)
 export IP_DEPLOY=fake    # optional: demo deploy runners (the stack Deploy action; needs IP_DESIRED_STATE=fake)
+export IP_IAC=fake       # optional: demo IaC workspaces (scheduled drift checks; add a Drift check schedule on Agents)
+export IP_NETWORK=fake   # optional: demo proxy and DNS server (the Routes and DNS records tabs; needs IP_CATALOG=fake)
 IP_DEV_STORE=memory pnpm dev
 ```
 

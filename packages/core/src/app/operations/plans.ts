@@ -68,6 +68,11 @@ export const planChange = defineOperation({
     "stack.deploy ({revision?}; deploys the declared revision of the stack through its runner; " +
     "the plan shows the previews the runner offers) and stack.rollback ({revision}; returns to a " +
     "revision deployed before). You can plan these; only an operator can approve and apply them. " +
+    "Network actions, when a proxy or DNS instance is configured (no vmid or host): route.sync " +
+    "(params {proxy}; writes the proxy's managed route files to match the repository's declarations; " +
+    "the plan shows a per-file diff) and dns.sync (params {dns}; makes the managed DNS records " +
+    "match; the plan shows a table of records to add, change and remove). Refused when nothing " +
+    "differs. You can plan these; only an operator can approve and apply them. " +
     "Plans expire.",
   input: planChangeShape
     .extend({
@@ -89,18 +94,20 @@ export const planChange = defineOperation({
     target: (a) =>
       a.vmid !== undefined
         ? { vmid: a.vmid }
-        : a.action === "storage.remount"
-          ? { action: a.action }
-          : a.action === "drill.cleanup"
-            ? { drillTarget: typeof a.params?.targetId === "string" ? a.params.targetId : null }
-            : a.stack !== undefined
-              ? { host: a.host ?? null, stack: a.stack }
-              : { host: a.host ?? null, workloadId: a.workloadId ?? null },
+        : a.action === "route.sync" || a.action === "dns.sync"
+          ? { action: a.action, instance: a.params?.proxy ?? a.params?.dns ?? null }
+          : a.action === "storage.remount"
+            ? { action: a.action }
+            : a.action === "drill.cleanup"
+              ? { drillTarget: typeof a.params?.targetId === "string" ? a.params.targetId : null }
+              : a.stack !== undefined
+                ? { host: a.host ?? null, stack: a.stack }
+                : { host: a.host ?? null, workloadId: a.workloadId ?? null },
     // A workload plan's entry carries the plan's own target (stack included), as approve does.
     resultTarget: (r) => {
       const t = r.target;
       const kind = t !== null && typeof t === "object" ? (t as { kind?: unknown }).kind : null;
-      return kind === "workload" || kind === "stack" || kind === "mount"
+      return kind === "workload" || kind === "stack" || kind === "mount" || kind === "network"
         ? { ...(t as Record<string, unknown>) }
         : null;
     },
@@ -109,15 +116,17 @@ export const planChange = defineOperation({
     target: (a) =>
       a.vmid !== undefined
         ? `plan for vm ${a.vmid}`
-        : a.action === "storage.remount"
-          ? "plan for a remount"
-          : a.action === "drill.cleanup"
-            ? "plan to clean up a drill VM"
-            : a.action === "host.patch"
-              ? `plan to patch ${a.host ?? ""}`
-              : a.stack !== undefined
-                ? `plan for stack ${a.host ?? ""}/${a.stack}`
-                : `plan for workload ${a.workloadId ?? ""} on ${a.host ?? ""}`,
+        : a.action === "route.sync" || a.action === "dns.sync"
+          ? `plan to sync ${a.params?.proxy ?? a.params?.dns ?? "network instance"}`
+          : a.action === "storage.remount"
+            ? "plan for a remount"
+            : a.action === "drill.cleanup"
+              ? "plan to clean up a drill VM"
+              : a.action === "host.patch"
+                ? `plan to patch ${a.host ?? ""}`
+                : a.stack !== undefined
+                  ? `plan for stack ${a.host ?? ""}/${a.stack}`
+                  : `plan for workload ${a.workloadId ?? ""} on ${a.host ?? ""}`,
   },
   run: async ({ services, actor }, args) => {
     const plan = await gated(() =>
