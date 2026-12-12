@@ -69,7 +69,7 @@
   },
   {
     "name": "plan_change",
-    "description": "Plans a change to a VM or a workload. Nothing changes until an operator approves the plan in the UI and apply_change runs it. VM actions (with vmid): vm.start, vm.shutdown ({timeoutSec?}), vm.reboot ({timeoutSec?}), snapshot.create ({name, description?, includeMemory?}), snapshot.rollback ({name}; takes a safety snapshot first), vm.backup ({storage?, mode?: \"snapshot\"}; backs up a running VM to the named or default storage). Workload actions (with host and workloadId from get_stack): workload.restart ({timeoutSec?}), workload.stop ({timeoutSec?}; refused unless the workload is running). Plans expire.",
+    "description": "Plans a change to a VM or a workload. Nothing changes until an operator approves the plan in the UI and apply_change runs it. VM actions (with vmid): vm.start, vm.shutdown ({timeoutSec?}), vm.reboot ({timeoutSec?}), snapshot.create ({name, description?, includeMemory?}), snapshot.rollback ({name}; takes a safety snapshot first), vm.backup ({storage?, mode?: \"snapshot\"}; backs up a running VM to the named or default storage). Workload actions (with host and workloadId from get_stack): workload.restart ({timeoutSec?}), workload.stop ({timeoutSec?}; refused unless the workload is running). Restore drills, when configured: drill.run (with vmid; {backupId?}; restores a backup of the VM into a throwaway VM, checks it, records a restore proof and removes it) and drill.cleanup ({targetId}; no vmid; removes a throwaway VM a drill left behind). Plans expire.",
     "inputSchema": {
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -84,7 +84,9 @@
             "snapshot.rollback",
             "vm.backup",
             "workload.restart",
-            "workload.stop"
+            "workload.stop",
+            "drill.run",
+            "drill.cleanup"
           ],
           "description": "The change to plan."
         },
@@ -516,7 +518,9 @@
             "snapshot.rollback",
             "vm.backup",
             "workload.restart",
-            "workload.stop"
+            "workload.stop",
+            "drill.run",
+            "drill.cleanup"
           ]
         }
       },

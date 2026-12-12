@@ -42,3 +42,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0027](0027-health-source-ports.md)                    | Health-source ports, runtime-neutral, with Gatus and Beszel first         | Accepted           |
 | [0028](0028-service-catalog-port.md)                   | Service-catalog port, with Akashic as the first adapter                   | Accepted           |
 | [0029](0029-host-facts-port.md)                        | Host-facts port, agentless over SSH, with a fixed read-only collector     | Accepted           |
+| [0040](0040-restore-drill-target-port.md)              | Restore-drill target port                                                 | Accepted           |

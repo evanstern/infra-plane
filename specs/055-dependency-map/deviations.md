@@ -74,3 +74,8 @@ Recorded by the implementer of phases 3b to 6 (T008a to T014).
   covered by the `get_blast_radius` tool tests (T006, T008). e2e could not be run here.
 - **D19. Tests T009 to T012 were run red first** (component, tab, form, map and profile suites were
   written before their code and failed on the missing import or behaviour).
+- **D20. Drill plans carry no blast radius.** After merging TASK-40 (restore drills, spec 049), the
+  gate's `radiusOf` returns none for a drill target (`isDrillTarget`): a drill acts on a disposable
+  restore VM that is not an entity of the map, so there is no key to look up. `blastEffectOf` also
+  maps `drill.run` and `drill.cleanup` to `none`, so a direct call stays exhaustive and the sentence
+  table is never asked about them.

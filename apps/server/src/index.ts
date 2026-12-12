@@ -40,6 +40,7 @@ import {
 import { buildDomainServices, buildQaService, createApp } from "./app.js";
 import { type Config, loadConfig } from "./config.js";
 import { drain } from "./drain.js";
+import { assertNoPoolConflicts } from "./drill-wiring.js";
 import { buildHealth } from "./health-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { buildQaPorts } from "./qa-wiring.js";
@@ -124,7 +125,7 @@ const main = async (): Promise<void> => {
   }
 
   // Plans left applying by a previous process are closed as unknown, never retried (FR-014).
-  const { inventory, gate, backups, dependencyWiring } = buildDomainServices({
+  const { inventory, gate, backups, dependencyWiring, drills, drillJob } = buildDomainServices({
     config,
     store,
     hypervisor,
@@ -141,6 +142,8 @@ const main = async (): Promise<void> => {
     vms: inventory,
     ...(runtime ? { runtime } : {}),
   })?.service;
+  // Restore drills (spec 049): the pool must hold no VM that is not a drill target.
+  await assertNoPoolConflicts(drills);
   const recovered = await gate.recover();
   if (recovered > 0) console.log(`recovered ${recovered} plan(s) left applying: outcome unknown`);
 
@@ -182,6 +185,7 @@ const main = async (): Promise<void> => {
     runs: agent.agentRuns,
     ...(health ? { health } : {}),
     ...(hygiene ? { hygiene } : {}),
+    ...(drills ? { drills: drills.service } : {}),
   });
   // One scheduler service: the API routes and the schedule operations read and write through it,
   // and the ticker runs what is due. Runs left running by a stopped process close as interrupted.
@@ -193,6 +197,7 @@ const main = async (): Promise<void> => {
     clock,
     timeZone: config.timeZone,
     ...(hygieneBuilt ? { hygieneJob: hygieneBuilt.job } : {}),
+    ...(drillJob ? { drillJob } : {}),
   });
   const interrupted = await scheduler.recover();
   if (interrupted > 0)
@@ -233,6 +238,8 @@ const main = async (): Promise<void> => {
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
     ...(hygiene ? { hygiene } : {}),
+    ...(drills ? { drills: drills.service } : {}),
+    ...(drillJob ? { drillJob } : {}),
     qa: qaPorts,
     qaService,
     inbox,

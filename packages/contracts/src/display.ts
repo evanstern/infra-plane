@@ -4,7 +4,12 @@
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
 import { blastRadiusSchema } from "./dependencies.js";
-import { planActionSchema, planRawChangeSchema, planStatusSchema } from "./plans.js";
+import {
+  planActionSchema,
+  planRawChangeSchema,
+  planStatusSchema,
+  planStepKindSchema,
+} from "./plans.js";
 
 /** Kinds phase 1 knows (ADR-0024 decision 3). */
 export const DISPLAY_KINDS = [
@@ -181,7 +186,7 @@ export const planPayloadSchema = z.discriminatedUnion("variant", [
     variant: z.literal("full"),
     ...planCommon,
     expectedResult: z.string(),
-    steps: z.array(z.object({ index: z.number(), kind: planActionSchema })),
+    steps: z.array(z.object({ index: z.number(), kind: planStepKindSchema })),
     expiresAt: z.string(),
     proposedBy: actorSchema,
     via: z.literal("assistant"),

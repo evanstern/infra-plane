@@ -11,6 +11,7 @@ import type {
   CatalogService,
   CoverageService,
   DependencyService,
+  DrillService,
   Gate,
   HealthService,
   HygieneService,
@@ -54,6 +55,8 @@ export interface ApiServices {
   readonly health?: HealthService;
   /** The host hygiene service; absent when no hygiene source is configured (spec 048). */
   readonly hygiene?: HygieneService;
+  /** The restore-drill service; absent when drills are not configured (spec 049). */
+  readonly drills?: DrillService;
   /** The service catalog; absent when none is configured (spec 046). */
   readonly catalog?: CatalogService;
   /** The coverage matrix; absent when no catalog is configured (spec 046). */

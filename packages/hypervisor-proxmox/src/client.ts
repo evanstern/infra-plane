@@ -19,6 +19,8 @@ export interface PveClientOptions {
 export interface PveClient {
   get(path: string, query?: Record<string, string | number>): Promise<unknown>;
   post(path: string, form?: Record<string, string | number>): Promise<unknown>;
+  /** DELETE; parameters ride the query string, as PVE expects. Used by the restore-drill adapter. */
+  delete(path: string, query?: Record<string, string | number>): Promise<unknown>;
 }
 
 interface RawResponse {
@@ -69,13 +71,13 @@ export const createPveClient = (opts: PveClientOptions): PveClient => {
   const auth = `PVEAPIToken=${opts.tokenId}=${opts.tokenSecret}`;
 
   const send = (
-    method: "GET" | "POST",
+    method: "GET" | "POST" | "DELETE",
     path: string,
     params: Record<string, string | number> | undefined,
   ): Promise<RawResponse> =>
     new Promise((resolve, reject) => {
       const qs = new URLSearchParams(
-        Object.entries(method === "GET" ? (params ?? {}) : {}).map(([k, v]) => [k, String(v)]),
+        Object.entries(method === "POST" ? {} : (params ?? {})).map(([k, v]) => [k, String(v)]),
       ).toString();
       const form =
         method === "POST"
@@ -127,7 +129,7 @@ export const createPveClient = (opts: PveClientOptions): PveClient => {
     });
 
   const call = async (
-    method: "GET" | "POST",
+    method: "GET" | "POST" | "DELETE",
     path: string,
     params?: Record<string, string | number>,
   ): Promise<unknown> => {
@@ -158,5 +160,6 @@ export const createPveClient = (opts: PveClientOptions): PveClient => {
   return {
     get: (path, query) => call("GET", path, query),
     post: (path, form) => call("POST", path, form),
+    delete: (path, query) => call("DELETE", path, query),
   };
 };

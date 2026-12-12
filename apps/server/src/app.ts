@@ -31,10 +31,12 @@ import {
   createQaReview,
   createScheduleEventSource,
   createTimelineService,
+  type DrillService,
   type Gate,
   type HealthService,
   type HygieneService,
   type InventoryService,
+  type JobKind,
   type OperationServices,
   operationRegistry,
   type Qa,
@@ -46,6 +48,7 @@ import { buildAgentServices } from "./agent-runtime-wiring.js";
 import { buildBackupService } from "./backups-wiring.js";
 import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
 import { buildDependencies, type DependencyWiring } from "./dependencies-wiring.js";
+import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { buildHealth } from "./health-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
@@ -97,7 +100,7 @@ export const buildDomainServices = (
     | "runtime"
     | "health"
     | "dependencyWiring"
-  >,
+  > & { readonly drillPort?: BuiltDrills["port"] },
 ): {
   inventory: InventoryService;
   gate: Gate;
@@ -108,6 +111,10 @@ export const buildDomainServices = (
   health: HealthService | null;
   /** The dependency map (spec 055); hand it to createApp so the catalog is bound to it. */
   dependencyWiring: DependencyWiring;
+  /** Null when restore drills are not configured (spec 049). Start-up checks its pool. */
+  drills: BuiltDrills | null;
+  /** The `drill.propose` job kind; null when drills are not configured. */
+  drillJob: JobKind | null;
 } => {
   const runtime =
     deps.runtime ?? buildRuntime(deps.config, { clock: deps.clock })?.inventory ?? null;
@@ -136,6 +143,11 @@ export const buildDomainServices = (
     inventory,
     clock: deps.clock,
   });
+  const drills = buildDrills(deps.config, {
+    store: deps.store,
+    clock: deps.clock,
+    ...(deps.drillPort ? { port: deps.drillPort } : {}),
+  });
   const gate = createGate({
     store: deps.store,
     hypervisor: deps.hypervisor,
@@ -150,13 +162,31 @@ export const buildDomainServices = (
     ...(runtime ? { runtimes: runtime.runtimes() } : {}),
     // Each plan stores the blast radius it was made with (spec 055).
     blastRadius: dependencyWiring.blastRadiusForPlan,
+    ...(drills
+      ? {
+          drill: {
+            port: drills.port,
+            checksFor: (subject: string) => drills.service.checksFor(subject),
+            backups,
+          },
+        }
+      : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
       void backups.refreshNow().catch(() => undefined);
       void runtime?.refreshNow().catch(() => undefined);
     },
   });
-  return { inventory, gate, backups, runtime, health, dependencyWiring };
+  return {
+    inventory,
+    gate,
+    backups,
+    runtime,
+    health,
+    dependencyWiring,
+    drills,
+    drillJob: drills ? drills.job({ gate, backups }) : null,
+  };
 };
 
 /**
@@ -195,6 +225,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     runtime?: RuntimeInventoryService | null;
     health?: HealthService | null;
     dependencyWiring?: DependencyWiring;
+    drills?: BuiltDrills | null;
+    drillJob?: JobKind | null;
   } =
     deps.inventory && deps.gate
       ? { inventory: deps.inventory, gate: deps.gate }
@@ -228,6 +260,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       inventory: domain.inventory,
       clock: deps.clock,
     });
+  const drills: DrillService | undefined = deps.drills ?? domain.drills?.service;
+  const drillJob: JobKind | undefined = deps.drillJob ?? domain.drillJob ?? undefined;
   const agentKeys = createAgentKeyService(deps.store, deps.clock);
   const agent =
     deps.agentRuntimes && deps.agentRuns
@@ -262,6 +296,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       runs: agent.agentRuns,
       ...(health ? { health } : {}),
       ...(hygiene ? { hygiene } : {}),
+      ...(drills ? { drills } : {}),
     });
   // Service catalog (spec 046): the configured one, and the coverage matrix over it. Both read the
   // services above; a catalog handed in without coverage gets the default coverage service.
@@ -313,6 +348,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
     ...(hygiene ? { hygiene } : {}),
+    ...(drills ? { drills } : {}),
     ...(catalog ? { catalog } : {}),
     ...(coverage ? { coverage } : {}),
     dependencies: dependencyWiring.service,
@@ -343,6 +379,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         clock: deps.clock,
         timeZone: deps.config.timeZone,
         ...(builtHygiene ? { hygieneJob: builtHygiene.job } : {}),
+        ...(drillJob ? { drillJob } : {}),
       }),
     timeline: createTimelineService({
       sources: [

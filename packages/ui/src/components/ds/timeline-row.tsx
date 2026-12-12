@@ -79,6 +79,7 @@ export function TimelineRow({
     <li
       data-slot="timeline-row"
       data-kind={event.kind}
+      data-event-id={event.id}
       data-selected={selected ? "" : undefined}
       className={cn(
         selected && "bg-bg-selected",

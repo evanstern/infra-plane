@@ -33,8 +33,10 @@ import {
   createdAgentRuntimeSchema,
   type DependenciesResponse,
   type DependencyGraphView,
+  type DrillsResponse,
   dependenciesResponseSchema,
   dependencyGraphSchema,
+  drillsResponseSchema,
   type EntityHealthView,
   type ErrorCode,
   entityHealthSchema,
@@ -751,4 +753,27 @@ export function getDependencyMap(): Promise<DependencyGraphView> {
 export function getBlastRadius(key: string, action?: PlanAction): Promise<BlastRadiusView> {
   const query = `entity=${encodeURIComponent(key)}${action ? `&action=${encodeURIComponent(action)}` : ""}`;
   return request(`/api/blast-radius?${query}`, null, blastRadiusSchema);
+}
+
+// ---- Restore drills (spec 049) ----
+
+export type { DrillsResponse };
+
+/** GET /api/drills?subject=: the drills of one subject, the declared checks and the leftovers. */
+export function getDrills(subject: string): Promise<DrillsResponse> {
+  return request(`/api/drills?subject=${encodeURIComponent(subject)}`, null, drillsResponseSchema);
+}
+
+/** "Plan a drill": a `drill.run` plan for the VM; nothing runs until the plan is approved. */
+export function createDrillPlan(vmid: number, csrf: string | null): Promise<Plan> {
+  return createPlan("drill.run", vmid, {}, csrf);
+}
+
+/** "Plan a drill clean-up": a `drill.cleanup` plan for a target a drill left behind. */
+export function createDrillCleanupPlan(targetId: string, csrf: string | null): Promise<Plan> {
+  return request("/api/plans", csrf, planSchema, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action: "drill.cleanup", params: { targetId } }),
+  });
 }

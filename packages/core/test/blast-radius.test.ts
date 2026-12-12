@@ -70,6 +70,8 @@ describe("blast effect of a plan action (R4)", () => {
     ["snapshot.create", "none"],
     ["vm.backup", "none"],
     ["vm.start", "none"],
+    ["drill.run", "none"],
+    ["drill.cleanup", "none"],
   ] as const)("%s is %s", (action, effect) => {
     expect(blastEffectOf(action)).toBe(effect);
   });

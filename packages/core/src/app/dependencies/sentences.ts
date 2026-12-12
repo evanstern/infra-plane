@@ -11,6 +11,9 @@ export const blastEffectOf = (action: PlanAction | undefined): BlastEffect => {
     case "snapshot.create":
     case "vm.backup":
     case "vm.start":
+    // Drill actions act on a disposable restore target, never on a mapped entity (D20).
+    case "drill.run":
+    case "drill.cleanup":
       return "none";
     default:
       return "unavailable";

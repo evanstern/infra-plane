@@ -67,6 +67,39 @@ export type HygieneConfig =
       readonly targets: readonly HygieneTargetEntry[];
     };
 
+/** One subject of the drill declarations file (spec 049): the checks a drill of it runs. */
+export interface DrillSubjectEntry {
+  /** `vm:<vmid>`. */
+  readonly subject: string;
+  readonly bootTimeoutSec: number;
+  readonly files: readonly { readonly path: string; readonly sha256?: string }[];
+}
+
+/** The inclusive VM id range the drill adapter may use and touch. */
+export interface DrillVmidRange {
+  readonly from: number;
+  readonly to: number;
+}
+
+/**
+ * Restore drills (spec 049, ADR-0040): none (the feature is absent), the demo's fake pool, or the
+ * Proxmox adapter. Declarations come from IP_DRILLS_FILE; a subject without one gets the boot and
+ * agent checks only.
+ */
+export type DrillConfig = {
+  /** Path of the declarations file; null when none is configured. */
+  readonly declarationsFile: string | null;
+  readonly declarations: readonly DrillSubjectEntry[];
+} & (
+  | { readonly source: "fake" }
+  | {
+      readonly source: "proxmox";
+      readonly vmidRange: DrillVmidRange;
+      readonly node: string;
+      readonly storage: string;
+    }
+);
+
 /**
  * The service catalog (spec 046, ADR-0028): Akashic entries, a YAML file, or the demo's in-memory
  * catalog. The Akashic connection is the one in `Config.akashic`; it is not repeated here.
@@ -145,6 +178,8 @@ export interface Config {
   readonly health: HealthConfig | null;
   /** Host hygiene (spec 048). Null when neither IP_HYGIENE nor IP_HYGIENE_HOSTS_FILE is set. */
   readonly hygiene: HygieneConfig | null;
+  /** Restore drills (spec 049). Null when IP_DRILL is unset: the feature is absent. */
+  readonly drill: DrillConfig | null;
   /** The service catalog (spec 046). Null when neither IP_CATALOG nor IP_CATALOG_FILE is set. */
   readonly catalog: CatalogConfig | null;
   /**
@@ -305,6 +340,11 @@ const schema = z.object({
     .default(60),
   IP_HYGIENE: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_HYGIENE_HOSTS_FILE: optional,
+  IP_DRILL: z.enum(["fake", "proxmox"], { error: 'must be "fake" or "proxmox"' }).optional(),
+  IP_DRILL_VMID_RANGE: optional,
+  IP_DRILL_NODE: optional,
+  IP_DRILL_STORAGE: optional,
+  IP_DRILLS_FILE: optional,
   IP_CATALOG: z
     .enum(["akashic", "file", "fake"], { error: 'must be "akashic", "file" or "fake"' })
     .optional(),
@@ -419,6 +459,105 @@ const hygieneHostsFileSchema = z
       .strict(),
   )
   .min(1, "must list at least one target");
+
+/**
+ * The drill declarations file (spec 049 D3). Strict, so a misspelled key is an error. Checks are
+ * data only; nothing here is a credential.
+ */
+const drillsFileSchema = z.array(
+  z
+    .object({
+      subject: z.string().regex(/^vm:[1-9][0-9]*$/, "must be vm:<vmid>"),
+      bootTimeoutSec: z
+        .number()
+        .int()
+        .min(10, "must be a whole number from 10 to 3600")
+        .max(3600, "must be a whole number from 10 to 3600")
+        .default(300),
+      files: z
+        .array(
+          z
+            .object({
+              path: z
+                .string()
+                .min(1, "must not be empty")
+                .max(1024, "must be at most 1024 characters")
+                // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing control characters is the point
+                .regex(/^[^\u0000-\u001f]+$/, "must not contain control characters"),
+              sha256: z
+                .string()
+                .regex(/^[0-9a-fA-F]{64}$/, "must be 64 hexadecimal characters")
+                .transform((v) => v.toLowerCase())
+                .optional(),
+            })
+            .strict(),
+        )
+        .max(50, "must list at most 50 files")
+        .default([]),
+    })
+    .strict(),
+);
+
+/** Parses "a-b" into an inclusive range, or returns the rule it breaks. */
+const parseVmidRange = (text: string): DrillVmidRange | string => {
+  const m = /^(\d+)-(\d+)$/.exec(text.trim());
+  if (!m) return "must be a range of VM ids such as 9900-9949";
+  const from = Number(m[1]);
+  const to = Number(m[2]);
+  if (from < 100 || to > 999_999_999) return "VM ids must be from 100 to 999999999";
+  if (from > to) return "the first id must not be above the last";
+  if (to - from + 1 > 1000) return "must hold at most 1000 ids";
+  return { from, to };
+};
+
+/** Parses and checks the drill declarations file; problems name the file, the subject and the rule. */
+const readDrillDeclarations = (
+  file: string,
+  read: ReadSecretFile,
+  problems: string[],
+): DrillSubjectEntry[] | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_DRILLS_FILE: ${file}: ${where}${msg}`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add("", `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = drillsFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const i = issue.path[0];
+      const entry = typeof i === "number" && Array.isArray(raw) ? (raw[i] as unknown) : undefined;
+      const nm =
+        entry &&
+        typeof entry === "object" &&
+        typeof (entry as { subject?: unknown }).subject === "string"
+          ? ` "${(entry as { subject: string }).subject}"`
+          : "";
+      const where =
+        typeof i === "number"
+          ? `[${i}]${nm}: ${issue.path.slice(1).join(".")}${issue.path.length > 1 ? ": " : ""}`
+          : "";
+      add(where, issue.message);
+    }
+    return null;
+  }
+  const seen = new Set<string>();
+  parsed.data.forEach((d, i) => {
+    if (seen.has(d.subject)) add(`[${i}] "${d.subject}": `, "duplicate subject");
+    seen.add(d.subject);
+  });
+  return problems.length > start
+    ? null
+    : parsed.data.map((d) => ({
+        subject: d.subject,
+        bootTimeoutSec: d.bootTimeoutSec,
+        files: d.files.map((f) => ({ path: f.path, ...(f.sha256 ? { sha256: f.sha256 } : {}) })),
+      }));
+};
 
 /** True when the URL path ends in `/chat/completions` (a trailing slash is tolerated). */
 const endsInChatCompletions = (url: string): boolean => {
@@ -820,6 +959,51 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     const targets = readHygieneTargets(hygieneFile, read, values, problems);
     if (targets) hygiene = { source: "file", file: hygieneFile, targets };
   }
+  let drill: DrillConfig | null = null;
+  if (e.IP_DRILL === undefined) {
+    for (const k of [
+      "IP_DRILL_VMID_RANGE",
+      "IP_DRILL_NODE",
+      "IP_DRILL_STORAGE",
+      "IP_DRILLS_FILE",
+    ] as const) {
+      if (e[k] !== undefined) problems.push(`${k}: is only used with IP_DRILL`);
+    }
+  } else {
+    if (e.IP_DRILL === "fake" && e.NODE_ENV === "production") {
+      problems.push("IP_DRILL: fake is not allowed when NODE_ENV=production");
+    }
+    let declarations: DrillSubjectEntry[] = [];
+    if (e.IP_DRILLS_FILE !== undefined) {
+      declarations = readDrillDeclarations(e.IP_DRILLS_FILE, read, problems) ?? [];
+    }
+    const declared = { declarationsFile: e.IP_DRILLS_FILE ?? null, declarations };
+    if (e.IP_DRILL === "fake") {
+      for (const k of ["IP_DRILL_VMID_RANGE", "IP_DRILL_NODE", "IP_DRILL_STORAGE"] as const) {
+        if (e[k] !== undefined) problems.push(`${k}: is only used with IP_DRILL=proxmox`);
+      }
+      drill = { source: "fake", ...declared };
+    } else {
+      if (e.IP_HYPERVISOR !== "proxmox") {
+        problems.push("IP_DRILL: proxmox needs IP_HYPERVISOR=proxmox (it reuses its connection)");
+      }
+      for (const k of ["IP_DRILL_VMID_RANGE", "IP_DRILL_NODE", "IP_DRILL_STORAGE"] as const) {
+        if (e[k] === undefined) problems.push(`${k}: is required when IP_DRILL=proxmox`);
+      }
+      const range =
+        e.IP_DRILL_VMID_RANGE === undefined ? null : parseVmidRange(e.IP_DRILL_VMID_RANGE);
+      if (typeof range === "string") problems.push(`IP_DRILL_VMID_RANGE: ${range}`);
+      if (range && typeof range !== "string" && e.IP_DRILL_NODE && e.IP_DRILL_STORAGE) {
+        drill = {
+          source: "proxmox",
+          vmidRange: range,
+          node: e.IP_DRILL_NODE,
+          storage: e.IP_DRILL_STORAGE,
+          ...declared,
+        };
+      }
+    }
+  }
   let catalog: CatalogConfig | null = null;
   const catalogFile = e.IP_CATALOG_FILE;
   const catalogKind = e.IP_CATALOG ?? (catalogFile !== undefined ? "file" : undefined);
@@ -901,6 +1085,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     runbookMatch: e.IP_RUNBOOK_MATCH,
     health,
     hygiene,
+    drill,
     catalog,
     dependencySources,
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
