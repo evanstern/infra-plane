@@ -43,6 +43,8 @@ export default [
     route("changes", "routes/estate.services.$service.changes.tsx"),
     route("dependencies", "routes/estate.services.$service.dependencies.tsx"),
     route("secrets", "routes/estate.services.$service.secrets.tsx"),
+    route("routes", "routes/estate.services.$service.routes.tsx"),
+    route("dns-records", "routes/estate.services.$service.dns-records.tsx"),
     route("logs", "routes/estate.services.$service.logs.tsx"),
     route("docs", "routes/estate.services.$service.docs.tsx"),
   ]),

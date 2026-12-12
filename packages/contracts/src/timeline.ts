@@ -23,6 +23,8 @@ export const TIMELINE_KINDS = [
   "deploy.started",
   "deploy.succeeded",
   "deploy.failed",
+  "network.synced",
+  "network.sync-failed",
 ] as const;
 export const timelineKindSchema = z.enum(TIMELINE_KINDS);
 export type TimelineKind = z.infer<typeof timelineKindSchema>;

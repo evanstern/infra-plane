@@ -28,6 +28,7 @@ import {
   knowledgeUndoCapture,
 } from "./knowledge.js";
 import { countLogs, draftLogQuery, logPatterns, queryLogs, queryLogsNative } from "./logs.js";
+import { listDnsRecords, listRoutes } from "./network.js";
 import { applyChange, getPlan, getTaskLog, listPlans, planChange } from "./plans.js";
 import {
   askQuestion,
@@ -117,6 +118,8 @@ export const operationRegistry = createRegistry([
   hostAccessReset,
   listDrills,
   listDeploys,
+  listRoutes,
+  listDnsRecords,
   queryAudit,
   verifyAudit,
   askQuestion,

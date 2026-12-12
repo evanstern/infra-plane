@@ -42,6 +42,7 @@ import {
   type InventoryService,
   type JobKind,
   type LogService,
+  type NetworkService,
   type OperationServices,
   operationRegistry,
   type Qa,
@@ -68,6 +69,7 @@ import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { sourceSettingsOf } from "./mcp-sources-wiring.js";
 import { buildMedia } from "./media-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
+import { buildNetworkWiring, type NetworkWiring } from "./network-wiring.js";
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
 import { readiness } from "./readiness.js";
 import { buildReports, buildTimeline } from "./reports-wiring.js";
@@ -121,7 +123,13 @@ export const buildDomainServices = (
     | "dependencyWiring"
     | "alerts"
     | "detectors"
-  > & { readonly drillPort?: BuiltDrills["port"]; readonly hostPorts?: BuiltHostPorts | null },
+    | "network"
+  > & {
+    readonly drillPort?: BuiltDrills["port"];
+    readonly hostPorts?: BuiltHostPorts | null;
+    /** The catalog, reached late: the network service resolves targets through it (spec 074). */
+    readonly catalogHolder?: { current: CatalogService | undefined };
+  },
 ): {
   inventory: InventoryService;
   gate: Gate;
@@ -149,6 +157,8 @@ export const buildDomainServices = (
   hostPorts: BuiltHostPorts | null;
   /** Null when no deploy runner is configured (spec 058). */
   deploys: DeployService | null;
+  /** Null when no proxy or DNS instance is configured (spec 074). */
+  network: NetworkWiring | null;
   /** The deploy runners, for each stack's check mode (spec 073); null with `deploys`. */
   deployRunners: DeployRunners | null;
 } => {
@@ -209,6 +219,16 @@ export const buildDomainServices = (
       : deps.hostPorts;
   // Deploy runners (spec 058): the gate's stack family and the deploy records share them.
   const deployWiring = buildDeployWiring(deps.config, { store: deps.store, clock: deps.clock });
+  // Proxy routes and DNS records (spec 074): the gate's network family and the service share one.
+  const holder = deps.catalogHolder;
+  const networkWiring =
+    deps.network === undefined
+      ? buildNetworkWiring(deps.config, {
+          store: deps.store,
+          clock: deps.clock,
+          catalog: () => holder?.current,
+        })
+      : null;
   const gate = createGate({
     store: deps.store,
     hypervisor: deps.hypervisor,
@@ -216,6 +236,7 @@ export const buildDomainServices = (
     clock: deps.clock,
     adapter: deps.config.hypervisor.kind,
     ...(deployWiring ? { stack: deployWiring.stack } : {}),
+    ...(networkWiring ? { network: networkWiring.gate } : {}),
     planTtlMinutes: deps.config.planTtlMinutes,
     ...(deps.config.diskCeilingGiB !== null ? { diskCeilingGiB: deps.config.diskCeilingGiB } : {}),
     ...(deps.config.backup.vmStorage !== undefined
@@ -258,6 +279,7 @@ export const buildDomainServices = (
     drillJob: drills ? drills.job({ gate, backups }) : null,
     hostPorts,
     deploys: deployWiring?.service ?? null,
+    network: networkWiring,
     deployRunners: deployWiring?.runners ?? null,
   };
 };
@@ -291,6 +313,9 @@ export const buildQaService = (
   });
 
 export const createApp = (deps: AppDeps): Hono<AppEnv> => {
+  const catalogHolder: { current: CatalogService | undefined } = deps.catalogHolder ?? {
+    current: undefined,
+  };
   const domain: {
     inventory: InventoryService;
     gate: Gate;
@@ -305,11 +330,12 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     drillJob?: JobKind | null;
     hostPorts?: BuiltHostPorts | null;
     deploys?: DeployService | null;
+    network?: NetworkWiring | null;
     deployRunners?: DeployRunners | null;
   } =
     deps.inventory && deps.gate
       ? { inventory: deps.inventory, gate: deps.gate }
-      : buildDomainServices(deps);
+      : buildDomainServices({ ...deps, catalogHolder });
   const runtime = deps.runtime ?? domain.runtime ?? null;
   const storage = deps.storage ?? domain.storage ?? null;
   const dependencyWiring =
@@ -351,6 +377,16 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       desired: () => buildDesiredPorts(deps.config, { catalog: () => catalogRef }),
       catalog: () => catalogRef,
     }) ??
+    undefined;
+  // Proxy routes and DNS records (spec 074): handed in, built with the gate, or built here.
+  const network: NetworkService | undefined =
+    deps.network ??
+    domain.network?.service ??
+    buildNetworkWiring(deps.config, {
+      store: deps.store,
+      clock: deps.clock,
+      catalog: () => catalogRef,
+    })?.service ??
     undefined;
   // Deploy records and runners (spec 058): handed in, built with the gate, or built here.
   const localDeploy =
@@ -397,6 +433,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   const detectors = deps.detectors ?? domain.detectors ?? monitoring?.detectors ?? null;
   const drills: DrillService | undefined = deps.drills ?? domain.drills?.service;
   const drillJob: JobKind | undefined = deps.drillJob ?? domain.drillJob ?? undefined;
+  const networkJob: JobKind | undefined =
+    deps.networkJob ?? (domain.network ? domain.network.job : undefined);
   const agentKeys = createAgentKeyService(deps.store, deps.clock);
   const agent =
     deps.agentRuntimes && deps.agentRuns
@@ -441,6 +479,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       ...(driftChecks ? { driftChecks } : {}),
       ...(secrets ? { secrets } : {}),
       ...(deploys ? { deploys } : {}),
+      ...(network ? { network } : {}),
       ...(hygiene ? { hygiene } : {}),
       ...(drills ? { drills } : {}),
     });
@@ -457,6 +496,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       });
   const catalog: CatalogService | undefined = deps.catalog ?? builtCatalog?.catalog;
   catalogRef = catalog;
+  catalogHolder.current = catalog;
   const coverage: CoverageService | undefined =
     deps.coverage ??
     builtCatalog?.coverage ??
@@ -502,7 +542,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         clock: deps.clock,
         uiBaseUrl: deps.config.publicUrl,
       });
-  const timeline = buildTimeline(deps.store, backups, alerts !== null, deploys);
+  const timeline = buildTimeline(deps.store, backups, alerts !== null, deploys, network);
   // VM resource views, media-server transcodes and operator console sessions (spec 062).
   const vmResources =
     deps.vmResources ??
@@ -566,6 +606,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(reconciler ? { reconciler } : {}),
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
+    ...(network ? { network } : {}),
     dependencies: dependencyWiring.service,
     qa: qaPorts,
     qaReview: createQaReview(deps.store),
@@ -610,6 +651,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         jobServices: reports.jobServices(),
         ...(builtHygiene ? { hygieneJob: builtHygiene.job } : {}),
         ...(drillJob ? { drillJob } : {}),
+        ...(networkJob ? { networkJob } : {}),
         ...(driftCheckJob ? { driftCheckJob } : {}),
       }),
     timeline,

@@ -52,19 +52,25 @@ describe("catalog-file", () => {
 
   it("keeps entries in memory when it has no path, starting from a seed", async () => {
     const c = createFileCatalog({ name: "demo", path: null, seed: demoCatalogEntries() });
-    expect((await c.list(soon())).entries.map((e) => e.name)).toEqual(["shop", "proxy", "scratch"]);
+    expect((await c.list(soon())).entries.map((e) => e.name)).toEqual([
+      "shop",
+      "proxy",
+      "dns",
+      "scratch",
+    ]);
     expect((await c.get("shop", soon()))?.version).toBe(1);
   });
 
   it("ships a demo catalog placed on the fake runtime's stacks", () => {
     const demo = demoCatalogEntries();
-    expect(demo).toHaveLength(3);
+    expect(demo).toHaveLength(4);
     const stacks = demo.map((e) =>
       e.placement && "stack" in e.placement ? e.placement.stack : "",
     );
     expect(stacks).toEqual([
       "docker-example-01/shop",
       "docker-example-01/proxy",
+      "docker-example-01/dns",
       "docker-example-01/ungrouped",
     ]);
     expect(demo.some((e) => e.backup?.expected === "none")).toBe(true);

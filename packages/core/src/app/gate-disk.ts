@@ -8,6 +8,7 @@ import {
   GateError,
   isDrillTarget,
   isMountTarget,
+  isNetworkTarget,
   isStackTarget,
   isWorkloadTarget,
   newStep,
@@ -52,6 +53,7 @@ export const createDiskFamily = (kit: GateKit, deps: DiskFamilyDeps): ActionFami
       isDrillTarget(plan.target) ||
       isMountTarget(plan.target) ||
       isStackTarget(plan.target) ||
+      isNetworkTarget(plan.target) ||
       plan.vmid === null
     ) {
       throw new Error(`plan ${plan.id} is not a VM plan`);

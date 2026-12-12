@@ -74,6 +74,8 @@ const createHypervisor = (config: Config): HypervisorPort => {
 
 const main = async (): Promise<void> => {
   const config = loadConfig();
+  // The catalog is built after the gate; the network service resolves targets through this.
+  const catalogHolder: { current: CatalogService | undefined } = { current: undefined };
   const clock = () => new Date();
 
   // Fail on the hypervisor setting before touching the database.
@@ -145,12 +147,14 @@ const main = async (): Promise<void> => {
     drills,
     drillJob,
     deploys,
+    network: networkWiring,
     deployRunners,
     monitoring,
     storage,
     builtStorage,
     hostPorts,
   } = buildDomainServices({
+    catalogHolder,
     config,
     store,
     hypervisor,
@@ -285,6 +289,7 @@ const main = async (): Promise<void> => {
       desired: () => buildDesiredPorts(config, { catalog: () => catalogRef }),
       catalog: () => catalogRef,
     }) ?? undefined;
+  const network = networkWiring?.service;
   const agent = buildAgentServices({
     config,
     store,
@@ -318,6 +323,7 @@ const main = async (): Promise<void> => {
     ...(driftChecks ? { driftChecks } : {}),
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
+    ...(network ? { network } : {}),
   });
   // The service catalog (spec 046) and the central log store (spec 061), which places lines on
   // the catalog's services. The demo store is built here so its control port and the app share it.
@@ -351,6 +357,7 @@ const main = async (): Promise<void> => {
   const logs = builtLogs?.service;
   const qaPorts = withLogsSource(qaPortsBase, builtLogs, { clock, uiBaseUrl: config.publicUrl });
   catalogRef = builtCatalog?.catalog;
+  catalogHolder.current = catalogRef;
   // One scheduler service: the API routes and the schedule operations read and write through it,
   // and the ticker runs what is due. Runs left running by a stopped process close as interrupted.
   const reportBinding = createReportBinding();
@@ -366,6 +373,7 @@ const main = async (): Promise<void> => {
     jobServices: reportBinding.services,
     ...(hygieneBuilt ? { hygieneJob: hygieneBuilt.job } : {}),
     ...(drillJob ? { drillJob } : {}),
+    ...(networkWiring ? { networkJob: networkWiring.job } : {}),
     ...(driftChecksBuilt ? { driftCheckJob: driftChecksBuilt.job } : {}),
   });
   const interrupted = await scheduler.recover();
@@ -380,7 +388,7 @@ const main = async (): Promise<void> => {
     inventory,
     gate,
     backups,
-    timeline: buildTimeline(store, backups, alerts !== undefined, deploys ?? undefined),
+    timeline: buildTimeline(store, backups, alerts !== undefined, deploys ?? undefined, network),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     qaService,
@@ -390,6 +398,7 @@ const main = async (): Promise<void> => {
     ...(driftChecks ? { driftChecks } : {}),
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
+    ...(network ? { network } : {}),
     scheduler,
     ...(logs ? { logs } : {}),
     ...(runtime ? { runtime } : {}),
@@ -421,6 +430,9 @@ const main = async (): Promise<void> => {
     ...(driftChecksBuilt ? { reconciler: driftChecksBuilt.reconciler } : {}),
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
+    ...(network ? { network } : {}),
+    ...(networkWiring ? { networkJob: networkWiring.job } : {}),
+    catalogHolder,
     ...(deployRunners ? { deployRunners } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),

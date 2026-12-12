@@ -99,6 +99,10 @@ export function serviceTabs(has: {
   dependencies?: boolean;
   /** The entity has a secret row (spec 057). */
   secrets?: boolean;
+  /** A proxy instance is mapped to the service (spec 074). */
+  routes?: boolean;
+  /** A DNS instance is mapped to the service (spec 074). */
+  records?: boolean;
 }): string[] {
   return [
     "overview",
@@ -107,6 +111,8 @@ export function serviceTabs(has: {
     "changes",
     ...(has.dependencies ? ["dependencies"] : []),
     ...(has.secrets ? ["secrets"] : []),
+    ...(has.routes ? ["routes"] : []),
+    ...(has.records ? ["dns-records"] : []),
     ...(has.logs ? ["logs"] : []),
     ...(has.docs ? ["docs"] : []),
   ];

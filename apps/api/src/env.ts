@@ -30,6 +30,7 @@ import type {
   InventoryService,
   KeepRule,
   LogService,
+  NetworkService,
   Qa,
   QaCapture,
   QaConfirmations,
@@ -103,6 +104,8 @@ export interface ApiServices {
   readonly secrets?: SecretsService;
   /** Deploy records and the runner per stack; absent when no deploy runner is configured (spec 058). */
   readonly deploys?: DeployService;
+  /** Proxy routes and DNS records; absent when no instance is configured (spec 074). */
+  readonly network?: NetworkService;
   /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
   readonly dependencies?: DependencyService;
   readonly inbox: InboxService;

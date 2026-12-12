@@ -28,4 +28,7 @@ export const RISKY_ACTIONS: Readonly<Record<PlanAction, boolean>> = {
   "storage.remount": false,
   // A package upgrade changes the VM's disk state (ADR-0042); the snapshot is the undo.
   "host.patch": true,
+  // A route or record sync is read back and reverted by syncing the repository again (ADR-0062).
+  "route.sync": false,
+  "dns.sync": false,
 };

@@ -19,6 +19,7 @@ import {
 } from "~/lib/api";
 import { hasDependencyEdges, loadDependenciesOrNull } from "~/lib/dependencies";
 import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
+import { loadNetworkTabsOrNull } from "~/lib/network";
 import { parseStackKey } from "~/lib/runtime";
 import { hasSecretRows, loadSecretsOrNull } from "~/lib/secrets";
 import {
@@ -91,6 +92,7 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
     disagreements,
     logStore,
     secrets,
+    network,
   ] = await Promise.all([
     getCoverage().catch(() => null),
     getInventory().catch(() => null),
@@ -111,6 +113,7 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
     getServiceDisagreements(name).catch((): FactDisagreement[] => []),
     getLogStore(),
     loadSecretsOrNull(name),
+    loadNetworkTabsOrNull(name),
   ]);
 
   let stack: StackLayoutData | null = null;
@@ -159,6 +162,8 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
       docs: entry.docs.length > 0 || disagreements.length > 0,
       dependencies: hasDependencyEdges(deps),
       secrets: hasSecretRows(secrets),
+      routes: network.routes,
+      records: network.records,
     }),
     stack,
     placementMissing,

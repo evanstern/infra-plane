@@ -16,7 +16,7 @@ const FORBIDDEN = [
   /^hono$/,
   /^@hono\//,
   /^@modelcontextprotocol\//, // includes @modelcontextprotocol/client (ADR-0015: source-akashic only)
-  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|source-storage|health-fake|health-gatus|metrics-beszel|storage-fake|storage-synology|mount-fake|mount-ssh|host-fake|host-ssh|logs-fake|media-fake|media-emby|logs-loki|logs-victoria|source-logs|secrets-fake|secrets-vaultwarden|agent-runtime-fake|agent-runtime-hermes|deploy-fake|deploy-exec|iac-fake|iac-terraform)$/, // new adapters, named explicitly
+  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|source-storage|health-fake|health-gatus|metrics-beszel|storage-fake|storage-synology|mount-fake|mount-ssh|host-fake|host-ssh|logs-fake|media-fake|media-emby|logs-loki|logs-victoria|source-logs|secrets-fake|secrets-vaultwarden|agent-runtime-fake|agent-runtime-hermes|deploy-fake|deploy-exec|iac-fake|iac-terraform|proxy-fake|proxy-traefik-file|dns-fake|dns-pihole)$/, // new adapters, named explicitly
   /^react/,
   /^@react-router\//,
   /^undici$/,
@@ -147,6 +147,11 @@ const PURE_ADAPTERS = [
     testOnly: new Set(["vitest"]),
     extra: new Set(["@infra-plane/deploy-exec"]),
   },
+  // Spec 074 (ADR-0062): the proxy-routes and dns-records adapters import the core port and nothing else.
+  { dir: "packages/proxy-fake", testOnly: new Set(["vitest"]) },
+  { dir: "packages/proxy-traefik-file", testOnly: new Set(["vitest"]) },
+  { dir: "packages/dns-fake", testOnly: new Set(["vitest"]) },
+  { dir: "packages/dns-pihole", testOnly: new Set(["vitest"]) },
 ];
 const isAllowedForPureAdapter = (spec, extra) =>
   spec === "@infra-plane/core" || (extra?.has(spec) ?? false);

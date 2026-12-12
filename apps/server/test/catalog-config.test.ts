@@ -99,9 +99,9 @@ describe("catalog wiring", () => {
     const built = buildCatalog(config, { clock, runtime });
     expect(built).not.toBeNull();
     const list = await built?.catalog.list();
-    expect(list?.entries.map((e) => e.name).sort()).toEqual(["proxy", "scratch", "shop"]);
+    expect(list?.entries.map((e) => e.name).sort()).toEqual(["dns", "proxy", "scratch", "shop"]);
     const cov = await built?.coverage.get();
-    expect(cov?.rows.map((r) => r.service).sort()).toEqual(["proxy", "scratch", "shop"]);
+    expect(cov?.rows.map((r) => r.service).sort()).toEqual(["dns", "proxy", "scratch", "shop"]);
     const cols = cov?.columns ?? [];
     expect(cols).toContain("image-pinned");
     // No health service: the Monitored column is absent.

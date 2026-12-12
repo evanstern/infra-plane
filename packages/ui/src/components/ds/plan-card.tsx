@@ -513,6 +513,11 @@ export function PlanCard({
               </span>
             ) : plan.target.kind === "drill" ? (
               <>drill target {plan.target.targetId}</>
+            ) : plan.target.kind === "network" ? (
+              <>
+                {plan.target.role === "proxy" ? "proxy" : "DNS"} instance{" "}
+                <span className="font-mono">{plan.target.instance}</span>
+              </>
             ) : (
               <>
                 <Link to={`/estate/vms/${plan.target.vmid}`} className="font-mono underline">
@@ -644,6 +649,15 @@ export function PlanCard({
                 <dt className="text-fg-muted">Pending set</dt>
                 <dd className="font-mono">{plan.fingerprint.pendingHash.slice(0, 12)}</dd>
               </>
+            ) : "desiredHash" in plan.fingerprint ? (
+              <>
+                <dt className="text-fg-muted">Instance</dt>
+                <dd className="font-mono">{plan.fingerprint.instance}</dd>
+                <dt className="text-fg-muted">Live</dt>
+                <dd className="font-mono">{plan.fingerprint.liveHash.slice(0, 12)}</dd>
+                <dt className="text-fg-muted">Desired</dt>
+                <dd className="font-mono">{plan.fingerprint.desiredHash.slice(0, 12)}</dd>
+              </>
             ) : (
               <>
                 <dt className="text-fg-muted">State</dt>
@@ -673,7 +687,9 @@ export function PlanCard({
                   ? "backup"
                   : "images" in plan.fingerprint
                     ? "stack"
-                    : "VM"}{" "}
+                    : "desiredHash" in plan.fingerprint
+                      ? "instance"
+                      : "VM"}{" "}
             no longer matches this state.
           </p>
         </section>

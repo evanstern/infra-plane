@@ -920,6 +920,16 @@ function SecretFamily() {
   );
 }
 
+function NetworkFamily() {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {STATES.filter((s) => s.family === "Network").map((s) => (
+        <StatusBadge key={s.state} family="Network" state={s.state} />
+      ))}
+    </div>
+  );
+}
+
 function CoverageDemo() {
   const rows: {
     column: string;
@@ -1095,6 +1105,14 @@ export default function DesignPage() {
           lede="Overdue, due, unmanaged, unknown, no rule and fresh: a secret's rotation state on the Secrets page, worst first. The pill never shows a value, only the name's state."
         >
           <SecretFamily />
+        </Section>
+
+        <Section
+          id="network"
+          title="Network family"
+          lede="In sync, changed, missing, extra, unresolved, conflict, unmanaged and unknown: a proxy route or DNS record against what the repository declares, on the Routes and DNS records tabs."
+        >
+          <NetworkFamily />
         </Section>
 
         <Section
