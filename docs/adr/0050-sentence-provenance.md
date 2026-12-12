@@ -60,6 +60,15 @@ The wire carries `provenance` (nullable) on every sentence view and an optional 
 (`a`, `b`, `live`). Golden cases (spec 068) gain an optional `expectProvenance` map from a phrase
 to a provenance value.
 
+## Marks
+
+The Provenance family has three states: `documented` (`FileText`, info, pale), `observed`
+(`Activity`, ok, mid) and `inferred` (`Lightbulb`, violet, pale, dashed). Both pale states differ
+in hue and icon, and the dashed outline marks the inference as the model's own. The Marker state
+`sources-disagree` (`GitCompareArrows`) uses the action hue on the solid rung, not the amber the
+proposal first named: the token check reserves amber for destructive state and no amber mid fill
+exists. The family and state pass `scripts/check-tokens.mjs`, light and dark.
+
 ## Consequences
 
 - Old answer records parse unchanged: provenance defaults to none and no disagreement.
