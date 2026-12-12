@@ -20,3 +20,10 @@
   command, so there is no command string or shell to interpolate into. It lives in `host-ssh`; the
   `traefik-file` adapter takes it as an injected `ManagedDirTransport`, so the adapter stays a pure
   adapter over the core port.
+- **D6 (T006): CA file.** The `pihole` adapter takes an injectable `fetch`; the instance's `caFile`
+  is turned into a dispatcher by the server wiring (T011), so the adapter stays a pure adapter
+  over the core port and imports no HTTP library.
+- **D7 (T007): blast radius.** The gate computes one blast radius per catalog service behind a
+  changed route (`target: service:<name>`, or a record whose name a route serves) and merges them
+  (`PlannedChange.blastEntities`). The sentences are the dependency map's existing ones for
+  `unavailable`.

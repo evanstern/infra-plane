@@ -15,19 +15,19 @@
 
 ## Phase 1: Contracts, ports, declarations
 
-- [ ] T001 contracts network.ts; plans.ts network target and `route.sync`/`dns.sync`; error codes; tests
-- [ ] T002 Ports `proxy-routes` and `dns-records` with contract suites; ADR-0062
-- [ ] T003 Declarations reader (strict, YAML or JSON, target resolution R6); tests
+- [x] T001 contracts network.ts; plans.ts network target and `route.sync`/`dns.sync`; error codes; tests
+- [x] T002 Ports `proxy-routes` and `dns-records` with contract suites; ADR-0062
+- [x] T003 Declarations reader (strict, YAML or JSON, target resolution R6); tests
 
 ## Phase 2: Adapters
 
-- [ ] T004 [P] packages/proxy-fake and packages/dns-fake (demo seeds per SC-001)
-- [ ] T005 packages/proxy-traefik-file: render (R1), atomic write (R2), own-files only; `local` transport; `ssh` transport via fixed write/delete-file operations added to host-ssh (no shell); tests on a temp dir and a fake transport
-- [ ] T006 packages/dns-pihole: v6 session auth, hosts and CNAME endpoints (R3), managed set (R4); tests on a fake HTTP server
+- [x] T004 [P] packages/proxy-fake and packages/dns-fake (demo seeds per SC-001)
+- [x] T005 packages/proxy-traefik-file: render (R1), atomic write (R2), own-files only; `local` transport; `ssh` transport via fixed write/delete-file operations added to host-ssh (no shell); tests on a temp dir and a fake transport
+- [x] T006 packages/dns-pihole: v6 session auth, hosts and CNAME endpoints (R3), managed set (R4); tests on a fake HTTP server
 
 ## Phase 3: Core
 
-- [ ] T007 Network service (rows, states, fingerprint R5); records `network-sync`, `dns-managed`
+- [x] T007 Network service (rows, states, fingerprint R5); records `network-sync`, `dns-managed`
 - [ ] T008 Gate family `network` (previews, fingerprint, operator-only apply, blast radius, read-back); Timeline events
 - [ ] T009 Inbox kind `network.out-of-sync`; job kind `network.read`; operations `list_routes`, `list_dns_records`, `plan_change` actions; golden tool lists; tests
 - [ ] T010 Redaction test (FR-009)
