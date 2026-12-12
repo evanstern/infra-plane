@@ -121,6 +121,7 @@ describe("the request", () => {
       "host_access_enable",
       "host_access_reset",
       "host_access_set",
+      "image_open_bump_pr",
       "inbox_dismiss",
       "inbox_open_research",
       "inbox_snooze",

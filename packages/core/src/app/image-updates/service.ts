@@ -17,7 +17,7 @@ import type {
   ImageUpdatesResponse,
   ImageUpdateView,
 } from "@infra-plane/contracts";
-import { type Actor, actorKeyOf } from "../../domain/audit.js";
+import type { Actor } from "../../domain/audit.js";
 import { GateError } from "../../domain/plan.js";
 import { redactSecrets } from "../../domain/redact.js";
 import type { DesiredStatePort } from "../../ports/desired-state.js";
@@ -95,7 +95,9 @@ export interface BumpEntry {
   readonly proposal: ImageProposal;
   readonly branch: string;
   readonly at: string;
-  readonly by: string;
+  readonly actor: Actor;
+  /** The first stack the update names, for the Timeline entity. */
+  readonly stack: { readonly host: string; readonly stack: string } | null;
 }
 
 export interface ImageUpdatesService {
@@ -192,6 +194,12 @@ export const createImageUpdatesService = (
       summary: r.summary,
       stale: r.staleSources.length > 0,
       needsCare: r.finding.updateType === "major" && separate,
+      canBump:
+        proposalOf(r) === null &&
+        r.finding.sourceIds.some((id) => {
+          const s = byId.get(id);
+          return s?.bump !== undefined && s.desiredState !== undefined;
+        }),
       absorbedBy: null,
     };
   };
@@ -513,7 +521,7 @@ export const createImageUpdatesService = (
       await write(rec, {
         ...rec,
         version: rec.version + 1,
-        bump: { proposal: bump.proposal, branch: bump.branch, at, by: actorKeyOf(bump.actor) },
+        bump: { proposal: bump.proposal, branch: bump.branch, at, actor: bump.actor },
       });
     },
 
@@ -535,7 +543,10 @@ export const createImageUpdatesService = (
               proposal: r.bump.proposal,
               branch: r.bump.branch,
               at: r.bump.at,
-              by: r.bump.by,
+              actor: r.bump.actor,
+              stack: r.finding.uses[0]
+                ? { host: r.finding.uses[0].host, stack: r.finding.uses[0].stack }
+                : null,
             });
           }
         }

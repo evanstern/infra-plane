@@ -86,6 +86,7 @@ export * from "./app/timeline-alerts.js";
 export * from "./app/timeline-audit.js";
 export * from "./app/timeline-backups.js";
 export * from "./app/timeline-deploys.js";
+export * from "./app/timeline-image-updates.js";
 export * from "./app/timeline-network.js";
 export * from "./app/timeline-reports.js";
 export * from "./app/timeline-schedules.js";

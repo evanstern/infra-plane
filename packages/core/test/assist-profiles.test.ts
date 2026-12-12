@@ -166,6 +166,7 @@ describe("record operations (sanctioned move, operator answer 2)", () => {
         "host_access_enable",
         "host_access_reset",
         "host_access_set",
+        "image_open_bump_pr",
         "inbox_dismiss",
         "inbox_open_research",
         "inbox_snooze",

@@ -40,6 +40,7 @@ import type { DriftCheckService } from "../drift-checks/service.js";
 import type { DrillService } from "../drills/service.js";
 import type { HealthService } from "../health.js";
 import type { HygieneService } from "../hygiene/service.js";
+import type { ImageUpdatesService } from "../image-updates/service.js";
 import type { InventoryService } from "../inventory.js";
 import type { NetworkService } from "../network/service.js";
 import type { SecretsService } from "../secrets.js";
@@ -167,6 +168,8 @@ export interface InboxServiceOptions {
   readonly deploys?: Pick<DeployService, "failures">;
   /** The network service (spec 074); without it `network.out-of-sync` collects nothing. */
   readonly network?: Pick<NetworkService, "drift">;
+  /** The image-updates service (spec 075); without it `image.update` collects nothing. */
+  readonly imageUpdates?: Pick<ImageUpdatesService, "active" | "absorbedBy">;
   /** Defaults to the built kinds; a slice (or a test) passes its own list. */
   readonly kinds?: readonly InboxKind[];
 }
@@ -262,6 +265,12 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
         : {}),
       ...(opts.deploys ? { failedDeploys: await opts.deploys.failures().catch(() => []) } : {}),
       ...(opts.network ? { networkDrift: await opts.network.drift().catch(() => []) } : {}),
+      ...(opts.imageUpdates
+        ? {
+            imageUpdates: await opts.imageUpdates.active().catch(() => []),
+            imageUpdatesByPlan: await opts.imageUpdates.absorbedBy().catch(() => new Map()),
+          }
+        : {}),
       store,
     };
     const collected = await Promise.all(kinds.map((k) => k.collect(ctx)));

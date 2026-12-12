@@ -76,6 +76,8 @@ export const imageUpdateViewSchema = imageUpdateFindingSchema.extend({
   stale: z.boolean(),
   /** A source's `majors: separate` ranks this major in its own group with "needs care" wording. */
   needsCare: z.boolean(),
+  /** The operator can open a bump pull request: no proposal yet and a source with bump settings. */
+  canBump: z.boolean(),
   /** A pending `stack.deploy` plan already carries the bump: the update is evidence on its item. */
   absorbedBy: z.object({ planId: z.string(), stack: z.string() }).strict().nullable(),
 });

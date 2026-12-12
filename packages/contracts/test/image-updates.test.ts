@@ -68,6 +68,7 @@ describe("view and response", () => {
       },
       stale: false,
       needsCare: false,
+      canBump: true,
       absorbedBy: null,
     });
     expect(view.summary?.model).toBe("model-example");

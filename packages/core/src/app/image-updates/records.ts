@@ -10,6 +10,7 @@ import type {
   ImageUpdateCheckView,
   ImageUpdateFinding,
 } from "@infra-plane/contracts";
+import type { Actor } from "../../domain/audit.js";
 import { isPortError } from "../../ports/errors.js";
 import type { RecordStorePort, StoredRecord } from "../../ports/record-store.js";
 
@@ -76,8 +77,8 @@ export interface BumpRecord {
   readonly proposal: ImageProposal;
   readonly branch: string;
   readonly at: string;
-  /** `operator:<key>` of whoever confirmed. */
-  readonly by: string;
+  /** Whoever confirmed the card. */
+  readonly actor: Actor;
 }
 
 export interface ImageUpdateRecord extends StoredRecord {
