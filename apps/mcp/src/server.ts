@@ -19,6 +19,7 @@ import {
   invokeOperation,
   type OperationRegistry,
   operationRegistry,
+  operationVisible,
   portFeatures,
   resolveKeyToolSet,
 } from "@infra-plane/core";
@@ -231,11 +232,14 @@ export const createMcpHandler =
           callerUpstreams: Array.isArray(upstreams) ? upstreams.map(String) : [],
         })
       : [];
-    registerTools(
-      mcp,
-      services,
-      ext.length > 0 ? createRegistry([...resolved.operations, ...ext]) : resolved.registry,
-    );
+    // An agent key's tier caps what it may do whatever its tool set lists (spec 113 D9e): a tool the
+    // tier forbids is not offered, and a call to it is refused by invokeOperation all the same.
+    const keyActor = { kind: "agent", keyId: String(auth.extra?.keyId ?? "") } as const;
+    const offered: AnyOperation[] = [];
+    for (const op of [...resolved.operations, ...ext]) {
+      if (await operationVisible(services.authz, keyActor, op)) offered.push(op);
+    }
+    registerTools(mcp, services, createRegistry(offered));
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,

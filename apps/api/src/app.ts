@@ -9,6 +9,7 @@ import { agentRoutes } from "./api/agents.js";
 import { alertsMachineRoutes, alertsRoutes } from "./api/alerts.js";
 import { assistRoutes } from "./api/assist.js";
 import { auditRoutes } from "./api/audit.js";
+import { authzRoutes } from "./api/authz.js";
 import { backupSkipRoutes } from "./api/backup-skip.js";
 import { backupRoutes } from "./api/backups.js";
 import { catalogRoutes, coverageRoutes } from "./api/catalog.js";
@@ -41,6 +42,7 @@ import { vmRoutes } from "./api/snapshots.js";
 import { storageRoutes } from "./api/storage.js";
 import { timelineRoutes } from "./api/timeline.js";
 import { vmResourceRoutes } from "./api/vm-resources.js";
+import { requireAuthorization } from "./auth/authorize.js";
 import { authRoutes } from "./auth/routes.js";
 import { requireCsrf, requireSession } from "./auth/session.js";
 import type { ApiEnv, ApiServices } from "./env.js";
@@ -77,7 +79,9 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
     await next();
   });
   app.use("*", requireSession, requireCsrf());
+  app.use("*", requireAuthorization());
 
+  app.route("/authz", authzRoutes());
   app.route("/agent-keys", agentKeyRoutes());
   app.route("/alerts", alertsRoutes());
   app.route("/agents", agentRoutes());

@@ -8,6 +8,7 @@ import type {
   AgentRuntimeService,
   AlertService,
   AuditService,
+  AuthorizationService,
   BackupService,
   BackupSkipService,
   CatalogService,
@@ -71,6 +72,8 @@ export interface ApiServices {
   readonly identity: IdentityPort;
   readonly hypervisor: HypervisorPort;
   readonly audit: AuditService;
+  /** Who may do what (spec 113); absent in tests that predate it: nothing is checked. */
+  readonly authz?: AuthorizationService;
   readonly clock: () => Date;
   readonly sessions: SessionManager;
   readonly agentKeys: AgentKeyService;

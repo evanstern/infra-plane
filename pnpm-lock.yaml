@@ -301,6 +301,9 @@ importers:
       '@infra-plane/api':
         specifier: workspace:*
         version: link:../api
+      '@infra-plane/authz-cedar':
+        specifier: workspace:*
+        version: link:../../packages/authz-cedar
       '@infra-plane/backup-archive':
         specifier: workspace:*
         version: link:../../packages/backup-archive

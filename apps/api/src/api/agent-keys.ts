@@ -17,6 +17,7 @@ import {
   GATEWAY_ALL_UPSTREAMS,
   MCP_UPSTREAM_NAME_PATTERN,
   type RevokedAgentKey,
+  setAgentKeyTierRequestSchema,
 } from "@infra-plane/contracts";
 import {
   AgentKeyNameError,
@@ -42,6 +43,7 @@ export const agentKeyJson = (k: CoreAgentKeyView) =>
     upstreams: [...(k.upstreams ?? [])],
     prRepos: [...(k.prRepos ?? [])],
     toolSet: k.toolSet,
+    tier: k.tier,
   }) satisfies AgentKeyJson;
 
 export const agentKeyRoutes = (): Hono<ApiEnv> => {
@@ -115,6 +117,7 @@ export const agentKeyRoutes = (): Hono<ApiEnv> => {
         toolSetIdWithExt(input.extTools ?? []),
         upstreams,
         prRepos,
+        input.tier ?? "read-only",
       );
       await audit.record({
         actor,
@@ -126,6 +129,7 @@ export const agentKeyRoutes = (): Hono<ApiEnv> => {
           upstreams: key.upstreams ?? [],
           prRepos: key.prRepos ?? [],
           toolSet: key.toolSet,
+          tier: key.tier,
         },
         outcome: "succeeded",
       });
@@ -148,6 +152,25 @@ export const agentKeyRoutes = (): Hono<ApiEnv> => {
       surface: "ui",
       tool: "agent_key.revoke",
       target: { agentKeyId: id },
+      outcome: key ? "succeeded" : "refused",
+      reason: key ? null : "no such agent key",
+    });
+    if (!key) return sendError(c, "not-found", "no such agent key");
+    return c.json({ key: agentKeyJson(key) } satisfies DeepReadonly<RevokedAgentKey>);
+  });
+
+  r.put("/:id/tier", async (c) => {
+    const { agentKeys, audit } = c.get("services");
+    const actor = operatorActor(c.get("session"));
+    const { id } = parseInput(agentKeyIdParamSchema, c.req.param());
+    const { tier } = parseInput(setAgentKeyTierRequestSchema, await readBody(c));
+    const key = await agentKeys.setTier(id, tier);
+    await audit.record({
+      actor,
+      surface: "ui",
+      tool: "agent_key.set_tier",
+      target: { agentKeyId: id },
+      args: { tier },
       outcome: key ? "succeeded" : "refused",
       reason: key ? null : "no such agent key",
     });

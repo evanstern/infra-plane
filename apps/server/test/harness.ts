@@ -57,6 +57,7 @@ import { createDemoLlm } from "@infra-plane/llm-fake";
 import { createMemoryStore } from "@infra-plane/store-memory";
 import type { Hono } from "hono";
 import { buildAgentServices } from "../src/agent-runtime-wiring.js";
+import { buildAuthorization } from "../src/authz-wiring.js";
 import { buildBackupSkip, createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { buildDependencies } from "../src/dependencies-wiring.js";
@@ -109,6 +110,8 @@ export interface Harness {
   /** The audit service and console sessions the app serves (spec 062), for the websocket tests. */
   readonly audit: ReturnType<typeof createAuditService>;
   readonly consoleSessions: ConsoleSessions;
+  /** The authorization service the app serves (`legacy` unless IP_AUTHZ=cedar was configured). */
+  readonly authz: import("@infra-plane/core").AuthorizationService;
   readonly clock: () => Date;
   /** Moves the app clock (sessions, keys, probe cache) forward. */
   advance(ms: number): void;
@@ -315,11 +318,17 @@ export const startHarness = async (
   const backupSkip = buildBackupSkip({ config, store, hypervisor, clock });
   // The gateway the gate's ext family calls, reached late (spec 078); createApp sets it.
   const gatewayHolder: { current: GatewayService | undefined } = { current: undefined };
+  // Authorization (spec 113): built over the harness store; the Cedar engine only when asked for.
+  const authzBuilt = buildAuthorization(config, { store, audit, clock });
+  authzBuilt.bind({ inventory, runtime: opts.runtime ?? null, catalog: () => opts.catalog });
+  await authzBuilt.start();
+  const authz = authzBuilt.service;
   const gate = createGate({
     ext: { gateway: () => gatewayHolder.current },
     store,
     hypervisor,
     audit,
+    authz,
     clock,
     adapter: "fake",
     backupSkip,
@@ -426,6 +435,7 @@ export const startHarness = async (
   });
   const consoleSessions = createConsoleSessions({ hypervisor, audit, clock });
   const app = createApp({
+    authz,
     gatewayHolder,
     ...agent,
     consoleSessions,
@@ -509,6 +519,7 @@ export const startHarness = async (
     hypervisor,
     inventory,
     gate,
+    authz,
     backups,
     scheduler,
     runtime: opts.runtime ?? null,

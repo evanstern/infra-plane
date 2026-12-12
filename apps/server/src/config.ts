@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import {
   type AlertsConfig,
   alertsConfigSchema,
+  type AuthzBindingInput,
+  authzBindingInputSchema,
   type BackupSkipEntry,
   backupSkipFileSchema,
   DEPENDENCY_SOURCES,
@@ -467,6 +469,13 @@ export interface Config {
     readonly operatorGroup: string | undefined;
     readonly operatorSubjects: readonly string[];
     readonly allowInsecureHttp: boolean;
+  };
+  /** Who may do what (spec 113): the engine, deployment policies and bindings to seed. */
+  readonly authz: {
+    readonly engine: "legacy" | "cedar";
+    /** Policy text from IP_AUTHZ_POLICY_FILE, named by its file name only. */
+    readonly policies: readonly { readonly name: string; readonly text: string }[];
+    readonly bindings: readonly AuthzBindingInput[];
   };
   readonly planTtlMinutes: number;
   /** IANA zone the scheduler reads times of day in (IP_TIMEZONE, spec 047); UTC when unset. */
@@ -983,6 +992,10 @@ const schema = z.object({
     .default(30),
   IP_BACKUP_VM_STORAGE: optional,
   IP_BACKUP_SKIP_FILE: optional,
+  // Authorization (spec 113): the engine, extra policies and seed bindings.
+  IP_AUTHZ: z.enum(["legacy", "cedar"], { error: "must be legacy or cedar" }).default("legacy"),
+  IP_AUTHZ_POLICY_FILE: optional,
+  IP_AUTHZ_BINDINGS_FILE: optional,
   IP_BACKUP_FLEECING_STORAGE: z
     .string()
     .trim()
@@ -3465,6 +3478,42 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       problems.push(`IP_BACKUP_SKIP_FILE: ${skipFile}: the file ${why}`);
     }
   }
+  const authzPolicies: { name: string; text: string }[] = [];
+  const authzBindings: AuthzBindingInput[] = [];
+  if (e.IP_AUTHZ_POLICY_FILE !== undefined) {
+    if (e.IP_AUTHZ === "legacy") {
+      problems.push("IP_AUTHZ_POLICY_FILE: needs IP_AUTHZ=cedar");
+    } else {
+      try {
+        authzPolicies.push({
+          name: e.IP_AUTHZ_POLICY_FILE.split("/").pop() ?? "policies.cedar",
+          text: read(e.IP_AUTHZ_POLICY_FILE),
+        });
+      } catch {
+        problems.push(`IP_AUTHZ_POLICY_FILE: ${e.IP_AUTHZ_POLICY_FILE}: the file cannot be read`);
+      }
+    }
+  }
+  if (e.IP_AUTHZ_BINDINGS_FILE !== undefined) {
+    if (e.IP_AUTHZ === "legacy") {
+      problems.push("IP_AUTHZ_BINDINGS_FILE: needs IP_AUTHZ=cedar");
+    } else {
+      const file = e.IP_AUTHZ_BINDINGS_FILE;
+      try {
+        const parsedBindings = z.array(authzBindingInputSchema).safeParse(JSON.parse(read(file)));
+        if (parsedBindings.success) authzBindings.push(...parsedBindings.data);
+        else {
+          for (const issue of parsedBindings.error.issues) {
+            const where = issue.path.length ? `${issue.path.join(".")}: ` : "";
+            problems.push(`IP_AUTHZ_BINDINGS_FILE: ${file}: ${where}${issue.message}`);
+          }
+        }
+      } catch (err) {
+        const why = err instanceof SyntaxError ? "is not valid JSON" : "cannot be read";
+        problems.push(`IP_AUTHZ_BINDINGS_FILE: ${file}: the file ${why}`);
+      }
+    }
+  }
   let runtime: RuntimeConfig | null = null;
   const runtimeFile = e.IP_RUNTIME_HOSTS_FILE;
   if (e.IP_RUNTIME !== undefined && runtimeFile !== undefined) {
@@ -3990,6 +4039,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       operatorSubjects: e.IP_OIDC_OPERATOR_SUBJECTS,
       allowInsecureHttp: e.IP_OIDC_ALLOW_INSECURE_HTTP,
     },
+    authz: { engine: e.IP_AUTHZ, policies: authzPolicies, bindings: authzBindings },
     planTtlMinutes: e.IP_PLAN_TTL_MINUTES,
     timeZone: e.IP_TIMEZONE,
     hypervisor,

@@ -131,6 +131,8 @@ export interface AuthorizationService {
   tierAllows(keyId: string, action: AuthzAction, context?: AuthzContext): Promise<boolean>;
   /** True when the actor holds any binding, so a scope-filtered list may be served to them. */
   mayList(actor: Actor): Promise<boolean>;
+  /** The roles the actor holds anywhere (every operator is an owner under `legacy`). */
+  rolesOf(actor: Actor): Promise<AuthzRole[]>;
   listBindings(): Promise<AuthzBinding[]>;
   addBinding(by: string, input: BindingInput): Promise<AuthzBinding>;
   updateBinding(id: string, input: BindingInput): Promise<AuthzBinding>;
@@ -439,6 +441,13 @@ export const createAuthorizationService = (
         ],
       );
       return d.decision === "allow";
+    },
+
+    async rolesOf(actor) {
+      if (!enforcing) return actor.kind === "operator" ? ["owner"] : [];
+      const principal = await principalOf(actor);
+      if (principal === null) return [];
+      return [...new Set(relevant(principal, await loadBindings()).map((b) => b.role))];
     },
 
     async mayList(actor) {

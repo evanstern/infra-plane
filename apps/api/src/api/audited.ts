@@ -58,7 +58,15 @@ export const audited = async (
       return sendError(c, "bad-input", err.message, err.details);
     }
     if (isGateError(err)) {
-      await audit.record({ ...base, outcome: "refused", reason: err.message });
+      // A denial by the authorization service is audited as `authz.denied` (spec 113 D13).
+      const denial =
+        err.code === "authz.denied" && err.details !== null && typeof err.details === "object"
+          ? {
+              tool: "authz.denied",
+              target: { ...(err.details as Record<string, unknown>), via: tool },
+            }
+          : {};
+      await audit.record({ ...base, ...denial, outcome: "refused", reason: err.message });
       return sendError(c, err.code, err.message, err.details);
     }
     if (err instanceof ProvisioningError) {

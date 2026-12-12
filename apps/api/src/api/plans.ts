@@ -12,6 +12,7 @@
 //
 // Every call is audited once by `audited` (./audited.ts): succeeded, refused (a GateError, with its
 // reason) or failed. The gate itself audits only the apply lifecycle (intent and outcome).
+
 import {
   type DeepReadonly,
   type PlanDetailView,
@@ -31,12 +32,14 @@ import {
   type ApprovalRecord,
   type AuditEntry,
   auditEntryJson,
+  filterPlans,
   isFinal,
   planJson,
   planRawChange,
 } from "@infra-plane/core";
 import { type Context, Hono } from "hono";
 import { streamSSE } from "hono/streaming";
+import { allowOf } from "../auth/authorize.js";
 import type { ApiEnv } from "../env.js";
 import { audited } from "./audited.js";
 import { asRecord, parseInput, readBody } from "./input.js";
@@ -124,7 +127,7 @@ export const planRoutes = (): Hono<ApiEnv> => {
         { limit: 50, ...(query.cursor ? { cursor: query.cursor } : {}) },
       );
       return c.json({
-        plans: res.items.map(planJson),
+        plans: await filterPlans(res.items.map(planJson), allowOf(c)),
         nextCursor: res.nextCursor,
       } satisfies DeepReadonly<PlanPage>);
     });

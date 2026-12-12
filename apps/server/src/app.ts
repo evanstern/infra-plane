@@ -22,6 +22,7 @@ import {
   CHAT_BASE_TOOL_SET,
   type ContextEngineService,
   type CoverageService,
+  type AuthorizationService,
   createAgentKeyService,
   createBackupSkipService,
   createConsoleSessions,
@@ -71,6 +72,7 @@ import { buildDeployWiring } from "./deploy-wiring.js";
 import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
 import { withEngines } from "./engines-wiring.js";
+import { type BuiltAuthorization, buildAuthorization } from "./authz-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { buildEvals } from "./evals-wiring.js";
 import { type BuiltExpiry, buildExpiry } from "./expiry-wiring.js";
@@ -166,6 +168,8 @@ export const buildDomainServices = (
   > & {
     readonly drillPort?: import("@infra-plane/core").DrillTargetPort;
     readonly hostPorts?: BuiltHostPorts | null;
+    /** The authorization service the gate asks (spec 113); absent: the gate's own rules only. */
+    readonly authz?: AuthorizationService;
     /** The catalog, reached late: the network service resolves targets through it (spec 074). */
     readonly catalogHolder?: { current: CatalogService | undefined };
     /** The gateway, reached late: the gate's `ext` family calls it (spec 078). */
@@ -303,6 +307,7 @@ export const buildDomainServices = (
     backupSkip,
     audit: deps.audit,
     clock: deps.clock,
+    ...(deps.authz ? { authz: deps.authz } : {}),
     adapter: deps.config.hypervisor.kind,
     ...(deployWiring ? { stack: deployWiring.stack } : {}),
     ...(networkWiring ? { network: networkWiring.gate } : {}),
@@ -383,6 +388,10 @@ export const buildQaService = (
   });
 
 export const createApp = (deps: AppDeps): Hono<AppEnv> => {
+  // Authorization (spec 113): handed in by start-up, or built from the configuration (tests). The
+  // gate below asks it, so it exists before the gate does; the tree it reads is bound afterwards.
+  const builtAuthz = deps.authz ? null : buildAuthorization(deps.config, deps);
+  const authz: AuthorizationService = deps.authz ?? (builtAuthz as BuiltAuthorization).service;
   const catalogHolder: { current: CatalogService | undefined } = deps.catalogHolder ?? {
     current: undefined,
   };
@@ -412,7 +421,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   } =
     deps.inventory && deps.gate
       ? { inventory: deps.inventory, gate: deps.gate }
-      : buildDomainServices({ ...deps, catalogHolder, gatewayHolder });
+      : buildDomainServices({ ...deps, authz, catalogHolder, gatewayHolder });
   const runtime = deps.runtime ?? domain.runtime ?? null;
   const storage = deps.storage ?? domain.storage ?? null;
   const expiry: ExpiryService | undefined = deps.expiry ?? domain.expiry ?? undefined;
@@ -748,8 +757,14 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     clock: deps.clock,
     runbookMatch: deps.config.runbookMatch,
   });
+  builtAuthz?.bind({
+    inventory: domain.inventory,
+    runtime,
+    catalog: () => catalogRef,
+  });
   const services: AppServices = {
     ...deps,
+    authz,
     sessions: createSessionManager({
       store: deps.store,
       clock: deps.clock,
