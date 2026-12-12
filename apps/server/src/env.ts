@@ -125,6 +125,8 @@ export interface AppDeps {
   readonly network?: NetworkService;
   /** The reference the network service resolves catalog targets through; createApp sets it when the catalog is built. */
   readonly catalogHolder?: { current: CatalogService | undefined };
+  /** The gateway the gate's `ext` family calls, reached late; createApp sets it (spec 078). */
+  readonly gatewayHolder?: { current: GatewayService | undefined };
   /** The `network.read` job kind; present with the network service. */
   readonly networkJob?: JobKind;
   /** Scheduled drift checks (spec 073); createApp builds them from the configuration when omitted. */

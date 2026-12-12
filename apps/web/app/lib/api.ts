@@ -326,11 +326,16 @@ export function createAgentKey(
   name: string,
   csrf: string | null,
   upstreams: readonly string[] = [],
+  extTools: readonly string[] = [],
 ): Promise<CreatedAgentKey> {
   return request("/api/agent-keys", csrf, createdAgentKeySchema, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ name, ...(upstreams.length > 0 ? { upstreams } : {}) }),
+    body: JSON.stringify({
+      name,
+      ...(upstreams.length > 0 ? { upstreams } : {}),
+      ...(extTools.length > 0 ? { extTools } : {}),
+    }),
   });
 }
 

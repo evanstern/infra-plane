@@ -28,6 +28,7 @@ import {
   type DriftService,
   type Gate,
   GateError,
+  type GatewayService,
   type HealthService,
   type HostFactsPort,
   type IdentityPort,
@@ -260,7 +261,10 @@ export const startHarness = async (
       })
     : null;
   const network = opts.network?.({ store, clock });
+  // The gateway the gate's ext family calls, reached late (spec 078); createApp sets it.
+  const gatewayHolder: { current: GatewayService | undefined } = { current: undefined };
   const gate = createGate({
+    ext: { gateway: () => gatewayHolder.current },
     store,
     hypervisor,
     audit,
@@ -354,6 +358,7 @@ export const startHarness = async (
   });
   const consoleSessions = createConsoleSessions({ hypervisor, audit, clock });
   const app = createApp({
+    gatewayHolder,
     ...agent,
     consoleSessions,
     ...(opts.media ? { transcodes: createVmTranscodes({ placements: opts.media, clock }) } : {}),

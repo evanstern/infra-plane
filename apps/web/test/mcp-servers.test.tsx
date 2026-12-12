@@ -57,6 +57,7 @@ const src = (s: "file" | "app" | null) => ({
   timeoutMs: null,
   policy: s,
   allowTools: s,
+  offered: null,
 });
 const fileUp: McpUpstreamView = {
   name: "wiki",
@@ -76,6 +77,7 @@ const fileUp: McpUpstreamView = {
   timeoutMs: 15000,
   policy: "readOnly",
   allowTools: [],
+  offered: [],
   sources: src("file"),
   status: "header-missing:IP_MCP_WIKI_TOKEN",
   toolCount: null,
@@ -91,6 +93,7 @@ const appUp: McpUpstreamView = {
   headers: [],
   policy: "all",
   allowTools: [],
+  offered: [],
   status: "ok",
   toolCount: 3,
   lastCheck: { result: "ok", at: "2026-12-12T12:00:00.000Z", detail: null },
@@ -110,6 +113,7 @@ const checked: McpUpstreamCheckResult = {
   detail: null,
   at: "2026-12-12T12:00:00.000Z",
   missingHeaders: [],
+  missingOffered: [],
   tools: [
     {
       name: "echo",
@@ -118,6 +122,7 @@ const checked: McpUpstreamCheckResult = {
       annotations: {},
       allowed: true,
       reason: "read-only",
+      offer: null,
     },
     {
       name: "restart_thing",
@@ -126,6 +131,7 @@ const checked: McpUpstreamCheckResult = {
       annotations: {},
       allowed: false,
       reason: "not-read-only",
+      offer: null,
     },
     {
       name: "mystery",
@@ -134,6 +140,7 @@ const checked: McpUpstreamCheckResult = {
       annotations: {},
       allowed: false,
       reason: "not-read-only",
+      offer: null,
     },
   ],
 };

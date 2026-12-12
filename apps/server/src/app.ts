@@ -37,6 +37,7 @@ import {
   type DetectorService,
   type DrillService,
   type Gate,
+  type GatewayService,
   type HealthService,
   type HygieneService,
   type InventoryService,
@@ -130,6 +131,8 @@ export const buildDomainServices = (
     readonly hostPorts?: BuiltHostPorts | null;
     /** The catalog, reached late: the network service resolves targets through it (spec 074). */
     readonly catalogHolder?: { current: CatalogService | undefined };
+    /** The gateway, reached late: the gate's `ext` family calls it (spec 078). */
+    readonly gatewayHolder?: { current: GatewayService | undefined };
   },
 ): {
   inventory: InventoryService;
@@ -238,6 +241,7 @@ export const buildDomainServices = (
     adapter: deps.config.hypervisor.kind,
     ...(deployWiring ? { stack: deployWiring.stack } : {}),
     ...(networkWiring ? { network: networkWiring.gate } : {}),
+    ...(deps.gatewayHolder ? { ext: { gateway: () => deps.gatewayHolder?.current } } : {}),
     planTtlMinutes: deps.config.planTtlMinutes,
     ...(deps.config.diskCeilingGiB !== null ? { diskCeilingGiB: deps.config.diskCeilingGiB } : {}),
     ...(deps.config.backup.vmStorage !== undefined
@@ -317,6 +321,9 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   const catalogHolder: { current: CatalogService | undefined } = deps.catalogHolder ?? {
     current: undefined,
   };
+  const gatewayHolder: { current: GatewayService | undefined } = deps.gatewayHolder ?? {
+    current: undefined,
+  };
   const domain: {
     inventory: InventoryService;
     gate: Gate;
@@ -336,7 +343,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   } =
     deps.inventory && deps.gate
       ? { inventory: deps.inventory, gate: deps.gate }
-      : buildDomainServices({ ...deps, catalogHolder });
+      : buildDomainServices({ ...deps, catalogHolder, gatewayHolder });
   const runtime = deps.runtime ?? domain.runtime ?? null;
   const storage = deps.storage ?? domain.storage ?? null;
   const dependencyWiring =
@@ -474,6 +481,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       agentKeys,
       ...(deps.mcpUpstreamFake ? { fake: deps.mcpUpstreamFake } : {}),
     });
+  gatewayHolder.current = gateway;
   const inbox =
     deps.inbox ??
     createInboxService({

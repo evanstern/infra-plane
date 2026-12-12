@@ -255,7 +255,7 @@ const targetLabel = (plan: PlanDetail) =>
     ? `${plan.target.workloadName} (on ${plan.target.host})`
     : plan.target.kind === "stack"
       ? `${plan.target.stack} (on ${plan.target.host})`
-      : plan.target.kind === "mount"
+      : plan.target.kind === "mount" || plan.target.kind === "ext"
         ? plan.target.name
         : plan.target.kind === "drill"
           ? `${plan.target.name} (drill target ${plan.target.targetId})`
@@ -513,6 +513,12 @@ export function PlanCard({
               </span>
             ) : plan.target.kind === "drill" ? (
               <>drill target {plan.target.targetId}</>
+            ) : plan.target.kind === "ext" ? (
+              <span data-slot="ext-target">
+                tool <span className="font-mono">{plan.target.tool}</span> of the MCP server{" "}
+                <span className="font-mono">{plan.target.server}</span>, called through the gateway.
+                infra-plane cannot undo it.
+              </span>
             ) : plan.target.kind === "network" ? (
               <>
                 {plan.target.role === "proxy" ? "proxy" : "DNS"} instance{" "}
@@ -649,6 +655,17 @@ export function PlanCard({
                 <dt className="text-fg-muted">Pending set</dt>
                 <dd className="font-mono">{plan.fingerprint.pendingHash.slice(0, 12)}</dd>
               </>
+            ) : "argsSha256" in plan.fingerprint ? (
+              <>
+                <dt className="text-fg-muted">Tool</dt>
+                <dd className="font-mono">
+                  {plan.fingerprint.server} / {plan.fingerprint.tool}
+                </dd>
+                <dt className="text-fg-muted">Arguments</dt>
+                <dd className="font-mono">{plan.fingerprint.argsSha256.slice(0, 12)}</dd>
+                <dt className="text-fg-muted">Still offered</dt>
+                <dd className="font-mono">{plan.fingerprint.offered ? "yes" : "no"}</dd>
+              </>
             ) : "desiredHash" in plan.fingerprint ? (
               <>
                 <dt className="text-fg-muted">Instance</dt>
@@ -689,7 +706,9 @@ export function PlanCard({
                     ? "stack"
                     : "desiredHash" in plan.fingerprint
                       ? "instance"
-                      : "VM"}{" "}
+                      : "argsSha256" in plan.fingerprint
+                        ? "tool's offer"
+                        : "VM"}{" "}
             no longer matches this state.
           </p>
         </section>

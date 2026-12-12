@@ -94,7 +94,8 @@
             "storage.remount",
             "host.patch",
             "route.sync",
-            "dns.sync"
+            "dns.sync",
+            "ext.call"
           ],
           "description": "The change to plan."
         },
@@ -730,7 +731,8 @@
             "storage.remount",
             "host.patch",
             "route.sync",
-            "dns.sync"
+            "dns.sync",
+            "ext.call"
           ]
         }
       },

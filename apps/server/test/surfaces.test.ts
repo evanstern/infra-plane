@@ -262,7 +262,16 @@ describe("/api", () => {
     const created = await createKey(op, "ci-agent");
     expect(created.secret).toMatch(/^ipk_[0-9A-Za-z]{8}_[0-9A-Za-z]{32}$/);
     expect(Object.keys(created.key).sort()).toEqual(
-      ["createdAt", "id", "lastUsedAt", "name", "prefix", "revokedAt", "upstreams"].sort(),
+      [
+        "createdAt",
+        "id",
+        "lastUsedAt",
+        "name",
+        "prefix",
+        "revokedAt",
+        "toolSet",
+        "upstreams",
+      ].sort(),
     );
 
     const list = (await (await api(op, "/api/agent-keys")).json()) as {

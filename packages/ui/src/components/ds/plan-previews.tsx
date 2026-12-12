@@ -13,6 +13,7 @@ export const PREVIEW_TITLE: Record<DeployPreviewKind, string> = {
   "dry-run": "Dry run",
   "route-diff": "Route diff",
   "record-table": "DNS records",
+  "ext-call": "Tool call",
 };
 
 /** One line on where each preview comes from, so the operator knows what it can and cannot prove. */
@@ -23,6 +24,8 @@ export const PREVIEW_NOTE: Record<DeployPreviewKind, string> = {
   "route-diff": "The route files the repository declares against the files the proxy serves now.",
   "record-table":
     "The DNS records the repository declares against the records the server holds now.",
+  "ext-call":
+    "The server, the tool and the arguments the gateway will send. Nothing has been sent. infra-plane cannot undo what that server then does.",
 };
 
 export interface ParsedDiff {
