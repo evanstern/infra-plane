@@ -75,4 +75,21 @@ describe("demo runtimes", () => {
     expect(second?.runtime.capabilities().networks).toBe(false);
     for (const d of demo) expect(d.runtime.name).toMatch(/^docker-example-0\d$/);
   });
+
+  it("has two stacks on the first host that share one volume and one network (spec 055)", async () => {
+    const first = createDemoRuntimes()[0]?.runtime;
+    if (!first) throw new Error("no demo host");
+    const stackOf = async (workloadId: string) => (await first.getWorkload(workloadId))?.stack;
+    const shared = async (users: readonly string[]) =>
+      new Set(await Promise.all(users.map(stackOf)));
+    const volumes = await first.listVolumes();
+    const assets = volumes?.find((v) => v.name === "shared_assets");
+    expect(assets).toBeDefined();
+    expect([...(await shared((assets?.mounts ?? []).map((m) => m.workloadId)))].sort()).toEqual([
+      "proxy",
+      "shop",
+    ]);
+    const edge = (await first.listNetworks())?.find((n) => n.name === "edge");
+    expect([...(await shared(edge?.workloadIds ?? []))].sort()).toEqual(["proxy", "shop"]);
+  });
 });
