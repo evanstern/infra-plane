@@ -1,0 +1,82 @@
+# Executable runbooks
+
+A runbook is a Markdown document your context sources hold. infra-plane can run the steps you mark,
+one at a time, record what each step did, and send every write through the usual plan gate. The
+design is `specs/118-executable-runbooks/` and `docs/adr/0074-executable-runbooks.md`.
+
+A runbook is found when its title or path contains the word `runbook` (`IP_RUNBOOK_MATCH`). The
+Agents page lists them under Runbooks; an entity's Docs tab lists them too, with a Run button
+beside each one that has runnable steps.
+
+## Cell syntax
+
+A runnable step is a fenced code block. The info string is `infra-plane`, then `tool=` and the
+operation id, then an optional `title="..."`. The body is the tool's input as YAML (a JSON object
+is valid YAML).
+
+````markdown
+```infra-plane tool=get_vm title="Read the VM"
+vmid: "{{vmid}}"
+```
+````
+
+Everything else in the document is prose. A block in another language (` ```bash `) is prose too
+and never runs. A block that does not parse, that names no tool, or that names a tool a cell may
+not run is shown as an invalid step with the reason and cannot run; the other steps still do.
+
+## Parameters
+
+Declare inputs in the first `infra-plane-params` block: a map of name to `description` and an
+optional `default`.
+
+````markdown
+```infra-plane-params
+entity:
+  description: The VM, as vm:<id>
+snapshot:
+  description: Name of the snapshot to take
+  default: before-change
+```
+````
+
+A cell refers to a parameter as `{{name}}`. Substitution is text only, with no expressions. One
+rule keeps integer fields usable: a value that is exactly one placeholder and resolves to a whole
+number becomes that number, so `vmid: "{{vmid}}"` fills an integer field.
+
+- `entity` and `vmid` need no declaration. The Run dialog fills `entity` with the entity you
+  started from (for example `vm:101`), and `vmid` is derived from it when it has that form.
+- A parameter with no default must have a value when the run starts. A placeholder no block
+  declares makes its cell invalid.
+
+## What a cell may run
+
+Only infra-plane's own operations in the default tool set (the same read tools an agent key sees,
+and `plan_change`). Not allowed: `apply_change` (a plan is applied on its plan page), operations
+that only shape a display, operations outside the default set, and any shell or host command.
+
+- A read operation runs when you press Run step.
+- A step that writes first shows what it will do. Nothing happens until you confirm. A step that
+  proposes a plan then waits (`waiting-plan`) until the plan is applied, rejected or expired; you
+  approve and apply it on its plan page.
+
+## Runs
+
+Starting a run records which document version it is pinned to. Steps run in order. Run step runs
+the next one; Run to next write runs the consecutive read steps and stops before a write. A failed
+step stops the run until you retry it or skip it; a skip records your reason. A step that cannot
+run is recorded as skipped. When every step is done or skipped the run is finished, and it shows
+on the Timeline as one item.
+
+Each step records its start and end, the operation and the input it ran with, a one-line summary,
+the raw result (cut at 50,000 characters and marked when cut), or the refusal code and message,
+the audit entry, and for a plan the plan and its final state. If the document changes while a run
+is open, the run page says so and keeps its pinned steps; a new run uses the new version.
+
+## Who can do what
+
+An operator starts, runs and skips. Agent keys can read runbooks and runs (`runbook_list`,
+`runbook_get`, `runbook_get_run`); an agent running a runbook is a later card.
+
+## Later cell kinds
+
+Host command and agent step cells are named in the ADR and not built.

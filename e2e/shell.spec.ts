@@ -267,7 +267,8 @@ test.describe("entity tabs", () => {
     await page.keyboard.press("ArrowRight");
     await expect(tabs.getByRole("link", { name: "Backups" })).toBeFocused();
     await page.keyboard.press("End");
-    await expect(tabs.getByRole("link", { name: "Logs", exact: true })).toBeFocused();
+    // Docs is the last tab of a VM once a runbook exists (spec 118).
+    await expect(tabs.getByRole("link", { name: "Docs", exact: true })).toBeFocused();
     await page.keyboard.press("Home");
     await expect(tabs.getByRole("link", { name: "Overview" })).toBeFocused();
   });
