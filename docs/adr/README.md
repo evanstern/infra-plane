@@ -64,3 +64,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0070](0070-mcp-auth-gateway.md)                       | MCP auth gateway, closed by default, hash-only audit                                 | Accepted           |
 | [0071](0071-pass-through-tools.md)                     | Pass-through tools: ext namespace, change by plan, untrusted results                 | Accepted           |
 | [0072](0072-more-agent-runtimes.md)                    | More agent runtimes behind an unchanged port: Paperclip polled, OpenClaw streamed    | Accepted           |
+| [0073](0073-agent-fix-pull-requests.md)                | Agent fix pull requests: draft only, the forge's review is the gate                  | Proposed           |

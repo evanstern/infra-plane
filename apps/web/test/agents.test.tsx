@@ -91,6 +91,15 @@ interface Api {
   runs: RunView[];
   runtimes: RuntimeRow[];
   calls: { method: string; path: string; body: unknown }[];
+  /** What GET .../pull-requests answers for any run (spec 117). */
+  pullRequests?: {
+    title: string;
+    repo: string;
+    kind: string;
+    number: number;
+    url: string;
+    at: string;
+  }[];
   /** What POST .../check answers. */
   check?: { ok: boolean; status: string; detail: string };
 }
@@ -111,6 +120,9 @@ function fakeApi(over: Partial<Api> = {}): Api & { fetch: typeof fetch } {
       const run = { ...RUN, id: "run-new", state: "submitted", events: [], planIds: [] };
       api.runs = [run as RunView, ...api.runs];
       return json(run, 201);
+    }
+    if (/^\/api\/agents\/runs\/[^/]+\/pull-requests$/.test(path)) {
+      return json({ pullRequests: api.pullRequests ?? [] });
     }
     const one = /^\/api\/agents\/runs\/([^/]+)(\/cancel)?$/.exec(path);
     if (one) {
@@ -279,6 +291,34 @@ describe("Agents page", () => {
 });
 
 describe("run page", () => {
+  it("lists the pull requests the run opened, linked to the forge, and shows no section when none (spec 117 D10)", async () => {
+    mount(
+      "/agents/runs/run-1",
+      fakeApi({
+        pullRequests: [
+          {
+            title: "Pin the relay image",
+            repo: "demo/infra",
+            kind: "repin",
+            number: 7,
+            url: "https://forge.example.internal/demo/infra/pull/7",
+            at: at(8),
+          },
+        ],
+      }),
+    );
+    const list = await screen.findByRole("list", { name: "Pull requests" });
+    expect(screen.getByRole("heading", { name: "Pull requests", level: 2 })).toBeTruthy();
+    const link = within(list).getByRole("link", { name: "Pin the relay image" });
+    expect(link.getAttribute("href")).toBe("https://forge.example.internal/demo/infra/pull/7");
+    expect(list.textContent).toContain("demo/infra");
+    expect(list.textContent).toContain("repin");
+    cleanup();
+    mount("/agents/runs/run-1", fakeApi());
+    await screen.findByRole("heading", { name: "Agent run", level: 1 });
+    expect(screen.queryByRole("heading", { name: "Pull requests" })).toBeNull();
+  });
+
   it("shows the question, the pill, the tool row, the plan link and the waiting notice", async () => {
     mount("/agents/runs/run-1", fakeApi());
     await screen.findByRole("heading", { name: "Agent run", level: 1 });

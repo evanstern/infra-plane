@@ -65,6 +65,8 @@ export interface ApiConfig {
 export interface ApiServices {
   readonly config: ApiConfig;
   readonly store: RecordStorePort;
+  /** Repositories an agent fix pull request may target; absent when unconfigured (spec 117). */
+  readonly agentPr?: { readonly repos: readonly string[] };
   readonly identity: IdentityPort;
   readonly hypervisor: HypervisorPort;
   readonly audit: AuditService;

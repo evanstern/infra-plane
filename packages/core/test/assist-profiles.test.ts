@@ -155,8 +155,10 @@ describe("record operations (sanctioned move, operator answer 2)", () => {
   it("appear only in the inbox and inbox.item profiles (the schedule writes in none), never in an agent or chat.base set", () => {
     const all = operationRegistry.list.filter((o) => o.effect === "record").map((o) => o.id);
     // report_hypothesis is the agent's own record write (spec 053): the investigator's key only.
+    // forge_open_fix_pr (spec 117) is the other: any agent key's, in the default set only.
     expect(all.filter((id) => !OPERATOR_ONLY_OPERATIONS.includes(id))).toEqual([
       "report_hypothesis",
+      "forge_open_fix_pr",
     ]);
     const records = all.filter((id) => OPERATOR_ONLY_OPERATIONS.includes(id));
     expect(records.sort()).toEqual(

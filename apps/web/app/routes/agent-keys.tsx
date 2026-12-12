@@ -45,6 +45,7 @@ export default function AgentKeysPage() {
   const [name, setName] = useState("");
   const [upstreamsText, setUpstreamsText] = useState("");
   const [extText, setExtText] = useState("");
+  const [prReposText, setPrReposText] = useState("");
   const [busy, setBusy] = useState(false);
   const [secret, setSecret] = useState<{ name: string; value: string } | null>(null);
   const [copied, setCopied] = useState(false);
@@ -83,12 +84,17 @@ export default function AgentKeysPage() {
         csrf,
         parsed.upstreams,
         ext.upstreams.map((u) => `ext:${u}`),
+        prReposText
+          .split(/[\s,]+/)
+          .map((r) => r.trim())
+          .filter((r) => r !== ""),
       );
       setSecret({ name: created.key.name, value: created.secret });
       setCopied(false);
       setName("");
       setUpstreamsText("");
       setExtText("");
+      setPrReposText("");
       await refresh();
     } catch (e) {
       setError(messageOf(e));
@@ -198,6 +204,20 @@ export default function AgentKeysPage() {
                 none.
               </p>
             </div>
+            <div className="grid flex-1 gap-2">
+              <Label htmlFor="key-pr-repos">Pull request repositories (optional)</Label>
+              <Input
+                id="key-pr-repos"
+                value={prReposText}
+                onChange={(e) => setPrReposText(e.target.value)}
+                placeholder="owner/name, owner/other"
+                aria-describedby="key-pr-repos-hint"
+              />
+              <p id="key-pr-repos-hint" className="text-xs text-muted-foreground">
+                Narrows the deployment's list of repositories this key may open draft fix pull
+                requests against. Empty means the whole list.
+              </p>
+            </div>
             <Button type="submit" disabled={busy || name.trim() === ""}>
               Create key
             </Button>
@@ -222,6 +242,7 @@ export default function AgentKeysPage() {
                   <TableHead>Prefix</TableHead>
                   <TableHead>Created</TableHead>
                   <TableHead>MCP servers</TableHead>
+                  <TableHead>Pull request repos</TableHead>
                   <TableHead>Last used</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead />
@@ -235,6 +256,9 @@ export default function AgentKeysPage() {
                     <TableCell>{formatTime(key.createdAt)}</TableCell>
                     <TableCell className="mono text-sm">
                       {key.upstreams.length > 0 ? key.upstreams.join(", ") : "none"}
+                    </TableCell>
+                    <TableCell className="mono text-sm">
+                      {key.prRepos.length > 0 ? key.prRepos.join(", ") : "all allowed"}
                     </TableCell>
                     <TableCell>{formatTime(key.lastUsedAt)}</TableCell>
                     <TableCell>

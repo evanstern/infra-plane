@@ -2,8 +2,9 @@
 // requireCsrf already ran. Every call is audited; the raw key never reaches the audit log.
 //
 // GET  /api/agent-keys             → 200 { keys: AgentKeyJson[] }
-// POST /api/agent-keys { name, upstreams? } → 201 { key: AgentKeyJson, secret }
+// POST /api/agent-keys { name, upstreams?, prRepos? } → 201 { key: AgentKeyJson, secret }
 //                                   `upstreams`: gateway upstream names or `*` (spec 077 D4)
+//                                   `prRepos`: `owner/name`, a subset of IP_AGENT_PR_REPOS (spec 117 D2)
 // POST /api/agent-keys/:id/revoke  → 200 { key: AgentKeyJson } | 404 not-found
 import {
   type AgentKeyList,
@@ -39,6 +40,7 @@ export const agentKeyJson = (k: CoreAgentKeyView) =>
     lastUsedAt: k.lastUsedAt,
     revokedAt: k.revokedAt,
     upstreams: [...(k.upstreams ?? [])],
+    prRepos: [...(k.prRepos ?? [])],
     toolSet: k.toolSet,
   }) satisfies AgentKeyJson;
 
@@ -58,7 +60,7 @@ export const agentKeyRoutes = (): Hono<ApiEnv> => {
   });
 
   r.post("/", async (c) => {
-    const { agentKeys, audit } = c.get("services");
+    const { agentKeys, audit, agentPr } = c.get("services");
     const session = c.get("session");
     const actor = operatorActor(session);
     const raw = await readBody(c);
@@ -76,7 +78,12 @@ export const agentKeyRoutes = (): Hono<ApiEnv> => {
         surface: "ui",
         tool: "agent_key.create",
         args: input
-          ? { name: input.name, upstreams: input.upstreams ?? [], extTools: input.extTools ?? [] }
+          ? {
+              name: input.name,
+              upstreams: input.upstreams ?? [],
+              extTools: input.extTools ?? [],
+              prRepos: input.prRepos ?? [],
+            }
           : {},
         outcome: "refused",
         reason,
@@ -93,19 +100,33 @@ export const agentKeyRoutes = (): Hono<ApiEnv> => {
     if (badUpstream !== undefined) {
       return refuse(`upstreams must be lower-case names (a-z, 0-9, -) or "*": ${badUpstream}`);
     }
+    // A key may only narrow the deployment list (spec 117 D2): a repository outside it is refused.
+    const prRepos = [...new Set((input.prRepos ?? []).map((r) => r.trim()))].filter(
+      (r) => r !== "",
+    );
+    const outside = prRepos.find((r) => !(agentPr?.repos ?? []).includes(r));
+    if (outside !== undefined) {
+      return refuse(`prRepos: ${outside} is not in the deployment's IP_AGENT_PR_REPOS list`);
+    }
     try {
       const { key, secret } = await agentKeys.create(
         input.name,
         session.subject,
         toolSetIdWithExt(input.extTools ?? []),
         upstreams,
+        prRepos,
       );
       await audit.record({
         actor,
         surface: "ui",
         tool: "agent_key.create",
         target: { agentKeyId: key.id },
-        args: { name: key.name, upstreams: key.upstreams ?? [], toolSet: key.toolSet },
+        args: {
+          name: key.name,
+          upstreams: key.upstreams ?? [],
+          prRepos: key.prRepos ?? [],
+          toolSet: key.toolSet,
+        },
         outcome: "succeeded",
       });
       return c.json(
