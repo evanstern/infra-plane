@@ -34,6 +34,7 @@ import type {
   ReportService,
   RuntimeInventoryService,
   SchedulerService,
+  SecretsService,
   StorageService,
   TimelineService,
 } from "@infra-plane/core";
@@ -87,6 +88,8 @@ export interface AppDeps {
   readonly coverage?: CoverageService;
   /** Drift service (spec 056); createApp builds it from the configuration when omitted. */
   readonly drift?: DriftService;
+  /** Secret inventory (spec 057); createApp builds it from the configuration when omitted. */
+  readonly secrets?: SecretsService;
   /** Cited Q&A ports; createApp builds them from the configuration when omitted. */
   readonly qa?: QaPorts;
   /** The Q&A service; createApp builds one when omitted (start-up builds it to drain it on shutdown). */

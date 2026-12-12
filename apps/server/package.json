@@ -39,6 +39,8 @@
     "@infra-plane/notifier-gotify": "workspace:*",
     "@infra-plane/runtime-docker": "workspace:*",
     "@infra-plane/runtime-fake": "workspace:*",
+    "@infra-plane/secrets-fake": "workspace:*",
+    "@infra-plane/secrets-vaultwarden": "workspace:*",
     "@infra-plane/source-akashic": "workspace:*",
     "@infra-plane/source-alerts": "workspace:*",
     "@infra-plane/source-backups": "workspace:*",

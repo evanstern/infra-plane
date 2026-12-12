@@ -259,3 +259,57 @@ describe("files that cannot be read", () => {
     expect((err as PortError).message).toMatch(/root directory/);
   });
 });
+
+describe("names-only secret references (spec 057)", () => {
+  const COMPOSE = `services:
+  web:
+    image: example.internal/web:1
+    environment:
+      DB_PASSWORD: \${DB_PASSWORD}
+      ADMIN_TOKEN: literal-placeholder-text
+      LOG_LEVEL: info
+    env_file:
+      - ./web.env
+      - path: ./extra.env
+    secrets:
+      - db_pw
+      - source: api_key
+    volumes:
+      - ./secrets/db:/run/secrets/db:ro
+      - db_data:/var/lib/data
+  worker:
+    image: example.internal/worker:1
+    environment:
+      - SMTP_PASSWORD
+      - API_SECRET=literal-placeholder-text
+      - EMPTY_TOKEN=
+`;
+
+  it("lists names and flags literals, never the values", async () => {
+    const root = await tmp({ "services/docker-example-01/shop/compose.yaml": COMPOSE });
+    const { stacks } = await createIacDirDesiredState({
+      id: "repo",
+      root,
+      patterns: [PATTERN],
+    }).list();
+    const units = stacks[0]?.units ?? [];
+    const web = units.find((u) => u.name === "web")?.secretRefs ?? [];
+    expect(web.map((r) => [r.name, r.via, r.inlineValue, r.from])).toEqual([
+      ["DB_PASSWORD", "env", false, null],
+      ["ADMIN_TOKEN", "env", true, null],
+      ["LOG_LEVEL", "env", true, null],
+      ["./web.env", "env-file", false, null],
+      ["./extra.env", "env-file", false, null],
+      ["db_pw", "compose-secret", false, null],
+      ["api_key", "compose-secret", false, null],
+      ["/run/secrets/db", "mount", false, "./secrets/db"],
+    ]);
+    const worker = units.find((u) => u.name === "worker")?.secretRefs ?? [];
+    expect(worker.map((r) => [r.name, r.inlineValue])).toEqual([
+      ["SMTP_PASSWORD", false],
+      ["API_SECRET", true],
+      ["EMPTY_TOKEN", false],
+    ]);
+    expect(JSON.stringify(stacks)).not.toContain("literal-placeholder-text");
+  });
+});

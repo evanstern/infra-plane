@@ -32,6 +32,17 @@ const openPanel = async () => {
 const bar = () => panel().querySelector("[data-slot=context-bar]") as HTMLElement;
 
 describe("profile ids and context", () => {
+  it("sends no ids from the Secrets page (spec 057)", () => {
+    expect(
+      buildAssistContext({
+        profileId: "secrets",
+        params: {},
+        search: "?x=1",
+        selectedItemId: null,
+      }),
+    ).toEqual({ profileId: "secrets", context: {} });
+  });
+
   it("sends no ids from the Drift report (spec 056)", () => {
     expect(
       buildAssistContext({

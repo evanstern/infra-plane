@@ -132,19 +132,19 @@ describe("Header", () => {
     expect(link.textContent).toBe("Plans");
   });
 
-  it("opens the user menu from the operator's name with Audit, Agent keys, Settings and Sign out", async () => {
+  it("opens the user menu from the operator's name with Audit, Secrets, Agent keys, Settings and Sign out", async () => {
     renderHeader("/estate");
     await userEvent.click(screen.getByRole("button", { name: /Ada Operator/ }));
     const menu = await screen.findByRole("menu");
     const items = within(menu).getAllByRole("menuitem");
     expect(items.map((i) => i.textContent)).toEqual([
       "Audit",
+      "Secrets",
       "Agent keys",
       "Settings",
       "Sign out",
     ]);
     expect(within(menu).queryByText("Policy")).toBeNull();
-    expect(within(menu).queryByText("Secrets")).toBeNull();
     const signOut = within(menu).getByRole("menuitem", { name: "Sign out" });
     const form = signOut.closest("form");
     expect(form?.getAttribute("action")).toBe("/auth/sign-out");

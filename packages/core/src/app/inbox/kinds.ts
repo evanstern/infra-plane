@@ -13,6 +13,7 @@ import { hygieneAttention } from "./kinds/hygiene-attention.js";
 import { planPending } from "./kinds/plan-pending.js";
 import { runWaiting } from "./kinds/run-waiting.js";
 import { scheduleFailed } from "./kinds/schedule-failed.js";
+import { secretRotationOverdue } from "./kinds/secret-rotation-overdue.js";
 import { storageWillFill } from "./kinds/storage-will-fill.js";
 import type { InboxKind } from "./types.js";
 
@@ -34,4 +35,5 @@ export const INBOX_KINDS: readonly InboxKind[] = [
   hygieneAttention,
   runWaiting,
   storageWillFill,
+  secretRotationOverdue,
 ];

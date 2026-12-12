@@ -24,7 +24,10 @@ export interface DriftWiringOptions {
   readonly catalog: () => CatalogService | undefined;
 }
 
-const portOf = (e: DesiredStateSourceEntry, options: DriftWiringOptions): DesiredStatePort => {
+const portOf = (
+  e: DesiredStateSourceEntry,
+  options: Pick<DriftWiringOptions, "catalog">,
+): DesiredStatePort => {
   if (e.adapter === "iac-dir") {
     return createIacDirDesiredState({
       id: e.id,
@@ -41,14 +44,23 @@ const portOf = (e: DesiredStateSourceEntry, options: DriftWiringOptions): Desire
   return createDemoDesiredState(e.id);
 };
 
+/** The desired-state ports for the configuration; empty when none is configured. */
+export const buildDesiredPorts = (
+  config: Config,
+  options: Pick<DriftWiringOptions, "catalog">,
+): DesiredStatePort[] => {
+  const dc = config.desiredState;
+  if (dc === null) return [];
+  return dc.source === "fake"
+    ? [createDemoDesiredState()]
+    : dc.sources.map((e) => portOf(e, options));
+};
+
 /** The drift service for the configuration, or null when no desired-state source is configured. */
 export const buildDrift = (config: Config, options: DriftWiringOptions): DriftService | null => {
-  const dc = config.desiredState;
-  if (dc === null) return null;
-  const sources: DesiredStatePort[] =
-    dc.source === "fake" ? [createDemoDesiredState()] : dc.sources.map((e) => portOf(e, options));
+  if (config.desiredState === null) return null;
   return createDriftService({
-    sources,
+    sources: buildDesiredPorts(config, options),
     ...(options.runtime ? { runtime: options.runtime } : {}),
     catalog: options.catalog,
     clock: options.clock,

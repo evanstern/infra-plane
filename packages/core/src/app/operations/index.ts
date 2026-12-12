@@ -32,6 +32,7 @@ import {
   scheduleRuns,
   scheduleUpdate,
 } from "./schedules.js";
+import { listSecrets } from "./secrets.js";
 import { show } from "./show.js";
 import { listSnapshots } from "./snapshots.js";
 import { getShare, getStorageForecast, listStorage, proposeRemount } from "./storage.js";
@@ -75,6 +76,7 @@ export const operationRegistry = createRegistry([
   getStorageForecast,
   proposeRemount,
   getDrift,
+  listSecrets,
   getHostHygiene,
   listHostHygiene,
   listDrills,

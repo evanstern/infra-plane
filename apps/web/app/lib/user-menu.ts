@@ -12,7 +12,7 @@ export interface UserMenuEntry {
 export const USER_MENU_ENTRIES: readonly UserMenuEntry[] = [
   { id: "audit", label: "Audit", to: "/audit", available: true },
   { id: "policy", label: "Policy", to: "/policy", available: false }, // TASK-71
-  { id: "secrets", label: "Secrets", to: "/secrets", available: false }, // TASK-44
+  { id: "secrets", label: "Secrets", to: "/secrets", available: true },
   { id: "agent-keys", label: "Agent keys", to: "/agent-keys", available: true },
   { id: "settings", label: "Settings", to: "/settings", available: true },
 ];

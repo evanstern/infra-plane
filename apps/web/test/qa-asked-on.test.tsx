@@ -52,6 +52,7 @@ describe("Asked on", () => {
       "inbox",
       "inbox.item",
       "plans.plan",
+      "secrets",
       "timeline",
     ]);
   });
