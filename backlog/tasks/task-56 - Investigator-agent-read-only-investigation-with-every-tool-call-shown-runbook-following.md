@@ -7,7 +7,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T01:09:12Z'
+updated_date: '2026-12-12T01:20:34Z'
 labels:
   - placeholder
   - roadmap
@@ -70,6 +70,10 @@ Merge of main (TASK-38) resolved in d5ae22d; investigator golden gains schedule_
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Merge of main (TASK-42) resolved in d647d2f; full check 142/143 (store-postgres); gallery 71 states; investigator golden unchanged (26).
+
+Operator answer 2026-12-12 (decision card): inbox items and the assistant can start an investigation.
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+CI web test race fixed (d99e170): intent handlers registered in a passive effect could miss an early intent; now useLayoutEffect, tests wait on the render.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
