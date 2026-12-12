@@ -26,6 +26,7 @@ import type {
   GatewayService,
   HealthService,
   HostAccessService,
+  HousekeepingService,
   HygieneService,
   HypervisorPort,
   IdentityPort,
@@ -87,6 +88,8 @@ export interface ApiServices {
   readonly logs?: LogService;
   /** The storage service; absent when no storage is configured (spec 060). */
   readonly storage?: StorageService;
+  /** The host housekeeping service; absent when `IP_HOUSEKEEPING` is unset (spec 110). */
+  readonly housekeeping?: HousekeepingService;
   /** The context engines (spec 082); absent when none is configured: the list is empty. */
   readonly engines?: ContextEngineService;
   /** The alert service; absent when alerts are not configured: every alert route is 404 (spec 059). */

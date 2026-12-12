@@ -642,6 +642,29 @@ export const createStorageService = (opts: StorageServiceOptions): StorageServic
     return at ?? clock();
   };
 
+  /**
+   * The adapter's own history of a `volume:` subject, for a forecast with too few local samples
+   * (spec 108 R3). Points at a time a local sample already has are left out: local wins. A failed
+   * read adds nothing; the forecast then says what the local samples say.
+   */
+  const adapterHistory = async (
+    subject: string,
+    localTimes: Set<number>,
+  ): Promise<SamplePoint[]> => {
+    const m = /^volume:([^/]+)\/(.+)$/.exec(subject);
+    const state = m?.[1] ? instanceStates.get(m[1]) : undefined;
+    if (!m?.[2] || !state?.port.capabilities().history || !state.port.volumeHistory) return [];
+    try {
+      const deadline = new Date(clock().getTime() + readTimeoutMs);
+      const rows = await state.port.volumeHistory(m[2], forecastOptions.windowDays, deadline);
+      return rows
+        .filter((p) => !localTimes.has(p.at.getTime()) && p.totalBytes > 0)
+        .map((p) => ({ at: p.at, usedBytes: p.usedBytes, totalBytes: p.totalBytes }));
+    } catch {
+      return [];
+    }
+  };
+
   const forecastDetail = async (
     subject: string,
     reading: SubjectReading,
@@ -654,9 +677,15 @@ export const createStorageService = (opts: StorageServiceOptions): StorageServic
       to: now,
     });
     const points: SamplePoint[] = [...history];
+    if (history.length < forecastOptions.minSamples) {
+      points.push(...(await adapterHistory(subject, new Set(history.map((h) => h.at.getTime())))));
+    }
     // The live reading is real data: it counts once it is newer than the newest stored sample.
     const at = readingAt(subject);
-    const newest = history[history.length - 1];
+    const newest = points.reduce<SamplePoint | undefined>(
+      (n, p) => (!n || p.at.getTime() > n.at.getTime() ? p : n),
+      undefined,
+    );
     if (
       reading.usedBytes !== null &&
       reading.totalBytes !== null &&
@@ -686,7 +715,9 @@ export const createStorageService = (opts: StorageServiceOptions): StorageServic
     return {
       name: s.port.instance,
       kind: s.port.kind,
-      capabilities: { ...s.port.capabilities() },
+      capabilities: (({ volumes, shares, quotas }) => ({ volumes, shares, quotas }))(
+        s.port.capabilities(),
+      ),
       reachable: s.reachable,
       lastReadAt: s.readAt?.toISOString() ?? null,
       error: s.error,

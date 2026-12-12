@@ -1,6 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { JUDGE_MAX_TOKENS, judgeAnswer } from "../src/app/qa-judge.js";
-import { buildJudgeMessages, parseJudgeVerdict } from "../src/app/qa-prompts.js";
+import {
+  JUDGE_MAX_TOKENS,
+  JUDGE_RETRY_MAX_TOKENS,
+  type JudgeUnparsedEvent,
+  judgeAnswer,
+} from "../src/app/qa-judge.js";
+import {
+  buildJudgeMessages,
+  JUDGE_SHARED_SYSTEM_PROMPT,
+  JUDGE_SYSTEM_PROMPT,
+  parseJudgeVerdict,
+} from "../src/app/qa-prompts.js";
 import { ANSWER_SCHEMA_VERSION, type AnswerRecord } from "../src/domain/answer.js";
 import { PortError } from "../src/ports/errors.js";
 import { createMiniStore } from "./support/mini-store.js";
@@ -92,6 +102,220 @@ describe("parseJudgeVerdict", () => {
     const m = buildJudgeMessages("the claim", "the excerpt");
     expect(m.at(-1)?.content).toContain("the claim");
     expect(m.at(-1)?.content).toContain("the excerpt");
+  });
+});
+
+describe("parseJudgeVerdict, shared claim", () => {
+  it.each([
+    ["PARTIAL", "supported"],
+    ["partial, it covers one VM", "supported"],
+    ['{"verdict": "partial"}', "supported"],
+    ["SUPPORTED", "supported"],
+    ["UNSUPPORTED", "unsupported"],
+    ["huh", "not-verified"],
+    ["", "not-verified"],
+  ])("%j gives %s", (reply, want) => {
+    expect(parseJudgeVerdict(reply, { shared: true })).toBe(want);
+  });
+  it("keeps PARTIAL unsupported in single mode", () => {
+    expect(parseJudgeVerdict("PARTIAL")).toBe("unsupported");
+    expect(parseJudgeVerdict("PARTIAL", { shared: false })).toBe("unsupported");
+  });
+  it("picks the shared prompt only for two or more citations", () => {
+    const one = buildJudgeMessages("c", "e", { citations: 1 });
+    const none = buildJudgeMessages("c", "e");
+    const many = buildJudgeMessages("c", "e", { citations: 3 });
+    expect(one[0]?.content).toBe(JUDGE_SYSTEM_PROMPT);
+    expect(none).toEqual(one);
+    expect(many[0]?.content).toBe(JUDGE_SHARED_SYSTEM_PROMPT);
+    expect(many.at(-1)?.content).toContain("This claim cites 3 excerpts together; you see one.");
+    expect(one.at(-1)?.content).not.toContain("cites");
+  });
+});
+
+/** One sentence citing `handles` of an n-handle record. */
+const multi = (handles: readonly string[], n = handles.length): AnswerRecord => {
+  const base = record(n);
+  return {
+    ...base,
+    sentences: [
+      {
+        ...(base.sentences[0] as AnswerRecord["sentences"][number]),
+        index: 0,
+        text: `All the VMs are healthy ${handles.map((h) => `[${h}]`).join("")}.`,
+        citations: handles.map((h) => ({
+          handle: h,
+          level1: "pass" as const,
+          level2: "n/a" as const,
+          level3: "checking" as const,
+          level3Reason: null,
+        })),
+      },
+    ],
+  };
+};
+const seedRec = (rec: AnswerRecord) => {
+  const store = createMiniStore();
+  store.seed("answer", rec);
+  return store;
+};
+
+describe("judgeAnswer, sentences with several citations", () => {
+  it("settles the live case: one claim about six VMs citing six single-VM readings", async () => {
+    const rec = multi(["S1", "S2", "S3", "S4", "S5", "S6"]);
+    const store = seedRec(rec);
+    // Each excerpt carries one VM; the shared judge answers PARTIAL, as the live replies would.
+    const llm = createStubLlm({ judge: () => "PARTIAL" });
+    const out = await judgeAnswer({ store, llm, clock, deadlineMs: 1000 }, rec);
+    expect(levels(out)).toEqual(Array(6).fill("supported"));
+    expect(reasons(out)).toEqual(Array(6).fill(null));
+    expect(llm.calls).toHaveLength(6);
+    expect(llm.calls.every((c) => c.messages[0]?.content === JUDGE_SHARED_SYSTEM_PROMPT)).toBe(
+      true,
+    );
+    expect(llm.calls[0]?.messages.at(-1)?.content).toContain("cites 6 excerpts together");
+  });
+
+  it("supports both citations when each supports one half", async () => {
+    const rec = multi(["S1", "S2"]);
+    const llm = createStubLlm({ judge: () => "SUPPORTED" });
+    const out = await judgeAnswer({ store: seedRec(rec), llm, clock, deadlineMs: 1000 }, rec);
+    expect(levels(out)).toEqual(["supported", "supported"]);
+  });
+
+  it("still rejects an excerpt that supports no part of the claim", async () => {
+    const rec = multi(["S1", "S2"]);
+    const llm = createStubLlm({
+      judge: (p) => (p.includes("chunk text 2") ? "UNSUPPORTED" : "PARTIAL"),
+    });
+    const out = await judgeAnswer({ store: seedRec(rec), llm, clock, deadlineMs: 1000 }, rec);
+    expect(levels(out)).toEqual(["supported", "unsupported"]);
+  });
+
+  it("keeps PARTIAL unsupported for a single citation, with the single prompt", async () => {
+    const rec = multi(["S1"]);
+    const llm = createStubLlm({ judge: () => "PARTIAL" });
+    const out = await judgeAnswer({ store: seedRec(rec), llm, clock, deadlineMs: 1000 }, rec);
+    expect(levels(out)).toEqual(["unsupported"]);
+    expect(llm.calls[0]?.messages[0]?.content).toBe(JUDGE_SYSTEM_PROMPT);
+  });
+
+  it("counts a handle cited twice once", async () => {
+    const rec = multi(["S1", "S1"], 1);
+    const llm = createStubLlm({ judge: () => "PARTIAL" });
+    const out = await judgeAnswer({ store: seedRec(rec), llm, clock, deadlineMs: 1000 }, rec);
+    expect(llm.calls[0]?.messages[0]?.content).toBe(JUDGE_SYSTEM_PROMPT);
+    expect(levels(out)[0]).toBe("unsupported");
+  });
+
+  it("uses shared mode when the other citations are already settled", async () => {
+    const rec = multi(["S1", "S2"]);
+    const first = rec.sentences[0] as AnswerRecord["sentences"][number];
+    const settled: AnswerRecord = {
+      ...rec,
+      sentences: [
+        {
+          ...first,
+          citations: first.citations.map((c) =>
+            c.handle === "S1"
+              ? { ...c, level2: "fail" as const, level3: "not-verified" as const }
+              : c,
+          ),
+        },
+      ],
+    };
+    const llm = createStubLlm({ judge: () => "PARTIAL" });
+    const out = await judgeAnswer(
+      { store: seedRec(settled), llm, clock, deadlineMs: 1000 },
+      settled,
+    );
+    expect(llm.calls).toHaveLength(1);
+    expect(llm.calls[0]?.messages[0]?.content).toBe(JUDGE_SHARED_SYSTEM_PROMPT);
+    expect(levels(out)[1]).toBe("supported");
+  });
+});
+
+describe("judgeAnswer, empty replies and the unparsed hook", () => {
+  it("retries an empty reply once with the larger budget", async () => {
+    const { store, rec } = seeded(1);
+    let n = 0;
+    const llm = createStubLlm({ judge: () => (n++ === 0 ? "" : "SUPPORTED") });
+    const out = await judgeAnswer({ store, llm, clock, deadlineMs: 1000 }, rec);
+    expect(levels(out)).toEqual(["supported"]);
+    expect(llm.calls.map((c) => c.maxTokens)).toEqual([JUDGE_MAX_TOKENS, JUDGE_RETRY_MAX_TOKENS]);
+    expect(JUDGE_RETRY_MAX_TOKENS).toBe(1024);
+  });
+
+  it("uses 4 x the configured budget when that is larger than the retry budget", async () => {
+    const { store, rec } = seeded(1);
+    let n = 0;
+    const llm = createStubLlm({ judge: () => (n++ === 0 ? "" : "SUPPORTED") });
+    await judgeAnswer({ store, llm, clock, deadlineMs: 1000, maxTokens: 512 }, rec);
+    expect(llm.calls.map((c) => c.maxTokens)).toEqual([512, 2048]);
+  });
+
+  it("settles not-verified/parse after two empty replies and reports them", async () => {
+    const { store, rec } = seeded(1);
+    const llm = createStubLlm({ judge: () => "" });
+    const seen: JudgeUnparsedEvent[] = [];
+    const out = await judgeAnswer(
+      { store, llm, clock, deadlineMs: 1000, onUnparsed: (e) => seen.push(e) },
+      rec,
+    );
+    expect(levels(out)).toEqual(["not-verified"]);
+    expect(reasons(out)).toEqual(["parse"]);
+    expect(llm.calls).toHaveLength(2);
+    expect(seen).toEqual([
+      { answerId: rec.id, sentenceIndex: 0, handle: "S1", empty: true, retried: true, reply: "" },
+    ]);
+  });
+
+  it("does not retry a non-empty unparseable reply, and cuts the logged reply to 300 chars", async () => {
+    const { store, rec } = seeded(1);
+    const garbage = `maybe ${"x".repeat(500)}`;
+    const llm = createStubLlm({ judge: () => garbage });
+    const seen: JudgeUnparsedEvent[] = [];
+    const out = await judgeAnswer(
+      { store, llm, clock, deadlineMs: 1000, onUnparsed: (e) => seen.push(e) },
+      rec,
+    );
+    expect(reasons(out)).toEqual(["parse"]);
+    expect(llm.calls).toHaveLength(1);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ empty: false, retried: false });
+    expect(seen[0]?.reply).toBe(garbage.slice(0, 300));
+  });
+
+  it("is not broken by a throwing onUnparsed hook", async () => {
+    const { store, rec } = seeded(1);
+    const llm = createStubLlm({ judge: () => "huh" });
+    const out = await judgeAnswer(
+      {
+        store,
+        llm,
+        clock,
+        deadlineMs: 1000,
+        onUnparsed: () => {
+          throw new Error("boom");
+        },
+      },
+      rec,
+    );
+    expect(reasons(out)).toEqual(["parse"]);
+    expect(out.level3).toBe("finished");
+  });
+
+  it("settles by the deadline rule when the deadline passes during the retry", async () => {
+    const { store, rec } = seeded(1);
+    let n = 0;
+    const llm = createStubLlm({
+      judge: () => (n++ === 0 ? "" : new Promise(() => undefined)),
+    });
+    const out = await judgeAnswer({ store, llm, clock, deadlineMs: 80 }, rec);
+    expect(llm.calls).toHaveLength(2);
+    expect(levels(out)).toEqual(["not-verified"]);
+    expect(reasons(out)).toEqual(["deadline"]);
+    expect(out.level3).toBe("deadline");
   });
 });
 

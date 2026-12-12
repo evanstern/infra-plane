@@ -49,7 +49,7 @@ const fingerprint = {
 
 describe("deploy wire schemas", () => {
   it("add the two stack actions before storage.remount", () => {
-    expect(PLAN_ACTIONS.slice(-8, -6)).toEqual(["stack.deploy", "stack.rollback"]);
+    expect(PLAN_ACTIONS.slice(-10, -8)).toEqual(["stack.deploy", "stack.rollback"]);
     expect(isStackPlanAction("stack.deploy")).toBe(true);
     expect(isStackPlanAction("workload.restart")).toBe(false);
     expect(DEPLOY_PREVIEW_KINDS).toEqual([
@@ -60,6 +60,7 @@ describe("deploy wire schemas", () => {
       "record-table",
       "iac-plan",
       "ext-call",
+      "host-command",
     ]);
   });
 

@@ -21,6 +21,7 @@ export const ACTION_TEXT: Record<string, string> = {
   "snapshot.delete": "Delete snapshots of the VM",
   "vm.backup": "Back up the VM to a backup storage",
   "host.patch": "Install pending package updates on the VM",
+  "host.command": "Run a shell command on the host",
   "stack.deploy": "Deploy the stack",
   "stack.rollback": "Roll the stack back to an earlier revision",
 };
@@ -285,7 +286,7 @@ const targetLabel = (plan: PlanDetail) =>
     ? `${plan.target.workloadName} (on ${plan.target.host})`
     : plan.target.kind === "stack"
       ? `${plan.target.stack} (on ${plan.target.host})`
-      : plan.target.kind === "mount" || plan.target.kind === "ext"
+      : plan.target.kind === "mount" || plan.target.kind === "ext" || plan.target.kind === "node"
         ? plan.target.name
         : plan.target.kind === "drill"
           ? `${plan.target.name} (drill target ${plan.target.targetId})`
@@ -598,6 +599,10 @@ export function PlanCard({
                   </>
                 ) : null}
               </span>
+            ) : plan.target.kind === "node" ? (
+              <span data-slot="node-target">
+                hypervisor node <span className="font-mono">{plan.target.node}</span>
+              </span>
             ) : plan.target.kind === "drill" ? (
               <>drill target {plan.target.targetId}</>
             ) : plan.target.kind === "ext" ? (
@@ -605,6 +610,12 @@ export function PlanCard({
                 tool <span className="font-mono">{plan.target.tool}</span> of the MCP server{" "}
                 <span className="font-mono">{plan.target.server}</span>, called through the gateway.
                 infra-plane cannot undo it.
+              </span>
+            ) : plan.target.kind === "host-command" ? (
+              <span data-slot="host-command-target">
+                host <span className="font-mono">{plan.target.entity}</span>, as the account{" "}
+                <span className="font-mono">{plan.target.account}</span>, for a runbook run. The
+                exact command is shown below. infra-plane cannot undo it.
               </span>
             ) : plan.target.kind === "network" ? (
               <>
@@ -787,6 +798,15 @@ export function PlanCard({
                 <dt className="text-fg-muted">Saved plan</dt>
                 <dd className="font-mono">{plan.fingerprint.planHash.slice(0, 12)}</dd>
               </>
+            ) : "commandSha256" in plan.fingerprint ? (
+              <>
+                <dt className="text-fg-muted">Command</dt>
+                <dd className="font-mono">{plan.fingerprint.commandSha256.slice(0, 12)}</dd>
+                <dt className="text-fg-muted">Account</dt>
+                <dd className="font-mono">{plan.fingerprint.account}</dd>
+                <dt className="text-fg-muted">Timeout</dt>
+                <dd className="font-mono">{plan.fingerprint.timeoutSec} s</dd>
+              </>
             ) : "argsSha256" in plan.fingerprint ? (
               <>
                 <dt className="text-fg-muted">Tool</dt>
@@ -840,7 +860,9 @@ export function PlanCard({
                       ? "instance"
                       : "argsSha256" in plan.fingerprint
                         ? "tool's offer"
-                        : "VM"}{" "}
+                        : "commandSha256" in plan.fingerprint
+                          ? "command or account"
+                          : "VM"}{" "}
             no longer matches this state.
           </p>
         </section>

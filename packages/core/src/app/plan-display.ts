@@ -24,6 +24,8 @@ const ACTION_LABEL: Record<PlanRecord["action"], string> = {
   "dns.sync": "Sync DNS records of",
   "iac.apply": "Apply IaC changes to",
   "ext.call": "Call a pass-through tool:",
+  "host.command": "Run a command on",
+  "node.updates.refresh": "Refresh the update list of",
 };
 
 /** The name a plan's target goes by: a VM's name, a workload's, a stack's or a mount's. */

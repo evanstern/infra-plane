@@ -12,10 +12,12 @@ export const BACKUP_FLAGS = [
   "restore-failed",
   "verification-failed",
   "overdue",
+  "unscheduled",
   "size-drop",
   "unproven",
   "proof-stale",
 ] as const;
+export const BACKUP_JOB_SELECTIONS = ["all", "list", "pool", "other"] as const;
 export const PROOF_OUTCOMES = ["passed", "failed"] as const;
 
 /** `vm:<vmid>` or `service:<name>`: the kind keeps a VM and a service of one name apart. */
@@ -89,6 +91,19 @@ export const proofSummarySchema = z.object({
 });
 export type ProofSummaryView = z.infer<typeof proofSummarySchema>;
 
+/** A scheduled backup job that lists a subject (spec 109): display fields only. */
+export const backupJobSchema = z.object({
+  id: z.string(),
+  sourceName: z.string(),
+  enabled: z.boolean(),
+  /** The source's own text, for example a calendar event. */
+  schedule: z.string(),
+  storage: z.string().nullable(),
+  retention: z.string().nullable(),
+  selection: z.enum(BACKUP_JOB_SELECTIONS),
+});
+export type BackupJobView = z.infer<typeof backupJobSchema>;
+
 export const subjectStateSchema = z.object({
   subject: subjectSchema,
   newest: backupSchema.nullable(),
@@ -97,6 +112,8 @@ export const subjectStateSchema = z.object({
   /** Sizes of up to 10 recent successful backups, oldest first. */
   sizeTrend: z.array(z.number()),
   proof: proofSummarySchema,
+  /** The jobs that list this subject, disabled ones included (spec 109). Absent: none. */
+  jobs: z.array(backupJobSchema).optional(),
   flags: z.array(backupFlagSchema),
   /** True when any source contributing to this subject is unreachable. */
   stale: z.boolean(),
@@ -109,6 +126,8 @@ export const sourceStateSchema = z.object({
   reachable: z.boolean(),
   lastReadAt: z.string().nullable(),
   error: z.string().nullable(),
+  /** True when the source reports its scheduled jobs; absent or false: schedules are not known (spec 109). */
+  schedules: z.boolean().optional(),
 });
 export type SourceStateView = z.infer<typeof sourceStateSchema>;
 

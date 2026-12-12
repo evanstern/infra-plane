@@ -31,6 +31,7 @@ import type {
   GatewayService,
   HealthService,
   HostAccessService,
+  HousekeepingService,
   HygieneService,
   HypervisorPort,
   IdentityPort,
@@ -98,6 +99,8 @@ export interface AppDeps {
   readonly health?: HealthService;
   /** Storage service; absent when no storage is configured (spec 060). Start-up builds and starts it. */
   readonly storage?: StorageService;
+  /** The host housekeeping service; absent when `IP_HOUSEKEEPING` is unset (spec 110). */
+  readonly housekeeping?: HousekeepingService;
   /** Expiry watch (spec 065); absent when no expiry source is configured. Start-up builds it to seed its schedule. */
   readonly expiry?: ExpiryService;
   /** The `expiry.collect` job kind (spec 065), built with the expiry service and given to the scheduler. */
@@ -110,6 +113,8 @@ export interface AppDeps {
   readonly hygiene?: HygieneService;
   /** Host access settings (spec 064); createApp takes the host ports' service when omitted. */
   readonly hostAccess?: HostAccessService;
+  /** The runbook host-command port (spec 119); createApp takes the domain's when omitted. */
+  readonly hostCommand?: import("@infra-plane/core").HostCommandPort | null;
   /** The backup skip list (spec 081); createApp builds it from the configuration when omitted. */
   readonly backupSkip?: BackupSkipService;
   /** The MCP auth gateway (spec 077); createApp builds it from the configuration when omitted. */

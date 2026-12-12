@@ -6,6 +6,7 @@
 // A GateError becomes an OperationRefusal, so the audit wrapper records it as `refused`.
 import {
   isExtPlanAction,
+  isHostCommandPlanAction,
   planChangeShape,
   planIdSchema,
   refinePlanChange,
@@ -73,6 +74,7 @@ export const planChange = defineOperation({
     "fixed patch script, after a safety snapshot of the VM; refused when none are pending, for " +
     "a node, and for a host with no patch account; a reboot it may need is planned separately). " +
     "Only an operator approves a patch plan, on the plan page. " +
+    "The action host.command exists only for an operator's runbook run and is refused here. " +
     "Stack actions, when deploy runners are configured (with host and stack from get_stack): " +
     "stack.deploy ({revision?}; deploys the declared revision of the stack through its runner; " +
     "the plan shows the previews the runner offers) and stack.rollback ({revision}; returns to a " +
@@ -88,6 +90,9 @@ export const planChange = defineOperation({
     "when the checkout is behind the revision or nothing differs; a plan that destroys or " +
     "replaces anything also takes {reason}). You can plan it; only an operator can approve and " +
     "apply it. " +
+    "Node action (no vmid or host): node.updates.refresh (params {node}, a hypervisor node name; " +
+    "the hypervisor refreshes its package lists, nothing is installed; needs host housekeeping " +
+    "configured). You can plan it; only an operator can approve and apply it. " +
     "Plans expire.",
   input: planChangeShape
     .extend({
@@ -117,13 +122,21 @@ export const planChange = defineOperation({
             }
           : a.action === "route.sync" || a.action === "dns.sync"
             ? { action: a.action, instance: a.params?.proxy ?? a.params?.dns ?? null }
-            : a.action === "storage.remount"
-              ? { action: a.action }
-              : a.action === "drill.cleanup"
-                ? { drillTarget: typeof a.params?.targetId === "string" ? a.params.targetId : null }
-                : a.stack !== undefined
-                  ? { host: a.host ?? null, stack: a.stack }
-                  : { host: a.host ?? null, workloadId: a.workloadId ?? null },
+            : a.action === "node.updates.refresh"
+              ? {
+                  action: a.action,
+                  node: typeof a.params?.node === "string" ? a.params.node : null,
+                }
+              : a.action === "storage.remount"
+                ? { action: a.action }
+                : a.action === "drill.cleanup"
+                  ? {
+                      drillTarget:
+                        typeof a.params?.targetId === "string" ? a.params.targetId : null,
+                    }
+                  : a.stack !== undefined
+                    ? { host: a.host ?? null, stack: a.stack }
+                    : { host: a.host ?? null, workloadId: a.workloadId ?? null },
     // A workload plan's entry carries the plan's own target (stack included), as approve does.
     resultTarget: (r) => {
       const t = r.target;
@@ -131,6 +144,7 @@ export const planChange = defineOperation({
       return kind === "workload" ||
         kind === "stack" ||
         kind === "mount" ||
+        kind === "node" ||
         kind === "network" ||
         kind === "iac"
         ? { ...(t as Record<string, unknown>) }
@@ -145,21 +159,30 @@ export const planChange = defineOperation({
           ? `plan to apply ${a.params?.workspace ?? "an IaC change"}`
           : a.action === "route.sync" || a.action === "dns.sync"
             ? `plan to sync ${a.params?.proxy ?? a.params?.dns ?? "network instance"}`
-            : a.action === "storage.remount"
-              ? "plan for a remount"
-              : a.action === "drill.cleanup"
-                ? "plan to clean up a drill VM"
-                : a.action === "host.patch"
-                  ? `plan to patch ${a.host ?? ""}`
-                  : a.stack !== undefined
-                    ? `plan for stack ${a.host ?? ""}/${a.stack}`
-                    : `plan for workload ${a.workloadId ?? ""} on ${a.host ?? ""}`,
+            : a.action === "node.updates.refresh"
+              ? `plan to refresh the update list of ${typeof a.params?.node === "string" ? a.params.node : "a node"}`
+              : a.action === "storage.remount"
+                ? "plan for a remount"
+                : a.action === "drill.cleanup"
+                  ? "plan to clean up a drill VM"
+                  : a.action === "host.patch"
+                    ? `plan to patch ${a.host ?? ""}`
+                    : a.stack !== undefined
+                      ? `plan for stack ${a.host ?? ""}/${a.stack}`
+                      : `plan for workload ${a.workloadId ?? ""} on ${a.host ?? ""}`,
   },
   run: async ({ services, actor }, args) => {
     // `ext.call` plans come from the `ext.<server>.<tool>` tools, which check the key's reach (spec 078).
     if (isExtPlanAction(args.action)) {
       throw new OperationRefusal(
         "forbidden: ext.call plans are made by calling the ext.<server>.<tool> tool itself",
+        "forbidden",
+      );
+    }
+    // A host command is planned only by an operator's runbook run; no tool makes one (ADR-0075).
+    if (isHostCommandPlanAction(args.action)) {
+      throw new OperationRefusal(
+        "forbidden: host.command plans are made only by an operator's runbook run",
         "forbidden",
       );
     }

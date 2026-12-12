@@ -9,6 +9,17 @@ import {
   stackFingerprintSchema,
   stackPlanTargetSchema,
 } from "./deploys.js";
+import {
+  hostCommandFingerprintSchema,
+  hostCommandPlanTargetSchema,
+  isHostCommandPlanAction,
+} from "./host-command.js";
+import {
+  HOUSEKEEPING_NODE_PATTERN,
+  isHousekeepingPlanAction,
+  nodePlanTargetSchema,
+  nodeRefreshFingerprintSchema,
+} from "./host-housekeeping.js";
 import { HOST_ENTITY_PATTERN, HOST_PATCH_SCOPES } from "./host-hygiene.js";
 import { extFingerprintSchema, extPlanTargetSchema, isExtPlanAction } from "./mcp-gateway.js";
 import {
@@ -51,6 +62,8 @@ export const PLAN_ACTIONS = [
   "dns.sync",
   "iac.apply",
   "ext.call",
+  "host.command",
+  "node.updates.refresh",
 ] as const;
 /**
  * The steps of the drill family (spec 049). They are step kinds only: a plan is never requested
@@ -157,6 +170,8 @@ export const planTargetSchema = z.union([
   networkPlanTargetSchema,
   iacPlanTargetSchema,
   extPlanTargetSchema,
+  hostCommandPlanTargetSchema,
+  nodePlanTargetSchema,
 ]);
 
 export const fingerprintSchema = z.object({
@@ -208,6 +223,8 @@ export const planFingerprintSchema = z.union([
   networkFingerprintSchema,
   iacFingerprintSchema,
   extFingerprintSchema,
+  hostCommandFingerprintSchema,
+  nodeRefreshFingerprintSchema,
 ]);
 
 /**
@@ -405,6 +422,40 @@ export const refinePlanChange = (
         code: "custom",
         path: ["params"],
         message: `${v.action} takes params.proposal, or params.workspace and params.revision`,
+      });
+    }
+  } else if (isHostCommandPlanAction(v.action)) {
+    // A runbook command names its host and runs only from a runbook run (spec 119): `host` is the
+    // entity; the text, timeout and the run step ride in params.
+    for (const k of ["vmid", "workloadId"] as const) {
+      if (v[k] !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: [k],
+          message: `${v.action} takes host (vm:<vmid> or node:<name>), not ${k}`,
+        });
+      }
+    }
+    if (v.host === undefined) {
+      ctx.addIssue({ code: "custom", path: ["host"], message: `host is required for ${v.action}` });
+    }
+  } else if (isHousekeepingPlanAction(v.action)) {
+    // A package-list refresh names its hypervisor node in params (spec 110); no VM, host or workload.
+    for (const k of ["vmid", "host", "workloadId"] as const) {
+      if (v[k] !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: [k],
+          message: `${v.action} takes params.node, not ${k}`,
+        });
+      }
+    }
+    const node = v.params?.node;
+    if (typeof node !== "string" || !HOUSEKEEPING_NODE_PATTERN.test(node)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["params", "node"],
+        message: `${v.action} takes params.node: the hypervisor node name`,
       });
     }
   } else if (isExtPlanAction(v.action)) {

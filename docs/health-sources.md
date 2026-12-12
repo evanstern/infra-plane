@@ -18,8 +18,9 @@ repository.
 ## The sources file
 
 Set `IP_HEALTH_SOURCES_FILE` to the path of a JSON file: an array of sources. Two kinds exist so
-far: `gatus` (a check source) and `beszel` (a metrics source). Others are later adapters with no
-change to the core.
+far: `gatus` (a check source), `beszel` (a metrics source) and `hypervisor` (a metrics source that
+reads through the hypervisor infra-plane already uses; see "Hypervisor" below). Others are later
+adapters with no change to the core.
 
 ```json
 [
@@ -46,7 +47,7 @@ change to the core.
 | Field                                        | Meaning                                                                                                                                                    |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`                                       | Unique name, shown on the report and in the Inbox.                                                                                                         |
-| `kind`                                       | `gatus` or `beszel`. `fake` is refused here; it exists only through `IP_HEALTH=fake`.                                                                      |
+| `kind`                                       | `gatus`, `beszel` or `hypervisor`. `fake` is refused here; it exists only through `IP_HEALTH=fake`.                                                        |
 | `url`                                        | Base URL of the monitor.                                                                                                                                   |
 | `tokenEnv`                                   | Gatus only: name of the environment variable that holds a bearer token.                                                                                    |
 | `usernameEnv`, `passwordEnv`                 | Gatus basic auth: names of the environment variables. Give both or neither.                                                                                |
@@ -67,6 +68,38 @@ the report as "cannot be placed" with its group and name; add an override to pla
 
 `IP_HEALTH_POLL_SECONDS` sets how often the sources are read (5 to 3600, default 60). An
 unreachable source is named on the report, and its checks keep the state of the last good read.
+
+## Hypervisor
+
+A source of kind `hypervisor` shows CPU, memory and disk use for every node and VM with no agent on
+any host. It reads through the hypervisor that `IP_HYPERVISOR` already configures, so it has no
+`url` and no credential. The health view and each node and VM Health tab show its samples,
+labelled by source. Beszel can stay configured beside it; a VM then has two samples, one from
+inside (Beszel) and one from outside (the hypervisor).
+
+```json
+[{ "name": "hypervisor-load", "kind": "hypervisor", "thresholds": { "diskWarn": 75 } }]
+```
+
+Only `name`, `kind` and `thresholds` apply. A `url`, an `...Env` field, `placement` or `overrides`
+is refused: each sample already names the node or VM it belongs to, so no placement rule runs.
+
+- **Proxmox token rights.** The token needs `Sys.Audit` on `/nodes` for node use and
+  `VM.Audit` on the VMs for VM use. The role in the deployment guide ("Proxmox access") already
+  holds both. The source makes one read of `/cluster/resources` per poll.
+- **Disk use of a VM.** Proxmox reports a QEMU VM's disk use only when the guest agent runs. Without
+  it, the VM's disk shows no value; it is not read as 0%.
+- **Refused at start-up.** The server stops, naming this section, when a `hypervisor` source has no
+  configured hypervisor or the adapter does not report load. Only the Proxmox adapter and the demo's
+  fake do today.
+
+To verify, start infra-plane and open the Health report: the sources line lists the source, and
+node and VM rows carry its name. A source that cannot be read is named as unreachable.
+
+The hypervisor also serves a Resources tab on each node (allocation and CPU, memory and network
+history over an hour, a day and a week, the same charts as a VM) when its adapter reports node
+history. That needs `Sys.Audit` too. In the demo, `IP_HEALTH=fake` turns on a `demo-hypervisor`
+source beside the fake Beszel.
 
 ## Without a sources file
 

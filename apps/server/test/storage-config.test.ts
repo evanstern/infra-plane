@@ -123,6 +123,53 @@ describe("storage configuration", () => {
   });
 });
 
+describe("storage configuration, kind proxmox (spec 108)", () => {
+  const pve: Env = {
+    IP_HYPERVISOR: "proxmox",
+    IP_PVE_URL: "https://pve.example.internal:8006",
+    IP_PVE_TOKEN_ID: "infra-plane@pve!ro",
+    IP_PVE_TOKEN_SECRET: "00000000-0000-4000-8000-000000000000",
+  };
+  const pools = { name: "pve-pools", kind: "proxmox" };
+  const withPve = (file: unknown, env: Env = pve) =>
+    loadConfig({ ...base, ...env, IP_STORAGE_FILE: FILE }, () => JSON.stringify(file));
+  const pveProblems = (file: unknown, env: Env = pve): string => {
+    try {
+      withPve(file, env);
+    } catch (err) {
+      if (err instanceof ConfigError) return err.problems.join("\n");
+      throw err;
+    }
+    throw new Error("expected ConfigError");
+  };
+
+  it("accepts an instance with a name and the kind only, next to a Synology one", () => {
+    const c = withPve({ instances: [pools, instance] }, { ...pve, ...creds });
+    if (c.storage?.source !== "file") throw new Error("unreachable");
+    expect(c.storage.settings.instances.map((i) => i.kind)).toEqual(["proxmox", "synology"]);
+  });
+
+  it("refuses url, credentials, a CA file and shares on this kind", () => {
+    for (const extra of [
+      { url: "https://pve.example.internal:8006" },
+      { userEnv: "IP_TEST_NAS_USER" },
+      { passwordEnv: "IP_TEST_NAS_PASS" },
+      { caFile: "/etc/ca.pem" },
+      { shares: [{ name: "media" }] },
+    ]) {
+      const p = pveProblems({ instances: [{ ...pools, ...extra }] }, { ...pve, ...creds });
+      expect(p).toContain(`instances[0] "pve-pools": `);
+      expect(p).toContain(`${Object.keys(extra)[0]} is not allowed for kind proxmox`);
+    }
+  });
+
+  it("refuses the kind when the hypervisor is not Proxmox, naming the doc page", () => {
+    const p = problemsOf({ instances: [pools] });
+    expect(p).toContain("kind proxmox needs IP_HYPERVISOR=proxmox");
+    expect(p).toContain("docs/storage.md");
+  });
+});
+
 describe("storage wiring", () => {
   const clock = () => new Date();
   const store = createMemoryStore();
@@ -149,6 +196,24 @@ describe("storage wiring", () => {
     });
     expect(built?.service.instances()[0]).toMatchObject({ name: "nas-a", kind: "synology" });
     expect(built?.service.probes()[0]).toMatchObject({ name: "ssh", kind: "ssh", mounts: 1 });
+  });
+
+  it("builds a Proxmox pools instance from the hypervisor settings without contacting it", () => {
+    const env: Env = {
+      IP_HYPERVISOR: "proxmox",
+      IP_PVE_URL: "https://pve.example.internal:8006",
+      IP_PVE_TOKEN_ID: "infra-plane@pve!ro",
+      IP_PVE_TOKEN_SECRET: "00000000-0000-4000-8000-000000000000",
+    };
+    const config = loadConfig({ ...base, ...env, IP_STORAGE_FILE: FILE }, () =>
+      JSON.stringify({ instances: [{ name: "pve-pools", kind: "proxmox" }] }),
+    );
+    const built = buildStorage(config, { clock, store, env: {}, readFile: () => "pem" });
+    expect(built?.service.instances()[0]).toMatchObject({
+      name: "pve-pools",
+      kind: "proxmox",
+      capabilities: { volumes: true, shares: false, quotas: false },
+    });
   });
 
   it("refuses an unset variable by name when building", () => {

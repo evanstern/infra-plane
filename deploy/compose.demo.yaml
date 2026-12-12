@@ -143,6 +143,9 @@ services:
       IP_INCIDENT_KNOWLEDGE_STORE: fake
       # Host hygiene (spec 048): fake host facts placed on the fake VMs.
       IP_HYGIENE: fake
+      # Runbook host commands (spec 119): the demo VM 9004 has a fake runbook account, and the demo
+      # runbook's one command returns a fixed output. No host is touched.
+      IP_RUNBOOK_COMMANDS: fake
       # Restore drills (spec 049): a fake pool of throwaway targets; the fake VMs' backups restore
       # into it, and no hypervisor is touched.
       IP_DRILL: fake
@@ -157,6 +160,9 @@ services:
       IP_STORAGE: fake
       IP_STORAGE_CONTROL_PORT: "9504"
       IP_MOUNT_CONTROL_PORT: "9505"
+      # Host housekeeping (spec 110): a fake hypervisor node with pending updates, two SSDs (one at
+      # 85 percent wearout) and the node firewall off.
+      IP_HOUSEKEEPING: fake
       # Expiry watch (spec 065): a fake source with a certificate in each state, a domain, a VPN
       # key and two tunnels, collected every five minutes. The control port moves its dates.
       IP_EXPIRY: fake
