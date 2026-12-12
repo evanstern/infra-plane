@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T02:09:05Z'
+updated_date: '2026-12-12T02:24:31Z'
 labels:
   - placeholder
   - roadmap
@@ -65,4 +65,7 @@ Product design (TASK-96): Lives on the Logs tab of node, VM, stack and service p
 Operator answers 2026-12-12: Q-A = Loki (first adapter; VictoriaLogs, built before the answer, stays as a second adapter); Q-B = only read. Spec amended; D4 settled as grouped selectors (OR of AND-groups).
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (phase 1, T001-T005; served= from the implementer's report)
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(T005a, T005b, phase 2 T006-T010; served= from the implementer's report)
 <!-- SECTION:NOTES:END -->
