@@ -66,6 +66,7 @@ const ACTION_WORDS: Readonly<Record<string, string>> = {
   "workload.stop": "stop",
   "storage.remount": "remount",
   "host.patch": "patch",
+  "host.command": "command",
   "route.sync": "route sync",
   "dns.sync": "DNS sync",
 };
