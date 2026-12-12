@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T00:23:27Z'
+updated_date: '2026-12-12T00:44:36Z'
 labels:
   - placeholder
   - roadmap
@@ -64,4 +64,7 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Operator answers 2026-12-12: Q-A notifier = Gotify (first real adapter; built in notifier-gotify). Q-B = declared now, learned later; follow-up card created for learned baselines.
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (phases 3+4, T007-T014; served= from the implementer's report)
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(phases 5+6, T015-T020; served= from the implementer's report)
 <!-- SECTION:NOTES:END -->
