@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createFetchCache, runQuery, TOP_FETCH } from "../src/app/qa-query.js";
+import {
+  createFetchCache,
+  MAX_ENTITY_NAMES,
+  matchEntityNames,
+  runQuery,
+  TOP_FETCH,
+} from "../src/app/qa-query.js";
 import { createStubSource } from "./support/stub-source.js";
 
 const clock = () => new Date();
@@ -137,5 +143,117 @@ describe("runQuery", () => {
     expect(out.hitCount).toBe(0);
     expect(out.chunks).toEqual([]);
     expect(s.calls.fetch).toBe(0);
+  });
+});
+
+describe("matchEntityNames (spec 091)", () => {
+  it("matches whole words, ignoring case, and returns the name as listed", () => {
+    expect(matchEntityNames("what is Demo-Web doing", ["demo-web", "demo-db"])).toEqual([
+      "demo-web",
+    ]);
+    expect(matchEntityNames("the webhook is down", ["web"])).toEqual([]);
+    expect(matchEntityNames("is web up?", ["web"])).toEqual(["web"]);
+  });
+
+  it("takes the longest name first, so web-1 does not also count web", () => {
+    expect(matchEntityNames("status of web-1", ["web", "web-1"])).toEqual(["web-1"]);
+    expect(matchEntityNames("web-1 and web", ["web", "web-1"])).toEqual(["web-1", "web"]);
+  });
+
+  it("caps at three names and ignores names shorter than three characters", () => {
+    const names = ["alpha", "bravo", "charlie", "delta"];
+    expect(matchEntityNames("alpha bravo charlie delta", names)).toHaveLength(MAX_ENTITY_NAMES);
+    expect(matchEntityNames("db and x1 and ab", ["db", "x1", "ab"])).toEqual([]);
+  });
+
+  it("matches regex characters literally and counts a repeated name once", () => {
+    expect(matchEntityNames("is a.b up", ["a.b"])).toEqual(["a.b"]);
+    expect(matchEntityNames("is axb up", ["a.b"])).toEqual([]);
+    expect(matchEntityNames("c++ tools", ["c++"])).toEqual(["c++"]);
+    expect(matchEntityNames("is nas1 up", ["nas1", "NAS1", "nas1"])).toEqual(["nas1"]);
+  });
+});
+
+describe("runQuery with entity names (spec 091)", () => {
+  // A source that ranks by shared words: noise shares the common words, entity notes only the name.
+  const noise = Array.from({ length: 10 }, (_, i) => ({
+    id: `noise${i}`,
+    content: `what do the notes say about project ${i} and what is it doing now`,
+  }));
+  const entity = [
+    { id: "ent1", content: "zebra-vm was migrated last week" },
+    { id: "ent2", content: "zebra-vm has a nightly backup" },
+  ];
+  const question = "what do the notes say about zebra-vm, and what is it doing now?";
+  const rankByWords = (items: readonly { id: string; content: string }[]) => {
+    const s = createStubSource({ name: "docs", items });
+    const search = s.search.bind(s);
+    s.search = async (q, d) => {
+      const hits = await search(q, d);
+      const words = new Set(q.toLowerCase().match(/[\p{L}\p{N}-]+/gu) ?? []);
+      const score = (id: string) =>
+        (
+          items
+            .find((i) => i.id === id)
+            ?.content.toLowerCase()
+            .match(/[\p{L}\p{N}-]+/gu) ?? []
+        ).filter((w) => words.has(w)).length;
+      return hits.sort((a, b) => score(b.id) - score(a.id)).map((h, i) => ({ ...h, rank: i + 1 }));
+    };
+    return s;
+  };
+
+  it("misses the entity notes without names and reaches them with the name", async () => {
+    const without = await runQuery(opts([rankByWords([...noise, ...entity])]), question);
+    expect(without.chunks.some((c) => c.itemId.startsWith("ent"))).toBe(false);
+    const withName = await runQuery(
+      { ...opts([rankByWords([...noise, ...entity])]), entityNames: ["zebra-vm", "other"] },
+      question,
+    );
+    const ids = withName.chunks.map((c) => c.itemId);
+    expect(ids).toContain("ent1");
+    expect(ids).toContain("ent2");
+    expect(ids.length).toBeLessThanOrEqual(TOP_FETCH);
+  });
+
+  it("searches once per source when no name matches", async () => {
+    const s = rankByWords([...noise, ...entity]);
+    await runQuery({ ...opts([s]), entityNames: ["unrelated"] }, question);
+    expect(s.calls.search).toBe(1);
+  });
+
+  it("fetches a hit found by several searches once", async () => {
+    const s = createStubSource({
+      name: "docs",
+      items: [{ id: "both", content: "zebra-vm notes about things" }],
+    });
+    const out = await runQuery({ ...opts([s]), entityNames: ["zebra-vm"] }, "notes zebra-vm");
+    expect(s.calls.search).toBe(2);
+    expect(s.calls.fetch).toBe(1);
+    expect(out.chunks.map((c) => c.itemId)).toEqual(["both"]);
+  });
+
+  it("counts a failed or slow entity search against its source", async () => {
+    const down = createStubSource({ name: "docs", items: [{ id: "a", content: "zebra-vm" }] });
+    const search = down.search.bind(down);
+    down.search = async (q, d) => {
+      if (q === "zebra-vm") throw new Error("boom");
+      return search(q, d);
+    };
+    const failedOut = await runQuery({ ...opts([down]), entityNames: ["zebra-vm"] }, "zebra-vm?");
+    expect(failedOut.failed).toEqual(["docs"]);
+    expect(failedOut.chunks.map((c) => c.itemId)).toEqual(["a"]);
+
+    const slow = createStubSource({ name: "docs", items: [{ id: "a", content: "zebra-vm" }] });
+    const slowSearch = slow.search.bind(slow);
+    slow.search = async (q, d) => {
+      if (q === "zebra-vm") await new Promise((r) => setTimeout(r, 100));
+      return slowSearch(q, d);
+    };
+    const slowOut = await runQuery(
+      { ...opts([slow], 20), entityNames: ["zebra-vm"] },
+      "about zebra-vm?",
+    );
+    expect(slowOut.timedOut).toEqual(["docs"]);
   });
 });
