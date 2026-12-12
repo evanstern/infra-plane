@@ -155,3 +155,13 @@ export const describeCadence = (cadence: Cadence): string => {
       return `Weekly on ${WEEKDAY_NAMES[cadence.day]} at ${cadence.at}`;
   }
 };
+
+/**
+ * The instant `days` calendar days from `at`, at the same wall-clock time in the zone (a day that
+ * has 23 or 25 hours at a DST change still counts as one). Negative `days` go back.
+ */
+export const addLocalDays = (at: Date, days: number, timeZone: string): Date => {
+  const w = wallOf(at.getTime(), timeZone);
+  const base = wallToInstant(w.y, w.mo, w.d + days, w.h, w.mi, timeZone);
+  return new Date(base + w.s * 1000 + (at.getTime() % 1000));
+};

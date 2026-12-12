@@ -18,6 +18,7 @@ import {
   applyRefusal,
   effectiveStatus,
   GateError,
+  isDrillTarget,
   isLive,
   isMountTarget,
   isWorkloadTarget,
@@ -41,6 +42,7 @@ import type { HypervisorAction, HypervisorPort, TaskRef, Vm, VmRef } from "../po
 import type { RecordStorePort, StoredRecord } from "../ports/record-store.js";
 import type { WorkloadRuntimePort } from "../ports/workload-runtime.js";
 import type { AuditService } from "./audit-service.js";
+import { createDrillFamily, type DrillGateOptions } from "./gate-drill.js";
 import type {
   ActionFamily,
   GateKit,
@@ -83,7 +85,8 @@ interface TargetCounterRecord extends StoredRecord {
 
 export interface GateCaller {
   readonly actor: Actor;
-  readonly surface: "ui" | "mcp";
+  /** `system` is the scheduler proposing a plan (spec 049); it can plan but never approve. */
+  readonly surface: "ui" | "mcp" | "system";
 }
 
 export interface PlanChangeInput {
@@ -131,6 +134,8 @@ export interface GateOptions {
   >;
   /** The storage service's remount side, for `storage.remount` plans (spec 060); absent: refused. */
   readonly storage?: StorageRemounts;
+  /** Restore drills (spec 049); absent: `drill.run` and `drill.cleanup` are refused as unsupported. */
+  readonly drill?: DrillGateOptions;
   /** Called after every apply ends (for example to refresh the inventory). */
   readonly onApplied?: (plan: PlanRecord) => void;
 }
@@ -350,6 +355,8 @@ export const createGate = (opts: GateOptions): Gate => {
       case "workload.restart":
       case "workload.stop":
       case "storage.remount":
+      case "drill.run":
+      case "drill.cleanup":
         throw workloadNotYet(action);
       case "vm.start":
         return {
@@ -477,6 +484,8 @@ export const createGate = (opts: GateOptions): Gate => {
       case "workload.restart":
       case "workload.stop":
       case "storage.remount":
+      case "drill.run":
+      case "drill.cleanup":
         return false;
       case "vm.start":
         return caps.power.start;
@@ -497,7 +506,12 @@ export const createGate = (opts: GateOptions): Gate => {
 
   /** A VM plan's target, fingerprint and VM id; the VM family never holds a workload plan. */
   const vmOf = (plan: PlanRecord) => {
-    if (isWorkloadTarget(plan.target) || isMountTarget(plan.target) || plan.vmid === null) {
+    if (
+      isWorkloadTarget(plan.target) ||
+      isMountTarget(plan.target) ||
+      isDrillTarget(plan.target) ||
+      plan.vmid === null
+    ) {
       throw new Error(`plan ${plan.id} is not a VM plan`);
     }
     return { target: plan.target, fingerprint: plan.fingerprint as Fingerprint, vmid: plan.vmid };
@@ -509,7 +523,14 @@ export const createGate = (opts: GateOptions): Gate => {
       case "workload.restart":
       case "workload.stop":
       case "storage.remount":
-        throw workloadNotYet(step.kind);
+      case "drill.run":
+      case "drill.cleanup":
+      case "drill.restore":
+      case "drill.start":
+      case "drill.check":
+      case "drill.record":
+      case "drill.teardown":
+        throw workloadNotYet(step.kind as PlanAction);
       case "vm.start":
         return hypervisor.start(ref);
       case "vm.shutdown":
@@ -688,9 +709,15 @@ export const createGate = (opts: GateOptions): Gate => {
 
   const runPlan = async (caller: GateCaller, plan: PlanRecord): Promise<void> => {
     try {
+      const family = familyFor(plan.action);
+      const always = family.alwaysRun ?? [];
+      let halted = false;
       for (const step of plan.steps) {
-        const status = await familyFor(plan.action).runStep(plan, step);
-        if (status !== "succeeded") break; // later steps stay pending → skipped
+        // After a step does not succeed, later steps stay pending → skipped, except the family's
+        // always-run steps (spec 049), which still run.
+        if (halted && !always.includes(step.kind)) continue;
+        const status = await family.runStep(plan, step);
+        if (status !== "succeeded") halted = true;
       }
       await finish(caller, plan.id, null);
     } catch (e) {
@@ -771,7 +798,10 @@ export const createGate = (opts: GateOptions): Gate => {
 
   const vmFamily: ActionFamily = {
     noun: "VM",
-    owns: (action) => !action.startsWith("workload.") && !action.startsWith("storage."),
+    owns: (action) =>
+      !action.startsWith("workload.") &&
+      !action.startsWith("storage.") &&
+      !action.startsWith("drill."),
 
     async plan(input: PlanInput, id: string): Promise<PlannedChange> {
       const action = input.action;
@@ -816,6 +846,8 @@ export const createGate = (opts: GateOptions): Gate => {
         case "workload.restart":
         case "workload.stop":
         case "storage.remount":
+        case "drill.run":
+        case "drill.cleanup":
           throw workloadNotYet(action);
         case "vm.start":
           expectedResult = "The VM will be running.";
@@ -899,10 +931,17 @@ export const createGate = (opts: GateOptions): Gate => {
   const families: ActionFamily[] = [
     createWorkloadFamily(kit, opts.runtimes ?? new Map()),
     createStorageFamily(kit, opts.storage),
+    ...(opts.drill ? [createDrillFamily(kit, { ...opts.drill, hypervisor, adapter })] : []),
     vmFamily,
   ];
-  const familyFor = (action: PlanAction): ActionFamily =>
-    families.find((f) => f.owns(action)) ?? vmFamily;
+  const familyFor = (action: PlanAction): ActionFamily => {
+    const found = families.find((f) => f.owns(action));
+    if (found) return found;
+    if (action.startsWith("drill.")) {
+      throw new GateError("unsupported", "restore drills are not configured");
+    }
+    return vmFamily;
+  };
 
   const gate: Gate = {
     async planChange(caller, input) {
@@ -1135,16 +1174,21 @@ export const createGate = (opts: GateOptions): Gate => {
           { limit: 100, ...(cursor ? { cursor } : {}) },
         );
         for (const p of page.items) {
+          // A family's always-run steps (spec 049) are not closed here: they run again below. They
+          // are idempotent by contract (a target already gone is not an error), so this is safe.
+          const always = familyFor(p.action).alwaysRun ?? [];
           const done = await update(p.id, (cur) =>
             cur.status !== "applying"
               ? null
               : {
                   steps: cur.steps.map((s) =>
-                    s.status === "running"
-                      ? { ...s, status: "unknown" as const }
-                      : s.status === "pending"
-                        ? { ...s, status: "skipped" as const }
-                        : s,
+                    always.includes(s.kind) && (s.status === "running" || s.status === "pending")
+                      ? { ...s, status: "pending" as const }
+                      : s.status === "running"
+                        ? { ...s, status: "unknown" as const }
+                        : s.status === "pending"
+                          ? { ...s, status: "skipped" as const }
+                          : s,
                   ),
                   status: "applied",
                   outcome: "unknown",
@@ -1153,6 +1197,17 @@ export const createGate = (opts: GateOptions): Gate => {
           );
           if (done.status === "applied" && done.outcome === "unknown") {
             count++;
+            const family = familyFor(done.action);
+            for (const step of done.steps) {
+              if (step.status !== "pending" || !always.includes(step.kind)) continue;
+              try {
+                await family.runStep(done, step);
+              } catch {
+                await setStep(done.id, step.index, { status: "unknown", endedAt: iso() }).catch(
+                  () => undefined,
+                );
+              }
+            }
             await audit.record({
               actor: { kind: "system" },
               surface: "system",

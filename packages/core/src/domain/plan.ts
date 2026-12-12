@@ -8,18 +8,28 @@
 // Every timestamp except createdAt is an ISO string: record stores revive only createdAt as a
 // Date, so a Date field would compare as a string on one store and a Date on another.
 import {
+  type DrillPlanTarget,
   type ErrorCode,
   PLAN_ACTIONS,
   type PlanAction,
   type PlanOutcome,
   type PlanStatus,
+  type PlanStepKind,
   type StepStatus,
 } from "@infra-plane/contracts";
 import type { Actor } from "./audit.js";
 import type { PlanFingerprint } from "./fingerprint.js";
 
-export { PLAN_ACTIONS, type PlanAction, type PlanOutcome, type PlanStatus, type StepStatus };
-export type StepKind = PlanAction;
+export {
+  type DrillPlanTarget,
+  PLAN_ACTIONS,
+  type PlanAction,
+  type PlanOutcome,
+  type PlanStatus,
+  type StepStatus,
+};
+/** A step's kind: a plan action, or one of the drill family's own steps (spec 049). */
+export type StepKind = PlanStepKind;
 
 export interface PlanStep {
   readonly index: number;
@@ -63,10 +73,11 @@ export interface MountPlanTarget {
   readonly vmid: number | null;
 }
 
-export type PlanTarget = VmPlanTarget | WorkloadPlanTarget | MountPlanTarget;
+export type PlanTarget = VmPlanTarget | WorkloadPlanTarget | MountPlanTarget | DrillPlanTarget;
 
 export const isWorkloadTarget = (t: PlanTarget): t is WorkloadPlanTarget => t.kind === "workload";
 export const isMountTarget = (t: PlanTarget): t is MountPlanTarget => t.kind === "mount";
+export const isDrillTarget = (t: PlanTarget): t is DrillPlanTarget => t.kind === "drill";
 
 export interface PlanRecord {
   readonly id: string;
@@ -123,6 +134,7 @@ export type GateErrorCode = Extract<
   | "runtime.unsupported"
   | "runtime.unreachable"
   | "health.bad_entity"
+  | "hygiene.bad_entity"
   | "catalog.conflict"
   | "catalog.not_found"
   | "catalog.read_only"
@@ -132,6 +144,7 @@ export type GateErrorCode = Extract<
   | "storage.unknown_share"
   | "storage.unknown_instance"
   | "storage.no_remount"
+  | "forbidden"
 >;
 
 /** A refusal by the write gate. Surfaces map it to their own refusal (and audit it). */

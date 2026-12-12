@@ -1,11 +1,17 @@
 // The Inbox kind registry's types (spec 034 D1). A kind turns facts the core already holds into
 // inbox items; the Inbox service walks the registered kinds and knows none of them by name.
-import type { ForecastDetail, HealthReportView, StorageSubject } from "@infra-plane/contracts";
+import type {
+  ForecastDetail,
+  HealthReportView,
+  HygieneReportView,
+  StorageSubject,
+} from "@infra-plane/contracts";
 import type { InboxGroup, InboxItem } from "../../domain/inbox.js";
 import type { PlanRecord } from "../../domain/plan.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import type { AgentRunRecord } from "../agent-runs/runs.js";
 import type { BackupState } from "../backups.js";
+import type { DrillLeftover } from "../drills/service.js";
 import type { InventorySnapshot } from "../inventory.js";
 
 /** A storage subject with its forecast, for `storage.will-fill` (spec 060). */
@@ -29,6 +35,12 @@ export interface CollectContext {
   readonly health?: HealthReportView;
   /** Storage subjects that are filling or full, with their forecasts; absent without storage. */
   readonly storage?: readonly StorageFact[];
+  /** The host hygiene report (spec 048); absent when no hygiene source is configured. */
+  readonly hygiene?: HygieneReportView;
+  /** Throwaway drill targets left behind (spec 049); absent when drills are not configured. */
+  readonly drillLeftovers?: readonly DrillLeftover[];
+  /** Restore drills are configured (spec 049): the unproven item then offers "Plan a drill". */
+  readonly drillsConfigured?: boolean;
   /** For a kind that needs more than the above (later slices). */
   readonly store?: RecordStorePort;
 }

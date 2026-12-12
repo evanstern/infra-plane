@@ -78,6 +78,7 @@ export function backupSummary(plan: PlanDetail): string {
 }
 
 // Workload targets (spec 044) have no node or required VMID; phase 5 gives them their own card.
+// A drill clean-up's target (spec 049) is a throwaway target by its label.
 const targetName = (plan: PlanDetail): string =>
   plan.target.kind === "workload" ? plan.target.workloadName : plan.target.name;
 
@@ -86,7 +87,9 @@ const targetLabel = (plan: PlanDetail) =>
     ? `${plan.target.workloadName} (on ${plan.target.host})`
     : plan.target.kind === "mount"
       ? plan.target.name
-      : `${plan.target.name} (VMID ${plan.target.vmid})`;
+      : plan.target.kind === "drill"
+        ? `${plan.target.name} (drill target ${plan.target.targetId})`
+        : `${plan.target.name} (VMID ${plan.target.vmid})`;
 
 /**
  * The amber band of a destructive plan. The one place the hue is drawn, so the plan page and the
@@ -323,6 +326,8 @@ export function PlanCard({
                   </>
                 ) : null}
               </span>
+            ) : plan.target.kind === "drill" ? (
+              <>drill target {plan.target.targetId}</>
             ) : (
               <>
                 <Link to={`/estate/vms/${plan.target.vmid}`} className="font-mono underline">
@@ -424,6 +429,13 @@ export function PlanCard({
                 <dt className="text-fg-muted">Source</dt>
                 <dd className="font-mono">{plan.fingerprint.source ?? "none"}</dd>
               </>
+            ) : "backupExists" in plan.fingerprint ? (
+              <>
+                <dt className="text-fg-muted">Backup</dt>
+                <dd className="font-mono">{plan.fingerprint.backupId ?? "none"}</dd>
+                <dt className="text-fg-muted">Backup exists</dt>
+                <dd className="font-mono">{plan.fingerprint.backupExists ? "yes" : "no"}</dd>
+              </>
             ) : (
               <>
                 <dt className="text-fg-muted">State</dt>
@@ -449,7 +461,9 @@ export function PlanCard({
               ? "workload"
               : "mountPoint" in plan.fingerprint
                 ? "mount"
-                : "VM"}{" "}
+                : "backupExists" in plan.fingerprint
+                  ? "backup"
+                  : "VM"}{" "}
             no longer matches this state.
           </p>
         </section>

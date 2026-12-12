@@ -284,7 +284,7 @@ because its Health tab is where a stale mount's check is, and an empty Health ta
 
 ## D35. Demo control ports and how the screenshots were taken (T013, T016)
 
-`IP_STORAGE_CONTROL_PORT` (9503) and `IP_MOUNT_CONTROL_PORT` (9504) are read in `index.ts` like the
+`IP_STORAGE_CONTROL_PORT` (9504) and `IP_MOUNT_CONTROL_PORT` (9505) are read in `index.ts` like the
 runtime's control port, are refused without `IP_STORAGE=fake`, and are published in
 `deploy/compose.demo.yaml`. `dev.ts` seeds the history and runs the fake storage but starts no control
 port. Screenshots in `/tmp/task43-shots/` come from `dev.js` with `IP_STORAGE=fake`, the fake issuer

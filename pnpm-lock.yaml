@@ -283,6 +283,9 @@ importers:
       '@infra-plane/agent-runtime-hermes':
         specifier: workspace:*
         version: link:../../packages/agent-runtime-hermes
+      '@infra-plane/alerts-intake':
+        specifier: workspace:*
+        version: link:../../packages/alerts-intake
       '@infra-plane/api':
         specifier: workspace:*
         version: link:../api
@@ -304,12 +307,24 @@ importers:
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@infra-plane/drill-fake':
+        specifier: workspace:*
+        version: link:../../packages/drill-fake
+      '@infra-plane/drill-proxmox':
+        specifier: workspace:*
+        version: link:../../packages/drill-proxmox
       '@infra-plane/health-fake':
         specifier: workspace:*
         version: link:../../packages/health-fake
       '@infra-plane/health-gatus':
         specifier: workspace:*
         version: link:../../packages/health-gatus
+      '@infra-plane/host-fake':
+        specifier: workspace:*
+        version: link:../../packages/host-fake
+      '@infra-plane/host-ssh':
+        specifier: workspace:*
+        version: link:../../packages/host-ssh
       '@infra-plane/hypervisor-fake':
         specifier: workspace:*
         version: link:../../packages/hypervisor-fake
@@ -340,6 +355,12 @@ importers:
       '@infra-plane/mount-ssh':
         specifier: workspace:*
         version: link:../../packages/mount-ssh
+      '@infra-plane/notifier-fake':
+        specifier: workspace:*
+        version: link:../../packages/notifier-fake
+      '@infra-plane/notifier-gotify':
+        specifier: workspace:*
+        version: link:../../packages/notifier-gotify
       '@infra-plane/runtime-docker':
         specifier: workspace:*
         version: link:../../packages/runtime-docker
@@ -349,6 +370,9 @@ importers:
       '@infra-plane/source-akashic':
         specifier: workspace:*
         version: link:../../packages/source-akashic
+      '@infra-plane/source-alerts':
+        specifier: workspace:*
+        version: link:../../packages/source-alerts
       '@infra-plane/source-backups':
         specifier: workspace:*
         version: link:../../packages/source-backups
@@ -382,6 +406,9 @@ importers:
       hono:
         specifier: 5.0.0
         version: 5.0.0
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -483,6 +510,19 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/alerts-intake:
+    dependencies:
+      '@infra-plane/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/backup-archive:
     dependencies:
       '@infra-plane/core':
@@ -563,6 +603,29 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/drill-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/drill-proxmox:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+      '@infra-plane/hypervisor-proxmox':
+        specifier: workspace:*
+        version: link:../hypervisor-proxmox
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/health-fake:
     dependencies:
       '@infra-plane/core':
@@ -582,6 +645,38 @@ importers:
       '@infra-plane/config':
         specifier: workspace:*
         version: link:../config
+
+  packages/host-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@infra-plane/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+
+  packages/host-ssh:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+      ssh2:
+        specifier: 1.17.0
+        version: 1.17.0
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@infra-plane/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@types/ssh2':
+        specifier: 1.15.6
+        version: 1.15.6
 
   packages/hypervisor-fake:
     dependencies:
@@ -682,6 +777,26 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/notifier-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/notifier-gotify:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/runtime-docker:
     dependencies:
       '@infra-plane/core':
@@ -720,6 +835,25 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+
+  packages/source-alerts:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/alerts-intake':
+        specifier: workspace:*
+        version: link:../alerts-intake
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@infra-plane/notifier-fake':
+        specifier: workspace:*
+        version: link:../notifier-fake
+      '@infra-plane/store-memory':
+        specifier: workspace:*
+        version: link:../store-memory
 
   packages/source-backups:
     dependencies:

@@ -640,6 +640,7 @@ export const createQa = (opts: QaOptions): Qa => {
               summary: phase.confirmation.summary,
               records: [...phase.confirmation.records],
               reasonRequired: phase.confirmation.reasonRequired,
+              ...(phase.confirmation.mark === undefined ? {} : { mark: phase.confirmation.mark }),
               state: "pending",
               requestedAt: at.toISOString(),
               expiresAt: new Date(at.getTime() + CONFIRMATION_TTL_MS).toISOString(),

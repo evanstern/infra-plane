@@ -84,6 +84,34 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That is not a valid entity key.",
   },
+  // Alerts and detectors (spec 059).
+  "alerts.bad_token": {
+    status: 401,
+    retryable: false,
+    message: "The sender token is missing or wrong.",
+  },
+  "alerts.bad_payload": {
+    status: 400,
+    retryable: false,
+    message: "The alert payload is not valid.",
+  },
+  "alerts.unknown_sender": {
+    status: 404,
+    retryable: false,
+    message: "That sender is not configured.",
+  },
+  "alerts.too_large": { status: 413, retryable: false, message: "The request body is too large." },
+  "alerts.rate_limited": { status: 429, retryable: true, message: "Too many requests; slow down." },
+  "alerts.unknown_group": {
+    status: 404,
+    retryable: false,
+    message: "That alert group was not found.",
+  },
+  "alerts.unknown_notifier": {
+    status: 404,
+    retryable: false,
+    message: "That notifier is not configured.",
+  },
   // Service catalog (spec 046).
   "catalog.conflict": {
     status: 409,
@@ -131,6 +159,12 @@ export const ERROR_CODES = {
     status: 409,
     retryable: false,
     message: "This mount probe cannot remount.",
+  },
+  // Host hygiene (spec 048).
+  "hygiene.bad_entity": {
+    status: 400,
+    retryable: false,
+    message: "That is not a valid host entity (vm:<vmid> or node:<name>).",
   },
 } as const satisfies Record<
   string,

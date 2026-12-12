@@ -1,2 +1,5 @@
 # round-1 design mock: placeholder agent-key URN (identifier, not a secret); TASK-9
 7f160a20322952ca412d743ff35ed7cb4808fee5:docs/design/design-system/round-1/fixture.js:generic-api-key:70
+# host-hygiene tests: fake OpenSSH key header and a fake sentinel string in test fixtures (not secrets); the tree builds them at runtime since 2955b5a; TASK-42
+430f0a77b14c4f22d30cfd4a3e5acd41948b85b0:apps/server/test/hygiene-api.test.ts:generic-api-key:49
+11dd04a0710778643439247815ba2b32de3fde31:packages/host-ssh/test/errors.test.ts:generic-api-key:60

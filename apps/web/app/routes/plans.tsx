@@ -13,6 +13,7 @@ import {
 } from "@infra-plane/ui/components/ui/table";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
+import { useDrillCleanupLink } from "~/components/backups/drill-links";
 import { SignInCard } from "~/components/sign-in-card";
 import {
   formatTime,
@@ -36,14 +37,20 @@ const planTargetName = (target: { name: string } | { workloadName: string }): st
  * on a VM has none.
  */
 const planTargetPlace = (
-  target: { vmid: number | null } | { host: string; stack: string } | { share: string },
+  target:
+    | { vmid: number | null }
+    | { host: string; stack: string }
+    | { share: string }
+    | { targetId: string },
   vmid: number | null,
 ): string =>
   "stack" in target
     ? `${target.host} / ${target.stack}`
     : "share" in target
       ? target.share
-      : String(vmid);
+      : "targetId" in target
+        ? `drill target ${target.targetId}`
+        : String(vmid);
 
 export const handle = { view: plansView };
 
@@ -82,6 +89,7 @@ function PlansView({
   const [cursor, setCursor] = useState<string | null>(loaderData.nextCursor);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const cleanup = useDrillCleanupLink();
 
   useEffect(() => {
     setPlans(loaderData.plans);
@@ -106,6 +114,14 @@ function PlansView({
   return (
     <section className="space-y-4">
       <h1 className="text-2xl font-semibold">Plans</h1>
+      {cleanup.error ? (
+        <p
+          role="alert"
+          className="rounded-md border border-destructive p-3 text-sm text-destructive"
+        >
+          {cleanup.error}
+        </p>
+      ) : null}
       <form
         className="flex flex-wrap items-end gap-3"
         onSubmit={(e) => {

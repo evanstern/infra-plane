@@ -5,6 +5,11 @@ export {
 // Contract suites shared by adapter packages. Other suites are added here as they are written.
 
 export {
+  alertIntakeContract,
+  type IntakeFixtures,
+  type IntakeHarness,
+} from "./alert-intake.contract.js";
+export {
   type BackupFixture,
   type BackupSourceFixtures,
   type BackupSourceHarness,
@@ -17,6 +22,8 @@ export {
   checkSourceContract,
 } from "./check-source.contract.js";
 export { contextSourceContract } from "./context-source.contract.js";
+export { type DrillTargetHarness, drillTargetContract } from "./drill-target.contract.js";
+export { type HostFactsHarness, hostFactsContract } from "./host-facts.contract.js";
 export { hypervisorContract } from "./hypervisor.contract.js";
 export {
   type ContractUser,
@@ -35,6 +42,11 @@ export {
   type MountProbeHarness,
   mountProbeContract,
 } from "./mount-probe.contract.js";
+export {
+  type NotifierHarness,
+  notifierContract,
+  sampleNotification,
+} from "./notifier.contract.js";
 export { recordStoreContract } from "./record-store.contract.js";
 export {
   type RuntimeContractFixtures,

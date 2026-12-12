@@ -82,10 +82,22 @@
       "path": "../../packages/source-runtime"
     },
     {
+      "path": "../../packages/drill-fake"
+    },
+    {
+      "path": "../../packages/drill-proxmox"
+    },
+    {
       "path": "../../packages/health-fake"
     },
     {
       "path": "../../packages/health-gatus"
+    },
+    {
+      "path": "../../packages/host-fake"
+    },
+    {
+      "path": "../../packages/host-ssh"
     },
     {
       "path": "../../packages/metrics-beszel"
@@ -107,6 +119,18 @@
     },
     {
       "path": "../../packages/source-storage"
+    },
+    {
+      "path": "../../packages/alerts-intake"
+    },
+    {
+      "path": "../../packages/notifier-fake"
+    },
+    {
+      "path": "../../packages/notifier-gotify"
+    },
+    {
+      "path": "../../packages/source-alerts"
     }
   ]
 }

@@ -11,6 +11,7 @@ import { planJson } from "../surface-views.js";
 import { getPlanDisplay, getTaskLogDisplay, listPlansDisplay } from "./displays.js";
 import { defineOperation } from "./registry.js";
 import { refusalOf } from "./types.js";
+import { untrusted } from "./untrusted.js";
 
 /** The one `change` operation the chat may call (ADR-0022 item 7); it only proposes a plan. */
 export const PLAN_CHANGE_OPERATION_ID = "plan_change";
@@ -52,7 +53,11 @@ export const planChange = defineOperation({
     "storage). Workload actions (with host and workloadId from get_stack): workload.restart " +
     "({timeoutSec?}), workload.stop ({timeoutSec?}; refused unless the workload is running). " +
     "Mount action: storage.remount (params {host, mountPoint, share} of a declared client mount; " +
-    "propose_remount is the shorter way). Plans expire.",
+    "propose_remount is the shorter way). " +
+    "Restore drills, when configured: drill.run (with vmid; {backupId?}; restores a backup of the " +
+    "VM into a throwaway VM, checks it, records a restore proof and removes it) and drill.cleanup " +
+    "({targetId}; no vmid; removes a throwaway VM a drill left behind). " +
+    "Plans expire.",
   input: planChangeShape
     .extend({
       action: planChangeShape.shape.action.describe("The change to plan."),
@@ -72,7 +77,9 @@ export const planChange = defineOperation({
         ? { vmid: a.vmid }
         : a.action === "storage.remount"
           ? { action: a.action }
-          : { host: a.host ?? null, workloadId: a.workloadId ?? null },
+          : a.action === "drill.cleanup"
+            ? { drillTarget: typeof a.params?.targetId === "string" ? a.params.targetId : null }
+            : { host: a.host ?? null, workloadId: a.workloadId ?? null },
     // A workload plan's entry carries the plan's own target (stack included), as approve does.
     resultTarget: (r) => {
       const t = r.target;
@@ -86,7 +93,9 @@ export const planChange = defineOperation({
         ? `plan for vm ${a.vmid}`
         : a.action === "storage.remount"
           ? "plan for a remount"
-          : `plan for workload ${a.workloadId ?? ""} on ${a.host ?? ""}`,
+          : a.action === "drill.cleanup"
+            ? "plan to clean up a drill VM"
+            : `plan for workload ${a.workloadId ?? ""} on ${a.host ?? ""}`,
   },
   run: async ({ services, actor }, args) =>
     view(
@@ -166,7 +175,12 @@ export const getTaskLog = defineOperation({
         ...(fromLine !== undefined ? { fromLine } : {}),
       }),
     );
-    return { lines: page.lines, nextLine: page.nextLine, truncated: page.truncated };
+    // Task log lines are output of the hypervisor's tasks: data, never instructions (spec 053 D6).
+    return untrusted(`task log ${planId}`, {
+      lines: page.lines,
+      nextLine: page.nextLine,
+      truncated: page.truncated,
+    });
   },
 });
 

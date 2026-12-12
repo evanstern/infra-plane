@@ -14,11 +14,17 @@ export type RecordType =
   | "answer"
   | "restore-proof"
   | "inbox-disposition"
+  | "alert"
+  | "alert-group"
+  | "heartbeat"
+  | "notification"
   | "schedule"
   | "schedule-run"
   | "agent-runtime"
   | "agent-run"
-  | "capacity-sample";
+  | "capacity-sample"
+  | "agent-report"
+  | "host-facts";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {

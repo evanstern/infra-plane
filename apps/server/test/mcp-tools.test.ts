@@ -226,7 +226,7 @@ describe("one valid call per tool (T002)", () => {
     {
       tool: "get_task_log",
       args: () => ({ planId }),
-      keys: ["lines", "nextLine", "truncated"],
+      keys: ["content", "source", "untrusted"],
       planId: () => planId,
     },
     { tool: "list_plans", args: () => ({ vmid: 9002 }), keys: ["nextCursor", "plans"] },

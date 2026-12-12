@@ -17,6 +17,7 @@ import {
   loadSignedIn,
 } from "~/lib/api";
 import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
+import { hasHygieneContent, loadHygieneOrNull } from "~/lib/hygiene";
 import { stackFlagPill } from "~/lib/runtime";
 import { vmView } from "~/lib/views";
 import type { VmLayoutData, VmStackRow } from "~/lib/vm-layout";
@@ -32,7 +33,7 @@ export function meta({ params }: Route.MetaArgs) {
 // shows only when the VM has something to show on it, so the loader reports the tab ids.
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return loadSignedIn(async () => {
-    const [inventory, canBackUp, subjects, hosts, hasAgentRuntime, health, diskForecast] =
+    const [inventory, canBackUp, subjects, hosts, hasAgentRuntime, health, diskForecast, hygiene] =
       await Promise.all([
         getInventory(),
         getBackupCapabilities().then(
@@ -55,13 +56,15 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
         loadEntityHealthOrNull(`vm:${params.vmid}`),
         // The disk forecast shows where samples exist (spec 060); no storage or a failed read hides it.
         getStorageForecast(`vm:${params.vmid}/disk`).catch(() => null),
+        // Collected host hygiene also fills the tab (spec 048); a failed read leaves it to health.
+        loadHygieneOrNull(`vm:${params.vmid}`),
       ]);
     const vm = inventory.vms.find((v) => String(v.vmid) === params.vmid) ?? null;
     const tabs = vm
       ? [
           "overview",
           "snapshots",
-          ...(hasHealthContent(health) ? ["health"] : []),
+          ...(hasHealthContent(health) || hasHygieneContent(hygiene) ? ["health"] : []),
           "changes",
           ...(subjects.includes(`vm:${vm.vmid}`) ? ["backups"] : []),
         ]

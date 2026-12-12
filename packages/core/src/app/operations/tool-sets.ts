@@ -36,6 +36,9 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_share",
     "get_storage_forecast",
     "propose_remount",
+    "get_host_hygiene",
+    "list_host_hygiene",
+    "list_drills",
     "query_audit",
     "verify_audit",
     "ask_question",
@@ -49,8 +52,36 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_timeline",
     "inbox_list",
     "inbox_item",
+    "list_alert_groups",
+    "get_alert_group",
+    "list_detectors",
     "schedule_list",
     "schedule_runs",
+  ],
+};
+
+/**
+ * Operations only the investigator's key is offered (spec 053 D1, D4, D5): not in the default
+ * agent set, and not in any chat set. `report_hypothesis` is a `record` operation the agent
+ * itself performs, on its own open run; it is the one record write an agent key can make.
+ */
+export const INVESTIGATOR_ONLY_OPERATIONS: readonly string[] = [
+  "find_runbook",
+  "get_document",
+  "report_hypothesis",
+];
+
+/**
+ * The investigator's agent set (spec 053 D1): every `read` operation of the default set, plus
+ * `plan_change` (it may propose a plan, never apply one), and the three investigation tools.
+ * No `apply_change`, no inbox or catalog writes: the only record it can write is a hypothesis on
+ * its own open run. A runtime added with the investigator role gets a key with this set.
+ */
+export const INVESTIGATOR_TOOL_SET: ToolSet = {
+  id: "agent.investigator",
+  operations: [
+    ...DEFAULT_AGENT_TOOL_SET.operations.filter((id) => id !== "apply_change"),
+    ...INVESTIGATOR_ONLY_OPERATIONS,
   ],
 };
 
@@ -65,6 +96,9 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "inbox_undo",
   // The service catalog write (spec 046): an operator edits an entry through the web form.
   "update_service",
+  // Starts an agent run (spec 053 D3): an operator's decision, confirmed in chat or pressed on an
+  // inbox item. No agent key starts a run, the investigator's included.
+  "start_investigation",
   "schedule_create",
   "schedule_update",
   "schedule_pause",
@@ -101,6 +135,7 @@ export const CHAT_BASE_TOOL_SET: ToolSet = {
 /** The tool sets a key can name. */
 export const toolSets: ReadonlyMap<string, ToolSet> = new Map([
   [DEFAULT_AGENT_TOOL_SET.id, DEFAULT_AGENT_TOOL_SET],
+  [INVESTIGATOR_TOOL_SET.id, INVESTIGATOR_TOOL_SET],
 ]);
 
 /** Port name to that port's `capabilities()` object. */
@@ -109,7 +144,12 @@ export type PortFeatures = Readonly<Record<string, unknown>>;
 /** The features of the ports the services hold. */
 export const portFeatures = (
   services: Pick<OperationServices, "hypervisor"> &
-    Partial<Pick<OperationServices, "runtime" | "health" | "catalog" | "storage">>,
+    Partial<
+      Pick<
+        OperationServices,
+        "runtime" | "health" | "catalog" | "storage" | "hygiene" | "alerts" | "detectors" | "drills"
+      >
+    >,
 ): PortFeatures => ({
   hypervisor: services.hypervisor.capabilities(),
   // The runtime "port" is present when the inventory service exists, i.e. hosts are configured.
@@ -125,6 +165,13 @@ export const portFeatures = (
         },
       }
     : {}),
+  // The alert and detector services exist when alerts are configured (spec 059).
+  ...(services.alerts ? { alerts: { groups: true } } : {}),
+  ...(services.detectors ? { detectors: { list: true } } : {}),
+  // The hygiene service exists when a host-facts source is configured (spec 048).
+  ...(services.hygiene ? { hygiene: { hosts: true } } : {}),
+  // The drill service exists when restore drills are configured (spec 049).
+  ...(services.drills ? { drill: { configured: true } } : {}),
   // The catalog service exists when a catalog is configured; `write` says its adapter can write (spec 046).
   ...(services.catalog
     ? { catalog: { configured: true, write: services.catalog.writable() } }

@@ -28,6 +28,13 @@ function row(over: Partial<TimelineEventView> = {}, showEntity = true) {
 }
 
 describe("TimelineRow", () => {
+  it("carries the event id as a stable data-event-id", () => {
+    const { container } = row({ id: "evt-42" });
+    expect(container.querySelector("[data-slot=timeline-row]")?.getAttribute("data-event-id")).toBe(
+      "evt-42",
+    );
+  });
+
   it("renders the time as a fixed-width YYYY-MM-DD HH:mm whatever the date", () => {
     const text = (at: string) => {
       const { container, unmount } = row({ at });

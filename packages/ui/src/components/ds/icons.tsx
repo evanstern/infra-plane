@@ -5,6 +5,7 @@
 // 2px stroke, round caps and joins, content inside a 2px inset.
 import {
   Activity,
+  ArrowUpCircle,
   Ban,
   BellOff,
   CircleAlert,
@@ -25,7 +26,9 @@ import {
   LockOpen,
   Circle as LucideCircle,
   type LucideProps,
+  RotateCcw,
   Send,
+  ShieldAlert,
   ShieldQuestion,
   ShieldX,
   SkipForward,
@@ -136,6 +139,9 @@ const ICONS: Record<IconKey, React.ComponentType<LucideProps>> = {
   BellOff,
   SquareX,
   CircleMinus,
+  ArrowUpCircle,
+  ShieldAlert,
+  RotateCcw,
   Send,
   Hand,
   TrendingUp,

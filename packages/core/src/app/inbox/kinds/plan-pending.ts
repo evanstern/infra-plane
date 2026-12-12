@@ -39,12 +39,19 @@ export const planPending: InboxKind = {
                     name,
                     href: `/estate/shares/${p.target.share.split("/").map(encodeURIComponent).join("/")}`,
                   }
-                : {
-                    kind: "vm",
-                    id: String(p.target.vmid),
-                    name,
-                    href: `/estate/vms/${p.target.vmid}`,
-                  },
+                : p.target.kind === "drill"
+                  ? {
+                      kind: "drill-target",
+                      id: p.target.targetId,
+                      name,
+                      href: `/plans/${encodeURIComponent(p.id)}`,
+                    }
+                  : {
+                      kind: "vm",
+                      id: String(p.target.vmid),
+                      name,
+                      href: `/estate/vms/${p.target.vmid}`,
+                    },
           since: created,
           sinceWord: "waiting",
           deadline: new Date(p.expiresAt),

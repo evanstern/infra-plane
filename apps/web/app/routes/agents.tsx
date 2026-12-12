@@ -11,17 +11,20 @@ import {
 } from "@infra-plane/ui/components/ui/table";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
+import { ReportsSection } from "~/components/reports/reports-section";
 import { SchedulesSection } from "~/components/schedules/schedules-section";
 import { SignInCard } from "~/components/sign-in-card";
-import { isRunFinal, toolCallsText } from "~/lib/agents";
+import { isRunFinal, runKindLabel, toolCallsText } from "~/lib/agents";
 import {
   ApiError,
   formatTime,
   getSchedules,
   isSignedOut,
   listAgentRuntimes,
+  listReports,
   listRuns,
   loadSignedIn,
+  type ReportList,
   type RunList,
   runPath,
   type ScheduleList,
@@ -54,13 +57,17 @@ async function loadRuns(): Promise<RunsData> {
 }
 
 /**
- * Both sections load independently: one API failing leaves the other section showing (its own
+ * The sections load independently: one API failing leaves the other section showing (its own
  * notice replaces the failed one). A 401 from either is still a sign-out for the whole page.
  */
 export async function clientLoader() {
   return loadSignedIn(async () => {
-    const [runs, schedules] = await Promise.allSettled([loadRuns(), getSchedules()]);
-    for (const r of [runs, schedules]) {
+    const [runs, schedules, reports] = await Promise.allSettled([
+      loadRuns(),
+      getSchedules(),
+      listReports(),
+    ]);
+    for (const r of [runs, schedules, reports]) {
       if (r.status === "rejected" && r.reason instanceof ApiError && r.reason.status === 401) {
         throw r.reason;
       }
@@ -68,7 +75,12 @@ export async function clientLoader() {
     return {
       runs: runs.status === "fulfilled" ? runs.value : null,
       schedules: schedules.status === "fulfilled" ? schedules.value : null,
-    } satisfies { runs: RunsData | null; schedules: ScheduleList | null };
+      reports: reports.status === "fulfilled" ? reports.value : null,
+    } satisfies {
+      runs: RunsData | null;
+      schedules: ScheduleList | null;
+      reports: ReportList | null;
+    };
   });
 }
 clientLoader.hydrate = true as const;
@@ -124,6 +136,18 @@ function AgentsView({
           </h2>
           <p data-slot="schedules-unavailable" className="text-sm text-fg-muted">
             Schedules could not be loaded. Reload the page to try again.
+          </p>
+        </section>
+      )}
+      {loaderData.reports ? (
+        <ReportsSection initial={loaderData.reports} />
+      ) : (
+        <section aria-labelledby="reports-heading" className="space-y-2">
+          <h2 id="reports-heading" className="text-lg font-semibold">
+            Reports
+          </h2>
+          <p data-slot="reports-unavailable" className="text-sm text-fg-muted">
+            Reports could not be loaded. Reload the page to try again.
           </p>
         </section>
       )}
@@ -213,6 +237,7 @@ function RunsSection({ initial }: { initial: RunsData }) {
           <TableHeader>
             <TableRow>
               <TableHead>Run</TableHead>
+              <TableHead>Kind</TableHead>
               <TableHead>Agent</TableHead>
               <TableHead>Asked</TableHead>
               <TableHead>Tool calls</TableHead>
@@ -225,6 +250,7 @@ function RunsSection({ initial }: { initial: RunsData }) {
                 <TableCell>
                   <StatusBadge family="Run" state={r.state} />
                 </TableCell>
+                <TableCell data-slot="run-kind">{runKindLabel(r.kind)}</TableCell>
                 <TableCell>
                   <ActorTag kind="agent" name={r.runtimeName} />
                 </TableCell>

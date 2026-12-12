@@ -1,0 +1,31 @@
+{
+  "name": "@infra-plane/host-ssh",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "@infra-plane/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@infra-plane/core": "workspace:*",
+    "ssh2": "1.17.0"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "lint": "biome check ."
+  },
+  "devDependencies": {
+    "@infra-plane/config": "workspace:*",
+    "@types/ssh2": "1.15.6",
+    "@infra-plane/contracts": "workspace:*"
+  }
+}

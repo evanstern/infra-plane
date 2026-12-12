@@ -11,8 +11,10 @@ export const PROOF_LIMITS = { restoredTo: 200, checks: 2000, evidence: 10000 } a
 
 export type ProofOutcome = "passed" | "failed";
 
-/** TASK-40 adds a `drill` kind; the object keeps that change additive. */
-export type ProofAuthor = { readonly kind: "operator"; readonly actor: string };
+/** Who wrote a proof: an operator, or (spec 049) a restore drill, named by the plan that ran it. */
+export type ProofAuthor =
+  | { readonly kind: "operator"; readonly actor: string }
+  | { readonly kind: "drill"; readonly planId: string };
 
 export interface RestoreProof extends StoredRecord {
   /** `urn:infra-plane:restore-proof:<uuid>`. */
@@ -131,5 +133,37 @@ export const buildRestoreProof = (args: {
     outcome: input.outcome,
     evidence: redactSecrets(input.evidence),
     author: { kind: "operator", actor: actor.subject },
+  };
+};
+
+/**
+ * Builds the proof a restore drill writes (spec 049 D5). The author is the drill's plan; the
+ * operator approved that plan, so no operator is needed here. The same limits and redaction as an
+ * operator's proof apply, and the free text is cut to fit rather than refused, since a drill's
+ * output is bounded by the checks, not typed by a person.
+ */
+export const buildDrillProof = (args: {
+  readonly planId: string;
+  readonly subject: string;
+  readonly input: ValidatedProofInput;
+  readonly backupAt: Date;
+  readonly now: Date;
+}): RestoreProof => {
+  const { planId, subject, input, backupAt, now } = args;
+  const fit = (s: string, max: number): string => redactSecrets(s).slice(0, max);
+  return {
+    id: newId("restore-proof"),
+    version: 1,
+    createdAt: now,
+    subject,
+    backupSourceName: input.backupSourceName,
+    backupId: input.backupId,
+    backupAt,
+    performedAt: input.performedAt,
+    restoredTo: fit(input.restoredTo, PROOF_LIMITS.restoredTo),
+    checks: fit(input.checks, PROOF_LIMITS.checks),
+    outcome: input.outcome,
+    evidence: fit(input.evidence, PROOF_LIMITS.evidence),
+    author: { kind: "drill", planId },
   };
 };

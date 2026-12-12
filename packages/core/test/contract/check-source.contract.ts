@@ -77,7 +77,7 @@ export const checkSourceContract = (
       expect(found?.name).toBe(f.name);
       expect(found?.group).toBe(f.group);
       if (f.kind) expect(found?.kind).toBe(f.kind);
-      expect(["http", "tcp", "dns", "container", "share", "volume", "other"]).toContain(
+      expect(["http", "tcp", "dns", "container", "share", "volume", "detector", "other"]).toContain(
         found?.kind,
       );
     });

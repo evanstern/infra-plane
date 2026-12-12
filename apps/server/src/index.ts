@@ -5,13 +5,9 @@ import { serve } from "@hono/node-server";
 import {
   checkRecordOwnership,
   createAgentKeyService,
-  createAuditEventSource,
   createAuditService,
-  createBackupEventSource,
   createInboxService,
   createQaReview,
-  createScheduleEventSource,
-  createTimelineService,
   type HypervisorPort,
   type Qa,
   type RecordRouting,
@@ -39,11 +35,16 @@ import {
   buildRunFollower,
   ensureConfiguredAgentRuntime,
 } from "./agent-runtime-wiring.js";
+import { startAlertsControl } from "./alerts-control.js";
+import { buildMonitoring } from "./alerts-wiring.js";
 import { buildDomainServices, buildQaService, createApp } from "./app.js";
 import { type Config, loadConfig } from "./config.js";
 import { drain } from "./drain.js";
+import { assertNoPoolConflicts } from "./drill-wiring.js";
+import { buildHygiene } from "./hygiene-wiring.js";
 import { buildQaPorts } from "./qa-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
+import { buildTimeline, createReportBinding } from "./reports-wiring.js";
 import { buildRuntime } from "./runtime-wiring.js";
 import { buildScheduler } from "./scheduler-wiring.js";
 import { seedDemoCapacityHistory } from "./storage-wiring.js";
@@ -125,18 +126,15 @@ const main = async (): Promise<void> => {
   }
 
   // Plans left applying by a previous process are closed as unknown, never retried (FR-014).
-  const { inventory, gate, backups, health, storage, builtStorage } = buildDomainServices({
-    config,
-    store,
-    hypervisor,
-    audit,
-    clock,
-    ...(runtime ? { runtime } : {}),
-  });
-
-  // Health (spec 045) is built with the domain services: sources joined with the runtime inventory,
-  // the hypervisor's VMs and the storage check source (spec 060). Credentials are read from the
-  // variables each source names; nothing logs them.
+  const { inventory, gate, backups, drills, drillJob, monitoring, storage, builtStorage } =
+    buildDomainServices({
+      config,
+      store,
+      hypervisor,
+      audit,
+      clock,
+      ...(runtime ? { runtime } : {}),
+    });
 
   // Demo only: the fake storage instances and the fake mount probe have control ports, and the
   // demo history is seeded as capacity samples (quickstart step 1).
@@ -168,6 +166,40 @@ const main = async (): Promise<void> => {
       "IP_STORAGE_CONTROL_PORT and IP_MOUNT_CONTROL_PORT are only allowed with IP_STORAGE=fake",
     );
   }
+  // Health (spec 045) is built with the domain services (buildMonitoring): sources joined with the
+  // runtime inventory, the hypervisor's VMs, the detectors and the storage check source (spec 060).
+  // The service exists when a health source, a runtime host or storage is configured (D16).
+  // Credentials are read from the variables each source names; nothing here logs them.
+  const health = monitoring?.health?.service;
+  const alerts = monitoring?.alerts ?? undefined;
+  const detectors = monitoring?.detectors ?? undefined;
+  // Demo only: an HTTP port that lapses the demo heartbeat "out of band" (quickstart step 5).
+  const alertsControlPort = process.env.IP_ALERTS_CONTROL_PORT;
+  let alertsControl: Awaited<ReturnType<typeof startAlertsControl>> | null = null;
+  if (alertsControlPort) {
+    if (!monitoring?.lapseHeartbeat) {
+      throw new Error("IP_ALERTS_CONTROL_PORT is only allowed with IP_ALERTS=fake");
+    }
+    const port = Number(alertsControlPort);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new Error("IP_ALERTS_CONTROL_PORT must be a port number");
+    }
+    alertsControl = await startAlertsControl(
+      {
+        lapse: monitoring.lapseHeartbeat,
+        ping: async (name) => {
+          await detectors?.ping(name);
+          await health?.refreshNow();
+          await alerts?.evaluateNow();
+        },
+        notifiers: monitoring.fakeNotifiers,
+      },
+      port,
+    );
+    console.log(`fake alerts control listening on :${alertsControl.port}`);
+  }
+  // Restore drills (spec 049): the pool must hold no VM that is not a drill target.
+  await assertNoPoolConflicts(drills);
   const recovered = await gate.recover();
   if (recovered > 0) console.log(`recovered ${recovered} plan(s) left applying: outcome unknown`);
 
@@ -186,8 +218,9 @@ const main = async (): Promise<void> => {
     undefined,
     backups,
     runtime,
-    health ?? undefined,
+    health,
     storage ?? undefined,
+    alerts ? { service: alerts, ...(detectors ? { detectors } : {}) } : undefined,
   );
   let sourceControl: FakeSourceControl | null = null;
   if (config.fakeSource?.controlPort && qaPorts.fakeSource) {
@@ -206,6 +239,9 @@ const main = async (): Promise<void> => {
   });
   await ensureConfiguredAgentRuntime(config, agent);
   const follower = buildRunFollower(config, agent);
+  // Host hygiene (spec 048): the facts port named by the configuration, its service and job kind.
+  const hygieneBuilt = buildHygiene(config, { clock, store, inventory });
+  const hygiene = hygieneBuilt?.service;
   const inbox = createInboxService({
     store,
     clock,
@@ -214,9 +250,12 @@ const main = async (): Promise<void> => {
     runs: agent.agentRuns,
     ...(health ? { health } : {}),
     ...(storage ? { storage } : {}),
+    ...(hygiene ? { hygiene } : {}),
+    ...(drills ? { drills: drills.service } : {}),
   });
   // One scheduler service: the API routes and the schedule operations read and write through it,
   // and the ticker runs what is due. Runs left running by a stopped process close as interrupted.
+  const reportBinding = createReportBinding();
   const scheduler = buildScheduler({
     store,
     hypervisor,
@@ -224,6 +263,9 @@ const main = async (): Promise<void> => {
     probes: qaPorts.probes,
     clock,
     timeZone: config.timeZone,
+    jobServices: reportBinding.services,
+    ...(hygieneBuilt ? { hygieneJob: hygieneBuilt.job } : {}),
+    ...(drillJob ? { drillJob } : {}),
   });
   const interrupted = await scheduler.recover();
   if (interrupted > 0)
@@ -237,13 +279,9 @@ const main = async (): Promise<void> => {
     inventory,
     gate,
     backups,
-    timeline: createTimelineService({
-      sources: [
-        createAuditEventSource(store),
-        createBackupEventSource(backups),
-        createScheduleEventSource(store),
-      ],
-    }),
+    timeline: buildTimeline(store, backups, alerts !== undefined),
+    ...(alerts ? { alerts } : {}),
+    ...(detectors ? { detectors } : {}),
     qaService,
     qaReview: createQaReview(store),
     inbox,
@@ -266,10 +304,16 @@ const main = async (): Promise<void> => {
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
     ...(storage ? { storage } : {}),
+    ...(alerts ? { alerts } : {}),
+    ...(detectors ? { detectors } : {}),
+    ...(hygiene ? { hygiene } : {}),
+    ...(drills ? { drills: drills.service } : {}),
+    ...(drillJob ? { drillJob } : {}),
     qa: qaPorts,
     qaService,
     inbox,
     scheduler,
+    reportBinding,
   });
   backups.start();
   const stopTicker = startTicker({
@@ -280,6 +324,7 @@ const main = async (): Promise<void> => {
   follower.start();
   health?.start();
   storage?.start();
+  alerts?.start();
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
     console.log(`infra-plane listening on :${info.port}`);
   });
@@ -298,6 +343,8 @@ const main = async (): Promise<void> => {
     storage?.stop();
     void storageControl?.close();
     void mountControl?.close();
+    alerts?.stop();
+    void alertsControl?.close();
     void runtimeControl?.close();
     void fakeControl?.close();
     void sourceControl?.close();

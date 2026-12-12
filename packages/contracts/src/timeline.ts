@@ -13,9 +13,13 @@ export const TIMELINE_KINDS = [
   "restore-proof.recorded",
   "agent-key.created",
   "agent-key.revoked",
+  "alert.fired",
+  "alert.resolved",
+  "notification.sent",
   "schedule.run",
   "schedule.change",
   "storage.remount",
+  "report.written",
 ] as const;
 export const timelineKindSchema = z.enum(TIMELINE_KINDS);
 export type TimelineKind = z.infer<typeof timelineKindSchema>;

@@ -31,6 +31,7 @@ import {
   parseHealthEntityKey,
   placeCheck,
   placeHost,
+  placementWorldOf,
   workloadKey,
 } from "./health-placement.js";
 import {
@@ -226,26 +227,7 @@ export const createHealthService = (
     return inflight;
   };
 
-  const worldNow = (): PlacementWorld => {
-    const rt = opts.runtime;
-    const hosts = rt?.hosts() ?? [];
-    const stacks: { host: string; name: string }[] = [];
-    const workloads: { host: string; id: string; name: string; stack: string }[] = [];
-    for (const h of hosts) {
-      for (const s of h.stacks) {
-        stacks.push({ host: h.name, name: s.name });
-        for (const w of rt?.stack(h.name, s.name)?.workloads ?? []) {
-          workloads.push({ host: h.name, id: w.id, name: w.name, stack: w.stack });
-        }
-      }
-    }
-    return {
-      vms: (opts.vms?.snapshot().vms ?? []).map((v) => ({ vmid: v.ref.vmid, name: v.name })),
-      hosts: hosts.map((h) => ({ name: h.name, vmid: h.vmid })),
-      stacks,
-      workloads,
-    };
-  };
+  const worldNow = (): PlacementWorld => placementWorldOf(opts.runtime, opts.vms);
 
   const compute = (): Computed => {
     const world = worldNow();

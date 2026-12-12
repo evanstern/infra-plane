@@ -3,10 +3,10 @@
 //   docker compose -f deploy/compose.demo.yaml up -d --build --wait
 // The demo has two fake storage instances (nas-a, nas-b), five shares, a fake mount probe with
 // three client mounts on VMs 9001 and 9002, and 60 days of seeded samples; nas-a/media rises to
-// fill in about 40 days. The control ports (9503 storage, 9504 mounts) change the fakes out of band.
+// fill in about 40 days. The control ports (9504 storage, 9505 mounts) change the fakes out of band.
 import { expect, type Page, test } from "@playwright/test";
 
-const MOUNT_CONTROL = process.env.IP_MOUNT_CONTROL_URL ?? "http://127.0.0.1:9504";
+const MOUNT_CONTROL = process.env.IP_MOUNT_CONTROL_URL ?? "http://127.0.0.1:9505";
 const WEB_HOST = "web-01.example.internal";
 const MEDIA = "/estate/shares/nas-a/media";
 

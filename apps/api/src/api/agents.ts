@@ -8,22 +8,42 @@
 // POST /api/agents/runtimes/:id/revoke    → { runtime }
 // GET  /api/agents/runs ?state&cursor     → { runs, nextCursor }
 // POST /api/agents/runs { task, runtimeId?, contextIds?, idempotencyKey? } → 201 RunView
+// POST /api/agents/investigations { subject, runtimeId? } → 201 RunView (the open one when there is)
 // GET  /api/agents/runs/:id               → RunView
 // POST /api/agents/runs/:id/cancel        → RunView
+// GET  /api/agents/reports ?limit&cursor  → { reports, nextCursor }   (agent.report.list)
+// GET  /api/agents/reports/:id            → AgentReportView            (agent.report.get)
+// POST /api/agents/reports { sections? }  → 201 AgentReportView        (agent.report.write; the
+//      last seven days, written now. The schedule's job writes the same report on its cadence.)
 import {
+  type AgentReportList,
+  type AgentReportView,
   type AgentRuntimeList,
   addAgentRuntimeRequestSchema,
   agentRuntimeIdParamSchema,
   type CreatedAgentRuntime,
   type DeepReadonly,
+  REPORTS_LIMIT_DEFAULT,
   type RevokedAgentRuntime,
   type RunList,
   type RunView,
+  reportIdParamSchema,
+  reportListQuerySchema,
   runIdParamSchema,
   runListQuerySchema,
+  startInvestigationRequestSchema,
   startRunRequestSchema,
+  writeReportRequestSchema,
 } from "@infra-plane/contracts";
-import { agentRuntimeView, GateError, runSummaryView, runView } from "@infra-plane/core";
+import {
+  agentReportListView,
+  agentReportView,
+  agentRuntimeView,
+  GateError,
+  investigateSubject,
+  runSummaryView,
+  runView,
+} from "@infra-plane/core";
 import { Hono } from "hono";
 import type { ApiEnv } from "../env.js";
 import { audited } from "./audited.js";
@@ -51,7 +71,15 @@ export const agentRoutes = (): Hono<ApiEnv> => {
       "agent.runtime.add",
       // The key's secret is not an argument; only the name of the variable that holds the
       // runtime's own key is recorded.
-      { args: { name: b.name, kind: b.kind, baseUrl: b.baseUrl, apiKeyEnv: b.apiKeyEnv } },
+      {
+        args: {
+          name: b.name,
+          kind: b.kind,
+          role: b.role,
+          baseUrl: b.baseUrl,
+          apiKeyEnv: b.apiKeyEnv,
+        },
+      },
       async (_actor, produced) => {
         const input = parseInput(addAgentRuntimeRequestSchema, raw);
         const { agentRuntimes, config } = c.get("services");
@@ -117,6 +145,27 @@ export const agentRoutes = (): Hono<ApiEnv> => {
     );
   });
 
+  r.post("/investigations", async (c) => {
+    const raw = await readBody(c);
+    const b = asRecord(raw);
+    return audited(
+      c,
+      "agent.investigation.start",
+      { args: { subject: b.subject, runtimeId: b.runtimeId } },
+      async (actor, produced) => {
+        const input = parseInput(startInvestigationRequestSchema, raw);
+        const { agentRuns, inbox } = c.get("services");
+        const run = await investigateSubject({ agentRuns, inbox }, actor, input);
+        produced.target = {
+          agentRunId: run.id,
+          agentRuntimeId: run.runtimeId,
+          subject: input.subject,
+        };
+        return c.json(runView(run) satisfies DeepReadonly<RunView>, 201);
+      },
+    );
+  });
+
   r.get("/runs/:id", (c) => {
     const id = c.req.param("id");
     return audited(c, "agent.run.get", { target: { agentRunId: id } }, async () => {
@@ -133,6 +182,40 @@ export const agentRoutes = (): Hono<ApiEnv> => {
       parseInput(runIdParamSchema, c.req.param());
       const run = await c.get("services").agentRuns.cancel(actor, id);
       return c.json(runView(run) satisfies DeepReadonly<RunView>);
+    });
+  });
+
+  r.get("/reports", (c) => {
+    const q = c.req.query();
+    return audited(c, "agent.report.list", { args: q }, async () => {
+      const query = parseInput(reportListQuerySchema, q);
+      const page = await c.get("services").reports.list({
+        limit: query.limit ?? REPORTS_LIMIT_DEFAULT,
+        ...(query.cursor ? { cursor: query.cursor } : {}),
+      });
+      return c.json(agentReportListView(page) satisfies AgentReportList);
+    });
+  });
+
+  r.post("/reports", async (c) => {
+    const raw = await readBody(c);
+    return audited(c, "agent.report.write", { args: asRecord(raw) }, async (actor, produced) => {
+      const input = parseInput(writeReportRequestSchema, raw);
+      const report = await c.get("services").reports.writeDigest(actor, {
+        ...(input.sections ? { sections: input.sections } : {}),
+      });
+      produced.target = { agentReportId: report.id };
+      return c.json(agentReportView(report) satisfies AgentReportView, 201);
+    });
+  });
+
+  r.get("/reports/:id", (c) => {
+    const id = c.req.param("id");
+    return audited(c, "agent.report.get", { target: { agentReportId: id } }, async () => {
+      parseInput(reportIdParamSchema, c.req.param());
+      return c.json(
+        agentReportView(await c.get("services").reports.get(id)) satisfies AgentReportView,
+      );
     });
   });
 

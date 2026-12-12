@@ -104,6 +104,7 @@ describe("Q&A wiring", () => {
       sourceRuntime: () => createFakeSource({ name: "runtime", kind: "live" }),
       sourceHealth: () => createFakeSource({ name: "health", kind: "live" }),
       sourceStorage: () => createFakeSource({ name: "storage", kind: "live" }),
+      sourceAlerts: () => createFakeSource({ name: "alerts", kind: "live" }),
     });
     await qa.probes.gateway?.(new Date());
     await qa.probes.akashic?.(new Date());
@@ -116,6 +117,7 @@ describe("Q&A wiring", () => {
       sourceRuntime: () => createFakeSource({ name: "runtime", kind: "live" }),
       sourceHealth: () => createFakeSource({ name: "health", kind: "live" }),
       sourceStorage: () => createFakeSource({ name: "storage", kind: "live" }),
+      sourceAlerts: () => createFakeSource({ name: "alerts", kind: "live" }),
     });
     expect(bare.probes).toEqual({});
   });
@@ -135,6 +137,7 @@ describe("Q&A wiring", () => {
       sourceRuntime: () => createFakeSource({ name: "runtime", kind: "live" }),
       sourceHealth: () => createFakeSource({ name: "health", kind: "live" }),
       sourceStorage: () => createFakeSource({ name: "storage", kind: "live" }),
+      sourceAlerts: () => createFakeSource({ name: "alerts", kind: "live" }),
     });
     expect(qa.llm).toBe(real);
     expect(qa.sources).toEqual([docSource, liveSource]);

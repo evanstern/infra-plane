@@ -19,8 +19,10 @@ export type Family =
   | "Restore proof"
   | "Check"
   | "Coverage"
+  | "Hygiene"
   | "Run"
-  | "Capacity";
+  | "Capacity"
+  | "Hypothesis";
 
 export type Hue =
   | "ok"
@@ -71,6 +73,9 @@ export type IconKey =
   | "BellOff"
   | "SquareX"
   | "CircleMinus"
+  | "ArrowUpCircle"
+  | "ShieldAlert"
+  | "RotateCcw"
   | "Send"
   | "Hand"
   | "TrendingUp"
@@ -189,6 +194,16 @@ export const STATES: readonly StateEntry[] = [
     label: "not applicable",
   }),
 
+  // Hygiene (additions-proposal §5, spec 048 D5): a host's worst state; no danger hue.
+  entry("Hygiene", "current", "CircleCheck:ring", "ok", "mid", { label: "up to date" }),
+  entry("Hygiene", "updates", "ArrowUpCircle", "info", "mid", { label: "updates pending" }),
+  entry("Hygiene", "security", "ShieldAlert", "action", "solid", { label: "security updates" }),
+  entry("Hygiene", "reboot", "RotateCcw", "action", "solid", { label: "reboot required" }),
+  entry("Hygiene", "unknown", "CircleHelp", "unknown", "pale", {
+    label: "not collected",
+    dashed: true,
+  }),
+
   // Run (additions-proposal §1.2, spec 052): the A2A task states of ADR-0008.
   entry("Run", "submitted", "Send", "neutral", "pale"),
   entry("Run", "working", "HalfCircle", "action", "solid"),
@@ -203,6 +218,10 @@ export const STATES: readonly StateEntry[] = [
   entry("Capacity", "filling", "TrendingUp", "info", "mid"),
   entry("Capacity", "full", "HardDrive", "warn", "solid"),
   entry("Capacity", "unknown", "CircleHelp", "unknown", "pale", { dashed: true }),
+  // Hypothesis (spec 053 D4): what an investigator believes about its subject, newest state wins.
+  entry("Hypothesis", "open", "CircleHelp", "action", "solid"),
+  entry("Hypothesis", "supported", "CircleCheck:ring", "ok", "mid"),
+  entry("Hypothesis", "ruled-out", "CircleMinus", "neutral", "pale", { label: "ruled out" }),
 ];
 
 /**

@@ -109,6 +109,31 @@ describe("postgres specifics", () => {
     }
   });
 
+  it.each(["alert", "alert-group", "heartbeat", "notification"] as const)(
+    "stores %s records generically (no migration) and updates them",
+    async (type) => {
+      const store = createPostgresStore({ connectionString: url });
+      try {
+        const first = {
+          id: `${type}-1`,
+          version: 1,
+          createdAt: new Date("2026-12-11T12:00:00Z"),
+          state: "open",
+        };
+        await store.put(type, first);
+        await store.compareAndSet(type, first.id, 1, { ...first, version: 2, state: "closed" });
+        const got = await store.get<typeof first>(type, first.id);
+        expect(got?.state).toBe("closed");
+        expect(store.capabilities(type).appendOnly).toBe(false);
+        await expect(
+          store.compareAndSet(type, first.id, 1, { ...first, version: 2 }),
+        ).rejects.toMatchObject({ code: "VersionConflict" });
+      } finally {
+        await store.close();
+      }
+    },
+  );
+
   it("maps connection failure to Unreachable and ping to false", async () => {
     const store = createPostgresStore({
       connectionString: "postgres://u:p@127.0.0.1:1/none",

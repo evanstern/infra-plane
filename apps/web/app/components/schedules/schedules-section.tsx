@@ -13,6 +13,7 @@ import {
   type ScheduleList,
   updateSchedule,
 } from "~/lib/api";
+import { WEEKLY_DIGEST_JOB, WEEKLY_DIGEST_SUGGESTION } from "~/lib/reports";
 import { emptyForm, type FieldErrors, fieldErrorsFromApi, formFromSchedule } from "~/lib/schedules";
 import { DeleteDialog } from "./delete-dialog";
 import { ScheduleForm } from "./schedule-form";
@@ -88,6 +89,22 @@ export function SchedulesSection({ initial }: { initial: ScheduleList }) {
       "Schedule created.",
     );
     if (ok) setCreating(false);
+  }
+
+  // Offered, not created (spec 054 D4): only where the job kind exists and no schedule runs it.
+  const suggestDigest =
+    list.jobKinds.some((k) => k.id === WEEKLY_DIGEST_JOB) &&
+    !list.schedules.some((s) => s.jobKind === WEEKLY_DIGEST_JOB);
+
+  async function addDigest() {
+    await write(
+      async () =>
+        void (await createSchedule(
+          { ...WEEKLY_DIGEST_SUGGESTION, cadence: { ...WEEKLY_DIGEST_SUGGESTION.cadence } },
+          csrf,
+        )),
+      "Schedule created.",
+    );
   }
 
   async function edit(id: string, version: number, body: ScheduleCreateRequest) {
@@ -171,6 +188,23 @@ export function SchedulesSection({ initial }: { initial: ScheduleList }) {
           onSubmit={(body) => void create(body)}
           onCancel={() => setCreating(false)}
         />
+      ) : null}
+
+      {suggestDigest ? (
+        <div
+          data-slot="schedule-suggestion"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-bg-sunken px-4 py-3"
+        >
+          <div className="min-w-0">
+            <p className="text-sm font-medium">Weekly digest — Mondays 07:00</p>
+            <p className="text-sm text-fg-muted">
+              Suggested: writes a report of what changed, failed, drifted or is unverified.
+            </p>
+          </div>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void addDigest()}>
+            Add
+          </Button>
+        </div>
       ) : null}
 
       {list.schedules.length === 0 ? (

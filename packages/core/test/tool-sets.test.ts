@@ -7,6 +7,7 @@ import {
   DEFAULT_AGENT_TOOL_SET,
   defineOperation,
   hasFeature,
+  INVESTIGATOR_ONLY_OPERATIONS,
   OPERATOR_ONLY_OPERATIONS,
   operationRegistry,
   portFeatures,
@@ -71,6 +72,7 @@ describe("default agent tool set", () => {
       "inbox_dismiss",
       "inbox_undo",
       "update_service",
+      "start_investigation",
       "schedule_create",
       "schedule_update",
       "schedule_pause",
@@ -85,15 +87,19 @@ describe("default agent tool set", () => {
       operationRegistry.list
         .map((o) => o.id)
         .filter(
-          (id) => id !== "show" && !id.startsWith("ui.") && !OPERATOR_ONLY_OPERATIONS.includes(id),
+          (id) =>
+            id !== "show" &&
+            !id.startsWith("ui.") &&
+            !OPERATOR_ONLY_OPERATIONS.includes(id) &&
+            !INVESTIGATOR_ONLY_OPERATIONS.includes(id),
         ),
     );
-    // 32 before the four storage operations (spec 060); they need a storage service.
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(36);
+    // 38 before the four storage operations (spec 060); they need a storage service.
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(42);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 
-  it("offers all 32 when the hypervisor has every feature and a runtime, health and catalog service exist, and drops get_task_log without taskLog", () => {
+  it("offers all 32 when the hypervisor has every feature and a runtime, health and catalog service exist (no alerts), and drops get_task_log without taskLog", () => {
     const full = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
       runtime: {} as never,
@@ -101,6 +107,31 @@ describe("default agent tool set", () => {
       catalog: { writable: () => true } as never,
     });
     expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(32);
+    // The two host hygiene operations (spec 048) need a hygiene service as well.
+    const withHygiene = portFeatures({
+      hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
+      runtime: {} as never,
+      health: {} as never,
+      catalog: { writable: () => true } as never,
+      hygiene: {} as never,
+    });
+    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withHygiene)).toHaveLength(34);
+    // With the alert and detector services (spec 059) the three alert reads join: 35.
+    const withAlerts = portFeatures({
+      hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
+      runtime: {} as never,
+      health: {} as never,
+      catalog: { writable: () => true } as never,
+      alerts: {} as never,
+      detectors: {} as never,
+    });
+    const withIds = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withAlerts).map(
+      (o) => o.id,
+    );
+    expect(withIds).toHaveLength(35);
+    expect(withIds).toEqual(
+      expect.arrayContaining(["list_alert_groups", "get_alert_group", "list_detectors"]),
+    );
     const off = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: false }) } as never,
     });

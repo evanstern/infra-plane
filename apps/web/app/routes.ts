@@ -49,6 +49,7 @@ export default [
   route("estate/reports/backups", "routes/estate.reports.backups.tsx"),
   route("estate/reports/backups/:key", "routes/estate.reports.backups.$key.tsx"),
   route("estate/reports/health", "routes/estate.reports.health.tsx"),
+  route("estate/reports/hygiene", "routes/estate.reports.hygiene.tsx"),
 
   // Old addresses redirect (301), keeping the query string (spec 032 D3).
   route("vms/:vmid", "routes/redirect.vms.$vmid.tsx"),
@@ -57,6 +58,7 @@ export default [
 
   route("agents", "routes/agents.tsx"),
   route("agents/runs/:id", "routes/agents.runs.$id.tsx"),
+  route("agents/reports/:id", "routes/agents.reports.$id.tsx"),
 
   route("settings", "routes/settings.tsx"),
 

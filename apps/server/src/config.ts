@@ -3,12 +3,16 @@
 // Error messages name the variable and the rule, never the value.
 import { readFileSync } from "node:fs";
 import {
+  type AlertsConfig,
+  alertsConfigSchema,
   type HealthSourceConfig,
+  HOST_ENTITY_PATTERN,
   healthSourceConfigSchema,
   type StorageConfigFile,
   storageConfigFileSchema,
 } from "@infra-plane/contracts";
 import { isValidTimeZone, type SubjectsConfig } from "@infra-plane/core";
+import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 
 /** One host of the runtime hosts file (spec 044, research R7). */
@@ -48,7 +52,77 @@ export type HealthConfig =
 /** Storage health (spec 060): none, the demo's fake instances and mounts, or a deployment file. */
 export type StorageConfig =
   | { readonly source: "fake" }
-  | { readonly source: "file"; readonly file: string; readonly settings: StorageConfigFile };
+  | {
+      readonly source: "file";
+      readonly file: string;
+      readonly settings: StorageConfigFile;
+    };
+/** Alerts and detectors (spec 059): none, the demo's fake notifier and senders, or a file. */
+export type AlertsSettings =
+  | { readonly source: "fake" }
+  | {
+      readonly source: "file";
+      readonly file: string;
+      readonly config: AlertsConfig;
+    };
+
+/** One target of the hygiene hosts file (spec 048, ADR-0029). */
+export interface HygieneTargetEntry {
+  /** `vm:<vmid>` or `node:<name>`. */
+  readonly entity: string;
+  readonly address: string;
+  readonly port: number;
+  readonly user: string;
+  /** Name of the environment variable that holds the private key, or the path of a file holding it. */
+  readonly identityEnv: string;
+  readonly knownHostsPath: string;
+  readonly sudo: boolean;
+}
+
+/** Host hygiene (spec 048): none (the feature is absent), the demo's fake hosts, or a hosts file. */
+export type HygieneConfig =
+  | { readonly source: "fake" }
+  | {
+      readonly source: "file";
+      readonly file: string;
+      readonly targets: readonly HygieneTargetEntry[];
+    };
+
+/** One subject of the drill declarations file (spec 049): the checks a drill of it runs. */
+export interface DrillSubjectEntry {
+  /** `vm:<vmid>`. */
+  readonly subject: string;
+  readonly bootTimeoutSec: number;
+  readonly files: readonly {
+    readonly path: string;
+    readonly sha256?: string;
+  }[];
+}
+
+/** The inclusive VM id range the drill adapter may use and touch. */
+export interface DrillVmidRange {
+  readonly from: number;
+  readonly to: number;
+}
+
+/**
+ * Restore drills (spec 049, ADR-0040): none (the feature is absent), the demo's fake pool, or the
+ * Proxmox adapter. Declarations come from IP_DRILLS_FILE; a subject without one gets the boot and
+ * agent checks only.
+ */
+export type DrillConfig = {
+  /** Path of the declarations file; null when none is configured. */
+  readonly declarationsFile: string | null;
+  readonly declarations: readonly DrillSubjectEntry[];
+} & (
+  | { readonly source: "fake" }
+  | {
+      readonly source: "proxmox";
+      readonly vmidRange: DrillVmidRange;
+      readonly node: string;
+      readonly storage: string;
+    }
+);
 
 /**
  * The service catalog (spec 046, ADR-0028): Akashic entries, a YAML file, or the demo's in-memory
@@ -101,7 +175,10 @@ export interface Config {
       }
     | null;
   /** The Akashic context source. Null when IP_AKASHIC_URL is unset (the source is disabled). */
-  readonly akashic: { readonly url: string; readonly token: string | undefined } | null;
+  readonly akashic: {
+    readonly url: string;
+    readonly token: string | undefined;
+  } | null;
   /**
    * Demo only: a scripted fake document source in place of Akashic (IP_FAKE_SOURCE). Null unless
    * set. `controlPort` is the port of its out-of-band control server, or null for none.
@@ -122,10 +199,18 @@ export interface Config {
   readonly agentRuntime: { readonly kind: "fake" } | null;
   /** How often the follower reads runs that are not final. */
   readonly agentPollSeconds: number;
+  /** Text that marks a document as a runbook when in its title or path (spec 053 D5). */
+  readonly runbookMatch: string;
   /** Health sources (spec 045). Null when neither IP_HEALTH nor IP_HEALTH_SOURCES_FILE is set. */
   readonly health: HealthConfig | null;
   /** Storage health (spec 060). Null when neither IP_STORAGE nor IP_STORAGE_FILE is set. */
   readonly storage: StorageConfig | null;
+  /** Alerts and detectors (spec 059). Null when neither IP_ALERTS nor IP_ALERTS_FILE is set. */
+  readonly alerts: AlertsSettings | null;
+  /** Host hygiene (spec 048). Null when neither IP_HYGIENE nor IP_HYGIENE_HOSTS_FILE is set. */
+  readonly hygiene: HygieneConfig | null;
+  /** Restore drills (spec 049). Null when IP_DRILL is unset: the feature is absent. */
+  readonly drill: DrillConfig | null;
   /** The service catalog (spec 046). Null when neither IP_CATALOG nor IP_CATALOG_FILE is set. */
   readonly catalog: CatalogConfig | null;
   /** Backup visibility (spec 030). */
@@ -165,7 +250,9 @@ export class ConfigError extends Error {
 
 const optional = z.string().trim().min(1).optional();
 const bool = z
-  .enum(["true", "false", "1", "0", "yes", "no"], { error: "must be true or false" })
+  .enum(["true", "false", "1", "0", "yes", "no"], {
+    error: "must be true or false",
+  })
   .optional()
   .transform((v) => v === "true" || v === "1" || v === "yes");
 const httpUrl = z
@@ -214,7 +301,9 @@ const schema = z.object({
     .max(120, { error: "must be a whole number from 1 to 120" })
     .default(15),
   IP_TIMEZONE: z.string().trim().min(1).default("UTC"),
-  IP_HYPERVISOR: z.enum(["proxmox", "fake"], { error: 'must be "proxmox" or "fake"' }),
+  IP_HYPERVISOR: z.enum(["proxmox", "fake"], {
+    error: 'must be "proxmox" or "fake"',
+  }),
   IP_PVE_URL: optional,
   IP_PVE_TOKEN_ID: optional,
   // Not trimmed: whitespace is refused below (for proxmox) instead of silently dropped.
@@ -263,6 +352,8 @@ const schema = z.object({
     .min(1, { error: "must be a whole number from 1 to 60" })
     .max(60, { error: "must be a whole number from 1 to 60" })
     .default(2),
+  // A document is a runbook when this text (case-insensitive) is in its title or path (spec 053 D5).
+  IP_RUNBOOK_MATCH: z.string().trim().min(1).max(100).default("runbook"),
   IP_RUNTIME_POLL_SECONDS: z.coerce
     .number({ error: "must be a whole number from 5 to 3600" })
     .int({ error: "must be a whole number from 5 to 3600" })
@@ -279,8 +370,19 @@ const schema = z.object({
     .default(60),
   IP_STORAGE: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_STORAGE_FILE: optional,
+  IP_ALERTS: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_ALERTS_FILE: optional,
+  IP_HYGIENE: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_HYGIENE_HOSTS_FILE: optional,
+  IP_DRILL: z.enum(["fake", "proxmox"], { error: 'must be "fake" or "proxmox"' }).optional(),
+  IP_DRILL_VMID_RANGE: optional,
+  IP_DRILL_NODE: optional,
+  IP_DRILL_STORAGE: optional,
+  IP_DRILLS_FILE: optional,
   IP_CATALOG: z
-    .enum(["akashic", "file", "fake"], { error: 'must be "akashic", "file" or "fake"' })
+    .enum(["akashic", "file", "fake"], {
+      error: 'must be "akashic", "file" or "fake"',
+    })
     .optional(),
   IP_CATALOG_FILE: optional,
   IP_BACKUP_SUBJECTS_FILE: optional,
@@ -356,7 +458,9 @@ const runtimeHostsFileSchema = z
     z
       .object({
         name: hostName,
-        kind: z.enum(["docker", "fake"], { error: 'must be "docker" or "fake"' }),
+        kind: z.enum(["docker", "fake"], {
+          error: 'must be "docker" or "fake"',
+        }),
         url: z.string().optional(),
         vmid: z.number().int().positive().optional(),
         tokenEnv: z
@@ -370,6 +474,130 @@ const runtimeHostsFileSchema = z
       .strict(),
   )
   .min(1, "must list at least one host");
+
+/**
+ * The hygiene hosts file (spec 048). Strict. The private key never appears here: `identityEnv`
+ * names the environment variable that holds it (or the path of a file that does).
+ */
+const hygieneHostsFileSchema = z
+  .array(
+    z
+      .object({
+        entity: z.string().regex(HOST_ENTITY_PATTERN, "must be vm:<vmid> or node:<name>"),
+        address: z.string().min(1, "must not be empty"),
+        port: z.number().int().min(1).max(65535).default(22),
+        user: z.string().min(1, "must not be empty"),
+        identityEnv: z
+          .string()
+          .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be an environment variable name"),
+        knownHostsPath: z.string().min(1, "must not be empty"),
+        sudo: z.boolean().default(false),
+      })
+      .strict(),
+  )
+  .min(1, "must list at least one target");
+
+/**
+ * The drill declarations file (spec 049 D3). Strict, so a misspelled key is an error. Checks are
+ * data only; nothing here is a credential.
+ */
+const drillsFileSchema = z.array(
+  z
+    .object({
+      subject: z.string().regex(/^vm:[1-9][0-9]*$/, "must be vm:<vmid>"),
+      bootTimeoutSec: z
+        .number()
+        .int()
+        .min(10, "must be a whole number from 10 to 3600")
+        .max(3600, "must be a whole number from 10 to 3600")
+        .default(300),
+      files: z
+        .array(
+          z
+            .object({
+              path: z
+                .string()
+                .min(1, "must not be empty")
+                .max(1024, "must be at most 1024 characters")
+                // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing control characters is the point
+                .regex(/^[^\u0000-\u001f]+$/, "must not contain control characters"),
+              sha256: z
+                .string()
+                .regex(/^[0-9a-fA-F]{64}$/, "must be 64 hexadecimal characters")
+                .transform((v) => v.toLowerCase())
+                .optional(),
+            })
+            .strict(),
+        )
+        .max(50, "must list at most 50 files")
+        .default([]),
+    })
+    .strict(),
+);
+
+/** Parses "a-b" into an inclusive range, or returns the rule it breaks. */
+const parseVmidRange = (text: string): DrillVmidRange | string => {
+  const m = /^(\d+)-(\d+)$/.exec(text.trim());
+  if (!m) return "must be a range of VM ids such as 9900-9949";
+  const from = Number(m[1]);
+  const to = Number(m[2]);
+  if (from < 100 || to > 999_999_999) return "VM ids must be from 100 to 999999999";
+  if (from > to) return "the first id must not be above the last";
+  if (to - from + 1 > 1000) return "must hold at most 1000 ids";
+  return { from, to };
+};
+
+/** Parses and checks the drill declarations file; problems name the file, the subject and the rule. */
+const readDrillDeclarations = (
+  file: string,
+  read: ReadSecretFile,
+  problems: string[],
+): DrillSubjectEntry[] | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_DRILLS_FILE: ${file}: ${where}${msg}`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add("", `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = drillsFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const i = issue.path[0];
+      const entry = typeof i === "number" && Array.isArray(raw) ? (raw[i] as unknown) : undefined;
+      const nm =
+        entry &&
+        typeof entry === "object" &&
+        typeof (entry as { subject?: unknown }).subject === "string"
+          ? ` "${(entry as { subject: string }).subject}"`
+          : "";
+      const where =
+        typeof i === "number"
+          ? `[${i}]${nm}: ${issue.path.slice(1).join(".")}${issue.path.length > 1 ? ": " : ""}`
+          : "";
+      add(where, issue.message);
+    }
+    return null;
+  }
+  const seen = new Set<string>();
+  parsed.data.forEach((d, i) => {
+    if (seen.has(d.subject)) add(`[${i}] "${d.subject}": `, "duplicate subject");
+    seen.add(d.subject);
+  });
+  return problems.length > start
+    ? null
+    : parsed.data.map((d) => ({
+        subject: d.subject,
+        bootTimeoutSec: d.bootTimeoutSec,
+        files: d.files.map((f) => ({
+          path: f.path,
+          ...(f.sha256 ? { sha256: f.sha256 } : {}),
+        })),
+      }));
+};
 
 /** True when the URL path ends in `/chat/completions` (a trailing slash is tolerated). */
 const endsInChatCompletions = (url: string): boolean => {
@@ -453,6 +681,55 @@ const readRuntimeHosts = (
     }
   });
   return problems.length > start ? null : hosts.map((h) => ({ ...h }) as RuntimeHostEntry);
+};
+
+/**
+ * Parses and checks the hygiene hosts file; problems name the file, the target and the rule,
+ * never a credential. Each identity is named by an environment variable that must be set.
+ */
+const readHygieneTargets = (
+  file: string,
+  read: ReadSecretFile,
+  env: Readonly<Record<string, string | undefined>>,
+  problems: string[],
+): HygieneTargetEntry[] | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_HYGIENE_HOSTS_FILE: ${file}: ${where}${msg}`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add("", `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = hygieneHostsFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const i = issue.path[0];
+      const entry = typeof i === "number" && Array.isArray(raw) ? (raw[i] as unknown) : undefined;
+      const nm =
+        entry &&
+        typeof entry === "object" &&
+        typeof (entry as { entity?: unknown }).entity === "string"
+          ? ` "${(entry as { entity: string }).entity}"`
+          : "";
+      const where =
+        typeof i === "number"
+          ? `[${i}]${nm}: ${issue.path.slice(1).join(".")}${issue.path.length > 1 ? ": " : ""}`
+          : "";
+      add(where, issue.message);
+    }
+    return null;
+  }
+  const seen = new Set<string>();
+  parsed.data.forEach((t, i) => {
+    const at = `[${i}] "${t.entity}": `;
+    if (seen.has(t.entity)) add(at, "duplicate entity");
+    seen.add(t.entity);
+    if ((env[t.identityEnv] ?? "") === "") add(at, `identityEnv ${t.identityEnv} is not set`);
+  });
+  return problems.length > start ? null : parsed.data.map((t) => ({ ...t }));
 };
 
 /**
@@ -608,6 +885,61 @@ const readStorageFile = (
     if (!instances.has(instance)) add(at, `share "${m.share}" names no listed instance`);
   });
   return problems.length > start ? null : f;
+};
+
+/**
+ * Parses and checks the alerts file (YAML or JSON); problems name the file, the entry and the
+ * rule, never a credential. Each token is named by an environment variable that must be set; the
+ * value is read later, once, by the wiring.
+ */
+const readAlertsFile = (
+  file: string,
+  read: ReadSecretFile,
+  env: Readonly<Record<string, string | undefined>>,
+  problems: string[],
+): AlertsConfig | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_ALERTS_FILE: ${file}: ${where}${msg}`);
+  let raw: unknown;
+  try {
+    raw = parseYaml(read(file)) ?? {};
+  } catch (err) {
+    add(
+      "",
+      `the file ${err instanceof Error && err.name.startsWith("YAML") ? "is not valid YAML or JSON" : "cannot be read"}`,
+    );
+    return null;
+  }
+  const parsed = alertsConfigSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const where = issue.path.length > 0 ? `${issue.path.join(".")}: ` : "";
+      add(where, issue.message);
+    }
+    return null;
+  }
+  const c = parsed.data;
+  const needEnv = (at: string, name: string | undefined) => {
+    if (name === undefined) return;
+    if (!ENV_NAME.test(name)) add(at, "must name an environment variable");
+    else if (env[name] === undefined) add(at, `${name} is not set`);
+  };
+  c.senders.forEach((s, i) => {
+    needEnv(`senders[${i}] "${s.name}": tokenEnv: `, s.tokenEnv);
+  });
+  c.notifiers.forEach((n, i) => {
+    const at = `notifiers[${i}] "${n.name}": `;
+    if (n.kind === "fake") {
+      add(at, "kind fake is only for the demo (IP_ALERTS=fake)");
+      return;
+    }
+    if (n.url === undefined) add(at, "url is required");
+    else if (!httpUrl.safeParse(n.url).success) add(at, "url must be an http(s) URL");
+    if (n.tokenEnv === undefined) add(at, "tokenEnv is required");
+    needEnv(`${at}tokenEnv: `, n.tokenEnv);
+  });
+  return problems.length > start ? null : c;
 };
 
 export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaultRead): Config => {
@@ -798,6 +1130,80 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     const settings = readStorageFile(storageFile, read, values, problems);
     if (settings) storage = { source: "file", file: storageFile, settings };
   }
+  let alerts: AlertsSettings | null = null;
+  const alertsFile = e.IP_ALERTS_FILE;
+  if (e.IP_ALERTS !== undefined && alertsFile !== undefined) {
+    problems.push("IP_ALERTS: not allowed together with IP_ALERTS_FILE; choose one");
+  } else if (e.IP_ALERTS === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_ALERTS: fake is not allowed when NODE_ENV=production");
+    }
+    alerts = { source: "fake" };
+  } else if (alertsFile !== undefined) {
+    const parsedAlerts = readAlertsFile(alertsFile, read, values, problems);
+    if (parsedAlerts) alerts = { source: "file", file: alertsFile, config: parsedAlerts };
+  }
+  let hygiene: HygieneConfig | null = null;
+  const hygieneFile = e.IP_HYGIENE_HOSTS_FILE;
+  if (e.IP_HYGIENE !== undefined && hygieneFile !== undefined) {
+    problems.push("IP_HYGIENE: not allowed together with IP_HYGIENE_HOSTS_FILE; choose one");
+  } else if (e.IP_HYGIENE === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_HYGIENE: fake is not allowed when NODE_ENV=production");
+    }
+    hygiene = { source: "fake" };
+  } else if (hygieneFile !== undefined) {
+    const targets = readHygieneTargets(hygieneFile, read, values, problems);
+    if (targets) hygiene = { source: "file", file: hygieneFile, targets };
+  }
+  let drill: DrillConfig | null = null;
+  if (e.IP_DRILL === undefined) {
+    for (const k of [
+      "IP_DRILL_VMID_RANGE",
+      "IP_DRILL_NODE",
+      "IP_DRILL_STORAGE",
+      "IP_DRILLS_FILE",
+    ] as const) {
+      if (e[k] !== undefined) problems.push(`${k}: is only used with IP_DRILL`);
+    }
+  } else {
+    if (e.IP_DRILL === "fake" && e.NODE_ENV === "production") {
+      problems.push("IP_DRILL: fake is not allowed when NODE_ENV=production");
+    }
+    let declarations: DrillSubjectEntry[] = [];
+    if (e.IP_DRILLS_FILE !== undefined) {
+      declarations = readDrillDeclarations(e.IP_DRILLS_FILE, read, problems) ?? [];
+    }
+    const declared = {
+      declarationsFile: e.IP_DRILLS_FILE ?? null,
+      declarations,
+    };
+    if (e.IP_DRILL === "fake") {
+      for (const k of ["IP_DRILL_VMID_RANGE", "IP_DRILL_NODE", "IP_DRILL_STORAGE"] as const) {
+        if (e[k] !== undefined) problems.push(`${k}: is only used with IP_DRILL=proxmox`);
+      }
+      drill = { source: "fake", ...declared };
+    } else {
+      if (e.IP_HYPERVISOR !== "proxmox") {
+        problems.push("IP_DRILL: proxmox needs IP_HYPERVISOR=proxmox (it reuses its connection)");
+      }
+      for (const k of ["IP_DRILL_VMID_RANGE", "IP_DRILL_NODE", "IP_DRILL_STORAGE"] as const) {
+        if (e[k] === undefined) problems.push(`${k}: is required when IP_DRILL=proxmox`);
+      }
+      const range =
+        e.IP_DRILL_VMID_RANGE === undefined ? null : parseVmidRange(e.IP_DRILL_VMID_RANGE);
+      if (typeof range === "string") problems.push(`IP_DRILL_VMID_RANGE: ${range}`);
+      if (range && typeof range !== "string" && e.IP_DRILL_NODE && e.IP_DRILL_STORAGE) {
+        drill = {
+          source: "proxmox",
+          vmidRange: range,
+          node: e.IP_DRILL_NODE,
+          storage: e.IP_DRILL_STORAGE,
+          ...declared,
+        };
+      }
+    }
+  }
   let catalog: CatalogConfig | null = null;
   const catalogFile = e.IP_CATALOG_FILE;
   const catalogKind = e.IP_CATALOG ?? (catalogFile !== undefined ? "file" : undefined);
@@ -856,8 +1262,12 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     runtime,
     agentRuntime: e.IP_AGENT_RUNTIME === "fake" ? { kind: "fake" } : null,
     agentPollSeconds: e.IP_AGENT_POLL_SECONDS,
+    runbookMatch: e.IP_RUNBOOK_MATCH,
     health,
     storage,
+    alerts,
+    hygiene,
+    drill,
     catalog,
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
     qaMaxTurns: e.IP_QA_MAX_TURNS,

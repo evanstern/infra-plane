@@ -13,6 +13,8 @@ const ACTION_LABEL: Record<PlanRecord["action"], string> = {
   "workload.restart": "Restart",
   "workload.stop": "Stop",
   "storage.remount": "Remount",
+  "drill.run": "Restore drill of",
+  "drill.cleanup": "Clean up a drill VM:",
 };
 
 /** The name a plan's target goes by: a VM's name, a workload's or a mount's. */
@@ -55,7 +57,11 @@ export const planPayload = (plan: PlanRecord, variant: PlanVariant): PlanPayload
       vmid: plan.target.vmid,
       name: targetNameOf(plan),
       node:
-        plan.target.kind === "workload" || plan.target.kind === "mount" ? null : plan.target.node,
+        plan.target.kind === "workload" ||
+        plan.target.kind === "mount" ||
+        plan.target.kind === "drill"
+          ? null
+          : plan.target.node,
     },
     destructive: plan.destructive,
     planPath: planPath(plan),
