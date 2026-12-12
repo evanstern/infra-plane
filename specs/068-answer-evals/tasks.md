@@ -3,7 +3,7 @@
 ## Phase 1: Scoring, runner, CI
 
 - [x] T001 Contracts: golden set, case, thresholds, eval-run record and views; tests
-- [ ] T002 Core: scoring of the five metrics on answer records; tests per metric
+- [x] T002 Core: scoring of the five metrics on answer records; tests per metric
 - [ ] T003 Core: runner through the Qa service (eval tag hidden from history, concurrency,
       deadlines, cancel); tests with fakes
 - [ ] T004 Core: judge prompt and tolerant parse; replay tests of reply shapes
