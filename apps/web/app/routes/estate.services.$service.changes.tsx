@@ -7,7 +7,7 @@ import { loadTimeline } from "~/lib/timeline-load";
 import { serviceTabView } from "~/lib/views";
 import type { Route } from "./+types/estate.services.$service.changes";
 
-export const handle = { view: serviceTabView("changes") };
+export const handle = { view: serviceTabView("changes"), assist: "estate.changes" as const };
 
 export function meta({ params }: Route.MetaArgs) {
   return [{ title: `Service ${params.service} changes - infra-plane` }];

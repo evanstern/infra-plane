@@ -57,21 +57,53 @@ export const seedShares = (): FxShare[] => [
   { name: "elsewhere", vol_path: "/volume9", quota_value: 0, share_quota_used: 5 },
 ];
 
+/** A share as File Station lists it (SYNO.FileStation.List list_share, spec 074). */
+export interface FxFsShare {
+  name: string;
+  real_path: string;
+  totalspace: number;
+  freespace: number;
+}
+
+/** The shares an account outside the administrators group may read, and its own home. */
+export const seedFsShares = (): FxFsShare[] => [
+  { name: "media", real_path: "/volume1/media", totalspace: 100 * GB, freespace: 60 * GB },
+  { name: "scratch", real_path: "/volume2/scratch", totalspace: 50 * GB, freespace: 40 * GB },
+  { name: "usb-backup", real_path: "/usbshare1/usb-backup", totalspace: 2 * GB, freespace: 1 * GB },
+  {
+    name: "home",
+    real_path: `/volume1/homes/${FIXTURE_USER}`,
+    totalspace: 100 * GB,
+    freespace: 60 * GB,
+  },
+];
+
 export interface DsmFixtureOptions {
   readonly volumes?: FxVolume[];
   readonly shares?: FxShare[];
+  /**
+   * "admin" (the default) serves every call. "non-admin" answers DSM 105 to the storage and share
+   * lists, as an account outside the administrators group gets, and serves File Station only.
+   */
+  readonly mode?: "admin" | "non-admin";
+  readonly fsShares?: FxFsShare[];
 }
 
 export interface DsmFixture {
   readonly url: string;
   /** `api.method` of every call that reached the API, in order. */
   readonly calls: string[];
+  /** The form parameters of every login and every logout call, in order. */
+  readonly logins: Record<string, string>[];
+  readonly logouts: Record<string, string>[];
   /** HTTP methods used, in order. */
   readonly httpMethods: string[];
   /** Every request URL (path and query), to prove no credential is put in one. */
   readonly urls: string[];
   /** The next data call answers DSM error 119 (the session is gone), once. */
   expireSessionOnce(): void;
+  /** Every call to this API answers DSM 105 from now on; null clears it. */
+  denyApi(api: string | null): void;
   /** Every data call answers this DSM error code. */
   failWith(code: number | null): void;
   /** Every call answers this HTTP status. */
@@ -92,9 +124,14 @@ export const startDsmFixture = (opts: DsmFixtureOptions = {}): Promise<DsmFixtur
   new Promise((resolve, reject) => {
     const volumes = opts.volumes ?? seedVolumes();
     const shares = opts.shares ?? seedShares();
+    const fsShares = opts.fsShares ?? seedFsShares();
+    const nonAdmin = opts.mode === "non-admin";
     const calls: string[] = [];
     const httpMethods: string[] = [];
     const urls: string[] = [];
+    const logins: Record<string, string>[] = [];
+    const logouts: Record<string, string>[] = [];
+    let denied: string | null = null;
     const sessions = new Set<string>();
     let serial = 0;
     let expireOnce = false;
@@ -120,6 +157,9 @@ export const startDsmFixture = (opts: DsmFixtureOptions = {}): Promise<DsmFixtur
         const fail = (code: number) => json({ success: false, error: { code } });
 
         if (api === "SYNO.API.Auth" && method === "login") {
+          logins.push(Object.fromEntries(form));
+          // DSM refuses a named session to an account outside the administrators group.
+          if (get("session") !== null) return fail(402);
           if (get("account") !== FIXTURE_USER || get("passwd") !== FIXTURE_PASSWORD)
             return fail(400);
           const sid = `sid-${++serial}`;
@@ -127,6 +167,7 @@ export const startDsmFixture = (opts: DsmFixtureOptions = {}): Promise<DsmFixtur
           return json({ success: true, data: { sid } });
         }
         if (api === "SYNO.API.Auth" && method === "logout") {
+          logouts.push(Object.fromEntries(form));
           sessions.delete(get("_sid") ?? "");
           return json({ success: true });
         }
@@ -137,6 +178,31 @@ export const startDsmFixture = (opts: DsmFixtureOptions = {}): Promise<DsmFixtur
           return fail(119);
         }
         if (!sessions.has(get("_sid") ?? "")) return fail(119);
+        if (api === "SYNO.FileStation.List" && method === "list_share") {
+          return json({
+            success: true,
+            data: {
+              total: fsShares.length,
+              offset: 0,
+              shares: fsShares.map((s) => ({
+                isdir: true,
+                name: s.name,
+                path: `/${s.name}`,
+                additional: {
+                  real_path: s.real_path,
+                  volume_status: {
+                    freespace: s.freespace,
+                    readonly: false,
+                    totalspace: s.totalspace,
+                  },
+                },
+              })),
+            },
+          });
+        }
+        if (nonAdmin && (api === "SYNO.Storage.CGI.Storage" || api === "SYNO.Core.Share"))
+          return fail(105);
+        if (denied !== null && api === denied) return fail(105);
         if (api === "SYNO.Storage.CGI.Storage" && method === "load_info") {
           return json({
             success: true,
@@ -177,6 +243,11 @@ export const startDsmFixture = (opts: DsmFixtureOptions = {}): Promise<DsmFixtur
         calls,
         httpMethods,
         urls,
+        logins,
+        logouts,
+        denyApi: (a) => {
+          denied = a;
+        },
         expireSessionOnce: () => {
           expireOnce = true;
         },

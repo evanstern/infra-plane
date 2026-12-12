@@ -27,6 +27,7 @@ export const PROFILE_NAMES: Record<AssistProfileId, string> = {
   inbox: "Inbox",
   "inbox.item": "Inbox item",
   "estate.vm": "VM",
+  "estate.changes": "Changes",
   "estate.drift": "Drift report",
   secrets: "Secrets",
   "estate.map": "Dependency map",
@@ -76,6 +77,20 @@ export function buildAssistContext(input: ContextInput): {
     case "estate.vm":
       raw = { vmid: Number(params.vmid) };
       break;
+    case "estate.changes": {
+      // The key of the entity whose Changes tab this is, from the route's own params.
+      const entity = params.vmid
+        ? `vm:${params.vmid}`
+        : params.stack
+          ? `stack:${params.stack}`
+          : params.service
+            ? `service:${params.service}`
+            : params.node
+              ? `node:${params.node}`
+              : null;
+      if (entity) raw = { entity };
+      break;
+    }
     case "estate.map": {
       const entity = new URLSearchParams(search).get("entity");
       if (entity) raw = { entity };
@@ -175,9 +190,14 @@ export function suggestionsForProfile(
   profileId: AssistProfileId,
   profile: AssistProfileView | null,
   interim: readonly string[],
+  /** The entity's name: replaces `{subject}` in a profile's prompts (spec 070 D7). */
+  subject: string | null = null,
 ): PanelSuggestion[] {
   if (profileId !== "base" && profile?.id === profileId && profile.suggestions.length > 0) {
-    return profile.suggestions.map((s) => ({ text: s.prompt, effect: s.effect }));
+    const named = (prompt: string) => (subject ? prompt.replaceAll("{subject}", subject) : prompt);
+    return profile.suggestions
+      .filter((s) => subject !== null || !s.prompt.includes("{subject}"))
+      .map((s) => ({ text: named(s.prompt), effect: s.effect }));
   }
   return plainSuggestions(interim);
 }

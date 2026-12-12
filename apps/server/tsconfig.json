@@ -173,6 +173,12 @@
     },
     {
       "path": "../../packages/source-alerts"
+    },
+    {
+      "path": "../../packages/forge-fake"
+    },
+    {
+      "path": "../../packages/forge-github"
     }
   ]
 }

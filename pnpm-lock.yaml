@@ -337,6 +337,12 @@ importers:
       '@infra-plane/expiry-tls':
         specifier: workspace:*
         version: link:../../packages/expiry-tls
+      '@infra-plane/forge-fake':
+        specifier: workspace:*
+        version: link:../../packages/forge-fake
+      '@infra-plane/forge-github':
+        specifier: workspace:*
+        version: link:../../packages/forge-github
       '@infra-plane/health-fake':
         specifier: workspace:*
         version: link:../../packages/health-fake
@@ -746,6 +752,29 @@ importers:
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/forge-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/forge-github:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@infra-plane/config':
         specifier: workspace:*
