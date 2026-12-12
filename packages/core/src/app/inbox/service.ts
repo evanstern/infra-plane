@@ -38,6 +38,7 @@ import type { DeployService } from "../deploys.js";
 import type { DriftService } from "../drift.js";
 import type { DriftCheckService } from "../drift-checks/service.js";
 import type { DrillService } from "../drills/service.js";
+import type { ExpiryService } from "../expiry/service.js";
 import type { HealthService } from "../health.js";
 import type { HygieneService } from "../hygiene/service.js";
 import type { ImageUpdatesService } from "../image-updates/service.js";
@@ -162,6 +163,8 @@ export interface InboxServiceOptions {
   readonly secrets?: Pick<SecretsService, "inventory">;
   /** The host hygiene service (spec 048); without it the hygiene kind collects nothing. */
   readonly hygiene?: Pick<HygieneService, "report">;
+  /** The expiry service (spec 065); without it the expiry kinds collect nothing. */
+  readonly expiry?: Pick<ExpiryService, "report">;
   /** The restore-drill service (spec 049); without it no drill item or action appears. */
   readonly drills?: Pick<DrillService, "leftovers">;
   /** The deploy records (spec 058); without them the deploy kind collects nothing. */
@@ -257,6 +260,7 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
       ...(driftCheck ? { driftCheck } : {}),
       ...(secretInventory ? { secrets: secretInventory } : {}),
       ...(hygiene ? { hygiene: await hygiene.report() } : {}),
+      ...(opts.expiry ? await expiryFacts(opts.expiry) : {}),
       ...(opts.drills
         ? {
             drillsConfigured: true,
@@ -275,6 +279,12 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
     };
     const collected = await Promise.all(kinds.map((k) => k.collect(ctx)));
     return { now, ctx, items: rank(collected.flat()) };
+  };
+
+  // An unreadable expiry report leaves its kinds quiet; it never takes the Inbox down.
+  const expiryFacts = async (e: Pick<ExpiryService, "report">) => {
+    const report = await e.report().catch(() => undefined);
+    return report?.configured ? { expiry: report } : {};
   };
 
   const detailOf = async (id: string): Promise<InboxItemDetail> => {

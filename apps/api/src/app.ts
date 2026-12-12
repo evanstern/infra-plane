@@ -17,6 +17,7 @@ import { driftRoutes } from "./api/drift.js";
 import { driftCheckRoutes, reconcileRoutes } from "./api/drift-checks.js";
 import { drillRoutes } from "./api/drills.js";
 import { evalRoutes } from "./api/evals.js";
+import { expiryRoutes } from "./api/expiry.js";
 import { healthRoutes } from "./api/health.js";
 import { hostAccessRoutes } from "./api/host-access.js";
 import { hygieneRoutes } from "./api/hygiene.js";
@@ -90,6 +91,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/evals", evalRoutes());
   app.route("/health", healthRoutes());
   app.route("/hygiene", hygieneRoutes());
+  app.route("/expiry", expiryRoutes());
   app.route("/host-access", hostAccessRoutes());
   app.route("/image-updates", imageUpdateRoutes());
   app.route("/image-update-checks", imageUpdateCheckRoutes());

@@ -8,6 +8,7 @@ export * from "./desired-state.js";
 export * from "./dns-records.js";
 export * from "./drill-target.js";
 export * from "./errors.js";
+export * from "./expiry.js";
 export * from "./forge-change.js";
 export * from "./forge-history.js";
 export * from "./gateway-caller-auth.js";

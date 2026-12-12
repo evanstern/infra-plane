@@ -16,7 +16,7 @@ const FORBIDDEN = [
   /^hono$/,
   /^@hono\//,
   /^@modelcontextprotocol\//, // includes @modelcontextprotocol/client (ADR-0015: source-akashic only)
-  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|source-storage|health-fake|health-gatus|metrics-beszel|storage-fake|storage-synology|mount-fake|mount-ssh|host-fake|host-ssh|logs-fake|media-fake|media-emby|logs-loki|logs-victoria|source-logs|mcp-upstream-fake|mcp-upstream-http|secrets-fake|secrets-vaultwarden|agent-runtime-fake|agent-runtime-hermes|deploy-fake|deploy-exec|iac-fake|iac-terraform|proxy-fake|proxy-traefik-file|dns-fake|dns-pihole|image-updates-fake|image-updates-renovate|image-updates-registry)$/, // new adapters, named explicitly
+  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|source-storage|health-fake|health-gatus|metrics-beszel|storage-fake|storage-synology|mount-fake|mount-ssh|host-fake|host-ssh|logs-fake|media-fake|media-emby|logs-loki|logs-victoria|source-logs|mcp-upstream-fake|mcp-upstream-http|secrets-fake|secrets-vaultwarden|agent-runtime-fake|agent-runtime-hermes|deploy-fake|deploy-exec|iac-fake|iac-terraform|proxy-fake|proxy-traefik-file|dns-fake|dns-pihole|expiry-fake|expiry-tls|expiry-rdap|expiry-tailscale|image-updates-fake|image-updates-renovate|image-updates-registry)$/, // new adapters, named explicitly
   /^react/,
   /^@react-router\//,
   /^undici$/,
@@ -126,6 +126,11 @@ const PURE_ADAPTERS = [
   { dir: "packages/source-logs", testOnly: new Set(["vitest", "@infra-plane/logs-fake"]) },
   { dir: "packages/logs-loki", testOnly: new Set(["vitest"]) },
   { dir: "packages/logs-victoria", testOnly: new Set(["vitest"]) },
+  // Spec 065 (ADR-0044): the expiry source adapters import the core port and nothing else.
+  { dir: "packages/expiry-fake", testOnly: new Set(["vitest"]) },
+  { dir: "packages/expiry-tls", testOnly: new Set(["vitest"]) },
+  { dir: "packages/expiry-rdap", testOnly: new Set(["vitest"]) },
+  { dir: "packages/expiry-tailscale", testOnly: new Set(["vitest"]) },
   // Spec 060 (ADR-0032): the storage and mount-probe adapters import the core port and nothing else.
   { dir: "packages/storage-fake", testOnly: new Set(["vitest"]) },
   { dir: "packages/mount-fake", testOnly: new Set(["vitest"]) },

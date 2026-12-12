@@ -35,4 +35,6 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "research-item",
   "drift-check",
   "reconcile-setting",
+  "expiry-reading",
+  "expiry-windows",
 ];

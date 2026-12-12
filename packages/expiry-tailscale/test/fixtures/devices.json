@@ -1,0 +1,40 @@
+{
+  "devices": [
+    {
+      "id": "nABC111CNTRL",
+      "name": "docker-example-01.tail-example.ts.net",
+      "hostname": "docker-example-01",
+      "addresses": ["100.64.0.1"],
+      "connectedToControl": true,
+      "lastSeen": "2026-12-12T05:00:00Z",
+      "created": "2025-01-01T00:00:00Z",
+      "expires": "2027-01-20T00:00:00Z",
+      "keyExpiryDisabled": false,
+      "authorized": true
+    },
+    {
+      "id": "nABC222CNTRL",
+      "name": "laptop-example.tail-example.ts.net",
+      "hostname": "laptop-example",
+      "addresses": ["100.64.0.2"],
+      "connectedToControl": false,
+      "lastSeen": "2026-12-12T04:10:00Z",
+      "created": "2025-02-01T00:00:00Z",
+      "expires": "2026-12-20T00:00:00Z",
+      "keyExpiryDisabled": false,
+      "authorized": true
+    },
+    {
+      "id": "nABC333CNTRL",
+      "name": "router-example.tail-example.ts.net",
+      "hostname": "router-example",
+      "addresses": ["100.64.0.3"],
+      "connectedToControl": true,
+      "lastSeen": "2026-12-12T05:01:00Z",
+      "created": "2025-03-01T00:00:00Z",
+      "expires": "0001-01-01T00:00:00Z",
+      "keyExpiryDisabled": true,
+      "authorized": true
+    }
+  ]
+}

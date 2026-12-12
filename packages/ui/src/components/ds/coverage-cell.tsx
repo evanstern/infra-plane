@@ -11,6 +11,7 @@ const WIRE_FAMILIES: Readonly<Record<string, string>> = {
   "backup-flag": "Backup flag",
   verification: "Verification",
   "restore-proof": "Restore proof",
+  expiry: "Expiry",
 };
 
 /** The accessible name and tooltip of a cell: "Backed up: no backup (reason)". */

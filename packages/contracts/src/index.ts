@@ -19,6 +19,7 @@ export * from "./drift-checks.js";
 export * from "./drills.js";
 export * from "./errors.js";
 export * from "./evals.js";
+export * from "./expiry.js";
 export * from "./health.js";
 export * from "./host-access.js";
 export * from "./host-hygiene.js";

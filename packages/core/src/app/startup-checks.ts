@@ -44,6 +44,9 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "drift-check": ["conditionalWrite"],
   // One record per stack, switched on and off in place (spec 073).
   "reconcile-setting": ["conditionalWrite"],
+  // Expiry readings are a ring of slots overwritten with compare-and-set; the windows are one record (spec 065).
+  "expiry-reading": ["conditionalWrite"],
+  "expiry-windows": ["conditionalWrite"],
 };
 
 /** Refuses a routing table that splits plan/approval/target-counter or lacks capabilities. */

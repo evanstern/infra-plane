@@ -35,6 +35,8 @@ export type RecordType =
   | "dns-managed"
   | "image-update-check"
   | "image-update"
+  | "expiry-reading"
+  | "expiry-windows"
   | "mcp-upstream";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */

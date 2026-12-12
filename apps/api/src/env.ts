@@ -20,6 +20,7 @@ import type {
   DriftService,
   DrillService,
   EvalService,
+  ExpiryService,
   Gate,
   GatewayService,
   HealthService,
@@ -85,6 +86,8 @@ export interface ApiServices {
   readonly alerts?: AlertService;
   /** The detector service; present with the alert service. */
   readonly detectors?: DetectorService;
+  /** The expiry service (spec 065); absent when no expiry source is configured. */
+  readonly expiry?: ExpiryService;
   /** The host hygiene service; absent when no hygiene source is configured (spec 048). */
   readonly hygiene?: HygieneService;
   /** Host access settings (spec 064); absent when hygiene is not configured. */

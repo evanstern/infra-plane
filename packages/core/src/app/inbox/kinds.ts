@@ -10,6 +10,7 @@ import { checkSilent } from "./kinds/check-silent.js";
 import { deployFailed } from "./kinds/deploy-failed.js";
 import { driftDetected } from "./kinds/drift-detected.js";
 import { drillLeftover } from "./kinds/drill-leftover.js";
+import { expiryExpired, expiryExpiring, expiryUpcoming, tunnelDown } from "./kinds/expiry.js";
 import { hygieneAttention } from "./kinds/hygiene-attention.js";
 import { iacDrifted } from "./kinds/iac-drifted.js";
 import { imageUpdate } from "./kinds/image-update.js";
@@ -46,4 +47,8 @@ export const INBOX_KINDS: readonly InboxKind[] = [
   imageUpdate,
   researchOpen,
   secretRotationOverdue,
+  expiryUpcoming,
+  expiryExpiring,
+  expiryExpired,
+  tunnelDown,
 ];

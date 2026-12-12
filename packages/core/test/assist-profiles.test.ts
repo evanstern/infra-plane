@@ -161,6 +161,7 @@ describe("record operations (sanctioned move, operator answer 2)", () => {
     const records = all.filter((id) => OPERATOR_ONLY_OPERATIONS.includes(id));
     expect(records.sort()).toEqual(
       [
+        "expiry_windows_set",
         "forge_open_runbook_change",
         "gateway_upstream_disable",
         "gateway_upstream_enable",

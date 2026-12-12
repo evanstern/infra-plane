@@ -20,5 +20,11 @@ export function HydrateFallback() {
 }
 
 export default function VmHealthTab({ loaderData, params }: Route.ComponentProps) {
-  return <EntityHealthTab loaderData={loaderData} hygieneEntity={`vm:${params.vmid}`} />;
+  return (
+    <EntityHealthTab
+      loaderData={loaderData}
+      hygieneEntity={`vm:${params.vmid}`}
+      expiryEntity={`vm:${params.vmid}`}
+    />
+  );
 }

@@ -20,13 +20,19 @@ const deps = (over: Partial<DetectorDeps> = {}, nowMs = 0): DetectorDeps => ({
   lastPing: async () => null,
   samples: () => [],
   workloadState: () => "running",
+  expiry: async () => null,
   newestEvent: async () => ({ at: null, unreachable: false }),
   ...over,
 });
 
 describe("registry", () => {
   it("holds one module per kind, each with a schema that parses its own declaration", () => {
-    expect(Object.keys(DETECTOR_KINDS).sort()).toEqual(["activity", "freshness", "heartbeat"]);
+    expect(Object.keys(DETECTOR_KINDS).sort()).toEqual([
+      "activity",
+      "expiry",
+      "freshness",
+      "heartbeat",
+    ]);
     const hb = { name: "cron", kind: "heartbeat" as const, every: "1h" };
     expect(detectorKindOf(hb).schema.safeParse(hb).success).toBe(true);
     expect(DETECTOR_KINDS.heartbeat.schema.safeParse({ ...hb, every: "soon" }).success).toBe(false);

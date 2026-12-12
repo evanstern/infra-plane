@@ -1,0 +1,313 @@
+// Spec 065 T003: the Expiry report, the Health tab section, the Reports nav link, the matrix
+// column and the Settings → Expiry windows section. The api module's expiry calls are mocked.
+import type { Coverage } from "@infra-plane/contracts";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CoverageMatrix } from "../app/components/coverage-matrix";
+import { EstateReportsNav } from "../app/components/estate-reports-nav";
+import { ExpirySection } from "../app/components/health/expiry-section";
+import { ExpiryWindowsSection } from "../app/components/settings/expiry-windows-section";
+import { ApiError, SIGNED_OUT } from "../app/lib/api";
+import { REPORTS } from "../app/lib/command-sources";
+import ExpiryReportPage from "../app/routes/estate.reports.expiry";
+import { expiryReport, expiryWindows, item, tunnel } from "./expiry-fixtures";
+
+const getExpiryReport = vi.fn();
+const getExpiryWindows = vi.fn();
+const putExpiryWindows = vi.fn();
+vi.mock("../app/lib/api", async (orig) => ({
+  ...(await orig<typeof import("../app/lib/api")>()),
+  getExpiryReport: (...a: unknown[]) => getExpiryReport(...a),
+  getExpiryWindows: (...a: unknown[]) => getExpiryWindows(...a),
+  putExpiryWindows: (...a: unknown[]) => putExpiryWindows(...a),
+}));
+
+beforeEach(() => {
+  getExpiryReport.mockReset();
+  getExpiryWindows.mockReset();
+  putExpiryWindows.mockReset();
+});
+afterEach(cleanup);
+
+type Loose = (props: { loaderData: unknown }) => React.ReactNode;
+const Report = ExpiryReportPage as unknown as Loose;
+
+function inRouter(element: React.ReactNode) {
+  const router = createMemoryRouter([{ path: "*", element }], { initialEntries: ["/x"] });
+  return render(<RouterProvider router={router} />);
+}
+
+describe("Expiry report", () => {
+  it("lists items soonest first with kind, subject, entity link, source, days left and last read", async () => {
+    inRouter(<Report loaderData={{ report: expiryReport() }} />);
+    await screen.findByRole("heading", { name: "Expiry", level: 1 });
+    const table = screen.getByRole("table", { name: "Expiry items" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows.map((r) => r.getAttribute("data-item"))).toEqual([
+      "demo:certificate:old.example.internal:443",
+      "demo:certificate:wiki.example.internal:443",
+      "demo:vpn-key:docker-example-01",
+      "demo:domain:example.internal",
+    ]);
+    const wiki = within(rows[1] as HTMLElement);
+    expect(wiki.getByText("Certificate")).toBeTruthy();
+    expect(wiki.getByText("wiki.example.internal:443")).toBeTruthy();
+    expect(wiki.getByRole("link", { name: "VM 9001" }).getAttribute("href")).toBe(
+      "/estate/vms/9001",
+    );
+    expect(wiki.getByText("demo")).toBeTruthy();
+    expect(wiki.getByText("5 days")).toBeTruthy();
+    expect(wiki.getByText(/ago/)).toBeTruthy();
+    expect(wiki.getByText("expiring", { selector: '[data-family="Expiry"]' })).toBeTruthy();
+  });
+
+  it("shows the expired pill and how long ago it passed", async () => {
+    inRouter(<Report loaderData={{ report: expiryReport() }} />);
+    const table = await screen.findByRole("table", { name: "Expiry items" });
+    const old = within(table).getByRole("row", { name: /old\.example\.internal/ });
+    expect(old.querySelector('[data-family="Expiry"][data-state="expired"]')).not.toBeNull();
+    expect(within(old).getByText("expired 2 days ago")).toBeTruthy();
+    expect(within(old).getByText("-")).toBeTruthy();
+  });
+
+  it("lists tunnels with the Check pill and when they were last seen", async () => {
+    inRouter(<Report loaderData={{ report: expiryReport() }} />);
+    const table = await screen.findByRole("table", { name: "Tunnels" });
+    const row = within(table).getByRole("row", { name: /laptop-example/ });
+    expect(row.querySelector('[data-family="Check"][data-state="down"]')).not.toBeNull();
+  });
+
+  it("names a failing source and marks its items stale", async () => {
+    const report = expiryReport({
+      items: [item({ stale: true, error: "timeout" })],
+      sources: [
+        {
+          name: "demo",
+          adapter: "fake",
+          ok: false,
+          error: "timeout",
+          at: "2026-12-11T11:55:00.000Z",
+          lastGoodAt: "2026-12-11T05:55:00.000Z",
+        },
+      ],
+    });
+    inRouter(<Report loaderData={{ report }} />);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Source demo timed out");
+    expect(alert.textContent).toContain("last read");
+    const row = screen.getByRole("row", { name: /wiki\.example\.internal/ });
+    expect(row.querySelector('[data-stale="true"]')).not.toBeNull();
+  });
+
+  it("says when no source is configured, and when nothing is read yet", async () => {
+    inRouter(
+      <Report
+        loaderData={{ report: expiryReport({ configured: false, items: [], tunnels: [] }) }}
+      />,
+    );
+    await screen.findByText(/No expiry source is configured/);
+    cleanup();
+    inRouter(
+      <Report
+        loaderData={{ report: expiryReport({ readAt: null, items: [], tunnels: [], sources: [] }) }}
+      />,
+    );
+    await screen.findByText(/Nothing has been read yet/);
+  });
+
+  it("shows the sign-in card when signed out", async () => {
+    inRouter(<Report loaderData={SIGNED_OUT} />);
+    await screen.findByRole("link", { name: /sign in/i });
+  });
+});
+
+describe("Health tab Expiry section", () => {
+  it("shows the entity's items and tunnels", async () => {
+    getExpiryReport.mockResolvedValue(
+      expiryReport({ tunnels: [tunnel({ id: "t1", subject: "tun-1", entity: "vm:9001" })] }),
+    );
+    inRouter(<ExpirySection entity="vm:9001" nowMs={Date.parse("2026-12-11T12:00:00Z")} />);
+    const region = await screen.findByRole("region", { name: "Expiry" });
+    expect(within(region).getByText("wiki.example.internal:443")).toBeTruthy();
+    expect(within(region).queryByText("old.example.internal:443")).toBeNull();
+    expect(within(region).getByText("tun-1")).toBeTruthy();
+    expect(within(region).getByRole("link", { name: "Expiry report" }).getAttribute("href")).toBe(
+      "/estate/reports/expiry",
+    );
+  });
+
+  it("shows nothing for an entity with no item, and nothing when the read fails", async () => {
+    getExpiryReport.mockResolvedValue(expiryReport());
+    inRouter(<ExpirySection entity="vm:1" nowMs={0} />);
+    await waitFor(() => expect(getExpiryReport).toHaveBeenCalled());
+    expect(screen.queryByRole("region", { name: "Expiry" })).toBeNull();
+    cleanup();
+    getExpiryReport.mockImplementation(() => Promise.reject(new ApiError("x", 500, "internal")));
+    inRouter(<ExpirySection entity="vm:9001" nowMs={0} />);
+    await waitFor(() => expect(getExpiryReport).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole("region", { name: "Expiry" })).toBeNull();
+  });
+});
+
+describe("Reports nav", () => {
+  it("shows the Expiry report link only when a source is configured", () => {
+    const { rerender } = inRouter(<EstateReportsNav />);
+    expect(screen.queryByRole("link", { name: "Expiry report" })).toBeNull();
+    cleanup();
+    inRouter(<EstateReportsNav expiry />);
+    expect(screen.getByRole("link", { name: "Expiry report" }).getAttribute("href")).toBe(
+      "/estate/reports/expiry",
+    );
+    void rerender;
+  });
+
+  it("is in the command bar's reports", () => {
+    expect(REPORTS.find((r) => r.id === "expiry")?.to).toBe("/estate/reports/expiry");
+  });
+});
+
+describe("Coverage matrix Expiry column", () => {
+  const coverage: Coverage = {
+    columns: ["expiry"],
+    rows: [
+      {
+        service: "shop",
+        displayName: null,
+        entity: "service:shop",
+        gaps: 0,
+        cells: [
+          {
+            column: "expiry",
+            family: "expiry",
+            state: "expiring",
+            label: "Expiring",
+            href: "/estate/services/shop/health",
+            reason: null,
+          },
+        ],
+      },
+      {
+        service: "wiki",
+        displayName: null,
+        entity: "service:wiki",
+        gaps: 0,
+        cells: [
+          {
+            column: "expiry",
+            family: "coverage",
+            state: "not-applicable",
+            label: "Not applicable",
+            href: "/estate/services/wiki/health",
+            reason: "Nothing that expires is placed on this service.",
+          },
+        ],
+      },
+    ],
+    sources: [{ name: "cat", reachable: true, readAt: null }],
+  };
+
+  it("draws the nearest item's Expiry pill, or not applicable", () => {
+    const { container } = inRouter(<CoverageMatrix coverage={coverage} />);
+    const matrix = container.querySelector('[data-view="matrix"]') as HTMLElement;
+    expect(within(matrix).getByRole("columnheader", { name: "Expiry" })).toBeTruthy();
+    expect(matrix.querySelector('[data-family="Expiry"][data-state="expiring"]')).not.toBeNull();
+    expect(
+      matrix.querySelector('[data-family="Coverage"][data-state="not-applicable"]'),
+    ).not.toBeNull();
+  });
+
+  it("lists an expiring item as a gap in the narrow view", () => {
+    const { container } = inRouter(<CoverageMatrix coverage={coverage} />);
+    const gaps = container.querySelector('[data-view="gaps"]') as HTMLElement;
+    expect(gaps.querySelector('[data-family="Expiry"][data-state="expiring"]')).not.toBeNull();
+  });
+});
+
+describe("Settings → Expiry windows", () => {
+  const withFile = expiryWindows({
+    baseline: {
+      certificate: { noticeDays: 30, soonDays: 7 },
+      domain: { noticeDays: 90, soonDays: 7 },
+      "vpn-key": { noticeDays: 30, soonDays: 7 },
+    },
+    effective: {
+      certificate: { noticeDays: 30, soonDays: 7 },
+      domain: { noticeDays: 90, soonDays: 7 },
+      "vpn-key": { noticeDays: 30, soonDays: 7 },
+    },
+    sources: {
+      certificate: { noticeDays: "default", soonDays: "default" },
+      domain: { noticeDays: "file", soonDays: "default" },
+      "vpn-key": { noticeDays: "default", soonDays: "default" },
+    },
+  });
+
+  async function show(view = withFile) {
+    getExpiryWindows.mockResolvedValue(view);
+    render(<ExpiryWindowsSection csrf="tok-1" />);
+    await screen.findByRole("heading", { name: "Expiry windows" });
+  }
+
+  it("shows the file value as the baseline beside each override field", async () => {
+    await show();
+    const row = screen.getByRole("row", { name: /Domain/ });
+    expect(within(row).getByText("90", { selector: '[data-baseline="noticeDays"]' })).toBeTruthy();
+    expect(within(row).getByText("file", { selector: '[data-source="noticeDays"]' })).toBeTruthy();
+    expect((within(row).getByLabelText("Domain notice days") as HTMLInputElement).value).toBe("");
+  });
+
+  it("saves the overrides with the version the editor saw, then reloads", async () => {
+    await show();
+    putExpiryWindows.mockResolvedValue({ ...withFile, version: 1 });
+    await userEvent.type(screen.getByLabelText("Domain notice days"), "60");
+    await userEvent.click(screen.getByRole("button", { name: "Save windows" }));
+    await waitFor(() =>
+      expect(putExpiryWindows).toHaveBeenCalledWith({ domain: { noticeDays: 60 } }, null, "tok-1"),
+    );
+    await screen.findByRole("status");
+  });
+
+  it("says what is wrong before sending", async () => {
+    await show();
+    await userEvent.type(screen.getByLabelText("Certificate soon days"), "45");
+    await userEvent.click(screen.getByRole("button", { name: "Save windows" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Certificate");
+    expect(putExpiryWindows).not.toHaveBeenCalled();
+  });
+
+  it("reloads and says so on a version conflict", async () => {
+    await show();
+    putExpiryWindows.mockRejectedValue(new ApiError("conflict", 409, "expiry.conflict"));
+    await userEvent.type(screen.getByLabelText("Domain notice days"), "60");
+    await userEvent.click(screen.getByRole("button", { name: "Save windows" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("changed");
+    await waitFor(() => expect(getExpiryWindows).toHaveBeenCalledTimes(2));
+  });
+
+  it("clears the overrides with an empty object", async () => {
+    await show(
+      expiryWindows({ ...withFile, version: 3, overrides: { domain: { noticeDays: 60 } } }),
+    );
+    putExpiryWindows.mockResolvedValue(withFile);
+    await userEvent.click(screen.getByRole("button", { name: "Clear overrides" }));
+    await waitFor(() => expect(putExpiryWindows).toHaveBeenCalledWith({}, 3, "tok-1"));
+  });
+
+  it("says so, and keeps the form, when the server refuses the write", async () => {
+    await show();
+    putExpiryWindows.mockRejectedValue(new ApiError("forbidden", 403, "forbidden"));
+    await userEvent.type(screen.getByLabelText("Domain notice days"), "60");
+    await userEvent.click(screen.getByRole("button", { name: "Save windows" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("operator");
+    expect((screen.getByLabelText("Domain notice days") as HTMLInputElement).value).toBe("60");
+  });
+
+  it("is absent when no source is configured", async () => {
+    getExpiryWindows.mockResolvedValue(expiryWindows({ configured: false }));
+    render(<ExpiryWindowsSection csrf="tok-1" />);
+    await waitFor(() => expect(getExpiryWindows).toHaveBeenCalled());
+    expect(screen.queryByRole("heading", { name: "Expiry windows" })).toBeNull();
+  });
+});

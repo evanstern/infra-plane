@@ -910,6 +910,16 @@ function DriftFamily() {
   );
 }
 
+function ExpiryFamily() {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {STATES.filter((s) => s.family === "Expiry").map((s) => (
+        <StatusBadge key={s.state} family="Expiry" state={s.state} />
+      ))}
+    </div>
+  );
+}
+
 function SecretFamily() {
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -1097,6 +1107,14 @@ export default function DesignPage() {
           lede="In sync, drifted, missing and unknown: a stack's Declared, On host and Running columns on the Drift report. Drifted and missing share the action hue and differ by icon; unknown is dashed."
         >
           <DriftFamily />
+        </Section>
+
+        <Section
+          id="expiry"
+          title="Expiry family"
+          lede="Valid, expiring and expired: a certificate, domain or VPN key against its notice window on the Expiry report, the Health tab and the matrix. Expiring is the action hue, expired is danger; neither relies on colour alone."
+        >
+          <ExpiryFamily />
         </Section>
 
         <Section
