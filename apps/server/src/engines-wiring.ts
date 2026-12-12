@@ -14,7 +14,7 @@ import type { QaPorts } from "./qa-wiring.js";
  */
 export const withEngines = (
   qa: QaPorts,
-  deps: { readonly store: RecordStorePort; readonly clock: () => Date },
+  deps: { readonly store: RecordStorePort; readonly clock: () => Date; readonly timeZone?: string },
 ): QaPorts => {
   if (qa.engineService) return qa;
   const service: ContextEngineService = createContextEngineService({
@@ -22,6 +22,7 @@ export const withEngines = (
     clock: deps.clock,
     engines: qa.engines ?? [],
     searchDeadlineMs: qa.sourceDeadlineMs,
+    ...(deps.timeZone ? { timeZone: deps.timeZone } : {}),
   });
   return {
     ...qa,

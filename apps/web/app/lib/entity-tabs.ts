@@ -67,10 +67,13 @@ export const ENTITY_TABS: Record<EntityKind, readonly EntityTab[]> = {
     { id: "dependencies", label: "Dependencies", path: "dependencies" },
     { id: "changes", label: "Changes", path: "changes" },
   ],
-  // Spec 082 (SPEC 7.4): Overview, Corpus, Retrieval, Health, Changes, Settings. Only Overview is
-  // built; TASK-138 adds Retrieval, TASK-139 Health and Changes, TASK-141 Settings, each by one
+  // Spec 082 (SPEC 7.4): Overview, Corpus, Retrieval, Health, Changes, Settings. Overview and
+  // Retrieval (spec 084) are built; TASK-139 adds Health and Changes, TASK-141 Settings, each by one
   // entry here, and Corpus follows the adapter's own report (TASK-143).
-  engine: [{ id: "overview", label: "Overview", path: "" }],
+  engine: [
+    { id: "overview", label: "Overview", path: "" },
+    { id: "retrieval", label: "Retrieval", path: "retrieval" },
+  ],
 };
 
 /** The tabs to show, in list order: those whose id the entity's loader reported as having content. */

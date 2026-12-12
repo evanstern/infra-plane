@@ -12,7 +12,14 @@ import {
   TableRow,
 } from "@infra-plane/ui/components/ui/table";
 import { formatTime } from "@infra-plane/ui/lib/format";
-import { latencyText, outcomeText, versionsText } from "~/lib/engines";
+import { Link } from "react-router";
+import {
+  engineAddress,
+  latencyText,
+  outcomeText,
+  retrievalGlanceText,
+  versionsText,
+} from "~/lib/engines";
 import { ENTITY_TABS } from "~/lib/entity-tabs";
 import { AdapterTag, PersonalTag } from "./adapter-tag";
 import { TryASearch } from "./try-a-search";
@@ -27,7 +34,9 @@ const CAPABILITY_LABELS: Record<string, string> = {
  * One line per tab beyond the Overview (SPEC 7.4): what that tab holds right now. A card that adds
  * a tab adds its line here; until then a tab with no line is not listed.
  */
-const TAB_LINES: Readonly<Record<string, (detail: EngineDetail) => string>> = {};
+const TAB_LINES: Readonly<Record<string, (detail: EngineDetail) => string>> = {
+  retrieval: (detail) => retrievalGlanceText(detail.engine.citations),
+};
 
 export function lastSearchText(detail: EngineDetail): string {
   const last = detail.engine.lastSearch;
@@ -98,7 +107,16 @@ export function EngineOverview({ detail }: { detail: EngineDetail }) {
           <ul className="space-y-1 text-sm">
             {otherTabs.flatMap((t) => {
               const line = TAB_LINES[t.id];
-              return line ? [<li key={t.id}>{`${t.label}: ${line(detail)}`}</li>] : [];
+              return line
+                ? [
+                    <li key={t.id}>
+                      <Link to={`${engineAddress(engine.name)}/${t.path}`} className="underline">
+                        {t.label}
+                      </Link>
+                      {`: ${line(detail)}`}
+                    </li>,
+                  ]
+                : [];
             })}
             <li>This engine does not report its corpus.</li>
           </ul>

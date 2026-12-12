@@ -65,6 +65,7 @@ export default [
   route("estate/engines", "routes/estate.engines.tsx"),
   route("estate/engines/:engine", "routes/estate.engines.$engine.tsx", [
     index("routes/estate.engines.$engine._index.tsx"),
+    route("retrieval", "routes/estate.engines.$engine.retrieval.tsx"),
   ]),
   route("estate/reports/storage", "routes/estate.reports.storage.tsx"),
   route("estate/reports/expiry", "routes/estate.reports.expiry.tsx"),

@@ -148,6 +148,7 @@ test.describe("context engines", () => {
     await expect(menu).toBeVisible();
     await menu.click();
     await expect(page.getByRole("menuitemradio", { name: "Overview" })).toBeVisible();
+    await expect(page.getByRole("menuitemradio", { name: "Retrieval" })).toBeVisible();
   });
 
   // Try a search (specs/083-engine-try-a-search): one query to one engine, a fetch on a hit.
@@ -222,6 +223,88 @@ test.describe("context engines", () => {
       .locator("td[data-label=Title]")
       .evaluate((el) => getComputedStyle(el, "::before").content);
     expect(label).toContain("Title");
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+
+  // The Retrieval tab (specs/084-engine-retrieval-tab): counted from infra-plane's own records.
+  const askOnce = async (page: Page, question: string): Promise<void> => {
+    await signIn(page, "/ask");
+    const ask = page.getByRole("button", { name: "Ask", exact: true });
+    await expect(async () => {
+      await page.getByLabel("Ask a question").fill(question);
+      await expect(ask).toBeEnabled({ timeout: 1_000 });
+    }).toPass({ timeout: 30_000 });
+    await ask.click();
+    await expect(page.locator("[data-slot=turn]").first()).toHaveAttribute("data-status", "done", {
+      timeout: 40_000,
+    });
+  };
+
+  test("the Retrieval tab counts an answer's citations from the records", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await askOnce(page, "Where is my spare disk kept?");
+
+    // The Overview's At a glance links to the tab.
+    await page.goto("/estate/engines/notes");
+    const glance = page.locator("[data-slot=engine-glance]");
+    await expect(glance).toContainText("cited in");
+    await glance.getByRole("link", { name: "Retrieval" }).click();
+    await expect(page).toHaveURL(/\/estate\/engines\/notes\/retrieval$/);
+    await expect(
+      page.getByRole("navigation", { name: "Tabs" }).getByRole("link", { name: "Retrieval" }),
+    ).toBeVisible();
+
+    const stats = page.locator("[data-slot=retrieval-stats] [data-slot=stat]");
+    await expect(stats).toHaveCount(6);
+    await expect(stats.nth(1)).toContainText("Citations");
+    await expect(stats.nth(1).locator(".mono")).not.toHaveText("0");
+
+    // 14 bars and the table that says the same.
+    await expect(page.locator("[data-slot=per-day-bar]")).toHaveCount(14);
+    await page.locator("[data-slot=per-day-table] summary").click();
+    await expect(
+      page.getByRole("table", { name: "Citations per day" }).getByRole("row"),
+    ).toHaveCount(15);
+
+    // The question's source shows in the most cited table, linking to the answer.
+    const row = page.locator("[data-slot=most-cited-row]").first();
+    await expect(row).toBeVisible();
+    await expect(row.getByRole("link", { name: "Open the answer" })).toHaveAttribute(
+      "href",
+      /^\/ask\//,
+    );
+
+    // The evaluation card and the list of answers that did not use the engine are drawn.
+    await expect(page.getByRole("heading", { name: "Evaluation" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Where it did not help" })).toBeVisible();
+
+    const text = (await page.locator("main").innerText()).toLowerCase();
+    expect(text).not.toMatch(/https?:\/\//);
+    expect(text).not.toMatch(/bearer|authorization/);
+  });
+
+  test("at 390 px the Retrieval tables are stacked with labels and nothing scrolls sideways", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await askOnce(page, "Where is my spare disk kept?");
+    await page.goto("/estate/engines/notes/retrieval");
+    const row = page.locator("[data-slot=most-cited-row]").first();
+    await expect(row).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("[data-slot=retrieval-stats]")).toBeVisible();
+    await expect(row.locator("td[data-label=Citations]")).toHaveCSS("display", "block");
+    const label = await row
+      .locator("td[data-label=Document]")
+      .evaluate((el) => getComputedStyle(el, "::before").content);
+    expect(label).toContain("Document");
+    // The stat row is two columns.
+    const cols = await page
+      .locator("[data-slot=retrieval-stats]")
+      .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+    expect(cols).toBe(2);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
