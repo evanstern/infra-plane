@@ -110,18 +110,39 @@ The Synology adapter reads volumes, shares and quotas through the DSM web API an
 Create a dedicated DSM account for it:
 
 1. Create a user, for example `infra-plane-ro`, with a long random password stored in Vaultwarden.
-2. Put it in no administrators group. Give it no read/write permission on any shared folder, and
-   no application permissions beyond the defaults.
-3. Allow it to sign in to the DSM web API from the infra-plane server only (the firewall or
+2. Put it in no administrators group. Give it read permission on each shared folder you want to
+   see, and no write permission on any.
+3. Give it the application rights it needs: **DSM** (to sign in to the web API) and **File
+   Station** (to list the shared folders). Give it no other application right.
+4. Allow it to sign in to the DSM web API from the infra-plane server only (the firewall or
    "allowed IP" rules of the NAS).
-4. If DSM refuses the storage or share list to a user without administrator rights, grant the
-   narrowest role that allows it and record that in your deployment notes. A refusal reaches
-   infra-plane as `Forbidden` and is shown as "not reachable" with that reason, never as healthy.
 
-The adapter signs in with `SYNO.API.Auth`, reads `SYNO.Storage.CGI.Storage` (volumes) and
-`SYNO.Core.Share` (shares and quotas), and signs out. The exact field names are encoded from the
-documented shapes and have not been run against a live DSM (spec 060, deviation D1): check the
-first reading against your NAS before relying on it, and tell the operator what differs.
+The adapter signs in with `SYNO.API.Auth` and sends no session name, because DSM refuses a named
+session to an account outside the administrators group. It first asks for the volumes
+(`SYNO.Storage.CGI.Storage`) and the shares and quotas (`SYNO.Core.Share`), which need an
+administrator. When DSM answers error 105 (no permission), the adapter reads the shared folders
+from `SYNO.FileStation.List` instead, and keeps doing so until it signs in again. It signs out
+when the server stops. It never writes.
+
+An account outside the administrators group sees less:
+
+- **Volume health.** File Station does not say whether a volume is degraded. The volume shows the
+  status `unknown`, and no check or inbox item reports it as a fault.
+- **Volume capacity.** Each volume shows its size and use, taken from the shares on it. The history
+  of its capacity continues as before.
+- **Quotas and share use.** Both are empty, and the instance declares no quotas. Shares show no
+  fill date; the volume carries the forecast.
+- **Shared folders.** Only the folders the account may read appear. The account's own home folder
+  is left out. A folder on a USB disk appears with no volume.
+
+If File Station also refuses the account, or the account may read no shared folder, the read fails
+with `Forbidden` and is shown as "not reachable" with that reason. An empty list is never shown as
+healthy. To see volume health, quotas and share use, use an administrator account instead and record
+that choice in your deployment notes.
+
+The field names of the administrator calls are encoded from the documented shapes and have not been
+run against a live DSM (spec 060, deviation D1). The File Station read has the shape of spec 074.
+Check the first reading against your NAS before relying on it, and tell the operator what differs.
 
 An instance that cannot be read keeps its last good data. Its shares show the read time and a
 notice names the instance; nothing is shown as healthy because it could not be read.

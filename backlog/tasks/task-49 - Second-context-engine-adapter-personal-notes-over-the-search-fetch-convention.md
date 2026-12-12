@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T04:59:36Z'
+updated_date: '2026-12-12T06:18:12Z'
 labels:
   - placeholder
   - roadmap
@@ -70,6 +70,10 @@ Operator answers 2026-12-12 04:33Z (decision cards): Open Brain via the generic 
 Dispatch: tier=sonnet pinned=sonnet served=claude-sonnet-5-5
 
 Phase 3 (T010-T011) done: per-question opt-in removed; personal is a label; eval:demo 16/16; check baseline only.
+
+Dispatch: tier=haiku pinned=haiku served=claude-haiku-5-5
+
+CI e2e fix: qa.spec expects notes (personal) on the Sources line.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
