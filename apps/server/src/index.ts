@@ -474,6 +474,7 @@ const main = async (): Promise<void> => {
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     qaService,
+    ...(qaPorts.engineService ? { engines: qaPorts.engineService } : {}),
     qaReview: createQaReview(store),
     inbox,
     ...(drift ? { drift } : {}),
