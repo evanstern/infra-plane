@@ -229,6 +229,17 @@ export const ERROR_CODES = {
     retryable: false,
     message: "The plan has a warning that must be overridden on the plan page.",
   },
+  // Authorization (spec 113, ADR-0100).
+  "authz.denied": {
+    status: 403,
+    retryable: false,
+    message: "Your role does not allow that.",
+  },
+  "authz.last_owner": {
+    status: 409,
+    retryable: false,
+    message: "At least one owner must remain.",
+  },
   // Expiry watch (spec 065).
   "expiry.conflict": {
     status: 409,

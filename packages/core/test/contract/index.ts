@@ -10,6 +10,10 @@ export {
   type IntakeHarness,
 } from "./alert-intake.contract.js";
 export {
+  type AuthorizationContractOptions,
+  authorizationContract,
+} from "./authorization.contract.js";
+export {
   type BackupFixture,
   type BackupSourceFixtures,
   type BackupSourceHarness,

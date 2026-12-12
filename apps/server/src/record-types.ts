@@ -45,4 +45,6 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "expiry-windows",
   "engine-call",
   "runbook-run",
+  "authz-binding",
+  "authz-person",
 ];

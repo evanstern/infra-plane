@@ -1,0 +1,215 @@
+// The Cedar adapter of the authorization port (ADR-0100, spec 113): Cedar's WASM build, in
+// process. The shipped schema and base policy set live in ../policies; a deployment adds policies
+// (IP_AUTHZ_POLICY_FILE) that are validated against the schema when the adapter is built. Each role
+// binding becomes a policy linked from a role template, so a decision names the binding that
+// granted it. Nothing here touches the network or the disk after start-up.
+import { readFileSync } from "node:fs";
+import cedar from "@cedar-policy/cedar-wasm/nodejs";
+import type {
+  AuthorizationPort,
+  AuthzBinding,
+  AuthzDecision,
+  AuthzRequest,
+  AuthzValidation,
+} from "@infra-plane/core";
+
+const policiesUrl = (name: string): URL => new URL(`../policies/${name}`, import.meta.url);
+
+/** The shipped schema, as Cedar text. */
+export const SHIPPED_SCHEMA: string = readFileSync(policiesUrl("schema.cedarschema"), "utf8");
+/** The shipped base policy set (role templates, tier caps, the approval rule), as Cedar text. */
+export const SHIPPED_BASE_POLICIES: string = readFileSync(policiesUrl("base.cedar"), "utf8");
+
+export interface PolicySource {
+  /** A name for messages and `policySources`: a file name, never a path. */
+  readonly name: string;
+  readonly text: string;
+}
+
+export interface CedarAuthorizationOptions {
+  /** Extra policies from the deployment; validated against the schema. */
+  readonly extraPolicies?: readonly PolicySource[];
+  /** Replaces the shipped schema; tests only. */
+  readonly schema?: string;
+  /** Replaces the shipped base set; tests only. */
+  readonly basePolicies?: string;
+}
+
+interface Loaded {
+  readonly staticPolicies: Record<string, string>;
+  readonly templates: Record<string, string>;
+  /** Policy id to its `@reason` text. */
+  readonly reasons: Map<string, string>;
+  readonly errors: { policyId: string; message: string }[];
+}
+
+const ENTITY = (type: string, id: string) => ({ type, id });
+const ESTATE = "estate";
+
+const errorText = (e: { message: string; help?: string | null }): string =>
+  e.help ? `${e.message} (${e.help})` : e.message;
+
+const load = (sources: readonly PolicySource[]): Loaded => {
+  const out: Loaded = { staticPolicies: {}, templates: {}, reasons: new Map(), errors: [] };
+  for (const src of sources) {
+    const parts = cedar.policySetTextToParts(src.text);
+    if (parts.type === "failure") {
+      for (const e of parts.errors) out.errors.push({ policyId: src.name, message: errorText(e) });
+      continue;
+    }
+    const take = (texts: readonly string[], template: boolean): void => {
+      texts.forEach((text, i) => {
+        const json = template ? cedar.templateToJson(text) : cedar.policyToJson(text);
+        if (json.type === "failure") {
+          for (const e of json.errors) {
+            out.errors.push({ policyId: `${src.name}#${i}`, message: errorText(e) });
+          }
+          return;
+        }
+        const ann = json.json.annotations ?? {};
+        const id = ann.id ?? `${src.name}#${template ? "t" : "p"}${i}`;
+        const taken = id in out.staticPolicies || id in out.templates;
+        if (taken) {
+          out.errors.push({ policyId: id, message: `policy id "${id}" is used twice` });
+          return;
+        }
+        if (template) out.templates[id] = text;
+        else out.staticPolicies[id] = text;
+        if (ann.reason) out.reasons.set(id, ann.reason);
+      });
+    };
+    take(parts.policies, false);
+    take(parts.policy_templates, true);
+  }
+  return out;
+};
+
+/** A binding's links: one per scope key that lies on the resource's path to the root. */
+const linksFor = (
+  b: AuthzBinding,
+  chain: ReadonlySet<string>,
+): {
+  templateId: string;
+  newId: string;
+  values: Record<string, { type: string; id: string }>;
+}[] => {
+  const type =
+    b.principal.kind === "user" ? "User" : b.principal.kind === "group" ? "Group" : "AgentKey";
+  const scope = b.scope === "all" ? [ESTATE] : b.scope;
+  const out: ReturnType<typeof linksFor> = [];
+  scope.forEach((key, i) => {
+    if (!chain.has(key)) return;
+    out.push({
+      templateId: `role-${b.role}`,
+      newId: scope.length === 1 && b.scope === "all" ? b.id : `${b.id}#${i}`,
+      values: { "?principal": ENTITY(type, b.principal.id), "?resource": ENTITY("Resource", key) },
+    });
+  });
+  return out;
+};
+
+const baseId = (id: string): string => {
+  const at = id.lastIndexOf("#");
+  return at > 0 ? id.slice(0, at) : id;
+};
+
+export const createCedarAuthorization = (
+  options: CedarAuthorizationOptions = {},
+): AuthorizationPort => {
+  const schema = options.schema ?? SHIPPED_SCHEMA;
+  const sources: PolicySource[] = [
+    { name: "base.cedar", text: options.basePolicies ?? SHIPPED_BASE_POLICIES },
+    ...(options.extraPolicies ?? []),
+  ];
+  const loaded = load(sources);
+  const loadErrors = [...loaded.errors];
+  const schemaCheck = cedar.checkParseSchema(schema);
+  if (schemaCheck.type === "failure") {
+    for (const e of schemaCheck.errors)
+      loadErrors.push({ policyId: "schema", message: errorText(e) });
+  }
+
+  const policySet = {
+    staticPolicies: loaded.staticPolicies,
+    templates: loaded.templates,
+  };
+
+  const validate = (): AuthzValidation => {
+    const errors = [...loadErrors];
+    if (errors.length === 0) {
+      const v = cedar.validate({
+        schema,
+        policies: policySet,
+        validationSettings: { mode: "strict" },
+      });
+      if (v.type === "failure") {
+        for (const e of v.errors) errors.push({ policyId: "policy-set", message: errorText(e) });
+      } else {
+        for (const e of v.validationErrors) {
+          errors.push({ policyId: e.policyId, message: errorText(e.error) });
+        }
+      }
+    }
+    return { ok: errors.length === 0, errors };
+  };
+
+  const deny = (reason: string, policyIds: readonly string[] = []): AuthzDecision => ({
+    decision: "deny",
+    policyIds,
+    reason,
+  });
+
+  return {
+    decide(request: AuthzRequest): AuthzDecision {
+      if (loadErrors.length > 0) return deny("the policy set did not load");
+      const { principal, resource, context } = request;
+      const ancestors = [...resource.ancestors];
+      const chain = [resource.key, ...ancestors];
+      const entities: unknown[] = [{ uid: ENTITY("Resource", ESTATE), attrs: {}, parents: [] }];
+      chain.forEach((key, i) => {
+        if (key === ESTATE) return;
+        const next = chain[i + 1];
+        entities.push({
+          uid: ENTITY("Resource", key),
+          attrs: {},
+          parents: [ENTITY("Resource", next ?? ESTATE)],
+        });
+      });
+      const groups =
+        principal.kind === "user" ? principal.groups.map((g) => ENTITY("Group", g)) : [];
+      entities.push(
+        principal.kind === "user"
+          ? { uid: ENTITY("User", principal.id), attrs: {}, parents: groups }
+          : { uid: ENTITY("AgentKey", principal.id), attrs: { tier: principal.tier }, parents: [] },
+      );
+      const links = request.bindings.flatMap((b) => linksFor(b, new Set([ESTATE, ...chain])));
+      const answer = cedar.isAuthorized({
+        principal: ENTITY(principal.kind === "user" ? "User" : "AgentKey", principal.id),
+        action: ENTITY("Action", request.action),
+        resource: ENTITY("Resource", resource.key),
+        context: {
+          effect: context.effect ?? "change",
+          reversible: context.reversible ?? true,
+          destructive: context.destructive ?? false,
+          proposedBySelf: context.proposedBySelf ?? false,
+        },
+        policies: { ...policySet, templateLinks: links },
+        entities: entities as never,
+      });
+      if (answer.type === "failure") return deny("the policy engine could not decide");
+      const { decision, diagnostics } = answer.response;
+      const ids = [...new Set(diagnostics.reason.map(baseId))];
+      if (decision === "allow") {
+        return { decision: "allow", policyIds: ids, reason: "allowed" };
+      }
+      const reasons = ids.map((id) => loaded.reasons.get(id)).filter((r): r is string => !!r);
+      return deny(reasons.join("; "), ids);
+    },
+    validate,
+    capabilities: () => ({
+      engine: "cedar",
+      roles: true,
+      policySources: sources.map((s) => s.name),
+    }),
+  };
+};

@@ -198,6 +198,8 @@ export type GateErrorCode = Extract<
   | "backup_skip.not_found"
   | "backup_skip.invalid"
   | "plan.warning-not-overridden"
+  | "authz.denied"
+  | "authz.last_owner"
   | "expiry.conflict"
   | "expiry.invalid"
   | "expiry.not_configured"

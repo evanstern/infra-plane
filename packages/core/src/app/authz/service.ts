@@ -1,0 +1,603 @@
+// The authorization service (ADR-0100, spec 113): the one decision point every surface asks.
+// It resolves a caller into a principal (a person with their groups, or an agent key with its
+// tier), loads the role bindings that can apply, places the resource in the inventory tree and asks
+// the port. It also owns the bindings (records of type `authz-binding`) and the people seen at
+// sign-in (`authz-person`). With the `legacy` adapter it is a pass-through that costs nothing.
+import type { Actor, AuditSurface } from "../../domain/audit.js";
+import { newId } from "../../domain/ids.js";
+import { GateError } from "../../domain/plan.js";
+import {
+  AUTHZ_ROLES,
+  AUTHZ_TIERS,
+  type AuthorizationPort,
+  type AuthzAction,
+  type AuthzBinding,
+  type AuthzBindingPrincipal,
+  type AuthzContext,
+  type AuthzDecision,
+  type AuthzPrincipal,
+  type AuthzRole,
+  type AuthzTier,
+  type AuthzValidation,
+  ESTATE_RESOURCE,
+  SETTINGS_RESOURCE,
+} from "../../ports/authorization.js";
+import type { Identity } from "../../ports/identity.js";
+import type { RecordStorePort, StoredRecord } from "../../ports/record-store.js";
+import type { AuditService } from "../audit-service.js";
+import { parseToolSetId } from "../operations/tool-sets.js";
+import { flatParentage, type Parentage } from "./resources.js";
+
+interface BindingRecord extends StoredRecord {
+  readonly principal: AuthzBindingPrincipal;
+  readonly role: AuthzRole;
+  readonly scope: "all" | readonly string[];
+  readonly createdBy: string;
+  readonly createdAtIso: string;
+}
+
+interface PersonRecord extends StoredRecord {
+  readonly subject: string;
+  readonly displayName: string;
+  readonly groups: readonly string[];
+  readonly lastSeenAt: string;
+}
+
+export interface PersonView {
+  readonly subject: string;
+  readonly displayName: string;
+  readonly groups: readonly string[];
+  readonly lastSeenAt: string;
+}
+
+export interface BindingInput {
+  readonly principal: AuthzBindingPrincipal;
+  readonly role: AuthzRole;
+  readonly scope: "all" | readonly string[];
+}
+
+/** A binding as the people-and-access page shows it. */
+export interface AuthzStatus {
+  readonly engine: string;
+  /** True when roles and scopes are enforced (`cedar`); false for `legacy`. */
+  readonly enforcing: boolean;
+  readonly policySources: readonly string[];
+  readonly validation: AuthzValidation;
+}
+
+export interface CheckAccessInput {
+  readonly principal: AuthzBindingPrincipal;
+  readonly action: AuthzAction;
+  readonly resource: string;
+  readonly context?: AuthzContext;
+  /** The tier when the principal is an agent key; read from the key when absent. */
+  readonly tier?: AuthzTier;
+}
+
+export interface CheckAccessResult extends AuthzDecision {
+  readonly principal: AuthzBindingPrincipal;
+  readonly action: AuthzAction;
+  readonly resource: string;
+}
+
+export interface EnforceInfo {
+  readonly surface: AuditSurface;
+  /** The tool or route the call came through, for the audit entry. */
+  readonly tool: string;
+  readonly planId?: string | null;
+}
+
+export interface AuthorizationService {
+  readonly engine: string;
+  /** True when roles and scopes are enforced; false under `legacy`, where everything passes. */
+  readonly enforcing: boolean;
+  /** Decides, never throws, writes nothing. */
+  check(
+    actor: Actor,
+    action: AuthzAction,
+    resource: string,
+    context?: AuthzContext,
+  ): Promise<AuthzDecision>;
+  /** Decides; a denial is audited with the deciding policy ids and thrown as `authz.denied`. */
+  enforce(
+    actor: Actor,
+    action: AuthzAction,
+    resource: string,
+    context: AuthzContext | undefined,
+    info: EnforceInfo,
+  ): Promise<void>;
+  /** Writes the `authz.denied` audit entry for a denial and returns the error to throw. */
+  denied(
+    actor: Actor,
+    action: AuthzAction,
+    resource: string,
+    decision: AuthzDecision,
+    info: EnforceInfo,
+  ): Promise<GateError>;
+  /** True when the actor may read this entity. */
+  canRead(actor: Actor, key: string): Promise<boolean>;
+  /** Keeps the items whose entity the actor may read; items naming no entity need an unscoped read. */
+  filterReadable<T>(
+    actor: Actor,
+    items: readonly T[],
+    keyOf: (item: T) => string | null | undefined,
+  ): Promise<T[]>;
+  /** True when the actor holds any binding, so a scope-filtered list may be served to them. */
+  mayList(actor: Actor): Promise<boolean>;
+  listBindings(): Promise<AuthzBinding[]>;
+  addBinding(by: string, input: BindingInput): Promise<AuthzBinding>;
+  updateBinding(id: string, input: BindingInput): Promise<AuthzBinding>;
+  removeBinding(id: string): Promise<void>;
+  /** Seeds owner bindings from the operator settings when no owner exists; returns how many. */
+  seedOwners(operator: {
+    readonly subjects: readonly string[];
+    readonly groups: readonly string[];
+  }): Promise<number>;
+  /** Seeds bindings from a bindings file; one that already exists is left alone. Returns how many. */
+  seedBindings(bindings: readonly BindingInput[]): Promise<number>;
+  /** True when this identity may sign in because of a binding (by subject or by group). */
+  admits(identity: Pick<Identity, "subject" | "groups">): Promise<boolean>;
+  rememberPerson(identity: Identity): Promise<void>;
+  listPeople(): Promise<PersonView[]>;
+  checkAccess(input: CheckAccessInput): Promise<CheckAccessResult>;
+  status(): AuthzStatus;
+}
+
+export interface AuthorizationServiceOptions {
+  readonly store: RecordStorePort;
+  readonly port: AuthorizationPort;
+  readonly audit: AuditService;
+  readonly clock?: () => Date;
+  readonly parentage?: Parentage;
+}
+
+const SCOPE_KEY = /^[a-z][a-z0-9-]*:\S.*$/;
+const MAX_SCOPE = 200;
+const PAGE = 200;
+const CACHE_MS = 1500;
+
+export class AuthzInputError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AuthzInputError";
+  }
+}
+
+/** The tier a key without one keeps: what its tool set allows today (spec 113 D7). */
+export const tierOfToolSet = (toolSet: string | null | undefined): AuthzTier => {
+  const base = toolSet == null ? null : parseToolSetId(toolSet).base;
+  return base === "agent.investigator" ? "reversible" : "destructive";
+};
+
+export const isAuthzTier = (v: unknown): v is AuthzTier =>
+  (AUTHZ_TIERS as readonly unknown[]).includes(v);
+
+const roleNeeded = (action: AuthzAction): string =>
+  action === "read" ? "viewer" : action === "settings.manage" ? "owner" : "operator";
+
+const toBinding = (r: BindingRecord): AuthzBinding => ({
+  id: r.id,
+  principal: r.principal,
+  role: r.role,
+  scope: r.scope,
+  createdBy: r.createdBy,
+  createdAt: r.createdAtIso,
+});
+
+export const createAuthorizationService = (
+  opts: AuthorizationServiceOptions,
+): AuthorizationService => {
+  const { store, port, audit } = opts;
+  const clock = opts.clock ?? (() => new Date());
+  const parentage = opts.parentage ?? flatParentage;
+  const caps = port.capabilities();
+  const enforcing = caps.roles;
+  let cache: { at: number; items: AuthzBinding[] } | null = null;
+
+  const loadBindings = async (): Promise<AuthzBinding[]> => {
+    const now = clock().getTime();
+    if (cache && now - cache.at < CACHE_MS) return cache.items;
+    const items: AuthzBinding[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await store.query<BindingRecord>(
+        "authz-binding",
+        {},
+        cursor === undefined ? { limit: PAGE } : { limit: PAGE, cursor },
+      );
+      items.push(...page.items.filter((r) => r.removed !== true).map(toBinding));
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor !== undefined);
+    items.sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
+    cache = { at: now, items };
+    return items;
+  };
+  const invalidate = (): void => {
+    cache = null;
+  };
+
+  const groupsOf = async (subject: string): Promise<readonly string[]> =>
+    (await store.get<PersonRecord>("authz-person", `person:${subject}`))?.groups ?? [];
+
+  const tierOf = async (keyId: string): Promise<AuthzTier> => {
+    const rec = await store.get<StoredRecord & { tier?: unknown; toolSet?: unknown }>(
+      "agent-key",
+      keyId,
+    );
+    if (rec && isAuthzTier(rec.tier)) return rec.tier;
+    return tierOfToolSet(typeof rec?.toolSet === "string" ? rec.toolSet : null);
+  };
+
+  const principalOf = async (actor: Actor): Promise<AuthzPrincipal | null> => {
+    if (actor.kind === "operator") {
+      return {
+        kind: "user",
+        id: actor.subject,
+        groups: enforcing ? await groupsOf(actor.subject) : [],
+      };
+    }
+    if (actor.kind === "agent") {
+      return {
+        kind: "agent",
+        id: actor.keyId,
+        tier: enforcing ? await tierOf(actor.keyId) : "destructive",
+      };
+    }
+    return null;
+  };
+
+  const relevant = (p: AuthzPrincipal, all: readonly AuthzBinding[]): AuthzBinding[] => {
+    const mine = all.filter((b) =>
+      p.kind === "user"
+        ? (b.principal.kind === "user" && b.principal.id === p.id) ||
+          (b.principal.kind === "group" && p.groups.includes(b.principal.id))
+        : b.principal.kind === "agent" && b.principal.id === p.id,
+    );
+    // An agent key with no binding of its own keeps working as an operator over everything,
+    // capped by its tier (spec 113 D7); an owner can bind it to a narrower scope.
+    if (p.kind === "agent" && mine.length === 0) {
+      return [
+        {
+          id: "implicit-agent",
+          principal: { kind: "agent", id: p.id },
+          role: "operator",
+          scope: "all",
+          createdBy: "system",
+          createdAt: "",
+        },
+      ];
+    }
+    return mine;
+  };
+
+  const decide = async (
+    principal: AuthzPrincipal,
+    action: AuthzAction,
+    resource: string,
+    context: AuthzContext,
+  ): Promise<AuthzDecision> => {
+    if (!enforcing) {
+      return port.decide({
+        principal,
+        action,
+        resource: { key: resource, ancestors: [] },
+        context,
+        bindings: [],
+      });
+    }
+    const bindings = relevant(principal, await loadBindings());
+    const ancestors =
+      resource === ESTATE_RESOURCE || resource === SETTINGS_RESOURCE
+        ? []
+        : [...(await parentage.ancestors(resource))];
+    return port.decide({
+      principal,
+      action,
+      resource: { key: resource, ancestors },
+      context,
+      bindings,
+    });
+  };
+
+  const check: AuthorizationService["check"] = async (actor, action, resource, context = {}) => {
+    if (actor.kind === "anonymous") {
+      return { decision: "deny", policyIds: [], reason: "no signed-in caller" };
+    }
+    if (actor.kind === "system") {
+      // The scheduler may plan, never approve or manage settings (unchanged).
+      const never =
+        action === "plan.approve" || action === "plan.reject" || action === "settings.manage";
+      return never
+        ? { decision: "deny", policyIds: ["system"], reason: "the scheduler cannot do that" }
+        : { decision: "allow", policyIds: ["system"], reason: "scheduler" };
+    }
+    const principal = await principalOf(actor);
+    if (principal === null) return { decision: "deny", policyIds: [], reason: "unknown caller" };
+    return decide(principal, action, resource, context);
+  };
+
+  const denied: AuthorizationService["denied"] = async (actor, action, resource, d, info) => {
+    const policies = d.policyIds.length > 0 ? ` (${d.policyIds.join(", ")})` : "";
+    const message =
+      d.reason !== "" && d.policyIds.length > 0
+        ? `${d.reason}${policies}`
+        : `${action} on ${resource} needs the ${roleNeeded(action)} role${resource === ESTATE_RESOURCE ? " over everything" : " in scope"}`;
+    await audit.record({
+      actor,
+      surface: info.surface,
+      tool: "authz.denied",
+      target: { action, resource, via: info.tool },
+      args: { action, resource, policyIds: d.policyIds },
+      planId: info.planId ?? null,
+      outcome: "refused",
+      reason: message,
+    });
+    return new GateError("authz.denied", message, {
+      action,
+      resource,
+      policyIds: d.policyIds,
+    });
+  };
+
+  const validateInput = (input: BindingInput): void => {
+    if (!(AUTHZ_ROLES as readonly string[]).includes(input.role)) {
+      throw new AuthzInputError("role must be owner, operator or viewer");
+    }
+    if (!["user", "group", "agent"].includes(input.principal.kind)) {
+      throw new AuthzInputError("principal kind must be user, group or agent");
+    }
+    const id = input.principal.id.trim();
+    if (id === "" || id.length > 200)
+      throw new AuthzInputError("principal id must be 1 to 200 characters");
+    if (input.scope !== "all") {
+      if (input.scope.length === 0)
+        throw new AuthzInputError("scope must be `all` or name at least one entity");
+      if (input.scope.length > MAX_SCOPE)
+        throw new AuthzInputError(`scope names at most ${MAX_SCOPE} entities`);
+      for (const k of input.scope) {
+        if (!SCOPE_KEY.test(k))
+          throw new AuthzInputError(`"${k}" is not an entity key such as vm:100 or node:name`);
+      }
+    }
+    if (input.role === "owner" && input.scope !== "all") {
+      throw new AuthzInputError("an owner binding covers everything; its scope must be `all`");
+    }
+  };
+
+  const normalize = (input: BindingInput): BindingInput => ({
+    principal: { kind: input.principal.kind, id: input.principal.id.trim() },
+    role: input.role,
+    scope: input.scope === "all" ? "all" : [...new Set(input.scope.map((k) => k.trim()))],
+  });
+
+  const ownerCountExcluding = (all: readonly AuthzBinding[], id: string): number =>
+    all.filter((b) => b.role === "owner" && b.id !== id).length;
+
+  const lastOwner = (): GateError =>
+    new GateError("authz.last_owner", "at least one owner binding must remain");
+
+  return {
+    engine: caps.engine,
+    enforcing,
+    check,
+    denied,
+
+    async enforce(actor, action, resource, context, info) {
+      if (!enforcing && actor.kind === "operator") return;
+      const d = await check(actor, action, resource, context);
+      if (d.decision === "allow") return;
+      throw await denied(actor, action, resource, d, info);
+    },
+
+    async canRead(actor, key) {
+      if (!enforcing && actor.kind !== "anonymous") return true;
+      return (await check(actor, "read", key, { effect: "read" })).decision === "allow";
+    },
+
+    async filterReadable<T>(
+      actor: Actor,
+      items: readonly T[],
+      keyOf: (item: T) => string | null | undefined,
+    ) {
+      if (!enforcing && actor.kind !== "anonymous") return [...items];
+      const memo = new Map<string, boolean>();
+      const may = async (key: string): Promise<boolean> => {
+        const hit = memo.get(key);
+        if (hit !== undefined) return hit;
+        const ok = (await check(actor, "read", key, { effect: "read" })).decision === "allow";
+        memo.set(key, ok);
+        return ok;
+      };
+      const out: T[] = [];
+      for (const item of items) {
+        const key = keyOf(item);
+        if (await may(key == null ? ESTATE_RESOURCE : key)) out.push(item);
+      }
+      return out;
+    },
+
+    async mayList(actor) {
+      if (!enforcing) return actor.kind !== "anonymous";
+      if (actor.kind === "system") return true;
+      const principal = await principalOf(actor);
+      if (principal === null) return false;
+      return relevant(principal, await loadBindings()).length > 0;
+    },
+
+    listBindings: loadBindings,
+
+    async addBinding(by, input) {
+      validateInput(input);
+      const n = normalize(input);
+      const record: BindingRecord = {
+        id: newId("authz-binding"),
+        version: 1,
+        createdAt: clock(),
+        principal: n.principal,
+        role: n.role,
+        scope: n.scope,
+        createdBy: by,
+        createdAtIso: clock().toISOString(),
+      };
+      await store.put("authz-binding", record);
+      invalidate();
+      return toBinding(record);
+    },
+
+    async updateBinding(id, input) {
+      validateInput(input);
+      const n = normalize(input);
+      const cur = await store.get<BindingRecord>("authz-binding", id);
+      if (!cur) throw new GateError("not-found", "that binding does not exist");
+      if (cur.role === "owner" && n.role !== "owner") {
+        invalidate();
+        if (ownerCountExcluding(await loadBindings(), id) === 0) throw lastOwner();
+      }
+      const next: BindingRecord = {
+        ...cur,
+        version: cur.version + 1,
+        principal: n.principal,
+        role: n.role,
+        scope: n.scope,
+      };
+      await store.compareAndSet("authz-binding", id, cur.version, next);
+      invalidate();
+      return toBinding(next);
+    },
+
+    async removeBinding(id) {
+      const cur = await store.get<BindingRecord>("authz-binding", id);
+      if (!cur) throw new GateError("not-found", "that binding does not exist");
+      invalidate();
+      if (cur.role === "owner" && ownerCountExcluding(await loadBindings(), id) === 0) {
+        throw lastOwner();
+      }
+      // The store has no delete: a removed binding is a tombstone that loads as nothing.
+      await store.compareAndSet("authz-binding", id, cur.version, {
+        ...cur,
+        version: cur.version + 1,
+        removed: true,
+        role: "viewer",
+        scope: [],
+        principal: { kind: "user", id: "" },
+      });
+      invalidate();
+    },
+
+    async seedOwners(operator) {
+      invalidate();
+      const all = await loadBindings();
+      if (all.some((b) => b.role === "owner")) return 0;
+      let n = 0;
+      for (const subject of operator.subjects) {
+        await this.addBinding("seed", {
+          principal: { kind: "user", id: subject },
+          role: "owner",
+          scope: "all",
+        });
+        n++;
+      }
+      for (const group of operator.groups) {
+        await this.addBinding("seed", {
+          principal: { kind: "group", id: group },
+          role: "owner",
+          scope: "all",
+        });
+        n++;
+      }
+      return n;
+    },
+
+    async seedBindings(bindings) {
+      invalidate();
+      const all = await loadBindings();
+      let n = 0;
+      for (const b of bindings) {
+        validateInput(b);
+        const same = all.some(
+          (x) =>
+            x.createdBy === "seed-file" &&
+            x.principal.kind === b.principal.kind &&
+            x.principal.id === b.principal.id &&
+            x.role === b.role &&
+            JSON.stringify(x.scope) === JSON.stringify(b.scope),
+        );
+        if (same) continue;
+        await this.addBinding("seed-file", b);
+        n++;
+      }
+      return n;
+    },
+
+    async admits(identity) {
+      if (!enforcing) return false;
+      const all = await loadBindings();
+      return all.some(
+        (b) =>
+          (b.principal.kind === "user" && b.principal.id === identity.subject) ||
+          (b.principal.kind === "group" && identity.groups.includes(b.principal.id)),
+      );
+    },
+
+    async rememberPerson(identity) {
+      const id = `person:${identity.subject}`;
+      const cur = await store.get<PersonRecord>("authz-person", id);
+      const rec: PersonRecord = {
+        id,
+        version: (cur?.version ?? 0) + 1,
+        createdAt: cur?.createdAt ?? clock(),
+        subject: identity.subject,
+        displayName: identity.displayName,
+        groups: [...identity.groups],
+        lastSeenAt: clock().toISOString(),
+      };
+      if (cur) await store.compareAndSet("authz-person", id, cur.version, rec);
+      else await store.put("authz-person", rec);
+    },
+
+    async listPeople() {
+      const out: PersonView[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await store.query<PersonRecord>(
+          "authz-person",
+          {},
+          cursor === undefined ? { limit: PAGE } : { limit: PAGE, cursor },
+        );
+        out.push(
+          ...page.items.map((r) => ({
+            subject: r.subject,
+            displayName: r.displayName,
+            groups: r.groups,
+            lastSeenAt: r.lastSeenAt,
+          })),
+        );
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor !== undefined);
+      return out;
+    },
+
+    async checkAccess(input) {
+      const { principal: p } = input;
+      let principal: AuthzPrincipal;
+      if (p.kind === "agent") {
+        principal = { kind: "agent", id: p.id, tier: input.tier ?? (await tierOf(p.id)) };
+      } else if (p.kind === "group") {
+        principal = { kind: "user", id: `group-check:${p.id}`, groups: [p.id] };
+      } else {
+        principal = { kind: "user", id: p.id, groups: await groupsOf(p.id) };
+      }
+      const d = await decide(principal, input.action, input.resource, input.context ?? {});
+      return { ...d, principal: p, action: input.action, resource: input.resource };
+    },
+
+    status() {
+      return {
+        engine: caps.engine,
+        enforcing,
+        policySources: caps.policySources,
+        validation: port.validate(),
+      };
+    },
+  };
+};
