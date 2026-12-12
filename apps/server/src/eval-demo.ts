@@ -15,6 +15,7 @@ import { createFakeHypervisor } from "@infra-plane/hypervisor-fake";
 import { createDemoLlm } from "@infra-plane/llm-fake";
 import { createFakeSource, DEMO_CORPUS, DEMO_SOURCE_NAME } from "@infra-plane/source-fake";
 import { createMemoryStore } from "@infra-plane/store-memory";
+import { fakeHistorySource } from "./history-wiring.js";
 import { realQaFactories } from "./qa-wiring.js";
 
 const EVAL_ACTOR = {
@@ -71,7 +72,7 @@ export const runDemoEval = async (
   const qa = createQa({
     store,
     llm: createDemoLlm({ answerDelayMs: 0, judgeDelayMs: 0 }),
-    sources: [docs, live],
+    sources: [docs, fakeHistorySource(), live],
     sourceDeadlineMs: 2_000,
     maxTurns: 10,
     clock: () => new Date(),

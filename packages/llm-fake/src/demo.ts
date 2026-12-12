@@ -18,12 +18,14 @@ export interface DemoLlmOptions {
 interface PromptSource {
   readonly handle: string;
   readonly kind: "document" | "live";
+  /** The source's name, for example `docs` or `history`. */
+  readonly source: string;
   readonly title: string;
   readonly text: string;
 }
 
 const HEADER =
-  /^\[(S\d+)\] kind=(document|live) source=\S+ title=("(?:[^"\\]|\\.)*") version=\S*\n([\s\S]*)$/;
+  /^\[(S\d+)\] kind=(document|live) source=(\S+) title=("(?:[^"\\]|\\.)*") version=\S*\n([\s\S]*)$/;
 
 /** Sources and question out of the user message built by the core's answer prompt. */
 const readPrompt = (user: string): { sources: PromptSource[]; question: string } => {
@@ -37,8 +39,9 @@ const readPrompt = (user: string): { sources: PromptSource[]; question: string }
     sources.push({
       handle: m[1] as string,
       kind: m[2] as "document" | "live",
-      title: JSON.parse(m[3] as string) as string,
-      text: m[4] as string,
+      source: m[3] as string,
+      title: JSON.parse(m[4] as string) as string,
+      text: m[5] as string,
     });
   }
   return { sources, question };
@@ -90,9 +93,12 @@ const lastSentence = (text: string): string =>
 /** The sentences of the answer, markers included. Null: the model declines. */
 export const demoAnswer = (question: string, sources: readonly PromptSource[]): string[] | null => {
   const q = question.toLowerCase();
+  const byHandle = (a: PromptSource, b: PromptSource) => num(a.handle) - num(b.handle);
+  // Commits and pull requests of the history source (spec 070) are cited only by a why-question.
+  const history = sources.filter((s) => s.kind === "document" && s.source === "history");
   const docs = sources
-    .filter((s) => s.kind === "document")
-    .sort((a, b) => num(a.handle) - num(b.handle));
+    .filter((s) => s.kind === "document" && s.source !== "history")
+    .sort(byHandle);
   const live = sources.filter((s) => s.kind === "live");
 
   // Declines although sources were found.
@@ -116,6 +122,23 @@ export const demoAnswer = (question: string, sources: readonly PromptSource[]): 
           `${vm} is on ${places[2]} in the roster and on ${where.node} live [${rosterDoc.handle} differs ${where.handle}].`,
         ];
       }
+    }
+  }
+
+  // Why is something configured as it is: the document that records it, then the pull request
+  // that changed it, each cited by its own handle (spec 070 AC 1).
+  if (/\bwhy\b/.test(q) && /\bconfigured\b/.test(q)) {
+    const decision = docs[0];
+    const pr = history
+      .filter((s) => /^Pull request #\d+/.test(s.text) && /^State: merged$/m.test(s.text))
+      .sort(byHandle)[0];
+    if (decision && pr) {
+      const why = /^Description:\n(.*)$/m.exec(pr.text)?.[1] ?? "";
+      const number = /^Pull request #(\d+)/.exec(pr.text)?.[1] ?? "";
+      return [
+        `${firstSentence(decision.text)} [${decision.handle}].`,
+        `Pull request #${number} made the change: ${firstSentence(why)} [${pr.handle}].`,
+      ];
     }
   }
 
