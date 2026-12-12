@@ -1,9 +1,11 @@
 ---
 id: TASK-127
 title: 'VM backup: the backup is written without compression'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T05:29:00Z'
+updated_date: '2026-12-12T20:43:04Z'
 labels:
   - proxmox
 dependencies: []
@@ -23,3 +25,9 @@ Found 2026-12-12 in live test 8, the first real VM backup. The Proxmox adapter s
 - [ ] #2 A setting or a plan parameter can name another compression mode, or none
 - [ ] #3 The plan card states the compression mode in its expected result
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/107-backup-compression: hypervisor-neutral compression modes (zstd default, gzip, lzo, none), IP_BACKUP_COMPRESS default, vm.backup compress param in params/steps/fingerprint, Proxmox vzdump compress, expected result names the mode, docs.
+<!-- SECTION:PLAN:END -->
