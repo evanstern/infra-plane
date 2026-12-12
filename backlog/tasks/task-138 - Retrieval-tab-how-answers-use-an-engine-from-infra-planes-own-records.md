@@ -1,9 +1,11 @@
 ---
 id: TASK-138
 title: 'Retrieval tab: how answers use an engine, from infra-plane''s own records'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T10:44:31Z'
+updated_date: '2026-12-12T12:07:03Z'
 labels:
   - roadmap
   - context-engines
@@ -31,3 +33,9 @@ From TASK-135 (design round, decision record docs/decisions/task-135-context-eng
 - [ ] #4 Evaluation shows TASK-52's results filtered to cases that expect this engine, or an empty state when there is none.
 - [ ] #5 The tab renders for an engine that is unreachable, with no call made to the engine.
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 084 (specs/084-engine-retrieval-tab). No operator question open. Built on task-137-wip; implementation dispatched to sonnet-implementer.
+<!-- SECTION:PLAN:END -->
