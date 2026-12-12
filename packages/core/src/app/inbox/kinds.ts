@@ -7,6 +7,7 @@ import { backupUnproven } from "./kinds/backup-unproven.js";
 import { backupVerificationFailed } from "./kinds/backup-verification-failed.js";
 import { checkDown } from "./kinds/check-down.js";
 import { checkSilent } from "./kinds/check-silent.js";
+import { deployFailed } from "./kinds/deploy-failed.js";
 import { driftDetected } from "./kinds/drift-detected.js";
 import { drillLeftover } from "./kinds/drill-leftover.js";
 import { hygieneAttention } from "./kinds/hygiene-attention.js";
@@ -14,6 +15,7 @@ import { planPending } from "./kinds/plan-pending.js";
 import { researchOpen } from "./kinds/research-open.js";
 import { runWaiting } from "./kinds/run-waiting.js";
 import { scheduleFailed } from "./kinds/schedule-failed.js";
+import { secretRotationOverdue } from "./kinds/secret-rotation-overdue.js";
 import { storageWillFill } from "./kinds/storage-will-fill.js";
 import type { InboxKind } from "./types.js";
 
@@ -22,6 +24,7 @@ export type { CollectContext, InboxKind, StorageFact } from "./types.js";
 export const INBOX_KINDS: readonly InboxKind[] = [
   planPending,
   drillLeftover,
+  deployFailed,
   backupVerificationFailed,
   backupRestoreFailed,
   backupNoBackup,
@@ -36,4 +39,5 @@ export const INBOX_KINDS: readonly InboxKind[] = [
   runWaiting,
   storageWillFill,
   researchOpen,
+  secretRotationOverdue,
 ];

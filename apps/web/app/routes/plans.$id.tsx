@@ -1,7 +1,7 @@
 import { planLogLineFrameSchema, planLogTruncatedFrameSchema } from "@infra-plane/contracts";
 import { AuditRow } from "@infra-plane/ui/components/ds/audit-row";
 import { type LogLine, LogStream } from "@infra-plane/ui/components/ds/log-stream";
-import { ACTION_TEXT, PlanCard } from "@infra-plane/ui/components/ds/plan-card";
+import { ACTION_TEXT, PlanCard, patchOutcomeOf } from "@infra-plane/ui/components/ds/plan-card";
 import { Button } from "@infra-plane/ui/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
 import {
@@ -12,6 +12,7 @@ import {
   TableRow,
 } from "@infra-plane/ui/components/ui/table";
 import { useCallback, useEffect, useState } from "react";
+import { useRebootPlan } from "~/components/health/patch-links";
 import { SignInCard } from "~/components/sign-in-card";
 import { useCsrf } from "~/components/vm-actions";
 import {
@@ -67,6 +68,7 @@ function PlanView({
   const [lines, setLines] = useState<LogLine[]>([]);
   const [truncatedAfter, setTruncatedAfter] = useState<number[]>([]);
   const planId = loaderData.id;
+  const reboot = useRebootPlan(loaderData.vmid);
 
   useEffect(() => {
     setPlan(loaderData);
@@ -86,6 +88,7 @@ function PlanView({
     return () => clearInterval(id);
   }, []);
 
+  const patched = patchOutcomeOf(plan);
   const hasLog = applyRequested || plan.status === "applying" || plan.status === "applied";
 
   // Live task log. The stream replays from line 0, so a reopened page shows the whole log.
@@ -168,7 +171,9 @@ function PlanView({
       if (e instanceof ApiError && (e.code === "drift" || e.code === "invalid")) {
         setApplyRequested(false);
         setNotice(
-          "The VM changed after this plan was made, so the plan is invalidated. Plan the change again.",
+          plan.target.kind === "stack"
+            ? "The stack changed after this plan was made (a new declared revision, or a running image differs), so the plan is invalidated. Plan the deploy again."
+            : "The VM changed after this plan was made, so the plan is invalidated. Plan the change again.",
         );
       } else {
         setError(e instanceof Error ? e.message : "Unexpected error");
@@ -223,6 +228,42 @@ function PlanView({
             </p>
           ))}
         </div>
+      ) : null}
+
+      {plan.action === "host.patch" && patched ? (
+        <Card data-slot="patch-outcome">
+          <CardHeader>
+            <CardTitle>
+              <h2>Patch result</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            <p>
+              {patched.changedCount} {patched.changedCount === 1 ? "package" : "packages"} changed
+              {patched.outcome === "failed" ? "; the package manager failed" : ""}.
+            </p>
+            {patched.rebootRequired ? (
+              <>
+                <p className="font-medium">
+                  Reboot required{patched.rebootReason ? `: ${patched.rebootReason}` : ""}
+                </p>
+                <p className="text-fg-muted">
+                  The patch does not restart the VM. A reboot is its own plan, approved on its own.
+                </p>
+                <Button type="button" disabled={reboot.busy} onClick={() => void reboot.plan()}>
+                  Plan a reboot
+                </Button>
+                {reboot.error ? (
+                  <p role="alert" className="text-destructive">
+                    {reboot.error}
+                  </p>
+                ) : null}
+              </>
+            ) : (
+              <p className="text-fg-muted">No reboot required.</p>
+            )}
+          </CardContent>
+        </Card>
       ) : null}
 
       {plan.outcome ? (

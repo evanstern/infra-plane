@@ -102,7 +102,7 @@ test.describe("header", () => {
 
     await page.getByRole("button", { name: /Account menu/ }).click();
     const items = page.getByRole("menuitem");
-    await expect(items).toHaveText(["Audit", "Agent keys", "Settings", "Sign out"]);
+    await expect(items).toHaveText(["Audit", "Secrets", "Agent keys", "Settings", "Sign out"]);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toHaveCount(0);
   });
@@ -239,6 +239,7 @@ test.describe("entity tabs", () => {
       "Snapshots",
       "Health",
       "Changes",
+      "Logs",
     ]);
 
     await tabs.getByRole("link", { name: "Snapshots" }).click();
@@ -265,7 +266,7 @@ test.describe("entity tabs", () => {
     await page.keyboard.press("ArrowRight");
     await expect(tabs.getByRole("link", { name: "Backups" })).toBeFocused();
     await page.keyboard.press("End");
-    await expect(tabs.getByRole("link", { name: "Changes" })).toBeFocused();
+    await expect(tabs.getByRole("link", { name: "Logs", exact: true })).toBeFocused();
     await page.keyboard.press("Home");
     await expect(tabs.getByRole("link", { name: "Overview" })).toBeFocused();
   });

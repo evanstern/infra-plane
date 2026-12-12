@@ -44,6 +44,7 @@ const READS: Record<AssistProfileId, (c: Record<string, unknown>) => ContextRead
     },
   ],
   "estate.drift": () => [{ operation: "get_drift", input: {} }],
+  secrets: () => [{ operation: "list_secrets", input: {} }],
   "estate.map": (c) =>
     c.entity ? [{ operation: "get_dependencies", input: { entity: c.entity } }] : [],
   "estate.report.backups": (c) =>

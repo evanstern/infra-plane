@@ -24,7 +24,8 @@ export type Family =
   | "Run"
   | "Capacity"
   | "Hypothesis"
-  | "Provenance";
+  | "Provenance"
+  | "Secret";
 
 export type Hue =
   | "ok"
@@ -244,6 +245,14 @@ export const STATES: readonly StateEntry[] = [
   entry("Provenance", "documented", "FileText", "info", "pale"),
   entry("Provenance", "observed", "Activity", "ok", "mid"),
   entry("Provenance", "inferred", "Lightbulb", "violet", "pale", { dashed: true }),
+
+  // Secret (additions-proposal §1.2, spec 057): a secret's rotation state, worst first. Names only.
+  entry("Secret", "overdue", "Clock", "action", "solid"),
+  entry("Secret", "due", "Hourglass", "info", "mid"),
+  entry("Secret", "unmanaged", "ShieldAlert", "action", "solid"),
+  entry("Secret", "unknown", "CircleHelp", "unknown", "pale", { dashed: true }),
+  entry("Secret", "no-rule", "CircleMinus", "neutral", "pale", { label: "no rule" }),
+  entry("Secret", "fresh", "CircleCheck:ring", "ok", "mid"),
 ];
 
 /**

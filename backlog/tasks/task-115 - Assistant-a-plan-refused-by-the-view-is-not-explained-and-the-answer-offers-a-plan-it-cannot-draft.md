@@ -6,6 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-12T03:45:00Z'
+updated_date: '2026-12-12T04:46:00Z'
 labels:
   - bug
   - assistant
@@ -27,3 +28,9 @@ Found 2026-12-12 in live test 3 of assistant tool calling in production. The ope
 - [ ] #3 The refused call is stored on the answer record and shows as a refused step
 - [ ] #4 A test reproduces the live case: a snapshot request on the Inbox profile, with the refusal in a later tool round
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-12, live test 4: on the VM page a plan_change refused for a duplicate snapshot name was stated plainly in the answer and stored as a refused step. The three defects above are therefore specific to the view refusal, or to a refusal in a later tool round.
+<!-- SECTION:NOTES:END -->

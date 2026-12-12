@@ -97,6 +97,8 @@ export function serviceTabs(has: {
   docs: boolean;
   /** The entity has a dependency edge (spec 055). */
   dependencies?: boolean;
+  /** The entity has a secret row (spec 057). */
+  secrets?: boolean;
 }): string[] {
   return [
     "overview",
@@ -104,6 +106,7 @@ export function serviceTabs(has: {
     ...(has.health ? ["health"] : []),
     "changes",
     ...(has.dependencies ? ["dependencies"] : []),
+    ...(has.secrets ? ["secrets"] : []),
     ...(has.logs ? ["logs"] : []),
     ...(has.docs ? ["docs"] : []),
   ];

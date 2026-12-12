@@ -25,6 +25,21 @@ describe("StatusBadge", () => {
     expect(drift.find((s) => s.state === "unknown")?.dashed).toBe(true);
   });
 
+  it("has the Secret family of spec 057, worst first, each state with an icon and a label", () => {
+    const secret = STATES.filter((s) => s.family === "Secret");
+    expect(secret.map((s) => s.state)).toEqual([
+      "overdue",
+      "due",
+      "unmanaged",
+      "unknown",
+      "no-rule",
+      "fresh",
+    ]);
+    expect(secret.find((s) => s.state === "no-rule")?.label).toBe("no rule");
+    expect(new Set(secret.map((s) => s.icon)).size).toBe(6);
+    expect(secret.find((s) => s.state === "unknown")?.dashed).toBe(true);
+  });
+
   it("draws unknown states with a dashed outline", () => {
     const { container } = render(<StatusBadge family="VM" state="unknown" />);
     expect(container.querySelector("[data-slot=status-badge]")?.className).toContain(

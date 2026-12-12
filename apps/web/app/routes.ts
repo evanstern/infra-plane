@@ -14,6 +14,7 @@ export default [
     index("routes/estate.nodes.$node._index.tsx"),
     route("health", "routes/estate.nodes.$node.health.tsx"),
     route("changes", "routes/estate.nodes.$node.changes.tsx"),
+    route("logs", "routes/estate.nodes.$node.logs.tsx"),
   ]),
   route("estate/vms/:vmid", "routes/estate.vms.$vmid.tsx", [
     index("routes/estate.vms.$vmid._index.tsx"),
@@ -21,12 +22,14 @@ export default [
     route("snapshots", "routes/estate.vms.$vmid.snapshots.tsx"),
     route("health", "routes/estate.vms.$vmid.health.tsx"),
     route("changes", "routes/estate.vms.$vmid.changes.tsx"),
+    route("logs", "routes/estate.vms.$vmid.logs.tsx"),
   ]),
   route("estate/stacks/:stack", "routes/estate.stacks.$stack.tsx", [
     index("routes/estate.stacks.$stack._index.tsx"),
     route("health", "routes/estate.stacks.$stack.health.tsx"),
     route("changes", "routes/estate.stacks.$stack.changes.tsx"),
     route("dependencies", "routes/estate.stacks.$stack.dependencies.tsx"),
+    route("secrets", "routes/estate.stacks.$stack.secrets.tsx"),
     route("logs", "routes/estate.stacks.$stack.logs.tsx"),
   ]),
   // Services (spec 046): "new" is a static segment, so it ranks above `:service`.
@@ -37,6 +40,7 @@ export default [
     route("health", "routes/estate.services.$service.health.tsx"),
     route("changes", "routes/estate.services.$service.changes.tsx"),
     route("dependencies", "routes/estate.services.$service.dependencies.tsx"),
+    route("secrets", "routes/estate.services.$service.secrets.tsx"),
     route("logs", "routes/estate.services.$service.logs.tsx"),
     route("docs", "routes/estate.services.$service.docs.tsx"),
   ]),
@@ -53,7 +57,9 @@ export default [
   route("estate/reports/backups/:key", "routes/estate.reports.backups.$key.tsx"),
   route("estate/reports/health", "routes/estate.reports.health.tsx"),
   route("estate/reports/drift", "routes/estate.reports.drift.tsx"),
+  route("secrets", "routes/secrets.tsx"),
   route("estate/reports/hygiene", "routes/estate.reports.hygiene.tsx"),
+  route("estate/reports/logs", "routes/estate.reports.logs.tsx"),
 
   // Old addresses redirect (301), keeping the query string (spec 032 D3).
   route("vms/:vmid", "routes/redirect.vms.$vmid.tsx"),

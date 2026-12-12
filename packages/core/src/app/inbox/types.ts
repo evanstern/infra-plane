@@ -1,10 +1,12 @@
 // The Inbox kind registry's types (spec 034 D1). A kind turns facts the core already holds into
 // inbox items; the Inbox service walks the registered kinds and knows none of them by name.
 import type {
+  DeployRecordView,
   DriftReport,
   ForecastDetail,
   HealthReportView,
   HygieneReportView,
+  SecretInventory,
   StorageSubject,
 } from "@infra-plane/contracts";
 import type { InboxGroup, InboxItem } from "../../domain/inbox.js";
@@ -38,12 +40,16 @@ export interface CollectContext {
   readonly storage?: readonly StorageFact[];
   /** The drift report (spec 056); absent when no desired-state source is configured. */
   readonly drift?: DriftReport;
+  /** The secret inventory (spec 057); absent when no secret source is configured. */
+  readonly secrets?: SecretInventory;
   /** The host hygiene report (spec 048); absent when no hygiene source is configured. */
   readonly hygiene?: HygieneReportView;
   /** Throwaway drill targets left behind (spec 049); absent when drills are not configured. */
   readonly drillLeftovers?: readonly DrillLeftover[];
   /** Restore drills are configured (spec 049): the unproven item then offers "Plan a drill". */
   readonly drillsConfigured?: boolean;
+  /** Stacks whose latest deploy failed (spec 058); absent when deploys are not configured. */
+  readonly failedDeploys?: readonly DeployRecordView[];
   /** For a kind that needs more than the above (later slices). */
   readonly store?: RecordStorePort;
 }

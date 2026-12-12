@@ -23,10 +23,15 @@ export {
 } from "./check-source.contract.js";
 export { contextSourceContract } from "./context-source.contract.js";
 export {
+  type DeployRunnerHarness,
+  deployRunnerContract,
+} from "./deploy-runner.contract.js";
+export {
   type DesiredStateHarness,
   desiredStateContract,
 } from "./desired-state.contract.js";
 export { type DrillTargetHarness, drillTargetContract } from "./drill-target.contract.js";
+export { type HostActionsHarness, hostActionsContract } from "./host-actions.contract.js";
 export { type HostFactsHarness, hostFactsContract } from "./host-facts.contract.js";
 export { hypervisorContract } from "./hypervisor.contract.js";
 export {
@@ -36,6 +41,11 @@ export {
   type SignInResult,
 } from "./identity.contract.js";
 export { llmProviderContract } from "./llm-provider.contract.js";
+export {
+  type LogFixtures,
+  type LogQueryHarness,
+  logQueryContract,
+} from "./log-query.contract.js";
 export {
   type MetricsSourceFixtures,
   type MetricsSourceHarness,
@@ -57,6 +67,12 @@ export {
   type RuntimeContractHarness,
   runtimeContract,
 } from "./runtime.contract.js";
+export {
+  assertNoValues,
+  type SecretSourceFixtures,
+  type SecretSourceHarness,
+  secretSourceContract,
+} from "./secret-source.contract.js";
 export {
   type ServiceCatalogHarness,
   serviceCatalogContract,

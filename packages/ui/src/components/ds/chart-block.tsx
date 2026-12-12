@@ -24,6 +24,18 @@ const fmtTick = (t: string | number): string => {
 
 type Series = ChartPayload["series"];
 
+const DAY_MS = 86_400_000;
+
+/** Tick label by span: HH:mm (UTC) up to two days, MM-DD beyond. */
+export const fmtSpanTick = (t: string | number, spanMs: number): string => {
+  const d = new Date(t);
+  if (Number.isNaN(d.getTime())) return String(t);
+  const iso = d.toISOString();
+  return spanMs <= 2 * DAY_MS ? iso.slice(11, 16) : iso.slice(5, 10);
+};
+
+const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
 /**
  * Rows for the plot, one per distinct timestamp, oldest first. When every `t` parses as a date the
  * rows carry the epoch in `x` and the plot uses a time scale, so equal time is equal width (a
@@ -75,7 +87,16 @@ function LegendItem({ index, label }: { index: number; label: string }) {
  * is printed as text, and the data is a table behind a disclosure. No ok, danger or warn hue is
  * used: crossing a threshold is a sentence, not a colour.
  */
-export function ChartBlock({ payload }: { payload: ChartPayload }) {
+export function ChartBlock({
+  payload,
+  variant = "default",
+}: {
+  payload: ChartPayload;
+  /** `counts`: whole-number counts per bucket (step line, integer y ticks, span-aware x ticks,
+   * "n lines in the latest bucket"). The default is the look every other chart has. */
+  variant?: "default" | "counts";
+}) {
+  const counts = variant === "counts";
   const series = payload.series;
   const { rows: data, timeScale } = chartRows(series);
   const config: ChartConfig = Object.fromEntries(
@@ -83,13 +104,30 @@ export function ChartBlock({ payload }: { payload: ChartPayload }) {
   );
   const first = series[0];
   const last = first?.points[first.points.length - 1];
+  const xs = data.map((row) => Date.parse(String(row.t))).filter((n) => !Number.isNaN(n));
+  const spanMs = xs.length > 1 ? Math.max(...xs) - Math.min(...xs) : 0;
   const lastText = last ? fmtValue(last.v, payload.unit) : payload.lastValueText;
   return (
     <div data-slot="chart-block" className="grid min-w-0 gap-2 px-2.5 py-2">
       <p data-slot="chart-last" className="m-0 text-sm">
-        <span className="text-fg-muted">Latest</span>{" "}
-        <span className="mono text-md font-semibold">{lastText}</span>
-        {first ? <span className="text-fg-muted">{` (${first.label})`}</span> : null}
+        {counts ? (
+          last ? (
+            <>
+              <span className="mono text-md font-semibold">
+                {plural(last.v, payload.unit.replace(/s$/, ""), payload.unit)}
+              </span>{" "}
+              <span className="text-fg-muted">in the latest bucket</span>
+            </>
+          ) : (
+            <span className="text-fg-muted">{payload.lastValueText}</span>
+          )
+        ) : (
+          <>
+            <span className="text-fg-muted">Latest</span>{" "}
+            <span className="mono text-md font-semibold">{lastText}</span>
+            {first ? <span className="text-fg-muted">{` (${first.label})`}</span> : null}
+          </>
+        )}
         {payload.threshold ? (
           <span className="text-fg-muted">
             {`, ${payload.threshold.label} ${fmtValue(payload.threshold.value, payload.unit)}`}
@@ -119,7 +157,7 @@ export function ChartBlock({ payload }: { payload: ChartPayload }) {
                     domain: ["dataMin", "dataMax"],
                   }
                 : {})}
-              tickFormatter={fmtTick}
+              tickFormatter={counts ? (t: string | number) => fmtSpanTick(t, spanMs) : fmtTick}
               tick={{ fill: "var(--fg-muted)", fontSize: 11 }}
               tickLine={false}
               axisLine={{ stroke: "var(--border-strong)" }}
@@ -128,7 +166,8 @@ export function ChartBlock({ payload }: { payload: ChartPayload }) {
             <YAxis
               width={56}
               tickCount={3}
-              tickFormatter={(v: number) => fmtValue(v, payload.unit)}
+              {...(counts ? { allowDecimals: false, domain: [0, "auto"] as [number, string] } : {})}
+              tickFormatter={(v: number) => (counts ? String(v) : fmtValue(v, payload.unit))}
               tick={{ fill: "var(--fg-muted)", fontSize: 11 }}
               tickLine={false}
               axisLine={false}
@@ -153,7 +192,7 @@ export function ChartBlock({ payload }: { payload: ChartPayload }) {
                 <Line
                   key={s.label}
                   dataKey={`s${i}`}
-                  type="monotone"
+                  type={counts ? "stepAfter" : "monotone"}
                   stroke={style.color}
                   strokeWidth={2}
                   strokeDasharray={style.dash}

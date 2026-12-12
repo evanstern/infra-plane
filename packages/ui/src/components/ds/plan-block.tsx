@@ -7,6 +7,7 @@ import { ApproveGuard } from "./approve-guard";
 import { BlastRadiusList } from "./blast-radius-list";
 import { BlockFrame } from "./block-frame";
 import { formatRemaining, PlanBand, RawChangeSection } from "./plan-card";
+import { PlanPreviews } from "./plan-previews";
 import { StatusBadge } from "./status-badge";
 
 export type PlanFull = Extract<PlanPayload, { variant: "full" }>;
@@ -154,6 +155,9 @@ export function PlanBlock({
           </ol>
         </section>
         {plan.blastRadius ? <BlastRadiusList radius={plan.blastRadius} collapseAfter={5} /> : null}
+        {plan.previews && plan.previews.length > 0 ? (
+          <PlanPreviews previews={plan.previews} />
+        ) : null}
         <RawChangeSection raw={raw} mode="collapsed" onOpened={() => setOpened(true)} />
         {status === "pending" ? (
           <>

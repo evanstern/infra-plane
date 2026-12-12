@@ -47,3 +47,32 @@ describe("createDemoDesiredState", () => {
     ]);
   });
 });
+
+describe("demo shop revisions (spec 058)", () => {
+  it("serves two revisions of the shop, the second current", async () => {
+    const { createDemoDesiredState, DEMO_SHOP_REVISIONS } = await import("../src/index.js");
+    const d = createDemoDesiredState();
+    const ref = { host: "docker-example-01", stack: "shop" };
+    expect((await d.revision(ref)).revision).toBe(DEMO_SHOP_REVISIONS.second);
+    const old = await d.files(ref, DEMO_SHOP_REVISIONS.first);
+    expect(old[0]?.content).toContain("web:4.1.0");
+    const now = await d.files(ref, DEMO_SHOP_REVISIONS.second);
+    expect(now[0]?.content).toContain("web:4.2.0");
+  });
+});
+
+describe("the demo's deployable stacks (spec 058)", () => {
+  it("serves two revisions of the shop and the proxy; the last is the declared one", async () => {
+    const d = createDemoDesiredState();
+    for (const [stack, first, second] of [
+      ["shop", "shop-rev-1", "shop-rev-2"],
+      ["proxy", "proxy-rev-1", "proxy-rev-2"],
+    ] as const) {
+      const ref = { host: "docker-example-01", stack };
+      expect((await d.revision(ref)).revision).toBe(second);
+      expect((await d.files(ref, first))[0]?.content).not.toEqual(
+        (await d.files(ref, second))[0]?.content,
+      );
+    }
+  });
+});

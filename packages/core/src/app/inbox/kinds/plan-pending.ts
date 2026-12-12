@@ -1,7 +1,7 @@
 // plan.pending (D2): a plan waiting for approval. Cannot wait; the next action opens the plan
 // page. The Inbox never approves.
 import { fingerprintOf, type InboxItem } from "../../../domain/inbox.js";
-import { effectiveStatus } from "../../../domain/plan.js";
+import { effectiveStatus, planTargetName } from "../../../domain/plan.js";
 import type { InboxKind } from "../types.js";
 
 const hhmm = (iso: string): string => {
@@ -16,7 +16,7 @@ export const planPending: InboxKind = {
     pendingPlans
       .filter((p) => effectiveStatus(p, now) === "pending")
       .map((p): InboxItem => {
-        const name = p.target.kind === "workload" ? p.target.workloadName : p.target.name;
+        const name = planTargetName(p.target);
         const created = p.createdAt instanceof Date ? p.createdAt : new Date(p.createdAt);
         return {
           id: `plan.pending:${p.id}`,
@@ -32,26 +32,33 @@ export const planPending: InboxKind = {
                   name,
                   href: `/estate/stacks/${encodeURIComponent(p.target.stack)}`,
                 }
-              : p.target.kind === "mount"
+              : p.target.kind === "stack"
                 ? {
-                    kind: "share",
-                    id: `share:${p.target.share}`,
+                    kind: "stack",
+                    id: `${p.target.host}/${p.target.stack}`,
                     name,
-                    href: `/estate/shares/${p.target.share.split("/").map(encodeURIComponent).join("/")}`,
+                    href: `/estate/stacks/${encodeURIComponent(`${p.target.host}/${p.target.stack}`)}`,
                   }
-                : p.target.kind === "drill"
+                : p.target.kind === "mount"
                   ? {
-                      kind: "drill-target",
-                      id: p.target.targetId,
+                      kind: "share",
+                      id: `share:${p.target.share}`,
                       name,
-                      href: `/plans/${encodeURIComponent(p.id)}`,
+                      href: `/estate/shares/${p.target.share.split("/").map(encodeURIComponent).join("/")}`,
                     }
-                  : {
-                      kind: "vm",
-                      id: String(p.target.vmid),
-                      name,
-                      href: `/estate/vms/${p.target.vmid}`,
-                    },
+                  : p.target.kind === "drill"
+                    ? {
+                        kind: "drill-target",
+                        id: p.target.targetId,
+                        name,
+                        href: `/plans/${encodeURIComponent(p.id)}`,
+                      }
+                    : {
+                        kind: "vm",
+                        id: String(p.target.vmid),
+                        name,
+                        href: `/estate/vms/${p.target.vmid}`,
+                      },
           since: created,
           sinceWord: "waiting",
           deadline: new Date(p.expiresAt),

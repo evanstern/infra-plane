@@ -226,6 +226,33 @@ describe("estate.drift (spec 056)", () => {
   });
 });
 
+describe("secrets (spec 057)", () => {
+  const withSecrets = { ...features, secrets: { sources: true } };
+
+  it("reads list_secrets first, then the base set", () => {
+    expect(ids("secrets", withSecrets)).toEqual([
+      "list_secrets",
+      "list_timeline",
+      "get_vm",
+      "show",
+      "ui.navigate",
+    ]);
+  });
+
+  it("drops list_secrets when no secret source is configured", () => {
+    expect(ids("secrets")).not.toContain("list_secrets");
+  });
+
+  it("writes nothing, takes no ids and refuses a request for a value", () => {
+    const p = profileOrBase("secrets" as never);
+    expect(p.writes).toEqual({ records: [], planKinds: [] });
+    expect(p.context.safeParse({}).success).toBe(true);
+    expect(p.context.safeParse({ name: "x" }).success).toBe(false);
+    expect(p.preamble).toMatch(/request for a value .* is refused/);
+    expect(p.limit).toMatch(/never reads or shows a secret's value/);
+  });
+});
+
 describe("panel view", () => {
   it("carries names, titles, effects, plan kinds, count, limit, suggestions and intents", () => {
     const v = assistProfileView(operationRegistry, profileOrBase("estate.vm" as never), features);

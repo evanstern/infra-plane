@@ -23,6 +23,7 @@ import {
 } from "@infra-plane/hypervisor-fake";
 import { createProxmoxHypervisor } from "@infra-plane/hypervisor-proxmox";
 import { createOidcIdentity } from "@infra-plane/identity-oidc";
+import { createDemoLogs, type LogsControl, startLogsControl } from "@infra-plane/logs-fake";
 import { type MountControl, startMountControl } from "@infra-plane/mount-fake";
 import {
   type FakeControl as RuntimeFakeControl,
@@ -40,15 +41,18 @@ import { startAlertsControl } from "./alerts-control.js";
 import { buildDomainServices, buildQaService, createApp } from "./app.js";
 import { buildCatalog } from "./catalog-wiring.js";
 import { type Config, loadConfig } from "./config.js";
+import { seedDemoDeploys } from "./deploy-wiring.js";
 import { drain } from "./drain.js";
-import { buildDrift } from "./drift-wiring.js";
+import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { assertNoPoolConflicts } from "./drill-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
+import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { buildQaPorts } from "./qa-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
 import { buildTimeline, createReportBinding } from "./reports-wiring.js";
 import { buildRuntime } from "./runtime-wiring.js";
 import { buildScheduler } from "./scheduler-wiring.js";
+import { buildSecrets } from "./secrets-wiring.js";
 import { seedDemoCapacityHistory } from "./storage-wiring.js";
 
 const createHypervisor = (config: Config): HypervisorPort => {
@@ -135,9 +139,11 @@ const main = async (): Promise<void> => {
     dependencyWiring,
     drills,
     drillJob,
+    deploys,
     monitoring,
     storage,
     builtStorage,
+    hostPorts,
   } = buildDomainServices({
     config,
     store,
@@ -223,7 +229,7 @@ const main = async (): Promise<void> => {
   }
 
   // Demo only: the scripted document source has its own control port (pnpm demo:qa).
-  const qaPorts = buildQaPorts(
+  const qaPortsBase = buildQaPorts(
     config,
     hypervisor,
     undefined,
@@ -234,8 +240,11 @@ const main = async (): Promise<void> => {
     alerts ? { service: alerts, ...(detectors ? { detectors } : {}) } : undefined,
   );
   let sourceControl: FakeSourceControl | null = null;
-  if (config.fakeSource?.controlPort && qaPorts.fakeSource) {
-    sourceControl = await startFakeSourceControl(qaPorts.fakeSource, config.fakeSource.controlPort);
+  if (config.fakeSource?.controlPort && qaPortsBase.fakeSource) {
+    sourceControl = await startFakeSourceControl(
+      qaPortsBase.fakeSource,
+      config.fakeSource.controlPort,
+    );
     console.log(`fake document source control listening on :${sourceControl.port}`);
   }
 
@@ -250,6 +259,15 @@ const main = async (): Promise<void> => {
       ...(runtime ? { runtime } : {}),
       catalog: () => catalogRef,
     }) ?? undefined;
+  // The demo's earlier deploys, so a first deploy has a revision pair (IP_DEPLOY=fake only).
+  if (deploys) await seedDemoDeploys(config, deploys, clock);
+  // Secret inventory (spec 057): names, folders and ages; no value is ever read.
+  const secrets =
+    buildSecrets(config, {
+      clock,
+      desired: () => buildDesiredPorts(config, { catalog: () => catalogRef }),
+      catalog: () => catalogRef,
+    }) ?? undefined;
   const agent = buildAgentServices({
     config,
     store,
@@ -260,7 +278,12 @@ const main = async (): Promise<void> => {
   await ensureConfiguredAgentRuntime(config, agent);
   const follower = buildRunFollower(config, agent);
   // Host hygiene (spec 048): the facts port named by the configuration, its service and job kind.
-  const hygieneBuilt = buildHygiene(config, { clock, store, inventory });
+  const hygieneBuilt = buildHygiene(config, {
+    clock,
+    store,
+    inventory,
+    ...(hostPorts ? { port: hostPorts.facts, actions: hostPorts.actions } : {}),
+  });
   const hygiene = hygieneBuilt?.service;
   const inbox = createInboxService({
     store,
@@ -273,7 +296,11 @@ const main = async (): Promise<void> => {
     ...(hygiene ? { hygiene } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(drift ? { drift } : {}),
+    ...(secrets ? { secrets } : {}),
+    ...(deploys ? { deploys } : {}),
   });
+  // The service catalog (spec 046) and the central log store (spec 061), which places lines on
+  // the catalog's services. The demo store is built here so its control port and the app share it.
   const builtCatalog = buildCatalog(config, {
     clock,
     backups,
@@ -281,6 +308,28 @@ const main = async (): Promise<void> => {
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
   });
+  const logsFakeStore = config.logs?.source === "fake" ? createDemoLogs({ clock }) : undefined;
+  let logsControl: LogsControl | null = null;
+  const logsControlPort = process.env.IP_LOGS_CONTROL_PORT;
+  if (logsControlPort) {
+    if (!logsFakeStore) throw new Error("IP_LOGS_CONTROL_PORT is only allowed with IP_LOGS=fake");
+    const port = Number(logsControlPort);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new Error("IP_LOGS_CONTROL_PORT must be a port number");
+    }
+    logsControl = await startLogsControl([logsFakeStore], port);
+    console.log(`fake log store control listening on :${logsControl.port}`);
+  }
+  const builtLogs = buildLogs(config, {
+    clock,
+    inventory,
+    llm: qaPortsBase.llm,
+    ...(runtime ? { runtime } : {}),
+    ...(builtCatalog ? { catalog: builtCatalog.catalog } : {}),
+    ...(logsFakeStore ? { fakeStore: logsFakeStore } : {}),
+  });
+  const logs = builtLogs?.service;
+  const qaPorts = withLogsSource(qaPortsBase, builtLogs, { clock, uiBaseUrl: config.publicUrl });
   catalogRef = builtCatalog?.catalog;
   // One scheduler service: the API routes and the schedule operations read and write through it,
   // and the ticker runs what is due. Runs left running by a stopped process close as interrupted.
@@ -310,14 +359,17 @@ const main = async (): Promise<void> => {
     inventory,
     gate,
     backups,
-    timeline: buildTimeline(store, backups, alerts !== undefined),
+    timeline: buildTimeline(store, backups, alerts !== undefined, deploys ?? undefined),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     qaService,
     qaReview: createQaReview(store),
     inbox,
     ...(drift ? { drift } : {}),
+    ...(secrets ? { secrets } : {}),
+    ...(deploys ? { deploys } : {}),
     scheduler,
+    ...(logs ? { logs } : {}),
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
     ...(storage ? { storage } : {}),
@@ -339,9 +391,12 @@ const main = async (): Promise<void> => {
     ...(storage ? { storage } : {}),
     ...(builtCatalog ? { catalog: builtCatalog.catalog, coverage: builtCatalog.coverage } : {}),
     ...(drift ? { drift } : {}),
+    ...(secrets ? { secrets } : {}),
+    ...(deploys ? { deploys } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),
+    ...(logs ? { logs } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(drillJob ? { drillJob } : {}),
     qa: qaPorts,
@@ -383,6 +438,7 @@ const main = async (): Promise<void> => {
     void runtimeControl?.close();
     void fakeControl?.close();
     void sourceControl?.close();
+    void logsControl?.close();
     server.close(() => {
       void drain([gate.idle(), qaService.idle()], SHUTDOWN_GRACE_MS)
         .then(() => store.close())

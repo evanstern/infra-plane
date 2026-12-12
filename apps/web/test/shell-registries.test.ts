@@ -66,12 +66,22 @@ describe("sections", () => {
 });
 
 describe("user menu", () => {
-  it("holds Audit, Agent keys and Settings, with no link to an unbuilt page", () => {
-    expect(userMenuEntries().map((e) => e.label)).toEqual(["Audit", "Agent keys", "Settings"]);
-    expect(userMenuEntries().map((e) => e.to)).toEqual(["/audit", "/agent-keys", "/settings"]);
+  it("holds Audit, Secrets, Agent keys and Settings, with no link to an unbuilt page", () => {
+    expect(userMenuEntries().map((e) => e.label)).toEqual([
+      "Audit",
+      "Secrets",
+      "Agent keys",
+      "Settings",
+    ]);
+    expect(userMenuEntries().map((e) => e.to)).toEqual([
+      "/audit",
+      "/secrets",
+      "/agent-keys",
+      "/settings",
+    ]);
   });
 
-  it("declares Policy and Secrets switched off, in the product order", () => {
+  it("declares Policy switched off and Secrets on (spec 057), in the product order", () => {
     expect(USER_MENU_ENTRIES.map((e) => e.id)).toEqual([
       "audit",
       "policy",
@@ -80,25 +90,26 @@ describe("user menu", () => {
       "settings",
     ]);
     expect(USER_MENU_ENTRIES.find((e) => e.id === "policy")?.available).toBe(false);
-    expect(USER_MENU_ENTRIES.find((e) => e.id === "secrets")?.available).toBe(false);
+    expect(USER_MENU_ENTRIES.find((e) => e.id === "secrets")?.available).toBe(true);
   });
 });
 
 describe("entity tabs", () => {
-  it("orders the VM tabs as SPEC 7.2 does: Overview, Backups, Snapshots, Health, Changes", () => {
+  it("orders the VM tabs as SPEC 7.2 does: Overview, Backups, Snapshots, Health, Changes, Logs", () => {
     expect(ENTITY_TABS.vm.map((t) => t.id)).toEqual([
       "overview",
       "backups",
       "snapshots",
       "health",
       "changes",
+      "logs",
     ]);
     expect(ENTITY_TABS.vm.find((t) => t.id === "changes")?.path).toBe("changes");
     expect(ENTITY_TABS.vm[0]?.path).toBe("");
   });
 
-  it("gives a node its Overview, Health and Changes", () => {
-    expect(ENTITY_TABS.node.map((t) => t.id)).toEqual(["overview", "health", "changes"]);
+  it("gives a node its Overview, Health, Changes and Logs", () => {
+    expect(ENTITY_TABS.node.map((t) => t.id)).toEqual(["overview", "health", "changes", "logs"]);
   });
 
   it("hides a tab the entity has nothing to show on, keeping the order", () => {

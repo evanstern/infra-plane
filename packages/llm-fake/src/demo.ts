@@ -219,7 +219,7 @@ const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
  * The scripted draft of a capture: a JSON object built from the conversation in the prompt, so the
  * demo can show the draft editor and the confirmation. The last question and answer carry it.
  */
-const demoDraft = (system: string, user: string): string => {
+const demoCaptureDraft = (system: string, user: string): string => {
   const conversation = user.slice(user.indexOf("Conversation:\n") + "Conversation:\n".length);
   const turns = [
     ...conversation.matchAll(
@@ -268,6 +268,88 @@ const pause = (ms: number, deadline: Date): Promise<void> =>
     setTimeout(resolve, ms);
   });
 
+/** The opening words of the log-query drafting prompt (spec 061, core `draft.ts`). */
+const DRAFT_PROMPT_START = "You turn an operator's question about their infrastructure";
+
+const KIND_WORDS = ["stack", "service", "vm", "host", "node", "workload"];
+
+/** Entity keys (and the names they can be spoken by) listed in the drafting prompt. */
+const draftEntities = (system: string): { key: string; kind: string; names: string[] }[] =>
+  system.split("\n").flatMap((line) => {
+    const m = /^- (\S+?)(?: \((.+)\))?$/.exec(line);
+    const key = m?.[1];
+    if (!key || !key.includes(":")) return [];
+    const kind = key.slice(0, key.indexOf(":"));
+    const rest = key.slice(key.indexOf(":") + 1);
+    const names = [rest.split("/").pop() ?? rest, ...(m?.[2] ? [m[2]] : [])];
+    return [{ key, kind, names: names.map((n) => n.toLowerCase()) }];
+  });
+
+/**
+ * A scripted draft for the demo: one JSON object read off the question by simple rules. It names
+ * entities the question mentions, the word "error" for errors, and a window for a relative span.
+ * Anything else is left empty, so the operator edits the fields by hand.
+ */
+export const demoDraft = (system: string, question: string): string => {
+  const q = question.toLowerCase();
+  const found = draftEntities(system).flatMap((e) => {
+    for (const n of e.names) {
+      const m = new RegExp(
+        `(^|[^a-z0-9-])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9-])`,
+      ).exec(q);
+      if (!m) continue;
+      const at = m.index + (m[1]?.length ?? 0);
+      const after =
+        q
+          .slice(at + n.length)
+          .trim()
+          .split(/\W+/)[0] ?? "";
+      return [{ ...e, said: KIND_WORDS.includes(after) ? after : null }];
+    }
+    return [];
+  });
+  const kindSaid = found.filter((e) => e.said === e.kind);
+  const entities = (kindSaid.length > 0 ? kindSaid : found).map((e) => e.key);
+
+  const metric = /\b(cpu|memory|disk)\b/.exec(q)?.[1];
+  if (metric && entities[0]) {
+    return JSON.stringify({
+      kind: "metric",
+      reading: `The ${metric} of ${entities[0]}.`,
+      entities: [],
+      terms: [],
+      exclude: [],
+      level: null,
+      window: null,
+      from: null,
+      to: null,
+      metric: { entity: entities[0], metric },
+    });
+  }
+  const window = /\b(15 min|15m|quarter)/.test(q)
+    ? "15m"
+    : /\b(week|7 days|7d)\b/.test(q)
+      ? "7d"
+      : /\b(today|24 h|24h|day)\b/.test(q)
+        ? "24h"
+        : "1h";
+  const terms = /\berrors?\b/.test(q) ? ["error"] : [];
+  return JSON.stringify({
+    kind: "logs",
+    reading: `Lines${terms.length > 0 ? ` with "error"` : ""} from ${
+      entities.length > 0 ? entities.join(", ") : "everything"
+    } in the last ${window}.`,
+    entities,
+    terms,
+    exclude: [],
+    level: null,
+    window,
+    from: null,
+    to: null,
+    metric: null,
+  });
+};
+
 export const createDemoLlm = (options: DemoLlmOptions = {}): LlmProviderPort => {
   const answerDelay = options.answerDelayMs ?? 400;
   const judgeDelay = options.judgeDelayMs ?? 250;
@@ -288,7 +370,12 @@ export const createDemoLlm = (options: DemoLlmOptions = {}): LlmProviderPort => 
       return { stopReason: "stop" };
     }
     if (req.messages[0]?.content.includes(DRAFT_MARKER)) {
-      yield demoDraft(req.messages[0].content, user);
+      yield demoCaptureDraft(req.messages[0].content, user);
+      return { stopReason: "stop" };
+    }
+    const system = req.messages[0];
+    if (system?.role === "system" && system.content.startsWith(DRAFT_PROMPT_START)) {
+      yield demoDraft(system.content, user.replace(/^Question: /, ""));
       return { stopReason: "stop" };
     }
     const { sources, question } = readPrompt(user);

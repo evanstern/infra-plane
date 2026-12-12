@@ -113,6 +113,51 @@ describe("hygiene configuration", () => {
     ).toThrow(/cannot be read/);
   });
 
+  describe("the optional patch account", () => {
+    const patch = { user: "svc-patch", identityEnv: "IP_TEST_PATCH_KEY" };
+    const patchCreds: Env = { ...creds, IP_TEST_PATCH_KEY: KEY_VALUE };
+
+    it("parses patch: {user, identityEnv} per target and keeps the variable name, never the key", () => {
+      const c = withHosts(
+        [
+          { ...target, patch },
+          { ...target, entity: "vm:9002" },
+        ],
+        patchCreds,
+      );
+      if (c.hygiene?.source !== "file") throw new Error("unreachable");
+      expect(c.hygiene.targets[0]?.patch).toEqual(patch);
+      expect(c.hygiene.targets[1]?.patch).toBeUndefined();
+      const text = JSON.stringify(c);
+      expect(text).not.toContain(KEY_BODY);
+      expect(text).toContain("IP_TEST_PATCH_KEY");
+    });
+
+    it("a patch variable that is not set stops start-up and names it, never a value", () => {
+      const p = problemsOf([{ ...target, patch }], creds);
+      expect(p).toContain('[0] "vm:9001": patch.identityEnv IP_TEST_PATCH_KEY is not set');
+      expect(p).not.toContain(KEY_BODY);
+      expect(problemsOf([{ ...target, patch }], { ...creds, IP_TEST_PATCH_KEY: "" })).toContain(
+        "patch.identityEnv IP_TEST_PATCH_KEY is not set",
+      );
+    });
+
+    it("refuses a bad shape: missing user, bad variable name, unknown key, a key in the file", () => {
+      expect(
+        problemsOf([{ ...target, patch: { identityEnv: patch.identityEnv } }], patchCreds),
+      ).toContain("patch");
+      expect(problemsOf([{ ...target, patch: { ...patch, user: "" } }], patchCreds)).toContain(
+        "user",
+      );
+      expect(
+        problemsOf([{ ...target, patch: { ...patch, identityEnv: "has space" } }], patchCreds),
+      ).toContain("must be an environment variable name");
+      const p = problemsOf([{ ...target, patch: { ...patch, privateKey: KEY_VALUE } }], patchCreds);
+      expect(p).toContain("privateKey");
+      expect(p).not.toContain(KEY_BODY);
+    });
+  });
+
   it("IP_HYGIENE=fake selects the demo", () => {
     expect(loadConfig({ ...base, IP_HYGIENE: "fake" }).hygiene).toEqual({ source: "fake" });
   });
