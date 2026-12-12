@@ -20,4 +20,4 @@
 - [x] T002 Proxmox jobs and fixture (D2); fake and backup-hypervisor (D3); SC1
 - [x] T003 Backup service flag, contracts, coverage (D4, D5); SC2, SC3
 - [x] T004 Web: schedule display and flag (D6); SC4
-- [ ] T005 Docs (D7); full check
+- [x] T005 Docs (D7); full check
