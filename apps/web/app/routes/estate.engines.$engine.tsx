@@ -16,7 +16,7 @@ export function meta({ params }: Route.MetaArgs) {
   return [{ title: `Context engine ${params.engine} - infra-plane` }];
 }
 
-// The engine's frame: its header and tab list. Overview and Retrieval.
+// The engine's frame: its header and tab list. Overview, Retrieval, Health and Changes.
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return loadSignedIn(async () => ({
     detail: await getEngine(params.engine),
@@ -34,7 +34,7 @@ export function HydrateFallback() {
   );
 }
 
-const TABS = ["overview", "retrieval"];
+const TABS = ["overview", "retrieval", "health", "changes"];
 
 export default function EngineLayout({ loaderData }: Route.ComponentProps) {
   if (isSignedOut(loaderData)) return <SignInCard />;
@@ -67,6 +67,9 @@ export default function EngineLayout({ loaderData }: Route.ComponentProps) {
           { label: e.name, to: engineAddress(e.name) },
         ]}
         name={e.name}
+        flags={
+          e.state === "unreachable" ? { overview: { family: "Engine", state: "unreachable" } } : {}
+        }
         pills={
           <>
             <span className="text-sm text-muted-foreground">Context engine</span>

@@ -6,12 +6,15 @@ import {
   BellRing,
   CalendarClock,
   CalendarCog,
+  CircleAlert,
+  CircleCheck,
   ClipboardCheck,
   FilePlus,
   FileText,
   FileX,
   GitPullRequest,
   HardDrive,
+  Hourglass,
   KeyRound,
   type LucideIcon,
   Network,
@@ -53,6 +56,10 @@ const KIND_ICONS: Record<TimelineKind, { icon: LucideIcon; label: string }> = {
   "iac.applied": { icon: Server, label: "IaC changes applied" },
   "iac.apply-failed": { icon: Server, label: "IaC apply failed" },
   "image.bump-opened": { icon: GitPullRequest, label: "Image bump pull request opened" },
+  "engine.unreachable": { icon: CircleAlert, label: "Context engine became unreachable" },
+  "engine.recovered": { icon: CircleCheck, label: "Context engine answering again" },
+  "engine.slow": { icon: Hourglass, label: "Context engine became slow" },
+  "engine.slow-cleared": { icon: CircleCheck, label: "Context engine no longer slow" },
 };
 
 /** The human label of a kind, for filters and the icon's accessible name. */
@@ -71,12 +78,14 @@ function outcomePill(
   return null;
 }
 
-/** `vm:101`, `node:<name>` and `share:<instance>/<share>` have estate pages; other keys render as text, never a dead link. */
+/** `vm:101`, `node:<name>` and `share:<instance>/<share>` and `engine:<name>` have estate pages; other keys render as text, never a dead link. */
 export function entityPath(entity: string): string | null {
   const vm = /^vm:([1-9][0-9]*)$/.exec(entity);
   if (vm) return `/estate/vms/${vm[1]}`;
   const node = /^node:(.+)$/.exec(entity);
   if (node?.[1]) return `/estate/nodes/${encodeURIComponent(node[1])}`;
+  const engine = /^engine:(.+)$/.exec(entity);
+  if (engine?.[1]) return `/estate/engines/${encodeURIComponent(engine[1])}`;
   const share = /^share:([^/]+)\/(.+)$/.exec(entity);
   return share?.[1] && share[2]
     ? `/estate/shares/${encodeURIComponent(share[1])}/${encodeURIComponent(share[2])}`

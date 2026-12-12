@@ -310,4 +310,119 @@ test.describe("context engines", () => {
     );
     expect(overflow).toBeLessThanOrEqual(0);
   });
+
+  // Engine health (specs/085-engine-health). The demo's `docs` source has a control port
+  // (IP_FAKE_SOURCE_CONTROL_PORT=9501): POST /down makes it fail, POST /up restores it. The walk
+  // always restores it, so the walks that follow are unaffected.
+  const SOURCE_CONTROL = process.env.IP_FAKE_SOURCE_CONTROL_URL ?? "http://127.0.0.1:9501";
+  const control = async (path: "down" | "up"): Promise<void> => {
+    const res = await fetch(`${SOURCE_CONTROL}/${path}`, { method: "POST" });
+    expect(res.status).toBe(204);
+  };
+
+  test("the Health tab draws the 24-hour strip with a text equivalent, from recorded calls", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await askOnce(page, "Where is my spare disk kept?");
+    await page.goto("/estate/engines/notes");
+    await page
+      .getByRole("navigation", { name: "Tabs" })
+      .getByRole("link", { name: "Health" })
+      .click();
+    await expect(page).toHaveURL(/\/estate\/engines\/notes\/health$/);
+    await expect(page.locator("[data-slot=strip-cell]")).toHaveCount(48);
+    await expect(page.locator("[data-slot=strip-text]")).toContainText(
+      "Of the last 48 half-hours:",
+    );
+    await expect(page.locator("[data-slot=call-row][data-op=search]")).toBeVisible();
+    await expect(page.locator("[data-slot=engine-metrics]")).toContainText(
+      "This engine does not report metrics.",
+    );
+    const text = (await page.locator("main").innerText()).toLowerCase();
+    expect(text).not.toMatch(/https?:\/\//);
+    expect(text).not.toMatch(/bearer|authorization/);
+  });
+
+  test("an engine that stops answering is unreachable, raises one Inbox item and closes it when it answers", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, "/estate/engines/docs");
+    const card = page.locator("[data-slot=try-a-search]");
+    const field = card.getByLabel("Search docs");
+    try {
+      await control("down");
+      // Three searches that fail, in a row: the limit.
+      for (let i = 0; i < 3; i++) {
+        await expect(async () => {
+          await field.fill(`restore ${i}`);
+          await expect(card.getByRole("button", { name: "Search", exact: true })).toBeEnabled({
+            timeout: 1_000,
+          });
+        }).toPass({ timeout: 30_000 });
+        await field.press("Enter");
+        await expect(card.getByRole("alert").first()).toContainText("Failed after", {
+          timeout: 20_000,
+        });
+      }
+
+      await page.reload();
+      const banner = page.locator("[data-slot=unreachable-banner]");
+      await expect(banner).toBeVisible();
+      await expect(banner).toContainText("3 searches in a row");
+      await expect(banner).toContainText("newest error code unreachable");
+      await expect(banner).toContainText("Answers go on without it");
+      // The tab flag, and the capabilities read unknown with the last known value.
+      await expect(
+        page
+          .getByRole("navigation", { name: "Tabs" })
+          .getByRole("link", { name: /Overview/ })
+          .locator("[data-slot=status-badge]"),
+      ).toBeVisible();
+      await expect(page.locator("[data-slot=last-known]").first()).toContainText("last known:");
+
+      // Retrieval still renders while it is unreachable.
+      await page.goto("/estate/engines/docs/retrieval");
+      await expect(page.locator("[data-slot=retrieval-stats]")).toBeVisible();
+
+      // Exactly one Inbox item, with the facts and no endpoint.
+      const inbox = await page.request.get("/api/inbox");
+      const items = (
+        (await inbox.json()) as { groups: { items: { id: string; kind: string }[] }[] }
+      ).groups.flatMap((g) => g.items.filter((i) => i.kind === "engine.unreachable"));
+      expect(items.map((i) => i.id)).toEqual(["engine.unreachable:docs"]);
+      await page.goto(`/inbox/${encodeURIComponent("engine.unreachable:docs")}`);
+      await expect(page.getByText("docs is not answering").first()).toBeVisible();
+      await expect(page.getByText(/Error code: unreachable/)).toBeVisible();
+      await expect(page.getByText(/3 failed searches in a row/)).toBeVisible();
+
+      // The Changes tab and the Timeline show the change.
+      await page.goto("/estate/engines/docs/changes");
+      await expect(page.getByText("docs became unreachable").first()).toBeVisible();
+      await page.goto("/timeline?window=24h");
+      await expect(page.getByText("docs became unreachable").first()).toBeVisible();
+
+      // Restore the source, then Test the connection: it answers, and the item closes itself.
+      await control("up");
+      await page.goto("/estate/engines/docs");
+      await expect(async () => {
+        await page.getByRole("button", { name: "Test the connection" }).click();
+        await expect(page.locator("[data-slot=connection-test]")).toContainText("it answered", {
+          timeout: 5_000,
+        });
+      }).toPass({ timeout: 30_000 });
+      await page.reload();
+      await expect(page.locator("[data-slot=unreachable-banner]")).toHaveCount(0);
+      const after = await page.request.get("/api/inbox");
+      const left = (
+        (await after.json()) as { groups: { items: { kind: string }[] }[] }
+      ).groups.flatMap((g) => g.items.filter((i) => i.kind === "engine.unreachable"));
+      expect(left).toHaveLength(0);
+      await page.goto("/estate/engines/docs/changes");
+      await expect(page.getByText("docs is answering again").first()).toBeVisible();
+    } finally {
+      await control("up");
+    }
+  });
 });

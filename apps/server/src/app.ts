@@ -20,6 +20,7 @@ import {
   type BackupSkipService,
   type CatalogService,
   CHAT_BASE_TOOL_SET,
+  type ContextEngineService,
   type CoverageService,
   createAgentKeyService,
   createBackupSkipService,
@@ -594,9 +595,12 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       ...(deps.mcpUpstreamFake ? { fake: deps.mcpUpstreamFake } : {}),
     });
   gatewayHolder.current = gateway;
+  // The engines are built after the Inbox; the Inbox reads them through this holder (spec 085).
+  const enginesHolder: { current: ContextEngineService | undefined } = { current: undefined };
   const inbox =
     deps.inbox ??
     createInboxService({
+      engines: { unreachable: async () => (await enginesHolder.current?.unreachable()) ?? [] },
       store: deps.store,
       clock: deps.clock,
       backups,
@@ -683,8 +687,14 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
           clock: deps.clock,
           uiBaseUrl: deps.config.publicUrl,
         }),
-    { store: deps.store, clock: deps.clock, timeZone: deps.config.timeZone },
+    {
+      store: deps.store,
+      clock: deps.clock,
+      timeZone: deps.config.timeZone,
+      limits: deps.config.engineLimits,
+    },
   );
+  enginesHolder.current = qaPorts.engineService;
   const timeline = buildTimeline(
     deps.store,
     backups,
@@ -693,6 +703,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     network,
     provisioning,
     imageUpdates,
+    qaPorts.engineService,
   );
   // VM resource views, media-server transcodes and operator console sessions (spec 062).
   const vmResources =

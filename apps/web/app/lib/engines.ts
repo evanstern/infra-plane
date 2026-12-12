@@ -1,7 +1,16 @@
 // Context engine screens (spec 082): the words the list and the Overview use, kept apart from the
 // components so they can be tested without a DOM.
-import type { EngineLastSearch, EngineSummary, EngineVersions } from "@infra-plane/contracts";
-import { formatAgo } from "@infra-plane/ui/lib/format";
+import type {
+  EngineHealth,
+  EngineLastSearch,
+  EngineOutcome,
+  EngineSummary,
+  EngineUnreachable,
+  EngineVersions,
+  HealthCell,
+  HealthCellState,
+} from "@infra-plane/contracts";
+import { formatAgo, formatTime } from "@infra-plane/ui/lib/format";
 
 export { ENGINES_ADDRESS, engineAddress } from "~/lib/tree";
 
@@ -122,3 +131,72 @@ export function checkText(check: string | null): string {
       return check;
   }
 }
+
+// ---- Engine health (spec 085) ----
+
+/** The query of the banner's connection test: fixed, so the test is the same every time. */
+export const CONNECTION_TEST_QUERY = "infra-plane connection test";
+
+/** The banner's and the evidence's first line: since when, how many in a row, the error code. */
+export function unreachableFactsText(u: EngineUnreachable): string {
+  const n = u.failuresInRow;
+  return `Failing since ${formatTime(u.since)}: ${n} ${n === 1 ? "search" : "searches"} in a row, newest error code ${u.error}.`;
+}
+
+/** When the engine last answered, or that it has not since recording began. */
+export function lastAnsweredText(lastAnsweredAt: string | null, nowMs: number): string {
+  return lastAnsweredAt === null
+    ? "It has not answered since infra-plane started recording."
+    : `It last answered ${formatAgo(lastAnsweredAt, nowMs)}.`;
+}
+
+/** One capability row while the engine is unreachable (D4): unknown, with the last value in words. */
+export function lastKnownText(state: string): string {
+  return `last known: ${state}`;
+}
+
+export const CELL_WORDS: Record<HealthCellState, string> = {
+  answered: "answered",
+  slow: "slow",
+  failed: "failed",
+  "no-calls": "no calls",
+};
+
+/** The strip's text equivalent: the counts, then every half-hour that was not "answered". */
+export function stripText(h: Pick<EngineHealth, "cells" | "countingFrom">): {
+  summary: string;
+  notAnswered: string[];
+} {
+  const counts: Record<HealthCellState, number> = {
+    answered: 0,
+    slow: 0,
+    failed: 0,
+    "no-calls": 0,
+  };
+  for (const c of h.cells) counts[c.state] += 1;
+  const summary = `Of the last 48 half-hours: ${counts.answered} answered, ${counts.slow} slow, ${counts.failed} failed, ${counts["no-calls"]} with no calls.`;
+  const notAnswered = h.cells
+    .filter((c: HealthCell) => c.state !== "answered")
+    .map((c) => `${formatTime(c.start)}: ${CELL_WORDS[c.state]}`);
+  return { summary, notAnswered };
+}
+
+/** The strip's "counts from" line when the call ring is shorter than 24 hours. */
+export const countingFromText = (from: string): string =>
+  `infra-plane keeps the last 500 calls, so this strip counts from ${formatTime(from)}. Earlier half-hours read as no calls.`;
+
+/** The Engine family state of a call type's newest outcome. */
+export function outcomeState(
+  o: EngineOutcome | null,
+): "reachable" | "unreachable" | "not-searched" {
+  return o === null ? "not-searched" : o === "ok" ? "reachable" : "unreachable";
+}
+
+export const OP_LABEL: Record<string, string> = {
+  search: "Search",
+  fetch: "Fetch",
+  version: "Current version",
+};
+
+export const NO_METRICS_TEXT =
+  "This engine does not report metrics. The figures above are measured by infra-plane from outside.";

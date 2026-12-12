@@ -67,6 +67,7 @@ import {
   drillsResponseSchema,
   type EngineDetail,
   type EngineFetchResult,
+  type EngineHealth,
   type EngineList,
   type EngineRetrieval,
   type EngineSearchResult,
@@ -81,6 +82,7 @@ import {
   type ExpiryWindowsView,
   engineDetailSchema,
   engineFetchResultSchema,
+  engineHealthSchema,
   engineListSchema,
   engineRetrievalSchema,
   engineSearchResultSchema,
@@ -1235,6 +1237,14 @@ export function getEngineRetrieval(name: string): Promise<EngineRetrieval | null
   return orAbsent(
     () =>
       request(`/api/engines/${encodeURIComponent(name)}/retrieval`, null, engineRetrievalSchema),
+    null,
+  );
+}
+
+/** The Health tab (spec 085); null when no engine has the name. */
+export function getEngineHealth(name: string): Promise<EngineHealth | null> {
+  return orAbsent(
+    () => request(`/api/engines/${encodeURIComponent(name)}/health`, null, engineHealthSchema),
     null,
   );
 }

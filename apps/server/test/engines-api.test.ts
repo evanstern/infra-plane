@@ -5,6 +5,7 @@ import {
   conversationViewSchema,
   engineDetailSchema,
   engineFetchResultSchema,
+  engineHealthSchema,
   engineListSchema,
   engineRetrievalSchema,
   engineSearchResultSchema,
@@ -374,5 +375,66 @@ describe("GET /api/engines/:engine/retrieval (spec 084)", () => {
       expect(text).not.toContain(TOKEN);
       expect(text).not.toContain(URL_HOST);
     }
+  });
+});
+
+describe("GET /api/engines/:engine/health and the unreachable engine (spec 085)", () => {
+  it("refuses a missing session and 404s an unknown engine, audited", async () => {
+    expect((await demo.app.request("/api/engines/docs/health")).status).toBe(401);
+    const op = await signInOperator(demo);
+    const before = (await demo.audits()).length;
+    expect((await call(demo, op, "GET", "/api/engines/nope/health")).status).toBe(404);
+    const refused = (await demo.audits())
+      .slice(before)
+      .filter((e) => e.tool === "engines.health" && e.outcome === "refused");
+    expect(refused).toHaveLength(1);
+  });
+
+  it("reports a failing engine's streak, health strip and one Inbox item, with no secrets", async () => {
+    const op = await signInOperator(wired);
+    for (let i = 0; i < 3; i++) await ask(wired, op, `How long do restores take? ${i + 10}`);
+    const before = (await wired.audits()).length;
+    const healthText = await (await call(wired, op, "GET", "/api/engines/kb-down/health")).text();
+    const health = engineHealthSchema.parse(JSON.parse(healthText));
+    expect(health.state).toBe("unreachable");
+    expect(health.cells).toHaveLength(48);
+    expect(health.cells.at(-1)?.state).toBe("failed");
+    expect(health.rows.find((r) => r.op === "search")).toMatchObject({
+      newest: { outcome: "failed" },
+    });
+    expect(health.unreachable?.failuresInRow).toBeGreaterThanOrEqual(3);
+    const reads = (await wired.audits())
+      .slice(before)
+      .filter((e) => e.tool === "engines.health" && e.outcome === "succeeded");
+    expect(reads).toHaveLength(1);
+
+    const detailText = await (await call(wired, op, "GET", "/api/engines/kb-down")).text();
+    const detail = engineDetailSchema.parse(JSON.parse(detailText));
+    expect(detail.unreachable).toMatchObject({ error: "unreachable" });
+    expect(detail.unreachable?.lastAnsweredAt).toBeNull();
+    const okDetail = engineDetailSchema.parse(
+      await (await call(wired, op, "GET", "/api/engines/kb")).json(),
+    );
+    expect(okDetail.unreachable).toBeNull();
+
+    const inboxText = await (await call(wired, op, "GET", "/api/inbox")).text();
+    const items = (
+      JSON.parse(inboxText) as { groups: { items: { id: string; kind: string }[] }[] }
+    ).groups.flatMap((g) => g.items);
+    expect(items.filter((i) => i.kind === "engine.unreachable").map((i) => i.id)).toEqual([
+      "engine.unreachable:kb-down",
+    ]);
+
+    for (const body of [healthText, detailText, inboxText]) {
+      expect(body).not.toContain(TOKEN);
+      expect(body).not.toContain(URL_HOST);
+      expect(body).not.toMatch(/authorization|bearer/i);
+    }
+
+    const timeline = await (
+      await call(wired, op, "GET", "/api/timeline?entity=engine:kb-down")
+    ).text();
+    expect(timeline).toContain("kb-down became unreachable");
+    expect(timeline).not.toContain(URL_HOST);
   });
 });

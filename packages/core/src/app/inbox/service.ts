@@ -38,6 +38,7 @@ import type { DeployService } from "../deploys.js";
 import type { DriftService } from "../drift.js";
 import type { DriftCheckService } from "../drift-checks/service.js";
 import type { DrillService } from "../drills/service.js";
+import type { ContextEngineService } from "../engines/service.js";
 import type { ExpiryService } from "../expiry/service.js";
 import type { HealthService } from "../health.js";
 import type { HygieneService } from "../hygiene/service.js";
@@ -179,6 +180,8 @@ export interface InboxServiceOptions {
   readonly provisioning?: Pick<ProvisioningService, "list">;
   /** The image-updates service (spec 075); without it `image.update` collects nothing. */
   readonly imageUpdates?: Pick<ImageUpdatesService, "active" | "absorbedBy">;
+  /** The context engines (spec 085); without them `engine.unreachable` collects nothing. */
+  readonly engines?: Pick<ContextEngineService, "unreachable">;
   /** Defaults to the built kinds; a slice (or a test) passes its own list. */
   readonly kinds?: readonly InboxKind[];
 }
@@ -286,6 +289,7 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
             imageUpdatesByPlan: await opts.imageUpdates.absorbedBy().catch(() => new Map()),
           }
         : {}),
+      ...(opts.engines ? { engines: await opts.engines.unreachable().catch(() => []) } : {}),
       store,
     };
     const collected = await Promise.all(kinds.map((k) => k.collect(ctx)));
