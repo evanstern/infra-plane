@@ -10,7 +10,7 @@ Commit each task as `TASK-64 T0xx: <summary>`. Tests first where behaviour chang
 
 ## Phase 2: Web
 
-- [ ] T003 Web tests, then the build: the Snapshots tab with two groups, Delete per row, Plan clean-up, plan links, past-the-rule marker, empty state
+- [x] T003 Web tests, then the build: the Snapshots tab with two groups, Delete per row, Plan clean-up, plan links, past-the-rule marker, empty state
 - [ ] T004 `e2e/snapshots.spec.ts` additions (not run locally)
 - [ ] T005 Screenshots into `specs/050-snapshot-guard/screens/`
 - [ ] T006 `pnpm check` and record totals
