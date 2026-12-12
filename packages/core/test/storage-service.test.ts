@@ -329,6 +329,71 @@ describe("storage service: sampling", () => {
   });
 });
 
+describe("storage service: an instance read through File Station (spec 074)", () => {
+  // What the Synology adapter gives an account outside the administrators group: a volume with a
+  // size but an unknown status, and shares with neither use nor quota.
+  const fileStation = async () => {
+    const ctx = await setup();
+    const at = ctx.clock();
+    ctx.nasA.caps = { volumes: true, shares: true, quotas: false };
+    ctx.nasA.volumes = [
+      {
+        id: "volume_1",
+        name: "Volume 1",
+        status: "unknown",
+        totalBytes: 8 * TB,
+        usedBytes: 3 * TB,
+        at,
+      },
+    ];
+    ctx.nasA.shares = ["media", "data"].map((name) => ({
+      name,
+      volumeId: "volume_1",
+      protocols: ["other" as const],
+      usedBytes: null,
+      quotaBytes: null,
+      at,
+    }));
+    await ctx.svc.refreshNow();
+    return ctx;
+  };
+
+  it("lists the shares, with an unknown capacity and no fill date", async () => {
+    const { svc } = await fileStation();
+    expect(svc.instances().find((i) => i.name === "nas-a")).toMatchObject({
+      reachable: true,
+      capabilities: { quotas: false },
+    });
+    // `data` has no seeded history, as a share the adapter has never measured has none.
+    const data = (await svc.shares()).find((s) => s.key === "share:nas-a/data");
+    expect(data).toMatchObject({
+      volume: { id: "volume_1", status: "unknown" },
+      usedBytes: null,
+      quotaBytes: null,
+      capacity: "unknown",
+      fillDate: null,
+    });
+  });
+
+  it("samples the volume and skips the shares that have no use", async () => {
+    const { svc, store } = await fileStation();
+    await svc.sampleNow();
+    const range = { from: new Date(T0 - DAY), to: new Date(T0 + DAY) };
+    const volume = await capacityHistory(store, "volume:nas-a/volume_1", range);
+    expect(volume).toHaveLength(1);
+    expect(volume[0]).toMatchObject({ usedBytes: 3 * TB, totalBytes: 8 * TB });
+    expect(await capacityHistory(store, "share:nas-a/data", range)).toHaveLength(0);
+  });
+
+  it("gives the unknown volume no check result, so nothing reports a fault", async () => {
+    const { svc } = await fileStation();
+    const checks = await svc.checkSource().listChecks(new Date(T0));
+    const volume = checks.find((c) => c.id.includes("volume_1") && c.id.includes("nas-a"));
+    expect(volume?.results ?? []).toHaveLength(0);
+    for (const c of checks) for (const r of c.results ?? []) expect(r.success).toBe(true);
+  });
+});
+
 describe("storage check source", () => {
   it("is named storage and lists one check per declared mount and per volume", async () => {
     const { svc } = await setup();
