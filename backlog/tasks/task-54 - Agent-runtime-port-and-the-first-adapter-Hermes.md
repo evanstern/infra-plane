@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T00:01:15Z'
+updated_date: '2026-12-12T00:08:11Z'
 labels:
   - placeholder
   - roadmap
@@ -61,4 +61,7 @@ Product design (TASK-96): Lives on the Agents page (runs list) and the run page;
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 1 (T001-T006) done: 7de175c..43b9f7e. pnpm check green except store-postgres (Docker). Port, scripted fake runtime (packages/agent-runtime-fake), runtimes and run services, follower (plan decisions polled via gate.getPlan), inbox kind run.waiting, /api/agents/* routes, IP_AGENT_RUNTIME=fake in the demo stack. New error code agent.run_finished (409). Extra route POST /api/agents/runtimes/:id/revoke for US3.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 2 (T007) done: 6ff4359. packages/agent-runtime-hermes over fixtures (49 tests); stateless chain ref <id>~<id>; SSE read to end per poll with a 1.5 s window; assumed SSE field names in src/fields.ts; resume continues a completed Hermes run with previous_response_id. Review finding for phase 3: releaseHold drops the hold on a resume Conflict even when the runtime is still working, so an approval reached mid-turn would be lost; fix to keep the hold and retry.
 <!-- SECTION:NOTES:END -->
