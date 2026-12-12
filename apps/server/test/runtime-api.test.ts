@@ -1,5 +1,6 @@
 // Spec 044 T015: the runtime routes over HTTP: reads audited, registry codes, SSE follow that ends
 // on disconnect, and workload plans through POST /api/plans. Fake runtimes only (OC-4).
+import { runtimeLogLineSchema, workloadLogEndFrameSchema } from "@infra-plane/contracts";
 import { createRuntimeInventoryService, type RuntimeInventoryService } from "@infra-plane/core";
 import { createDemoRuntimes, type FakeRuntime } from "@infra-plane/runtime-fake";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -210,6 +211,53 @@ describe("runtime routes with hosts configured", () => {
     expect((seen as AbortSignal | null)?.aborted).toBe(true);
     rt.followLogs = original;
     expect((await lastAudit("runtime.logs_follow"))?.outcome).toBe("succeeded");
+  });
+
+  it("the follow stream's end frame parses against its schema", async () => {
+    const rt = hosts[0] as FakeRuntime;
+    const original = rt.followLogs.bind(rt);
+    rt.followLogs = async function* () {
+      yield {
+        at: new Date("2026-12-12T10:00:00Z"),
+        workloadId: "demo-shop-web",
+        stream: "stdout",
+        text: "last",
+      };
+    } as typeof rt.followLogs;
+    try {
+      const res = await api(
+        h,
+        op,
+        "GET",
+        `/api/runtime/hosts/${HOST}/workloads/demo-shop-web/logs/stream`,
+      );
+      const text = await res.text();
+      const blocks = text.split("\n\n").filter((b) => b.includes("event:"));
+      const kinds = blocks.map((b) =>
+        b
+          .split("\n")
+          .find((l) => l.startsWith("event:"))
+          ?.slice(6)
+          .trim(),
+      );
+      expect(kinds).toEqual(["line", "end"]);
+      const end = blocks[1]?.split("\n").find((l) => l.startsWith("data:"));
+      expect(workloadLogEndFrameSchema.safeParse(JSON.parse(end?.slice(5) ?? "null")).success).toBe(
+        true,
+      );
+      expect(
+        runtimeLogLineSchema.safeParse(
+          JSON.parse(
+            blocks[0]
+              ?.split("\n")
+              .find((l) => l.startsWith("data:"))
+              ?.slice(5) ?? "null",
+          ),
+        ).success,
+      ).toBe(true);
+    } finally {
+      rt.followLogs = original;
+    }
   });
 
   it("POST /api/plans plans a workload restart, and approve then apply restarts it", async () => {

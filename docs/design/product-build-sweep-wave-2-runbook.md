@@ -87,16 +87,16 @@ after 73), knowledge 49 to 52, and 79, 80, 84. Parked cards (78, 81, 82, 83, 85,
 | A    | TASK-38 | 047  | merged      | sonnet x7 (3 phases; 4 main merges) | #55 | 2026-12-12 | Card questions answered from ADR-0008/0012/0014; job kinds read or record only                 |
 | A    | TASK-42 | 048  | merged      | sonnet x4 (3 phases; main merge)    | #58 | 2026-12-12 | Operator: agentless SSH, report only (TASK-104 patching); ADR-0029                             |
 | A    | TASK-40 | 049  | merged      | sonnet x3 (3 phases; main merge)    | #63 | 2026-12-12 | Operator: approve each drill, links down, boot+agent+files; ADR-0040; TASK-105/106             |
-| A    | TASK-64 |      | not started |                                     |     |            |                                                                                                |
-| A    | TASK-37 |      | not started |                                     |     |            |                                                                                                |
-| B    | TASK-54 | 052  | not started |                                     |     |            |                                                                                                |
-| B    | TASK-56 |      | not started |                                     |     |            |                                                                                                |
-| B    | TASK-58 |      | not started |                                     |     |            |                                                                                                |
-| C    | TASK-47 | 055  | merging     | sonnet x2 (phases 1-3, 3b-6)        | #61 |            | W2-OC-1 answered 2026-12-12 (all four): config-first, sources toggled by IP_DEPENDENCY_SOURCES |
+| A    | TASK-64 | 050  | merged      | sonnet x2, haiku x1                 | #64 | 2026-12-12 | Operator: rollback + future disk/config risky; clean-up proposed; ADR-0041                     |
+| A    | TASK-37 | 051  | PR open     | sonnet x1                           | #66 |            | No operator questions; wire unchanged                                                          |
+| B    | TASK-54 | 052  | merged      | (lane B log)                        | #57 | 2026-12-12 | Hermes adapter, Check a VM                                                                     |
+| B    | TASK-56 | 053  | merged      | (lane B log)                        | #60 | 2026-12-12 |                                                                                                |
+| B    | TASK-58 | 054  | merged      | (lane B log)                        | #62 | 2026-12-12 | Lane B wave 2 complete                                                                         |
+| C    | TASK-47 | 055  | merged      | sonnet x2 (phases 1-3, 3b-6)        | #61 | 2026-12-12 | W2-OC-1 answered 2026-12-12 (all four): config-first, sources toggled by IP_DEPENDENCY_SOURCES |
 | C    | TASK-48 | 056  | building    | sonnet (phases 1-3)                 |     |            | desired-state port; same card                                                                  |
 | C    | TASK-44 | 057  | not started |                                     |     |            |                                                                                                |
 | C    | TASK-59 | 058  | not started |                                     |     |            |                                                                                                |
-| D    | TASK-68 | 059  | not started |                                     |     |            |                                                                                                |
+| D    | TASK-68 | 059  | merged      | (lane D log)                        | #59 | 2026-12-12 | ADR-0030                                                                                       |
 | D    | TASK-43 |      | not started |                                     |     |            |                                                                                                |
 | D    | TASK-67 |      | not started |                                     |     |            |                                                                                                |
 | D    | TASK-65 |      | not started |                                     |     |            |                                                                                                |

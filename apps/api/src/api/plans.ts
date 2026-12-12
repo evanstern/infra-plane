@@ -14,6 +14,9 @@
 import {
   type DeepReadonly,
   type PlanDetailView,
+  type PlanLogEndFrame,
+  type PlanLogLineFrame,
+  type PlanLogTruncatedFrame,
   type PlanPage,
   type PlanView,
   planApplyRequestSchema,
@@ -233,33 +236,30 @@ export const planRoutes = (): Hono<ApiEnv> => {
               .taskLog(id, { step: step.index, fromLine: from })
               .catch(() => ({ lines: [], nextLine: from, truncated: false }));
             for (const line of page.lines) {
-              await stream.writeSSE({
-                event: "line",
-                data: JSON.stringify({
-                  step: step.index,
-                  n: line.n,
-                  text: line.text,
-                  ...(line.at === null ? {} : { at: line.at }),
-                }),
-              });
+              const frame: PlanLogLineFrame = {
+                step: step.index,
+                n: line.n,
+                text: line.text,
+                ...(line.at === null ? {} : { at: line.at }),
+              };
+              await stream.writeSSE({ event: "line", data: JSON.stringify(frame) });
               if (line.at !== null) timed.set(step.index, (timed.get(step.index) ?? 0) + 1);
             }
             if (page.truncated && !truncatedSent.has(step.index)) {
               truncatedSent.add(step.index);
-              await stream.writeSSE({
-                event: "truncated",
-                data: JSON.stringify({ step: step.index, after: timed.get(step.index) ?? 0 }),
-              });
+              const frame: PlanLogTruncatedFrame = {
+                step: step.index,
+                after: timed.get(step.index) ?? 0,
+              };
+              await stream.writeSSE({ event: "truncated", data: JSON.stringify(frame) });
             }
             next.set(step.index, page.nextLine);
             if (page.lines.length === 0 || page.nextLine === from) break;
           }
         }
         if (isFinal(plan.status)) {
-          await stream.writeSSE({
-            event: "end",
-            data: JSON.stringify({ status: plan.status, outcome: plan.outcome }),
-          });
+          const frame: PlanLogEndFrame = { status: plan.status, outcome: plan.outcome };
+          await stream.writeSSE({ event: "end", data: JSON.stringify(frame) });
           return;
         }
         await stream.sleep(LOG_POLL_MS);

@@ -331,3 +331,29 @@ export const planListQuerySchema = z.object({
   cursor: z.string().optional(),
 });
 export type PlanListQuery = z.infer<typeof planListQuerySchema>;
+
+/**
+ * The frames of GET /api/plans/:id/log (server-sent events, ADR-0021). The `line` frame carries
+ * the step, the line number the source gave, its text, and a receive time when the line has one.
+ */
+export const planLogLineFrameSchema = z.object({
+  step: z.number().int().nonnegative(),
+  n: z.number().int().nonnegative(),
+  text: z.string(),
+  at: z.string().optional(),
+});
+export type PlanLogLineFrame = z.infer<typeof planLogLineFrameSchema>;
+
+/** Sent once per step when the stored log was cut; `after` counts the timed lines served so far. */
+export const planLogTruncatedFrameSchema = z.object({
+  step: z.number().int().nonnegative(),
+  after: z.number().int().nonnegative(),
+});
+export type PlanLogTruncatedFrame = z.infer<typeof planLogTruncatedFrameSchema>;
+
+/** Sent once, when the plan is final; the stream then closes. */
+export const planLogEndFrameSchema = z.object({
+  status: planStatusSchema,
+  outcome: planOutcomeSchema.nullable(),
+});
+export type PlanLogEndFrame = z.infer<typeof planLogEndFrameSchema>;
