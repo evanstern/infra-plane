@@ -102,7 +102,7 @@ function WindowsCard({
           the baseline; a value here overrides it, and a blank field uses the file's.
         </p>
         <form aria-label="Expiry windows" onSubmit={save} className="space-y-4">
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
