@@ -16,7 +16,7 @@ const FORBIDDEN = [
   /^hono$/,
   /^@hono\//,
   /^@modelcontextprotocol\//, // includes @modelcontextprotocol/client (ADR-0015: source-akashic only)
-  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|source-storage|health-fake|health-gatus|metrics-beszel|storage-fake|storage-synology|mount-fake|mount-ssh|host-fake|host-ssh|agent-runtime-fake|agent-runtime-hermes)$/, // new adapters, named explicitly
+  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|source-storage|health-fake|health-gatus|metrics-beszel|storage-fake|storage-synology|mount-fake|mount-ssh|host-fake|host-ssh|agent-runtime-fake|agent-runtime-hermes|secrets-fake|secrets-vaultwarden)$/, // new adapters, named explicitly
   /^react/,
   /^@react-router\//,
   /^undici$/,
@@ -124,6 +124,9 @@ const PURE_ADAPTERS = [
   { dir: "packages/mount-ssh", testOnly: new Set(["vitest"]) },
   // Spec 056: the fake desired-state source imports the core port and nothing else.
   { dir: "packages/desired-fake", testOnly: new Set(["vitest"]) },
+  // Spec 057: the secret-source adapters import the core port and nothing else.
+  { dir: "packages/secrets-fake", testOnly: new Set(["vitest"]) },
+  { dir: "packages/secrets-vaultwarden", testOnly: new Set(["vitest"]) },
 ];
 const isAllowedForPureAdapter = (spec) => spec === "@infra-plane/core";
 for (const { dir: adapter, testOnly } of PURE_ADAPTERS) {

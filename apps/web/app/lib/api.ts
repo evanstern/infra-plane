@@ -111,6 +111,7 @@ import {
   type ScheduleUpdateRequest,
   type ScheduleView,
   type SchemaOf,
+  type SecretInventory,
   type ShareDetail,
   type ShareView,
   type SnapshotListView,
@@ -127,6 +128,7 @@ import {
   scheduleRunSchema,
   scheduleRunsPageSchema,
   scheduleSchema,
+  secretInventorySchema,
   shareDetailSchema,
   shareViewSchema,
   snapshotListSchema,
@@ -983,4 +985,14 @@ export function createDrillCleanupPlan(targetId: string, csrf: string | null): P
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ action: "drill.cleanup", params: { targetId } }),
   });
+}
+
+// ---- Secret inventory (spec 057): names, sources, ages and states; never a value ----
+
+export type { SecretInventory };
+
+/** GET /api/secrets, or one stack's or service's rows with `entity`. No source answers an empty inventory. */
+export function getSecrets(entity?: string): Promise<SecretInventory> {
+  const q = entity ? `?entity=${encodeURIComponent(entity)}` : "";
+  return request(`/api/secrets${q}`, null, secretInventorySchema);
 }

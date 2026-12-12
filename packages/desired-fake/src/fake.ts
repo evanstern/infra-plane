@@ -2,6 +2,7 @@
 // above and the demo. Its control methods change what it declares out of band, like a commit to the
 // repository would.
 import {
+  type DeclaredSecretRef,
   type DeclaredStack,
   type DesiredStateDescription,
   type DesiredStateIssue,
@@ -14,7 +15,12 @@ import {
 export interface FakeDeclaredStack {
   readonly host: string;
   readonly stack: string;
-  readonly units?: readonly { readonly name: string; readonly image?: string | null }[];
+  readonly units?: readonly {
+    readonly name: string;
+    readonly image?: string | null;
+    /** Names of secrets the unit references (spec 057); never values. */
+    readonly secretRefs?: readonly DeclaredSecretRef[];
+  }[];
 }
 
 export interface FakeDesiredStateSeed {
@@ -52,7 +58,13 @@ export const createFakeDesiredState = (seed: FakeDesiredStateSeed): FakeDesiredS
       host: s.host,
       stack: s.stack,
       units: units
-        ? (s.units ?? []).map((u) => ({ name: u.name, image: u.image ?? null, file, line: null }))
+        ? (s.units ?? []).map((u) => ({
+            name: u.name,
+            image: u.image ?? null,
+            file,
+            line: null,
+            ...(u.secretRefs && u.secretRefs.length > 0 ? { secretRefs: u.secretRefs } : {}),
+          }))
         : [],
       file,
     };

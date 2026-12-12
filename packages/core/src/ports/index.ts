@@ -14,6 +14,7 @@ export * from "./metrics-source.js";
 export * from "./mount-probe.js";
 export * from "./notifier.js";
 export * from "./record-store.js";
+export * from "./secret-source.js";
 export * from "./service-catalog.js";
 export * from "./storage.js";
 export * from "./workload-runtime.js";
