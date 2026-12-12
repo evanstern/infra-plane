@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T08:25:02Z'
+updated_date: '2026-12-12T08:55:41Z'
 labels:
   - placeholder
   - roadmap
@@ -63,4 +63,7 @@ Operator answer 2026-12-12 07:47Z (decision card): when an incident is resolved 
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 1 (T001-T002, back end) judgment calls by the implementer: extra inverse ops incident_note_remove, incident_delete, postmortem_unfile; status-split Inbox actions; UUIDv7 ids; new knowledge record type postmortem; incident service always built, so list_incidents and get_incident appear in every MCP golden.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 2 (T003-T006, web, e2e, screens): check 280/280, e2e 190 passed. Judgment calls: Declare offered on every Inbox kind but incident.open; plans from an incident are reboot plans per vm: entity, back link by ?incident= query; page uses the timeline assist profile; member Remove only (no Add, D7 names none); demo suggests after 1 minute (IP_INCIDENT_SUGGEST_AFTER_MINUTES=1). Found: postmortem sources include incident.get read audits; to filter before the PR.
 <!-- SECTION:NOTES:END -->
