@@ -57,6 +57,7 @@ export * from "./app/inventory.js";
 export * from "./app/knowledge-draft.js";
 export * from "./app/logs/index.js";
 export * from "./app/network/index.js";
+export * from "./app/node-resources.js";
 export * from "./app/operations/index.js";
 export * from "./app/plan-display.js";
 export * from "./app/provisioning/index.js";

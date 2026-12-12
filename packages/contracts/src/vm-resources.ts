@@ -133,6 +133,8 @@ export const vmCapabilitiesSchema = z.object({
   metrics: z.boolean(),
   resizeDisk: z.boolean(),
   console: z.boolean(),
+  /** Spec 106: node allocation and history; absent reads as false. */
+  nodeMetrics: z.boolean().optional(),
 });
 export type VmCapabilitiesView = z.infer<typeof vmCapabilitiesSchema>;
 
@@ -157,3 +159,32 @@ export type VmResourcesRead = z.infer<typeof vmResourcesReadSchema>;
 export type MetricSeriesRead = z.infer<typeof metricSeriesReadSchema>;
 export type HintsRead = z.infer<typeof hintsReadSchema>;
 export type VmTranscodesRead = z.infer<typeof vmTranscodesReadSchema>;
+
+// Node resource views (spec 106, ADR-0090): the node's allocation and the same metric series as a
+// VM, without right-sizing hints.
+export const nodeRefRequestSchema = z.object({ node: z.string().trim().min(1).max(128) });
+export type NodeRefRequest = z.infer<typeof nodeRefRequestSchema>;
+
+export const nodeResourcesSchema = z.object({
+  node: z.string(),
+  cores: z.number(),
+  sockets: z.number(),
+  memoryMiB: z.number(),
+  /** Root disk, bytes; null when the hypervisor does not say. */
+  diskTotalBytes: z.number().nullable(),
+  diskUsedBytes: z.number().nullable(),
+  uptimeSec: z.number(),
+  readAt: z.string(),
+});
+export type NodeResourcesView = z.infer<typeof nodeResourcesSchema>;
+
+export const nodeMetricSeriesSchema = z.object({
+  node: z.string(),
+  timeframe: metricTimeframeSchema,
+  points: z.array(metricPointSchema),
+  readAt: z.string(),
+});
+export type NodeMetricSeriesView = z.infer<typeof nodeMetricSeriesSchema>;
+
+export const nodeResourcesReadSchema = readOf(nodeResourcesSchema.shape);
+export const nodeMetricSeriesReadSchema = readOf(nodeMetricSeriesSchema.shape);
