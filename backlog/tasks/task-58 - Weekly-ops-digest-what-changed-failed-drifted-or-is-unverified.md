@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T01:20:52Z'
+updated_date: '2026-12-12T01:30:01Z'
 labels:
   - placeholder
   - roadmap
@@ -62,6 +62,9 @@ Phase 1 (T001-T005) done: 63d8eaa..0a92ffb. Full check 134/135 (store-postgres n
 Operator answer 2026-12-12 (decision card): infra-plane's own scheduled job writes the digest.
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 2 (T006-T009) done: 5ec708f..f7dabf2. Full check 134/135 (store-postgres). Reports section, report page with citation chips, suggested weekly schedule, e2e/reports.spec.ts (CI proves).
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Merge of main (TASK-56, TASK-42) resolved in d476292; full check 142/143 (store-postgres); MCP goldens equal main.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
