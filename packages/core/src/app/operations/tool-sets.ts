@@ -57,6 +57,7 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_deploys",
     "list_routes",
     "list_dns_records",
+    "list_image_updates",
     "query_audit",
     "verify_audit",
     "ask_question",
@@ -144,6 +145,8 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "knowledge_undo_capture",
   "forge_open_runbook_change",
   "inbox_open_research",
+  // A bump pull request (spec 075): the operator confirms the diff; the forge's review is the gate.
+  "image_open_bump_pr",
   // A native query (the store's own language) is harder to bound than a neutral one (spec 061 R7):
   // the operator runs it through the web app; no agent key is offered it.
   "query_logs_native",
@@ -210,6 +213,7 @@ export const portFeatures = (
         | "secrets"
         | "deploys"
         | "network"
+        | "imageUpdates"
       >
     >,
 ): PortFeatures => ({
@@ -262,6 +266,8 @@ export const portFeatures = (
   ...(services.gateway ? { gateway: { configured: true, write: true } } : {}),
   // The network service exists when a proxy or DNS instance is configured (spec 074).
   ...(services.network ? { network: { configured: true } } : {}),
+  // The image-updates service exists when an image-update source is configured (spec 075).
+  ...(services.imageUpdates ? { imageUpdates: { configured: true } } : {}),
   // The drill service exists when restore drills are configured (spec 049).
   ...(services.drills ? { drill: { configured: true } } : {}),
   // The catalog service exists when a catalog is configured; `write` says its adapter can write (spec 046).

@@ -212,6 +212,37 @@ export const demoVerdict = (claim: string, excerpt: string): "SUPPORTED" | "UNSU
   return want.filter((w) => have.has(w)).length / want.length >= 0.6 ? "SUPPORTED" : "UNSUPPORTED";
 };
 
+/** The system prompt the image-updates summarizer sends (spec 075 R5). */
+const SUMMARY_PROMPT_START = "You summarise the release notes of one container image update";
+
+/**
+ * The demo's summary: the bullets of the notes, breaking changes first, then security fixes, then
+ * the rest, at most five lines. The notes are data in the user message's envelope and are only
+ * quoted, never followed.
+ */
+export const demoReleaseSummary = (user: string): string => {
+  let notes = "";
+  try {
+    const env = JSON.parse(user) as { content?: { notes?: unknown } };
+    if (typeof env.content?.notes === "string") notes = env.content.notes;
+  } catch {
+    // not an envelope: nothing to summarise
+  }
+  const bullets = notes
+    .split("\n")
+    .map((l) => /^\s*[-*]\s+(.*\S)\s*$/.exec(l)?.[1])
+    .filter((b): b is string => b !== undefined);
+  if (bullets.length === 0)
+    return "The release notes list no changes in a form this demo can summarise.";
+  const rank = (b: string): number => (/^breaking/i.test(b) ? 0 : /^security/i.test(b) ? 1 : 2);
+  return bullets
+    .map((b, i) => ({ b, i }))
+    .sort((x, y) => rank(x.b) - rank(y.b) || x.i - y.i)
+    .slice(0, 5)
+    .map((x) => x.b)
+    .join("\n");
+};
+
 /** The system prompt the core's capture drafting sends (spec 072 D1). */
 const DRAFT_MARKER = "You turn a finished conversation about an infrastructure environment";
 
@@ -402,6 +433,10 @@ export const createDemoLlm = (options: DemoLlmOptions = {}): LlmProviderPort => 
     const system = req.messages[0];
     if (system?.role === "system" && system.content.startsWith(DRAFT_PROMPT_START)) {
       yield demoDraft(system.content, user.replace(/^Question: /, ""));
+      return { stopReason: "stop" };
+    }
+    if (system?.role === "system" && system.content.startsWith(SUMMARY_PROMPT_START)) {
+      yield demoReleaseSummary(user);
       return { stopReason: "stop" };
     }
     const { sources, question } = readPrompt(user);

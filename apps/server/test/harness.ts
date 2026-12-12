@@ -53,16 +53,19 @@ import {
 import { createFakeHypervisor, type FakeHypervisor } from "@infra-plane/hypervisor-fake";
 import { FAKE_OPERATOR_GROUP, type FakeIssuer, startFakeIssuer } from "@infra-plane/identity-fake";
 import { createOidcIdentity } from "@infra-plane/identity-oidc";
+import { createDemoLlm } from "@infra-plane/llm-fake";
 import { createMemoryStore } from "@infra-plane/store-memory";
 import type { Hono } from "hono";
 import { buildAgentServices } from "../src/agent-runtime-wiring.js";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { buildDependencies } from "../src/dependencies-wiring.js";
+import { buildDesiredPorts } from "../src/drift-wiring.js";
 import { type BuiltDrills, buildDrills } from "../src/drill-wiring.js";
 import type { AppEnv } from "../src/env.js";
 import { type BuiltHygiene, buildHygiene } from "../src/hygiene-wiring.js";
 import { buildDriftChecks } from "../src/iac-wiring.js";
+import { buildImageUpdatesWiring } from "../src/image-updates-wiring.js";
 import type { QaPorts } from "../src/qa-wiring.js";
 import { createReportBinding } from "../src/reports-wiring.js";
 import { buildScheduler } from "../src/scheduler-wiring.js";
@@ -342,6 +345,15 @@ export const startHarness = async (
       })
     : null;
   if (hostAccess && opts.hygienePort) hostAccess.bindFacts(opts.hygienePort);
+  // Image updates (spec 075): built from the config (IP_IMAGE_UPDATES), the desired-state ports and
+  // the demo model when IP_LLM_KIND=fake.
+  const imageUpdates = buildImageUpdatesWiring(config, {
+    store,
+    clock,
+    llm: config.llm?.kind === "fake" ? createDemoLlm({ answerDelayMs: 0, judgeDelayMs: 0 }) : null,
+    desired: buildDesiredPorts(config, { catalog: () => undefined }),
+    gate,
+  });
   const expiry = opts.expirySources
     ? createExpiryService({ store, clock, sources: opts.expirySources })
     : null;
@@ -359,6 +371,7 @@ export const startHarness = async (
     ...(expiry ? { expiryJob: createExpiryCollectJob(expiry) } : {}),
     ...(drills ? { drillJob: drills.job({ gate, backups }) } : {}),
     ...(driftChecks ? { driftCheckJob: driftChecks.job } : {}),
+    ...(imageUpdates ? { imageUpdatesJob: imageUpdates.job } : {}),
   });
   const stopTicker = opts.ticker ? startTicker({ service: scheduler }) : () => undefined;
   const agent = buildAgentServices({
@@ -406,6 +419,7 @@ export const startHarness = async (
     ...(opts.secrets ? { secrets: opts.secrets } : {}),
     ...(deployService ? { deploys: deployService } : {}),
     ...(network ? { network } : {}),
+    ...(imageUpdates ? { imageUpdates: imageUpdates.service } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),
     ...(opts.capture ? { capture: opts.capture } : {}),
     ...(opts.recordRegistry

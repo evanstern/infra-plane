@@ -11,6 +11,7 @@ import { DriftBody } from "./drift-body";
 import { DrillLeftoverBody } from "./drill-leftover-body";
 import { HygieneBody } from "./hygiene-body";
 import { IacDriftedBody } from "./iac-drifted-body";
+import { ImageUpdateBody } from "./image-update-body";
 import { NetworkOutOfSyncBody } from "./network-body";
 import { ResearchOpenBody } from "./research-open-body";
 import { SecretBody } from "./secret-body";
@@ -57,3 +58,5 @@ registerEvidenceBody("deploy.failed", DeployFailedBody);
 registerEvidenceBody("network.out-of-sync", NetworkOutOfSyncBody);
 // The IaC kind of spec 073 lists the workspace's resources that differ (names only, no values).
 registerEvidenceBody("iac.drifted", IacDriftedBody);
+// The image update kind of spec 075 shows the tags, stacks, the model's summary and the pull request.
+registerEvidenceBody("image.update", ImageUpdateBody);

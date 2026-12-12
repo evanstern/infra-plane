@@ -383,6 +383,23 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That proxy or DNS instance is not configured.",
   },
+  // Image updates (spec 075).
+  "image.up_to_date": {
+    status: 409,
+    retryable: false,
+    message: "The declared lines already use the candidate tag.",
+  },
+  "image.not_literal": {
+    status: 422,
+    retryable: false,
+    message: "An image line is written with a variable, so its tag cannot be changed here.",
+  },
+  "image.has_proposal": {
+    status: 409,
+    retryable: false,
+    message: "This update already has a pull request.",
+  },
+  "image.unknown": { status: 404, retryable: false, message: "That image update is not known." },
 } as const satisfies Record<
   string,
   { readonly status: number; readonly retryable: boolean; readonly message: string }

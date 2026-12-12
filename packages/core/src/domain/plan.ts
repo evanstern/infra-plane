@@ -209,6 +209,10 @@ export type GateErrorCode = Extract<
   | "routes.up_to_date"
   | "dns.up_to_date"
   | "network.unknown_instance"
+  | "image.up_to_date"
+  | "image.not_literal"
+  | "image.has_proposal"
+  | "image.unknown"
   | "forbidden"
 >;
 

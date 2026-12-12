@@ -33,6 +33,8 @@ export type RecordType =
   | "host-access"
   | "network-sync"
   | "dns-managed"
+  | "image-update-check"
+  | "image-update"
   | "expiry-reading"
   | "expiry-windows"
   | "mcp-upstream";

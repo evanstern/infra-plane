@@ -32,6 +32,8 @@ import type {
   HygieneService,
   HypervisorPort,
   IdentityPort,
+  ImageBumpProposer,
+  ImageUpdatesService,
   InboxService,
   InventoryService,
   JobKind,
@@ -128,6 +130,10 @@ export interface AppDeps {
   readonly deploys?: DeployService;
   /** Proxy routes and DNS records (spec 074); createApp builds them from the configuration when omitted. */
   readonly network?: NetworkService;
+  /** Available image updates (spec 075); createApp builds them from the configuration when omitted. */
+  readonly imageUpdates?: ImageUpdatesService;
+  /** The `image-updates.read` job kind (spec 075); built with the service and given to the scheduler. */
+  readonly imageUpdatesJob?: JobKind;
   /** The reference the network service resolves catalog targets through; createApp sets it when the catalog is built. */
   readonly catalogHolder?: { current: CatalogService | undefined };
   /** The gateway the gate's `ext` family calls, reached late; createApp sets it (spec 078). */
@@ -194,6 +200,8 @@ export interface AppServices extends AppDeps {
   readonly qaConfirmations: QaConfirmations;
   /** The unified change timeline over the audit, backup, schedule-run and report sources. */
   readonly timeline: TimelineService;
+  /** Prepares the confirm card of "Open bump PR" (spec 075); only useful with `imageUpdates`. */
+  readonly imageBumps: ImageBumpProposer;
   /** The dependency map and blast radius (spec 055); wired whenever the hypervisor is. */
   readonly dependencies?: DependencyService;
   /** Agent reports: weekly digests (spec 054). */
