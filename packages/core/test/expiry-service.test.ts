@@ -103,6 +103,25 @@ describe("expiry.collect", () => {
     expect((await s.service.report()).items.every((i) => !i.stale)).toBe(true);
   });
 
+  it("keeps each subject once when a read half-succeeds and then fails to store (an unreadable date)", async () => {
+    const s = setup();
+    await s.collect();
+    s.advance(60_000);
+    // The second item cannot be written down; the first was already taken from the same read.
+    s.a.items = [
+      certItem("tls-a", "wiki.example.internal", new Date(s.now().getTime() + 20 * DAY), "vm:9001"),
+      certItem("tls-a", "www.example.internal", new Date(Number.NaN)),
+    ];
+    await s.collect();
+    const r = await s.service.report();
+    expect(r.items.map((i) => i.id).sort()).toEqual([
+      "tls-a:certificate:wiki.example.internal:443",
+      "tls-a:certificate:www.example.internal:443",
+    ]);
+    expect(r.items.every((i) => i.stale && i.error === "unreachable")).toBe(true);
+    expect(r.items.every((i) => i.readAt === "2026-12-12T12:00:00.000Z")).toBe(true);
+  });
+
   it("names the word for a refused credential", async () => {
     const s = setup();
     s.b.failWith = new PortError("Forbidden", "refused");

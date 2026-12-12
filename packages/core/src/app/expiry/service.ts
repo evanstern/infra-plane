@@ -181,6 +181,10 @@ export const createExpiryService = (opts: ExpiryServiceOptions): ExpiryService =
           };
         } catch (err) {
           const word = wordOf(err);
+          // Rows taken from a read that then failed are dropped: the last good rows stand instead,
+          // so a subject is never listed twice.
+          mine.items.length = 0;
+          mine.tunnels.length = 0;
           carry(word);
           status = {
             name: src.name,

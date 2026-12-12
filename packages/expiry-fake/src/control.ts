@@ -71,8 +71,13 @@ export const startExpiryControl = (
             const patch: { online?: boolean; lastSeen?: Date | null } = {};
             if (typeof body.online === "boolean") patch.online = body.online;
             if (body.lastSeen === null) patch.lastSeen = null;
-            else if (typeof body.lastSeen === "string") patch.lastSeen = new Date(body.lastSeen);
             else if (body.lastSeen === "now") patch.lastSeen = now();
+            else if (typeof body.lastSeen === "string") {
+              const seen = new Date(body.lastSeen);
+              if (Number.isNaN(seen.getTime()))
+                return void res.writeHead(400).end("lastSeen must be an ISO time, now or null\n");
+              patch.lastSeen = seen;
+            }
             src.setTunnel(id, patch);
             return void res.writeHead(204).end();
           }

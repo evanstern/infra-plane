@@ -54,6 +54,8 @@ describe("expiry control port", () => {
       (x) => x.subject === "laptop-example",
     );
     expect(t?.online).toBe(true);
+    // "now" is the control port's clock, not a date parsed from the word.
+    expect(Math.abs((t?.lastSeen?.getTime() ?? 0) - Date.now())).toBeLessThan(5000);
 
     expect((await post(control.port, "/expiry/demo/unreachable")).status).toBe(204);
     await expect(fake.read(new Date(Date.now() + 5000))).rejects.toMatchObject({
@@ -74,5 +76,14 @@ describe("expiry control port", () => {
         .status,
     ).toBe(404);
     expect((await post(control.port, "/expiry/demo/advance", { days: "x" })).status).toBe(400);
+    expect(
+      (
+        await post(
+          control.port,
+          `/expiry/demo/tunnels/${encodeURIComponent("demo:tunnel:laptop-example")}`,
+          { lastSeen: "yesterday-ish" },
+        )
+      ).status,
+    ).toBe(400);
   });
 });
