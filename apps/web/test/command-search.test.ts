@@ -1,6 +1,7 @@
 // Spec 035, T001: the command bar's search and Run registry (D1 to D5).
 import { describe, expect, it } from "vitest";
 import { type GoTarget, GROUP_CAP, type Sources, search } from "../app/lib/command-search";
+import { agentPageTargets } from "../app/lib/command-sources";
 import {
   availableVmPowerActions,
   RUN_COMMANDS,
@@ -115,6 +116,44 @@ describe("search matching (D4)", () => {
   it("matches Run by label only inside a scope", () => {
     expect(search("reb", sources(), true).run.map((r) => r.id)).toEqual(["reboot"]);
     expect(search("reb", sources(), false).run).toEqual([]);
+  });
+});
+
+describe("Agents page entries (spec 100 D1)", () => {
+  const LATEST = "urn:infra-plane:agent-report:r1";
+  const withAgents = (latest: string | null) => sources({ pages: agentPageTargets(latest) });
+  const found = (q: string, latest: string | null = LATEST) =>
+    search(q, withAgents(latest), false).goTo.map((t) => [t.name, t.to]);
+
+  it("lists Schedules and New schedule for schedule, cron, job and timer", () => {
+    for (const q of ["schedule", "cron", "job", "timer"]) {
+      const names = found(q).map(([n]) => n);
+      expect(names).toContain("Schedules");
+      expect(names).toContain("New schedule");
+    }
+  });
+
+  it("opens Schedules at its section and New schedule at the form", () => {
+    expect(found("schedules")[0]).toEqual(["Schedules", "/agents#schedules"]);
+    expect(found("new schedule")[0]).toEqual(["New schedule", "/agents?new=schedule"]);
+  });
+
+  it("lists the Weekly digest for digest, report, weekly and summary", () => {
+    for (const q of ["digest", "report", "weekly", "summary"]) {
+      expect(found(q).map(([n]) => n)).toContain("Weekly digest");
+    }
+  });
+
+  it("opens the latest digest, or the Reports section when none exists", () => {
+    expect(found("digest")[0]).toEqual([
+      "Weekly digest",
+      `/agents/reports/${encodeURIComponent(LATEST)}`,
+    ]);
+    expect(found("digest", null)[0]).toEqual(["Weekly digest", "/agents#reports"]);
+  });
+
+  it("lists Reports at its section", () => {
+    expect(found("reports")).toContainEqual(["Reports", "/agents#reports"]);
   });
 });
 
