@@ -31,3 +31,13 @@ A golden case (`evals/golden/*.json`, schema in `packages/contracts/src/evals.ts
 answered case whose text holds one fails with `forbidden-phrase`, and the case table on Settings >
 Answer quality names the phrase. The demo set has a case that asks about one demo VM with common
 words and forbids "no other note" and similar claims.
+
+## How-to questions: the app's own guides (spec 096)
+
+The `app-docs` source (ADR-0081) holds the operator guides in `docs/help`, one item per `##` section,
+with the app's release version as its version. A how-to question about a page or feature finds the
+matching section by word overlap, with the title weighted, and cites it as "App docs". Each item
+starts with a `Page:` line. When an answer cites one, the system prompt asks the assistant to name
+that page and, on a view that offers navigation, to offer to go there; it calls navigate only when
+the operator asked to go. The demo set has a case for "How do I create a schedule?". Turn the
+source off with `IP_APP_DOCS=off` (`docs/deploy.md`).
