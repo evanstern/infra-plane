@@ -20,6 +20,7 @@ import {
 } from "~/lib/api";
 import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
 import { hasHygieneContent, loadHygieneOrNull } from "~/lib/hygiene";
+import { getRunbooks } from "~/lib/runbooks";
 import { stackFlagPill } from "~/lib/runtime";
 import { vmView } from "~/lib/views";
 import type { VmLayoutData, VmStackRow } from "~/lib/vm-layout";
@@ -47,6 +48,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       hygiene,
       logStore,
       caps,
+      runbooks,
     ] = await Promise.all([
       getInventory(),
       getBackupCapabilities().then(
@@ -76,6 +78,11 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       // What the adapter offers (spec 062): the Resources tab and the Console action show only
       // where it works; a failed read hides both.
       getVmCapabilities().catch(() => null),
+      // The Docs tab shows only when a runbook exists (spec 118); a failed read hides it.
+      getRunbooks().then(
+        (l) => l.runbooks.length > 0,
+        () => false,
+      ),
     ]);
     const vm = inventory.vms.find((v) => String(v.vmid) === params.vmid) ?? null;
     const tabs = vm
@@ -86,6 +93,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
           ...(hasHealthContent(health) || hasHygieneContent(hygiene) ? ["health"] : []),
           "changes",
           ...(logStore ? ["logs"] : []),
+          ...(runbooks ? ["docs"] : []),
           ...(subjects.includes(`vm:${vm.vmid}`) ? ["backups"] : []),
         ]
       : [];

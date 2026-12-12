@@ -36,6 +36,8 @@ export const ENTITY_TABS: Record<EntityKind, readonly EntityTab[]> = {
     { id: "changes", label: "Changes", path: "changes" },
     // Spec 061: only when a log store is configured.
     { id: "logs", label: "Logs", path: "logs" },
+    // Spec 118: only when a runbook exists; Run starts one with this VM as `entity`.
+    { id: "docs", label: "Docs", path: "docs" },
   ],
   // SPEC 7.2: Overview, Health, Changes (the timeline filtered to the stack), then Logs.
   stack: [

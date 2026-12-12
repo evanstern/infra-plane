@@ -1,6 +1,7 @@
 import type { FactDisagreement } from "@infra-plane/contracts";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { useOutletContext } from "react-router";
+import { EntityRunbooks } from "~/components/runbooks/entity-runbooks";
 import type { ServiceLayoutData } from "~/lib/service-layout";
 import { serviceTabView } from "~/lib/views";
 
@@ -53,6 +54,7 @@ export default function ServiceDocsTab() {
         </ul>
       ) : null}
       {disagreements.length > 0 ? <Disagreements items={disagreements} /> : null}
+      <EntityRunbooks entity={`service:${entry.name}`} />
     </div>
   );
 }

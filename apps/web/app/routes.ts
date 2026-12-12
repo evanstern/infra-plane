@@ -29,6 +29,7 @@ export default [
     route("health", "routes/estate.vms.$vmid.health.tsx"),
     route("changes", "routes/estate.vms.$vmid.changes.tsx"),
     route("logs", "routes/estate.vms.$vmid.logs.tsx"),
+    route("docs", "routes/estate.vms.$vmid.docs.tsx"),
   ]),
   route("estate/stacks/:stack", "routes/estate.stacks.$stack.tsx", [
     index("routes/estate.stacks.$stack._index.tsx"),
@@ -90,6 +91,8 @@ export default [
   route("agents", "routes/agents.tsx"),
   route("agents/runs/:id", "routes/agents.runs.$id.tsx"),
   route("agents/reports/:id", "routes/agents.reports.$id.tsx"),
+  // Executable runbooks (spec 118): the id is the document id, `<source>:<item>`.
+  route("agents/runbooks/:id", "routes/agents.runbooks.$id.tsx"),
 
   route("settings", "routes/settings.tsx"),
 

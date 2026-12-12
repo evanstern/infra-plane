@@ -95,7 +95,7 @@ describe("user menu", () => {
 });
 
 describe("entity tabs", () => {
-  it("orders the VM tabs as SPEC 7.2 does: Overview, Backups, Snapshots, Resources, Health, Changes, Logs", () => {
+  it("orders the VM tabs as SPEC 7.2 does: Overview, Backups, Snapshots, Resources, Health, Changes, Logs, Docs", () => {
     expect(ENTITY_TABS.vm.map((t) => t.id)).toEqual([
       "overview",
       "backups",
@@ -104,6 +104,7 @@ describe("entity tabs", () => {
       "health",
       "changes",
       "logs",
+      "docs",
     ]);
     expect(ENTITY_TABS.vm.find((t) => t.id === "changes")?.path).toBe("changes");
     expect(ENTITY_TABS.vm[0]?.path).toBe("");
