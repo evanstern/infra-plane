@@ -60,8 +60,33 @@ export interface WorkloadFingerprint {
   readonly targetCounter: number;
 }
 
+/**
+ * Fingerprint of a drill plan (spec 049): the backup to restore and whether it still exists.
+ * Drift means the backup was pruned. A clean-up plan holds a null backup and `false`.
+ */
+export interface DrillFingerprint {
+  readonly backupId: string | null;
+  readonly backupExists: boolean;
+  readonly targetCounter: number;
+}
+
 /** What a plan's fingerprint can be. */
-export type PlanFingerprint = Fingerprint | WorkloadFingerprint;
+export type PlanFingerprint = Fingerprint | WorkloadFingerprint | DrillFingerprint;
+
+export const DRILL_DRIFT_FIELDS = [
+  "backupId",
+  "backupExists",
+  "targetCounter",
+] as const satisfies readonly (keyof DrillFingerprint)[];
+
+/** Names of the drift fields that differ; a drill with no readable state (null) is ["missing"]. */
+export const drillDriftFields = (
+  planned: DrillFingerprint,
+  current: DrillFingerprint | null,
+): string[] => {
+  if (current === null) return ["missing"];
+  return DRILL_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
+};
 
 export const WORKLOAD_DRIFT_FIELDS = [
   "workloadId",

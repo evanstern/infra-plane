@@ -2,6 +2,8 @@
 // placement in words, which tabs a service has, and the edit form's state and validation. Pure: no
 // React, no fetching.
 import {
+  CATALOG_DEPENDS_ON_LABEL_MAX,
+  CATALOG_DEPENDS_ON_MAX,
   CATALOG_DOCS_MAX,
   CATALOG_NAME_PATTERN,
   CATALOG_NOTES_MAX,
@@ -93,12 +95,15 @@ export function serviceTabs(has: {
   health: boolean;
   logs: boolean;
   docs: boolean;
+  /** The entity has a dependency edge (spec 055). */
+  dependencies?: boolean;
 }): string[] {
   return [
     "overview",
     ...(has.backups ? ["backups"] : []),
     ...(has.health ? ["health"] : []),
     "changes",
+    ...(has.dependencies ? ["dependencies"] : []),
     ...(has.logs ? ["logs"] : []),
     ...(has.docs ? ["docs"] : []),
   ];
@@ -120,6 +125,8 @@ export interface ServiceFormState {
   /** The subject key, or the reason when `backupKind` is "none". */
   backupValue: string;
   notes: string;
+  /** Declared service links (spec 055); carried through a save until the form edits them. */
+  dependsOn: { service: string; label: string }[];
 }
 
 /** The form's starting state: an entry's values, or empty for a new service. */
@@ -135,6 +142,7 @@ export function formFromEntry(entry: CatalogEntryView | null): ServiceFormState 
       backupKind: "undeclared",
       backupValue: "",
       notes: "",
+      dependsOn: [],
     };
   }
   const p = entry.placement;
@@ -159,6 +167,7 @@ export function formFromEntry(entry: CatalogEntryView | null): ServiceFormState 
     docs: entry.docs.map((d) => ({ title: d.title, ref: d.ref })),
     ...backup,
     notes: entry.notes,
+    dependsOn: entry.dependsOn.map((d) => ({ service: d.service, label: d.label })),
   };
 }
 
@@ -174,7 +183,7 @@ export type FormResult =
   | {
       ok: false;
       errors: Partial<
-        Record<"name" | "purpose" | "placement" | "docs" | "backup" | "notes", string>
+        Record<"name" | "purpose" | "placement" | "docs" | "backup" | "notes" | "dependsOn", string>
       >;
     };
 
@@ -228,6 +237,33 @@ export function entryFromForm(form: ServiceFormState, expectedVersion: number | 
     else errors.backup = "Say why backups are not needed.";
   }
 
+  const dependsOn: { service: string; label: string }[] = [];
+  for (const d of form.dependsOn) {
+    const service = d.service.trim();
+    const label = d.label.trim();
+    if (!service && !label) continue;
+    if (!service || !label) {
+      errors.dependsOn = "Each dependency needs a service and a label (such as reads or calls).";
+      break;
+    }
+    if (!CATALOG_NAME_PATTERN.test(service)) {
+      errors.dependsOn = `${service}: ${validateServiceName(service)}`;
+      break;
+    }
+    if (service === name) {
+      errors.dependsOn = "A service cannot depend on itself.";
+      break;
+    }
+    if (label.length > CATALOG_DEPENDS_ON_LABEL_MAX) {
+      errors.dependsOn = `A label is at most ${CATALOG_DEPENDS_ON_LABEL_MAX} characters.`;
+      break;
+    }
+    dependsOn.push({ service, label });
+  }
+  if (dependsOn.length > CATALOG_DEPENDS_ON_MAX && !errors.dependsOn) {
+    errors.dependsOn = `At most ${CATALOG_DEPENDS_ON_MAX} dependencies.`;
+  }
+
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {
     ok: true,
@@ -239,6 +275,7 @@ export function entryFromForm(form: ServiceFormState, expectedVersion: number | 
       docs,
       backup,
       notes,
+      dependsOn,
       expectedVersion,
     },
   };

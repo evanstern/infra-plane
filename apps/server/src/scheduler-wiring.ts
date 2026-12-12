@@ -1,0 +1,95 @@
+// The scheduler's wiring (spec 047): the sources `sources.check` probes, and the service over the
+// job registry. Names are words only ("hypervisor", "backups", "knowledge", "records"), never a
+// URL, so a run's detail rows hold nothing site-specific.
+import {
+  type BackupService,
+  createJobRegistry,
+  createSchedulerService,
+  createSnapshotsProposeCleanupJob,
+  type Gate,
+  type HypervisorPort,
+  JOB_KINDS,
+  type JobKind,
+  type JobServices,
+  type KeepRule,
+  type RecordStorePort,
+  type SchedulerService,
+  type SourceProbe,
+} from "@infra-plane/core";
+import type { QaProbes } from "./qa-wiring.js";
+
+export interface SchedulerWiringDeps {
+  readonly store: RecordStorePort;
+  readonly hypervisor: HypervisorPort;
+  /** The gate `snapshots.propose-cleanup` proposes its plans through (spec 050). */
+  readonly gate: Pick<Gate, "planChange" | "listPlans">;
+  /** The keep rule of safety snapshots (IP_SAFETY_SNAPSHOT_KEEP, IP_SAFETY_SNAPSHOT_MAX_AGE_DAYS). */
+  readonly safetyRule: KeepRule;
+  readonly backups: Pick<BackupService, "refreshNow" | "state">;
+  readonly probes: QaProbes;
+  readonly clock: () => Date;
+  readonly timeZone: string;
+  /** What `digest.weekly` writes through (spec 054); absent: that job kind fails its run. */
+  readonly jobServices?: JobServices;
+  /** The `hygiene.collect` job kind; present only when host hygiene is configured (spec 048). */
+  readonly hygieneJob?: JobKind;
+  /** The `drill.propose` job kind; present only when restore drills are configured (spec 049). */
+  readonly drillJob?: JobKind;
+}
+
+/** The probes of the sources this deployment has, reusing the readiness and quiet-panel checks. */
+export const buildSourceProbes = (
+  d: Pick<SchedulerWiringDeps, "store" | "hypervisor" | "backups" | "probes">,
+): SourceProbe[] => [
+  {
+    name: "hypervisor",
+    probe: async () => {
+      await d.hypervisor.listNodes();
+    },
+  },
+  {
+    name: "backups",
+    probe: async () => {
+      await d.backups.refreshNow();
+      if (d.backups.state().sources.some((s) => s.error !== null)) {
+        throw new Error("a backup source did not answer");
+      }
+    },
+  },
+  ...(d.probes.akashic
+    ? [
+        {
+          name: "knowledge",
+          probe: (deadline: Date) => d.probes.akashic?.(deadline) as Promise<unknown>,
+        },
+      ]
+    : []),
+  {
+    name: "records",
+    probe: async () => {
+      if (!(await d.store.ping())) throw new Error("the record store did not answer");
+    },
+  },
+];
+
+export const buildScheduler = (d: SchedulerWiringDeps): SchedulerService =>
+  createSchedulerService({
+    store: d.store,
+    clock: d.clock,
+    timeZone: d.timeZone,
+    jobs: createJobRegistry({
+      kinds: [
+        ...JOB_KINDS,
+        // Always offered: a hypervisor is always configured (spec 050 D5).
+        createSnapshotsProposeCleanupJob({
+          gate: d.gate,
+          hypervisor: d.hypervisor,
+          rule: d.safetyRule,
+        }),
+        ...(d.hygieneJob ? [d.hygieneJob] : []),
+        ...(d.drillJob ? [d.drillJob] : []),
+      ],
+      sources: buildSourceProbes(d),
+      ...(d.jobServices ? { services: d.jobServices } : {}),
+    }),
+  });

@@ -1,4 +1,4 @@
-// Demo catalog for the fake runtime's stacks (`createDemoRuntimes`): three services, one whose stack
+// Demo catalog for the fake runtime's stacks (`createDemoRuntimes`): three services (the proxy declares it routes to the shop), one whose stack
 // holds an unpinned image and one that expects no backup.
 import type { CatalogEntryInput } from "@infra-plane/core";
 
@@ -11,6 +11,7 @@ export const demoCatalogEntries = (): CatalogEntryInput[] => [
     docs: [{ title: "Shop runbook", ref: "https://docs.example.internal/shop/runbook" }],
     backup: { expected: "subject", subject: "service:shop" },
     notes: "",
+    dependsOn: [],
   },
   {
     name: "proxy",
@@ -20,6 +21,7 @@ export const demoCatalogEntries = (): CatalogEntryInput[] => [
     docs: [],
     backup: { expected: "none", reason: "Stateless; rebuilt from its Compose file." },
     notes: "",
+    dependsOn: [{ service: "shop", label: "routes to" }],
   },
   {
     name: "scratch",
@@ -29,5 +31,6 @@ export const demoCatalogEntries = (): CatalogEntryInput[] => [
     docs: [],
     backup: null,
     notes: "",
+    dependsOn: [],
   },
 ];

@@ -1,0 +1,40 @@
+@@collector 1
+@@uid 0
+@@os
+ID=ubuntu
+VERSION_ID="22.04"
+PRETTY_NAME="Ubuntu 22.04.4 LTS"
+@@pm apt
+@@updates
+Listing...
+vim/jammy-updates 2:8.2.3995-1ubuntu2.17 amd64 [upgradable from: 2:8.2.3995-1ubuntu2.16]
+openssl/jammy-updates,jammy-security 3.0.2-0ubuntu1.15 amd64 [upgradable from: 3.0.2-0ubuntu1.12]
+libssl3/jammy-updates,jammy-security 3.0.2-0ubuntu1.15 amd64 [upgradable from: 3.0.2-0ubuntu1.12]
+curl/jammy-updates 7.81.0-1ubuntu1.16 amd64 [upgradable from: 7.81.0-1ubuntu1.15]
+tzdata/jammy-updates,jammy-security 2024a-0ubuntu0.22.04.1 all [upgradable from: 2023c-0ubuntu0.22.04.2]
+@@updates-rc 0
+@@reboot yes
+@@reboot-pkgs
+linux-image-5.15.0-100-generic
+@@passwd
+root:x:0:0:root:/root:/bin/bash
+daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin
+sync:x:4:65534:sync:/bin:/bin/sync
+opsuser:x:1000:1000:Ops User:/home/opsuser:/bin/bash
+svc-hygiene:x:1001:1001::/home/svc-hygiene:/bin/sh
+@@shadow ok
+root:none
+daemon:none
+sync:none
+opsuser:set
+svc-hygiene:none
+@@keys root
+K ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINIaQhl2wHxUf125T0prY9xDqGeGyQ6plZhCQWBxkaCe admin@example.internal
+@@keys opsuser
+K # deploy access
+K ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINIaQhl2wHxUf125T0prY9xDqGeGyQ6plZhCQWBxkaCe admin@example.internal
+K command="/usr/local/bin/run-backup",no-pty ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHleEZ1DFKugPd+/MKL67gyGVsBX7KYb5zbB8oRIDXqs deploy@example.internal
+K
+@@keys svc-hygiene
+K ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILTaKeiJyLiXBxLq6jueyQquaY/+u6Hg066qaLhN8IJI backup@example.internal
+@@end

@@ -12,9 +12,11 @@ import {
   getInventory,
   getRuntimeHosts,
   isSignedOut,
+  listAgentRuntimes,
   loadSignedIn,
 } from "~/lib/api";
 import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
+import { hasHygieneContent, loadHygieneOrNull } from "~/lib/hygiene";
 import { stackFlagPill } from "~/lib/runtime";
 import { vmView } from "~/lib/views";
 import type { VmLayoutData, VmStackRow } from "~/lib/vm-layout";
@@ -30,28 +32,36 @@ export function meta({ params }: Route.MetaArgs) {
 // shows only when the VM has something to show on it, so the loader reports the tab ids.
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return loadSignedIn(async () => {
-    const [inventory, canBackUp, subjects, hosts, health] = await Promise.all([
-      getInventory(),
-      getBackupCapabilities().then(
-        (c) => c.backupsCreate,
-        () => false,
-      ),
-      // A VM is a backup subject once the backups list names it; a failed read hides the tab.
-      getBackups().then(
-        (b) => b.subjects.map((s) => s.subject.key),
-        () => [] as string[],
-      ),
-      // Without a runtime (none configured, or a failed read) the VM simply has no stacks.
-      getRuntimeHosts().catch(() => []),
-      // The Health tab shows only when something reports on the VM (SPEC 7.2); a failed read hides it.
-      loadEntityHealthOrNull(`vm:${params.vmid}`),
-    ]);
+    const [inventory, canBackUp, subjects, hosts, hasAgentRuntime, health, hygiene] =
+      await Promise.all([
+        getInventory(),
+        getBackupCapabilities().then(
+          (c) => c.backupsCreate,
+          () => false,
+        ),
+        // A VM is a backup subject once the backups list names it; a failed read hides the tab.
+        getBackups().then(
+          (b) => b.subjects.map((s) => s.subject.key),
+          () => [] as string[],
+        ),
+        // Without a runtime (none configured, or a failed read) the VM simply has no stacks.
+        getRuntimeHosts().catch(() => []),
+        // A failed read means no runtime is offered: the button then says so.
+        listAgentRuntimes().then(
+          (l) => l.runtimes.some((r) => r.revokedAt === null),
+          () => false,
+        ),
+        // The Health tab shows only when something reports on the VM (SPEC 7.2); a failed read hides it.
+        loadEntityHealthOrNull(`vm:${params.vmid}`),
+        // Collected host hygiene also fills the tab (spec 048); a failed read leaves it to health.
+        loadHygieneOrNull(`vm:${params.vmid}`),
+      ]);
     const vm = inventory.vms.find((v) => String(v.vmid) === params.vmid) ?? null;
     const tabs = vm
       ? [
           "overview",
           "snapshots",
-          ...(hasHealthContent(health) ? ["health"] : []),
+          ...(hasHealthContent(health) || hasHygieneContent(hygiene) ? ["health"] : []),
           "changes",
           ...(subjects.includes(`vm:${vm.vmid}`) ? ["backups"] : []),
         ]
@@ -76,6 +86,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       vmid: params.vmid,
       canBackUp,
       tabs,
+      hasAgentRuntime,
     };
   });
 }
@@ -92,7 +103,7 @@ export function HydrateFallback() {
 
 export default function VmLayout({ loaderData }: Route.ComponentProps) {
   if (isSignedOut(loaderData)) return <SignInCard />;
-  const { vm, stale, confirmedAt, vmid, canBackUp, tabs, stacks } = loaderData;
+  const { vm, stale, confirmedAt, vmid, canBackUp, tabs, stacks, hasAgentRuntime } = loaderData;
 
   if (!vm) {
     return (
@@ -107,7 +118,7 @@ export default function VmLayout({ loaderData }: Route.ComponentProps) {
     );
   }
 
-  const context: VmLayoutData = { vm, stale, confirmedAt, canBackUp, stacks };
+  const context: VmLayoutData = { vm, stale, confirmedAt, canBackUp, stacks, hasAgentRuntime };
   return (
     <div className="space-y-6">
       <EntityFrame

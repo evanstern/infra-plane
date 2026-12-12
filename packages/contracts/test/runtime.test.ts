@@ -97,7 +97,9 @@ describe("runtime wire schemas", () => {
 
 describe("workload plans on the wire", () => {
   it("list the two actions after the VM ones", () => {
-    expect(PLAN_ACTIONS.slice(-2)).toEqual(["workload.restart", "workload.stop"]);
+    expect(PLAN_ACTIONS.slice(7, 9)).toEqual(["workload.restart", "workload.stop"]);
+    // Spec 049 adds the drill actions after them.
+    expect(PLAN_ACTIONS.slice(-2)).toEqual(["drill.run", "drill.cleanup"]);
     expect(planActionSchema.safeParse("workload.stop").success).toBe(true);
   });
 
@@ -168,9 +170,10 @@ describe("workload plans on the wire", () => {
     expect(planSchema.safeParse({ ...plan, vmid: "x" }).success).toBe(false);
   });
 
-  it("add four registry codes after the existing ones (specs 045 and 046 append after them)", () => {
+  it("add four registry codes after the existing ones (specs 045, 046, 048, 052 and 055 append after them)", () => {
     const keys = Object.keys(ERROR_CODES);
-    expect(keys.slice(-10, -6)).toEqual([
+    const at = keys.indexOf("runtime.host_not_found");
+    expect(keys.slice(at, at + 4)).toEqual([
       "runtime.host_not_found",
       "runtime.workload_not_found",
       "runtime.unsupported",

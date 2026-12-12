@@ -15,6 +15,7 @@ import {
   getStackDetail,
   listTimeline,
 } from "~/lib/api";
+import { hasDependencyEdges, loadDependenciesOrNull } from "~/lib/dependencies";
 import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
 import { parseStackKey } from "~/lib/runtime";
 import {
@@ -72,25 +73,35 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
   const placement = entry.placement;
   const placeKey = placementEntityKey(placement);
   const subject = backupSubjectKey(entry);
-  const [coverage, inventory, hosts, ownHealth, placedHealth, backupKnown, recent, disagreements] =
-    await Promise.all([
-      getCoverage().catch(() => null),
-      getInventory().catch(() => null),
-      getRuntimeHosts().catch(() => []),
-      loadEntityHealthOrNull(`service:${name}`),
-      placeKey ? loadEntityHealthOrNull(placeKey) : Promise.resolve(null),
-      subject
-        ? getBackupSubject(subject).then(
-            () => true,
-            () => false,
-          )
-        : Promise.resolve(false),
-      listTimeline({ entity: changesEntityKey(entry), limit: RECENT_CHANGES }).then(
-        (page) => page.events,
-        () => [],
-      ),
-      getServiceDisagreements(name).catch((): FactDisagreement[] => []),
-    ]);
+  const [
+    coverage,
+    inventory,
+    hosts,
+    ownHealth,
+    placedHealth,
+    backupKnown,
+    recent,
+    deps,
+    disagreements,
+  ] = await Promise.all([
+    getCoverage().catch(() => null),
+    getInventory().catch(() => null),
+    getRuntimeHosts().catch(() => []),
+    loadEntityHealthOrNull(`service:${name}`),
+    placeKey ? loadEntityHealthOrNull(placeKey) : Promise.resolve(null),
+    subject
+      ? getBackupSubject(subject).then(
+          () => true,
+          () => false,
+        )
+      : Promise.resolve(false),
+    listTimeline({ entity: changesEntityKey(entry), limit: RECENT_CHANGES }).then(
+      (page) => page.events,
+      () => [],
+    ),
+    loadDependenciesOrNull(`service:${name}`),
+    getServiceDisagreements(name).catch((): FactDisagreement[] => []),
+  ]);
 
   let stack: StackLayoutData | null = null;
   let placementMissing = false;
@@ -136,6 +147,7 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
       health: health !== null,
       logs: stack?.host.capabilities.logs === true,
       docs: entry.docs.length > 0 || disagreements.length > 0,
+      dependencies: hasDependencyEdges(deps),
     }),
     stack,
     placementMissing,

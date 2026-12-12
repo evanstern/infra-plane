@@ -1,30 +1,50 @@
 // Browser-side client for the agent-key endpoints. Response shapes follow the server contract.
 import {
   type ActorView,
+  type AddAgentRuntimeRequest,
   type AgentKeyView,
+  type AgentReportList,
+  type AgentReportView,
+  type AgentRuntimeList,
+  type AgentRuntimeView,
+  type AlertGroupView,
   type ApprovalVia,
   type ApprovalView,
   type AuditEntryView,
   type AuditPage,
   agentKeyListSchema,
+  agentReportListSchema,
+  agentReportSchema,
+  agentRuntimeListSchema,
+  alertGroupViewSchema,
   auditPageSchema,
   type BackupCapabilitiesView,
   type BackupStateView,
+  type BlastRadiusView,
   backupCapabilitiesSchema,
   backupStateSchema,
+  blastRadiusSchema,
   type CatalogEntryView,
   type CatalogList,
   type CatalogPutRequest,
   type ConfirmationView,
   type Coverage,
   type CreatedAgentKey,
+  type CreatedAgentRuntime,
   catalogEntrySchema,
   catalogListSchema,
   confirmationViewSchema,
   coverageSchema,
   createdAgentKeySchema,
+  createdAgentRuntimeSchema,
+  type DependenciesResponse,
+  type DependencyGraphView,
   type DriftReport,
+  type DrillsResponse,
+  dependenciesResponseSchema,
+  dependencyGraphSchema,
   driftReportSchema,
+  drillsResponseSchema,
   type EntityHealthView,
   type ErrorCode,
   entityHealthSchema,
@@ -32,7 +52,11 @@ import {
   type FactDisagreement,
   factDisagreementSchema,
   type HealthReportView,
+  type HygieneEntityView,
+  type HygieneReportView,
   healthReportSchema,
+  hygieneEntityViewSchema,
+  hygieneReportSchema,
   type InboxItemResponseView,
   type InboxItemView,
   type InboxListView,
@@ -46,6 +70,8 @@ import {
   inventorySchema,
   type LogPage,
   logPageSchema,
+  type NotificationSettingsView,
+  notificationSettingsViewSchema,
   type PlanAction,
   type PlanDetailView,
   type PlanOutcome,
@@ -58,21 +84,42 @@ import {
   planSchema,
   type RecordProofRequest,
   type RestoreProofView,
+  type RunList,
   type RuntimeHostState,
+  type RunView,
   restoreProofSchema,
   revokedAgentKeySchema,
+  revokedAgentRuntimeSchema,
+  runListSchema,
+  runSchema,
   runtimeHostListSchema,
+  type ScheduleCreateRequest,
+  type ScheduleJobKindView,
+  type ScheduleListView,
+  type ScheduleRunsPage,
+  type ScheduleRunView,
+  type ScheduleUpdateRequest,
+  type ScheduleView,
   type SchemaOf,
   type SnapshotListView,
   type SnapshotView,
   type StackDetail,
   type StackDrift,
+  type StartInvestigationRequest,
+  type StartRunRequest,
   type SubjectDetailView,
+  scheduleDeleteResponseSchema,
+  scheduleListSchema,
+  scheduleRunSchema,
+  scheduleRunsPageSchema,
+  scheduleSchema,
   snapshotListSchema,
   stackDetailSchema,
   stackDriftSchema,
   subjectDetailSchema,
+  type TestSendResult,
   type TimelinePage,
+  testSendResultSchema,
   timelinePageSchema,
   type VerifyResult,
   verifyResultSchema,
@@ -107,6 +154,8 @@ export class ApiError extends Error {
     readonly code: ErrorCode | null,
     /** The envelope's `details`, when it had any (a catalog conflict carries the stored entry). */
     readonly details?: unknown,
+    /** The envelope's own message, without the "Request failed" prefix; null when it had none. */
+    readonly detail: string | null = null,
   ) {
     super(message);
   }
@@ -156,6 +205,7 @@ export async function request<T>(
       response.status,
       code,
       details,
+      message,
     );
   }
   let body: unknown;
@@ -304,6 +354,50 @@ export function undoInboxItem(id: string, csrf: string | null): Promise<InboxIte
 
 /** Fired on `window` after a snooze, dismiss or undo, so the top bar count reloads. */
 export const INBOX_CHANGED_EVENT = "infra-plane:inbox-changed";
+
+// ---- Schedules (spec 047) ----
+
+export type Schedule = ScheduleView;
+export type ScheduleRun = ScheduleRunView;
+export type ScheduleList = ScheduleListView;
+export type ScheduleJobKind = ScheduleJobKindView;
+export type { ScheduleCreateRequest, ScheduleRunsPage, ScheduleUpdateRequest };
+
+const schedulePath = (id: string): string => `/api/schedules/${encodeURIComponent(id)}`;
+
+export function getSchedules(): Promise<ScheduleList> {
+  return request("/api/schedules", null, scheduleListSchema);
+}
+
+/** Newest first. */
+export function getScheduleRuns(id: string, limit = 10): Promise<ScheduleRunsPage> {
+  return request(`${schedulePath(id)}/runs?limit=${limit}`, null, scheduleRunsPageSchema);
+}
+
+export function createSchedule(body: ScheduleCreateRequest, csrf: string | null) {
+  return request("/api/schedules", csrf, scheduleSchema, jsonPost(body));
+}
+
+export function updateSchedule(id: string, body: ScheduleUpdateRequest, csrf: string | null) {
+  return request(schedulePath(id), csrf, scheduleSchema, { ...jsonPost(body), method: "PATCH" });
+}
+
+export function pauseSchedule(id: string, csrf: string | null) {
+  return request(`${schedulePath(id)}/pause`, csrf, scheduleSchema, { method: "POST" });
+}
+
+export function resumeSchedule(id: string, csrf: string | null) {
+  return request(`${schedulePath(id)}/resume`, csrf, scheduleSchema, { method: "POST" });
+}
+
+/** Starts a run and returns it (state running, or skipped); the job ends in the background. */
+export function runScheduleNow(id: string, csrf: string | null): Promise<ScheduleRun> {
+  return request(`${schedulePath(id)}/run`, csrf, scheduleRunSchema, { method: "POST" });
+}
+
+export async function deleteSchedule(id: string, csrf: string | null): Promise<void> {
+  await request(schedulePath(id), csrf, scheduleDeleteResponseSchema, { method: "DELETE" });
+}
 
 // ---- Plans, snapshots, audit ----
 
@@ -500,6 +594,100 @@ export function listTimeline(filter: TimelineFilter): Promise<TimelinePage> {
   return request(`/api/timeline?${q.toString()}`, null, timelinePageSchema);
 }
 
+// ---- Agent runtimes and runs (spec 052) ----
+
+export type AgentRuntime = AgentRuntimeView;
+export type {
+  AddAgentRuntimeRequest,
+  AgentRuntimeList,
+  CreatedAgentRuntime,
+  RunList,
+  RunView,
+  StartRunRequest,
+};
+
+export function listAgentRuntimes(): Promise<AgentRuntimeList> {
+  return request("/api/agents/runtimes", null, agentRuntimeListSchema);
+}
+
+export function addAgentRuntime(
+  input: AddAgentRuntimeRequest,
+  csrf: string | null,
+): Promise<CreatedAgentRuntime> {
+  return request("/api/agents/runtimes", csrf, createdAgentRuntimeSchema, jsonPost(input));
+}
+
+export async function revokeAgentRuntime(id: string, csrf: string | null): Promise<AgentRuntime> {
+  const body = await request(
+    `/api/agents/runtimes/${encodeURIComponent(id)}/revoke`,
+    csrf,
+    revokedAgentRuntimeSchema,
+    { method: "POST" },
+  );
+  return body.runtime;
+}
+
+export function listRuns(cursor?: string | null): Promise<RunList> {
+  const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+  return request(`/api/agents/runs${q}`, null, runListSchema);
+}
+
+export function getRun(id: string): Promise<RunView> {
+  return request(`/api/agents/runs/${encodeURIComponent(id)}`, null, runSchema);
+}
+
+export function startRun(input: StartRunRequest, csrf: string | null): Promise<RunView> {
+  return request("/api/agents/runs", csrf, runSchema, jsonPost(input));
+}
+
+/** Starts an investigation of an inbox item or entity (spec 053); the answer is the new run. */
+export function startInvestigation(
+  input: StartInvestigationRequest,
+  csrf: string | null,
+): Promise<RunView> {
+  return request("/api/agents/investigations", csrf, runSchema, jsonPost(input));
+}
+
+/** True when an active runtime with the investigator role exists (spec 053 R2). */
+export async function hasInvestigatorRuntime(): Promise<boolean> {
+  try {
+    const list = await listAgentRuntimes();
+    return list.runtimes.some((r) => r.revokedAt === null && r.role === "investigator");
+  } catch {
+    // A failed read means none is offered: the button then says so.
+    return false;
+  }
+}
+
+export function cancelRun(id: string, csrf: string | null): Promise<RunView> {
+  return request(`/api/agents/runs/${encodeURIComponent(id)}/cancel`, csrf, runSchema, {
+    method: "POST",
+  });
+}
+
+export const runPath = (id: string): string => `/agents/runs/${encodeURIComponent(id)}`;
+
+// ---- Agent reports (spec 054) ----
+
+export type ReportList = AgentReportList;
+export type Report = AgentReportView;
+
+export function listReports(cursor?: string | null): Promise<ReportList> {
+  const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+  return request(`/api/agents/reports${q}`, null, agentReportListSchema);
+}
+
+export function getReport(id: string): Promise<Report> {
+  return request(`/api/agents/reports/${encodeURIComponent(id)}`, null, agentReportSchema);
+}
+
+/** "Write now": a digest of the last seven days, all sections. */
+export function writeReport(csrf: string | null): Promise<Report> {
+  return request("/api/agents/reports", csrf, agentReportSchema, jsonPost({}));
+}
+
+export const reportPath = (id: string): string => `/agents/reports/${encodeURIComponent(id)}`;
+
 // ---- Unified health (spec 045) ----
 
 export type HealthReport = HealthReportView;
@@ -513,6 +701,54 @@ export function getHealthReport(): Promise<HealthReport> {
 /** GET /api/health/entities/:key: the entity's checks, metrics and findings, with its children's. */
 export function getEntityHealth(key: string): Promise<EntityHealth> {
   return request(`/api/health/entities/${encodeURIComponent(key)}`, null, entityHealthSchema);
+}
+
+// ---- Alerts and detectors (spec 059) ----
+
+export type NotificationSettings = NotificationSettingsView;
+export type AlertGroup = AlertGroupView;
+
+/**
+ * GET /api/alerts/settings. Null when the deployment has no alerts (the routes answer 404), so the
+ * Notifications section is hidden rather than shown empty.
+ */
+export async function getNotificationSettings(): Promise<NotificationSettings | null> {
+  try {
+    return await request("/api/alerts/settings", null, notificationSettingsViewSchema);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** GET /api/alerts/groups/:id. */
+export function getAlertGroup(id: string): Promise<AlertGroup> {
+  return request(`/api/alerts/groups/${encodeURIComponent(id)}`, null, alertGroupViewSchema);
+}
+
+/** POST /api/alerts/notifiers/:name/test: one test push, recorded either way. */
+export function sendTestNotification(name: string, csrf: string | null): Promise<TestSendResult> {
+  return request(
+    `/api/alerts/notifiers/${encodeURIComponent(name)}/test`,
+    csrf,
+    testSendResultSchema,
+    { method: "POST" },
+  );
+}
+
+// ---- Host hygiene (spec 048) ----
+
+export type HygieneEntity = HygieneEntityView;
+export type HygieneReport = HygieneReportView;
+
+/** GET /api/hygiene/:entity. A deployment with no hygiene source answers `configured: false`. */
+export function getHygieneEntity(key: string): Promise<HygieneEntity> {
+  return request(`/api/hygiene/${encodeURIComponent(key)}`, null, hygieneEntityViewSchema);
+}
+
+/** GET /api/hygiene: a row per host and the key table across hosts. */
+export function getHygieneReport(): Promise<HygieneReport> {
+  return request("/api/hygiene", null, hygieneReportSchema);
 }
 
 // ---- Service catalog and coverage (spec 046) ----
@@ -595,4 +831,50 @@ export function getServiceDisagreements(name: string): Promise<FactDisagreement[
     null,
     factDisagreementSchema.array(),
   );
+}
+// ---- Dependency map (spec 055) ----
+
+export type { BlastRadiusView, DependenciesResponse, DependencyGraphView };
+
+/** GET /api/dependencies?entity=<key>: what the entity needs and what needs it. */
+export function getDependencies(key: string): Promise<DependenciesResponse> {
+  return request(
+    `/api/dependencies?entity=${encodeURIComponent(key)}`,
+    null,
+    dependenciesResponseSchema,
+  );
+}
+
+/** GET /api/map: the whole graph, entities and edges, with the sources that were missing. */
+export function getDependencyMap(): Promise<DependencyGraphView> {
+  return request("/api/map", null, dependencyGraphSchema);
+}
+
+/** GET /api/blast-radius: what an action on the entity takes with it (default: it goes away). */
+export function getBlastRadius(key: string, action?: PlanAction): Promise<BlastRadiusView> {
+  const query = `entity=${encodeURIComponent(key)}${action ? `&action=${encodeURIComponent(action)}` : ""}`;
+  return request(`/api/blast-radius?${query}`, null, blastRadiusSchema);
+}
+
+// ---- Restore drills (spec 049) ----
+
+export type { DrillsResponse };
+
+/** GET /api/drills?subject=: the drills of one subject, the declared checks and the leftovers. */
+export function getDrills(subject: string): Promise<DrillsResponse> {
+  return request(`/api/drills?subject=${encodeURIComponent(subject)}`, null, drillsResponseSchema);
+}
+
+/** "Plan a drill": a `drill.run` plan for the VM; nothing runs until the plan is approved. */
+export function createDrillPlan(vmid: number, csrf: string | null): Promise<Plan> {
+  return createPlan("drill.run", vmid, {}, csrf);
+}
+
+/** "Plan a drill clean-up": a `drill.cleanup` plan for a target a drill left behind. */
+export function createDrillCleanupPlan(targetId: string, csrf: string | null): Promise<Plan> {
+  return request("/api/plans", csrf, planSchema, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action: "drill.cleanup", params: { targetId } }),
+  });
 }

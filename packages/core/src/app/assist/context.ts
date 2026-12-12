@@ -38,6 +38,8 @@ const READS: Record<AssistProfileId, (c: Record<string, unknown>) => ContextRead
   "inbox.item": (c) => [{ operation: "inbox_item", input: { itemId: c.itemId } }],
   "estate.vm": (c) => [{ operation: "get_vm", input: { vmid: c.vmid } }],
   "estate.drift": () => [{ operation: "get_drift", input: {} }],
+  "estate.map": (c) =>
+    c.entity ? [{ operation: "get_dependencies", input: { entity: c.entity } }] : [],
   "estate.report.backups": (c) =>
     c.key ? [{ operation: "get_backup_subject", input: { key: c.key } }] : [],
   "plans.plan": (c) => [{ operation: "get_plan", input: { planId: c.planId } }],

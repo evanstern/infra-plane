@@ -222,3 +222,58 @@ describe("Add a service", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("Depends on rows (spec 055)", () => {
+  it("adds a row and sends it as dependsOn", async () => {
+    const fetchMock = stubPut(Response.json(saved));
+    renderForm(shopEntry);
+    await userEvent.click(await screen.findByRole("button", { name: "Add a dependency" }));
+    await userEvent.type(screen.getByLabelText("Depends on service 1"), "db");
+    await userEvent.type(screen.getByLabelText("Depends on label 1"), "reads");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(sent(fetchMock).body.dependsOn).toEqual([{ service: "db", label: "reads" }]);
+  });
+
+  it("keeps a service that is not in the catalog", async () => {
+    const fetchMock = stubPut(Response.json(saved));
+    renderForm(shopEntry);
+    await userEvent.click(await screen.findByRole("button", { name: "Add a dependency" }));
+    await userEvent.type(screen.getByLabelText("Depends on service 1"), "not-yet");
+    await userEvent.type(screen.getByLabelText("Depends on label 1"), "calls");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(sent(fetchMock).body.dependsOn).toEqual([{ service: "not-yet", label: "calls" }]);
+  });
+
+  it("refuses a service that would depend on itself, and sends nothing", async () => {
+    const fetchMock = stubPut(Response.json(saved));
+    renderForm(shopEntry);
+    await userEvent.click(await screen.findByRole("button", { name: "Add a dependency" }));
+    await userEvent.type(screen.getByLabelText("Depends on service 1"), "shop");
+    await userEvent.type(screen.getByLabelText("Depends on label 1"), "reads");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("A service cannot depend on itself.")).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("refuses a row with only one half, and skips an empty row", async () => {
+    const fetchMock = stubPut(Response.json(saved));
+    renderForm(shopEntry);
+    await userEvent.click(await screen.findByRole("button", { name: "Add a dependency" }));
+    await userEvent.type(screen.getByLabelText("Depends on service 1"), "db");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/needs a service and a label/)).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Remove dependency 1" }));
+    expect(screen.queryByLabelText("Depends on service 1")).toBeNull();
+  });
+
+  it("starts from the entry's links", async () => {
+    renderForm({ ...shopEntry, dependsOn: [{ service: "db", label: "reads" }] });
+    expect(((await screen.findByLabelText("Depends on service 1")) as HTMLInputElement).value).toBe(
+      "db",
+    );
+    expect((screen.getByLabelText("Depends on label 1") as HTMLInputElement).value).toBe("reads");
+  });
+});

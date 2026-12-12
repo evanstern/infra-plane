@@ -94,7 +94,15 @@ function EstateView({
 
       <ServicesSection catalog={catalog} coverage={coverage} nowMs={nowMs} />
 
-      <h2 className="text-lg font-semibold">Nodes and VMs</h2>
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="text-lg font-semibold">Nodes and VMs</h2>
+        <Link
+          to="/estate/map"
+          className="text-sm text-[var(--fg-accent)] underline-offset-2 hover:underline"
+        >
+          Dependency map
+        </Link>
+      </div>
       {nodes.length === 0 ? (
         <p className="text-sm text-muted-foreground">No nodes reported.</p>
       ) : null}

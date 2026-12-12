@@ -111,15 +111,26 @@ describe("the request", () => {
     expect(t.ops.stored.size).toBe(0);
   });
 
-  it("the production record operations are the operator-only inbox trio and update_service, each with a preview", () => {
-    const records = operationRegistry.list.filter((o) => o.effect === "record");
+  it("the production record operations are the operator-only inbox, schedule, start_investigation and update_service writes, each with a preview", () => {
+    const records = operationRegistry.list.filter(
+      (o) => o.effect === "record" && OPERATOR_ONLY_OPERATIONS.includes(o.id),
+    );
     expect(records.map((o) => o.id).sort()).toEqual([
       "inbox_dismiss",
       "inbox_snooze",
       "inbox_undo",
+      "schedule_create",
+      "schedule_delete",
+      "schedule_pause",
+      "schedule_resume",
+      "schedule_run_now",
+      "schedule_update",
+      "start_investigation",
       "update_service",
     ]);
     for (const op of records) {
+      // start_investigation is a record write marked "starts a run" (spec 053 D3).
+      if (op.id === "start_investigation") expect(op.mark).toBe("run");
       // update_service is settled by the web form (CSRF, its own 409 check), not the chat
       // confirmation flow, so it carries no preview (deviation D24).
       if (op.id.startsWith("inbox_")) expect(op.preview).toBeTypeOf("function");
@@ -129,6 +140,13 @@ describe("the request", () => {
     // profiles carry snooze and dismiss (spec 042, assist-profiles.test.ts).
     const offered = [CHAT_BASE_TOOL_SET, ...toolSets.values()].flatMap((s) => s.operations);
     for (const op of records) expect(offered).not.toContain(op.id);
+    // The one record write an agent key can make is report_hypothesis, on the investigator set.
+    const agentWrites = operationRegistry.list
+      .filter((o) => o.effect === "record" && !OPERATOR_ONLY_OPERATIONS.includes(o.id))
+      .map((o) => o.id);
+    expect(agentWrites).toEqual(["report_hypothesis"]);
+    expect(toolSets.get("agent.default")?.operations).not.toContain("report_hypothesis");
+    expect(CHAT_BASE_TOOL_SET.operations).not.toContain("report_hypothesis");
   });
 });
 
@@ -176,6 +194,25 @@ describe("confirm", () => {
     await expect(t.svc.undo(operator, t.answerId, t.cid)).rejects.toMatchObject({
       code: "not-pending",
     });
+  });
+
+  it("a run-marked write shows the mark and, once confirmed, links the new run (spec 053)", async () => {
+    const t = await setup({ name: "test_run", arguments: { subject: "check.down:vm-example-01" } });
+    const [pending] = confirmationsOf(t.out.events);
+    expect(pending).toMatchObject({ operation: "test_run", mark: "run", state: "pending" });
+    expect(pending?.link).toBeUndefined();
+    expect(confirmationViewSchema.safeParse(pending).success).toBe(true);
+    const view = await t.svc.confirm(operator, t.answerId, t.cid);
+    expect(view).toMatchObject({
+      state: "confirmed",
+      mark: "run",
+      link: { href: "/agents/runs/run_test", label: "Open the run" },
+    });
+    // A plain record write carries neither.
+    const plain = await setup(label);
+    const done = await plain.svc.confirm(operator, plain.answerId, plain.cid);
+    expect(done.mark).toBeUndefined();
+    expect(done.link).toBeUndefined();
   });
 
   it("only the operator who asked may confirm", async () => {

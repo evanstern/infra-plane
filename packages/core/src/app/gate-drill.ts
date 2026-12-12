@@ -1,0 +1,455 @@
+// The restore-drill action family (spec 049, ADR-0040): `drill.run` restores a backup of one VM
+// into a throwaway target, checks it, records a restore proof and removes the target; `drill.cleanup`
+// removes a throwaway target a drill left behind. Both sit behind the write gate, so the operator
+// approves each one. The family never touches the VM it drills: it only creates and removes its own
+// targets, which the port keeps inside its pool and marks.
+//
+// The steps of `drill.run`: restore, start, check, record, teardown. The teardown is the family's
+// always-run step: the gate runs it even when an earlier step did not succeed. A failed check makes
+// the proof "failed" but not the step, so the proof is still recorded. A failed restore or start
+// records no proof and fails the plan, after the teardown.
+import {
+  type DrillFingerprint,
+  drillDriftFields,
+  type PlanFingerprint,
+} from "../domain/fingerprint.js";
+import {
+  GateError,
+  newStep,
+  type PlanRecord,
+  type PlanStep,
+  type StepKind,
+} from "../domain/plan.js";
+import { redactSecrets } from "../domain/redact.js";
+import type { RecordProofInput, RestoreProof } from "../domain/restore-proof.js";
+import type {
+  DrillBackup,
+  DrillCheck,
+  DrillCheckResult,
+  DrillTarget,
+  DrillTargetPort,
+} from "../ports/drill-target.js";
+import { isPortError } from "../ports/errors.js";
+import type { HypervisorBackup, HypervisorPort } from "../ports/hypervisor.js";
+import type { BackupService } from "./backups.js";
+import type {
+  ActionFamily,
+  GateKit,
+  PlanInput,
+  PlannedChange,
+  TargetCounterRef,
+} from "./gate-family.js";
+
+/** The checks a drill of one subject runs, frozen into the plan at plan time. */
+export interface DrillChecks {
+  readonly checks: readonly DrillCheck[];
+  /** How long the boot and guest-agent checks wait. */
+  readonly bootTimeoutSec: number;
+}
+
+/** What the drill family needs besides the gate's kit. */
+export interface DrillGateOptions {
+  readonly port: DrillTargetPort;
+  /** The declared checks of a subject (`vm:<vmid>`), or the boot and agent checks alone. */
+  readonly checksFor: (subject: string) => DrillChecks;
+  readonly backups: Pick<BackupService, "state" | "recordDrillProof">;
+}
+
+/** The step kinds the gate runs after a halt (spec 049 D4). */
+export const DRILL_ALWAYS_RUN: readonly StepKind[] = ["drill.teardown"];
+
+/** What `drill.restore` writes into its step message, and later steps read. */
+export interface DrillRestoreMessage {
+  readonly targetId: string;
+  readonly label: string;
+}
+
+/** The longest a step message of the drill family may be. */
+const MESSAGE_LIMIT = 4000;
+const DETAIL_LIMIT = 200;
+const BACKUP_ID_MAX = 2000;
+
+const RESTORE = 0;
+const CHECK = 2;
+
+const runCounter = (vmid: number): TargetCounterRef => ({
+  id: `urn:infra-plane:target-counter:drill:vm:${vmid}`,
+  target: { kind: "drill", vmid },
+});
+
+const cleanupCounter = (targetId: string): TargetCounterRef => ({
+  id: `urn:infra-plane:target-counter:drill:target:${encodeURIComponent(targetId)}`,
+  target: { kind: "drill", targetId },
+});
+
+const labelOfCheck = (c: DrillCheck): string => (c.kind === "file" ? `file ${c.path}` : c.kind);
+
+/** Backups a drill may restore: completed, and not failed by the hypervisor's own verification. */
+const restorable = (b: HypervisorBackup): boolean =>
+  b.outcome === "ok" && b.verification !== "failed";
+
+const parseJson = (text: string | null | undefined): unknown => {
+  if (text === null || text === undefined) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+};
+
+/** The target the restore step wrote, or null when the restore never produced one. */
+export const restoreTargetOf = (plan: Pick<PlanRecord, "steps">): DrillRestoreMessage | null => {
+  const step = plan.steps.find((s) => s.kind === "drill.restore");
+  const v = parseJson(step?.message) as Partial<DrillRestoreMessage> | null;
+  return v && typeof v.targetId === "string" && typeof v.label === "string"
+    ? { targetId: v.targetId, label: v.label }
+    : null;
+};
+
+interface StoredCheck {
+  readonly check: DrillCheck;
+  readonly status: DrillCheckResult["status"];
+  readonly detail: string;
+}
+
+/** The results the check step stored, or null when it never ran. */
+export const checkResultsOf = (plan: Pick<PlanRecord, "steps">): StoredCheck[] | null => {
+  const step = plan.steps.find((s) => s.kind === "drill.check");
+  const v = parseJson(step?.message) as { results?: unknown } | null;
+  return v && Array.isArray(v.results) ? (v.results as StoredCheck[]) : null;
+};
+
+/** The checks as bounded JSON: details are cut, and dropped altogether when still too long. */
+const boundedResults = (results: readonly DrillCheckResult[]): string => {
+  const cut = results.map((r) => ({
+    check: r.check,
+    status: r.status,
+    detail: redactSecrets(r.detail).slice(0, DETAIL_LIMIT),
+  }));
+  const full = JSON.stringify({ results: cut });
+  if (full.length <= MESSAGE_LIMIT) return full;
+  return JSON.stringify({ results: cut.map((r) => ({ ...r, detail: "" })) }).slice(
+    0,
+    MESSAGE_LIMIT,
+  );
+};
+
+export const createDrillFamily = (
+  kit: GateKit,
+  opts: DrillGateOptions & {
+    readonly hypervisor: HypervisorPort;
+    /** The adapter name the plan target records (the hypervisor's). */
+    readonly adapter: string;
+  },
+): ActionFamily => {
+  const { port, hypervisor } = opts;
+
+  const hv = async <T>(fn: () => Promise<T>): Promise<T> => {
+    try {
+      return await fn();
+    } catch (e) {
+      if (isPortError(e, "Unreachable")) {
+        throw new GateError("unreachable", "hypervisor unreachable; try again");
+      }
+      throw e;
+    }
+  };
+
+  const pool = async <T>(fn: () => Promise<T>): Promise<T> => {
+    try {
+      return await fn();
+    } catch (e) {
+      if (isPortError(e, "Unreachable")) {
+        throw new GateError("unreachable", "the drill target adapter is unreachable; try again");
+      }
+      throw e;
+    }
+  };
+
+  const backupSource = (): string => {
+    const s = opts.backups.state().sources.find((x) => x.kind === "hypervisor");
+    if (!s) {
+      throw new GateError(
+        "precheck-failed",
+        "no hypervisor backup source is configured, so a drill has no backup to restore",
+      );
+    }
+    return s.name;
+  };
+
+  const planRun = async (input: PlanInput): Promise<PlannedChange> => {
+    const vmid = input.vmid;
+    if (vmid === undefined || !Number.isInteger(vmid) || vmid < 1) {
+      throw new GateError("bad-input", "vmid must be a positive integer");
+    }
+    const raw = input.params ?? {};
+    const wanted = raw.backupId;
+    if (
+      wanted !== undefined &&
+      (typeof wanted !== "string" || wanted === "" || wanted.length > BACKUP_ID_MAX)
+    ) {
+      throw new GateError("bad-input", "backupId must be the id of a backup of this VM");
+    }
+    if (!port.capabilities().sources.includes("hypervisor-vm")) {
+      throw new GateError(
+        "unsupported",
+        `the ${port.kind} drill adapter cannot restore hypervisor VM backups`,
+      );
+    }
+    const vm = (await hv(() => hypervisor.listVms())).find((v) => v.ref.vmid === vmid);
+    if (!vm) throw new GateError("not-found", `no such VM: ${vmid}`);
+    const mine = (await hv(() => hypervisor.listBackups()))
+      .filter((b) => b.vmid === vmid)
+      .sort((a, b) => b.at.getTime() - a.at.getTime());
+    let backup: HypervisorBackup | undefined;
+    if (wanted !== undefined) {
+      backup = mine.find((b) => b.id === wanted);
+      if (!backup) {
+        throw new GateError("precheck-failed", `VM ${vmid} has no backup ${wanted}`);
+      }
+      if (!restorable(backup)) {
+        throw new GateError(
+          "precheck-failed",
+          `backup ${wanted} cannot be restored: it did not complete, or the hypervisor reports its verification failed`,
+        );
+      }
+    } else {
+      backup = mine.find(restorable);
+      if (!backup) {
+        throw new GateError(
+          "precheck-failed",
+          `VM ${vmid} has no restorable backup: a drill needs a completed backup that has not failed verification`,
+        );
+      }
+    }
+    const source = backupSource();
+    if (!(await pool(() => port.hasFreeId()))) {
+      throw new GateError("precheck-failed", "no free drill VM id: the pool is full");
+    }
+    const subject = `vm:${vmid}`;
+    const { checks, bootTimeoutSec } = opts.checksFor(subject);
+    const counter = await kit.ensureCounter(runCounter(vmid));
+    const restoreSpec: DrillBackup = {
+      kind: "hypervisor-vm",
+      id: backup.id,
+      vmid,
+      node: backup.node,
+      storage: backup.storage,
+    };
+    const params = { backupId: backup.id, backupSource: source, bootTimeoutSec, checks };
+    const names = checks.map(labelOfCheck).join(", ");
+    return {
+      target: { adapter: opts.adapter, node: vm.ref.node, vmid, name: vm.name },
+      vmid,
+      params,
+      steps: [
+        newStep(0, "drill.restore", { backup: restoreSpec }),
+        newStep(1, "drill.start", {}),
+        newStep(2, "drill.check", { checks, bootTimeoutSec }),
+        newStep(3, "drill.record", {
+          subject,
+          backupSource: source,
+          backupId: backup.id,
+          backupAt: backup.at.toISOString(),
+        }),
+        newStep(4, "drill.teardown", {}),
+      ],
+      fingerprint: { backupId: backup.id, backupExists: true, targetCounter: counter },
+      destructive: false,
+      expectedResult:
+        `Backup ${backup.id} of ${vm.name} (VM ${vmid}) is restored into a throwaway VM from the ` +
+        `drill pool, with its network links down, and started. These checks run: ${names}. A restore ` +
+        `proof is recorded, passed or failed, and the throwaway VM is removed with its disks. ` +
+        `${vm.name} itself is not touched.`,
+    };
+  };
+
+  const planCleanup = async (input: PlanInput): Promise<PlannedChange> => {
+    if (input.vmid !== undefined || input.host !== undefined || input.workloadId !== undefined) {
+      throw new GateError("bad-input", "drill.cleanup takes params.targetId only");
+    }
+    const targetId = input.params?.targetId;
+    if (typeof targetId !== "string" || targetId === "" || targetId.length > 100) {
+      throw new GateError("bad-input", "targetId must be the id of a drill target");
+    }
+    const left = (await pool(() => port.listLeftovers())).find((t) => t.id === targetId);
+    if (!left) {
+      throw new GateError(
+        "precheck-failed",
+        `no drill target ${targetId} is left in the pool; there is nothing to clean up`,
+      );
+    }
+    const counter = await kit.ensureCounter(cleanupCounter(targetId));
+    return {
+      target: { kind: "drill", targetId: left.id, name: left.label, vmid: null },
+      vmid: null,
+      params: { targetId: left.id },
+      steps: [newStep(0, "drill.teardown", { targetId: left.id, label: left.label })],
+      fingerprint: { backupId: null, backupExists: false, targetCounter: counter },
+      destructive: false,
+      expectedResult: `The throwaway VM ${left.label} left by a drill is stopped and removed with its disks. Only a VM in the drill pool that carries the drill marker can be removed.`,
+    };
+  };
+
+  const stepStatusOf = (e: unknown): PlanStep["status"] =>
+    isPortError(e) &&
+    ["Conflict", "Forbidden", "Invalid", "NotFound", "Unsupported"].includes(e.code)
+      ? "failed"
+      : "unknown";
+
+  /** Writes a step's final status and message, and returns the status. */
+  const finish = async (
+    plan: PlanRecord,
+    step: PlanStep,
+    status: PlanStep["status"],
+    message: string,
+  ): Promise<PlanStep["status"]> => {
+    await kit.setStep(plan.id, step.index, {
+      status,
+      endedAt: kit.iso(),
+      message: message.slice(0, MESSAGE_LIMIT),
+    });
+    return status;
+  };
+
+  /** The plan as the store holds it now: the steps already run carry their messages. */
+  const fresh = async (plan: PlanRecord): Promise<PlanRecord> =>
+    (await kit.store.get<PlanRecord & { id: string; version: number }>("plan", plan.id)) ?? plan;
+
+  const runRecord = async (plan: PlanRecord, step: PlanStep): Promise<PlanStep["status"]> => {
+    const now = await fresh(plan);
+    const target = restoreTargetOf(now);
+    const results = checkResultsOf(now);
+    if (!target || !results) {
+      return finish(plan, step, "failed", "no check results to record");
+    }
+    const p = step.params as {
+      subject: string;
+      backupSource: string;
+      backupId: string;
+    };
+    const passed = results.length > 0 && results.every((r) => r.status === "passed");
+    const input: RecordProofInput = {
+      backupSourceName: p.backupSource,
+      backupId: p.backupId,
+      performedAt: kit.clock(),
+      restoredTo: target.label,
+      checks: results.map((r) => `${labelOfCheck(r.check)}: ${r.status}`).join("\n"),
+      outcome: passed ? "passed" : "failed",
+      evidence: results.map((r) => `${labelOfCheck(r.check)}: ${r.detail}`).join("\n"),
+    };
+    let proof: RestoreProof;
+    try {
+      proof = await opts.backups.recordDrillProof(plan.id, p.subject, input);
+    } catch (e) {
+      return finish(plan, step, "failed", `the proof was not recorded: ${kit.errText(e)}`);
+    }
+    return finish(plan, step, "succeeded", `proof ${proof.outcome}: ${proof.id}`);
+  };
+
+  return {
+    noun: "drill",
+    owns: (action) => action === "drill.run" || action === "drill.cleanup",
+    alwaysRun: DRILL_ALWAYS_RUN,
+
+    plan: (input) => (input.action === "drill.cleanup" ? planCleanup(input) : planRun(input)),
+
+    counterOf(plan) {
+      if (plan.action === "drill.cleanup") {
+        return cleanupCounter(String((plan.params as { targetId?: unknown }).targetId));
+      }
+      if (plan.vmid === null) throw new Error(`plan ${plan.id} is not a drill plan`);
+      return runCounter(plan.vmid);
+    },
+
+    async currentFingerprint(plan): Promise<PlanFingerprint | null> {
+      const counter = await kit.readCounter(this.counterOf(plan));
+      const planned = plan.fingerprint as DrillFingerprint;
+      if (planned.backupId === null) {
+        return { backupId: null, backupExists: false, targetCounter: counter };
+      }
+      const exists = (await hv(() => hypervisor.listBackups())).some(
+        (b) => b.id === planned.backupId,
+      );
+      return { backupId: planned.backupId, backupExists: exists, targetCounter: counter };
+    },
+
+    driftFields: (planned, current) =>
+      drillDriftFields(planned as DrillFingerprint, current as DrillFingerprint | null),
+
+    async runStep(plan, step) {
+      await kit.setStep(plan.id, step.index, { status: "running", startedAt: kit.iso() });
+      const live = await fresh(plan);
+      switch (step.kind) {
+        case "drill.restore": {
+          const backup = (step.params as { backup: DrillBackup }).backup;
+          try {
+            const t = await port.prepare(backup, { planId: plan.id });
+            const msg: DrillRestoreMessage = { targetId: t.id, label: t.label };
+            return finish(plan, step, "succeeded", JSON.stringify(msg));
+          } catch (e) {
+            return finish(plan, step, stepStatusOf(e), `restore failed: ${kit.errText(e)}`);
+          }
+        }
+        case "drill.start": {
+          const target = restoreTargetOf(live);
+          if (!target) return finish(plan, step, "failed", "there is no drill target to start");
+          try {
+            await port.start({ id: target.targetId, label: target.label });
+            return finish(plan, step, "succeeded", `started ${target.label}`);
+          } catch (e) {
+            return finish(plan, step, stepStatusOf(e), `start failed: ${kit.errText(e)}`);
+          }
+        }
+        case "drill.check": {
+          const target = restoreTargetOf(live);
+          if (!target) return finish(plan, step, "failed", "there is no drill target to check");
+          const p = step.params as { checks: DrillCheck[]; bootTimeoutSec: number };
+          const deadline = new Date(kit.clock().getTime() + p.bootTimeoutSec * 1000);
+          try {
+            const results = await port.probe(
+              { id: target.targetId, label: target.label },
+              p.checks,
+              deadline,
+            );
+            // A failed check is a result; the step succeeded and the record step writes the proof.
+            return finish(plan, step, "succeeded", boundedResults(results));
+          } catch (e) {
+            return finish(plan, step, stepStatusOf(e), `checks did not run: ${kit.errText(e)}`);
+          }
+        }
+        case "drill.record":
+          return runRecord(plan, step);
+        case "drill.teardown": {
+          const target: DrillTarget | null =
+            plan.action === "drill.cleanup"
+              ? {
+                  id: String((step.params as { targetId: string }).targetId),
+                  label: String((step.params as { label?: string }).label ?? ""),
+                }
+              : (() => {
+                  const t = restoreTargetOf(live);
+                  return t ? { id: t.targetId, label: t.label } : null;
+                })();
+          // With no target (the restore never made one) there is nothing to remove.
+          if (!target) return finish(plan, step, "succeeded", "no drill target to remove");
+          try {
+            await port.teardown(target);
+            return finish(plan, step, "succeeded", `removed ${target.label || target.id}`);
+          } catch (e) {
+            return finish(
+              plan,
+              step,
+              "failed",
+              `teardown of ${target.label || target.id} failed, the target may be left behind: ${kit.errText(e)}`,
+            );
+          }
+        }
+        default:
+          return finish(plan, step, "failed", `${step.kind} is not a drill step`);
+      }
+    },
+  };
+};
+
+export { CHECK as DRILL_CHECK_STEP, RESTORE as DRILL_RESTORE_STEP };

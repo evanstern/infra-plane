@@ -9,6 +9,7 @@ import {
 } from "@infra-plane/ui/components/ui/table";
 import { formatDuration } from "@infra-plane/ui/lib/format";
 import { Link, useOutletContext } from "react-router";
+import { CheckVmCard } from "~/components/agents/check-vm";
 import { RunRequest } from "~/components/command-bar/run-request";
 import { Pill } from "~/components/pill";
 import { cpuText, formatBytes } from "~/lib/resources";
@@ -21,7 +22,7 @@ export function meta() {
 }
 
 export default function VmOverview() {
-  const { vm, stacks, stale, canBackUp } = useOutletContext<VmLayoutData>();
+  const { vm, stacks, stale, canBackUp, hasAgentRuntime } = useOutletContext<VmLayoutData>();
   const facts: [string, string][] = [
     ["Node", vm.node],
     ["State", vm.status],
@@ -59,6 +60,7 @@ export default function VmOverview() {
           </dl>
         </CardContent>
       </Card>
+      <CheckVmCard vm={vm} hasRuntime={hasAgentRuntime === true} />
       {stacks.length > 0 ? (
         <Card>
           <CardHeader>

@@ -11,6 +11,7 @@ import { ActorTag } from "@infra-plane/ui/components/ds/actor-tag";
 import { AuditRow, IntegrityBanner } from "@infra-plane/ui/components/ds/audit-row";
 import { BackupFlagBadge, VerificationBadge } from "@infra-plane/ui/components/ds/backup-badges";
 import { BackupRow } from "@infra-plane/ui/components/ds/backup-row";
+import { BlastRadiusList } from "@infra-plane/ui/components/ds/blast-radius-list";
 import { CitationChip, type CitationState } from "@infra-plane/ui/components/ds/citation-chip";
 import { Confirmation } from "@infra-plane/ui/components/ds/confirmation";
 import { ContextChip } from "@infra-plane/ui/components/ds/context-chip";
@@ -24,6 +25,7 @@ import { LogStream } from "@infra-plane/ui/components/ds/log-stream";
 import { PlanBlock, PlanBlockCompact, PlanRow } from "@infra-plane/ui/components/ds/plan-block";
 import { PlanCard } from "@infra-plane/ui/components/ds/plan-card";
 import { ProofForm } from "@infra-plane/ui/components/ds/proof-form";
+import { RunToolRow } from "@infra-plane/ui/components/ds/run-tool-row";
 import { SizeTrend } from "@infra-plane/ui/components/ds/size-trend";
 import { StaleMarker } from "@infra-plane/ui/components/ds/stale-marker";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
@@ -43,6 +45,9 @@ import {
   auditEntries,
   backupRecent,
   backupSubjects,
+  blastRadiusIncomplete,
+  blastRadiusNone,
+  blastRadiusSix,
   chatAnswered,
   chatPlanCompact,
   chatPlanFull,
@@ -492,6 +497,42 @@ function AssistChipsDemo() {
   );
 }
 
+function RunPillsDemo() {
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        {STATES.filter((s) => s.family === "Run").map((s) => (
+          <StatusBadge key={s.state} family="Run" state={s.state} />
+        ))}
+        {STATES.filter((s) => s.family === "Hypothesis").map((s) => (
+          <StatusBadge key={s.state} family="Hypothesis" state={s.state} />
+        ))}
+      </div>
+      <div className="grid max-w-2xl gap-1 rounded-md border border-border bg-bg-sunken py-1">
+        <RunToolRow
+          n={1}
+          call={{
+            name: "get_vm",
+            arguments: { vmid: 9001 },
+            summary: "vm-example-01 is running",
+            at: "2026-12-11T10:00:05Z",
+            raw: '{"vm":{"vmid":9001,"name":"vm-example-01","status":"running"}}',
+          }}
+        />
+        <RunToolRow
+          n={2}
+          call={{
+            name: "list_backups",
+            arguments: { vmid: 9001 },
+            summary: null,
+            at: "2026-12-11T10:00:07Z",
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
 function ToolStepsDemo() {
   return (
     <div className="grid max-w-2xl gap-4">
@@ -686,6 +727,17 @@ function PlanInChatDemo() {
       />
       <PlanRow plan={chatPlanRow} />
       <PlanBlockCompact plan={chatPlanCompact} />
+    </div>
+  );
+}
+
+function BlastRadiusDemo() {
+  return (
+    <div className="grid max-w-xl gap-4">
+      <BlastRadiusList radius={blastRadiusSix} />
+      <BlastRadiusList radius={blastRadiusSix} collapseAfter={5} />
+      <BlastRadiusList radius={blastRadiusIncomplete} />
+      <BlastRadiusList radius={blastRadiusNone} />
     </div>
   );
 }
@@ -1075,6 +1127,14 @@ export default function DesignPage() {
         </Section>
 
         <Section
+          id="run-family"
+          title="Run pills and run tool rows"
+          lede="The Run family follows the A2A task states: a run is submitted, working, waiting for input, then completed, failed or canceled. A run's tool calls use the same tool row, with a clock time instead of a duration."
+        >
+          <RunPillsDemo />
+        </Section>
+
+        <Section
           id="assist-chips"
           title="Suggestion chips, effect marks, context chip"
           lede="Effect marks tell what a suggestion or tool does: reads carry none; the others are neutral tags told apart by their words and icons. The context chip appears for a selection only, and the dashed chip stands in when the view is left out."
@@ -1104,6 +1164,14 @@ export default function DesignPage() {
           lede="A record write the assistant asked for. Inline, with no border, no fill and no band, so it never reads as a plan. Pending, then the one settled line: confirmed with Undo, undone, or cancelled."
         >
           <ConfirmationDemo />
+        </Section>
+
+        <Section
+          id="blast-radius"
+          title="Blast radius list"
+          lede="What a plan takes down with its target: a count, a row per entity with its relation and one sentence, and what is not touched. Collapsed after five rows in chat; a missing source is named."
+        >
+          <BlastRadiusDemo />
         </Section>
 
         <Section

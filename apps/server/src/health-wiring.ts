@@ -11,6 +11,7 @@ import {
   type HealthService,
   type HealthThresholds,
   type MetricsSourceConfig,
+  type MetricsSourcePort,
   type PlacementRules,
   type RuntimeInventoryService,
   type Vm,
@@ -41,6 +42,11 @@ export interface HealthWiringOptions {
   readonly vms?: { snapshot(): { readonly vms: readonly Vm[] } };
   /** Where each source's credential variables are read from. Default: process.env. */
   readonly env?: Env;
+  /**
+   * One more check source, built after the metrics sources so it can read them (the detector
+   * service, spec 059). Its presence builds the service even with no source and no runtime.
+   */
+  readonly extraCheckSource?: (metrics: readonly MetricsSourcePort[]) => CheckSourceConfig | null;
 }
 
 const secretOf = (env: Env, name: string | undefined): string | undefined => {
@@ -78,7 +84,7 @@ const optionsOf = (s: HealthSourceConfig) => ({
 /** The health service for the configuration, or null when no source and no runtime is configured. */
 export const buildHealth = (config: Config, options: HealthWiringOptions): BuiltHealth | null => {
   const hc = config.health;
-  if (hc === null && !options.runtime) return null;
+  if (hc === null && !options.runtime && !options.extraCheckSource) return null;
   const env = options.env ?? process.env;
   const checkSources: CheckSourceConfig[] = [];
   const metricsSources: MetricsSourceConfig[] = [];
@@ -117,6 +123,8 @@ export const buildHealth = (config: Config, options: HealthWiringOptions): Built
       }
     }
   }
+  const extra = options.extraCheckSource?.(metricsSources.map((m) => m.port)) ?? null;
+  if (extra) checkSources.push(extra);
   const service = createHealthService(
     { checkSources, metricsSources },
     {

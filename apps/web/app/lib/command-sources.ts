@@ -20,6 +20,7 @@ export interface Report {
 export const REPORTS: readonly Report[] = [
   { id: "backups", name: "Backups", to: "/estate/reports/backups", available: true },
   { id: "drift", name: "Drift", to: "/estate/reports/drift", available: true },
+  { id: "hygiene", name: "Hygiene", to: "/estate/reports/hygiene", available: true },
 ];
 
 export function reportTargets(): GoTarget[] {

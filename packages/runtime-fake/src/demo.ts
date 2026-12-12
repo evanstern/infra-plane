@@ -82,13 +82,22 @@ export const createDemoRuntimes = (opts: { clock?: () => Date } = {}): DemoRunti
         name: "proxy_data",
         mounts: [{ workloadId: "demo-proxy-edge", path: "/data" }],
       },
+      // Mounted by a workload of each stack, so the dependency map has a shared volume (spec 055).
+      {
+        name: "shared_assets",
+        mounts: [
+          { workloadId: "demo-shop-web", path: "/srv/assets" },
+          { workloadId: "demo-proxy-edge", path: "/srv/assets" },
+        ],
+      },
     ],
     networks: [
       {
         name: "shop_default",
         workloadIds: ["demo-shop-web", "demo-shop-worker", "demo-shop-cache"],
       },
-      { name: "edge", driver: "bridge", workloadIds: ["demo-proxy-edge"] },
+      // The shop's web workload joins the edge network, which the proxy shares (spec 055).
+      { name: "edge", driver: "bridge", workloadIds: ["demo-proxy-edge", "demo-shop-web"] },
     ],
     logs: {
       "demo-shop-web": [

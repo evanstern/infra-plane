@@ -45,6 +45,7 @@ describe("Asked on", () => {
     expect(Object.keys(PROFILE_NAMES).sort()).toEqual([
       "base",
       "estate.drift",
+      "estate.map",
       "estate.report.backups",
       "estate.vm",
       "inbox",

@@ -15,23 +15,26 @@ import {
   SESSION_COOKIE,
 } from "@infra-plane/api";
 import {
+  type AlertService,
   type BackupService,
   type CatalogService,
   CHAT_BASE_TOOL_SET,
   type CoverageService,
   createAgentKeyService,
-  createAuditEventSource,
-  createBackupEventSource,
+  createDocumentService,
   createGate,
   createInboxService,
   createInventoryService,
   createQa,
   createQaConfirmations,
   createQaReview,
-  createTimelineService,
+  type DetectorService,
+  type DrillService,
   type Gate,
   type HealthService,
+  type HygieneService,
   type InventoryService,
+  type JobKind,
   type OperationServices,
   operationRegistry,
   type Qa,
@@ -39,15 +42,21 @@ import {
 } from "@infra-plane/core";
 import { createMcpHandler, type McpServices } from "@infra-plane/mcp";
 import { Hono } from "hono";
+import { buildAgentServices } from "./agent-runtime-wiring.js";
+import { buildMonitoring } from "./alerts-wiring.js";
 import { buildBackupService } from "./backups-wiring.js";
 import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
+import { buildDependencies, type DependencyWiring } from "./dependencies-wiring.js";
 import { buildDrift } from "./drift-wiring.js";
+import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
-import { buildHealth } from "./health-wiring.js";
+import { buildHygiene } from "./hygiene-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
 import { readiness } from "./readiness.js";
+import { buildReports, buildTimeline } from "./reports-wiring.js";
 import { buildRuntime } from "./runtime-wiring.js";
+import { buildScheduler } from "./scheduler-wiring.js";
 import { mountWeb } from "./web.js";
 
 export type { AppDeps, AppEnv, AppServices } from "./env.js";
@@ -82,8 +91,18 @@ const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T> =>
 export const buildDomainServices = (
   deps: Pick<
     AppDeps,
-    "config" | "store" | "hypervisor" | "audit" | "clock" | "inventory" | "runtime" | "health"
-  >,
+    | "config"
+    | "store"
+    | "hypervisor"
+    | "audit"
+    | "clock"
+    | "inventory"
+    | "runtime"
+    | "health"
+    | "dependencyWiring"
+    | "alerts"
+    | "detectors"
+  > & { readonly drillPort?: BuiltDrills["port"] },
 ): {
   inventory: InventoryService;
   gate: Gate;
@@ -92,25 +111,52 @@ export const buildDomainServices = (
   runtime: RuntimeInventoryService | null;
   /** Null when no health source and no runtime is configured. Start-up starts and stops it. */
   health: HealthService | null;
+  /** The dependency map (spec 055); hand it to createApp so the catalog is bound to it. */
+  dependencyWiring: DependencyWiring;
+  /** Null when alerts are not configured. Start-up starts and stops it. */
+  alerts: AlertService | null;
+  detectors: DetectorService | null;
+  /** Null when restore drills are not configured (spec 049). Start-up checks its pool. */
+  drills: BuiltDrills | null;
+  /** The `drill.propose` job kind; null when drills are not configured. */
+  drillJob: JobKind | null;
 } => {
   const runtime =
     deps.runtime ?? buildRuntime(deps.config, { clock: deps.clock })?.inventory ?? null;
   const inventory =
     deps.inventory ?? createInventoryService(deps.hypervisor, { clock: deps.clock });
-  const health =
-    deps.health ??
-    buildHealth(deps.config, {
+  const dependencyWiring =
+    deps.dependencyWiring ??
+    buildDependencies({
+      inventory,
+      runtime,
       clock: deps.clock,
-      vms: inventory,
-      ...(runtime ? { runtime } : {}),
-    })?.service ??
-    null;
+      sources: deps.config.dependencySources,
+    });
   const backups = buildBackupService({
     config: deps.config,
     store: deps.store,
     hypervisor: deps.hypervisor,
     inventory,
     clock: deps.clock,
+  });
+  const monitoring =
+    deps.health && (deps.alerts || deps.config.alerts === null)
+      ? null
+      : buildMonitoring(deps.config, {
+          clock: deps.clock,
+          store: deps.store,
+          backups,
+          vms: inventory,
+          ...(runtime ? { runtime } : {}),
+        });
+  const health = deps.health ?? monitoring?.health?.service ?? null;
+  const alerts = deps.alerts ?? monitoring?.alerts ?? null;
+  const detectors = deps.detectors ?? monitoring?.detectors ?? null;
+  const drills = buildDrills(deps.config, {
+    store: deps.store,
+    clock: deps.clock,
+    ...(deps.drillPort ? { port: deps.drillPort } : {}),
   });
   const gate = createGate({
     store: deps.store,
@@ -124,13 +170,35 @@ export const buildDomainServices = (
       : {}),
     backupStepDeadlineMs: deps.config.backup.stepDeadlineMs,
     ...(runtime ? { runtimes: runtime.runtimes() } : {}),
+    // Each plan stores the blast radius it was made with (spec 055).
+    blastRadius: dependencyWiring.blastRadiusForPlan,
+    ...(drills
+      ? {
+          drill: {
+            port: drills.port,
+            checksFor: (subject: string) => drills.service.checksFor(subject),
+            backups,
+          },
+        }
+      : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
       void backups.refreshNow().catch(() => undefined);
       void runtime?.refreshNow().catch(() => undefined);
     },
   });
-  return { inventory, gate, backups, runtime, health };
+  return {
+    inventory,
+    gate,
+    backups,
+    runtime,
+    health,
+    dependencyWiring,
+    alerts,
+    detectors,
+    drills,
+    drillJob: drills ? drills.job({ gate, backups }) : null,
+  };
 };
 
 /**
@@ -168,20 +236,25 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     backups?: BackupService;
     runtime?: RuntimeInventoryService | null;
     health?: HealthService | null;
+    dependencyWiring?: DependencyWiring;
+    alerts?: AlertService | null;
+    detectors?: DetectorService | null;
+    drills?: BuiltDrills | null;
+    drillJob?: JobKind | null;
   } =
     deps.inventory && deps.gate
       ? { inventory: deps.inventory, gate: deps.gate }
       : buildDomainServices(deps);
   const runtime = deps.runtime ?? domain.runtime ?? null;
-  const health =
-    deps.health ??
-    domain.health ??
-    buildHealth(deps.config, {
+  const dependencyWiring =
+    deps.dependencyWiring ??
+    domain.dependencyWiring ??
+    buildDependencies({
+      inventory: domain.inventory,
+      runtime,
       clock: deps.clock,
-      vms: domain.inventory,
-      ...(runtime ? { runtime } : {}),
-    })?.service ??
-    null;
+      sources: deps.config.dependencySources,
+    });
   const backups =
     deps.backups ??
     domain.backups ??
@@ -203,6 +276,46 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       catalog: () => catalogRef,
     }) ??
     undefined;
+  const known = deps.health ?? domain.health;
+  const monitoring =
+    known !== undefined || domain.health === null
+      ? null
+      : buildMonitoring(deps.config, {
+          clock: deps.clock,
+          store: deps.store,
+          backups,
+          vms: domain.inventory,
+          ...(runtime ? { runtime } : {}),
+        });
+  const health = deps.health ?? domain.health ?? monitoring?.health?.service ?? null;
+  const alerts = deps.alerts ?? domain.alerts ?? monitoring?.alerts ?? null;
+  const detectors = deps.detectors ?? domain.detectors ?? monitoring?.detectors ?? null;
+  const drills: DrillService | undefined = deps.drills ?? domain.drills?.service;
+  const drillJob: JobKind | undefined = deps.drillJob ?? domain.drillJob ?? undefined;
+  const agentKeys = createAgentKeyService(deps.store, deps.clock);
+  const agent =
+    deps.agentRuntimes && deps.agentRuns
+      ? {
+          agentRuntimes: deps.agentRuntimes,
+          agentRuns: deps.agentRuns,
+          ...(deps.operations ? { operations: deps.operations } : {}),
+        }
+      : buildAgentServices({
+          config: deps.config,
+          store: deps.store,
+          clock: deps.clock,
+          gate: deps.gate ?? domain.gate,
+          agentKeys,
+        });
+  // Host hygiene (spec 048): the configured service, and the job kind the scheduler offers with it.
+  const builtHygiene = deps.hygiene
+    ? null
+    : buildHygiene(deps.config, {
+        clock: deps.clock,
+        store: deps.store,
+        inventory: domain.inventory,
+      });
+  const hygiene: HygieneService | undefined = deps.hygiene ?? builtHygiene?.service;
   const inbox =
     deps.inbox ??
     createInboxService({
@@ -210,8 +323,11 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       clock: deps.clock,
       backups,
       inventory: domain.inventory,
+      runs: agent.agentRuns,
       ...(health ? { health } : {}),
       ...(drift ? { drift } : {}),
+      ...(hygiene ? { hygiene } : {}),
+      ...(drills ? { drills } : {}),
     });
   // Service catalog (spec 046): the configured one, and the coverage matrix over it. Both read the
   // services above; a catalog handed in without coverage gets the default coverage service.
@@ -238,6 +354,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
           ...(health ? { health } : {}),
         })
       : undefined);
+  dependencyWiring.bindCatalog(catalog);
   const qaPorts =
     deps.qa ??
     buildQaPorts(
@@ -247,7 +364,25 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       backups,
       runtime ?? undefined,
       health ?? undefined,
+      alerts ? { service: alerts, ...(detectors ? { detectors } : {}) } : undefined,
     );
+  const timeline = buildTimeline(deps.store, backups, alerts !== null);
+  const reports =
+    deps.reports ??
+    buildReports({
+      config: deps.config,
+      store: deps.store,
+      clock: deps.clock,
+      gate: deps.gate ?? domain.gate,
+      backups,
+      timeline,
+      runs: agent.agentRuns,
+      health: health ?? undefined,
+      coverage,
+      llm: qaPorts.llm,
+    });
+  // A scheduler built at start-up (before this app) runs `digest.weekly` through its binding.
+  deps.reportBinding?.bind(reports);
   const services: AppServices = {
     ...deps,
     sessions: createSessionManager({
@@ -255,15 +390,22 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       clock: deps.clock,
       publicUrl: deps.config.publicUrl,
     }),
-    agentKeys: createAgentKeyService(deps.store, deps.clock),
+    agentKeys,
+    ...agent,
+    safetyKeepRule: deps.config.safetySnapshots,
     inventory: domain.inventory,
     gate: deps.gate ?? domain.gate,
     backups,
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
+    ...(alerts ? { alerts } : {}),
+    ...(detectors ? { detectors } : {}),
+    ...(hygiene ? { hygiene } : {}),
+    ...(drills ? { drills } : {}),
     ...(catalog ? { catalog } : {}),
     ...(coverage ? { coverage } : {}),
     ...(drift ? { drift } : {}),
+    dependencies: dependencyWiring.service,
     qa: qaPorts,
     qaReview: createQaReview(deps.store),
     inbox,
@@ -275,11 +417,33 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         services: () => services,
         clock: deps.clock,
       }),
-    timeline: createTimelineService({
-      sources: [createAuditEventSource(deps.store), createBackupEventSource(backups)],
+    documents: createDocumentService({
+      sources: qaPorts.sources,
+      deadlineMs: qaPorts.sourceDeadlineMs,
+      clock: deps.clock,
+      runbookMatch: deps.config.runbookMatch,
     }),
+    scheduler:
+      deps.scheduler ??
+      buildScheduler({
+        store: deps.store,
+        hypervisor: deps.hypervisor,
+        gate: deps.gate ?? domain.gate,
+        safetyRule: deps.config.safetySnapshots,
+        backups,
+        probes: qaPorts.probes,
+        clock: deps.clock,
+        timeZone: deps.config.timeZone,
+        jobServices: reports.jobServices(),
+        ...(builtHygiene ? { hygieneJob: builtHygiene.job } : {}),
+        ...(drillJob ? { drillJob } : {}),
+      }),
+    timeline,
+    reports,
     qaService: deps.qaService ?? buildQaService(deps, qaPorts, () => services),
   };
+  // The scripted agent's tool calls run on these services (spec 053).
+  agent.operations?.bind(() => services);
   const storeUp = storeProbe(deps.store, deps.clock);
   // The hypervisor port has no ping; a node listing is the cheapest real read.
   const hypervisorUp = cachedProbe(async () => {

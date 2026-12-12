@@ -1,0 +1,9 @@
+event: tool.started
+data: {"tool": "mcp_infra_plan_change", "arguments": {"action": "vm.reboot", "vmid": 101}, "tool_call_id": "c1"}
+
+event: tool.completed
+data: {"tool": "mcp_infra_plan_change", "tool_call_id": "c1", "result": "{\"id\":\"urn:infra-plane:plan:01EXAMPLE\",\"status\":\"pending\"}"}
+
+event: approval.request
+data: {"command": "example"}
+

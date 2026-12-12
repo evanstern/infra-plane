@@ -27,6 +27,7 @@ export type ViewKind =
   | "plans"
   | "plan"
   | "timeline"
+  | "schedules"
   | "audit"
   | "settings"
   | "other";
@@ -139,6 +140,7 @@ const TAB_LABELS: Record<string, string> = {
   changes: "Changes",
   logs: "Logs",
   health: "Health",
+  dependencies: "Dependencies",
   overview: "Overview",
 };
 
@@ -211,12 +213,20 @@ export const backupsReportView: ViewHandle = () => {
   return { key: "estate:backups", name: "Backups", icon: "backups", kind: "backups" };
 };
 
+export const dependencyMapView: ViewHandle = () => {
+  return { key: "estate:map", name: "Dependency map", icon: "estate", kind: "estate" };
+};
+
 export const healthReportView: ViewHandle = () => {
   return { key: "estate:health", name: "Health", icon: "view", kind: "health" };
 };
 
 export const driftReportView: ViewHandle = () => {
   return { key: "estate:drift", name: "Drift", icon: "view", kind: "drift" };
+};
+
+export const hygieneReportView: ViewHandle = () => {
+  return { key: "estate:hygiene", name: "Hygiene", icon: "view", kind: "other" };
 };
 
 export const backupSubjectView: ViewHandle = (_data, { params }) => {
@@ -241,6 +251,11 @@ export const planView: ViewHandle = (_data, { params }) => {
 
 export const timelineView: ViewHandle = () => {
   return { key: "timeline", name: "Timeline", icon: "view", kind: "timeline" };
+};
+
+/** The Agents page: its Runs list and Schedules section (spec 047 D10, spec 052). The view kind stays "schedules", the one that carries the page's assistant context. */
+export const agentsView: ViewHandle = () => {
+  return { key: "agents:schedules", name: "Agents · Schedules", icon: "view", kind: "schedules" };
 };
 
 export const auditView: ViewHandle = () => {
@@ -367,6 +382,8 @@ export function suggestionsFor(view: ViewInfo): string[] {
       return ["What would this plan change?", "Why does this plan need approval?"];
     case "timeline":
       return ["What changed in the last 24 hours?", "Which changes were made recently?"];
+    case "schedules":
+      return ["Which schedules failed recently?", "When does each schedule run next?"];
     case "audit":
       return ["What does the audit log record?", "How is the audit log kept intact?"];
     case "settings":

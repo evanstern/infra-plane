@@ -3,7 +3,13 @@
 // The model never writes a row, a fact or a line. Zod only (ADR-0021).
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
-import { planActionSchema, planRawChangeSchema, planStatusSchema } from "./plans.js";
+import { blastRadiusSchema } from "./dependencies.js";
+import {
+  planActionSchema,
+  planRawChangeSchema,
+  planStatusSchema,
+  planStepKindSchema,
+} from "./plans.js";
 
 /** Kinds phase 1 knows (ADR-0024 decision 3). */
 export const DISPLAY_KINDS = [
@@ -180,11 +186,13 @@ export const planPayloadSchema = z.discriminatedUnion("variant", [
     variant: z.literal("full"),
     ...planCommon,
     expectedResult: z.string(),
-    steps: z.array(z.object({ index: z.number(), kind: planActionSchema })),
+    steps: z.array(z.object({ index: z.number(), kind: planStepKindSchema })),
     expiresAt: z.string(),
     proposedBy: actorSchema,
     via: z.literal("assistant"),
     rawChange: planRawChangeSchema,
+    /** Computed when the plan was made (spec 055); absent on plans made before it. */
+    blastRadius: blastRadiusSchema.optional(),
   }),
   z.object({ variant: z.literal("row"), ...planCommon }),
   z.object({

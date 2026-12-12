@@ -71,3 +71,40 @@ describe("catalog-file", () => {
     expect(demo.some((e) => e.backup?.expected === "subject")).toBe(true);
   });
 });
+
+describe("catalog-file dependsOn (spec 055)", () => {
+  it("stores dependsOn in the JSON entry and reads an older entry as empty", async () => {
+    const path = join(dir, "c.json");
+    const c = createFileCatalog({ name: "c", path });
+    const base = demoCatalogEntries()[0];
+    if (!base) throw new Error("no demo entry");
+    const links = [{ service: "proxy", label: "routes to" }];
+    await c.put({ ...base, dependsOn: links }, null, null, soon());
+    const doc = JSON.parse(await readFile(path, "utf8")) as {
+      services: { name: string; dependsOn?: unknown }[];
+    };
+    expect(doc.services[0]?.dependsOn).toEqual(links);
+    // An entry written before the field existed.
+    const { dependsOn: _drop, ...old } = doc.services[0] as Record<string, unknown>;
+    await writeFile(path, JSON.stringify({ services: [old] }));
+    expect((await c.get(base.name, soon()))?.dependsOn).toEqual([]);
+  });
+
+  it("an input without dependsOn is stored as empty", async () => {
+    const c = createFileCatalog({ name: "c", path: null });
+    const { dependsOn: _d, ...bare } = {
+      ...(demoCatalogEntries()[0] as object),
+      dependsOn: [],
+    } as Record<string, unknown>;
+    const put = await c.put(bare as never, null, null, soon());
+    expect(put.dependsOn).toEqual([]);
+    expect(await c.get(put.name, soon())).toEqual(put);
+  });
+
+  it("declares one link in the demo catalog, from the proxy to the shop", () => {
+    const withLinks = demoCatalogEntries().filter((e) => (e.dependsOn ?? []).length > 0);
+    expect(withLinks).toHaveLength(1);
+    expect(withLinks[0]?.name).toBe("proxy");
+    expect(withLinks[0]?.dependsOn).toEqual([{ service: "shop", label: "routes to" }]);
+  });
+});

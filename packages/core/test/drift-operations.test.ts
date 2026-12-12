@@ -145,7 +145,8 @@ describe("drift.detected", () => {
 
   it("is registered in This week, after the check kinds", () => {
     expect(kind?.group).toBe("this-week");
-    expect(INBOX_KINDS.map((k) => k.id).at(-1)).toBe("drift.detected");
+    const ids = INBOX_KINDS.map((k) => k.id);
+    expect(ids.indexOf("drift.detected")).toBe(ids.indexOf("check.silent") + 1);
   });
 
   it("collects nothing without a drift report", async () => {

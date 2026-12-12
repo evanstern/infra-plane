@@ -79,6 +79,8 @@ services:
       # Out-of-band control of the fake runtime hosts (stop, start, emit a log line, change an
       # image, go unreachable; see apps/server/src/index.ts and packages/runtime-fake).
       - "127.0.0.1:9502:9502"
+      # Out-of-band control of the demo alerts (lapse or ping the demo heartbeat; spec 059).
+      - "127.0.0.1:9503:9503"
     environment:
       # The image sets NODE_ENV=production, which forbids plain-HTTP OIDC. The demo needs it.
       NODE_ENV: development
@@ -95,9 +97,21 @@ services:
       # Workload runtime (spec 044): two fake hosts placed on the fake hypervisor's VMs.
       IP_RUNTIME: fake
       IP_RUNTIME_CONTROL_PORT: "9502"
+      # Agent runs (spec 052): a scripted agent runtime, configured at start-up. It proposes a
+      # plan through the gate and pauses until an operator decides; no real agent is involved.
+      IP_AGENT_RUNTIME: fake
       # Unified health (spec 045): fake check and metrics sources placed on the fake VMs and the
       # fake runtime hosts' stacks.
       IP_HEALTH: fake
+      # Alerts and detectors (spec 059): a fake notifier, a sender "demo" with the public demo
+      # token "demo-token", a default route and one detector of each kind on demo entities.
+      IP_ALERTS: fake
+      IP_ALERTS_CONTROL_PORT: "9503"
+      # Host hygiene (spec 048): fake host facts placed on the fake VMs.
+      IP_HYGIENE: fake
+      # Restore drills (spec 049): a fake pool of throwaway targets; the fake VMs' backups restore
+      # into it, and no hypervisor is touched.
+      IP_DRILL: fake
       # Service catalog (spec 046): the demo's in-memory catalog, placed on the fake runtime's stacks.
       IP_CATALOG: fake
       # Desired vs actual (spec 056): a fake declared source for the demo stacks, with one image

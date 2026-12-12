@@ -7,6 +7,7 @@ import {
   DEFAULT_AGENT_TOOL_SET,
   defineOperation,
   hasFeature,
+  INVESTIGATOR_ONLY_OPERATIONS,
   OPERATOR_ONLY_OPERATIONS,
   operationRegistry,
   portFeatures,
@@ -71,6 +72,13 @@ describe("default agent tool set", () => {
       "inbox_dismiss",
       "inbox_undo",
       "update_service",
+      "start_investigation",
+      "schedule_create",
+      "schedule_update",
+      "schedule_pause",
+      "schedule_resume",
+      "schedule_delete",
+      "schedule_run_now",
     ]);
     for (const id of OPERATOR_ONLY_OPERATIONS) expect(operationRegistry.get(id)).toBeDefined();
     // `show` is registered for the chat set only; no agent key sees it (spec 039). The `ui`
@@ -79,27 +87,58 @@ describe("default agent tool set", () => {
       operationRegistry.list
         .map((o) => o.id)
         .filter(
-          (id) => id !== "show" && !id.startsWith("ui.") && !OPERATOR_ONLY_OPERATIONS.includes(id),
+          (id) =>
+            id !== "show" &&
+            !id.startsWith("ui.") &&
+            !OPERATOR_ONLY_OPERATIONS.includes(id) &&
+            !INVESTIGATOR_ONLY_OPERATIONS.includes(id),
         ),
     );
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(31);
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(41);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 
-  it("offers all 31 when the hypervisor has every feature and a runtime, health, catalog and drift service exist, and drops get_task_log without taskLog", () => {
+  it("offers all 35 when the hypervisor has every feature and a runtime, health, catalog, dependency and drift service exist (no alerts), and drops get_task_log without taskLog", () => {
     const full = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
       runtime: {} as never,
       health: {} as never,
       catalog: { writable: () => true } as never,
+      dependencies: {} as never,
       drift: {} as never,
     });
-    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(31);
+    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(35);
+    // The two host hygiene operations (spec 048) need a hygiene service as well.
+    const withHygiene = portFeatures({
+      hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
+      runtime: {} as never,
+      health: {} as never,
+      catalog: { writable: () => true } as never,
+      dependencies: {} as never,
+      hygiene: {} as never,
+    });
+    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withHygiene)).toHaveLength(36);
+    // With the alert and detector services (spec 059) the three alert reads join: 35.
+    const withAlerts = portFeatures({
+      hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
+      runtime: {} as never,
+      health: {} as never,
+      catalog: { writable: () => true } as never,
+      alerts: {} as never,
+      detectors: {} as never,
+    });
+    const withIds = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withAlerts).map(
+      (o) => o.id,
+    );
+    expect(withIds).toHaveLength(35);
+    expect(withIds).toEqual(
+      expect.arrayContaining(["list_alert_groups", "get_alert_group", "list_detectors"]),
+    );
     const off = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: false }) } as never,
     });
     const ids = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, off).map((o) => o.id);
-    expect(ids).toHaveLength(21);
+    expect(ids).toHaveLength(23);
     expect(ids).not.toContain("get_task_log");
   });
 
@@ -114,7 +153,7 @@ describe("default agent tool set", () => {
     const without = portFeatures({ hypervisor: hv, runtime: {} as never, health: {} as never });
     const ids = (f: typeof without) =>
       resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, f).map((o) => o.id);
-    expect(ids(without)).toHaveLength(27);
+    expect(ids(without)).toHaveLength(29);
     for (const id of ["list_services", "get_service", "get_coverage"]) {
       expect(ids(without)).not.toContain(id);
       expect(ids(withCatalog)).toContain(id);
@@ -128,7 +167,7 @@ describe("default agent tool set", () => {
       runtime: {} as never,
     });
     const ids = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, none).map((o) => o.id);
-    expect(ids).toHaveLength(25);
+    expect(ids).toHaveLength(27);
     expect(ids).not.toContain("get_health_report");
     expect(ids).not.toContain("get_entity_health");
   });
@@ -138,7 +177,7 @@ describe("default agent tool set", () => {
       hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
     });
     const ids = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, none).map((o) => o.id);
-    expect(ids).toHaveLength(22);
+    expect(ids).toHaveLength(24);
     for (const id of ["list_runtime_hosts", "get_stack", "get_workload_logs"]) {
       expect(ids).not.toContain(id);
       expect(operationRegistry.get(id)?.effect).toBe("read");
@@ -151,7 +190,7 @@ describe("resolveKeyToolSet", () => {
   it("null and undefined mean the default set", () => {
     for (const id of [null, undefined]) {
       const r = resolveKeyToolSet(operationRegistry, id, full);
-      expect(r.operations).toHaveLength(22);
+      expect(r.operations).toHaveLength(24);
       expect(r.warning).toBeUndefined();
       expect(r.registry.get("whoami")).toBeDefined();
     }
@@ -168,7 +207,7 @@ describe("resolveKeyToolSet", () => {
 describe("chat.base (spec 038 FR-004, FR-005)", () => {
   const all = { hypervisor: { taskLog: true } };
 
-  it("holds the nine read operations over live state, plan_change, then show", () => {
+  it("holds the read operations over live state, plan_change, then show", () => {
     expect(CHAT_BASE_TOOL_SET.id).toBe("chat.base");
     expect(CHAT_BASE_TOOL_SET.operations).toEqual([
       "list_nodes",
@@ -180,6 +219,8 @@ describe("chat.base (spec 038 FR-004, FR-005)", () => {
       "get_plan",
       "list_backups",
       "get_backup_subject",
+      "get_dependencies",
+      "get_blast_radius",
       "plan_change",
       "show",
     ]);

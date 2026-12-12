@@ -6,6 +6,7 @@ import type { AuditEntry } from "../domain/audit.js";
 import { parseId } from "../domain/ids.js";
 import { entityKeyOfVm, isBefore, parseEntityKey, type TimelineEvent } from "../domain/timeline.js";
 import type { RecordStorePort } from "../ports/record-store.js";
+import { scheduleAnchor } from "./inbox/kinds/schedule-failed.js";
 import type { EventSource, SourceQuery, SourceResult } from "./timeline.js";
 
 export const AUDIT_SOURCE_NAME = "audit";
@@ -19,6 +20,18 @@ const TOOL_KINDS = {
   "backups.record_proof": "restore-proof.recorded",
   "agent_key.create": "agent-key.created",
   "agent_key.revoke": "agent-key.revoked",
+  // Schedule writes (spec 047 D8): the API audits `schedule.<verb>`, the operation layer
+  // `schedule_<verb>`. `run_now` is left out: the run itself is the schedule-runs event.
+  "schedule.create": "schedule.change",
+  "schedule.update": "schedule.change",
+  "schedule.pause": "schedule.change",
+  "schedule.resume": "schedule.change",
+  "schedule.delete": "schedule.change",
+  schedule_create: "schedule.change",
+  schedule_update: "schedule.change",
+  schedule_pause: "schedule.change",
+  schedule_resume: "schedule.change",
+  schedule_delete: "schedule.change",
 } as const satisfies Record<string, TimelineKind>;
 
 type MappedTool = keyof typeof TOOL_KINDS;
@@ -39,6 +52,7 @@ const ACTION_WORDS: Readonly<Record<string, string>> = {
   "vm.reboot": "reboot",
   "snapshot.create": "snapshot",
   "snapshot.rollback": "snapshot rollback",
+  "snapshot.delete": "snapshot delete",
   "vm.backup": "backup",
   "workload.restart": "restart",
   "workload.stop": "stop",
@@ -90,6 +104,20 @@ const outcomeOf = (tool: MappedTool, entry: AuditEntry): TimelineOutcome | null 
   return entry.outcome === "succeeded" ? null : false;
 };
 
+const SCHEDULE_VERBS: Readonly<Record<string, string>> = {
+  create: "Created",
+  update: "Changed",
+  pause: "Paused",
+  resume: "Resumed",
+  delete: "Deleted",
+};
+
+/** The verb of a schedule write tool: `schedule.pause` and `schedule_pause` both give `pause`. */
+const scheduleVerbOf = (tool: string): string | null => {
+  const m = /^schedule[._](create|update|pause|resume|delete)$/.exec(tool);
+  return m?.[1] ?? null;
+};
+
 const mapEntry = (entry: AuditEntry): TimelineEvent | null => {
   if (!(entry.tool in TOOL_KINDS)) return null;
   const tool = entry.tool as MappedTool;
@@ -108,6 +136,24 @@ const mapEntry = (entry: AuditEntry): TimelineEvent | null => {
   let entity: EntityKey | null = workloadKey ?? vmKey;
   let link: string | null = planLink(entry.planId);
   let summary: string;
+
+  const verb = scheduleVerbOf(tool);
+  if (verb !== null) {
+    const title = str(asRecord(entry.args).title);
+    const id = str(entry.target?.scheduleId);
+    return {
+      id: eventId(entry.id),
+      at: isoOf(entry.at),
+      kind: "schedule.change",
+      actor: entry.actor,
+      via: (entry as { via?: unknown }).via === "assistant" ? "assistant" : null,
+      summary: oneLine(`${SCHEDULE_VERBS[verb]} ${title ? `schedule ${title}` : "a schedule"}`),
+      entity: null,
+      outcome: null,
+      link: id && verb !== "delete" ? `/agents#${scheduleAnchor(id)}` : null,
+      source: AUDIT_SOURCE_NAME,
+    };
+  }
 
   switch (tool) {
     case "plan_change": {
@@ -145,6 +191,8 @@ const mapEntry = (entry: AuditEntry): TimelineEvent | null => {
       summary = id ? `Revoked agent key ${id}` : "Revoked an agent key";
       break;
     }
+    default:
+      return null;
   }
 
   return {

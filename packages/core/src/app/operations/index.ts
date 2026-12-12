@@ -1,12 +1,17 @@
 // The operations API: types, registry, the audit-wrapping invoker, and every operation.
 
+import { getAlertGroup, listAlertGroups, listDetectors } from "./alerts.js";
 import { queryAudit, verifyAudit } from "./audit.js";
 import { getBackupSubject, listBackups } from "./backups.js";
 import { getCoverage, getService, listServices, updateService } from "./catalog.js";
+import { getBlastRadius, getDependencies } from "./dependencies.js";
 import { getDrift } from "./drift.js";
+import { listDrills } from "./drills.js";
 import { getEntityHealth, getHealthReport } from "./health.js";
+import { getHostHygiene, listHostHygiene } from "./hygiene.js";
 import { inboxDismiss, inboxItem, inboxList, inboxSnooze, inboxUndo } from "./inbox.js";
 import { getVm, listNodes, listVms } from "./inventory.js";
+import { findRunbook, getDocument, reportHypothesis, startInvestigation } from "./investigation.js";
 import { applyChange, getPlan, getTaskLog, listPlans, planChange } from "./plans.js";
 import {
   askQuestion,
@@ -17,6 +22,16 @@ import {
 } from "./qa.js";
 import { createRegistry } from "./registry.js";
 import { getStack, getWorkloadLogs, listRuntimeHosts } from "./runtime.js";
+import {
+  scheduleCreate,
+  scheduleDelete,
+  scheduleList,
+  schedulePause,
+  scheduleResume,
+  scheduleRunNow,
+  scheduleRuns,
+  scheduleUpdate,
+} from "./schedules.js";
 import { show } from "./show.js";
 import { listSnapshots } from "./snapshots.js";
 import { listTimeline } from "./timeline.js";
@@ -25,6 +40,7 @@ import { whoami } from "./whoami.js";
 
 export * from "./display-kinds.js";
 export * from "./displays.js";
+export { START_INVESTIGATION_OPERATION_ID } from "./investigation.js";
 export * from "./invoke.js";
 export { APPLY_CHANGE_OPERATION_ID, PLAN_CHANGE_OPERATION_ID } from "./plans.js";
 export * from "./registry.js";
@@ -32,6 +48,7 @@ export { SHOW_OPERATION_ID, show } from "./show.js";
 export * from "./tool-sets.js";
 export * from "./types.js";
 export * from "./ui.js";
+export { untrusted, unwrapUntrusted } from "./untrusted.js";
 
 /** Every operation, in the order tools/list has always shown them. */
 export const operationRegistry = createRegistry([
@@ -53,6 +70,9 @@ export const operationRegistry = createRegistry([
   getHealthReport,
   getEntityHealth,
   getDrift,
+  getHostHygiene,
+  listHostHygiene,
+  listDrills,
   queryAudit,
   verifyAudit,
   askQuestion,
@@ -65,11 +85,28 @@ export const operationRegistry = createRegistry([
   getCoverage,
   updateService,
   listTimeline,
+  getDependencies,
+  getBlastRadius,
   show,
   inboxList,
   inboxItem,
   inboxSnooze,
   inboxDismiss,
   inboxUndo,
+  listAlertGroups,
+  getAlertGroup,
+  listDetectors,
+  findRunbook,
+  getDocument,
+  reportHypothesis,
+  startInvestigation,
+  scheduleList,
+  scheduleRuns,
+  scheduleCreate,
+  scheduleUpdate,
+  schedulePause,
+  scheduleResume,
+  scheduleDelete,
+  scheduleRunNow,
   ...uiOperations,
 ]);

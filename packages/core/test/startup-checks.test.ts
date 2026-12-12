@@ -25,6 +25,16 @@ const routing = (over: Record<string, { ownerId: string; store: RecordStorePort 
     answer: s,
     "restore-proof": s,
     "inbox-disposition": s,
+    alert: s,
+    "alert-group": s,
+    heartbeat: s,
+    notification: s,
+    schedule: s,
+    "schedule-run": s,
+    "host-facts": s,
+    "agent-runtime": s,
+    "agent-run": s,
+    "agent-report": s,
     ...over,
   } as Parameters<typeof checkRecordOwnership>[0];
 };
@@ -80,4 +90,34 @@ describe("checkRecordOwnership", () => {
       checkRecordOwnership(routing({ conversation: other, answer: other })),
     ).not.toThrow();
   });
+
+  it("requires conditional writes for schedule and schedule-run", () => {
+    const weak = { ownerId: "weak", store: storeWith({ conditionalWrite: false }) };
+    expect(() => checkRecordOwnership(routing({ schedule: weak }))).toThrow(
+      /schedule lacks required capabilities: conditionalWrite/,
+    );
+    expect(() => checkRecordOwnership(routing({ "schedule-run": weak }))).toThrow(
+      /schedule-run lacks required capabilities: conditionalWrite/,
+    );
+  });
+
+  it("requires conditional writes for host-facts (spec 048)", () => {
+    const weak = { ownerId: "weak", store: storeWith({ conditionalWrite: false }) };
+    expect(() => checkRecordOwnership(routing({ "host-facts": weak }))).toThrow(
+      /host-facts lacks required capabilities: conditionalWrite/,
+    );
+  });
+});
+
+describe("checkRecordOwnership for the alert record types", () => {
+  it.each(["alert", "alert-group", "heartbeat", "notification"] as const)(
+    "needs conditional writes for %s",
+    (type) => {
+      expect(() =>
+        checkRecordOwnership(
+          routing({ [type]: { ownerId: "weak", store: storeWith({ conditionalWrite: false }) } }),
+        ),
+      ).toThrow(/conditionalWrite/);
+    },
+  );
 });

@@ -1,8 +1,14 @@
 import type { TimelineEventView, TimelineKind } from "@infra-plane/contracts";
 import {
   Archive,
+  Bell,
+  BellOff,
+  BellRing,
+  CalendarClock,
+  CalendarCog,
   ClipboardCheck,
   FilePlus,
+  FileText,
   FileX,
   KeyRound,
   type LucideIcon,
@@ -24,6 +30,12 @@ const KIND_ICONS: Record<TimelineKind, { icon: LucideIcon; label: string }> = {
   "restore-proof.recorded": { icon: ShieldCheck, label: "Restore proof recorded" },
   "agent-key.created": { icon: KeyRound, label: "Agent key created" },
   "agent-key.revoked": { icon: KeyRound, label: "Agent key revoked" },
+  "alert.fired": { icon: BellRing, label: "Alert fired" },
+  "alert.resolved": { icon: BellOff, label: "Alert resolved" },
+  "notification.sent": { icon: Bell, label: "Notification sent" },
+  "schedule.run": { icon: CalendarClock, label: "Schedule run" },
+  "schedule.change": { icon: CalendarCog, label: "Schedule changed" },
+  "report.written": { icon: FileText, label: "Report written" },
 };
 
 /** The human label of a kind, for filters and the icon's accessible name. */
@@ -74,6 +86,7 @@ export function TimelineRow({
   return (
     <li
       data-slot="timeline-row"
+      data-event-id={event.id}
       data-kind={event.kind}
       data-selected={selected ? "" : undefined}
       className={cn(
