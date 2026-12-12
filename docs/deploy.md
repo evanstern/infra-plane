@@ -163,6 +163,15 @@ Set `IP_LLM_KIND=openai`, `IP_LLM_URL` and `IP_LLM_MODEL` to turn on answers. `I
 API base, for example `https://llm.example.internal/v1`. The adapter appends `/chat/completions`.
 Do not put `/chat/completions` in the URL: the server refuses to start. Put the gateway key
 in `IP_LLM_API_KEY_FILE`. Set `IP_LLM_JUDGE_MODEL` to use a different model for citation checks.
+Citation checks (level 3) judge a sentence with one citation against the whole claim. A sentence
+with two or more citations is judged per citation as a shared claim: an excerpt that supports at
+least one part of the claim and contradicts none of it is supported, so a sentence that cites one
+reading per item is not flagged. An excerpt that supports no part of the claim is unsupported.
+An empty judge reply, which a reasoning model gives when its thinking uses up
+`IP_QA_JUDGE_MAX_TOKENS`, is retried once with a larger budget (1024, or four times the setting
+when that is larger). A reply that still gives no verdict is not verified, and the server logs one
+warning line per reply: `level-3 judge reply not understood: answer <id>, <handle>`, then `empty`
+or the first 300 characters of the reply, JSON-escaped.
 Set `IP_LLM_TOOL_CALLING=true` when the model supports function calling: it can then read live state
 with the chat tool set before it answers, and each call is audited as made via the assistant.
 Set `IP_AKASHIC_URL` and `IP_AKASHIC_TOKEN_FILE` to add Akashic as a source.
