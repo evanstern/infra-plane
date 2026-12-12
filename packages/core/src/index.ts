@@ -33,6 +33,7 @@ export * from "./app/inbox/views.js";
 export * from "./app/inventory.js";
 export * from "./app/operations/index.js";
 export * from "./app/plan-display.js";
+export * from "./app/evals/runner.js";
 export * from "./app/evals/score.js";
 export * from "./app/qa.js";
 export * from "./app/qa-confirmations.js";

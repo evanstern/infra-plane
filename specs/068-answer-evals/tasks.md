@@ -4,7 +4,7 @@
 
 - [x] T001 Contracts: golden set, case, thresholds, eval-run record and views; tests
 - [x] T002 Core: scoring of the five metrics on answer records; tests per metric
-- [ ] T003 Core: runner through the Qa service (eval tag hidden from history, concurrency,
+- [x] T003 Core: runner through the Qa service (eval tag hidden from history, concurrency,
       deadlines, cancel); tests with fakes
 - [ ] T004 Core: judge prompt and tolerant parse; replay tests of reply shapes
 - [ ] T005 Demo golden set and thresholds over fake sources; `pnpm eval:demo` in `pnpm check`;
