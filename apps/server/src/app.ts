@@ -20,16 +20,12 @@ import {
   CHAT_BASE_TOOL_SET,
   type CoverageService,
   createAgentKeyService,
-  createAuditEventSource,
-  createBackupEventSource,
   createGate,
   createInboxService,
   createInventoryService,
   createQa,
   createQaConfirmations,
   createQaReview,
-  createScheduleEventSource,
-  createTimelineService,
   type Gate,
   type HealthService,
   type InventoryService,
@@ -48,6 +44,7 @@ import { buildHealth } from "./health-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
 import { readiness } from "./readiness.js";
+import { buildReports, buildTimeline } from "./reports-wiring.js";
 import { buildRuntime } from "./runtime-wiring.js";
 import { buildScheduler } from "./scheduler-wiring.js";
 import { mountWeb } from "./web.js";
@@ -249,6 +246,23 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       runtime ?? undefined,
       health ?? undefined,
     );
+  const timeline = buildTimeline(deps.store, backups);
+  const reports =
+    deps.reports ??
+    buildReports({
+      config: deps.config,
+      store: deps.store,
+      clock: deps.clock,
+      gate: deps.gate ?? domain.gate,
+      backups,
+      timeline,
+      runs: agent.agentRuns,
+      health: health ?? undefined,
+      coverage,
+      llm: qaPorts.llm,
+    });
+  // A scheduler built at start-up (before this app) runs `digest.weekly` through its binding.
+  deps.reportBinding?.bind(reports);
   const services: AppServices = {
     ...deps,
     sessions: createSessionManager({
@@ -285,14 +299,10 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         probes: qaPorts.probes,
         clock: deps.clock,
         timeZone: deps.config.timeZone,
+        jobServices: reports.jobServices(),
       }),
-    timeline: createTimelineService({
-      sources: [
-        createAuditEventSource(deps.store),
-        createBackupEventSource(backups),
-        createScheduleEventSource(deps.store),
-      ],
-    }),
+    timeline,
+    reports,
     qaService: deps.qaService ?? buildQaService(deps, qaPorts, () => services),
   };
   const storeUp = storeProbe(deps.store, deps.clock);

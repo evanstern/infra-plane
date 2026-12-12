@@ -6,6 +6,7 @@ import {
   createJobRegistry,
   createSchedulerService,
   type HypervisorPort,
+  type JobServices,
   type RecordStorePort,
   type SchedulerService,
   type SourceProbe,
@@ -19,6 +20,8 @@ export interface SchedulerWiringDeps {
   readonly probes: QaProbes;
   readonly clock: () => Date;
   readonly timeZone: string;
+  /** What `digest.weekly` writes through (spec 054); absent: that job kind fails its run. */
+  readonly jobServices?: JobServices;
 }
 
 /** The probes of the sources this deployment has, reusing the readiness and quiet-panel checks. */
@@ -61,5 +64,8 @@ export const buildScheduler = (d: SchedulerWiringDeps): SchedulerService =>
     store: d.store,
     clock: d.clock,
     timeZone: d.timeZone,
-    jobs: createJobRegistry({ sources: buildSourceProbes(d) }),
+    jobs: createJobRegistry({
+      sources: buildSourceProbes(d),
+      ...(d.jobServices ? { services: d.jobServices } : {}),
+    }),
   });

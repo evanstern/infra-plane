@@ -21,12 +21,14 @@ import type {
   QaConfirmations,
   QaReview,
   RecordStorePort,
+  ReportService,
   RuntimeInventoryService,
   SchedulerService,
   TimelineService,
 } from "@infra-plane/core";
 import type { Config } from "./config.js";
 import type { QaPorts } from "./qa-wiring.js";
+import type { ReportBinding } from "./reports-wiring.js";
 
 export interface AppDeps {
   readonly config: Config;
@@ -60,6 +62,10 @@ export interface AppDeps {
   readonly inbox?: InboxService;
   /** The scheduler service; createApp builds one when omitted (start-up builds it to recover and tick). */
   readonly scheduler?: SchedulerService;
+  /** The report service (spec 054); createApp builds one when omitted. */
+  readonly reports?: ReportService;
+  /** Start-up passes the late binding of the scheduler it built; createApp binds its report service to it. */
+  readonly reportBinding?: ReportBinding;
   /** Confirm, cancel and undo of record writes; createApp builds one over the operation registry when omitted (tests inject one with record operations). */
   readonly qaConfirmations?: QaConfirmations;
   /** UI bridge options; omit to serve the built web app (tests may inject a handler). */
@@ -86,8 +92,10 @@ export interface AppServices extends AppDeps {
   readonly scheduler: SchedulerService;
   /** Settles the record writes the assistant asked for (spec 040). */
   readonly qaConfirmations: QaConfirmations;
-  /** The unified change timeline over the audit and backup event sources. */
+  /** The unified change timeline over the audit, backup, schedule-run and report sources. */
   readonly timeline: TimelineService;
+  /** Agent reports: weekly digests (spec 054). */
+  readonly reports: ReportService;
 }
 
 export interface AppEnv {

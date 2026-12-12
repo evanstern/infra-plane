@@ -9,7 +9,7 @@
       path; tests
 - [x] T004 Core: report service and `digest.weekly` job kind (effect record) in JOB_KINDS;
       timeline source for reports
-- [ ] T005 API routes and audit; server wiring
+- [x] T005 API routes and audit; server wiring
 
 ## Phase 2: Web
 

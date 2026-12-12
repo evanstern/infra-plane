@@ -5,13 +5,9 @@ import { serve } from "@hono/node-server";
 import {
   checkRecordOwnership,
   createAgentKeyService,
-  createAuditEventSource,
   createAuditService,
-  createBackupEventSource,
   createInboxService,
   createQaReview,
-  createScheduleEventSource,
-  createTimelineService,
   type HypervisorPort,
   type Qa,
   type RecordRouting,
@@ -43,6 +39,7 @@ import { drain } from "./drain.js";
 import { buildHealth } from "./health-wiring.js";
 import { buildQaPorts } from "./qa-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
+import { buildTimeline, createReportBinding } from "./reports-wiring.js";
 import { buildRuntime } from "./runtime-wiring.js";
 import { buildScheduler } from "./scheduler-wiring.js";
 
@@ -180,6 +177,7 @@ const main = async (): Promise<void> => {
   });
   // One scheduler service: the API routes and the schedule operations read and write through it,
   // and the ticker runs what is due. Runs left running by a stopped process close as interrupted.
+  const reportBinding = createReportBinding();
   const scheduler = buildScheduler({
     store,
     hypervisor,
@@ -187,6 +185,7 @@ const main = async (): Promise<void> => {
     probes: qaPorts.probes,
     clock,
     timeZone: config.timeZone,
+    jobServices: reportBinding.services,
   });
   const interrupted = await scheduler.recover();
   if (interrupted > 0)
@@ -200,13 +199,7 @@ const main = async (): Promise<void> => {
     inventory,
     gate,
     backups,
-    timeline: createTimelineService({
-      sources: [
-        createAuditEventSource(store),
-        createBackupEventSource(backups),
-        createScheduleEventSource(store),
-      ],
-    }),
+    timeline: buildTimeline(store, backups),
     qaService,
     qaReview: createQaReview(store),
     inbox,
@@ -229,6 +222,7 @@ const main = async (): Promise<void> => {
     qaService,
     inbox,
     scheduler,
+    reportBinding,
   });
   backups.start();
   const stopTicker = startTicker({

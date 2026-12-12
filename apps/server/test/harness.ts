@@ -39,6 +39,7 @@ import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { AppEnv } from "../src/env.js";
 import type { QaPorts } from "../src/qa-wiring.js";
+import { createReportBinding } from "../src/reports-wiring.js";
 import { buildScheduler } from "../src/scheduler-wiring.js";
 import type { WebOptions } from "../src/web.js";
 import { buildWebLoadContext } from "../src/web-context.js";
@@ -184,7 +185,9 @@ export const startHarness = async (
     },
   });
   await backups.refreshNow();
+  const reportBinding = createReportBinding();
   const scheduler = buildScheduler({
+    jobServices: reportBinding.services,
     store,
     hypervisor,
     backups,
@@ -210,6 +213,7 @@ export const startHarness = async (
     gate,
     backups,
     scheduler,
+    reportBinding,
     audit,
     clock,
     ...(opts.runtime ? { runtime: opts.runtime } : {}),
