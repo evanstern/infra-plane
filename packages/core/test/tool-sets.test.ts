@@ -94,20 +94,21 @@ describe("default agent tool set", () => {
             !INVESTIGATOR_ONLY_OPERATIONS.includes(id),
         ),
     );
-    // 40 before the four storage operations (spec 060); they need a storage service.
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(44);
+    // 41 before the four storage operations (spec 060); they need a storage service.
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(45);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 
-  it("offers all 32 when the hypervisor has every feature and a runtime, health and catalog service exist (no alerts), and drops get_task_log without taskLog", () => {
+  it("offers all 35 when the hypervisor has every feature and a runtime, health, catalog, dependency and drift service exist (no alerts), and drops get_task_log without taskLog", () => {
     const full = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
       runtime: {} as never,
       health: {} as never,
       catalog: { writable: () => true } as never,
       dependencies: {} as never,
+      drift: {} as never,
     });
-    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(34);
+    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(35);
     // The two host hygiene operations (spec 048) need a hygiene service as well.
     const withHygiene = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: true }) } as never,

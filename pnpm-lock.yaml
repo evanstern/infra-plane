@@ -307,6 +307,12 @@ importers:
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@infra-plane/desired-fake':
+        specifier: workspace:*
+        version: link:../../packages/desired-fake
+      '@infra-plane/desired-iac-dir':
+        specifier: workspace:*
+        version: link:../../packages/desired-iac-dir
       '@infra-plane/drill-fake':
         specifier: workspace:*
         version: link:../../packages/drill-fake
@@ -598,6 +604,29 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/desired-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/desired-iac-dir:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
     devDependencies:
       '@infra-plane/config':
         specifier: workspace:*

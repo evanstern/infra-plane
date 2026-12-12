@@ -862,6 +862,16 @@ function BackupFlagFamily() {
   );
 }
 
+function DriftFamily() {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {STATES.filter((s) => s.family === "Drift").map((s) => (
+        <StatusBadge key={s.state} family="Drift" state={s.state} />
+      ))}
+    </div>
+  );
+}
+
 function CoverageDemo() {
   const rows: {
     column: string;
@@ -1021,6 +1031,14 @@ export default function DesignPage() {
           lede="Covered, gap and not applicable as pills, then as matrix cells: icon only, the label in the name and the tooltip, one with the highlight outline."
         >
           <CoverageDemo />
+        </Section>
+
+        <Section
+          id="drift"
+          title="Drift family"
+          lede="In sync, drifted, missing and unknown: a stack's Declared, On host and Running columns on the Drift report. Drifted and missing share the action hue and differ by icon; unknown is dashed."
+        >
+          <DriftFamily />
         </Section>
 
         <Section

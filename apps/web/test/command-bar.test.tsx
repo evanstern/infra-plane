@@ -87,6 +87,7 @@ function setup(path = "/estate") {
           { path: "estate", element: <p>Estate page</p> },
           { path: "inbox", element: <p>Inbox page</p> },
           { path: "estate/reports/backups", element: <p>Backups report</p> },
+          { path: "estate/reports/drift", element: <p>Drift report</p> },
           { path: "ask", element: <p>Ask page</p> },
           {
             path: "estate/vms/:vmid",
@@ -203,6 +204,15 @@ describe("Go to (D1, D4)", () => {
     expect(screen.getByText("Reports")).toBeTruthy();
     await userEvent.keyboard("{Enter}");
     await waitFor(() => expect(router.state.location.pathname).toBe("/estate/reports/backups"));
+  });
+
+  it("finds the Drift report under Reports and opens it (spec 056)", async () => {
+    const { router } = setup("/inbox");
+    await openWithKeys();
+    await userEvent.keyboard("drift");
+    expect(screen.getByText("Reports")).toBeTruthy();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/estate/reports/drift"));
   });
 
   it("shows recent conversations and pages for an empty query", async () => {

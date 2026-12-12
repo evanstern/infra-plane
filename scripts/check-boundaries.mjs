@@ -122,6 +122,8 @@ const PURE_ADAPTERS = [
   { dir: "packages/mount-fake", testOnly: new Set(["vitest"]) },
   { dir: "packages/storage-synology", testOnly: new Set(["vitest"]) },
   { dir: "packages/mount-ssh", testOnly: new Set(["vitest"]) },
+  // Spec 056: the fake desired-state source imports the core port and nothing else.
+  { dir: "packages/desired-fake", testOnly: new Set(["vitest"]) },
 ];
 const isAllowedForPureAdapter = (spec) => spec === "@infra-plane/core";
 for (const { dir: adapter, testOnly } of PURE_ADAPTERS) {

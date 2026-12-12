@@ -50,6 +50,7 @@ export function serviceLayout(over: Partial<ServiceLayoutData> = {}): ServiceLay
     health: null,
     backupKey: "service:shop",
     recent: [change],
+    disagreements: [],
     ...over,
   };
 }

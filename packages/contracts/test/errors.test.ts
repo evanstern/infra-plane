@@ -61,6 +61,7 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "storage.unknown_share": [404, false],
   "storage.unknown_instance": [404, false],
   "storage.no_remount": [409, false],
+  "drift.not_found": [404, false],
 };
 
 describe("error registry", () => {

@@ -1,6 +1,7 @@
 // The Inbox kind registry's types (spec 034 D1). A kind turns facts the core already holds into
 // inbox items; the Inbox service walks the registered kinds and knows none of them by name.
 import type {
+  DriftReport,
   ForecastDetail,
   HealthReportView,
   HygieneReportView,
@@ -35,6 +36,8 @@ export interface CollectContext {
   readonly health?: HealthReportView;
   /** Storage subjects that are filling or full, with their forecasts; absent without storage. */
   readonly storage?: readonly StorageFact[];
+  /** The drift report (spec 056); absent when no desired-state source is configured. */
+  readonly drift?: DriftReport;
   /** The host hygiene report (spec 048); absent when no hygiene source is configured. */
   readonly hygiene?: HygieneReportView;
   /** Throwaway drill targets left behind (spec 049); absent when drills are not configured. */

@@ -16,6 +16,12 @@
       "path": "../../packages/catalog-akashic"
     },
     {
+      "path": "../../packages/desired-fake"
+    },
+    {
+      "path": "../../packages/desired-iac-dir"
+    },
+    {
       "path": "../../packages/core"
     },
     {

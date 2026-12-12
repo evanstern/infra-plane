@@ -39,15 +39,19 @@ import {
   createdAgentRuntimeSchema,
   type DependenciesResponse,
   type DependencyGraphView,
+  type DriftReport,
   type DrillsResponse,
   dependenciesResponseSchema,
   dependencyGraphSchema,
+  driftReportSchema,
   drillsResponseSchema,
   type EntityHealthView,
   type ErrorCode,
   entityHealthSchema,
   errorEnvelopeSchema,
+  type FactDisagreement,
   type ForecastDetail,
+  factDisagreementSchema,
   forecastDetailSchema,
   type HealthReportView,
   type HygieneEntityView,
@@ -106,6 +110,7 @@ import {
   type SnapshotListView,
   type SnapshotView,
   type StackDetail,
+  type StackDrift,
   type StartInvestigationRequest,
   type StartRunRequest,
   type StorageInstanceView,
@@ -120,6 +125,7 @@ import {
   shareViewSchema,
   snapshotListSchema,
   stackDetailSchema,
+  stackDriftSchema,
   storageInstanceViewSchema,
   storageReportSchema,
   subjectDetailSchema,
@@ -822,6 +828,29 @@ async function orAbsent<T>(read: () => Promise<T>, absent: T): Promise<T> {
   }
 }
 
+// ---- Desired vs actual (spec 056) ----
+
+export type { DriftReport, FactDisagreement, StackDrift };
+
+/** GET /api/drift. A deployment with no desired-state source answers an empty report. */
+export function getDriftReport(): Promise<DriftReport> {
+  return request("/api/drift", null, driftReportSchema);
+}
+
+/** One stack's three-way view; null when no source or runtime knows the stack. */
+export async function getStackDrift(host: string, stack: string): Promise<StackDrift | null> {
+  try {
+    return await request(
+      `/api/drift/${encodeURIComponent(host)}/${encodeURIComponent(stack)}`,
+      null,
+      stackDriftSchema,
+    );
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
 export const getStorageInstances = (): Promise<StorageInstanceView[]> =>
   orAbsent(() => request("/api/storage/instances", null, storageInstanceViewSchema.array()), []);
 
@@ -865,6 +894,15 @@ export function createRemountPlan(
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ action: "storage.remount", params }),
   });
+}
+
+/** GET /api/services/:name/disagreements: catalog facts that live state contradicts. */
+export function getServiceDisagreements(name: string): Promise<FactDisagreement[]> {
+  return request(
+    `/api/services/${encodeURIComponent(name)}/disagreements`,
+    null,
+    factDisagreementSchema.array(),
+  );
 }
 
 // ---- Dependency map (spec 055) ----

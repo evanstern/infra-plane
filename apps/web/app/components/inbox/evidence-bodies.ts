@@ -6,6 +6,7 @@ import { ScheduleFailedBody } from "~/components/schedules/failed-run-body";
 import type { InboxItem } from "~/lib/api";
 import { AlertGroupBody } from "./alert-group-body";
 import { CheckHistoryBody } from "./check-history-body";
+import { DriftBody } from "./drift-body";
 import { DrillLeftoverBody } from "./drill-leftover-body";
 import { HygieneBody } from "./hygiene-body";
 import { StorageWillFillBody } from "./storage-will-fill-body";
@@ -32,6 +33,8 @@ registerEvidenceBody("check.silent", CheckHistoryBody);
 // Storage that will fill shows its capacity chart with the forecast (spec 060).
 registerEvidenceBody("storage.will-fill", StorageWillFillBody);
 
+// The drift kind of spec 056 shows the stack's declared and running images side by side.
+registerEvidenceBody("drift.detected", DriftBody);
 // Alert groups (spec 059) list their alerts and last pushes.
 registerEvidenceBody("alert.group", AlertGroupBody);
 // The hygiene kind of spec 048 shows the host's pending updates and reboot reason.

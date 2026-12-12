@@ -142,6 +142,7 @@ export type GateErrorCode = Extract<
   | "catalog.not_found"
   | "catalog.read_only"
   | "catalog.invalid"
+  | "drift.not_found"
   | "dependencies.bad_entity"
   | "dependencies.not_found"
   | "agent.run_finished"

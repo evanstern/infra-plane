@@ -36,6 +36,7 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_share",
     "get_storage_forecast",
     "propose_remount",
+    "get_drift",
     "get_host_hygiene",
     "list_host_hygiene",
     "list_drills",
@@ -161,6 +162,7 @@ export const portFeatures = (
         | "alerts"
         | "detectors"
         | "drills"
+        | "drift"
       >
     >,
 ): PortFeatures => ({
@@ -178,6 +180,8 @@ export const portFeatures = (
         },
       }
     : {}),
+  // The drift service exists when a desired-state source is configured (spec 056).
+  ...(services.drift ? { drift: { sources: true } } : {}),
   // The dependency service exists whenever the hypervisor is configured (spec 055).
   ...(services.dependencies ? { dependencies: { graph: true } } : {}),
   // The alert and detector services exist when alerts are configured (spec 059).
