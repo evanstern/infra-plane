@@ -17,6 +17,7 @@ import type {
 } from "@infra-plane/contracts";
 import type { z } from "zod";
 import type { Actor } from "../../domain/audit.js";
+import type { KeepRule } from "../../domain/safety-snapshots.js";
 import type { HypervisorPort } from "../../ports/hypervisor.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import type { AgentKeyService } from "../agent-keys.js";
@@ -26,8 +27,10 @@ import type { AuditService } from "../audit-service.js";
 import type { BackupService } from "../backups.js";
 import type { CatalogService } from "../catalog.js";
 import type { CoverageService } from "../coverage.js";
+import type { DependencyService } from "../dependencies/service.js";
 import type { DetectorService } from "../detectors/service.js";
 import type { DocumentService } from "../documents.js";
+import type { DriftService } from "../drift.js";
 import type { DrillService } from "../drills/service.js";
 import type { Gate } from "../gate.js";
 import type { HealthService } from "../health.js";
@@ -61,10 +64,16 @@ export interface OperationServices {
   readonly hygiene?: HygieneService;
   /** The restore-drill service; present when drills are configured (spec 049). */
   readonly drills?: DrillService;
+  /** The keep rule of safety snapshots (spec 050 D5); the defaults when absent. */
+  readonly safetyKeepRule?: KeepRule;
   /** The service catalog; present when one is configured (spec 046). */
   readonly catalog?: CatalogService;
   /** The coverage matrix over the catalog and the other services (spec 046). */
   readonly coverage?: CoverageService;
+  /** The drift service; present when a desired-state source is configured (spec 056). */
+  readonly drift?: DriftService;
+  /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
+  readonly dependencies?: DependencyService;
   readonly inbox: InboxService;
   readonly scheduler: SchedulerService;
   readonly timeline: TimelineService;

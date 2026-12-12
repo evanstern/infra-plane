@@ -59,6 +59,11 @@
       ],
       "outputs": []
     },
+    "eval:demo": {
+      "dependsOn": ["build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/evals/**"],
+      "outputs": []
+    },
     "//#lint:root": {
       "dependsOn": ["@infra-plane/config#lint"],
       "inputs": [
@@ -93,6 +98,9 @@
         "packages/source-backups/package.json",
         "packages/source-backups/src/**",
         "packages/source-backups/test/**",
+        "packages/desired-fake/package.json",
+        "packages/desired-fake/src/**",
+        "packages/desired-fake/test/**",
         "packages/source-runtime/package.json",
         "packages/source-runtime/src/**",
         "packages/source-runtime/test/**",

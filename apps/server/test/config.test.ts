@@ -229,6 +229,49 @@ describe("loadConfig", () => {
       ).toEqual({ controlPort: 9501 });
     });
 
+    it("reads IP_EVAL_SETS as name=path pairs and checks each file", () => {
+      const good = JSON.stringify({
+        schema: 1,
+        name: "site",
+        cases: [{ id: "c1", question: "Where is the runbook?", expect: "answer", mustCite: ["a"] }],
+      });
+      const files: Record<string, string> = {
+        "/x/site.json": good,
+        "/x/other.json": good.replace('"site"', '"other"'),
+        "/x/bad.json": "{",
+        "/x/shape.json": JSON.stringify({ schema: 1, name: "site", cases: [] }),
+      };
+      const read = (p: string) => {
+        const f = files[p];
+        if (f === undefined) throw new Error("missing");
+        return f;
+      };
+      expect(loadConfig(base, read).evalSets).toEqual([]);
+      const two = loadConfig(
+        { ...base, IP_EVAL_SETS: "site=/x/site.json, other=/x/other.json" },
+        read,
+      );
+      expect(two.evalSets.map((s) => s.name)).toEqual(["site", "other"]);
+      const problem = (v: string, demo = false) => {
+        try {
+          loadConfig(
+            { ...base, IP_EVAL_SETS: v, ...(demo ? { IP_FAKE_SOURCE: "true" } : {}) },
+            read,
+          );
+        } catch (err) {
+          return (err as Error).message;
+        }
+        return "";
+      };
+      expect(problem("site")).toContain("name=path");
+      expect(problem("site=/x/gone.json")).toContain("cannot be read");
+      expect(problem("site=/x/bad.json")).toContain("not valid JSON");
+      expect(problem("site=/x/shape.json")).toContain("cases");
+      expect(problem("other=/x/site.json")).toContain('must be "other"');
+      expect(problem("site=/x/site.json,site=/x/site.json")).toContain("twice");
+      expect(problem("demo=/x/site.json", true)).toContain("reserved");
+    });
+
     it("refuses a source control port without the demo source, and the demo source with Akashic", () => {
       expect(failure({ ...base, IP_FAKE_SOURCE_CONTROL_PORT: "9501" }).message).toContain(
         "IP_FAKE_SOURCE_CONTROL_PORT",

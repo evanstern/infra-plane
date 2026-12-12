@@ -11,6 +11,7 @@ import { ActorTag } from "@infra-plane/ui/components/ds/actor-tag";
 import { AuditRow, IntegrityBanner } from "@infra-plane/ui/components/ds/audit-row";
 import { BackupFlagBadge, VerificationBadge } from "@infra-plane/ui/components/ds/backup-badges";
 import { BackupRow } from "@infra-plane/ui/components/ds/backup-row";
+import { BlastRadiusList } from "@infra-plane/ui/components/ds/blast-radius-list";
 import { CitationChip, type CitationState } from "@infra-plane/ui/components/ds/citation-chip";
 import { Confirmation } from "@infra-plane/ui/components/ds/confirmation";
 import { ContextChip } from "@infra-plane/ui/components/ds/context-chip";
@@ -24,6 +25,7 @@ import { LogStream } from "@infra-plane/ui/components/ds/log-stream";
 import { PlanBlock, PlanBlockCompact, PlanRow } from "@infra-plane/ui/components/ds/plan-block";
 import { PlanCard } from "@infra-plane/ui/components/ds/plan-card";
 import { ProofForm } from "@infra-plane/ui/components/ds/proof-form";
+import { ProvenanceMark, SourcesDisagreeMark } from "@infra-plane/ui/components/ds/provenance";
 import { RunToolRow } from "@infra-plane/ui/components/ds/run-tool-row";
 import { SizeTrend } from "@infra-plane/ui/components/ds/size-trend";
 import { StaleMarker } from "@infra-plane/ui/components/ds/stale-marker";
@@ -44,6 +46,9 @@ import {
   auditEntries,
   backupRecent,
   backupSubjects,
+  blastRadiusIncomplete,
+  blastRadiusNone,
+  blastRadiusSix,
   chatAnswered,
   chatPlanCompact,
   chatPlanFull,
@@ -349,6 +354,43 @@ function CitationDemo() {
         </span>
       ))}
     </p>
+  );
+}
+
+/** Spec 069: the Provenance family after a sentence's chips, and the disagreement mark that opens both excerpts. */
+function ProvenanceDemo() {
+  const a = {
+    handle: "demo-runbook#1",
+    source: "runbooks/demo-web.md: Restart",
+    version: "v14",
+    updatedAt: "2026-12-01T09:00:00Z",
+    kind: "document" as const,
+    snippet: "demo-web listens on port 8080.",
+  };
+  const b = {
+    handle: "demo-live#1",
+    source: "demo-live: get_vm",
+    version: "live",
+    updatedAt: "2026-12-09T10:00:00Z",
+    kind: "live" as const,
+    snippet: "demo-web listens on port 9090.",
+  };
+  return (
+    <div className="grid max-w-[66ch] gap-2 text-md leading-[1.7]" data-slot="provenance-demo">
+      <p>
+        A runbook says it <ProvenanceMark value="documented" />
+      </p>
+      <p>
+        Live state says it <ProvenanceMark value="observed" />
+      </p>
+      <p>
+        The assistant reasoned it from the cited facts <ProvenanceMark value="inferred" />
+      </p>
+      <p>
+        The runbook says 8080 and live state says 9090 <ProvenanceMark value="observed" />
+        <SourcesDisagreeMark a={a} b={b} live="demo-live#1" />
+      </p>
+    </div>
   );
 }
 
@@ -727,6 +769,17 @@ function PlanInChatDemo() {
   );
 }
 
+function BlastRadiusDemo() {
+  return (
+    <div className="grid max-w-xl gap-4">
+      <BlastRadiusList radius={blastRadiusSix} />
+      <BlastRadiusList radius={blastRadiusSix} collapseAfter={5} />
+      <BlastRadiusList radius={blastRadiusIncomplete} />
+      <BlastRadiusList radius={blastRadiusNone} />
+    </div>
+  );
+}
+
 function ConfirmationDemo() {
   const noop = () => undefined;
   const props = { actor: GALLERY_ACTOR, nowMs: NOW, onConfirm: noop, onCancel: noop, onUndo: noop };
@@ -842,6 +895,16 @@ function BackupFlagFamily() {
     <div className="flex flex-wrap items-center gap-2">
       {STATES.filter((s) => s.family === "Backup flag").map((s) => (
         <StatusBadge key={s.state} family="Backup flag" state={s.state} />
+      ))}
+    </div>
+  );
+}
+
+function DriftFamily() {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {STATES.filter((s) => s.family === "Drift").map((s) => (
+        <StatusBadge key={s.state} family="Drift" state={s.state} />
       ))}
     </div>
   );
@@ -1009,6 +1072,14 @@ export default function DesignPage() {
         </Section>
 
         <Section
+          id="drift"
+          title="Drift family"
+          lede="In sync, drifted, missing and unknown: a stack's Declared, On host and Running columns on the Drift report. Drifted and missing share the action hue and differ by icon; unknown is dashed."
+        >
+          <DriftFamily />
+        </Section>
+
+        <Section
           id="diff"
           title="Diff view"
           lede="A change as a file name line and hunks. Removed lines carry a minus mark, strike-through and a hidden word; added lines carry a plus mark and the ok fill. No red or amber."
@@ -1072,6 +1143,7 @@ export default function DesignPage() {
           lede="Supported, unsupported, checking and stale. Hover or focus a chip for its card."
         >
           <CitationDemo />
+          <ProvenanceDemo />
         </Section>
 
         <Section
@@ -1131,6 +1203,14 @@ export default function DesignPage() {
           lede="A record write the assistant asked for. Inline, with no border, no fill and no band, so it never reads as a plan. Pending, then the one settled line: confirmed with Undo, undone, or cancelled."
         >
           <ConfirmationDemo />
+        </Section>
+
+        <Section
+          id="blast-radius"
+          title="Blast radius list"
+          lede="What a plan takes down with its target: a count, a row per entity with its relation and one sentence, and what is not touched. Collapsed after five rows in chat; a missing source is named."
+        >
+          <BlastRadiusDemo />
         </Section>
 
         <Section

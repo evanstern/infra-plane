@@ -3,7 +3,13 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { PlanCard } from "../src/components/ds/plan-card";
-import { planApplied, planBackup, planReboot, planRollback } from "../src/lib/fixtures";
+import {
+  blastRadiusSix,
+  planApplied,
+  planBackup,
+  planReboot,
+  planRollback,
+} from "../src/lib/fixtures";
 
 const NOW = Date.parse("2026-12-09T12:05:00Z");
 const renderCard = (props: Partial<React.ComponentProps<typeof PlanCard>> & { plan: never }) =>
@@ -63,6 +69,29 @@ describe("PlanCard", () => {
     expect(onApprove).toHaveBeenCalledExactlyOnceWith(3);
   });
 
+  it("labels the approve button by the plan action: rollback stays rollback, delete says delete", () => {
+    const deletePlan = {
+      ...planRollback,
+      action: "snapshot.delete",
+      params: { names: ["before-upgrade"] },
+    };
+    const { unmount } = renderCard({ plan: planRollback as never, onApprove: vi.fn() });
+    expect(screen.getByRole("button", { name: "Approve rollback" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Approve delete" })).toBeNull();
+    unmount();
+    renderCard({ plan: deletePlan as never, onApprove: vi.fn() });
+    expect(screen.getByRole("button", { name: "Approve delete" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Approve rollback" })).toBeNull();
+  });
+
+  it("falls back to plain Approve for any other destructive action", () => {
+    renderCard({
+      plan: { ...planRollback, action: "vm.shutdown" } as never,
+      onApprove: vi.fn(),
+    });
+    expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
+  });
+
   it("shows the approver identity and the outcome once decided and applied", () => {
     renderCard({ plan: planApplied as never });
     expect(screen.getByText("Approved by")).toBeTruthy();
@@ -70,5 +99,17 @@ describe("PlanCard", () => {
     // Playwright matches this text on the span's full text content; the e2e walk relies on it.
     expect(document.body.textContent).toContain("outcome: succeeded");
     expect(screen.queryByRole("button", { name: /^Approve/ })).toBeNull();
+  });
+});
+
+describe("PlanCard blast radius", () => {
+  it("shows the blast radius when the plan carries one", () => {
+    renderCard({ plan: { ...planReboot, blastRadius: blastRadiusSix } as never });
+    expect(screen.getByRole("heading", { name: "Blast radius: 6" })).toBeTruthy();
+  });
+
+  it("shows no section for a plan made before the feature", () => {
+    renderCard({ plan: planReboot as never });
+    expect(screen.queryByText(/Blast radius/)).toBeNull();
   });
 });

@@ -26,7 +26,8 @@ export type ActionName =
   | "createSnapshot"
   | "rollback"
   | "backup"
-  | "resizeDisk";
+  | "resizeDisk"
+  | "deleteSnapshot";
 
 export interface TaskScript {
   /** taskStatus answers "running" this many times before the final answer. Default 0. */
@@ -60,7 +61,12 @@ export interface StubHypervisor extends HypervisorPort {
     patch: Partial<Pick<Vm, "status" | "lock" | "name" | "configDigest">>,
   ): void;
   removeVm(vmid: number): void;
-  addSnapshot(vmid: number, name: string, includesMemory?: boolean): void;
+  addSnapshot(
+    vmid: number,
+    name: string,
+    includesMemory?: boolean,
+    extra?: { description?: string; takenAt?: Date },
+  ): void;
   /** Script for the next task created by an action call (FIFO). */
   script(...scripts: TaskScript[]): void;
   /** The next call of this action throws. */
@@ -133,7 +139,7 @@ export const createStubHypervisor = (): StubHypervisor => {
     backupList: [],
     caps: {
       power: { start: true, shutdown: true, reboot: true },
-      snapshots: { create: true, rollback: true, memoryState: true },
+      snapshots: { create: true, rollback: true, delete: true, memoryState: true },
       configDigest: true,
       taskLog: true,
       backups: { list: false, create: false },
@@ -182,6 +188,15 @@ export const createStubHypervisor = (): StubHypervisor => {
       if (!stub.consoleOpener) throw new PortError("Unsupported", "no console");
       return stub.consoleOpener(ref);
     },
+    deleteSnapshot: async (ref, o) => {
+      const task = await action<{ name: string }>("deleteSnapshot")(ref, o);
+      // The stub applies the delete when the call is accepted, so drift tests see it gone.
+      snapshots.set(
+        ref.vmid,
+        (snapshots.get(ref.vmid) ?? []).filter((s) => s.name !== o.name),
+      );
+      return task;
+    },
     listBackups: async () => [...stub.backupList],
     backup: action("backup"),
     taskStatus: async (task): Promise<TaskState> => {
@@ -213,12 +228,12 @@ export const createStubHypervisor = (): StubHypervisor => {
     removeVm: (vmid) => {
       vms.delete(vmid);
     },
-    addSnapshot: (vmid, name, includesMemory = false) => {
+    addSnapshot: (vmid, name, includesMemory = false, extra = {}) => {
       const list = snapshots.get(vmid) ?? [];
       list.push({
         name,
-        takenAt: new Date(0),
-        description: "",
+        takenAt: extra.takenAt ?? new Date(0),
+        description: extra.description ?? "",
         includesMemory,
         parent: null,
       });

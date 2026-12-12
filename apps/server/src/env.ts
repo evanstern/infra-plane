@@ -13,9 +13,12 @@ import type {
   CatalogService,
   ConsoleSessions,
   CoverageService,
+  DependencyService,
   DetectorService,
   DocumentService,
+  DriftService,
   DrillService,
+  EvalService,
   Gate,
   HealthService,
   HygieneService,
@@ -24,6 +27,7 @@ import type {
   InboxService,
   InventoryService,
   JobKind,
+  KeepRule,
   Qa,
   QaConfirmations,
   QaReview,
@@ -36,6 +40,7 @@ import type {
   VmTranscodesService,
 } from "@infra-plane/core";
 import type { Config } from "./config.js";
+import type { DependencyWiring } from "./dependencies-wiring.js";
 import type { QaPorts } from "./qa-wiring.js";
 import type { ReportBinding } from "./reports-wiring.js";
 
@@ -50,6 +55,11 @@ export interface AppDeps {
   readonly inventory?: InventoryService;
   /** Write gate; createApp builds one when omitted (start-up builds it to run recovery first). */
   readonly gate?: Gate;
+  /**
+   * Dependency map wiring (spec 055); createApp builds one when omitted. Start-up builds it first so
+   * the write gate can store each plan's blast radius, and createApp binds the catalog to it.
+   */
+  readonly dependencyWiring?: DependencyWiring;
   /** Backup state service; createApp builds one when omitted (start-up builds it to start and stop it). */
   readonly backups?: BackupService;
   /** Workload-runtime inventory; absent when no runtime is configured (spec 044). Start-up builds and starts it. */
@@ -75,6 +85,8 @@ export interface AppDeps {
   readonly catalog?: CatalogService;
   /** Coverage matrix over the catalog; createApp builds it when a catalog exists and this is omitted. */
   readonly coverage?: CoverageService;
+  /** Drift service (spec 056); createApp builds it from the configuration when omitted. */
+  readonly drift?: DriftService;
   /** Cited Q&A ports; createApp builds them from the configuration when omitted. */
   readonly qa?: QaPorts;
   /** The Q&A service; createApp builds one when omitted (start-up builds it to drain it on shutdown). */
@@ -85,6 +97,8 @@ export interface AppDeps {
   readonly scheduler?: SchedulerService;
   /** The report service (spec 054); createApp builds one when omitted. */
   readonly reports?: ReportService;
+  /** The answer-quality eval service (spec 068); createApp builds one when omitted. */
+  readonly evals?: EvalService;
   /** Start-up passes the late binding of the scheduler it built; createApp binds its report service to it. */
   readonly reportBinding?: ReportBinding;
   /** Confirm, cancel and undo of record writes; createApp builds one over the operation registry when omitted (tests inject one with record operations). */
@@ -105,6 +119,8 @@ export interface AppServices extends AppDeps {
   readonly agentKeys: AgentKeyService;
   readonly inventory: InventoryService;
   readonly gate: Gate;
+  /** The keep rule of safety snapshots (spec 050 D5), from the configuration. */
+  readonly safetyKeepRule: KeepRule;
   readonly backups: BackupService;
   readonly agentRuntimes: AgentRuntimeService;
   readonly agentRuns: AgentRunService;
@@ -123,8 +139,12 @@ export interface AppServices extends AppDeps {
   readonly qaConfirmations: QaConfirmations;
   /** The unified change timeline over the audit, backup, schedule-run and report sources. */
   readonly timeline: TimelineService;
+  /** The dependency map and blast radius (spec 055); wired whenever the hypervisor is. */
+  readonly dependencies?: DependencyService;
   /** Agent reports: weekly digests (spec 054). */
   readonly reports: ReportService;
+  /** Answer-quality evals: golden sets and their runs (spec 068). */
+  readonly evals: EvalService;
   /** Runbook search and document reads over the document sources (spec 053). */
   readonly documents: DocumentService;
 }

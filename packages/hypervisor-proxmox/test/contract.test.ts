@@ -63,6 +63,19 @@ it("proxmox adapter: filters, request shapes and drift", async () => {
       "start=0",
     );
 
+    // Delete is a DELETE on the snapshot's own path and returns the task id.
+    const task = await hv.deleteSnapshot({ node: "pve-a", vmid: 102 }, { name: "s1" });
+    expect(task).toMatch(/^UPID:pve-a:/);
+    expect(fixture.requests).toContain("DELETE /nodes/pve-a/qemu/102/snapshot/s1");
+    expect(await hv.listSnapshots({ node: "pve-a", vmid: 102 })).toEqual([]);
+    await expect(
+      hv.deleteSnapshot({ node: "pve-a", vmid: 102 }, { name: "s1" }),
+    ).rejects.toMatchObject({ code: "NotFound" });
+    await expect(
+      hv.deleteSnapshot({ node: "pve-a", vmid: 102 }, { name: "current" }),
+    ).rejects.toMatchObject({ code: "Invalid" });
+    expect(hv.capabilities().snapshots.delete).toBe(true);
+
     // A VM asked for on the wrong node (migrated away) reads as gone.
     expect(await hv.getVm({ node: "pve-b", vmid: 101 })).toBeNull();
     expect((await hv.getVm({ node: "pve-b", vmid: 201 }))?.configDigest).toMatch(/^[0-9a-f]{40}$/);

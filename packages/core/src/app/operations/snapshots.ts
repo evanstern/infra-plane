@@ -10,7 +10,9 @@ import { refusalOf } from "./types.js";
 export const listSnapshots = defineOperation({
   id: "list_snapshots",
   description:
-    "Lists a VM's snapshots, newest first: name, takenAt, description, includesMemory, parent.",
+    "Lists a VM's snapshots, newest first: name, takenAt, description, includesMemory, parent, " +
+    "and whether it is a safety snapshot (infra-plane took it before a risky change), the plan " +
+    "that took it (planId) and whether it is past the keep rule (pastKeepRule).",
   input: vmRefRequestSchema,
   effect: "read",
   display: listSnapshotsDisplay,

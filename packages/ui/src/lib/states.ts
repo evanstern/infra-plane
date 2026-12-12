@@ -19,9 +19,11 @@ export type Family =
   | "Restore proof"
   | "Check"
   | "Coverage"
+  | "Drift"
   | "Hygiene"
   | "Run"
-  | "Hypothesis";
+  | "Hypothesis"
+  | "Provenance";
 
 export type Hue =
   | "ok"
@@ -76,7 +78,10 @@ export type IconKey =
   | "ShieldAlert"
   | "RotateCcw"
   | "Send"
-  | "Hand";
+  | "Hand"
+  | "FileText"
+  | "Lightbulb"
+  | "GitCompareArrows";
 
 export interface StateEntry {
   readonly family: Family;
@@ -146,6 +151,11 @@ export const STATES: readonly StateEntry[] = [
   entry("Marker", "stale-data", "History", "stale", "pale", { label: "stale data" }),
   entry("Marker", "destructive", "TriangleAlert", "warn", "solid"),
   entry("Marker", "uncited", "CircleDashed", "unknown", "mid", { dashed: true }),
+  // Spec 069: a sentence whose two cited sources disagree. Action solid, not warn: warn is reserved
+  // for destructive state (ADR-0050, Marks).
+  entry("Marker", "sources-disagree", "GitCompareArrows", "action", "solid", {
+    label: "sources disagree",
+  }),
 
   entry("Node", "online", "Circle:filled", "ok", "mid"),
   entry("Node", "offline", "CircleX:ring", "danger", "pale"),
@@ -191,6 +201,12 @@ export const STATES: readonly StateEntry[] = [
     label: "not applicable",
   }),
 
+  // Drift (additions-proposal §1.2, spec 056): a stack's declared, on-host and running columns.
+  entry("Drift", "in-sync", "CircleCheck:ring", "ok", "mid", { label: "in sync" }),
+  entry("Drift", "drifted", "CircleAlert", "action", "solid"),
+  entry("Drift", "missing", "CircleDashed", "action", "solid"),
+  entry("Drift", "unknown", "CircleHelp", "unknown", "pale", { dashed: true }),
+
   // Hygiene (additions-proposal §5, spec 048 D5): a host's worst state; no danger hue.
   entry("Hygiene", "current", "CircleCheck:ring", "ok", "mid", { label: "up to date" }),
   entry("Hygiene", "updates", "ArrowUpCircle", "info", "mid", { label: "updates pending" }),
@@ -213,6 +229,12 @@ export const STATES: readonly StateEntry[] = [
   entry("Hypothesis", "open", "CircleHelp", "action", "solid"),
   entry("Hypothesis", "supported", "CircleCheck:ring", "ok", "mid"),
   entry("Hypothesis", "ruled-out", "CircleMinus", "neutral", "pale", { label: "ruled out" }),
+
+  // Provenance (spec 069, ADR-0050): where an answer sentence comes from. No danger or warn hue:
+  // none of these is a fault.
+  entry("Provenance", "documented", "FileText", "info", "pale"),
+  entry("Provenance", "observed", "Activity", "ok", "mid"),
+  entry("Provenance", "inferred", "Lightbulb", "violet", "pale", { dashed: true }),
 ];
 
 /**

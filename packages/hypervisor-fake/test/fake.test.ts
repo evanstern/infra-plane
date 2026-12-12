@@ -246,3 +246,45 @@ describe("fake hypervisor: resources, metrics, resize and console (spec 062)", (
     expect(await reason).toBe("vm-stopped");
   });
 });
+
+describe("fake snapshot delete (spec 050)", () => {
+  it("removes a snapshot, re-parents its child and changes the digest", async () => {
+    const hv = createFakeHypervisor({ taskDelayMs: 2 });
+    const ref = { node: "node-a", vmid: 9001 };
+    expect(hv.capabilities().snapshots.delete).toBe(true);
+    for (const name of ["a1", "b2", "c3"]) {
+      await done(hv, await hv.createSnapshot(ref, { name, description: "", includeMemory: false }));
+    }
+    const before = (await hv.getVm(ref))?.configDigest;
+    expect((await done(hv, await hv.deleteSnapshot(ref, { name: "b2" }))).status).toBe("ok");
+    const left = await hv.listSnapshots(ref);
+    expect(left.map((s) => [s.name, s.parent])).toEqual([
+      ["a1", null],
+      ["c3", "a1"],
+    ]);
+    expect((await hv.getVm(ref))?.configDigest).not.toBe(before);
+  });
+
+  it("refuses an unknown name, the current state and a locked VM; failNext fails the task once", async () => {
+    const hv = createFakeHypervisor({ taskDelayMs: 2 });
+    const ref = { node: "node-a", vmid: 9001 };
+    await done(
+      hv,
+      await hv.createSnapshot(ref, { name: "keep1", description: "", includeMemory: false }),
+    );
+    expect((await hv.precheck(ref, { kind: "snapshot.delete", name: "nope" })).ok).toBe(false);
+    expect((await hv.precheck(ref, { kind: "snapshot.delete", name: "current" })).ok).toBe(false);
+    await expect(hv.deleteSnapshot(ref, { name: "nope" })).rejects.toMatchObject({
+      code: "NotFound",
+    });
+    hv.setLock(9001, "backup");
+    expect((await hv.precheck(ref, { kind: "snapshot.delete", name: "keep1" })).ok).toBe(false);
+    hv.setLock(9001, null);
+    hv.failNext("deleteSnapshot", "snapshot has children");
+    expect(await done(hv, await hv.deleteSnapshot(ref, { name: "keep1" }))).toEqual({
+      status: "failed",
+      exitMessage: "snapshot has children",
+    });
+    expect((await hv.listSnapshots(ref)).map((s) => s.name)).toEqual(["keep1"]);
+  });
+});

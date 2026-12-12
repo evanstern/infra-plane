@@ -27,6 +27,7 @@ import { isPortError } from "../../ports/errors.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import type { AgentRunService } from "../agent-runs/runs.js";
 import type { BackupService } from "../backups.js";
+import type { DriftService } from "../drift.js";
 import type { DrillService } from "../drills/service.js";
 import type { HealthService } from "../health.js";
 import type { HygieneService } from "../hygiene/service.js";
@@ -118,6 +119,8 @@ export interface InboxServiceOptions {
   readonly runs?: Pick<AgentRunService, "waiting">;
   /** The health service (spec 045); without it the check kinds collect nothing. */
   readonly health?: Pick<HealthService, "report">;
+  /** The drift service (spec 056); without it the drift kind collects nothing. */
+  readonly drift?: Pick<DriftService, "report">;
   /** The host hygiene service (spec 048); without it the hygiene kind collects nothing. */
   readonly hygiene?: Pick<HygieneService, "report">;
   /** The restore-drill service (spec 049); without it no drill item or action appears. */
@@ -129,7 +132,7 @@ export interface InboxServiceOptions {
 const REPORT_BACKUPS = "/estate/reports/backups";
 
 export const createInboxService = (opts: InboxServiceOptions): InboxService => {
-  const { store, clock, backups, inventory, health, hygiene } = opts;
+  const { store, clock, backups, inventory, health, hygiene, drift } = opts;
   const kinds = opts.kinds ?? INBOX_KINDS;
 
   const pendingPlans = async (now: Date): Promise<PlanRecord[]> => {
@@ -168,6 +171,8 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
   const gather = async () => {
     const now = clock();
     if (backups.state().readAt === null) await backups.refreshNow().catch(() => undefined);
+    // A drift report that cannot be built leaves its kind quiet; it never takes the Inbox down.
+    const driftReport = drift ? await drift.report().catch(() => undefined) : undefined;
     const ctx: CollectContext = {
       now,
       pendingPlans: await pendingPlans(now),
@@ -175,6 +180,7 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
       inventory: inventory.snapshot(),
       ...(opts.runs ? { waitingRuns: await opts.runs.waiting() } : {}),
       ...(health ? { health: health.report() } : {}),
+      ...(driftReport ? { drift: driftReport } : {}),
       ...(hygiene ? { hygiene: await hygiene.report() } : {}),
       ...(opts.drills
         ? {

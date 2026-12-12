@@ -38,6 +38,7 @@ export const ENTITY_TABS: Record<EntityKind, readonly EntityTab[]> = {
     { id: "overview", label: "Overview", path: "" },
     { id: "health", label: "Health", path: "health" },
     { id: "changes", label: "Changes", path: "changes" },
+    { id: "dependencies", label: "Dependencies", path: "dependencies" },
     { id: "logs", label: "Logs", path: "logs" },
   ],
   // SPEC 7.2 (spec 046): Overview, Backups, Health, Changes, Logs, Docs; each only with content.
@@ -46,6 +47,7 @@ export const ENTITY_TABS: Record<EntityKind, readonly EntityTab[]> = {
     { id: "backups", label: "Backups", path: "backups" },
     { id: "health", label: "Health", path: "health" },
     { id: "changes", label: "Changes", path: "changes" },
+    { id: "dependencies", label: "Dependencies", path: "dependencies" },
     { id: "logs", label: "Logs", path: "logs" },
     { id: "docs", label: "Docs", path: "docs" },
   ],

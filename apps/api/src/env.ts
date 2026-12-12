@@ -12,8 +12,11 @@ import type {
   CatalogService,
   ConsoleSessions,
   CoverageService,
+  DependencyService,
   DetectorService,
+  DriftService,
   DrillService,
+  EvalService,
   Gate,
   HealthService,
   HygieneService,
@@ -21,6 +24,7 @@ import type {
   IdentityPort,
   InboxService,
   InventoryService,
+  KeepRule,
   Qa,
   QaConfirmations,
   QaReview,
@@ -66,10 +70,16 @@ export interface ApiServices {
   readonly hygiene?: HygieneService;
   /** The restore-drill service; absent when drills are not configured (spec 049). */
   readonly drills?: DrillService;
+  /** The keep rule of safety snapshots (spec 050 D5); the defaults when absent. */
+  readonly safetyKeepRule?: KeepRule;
   /** The service catalog; absent when none is configured (spec 046). */
   readonly catalog?: CatalogService;
   /** The coverage matrix; absent when no catalog is configured (spec 046). */
   readonly coverage?: CoverageService;
+  /** The drift service; absent when no desired-state source is configured (spec 056). */
+  readonly drift?: DriftService;
+  /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
+  readonly dependencies?: DependencyService;
   readonly inbox: InboxService;
   /** VM allocation, metric series and right-sizing hints (spec 062). */
   readonly vmResources: VmResourcesService;
@@ -86,6 +96,8 @@ export interface ApiServices {
   readonly timeline: TimelineService;
   /** Agent reports: weekly digests (spec 054). */
   readonly reports: ReportService;
+  /** Answer-quality evals: golden sets and their runs (spec 068). */
+  readonly evals: EvalService;
 }
 
 export interface ApiEnv {

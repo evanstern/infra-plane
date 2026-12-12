@@ -171,6 +171,24 @@ export const hypervisorContract = (
       expect(await statusOf(fixtures.running)).toBe("running");
     });
 
+    write("6b. deleteSnapshot removes the snapshot and the task reaches ok", async () => {
+      const { hv, fixtures } = h;
+      if (!hv.capabilities().snapshots.delete) return;
+      for (const name of ["del-a", "del-b"]) {
+        await runOk(
+          await hv.createSnapshot(fixtures.stopped, {
+            name,
+            description: "",
+            includeMemory: false,
+          }),
+        );
+      }
+      await runOk(await hv.deleteSnapshot(fixtures.stopped, { name: "del-a" }));
+      expect((await hv.listSnapshots(fixtures.stopped)).map((s) => s.name)).toEqual(["del-b"]);
+      await runOk(await hv.deleteSnapshot(fixtures.stopped, { name: "del-b" }));
+      expect(await hv.listSnapshots(fixtures.stopped)).toEqual([]);
+    });
+
     write("7. taskLog returns every line exactly once across repeated calls", async () => {
       const { hv, fixtures } = h;
       const task = await hv.start(fixtures.stopped);
@@ -234,6 +252,26 @@ export const hypervisorContract = (
           { kind: "snapshot.rollback", name: "whatever" },
         ];
         for (const a of actions) await refuses(h.fixtures.locked, a);
+      });
+
+      const del = (name: string): HypervisorAction => ({ kind: "snapshot.delete", name });
+      it("snapshot.delete: refuses an unknown name, the current state and a locked VM", async (ctx) => {
+        if (!h.hv.capabilities().snapshots.delete) ctx.skip();
+        await refuses(h.fixtures.running, del("never-taken"));
+        await refuses(h.fixtures.running, del("current"));
+        await refuses(h.fixtures.locked, del("whatever"));
+      });
+
+      it("snapshot.delete: accepts a name that exists", async (ctx) => {
+        if (opts.readOnly || !h.hv.capabilities().snapshots.delete) ctx.skip();
+        await runOk(
+          await h.hv.createSnapshot(h.fixtures.stopped, {
+            name: "pre-del",
+            description: "",
+            includeMemory: false,
+          }),
+        );
+        expect((await h.hv.precheck(h.fixtures.stopped, del("pre-del"))).ok).toBe(true);
       });
 
       it("refuses a snapshot on storage without snapshot support", async () => {
@@ -456,6 +494,9 @@ export const hypervisorContract = (
           "NotFound",
         );
         await expectPortError(hv.rollback(fixtures.missing, { name: "abc" }), "NotFound");
+        if (hv.capabilities().snapshots.delete) {
+          await expectPortError(hv.deleteSnapshot(fixtures.missing, { name: "abc" }), "NotFound");
+        }
       });
 
       it("an unknown task throws NotFound", async () => {

@@ -90,3 +90,43 @@ describe("normaliseForQuote", () => {
     expect(normaliseForQuote("“a”  ‘b’\n c")).toBe("\"a\" 'b' c");
   });
 });
+
+describe("spec 069 markers", () => {
+  it("strips [inferred], keeps citations, and does not flag an owned inference uncited", () => {
+    const r = checkSentence("So it runs on Sunday [S2] [inferred].", supplied);
+    expect(r.text).toBe("So it runs on Sunday [S2].");
+    expect(r.inferred).toBe(true);
+    expect(r.uncited).toBe(false);
+    const bare = checkSentence("So it runs on Sunday [inferred].", supplied);
+    expect(bare.inferred).toBe(true);
+    expect(bare.uncited).toBe(false);
+    expect(bare.citations).toEqual([]);
+  });
+  it("leaves near-miss forms as text and still flags the sentence uncited", () => {
+    const r = checkSentence("It runs on Sunday [Inferred].", supplied);
+    expect(r.text).toBe("It runs on Sunday [Inferred].");
+    expect(r.inferred).toBe(false);
+    expect(r.uncited).toBe(true);
+  });
+  it("accepts a disagreement whose handles were both supplied and cites both", () => {
+    const r = checkSentence("One says A, the other B [S1 differs S2].", supplied);
+    expect(r.disagreement).toEqual({ a: "S1", b: "S2" });
+    expect(r.text).toBe("One says A, the other B. [S1] [S2]");
+    expect(r.citations.map((c) => c.handle)).toEqual(["S1", "S2"]);
+    expect(r.droppedMarkers).toBe(0);
+  });
+  it("does not duplicate a marker already in the text", () => {
+    const r = checkSentence("A [S1] says x, B [S2] says y [S1 differs S2].", supplied);
+    expect(r.text).toBe("A [S1] says x, B [S2] says y.");
+  });
+  it("drops and counts a disagreement marker with an unsupplied or repeated handle", () => {
+    const missing = checkSentence("Views differ [S1 differs S9].", supplied);
+    expect(missing.disagreement).toBeNull();
+    expect(missing.droppedMarkers).toBe(1);
+    expect(missing.text).toBe("Views differ.");
+    expect(missing.uncited).toBe(true);
+    const same = checkSentence("Views differ [S1 differs S1].", supplied);
+    expect(same.disagreement).toBeNull();
+    expect(same.droppedMarkers).toBe(1);
+  });
+});

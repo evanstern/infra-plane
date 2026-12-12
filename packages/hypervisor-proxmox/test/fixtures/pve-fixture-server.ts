@@ -516,6 +516,22 @@ export const startPveFixture = async (): Promise<PveFixture> => {
         upid: makeTask(v, "vncproxy", "ok"),
       });
     }
+    if (method === "DELETE") {
+      const del = /^snapshot\/([^/]+)$/.exec(rest);
+      if (!del) return fail(res, 404, `Method 'DELETE ${path}' not implemented`);
+      const name = decodeURIComponent(del[1] ?? "");
+      const at = v.snapshots.findIndex((s) => s.name === name);
+      if (at < 0) return fail(res, 500, `snapshot '${name}' does not exist`);
+      const [gone] = v.snapshots.splice(at, 1);
+      // Children of the removed snapshot are re-parented, as PVE does.
+      for (const s of v.snapshots) {
+        if (s.parent === name) {
+          if (gone?.parent === undefined) delete s.parent;
+          else s.parent = gone.parent;
+        }
+      }
+      return reply(res, makeTask(v, "qmdelsnapshot", "ok"));
+    }
     if (rest === "status/start") {
       v.status = "running";
       return reply(res, makeTask(v, "qmstart", "ok"));

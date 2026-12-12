@@ -38,6 +38,7 @@ export interface DockerRuntimeOptions {
 export type DockerRuntime = WorkloadRuntimePort;
 
 const COMPOSE_PROJECT = "com.docker.compose.project";
+const COMPOSE_SERVICE = "com.docker.compose.service";
 const INSPECT_CONCURRENCY = 8;
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
 
@@ -164,6 +165,7 @@ export const createDockerRuntime = (opts: DockerRuntimeOptions): DockerRuntime =
         : UNGROUPED_STACK,
       id: c.Id,
       name: (c.Name ?? c.Id).replace(/^\//, ""),
+      unit: c.Config?.Labels?.[COMPOSE_SERVICE] ?? null,
       image: ref === null ? null : { ref, digest: c.Image ?? null },
       state,
       health:

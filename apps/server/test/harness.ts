@@ -21,6 +21,7 @@ import {
   createQaConfirmations,
   createVmTranscodes,
   type DetectorService,
+  type DriftService,
   type Gate,
   GateError,
   type HealthService,
@@ -44,6 +45,7 @@ import type { Hono } from "hono";
 import { buildAgentServices } from "../src/agent-runtime-wiring.js";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
+import { buildDependencies } from "../src/dependencies-wiring.js";
 import { type BuiltDrills, buildDrills } from "../src/drill-wiring.js";
 import type { AppEnv } from "../src/env.js";
 import { type BuiltHygiene, buildHygiene } from "../src/hygiene-wiring.js";
@@ -123,6 +125,8 @@ export const startHarness = async (
     /** The service catalog and its coverage matrix (spec 046); absent means no catalog. */
     catalog?: CatalogService;
     coverage?: CoverageService;
+    /** The drift service (spec 056); absent means no desired-state source. */
+    drift?: DriftService;
     /** A registry holding record operations: the confirmations service settles over it. */
     recordRegistry?: OperationRegistry;
     /** Start the scheduler's ticker (off by default so no test sees a run it did not ask for). */
@@ -135,6 +139,10 @@ export const startHarness = async (
     diskCeilingGiB?: number;
     /** IP_AGENT_RUNTIME=fake: the scripted agent runtime is offered and configured (spec 052). */
     agentRuntime?: "fake";
+    /** Extra config variables, such as IP_FAKE_SOURCE and IP_LLM_KIND for the demo eval set. */
+    configEnv?: Record<string, string>;
+    /** Cap on stored task-log lines per step (spec 051 reaches the truncated frame with it). */
+    taskLogMaxLines?: number;
   } = {},
 ): Promise<Harness> => {
   const issuer = await startFakeIssuer({
@@ -159,6 +167,7 @@ export const startHarness = async (
     IP_HYPERVISOR: "fake",
     ...(opts.timeZone ? { IP_TIMEZONE: opts.timeZone } : {}),
     ...(opts.agentRuntime ? { IP_AGENT_RUNTIME: opts.agentRuntime } : {}),
+    ...(opts.configEnv ?? {}),
   });
   const identity = await createOidcIdentity({
     issuerUrl: config.oidc.issuer,
@@ -204,6 +213,12 @@ export const startHarness = async (
       return realBackups.recordProof(actor, key, input);
     },
   };
+  const dependencyWiring = buildDependencies({
+    inventory,
+    runtime: opts.runtime ?? null,
+    clock,
+    sources: config.dependencySources,
+  });
   const drills = opts.drillPort
     ? buildDrills(config, { store, clock, port: opts.drillPort })
     : null;
@@ -215,6 +230,8 @@ export const startHarness = async (
     adapter: "fake",
     pollMs: 10,
     ...(opts.diskCeilingGiB !== undefined ? { diskCeilingGiB: opts.diskCeilingGiB } : {}),
+    ...(opts.taskLogMaxLines === undefined ? {} : { taskLogMaxLines: opts.taskLogMaxLines }),
+    blastRadius: dependencyWiring.blastRadiusForPlan,
     ...(drills
       ? {
           drill: {
@@ -240,6 +257,8 @@ export const startHarness = async (
     jobServices: reportBinding.services,
     store,
     hypervisor,
+    gate,
+    safetyRule: config.safetySnapshots,
     backups,
     probes: opts.qa?.probes ?? {},
     clock,
@@ -267,6 +286,7 @@ export const startHarness = async (
     inventory,
     gate,
     backups,
+    dependencyWiring,
     scheduler,
     reportBinding,
     audit,
@@ -279,6 +299,7 @@ export const startHarness = async (
     ...(drills ? { drills: drills.service } : {}),
     ...(opts.catalog ? { catalog: opts.catalog } : {}),
     ...(opts.coverage ? { coverage: opts.coverage } : {}),
+    ...(opts.drift ? { drift: opts.drift } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),
     ...(opts.recordRegistry
       ? {

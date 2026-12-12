@@ -11,7 +11,10 @@ const parseAll = (chunks: string[]) => {
 describe("SSE parser", () => {
   it("drops keepalive comments and reads event/data frames", () => {
     const frames = parseAll([fixture("events-report.sse")]);
-    expect(frames.map((f) => f.event)).toEqual([
+    // The true wire shape has no `event:` line: the type is in the payload, the seq in `id:`.
+    expect(frames.map((f) => f.event)).toEqual([null, null, null, null, null, null]);
+    expect(frames.map((f) => f.id)).toEqual(["0", "1", "2", "3", "4", "5"]);
+    expect(frames.map((f) => JSON.parse(f.data).event)).toEqual([
       "message.delta",
       "message.delta",
       "tool.started",

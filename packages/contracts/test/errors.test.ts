@@ -54,11 +54,14 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "catalog.not_found": [404, false],
   "catalog.read_only": [409, false],
   "catalog.invalid": [400, false],
+  "dependencies.bad_entity": [400, false],
+  "dependencies.not_found": [404, false],
   "agent.run_finished": [409, false],
   "vm.disk_shrink": [422, false],
   "vm.disk_ceiling": [422, false],
   "console.unavailable": [409, false],
   "console.busy": [409, false],
+  "drift.not_found": [404, false],
 };
 
 describe("error registry", () => {

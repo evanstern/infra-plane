@@ -20,8 +20,10 @@ import {
   auditPageSchema,
   type BackupCapabilitiesView,
   type BackupStateView,
+  type BlastRadiusView,
   backupCapabilitiesSchema,
   backupStateSchema,
+  blastRadiusSchema,
   type CatalogEntryView,
   type CatalogList,
   type CatalogPutRequest,
@@ -35,12 +37,26 @@ import {
   coverageSchema,
   createdAgentKeySchema,
   createdAgentRuntimeSchema,
+  type DependenciesResponse,
+  type DependencyGraphView,
+  type DriftReport,
   type DrillsResponse,
+  dependenciesResponseSchema,
+  dependencyGraphSchema,
+  driftReportSchema,
   drillsResponseSchema,
   type EntityHealthView,
   type ErrorCode,
+  type EvalRunList,
+  type EvalRunView,
+  type EvalSetList,
   entityHealthSchema,
   errorEnvelopeSchema,
+  evalRunListSchema,
+  evalRunViewSchema,
+  evalSetListSchema,
+  type FactDisagreement,
+  factDisagreementSchema,
   type HealthReportView,
   type HygieneEntityView,
   type HygieneReportView,
@@ -94,6 +110,7 @@ import {
   type SnapshotListView,
   type SnapshotView,
   type StackDetail,
+  type StackDrift,
   type StartInvestigationRequest,
   type StartRunRequest,
   type SubjectDetailView,
@@ -104,6 +121,7 @@ import {
   scheduleSchema,
   snapshotListSchema,
   stackDetailSchema,
+  stackDriftSchema,
   subjectDetailSchema,
   type TestSendResult,
   type TimelinePage,
@@ -676,6 +694,33 @@ export function writeReport(csrf: string | null): Promise<Report> {
 
 export const reportPath = (id: string): string => `/agents/reports/${encodeURIComponent(id)}`;
 
+// ---- Answer-quality evals (spec 068) ----
+
+export type { EvalRunList, EvalRunView, EvalSetList };
+
+export function listEvalSets(): Promise<EvalSetList> {
+  return request("/api/evals/sets", null, evalSetListSchema);
+}
+
+export function listEvalRuns(): Promise<EvalRunList> {
+  return request("/api/evals/runs?limit=100", null, evalRunListSchema);
+}
+
+export function getEvalRun(id: string): Promise<EvalRunView> {
+  return request(`/api/evals/runs/${encodeURIComponent(id)}`, null, evalRunViewSchema);
+}
+
+/** Starts a run and returns at once with the run in state `running`. */
+export function startEvalRun(set: string, csrf: string | null): Promise<EvalRunView> {
+  return request("/api/evals/runs", csrf, evalRunViewSchema, jsonPost({ set }));
+}
+
+export function cancelEvalRun(id: string, csrf: string | null): Promise<EvalRunView> {
+  return request(`/api/evals/runs/${encodeURIComponent(id)}/cancel`, csrf, evalRunViewSchema, {
+    method: "POST",
+  });
+}
+
 // ---- Unified health (spec 045) ----
 
 export type HealthReport = HealthReportView;
@@ -787,6 +832,61 @@ export function conflictCurrent(error: unknown): CatalogEntry | null {
   if (typeof details !== "object" || details === null) return null;
   const parsed = catalogEntrySchema.safeParse((details as { current?: unknown }).current);
   return parsed.success ? parsed.data : null;
+}
+
+// ---- Desired vs actual (spec 056) ----
+
+export type { DriftReport, FactDisagreement, StackDrift };
+
+/** GET /api/drift. A deployment with no desired-state source answers an empty report. */
+export function getDriftReport(): Promise<DriftReport> {
+  return request("/api/drift", null, driftReportSchema);
+}
+
+/** One stack's three-way view; null when no source or runtime knows the stack. */
+export async function getStackDrift(host: string, stack: string): Promise<StackDrift | null> {
+  try {
+    return await request(
+      `/api/drift/${encodeURIComponent(host)}/${encodeURIComponent(stack)}`,
+      null,
+      stackDriftSchema,
+    );
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** GET /api/services/:name/disagreements: catalog facts that live state contradicts. */
+export function getServiceDisagreements(name: string): Promise<FactDisagreement[]> {
+  return request(
+    `/api/services/${encodeURIComponent(name)}/disagreements`,
+    null,
+    factDisagreementSchema.array(),
+  );
+}
+// ---- Dependency map (spec 055) ----
+
+export type { BlastRadiusView, DependenciesResponse, DependencyGraphView };
+
+/** GET /api/dependencies?entity=<key>: what the entity needs and what needs it. */
+export function getDependencies(key: string): Promise<DependenciesResponse> {
+  return request(
+    `/api/dependencies?entity=${encodeURIComponent(key)}`,
+    null,
+    dependenciesResponseSchema,
+  );
+}
+
+/** GET /api/map: the whole graph, entities and edges, with the sources that were missing. */
+export function getDependencyMap(): Promise<DependencyGraphView> {
+  return request("/api/map", null, dependencyGraphSchema);
+}
+
+/** GET /api/blast-radius: what an action on the entity takes with it (default: it goes away). */
+export function getBlastRadius(key: string, action?: PlanAction): Promise<BlastRadiusView> {
+  const query = `entity=${encodeURIComponent(key)}${action ? `&action=${encodeURIComponent(action)}` : ""}`;
+  return request(`/api/blast-radius?${query}`, null, blastRadiusSchema);
 }
 
 // ---- Restore drills (spec 049) ----

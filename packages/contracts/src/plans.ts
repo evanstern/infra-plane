@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
 import { auditEntrySchema } from "./audit.js";
+import { blastRadiusSchema } from "./dependencies.js";
 import { workloadFingerprintSchema, workloadPlanTargetSchema } from "./runtime.js";
 
 export const PLAN_STATUSES = [
@@ -19,6 +20,7 @@ export const PLAN_ACTIONS = [
   "vm.reboot",
   "snapshot.create",
   "snapshot.rollback",
+  "snapshot.delete",
   "vm.backup",
   "workload.restart",
   "workload.stop",
@@ -162,6 +164,8 @@ export const planSchema = z.object({
   approvalId: z.string().nullable(),
   outcome: planOutcomeSchema.nullable(),
   outcomeMessage: z.string().nullable(),
+  /** What the plan touches, computed when it was made (spec 055); absent on older plans. */
+  blastRadius: blastRadiusSchema.optional(),
 });
 export type PlanView = z.infer<typeof planSchema>;
 
@@ -218,6 +222,9 @@ export type PlanPage = z.infer<typeof planPageSchema>;
 export const planIdSchema = z.string().min(1);
 export const vmidSchema = z.number().int().positive();
 
+/** Most snapshot names one `snapshot.delete` plan may hold (spec 050 D2). */
+export const SNAPSHOT_DELETE_MAX_NAMES = 20;
+
 export const WORKLOAD_PLAN_ACTIONS = ["workload.restart", "workload.stop"] as const;
 export const isWorkloadPlanAction = (action: string): boolean =>
   (WORKLOAD_PLAN_ACTIONS as readonly string[]).includes(action);
@@ -246,6 +253,7 @@ export const refinePlanChange = (
     vmid?: number | undefined;
     host?: string | undefined;
     workloadId?: string | undefined;
+    params?: Readonly<Record<string, unknown>> | null | undefined;
   },
   ctx: z.core.$RefinementCtx,
 ): void => {
@@ -279,6 +287,22 @@ export const refinePlanChange = (
       if (v[k] !== undefined)
         ctx.addIssue({ code: "custom", path: [k], message: `${k} is only for workload actions` });
     }
+    if (v.action === "snapshot.delete") {
+      // Shape only; the gate checks each name and that it exists (spec 050 D2).
+      const names = v.params?.names;
+      if (
+        !Array.isArray(names) ||
+        names.length < 1 ||
+        names.length > SNAPSHOT_DELETE_MAX_NAMES ||
+        !names.every((n) => typeof n === "string")
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["params", "names"],
+          message: `snapshot.delete takes params.names: 1 to ${SNAPSHOT_DELETE_MAX_NAMES} snapshot names`,
+        });
+      }
+    }
   }
 };
 
@@ -308,3 +332,29 @@ export const planListQuerySchema = z.object({
   cursor: z.string().optional(),
 });
 export type PlanListQuery = z.infer<typeof planListQuerySchema>;
+
+/**
+ * The frames of GET /api/plans/:id/log (server-sent events, ADR-0021). The `line` frame carries
+ * the step, the line number the source gave, its text, and a receive time when the line has one.
+ */
+export const planLogLineFrameSchema = z.object({
+  step: z.number().int().nonnegative(),
+  n: z.number().int().nonnegative(),
+  text: z.string(),
+  at: z.string().optional(),
+});
+export type PlanLogLineFrame = z.infer<typeof planLogLineFrameSchema>;
+
+/** Sent once per step when the stored log was cut; `after` counts the timed lines served so far. */
+export const planLogTruncatedFrameSchema = z.object({
+  step: z.number().int().nonnegative(),
+  after: z.number().int().nonnegative(),
+});
+export type PlanLogTruncatedFrame = z.infer<typeof planLogTruncatedFrameSchema>;
+
+/** Sent once, when the plan is final; the stream then closes. */
+export const planLogEndFrameSchema = z.object({
+  status: planStatusSchema,
+  outcome: planOutcomeSchema.nullable(),
+});
+export type PlanLogEndFrame = z.infer<typeof planLogEndFrameSchema>;

@@ -133,6 +133,17 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That service entry is not valid.",
   },
+  // Dependency map and blast radius (spec 055).
+  "dependencies.bad_entity": {
+    status: 400,
+    retryable: false,
+    message: "That is not a valid entity key.",
+  },
+  "dependencies.not_found": {
+    status: 404,
+    retryable: false,
+    message: "That entity is not in the dependency graph.",
+  },
   // Agent runs (spec 052).
   "agent.run_finished": {
     status: 409,
@@ -165,6 +176,12 @@ export const ERROR_CODES = {
     status: 409,
     retryable: false,
     message: "You already have a console open on this VM.",
+  },
+  // Desired vs actual (spec 056).
+  "drift.not_found": {
+    status: 404,
+    retryable: false,
+    message: "No desired-state source or runtime knows that stack.",
   },
 } as const satisfies Record<
   string,

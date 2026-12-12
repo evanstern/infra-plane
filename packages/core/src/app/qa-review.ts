@@ -19,7 +19,7 @@ import { type Actor, actorKeyOf } from "../domain/audit.js";
 import { parseId } from "../domain/ids.js";
 import type { RecordStorePort } from "../ports/record-store.js";
 import { confirmationView } from "./confirmation-view.js";
-import { assertMayRead, citationView, QaError } from "./qa.js";
+import { assertMayRead, QaError, sentenceView } from "./qa.js";
 import { getAnswerRecord, pageAnswers } from "./qa-records.js";
 import { stepViewOf } from "./tool-results.js";
 
@@ -53,18 +53,7 @@ const summaryOf = (c: ConversationRecord): ConversationSummary => ({
 export const answerView = (a: AnswerRecord): AnswerView => {
   const hidden = a.retracted || a.state === "abstained";
   const handles = new Map<string, HandleEntry>(a.handles.map((h) => [h.handle, h]));
-  const sentences: SentenceView[] = hidden
-    ? []
-    : a.sentences.map((s) => ({
-        index: s.index,
-        text: s.text,
-        uncited: s.uncited,
-        heading: s.heading,
-        citations: s.citations.flatMap((c) => {
-          const h = handles.get(c.handle);
-          return h ? [citationView(h, c)] : [];
-        }),
-      }));
+  const sentences: SentenceView[] = hidden ? [] : a.sentences.map((s) => sentenceView(s, handles));
   return {
     answerId: a.id,
     conversationId: a.conversationId,
@@ -102,10 +91,13 @@ export const createQaReview = (store: RecordStorePort): QaReview => {
       throw new QaError("forbidden", "only an operator or an agent can review conversations");
     }
     const limit = Math.min(Math.max(page.limit ?? CONVERSATION_PAGE_SIZE, 1), 100);
-    // An agent's list is filtered by the store on its key; the operator's list is unfiltered.
+    // An agent's list is filtered by the store on its key. Eval conversations (spec 068) carry a
+    // tag and never list; a conversation without one has no `tag` field, which `null` matches.
     const result = await store.query<ConversationRecord>(
       "conversation",
-      actor.kind === "agent" ? { where: { actorKey: actorKeyOf(actor) } } : {},
+      {
+        where: actor.kind === "agent" ? { actorKey: actorKeyOf(actor), tag: null } : { tag: null },
+      },
       page.cursor === undefined ? { limit } : { limit, cursor: page.cursor },
     );
     return { items: result.items.map(summaryOf), nextCursor: result.nextCursor };

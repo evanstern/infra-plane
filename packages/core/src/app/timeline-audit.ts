@@ -52,6 +52,7 @@ const ACTION_WORDS: Readonly<Record<string, string>> = {
   "vm.reboot": "reboot",
   "snapshot.create": "snapshot",
   "snapshot.rollback": "snapshot rollback",
+  "snapshot.delete": "snapshot delete",
   "vm.backup": "backup",
   "vm.disk.grow": "disk grow",
   "workload.restart": "restart",
