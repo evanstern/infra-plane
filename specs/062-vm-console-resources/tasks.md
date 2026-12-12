@@ -36,11 +36,11 @@ and run red.
 
 ## Phase 4: Server and API
 
-- [ ] T011 Config (console credential env names, media servers, disk ceiling), wiring, demo
-- [ ] T012 Routes and the console websocket proxy (R4) with origin and role checks; SC-002 test
+- [x] T011 Config (console credential env names, media servers, disk ceiling), wiring, demo
+- [x] T012 Routes and the console websocket proxy (R4) with origin and role checks; SC-002 test
 
 ## Phase 5: Web, e2e, docs
 
-- [ ] T013 Resources tab (allocation, charts, hints, passthrough, transcodes); tests; screenshots 1440/390 light/dark
-- [ ] T014 Console header action and full-size console view (noVNC); Grow disk; tests
-- [ ] T015 e2e/vm-resources.spec.ts (quickstart); docs/console.md (console user setup, rights, Vaultwarden) and README
+- [x] T013 Resources tab (allocation, charts, hints, passthrough, transcodes); tests; screenshots 1440/390 light/dark
+- [x] T014 Console header action and full-size console view (noVNC); Grow disk; tests
+- [x] T015 e2e/vm-resources.spec.ts (quickstart); docs/console.md (console user setup, rights, Vaultwarden) and README

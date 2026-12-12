@@ -158,3 +158,50 @@ it does not involve this change.
   `OperationServices.vmResources` when set, else built over the hypervisor port. The four are in the
   default agent tool set (after `plan_change`), hence in the investigator set; not in the chat set. There is no console operation.
   The five tools/list goldens gained the four tools.
+
+## Phases 4 and 5 (T011 to T015)
+
+## D14. The websocket uses `ws` directly, not `@hono/node-ws`
+
+The console upgrade is an HTTP `upgrade` event on the Node server, which Hono never sees, so
+`apps/api/src/api/console.ts` exports `createConsoleUpgrade(deps)` and the composition roots
+(`index.ts`, `dev.ts`) attach it with `server.on("upgrade")`. This keeps the gate (no `Authorization`
+header, `Origin` equal to `IP_PUBLIC_URL`'s origin, live session, numeric vmid) before the upgrade
+and testable over a real socket. Dependencies: `ws@8.23.1` and `@types/ws@8.18.2` (dev) in
+`apps/api`, and as dev dependencies in `apps/server` for the tests; `@novnc/novnc@1.7.0` (published
+2026-04-28) in `apps/web`. The lockfile diff is those importer entries, the `@novnc/novnc` package
+and the two `@infra-plane/media-*` workspace links of `apps/server`.
+
+## D15. Console error mapping (D12)
+
+Refusals that the session service raises after the upgrade close the socket with code
+`4000 + statusOf(code)` and the registry code as the reason (`4409 console.unavailable`,
+`4409 console.busy`, `4404 not-found`, `4503 unreachable`, `4403 forbidden`); the reason never
+carries more. Refusals before the upgrade (no session, agent key, wrong origin, bad vmid) are HTTP
+401, 401, 403 `csrf-failed`, 400 with the error envelope, and are audited. A browser cannot read a
+failed handshake or a close code through noVNC, so the page shows "Could not open a console" for any
+close before the first frame. `console-auth-failed` arriving late (D12) ends the session as
+`error`; the page then shows the console as closed.
+
+## D16. Media placement and demo
+
+Each configured media server names its entity (`vm:<vmid>` or `stack:<host>/<stack>`); a stack
+resolves through the runtime inventory to the VM its host runs on (`createVmTranscodes`, core). A
+server that cannot be read is listed as unreachable, never as zero transcodes. `IP_MEDIA=fake`
+places one fake server on `vm:9003` (demo-ci, the GPU VM, D6).
+
+## D17. Additions beyond the task text
+
+- `GET /api/vms/capabilities` (audited as `vms.capabilities`) so the page shows the Resources tab,
+  Console and Grow disk only where the adapter offers them; `GET /api/vms/:vmid/transcodes`.
+- Config: `IP_PVE_CONSOLE_USER`, `IP_PVE_CONSOLE_PASSWORD` (`_FILE` too), `IP_MEDIA`,
+  `IP_MEDIA_FILE`, `IP_DISK_CEILING_GIB`; wired into the gate (ceiling) and the Proxmox adapter.
+- `ChartBlock` gained an `axis` prop (`date` default, `time` for HH:MM UTC); the existing block
+  labelled days only, which made the hour and day timeframes unreadable.
+- The fake console now answers ClientInit with a ServerInit (640x400) and the first update request
+  with one raw frame, so a real noVNC client reaches "connected" and shows a screen.
+- The VM tab order test now includes `resources` after `snapshots`.
+- Commit note: the T011 commit alone does not build (the `createApp`, env and `index.ts` wiring
+  landed in the T012 commit).
+- No e2e was run (`e2e/vm-resources.spec.ts` is written only). The screenshots in
+  `/tmp/task65-shots/` come from the dev server with the fake hypervisor.

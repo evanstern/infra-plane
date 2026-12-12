@@ -187,6 +187,11 @@ Both checks print only locations, never matched values. Run them before pushing:
 bash scripts/check-denylist.sh
 ```
 
+## VM console and resources
+
+The VM page has a Resources tab and an operator-only console. Setup of the console user, the
+media-server list and disk growth: [docs/console.md](docs/console.md).
+
 ## Development
 
 `pnpm dev` builds the workspace, then runs the server with Vite in middleware mode: the UI
