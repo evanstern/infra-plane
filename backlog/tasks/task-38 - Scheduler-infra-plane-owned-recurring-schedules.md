@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:41:00Z'
-updated_date: '2026-12-12T00:16:30Z'
+updated_date: '2026-12-12T00:36:07Z'
 labels:
   - placeholder
   - roadmap
@@ -66,6 +66,8 @@ pnpm check after merge: 102/103 (store-postgres no-Docker baseline).
 Main merge (TASK-66): a8784a7. Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Main merge (TASK-46): 3289105. Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Main merge (TASK-54): d2cab7a; one Agents page, Runs then Schedules. Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
