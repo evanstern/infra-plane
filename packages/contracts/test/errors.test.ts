@@ -42,6 +42,10 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "runtime.unsupported": [409, false],
   "runtime.unreachable": [502, true],
   "health.bad_entity": [400, false],
+  "catalog.conflict": [409, false],
+  "catalog.not_found": [404, false],
+  "catalog.read_only": [409, false],
+  "catalog.invalid": [400, false],
 };
 
 describe("error registry", () => {

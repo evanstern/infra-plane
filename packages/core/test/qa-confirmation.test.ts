@@ -111,15 +111,18 @@ describe("the request", () => {
     expect(t.ops.stored.size).toBe(0);
   });
 
-  it("the production record operations are the operator-only inbox trio, each with a preview", () => {
+  it("the production record operations are the operator-only inbox trio and update_service, each with a preview", () => {
     const records = operationRegistry.list.filter((o) => o.effect === "record");
     expect(records.map((o) => o.id).sort()).toEqual([
       "inbox_dismiss",
       "inbox_snooze",
       "inbox_undo",
+      "update_service",
     ]);
     for (const op of records) {
-      expect(op.preview).toBeTypeOf("function");
+      // update_service is settled by the web form (CSRF, its own 409 check), not the chat
+      // confirmation flow, so it carries no preview (deviation D24).
+      if (op.id.startsWith("inbox_")) expect(op.preview).toBeTypeOf("function");
       expect(OPERATOR_ONLY_OPERATIONS).toContain(op.id);
     }
     // No record operation is reachable by an agent or chat.base; the inbox and inbox.item assist

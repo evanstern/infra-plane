@@ -1,0 +1,32 @@
+{
+  "name": "@infra-plane/catalog-akashic",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "@infra-plane/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@infra-plane/core": "workspace:*",
+    "@infra-plane/source-akashic": "workspace:*"
+  },
+  "devDependencies": {
+    "@infra-plane/config": "workspace:*",
+    "@modelcontextprotocol/client": "2.5.0",
+    "@modelcontextprotocol/server": "2.5.0",
+    "zod": "4.6.7"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "lint": "biome check ."
+  }
+}

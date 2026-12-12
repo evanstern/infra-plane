@@ -1,7 +1,13 @@
 // Spec 032, T007: the estate tree's data (D7). The top flag of a row is the most urgent state
 // among its own and its children's: solid rung before mid before pale; within a rung, danger
 // before action before the rest; backup flags in the server's severity order.
-import type { BackupFlag, RuntimeHostState, SubjectStateView } from "@infra-plane/contracts";
+import type {
+  BackupFlag,
+  CatalogEntryView,
+  CoverageRow,
+  RuntimeHostState,
+  SubjectStateView,
+} from "@infra-plane/contracts";
 import { describe, expect, it } from "vitest";
 import type { Inventory } from "../app/lib/api";
 import { buildEstateTree, type TreeFlag, topFlag } from "../app/lib/tree";
@@ -297,6 +303,146 @@ describe("buildEstateTree: stacks", () => {
     expect(tree.children[0]?.children[0]?.children[0]?.flag).toMatchObject({
       family: "VM",
       state: "unknown",
+    });
+  });
+});
+
+describe("buildEstateTree: services (spec 046)", () => {
+  const inv = inventory([["node-example-01", "online"]], [vm(1, "node-example-01", "running")]);
+  const host = (name: string, vmid: number | null, stacks: string[]): RuntimeHostState => ({
+    name,
+    kind: "fake",
+    vmid,
+    capabilities: {
+      stacks: true,
+      volumes: true,
+      networks: true,
+      health: true,
+      logs: true,
+      logsFollow: true,
+      restart: true,
+      stop: true,
+    },
+    reachable: true,
+    readAt: "2026-12-11T10:00:00Z",
+    error: null,
+    stacks: stacks.map((n) => ({ name: n, workloads: 1, running: 1, notRunning: 0, unhealthy: 0 })),
+  });
+  const entry = (name: string, placement: CatalogEntryView["placement"]): CatalogEntryView => ({
+    name,
+    displayName: null,
+    purpose: "",
+    placement,
+    docs: [],
+    backup: null,
+    notes: "",
+    version: 1,
+    updatedAt: "2026-12-11T10:00:00.000Z",
+    updatedBy: null,
+    sourceId: null,
+  });
+  const row = (service: string, cells: CoverageRow["cells"]): CoverageRow => ({
+    service,
+    displayName: null,
+    entity: `service:${service}`,
+    cells,
+    gaps: cells.length,
+  });
+  const gapCell = (
+    over: Partial<CoverageRow["cells"][number]> = {},
+  ): CoverageRow["cells"][number] => ({
+    column: "image-pinned",
+    family: "coverage",
+    state: "gap",
+    label: "Unpinned",
+    href: "/x",
+    reason: null,
+    ...over,
+  });
+  const hosts = [host("docker-example-01", 1, ["demo-shop"])];
+
+  it("shows a service under its stack, and its flag rises to the stack, VM, node and realm", () => {
+    const tree = buildEstateTree(inv, [], "Estate", hosts, {
+      entries: [entry("shop", { stack: "docker-example-01/demo-shop" })],
+      rows: [row("shop", [gapCell()])],
+    });
+    const stack = tree.children[0]?.children[0]?.children[0];
+    expect(stack?.kind).toBe("stack");
+    expect(stack?.children.map((s) => [s.kind, s.name, s.to])).toEqual([
+      ["service", "shop", "/estate/services/shop"],
+    ]);
+    const gap = { family: "Coverage", state: "gap" };
+    expect(stack?.children[0]?.flag).toMatchObject(gap);
+    expect(stack?.flag).toMatchObject(gap);
+    expect(tree.children[0]?.children[0]?.flag).toMatchObject(gap);
+    expect(tree.flag).toMatchObject(gap);
+  });
+
+  it("flags the worst of a service's cells: a backup flag outranks a coverage gap", () => {
+    const tree = buildEstateTree(inv, [], "Estate", hosts, {
+      entries: [entry("shop", { stack: "docker-example-01/demo-shop" })],
+      rows: [
+        row("shop", [
+          gapCell(),
+          gapCell({ column: "backed-up", family: "backup-flag", state: "no-backup" }),
+          gapCell({ column: "monitored", family: "check", state: "up" }),
+        ]),
+      ],
+    });
+    const svc = tree.children[0]?.children[0]?.children[0]?.children[0];
+    expect(svc?.flag).toMatchObject({ family: "Backup flag", state: "no-backup" });
+  });
+
+  it("has no flag for a service whose cells are all fine", () => {
+    const tree = buildEstateTree(inv, [], "Estate", hosts, {
+      entries: [entry("shop", { stack: "docker-example-01/demo-shop" })],
+      rows: [row("shop", [gapCell({ state: "covered" })])],
+    });
+    expect(tree.children[0]?.children[0]?.children[0]?.children[0]?.flag).toBeNull();
+    expect(tree.flag).toBeNull();
+  });
+
+  it("puts a VM-placed and a host-placed service under the VM, in catalog order after its stacks", () => {
+    const tree = buildEstateTree(inv, [], "Estate", hosts, {
+      entries: [
+        entry("a", { vmid: 1 }),
+        entry("b", { host: "docker-example-01" }),
+        entry("c", { stack: "docker-example-01/demo-shop" }),
+      ],
+      rows: [],
+    });
+    const vmRow = tree.children[0]?.children[0];
+    expect(vmRow?.children.map((n) => [n.kind, n.name])).toEqual([
+      ["stack", "demo-shop"],
+      ["service", "a"],
+      ["service", "b"],
+    ]);
+    expect(vmRow?.children[0]?.children.map((n) => n.name)).toEqual(["c"]);
+  });
+
+  it("collects services with no place the tree knows under a Services group", () => {
+    const tree = buildEstateTree(inv, [], "Estate", hosts, {
+      entries: [
+        entry("loose", null),
+        entry("lost", { stack: "docker-example-09/none" }),
+        entry("gone", { vmid: 99 }),
+      ],
+      rows: [row("loose", [gapCell()])],
+    });
+    const group = tree.children.at(-1);
+    expect(group).toMatchObject({ kind: "group", name: "Services" });
+    expect(group?.children.map((n) => n.name)).toEqual(["loose", "lost", "gone"]);
+    expect(group?.flag).toMatchObject({ family: "Coverage", state: "gap" });
+  });
+
+  it("uses the display name and keeps ids distinct", () => {
+    const tree = buildEstateTree(inv, [], "Estate", hosts, {
+      entries: [{ ...entry("shop", { vmid: 1 }), displayName: "The shop" }],
+      rows: [],
+    });
+    expect(tree.children[0]?.children[0]?.children[1]).toMatchObject({
+      id: "service:shop",
+      name: "The shop",
     });
   });
 });

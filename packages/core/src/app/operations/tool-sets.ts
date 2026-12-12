@@ -39,6 +39,9 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_answer_freshness",
     "list_conversations",
     "get_conversation",
+    "list_services",
+    "get_service",
+    "get_coverage",
     "list_timeline",
     "inbox_list",
     "inbox_item",
@@ -54,6 +57,8 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "inbox_snooze",
   "inbox_dismiss",
   "inbox_undo",
+  // The service catalog write (spec 046): an operator edits an entry through the web form.
+  "update_service",
 ];
 
 /**
@@ -92,13 +97,17 @@ export type PortFeatures = Readonly<Record<string, unknown>>;
 /** The features of the ports the services hold. */
 export const portFeatures = (
   services: Pick<OperationServices, "hypervisor"> &
-    Partial<Pick<OperationServices, "runtime" | "health">>,
+    Partial<Pick<OperationServices, "runtime" | "health" | "catalog">>,
 ): PortFeatures => ({
   hypervisor: services.hypervisor.capabilities(),
   // The runtime "port" is present when the inventory service exists, i.e. hosts are configured.
   ...(services.runtime ? { runtime: { hosts: true } } : {}),
   // The health service exists when a health source or a runtime host is configured (spec 045).
   ...(services.health ? { health: { sources: true } } : {}),
+  // The catalog service exists when a catalog is configured; `write` says its adapter can write (spec 046).
+  ...(services.catalog
+    ? { catalog: { configured: true, write: services.catalog.writable() } }
+    : {}),
 });
 
 /** True when the dotted path resolves to `true` in that port's capabilities; missing is false. */

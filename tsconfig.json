@@ -17,6 +17,12 @@
       "path": "packages/runtime-fake"
     },
     {
+      "path": "packages/catalog-file"
+    },
+    {
+      "path": "packages/catalog-akashic"
+    },
+    {
       "path": "packages/metrics-beszel"
     },
     {
