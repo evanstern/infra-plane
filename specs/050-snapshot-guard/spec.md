@@ -17,16 +17,16 @@ It is in lane A of wave 2.
 
 ## Operator answers
 
-Asked once, by decision cards, on 2026-12-12. Until Evan answers, this spec follows each
-card's recommended option, and this section is updated when he does.
+Asked once, by decision cards. Evan answered both on 2026-12-12 at 02:01Z, each with the
+recommended option.
 
 - **Risky kinds.** `snapshot.rollback` keeps its safety snapshot. Kinds built later that
   change disks or VM config declare themselves risky; disk expansion (TASK-65) is the first.
   Shutdown, reboot, start, snapshot create, snapshot delete and backup stay unguarded.
-  *(recommended; pending)*
+ 
 - **Clean-up.** A schedule proposes `snapshot.delete` plans for the safety snapshots that are
   past the keep rule, and the operator approves each one, as with restore drills. Nothing is
-  deleted unseen. *(recommended; pending)*
+  deleted unseen.
 
 ## Decisions this spec makes
 

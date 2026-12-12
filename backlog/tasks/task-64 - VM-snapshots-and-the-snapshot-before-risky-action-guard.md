@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T01:55:30Z'
+updated_date: '2026-12-12T02:07:39Z'
 labels:
   - placeholder
   - roadmap
@@ -67,4 +67,7 @@ Spec 050 (specs/050-snapshot-guard): snapshot.delete through the gate (destructi
 Rescoped 2026-12-11. Snapshot create and rollback, and a hard-coded safety snapshot before rollback, shipped in slice 1. Snapshot delete comes from docs/design/assistant/capabilities.md. TASK-39 merged as PR #37.
 
 Product design (TASK-96): Lives on the VM page's Snapshots tab (safety snapshots apart) and as the snapshot guard on the plan page; snapshot delete is a destructive plan, approved only on the plan page, never in chat (docs/design/product/SPEC.md sections 7.2, 8.1, 8.2). No new family; uses the built plan card.
+
+Operator answers 2026-12-12 02:01Z (decision cards): risky = rollback plus future disk/config kinds; clean-up = schedule proposes, operator approves. Both match spec 050.
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
