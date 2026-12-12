@@ -6,6 +6,7 @@ import { formatTime, useTimeFormat } from "../../lib/format";
 import { cn } from "../../lib/utils";
 import { ActorTag, toActorTag } from "./actor-tag";
 import { ApproveGuard } from "./approve-guard";
+import { BlastRadiusList } from "./blast-radius-list";
 import { StatusBadge } from "./status-badge";
 
 export const ACTION_TEXT: Record<string, string> = {
@@ -14,6 +15,7 @@ export const ACTION_TEXT: Record<string, string> = {
   "vm.reboot": "Reboot the VM",
   "snapshot.create": "Take a snapshot of the VM",
   "snapshot.rollback": "Roll the VM back to a snapshot",
+  "snapshot.delete": "Delete snapshots of the VM",
   "vm.backup": "Back up the VM to a backup storage",
 };
 
@@ -23,6 +25,14 @@ export function formatRemaining(ms: number): string {
   const m = Math.floor(total / 60);
   const s = total % 60;
   return `${m}m ${String(s).padStart(2, "0")}s`;
+}
+
+/** The approve button's label: it names what the plan does, so a delete never reads as a rollback. */
+export function approveLabelOf(plan: PlanDetail): string {
+  if (!plan.destructive) return "Approve";
+  if (plan.action === "snapshot.rollback") return "Approve rollback";
+  if (plan.action === "snapshot.delete") return "Approve delete";
+  return "Approve";
 }
 
 export function expectedResult(plan: PlanDetail): string {
@@ -39,6 +49,8 @@ export function expectedResult(plan: PlanDetail): string {
       return `A snapshot named ${snap} exists on the VM.`;
     case "snapshot.rollback":
       return `The VM is at the state of snapshot ${snap}. A safety snapshot of the current state exists.`;
+    case "snapshot.delete":
+      return "The snapshots named in the plan are deleted. They cannot be restored.";
     case "vm.backup":
       return "A new backup of the VM exists on the backup storage. The VM keeps running.";
     case "storage.remount":
@@ -57,6 +69,16 @@ export function lossOf(plan: PlanDetail): { summary: string; items: string[] } {
       items: [
         `The VM's current state is replaced by snapshot ${snap}.`,
         "Everything since that snapshot is lost, except the safety snapshot taken first (step 1).",
+      ],
+    };
+  }
+  if (plan.action === "snapshot.delete") {
+    const names = Array.isArray(plan.params.names) ? plan.params.names.map(String) : [];
+    return {
+      summary: names.length === 1 ? `snapshot ${names[0]}` : `${names.length} snapshots`,
+      items: [
+        `${names.join(", ")} will be deleted from the VM.`,
+        "A deleted snapshot cannot be restored, and nothing can be rolled back to it.",
       ],
     };
   }
@@ -363,6 +385,8 @@ export function PlanCard({
 
         {plan.rawChange ? <RawChangeSection raw={plan.rawChange} /> : null}
 
+        {plan.blastRadius ? <BlastRadiusList radius={plan.blastRadius} /> : null}
+
         {plan.destructive ? (
           <section className="rounded-md border border-border border-l-[3px] border-l-ic-warn bg-bg-warn-soft px-4 py-3">
             <h3 className="flex items-center gap-1.5 text-sm font-semibold text-fg-warn">
@@ -491,7 +515,7 @@ export function PlanCard({
             status={plan.status}
             expiresAt={plan.expiresAt}
             scope={plan.id}
-            approveLabel={plan.destructive ? "Approve rollback" : "Approve"}
+            approveLabel={approveLabelOf(plan)}
             busy={busy}
             onApprove={onApprove}
             onReject={onReject}

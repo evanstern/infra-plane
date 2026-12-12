@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
 import { auditEntrySchema } from "./audit.js";
+import { blastRadiusSchema } from "./dependencies.js";
 import { workloadFingerprintSchema, workloadPlanTargetSchema } from "./runtime.js";
 import { mountFingerprintSchema, mountPlanTargetSchema, remountParamsSchema } from "./storage.js";
 
@@ -20,12 +21,13 @@ export const PLAN_ACTIONS = [
   "vm.reboot",
   "snapshot.create",
   "snapshot.rollback",
+  "snapshot.delete",
   "vm.backup",
   "workload.restart",
   "workload.stop",
-  "storage.remount",
   "drill.run",
   "drill.cleanup",
+  "storage.remount",
 ] as const;
 /**
  * The steps of the drill family (spec 049). They are step kinds only: a plan is never requested
@@ -171,6 +173,8 @@ export const planSchema = z.object({
   approvalId: z.string().nullable(),
   outcome: planOutcomeSchema.nullable(),
   outcomeMessage: z.string().nullable(),
+  /** What the plan touches, computed when it was made (spec 055); absent on older plans. */
+  blastRadius: blastRadiusSchema.optional(),
 });
 export type PlanView = z.infer<typeof planSchema>;
 
@@ -227,6 +231,9 @@ export type PlanPage = z.infer<typeof planPageSchema>;
 export const planIdSchema = z.string().min(1);
 export const vmidSchema = z.number().int().positive();
 
+/** Most snapshot names one `snapshot.delete` plan may hold (spec 050 D2). */
+export const SNAPSHOT_DELETE_MAX_NAMES = 20;
+
 export const WORKLOAD_PLAN_ACTIONS = ["workload.restart", "workload.stop"] as const;
 export const isWorkloadPlanAction = (action: string): boolean =>
   (WORKLOAD_PLAN_ACTIONS as readonly string[]).includes(action);
@@ -259,7 +266,7 @@ export const refinePlanChange = (
     vmid?: number | undefined;
     host?: string | undefined;
     workloadId?: string | undefined;
-    params?: unknown;
+    params?: Readonly<Record<string, unknown>> | null | undefined;
   },
   ctx: z.core.$RefinementCtx,
 ): void => {
@@ -309,6 +316,22 @@ export const refinePlanChange = (
     for (const k of ["host", "workloadId"] as const) {
       if (v[k] !== undefined)
         ctx.addIssue({ code: "custom", path: [k], message: `${k} is only for workload actions` });
+    }
+    if (v.action === "snapshot.delete") {
+      // Shape only; the gate checks each name and that it exists (spec 050 D2).
+      const names = v.params?.names;
+      if (
+        !Array.isArray(names) ||
+        names.length < 1 ||
+        names.length > SNAPSHOT_DELETE_MAX_NAMES ||
+        !names.every((n) => typeof n === "string")
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["params", "names"],
+          message: `snapshot.delete takes params.names: 1 to ${SNAPSHOT_DELETE_MAX_NAMES} snapshot names`,
+        });
+      }
     }
   }
 };

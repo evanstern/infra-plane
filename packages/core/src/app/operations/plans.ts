@@ -49,6 +49,8 @@ export const planChange = defineOperation({
     "in the UI and apply_change runs it. VM actions (with vmid): vm.start, vm.shutdown " +
     "({timeoutSec?}), vm.reboot ({timeoutSec?}), snapshot.create ({name, description?, " +
     "includeMemory?}), snapshot.rollback ({name}; takes a safety snapshot first), " +
+    "snapshot.delete ({names}: 1 to 20 snapshot names of the VM; destructive, so an operator " +
+    "approves it on the plan page only), " +
     'vm.backup ({storage?, mode?: "snapshot"}; backs up a running VM to the named or default ' +
     "storage). Workload actions (with host and workloadId from get_stack): workload.restart " +
     "({timeoutSec?}), workload.stop ({timeoutSec?}; refused unless the workload is running). " +

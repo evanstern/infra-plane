@@ -4,6 +4,7 @@ import type {
   AuditEntryView as AuditEntry,
   BackupStateView,
   BackupView,
+  BlastRadiusView,
   ConfirmationView,
   PlanDetailView as PlanDetail,
   PlanPayload,
@@ -609,4 +610,109 @@ export const confirmationPending: ConfirmationView = {
   reason: null,
   canUndo: false,
   settledAt: null,
+};
+
+// ---- Blast radius (spec 055) ----
+
+const radiusEntry = (
+  key: string,
+  kind: string,
+  name: string,
+  relation: BlastRadiusView["entries"][number]["relation"],
+  via: string | null,
+  hop: number,
+  sentence: string,
+): BlastRadiusView["entries"][number] =>
+  ({ key, kind, name, relation, via, hop, sentence }) as BlastRadiusView["entries"][number];
+
+/** A reboot of VM 9001: six entities, so the chat block collapses after five. */
+export const blastRadiusSix: BlastRadiusView = {
+  target: "vm:9001",
+  effect: "unavailable",
+  entries: [
+    radiusEntry(
+      "host:demo-docker-01",
+      "host",
+      "demo-docker-01",
+      "runs-on",
+      null,
+      1,
+      "Unavailable while demo-web restarts.",
+    ),
+    radiusEntry(
+      "stack:demo-docker-01/shop",
+      "stack",
+      "shop",
+      "runs-on",
+      null,
+      2,
+      "Unavailable while demo-web restarts.",
+    ),
+    radiusEntry(
+      "stack:demo-docker-01/proxy",
+      "stack",
+      "proxy",
+      "runs-on",
+      null,
+      2,
+      "Unavailable while demo-web restarts.",
+    ),
+    radiusEntry(
+      "workload:demo-docker-01/web",
+      "workload",
+      "demo-shop-web",
+      "runs-on",
+      null,
+      3,
+      "Unavailable while demo-web restarts.",
+    ),
+    radiusEntry(
+      "service:shop",
+      "service",
+      "Shop",
+      "placed-on",
+      null,
+      3,
+      "Unavailable while demo-web restarts.",
+    ),
+    radiusEntry(
+      "service:proxy",
+      "service",
+      "Proxy",
+      "depends-on",
+      "routes to",
+      4,
+      "routes to Shop; loses it while it restarts.",
+    ),
+  ],
+  untouched: 4,
+  truncated: false,
+  complete: true,
+  missing: [],
+  computedAt: "2026-12-09T12:00:00Z",
+};
+
+/** A snapshot: nothing goes down. */
+export const blastRadiusNone: BlastRadiusView = {
+  target: "vm:9001",
+  effect: "none",
+  entries: [],
+  untouched: 10,
+  truncated: false,
+  complete: true,
+  missing: [],
+  computedAt: "2026-12-09T12:00:00Z",
+};
+
+/** A runtime that could not be read: the list says so instead of claiming it is complete. */
+export const blastRadiusIncomplete: BlastRadiusView = {
+  ...blastRadiusSix,
+  entries: blastRadiusSix.entries.slice(0, 1),
+  complete: false,
+  missing: [
+    {
+      source: "runtime",
+      reason: "Runtime host demo-docker-01 unreachable: stacks may be missing.",
+    },
+  ],
 };

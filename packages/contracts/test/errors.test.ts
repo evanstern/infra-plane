@@ -54,6 +54,8 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "catalog.not_found": [404, false],
   "catalog.read_only": [409, false],
   "catalog.invalid": [400, false],
+  "dependencies.bad_entity": [400, false],
+  "dependencies.not_found": [404, false],
   "agent.run_finished": [409, false],
   "storage.bad_share": [400, false],
   "storage.unknown_share": [404, false],

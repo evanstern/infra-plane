@@ -1,0 +1,24 @@
+// The risk table (spec 050 D3): each plan action declares here whether it is risky. The gate puts
+// a safety snapshot step in front of the steps of every risky plan, whoever proposed or applies
+// it. A new action must be given a value, so the type refuses a table that leaves one out.
+import type { PlanAction } from "./plan.js";
+
+/**
+ * Risky: the change can lose state the operator cannot get back by planning another change.
+ * Only rollback is risky today; disk expansion and later config changes add themselves as they are
+ * built. Shutdown, reboot, start, snapshot create, snapshot delete and backup stay unguarded.
+ */
+export const RISKY_ACTIONS: Readonly<Record<PlanAction, boolean>> = {
+  "vm.start": false,
+  "vm.shutdown": false,
+  "vm.reboot": false,
+  "snapshot.create": false,
+  "snapshot.rollback": true,
+  "snapshot.delete": false,
+  "vm.backup": false,
+  "workload.restart": false,
+  "workload.stop": false,
+  "drill.run": false,
+  "drill.cleanup": false,
+  "storage.remount": false,
+};

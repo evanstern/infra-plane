@@ -9,6 +9,7 @@ const ACTION_LABEL: Record<PlanRecord["action"], string> = {
   "vm.reboot": "Reboot",
   "snapshot.create": "Create a snapshot of",
   "snapshot.rollback": "Roll back",
+  "snapshot.delete": "Delete snapshots of",
   "vm.backup": "Back up",
   "workload.restart": "Restart",
   "workload.stop": "Stop",
@@ -77,6 +78,7 @@ export const planPayload = (plan: PlanRecord, variant: PlanVariant): PlanPayload
         proposedBy: plan.requestedBy,
         via: "assistant",
         rawChange: planRawChange(plan),
+        ...(plan.blastRadius ? { blastRadius: plan.blastRadius } : {}),
       };
     case "row":
       return { variant, ...common };

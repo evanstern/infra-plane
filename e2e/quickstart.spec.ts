@@ -113,7 +113,7 @@ test.describe("quickstart walk", () => {
     const snap = `e2e-${Date.now()}`;
     await signIn(page);
     await page.goto("/estate/vms/9002/snapshots");
-    await expect(page.getByRole("heading", { name: "Snapshots" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Snapshots", exact: true })).toBeVisible();
     await page.getByLabel("Name", { exact: true }).fill(snap);
     await page.getByLabel("Description").fill("created by the e2e walk");
     await expect(page.getByLabel("Include memory")).toBeVisible();

@@ -136,6 +136,23 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   decision is [ADR-0028](docs/adr/0028-service-catalog-port.md). The walk-through is
   [`specs/046-entity-pages-coverage/quickstart.md`](specs/046-entity-pages-coverage/quickstart.md).
 
+## What the dependency map does
+
+- **A blast radius on every plan.** The plan page and the chat plan block list what a change takes
+  with it: the runtime host on a VM, its stacks and workloads, the services placed there and the
+  services that declared they depend on one of those. A snapshot or backup says "No downtime
+  expected". The list is stored with the plan, so what was approved is what was shown.
+- **A Dependencies tab.** A stack or service with at least one link has a tab with what it needs
+  and what needs it, each row tagged Discovered or Declared.
+- **The map.** `/estate/map` draws nodes, VMs, runtime hosts, stacks and services in columns;
+  select one to highlight what goes with it. Below 700 px it becomes the selected entity's list.
+- **Declare what no port can see.** "Depends on" rows on a service's edit form write the catalog.
+- **Choose the sources.** `IP_DEPENDENCY_SOURCES` picks `hypervisor`, `runtime` and `catalog`;
+  the default is every source that is configured. Agents ask through `get_dependencies` and
+  `get_blast_radius`. Setup, one section per source: [`docs/dependencies.md`](docs/dependencies.md).
+  The walk-through is
+  [`specs/055-dependency-map/quickstart.md`](specs/055-dependency-map/quickstart.md).
+
 ## Change timeline
 
 - **One list of changes.** The Timeline page shows plans proposed, approved and applied, backup

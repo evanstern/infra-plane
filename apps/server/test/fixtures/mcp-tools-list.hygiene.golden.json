@@ -69,7 +69,7 @@
   },
   {
     "name": "plan_change",
-    "description": "Plans a change to a VM, a workload or a client mount. Nothing changes until an operator approves the plan in the UI and apply_change runs it. VM actions (with vmid): vm.start, vm.shutdown ({timeoutSec?}), vm.reboot ({timeoutSec?}), snapshot.create ({name, description?, includeMemory?}), snapshot.rollback ({name}; takes a safety snapshot first), vm.backup ({storage?, mode?: \"snapshot\"}; backs up a running VM to the named or default storage). Workload actions (with host and workloadId from get_stack): workload.restart ({timeoutSec?}), workload.stop ({timeoutSec?}; refused unless the workload is running). Mount action: storage.remount (params {host, mountPoint, share} of a declared client mount; propose_remount is the shorter way). Restore drills, when configured: drill.run (with vmid; {backupId?}; restores a backup of the VM into a throwaway VM, checks it, records a restore proof and removes it) and drill.cleanup ({targetId}; no vmid; removes a throwaway VM a drill left behind). Plans expire.",
+    "description": "Plans a change to a VM, a workload or a client mount. Nothing changes until an operator approves the plan in the UI and apply_change runs it. VM actions (with vmid): vm.start, vm.shutdown ({timeoutSec?}), vm.reboot ({timeoutSec?}), snapshot.create ({name, description?, includeMemory?}), snapshot.rollback ({name}; takes a safety snapshot first), snapshot.delete ({names}: 1 to 20 snapshot names of the VM; destructive, so an operator approves it on the plan page only), vm.backup ({storage?, mode?: \"snapshot\"}; backs up a running VM to the named or default storage). Workload actions (with host and workloadId from get_stack): workload.restart ({timeoutSec?}), workload.stop ({timeoutSec?}; refused unless the workload is running). Mount action: storage.remount (params {host, mountPoint, share} of a declared client mount; propose_remount is the shorter way). Restore drills, when configured: drill.run (with vmid; {backupId?}; restores a backup of the VM into a throwaway VM, checks it, records a restore proof and removes it) and drill.cleanup ({targetId}; no vmid; removes a throwaway VM a drill left behind). Plans expire.",
     "inputSchema": {
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -82,12 +82,13 @@
             "vm.reboot",
             "snapshot.create",
             "snapshot.rollback",
+            "snapshot.delete",
             "vm.backup",
             "workload.restart",
             "workload.stop",
-            "storage.remount",
             "drill.run",
-            "drill.cleanup"
+            "drill.cleanup",
+            "storage.remount"
           ],
           "description": "The change to plan."
         },
@@ -245,7 +246,7 @@
   },
   {
     "name": "list_snapshots",
-    "description": "Lists a VM's snapshots, newest first: name, takenAt, description, includesMemory, parent.",
+    "description": "Lists a VM's snapshots, newest first: name, takenAt, description, includesMemory, parent, and whether it is a safety snapshot (infra-plane took it before a risky change), the plan that took it (planId) and whether it is past the keep rule (pastKeepRule).",
     "inputSchema": {
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -528,6 +529,66 @@
           "type": "string"
         }
       }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "get_dependencies",
+    "description": "Reads what an entity needs and what needs it: the runtime host a VM carries, the stacks that share a volume or a network, the services placed on a stack and the links an operator declared between services. Each edge says whether it was discovered or declared. `missing` names a source that could not be read, so the answer may be incomplete.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "minLength": 1,
+          "description": "An entity key: vm:<vmid>, node:<name>, host:<name>, stack:<host>/<stack>, workload:<host>/<id> or service:<name>."
+        }
+      },
+      "required": ["entity"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "get_blast_radius",
+    "description": "Reads what an action on an entity would take with it: every entity that needs it, directly or through another, with the relation it was reached by, the hop count and a sentence on what happens to it, then how many entities are not touched. Without `action` the entity is taken as gone (unavailable). `complete` is false when a source could not be read; `missing` says which.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "minLength": 1,
+          "description": "An entity key: vm:<vmid>, node:<name>, host:<name>, stack:<host>/<stack>, workload:<host>/<id> or service:<name>."
+        },
+        "action": {
+          "description": "A plan action, for example vm.reboot.",
+          "type": "string",
+          "enum": [
+            "vm.start",
+            "vm.shutdown",
+            "vm.reboot",
+            "snapshot.create",
+            "snapshot.rollback",
+            "snapshot.delete",
+            "vm.backup",
+            "workload.restart",
+            "workload.stop",
+            "drill.run",
+            "drill.cleanup",
+            "storage.remount"
+          ]
+        }
+      },
+      "required": ["entity"]
     },
     "annotations": {
       "readOnlyHint": true,

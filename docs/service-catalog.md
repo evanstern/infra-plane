@@ -56,6 +56,7 @@ Sells things to customers.
     { "title": "Design note", "ref": "akashic:<entry id>" }
   ],
   "backup": { "expected": "subject", "subject": "service:shop" },
+  "dependsOn": [{ "service": "database", "label": "reads" }],
   "notes": "",
   "version": 3,
   "updatedAt": "2026-12-11T10:00:00.000Z",
@@ -75,6 +76,11 @@ Fields:
   `{ "expected": "none", "reason": "..." }` or `null`. With `none`, Backed up and Restore-tested are
   not applicable and the reason is the tooltip. With `null`, the subject `service:<name>` is looked
   for, and a gap shows when the backup service does not know it.
+- `dependsOn`: up to 20 `{ service, label }` rows, the services this one needs. `service` is a
+  catalog name (a name not in the catalog is kept and shown as an unknown service); `label` is 1 to
+  40 characters, such as `reads`, `routes to` or `calls`; a service cannot name itself. Optional:
+  an older entry reads as no links. The rows are the Declared edges of the dependency map
+  ([`dependencies.md`](dependencies.md)); edit them with "Add a dependency" on the edit form.
 - `version`: a whole number from 1. The adapter writes it; every save adds 1.
 
 An entry that does not parse is listed on Estate as an unreadable entry, with its Akashic id and

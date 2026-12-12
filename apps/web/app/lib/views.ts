@@ -244,6 +244,10 @@ export const backupsReportView: ViewHandle = () => {
   return { key: "estate:backups", name: "Backups", icon: "backups", kind: "backups" };
 };
 
+export const dependencyMapView: ViewHandle = () => {
+  return { key: "estate:map", name: "Dependency map", icon: "estate", kind: "estate" };
+};
+
 export const healthReportView: ViewHandle = () => {
   return { key: "estate:health", name: "Health", icon: "view", kind: "health" };
 };

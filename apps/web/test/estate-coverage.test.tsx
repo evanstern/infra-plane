@@ -57,6 +57,16 @@ function renderPage(data: Record<string, unknown>) {
   render(<RouterProvider router={router} />);
 }
 
+describe("Estate map link (spec 055)", () => {
+  it("links to the dependency map", async () => {
+    renderPage({ coverage: COVERAGE, catalog: { ...catalog, entries: [{}] } });
+    await screen.findByRole("table", { name: "Service coverage" });
+    expect(screen.getByRole("link", { name: "Dependency map" }).getAttribute("href")).toBe(
+      "/estate/map",
+    );
+  });
+});
+
 describe("Estate with a catalog", () => {
   it("shows the matrix above the node and VM list, with Add a service", async () => {
     renderPage({ coverage: COVERAGE, catalog: { ...catalog, entries: [{}] } });

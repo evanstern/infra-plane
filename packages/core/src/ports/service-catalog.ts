@@ -21,6 +21,13 @@ export type CatalogBackup =
   | { readonly expected: "subject"; readonly subject: string }
   | { readonly expected: "none"; readonly reason: string };
 
+/** A declared link (spec 055): this service needs `service`; `label` says how ("reads"). */
+export interface CatalogDependsOn {
+  /** May name a service not (yet) in the catalog. */
+  readonly service: string;
+  readonly label: string;
+}
+
 /** The facts an operator edits, with the entry's key. */
 export interface CatalogEntryInput {
   readonly name: string;
@@ -30,6 +37,8 @@ export interface CatalogEntryInput {
   readonly docs: readonly CatalogDoc[];
   readonly backup: CatalogBackup | null;
   readonly notes: string;
+  /** Declared service links; absent or an entry stored before spec 055 reads as empty. */
+  readonly dependsOn?: readonly CatalogDependsOn[];
 }
 
 export interface CatalogEntry extends CatalogEntryInput {

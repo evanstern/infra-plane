@@ -11,6 +11,7 @@ import type {
   BackupService,
   CatalogService,
   CoverageService,
+  DependencyService,
   DetectorService,
   DrillService,
   Gate,
@@ -20,6 +21,7 @@ import type {
   IdentityPort,
   InboxService,
   InventoryService,
+  KeepRule,
   Qa,
   QaConfirmations,
   QaReview,
@@ -66,10 +68,14 @@ export interface ApiServices {
   readonly hygiene?: HygieneService;
   /** The restore-drill service; absent when drills are not configured (spec 049). */
   readonly drills?: DrillService;
+  /** The keep rule of safety snapshots (spec 050 D5); the defaults when absent. */
+  readonly safetyKeepRule?: KeepRule;
   /** The service catalog; absent when none is configured (spec 046). */
   readonly catalog?: CatalogService;
   /** The coverage matrix; absent when no catalog is configured (spec 046). */
   readonly coverage?: CoverageService;
+  /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
+  readonly dependencies?: DependencyService;
   readonly inbox: InboxService;
   readonly scheduler: SchedulerService;
   /** Configured agent runtimes and the runs started on them (spec 052). */
