@@ -1,11 +1,11 @@
 ---
 id: TASK-104
 title: Patch a VM through a gated plan
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-12T00:55:28Z'
-updated_date: '2026-12-12T03:34:02Z'
+updated_date: '2026-12-12T03:41:40Z'
 labels:
   - roadmap
   - slice
@@ -28,12 +28,12 @@ ordinal: 102000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 HostActionsPort with fake and SSH adapters; the SSH adapter runs only the fixed patch script as the patch account
-- [ ] #2 host.patch is a gated plan: pending packages in scope listed at plan time, drift on a changed pending set, facts re-collected afterwards
-- [ ] #3 host.patch is risky: the guard takes a VM safety snapshot first; nodes cannot be patched from infra-plane
-- [ ] #4 A reboot-required outcome offers a separate vm.reboot plan
-- [ ] #5 The hygiene section and the hygiene inbox item offer patch plans; the plan card lists the packages
-- [ ] #6 No live SSH write in this card; the patch adapter is proven against recorded outputs
+- [x] #1 HostActionsPort with fake and SSH adapters; the SSH adapter runs only the fixed patch script as the patch account
+- [x] #2 host.patch is a gated plan: pending packages in scope listed at plan time, drift on a changed pending set, facts re-collected afterwards
+- [x] #3 host.patch is risky: the guard takes a VM safety snapshot first; nodes cannot be patched from infra-plane
+- [x] #4 A reboot-required outcome offers a separate vm.reboot plan
+- [x] #5 The hygiene section and the hygiene inbox item offer patch plans; the plan card lists the packages
+- [x] #6 No live SSH write in this card; the patch adapter is proven against recorded outputs
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -49,4 +49,13 @@ Operator answers 2026-12-12 03:13Z: patch account = separate account (Evan: 'the
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Correction: the in-app host access card is TASK-113 (107-112 were taken by other lanes).
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 2: security-only patch on the demo leaves non-security updates (state updates, not current); From version shows after the patch runs; get_blast_radius enum includes host.patch (derived).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+VM patching (spec 063, ADR-0042), per the operator's answers: a separate patch account (configurable in config today; in-app editing carded as TASK-113) and no patch windows. HostActionsPort (patch only) with fake and SSH adapters; the SSH adapter runs only sudo -n /usr/local/libexec/infra-plane-patch <all|security> as the patch account. host.patch plan kind: pending packages in scope listed at plan time, drift on a changed pending set, risky so the guard takes a VM safety snapshot first, facts re-collected after; nodes refused. Reboot is a separate vm.reboot plan offered from the plan page. Hygiene section patch buttons, inbox secondary action, plan card package list. pnpm check 166/167 (store-postgres no-Docker baseline).
+<!-- SECTION:FINAL_SUMMARY:END -->
