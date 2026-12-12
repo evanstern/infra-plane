@@ -185,15 +185,17 @@ export const iacRunnerContract = (name: string, setup: () => Promise<IacRunnerHa
         return w as IacWriteHarness;
       };
 
-      it("speculativePlan names the overlay's resources as creates", async (ctx) => {
+      it("speculativePlan names the overlay's and the pending resources as creates", async (ctx) => {
         const w = planned(ctx);
         const r = await h.runner.speculativePlan?.(w.workspace, w.overlay, future(30_000));
         expect(r?.state).toBe("planned");
         if (r?.state !== "planned") return;
         iacPlanSummarySchema.parse(r.summary);
         const creates = r.summary.changes.filter((c) => c.action === "create").map((c) => c.addr);
-        expect(creates.sort()).toEqual([...w.overlayAddrs].sort());
-        expect(r.summary.counts.add).toBe(w.overlayAddrs.length);
+        // The copy holds the checkout as it is, so changes already pending in it show too.
+        const expected = [...w.overlayAddrs, ...w.pendingAddrs].sort();
+        expect(creates.sort()).toEqual(expected);
+        expect(r.summary.counts.add).toBe(expected.length);
         expect(r.summary.risky).toBe(false);
       });
 

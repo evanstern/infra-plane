@@ -214,6 +214,8 @@ export const createFakeIacRunner = (seed: FakeIacRunnerSeed): FakeIacRunner => {
               if (word !== null) return { state: "failed", errorWord: word };
             }
             const changes: IacPlanChange[] = [
+              // The plan is of a copy of the checkout, so what is already pending in it shows too.
+              ...pendingChanges(s).map((c) => ({ addr: c.addr, action: c.action })),
               ...overlay.map((f) => ({ addr: addrOf(f.path), action: "create" as const })),
               ...s.extra,
             ];
