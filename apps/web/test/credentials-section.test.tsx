@@ -12,7 +12,10 @@ vi.mock("../app/lib/api", async (orig) => ({
   getCredentials: (...a: unknown[]) => getCredentials(...a),
 }));
 
-beforeEach(() => getCredentials.mockReset());
+// A block body: an arrow that returns the mock would hand vitest a teardown that calls it.
+beforeEach(() => {
+  getCredentials.mockReset();
+});
 afterEach(cleanup);
 
 const show = async (view: CredentialsView) => {
@@ -91,5 +94,14 @@ describe("Settings → Credentials", () => {
   it("says nothing was issued with the static defaults", async () => {
     await show({ ...view, recent: [] });
     expect(screen.getByText(/No credential has been issued/)).toBeTruthy();
+  });
+
+  it("says so when the credentials could not be loaded", async () => {
+    getCredentials.mockRejectedValue(new Error("down"));
+    const router = createMemoryRouter([{ path: "*", element: <CredentialsSection /> }], {
+      initialEntries: ["/settings"],
+    });
+    render(<RouterProvider router={router} />);
+    expect(await screen.findByText("The credentials could not be loaded.")).toBeTruthy();
   });
 });
