@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T08:55:41Z'
+updated_date: '2026-12-12T09:01:52Z'
 labels:
   - placeholder
   - roadmap
@@ -66,4 +66,7 @@ Phase 1 (T001-T002, back end) judgment calls by the implementer: extra inverse o
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 2 (T003-T006, web, e2e, screens): check 280/280, e2e 190 passed. Judgment calls: Declare offered on every Inbox kind but incident.open; plans from an incident are reboot plans per vm: entity, back link by ?incident= query; page uses the timeline assist profile; member Remove only (no Add, D7 names none); demo suggests after 1 minute (IP_INCIDENT_SUGGEST_AFTER_MINUTES=1). Found: postmortem sources include incident.get read audits; to filter before the PR.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Fix pass: read-only audit entries left out of postmortem sources (effect class via injected operation registry; 50a98630).
 <!-- SECTION:NOTES:END -->
