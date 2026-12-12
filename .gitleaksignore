@@ -10,3 +10,5 @@ f96e1490c3177bcec9a25dd505173e63205275e6:packages/core/test/logs-service.test.ts
 8a5eee8dcbab3a64cb833a455d14413f07599722:apps/server/test/secrets-redaction.test.ts:generic-api-key:41
 # deploy redaction test: a fake placeholder env value in a test fixture (not a secret); the test builds it at run time since this fix; TASK-59
 20794f33c5c2d2fd6b24acacfc1683ca990d3bba:apps/server/test/deploy-redaction.test.ts:generic-api-key:28
+# host-command redaction test: a fake placeholder password in a test fixture (not a secret); the test builds it at run time since this fix; TASK-148
+ed684c99bc55b738a7f974d85ec95f82ea61ab35:packages/core/test/gate-host-command.test.ts:generic-api-key:226

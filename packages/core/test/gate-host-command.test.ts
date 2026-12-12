@@ -211,19 +211,20 @@ describe("applying host.command (SC4)", () => {
     const s = setup();
     const token = `ghp_${"a1B2c3D4e5".repeat(4)}`;
     const bearer = `Bearer ${"Zz9".repeat(10)}`;
+    const pw = ["hun", "ter22"].join("");
     const pem = [
       ["-----BEGIN", "RSA PRIVATE KEY-----"].join(" "),
       "bm90LWEtcmVhbC1rZXk=",
       ["-----END", "RSA PRIVATE KEY-----"].join(" "),
     ].join("\n");
     s.port.answer = () => ({
-      stdout: `token ${token}\n${pem}\nauth ${bearer}\npassword=hunter22\n${"x".repeat(60_000)}`,
+      stdout: `token ${token}\n${pem}\nauth ${bearer}\npassword=${pw}\n${"x".repeat(60_000)}`,
       stderr: `PVEAPIToken=user@pve!t=abcdef-1234\n${"y".repeat(60_000)}`,
       truncated: true,
     });
     const done = await approveAndApply(s, await plan(s));
     const rec = await resultOf(s, done.id);
-    for (const leaked of [token, "bm90LWEtcmVhbC1rZXk=", bearer, "hunter22", "PVEAPIToken=user"]) {
+    for (const leaked of [token, "bm90LWEtcmVhbC1rZXk=", bearer, pw, "PVEAPIToken=user"]) {
       expect(`${rec?.stdout}${rec?.stderr}`).not.toContain(leaked);
     }
     expect(rec?.stdout).toContain("[redacted]");
