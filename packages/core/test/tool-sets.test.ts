@@ -7,6 +7,7 @@ import {
   DEFAULT_AGENT_TOOL_SET,
   defineOperation,
   hasFeature,
+  INVESTIGATOR_ONLY_OPERATIONS,
   OPERATOR_ONLY_OPERATIONS,
   operationRegistry,
   portFeatures,
@@ -71,6 +72,7 @@ describe("default agent tool set", () => {
       "inbox_dismiss",
       "inbox_undo",
       "update_service",
+      "start_investigation",
     ]);
     for (const id of OPERATOR_ONLY_OPERATIONS) expect(operationRegistry.get(id)).toBeDefined();
     // `show` is registered for the chat set only; no agent key sees it (spec 039). The `ui`
@@ -79,7 +81,11 @@ describe("default agent tool set", () => {
       operationRegistry.list
         .map((o) => o.id)
         .filter(
-          (id) => id !== "show" && !id.startsWith("ui.") && !OPERATOR_ONLY_OPERATIONS.includes(id),
+          (id) =>
+            id !== "show" &&
+            !id.startsWith("ui.") &&
+            !OPERATOR_ONLY_OPERATIONS.includes(id) &&
+            !INVESTIGATOR_ONLY_OPERATIONS.includes(id),
         ),
     );
     expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(30);

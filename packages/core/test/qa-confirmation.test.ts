@@ -112,14 +112,19 @@ describe("the request", () => {
   });
 
   it("the production record operations are the operator-only inbox trio and update_service, each with a preview", () => {
-    const records = operationRegistry.list.filter((o) => o.effect === "record");
+    const records = operationRegistry.list.filter(
+      (o) => o.effect === "record" && OPERATOR_ONLY_OPERATIONS.includes(o.id),
+    );
     expect(records.map((o) => o.id).sort()).toEqual([
       "inbox_dismiss",
       "inbox_snooze",
       "inbox_undo",
+      "start_investigation",
       "update_service",
     ]);
     for (const op of records) {
+      // start_investigation is a record write marked "starts a run" (spec 053 D3).
+      if (op.id === "start_investigation") expect(op.mark).toBe("run");
       // update_service is settled by the web form (CSRF, its own 409 check), not the chat
       // confirmation flow, so it carries no preview (deviation D24).
       if (op.id.startsWith("inbox_")) expect(op.preview).toBeTypeOf("function");
@@ -129,6 +134,13 @@ describe("the request", () => {
     // profiles carry snooze and dismiss (spec 042, assist-profiles.test.ts).
     const offered = [CHAT_BASE_TOOL_SET, ...toolSets.values()].flatMap((s) => s.operations);
     for (const op of records) expect(offered).not.toContain(op.id);
+    // The one record write an agent key can make is report_hypothesis, on the investigator set.
+    const agentWrites = operationRegistry.list
+      .filter((o) => o.effect === "record" && !OPERATOR_ONLY_OPERATIONS.includes(o.id))
+      .map((o) => o.id);
+    expect(agentWrites).toEqual(["report_hypothesis"]);
+    expect(toolSets.get("agent.default")?.operations).not.toContain("report_hypothesis");
+    expect(CHAT_BASE_TOOL_SET.operations).not.toContain("report_hypothesis");
   });
 });
 

@@ -110,11 +110,17 @@ describe("tool set per turn (AC #1)", () => {
 
 describe("record operations (sanctioned move, operator answer 2)", () => {
   it("appear only in the inbox and inbox.item profiles, never in an agent or chat.base set", () => {
-    const records = operationRegistry.list.filter((o) => o.effect === "record").map((o) => o.id);
+    const all = operationRegistry.list.filter((o) => o.effect === "record").map((o) => o.id);
+    // report_hypothesis is the agent's own record write (spec 053): the investigator's key only.
+    expect(all.filter((id) => !OPERATOR_ONLY_OPERATIONS.includes(id))).toEqual([
+      "report_hypothesis",
+    ]);
+    const records = all.filter((id) => OPERATOR_ONLY_OPERATIONS.includes(id));
     expect(records.sort()).toEqual([
       "inbox_dismiss",
       "inbox_snooze",
       "inbox_undo",
+      "start_investigation",
       "update_service",
     ]);
     for (const op of records) expect(OPERATOR_ONLY_OPERATIONS).toContain(op);

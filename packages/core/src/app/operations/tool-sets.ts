@@ -49,6 +49,17 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
 };
 
 /**
+ * Operations only the investigator's key is offered (spec 053 D1, D4, D5): not in the default
+ * agent set, and not in any chat set. `report_hypothesis` is a `record` operation the agent
+ * itself performs, on its own open run; it is the one record write an agent key can make.
+ */
+export const INVESTIGATOR_ONLY_OPERATIONS: readonly string[] = [
+  "find_runbook",
+  "get_document",
+  "report_hypothesis",
+];
+
+/**
  * The investigator's agent set (spec 053 D1): every `read` operation of the default set, plus
  * `plan_change` (it may propose a plan, never apply one), and the three investigation tools.
  * No `apply_change`, no inbox or catalog writes: the only record it can write is a hypothesis on
@@ -58,9 +69,7 @@ export const INVESTIGATOR_TOOL_SET: ToolSet = {
   id: "agent.investigator",
   operations: [
     ...DEFAULT_AGENT_TOOL_SET.operations.filter((id) => id !== "apply_change"),
-    "find_runbook",
-    "get_document",
-    "report_hypothesis",
+    ...INVESTIGATOR_ONLY_OPERATIONS,
   ],
 };
 
@@ -75,6 +84,9 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "inbox_undo",
   // The service catalog write (spec 046): an operator edits an entry through the web form.
   "update_service",
+  // Starts an agent run (spec 053 D3): an operator's decision, confirmed in chat or pressed on an
+  // inbox item. No agent key starts a run, the investigator's included.
+  "start_investigation",
 ];
 
 /**

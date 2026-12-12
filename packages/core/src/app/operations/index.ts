@@ -6,6 +6,7 @@ import { getCoverage, getService, listServices, updateService } from "./catalog.
 import { getEntityHealth, getHealthReport } from "./health.js";
 import { inboxDismiss, inboxItem, inboxList, inboxSnooze, inboxUndo } from "./inbox.js";
 import { getVm, listNodes, listVms } from "./inventory.js";
+import { findRunbook, getDocument, reportHypothesis, startInvestigation } from "./investigation.js";
 import { applyChange, getPlan, getTaskLog, listPlans, planChange } from "./plans.js";
 import {
   askQuestion,
@@ -24,6 +25,7 @@ import { whoami } from "./whoami.js";
 
 export * from "./display-kinds.js";
 export * from "./displays.js";
+export { START_INVESTIGATION_OPERATION_ID } from "./investigation.js";
 export * from "./invoke.js";
 export { APPLY_CHANGE_OPERATION_ID, PLAN_CHANGE_OPERATION_ID } from "./plans.js";
 export * from "./registry.js";
@@ -70,5 +72,9 @@ export const operationRegistry = createRegistry([
   inboxSnooze,
   inboxDismiss,
   inboxUndo,
+  findRunbook,
+  getDocument,
+  reportHypothesis,
+  startInvestigation,
   ...uiOperations,
 ]);
