@@ -37,9 +37,7 @@ Four lanes. Lanes A to C reuse the wave-3 threads, which are idle. Lane D finish
 - **Lane B: web and operations polish (live-testing bugs).** TASK-117 (panel chip scrolls the
   page), 120 (snooze picker), 121 (Timeline search and rows), 122 (schedules and digest hard to
   find), 124 (audit log filled by polling reads), 130 (proof passed but still "unverified"),
-  126 (flaky host-ssh keys) and the clock time-bomb card (no clock time bombs in tests; shifted-clock
-  CI job; carded by lane C as TASK-146, an id lane D's Shares card also took, so one of them is
-  renumbered).
+  126 (flaky host-ssh keys) and 146 (no clock time bombs in tests; shifted-clock CI job).
 - **Lane C: Proxmox depth.**
   - TASK-107: metrics from rrddata.
   - TASK-108: storage capacity source.
