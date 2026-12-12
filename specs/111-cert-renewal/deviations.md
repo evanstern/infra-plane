@@ -33,3 +33,12 @@ account), an item the expiry watch does not report as a certificate is `bad-inpu
 key" is the expiry item `id` (for example `<source>:certificate:<host>:443`), the same id the
 expiry report and the Inbox item id carry. A renewal entry's `host` and the item's own `entity` are
 independent: the entry says where the commands run.
+
+## D6. How Renew reaches the plan (T004)
+
+The Inbox item's primary action becomes "Renew" (the Health-tab link moves to the secondary slot),
+only for `expiry.expiring` and `expiry.expired` items; an `expiry.upcoming` item keeps its usual
+action. Renew is a link to the Expiry report with `?plan=cert.renew&item=<id>`, which plans once on
+arrival (the drill and patch link pattern) and opens the plan; the report row has a Renew button
+that does the same. The expiry item view gained an optional `renewable` flag, set by the expiry
+service from the renewal entries (`renewableItems` option), so the Inbox needs no renewal port.

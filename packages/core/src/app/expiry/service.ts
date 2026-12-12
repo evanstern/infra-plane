@@ -69,6 +69,8 @@ export interface ExpiryServiceOptions {
   /** The file's windows (the baseline the app overrides). */
   readonly fileWindows?: ExpiryWindowsPatch;
   readonly tunnelDownAfterMinutes?: number;
+  /** Ids of the items a renewal entry covers (spec 111); their rows say `renewable`. */
+  readonly renewableItems?: () => readonly string[];
   /** The longest one source may take. Default 60 s. */
   readonly sourceDeadlineMs?: number;
 }
@@ -227,6 +229,7 @@ export const createExpiryService = (opts: ExpiryServiceOptions): ExpiryService =
     const now = clock();
     const win = await viewOf();
     const latest: ExpiryReadingRecord | undefined = (await readings.recent())[0];
+    const renewable = new Set(opts.renewableItems?.() ?? []);
     const items: ExpiryItemView[] = (latest?.items ?? [])
       .map((i): ExpiryItemView => {
         const d = deriveExpiryState(new Date(i.notAfter), win.effective[i.kind], now);
@@ -243,6 +246,7 @@ export const createExpiryService = (opts: ExpiryServiceOptions): ExpiryService =
           stale: i.stale,
           error: i.error,
           readAt: i.readAt,
+          ...(i.kind === "certificate" && renewable.has(i.id) ? { renewable: true } : {}),
         };
       })
       .sort((a, b) => Date.parse(a.notAfter) - Date.parse(b.notAfter) || a.id.localeCompare(b.id));

@@ -1286,6 +1286,15 @@ export function createServiceDrillPlan(subject: string, csrf: string | null): Pr
   });
 }
 
+/** "Renew" on an expiry item (spec 111): a `cert.renew` plan naming the item. */
+export function createCertRenewPlan(item: string, csrf: string | null): Promise<Plan> {
+  return request("/api/plans", csrf, planSchema, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action: "cert.renew", params: { item } }),
+  });
+}
+
 /** "Plan a drill clean-up": a `drill.cleanup` plan for a target a drill left behind. */
 export function createDrillCleanupPlan(targetId: string, csrf: string | null): Promise<Plan> {
   return request("/api/plans", csrf, planSchema, {
