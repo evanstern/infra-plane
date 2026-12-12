@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T00:18:21Z'
+updated_date: '2026-12-12T00:21:27Z'
 labels:
   - placeholder
   - roadmap
@@ -68,6 +68,9 @@ Phase 2 (T007) done: 6ff4359. packages/agent-runtime-hermes over fixtures (49 te
 Operator answers 2026-12-12 (decision cards): first adapter Hermes Agent; first agent task Check a VM.
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 3 (T008-T013) done: ed544dd..fbe9e2c, including the releaseHold Conflict fix. Full check 110/111 (store-postgres needs Docker). Screens in specs/052-agent-runtime/screens (24, reviewed). e2e/agents.spec.ts proven by CI.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Merge of main (TASK-66, TASK-46) resolved in fa72842; full check 134/135 (store-postgres needs Docker); gallery e2e now 63 states.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
