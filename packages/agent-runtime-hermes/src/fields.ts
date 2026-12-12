@@ -7,6 +7,7 @@ import type { AgentRunState } from "@infra-plane/core";
 
 /** Documented: run status -> port state (spec 052 D2). Unlisted statuses are treated as working. */
 export const STATUS_STATE: Readonly<Record<string, AgentRunState>> = {
+  queued: "working",
   started: "working",
   running: "working",
   stopping: "working",

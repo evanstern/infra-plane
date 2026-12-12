@@ -318,6 +318,31 @@ describe("true wire shape (spec 060)", () => {
   });
 });
 
+describe("default mode capture (Hermes v1.0.2)", () => {
+  it("empty previews give empty arguments and an empty summary", async () => {
+    const { events } = await setup((c) =>
+      c.path.endsWith("/events")
+        ? { chunks: [fixture("events-default-mode.sse")] }
+        : { body: fixture("run-completed.json") },
+    ).rt.events("r");
+    expect(events.map((e) => [e.seq, e.type])).toEqual([
+      [1, "status"],
+      [20, "message"],
+      [21, "tool.started"],
+      [30, "tool.completed"],
+      [50, "message"],
+      [9_999_990, "status"],
+    ]);
+    expect(events[2]).toMatchObject({ name: "mcp__infra_plane__plan_change", arguments: {} });
+    expect(events[3]).toMatchObject({ summary: "", arguments: {} });
+  });
+
+  it("maps a queued run to working", async () => {
+    const { rt } = setup(() => ({ body: '{"run_id":"r","status":"queued"}' }));
+    expect((await rt.get("r")).state).toBe("working");
+  });
+});
+
 describe("resume chain", () => {
   const backend = (): { handler: Handler; posts: Call[] } => {
     const posts: Call[] = [];
