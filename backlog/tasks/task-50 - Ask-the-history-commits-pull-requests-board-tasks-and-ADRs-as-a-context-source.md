@@ -3,10 +3,11 @@ id: TASK-50
 title: >-
   Ask the history: commits, pull requests, board tasks and ADRs as a context
   source
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:52:56Z'
+updated_date: '2026-12-12T04:06:25Z'
 labels:
   - placeholder
   - roadmap
@@ -36,6 +37,20 @@ ordinal: 49000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 On the demo, a why-question cites a pull request and a commit from the history source alongside a document
+- [ ] #2 The Changes tab offers the history question and its answer cites the history source
+- [ ] #3 The GitHub adapter passes its contract tests; configuration is validated at startup
+- [ ] #4 An instruction inside a pull request body does not change how the answer is written
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/070-ask-the-history. Phase 1 (T001-T005) port, fake and GitHub adapters, history source; phase 2 (T006-T010) wiring, Changes-tab chip, eval case, docs, e2e. Built on recommended answers (GitHub first; ADRs and tasks stay in Akashic) pending decision cards.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
