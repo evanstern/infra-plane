@@ -1,0 +1,50 @@
+#!/bin/sh
+# A fake tofu for the iac-terraform tests. It never plans anything: it prints JSON lines and
+# exits as FAKE_MODE says. It writes its arguments, directory and environment to $FAKE_LOG when
+# FAKE_MODE=argv. The mode is read from ./fake-mode when that file exists, else FAKE_MODE: sync (default, exit 0), drift (exit 2), bare (exit 2, no drift
+# lines), sensitive (exit 2), fail (exit 1), garbage (exit 2, not JSON), hang, argv.
+mode="$(cat ./fake-mode 2>/dev/null || echo "${FAKE_MODE:-sync}")"
+bin="${FAKE_BIN:-tofu}"
+case "$mode" in
+  sync)
+    echo "{\"type\":\"version\",\"terraform\":\"$bin\"}"
+    echo '{"type":"change_summary","changes":{"add":0,"change":0,"remove":0,"operation":"plan"}}'
+    exit 0
+    ;;
+  drift)
+    echo "{\"type\":\"version\",\"terraform\":\"$bin\"}"
+    echo "{\"type\":\"resource_drift\",\"change\":{\"resource\":{\"addr\":\"example_vm.web\"},\"action\":\"update\",\"before\":{\"memory\":2048,\"note\":\"${FAKE_SECRET:-unset}\"},\"after\":{\"memory\":4096,\"note\":\"${FAKE_SECRET:-unset}\"}}}"
+    echo "{\"type\":\"resource_drift\",\"change\":{\"resource\":{\"addr\":\"example_vm.db\"},\"action\":\"delete\",\"before\":{\"disk\":\"${FAKE_SECRET:-unset}\"},\"after\":null}}"
+    echo "token is ${FAKE_SECRET:-unset}" >&2
+    exit 2
+    ;;
+  sensitive)
+    echo "{\"type\":\"resource_drift\",\"change\":{\"resource\":{\"addr\":\"example_db.main\"},\"action\":\"update\",\"before\":{\"password\":\"${FAKE_SECRET:-unset}\",\"size\":1},\"after\":{\"password\":\"${FAKE_SECRET:-unset}-2\",\"size\":2},\"before_sensitive\":{\"password\":true},\"after_sensitive\":{\"password\":true}}}"
+    exit 2
+    ;;
+  bare)
+    echo '{"type":"change_summary","changes":{"add":0,"change":1,"remove":0,"operation":"plan"}}'
+    exit 2
+    ;;
+  fail)
+    echo '{"type":"diagnostic","diagnostic":{"severity":"error","summary":"boom"}}'
+    echo "Error: ${FAKE_SECRET:-unset}" >&2
+    exit 1
+    ;;
+  garbage)
+    echo "this is not json ${FAKE_SECRET:-unset}"
+    exit 2
+    ;;
+  hang)
+    echo '{"type":"version"}'
+    sleep 30
+    ;;
+  argv)
+    : > "$FAKE_LOG"
+    for a in "$@"; do echo "arg:$a" >> "$FAKE_LOG"; done
+    echo "cwd:$(pwd)" >> "$FAKE_LOG"
+    echo "other:${NOT_ALLOWED:-absent}" >> "$FAKE_LOG"
+    echo "bin:$bin" >> "$FAKE_LOG"
+    exit 0
+    ;;
+esac

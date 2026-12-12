@@ -23,6 +23,12 @@
       "path": "packages/deploy-fake"
     },
     {
+      "path": "packages/iac-fake"
+    },
+    {
+      "path": "packages/iac-terraform"
+    },
+    {
       "path": "packages/desired-fake"
     },
     {
@@ -126,6 +132,9 @@
     },
     {
       "path": "packages/source-akashic"
+    },
+    {
+      "path": "packages/source-mcp"
     },
     {
       "path": "packages/source-hypervisor"

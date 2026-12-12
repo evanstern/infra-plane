@@ -1,4 +1,5 @@
 import { DeployHistory } from "~/components/deploy/deploy-history";
+import { StackConfigSection } from "~/components/drift/stack-config-section";
 import { StackDriftSection } from "~/components/drift/stack-drift-section";
 import { EntityChanges } from "~/components/entity-changes";
 import { isSignedOut, loadSignedIn } from "~/lib/api";
@@ -29,10 +30,12 @@ export default function StackChangesTab({ loaderData, params }: Route.ComponentP
   const loaded = isSignedOut(loaderData) ? null : (loaderData as StackChangesLoad);
   const drift = loaded?.drift ?? null;
   const deploys = loaded?.deploys ?? null;
+  const config = loaded?.config ?? null;
   const parsed = parseStackKey(params.stack);
   return (
     <div className="space-y-8">
       {drift ? <StackDriftSection drift={drift} /> : null}
+      {config ? <StackConfigSection check={config} /> : null}
       {deploys && parsed ? (
         <DeployHistory host={parsed.host} stack={parsed.stack} deploys={deploys} />
       ) : null}

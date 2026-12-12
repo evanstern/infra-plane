@@ -26,7 +26,11 @@ const failedVerification = { state: "failed" as const, reason: "bad", checkedAt:
 const verified = { state: "verified" as const, reason: null, checkedAt: ago(HOUR) };
 
 const setup = (
-  over: { kinds?: readonly InboxKind[]; runs?: { waiting(): Promise<never[]> } } = {},
+  over: {
+    kinds?: readonly InboxKind[];
+    runs?: { waiting(): Promise<never[]> };
+    hypervisorLabel?: string;
+  } = {},
 ) => {
   let now = NOW.getTime();
   const store = createMiniStore();
@@ -49,6 +53,7 @@ const setup = (
   const refreshed = { n: 0 };
   const svc = createInboxService({
     ...(over.runs ? { runs: over.runs } : {}),
+    ...(over.hypervisorLabel ? { hypervisorLabel: over.hypervisorLabel } : {}),
     store,
     clock: () => new Date(now),
     backups: {
@@ -370,6 +375,51 @@ describe("quiet", () => {
       ago(HOUR).toISOString(),
     );
     expect(q.reporting).toEqual({ up: 2, total: 4 });
+  });
+
+  it("labels each read with the product and what it reads", async () => {
+    const { svc, world } = setup();
+    world.backups = {
+      ...world.backups,
+      sources: [
+        {
+          name: "hypervisor",
+          kind: "hypervisor",
+          reachable: true,
+          lastReadAt: ago(HOUR),
+          error: null,
+        },
+        { name: "archive", kind: "archive", reachable: true, lastReadAt: ago(HOUR), error: null },
+        { name: "vault-b", kind: "archive", reachable: true, lastReadAt: ago(HOUR), error: null },
+      ],
+    };
+    const q = await quiet(svc);
+    expect(q.sources.map((s) => [s.reads, s.name, s.label])).toEqual([
+      ["inventory", "hypervisor", "Hypervisor: VMs"],
+      ["backups", "hypervisor", "Hypervisor: backups"],
+      ["backups", "archive", "Backup archive"],
+      ["backups", "vault-b", "Backup archive: vault-b"],
+    ]);
+  });
+
+  it("names the product it is given in both hypervisor labels", async () => {
+    const { svc, world } = setup({ hypervisorLabel: "Proxmox" });
+    world.backups = {
+      ...world.backups,
+      sources: [
+        {
+          name: "hypervisor",
+          kind: "hypervisor",
+          reachable: true,
+          lastReadAt: ago(HOUR),
+          error: null,
+        },
+      ],
+    };
+    expect((await quiet(svc)).sources.map((s) => s.label)).toEqual([
+      "Proxmox: VMs",
+      "Proxmox: backups",
+    ]);
   });
 
   it("marks the hypervisor down when its inventory is stale, silent when never read", async () => {

@@ -16,7 +16,7 @@ const FORBIDDEN = [
   /^hono$/,
   /^@hono\//,
   /^@modelcontextprotocol\//, // includes @modelcontextprotocol/client (ADR-0015: source-akashic only)
-  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|source-storage|health-fake|health-gatus|metrics-beszel|storage-fake|storage-synology|expiry-fake|expiry-tls|expiry-rdap|expiry-tailscale|mount-fake|mount-ssh|host-fake|host-ssh|logs-fake|logs-loki|logs-victoria|source-logs|secrets-fake|secrets-vaultwarden|agent-runtime-fake|agent-runtime-hermes|deploy-fake|deploy-exec)$/, // new adapters, named explicitly
+  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|source-storage|health-fake|health-gatus|metrics-beszel|storage-fake|storage-synology|expiry-fake|expiry-tls|expiry-rdap|expiry-tailscale|mount-fake|mount-ssh|host-fake|host-ssh|logs-fake|logs-loki|logs-victoria|source-logs|secrets-fake|secrets-vaultwarden|agent-runtime-fake|agent-runtime-hermes|deploy-fake|deploy-exec|iac-fake|iac-terraform)$/, // new adapters, named explicitly
   /^react/,
   /^@react-router\//,
   /^undici$/,
@@ -141,13 +141,22 @@ const PURE_ADAPTERS = [
   // Spec 058: the deploy-runner adapters import the core port and nothing else.
   { dir: "packages/deploy-fake", testOnly: new Set(["vitest"]) },
   { dir: "packages/deploy-exec", testOnly: new Set(["vitest"]) },
+  // Spec 073 (ADR-0061): the IaC-runner adapters import the core port and nothing else, except that
+  // the terraform adapter reuses the spec 058 exec core (spec 073 D1), the one named extra below.
+  { dir: "packages/iac-fake", testOnly: new Set(["vitest"]) },
+  {
+    dir: "packages/iac-terraform",
+    testOnly: new Set(["vitest"]),
+    extra: new Set(["@infra-plane/deploy-exec"]),
+  },
 ];
-const isAllowedForPureAdapter = (spec) => spec === "@infra-plane/core";
-for (const { dir: adapter, testOnly } of PURE_ADAPTERS) {
+const isAllowedForPureAdapter = (spec, extra) =>
+  spec === "@infra-plane/core" || (extra?.has(spec) ?? false);
+for (const { dir: adapter, testOnly, extra } of PURE_ADAPTERS) {
   const adapterPkg = JSON.parse(readFileSync(join(adapter, "package.json"), "utf8"));
   for (const field of ["dependencies", "peerDependencies", "optionalDependencies"]) {
     for (const name of Object.keys(adapterPkg[field] ?? {})) {
-      if (!isAllowedForPureAdapter(name))
+      if (!isAllowedForPureAdapter(name, extra))
         failures.push(`${adapter}/package.json ${field} declares ${name}`);
     }
   }
@@ -167,7 +176,7 @@ for (const { dir: adapter, testOnly } of PURE_ADAPTERS) {
           ? spec.split("/").slice(0, 2).join("/")
           : spec.split("/")[0];
         const inTest = dir.endsWith("test");
-        if (!isAllowedForPureAdapter(bare) && !(inTest && testOnly.has(bare)))
+        if (!isAllowedForPureAdapter(bare, extra) && !(inTest && testOnly.has(bare)))
           failures.push(`${file} imports ${spec}`);
       }
     }

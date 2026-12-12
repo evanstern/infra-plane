@@ -40,11 +40,15 @@ import {
   type DependenciesResponse,
   type DependencyGraphView,
   type DeploysResponse,
+  type DriftChecksResponse,
+  type DriftCheckView,
   type DriftReport,
   type DrillsResponse,
   dependenciesResponseSchema,
   dependencyGraphSchema,
   deploysResponseSchema,
+  driftCheckSchema,
+  driftChecksResponseSchema,
   driftReportSchema,
   drillsResponseSchema,
   type EntityHealthView,
@@ -123,11 +127,13 @@ import {
   planSchema,
   type QueryDraft,
   queryDraftSchema,
+  type ReconcileView,
   type RecordProofRequest,
   type RestoreProofView,
   type RunList,
   type RuntimeHostState,
   type RunView,
+  reconcileViewSchema,
   restoreProofSchema,
   revokedAgentKeySchema,
   revokedAgentRuntimeSchema,
@@ -147,6 +153,7 @@ import {
   type ShareView,
   type SnapshotListView,
   type SnapshotView,
+  type SourceSettingsList,
   type StackDetail,
   type StackDrift,
   type StartInvestigationRequest,
@@ -163,6 +170,7 @@ import {
   shareDetailSchema,
   shareViewSchema,
   snapshotListSchema,
+  sourceSettingsListSchema,
   stackDetailSchema,
   stackDriftSchema,
   storageInstanceViewSchema,
@@ -1054,6 +1062,14 @@ export function createDrillCleanupPlan(targetId: string, csrf: string | null): P
   });
 }
 
+// ---- Settings > Sources (spec 071) ----
+
+export type { SourceSettingsList };
+
+export function getSourceSettings(): Promise<SourceSettingsList> {
+  return request("/api/settings/sources", null, sourceSettingsListSchema);
+}
+
 // ---- Patching (spec 063) ----
 
 /** "Plan security updates" / "Plan all updates": a `host.patch` plan for a VM; nothing runs until approved. */
@@ -1222,5 +1238,51 @@ export function createStackPlan(
       stack,
       params: revision === undefined ? {} : { revision },
     }),
+  });
+}
+
+// ---- Scheduled drift checks (spec 073): the latest runs, one run, and the per-stack reconcile switch ----
+
+export type { DriftChecksResponse, DriftCheckView, ReconcileView };
+
+/** GET /api/drift-checks: the latest checks, newest first, counts only. No source answers an empty list. */
+export function getDriftChecks(limit = 10): Promise<DriftChecksResponse> {
+  return request(`/api/drift-checks?limit=${limit}`, null, driftChecksResponseSchema);
+}
+
+/** GET /api/drift-checks/:id: one run with its findings; null when its id is unknown (or reused). */
+export async function getDriftCheck(id: string): Promise<DriftCheckView | null> {
+  try {
+    return await request(`/api/drift-checks/${encodeURIComponent(id)}`, null, driftCheckSchema);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+const reconcilePath = (host: string, stack: string): string =>
+  `/api/stacks/${encodeURIComponent(host)}/${encodeURIComponent(stack)}/reconcile`;
+
+/** The stack's reconcile setting and what applies; null when drift checks are not configured. */
+export async function getReconcile(host: string, stack: string): Promise<ReconcileView | null> {
+  try {
+    return await request(reconcilePath(host, stack), null, reconcileViewSchema);
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 404 || e.status === 422)) return null;
+    throw e;
+  }
+}
+
+/** PUT: switches reconcile on or off for the stack. Operator only; it records a setting, nothing runs. */
+export function setReconcile(
+  host: string,
+  stack: string,
+  enabled: boolean,
+  csrf: string | null,
+): Promise<ReconcileView> {
+  return request(reconcilePath(host, stack), csrf, reconcileViewSchema, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ enabled }),
   });
 }

@@ -118,6 +118,7 @@ const main = async (): Promise<void> => {
     drills,
     drillJob,
     deploys,
+    deployRunners,
     monitoring,
     storage,
     builtStorage,
@@ -172,6 +173,7 @@ const main = async (): Promise<void> => {
     ...(drills ? { drills: drills.service } : {}),
     ...(drillJob ? { drillJob } : {}),
     ...(deploys ? { deploys } : {}),
+    ...(deployRunners ? { deployRunners } : {}),
     web: { loadHandler: async () => web },
   });
   backups.start();

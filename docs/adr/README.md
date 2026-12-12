@@ -52,3 +52,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0044](0044-expiry-source-port.md)                     | Expiry source port, several adapters and instances, readings as records   | Accepted           |
 | [0050](0050-sentence-provenance.md)                    | Sentence provenance and source disagreement                               | Accepted           |
 | [0060](0060-deploy-runner-port.md)                     | Deploy-runner port and the stack action family                            | Accepted           |
+| [0061](0061-iac-runner-port.md)                        | IaC-runner port, read only                                                | Accepted           |

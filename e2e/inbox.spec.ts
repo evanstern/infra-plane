@@ -46,8 +46,8 @@ test.describe("inbox", () => {
     // Nothing selected: the Quiet panel answers what is fine.
     const quiet = page.getByRole("region", { name: /Quiet/ });
     await expect(quiet).toBeVisible();
-    await expect(quiet.getByText(/\d+ of \d+ sources reporting/)).toBeVisible();
-    await expect(quiet.getByRole("list", { name: "Sources reporting" })).toBeVisible();
+    await expect(quiet.getByText(/\d+ of \d+ reads answered/)).toBeVisible();
+    await expect(quiet.getByRole("list", { name: "Reads" })).toBeVisible();
   });
 
   test("an item shows its evidence; snooze needs a reason and a time; Show lists it; Undo restores it", async ({

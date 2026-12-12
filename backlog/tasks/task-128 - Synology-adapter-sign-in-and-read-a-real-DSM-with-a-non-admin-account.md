@@ -1,11 +1,11 @@
 ---
 id: TASK-128
 title: 'Synology adapter: sign in and read a real DSM with a non-admin account'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-12T05:50:00Z'
-updated_date: '2026-12-12T05:55:00Z'
+updated_date: '2026-12-12T06:42:00Z'
 labels:
   - storage
 dependencies: []
@@ -36,3 +36,9 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Read a real DSM 7.1.1 on 2026-12-12 with the built adapter over verified TLS, from a development machine: one volume with total and use, four shares, quotas false. The administrator path is still tested against fixtures only.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The Synology adapter signs in without a session name and reads File Station when DSM refuses the administrator calls. Merged in PR 80 and verified in production on 2026-12-12: one volume with its use and four shares on the Storage report.
+<!-- SECTION:FINAL_SUMMARY:END -->

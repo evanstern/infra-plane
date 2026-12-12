@@ -41,6 +41,7 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_storage_forecast",
     "propose_remount",
     "get_drift",
+    "list_drift_checks",
     "list_secrets",
     "get_host_hygiene",
     "list_host_hygiene",
@@ -183,6 +184,7 @@ export const portFeatures = (
         | "detectors"
         | "drills"
         | "drift"
+        | "driftChecks"
         | "logs"
         | "secrets"
         | "deploys"
@@ -205,6 +207,8 @@ export const portFeatures = (
     : {}),
   // The drift service exists when a desired-state source is configured (spec 056).
   ...(services.drift ? { drift: { sources: true } } : {}),
+  // The drift-check service exists when a desired-state source or an IaC workspace is configured (spec 073).
+  ...(services.driftChecks ? { driftChecks: { configured: true } } : {}),
   // The secrets service exists when a secret source is configured (spec 057).
   ...(services.secrets ? { secrets: { sources: true } } : {}),
   // The dependency service exists whenever the hypervisor is configured (spec 055).

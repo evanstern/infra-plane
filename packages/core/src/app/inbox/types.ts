@@ -2,6 +2,7 @@
 // inbox items; the Inbox service walks the registered kinds and knows none of them by name.
 import type {
   DeployRecordView,
+  DriftCheckView,
   DriftReport,
   ExpiryReportView,
   ForecastDetail,
@@ -41,6 +42,11 @@ export interface CollectContext {
   readonly storage?: readonly StorageFact[];
   /** The drift report (spec 056); absent when no desired-state source is configured. */
   readonly drift?: DriftReport;
+  /**
+   * The latest scheduled drift check that succeeded (spec 073); absent when none has run or the
+   * check is not configured. `drift.detected` adds its config evidence and `iac.drifted` stands on it.
+   */
+  readonly driftCheck?: DriftCheckView;
   /** The secret inventory (spec 057); absent when no secret source is configured. */
   readonly secrets?: SecretInventory;
   /** The host hygiene report (spec 048); absent when no hygiene source is configured. */

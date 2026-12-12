@@ -30,18 +30,18 @@ export function QuietPanel({ quiet, nowMs }: { quiet: InboxQuiet; nowMs: number 
       </ul>
 
       <div className="grid gap-2">
-        <h3 className="text-sm font-semibold">Sources reporting</h3>
+        <h3 className="text-sm font-semibold">Reads</h3>
         <p className="text-sm text-fg-muted">
-          {`${quiet.reporting.up} of ${quiet.reporting.total} sources reporting`}
+          {`${quiet.reporting.up} of ${quiet.reporting.total} reads answered`}
         </p>
-        <ul aria-label="Sources reporting" className="grid gap-2">
+        <ul aria-label="Reads" className="grid gap-2">
           {quiet.sources.map((source) => (
             <li
-              key={`${source.kind}:${source.name}`}
+              key={`${source.reads}:${source.kind}:${source.name}`}
               className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
             >
               <StatusBadge family="Check" state={source.check} />
-              <span className="mono">{source.name}</span>
+              <span className="mono">{source.label}</span>
               <span className="text-xs text-fg-muted">
                 {source.lastReadAt
                   ? `last read ${formatAgo(source.lastReadAt, nowMs)}`

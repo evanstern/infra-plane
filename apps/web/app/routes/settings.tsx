@@ -9,6 +9,7 @@ import { AnswerQualitySection } from "~/components/settings/answer-quality-secti
 import { ExpiryWindowsSection } from "~/components/settings/expiry-windows-section";
 import { HostAccessSection } from "~/components/settings/host-access-section";
 import { NotificationsSection } from "~/components/settings/notifications-section";
+import { SourcesSection } from "~/components/settings/sources-section";
 import { StorageSettings } from "~/components/storage/storage-settings";
 import { type AssistantMode, applyAssistantMode } from "~/lib/assistant-mode";
 import { applyThemeChoice, type ThemeChoice } from "~/lib/theme";
@@ -118,6 +119,7 @@ export default function SettingsPage() {
       <AgentRuntimesSettings />
       <LogsSettings />
       <StorageSettings />
+      <SourcesSection />
       <AnswerQualitySection />
     </section>
   );
