@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T04:23:59Z'
+updated_date: '2026-12-12T04:32:14Z'
 labels:
   - placeholder
   - roadmap
@@ -58,4 +58,8 @@ Spec specs/071-second-context-engine. Phase 1 (T001-T004) generic source-mcp ada
 Assistant design: build this as a generic source-mcp adapter configured as data (MCP consumption level 1). (Proposed 2026-12-11, docs/design/assistant/capabilities.md.)
 
 Product design (TASK-96): No new screen. Shows in the sources line of Ask and the assistant panel, and in Settings under sources (docs/design/product/SPEC.md sections 12, 14.5). No design-system additions.
+
+Dispatch: tier=sonnet pinned=sonnet served=claude-sonnet-5-5
+
+Phase 1 (T001-T004) done; check baseline only (store-postgres).
 <!-- SECTION:NOTES:END -->
