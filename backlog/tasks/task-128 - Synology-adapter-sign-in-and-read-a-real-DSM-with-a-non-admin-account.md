@@ -5,6 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-12T05:50:00Z'
+updated_date: '2026-12-12T05:55:00Z'
 labels:
   - storage
 dependencies: []
@@ -20,10 +21,18 @@ Found 2026-12-12 on the first read of a real NAS (DSM 7.1.1). DSM refuses the lo
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The login sends no session name
-- [ ] #2 When DSM refuses the admin calls with 105, volumes and shares are read through File Station
-- [ ] #3 An administrator account still reads volume health, quotas and share use
-- [ ] #4 The fixture server answers as the real DSM did for both kinds of account
-- [ ] #5 docs/storage.md says what a non-admin account gives and which application rights it needs
-- [ ] #6 The built adapter reads the real NAS, read-only
+- [x] #1 The login sends no session name
+- [x] #2 When DSM refuses the admin calls with 105, volumes and shares are read through File Station
+- [x] #3 An administrator account still reads volume health, quotas and share use
+- [x] #4 The fixture server answers as the real DSM did for both kinds of account
+- [x] #5 docs/storage.md says what a non-admin account gives and which application rights it needs
+- [x] #6 The built adapter reads the real NAS, read-only
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Read a real DSM 7.1.1 on 2026-12-12 with the built adapter over verified TLS, from a development machine: one volume with total and use, four shares, quotas false. The administrator path is still tested against fixtures only.
+<!-- SECTION:NOTES:END -->
