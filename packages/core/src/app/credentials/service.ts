@@ -11,10 +11,10 @@ import type {
 } from "@infra-plane/contracts";
 import { newId } from "../../domain/ids.js";
 import { redactSecrets } from "../../domain/redact.js";
-import {
-  type CredentialBrokerPort,
-  type CredentialRequest,
-  type IssuedCredential,
+import type {
+  CredentialBrokerPort,
+  CredentialRequest,
+  IssuedCredential,
 } from "../../ports/credential-broker.js";
 import { isPortError } from "../../ports/errors.js";
 import type { RecordStorePort, StoredRecord } from "../../ports/record-store.js";

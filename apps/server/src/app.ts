@@ -66,6 +66,7 @@ import { type BuiltMonitoring, buildMonitoring } from "./alerts-wiring.js";
 import { buildBackupService } from "./backups-wiring.js";
 import { buildCaptureServices } from "./capture-wiring.js";
 import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
+import { type BuiltCredentials, buildCredentials } from "./credentials-wiring.js";
 import { buildDependencies, type DependencyWiring } from "./dependencies-wiring.js";
 import { buildDeployWiring } from "./deploy-wiring.js";
 import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
@@ -163,6 +164,7 @@ export const buildDomainServices = (
     | "network"
     | "provisioning"
     | "iacRunners"
+    | "credentials"
   > & {
     readonly drillPort?: import("@infra-plane/core").DrillTargetPort;
     readonly hostPorts?: BuiltHostPorts | null;
@@ -214,6 +216,8 @@ export const buildDomainServices = (
   provisioning: ProvisioningWiring | null;
   /** The deploy runners, for each stack's check mode (spec 073); null with `deploys`. */
   deployRunners: DeployRunners | null;
+  /** The credential broker (spec 115); null when `deps.credentials` was given. Start-up registers its job. */
+  credentials: BuiltCredentials | null;
 } => {
   const runtime =
     deps.runtime ?? buildRuntime(deps.config, { clock: deps.clock })?.inventory ?? null;
@@ -308,9 +312,15 @@ export const buildDomainServices = (
       });
   const provisioningService = deps.provisioning ?? provisioningWiring?.service;
   const backupSkip = deps.backupSkip ?? buildBackupSkip(deps);
+  // Credential broker (spec 115): one service for the gate's applies, the forge ports and Settings.
+  const builtCredentials = deps.credentials
+    ? null
+    : buildCredentials(deps.config, { store: deps.store, audit: deps.audit, clock: deps.clock });
+  const credentialService = deps.credentials ?? builtCredentials?.service;
   const gate = createGate({
     store: deps.store,
     hypervisor: deps.hypervisor,
+    ...(credentialService ? { credentials: credentialService } : {}),
     backupSkip,
     audit: deps.audit,
     clock: deps.clock,
@@ -364,6 +374,7 @@ export const buildDomainServices = (
     network: networkWiring,
     provisioning: provisioningWiring,
     deployRunners: deployWiring?.runners ?? null,
+    credentials: builtCredentials,
   };
 };
 
@@ -429,6 +440,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     network?: NetworkWiring | null;
     provisioning?: ProvisioningWiring | null;
     deployRunners?: DeployRunners | null;
+    credentials?: BuiltCredentials | null;
   } =
     deps.inventory && deps.gate
       ? { inventory: deps.inventory, gate: deps.gate }
@@ -674,7 +686,9 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         })
       : undefined);
   dependencyWiring.bindCatalog(catalog);
-  const capture = deps.capture ?? buildCaptureServices(deps.config);
+  const credentials = deps.credentials ?? domain.credentials?.service;
+  const capture =
+    deps.capture ?? buildCaptureServices(deps.config, credentials ? { credentials } : {});
   // Incidents (spec 066): handed in by start-up, or built here over the Inbox and the model.
   const builtIncidents = deps.incidents
     ? null
@@ -800,6 +814,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(driftChecks ? { driftChecks } : {}),
     ...(reconciler ? { reconciler } : {}),
     ...(secrets ? { secrets } : {}),
+    ...(credentials ? { credentials } : {}),
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
     ...(provisioning ? { provisioning } : {}),
@@ -877,6 +892,9 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         timeZone: deps.config.timeZone,
         jobServices: reports.jobServices(),
         ...(builtHygiene ? { hygieneJob: builtHygiene.job } : {}),
+        ...((deps.credentialsJob ?? domain.credentials?.job)
+          ? { credentialsJob: (deps.credentialsJob ?? domain.credentials?.job) as JobKind }
+          : {}),
         ...((deps.expiryJob ?? domain.builtExpiry?.job)
           ? { expiryJob: (deps.expiryJob ?? domain.builtExpiry?.job) as JobKind }
           : {}),

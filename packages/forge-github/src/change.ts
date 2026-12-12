@@ -98,14 +98,6 @@ export const createGithubChange = (options: GithubForgeOptions = {}): ForgeChang
     return r.data;
   };
 
-  /** A write that must succeed: 404 and 422 are the caller's mistake, named without the reply text. */
-  const write = async (path: string, body: unknown, what: string, deadline: Date) => {
-    const r = await call("POST", path, body, deadline);
-    if (r.status === 404) throw new PortError("NotFound", `github has no repository for ${what}`);
-    if (r.status === 422) throw new PortError("Invalid", `github refused the ${what}`);
-    return r.json;
-  };
-
   return {
     name: "github",
 

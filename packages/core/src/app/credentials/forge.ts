@@ -15,7 +15,7 @@ export const withCredentialBroker = (
   port: ForgeChangePort,
   credentials: Pick<CredentialService, "issue" | "revoke" | "mints"> | undefined,
 ): ForgeChangePort => {
-  if (!credentials || !credentials.mints("github")) return port;
+  if (!credentials?.mints("github")) return port;
   return {
     name: port.name,
     readFile: (req, deadline) => port.readFile(req, deadline),
