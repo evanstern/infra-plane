@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T00:29:32Z'
+updated_date: '2026-12-12T00:43:29Z'
 labels:
   - placeholder
   - roadmap
@@ -58,4 +58,7 @@ Spec specs/053-investigator. Phase 1 core, MCP, API; phase 2 web, chat start, e2
 Assistant design: start after TASK-90; the investigator uses a read-only tool set from the registry. (Proposed 2026-12-11, docs/design/assistant/capabilities.md.)
 
 Product design (TASK-96): Lives on the run page: hypotheses, every tool call as a tool row, the runbook loaded, the proposed plan. Started from the assistant it carries the mark 'starts a run' (operator: as drawn for now; class open, SPEC Q1) (docs/design/product/SPEC.md sections 10, 11.7). Uses the Run family from TASK-54 and the tool row from TASK-92 (docs/design/design-system/additions-proposal.md section 4.10).
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 1 (T001-T006) done: 4640425..baa904b. Full check 134/135 (store-postgres needs Docker). agent.investigator set (24 tools, own golden; default golden unchanged); runtime role; runs kind and subject; report_hypothesis, find_runbook, get_document; untrusted envelope on logs and documents; start_investigation is effect record with mark run (Q1 open), operator-only; POST /api/agents/investigations; demo-investigator runtime. Runbook fetched is attributed to the caller runtime's only open investigation (get_document has no run id).
 <!-- SECTION:NOTES:END -->
