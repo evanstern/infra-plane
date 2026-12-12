@@ -10,5 +10,5 @@
 ## Phase 2: Docs and gates
 
 - [x] T005 `docs/storage.md` account section
-- [ ] T006 `pnpm check` and the deny-list check pass
+- [x] T006 `pnpm check` and the deny-list check pass
 - [ ] T007 The built adapter reads a real DSM, read-only
