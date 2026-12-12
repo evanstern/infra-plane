@@ -57,6 +57,27 @@ describe("StatusBadge", () => {
     expect(network.find((s) => s.state === "unknown")?.dashed).toBe(true);
   });
 
+  it("has the Engine and Capability families of spec 082", () => {
+    const engine = STATES.filter((s) => s.family === "Engine");
+    expect(engine.map((s) => s.state)).toEqual([
+      "reachable",
+      "slow",
+      "unreachable",
+      "not-searched",
+    ]);
+    expect(engine.find((s) => s.state === "not-searched")?.label).toBe("not searched yet");
+    expect(new Set(engine.map((s) => s.icon)).size).toBe(4);
+    const capability = STATES.filter((s) => s.family === "Capability");
+    expect(capability.map((s) => s.state)).toEqual([
+      "reported",
+      "in-part",
+      "not-reported",
+      "unknown",
+    ]);
+    expect(capability.find((s) => s.state === "in-part")?.label).toBe("in part");
+    expect(new Set(capability.map((s) => s.icon)).size).toBe(4);
+  });
+
   it("draws unknown states with a dashed outline", () => {
     const { container } = render(<StatusBadge family="VM" state="unknown" />);
     expect(container.querySelector("[data-slot=status-badge]")?.className).toContain(

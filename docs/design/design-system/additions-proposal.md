@@ -35,6 +35,7 @@ on design-system additions.
 | Confirmation and its settled line                   | Component        | None                       | TASK-93          |
 | Display blocks, phase 1 and phase 2                 | Components       | None in phase 1            | TASK-92, TASK-95 |
 | Three chart tokens                                  | Tokens (aliases) | Three names, no new colour | TASK-95          |
+| Engine and Capability families, adapter tag, engine icon, stacking table | State table, patterns | None | TASK-136 (§5a) |
 
 No colour is added to Signal. Every new piece uses tokens that exist. The only new token names
 are three chart aliases.
@@ -542,6 +543,66 @@ a plain bordered region on `--bg-panel`; only the `plan` block is a card.
 Cards that will need a family this proposal does not define, and should propose it in their own
 spec against the same rules: TASK-42 (host hygiene), TASK-44 (secret rotation), TASK-51
 (provenance of a sentence), TASK-79 (adoption of a found device).
+
+## 5a. Context engines (TASK-136, card CE-1)
+
+Added before any screen is built, as spec 082 D13 requires. Every state reuses a pill pair that
+is already declared (ok mid, info mid, action solid, neutral pale, unknown pale), so the
+rung-gap check is unaffected.
+
+### 5a.1 Engine family: the state of a context engine
+
+Derived from infra-plane's own search calls, never stored (spec 082 D3). `unreachable` and `slow`
+are the flags; `reachable` and `not-searched` are plain states.
+
+| Family | State          | Label            | Icon              | Hue     | Rung  |
+| ------ | -------------- | ---------------- | ----------------- | ------- | ----- |
+| Engine | `reachable`    | reachable        | `Circle:filled`   | ok      | mid   |
+| Engine | `slow`         | slow             | `Hourglass`       | info    | mid   |
+| Engine | `unreachable`  | unreachable      | `CircleAlert`     | action  | solid |
+| Engine | `not-searched` | not searched yet | `CircleDashed`    | neutral | pale  |
+
+Rules: three rungs; at most two states on one rung (`reachable`, `slow` on mid); the two mid
+states differ in icon; no amber and no red (`unreachable` is a state to act on, not a failure of
+infra-plane, so it takes the action hue, as `Drift` `drifted` does).
+
+### 5a.2 Capability family: what an adapter reports through `capabilities()`
+
+| Family     | State          | Label        | Icon               | Hue     | Rung |
+| ---------- | -------------- | ------------ | ------------------ | ------- | ---- |
+| Capability | `reported`     | reported     | `CircleCheck:ring` | ok      | mid  |
+| Capability | `in-part`      | in part      | `CircleMinus`      | info    | mid  |
+| Capability | `not-reported` | not reported | `CircleDashed`     | neutral | pale |
+| Capability | `unknown`      | unknown      | `CircleHelp`       | unknown | pale |
+
+Rules: two rungs; two states on each; icons differ within a rung; no danger, no warn. None of
+the four is a flag: a capability that is not reported is a fact about the adapter, not a fault.
+
+### 5a.3 Adapter tag
+
+A small neutral outline tag naming an adapter (`akashic`, `source-mcp`), in mono, same size as the
+"personal" tag. It is a label, not a state, so it carries no icon and no hue; it uses the
+existing `border` and `muted-foreground` tokens.
+
+### 5a.4 Engine icon
+
+Lucide `Library`. It is not used by another entity kind (node `Server`, VM `Monitor`, stack
+`Container`, service `Boxes`, share `HardDrive`, group `Layers`, realm `Globe`). The tree row and
+the entity header use it at the same sizes as the other kinds.
+
+### 5a.5 Stacking table
+
+Below 700 px a data table becomes stacked rows: one block per row, each cell on its own line with
+its column label before it (SPEC §5.6). The table and the stack are two renderings of one data
+set, switched by the `nav` breakpoint (`hidden nav:block` and `nav:hidden`), as the coverage
+matrix's gaps list is. The first cell (the row's name) is the block's heading and carries no label.
+The engine list is its first user; any later table may reuse the pattern.
+
+### 5a.6 What the card carries
+
+| Card     | Carries                                                                      |
+| -------- | ---------------------------------------------------------------------------- |
+| TASK-136 | Engine and Capability families, adapter tag, engine icon, stacking table      |
 
 ## 6. Not checked
 

@@ -940,6 +940,20 @@ function NetworkFamily() {
   );
 }
 
+function EngineFamilies() {
+  return (
+    <div className="space-y-3">
+      {(["Engine", "Capability"] as const).map((family) => (
+        <div key={family} className="flex flex-wrap items-center gap-2">
+          {STATES.filter((s) => s.family === family).map((s) => (
+            <StatusBadge key={s.state} family={family} state={s.state} />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function CoverageDemo() {
   const rows: {
     column: string;
@@ -1131,6 +1145,14 @@ export default function DesignPage() {
           lede="In sync, changed, missing, extra, unresolved, conflict, unmanaged and unknown: a proxy route or DNS record against what the repository declares, on the Routes and DNS records tabs."
         >
           <NetworkFamily />
+        </Section>
+
+        <Section
+          id="engines"
+          title="Engine and Capability families"
+          lede="Engine: reachable, slow, unreachable and not searched yet, from infra-plane's own search calls. Capability: reported, in part, not reported and unknown, from what an adapter says through capabilities(). Both sit on the context engine list and page."
+        >
+          <EngineFamilies />
         </Section>
 
         <Section
