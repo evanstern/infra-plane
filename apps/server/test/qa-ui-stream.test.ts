@@ -115,7 +115,6 @@ describe("the answer stream, read by the AI SDK", () => {
       searched: ["docs", "hypervisor"],
       timedOut: [],
       failed: [],
-      optedIn: [],
     });
     const sentences = dataParts(message, "data-sentence");
     expect(sentences.map((p) => p.id)).toEqual(["s0", "s1"]);

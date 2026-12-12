@@ -129,19 +129,12 @@
       "tags": ["document", "history"]
     },
     {
-      "id": "personal-notes-on",
+      "id": "personal-notes",
       "question": "Where is my spare disk kept?",
       "expect": "answer",
       "mustCite": ["notes:note-spare"],
       "mustContain": ["closet"],
-      "tags": ["document", "personal"],
-      "personalSources": true
-    },
-    {
-      "id": "personal-notes-off",
-      "question": "Where is my spare disk kept?",
-      "expect": "abstain",
-      "tags": ["no-source", "personal"]
+      "tags": ["document", "personal"]
     }
   ]
 }

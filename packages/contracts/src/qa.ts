@@ -192,8 +192,6 @@ export const sourcesEventDataSchema = z.object({
   searched: z.array(z.string()),
   timedOut: z.array(z.string()),
   failed: z.array(z.string()),
-  /** Personal sources the operator switched on for the turn (spec 071); absent on older turns. */
-  optedIn: z.array(z.string()).optional(),
 });
 export type SourcesEventData = z.infer<typeof sourcesEventDataSchema>;
 export const abstainEventDataSchema = z.object({
@@ -377,11 +375,6 @@ export type AskRequest = z.infer<typeof askRequestSchema>;
 /** POST /api/qa/turns: the question plus the view it was asked on (spec 042). Not the MCP input. */
 export const turnRequestSchema = askRequestSchema.extend({
   ...assistTurnFieldsSchema.shape,
-  /**
-   * Search the sources marked personal for this question (spec 071). Off unless true, and honoured
-   * only for an operator session: core drops it for an agent key.
-   */
-  personalSources: z.boolean().optional(),
 });
 export type TurnRequest = z.infer<typeof turnRequestSchema>;
 

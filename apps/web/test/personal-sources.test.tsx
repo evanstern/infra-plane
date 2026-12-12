@@ -1,4 +1,5 @@
-// Spec 071 T006: the Personal sources toggle in the composer, the Sources line, and Settings > Sources.
+// Spec 071 D4: personal is a label. The composer has no choice, the Sources line marks a personal
+// source, and Settings > Sources lists it.
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -6,12 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AskScreen } from "../app/components/ask-screen";
 import { TurnView } from "../app/components/qa-conversation";
 import { SourcesSection } from "../app/components/settings/sources-section";
-import {
-  personalChoice,
-  rememberPersonalChoice,
-  resetPersonalChoices,
-  sourceLabel,
-} from "../app/lib/personal-sources";
+import { sourceLabel } from "../app/lib/personal-sources";
 import { turnFromAnswer } from "../app/lib/qa-review";
 import { resetSession } from "../app/lib/qa-session";
 import { applyEvent, newTurn } from "./qa-turn-fixture";
@@ -33,10 +29,10 @@ const docs = {
   lastAt: "2026-05-01T10:00:00.000Z",
 };
 
-const stream = (optedIn: string[]) =>
+const stream = () =>
   wireFrames([
     ["turn", { answerId: "a1", conversationId: "urn:c:9", turn: 1 }],
-    ["sources", { searched: ["docs", "notes"], timedOut: [], failed: [], optedIn }],
+    ["sources", { searched: ["docs", "notes"], timedOut: [], failed: [] }],
     ["done", { answerId: "a1", cutOff: false }],
   ]) + DONE_FRAME;
 
@@ -63,7 +59,7 @@ function stubFetch(sources: unknown) {
     }
     if (init?.method === "POST") {
       posts.push(JSON.parse(String(init.body)) as Record<string, unknown>);
-      return new Response(stream(posts.at(-1)?.personalSources ? ["notes"] : []), {
+      return new Response(stream(), {
         status: 200,
         headers: { "content-type": "text/event-stream" },
       });
@@ -91,86 +87,34 @@ afterEach(() => {
   resetSession();
 });
 
-const toggle = () => screen.queryByRole("checkbox", { name: "Personal sources" });
-
-describe("the Personal sources toggle", () => {
-  it("is absent when no personal source is configured, or the list cannot be read", async () => {
-    stubFetch([docs]);
-    renderAt("/ask");
-    await screen.findByLabelText("Ask a question");
-    await waitFor(() =>
-      expect(
-        vi.mocked(fetch).mock.calls.some((c) => String(c[0]).endsWith("/api/settings/sources")),
-      ).toBe(true),
-    );
-    expect(toggle()).toBeNull();
-    cleanup();
-    stubFetch(null);
-    renderAt("/ask");
-    await screen.findByLabelText("Ask a question");
-    expect(toggle()).toBeNull();
-  });
-
-  it("is off by default, and a question then carries no personalSources", async () => {
+describe("the composer", () => {
+  it("has no personal-sources choice, and a question carries none", async () => {
     const posts = stubFetch([notes, docs]);
     renderAt("/ask");
-    const box = (await screen.findByRole("checkbox", {
-      name: "Personal sources",
-    })) as HTMLInputElement;
-    expect(box.checked).toBe(false);
-    await userEvent.type(screen.getByLabelText("Ask a question"), "Where is my spare disk?");
+    await userEvent.type(await screen.findByLabelText("Ask a question"), "Where is my spare disk?");
+    expect(screen.queryByRole("checkbox")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Ask" }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).not.toHaveProperty("personalSources");
   });
-
-  it("sends personalSources true once switched on, and remembers it for the conversation", async () => {
-    const posts = stubFetch([notes]);
-    renderAt("/ask");
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Personal sources" }));
-    await userEvent.type(screen.getByLabelText("Ask a question"), "Where is my spare disk?");
-    await userEvent.click(screen.getByRole("button", { name: "Ask" }));
-    await waitFor(() => expect(posts).toHaveLength(1));
-    expect(posts[0]).toMatchObject({ personalSources: true });
-    // The address moved to the new conversation: the choice is still on there.
-    const follow = (await screen.findByRole("checkbox", {
-      name: "Personal sources",
-    })) as HTMLInputElement;
-    await waitFor(() => expect(follow.checked).toBe(true));
-    expect(personalChoice("urn:c:9")).toBe(true);
-    // A new conversation starts off again.
-    expect(personalChoice(null)).toBe(false);
-  });
-
-  it("keeps the choice per conversation", () => {
-    resetPersonalChoices();
-    expect(personalChoice("urn:c:1")).toBe(false);
-    rememberPersonalChoice("urn:c:1", true);
-    expect(personalChoice("urn:c:1")).toBe(true);
-    expect(personalChoice("urn:c:2")).toBe(false);
-    rememberPersonalChoice("urn:c:1", false);
-    expect(personalChoice("urn:c:1")).toBe(false);
-  });
 });
 
 describe("the Sources line", () => {
-  it("marks an opted-in personal source, live and from a stored answer", () => {
+  it("labels a configured personal source, live and from a stored answer", async () => {
+    stubFetch([notes, docs]);
     expect(sourceLabel("notes", ["notes"])).toBe("notes (personal)");
     expect(sourceLabel("docs", ["notes"])).toBe("docs");
-    expect(sourceLabel("notes", undefined)).toBe("notes");
+    expect(sourceLabel("notes", [])).toBe("notes");
 
     const turn = applyEvent(newTurn("k", "q"), {
       type: "sources",
-      data: {
-        searched: ["docs", "notes"],
-        timedOut: [],
-        failed: [],
-        optedIn: ["notes"],
-      },
+      data: { searched: ["docs", "notes"], timedOut: [], failed: [] },
     });
     render(<TurnView turn={turn} />);
-    expect(screen.getByText(/Sources searched:/).textContent).toBe(
-      "Sources searched: docs, notes (personal)",
+    await waitFor(() =>
+      expect(screen.getByText(/Sources searched:/).textContent).toBe(
+        "Sources searched: docs, notes (personal)",
+      ),
     );
     cleanup();
 
@@ -182,7 +126,7 @@ describe("the Sources line", () => {
       asked: "2026-05-01T10:00:00.000Z",
       question: "q",
       state: "answered",
-      sources: { searched: ["docs", "notes"], timedOut: [], failed: [], optedIn: ["notes"] },
+      sources: { searched: ["docs", "notes"], timedOut: [], failed: [] },
       sentences: [],
       retracted: false,
       abstain: null,
@@ -190,20 +134,19 @@ describe("the Sources line", () => {
       finishedAt: null,
       cutOff: false,
     });
-    expect(stored.optedIn).toEqual(["notes"]);
+    expect(stored.searched).toEqual(["docs", "notes"]);
+    expect(stored).not.toHaveProperty("optedIn");
   });
 
-  it("shows no mark when the toggle was off", () => {
+  it("shows no mark when the configured sources cannot be read", async () => {
+    stubFetch(null);
     const turn = applyEvent(newTurn("k", "q"), {
       type: "sources",
-      data: {
-        searched: ["docs"],
-        timedOut: [],
-        failed: [],
-      },
+      data: { searched: ["docs", "notes"], timedOut: [], failed: [] },
     });
     render(<TurnView turn={turn} />);
-    expect(screen.getByText(/Sources searched:/).textContent).toBe("Sources searched: docs");
+    await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
+    expect(screen.getByText(/Sources searched:/).textContent).toBe("Sources searched: docs, notes");
   });
 });
 

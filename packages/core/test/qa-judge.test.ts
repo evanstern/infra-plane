@@ -18,7 +18,7 @@ const record = (n: number): AnswerRecord => ({
   actor: operator,
   question: "q",
   state: "answered",
-  sources: { routed: ["docs"], timedOut: [], failed: [], optedIn: [] },
+  sources: { routed: ["docs"], timedOut: [], failed: [] },
   handles: Array.from({ length: n }, (_, i) => ({
     handle: `S${i + 1}`,
     source: "docs",

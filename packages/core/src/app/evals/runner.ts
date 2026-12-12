@@ -95,8 +95,6 @@ const runCase = async (
       question: c.question,
       conversationId: null,
       tag: "eval",
-      // Personal sources are searched only for a case that declares it (spec 071).
-      personalSources: c.personalSources === true,
     });
     answerId = claim.answer.id;
     const result: TurnResult = await deps.qa.run(claim);

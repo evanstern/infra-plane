@@ -61,7 +61,6 @@ describe("POST /api/qa/turns", () => {
       searched: ["docs", "hypervisor"],
       timedOut: [],
       failed: [],
-      optedIn: [],
     });
     const first = events.find((e) => e.event === "sentence")?.data;
     expect(first.text).toBe("Restores take ten minutes [S1].");
@@ -212,7 +211,6 @@ describe("POST /api/qa/turns", () => {
         searched: ["docs", "hypervisor"],
         timedOut: [],
         failed: ["docs", "hypervisor"],
-        optedIn: [],
       });
       expect(events[2]?.data).toMatchObject({ reason: "sources-down", retract: false });
     } finally {

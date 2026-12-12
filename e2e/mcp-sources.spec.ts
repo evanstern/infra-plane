@@ -2,9 +2,9 @@
 // stack:
 //   docker compose -f deploy/compose.demo.yaml up -d --build --wait
 // The demo stack runs the fake model and the fake sources (IP_LLM_KIND=fake, IP_FAKE_SOURCE=true),
-// which include a personal source `notes` served by an in-process fake MCP server. The Personal
-// sources switch is off by default; with it on, a question about a demo note cites `notes`; with
-// it off, `notes` is not searched. Settings > Sources lists the source. CI only.
+// which include a personal source `notes` served by an in-process fake MCP server. A configured
+// source is searched for every question; `personal` is a label. A question about a demo note cites
+// `notes`, and the Sources line reads "notes (personal)". Settings > Sources lists the source. CI only.
 import { expect, type Page, test } from "@playwright/test";
 
 const QUESTION = "Where is my spare disk kept?";
@@ -22,36 +22,20 @@ async function ask(page: Page, label: string): Promise<void> {
 test.describe("personal sources", () => {
   test.setTimeout(120_000);
 
-  test("the switch is off by default; on, the answer cites notes; off, notes is not searched", async ({
-    page,
-  }) => {
+  test("a question cites notes, and the Sources line marks it personal", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page, "/ask");
 
-    const toggle = page.getByRole("checkbox", { name: "Personal sources" });
-    await expect(toggle).toBeVisible();
-    await expect(toggle).not.toBeChecked();
+    // No switch: the composer has no personal-sources choice.
+    await expect(page.getByLabel("Ask a question")).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Personal sources" })).toHaveCount(0);
 
-    // On: the answer cites the demo note and the Sources line marks it.
-    await toggle.check();
     await ask(page, "Ask a question");
     const turn = page.locator("[data-slot=turn]").first();
     await expect(turn).toHaveAttribute("data-status", "done", { timeout: 40_000 });
     await expect(turn.locator("[data-slot=sources-searched]")).toContainText("notes (personal)");
     await expect(turn.locator("[data-slot=citation-chip]").first()).toBeVisible();
     await expect(turn).toContainText("spare disk");
-    // The choice stays for this conversation.
-    await expect(page.getByRole("checkbox", { name: "Personal sources" })).toBeChecked();
-
-    // Off, in a new conversation: the same question does not search notes.
-    await page.goto("/ask");
-    const fresh = page.getByRole("checkbox", { name: "Personal sources" });
-    await expect(fresh).not.toBeChecked();
-    await ask(page, "Ask a question");
-    const second = page.locator("[data-slot=turn]").first();
-    await expect(second).toHaveAttribute("data-status", "done", { timeout: 40_000 });
-    await expect(second.locator("[data-slot=sources-searched]")).not.toContainText("notes");
-    await expect(second.locator("[data-slot=citation-chip]")).toHaveCount(0);
   });
 
   test("Settings > Sources lists the source, read-only", async ({ page }) => {

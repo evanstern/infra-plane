@@ -17,7 +17,7 @@
 
 ## Phase 3: Per-deployment personal sources (operator's answer, 2026-12-12)
 
-- [ ] T010 Remove the per-question opt-in: `personalSources` request field, operator-only
+- [x] T010 Remove the per-question opt-in: `personalSources` request field, operator-only
       filter, `sources.optedIn`, the composer toggle, golden-case `personalSources` and the off
       case; a configured personal source is searched for everyone; `personal` stays a label
       (Settings > Sources, "(personal)" on the Sources line); update docs, plan, e2e, screens

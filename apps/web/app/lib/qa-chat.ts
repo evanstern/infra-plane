@@ -54,11 +54,8 @@ class QaChatTransport extends DefaultChatTransport<QaUIMessage> {
       prepareSendMessagesRequest: ({ messages, headers, body }) => {
         const last = [...messages].reverse().find((m) => m.role === "user");
         const question = (last?.parts ?? []).map((p) => (p.type === "text" ? p.text : "")).join("");
-        const extra = (body ?? {}) as {
-          conversationId?: string;
-          personalSources?: boolean;
-        } & Partial<AssistTurnFields>;
-        const { conversationId, profileId, context, leftOut, personalSources } = extra;
+        const extra = (body ?? {}) as { conversationId?: string } & Partial<AssistTurnFields>;
+        const { conversationId, profileId, context, leftOut } = extra;
         return {
           body: {
             question,
@@ -66,8 +63,6 @@ class QaChatTransport extends DefaultChatTransport<QaUIMessage> {
             // The view the question is asked on (spec 042); the Ask screen sends none.
             ...(profileId ? { profileId, context: context ?? {} } : {}),
             ...(profileId && leftOut ? { leftOut: true } : {}),
-            // Personal sources (spec 071): sent only when the operator switched them on.
-            ...(personalSources ? { personalSources: true } : {}),
           },
           headers,
         };
@@ -146,8 +141,6 @@ export function ask(
     context: Record<string, unknown>;
     leftOut: boolean;
   },
-  /** Search the personal sources for this question (spec 071). Off unless true. */
-  personalSources = false,
 ): Promise<QaChatEntry> {
   const entry =
     existing ??
@@ -176,7 +169,6 @@ export function ask(
           body: {
             ...(entry.conversationId ? { conversationId: entry.conversationId } : {}),
             ...(view ?? {}),
-            ...(personalSources ? { personalSources: true } : {}),
           },
         },
       )

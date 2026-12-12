@@ -17,65 +17,44 @@ const withNotes = () => {
   return { h: h2, notes };
 };
 
-const run = async (
-  h: ReturnType<typeof withNotes>["h"],
-  actor: Actor,
-  personalSources: boolean | undefined,
-) => {
-  const claim = await h.qa.claim(actor, {
-    question: "Where do backups of notes happen nightly?",
-    ...(personalSources === undefined ? {} : { personalSources }),
-  });
+const run = async (h: ReturnType<typeof withNotes>["h"], actor: Actor) => {
+  const claim = await h.qa.claim(actor, { question: "Where do backups of notes happen nightly?" });
   const sink = collect();
   await h.qa.run(claim, sink.emit);
   await h.qa.idle();
-  return readAnswer(h, claim.answer.id);
+  return { answer: await readAnswer(h, claim.answer.id), events: sink.events };
 };
 
-describe("personal sources (spec 071)", () => {
-  it("are not searched by default", async () => {
+// Spec 071 D4: a configured personal source is searched for every question; `personal` is a label.
+describe("a configured personal source (spec 071)", () => {
+  it("is searched for an operator", async () => {
     const { h, notes } = withNotes();
-    const a = await run(h, operator, undefined);
-    expect(notes.calls.search).toBe(0);
-    expect(a.sources.routed).not.toContain("notes");
-    expect(a.sources.optedIn).toEqual([]);
-  });
-
-  it("are not searched when the flag is false", async () => {
-    const { h, notes } = withNotes();
-    const a = await run(h, operator, false);
-    expect(notes.calls.search).toBe(0);
-    expect(a.sources.optedIn).toEqual([]);
-  });
-
-  it("are searched for an operator who opts in, and the record names them", async () => {
-    const { h, notes } = withNotes();
-    const a = await run(h, operator, true);
+    const { answer } = await run(h, operator);
     expect(notes.calls.search).toBe(1);
-    expect(a.sources.routed).toContain("notes");
-    expect(a.sources.optedIn).toEqual(["notes"]);
+    expect(answer.sources.routed).toContain("notes");
   });
 
-  it("stay excluded for an agent key that sends personalSources true", async () => {
+  it("is searched for an agent key alike", async () => {
     const { h, notes } = withNotes();
-    const a = await run(h, agent, true);
-    expect(notes.calls.search).toBe(0);
-    expect(a.sources.routed).not.toContain("notes");
-    expect(a.sources.optedIn).toEqual([]);
+    const { answer } = await run(h, agent);
+    expect(notes.calls.search).toBe(1);
+    expect(answer.sources.routed).toContain("notes");
   });
 
-  it("keep the non-personal sources searched either way", async () => {
+  it("is searched alongside the other sources", async () => {
     const { h } = withNotes();
-    const a = await run(h, operator, false);
-    expect(a.sources.routed).toEqual(["docs", "hypervisor"]);
+    const { answer } = await run(h, operator);
+    expect(answer.sources.routed).toEqual(["docs", "notes", "hypervisor"]);
   });
 
-  it("read an old record, with no optedIn, as []", async () => {
+  it("reads an old record that still carries optedIn", async () => {
     const { answerRecordSchema: answerSchema } = await import("../src/domain/answer.js");
     const { h } = withNotes();
-    const a = await run(h, operator, undefined);
-    const { optedIn: _drop, ...oldSources } = a.sources;
-    const parsed = answerSchema.parse({ ...a, sources: oldSources });
-    expect(parsed.sources.optedIn).toEqual([]);
+    const { answer } = await run(h, operator);
+    const parsed = answerSchema.parse({
+      ...answer,
+      sources: { ...answer.sources, optedIn: ["notes"] },
+    });
+    expect(parsed.sources).toEqual(answer.sources);
   });
 });

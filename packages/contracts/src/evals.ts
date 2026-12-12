@@ -38,11 +38,6 @@ export const goldenCaseSchema = z
     /** Phrases the answer text must contain, case-insensitive. */
     mustContain: z.array(z.string().min(1).max(200)).default([]),
     tags: z.array(z.string().min(1).max(64)).default([]),
-    /**
-     * Ask with the personal sources switched on (spec 071). Absent means false: a run never searches
-     * them unless the case says so, and only a case in the repo's or the operator's own set can.
-     */
-    personalSources: z.boolean().optional(),
     /** Phrase in the answer sentence, to the provenance that sentence must carry (spec 069). */
     expectProvenance: z.record(z.string().min(1).max(200), provenanceSchema).optional(),
   })

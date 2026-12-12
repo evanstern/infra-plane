@@ -1,6 +1,6 @@
-// Captures the second-context-engine screens (spec 071, T009): the Ask screen with the Personal
-// sources switch on and an answer that cites the demo `notes`, the same question with the switch
-// off, and Settings > Sources, at 1440 px and 390 px, light and dark. Written to
+// Captures the second-context-engine screens (spec 071, T009, T010): the Ask screen with an answer
+// that cites the demo `notes` (the Sources line marks it personal), and Settings > Sources, at
+// 1440 px and 390 px, light and dark. Written to
 // specs/071-second-context-engine/screens/. It also drives the same steps as e2e/mcp-sources.spec.ts
 // through the real UI, so the selectors that spec uses are proven here.
 //
@@ -119,33 +119,23 @@ it("captures the screens", async () => {
           await page.waitForTimeout(400);
         };
 
-        // On: off by default, switched on, the answer cites the demo note.
+        // A configured source is searched for every question: the answer cites the demo note.
         await page.goto(`${origin}/ask`);
         await page.getByRole("heading", { name: "Ask", exact: true }).waitFor();
-        const toggle = page.getByRole("checkbox", { name: "Personal sources" });
-        await toggle.waitFor();
-        expect(await toggle.isChecked()).toBe(false);
-        await toggle.check();
+        expect(await page.getByRole("checkbox", { name: "Personal sources" }).count()).toBe(0);
         await ask(page, "Ask a question", QUESTION, 0);
         await page.waitForURL(/\/ask\/.+/);
-        expect(await turn(page, 0).locator("[data-slot=sources-searched]").textContent()).toContain(
-          "notes (personal)",
+        await page.waitForFunction(
+          () =>
+            document
+              .querySelector("[data-slot=sources-searched]")
+              ?.textContent?.includes("notes (personal)"),
+          undefined,
+          { timeout: 10_000 },
         );
         expect(await turn(page, 0).locator("[data-slot=citation-chip]").count()).toBeGreaterThan(0);
-        expect(await page.getByRole("checkbox", { name: "Personal sources" }).isChecked()).toBe(true);
         await settle();
-        await shot("mcp-ask-on");
-
-        // Off, in a new conversation: notes is not searched.
-        await page.goto(`${origin}/ask`);
-        await page.getByRole("checkbox", { name: "Personal sources" }).waitFor();
-        expect(await page.getByRole("checkbox", { name: "Personal sources" }).isChecked()).toBe(false);
-        await ask(page, "Ask a question", QUESTION, 0);
-        expect(await turn(page, 0).locator("[data-slot=sources-searched]").textContent()).not.toContain(
-          "notes",
-        );
-        await settle();
-        await shot("mcp-ask-off");
+        await shot("mcp-ask");
 
         // Settings > Sources.
         await page.goto(`${origin}/settings`);

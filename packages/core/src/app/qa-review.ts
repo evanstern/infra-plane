@@ -66,7 +66,6 @@ export const answerView = (a: AnswerRecord): AnswerView => {
       searched: a.sources.routed,
       timedOut: a.sources.timedOut,
       failed: a.sources.failed,
-      optedIn: a.sources.optedIn,
     },
     sentences,
     retracted: a.retracted,

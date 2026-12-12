@@ -235,11 +235,6 @@ export interface Qa {
        * left out of review lists. No surface sets this; only the eval runner does.
        */
       readonly tag?: "eval" | undefined;
-      /**
-       * Search the sources marked personal (spec 071). Honoured only for an operator; every other
-       * actor, and every caller that leaves it out, gets the non-personal sources only.
-       */
-      readonly personalSources?: boolean | undefined;
     },
   ): Promise<TurnClaim>;
   run(claim: TurnClaim, emit?: QaEmit, runOpts?: QaRunOptions): Promise<TurnResult>;
@@ -323,12 +318,6 @@ export const createQa = (opts: QaOptions): Qa => {
     } else if (input.context !== undefined) {
       throw new QaError("bad-input", "a context needs a profile");
     }
-    // Personal sources need an operator (a human session) who asked for them; an agent key that
-    // sends the flag is searched without them (spec 071 D4, FR-003).
-    const optedIn =
-      input.personalSources === true && actor.kind === "operator"
-        ? opts.sources.filter((s) => s.capabilities().personal === true).map((s) => s.name)
-        : [];
     const actorKey = actorKeyOf(actor);
     const conversationId = input.conversationId ?? null;
     if (conversationId !== null && parseId(conversationId)?.type !== "conversation") {
@@ -389,7 +378,7 @@ export const createQa = (opts: QaOptions): Qa => {
           actor,
           question,
           state: "streaming",
-          sources: { routed: [], timedOut: [], failed: [], optedIn },
+          sources: { routed: [], timedOut: [], failed: [] },
           handles: [],
           sentences: [],
           retracted: false,
@@ -487,7 +476,7 @@ export const createQa = (opts: QaOptions): Qa => {
       if (confirmation) send({ type: "confirmation", data: confirmationView(confirmation) });
     };
     const sourcesPatch = (): Partial<AnswerRecord> => ({
-      sources: { routed, timedOut, failed, optedIn: rec.sources.optedIn },
+      sources: { routed, timedOut, failed },
       budgetSkipped,
       ...(toolSteps.length > 0 ? { toolCalls: toolRecords() } : {}),
     });
@@ -583,13 +572,9 @@ export const createQa = (opts: QaOptions): Qa => {
         .filter((a) => a.state === "answered" && !a.retracted)
         .map((a) => ({ question: a.question, answer: a.sentences.map((s) => s.text).join(" ") }));
 
-      // Personal sources join the search only for the sources the claim recorded as opted in.
-      const searchable = opts.sources.filter(
-        (s) => s.capabilities().personal !== true || rec.sources.optedIn.includes(s.name),
-      );
       const q = await runQuery(
         {
-          sources: searchable,
+          sources: opts.sources,
           deadlineMs: opts.sourceDeadlineMs,
           clock,
           cache,
@@ -601,7 +586,7 @@ export const createQa = (opts: QaOptions): Qa => {
       failed = [...q.failed];
       send({
         type: "sources",
-        data: { searched: routed, timedOut, failed, optedIn: rec.sources.optedIn },
+        data: { searched: routed, timedOut, failed },
       });
 
       // The tool phase (spec 038): only with a model that calls tools and a non-empty chat set.

@@ -5,8 +5,9 @@ Akashic and the other sources. You add one by writing an entry in a file. There 
 write. Each source you add shows in the Sources line of an answer, and its documents are cited and
 checked like any other. The design is `specs/071-second-context-engine/`.
 
-A source can be marked **personal**: your own notes or memory. A personal source is searched only
-when you switch on **Personal sources** for a question. It is off by default.
+A source can be marked **personal**: your own notes or memory. `personal` is a label only. Every
+configured source is searched for every question, by people and agents alike, so a personal source
+is too. To keep your notes out of answers, leave the source out of the file.
 
 ## What the server must offer
 
@@ -55,7 +56,7 @@ key.
 | `url`        | yes      | The server's MCP endpoint, `http` or `https`. Use `https` for anything but a local test.                                                                                                                    |
 | `tokenEnv`   | yes      | The **name** of the environment variable that holds the bearer token. Never the token itself.                                                                                                               |
 | `kind`       | yes      | `document`. The only kind today.                                                                                                                                                                            |
-| `personal`   | yes      | `true`: searched only when you opt in for a question. `false`: searched for every question, like Akashic.                                                                                                   |
+| `personal`   | yes      | `true`: a label, shown in Settings and as `(personal)` on the Sources line. It changes no search behaviour.                                                                                                 |
 | `maxResults` | no       | Hits kept from one search, 1 to 50. Default 10.                                                                                                                                                             |
 | `timeoutMs`  | no       | Own limit for one call, 100 to 60000 ms. The server-wide source deadline (`IP_SOURCE_DEADLINE_MS`) still applies if it is sooner.                                                                           |
 
@@ -69,20 +70,16 @@ the `_FILE` form, and never write a token in the sources file or in this reposit
 
 ## Personal sources
 
-- A personal source is searched only for a question you ask while **Personal sources** is on. The
-  switch is in the Ask composer and in the assistant panel composer, and it appears only when at
-  least one personal source is configured.
-- It is off for a new conversation. Once you ask a question in a conversation, the choice is kept
-  for that conversation while you stay in this browser session.
-- The answer records which personal sources you switched on, and its Sources line marks them, for
-  example `notes (personal)`.
-- Only a signed-in operator can switch it on. A request from an agent key that sends the flag is
-  answered without personal sources.
-- Agent runs, schedules and the weekly digest never search personal sources. They do not send the
-  flag, and the core drops it for anything that is not an operator session.
-- Evaluation runs (Settings > Answer quality) ask without personal sources, unless a case in the
-  golden set declares `"personalSources": true`. The demo set has one such case, which proves the opt-in,
-  and a twin without it, which proves the source is not searched. A golden set of your own is yours to write.
+- `personal` is a label. A configured source is searched for every question, like Akashic. There is
+  no switch, no per-question choice and no record of one.
+- Agents see it too. A question from an agent key, an agent run, a schedule, the weekly digest or an
+  evaluation run searches every configured source, personal or not. Anyone who can ask a question can
+  get your notes quoted in an answer.
+- The Sources line of an answer marks a personal source, for example `notes (personal)`, and
+  Settings > Sources shows it as personal.
+- To keep a source out of answers, leave it out of the file (or remove its entry and restart).
+- Evaluation runs (Settings > Answer quality) search the configured sources like any question. The
+  demo set has one case that cites the demo notes. A golden set of your own is yours to write.
 
 ## Settings > Sources
 
@@ -96,11 +93,9 @@ edit the file and restart.
 1. Restart the server. A problem in the file stops start-up with a message that names
    `IP_MCP_SOURCES_FILE`, the entry and the key.
 2. Open Settings > Sources. Your source is listed with "Not searched yet".
-3. Ask a question that your server holds the answer to. For a personal source, switch on
-   **Personal sources** first. The Sources line shows the source (marked personal when opted in), and
-   the answer cites its documents.
-4. Ask the same question with the switch off. The source is not in the Sources line.
-5. Back in Settings > Sources, the last search reads "Answered" with a time. "Failed" means the
+3. Ask a question that your server holds the answer to. The Sources line shows the source
+   (marked personal when it is), and the answer cites its documents.
+4. Back in Settings > Sources, the last search reads "Answered" with a time. "Failed" means the
    server refused the token, was unreachable or answered something other than the convention.
    "Did not respond in time" means it missed its deadline.
 
@@ -110,7 +105,7 @@ Give the assistant this page and `docs/deploy.md`, and tell it the endpoint of y
 whether it holds your own material. It should:
 
 1. Write the entry in the sources file: a `name`, the `url`, a `tokenEnv` name, `"kind":
-   "document"` and `personal`. Set `personal` to `true` for anything that is only yours.
+   "document"` and `personal`. Set `personal` to `true` for anything that is only yours, as a label, and tell the operator that agents and every question will search it: if that is not wanted, the source stays out of the file.
 2. Ask you to create a token for the server with read-only access to search and fetch, and to put
    it in the secrets directory as a file. It must not ask you to paste the token into the chat.
 3. Set `IP_MCP_SOURCES_FILE`, and `<tokenEnv>_FILE` to the secret file's path, in `deploy/.env`,
@@ -121,6 +116,6 @@ whether it holds your own material. It should:
 
 `IP_FAKE_SOURCE=true` adds a fake personal source named `notes`, served by an in-process MCP server
 with three demo notes (a warm-up note for `demo-web`, a maintenance window for `demo-db`, and a spare
-disk for `node-b`). It needs no file and no token. On the demo, ask "Where is my spare disk kept?"
-with Personal sources on, then off. The name `notes` is then taken, so a file entry may not use it.
+disk for `node-b`). It needs no file and no token. On the demo, ask "Where is my spare disk kept?":
+the answer cites `notes`, and the Sources line reads `notes (personal)`. The name `notes` is then taken, so a file entry may not use it.
 Not allowed when `NODE_ENV=production`.

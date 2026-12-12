@@ -148,7 +148,6 @@ describe("the answer stream", () => {
       routed: ["docs", "hypervisor"],
       timedOut: [],
       failed: [],
-      optedIn: [],
     });
   });
 });

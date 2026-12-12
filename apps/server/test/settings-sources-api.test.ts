@@ -1,5 +1,5 @@
 // Spec 071 T005 over HTTP: GET /api/settings/sources (operator session, audited once, read-only)
-// and the answer view's `optedIn`.
+// and a configured personal source being searched for every question.
 import { conversationViewSchema, sourceSettingsListSchema } from "@infra-plane/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Harness, ORIGIN, signIn, startHarness } from "./harness.js";
@@ -42,10 +42,9 @@ const call = (hh: Harness, op: Operator, method: string, path: string, json?: un
   });
 };
 
-const ask = async (op: Operator, personalSources: boolean | undefined) => {
+const ask = async (op: Operator) => {
   const res = await call(h, op, "POST", "/api/qa/turns", {
     question: "Where is my spare disk kept?",
-    ...(personalSources === undefined ? {} : { personalSources }),
   });
   expect(res.status).toBe(200);
   const turn = parseSse(await res.text())[0]?.data as { answerId: string; conversationId: string };
@@ -86,14 +85,8 @@ describe("GET /api/settings/sources", () => {
         lastAt: null,
       },
     ]);
-    // A question with the toggle off does not search it.
-    await ask(op, undefined);
-    const still = sourceSettingsListSchema.parse(
-      await (await call(h, op, "GET", "/api/settings/sources")).json(),
-    );
-    expect(still.sources[0]?.lastOutcome).toBe("never");
-
-    await ask(op, true);
+    // A question searches it, as it does every configured source.
+    await ask(op);
     const after = sourceSettingsListSchema.parse(
       await (await call(h, op, "GET", "/api/settings/sources")).json(),
     );
@@ -109,20 +102,16 @@ describe("GET /api/settings/sources", () => {
   });
 });
 
-describe("the answer view's optedIn", () => {
-  it("is empty by default and names the personal sources when switched on", async () => {
+describe("a configured personal source", () => {
+  it("is searched for a plain question, with no opt-in on the request or the view", async () => {
     const op = await signInOperator(h);
-    for (const [flag, expected] of [
-      [undefined, []],
-      [true, ["notes"]],
-    ] as const) {
-      const { conversationId } = await ask(op, flag);
-      const view = conversationViewSchema.parse(
-        await (
-          await call(h, op, "GET", `/api/qa/conversations/${encodeURIComponent(conversationId)}`)
-        ).json(),
-      );
-      expect(view.turns[0]?.sources.optedIn).toEqual(expected);
-    }
+    const { conversationId } = await ask(op);
+    const view = conversationViewSchema.parse(
+      await (
+        await call(h, op, "GET", `/api/qa/conversations/${encodeURIComponent(conversationId)}`)
+      ).json(),
+    );
+    expect(view.turns[0]?.sources.searched).toContain("notes");
+    expect(view.turns[0]?.sources).not.toHaveProperty("optedIn");
   });
 });
