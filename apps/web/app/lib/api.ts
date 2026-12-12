@@ -1594,7 +1594,7 @@ export function createIacApplyPlan(proposalId: string, csrf: string | null): Pro
       params: { proposal: proposalId },
     }),
   );
-}/**
+} /**
  * "Open bump PR": prepares the confirm card (the file diff) on an answer of the operator. Nothing is
  * written to the forge until the confirmation is settled with `settleConfirmation`. Operator only.
  */
