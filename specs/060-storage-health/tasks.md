@@ -25,7 +25,7 @@
 
 - [x] T005 [P] packages/storage-fake and packages/mount-fake with control (status, use, stale, unreachable, remount outcome) and demo data (two instances, seeded sample history)
 - [x] T006 packages/storage-synology: fixture-server tests then adapter (R2)
-- [ ] T007 packages/mount-ssh: injected-spawn tests then adapter (R4); Dockerfile has openssh-client; docs of the remount script and sudo rule
+- [x] T007 packages/mount-ssh: injected-spawn tests then adapter (R4); Dockerfile has openssh-client; docs of the remount script and sudo rule
 
 ## Phase 3: Core
 

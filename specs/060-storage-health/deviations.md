@@ -94,3 +94,31 @@ the VM ids of the fake hypervisor. `storage-fake` exports `demoCapacityHistory`,
 days of samples every 6 hours (not hourly) for each share and volume; the composition root writes
 them to the record store as `capacity-sample` records. They are plain data because an adapter
 package may not depend on the store.
+
+## D12. SSH probe: any failing `stat` is stale; stdout is one script (R4, T007)
+
+R4 says exit 124 (the `timeout` kill) means `stale`. The probe also treats any other non-zero
+`stat` exit (a stale file handle, an I/O error) and a missing `@@STAT` line as `stale`, because in
+each case the mount does not answer. R4's "one fixed command per host" is built as one `ssh`
+invocation that runs `findmnt` and then one bounded `stat` per mount (joined by `;`), so a host with
+three mounts costs one connection. The stats run one after another: the caller's deadline for a
+host should allow `connect timeout + mounts x stat timeout`.
+
+## D13. SSH probe: authentication problems throw Forbidden (R3, T007)
+
+R3 gives only `unreachable` for a host the probe cannot reach. A host that is reachable but
+refuses the key, or whose host key no longer matches the known-hosts file, is a configuration fault,
+so the probe throws `PortError("Forbidden")` for it instead of reporting every mount `unreachable`.
+The storage service (phase 3) must turn a thrown error into a silent check with the reason.
+
+## D14. Remount docs ship in `docs/storage.md` now (T007, T018)
+
+T007 asks for the remount script and sudo rule to be documented; T018 owns `docs/storage.md`. The
+file is created here with the probe and remount sections, and says that the rest is written with the
+web phase. T018 extends it rather than starting it.
+
+## D15. The SSH client is installed in the runtime stage (T007)
+
+The Dockerfile had no `openssh-client`. It is installed in the runtime stage with `apt-get`, as the
+only added package, before `USER node`. Not built locally (no Docker in the sweep); the layer is the
+standard Debian package install on the pinned `node:26-slim` base.
