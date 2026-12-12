@@ -32,6 +32,10 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_workload_logs",
     "get_health_report",
     "get_entity_health",
+    "list_storage",
+    "get_share",
+    "get_storage_forecast",
+    "propose_remount",
     "query_audit",
     "verify_audit",
     "ask_question",
@@ -105,13 +109,22 @@ export type PortFeatures = Readonly<Record<string, unknown>>;
 /** The features of the ports the services hold. */
 export const portFeatures = (
   services: Pick<OperationServices, "hypervisor"> &
-    Partial<Pick<OperationServices, "runtime" | "health" | "catalog">>,
+    Partial<Pick<OperationServices, "runtime" | "health" | "catalog" | "storage">>,
 ): PortFeatures => ({
   hypervisor: services.hypervisor.capabilities(),
   // The runtime "port" is present when the inventory service exists, i.e. hosts are configured.
   ...(services.runtime ? { runtime: { hosts: true } } : {}),
   // The health service exists when a health source or a runtime host is configured (spec 045).
   ...(services.health ? { health: { sources: true } } : {}),
+  // The storage service exists when storage is configured; `remount` says a probe can remount (spec 060).
+  ...(services.storage
+    ? {
+        storage: {
+          configured: true,
+          remount: services.storage.probes().some((p) => p.remount),
+        },
+      }
+    : {}),
   // The catalog service exists when a catalog is configured; `write` says its adapter can write (spec 046).
   ...(services.catalog
     ? { catalog: { configured: true, write: services.catalog.writable() } }

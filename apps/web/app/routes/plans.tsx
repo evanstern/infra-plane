@@ -27,15 +27,23 @@ import {
 import { plansView } from "~/lib/views";
 import type { Route } from "./+types/plans";
 
-// Workload targets (spec 044) carry workloadName; phase 5 gives them their own row.
+// Workload targets (spec 044) carry workloadName; mount targets (spec 060) carry a name like a VM.
 const planTargetName = (target: { name: string } | { workloadName: string }): string =>
   "workloadName" in target ? target.workloadName : target.name;
 
-/** A workload plan shows its host and stack; a VM plan its VMID. A host not on a VM has none. */
+/**
+ * A workload plan shows its host and stack, a mount plan its share, a VM plan its VMID. A host not
+ * on a VM has none.
+ */
 const planTargetPlace = (
-  target: { vmid: number } | { host: string; stack: string },
+  target: { vmid: number | null } | { host: string; stack: string } | { share: string },
   vmid: number | null,
-): string => ("host" in target ? `${target.host} / ${target.stack}` : String(vmid));
+): string =>
+  "stack" in target
+    ? `${target.host} / ${target.stack}`
+    : "share" in target
+      ? target.share
+      : String(vmid);
 
 export const handle = { view: plansView };
 

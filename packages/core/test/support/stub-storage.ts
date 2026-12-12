@@ -56,6 +56,10 @@ export interface StubMountProbe extends MountProbePort {
   canRemount: boolean;
   remounts: { host: string; mountPoint: string }[];
   remountFails: boolean;
+  /** When set, a remount throws a PortError with this code. */
+  remountError: PortErrorCode | null;
+  /** The probed source by `host|mountPoint`; a missing entry reads a fixed source. */
+  sources: Map<string, string>;
   /** A remount sets the state to this one (unless it fails). */
   healsTo: MountState;
   probes: number;
@@ -71,6 +75,8 @@ export const createStubMountProbe = (name: string, clock: () => Date): StubMount
     canRemount: true,
     remounts: [],
     remountFails: false,
+    remountError: null,
+    sources: new Map(),
     healsTo: "ok",
     probes: 0,
     clock,
@@ -80,7 +86,7 @@ export const createStubMountProbe = (name: string, clock: () => Date): StubMount
       if (p.failWith) throw new PortError(p.failWith, "stub failure token=abc123");
       return mounts.map((m) => ({
         mountPoint: m.mountPoint,
-        source: "nas.example.internal:/volume1/x",
+        source: p.sources.get(`${host}|${m.mountPoint}`) ?? "nas.example.internal:/volume1/x",
         fstype: "nfs4",
         state: p.states.get(`${host}|${m.mountPoint}`) ?? "ok",
         latencyMs: 4,
@@ -90,6 +96,7 @@ export const createStubMountProbe = (name: string, clock: () => Date): StubMount
     remount: async (host: string, mountPoint: string) => {
       if (!p.canRemount) throw new PortError("Unsupported", "no remount");
       p.remounts.push({ host, mountPoint });
+      if (p.remountError) throw new PortError(p.remountError, "remount failed password=hunter2");
       if (p.remountFails) throw new PortError("Invalid", "remount refused password=hunter2");
       p.states.set(`${host}|${mountPoint}`, p.healsTo);
     },

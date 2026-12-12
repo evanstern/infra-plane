@@ -3,6 +3,7 @@
 // Both captures MUST come from HypervisorPort.getVm: list reads may omit fields (for example a
 // null configDigest), and mixing the two reads would make every plan look drifted.
 import type { Vm, VmStatus } from "../ports/hypervisor.js";
+import type { MountState, ProbedMount } from "../ports/mount-probe.js";
 import type { Workload } from "../ports/workload-runtime.js";
 
 export interface Fingerprint {
@@ -60,8 +61,50 @@ export interface WorkloadFingerprint {
   readonly targetCounter: number;
 }
 
+/** Fingerprint of a target client mount (spec 060, `storage.remount`). */
+export interface MountFingerprint {
+  readonly host: string;
+  readonly mountPoint: string;
+  readonly share: string;
+  /** The mount's source as the probe read it, for example `nas.example.internal:/volume1/media`. */
+  readonly source: string | null;
+  /** Recorded for the operator; a state change is a precheck matter, never drift. */
+  readonly state: MountState;
+  readonly targetCounter: number;
+}
+
+export const MOUNT_DRIFT_FIELDS = [
+  "host",
+  "mountPoint",
+  "share",
+  "source",
+  "targetCounter",
+] as const satisfies readonly (keyof MountFingerprint)[];
+
+/** Names of the drift fields that differ; a mount that is no longer declared (null) is ["missing"]. */
+export const mountDriftFields = (
+  planned: MountFingerprint,
+  current: MountFingerprint | null,
+): string[] => {
+  if (current === null) return ["missing"];
+  return MOUNT_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
+};
+
+export const captureMountFingerprint = (
+  m: { readonly host: string; readonly mountPoint: string; readonly share: string },
+  probed: ProbedMount,
+  targetCounter: number,
+): MountFingerprint => ({
+  host: m.host,
+  mountPoint: m.mountPoint,
+  share: m.share,
+  source: probed.source,
+  state: probed.state,
+  targetCounter,
+});
+
 /** What a plan's fingerprint can be. */
-export type PlanFingerprint = Fingerprint | WorkloadFingerprint;
+export type PlanFingerprint = Fingerprint | WorkloadFingerprint | MountFingerprint;
 
 export const WORKLOAD_DRIFT_FIELDS = [
   "workloadId",

@@ -11,6 +11,7 @@ import {
   type PlanStep,
   type PlanTarget,
 } from "../domain/plan.js";
+import { type TaskLogRecord, taskLogId } from "../domain/task-log.js";
 import type { RecordStorePort } from "../ports/record-store.js";
 
 /** Identifies the per-target counter row and what it records about its target. */
@@ -81,4 +82,36 @@ export const timeoutParam = (
     throw new GateError("bad-input", "timeoutSec must be an integer from 1 to 600");
   }
   return { timeoutSec: t };
+};
+
+/**
+ * Stores a one-step family's single result line so the task-log read serves it like any step's.
+ * The log line never changes an apply's status or outcome: a failed write is swallowed.
+ */
+export const storeResultLine = async (
+  kit: GateKit,
+  plan: PlanRecord,
+  step: PlanStep,
+  taskRef: string,
+  text: string,
+): Promise<void> => {
+  try {
+    const now = kit.clock();
+    const rec: TaskLogRecord = {
+      id: taskLogId(plan.id, step.index),
+      version: 1,
+      createdAt: now,
+      updatedAt: now.toISOString(),
+      planId: plan.id,
+      step: step.index,
+      taskRef,
+      lines: [{ n: 0, text, at: now.toISOString() }],
+      cursor: 1,
+      complete: true,
+      truncated: false,
+    };
+    await kit.store.put("task-log", rec);
+  } catch {
+    // see above
+  }
 };

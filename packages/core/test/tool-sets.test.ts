@@ -88,7 +88,8 @@ describe("default agent tool set", () => {
           (id) => id !== "show" && !id.startsWith("ui.") && !OPERATOR_ONLY_OPERATIONS.includes(id),
         ),
     );
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(32);
+    // 32 before the four storage operations (spec 060); they need a storage service.
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(36);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 

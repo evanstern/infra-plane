@@ -44,14 +44,15 @@ const PLAN_STATUSES = [
 export const planChange = defineOperation({
   id: PLAN_CHANGE_OPERATION_ID,
   description:
-    "Plans a change to a VM or a workload. Nothing changes until an operator approves the plan " +
+    "Plans a change to a VM, a workload or a client mount. Nothing changes until an operator approves the plan " +
     "in the UI and apply_change runs it. VM actions (with vmid): vm.start, vm.shutdown " +
     "({timeoutSec?}), vm.reboot ({timeoutSec?}), snapshot.create ({name, description?, " +
     "includeMemory?}), snapshot.rollback ({name}; takes a safety snapshot first), " +
     'vm.backup ({storage?, mode?: "snapshot"}; backs up a running VM to the named or default ' +
     "storage). Workload actions (with host and workloadId from get_stack): workload.restart " +
     "({timeoutSec?}), workload.stop ({timeoutSec?}; refused unless the workload is running). " +
-    "Plans expire.",
+    "Mount action: storage.remount (params {host, mountPoint, share} of a declared client mount; " +
+    "propose_remount is the shorter way). Plans expire.",
   input: planChangeShape
     .extend({
       action: planChangeShape.shape.action.describe("The change to plan."),
@@ -69,20 +70,23 @@ export const planChange = defineOperation({
     target: (a) =>
       a.vmid !== undefined
         ? { vmid: a.vmid }
-        : { host: a.host ?? null, workloadId: a.workloadId ?? null },
+        : a.action === "storage.remount"
+          ? { action: a.action }
+          : { host: a.host ?? null, workloadId: a.workloadId ?? null },
     // A workload plan's entry carries the plan's own target (stack included), as approve does.
     resultTarget: (r) => {
       const t = r.target;
-      return t !== null && typeof t === "object" && (t as { kind?: unknown }).kind === "workload"
-        ? { ...(t as Record<string, unknown>) }
-        : null;
+      const kind = t !== null && typeof t === "object" ? (t as { kind?: unknown }).kind : null;
+      return kind === "workload" || kind === "mount" ? { ...(t as Record<string, unknown>) } : null;
     },
   },
   evidence: {
     target: (a) =>
       a.vmid !== undefined
         ? `plan for vm ${a.vmid}`
-        : `plan for workload ${a.workloadId ?? ""} on ${a.host ?? ""}`,
+        : a.action === "storage.remount"
+          ? "plan for a remount"
+          : `plan for workload ${a.workloadId ?? ""} on ${a.host ?? ""}`,
   },
   run: async ({ services, actor }, args) =>
     view(

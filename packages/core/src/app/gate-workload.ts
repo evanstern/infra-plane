@@ -17,7 +17,6 @@ import {
   type WorkloadPlanTarget,
 } from "../domain/plan.js";
 import { redactSecrets } from "../domain/redact.js";
-import { type TaskLogRecord, taskLogId } from "../domain/task-log.js";
 import { isPortError } from "../ports/errors.js";
 import type { Workload, WorkloadRuntimePort } from "../ports/workload-runtime.js";
 import {
@@ -25,6 +24,7 @@ import {
   type GateKit,
   type PlanInput,
   type PlannedChange,
+  storeResultLine,
   type TargetCounterRef,
   timeoutParam,
 } from "./gate-family.js";
@@ -158,7 +158,7 @@ export const createWorkloadFamily = (kit: GateKit, runtimes: Runtimes): ActionFa
       ): Promise<PlanStep["status"]> => {
         const line = redactSecrets(text).slice(0, 500);
         const taskRef = `workload:${t.host}/${t.workloadId}`;
-        await storeLine(plan, step, taskRef, line);
+        await storeResultLine(kit, plan, step, taskRef, line);
         await kit.setStep(plan.id, step.index, {
           status,
           taskRef,
@@ -201,32 +201,4 @@ export const createWorkloadFamily = (kit: GateKit, runtimes: Runtimes): ActionFa
       );
     },
   };
-
-  /** Stores the step's single result line so the task-log read serves it like any step's. */
-  async function storeLine(
-    plan: PlanRecord,
-    step: PlanStep,
-    taskRef: string,
-    text: string,
-  ): Promise<void> {
-    try {
-      const now = kit.clock();
-      const rec: TaskLogRecord = {
-        id: taskLogId(plan.id, step.index),
-        version: 1,
-        createdAt: now,
-        updatedAt: now.toISOString(),
-        planId: plan.id,
-        step: step.index,
-        taskRef,
-        lines: [{ n: 0, text, at: now.toISOString() }],
-        cursor: 1,
-        complete: true,
-        truncated: false,
-      };
-      await kit.store.put("task-log", rec);
-    } catch {
-      // The log line never changes an apply's status or outcome.
-    }
-  }
 };

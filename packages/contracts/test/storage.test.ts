@@ -6,7 +6,13 @@ import {
   ERROR_CODES,
   entityKeySchema,
   forecastSchema,
+  mountFingerprintSchema,
+  mountPlanTargetSchema,
   mountProbeConfigSchema,
+  PLAN_ACTIONS,
+  planChangeRequestSchema,
+  planFingerprintSchema,
+  planTargetSchema,
   shareDetailSchema,
   shareViewSchema,
   storageConfigFileSchema,
@@ -224,5 +230,57 @@ describe("deployment file", () => {
     expect(
       mountProbeConfigSchema.safeParse({ ...file.probes[0], keyFileEnv: undefined }).success,
     ).toBe(false);
+  });
+});
+
+describe("storage.remount on the plan wire", () => {
+  const params = {
+    host: "app-01.example.internal",
+    mountPoint: "/mnt/media",
+    share: "nas-a/media",
+  };
+
+  it("is a plan action, with a mount target and fingerprint among the variants", () => {
+    expect(PLAN_ACTIONS).toContain("storage.remount");
+    const target = {
+      kind: "mount",
+      host: params.host,
+      mountPoint: params.mountPoint,
+      share: params.share,
+      name: `${params.host}:${params.mountPoint}`,
+      vmid: null,
+    };
+    expect(mountPlanTargetSchema.safeParse(target).success).toBe(true);
+    expect(planTargetSchema.safeParse(target).success).toBe(true);
+    const fingerprint = {
+      host: params.host,
+      mountPoint: params.mountPoint,
+      share: params.share,
+      source: null,
+      state: "stale",
+      targetCounter: 0,
+    };
+    expect(mountFingerprintSchema.safeParse(fingerprint).success).toBe(true);
+    expect(planFingerprintSchema.safeParse(fingerprint).success).toBe(true);
+  });
+
+  it("takes its mount in params, never at the top level", () => {
+    expect(planChangeRequestSchema.safeParse({ action: "storage.remount", params }).success).toBe(
+      true,
+    );
+    expect(planChangeRequestSchema.safeParse({ action: "storage.remount" }).success).toBe(false);
+    expect(
+      planChangeRequestSchema.safeParse({
+        action: "storage.remount",
+        params: { ...params, mountPoint: "/mnt/../etc" },
+      }).success,
+    ).toBe(false);
+    for (const extra of [{ vmid: 101 }, { host: "h" }, { workloadId: "w" }]) {
+      expect(
+        planChangeRequestSchema.safeParse({ action: "storage.remount", params, ...extra }).success,
+      ).toBe(false);
+    }
+    // The other families still refuse a mount action's shape.
+    expect(planChangeRequestSchema.safeParse({ action: "vm.start", vmid: 101 }).success).toBe(true);
   });
 });

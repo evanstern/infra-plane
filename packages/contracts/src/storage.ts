@@ -158,6 +158,31 @@ export const remountParamsSchema = z.object({
 });
 export type RemountParams = z.infer<typeof remountParamsSchema>;
 
+/** The plan target of a `storage.remount` plan: one declared client mount. */
+export const mountPlanTargetSchema = z.object({
+  kind: z.literal("mount"),
+  host: z.string(),
+  mountPoint: z.string(),
+  /** `<instance>/<share>`. */
+  share: z.string(),
+  /** `<host>:<mountPoint>`, the name the plan goes by. */
+  name: z.string(),
+  /** The VM the host is placed on, or null. */
+  vmid: z.number().nullable(),
+});
+export type MountPlanTarget = z.infer<typeof mountPlanTargetSchema>;
+
+/** The mount fingerprint: drift on host, mount point, share, source or counter; state is recorded. */
+export const mountFingerprintSchema = z.object({
+  host: z.string(),
+  mountPoint: z.string(),
+  share: z.string(),
+  source: z.string().nullable(),
+  state: mountStateSchema,
+  targetCounter: z.number(),
+});
+export type MountFingerprint = z.infer<typeof mountFingerprintSchema>;
+
 // ---- deployment file (IP_STORAGE_FILE) ----
 
 /** `<digits><unit>` with ms, s, m, h or d. */

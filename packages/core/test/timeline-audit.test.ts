@@ -384,4 +384,55 @@ describe("audit event source", () => {
     ]);
     expect(events.every((e) => e.entity === null && e.source === "audit")).toBe(true);
   });
+
+  it("maps a remount plan to its share, and its applied outcome to storage.remount (spec 060)", async () => {
+    const { add, list } = setup();
+    const mount = {
+      kind: "mount",
+      host: "app-01.example.internal",
+      mountPoint: "/mnt/media",
+      share: "nas-a/media",
+      name: "app-01.example.internal:/mnt/media",
+      vmid: 9001,
+    };
+    await add({
+      tool: "plan_change",
+      target: mount,
+      args: { action: "storage.remount" },
+      planId: "plan-m",
+    });
+    await add({ tool: "approve", target: mount, planId: "plan-m" }, 1);
+    await add({ tool: "apply_change.outcome", target: mount, planId: "plan-m" }, 2);
+    await add(
+      { tool: "apply_change.outcome", target: mount, planId: "plan-n", outcome: "failed" },
+      3,
+    );
+    await add({ tool: "apply_change.outcome", target, planId: "plan-v", outcome: "succeeded" }, 4);
+    const [vmApplied, failed, ok, approved, proposed] = await list();
+    expect(proposed).toMatchObject({
+      kind: "plan.proposed",
+      summary: "Proposed remount of app-01.example.internal:/mnt/media",
+      entity: "share:nas-a/media",
+    });
+    expect(approved).toMatchObject({ kind: "plan.approved", entity: "share:nas-a/media" });
+    expect(ok).toMatchObject({
+      kind: "storage.remount",
+      entity: "share:nas-a/media",
+      outcome: "ok",
+      link: "/plans/plan-m",
+      summary: "Remounted /mnt/media on app-01.example.internal: ok",
+    });
+    expect(failed).toMatchObject({
+      kind: "storage.remount",
+      outcome: "failed",
+      summary: "Remounted /mnt/media on app-01.example.internal: failed",
+    });
+    expect(vmApplied).toMatchObject({ kind: "change.applied", entity: "vm:101" });
+    const onlyRemounts = await list({ kinds: ["storage.remount"] });
+    expect(onlyRemounts.map((e) => e.kind)).toEqual(["storage.remount", "storage.remount"]);
+    const onlyApplied = await list({ kinds: ["change.applied"] });
+    expect(onlyApplied.map((e) => e.entity)).toEqual(["vm:101"]);
+    const onShare = await list({ entity: "share:nas-a/media" });
+    expect(onShare).toHaveLength(4);
+  });
 });

@@ -19,6 +19,7 @@ import {
   effectiveStatus,
   GateError,
   isLive,
+  isMountTarget,
   isWorkloadTarget,
   newStep,
   outcomeOf,
@@ -48,6 +49,7 @@ import type {
   TargetCounterRef,
 } from "./gate-family.js";
 import { timeoutParam } from "./gate-family.js";
+import { createStorageFamily, type StorageRemounts } from "./gate-storage.js";
 import { createWorkloadFamily } from "./gate-workload.js";
 
 export type { ApprovalVia };
@@ -127,6 +129,8 @@ export interface GateOptions {
     string,
     { readonly port: WorkloadRuntimePort; readonly vmid: number | null }
   >;
+  /** The storage service's remount side, for `storage.remount` plans (spec 060); absent: refused. */
+  readonly storage?: StorageRemounts;
   /** Called after every apply ends (for example to refresh the inventory). */
   readonly onApplied?: (plan: PlanRecord) => void;
 }
@@ -337,14 +341,15 @@ export const createGate = (opts: GateOptions): Gate => {
     readonly snapshotName: string | null;
   }
 
-  /** The workload actions belong to the workload family; the VM family never sees them. */
+  /** The workload and storage actions belong to their own families; the VM family never sees them. */
   const workloadNotYet = (action: PlanAction): Error =>
-    new Error(`${action} is not a VM action (it belongs to the workload family)`);
+    new Error(`${action} is not a VM action (it belongs to another action family)`);
 
   const prepare = (action: PlanAction, raw: Readonly<Record<string, unknown>>): Prepared => {
     switch (action) {
       case "workload.restart":
       case "workload.stop":
+      case "storage.remount":
         throw workloadNotYet(action);
       case "vm.start":
         return {
@@ -471,6 +476,7 @@ export const createGate = (opts: GateOptions): Gate => {
     switch (action) {
       case "workload.restart":
       case "workload.stop":
+      case "storage.remount":
         return false;
       case "vm.start":
         return caps.power.start;
@@ -491,7 +497,7 @@ export const createGate = (opts: GateOptions): Gate => {
 
   /** A VM plan's target, fingerprint and VM id; the VM family never holds a workload plan. */
   const vmOf = (plan: PlanRecord) => {
-    if (isWorkloadTarget(plan.target) || plan.vmid === null) {
+    if (isWorkloadTarget(plan.target) || isMountTarget(plan.target) || plan.vmid === null) {
       throw new Error(`plan ${plan.id} is not a VM plan`);
     }
     return { target: plan.target, fingerprint: plan.fingerprint as Fingerprint, vmid: plan.vmid };
@@ -502,6 +508,7 @@ export const createGate = (opts: GateOptions): Gate => {
     switch (step.kind) {
       case "workload.restart":
       case "workload.stop":
+      case "storage.remount":
         throw workloadNotYet(step.kind);
       case "vm.start":
         return hypervisor.start(ref);
@@ -764,7 +771,7 @@ export const createGate = (opts: GateOptions): Gate => {
 
   const vmFamily: ActionFamily = {
     noun: "VM",
-    owns: (action) => !action.startsWith("workload."),
+    owns: (action) => !action.startsWith("workload.") && !action.startsWith("storage."),
 
     async plan(input: PlanInput, id: string): Promise<PlannedChange> {
       const action = input.action;
@@ -808,6 +815,7 @@ export const createGate = (opts: GateOptions): Gate => {
       switch (action) {
         case "workload.restart":
         case "workload.stop":
+        case "storage.remount":
           throw workloadNotYet(action);
         case "vm.start":
           expectedResult = "The VM will be running.";
@@ -890,6 +898,7 @@ export const createGate = (opts: GateOptions): Gate => {
   };
   const families: ActionFamily[] = [
     createWorkloadFamily(kit, opts.runtimes ?? new Map()),
+    createStorageFamily(kit, opts.storage),
     vmFamily,
   ];
   const familyFor = (action: PlanAction): ActionFamily =>

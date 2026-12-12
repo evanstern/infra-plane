@@ -3,6 +3,7 @@ import { z } from "zod";
 import { actorSchema } from "./actor.js";
 import { auditEntrySchema } from "./audit.js";
 import { workloadFingerprintSchema, workloadPlanTargetSchema } from "./runtime.js";
+import { mountFingerprintSchema, mountPlanTargetSchema, remountParamsSchema } from "./storage.js";
 
 export const PLAN_STATUSES = [
   "pending",
@@ -22,6 +23,7 @@ export const PLAN_ACTIONS = [
   "vm.backup",
   "workload.restart",
   "workload.stop",
+  "storage.remount",
 ] as const;
 export const PLAN_OUTCOMES = ["succeeded", "failed", "unknown"] as const;
 export const STEP_STATUSES = [
@@ -76,8 +78,12 @@ export const vmPlanTargetSchema = z.object({
   name: z.string(),
 });
 
-/** A plan's target: a VM or, since spec 044, a workload (research R4). */
-export const planTargetSchema = z.union([vmPlanTargetSchema, workloadPlanTargetSchema]);
+/** A plan's target: a VM, a workload (spec 044, research R4) or a client mount (spec 060). */
+export const planTargetSchema = z.union([
+  vmPlanTargetSchema,
+  workloadPlanTargetSchema,
+  mountPlanTargetSchema,
+]);
 
 export const fingerprintSchema = z.object({
   status: vmStatusSchema,
@@ -89,8 +95,12 @@ export const fingerprintSchema = z.object({
   snapshotPresent: z.boolean().nullable(),
 });
 
-/** A plan's fingerprint: VM-shaped or, for a workload plan, the workload fingerprint. */
-export const planFingerprintSchema = z.union([fingerprintSchema, workloadFingerprintSchema]);
+/** A plan's fingerprint: VM-shaped, the workload fingerprint or the mount fingerprint. */
+export const planFingerprintSchema = z.union([
+  fingerprintSchema,
+  workloadFingerprintSchema,
+  mountFingerprintSchema,
+]);
 
 /** A plan as `planJson` serves it: every timestamp an ISO string. */
 export const planSchema = z.object({
@@ -174,6 +184,10 @@ export const WORKLOAD_PLAN_ACTIONS = ["workload.restart", "workload.stop"] as co
 export const isWorkloadPlanAction = (action: string): boolean =>
   (WORKLOAD_PLAN_ACTIONS as readonly string[]).includes(action);
 
+export const STORAGE_PLAN_ACTIONS = ["storage.remount"] as const;
+export const isStoragePlanAction = (action: string): boolean =>
+  (STORAGE_PLAN_ACTIONS as readonly string[]).includes(action);
+
 /**
  * The shape of a plan request: VM actions name a `vmid`, the two workload actions (spec 044,
  * D4/D14) name a runtime `host` and a `workloadId`. Kept unrefined so a surface can extend it.
@@ -193,10 +207,28 @@ export const refinePlanChange = (
     vmid?: number | undefined;
     host?: string | undefined;
     workloadId?: string | undefined;
+    params?: unknown;
   },
   ctx: z.core.$RefinementCtx,
 ): void => {
-  if (isWorkloadPlanAction(v.action)) {
+  if (isStoragePlanAction(v.action)) {
+    // A remount names its mount in `params` ({ host, mountPoint, share }), not at the top level.
+    for (const k of ["vmid", "host", "workloadId"] as const) {
+      if (v[k] !== undefined)
+        ctx.addIssue({
+          code: "custom",
+          path: [k],
+          message: `${v.action} takes host, mountPoint and share in params, not ${k}`,
+        });
+    }
+    if (!remountParamsSchema.safeParse(v.params ?? {}).success) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["params"],
+        message: `${v.action} needs params { host, mountPoint, share }`,
+      });
+    }
+  } else if (isWorkloadPlanAction(v.action)) {
     for (const k of ["host", "workloadId"] as const) {
       if (v[k] === undefined)
         ctx.addIssue({ code: "custom", path: [k], message: `${k} is required for ${v.action}` });

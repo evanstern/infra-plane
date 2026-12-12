@@ -295,6 +295,10 @@ export function PlanCard({
             <span className="font-medium">{targetName(plan)}</span>{" "}
             {plan.target.kind === "workload" ? (
               <>on host {plan.target.host}</>
+            ) : plan.target.kind === "mount" ? (
+              <>
+                mount of share {plan.target.share} on host {plan.target.host}
+              </>
             ) : (
               <>
                 <Link to={`/estate/vms/${plan.target.vmid}`} className="font-mono underline">
@@ -385,6 +389,17 @@ export function PlanCard({
                 <dt className="text-fg-muted">Image digest</dt>
                 <dd className="font-mono">{plan.fingerprint.imageDigest ?? "none"}</dd>
               </>
+            ) : "mountPoint" in plan.fingerprint ? (
+              <>
+                <dt className="text-fg-muted">State</dt>
+                <dd className="font-mono">{plan.fingerprint.state}</dd>
+                <dt className="text-fg-muted">Mount point</dt>
+                <dd className="font-mono">{plan.fingerprint.mountPoint}</dd>
+                <dt className="text-fg-muted">Share</dt>
+                <dd className="font-mono">{plan.fingerprint.share}</dd>
+                <dt className="text-fg-muted">Source</dt>
+                <dd className="font-mono">{plan.fingerprint.source ?? "none"}</dd>
+              </>
             ) : (
               <>
                 <dt className="text-fg-muted">State</dt>
@@ -405,8 +420,13 @@ export function PlanCard({
             )}
           </dl>
           <p className="mt-1.5 text-sm text-fg-muted">
-            Apply is refused if the {"workloadId" in plan.fingerprint ? "workload" : "VM"} no longer
-            matches this state.
+            Apply is refused if the{" "}
+            {"workloadId" in plan.fingerprint
+              ? "workload"
+              : "mountPoint" in plan.fingerprint
+                ? "mount"
+                : "VM"}{" "}
+            no longer matches this state.
           </p>
         </section>
 
