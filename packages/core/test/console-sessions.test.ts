@@ -132,6 +132,23 @@ describe("console open", () => {
     });
   });
 
+  it("holds a frame that arrives before the caller attaches its listener, then replays it", async () => {
+    const fs = fakeStream();
+    const greeting = new TextEncoder().encode("RFB 003.008\n");
+    const stream: ConsoleStream = {
+      ...fs.stream,
+      onMessage: (l) => {
+        fs.stream.onMessage(l);
+        l(greeting);
+      },
+    };
+    const s = setup({ connect: async () => stream });
+    const session = await s.sessions.open(operator, 101);
+    const got: Uint8Array[] = [];
+    session.onMessage((d) => got.push(d));
+    expect(got).toEqual([greeting]);
+  });
+
   it("refuses a non-operator before touching the hypervisor", async () => {
     const s = setup();
     expect(await codeOf(s.sessions.open(agent, 101))).toBe("forbidden");

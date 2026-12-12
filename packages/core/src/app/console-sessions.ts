@@ -151,6 +151,9 @@ export const createConsoleSessions = (opts: ConsoleSessionsOptions): ConsoleSess
         let reasonDetail: string | null = null;
         let idleTimer: unknown = null;
         let onMessage: ((d: Uint8Array) => void) | null = null;
+        // Frames that arrive before the caller attaches its listener (the open is audited first, and
+        // a database write takes longer than the adapter's first frame) are held, then replayed.
+        const early: Uint8Array[] = [];
         const closeListeners: ((r: ConsoleCloseReason) => void)[] = [];
         let opening = true;
         let authFailedWhileOpening = false;
@@ -173,6 +176,7 @@ export const createConsoleSessions = (opts: ConsoleSessionsOptions): ConsoleSess
           },
           onMessage(listener) {
             onMessage = listener;
+            for (const d of early.splice(0)) listener(d);
           },
           onClose(listener) {
             closeListeners.push(listener);
@@ -231,7 +235,8 @@ export const createConsoleSessions = (opts: ConsoleSessionsOptions): ConsoleSess
         stream.onMessage((data) => {
           if (reason !== null) return;
           arm();
-          onMessage?.(data);
+          if (onMessage) onMessage(data);
+          else early.push(data);
         });
         stream.onClose((r) => {
           if (opening && r === "console-auth-failed") authFailedWhileOpening = true;

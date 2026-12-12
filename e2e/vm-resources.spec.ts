@@ -79,7 +79,7 @@ test.describe("VM console and resources walk", () => {
     await expect(page.getByText(/succeeded|applied/i).first()).toBeVisible({ timeout: 30_000 });
 
     await page.goto("/estate/vms/9001/resources");
-    await expect(page.getByRole("cell", { name: "48 GiB" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Disks" }).getByText("48 GiB")).toBeVisible();
   });
 
   test("quickstart 5: an agent key is refused on the console route", async ({ request }) => {
