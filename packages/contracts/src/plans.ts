@@ -16,6 +16,7 @@ import {
   networkParamKey,
   networkPlanTargetSchema,
 } from "./network.js";
+import { iacFingerprintSchema, iacPlanTargetSchema, isIacPlanAction } from "./provisioning.js";
 import { workloadFingerprintSchema, workloadPlanTargetSchema } from "./runtime.js";
 import { mountFingerprintSchema, mountPlanTargetSchema, remountParamsSchema } from "./storage.js";
 
@@ -47,6 +48,7 @@ export const PLAN_ACTIONS = [
   "host.patch",
   "route.sync",
   "dns.sync",
+  "iac.apply",
 ] as const;
 /**
  * The steps of the drill family (spec 049). They are step kinds only: a plan is never requested
@@ -140,6 +142,7 @@ export const planTargetSchema = z.union([
   drillPlanTargetSchema,
   stackPlanTargetSchema,
   networkPlanTargetSchema,
+  iacPlanTargetSchema,
 ]);
 
 export const fingerprintSchema = z.object({
@@ -186,6 +189,7 @@ export const planFingerprintSchema = z.union([
   hostPatchFingerprintSchema,
   stackFingerprintSchema,
   networkFingerprintSchema,
+  iacFingerprintSchema,
 ]);
 
 /** A plan as `planJson` serves it: every timestamp an ISO string. */
@@ -324,7 +328,28 @@ export const refinePlanChange = (
       message: "stack is only for stack actions",
     });
   }
-  if (isNetworkPlanAction(v.action)) {
+  if (isIacPlanAction(v.action)) {
+    // An apply names its proposal, or its workspace and the revision to apply, in params.
+    for (const k of ["vmid", "host", "workloadId"] as const) {
+      if (v[k] !== undefined)
+        ctx.addIssue({
+          code: "custom",
+          path: [k],
+          message: `${v.action} takes params.proposal or params.workspace and params.revision, not ${k}`,
+        });
+    }
+    const str = (k: string) => {
+      const x = v.params?.[k];
+      return typeof x === "string" && x.length > 0 ? x : null;
+    };
+    if (str("proposal") === null && (str("workspace") === null || str("revision") === null)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["params"],
+        message: `${v.action} takes params.proposal, or params.workspace and params.revision`,
+      });
+    }
+  } else if (isNetworkPlanAction(v.action)) {
     // A sync names its instance in params: `proxy` for route.sync, `dns` for dns.sync.
     for (const k of ["vmid", "host", "workloadId"] as const) {
       if (v[k] !== undefined)

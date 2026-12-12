@@ -15,6 +15,8 @@ describe("server record routing", () => {
     expect(RECORD_TYPES).toContain("host-facts");
     expect(RECORD_TYPES).toContain("network-sync");
     expect(RECORD_TYPES).toContain("dns-managed");
+    expect(RECORD_TYPES).toContain("vm-proposal");
+    expect(RECORD_TYPES).toContain("iac-apply");
     expect(RECORD_TYPES).toContain("image-update-check");
     expect(RECORD_TYPES).toContain("image-update");
     expect(() => checkRecordOwnership(routing)).not.toThrow();

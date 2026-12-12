@@ -36,6 +36,7 @@ hypervisorContract("fake", async () => {
       memoryBlocked: ref(5),
       locked: ref(6),
       missing: ref(999),
+      template: ref(7),
     },
     async waitForTask(task) {
       for (let i = 0; i < 1000; i++) {

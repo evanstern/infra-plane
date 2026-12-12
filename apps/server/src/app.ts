@@ -31,6 +31,7 @@ import {
   createQaCapture,
   createQaConfirmations,
   createQaReview,
+  createVmProposer,
   createVmResourcesService,
   createVmTranscodes,
   type DeployRunners,
@@ -48,6 +49,7 @@ import {
   type NetworkService,
   type OperationServices,
   operationRegistry,
+  type ProvisioningService,
   type Qa,
   type RuntimeInventoryService,
   type StorageService,
@@ -77,6 +79,7 @@ import { sourceSettingsOf } from "./mcp-sources-wiring.js";
 import { buildMedia } from "./media-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildNetworkWiring, type NetworkWiring } from "./network-wiring.js";
+import { buildProvisioningWiring, type ProvisioningWiring } from "./provisioning-wiring.js";
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
 import { readiness } from "./readiness.js";
 import { buildReports, buildTimeline } from "./reports-wiring.js";
@@ -132,6 +135,8 @@ export const buildDomainServices = (
     | "alerts"
     | "detectors"
     | "network"
+    | "provisioning"
+    | "iacRunners"
   > & {
     readonly drillPort?: BuiltDrills["port"];
     readonly hostPorts?: BuiltHostPorts | null;
@@ -171,6 +176,8 @@ export const buildDomainServices = (
   deploys: DeployService | null;
   /** Null when no proxy or DNS instance is configured (spec 074). */
   network: NetworkWiring | null;
+  /** Null when no provisioning profile is configured (spec 076). */
+  provisioning: ProvisioningWiring | null;
   /** The deploy runners, for each stack's check mode (spec 073); null with `deploys`. */
   deployRunners: DeployRunners | null;
 } => {
@@ -247,6 +254,16 @@ export const buildDomainServices = (
           catalog: () => holder?.current,
         })
       : null;
+  // Provision a VM through IaC (spec 076): the gate's `iac` family applies through the same service.
+  const provisioningWiring = deps.provisioning
+    ? null
+    : buildProvisioningWiring(deps.config, {
+        store: deps.store,
+        clock: deps.clock,
+        hypervisor: deps.hypervisor,
+        ...(deps.iacRunners ? { runners: deps.iacRunners } : {}),
+      });
+  const provisioningService = deps.provisioning ?? provisioningWiring?.service;
   const gate = createGate({
     store: deps.store,
     hypervisor: deps.hypervisor,
@@ -255,6 +272,7 @@ export const buildDomainServices = (
     adapter: deps.config.hypervisor.kind,
     ...(deployWiring ? { stack: deployWiring.stack } : {}),
     ...(networkWiring ? { network: networkWiring.gate } : {}),
+    ...(provisioningService ? { iac: { provisioning: provisioningService } } : {}),
     planTtlMinutes: deps.config.planTtlMinutes,
     ...(deps.config.diskCeilingGiB !== null ? { diskCeilingGiB: deps.config.diskCeilingGiB } : {}),
     ...(deps.config.backup.vmStorage !== undefined
@@ -300,6 +318,7 @@ export const buildDomainServices = (
     hostPorts,
     deploys: deployWiring?.service ?? null,
     network: networkWiring,
+    provisioning: provisioningWiring,
     deployRunners: deployWiring?.runners ?? null,
   };
 };
@@ -353,6 +372,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     hostPorts?: BuiltHostPorts | null;
     deploys?: DeployService | null;
     network?: NetworkWiring | null;
+    provisioning?: ProvisioningWiring | null;
     deployRunners?: DeployRunners | null;
   } =
     deps.inventory && deps.gate
@@ -424,6 +444,23 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     deps.deploys ?? domain.deploys ?? localDeploy?.service ?? undefined;
   const deployRunners =
     deps.deployRunners ?? domain.deployRunners ?? localDeploy?.runners ?? undefined;
+  // Provision a VM through IaC (spec 076): handed in, built with the gate, or built here (then
+  // without the gate's apply family, which only the gate that was built with it has).
+  const localProvisioning =
+    deps.provisioning || domain.provisioning
+      ? null
+      : buildProvisioningWiring(deps.config, {
+          store: deps.store,
+          clock: deps.clock,
+          hypervisor: deps.hypervisor,
+          ...(deps.iacRunners ? { runners: deps.iacRunners } : {}),
+        });
+  const provisioning: ProvisioningService | undefined =
+    deps.provisioning ?? domain.provisioning?.service ?? localProvisioning?.service;
+  const provisioningJob: JobKind | undefined =
+    deps.provisioningJob ?? domain.provisioning?.job ?? localProvisioning?.job;
+  const iacRunners =
+    deps.iacRunners ?? domain.provisioning?.runners ?? localProvisioning?.runners ?? undefined;
   // Scheduled drift checks (spec 073): handed in, or built over the drift, deploy and IaC ports.
   const builtDriftChecks =
     deps.driftChecks && deps.reconciler
@@ -435,6 +472,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
           ...(drift ? { drift } : {}),
           ...(deploys ? { deploys } : {}),
           ...(deployRunners ? { deployRunners } : {}),
+          ...(iacRunners ? { runners: iacRunners } : {}),
         });
   const driftChecks = deps.driftChecks ?? builtDriftChecks?.service;
   const reconciler = deps.reconciler ?? builtDriftChecks?.reconciler;
@@ -539,6 +577,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       ...(secrets ? { secrets } : {}),
       ...(deploys ? { deploys } : {}),
       ...(network ? { network } : {}),
+      ...(provisioning ? { provisioning } : {}),
       ...(imageUpdates ? { imageUpdates } : {}),
       ...(hygiene ? { hygiene } : {}),
       ...(expiry ? { expiry } : {}),
@@ -599,6 +638,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     alerts !== null,
     deploys,
     network,
+    provisioning,
     imageUpdates,
   );
   // VM resource views, media-server transcodes and operator console sessions (spec 062).
@@ -667,6 +707,13 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
+    ...(provisioning ? { provisioning } : {}),
+    vmProposals: createVmProposer({
+      store: deps.store,
+      registry: operationRegistry,
+      services: () => services,
+      clock: deps.clock,
+    }),
     ...(imageUpdates ? { imageUpdates } : {}),
     imageBumps: createImageBumpProposer({
       store: deps.store,
@@ -723,6 +770,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         ...(drillJob ? { drillJob } : {}),
         ...(networkJob ? { networkJob } : {}),
         ...(driftCheckJob ? { driftCheckJob } : {}),
+        ...(provisioningJob ? { provisioningJob } : {}),
         ...(imageUpdatesJob ? { imageUpdatesJob } : {}),
       }),
     timeline,
