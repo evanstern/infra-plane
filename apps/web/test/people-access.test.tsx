@@ -80,9 +80,9 @@ describe("People and access", () => {
     const changed = vi.fn();
     render(<PeopleAccessCard overview={overview} csrf="c" onChanged={changed} />);
     await userEvent.type(screen.getByLabelText("Subject, group or key id"), "sub-new");
-    await userEvent.selectOptions(screen.getByLabelText("Role"), "operator");
-    await userEvent.clear(screen.getByLabelText("Scope"));
-    await userEvent.type(screen.getByLabelText("Scope"), "vm:9003");
+    await userEvent.selectOptions(screen.getByLabelText("Access level"), "operator");
+    await userEvent.clear(screen.getByLabelText("Covers"));
+    await userEvent.type(screen.getByLabelText("Covers"), "vm:9003");
     await userEvent.click(screen.getByRole("button", { name: "Add binding" }));
     await waitFor(() => expect(changed).toHaveBeenCalled());
     expect(createAuthzBinding).toHaveBeenCalledWith(

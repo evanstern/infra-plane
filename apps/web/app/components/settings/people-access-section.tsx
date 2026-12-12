@@ -90,7 +90,7 @@ function BindingForm({
   return (
     <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
       <div className="grid gap-1">
-        <Label htmlFor={`bind-kind${suffix}`}>Principal</Label>
+        <Label htmlFor={`bind-kind${suffix}`}>Grant to</Label>
         <select
           id={`bind-kind${suffix}`}
           className={selectClass}
@@ -113,7 +113,7 @@ function BindingForm({
         />
       </div>
       <div className="grid gap-1">
-        <Label htmlFor={`bind-role${suffix}`}>Role</Label>
+        <Label htmlFor={`bind-role${suffix}`}>Access level</Label>
         <select
           id={`bind-role${suffix}`}
           className={selectClass}
@@ -128,7 +128,7 @@ function BindingForm({
         </select>
       </div>
       <div className="grid gap-1">
-        <Label htmlFor={`bind-scope${suffix}`}>Scope</Label>
+        <Label htmlFor={`bind-scope${suffix}`}>Covers</Label>
         <Input
           id={`bind-scope${suffix}`}
           value={scope}
@@ -186,7 +186,7 @@ export function CheckAccessForm({ csrf }: { csrf: string | null }) {
   return (
     <form onSubmit={submit} className="flex flex-wrap items-end gap-2" aria-label="Check access">
       <div className="grid gap-1">
-        <Label htmlFor="check-kind">Who</Label>
+        <Label htmlFor="check-kind">Check for</Label>
         <select
           id="check-kind"
           className={selectClass}
@@ -203,7 +203,7 @@ export function CheckAccessForm({ csrf }: { csrf: string | null }) {
         <Input id="check-id" value={id} onChange={(e) => setId(e.target.value)} required />
       </div>
       <div className="grid gap-1">
-        <Label htmlFor="check-action">May they</Label>
+        <Label htmlFor="check-action">Action to check</Label>
         <select
           id="check-action"
           className={selectClass}
@@ -218,7 +218,7 @@ export function CheckAccessForm({ csrf }: { csrf: string | null }) {
         </select>
       </div>
       <div className="grid gap-1">
-        <Label htmlFor="check-resource">On</Label>
+        <Label htmlFor="check-resource">Resource to check</Label>
         <Input
           id="check-resource"
           value={resource}

@@ -5,16 +5,21 @@
 // The walk only reads, or asks for changes that are refused, so it leaves the estate alone.
 import { expect, type Page, test } from "@playwright/test";
 
-/** Signs in as a fake issuer user by adding login_hint to the authorize redirect. */
+/**
+ * Signs in as a fake issuer user: the sign-in redirect is read without following it, login_hint is
+ * added to the issuer's authorize URL, and the browser goes there. The cookies the sign-in sets
+ * are shared by the request context and the page.
+ */
 async function signInAs(page: Page, email: string, returnTo = "/estate"): Promise<void> {
-  await page.route("**/authorize*", async (route) => {
-    const url = new URL(route.request().url());
-    url.searchParams.set("login_hint", email);
-    await route.continue({ url: url.toString() });
+  const start = await page.request.get(`/auth/sign-in?returnTo=${encodeURIComponent(returnTo)}`, {
+    maxRedirects: 0,
   });
-  await page.goto(`/auth/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
+  const location = start.headers().location;
+  expect(location).toBeTruthy();
+  const url = new URL(location ?? "");
+  url.searchParams.set("login_hint", email);
+  await page.goto(url.toString());
   await expect(page.getByRole("main")).toBeVisible();
-  await page.unroute("**/authorize*");
 }
 
 async function me(page: Page): Promise<{ engine: string; settings: boolean; canChange: boolean }> {
@@ -35,10 +40,10 @@ test.describe("authorization", () => {
     // The check-access form asks without doing: the viewer may read but not change.
     const form = section.getByRole("form", { name: "Check access" });
     await form.getByLabel("Principal id").fill("fake-viewer");
-    await form.getByLabel("May they").selectOption("change");
+    await form.getByLabel("Action to check").selectOption("change");
     await form.getByRole("button", { name: "Check access" }).click();
     await expect(form.locator("[data-slot=check-result]")).toContainText("Denied");
-    await form.getByLabel("May they").selectOption("read");
+    await form.getByLabel("Action to check").selectOption("read");
     await form.getByRole("button", { name: "Check access" }).click();
     await expect(form.locator("[data-slot=check-result]")).toContainText("Allowed");
   });
@@ -85,15 +90,14 @@ test.describe("authorization", () => {
     };
     expect(inventory.vms.map((v) => v.vmid)).not.toContain(9003);
 
-    // A change outside the scope is refused.
+    // What is outside the scope cannot be read, so it cannot be changed: the VM is refused and
+    // its snapshot form is not offered.
+    expect((await page.request.get("/api/vms/9003")).status()).toBe(403);
     await page.goto("/estate/vms/9003/snapshots");
-    await page.getByLabel("Name", { exact: true }).fill(`e2e-media-${Date.now()}`);
-    await page.getByRole("button", { name: "Take snapshot" }).click();
-    await expect(page.getByRole("alert").first()).toBeVisible();
-    await expect(page).toHaveURL(/\/estate\/vms\/9003\/snapshots/);
+    await expect(page.getByRole("button", { name: "Take snapshot" })).toHaveCount(0);
   });
 
-  test("SC4: the audit log records the denials, and an agent key starts read-only", async ({
+  test("audit and tiers (SC5, SC8): denials are recorded and a new agent key is read-only", async ({
     page,
   }) => {
     await signInAs(page, "operator@example.internal", "/audit");
@@ -107,14 +111,13 @@ test.describe("authorization", () => {
     await page.getByRole("button", { name: "Create key" }).click();
     await expect(page.getByText(`Key created: ${name}`)).toBeVisible();
     const key = (await page.locator("code").first().textContent())?.trim() ?? "";
-    const res = await fetch("http://localhost:8080/mcp", {
-      method: "POST",
+    const res = await page.request.post("/mcp", {
       headers: {
         "content-type": "application/json",
         accept: "application/json, text/event-stream",
         authorization: `Bearer ${key}`,
       },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      data: { jsonrpc: "2.0", id: 1, method: "tools/list" },
     });
     const tools = (
       (await res.json()) as { result: { tools: { name: string }[] } }
