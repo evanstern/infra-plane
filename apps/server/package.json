@@ -35,6 +35,8 @@
     "@infra-plane/logs-loki": "workspace:*",
     "@infra-plane/logs-victoria": "workspace:*",
     "@infra-plane/mcp": "workspace:*",
+    "@infra-plane/mcp-upstream-fake": "workspace:*",
+    "@infra-plane/mcp-upstream-http": "workspace:*",
     "@infra-plane/metrics-beszel": "workspace:*",
     "@infra-plane/mount-fake": "workspace:*",
     "@infra-plane/mount-ssh": "workspace:*",

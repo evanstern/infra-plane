@@ -27,7 +27,8 @@ export type RecordType =
   | "eval-run"
   | "host-facts"
   | "deploy"
-  | "host-access";
+  | "host-access"
+  | "mcp-upstream";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {

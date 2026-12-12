@@ -9,16 +9,16 @@ Tests first. No push. No real MCP server is contacted.
 
 ## Phase 2: Contracts, ports and adapters
 
-- [ ] T002 Contracts: `mcp-gateway.ts`, agent-key `upstreams`, audit `gateway` surface and `surface` filter, eight `gateway.*` error codes plus `mcp_upstream.*`; tests
-- [ ] T003 Ports `GatewayCallerAuthPort`, `McpUpstreamPort` and their contract suites; `mcp-upstream` record type
-- [ ] T004 Agent keys carry `upstreams`; agent-key caller-auth adapter; tests
-- [ ] T005 `packages/mcp-upstream-fake` (demo server, control) and `packages/mcp-upstream-http` (fixture-server test); boundary rules, tsconfig references, workspace links
+- [x] T002 Contracts: `mcp-gateway.ts`, agent-key `upstreams`, audit `gateway` surface and `surface` filter, eight `gateway.*` error codes plus `mcp_upstream.*`; tests
+- [x] T003 Ports `GatewayCallerAuthPort`, `McpUpstreamPort` and their contract suites; `mcp-upstream` record type
+- [x] T004 Agent keys carry `upstreams`; agent-key caller-auth adapter; tests
+- [x] T005 `packages/mcp-upstream-fake` (demo server, control) and `packages/mcp-upstream-http` (fixture-server test); boundary rules, tsconfig references, workspace links
 
 ## Phase 3: Core and server
 
-- [ ] T006 Upstream service: layering, per-field source, disable, reset, check, header status; tests
-- [ ] T007 Tool policy and 60 s cache; relay (method allow-list, errors, audit per D7); tests
-- [ ] T008 Operations (`gateway_upstreams_list` and the operator-only edits), tool-set, port features; goldens
+- [x] T006 Upstream service: layering, per-field source, disable, reset, check, header status; tests
+- [x] T007 Tool policy and 60 s cache; relay (method allow-list, errors, audit per D7); tests
+- [x] T008 Operations (`gateway_upstreams_list` and the operator-only edits), tool-set, port features; goldens
 - [ ] T009 Config (`IP_MCP_UPSTREAMS_FILE`, `IP_MCP_UPSTREAMS=fake`, control port), wiring, the route, `/api/mcp-upstreams`, agent-key API; demo compose (9507)
 
 ## Phase 4: Web, e2e, docs

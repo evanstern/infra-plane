@@ -25,6 +25,7 @@ export * from "./inbox.js";
 export * from "./inventory.js";
 export * from "./logs.js";
 export * from "./logs-url.js";
+export * from "./mcp-gateway.js";
 export * from "./plans.js";
 export * from "./qa.js";
 export * from "./runtime.js";

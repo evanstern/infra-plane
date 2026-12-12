@@ -56,6 +56,12 @@
       "path": "packages/logs-loki"
     },
     {
+      "path": "packages/mcp-upstream-fake"
+    },
+    {
+      "path": "packages/mcp-upstream-http"
+    },
+    {
       "path": "packages/source-logs"
     },
     {

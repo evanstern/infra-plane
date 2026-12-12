@@ -34,6 +34,7 @@ export * from "./app/gate.js";
 export * from "./app/gate-drill.js";
 export * from "./app/gate-host.js";
 export * from "./app/gate-stack.js";
+export * from "./app/gateway/index.js";
 export * from "./app/health.js";
 export * from "./app/health-placement.js";
 export * from "./app/health-rules.js";

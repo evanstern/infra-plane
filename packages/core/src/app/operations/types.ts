@@ -34,6 +34,7 @@ import type { DocumentService } from "../documents.js";
 import type { DriftService } from "../drift.js";
 import type { DrillService } from "../drills/service.js";
 import type { Gate } from "../gate.js";
+import type { GatewayService } from "../gateway/relay.js";
 import type { HealthService } from "../health.js";
 import type { HostAccessService } from "../hygiene/host-access.js";
 import type { HygieneService } from "../hygiene/service.js";
@@ -68,6 +69,8 @@ export interface OperationServices {
   readonly hygiene?: HygieneService;
   /** Host access settings (spec 064); present with host hygiene, read-only under the demo. */
   readonly hostAccess?: HostAccessService;
+  /** The MCP auth gateway (spec 077); always present on the server, with or without upstreams. */
+  readonly gateway?: GatewayService;
   /** The restore-drill service; present when drills are configured (spec 049). */
   readonly drills?: DrillService;
   /** The deploy records; present when deploy runners are configured (spec 058). */

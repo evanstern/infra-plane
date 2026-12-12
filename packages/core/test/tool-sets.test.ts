@@ -76,6 +76,10 @@ describe("default agent tool set", () => {
       "host_access_disable",
       "host_access_enable",
       "host_access_reset",
+      "gateway_upstream_set",
+      "gateway_upstream_disable",
+      "gateway_upstream_enable",
+      "gateway_upstream_reset",
       "start_investigation",
       "schedule_create",
       "schedule_update",
@@ -99,8 +103,8 @@ describe("default agent tool set", () => {
             !INVESTIGATOR_ONLY_OPERATIONS.includes(id),
         ),
     );
-    // 41 before the four storage operations (spec 060), 45 before the four log operations (spec 061), 51 with list_secrets (spec 057) and list_deploys (spec 058), 52 with host_access_list (spec 064).
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(52);
+    // 41 before the four storage operations (spec 060), 45 before the four log operations (spec 061), 51 with list_secrets (spec 057) and list_deploys (spec 058), 52 with host_access_list (spec 064), 53 with gateway_upstreams_list (spec 077).
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(53);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 

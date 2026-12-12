@@ -2,7 +2,7 @@
 // GET /api/audit and POST /api/audit/verify. `outcome` is a plain string so a bad value reaches
 // the shared validator and is refused AND audited (a schema enum would reject it unaudited).
 import { z } from "zod";
-import { AUDIT_OUTCOMES } from "../../domain/audit.js";
+import { AUDIT_OUTCOMES, AUDIT_SURFACES } from "../../domain/audit.js";
 import { isGateError } from "../../domain/plan.js";
 import { parseAuditQuery, runAuditQuery } from "../surface-views.js";
 import { defineOperation } from "./registry.js";
@@ -15,7 +15,7 @@ export const queryAudit = defineOperation({
   description:
     "Queries the audit log, newest first, 50 per page. Filters: from/to (ISO-8601), actor " +
     "(actorKey: operator:<issuer>|<subject>, agent:<keyId>, system, anonymous), vmid, " +
-    `outcome (${AUDIT_OUTCOMES.join(", ")}), planId. Pass nextCursor back as cursor.`,
+    `outcome (${AUDIT_OUTCOMES.join(", ")}), planId, surface (${AUDIT_SURFACES.join(", ")}; "gateway" is the MCP gateway). Pass nextCursor back as cursor.`,
   input: z.object({
     from: z.string().optional(),
     to: z.string().optional(),
@@ -23,6 +23,7 @@ export const queryAudit = defineOperation({
     vmid: z.number().int().positive().optional(),
     outcome: z.string().optional(),
     planId: z.string().optional(),
+    surface: z.string().optional(),
     cursor: z.string().optional(),
   }),
   effect: "read",

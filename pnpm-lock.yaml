@@ -367,6 +367,12 @@ importers:
       '@infra-plane/mcp':
         specifier: workspace:*
         version: link:../mcp
+      '@infra-plane/mcp-upstream-fake':
+        specifier: workspace:*
+        version: link:../../packages/mcp-upstream-fake
+      '@infra-plane/mcp-upstream-http':
+        specifier: workspace:*
+        version: link:../../packages/mcp-upstream-http
       '@infra-plane/metrics-beszel':
         specifier: workspace:*
         version: link:../../packages/metrics-beszel
@@ -841,6 +847,26 @@ importers:
         version: link:../config
 
   packages/logs-victoria:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/mcp-upstream-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/mcp-upstream-http:
     dependencies:
       '@infra-plane/core':
         specifier: workspace:*

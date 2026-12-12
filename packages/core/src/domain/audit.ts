@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import {
   AUDIT_OUTCOMES,
+  AUDIT_SURFACES,
   type AuditOutcome,
   type AuditSurface,
   type AuditVia,
@@ -13,9 +14,12 @@ export type Actor =
   | { readonly kind: "anonymous" }
   | { readonly kind: "system" };
 
-export { AUDIT_OUTCOMES, type AuditOutcome, type AuditSurface, type AuditVia };
+export { AUDIT_OUTCOMES, AUDIT_SURFACES, type AuditOutcome, type AuditSurface, type AuditVia };
 export const isAuditOutcome = (v: unknown): v is AuditOutcome =>
   (AUDIT_OUTCOMES as readonly unknown[]).includes(v);
+
+export const isAuditSurface = (v: unknown): v is AuditSurface =>
+  (AUDIT_SURFACES as readonly unknown[]).includes(v);
 
 /** Every audit field except `hash`; the input to `computeHash`. */
 export interface AuditBody extends StoredRecord {

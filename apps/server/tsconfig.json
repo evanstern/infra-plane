@@ -161,6 +161,12 @@
     },
     {
       "path": "../../packages/source-alerts"
+    },
+    {
+      "path": "../../packages/mcp-upstream-fake"
+    },
+    {
+      "path": "../../packages/mcp-upstream-http"
     }
   ]
 }

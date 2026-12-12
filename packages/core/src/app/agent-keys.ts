@@ -21,6 +21,8 @@ export interface AgentKeyRecord extends StoredRecord {
   readonly lastUsedAt: string | null;
   /** Tool-set id (ADR-0022); absent in records made before it existed, which reads as null. */
   readonly toolSet?: string | null;
+  /** Gateway upstream names the key may reach, or `*` (spec 077 D4); absent on old records. */
+  readonly upstreams?: readonly string[];
 }
 
 /** The public view of a key: everything except the hash. */
@@ -34,6 +36,8 @@ export interface AgentKeyView {
   readonly lastUsedAt: string | null;
   /** The key's tool-set id; null means the default agent set. */
   readonly toolSet: string | null;
+  /** Gateway upstreams the key may reach: names, or `*`. Absent or empty means none (spec 077 D4). */
+  readonly upstreams?: readonly string[];
 }
 
 export interface AgentKeyService {
@@ -42,6 +46,7 @@ export interface AgentKeyService {
     name: string,
     createdBy: string,
     toolSet?: string | null,
+    upstreams?: readonly string[],
   ): Promise<{ key: AgentKeyView; secret: string }>;
   list(): Promise<AgentKeyView[]>;
   /** Idempotent: revoking a revoked key returns it unchanged. Null when the id is unknown. */
@@ -78,6 +83,7 @@ const toView = (r: AgentKeyRecord): AgentKeyView => ({
   revokedAt: r.revokedAt,
   lastUsedAt: r.lastUsedAt,
   toolSet: r.toolSet ?? null,
+  upstreams: r.upstreams ?? [],
 });
 
 export class AgentKeyNameError extends Error {
@@ -104,7 +110,7 @@ export const createAgentKeyService = (
   };
 
   return {
-    async create(name, createdBy, toolSet = null) {
+    async create(name, createdBy, toolSet = null, upstreams = []) {
       const trimmed = name.trim();
       if (trimmed === "" || trimmed.length > MAX_NAME) {
         throw new AgentKeyNameError(`key name must be 1 to ${MAX_NAME} characters`);
@@ -122,6 +128,7 @@ export const createAgentKeyService = (
         revokedAt: null,
         lastUsedAt: null,
         toolSet,
+        upstreams: [...new Set(upstreams.map((u) => u.trim()).filter((u) => u !== ""))],
       };
       await store.put("agent-key", record);
       return { key: toView(record), secret };
