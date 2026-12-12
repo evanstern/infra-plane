@@ -14,5 +14,5 @@
 
 ## Phase 3: Docs and gates
 
-- [ ] T007 `docs/deploy.md`: the pull-timer note
-- [ ] T008 `pnpm check`, deny-list, golden file unchanged
+- [x] T007 `docs/deploy.md`: the pull-timer note
+- [x] T008 `pnpm check`, deny-list, golden file unchanged
