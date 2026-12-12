@@ -297,7 +297,14 @@ describe("asking in the panel", () => {
           ["sources", { searched: ["docs"], timedOut: [], failed: [] }],
           [
             "sentence",
-            { index: 0, text: `Answer ${turn}.`, citations: [], uncited: false, heading: false },
+            {
+              index: 0,
+              text: `Answer ${turn}.`,
+              citations: [],
+              uncited: false,
+              heading: false,
+              provenance: null,
+            },
           ],
           ["done", { answerId: `a${turn}`, cutOff: false }],
         ]);

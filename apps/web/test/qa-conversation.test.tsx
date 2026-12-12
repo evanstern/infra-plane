@@ -36,6 +36,62 @@ const cite = (handle: string, level3: CitationView["level3"]): CitationView => (
 });
 
 describe("SentenceText", () => {
+  it("shows the provenance mark after the chips, with a text label", () => {
+    const s: SentenceView = {
+      index: 0,
+      text: "The VM runs on node-a [S1].",
+      citations: [cite("S1", "supported")],
+      uncited: false,
+      heading: false,
+      provenance: "observed",
+    };
+    const { container } = render(<SentenceText sentence={s} />);
+    const chip = container.querySelector("[data-slot=citation-chip]");
+    const mark = container.querySelector("[data-slot=provenance-mark]");
+    expect(mark?.getAttribute("data-state")).toBe("observed");
+    expect(
+      chip && mark && chip.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByText("observed (provenance)", { selector: ".sr-only" })).toBeTruthy();
+  });
+
+  it("shows no provenance mark for a heading or a null provenance", () => {
+    const base: SentenceView = {
+      index: 0,
+      text: "Restart steps",
+      citations: [],
+      uncited: false,
+      heading: true,
+      provenance: null,
+    };
+    const { container, rerender } = render(<SentenceText sentence={base} />);
+    expect(container.querySelector("[data-slot=provenance-mark]")).toBeNull();
+    rerender(<SentenceText sentence={{ ...base, heading: false, uncited: true }} />);
+    expect(container.querySelector("[data-slot=provenance-mark]")).toBeNull();
+    expect(container.querySelector("[data-slot=status-badge][data-state=uncited]")).not.toBeNull();
+  });
+
+  it("opens both excerpts from the sources-disagree mark, live first", async () => {
+    const doc = { ...cite("S1", "supported"), kind: "document" as const, snippet: "Port is 8080." };
+    const liveC = { ...cite("S2", "supported"), snippet: "Port is 9090." };
+    const s: SentenceView = {
+      index: 0,
+      text: "The runbook says 8080 but the live state says 9090.",
+      citations: [doc, liveC],
+      uncited: false,
+      heading: false,
+      provenance: "observed",
+      disagreement: { a: "S1", b: "S2", live: "S2" },
+    };
+    render(<SentenceText sentence={s} />);
+    await userEvent.click(screen.getByRole("button", { name: /sources disagree/ }));
+    await waitFor(() => expect(screen.getByText("Port is 9090.")).toBeTruthy());
+    const sides = screen.getAllByRole("region");
+    expect(sides[0]?.textContent).toContain("Live state, followed");
+    expect(sides[0]?.textContent).toContain("Port is 9090.");
+    expect(sides[1]?.textContent).toContain("Port is 8080.");
+  });
+
   it("replaces each marker with a chip carrying a text label", () => {
     const s: SentenceView = {
       index: 0,
@@ -43,6 +99,7 @@ describe("SentenceText", () => {
       citations: [cite("S1", "checking"), cite("S2", "unsupported")],
       uncited: false,
       heading: false,
+      provenance: null,
     };
     const { container } = render(<SentenceText sentence={s} />);
     const chips = container.querySelectorAll("[data-slot=citation-chip]");
@@ -61,6 +118,7 @@ describe("SentenceText", () => {
       citations: [],
       uncited: true,
       heading: false,
+      provenance: null,
     };
     render(<SentenceText sentence={s} />);
     expect(screen.getByText("uncited")).toBeTruthy();
@@ -73,6 +131,7 @@ describe("SentenceText", () => {
       citations: [],
       uncited: false,
       heading: true,
+      provenance: null,
     };
     const { container } = render(<SentenceText sentence={s} />);
     const label = container.querySelector("[data-slot=section-label]");
@@ -87,6 +146,7 @@ describe("SentenceText", () => {
       citations: [cite("S1", "checking")],
       uncited: false,
       heading: false,
+      provenance: null,
     };
     const { container } = render(<SentenceText sentence={s} />);
     expect(container.querySelector("strong")?.textContent).toBe("now");
@@ -102,6 +162,7 @@ describe("SentenceText", () => {
       citations: [cite("S1", "checking")],
       uncited: false,
       heading: false,
+      provenance: null,
     };
     const { container } = render(<SentenceText sentence={s} />);
     const item = container.querySelector("[data-slot=list-item]");
@@ -118,6 +179,7 @@ describe("SentenceText", () => {
       citations: [],
       uncited: true,
       heading: false,
+      provenance: null,
     };
     const { container } = render(<SentenceText sentence={s} />);
     const item = container.querySelector("[data-slot=list-item]");
@@ -143,6 +205,7 @@ describe("TurnView steps line", () => {
     citations: [cite("S1", "supported")],
     uncited: false,
     heading: false,
+    provenance: null,
   };
 
   it("shows a folded steps line above the answer text, and the rows once opened", async () => {
@@ -227,6 +290,7 @@ describe("TurnView", () => {
         citations: [cite("S1", "checking")],
         uncited: false,
         heading: false,
+        provenance: null,
       },
     });
     const plain = render(
@@ -252,6 +316,7 @@ describe("TurnView", () => {
         citations: [cite("S1", "checking")],
         uncited: false,
         heading: false,
+        provenance: null,
       },
     });
     t = applyEvent(t, {
@@ -343,6 +408,7 @@ describe("TurnView", () => {
         citations: [cite("S1", "checking")],
         uncited: false,
         heading: false,
+        provenance: null,
       },
     });
     const { container } = render(<TurnView turn={t} />);
@@ -360,6 +426,7 @@ describe("TurnView", () => {
         citations: [cite("S1", "checking")],
         uncited: false,
         heading: false,
+        provenance: null,
       },
     });
     const { container, rerender } = render(<TurnView turn={t} />);
@@ -471,6 +538,7 @@ describe("QaConversation", () => {
                   citations: [cite("S1", "checking")],
                   uncited: false,
                   heading: false,
+                  provenance: null,
                 },
               ],
               ["verdict", { handle: "S1", sentenceIndex: 0, level3: "supported", reason: null }],
@@ -507,6 +575,7 @@ describe("QaConversation", () => {
               citations: [cite("S1", "checking")],
               uncited: false,
               heading: false,
+              provenance: null,
             },
           ],
           ["verdict", { handle: "S1", sentenceIndex: 0, level3: "supported", reason: null }],
@@ -582,6 +651,7 @@ describe("TurnView freshness (TASK-25 T007)", () => {
           citations: [{ ...cite(h, "supported"), snippet: `Snippet of ${h}.` }],
           uncited: false,
           heading: false,
+          provenance: null,
         },
       });
     }
@@ -606,6 +676,7 @@ describe("TurnView live regions (TASK-25 T003)", () => {
         citations: [cite("S1", "checking")],
         uncited: false,
         heading: false,
+        provenance: null,
       },
     });
   const live = (el: Element) =>
@@ -694,6 +765,7 @@ describe("TurnView display blocks", () => {
     citations: [cite("S1", "supported")],
     uncited: false,
     heading: false,
+    provenance: null,
   };
 
   it("shows the blocks after the answer text, live", () => {

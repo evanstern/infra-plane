@@ -22,7 +22,7 @@ RUN mkdir /out \
  && cp -a --parents package.json pnpm-workspace.yaml node_modules \
       apps/*/package.json apps/*/node_modules apps/*/dist apps/web/build \
       packages/*/package.json packages/*/node_modules packages/*/dist \
-      packages/store-postgres/migrations /out/
+      packages/store-postgres/migrations evals/golden /out/
 
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production

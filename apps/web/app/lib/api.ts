@@ -47,8 +47,14 @@ import {
   drillsResponseSchema,
   type EntityHealthView,
   type ErrorCode,
+  type EvalRunList,
+  type EvalRunView,
+  type EvalSetList,
   entityHealthSchema,
   errorEnvelopeSchema,
+  evalRunListSchema,
+  evalRunViewSchema,
+  evalSetListSchema,
   type FactDisagreement,
   type ForecastDetail,
   factDisagreementSchema,
@@ -699,6 +705,33 @@ export function writeReport(csrf: string | null): Promise<Report> {
 }
 
 export const reportPath = (id: string): string => `/agents/reports/${encodeURIComponent(id)}`;
+
+// ---- Answer-quality evals (spec 068) ----
+
+export type { EvalRunList, EvalRunView, EvalSetList };
+
+export function listEvalSets(): Promise<EvalSetList> {
+  return request("/api/evals/sets", null, evalSetListSchema);
+}
+
+export function listEvalRuns(): Promise<EvalRunList> {
+  return request("/api/evals/runs?limit=100", null, evalRunListSchema);
+}
+
+export function getEvalRun(id: string): Promise<EvalRunView> {
+  return request(`/api/evals/runs/${encodeURIComponent(id)}`, null, evalRunViewSchema);
+}
+
+/** Starts a run and returns at once with the run in state `running`. */
+export function startEvalRun(set: string, csrf: string | null): Promise<EvalRunView> {
+  return request("/api/evals/runs", csrf, evalRunViewSchema, jsonPost({ set }));
+}
+
+export function cancelEvalRun(id: string, csrf: string | null): Promise<EvalRunView> {
+  return request(`/api/evals/runs/${encodeURIComponent(id)}/cancel`, csrf, evalRunViewSchema, {
+    method: "POST",
+  });
+}
 
 // ---- Unified health (spec 045) ----
 

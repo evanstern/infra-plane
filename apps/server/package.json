@@ -57,6 +57,7 @@
     "build": "tsc -b",
     "typecheck": "tsc -p tsconfig.test.json",
     "test": "vitest run",
+    "eval:demo": "node dist/eval-demo-cli.js",
     "lint": "biome check ."
   },
   "devDependencies": {

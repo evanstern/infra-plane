@@ -51,6 +51,7 @@ import { buildDependencies, type DependencyWiring } from "./dependencies-wiring.
 import { buildDrift } from "./drift-wiring.js";
 import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
+import { buildEvals } from "./evals-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
@@ -415,6 +416,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     });
   // A scheduler built at start-up (before this app) runs `digest.weekly` through its binding.
   deps.reportBinding?.bind(reports);
+  const qaService: Qa = deps.qaService ?? buildQaService(deps, qaPorts, () => services);
   const services: AppServices = {
     ...deps,
     sessions: createSessionManager({
@@ -473,7 +475,10 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       }),
     timeline,
     reports,
-    qaService: deps.qaService ?? buildQaService(deps, qaPorts, () => services),
+    qaService,
+    evals:
+      deps.evals ??
+      buildEvals({ config: deps.config, store: deps.store, clock: deps.clock, qa: qaService }),
   };
   // The scripted agent's tool calls run on these services (spec 053).
   agent.operations?.bind(() => services);

@@ -33,6 +33,7 @@ const sentence = (index: number, handles: string[], uncited = false): SentenceVi
   citations: handles.map((h) => cite(h)),
   uncited,
   heading: false,
+  provenance: null,
 });
 
 const verdict = (
