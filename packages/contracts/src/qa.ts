@@ -373,7 +373,9 @@ export const askRequestSchema = z.object({
 export type AskRequest = z.infer<typeof askRequestSchema>;
 
 /** POST /api/qa/turns: the question plus the view it was asked on (spec 042). Not the MCP input. */
-export const turnRequestSchema = askRequestSchema.extend(assistTurnFieldsSchema.shape);
+export const turnRequestSchema = askRequestSchema.extend({
+  ...assistTurnFieldsSchema.shape,
+});
 export type TurnRequest = z.infer<typeof turnRequestSchema>;
 
 /** `:id` of /api/qa/answers/:id/freshness and /api/qa/conversations/:id. */

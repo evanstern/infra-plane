@@ -57,7 +57,9 @@ for (const theme of ["light", "dark"] as const) {
       await expect(turn(page, 0).locator("[data-slot=sentence]")).toHaveCount(2);
       await expectAllSupported(page, 0, 2);
       await expect(turn(page, 0)).toContainText("demo-web and demo-db are running on node-a");
-      await expect(page.locator("[data-slot=sources-searched]")).toContainText("docs, hypervisor");
+      await expect(page.locator("[data-slot=sources-searched]")).toContainText(
+        "docs, history, notes (personal), hypervisor",
+      );
 
       // The live chip says "as of"; step 4: the document chip's card shows its provenance.
       const chips = turn(page, 0).locator("[data-slot=citation-chip]");
@@ -110,7 +112,9 @@ for (const theme of ["light", "dark"] as const) {
       await ask(page, "Ask a question", "What is the warranty on the coffee machine?");
       await page.waitForURL(/\/ask\/.+/);
       await expect(page.locator("[data-slot=abstain]")).toContainText("No answer.");
-      await expect(page.locator("[data-slot=sources-searched]")).toContainText("docs, hypervisor");
+      await expect(page.locator("[data-slot=sources-searched]")).toContainText(
+        "docs, history, notes (personal), hypervisor",
+      );
 
       // Step 8: a slow document source is named as timed out; the live answer still comes.
       await demoQa("slow", "docs");

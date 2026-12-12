@@ -73,6 +73,9 @@
       "path": "../../packages/source-akashic"
     },
     {
+      "path": "../../packages/source-mcp"
+    },
+    {
       "path": "../../packages/source-hypervisor"
     },
     {
@@ -167,6 +170,12 @@
     },
     {
       "path": "../../packages/media-fake"
+    },
+    {
+      "path": "../../packages/forge-fake"
+    },
+    {
+      "path": "../../packages/forge-github"
     }
   ]
 }

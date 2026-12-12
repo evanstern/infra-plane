@@ -41,6 +41,7 @@ import { useCsrf } from "~/components/vm-actions";
 import { ApiError, decidePlan, getPlan, type PlanDetail, settleConfirmation } from "~/lib/api";
 import { PROFILE_NAMES } from "~/lib/assist";
 import { renderInline } from "~/lib/inline-markdown";
+import { sourceLabel, usePersonalSourceNames } from "~/lib/personal-sources";
 import { ask, findChat, type QaChatEntry } from "~/lib/qa-chat";
 import { loadFreshness } from "~/lib/qa-freshness";
 import { fullFromDetail, PLAN_MOVED, planNow, readablePlanIds } from "~/lib/qa-plans";
@@ -237,18 +238,25 @@ export function SentenceText({
 }
 
 function SourcesLine({ turn }: { turn: TurnState }) {
+  // A source's "(personal)" label comes from the configured sources, not from the turn.
+  const personal = usePersonalSourceNames();
   const searched = turn.abstain?.searched.length ? turn.abstain.searched : turn.searched;
   if (searched.length === 0 && turn.timedOut.length === 0 && turn.failed.length === 0) return null;
   return (
     <div className="mt-3 space-y-0.5 text-xs text-muted-foreground" data-slot="sources">
       <p data-slot="sources-searched">
-        Sources searched: {searched.length ? searched.join(", ") : "none"}
+        Sources searched:{" "}
+        {searched.length ? searched.map((n) => sourceLabel(n, personal)).join(", ") : "none"}
       </p>
       {turn.timedOut.length ? (
-        <p data-slot="sources-timed-out">Did not respond in time: {turn.timedOut.join(", ")}</p>
+        <p data-slot="sources-timed-out">
+          Did not respond in time: {turn.timedOut.map((n) => sourceLabel(n, personal)).join(", ")}
+        </p>
       ) : null}
       {turn.failed.length ? (
-        <p data-slot="sources-failed">Could not be reached: {turn.failed.join(", ")}</p>
+        <p data-slot="sources-failed">
+          Could not be reached: {turn.failed.map((n) => sourceLabel(n, personal)).join(", ")}
+        </p>
       ) : null}
     </div>
   );

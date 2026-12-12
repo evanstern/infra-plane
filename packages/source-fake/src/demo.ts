@@ -46,6 +46,15 @@ export const DEMO_CORPUS: readonly FakeItemSeed[] = [
     hitWords: ["network", "subnet", "dns", "management"],
   },
   {
+    id: "adr-0002",
+    title: "ADR 0002: Pin container images",
+    locator: "docs/adr/0002-pin-images.md",
+    url: "https://example.internal/docs/adr/0002-pin-images",
+    content:
+      "The image of demo-web is pinned to a fixed tag, so a restart never pulls a new build. Bump the tag only through a reviewed change.",
+    hitWords: ["configured", "configuration", "configure", "adr"],
+  },
+  {
     id: "roster",
     title: "Node roster",
     locator: "docs/roster.md",

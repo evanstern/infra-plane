@@ -2,6 +2,7 @@
 // package's own interface (spec 027, FR-004). The composition root builds one services object
 // and hands it to createApiApp and createAuthApp; this package constructs no adapter and reads no
 // environment. The server's AppServices and Config satisfy these structurally.
+import type { SourceSettingsEntry } from "@infra-plane/contracts";
 import type {
   AgentKeyService,
   AgentRunService,
@@ -71,6 +72,8 @@ export interface ApiServices {
   readonly logs?: LogService;
   /** The storage service; absent when no storage is configured (spec 060). */
   readonly storage?: StorageService;
+  /** The configured context sources with their last search outcome (spec 071 D8); empty when absent. */
+  readonly sourceSettings?: () => readonly SourceSettingsEntry[];
   /** The alert service; absent when alerts are not configured: every alert route is 404 (spec 059). */
   readonly alerts?: AlertService;
   /** The detector service; present with the alert service. */

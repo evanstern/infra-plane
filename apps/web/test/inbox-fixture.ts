@@ -134,6 +134,8 @@ export const QUIET: InboxQuietView = {
     {
       name: "hypervisor",
       kind: "hypervisor",
+      reads: "inventory",
+      label: "Proxmox: VMs",
       check: "up",
       lastReadAt: minutesAgo(1),
       reason: null,
@@ -141,6 +143,8 @@ export const QUIET: InboxQuietView = {
     {
       name: "archive-example-01",
       kind: "archive",
+      reads: "backups",
+      label: "Backup archive: archive-example-01",
       check: "down",
       lastReadAt: minutesAgo(500),
       reason: "connection refused",
@@ -148,6 +152,8 @@ export const QUIET: InboxQuietView = {
     {
       name: "archive-example-02",
       kind: "archive",
+      reads: "backups",
+      label: "Backup archive: archive-example-02",
       check: "silent",
       lastReadAt: null,
       reason: null,

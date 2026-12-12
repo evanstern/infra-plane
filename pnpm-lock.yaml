@@ -331,6 +331,12 @@ importers:
       '@infra-plane/drill-proxmox':
         specifier: workspace:*
         version: link:../../packages/drill-proxmox
+      '@infra-plane/forge-fake':
+        specifier: workspace:*
+        version: link:../../packages/forge-fake
+      '@infra-plane/forge-github':
+        specifier: workspace:*
+        version: link:../../packages/forge-github
       '@infra-plane/health-fake':
         specifier: workspace:*
         version: link:../../packages/health-fake
@@ -427,6 +433,9 @@ importers:
       '@infra-plane/source-logs':
         specifier: workspace:*
         version: link:../../packages/source-logs
+      '@infra-plane/source-mcp':
+        specifier: workspace:*
+        version: link:../../packages/source-mcp
       '@infra-plane/source-runtime':
         specifier: workspace:*
         version: link:../../packages/source-runtime
@@ -715,6 +724,29 @@ importers:
       '@infra-plane/hypervisor-proxmox':
         specifier: workspace:*
         version: link:../hypervisor-proxmox
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/forge-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/forge-github:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@infra-plane/config':
         specifier: workspace:*
@@ -1086,6 +1118,25 @@ importers:
       '@infra-plane/logs-fake':
         specifier: workspace:*
         version: link:../logs-fake
+
+  packages/source-mcp:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+      '@modelcontextprotocol/client':
+        specifier: 2.5.0
+        version: 2.5.0
+      '@modelcontextprotocol/server':
+        specifier: 2.5.0
+        version: 2.5.0
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
 
   packages/source-runtime:
     dependencies:

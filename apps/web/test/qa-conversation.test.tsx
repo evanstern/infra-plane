@@ -564,6 +564,7 @@ describe("QaConversation", () => {
       "fetch",
       vi.fn(async (input: unknown, init?: RequestInit) => {
         if (isHistory(input, init)) return emptyHistory();
+        if (String(input).endsWith("/api/settings/sources")) return Response.json({ sources: [] });
         post(input);
         return sse([
           ["turn", { answerId: "a1", conversationId: "urn:c:1", turn: 1 }],
