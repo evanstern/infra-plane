@@ -225,3 +225,20 @@ Each failed host shows exactly one word:
 | `host-key-mismatch` | The host's key differs from the known-hosts file, or the file has no entry for it.   |
 | `timeout`           | The collection did not finish before its deadline.                                   |
 | `unsupported`       | The host answered, but not with collector output (no `sh`, a stale or missing copy). |
+
+## Scheduling and reading
+
+Collection runs as a scheduler job, "Collect host hygiene" (`hygiene.collect`). It is offered on the
+Agents page only when hygiene is configured, and no schedule is created for you: add one, for
+example every 6 hours. A run collects every target, at most 4 at a time, each with its own deadline
+(two minutes, or the run's deadline when that is sooner). One host that fails is recorded with its
+word above and the run still succeeds; the run fails only when every host fails.
+
+Each run stores one `host-facts` record per host. The store has no delete, so a host owns 30 slots
+and a run writes over its oldest one: the latest 30 collections per host are kept, and storage per
+host never grows. A host shows "not collected" when its latest good facts are older than 3 days.
+
+The facts are read through `GET /api/hygiene` (a row per host and the key table across hosts),
+`GET /api/hygiene/:entity` (one host), and the agent operations `list_host_hygiene` and
+`get_host_hygiene`. All are read only. Keys appear only by fingerprint, accounts only with a
+password-set flag; no key body, password hash or private key is stored or served.

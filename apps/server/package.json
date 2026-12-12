@@ -14,6 +14,8 @@
     "@infra-plane/core": "workspace:*",
     "@infra-plane/health-fake": "workspace:*",
     "@infra-plane/health-gatus": "workspace:*",
+    "@infra-plane/host-fake": "workspace:*",
+    "@infra-plane/host-ssh": "workspace:*",
     "@infra-plane/hypervisor-fake": "workspace:*",
     "@infra-plane/hypervisor-proxmox": "workspace:*",
     "@infra-plane/identity-fake": "workspace:*",

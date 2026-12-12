@@ -82,6 +82,12 @@
       "path": "../../packages/health-gatus"
     },
     {
+      "path": "../../packages/host-fake"
+    },
+    {
+      "path": "../../packages/host-ssh"
+    },
+    {
       "path": "../../packages/metrics-beszel"
     },
     {

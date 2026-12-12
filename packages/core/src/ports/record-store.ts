@@ -15,7 +15,8 @@ export type RecordType =
   | "restore-proof"
   | "inbox-disposition"
   | "schedule"
-  | "schedule-run";
+  | "schedule-run"
+  | "host-facts";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {

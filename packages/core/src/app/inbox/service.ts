@@ -27,6 +27,7 @@ import { isPortError } from "../../ports/errors.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import type { BackupService } from "../backups.js";
 import type { HealthService } from "../health.js";
+import type { HygieneService } from "../hygiene/service.js";
 import type { InventoryService } from "../inventory.js";
 import { INBOX_KINDS } from "./kinds.js";
 import type { CollectContext, InboxKind } from "./types.js";
@@ -113,6 +114,8 @@ export interface InboxServiceOptions {
   readonly inventory: Pick<InventoryService, "snapshot">;
   /** The health service (spec 045); without it the check kinds collect nothing. */
   readonly health?: Pick<HealthService, "report">;
+  /** The host hygiene service (spec 048); without it the hygiene kind collects nothing. */
+  readonly hygiene?: Pick<HygieneService, "report">;
   /** Defaults to the built kinds; a slice (or a test) passes its own list. */
   readonly kinds?: readonly InboxKind[];
 }
@@ -120,7 +123,7 @@ export interface InboxServiceOptions {
 const REPORT_BACKUPS = "/estate/reports/backups";
 
 export const createInboxService = (opts: InboxServiceOptions): InboxService => {
-  const { store, clock, backups, inventory, health } = opts;
+  const { store, clock, backups, inventory, health, hygiene } = opts;
   const kinds = opts.kinds ?? INBOX_KINDS;
 
   const pendingPlans = async (now: Date): Promise<PlanRecord[]> => {
@@ -165,6 +168,7 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
       backups: backups.state(),
       inventory: inventory.snapshot(),
       ...(health ? { health: health.report() } : {}),
+      ...(hygiene ? { hygiene: await hygiene.report() } : {}),
       store,
     };
     const collected = await Promise.all(kinds.map((k) => k.collect(ctx)));

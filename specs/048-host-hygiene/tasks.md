@@ -10,8 +10,8 @@ Commit each task as `TASK-42 T0xx: <summary>`. Tests first where behaviour chang
 
 ## Phase 2: Core, job, inbox, operations, API
 
-- [ ] T003 Tests: state derivation and staleness, `hygiene.collect` job, retention, inbox kind, operations, API routes
-- [ ] T004 Record type, `app/hygiene/*`, job kind wiring, inbox kind, operations (MCP golden), API, server wiring, demo compose
+- [x] T003 Tests: state derivation and staleness, `hygiene.collect` job, retention, inbox kind, operations, API routes
+- [x] T004 Record type, `app/hygiene/*`, job kind wiring, inbox kind, operations (MCP golden), API, server wiring, demo compose
 
 ## Phase 3: Design system and web
 

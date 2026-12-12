@@ -105,6 +105,12 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That service entry is not valid.",
   },
+  // Host hygiene (spec 048).
+  "hygiene.bad_entity": {
+    status: 400,
+    retryable: false,
+    message: "That is not a valid host entity (vm:<vmid> or node:<name>).",
+  },
 } as const satisfies Record<
   string,
   { readonly status: number; readonly retryable: boolean; readonly message: string }

@@ -304,6 +304,12 @@ importers:
       '@infra-plane/health-gatus':
         specifier: workspace:*
         version: link:../../packages/health-gatus
+      '@infra-plane/host-fake':
+        specifier: workspace:*
+        version: link:../../packages/host-fake
+      '@infra-plane/host-ssh':
+        specifier: workspace:*
+        version: link:../../packages/host-ssh
       '@infra-plane/hypervisor-fake':
         specifier: workspace:*
         version: link:../../packages/hypervisor-fake

@@ -98,6 +98,8 @@ services:
       # Unified health (spec 045): fake check and metrics sources placed on the fake VMs and the
       # fake runtime hosts' stacks.
       IP_HEALTH: fake
+      # Host hygiene (spec 048): fake host facts placed on the fake VMs.
+      IP_HYGIENE: fake
       # Service catalog (spec 046): the demo's in-memory catalog, placed on the fake runtime's stacks.
       IP_CATALOG: fake
       # Cited Q&A without a real model or knowledge source: the scripted demo model, and a
