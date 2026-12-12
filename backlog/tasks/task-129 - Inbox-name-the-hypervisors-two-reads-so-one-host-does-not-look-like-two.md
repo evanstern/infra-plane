@@ -5,6 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-12T06:01:00Z'
+updated_date: '2026-12-12T06:05:00Z'
 labels: []
 dependencies: []
 priority: medium
@@ -19,8 +20,14 @@ Found 2026-12-12 in production. The Inbox quiet panel lists two sources, both na
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 With Proxmox configured the quiet panel lists Proxmox: VMs and Proxmox: backups
-- [ ] #2 The count says what is counted: reads that answered, not hosts
-- [ ] #3 Every row has a unique key
-- [ ] #4 Stored backup source names are unchanged
+- [x] #1 With Proxmox configured the quiet panel lists Proxmox: VMs and Proxmox: backups
+- [x] #2 The count says what is counted: reads that answered, not hosts
+- [x] #3 Every row has a unique key
+- [x] #4 Stored backup source names are unchanged
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+<!-- SECTION:NOTES:END -->
