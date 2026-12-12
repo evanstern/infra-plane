@@ -94,7 +94,7 @@ after 73), knowledge 49 to 52, and 79, 80, 84. Parked cards (78, 81, 82, 83, 85,
 | B    | TASK-58 | 054  | merged      | (lane B log)                        | #62 | 2026-12-12 | Lane B wave 2 complete                                                                         |
 | C    | TASK-47 | 055  | merged      | sonnet x2 (phases 1-3, 3b-6)        | #61 | 2026-12-12 | W2-OC-1 answered 2026-12-12 (all four): config-first, sources toggled by IP_DEPENDENCY_SOURCES |
 | C    | TASK-48 | 056  | merging     | sonnet x2, haiku x1 (phases 1-5)    | #69 |            | Desired-state port: iac-dir, catalog, fake adapters in a sources file; docs/desired-state.md   |
-| C    | TASK-44 | 057  | merging     | sonnet x3 (phases 1-6)              |     |            | Secret-source port: stack-refs, vaultwarden (opt in), fake; names only; docs/secrets.md        |
+| C    | TASK-44 | 057  | merging     | sonnet x3 (phases 1-6)              | #71 |            | Secret-source port: stack-refs, vaultwarden (opt in), fake; names only; docs/secrets.md        |
 | C    | TASK-59 | 058  | not started |                                     |     |            |                                                                                                |
 | D    | TASK-68 | 059  | merged      | (lane D log)                        | #59 | 2026-12-12 | ADR-0030                                                                                       |
 | D    | TASK-43 |      | not started |                                     |     |            |                                                                                                |
