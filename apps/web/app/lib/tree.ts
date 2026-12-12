@@ -1,15 +1,22 @@
 // The estate tree's data (spec 032 D7, SPEC 5.5): realm, nodes and VMs, each row carrying its top
 // flag. Pure: no React, no fetching. The tree component renders what this returns.
-import { BACKUP_FLAGS, type RuntimeHostState, type SubjectStateView } from "@infra-plane/contracts";
+import {
+  BACKUP_FLAGS,
+  type CatalogEntryView,
+  type CoverageRow,
+  type RuntimeHostState,
+  type SubjectStateView,
+} from "@infra-plane/contracts";
 import { findState, type Rung } from "@infra-plane/ui/lib/states";
 import type { Inventory } from "~/lib/api";
 import { type PillSpec, stackAddress, stackFlagPill } from "~/lib/runtime";
+import { isGapCell, serviceAddress } from "~/lib/services";
 
-export type TreeKind = "realm" | "group" | "node" | "vm" | "stack";
+export type TreeKind = "realm" | "group" | "node" | "vm" | "stack" | "service";
 
 /** A state worth a pill on a tree row: a family and a state of the state table. */
 export interface TreeFlag {
-  family: "Node" | "VM" | "Backup flag" | "Verification" | "Step";
+  family: "Node" | "VM" | "Backup flag" | "Verification" | "Step" | "Check" | "Coverage";
   state: string;
   /** The runtime's own word, shown after the table's label (a stack's "unhealthy"). */
   detail?: string;
@@ -82,16 +89,57 @@ const asFlag = (pill: PillSpec): TreeFlag => ({
   declared: true,
 });
 
-function stackRows(host: RuntimeHostState, named: (stack: string) => string): TreeNode[] {
+/** The catalog entries and the matrix rows the tree draws services from (spec 046). */
+export interface ServiceTreeInput {
+  entries: readonly CatalogEntryView[];
+  rows: readonly CoverageRow[];
+}
+
+/** A service row's flag: the most urgent of its gap cells, in the cell's own family. */
+function serviceFlag(row: CoverageRow | undefined): TreeFlag | null {
+  if (!row) return null;
+  const flags: TreeFlag[] = [];
+  for (const cell of row.cells) {
+    if (!isGapCell(cell)) continue;
+    if (cell.family === "backup-flag") flags.push({ family: "Backup flag", state: cell.state });
+    else if (cell.family === "check") flags.push({ family: "Check", state: cell.state });
+    else if (cell.family === "verification") {
+      flags.push({ family: "Verification", state: cell.state });
+    } else if (cell.family === "coverage") flags.push({ family: "Coverage", state: "gap" });
+  }
+  // On a tie the earlier family wins: what the backup service says first, a bare gap last.
+  const order = ["Backup flag", "Check", "Verification", "Coverage"];
+  flags.sort((a, b) => order.indexOf(a.family) - order.indexOf(b.family));
+  return topFlag(flags);
+}
+
+function serviceRow(entry: CatalogEntryView, row: CoverageRow | undefined): TreeNode {
+  return {
+    id: `service:${entry.name}`,
+    kind: "service",
+    name: entry.displayName ?? entry.name,
+    to: serviceAddress(entry.name),
+    flag: serviceFlag(row),
+    children: [],
+  };
+}
+
+function stackRows(
+  host: RuntimeHostState,
+  named: (stack: string) => string,
+  services: ReadonlyMap<string, TreeNode[]>,
+): TreeNode[] {
   return host.stacks.map((summary) => {
     const pill = stackFlagPill(host, summary);
+    const children = services.get(`${host.name}/${summary.name}`) ?? [];
+    const own = pill ? [asFlag(pill)] : [];
     return {
       id: `stack:${host.name}/${summary.name}`,
       kind: "stack",
       name: named(summary.name),
       to: stackAddress(host.name, summary.name),
-      flag: pill ? asFlag(pill) : null,
-      children: [],
+      flag: topFlag([...own, ...children.flatMap((c) => (c.flag ? [c.flag] : []))]),
+      children,
     };
   });
 }
@@ -100,41 +148,64 @@ const worst = (rows: readonly TreeNode[]): TreeFlag | null =>
   topFlag(rows.flatMap((r) => (r.flag ? [r.flag] : [])));
 
 /**
- * Builds the tree from the inventory, the backup subjects and (spec 044) the runtime hosts. Rows
- * keep the inventory's order. A host's stacks sit under the VM it runs on; a host with no VM in the
- * inventory goes in a "Hosts" group at the end of the realm. `realmName` defaults to "Estate"
- * (spec assumption: the realm name comes from configuration when there is one).
+ * Builds the tree from the inventory, the backup subjects, (spec 044) the runtime hosts and (spec
+ * 046) the service catalog. Rows keep the inventory's order. A host's stacks sit under the VM it
+ * runs on; a host with no VM in the inventory goes in a "Hosts" group at the end of the realm. A
+ * service sits under its stack, or under the VM its host or VM id names; one with no place the tree
+ * knows goes in a "Services" group after that. `realmName` defaults to "Estate" (spec assumption:
+ * the realm name comes from configuration when there is one).
  */
 export function buildEstateTree(
   inventory: Pick<Inventory, "nodes" | "vms">,
   subjects: readonly SubjectStateView[],
   realmName = "Estate",
   hosts: readonly RuntimeHostState[] = [],
+  catalog: ServiceTreeInput = { entries: [], rows: [] },
 ): TreeNode {
   const backupFlags = new Map(subjects.map((s) => [s.subject.key, s.flags]));
   const vmids = new Set(inventory.vms.map((vm) => vm.vmid));
+  const stackKeys = new Set(hosts.flatMap((h) => h.stacks.map((s) => `${h.name}/${s.name}`)));
+  const rowsByName = new Map(catalog.rows.map((r) => [r.service, r]));
+  const onStack = new Map<string, TreeNode[]>();
+  const onVm = new Map<number, TreeNode[]>();
+  const loose: TreeNode[] = [];
+  const push = <K>(map: Map<K, TreeNode[]>, key: K, node: TreeNode) =>
+    map.set(key, [...(map.get(key) ?? []), node]);
+  for (const entry of catalog.entries) {
+    const node = serviceRow(entry, rowsByName.get(entry.name));
+    const p = entry.placement;
+    if (p && "stack" in p && stackKeys.has(p.stack)) push(onStack, p.stack, node);
+    else if (p && "vmid" in p && vmids.has(p.vmid)) push(onVm, p.vmid, node);
+    else if (p && "host" in p) {
+      const vmid = hosts.find((h) => h.name === p.host)?.vmid ?? null;
+      if (vmid !== null && vmids.has(vmid)) push(onVm, vmid, node);
+      else loose.push(node);
+    } else loose.push(node);
+  }
+
   const nodes: TreeNode[] = inventory.nodes.map((node) => {
     const vms: TreeNode[] = inventory.vms
       .filter((vm) => vm.node === node.name)
       .map((vm) => {
         const stacks = hosts
           .filter((h) => h.vmid === vm.vmid)
-          .flatMap((h) => stackRows(h, (n) => n));
+          .flatMap((h) => stackRows(h, (n) => n, onStack));
+        const direct = onVm.get(vm.vmid) ?? [];
         const own: TreeFlag[] = [
           { family: "VM", state: vm.status },
           ...(backupFlags.get(`vm:${vm.vmid}`) ?? []).map(
             (state): TreeFlag => ({ family: "Backup flag", state }),
           ),
         ];
-        const stackFlag = worst(stacks);
-        if (stackFlag) own.push(stackFlag);
+        const childFlag = worst([...stacks, ...direct]);
+        if (childFlag) own.push(childFlag);
         return {
           id: `vm:${vm.vmid}`,
           kind: "vm",
           name: vm.name,
           to: vmAddress(vm.vmid),
           flag: topFlag(own),
-          children: stacks,
+          children: [...stacks, ...direct],
         };
       });
     const flags: TreeFlag[] = [{ family: "Node", state: node.status }];
@@ -149,7 +220,7 @@ export function buildEstateTree(
     };
   });
   const unplaced = hosts.filter((h) => h.vmid === null || !vmids.has(h.vmid));
-  const hostStacks = unplaced.flatMap((h) => stackRows(h, (n) => `${h.name}/${n}`));
+  const hostStacks = unplaced.flatMap((h) => stackRows(h, (n) => `${h.name}/${n}`, onStack));
   const children: TreeNode[] = [...nodes];
   if (hostStacks.length > 0) {
     children.push({
@@ -159,6 +230,16 @@ export function buildEstateTree(
       to: estatePath,
       flag: worst(hostStacks),
       children: hostStacks,
+    });
+  }
+  if (loose.length > 0) {
+    children.push({
+      id: "group:services",
+      kind: "group",
+      name: "Services",
+      to: estatePath,
+      flag: worst(loose),
+      children: loose,
     });
   }
   return {

@@ -1,4 +1,4 @@
-// Fake host-facts adapter (ADR-0028): deterministic facts for tests and the demo. It never
+// Fake host-facts adapter (ADR-0029): deterministic facts for tests and the demo. It never
 // touches a host. A target may be made to fail with one of the five words.
 import { createHash } from "node:crypto";
 import {

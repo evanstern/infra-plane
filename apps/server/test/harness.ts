@@ -6,6 +6,8 @@ import {
   type AuditEntry,
   type BackupService,
   type BackupSourcePort,
+  type CatalogService,
+  type CoverageService,
   createAuditService,
   createBackupService,
   createGate,
@@ -82,6 +84,9 @@ export const startHarness = async (
     runtime?: RuntimeInventoryService;
     /** The health service (spec 045); absent means createApp builds one when a runtime is given. */
     health?: HealthService;
+    /** The service catalog and its coverage matrix (spec 046); absent means no catalog. */
+    catalog?: CatalogService;
+    coverage?: CoverageService;
     /** A registry holding record operations: the confirmations service settles over it. */
     recordRegistry?: OperationRegistry;
     /** Start the scheduler's ticker (off by default so no test sees a run it did not ask for). */
@@ -192,6 +197,8 @@ export const startHarness = async (
     clock,
     ...(opts.runtime ? { runtime: opts.runtime } : {}),
     ...(opts.health ? { health: opts.health } : {}),
+    ...(opts.catalog ? { catalog: opts.catalog } : {}),
+    ...(opts.coverage ? { coverage: opts.coverage } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),
     ...(opts.recordRegistry
       ? {

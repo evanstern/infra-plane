@@ -1,4 +1,4 @@
-// The collector: the one fixed, read-only script the adapter ever runs on a host (ADR-0028).
+// The collector: the one fixed, read-only script the adapter ever runs on a host (ADR-0029).
 // It reads files and runs list commands, and prints sectioned text; it changes nothing. The
 // script has no redirects, no network calls and no write command, and a test asserts that.
 // Every hash and key body is handled on the host or in the adapter, never stored:

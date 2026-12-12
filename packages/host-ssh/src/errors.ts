@@ -1,4 +1,4 @@
-// Maps every SSH client failure to exactly one of the five words (ADR-0028). Messages are written
+// Maps every SSH client failure to exactly one of the five words (ADR-0029). Messages are written
 // here, never taken from the client or the host, so no credential or key text can reach them.
 import { type HostErrorWord, HostFactsError } from "@infra-plane/core";
 

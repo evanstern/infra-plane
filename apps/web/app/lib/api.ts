@@ -12,9 +12,16 @@ import {
   type BackupStateView,
   backupCapabilitiesSchema,
   backupStateSchema,
+  type CatalogEntryView,
+  type CatalogList,
+  type CatalogPutRequest,
   type ConfirmationView,
+  type Coverage,
   type CreatedAgentKey,
+  catalogEntrySchema,
+  catalogListSchema,
   confirmationViewSchema,
+  coverageSchema,
   createdAgentKeySchema,
   type EntityHealthView,
   type ErrorCode,
@@ -104,6 +111,8 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly code: ErrorCode | null,
+    /** The envelope's `details`, when it had any (a catalog conflict carries the stored entry). */
+    readonly details?: unknown,
     /** The envelope's own message, without the "Request failed" prefix; null when it had none. */
     readonly detail: string | null = null,
   ) {
@@ -117,10 +126,13 @@ export class ApiError extends Error {
  */
 export async function readErrorEnvelope(
   response: Response,
-): Promise<{ code: ErrorCode | null; message: string | null }> {
+): Promise<{ code: ErrorCode | null; message: string | null; details?: unknown }> {
   try {
     const parsed = errorEnvelopeSchema.safeParse(await response.json());
-    if (parsed.success) return { code: parsed.data.error.code, message: parsed.data.error.message };
+    if (parsed.success) {
+      const { code, message, details } = parsed.data.error;
+      return { code, message, ...(details !== undefined ? { details } : {}) };
+    }
   } catch {
     // Body was not JSON; the status line is enough.
   }
@@ -145,12 +157,13 @@ export async function request<T>(
   }
   const response = await fetch(path, { ...init, headers, credentials: "same-origin" });
   if (!response.ok) {
-    const { code, message } = await readErrorEnvelope(response);
+    const { code, message, details } = await readErrorEnvelope(response);
     const detail = message === null ? "" : `: ${message}`;
     throw new ApiError(
       `Request failed (${response.status})${detail}`,
       response.status,
       code,
+      details,
       message,
     );
   }
@@ -553,4 +566,54 @@ export function getHealthReport(): Promise<HealthReport> {
 /** GET /api/health/entities/:key: the entity's checks, metrics and findings, with its children's. */
 export function getEntityHealth(key: string): Promise<EntityHealth> {
   return request(`/api/health/entities/${encodeURIComponent(key)}`, null, entityHealthSchema);
+}
+
+// ---- Service catalog and coverage (spec 046) ----
+
+export type CatalogEntry = CatalogEntryView;
+export type { CatalogList, CatalogPutRequest, Coverage };
+
+/** GET /api/services. A deployment with no catalog answers an empty list. */
+export function getServices(): Promise<CatalogList> {
+  return request("/api/services", null, catalogListSchema);
+}
+
+/** One catalog entry; null when the catalog has none by that name. */
+export async function getService(name: string): Promise<CatalogEntry | null> {
+  try {
+    return await request(`/api/services/${encodeURIComponent(name)}`, null, catalogEntrySchema);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** GET /api/coverage: the matrix. With no catalog, no rows. */
+export function getCoverage(): Promise<Coverage> {
+  return request("/api/coverage", null, coverageSchema);
+}
+
+/**
+ * PUT /api/services/:name, a record write (operator, CSRF). `expectedVersion` null creates. A
+ * stale version answers 409 `catalog.conflict` with `details.current` (see `conflictCurrent`).
+ */
+export function putService(
+  name: string,
+  body: CatalogPutRequest,
+  csrf: string | null,
+): Promise<CatalogEntry> {
+  return request(`/api/services/${encodeURIComponent(name)}`, csrf, catalogEntrySchema, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+/** The stored entry a `catalog.conflict` answer carries, or null when it has none or it is unreadable. */
+export function conflictCurrent(error: unknown): CatalogEntry | null {
+  if (!(error instanceof ApiError) || error.code !== "catalog.conflict") return null;
+  const details = error.details;
+  if (typeof details !== "object" || details === null) return null;
+  const parsed = catalogEntrySchema.safeParse((details as { current?: unknown }).current);
+  return parsed.success ? parsed.data : null;
 }

@@ -1,13 +1,13 @@
 ---
 
-number: 0028
+number: 0029
 title: Host-facts port, agentless over SSH, with a fixed read-only collector
 date: 2026-12-12
 status: Accepted
 tags: [architecture, ports, hygiene, ssh, security]
 ---
 
-# ADR-0028: Host-facts port, agentless over SSH, with a fixed read-only collector
+# ADR-0029: Host-facts port, agentless over SSH, with a fixed read-only collector
 
 ## Context
 

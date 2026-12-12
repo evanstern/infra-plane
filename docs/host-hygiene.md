@@ -3,7 +3,7 @@
 infra-plane shows, for each VM or node it can log in to, which updates are pending (and how many
 are security updates), whether a reboot is needed, which accounts can log in and which SSH keys
 are authorized. It only reads. It has no operation that changes a host, and patching is a later,
-separate card that goes through a gated plan. The decision is ADR-0028; the design is
+separate card that goes through a gated plan. The decision is ADR-0029; the design is
 `specs/048-host-hygiene/`.
 
 ## A real host needs the operator's go-ahead

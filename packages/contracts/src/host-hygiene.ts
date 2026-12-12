@@ -1,4 +1,4 @@
-// Host hygiene on the wire (spec 048, ADR-0028): what a host reports about its patches, reboot
+// Host hygiene on the wire (spec 048, ADR-0029): what a host reports about its patches, reboot
 // flag, login accounts and authorized SSH keys. Runtime-neutral: nothing here names a transport.
 // The schemas are strict and carry no field for a key body or a password hash, so neither can
 // travel through a record, an API response or a log line built from these types.

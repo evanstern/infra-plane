@@ -1,4 +1,4 @@
-// The SSH host-facts adapter (ADR-0028). It runs exactly one thing on a host: the fixed collector
+// The SSH host-facts adapter (ADR-0029). It runs exactly one thing on a host: the fixed collector
 // (piped to `sh -s`, or, when the target says sudo, the installed copy under `sudo -n`). It uses a
 // pure-JS client, checks the host key strictly against a known-hosts file, and never logs or
 // returns a credential. The private key is resolved by the caller from an environment variable.

@@ -1,4 +1,4 @@
-// Host-facts port (ADR-0028, spec 048): what a host says about its patches, reboot flag, login
+// Host-facts port (ADR-0029, spec 048): what a host says about its patches, reboot flag, login
 // accounts and authorized SSH keys, in neutral nouns. SSH is the first adapter. The port has no
 // other operation: it can never run an arbitrary command, and it never writes to a host.
 // Adapters throw only HostFactsError, with one of the five words, and never put a credential or a

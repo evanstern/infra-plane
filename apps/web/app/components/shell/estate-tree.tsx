@@ -1,7 +1,16 @@
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { findState } from "@infra-plane/ui/lib/states";
 import { cn } from "@infra-plane/ui/lib/utils";
-import { ChevronDown, ChevronRight, Container, Globe, Layers, Monitor, Server } from "lucide-react";
+import {
+  Boxes,
+  ChevronDown,
+  ChevronRight,
+  Container,
+  Globe,
+  Layers,
+  Monitor,
+  Server,
+} from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import type { TreeKind, TreeNode } from "~/lib/tree";
@@ -12,6 +21,7 @@ const KIND_ICONS: Record<TreeKind, typeof Server> = {
   node: Server,
   vm: Monitor,
   stack: Container,
+  service: Boxes,
 };
 
 interface Row {
@@ -67,7 +77,7 @@ function flagLabel(flag: TreeNode["flag"]): string | null {
 }
 
 /**
- * The estate tree (SPEC 5.5, additions 4.1): a WAI-ARIA tree of realm, nodes, VMs and stacks. One row is in
+ * The estate tree (SPEC 5.5, additions 4.1): a WAI-ARIA tree of realm, nodes, VMs, stacks and services. One row is in
  * the tab order (the current one, else the first); arrow keys move and expand, Enter opens.
  * `onNavigate` runs when a row is chosen, so the drawer can close.
  */

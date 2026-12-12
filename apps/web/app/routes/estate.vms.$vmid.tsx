@@ -1,5 +1,6 @@
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Link, Outlet } from "react-router";
+import { ExplainButton } from "~/components/explain-button";
 import { nodePath } from "~/components/node-vms";
 import { EntityFrame } from "~/components/shell/entity-frame";
 import { TreeButton } from "~/components/shell/tree-drawer";
@@ -134,7 +135,12 @@ export default function VmLayout({ loaderData }: Route.ComponentProps) {
             )}
           </>
         }
-        actions={<VmActions vm={vm} stale={stale} showDetails={false} canBackUp={canBackUp} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <ExplainButton kind="VM" name={vm.name} />
+            <VmActions vm={vm} stale={stale} showDetails={false} canBackUp={canBackUp} />
+          </div>
+        }
       >
         {stale ? (
           <p

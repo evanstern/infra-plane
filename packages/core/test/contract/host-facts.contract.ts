@@ -1,4 +1,4 @@
-// Contract suite for HostFactsPort (ADR-0028, spec 048). A case whose harness hook is omitted is
+// Contract suite for HostFactsPort (ADR-0029, spec 048). A case whose harness hook is omitted is
 // skipped.
 import { hostFactsSchema } from "@infra-plane/contracts";
 import { afterAll, describe, expect, it } from "vitest";

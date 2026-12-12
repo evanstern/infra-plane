@@ -1,4 +1,4 @@
-// Parses the collector's sectioned output into HostFacts (ADR-0028). The only place a key body
+// Parses the collector's sectioned output into HostFacts (ADR-0029). The only place a key body
 // is read: the fingerprint is computed here from the key and the body is discarded. Nothing in
 // the result, and nothing in a thrown error, can carry a key body or a password hash.
 import { createHash } from "node:crypto";

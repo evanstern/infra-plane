@@ -2,17 +2,23 @@ import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
 import { formatAgo } from "@infra-plane/ui/lib/format";
 import { Link } from "react-router";
+import { CoverageMatrix } from "~/components/coverage-matrix";
 import { NodeVmTable, nodePath } from "~/components/node-vms";
 import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
 import {
+  type CatalogList,
+  type Coverage,
   getBackupCapabilities,
+  getCoverage,
   getInventory,
+  getServices,
   isSignedOut,
   loadSignedIn,
   type SignedOut,
 } from "~/lib/api";
 import { useLiveInventory, useNowMs } from "~/lib/live-inventory";
+import { NEW_SERVICE_ADDRESS } from "~/lib/services";
 import { estateView } from "~/lib/views";
 import type { Route } from "./+types/estate";
 
@@ -26,15 +32,18 @@ export function meta(_: Route.MetaArgs) {
 // stream opens in an effect, so the server render never touches EventSource or window.
 export async function clientLoader() {
   return loadSignedIn(async () => {
-    const [inventory, canBackUp] = await Promise.all([
+    const [inventory, canBackUp, catalog, coverage] = await Promise.all([
       getInventory(),
       // Without the capability the button stays hidden; a failed read must not break the page.
       getBackupCapabilities().then(
         (c) => c.backupsCreate,
         () => false,
       ),
+      // A failed catalog read must not break the page: the node and VM list stays.
+      getServices().catch((): CatalogList => ({ entries: [], unreadable: [] })),
+      getCoverage().catch((): Coverage => ({ columns: [], rows: [], sources: [] })),
     ]);
-    return { ...inventory, canBackUp };
+    return { ...inventory, canBackUp, catalog, coverage };
   });
 }
 clientLoader.hydrate = true as const;
@@ -66,7 +75,7 @@ function EstateView({
 }: {
   loaderData: Exclude<Route.ComponentProps["loaderData"], SignedOut>;
 }) {
-  const { canBackUp, ...initial } = loaderData;
+  const { canBackUp, catalog, coverage, ...initial } = loaderData;
   const inventory = useLiveInventory(initial);
   const nowMs = useNowMs();
 
@@ -88,6 +97,9 @@ function EstateView({
         </p>
       ) : null}
 
+      <ServicesSection catalog={catalog} coverage={coverage} nowMs={nowMs} />
+
+      <h2 className="text-lg font-semibold">Nodes and VMs</h2>
       {nodes.length === 0 ? (
         <p className="text-sm text-muted-foreground">No nodes reported.</p>
       ) : null}
@@ -112,6 +124,71 @@ function EstateView({
           </CardContent>
         </Card>
       ))}
+    </section>
+  );
+}
+
+/**
+ * The services above the node list: the coverage matrix when the catalog has entries, else a line
+ * and "Add a service". A catalog that could not be read says so, with the last read's time.
+ */
+function ServicesSection({
+  catalog,
+  coverage,
+  nowMs,
+}: {
+  catalog: CatalogList;
+  coverage: Coverage;
+  nowMs: number;
+}) {
+  const has = coverage.rows.length > 0;
+  return (
+    <section aria-labelledby="services-heading" className="space-y-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 id="services-heading" className="text-lg font-semibold">
+          Services
+        </h2>
+        <Link
+          to={NEW_SERVICE_ADDRESS}
+          className="text-sm text-[var(--fg-accent)] underline-offset-2 hover:underline"
+        >
+          Add a service
+        </Link>
+      </div>
+      {catalog.unreachable ? (
+        <p
+          role="alert"
+          className="rounded-md border border-destructive p-3 text-sm text-destructive"
+        >
+          The service catalog could not be read ({catalog.unreachable}). Showing the last read
+          {catalog.readAt
+            ? `, ${nowMs > 0 ? formatAgo(catalog.readAt, nowMs) : catalog.readAt}`
+            : ""}
+          .
+        </p>
+      ) : null}
+      {catalog.unreadable.length > 0 ? (
+        <div className="space-y-1 text-sm">
+          <p className="text-muted-foreground">
+            Some catalog entries could not be read and are left out.
+          </p>
+          <ul aria-label="Unreadable catalog entries" className="list-disc pl-5">
+            {catalog.unreadable.map((u) => (
+              <li key={u.sourceId}>
+                <span className="mono">{u.sourceId}</span>: {u.reason}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {has ? (
+        <CoverageMatrix coverage={coverage} />
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          No services are catalogued yet. A catalogued service has a page and a row in the coverage
+          matrix.
+        </p>
+      )}
     </section>
   );
 }
