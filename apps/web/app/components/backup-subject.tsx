@@ -226,7 +226,15 @@ export function BackupSubjectView({
                     </TableCell>
                     <TableCell>{p.restoredTo}</TableCell>
                     <TableCell className="whitespace-pre-wrap">{p.checks}</TableCell>
-                    <TableCell>{p.author.kind === "drill" ? "by drill" : p.author.actor}</TableCell>
+                    <TableCell>
+                      {p.author.kind === "drill" ? (
+                        <Link to={planPath(p.author.planId)} className="underline">
+                          by drill
+                        </Link>
+                      ) : (
+                        p.author.actor
+                      )}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
