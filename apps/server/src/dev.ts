@@ -30,9 +30,9 @@ import {
   buildRunFollower,
   ensureConfiguredAgentRuntime,
 } from "./agent-runtime-wiring.js";
+import { buildMonitoring } from "./alerts-wiring.js";
 import { buildDomainServices, createApp } from "./app.js";
 import { loadConfig } from "./config.js";
-import { buildHealth } from "./health-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
 import { buildRuntime } from "./runtime-wiring.js";
 
@@ -128,11 +128,16 @@ const main = async (): Promise<void> => {
   await ensureConfiguredAgentRuntime(config, agent);
   const follower = buildRunFollower(config, agent);
   // Health (spec 045): IP_HEALTH=fake gives the demo's fake sources.
-  const health = buildHealth(config, {
+  const monitoring = buildMonitoring(config, {
     clock,
+    store,
+    backups,
     vms: inventory,
     ...(runtime ? { runtime } : {}),
-  })?.service;
+  });
+  const health = monitoring.health?.service;
+  const alerts = monitoring.alerts ?? undefined;
+  const detectors = monitoring.detectors ?? undefined;
   const app = createApp({
     config,
     store,
@@ -146,6 +151,8 @@ const main = async (): Promise<void> => {
     ...agent,
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
+    ...(alerts ? { alerts } : {}),
+    ...(detectors ? { detectors } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(drillJob ? { drillJob } : {}),
     web: { loadHandler: async () => web },
@@ -154,6 +161,7 @@ const main = async (): Promise<void> => {
   runtime?.start();
   follower.start();
   health?.start();
+  alerts?.start();
   const hono = getRequestListener(app.fetch);
 
   const server = createServer((req, res) => {
@@ -181,6 +189,7 @@ const main = async (): Promise<void> => {
     runtime?.stop();
     follower.stop();
     health?.stop();
+    alerts?.stop();
     server.close(() => {
       void Promise.allSettled([vite.close(), store.close()]).finally(() => process.exit(0));
     });

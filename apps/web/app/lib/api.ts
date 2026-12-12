@@ -7,6 +7,7 @@ import {
   type AgentReportView,
   type AgentRuntimeList,
   type AgentRuntimeView,
+  type AlertGroupView,
   type ApprovalVia,
   type ApprovalView,
   type AuditEntryView,
@@ -15,6 +16,7 @@ import {
   agentReportListSchema,
   agentReportSchema,
   agentRuntimeListSchema,
+  alertGroupViewSchema,
   auditPageSchema,
   type BackupCapabilitiesView,
   type BackupStateView,
@@ -58,6 +60,8 @@ import {
   inventorySchema,
   type LogPage,
   logPageSchema,
+  type NotificationSettingsView,
+  notificationSettingsViewSchema,
   type PlanAction,
   type PlanDetailView,
   type PlanOutcome,
@@ -101,7 +105,9 @@ import {
   snapshotListSchema,
   stackDetailSchema,
   subjectDetailSchema,
+  type TestSendResult,
   type TimelinePage,
+  testSendResultSchema,
   timelinePageSchema,
   type VerifyResult,
   verifyResultSchema,
@@ -683,6 +689,39 @@ export function getHealthReport(): Promise<HealthReport> {
 /** GET /api/health/entities/:key: the entity's checks, metrics and findings, with its children's. */
 export function getEntityHealth(key: string): Promise<EntityHealth> {
   return request(`/api/health/entities/${encodeURIComponent(key)}`, null, entityHealthSchema);
+}
+
+// ---- Alerts and detectors (spec 059) ----
+
+export type NotificationSettings = NotificationSettingsView;
+export type AlertGroup = AlertGroupView;
+
+/**
+ * GET /api/alerts/settings. Null when the deployment has no alerts (the routes answer 404), so the
+ * Notifications section is hidden rather than shown empty.
+ */
+export async function getNotificationSettings(): Promise<NotificationSettings | null> {
+  try {
+    return await request("/api/alerts/settings", null, notificationSettingsViewSchema);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** GET /api/alerts/groups/:id. */
+export function getAlertGroup(id: string): Promise<AlertGroup> {
+  return request(`/api/alerts/groups/${encodeURIComponent(id)}`, null, alertGroupViewSchema);
+}
+
+/** POST /api/alerts/notifiers/:name/test: one test push, recorded either way. */
+export function sendTestNotification(name: string, csrf: string | null): Promise<TestSendResult> {
+  return request(
+    `/api/alerts/notifiers/${encodeURIComponent(name)}/test`,
+    csrf,
+    testSendResultSchema,
+    { method: "POST" },
+  );
 }
 
 // ---- Host hygiene (spec 048) ----

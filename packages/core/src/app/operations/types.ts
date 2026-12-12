@@ -21,10 +21,12 @@ import type { HypervisorPort } from "../../ports/hypervisor.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import type { AgentKeyService } from "../agent-keys.js";
 import type { AgentRunService } from "../agent-runs/runs.js";
+import type { AlertService } from "../alerts/service.js";
 import type { AuditService } from "../audit-service.js";
 import type { BackupService } from "../backups.js";
 import type { CatalogService } from "../catalog.js";
 import type { CoverageService } from "../coverage.js";
+import type { DetectorService } from "../detectors/service.js";
 import type { DocumentService } from "../documents.js";
 import type { DrillService } from "../drills/service.js";
 import type { Gate } from "../gate.js";
@@ -65,6 +67,10 @@ export interface OperationServices {
   readonly inbox: InboxService;
   readonly scheduler: SchedulerService;
   readonly timeline: TimelineService;
+  /** The alert service; present when `IP_ALERTS_FILE` or the demo configures alerts (spec 059). */
+  readonly alerts?: AlertService;
+  /** The detector service; present when alerts are configured, even with no detectors (spec 059). */
+  readonly detectors?: DetectorService;
   /** Agent runs (spec 052); the investigation operations need it. */
   readonly agentRuns?: AgentRunService;
   /** Runbook search and document reads over the document sources (spec 053 D5). */

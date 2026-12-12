@@ -104,6 +104,18 @@
     },
     {
       "path": "../../packages/source-health"
+    },
+    {
+      "path": "../../packages/alerts-intake"
+    },
+    {
+      "path": "../../packages/notifier-fake"
+    },
+    {
+      "path": "../../packages/notifier-gotify"
+    },
+    {
+      "path": "../../packages/source-alerts"
     }
   ]
 }

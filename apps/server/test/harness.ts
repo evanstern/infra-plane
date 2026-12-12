@@ -5,6 +5,7 @@ import { createHypervisorBackupSource } from "@infra-plane/backup-hypervisor";
 import {
   type AgentRunService,
   type AgentRuntimeService,
+  type AlertService,
   type AuditEntry,
   type BackupService,
   type BackupSourcePort,
@@ -16,6 +17,7 @@ import {
   createGate,
   createInventoryService,
   createQaConfirmations,
+  type DetectorService,
   type Gate,
   GateError,
   type HealthService,
@@ -98,6 +100,14 @@ export const startHarness = async (
     runtime?: RuntimeInventoryService;
     /** The health service (spec 045); absent means createApp builds one when a runtime is given. */
     health?: HealthService;
+    /**
+     * The alert and detector services (spec 059), built over the harness's store and clock;
+     * absent means the feature is off and every alert route answers 404.
+     */
+    alerts?: (ctx: { store: RecordStorePort; clock: () => Date; backups: BackupService }) => {
+      alerts: AlertService;
+      detectors?: DetectorService;
+    };
     /** A host-facts port (spec 048); absent means host hygiene is off. */
     hygienePort?: HostFactsPort;
     /** A drill-target port (spec 049); absent means restore drills are off. */
@@ -208,6 +218,7 @@ export const startHarness = async (
     },
   });
   await backups.refreshNow();
+  const alertServices = opts.alerts?.({ store, clock, backups });
   const reportBinding = createReportBinding();
   const hygiene = opts.hygienePort
     ? buildHygiene(config, { clock, store, inventory, port: opts.hygienePort })
@@ -246,6 +257,8 @@ export const startHarness = async (
     clock,
     ...(opts.runtime ? { runtime: opts.runtime } : {}),
     ...(opts.health ? { health: opts.health } : {}),
+    ...(alertServices ? { alerts: alertServices.alerts } : {}),
+    ...(alertServices?.detectors ? { detectors: alertServices.detectors } : {}),
     ...(hygiene ? { hygiene: hygiene.service } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(opts.catalog ? { catalog: opts.catalog } : {}),

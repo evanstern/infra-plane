@@ -7,10 +7,12 @@ import type {
   AgentKeyService,
   AgentRunService,
   AgentRuntimeService,
+  AlertService,
   AuditService,
   BackupService,
   CatalogService,
   CoverageService,
+  DetectorService,
   DocumentService,
   DrillService,
   Gate,
@@ -56,6 +58,10 @@ export interface AppDeps {
   readonly operations?: import("./agent-runtime-wiring.js").OperationsBinding;
   /** Health service; absent when no health source and no runtime is configured (spec 045). Start-up builds and starts it. */
   readonly health?: HealthService;
+  /** Alert service; absent when alerts are not configured (spec 059). Start-up builds and starts it. */
+  readonly alerts?: AlertService;
+  /** Detector service, the `detectors` health source; absent with the alert service. */
+  readonly detectors?: DetectorService;
   /** Host hygiene service (spec 048); createApp builds it from the configuration when omitted. */
   readonly hygiene?: HygieneService;
   /** Restore drills (spec 049); absent when IP_DRILL is unset. Start-up builds it for the gate; createApp builds it from the configuration when omitted. */

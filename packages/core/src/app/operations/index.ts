@@ -1,5 +1,6 @@
 // The operations API: types, registry, the audit-wrapping invoker, and every operation.
 
+import { getAlertGroup, listAlertGroups, listDetectors } from "./alerts.js";
 import { queryAudit, verifyAudit } from "./audit.js";
 import { getBackupSubject, listBackups } from "./backups.js";
 import { getCoverage, getService, listServices, updateService } from "./catalog.js";
@@ -87,6 +88,9 @@ export const operationRegistry = createRegistry([
   inboxSnooze,
   inboxDismiss,
   inboxUndo,
+  listAlertGroups,
+  getAlertGroup,
+  listDetectors,
   findRunbook,
   getDocument,
   reportHypothesis,

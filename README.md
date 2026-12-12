@@ -84,6 +84,18 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   [ADR-0027](docs/adr/0027-health-source-ports.md). The walk-through is
   [`specs/045-unified-health/quickstart.md`](specs/045-unified-health/quickstart.md).
 
+## Alerts and silent-failure detectors
+
+- **Alerts in, pushes out.** Monitors post alerts (a generic format or Alertmanager's webhook) to
+  a token-protected endpoint. infra-plane groups them per entity, shows each group in the Inbox
+  and pushes it through a notifier (Gotify first). A down check joins the group of its entity.
+- **Silence is a failure too.** Heartbeat, activity and freshness detectors turn a job that
+  stopped checking in, a workload that went idle or a backup that stopped running into a down
+  check, an Inbox item and a push.
+- **Configured in a file.** The file format, how to point a sender or Gotify at it, and the demo
+  are in [`docs/alerts.md`](docs/alerts.md); the decision is
+  [ADR-0030](docs/adr/0030-alert-intake-and-notifier-ports.md). The walk-through is
+  [`specs/059-alerts-and-detectors/quickstart.md`](specs/059-alerts-and-detectors/quickstart.md).
 ## What service pages and coverage do
 
 - **Every service has a page.** At `/estate/services/<name>`: purpose, where it runs, the backup

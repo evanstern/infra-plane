@@ -283,6 +283,9 @@ importers:
       '@infra-plane/agent-runtime-hermes':
         specifier: workspace:*
         version: link:../../packages/agent-runtime-hermes
+      '@infra-plane/alerts-intake':
+        specifier: workspace:*
+        version: link:../../packages/alerts-intake
       '@infra-plane/api':
         specifier: workspace:*
         version: link:../api
@@ -346,6 +349,12 @@ importers:
       '@infra-plane/metrics-beszel':
         specifier: workspace:*
         version: link:../../packages/metrics-beszel
+      '@infra-plane/notifier-fake':
+        specifier: workspace:*
+        version: link:../../packages/notifier-fake
+      '@infra-plane/notifier-gotify':
+        specifier: workspace:*
+        version: link:../../packages/notifier-gotify
       '@infra-plane/runtime-docker':
         specifier: workspace:*
         version: link:../../packages/runtime-docker
@@ -355,6 +364,9 @@ importers:
       '@infra-plane/source-akashic':
         specifier: workspace:*
         version: link:../../packages/source-akashic
+      '@infra-plane/source-alerts':
+        specifier: workspace:*
+        version: link:../../packages/source-alerts
       '@infra-plane/source-backups':
         specifier: workspace:*
         version: link:../../packages/source-backups
@@ -379,6 +391,9 @@ importers:
       hono:
         specifier: 5.0.0
         version: 5.0.0
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -472,6 +487,19 @@ importers:
 
   packages/agent-runtime-hermes:
     dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/alerts-intake:
+    dependencies:
+      '@infra-plane/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../core
@@ -714,6 +742,26 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/notifier-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/notifier-gotify:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/runtime-docker:
     dependencies:
       '@infra-plane/core':
@@ -752,6 +800,25 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+
+  packages/source-alerts:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/alerts-intake':
+        specifier: workspace:*
+        version: link:../alerts-intake
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@infra-plane/notifier-fake':
+        specifier: workspace:*
+        version: link:../notifier-fake
+      '@infra-plane/store-memory':
+        specifier: workspace:*
+        version: link:../store-memory
 
   packages/source-backups:
     dependencies:
