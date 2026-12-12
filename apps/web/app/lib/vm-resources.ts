@@ -68,7 +68,10 @@ export function formatMemory(mib: number): string {
 
 type PointKey = keyof MetricSeries["points"][number];
 
-const seriesOf = (m: MetricSeries, key: PointKey, label: string) => ({
+/** What the charts read: the points of a VM's or a node's series. */
+export type SeriesPoints = Pick<MetricSeries, "points">;
+
+const seriesOf = (m: SeriesPoints, key: PointKey, label: string) => ({
   label,
   points: m.points.flatMap((p) => {
     const v = p[key];
@@ -77,7 +80,7 @@ const seriesOf = (m: MetricSeries, key: PointKey, label: string) => ({
 });
 
 const chartOf = (
-  m: MetricSeries,
+  m: SeriesPoints,
   unit: string,
   specs: readonly { key: PointKey; label: string }[],
   fmt: (v: number) => string,
@@ -108,10 +111,13 @@ export interface ResourceChart {
   payload: ChartPayload;
 }
 
-/** The four charts of a series: CPU and memory in percent, disk and network in bytes per second. */
-export function metricCharts(m: MetricSeries): ResourceChart[] {
+/**
+ * The charts of a series: CPU and memory in percent, disk and network in bytes per second. A node
+ * (spec 106) has no disk throughput, so it asks for `disk: false`.
+ */
+export function metricCharts(m: SeriesPoints, opts: { disk?: boolean } = {}): ResourceChart[] {
   const pct = (v: number) => `${v}%`;
-  return [
+  const charts: ResourceChart[] = [
     {
       id: "cpu",
       title: "CPU use",
@@ -149,6 +155,7 @@ export function metricCharts(m: MetricSeries): ResourceChart[] {
       ),
     },
   ];
+  return opts.disk === false ? charts.filter((c) => c.id !== "disk") : charts;
 }
 
 /** A transcode in words; a software one is marked, since the GPU is then idle. */
