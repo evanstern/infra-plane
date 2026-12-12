@@ -199,4 +199,115 @@ describe("proxmox backups", () => {
       expect((await check()).ok).toBe(true);
     });
   });
+  describe("disk facts (spec 081)", () => {
+    const vm = () => {
+      const v = fixture.vms.find((x) => x.vmid === 101);
+      if (!v) throw new Error("fixture vm missing");
+      return v;
+    };
+    afterEach(() => {
+      delete vm().extraConfig.scsi1;
+      delete vm().extraConfig.sata0;
+    });
+
+    it("reports each disk with size, the backup option and whether it is physical (D4)", async () => {
+      vm().extraConfig.scsi1 = "/dev/disk/by-id/ata-EXAMPLE,backup=0,size=3907018584K";
+      vm().extraConfig.sata0 = "none,media=cdrom";
+      const facts = await hv.backupDisks?.({ node: "pve-a", vmid: 101 });
+      const by = (k: string) => facts?.find((d) => d.key === k);
+      expect(by("scsi1")).toEqual({
+        key: "scsi1",
+        sizeBytes: 3907018584 * 1024,
+        included: false,
+        backupOption: "off",
+        physical: true,
+      });
+      expect(by("sata0")).toMatchObject({ included: false, backupOption: null, physical: false });
+      expect(by("virtio1")).toMatchObject({ included: true, backupOption: null, physical: false });
+    });
+
+    it("a true backup option reads as on", async () => {
+      vm().extraConfig.scsi1 = "local-lvm:vm-disk-x,backup=1,size=1G";
+      const facts = await hv.backupDisks?.({ node: "pve-a", vmid: 101 });
+      expect(facts?.find((d) => d.key === "scsi1")).toMatchObject({
+        included: true,
+        backupOption: "on",
+      });
+    });
+
+    it("never returns a device path or serial (SC7)", async () => {
+      vm().extraConfig.scsi1 = "/dev/disk/by-id/ata-EXAMPLE-SERIAL123,size=1G";
+      const facts = await hv.backupDisks?.({ node: "pve-a", vmid: 101 });
+      const text = JSON.stringify(facts);
+      expect(text).not.toContain("/dev");
+      expect(text).not.toContain("EXAMPLE");
+      expect(text).not.toContain("SERIAL123");
+    });
+  });
+  describe("fleecing (spec 081 D12, D13, D14)", () => {
+    const withFleecing = (fleecingStorage: string) =>
+      createProxmoxHypervisor({
+        baseUrl: fixture.baseUrl,
+        tokenId: FIXTURE_TOKEN_ID,
+        tokenSecret: FIXTURE_TOKEN_SECRET,
+        fleecingStorage,
+      });
+    const check = (adapter: typeof hv) =>
+      adapter.precheck(
+        { node: "pve-a", vmid: 101 },
+        { kind: "vm.backup", storage: "backups", mode: "snapshot" },
+      );
+    const reasonOf = (r: { ok: boolean; reason?: string }) => (r.ok ? "" : (r.reason ?? ""));
+
+    afterEach(() => fixture.permissions.clear());
+
+    it("SC6: sends the fleecing option only when a storage is configured, and never bwlimit", async () => {
+      const key = "POST /nodes/pve-a/vzdump";
+      await hv.backup({ node: "pve-a", vmid: 101 }, { storage: "backups", mode: "snapshot" });
+      const plain = fixture.bodies.get(key) ?? "";
+      expect(plain).not.toContain("fleecing");
+      expect(plain).not.toContain("bwlimit");
+      await withFleecing("local-lvm").backup(
+        { node: "pve-a", vmid: 101 },
+        { storage: "backups", mode: "snapshot" },
+      );
+      const fleeced = new URLSearchParams(fixture.bodies.get(key) ?? "");
+      expect(fleeced.get("fleecing")).toBe("enabled=1,storage=local-lvm");
+      expect(fleeced.get("vmid")).toBe("101");
+      expect(fleeced.get("storage")).toBe("backups");
+      expect(fleeced.has("bwlimit")).toBe(false);
+    });
+
+    it("passes the precheck with an active fleecing storage and the right", async () => {
+      expect((await check(withFleecing("local-lvm"))).ok).toBe(true);
+    });
+
+    it("refuses a fleecing storage that is not active or not known, naming it", async () => {
+      for (const name of ["cold", "nowhere"]) {
+        const r = reasonOf(await check(withFleecing(name)));
+        expect(r).toContain(`fleecing storage "${name}"`);
+        expect(r).toContain("pve-a");
+      }
+    });
+
+    it("refuses without Datastore.AllocateSpace on the fleecing storage, in the form of spec 079 D3", async () => {
+      fixture.permissions.set("/storage/local-lvm", { "Datastore.Audit": 1 });
+      const r = reasonOf(await check(withFleecing("local-lvm")));
+      expect(r).toContain("Datastore.AllocateSpace on /storage/local-lvm");
+      expect(r).toContain("administrator");
+      fixture.permissions.set("/vms/101", {});
+      const both = reasonOf(await check(withFleecing("local-lvm")));
+      expect(both).toContain("VM.Backup on /vms/101");
+      expect(both).toContain("Datastore.AllocateSpace on /storage/local-lvm");
+    });
+
+    it("the unconfigured precheck is unchanged: it does not read the fleecing storage", async () => {
+      fixture.permissions.set("/storage/local-lvm", {});
+      expect((await check(hv)).ok).toBe(true);
+    });
+
+    it("refuses a storage id that could carry another option", () => {
+      expect(() => withFleecing("a,storage=b")).toThrow(/storage id/);
+    });
+  });
 });

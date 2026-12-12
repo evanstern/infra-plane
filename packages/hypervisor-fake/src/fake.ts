@@ -22,6 +22,7 @@ import {
   type TaskRef,
   type TaskState,
   type Vm,
+  type VmBackupDisk,
   type VmMetrics,
   type VmRef,
   type VmResources,
@@ -132,6 +133,8 @@ export interface FakeHypervisor extends HypervisorPort {
   failNext(op: FakeOp, message: string): void;
   /** While on, `listBackups` throws `Unreachable`, like a storage that cannot be read. */
   setBackupsUnreachable(on: boolean): void;
+  /** Replaces the disks a backup of this VM sees (spec 081); absent: one included disk, scsi0. */
+  setBackupDisks(vmid: number, disks: readonly VmBackupDisk[]): void;
   snapshotState(): { nodes: HvNode[]; vms: FakeVmState[] };
 }
 
@@ -286,6 +289,7 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
   let taskSeq = 0;
   let backupSeq = 0;
   let backupsUnreachable = false;
+  const backupDisksOf = new Map<number, readonly VmBackupDisk[]>();
 
   const volid = (storage: string, vmid: number, at: Date): string =>
     `${storage}:backup/vzdump-qemu-${vmid}-${at.toISOString().replace(/[-:]/g, "").slice(0, 15)}-${++backupSeq}.vma.zst`;
@@ -714,6 +718,26 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
         lines: t.log.slice(from).map((text, i) => ({ n: from + i, text })),
         nextLine: Math.max(from, t.log.length),
       };
+    },
+    backupDisks: async (ref): Promise<readonly VmBackupDisk[]> => {
+      const vm = find(ref);
+      return (
+        backupDisksOf.get(ref.vmid) ?? [
+          {
+            key: "scsi0",
+            sizeBytes: vm.diskMax,
+            included: true,
+            backupOption: null,
+            physical: false,
+          },
+        ]
+      ).map((d) => ({ ...d }));
+    },
+    setBackupDisks: (vmid, disks) => {
+      backupDisksOf.set(
+        vmid,
+        disks.map((d) => ({ ...d })),
+      );
     },
     vmResources: async (ref): Promise<VmResources> => {
       const vm = find(ref);
