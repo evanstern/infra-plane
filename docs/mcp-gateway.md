@@ -1,0 +1,147 @@
+# MCP auth gateway: put internal MCP servers behind infra-plane
+
+Many internal MCP servers have no authentication of their own. The gateway makes infra-plane their
+front door: an agent connects to infra-plane with an agent key, and infra-plane relays the call to
+the server, checks the key, applies a tool policy and writes an audit entry for every message
+(ADR-0070; spec `specs/077-mcp-auth-gateway/`). It is a proxy only: the upstream's tools are not
+re-exported inside infra-plane's own tool set (that is a later card, TASK-102).
+
+```
+agent  --Bearer ipk_...-->  infra-plane  /mcp/gateway/<name>  -->  internal MCP server (no auth)
+```
+
+- Route: `ALL /mcp/gateway/:upstream`, Streamable HTTP, one JSON-RPC message per POST. It is a
+  separate route from `/mcp` (infra-plane's own tools).
+- Caller: an agent key (`Authorization: Bearer ipk_...`). An operator session cookie alone is
+  refused. An OIDC access-token adapter is a later adapter behind the same port.
+- Closed by default: a key reaches only the servers it lists.
+
+## A real server needs the operator's go-ahead
+
+Do not point the gateway at a real internal server until the operator has said so for that server.
+Development and tests use the in-process demo upstream (`IP_MCP_UPSTREAMS=fake`) and a local fixture
+server only. Everything below uses placeholders; replace them in deployment configuration, never in
+this repository.
+
+## Configuration
+
+| Variable                        | What it does                                                                                                                                                                           |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IP_MCP_UPSTREAMS_FILE`         | Path of a YAML or JSON file that lists the servers (the baseline). Optional: servers can also be added only in the app (Settings, MCP servers).                                        |
+| `IP_MCP_UPSTREAMS`              | Demo only: `fake` serves one built-in upstream, `demo`, in process. Not allowed with `IP_MCP_UPSTREAMS_FILE` or when `NODE_ENV=production`.                                            |
+| `IP_MCP_UPSTREAMS_CONTROL_PORT` | Demo only, with `IP_MCP_UPSTREAMS=fake`: a port (the demo compose file uses 9507) that makes the demo upstream slow or down and lists what reached it.                                 |
+| Header variables                | One environment variable per secret header, named in the file or in the app. The value lives in your deployment config (from your vault); infra-plane stores only the variable's name. |
+
+The file is the baseline and the app overrides it field by field (ADR-0043): a server from the file
+shows "from config" in Settings; an operator can change its policy or disable it, and **Reset**
+returns it to the file's values. The app cannot delete a file entry. A server added in the app
+exists only in the app, and Reset removes it.
+
+### The file format
+
+A list of servers, or an object with an `upstreams` list. Every key except `name` and `url` is
+optional.
+
+```yaml
+upstreams:
+  - name: wiki # lower-case slug: a-z, 0-9, -; at most 40 characters. The path is /mcp/gateway/wiki
+    url: http://wiki-mcp.example.internal:8080/mcp
+    transport: http # only "http" (Streamable HTTP) today
+    description: Team wiki tools
+    enabled: true # false keeps the entry but refuses calls
+    timeoutMs: 15000 # 100 to 120000; default 15000
+    policy: readOnly # readOnly (default) | allowList | all
+    allowTools: [search_pages] # named tools are allowed under every policy
+    headers: # sent to the server on every call
+      - name: Authorization
+        valueRef: { kind: env, name: IP_MCP_WIKI_TOKEN } # the NAME of an environment variable
+```
+
+A header's value is never in the file, the app, an API response, a log line or an audit entry. If the
+variable is not set, Settings shows the header as "missing" and the server's status as
+`header-missing:<NAME>`; **Check** reports it before connecting, and a call fails with
+`gateway.upstream_error` naming the variable. Start-up does not fail for a missing variable.
+
+## Tool policy
+
+Upstream tools carry no effect class, so the gateway gates on what it can see.
+
+| Policy               | A call to a tool is allowed when                                                                   |
+| -------------------- | -------------------------------------------------------------------------------------------------- |
+| `readOnly` (default) | the tool's `tools/list` entry has `annotations.readOnlyHint: true`, or the tool is in `allowTools` |
+| `allowList`          | the tool is in `allowTools`                                                                        |
+| `all`                | always. Settings shows a warning badge.                                                            |
+
+`tools/list` replies are filtered to the tools the policy allows, so a caller never sees a tool it
+cannot call. The gateway keeps each server's tool list for 60 seconds to decide: if a server flips a
+tool's `readOnlyHint`, calls are refused within a minute. A server that never sets `readOnlyHint`
+needs `allowTools` (or `all`).
+
+Methods that pass: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`,
+`resources/list`, `resources/read`, `prompts/list`, `prompts/get`. Anything else is refused with
+JSON-RPC `-32601`. Server-initiated requests (sampling, elicitation) and SSE progress notifications
+are not relayed; if a server answers with an SSE stream, the final response is returned.
+
+## Key scoping
+
+An agent key has an optional `upstreams` list of server names, or `*` for all. Set it on the Agent keys
+page ("MCP servers") or in `POST /api/agent-keys` as `{"name": "...", "upstreams": ["wiki"]}`. No list
+means no server: the gateway is closed by default. A key may reach only enabled servers it lists.
+
+| Situation                                                   | Answer                                                                                                     |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| No bearer, or an invalid or revoked key                     | 401 `unauthenticated`                                                                                      |
+| Session cookie, no bearer                                   | 401 `unauthenticated`                                                                                      |
+| The key does not list the server (whether or not it exists) | 403 `gateway.not_allowed`                                                                                  |
+| The server is not known, or is disabled (key lists it)      | 404 `gateway.unknown_upstream` / `gateway.upstream_disabled`                                               |
+| Tool not allowed by the policy                              | JSON-RPC error `-32001`, `gateway.tool_not_allowed` in `error.data`                                        |
+| Method not relayed                                          | JSON-RPC error `-32601`, `gateway.method_not_allowed`                                                      |
+| Server down, slow or erroring                               | JSON-RPC error with `gateway.upstream_unreachable`, `gateway.upstream_timeout` or `gateway.upstream_error` |
+
+## Audit
+
+Every message writes one entry on the `gateway` surface: the key, `gateway.<method>`, the server,
+the tool, resource or prompt name when there is one, the outcome (`succeeded`, `refused` with a code,
+or `failed`) and the duration. Arguments and results are **not** stored; a SHA-256 of the arguments is,
+so repeated calls can be matched. The Audit page has a "Surface: Gateway" filter, and
+`query_audit` takes `surface=gateway`.
+
+## Network isolation
+
+The gateway authenticates and audits; it cannot stop other routes to an upstream. For the guarantee
+"reachable only through infra-plane", the deployment must make it true:
+
+- Put each internal MCP server on a network only infra-plane can reach (a private Docker network
+  shared with infra-plane and nothing else, or a firewall rule that allows only infra-plane's address).
+- Do not publish the server's port on the host, and do not put it behind a reverse proxy that agents use.
+- Keep the URL in the file or in Settings on that private network.
+- Rotate or remove any credential the server had before; the gateway's key is now the only way in.
+
+## AI-guided setup checklist
+
+An assistant helping an operator set this up should work through these steps and stop where marked.
+
+1. Ask which internal MCP servers should sit behind the gateway. For each, get its URL on the private
+   network and whether it needs a header (a token) to talk to it. **Stop and ask before contacting
+   any real server.** Never ask for or write a token value; ask for the environment variable's name.
+2. Choose a lower-case name per server (`a-z`, `0-9`, `-`).
+3. Write the file (above) with placeholders replaced by the operator's own values, or add each server
+   in Settings, MCP servers. Set `IP_MCP_UPSTREAMS_FILE` and the header variables in the deployment
+   configuration, with values from the vault.
+4. Press **Check** on each server. Read the tools it lists and which ones the policy allows. For a
+   tool that changes state, decide with the operator whether it goes in `allowTools`; leave the policy
+   at `readOnly` unless told otherwise. Do not use `all` without an explicit decision.
+5. Create one agent key per agent on the Agent keys page, listing only the servers that agent needs.
+6. Point the MCP client at `<IP_PUBLIC_URL>/mcp/gateway/<name>` with `Authorization: Bearer <key>`.
+7. Confirm in the Audit page (Surface: Gateway) that the first calls appear, then do the network
+   isolation steps above.
+
+`gateway_upstreams_list` (a read operation in the default agent tool set) lets the assistant answer
+"which MCP servers are behind the gateway" with each server's policy and status. The edits are
+operator-only: `gateway_upstream_set`, `_disable`, `_enable` and `_reset`.
+
+## Not in this card
+
+stdio servers (run a stdio-to-HTTP bridge on the private network), OIDC access tokens as the caller
+(a later adapter behind `GatewayCallerAuthPort`), and pass-through tools inside infra-plane's own tool
+set (TASK-102).
