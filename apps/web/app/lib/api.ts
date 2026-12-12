@@ -1185,12 +1185,10 @@ export function putMcpUpstream(
   expectedVersion: number | null,
   csrf: string | null,
 ): Promise<McpUpstreamView> {
-  return request(
-    mcpUpstreamPath(name),
-    csrf,
-    mcpUpstreamViewSchema,
-    jsonPost({ ...fields, expectedVersion }),
-  );
+  return request(mcpUpstreamPath(name), csrf, mcpUpstreamViewSchema, {
+    ...jsonPost({ ...fields, expectedVersion }),
+    method: "PUT",
+  });
 }
 
 const mcpUpstreamToggle = (

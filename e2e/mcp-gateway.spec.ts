@@ -133,7 +133,7 @@ test.describe("MCP auth gateway", () => {
     // Naming the tool in allowTools allows it (Settings → MCP servers), and Reset undoes it.
     await page.goto("/settings");
     await row(page, "demo").getByRole("button", { name: "Edit" }).click();
-    await page.getByLabel("Allowed tools").fill("restart_thing");
+    await section(page).getByLabel("Allowed tools").fill("restart_thing");
     await page.getByRole("button", { name: "Save server" }).click();
     await expect(row(page, "demo")).toContainText("restart_thing");
     const allowed = await gw(
@@ -171,21 +171,21 @@ test.describe("MCP auth gateway", () => {
 
     // Add a server whose header variable is not set: Check says so before connecting.
     await page.getByRole("button", { name: "Add server" }).click();
-    await page.getByLabel("Name", { exact: true }).fill("e2e-added");
-    await page.getByLabel("URL").fill("http://demo.example.internal/mcp");
-    await page.getByLabel("Headers").fill("Authorization = IP_MCP_E2E_NOT_SET");
+    await section(page).getByLabel("Name", { exact: true }).fill("e2e-added");
+    await section(page).getByLabel("URL").fill("http://demo.example.internal/mcp");
+    await section(page).getByLabel("Headers").fill("Authorization = IP_MCP_E2E_NOT_SET");
     await page.getByRole("button", { name: "Save server" }).click();
     const added = row(page, "e2e-added");
     await expect(added).toContainText("header missing: IP_MCP_E2E_NOT_SET");
     await expect(added.getByTestId("header-IP_MCP_E2E_NOT_SET")).toHaveText("missing");
     await added.getByRole("button", { name: "Check" }).click();
     await expect(added).toContainText("a header variable is not set");
-    await expect(page.getByTestId("tool-echo")).toHaveCount(0);
+    await expect(added.getByTestId("tool-echo")).toHaveCount(0);
 
     // Take the header off and Check lists the tools; the policy `all` shows a warning.
     await added.getByRole("button", { name: "Edit" }).click();
-    await page.getByLabel("Headers").fill("");
-    await page.getByLabel("Tool policy").selectOption("all");
+    await section(page).getByLabel("Headers").fill("");
+    await section(page).getByLabel("Tool policy").selectOption("all");
     await page.getByRole("button", { name: "Save server" }).click();
     await expect(added.getByTestId("policy-all-warning")).toBeVisible();
     await added.getByRole("button", { name: "Check" }).click();
@@ -205,9 +205,9 @@ test.describe("MCP auth gateway", () => {
     await signIn(page);
     // A server with a short timeout, so "slower than timeoutMs" is quick to show.
     await page.getByRole("button", { name: "Add server" }).click();
-    await page.getByLabel("Name", { exact: true }).fill("e2e-slow");
-    await page.getByLabel("URL").fill("http://demo.example.internal/mcp");
-    await page.getByLabel("Timeout (ms)").fill("300");
+    await section(page).getByLabel("Name", { exact: true }).fill("e2e-slow");
+    await section(page).getByLabel("URL").fill("http://demo.example.internal/mcp");
+    await section(page).getByLabel("Timeout (ms)").fill("300");
     await page.getByRole("button", { name: "Save server" }).click();
     await expect(row(page, "e2e-slow")).toBeVisible();
     const key = await createKey(page, `e2e-gw-down-${Date.now()}`, "demo, e2e-slow");
