@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T00:44:28Z'
+updated_date: '2026-12-12T01:01:17Z'
 labels:
   - placeholder
   - roadmap
@@ -39,9 +39,9 @@ ordinal: 47000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Phase 1: drift contracts, runtime unit, desired-state port and contract suite
-- [ ] #2 Phase 2: fake, iac-dir and catalog adapters; docker unit label
-- [ ] #3 Phase 3: drift service, get_drift, drift.detected inbox kind, config, routes
+- [x] #1 Phase 1: drift contracts, runtime unit, desired-state port and contract suite
+- [x] #2 Phase 2: fake, iac-dir and catalog adapters; docker unit label
+- [x] #3 Phase 3: drift service, get_drift, drift.detected inbox kind, config, routes
 - [ ] #4 Phase 4: Drift report, stack section, service disagreements
 - [ ] #5 Phase 5: e2e and docs per adapter; CI check, e2e, gitleaks and deny-list green
 <!-- AC:END -->
@@ -58,4 +58,7 @@ Spec set at specs/056-desired-vs-actual (orchestrator-authored on the config-fir
 Product design (TASK-96): Lives in the matrix's In sync column, the Drift report, the Changes tab of a stack (three-way view), the Docs tab (documents that disagree with live state), and as the inbox item kind 'drift' under When you can (docs/design/product/SPEC.md sections 6.2, 7.1, 7.2, 7.3). Carries the Drift family; uses the Diff view from TASK-101 (docs/design/design-system/additions-proposal.md sections 1.2, 4.4).
 
 Spec: specs/056-desired-vs-actual
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phases 1-3 (T001-T008, 2b93f65..a9f6cbd), deviations D1-D13. Rulings: D1-D4 accepted; data-model amended to match; phase 4 adds the Drift family and the drift.detected evidence body (D13), and gives the QA tool services drift.
 <!-- SECTION:NOTES:END -->
