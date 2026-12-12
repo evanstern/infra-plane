@@ -3,6 +3,7 @@
 // app.ts).
 
 import type { SessionManager, SessionRecord } from "@infra-plane/api";
+import type { SourceSettingsEntry } from "@infra-plane/contracts";
 import type {
   AgentKeyService,
   AgentRunService,
@@ -154,6 +155,8 @@ export interface AppServices extends AppDeps {
   readonly evals: EvalService;
   /** Runbook search and document reads over the document sources (spec 053). */
   readonly documents: DocumentService;
+  /** Settings > Sources: the configured MCP sources and their last search outcome (spec 071). */
+  readonly sourceSettings: () => readonly SourceSettingsEntry[];
 }
 
 export interface AppEnv {

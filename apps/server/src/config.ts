@@ -185,6 +185,21 @@ export type DesiredStateConfig =
       readonly sources: readonly DesiredStateSourceEntry[];
     };
 
+/** One entry of the MCP sources file (spec 071 D3). The token is read from the named variable. */
+export interface McpSourceEntry {
+  readonly name: string;
+  readonly url: string;
+  /** Name of the environment variable that holds the bearer token. */
+  readonly tokenEnv: string;
+  readonly kind: "document";
+  /** True: searched only when the operator opts in for a question (spec 071 D4). */
+  readonly personal: boolean;
+  readonly maxResults?: number;
+  readonly timeoutMs?: number;
+  /** The bearer token. A secret: never logged or returned. */
+  readonly token: string;
+}
+
 /** One source of the secrets file (spec 057, docs/secrets.md). */
 export interface SecretSourceEntry {
   readonly id: string;
@@ -315,6 +330,12 @@ export interface Config {
     readonly token: string;
     readonly apiUrl: string;
   } | null;
+  /**
+   * MCP search/fetch servers configured as context sources (spec 071), from IP_MCP_SOURCES_FILE.
+   * Empty when unset. Each token comes from the variable its entry names (or that variable's
+   * `_FILE` twin) and is a secret.
+   */
+  readonly mcpSources: readonly McpSourceEntry[];
   /**
    * Golden sets for answer-quality runs (spec 068), loaded at start-up from IP_EVAL_SETS. Empty
    * when unset. The repo's demo set is not here: it is offered whenever `fakeSource` is set.
@@ -471,6 +492,9 @@ const schema = z.object({
   IP_AKASHIC_URL: optional,
   IP_AKASHIC_TOKEN: optional,
   IP_FAKE_SOURCE: bool,
+  // MCP search/fetch sources (spec 071): a JSON file of entries; each names the variable that holds
+  // its bearer token (`tokenEnv`), never the token. See docs/mcp-sources.md.
+  IP_MCP_SOURCES_FILE: optional,
   // The history source (spec 070): comma-separated `owner/name` repositories, a read-only token,
   // and the API root (a GitHub Enterprise host is `https://<host>/api/v3`).
   IP_HISTORY_REPOS: optional,
@@ -1005,6 +1029,122 @@ const readHistory = (
   }
   if (problems.length > start || e.IP_GITHUB_TOKEN === undefined) return null;
   return { repos, token: e.IP_GITHUB_TOKEN, apiUrl };
+};
+
+/** Names the built-in sources use; an MCP source may not take one (spec 071 D3). */
+const RESERVED_SOURCE_NAMES: readonly string[] = [
+  "akashic",
+  "docs",
+  "hypervisor",
+  "backups",
+  "runtime",
+  "health",
+  "alerts",
+  "storage",
+  "history",
+  "logs",
+];
+/** The name `IP_FAKE_SOURCE=true` gives the fake personal notes source. */
+const FAKE_NOTES_SOURCE_NAME = "notes";
+
+const mcpSourcesFileSchema = z
+  .array(
+    z
+      .object({
+        name: hostName,
+        url: httpUrl,
+        tokenEnv: z
+          .string({ error: "is required" })
+          .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be an environment variable name"),
+        kind: z.literal("document", { error: 'must be "document"' }),
+        personal: z.boolean({ error: "is required and must be true or false" }),
+        maxResults: z.number().int().min(1).max(50).optional(),
+        timeoutMs: z.number().int().min(100).max(60000).optional(),
+      })
+      .strict(),
+  )
+  .min(1, "must list at least one source");
+
+/**
+ * Parses and checks the MCP sources file (spec 071 D3); problems name the file, the source, the
+ * key and the variable, never a token. A token comes from its variable, or from `<variable>_FILE`
+ * (a secret file), and one that is unset refuses start-up.
+ */
+const readMcpSources = (
+  file: string,
+  read: ReadSecretFile,
+  env: Readonly<Record<string, string | undefined>>,
+  fakeSourceOn: boolean,
+  problems: string[],
+): McpSourceEntry[] | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_MCP_SOURCES_FILE: ${file}: ${where}${msg}`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add("", `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = mcpSourcesFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const i = issue.path[0];
+      const entry = typeof i === "number" && Array.isArray(raw) ? (raw[i] as unknown) : undefined;
+      const nm =
+        entry && typeof entry === "object" && typeof (entry as { name?: unknown }).name === "string"
+          ? ` "${(entry as { name: string }).name}"`
+          : "";
+      const where =
+        typeof i === "number"
+          ? `[${i}]${nm}: ${issue.path.slice(1).join(".")}${issue.path.length > 1 ? ": " : ""}`
+          : "";
+      add(where, issue.message);
+    }
+    return null;
+  }
+  const out: McpSourceEntry[] = [];
+  const seen = new Set<string>();
+  parsed.data.forEach((s, i) => {
+    const at = `[${i}] "${s.name}": `;
+    if (seen.has(s.name)) add(at, "duplicate source name");
+    seen.add(s.name);
+    if (RESERVED_SOURCE_NAMES.includes(s.name)) add(at, "name is used by a built-in source");
+    if (fakeSourceOn && s.name === FAKE_NOTES_SOURCE_NAME) {
+      add(at, `name is used by the demo source (IP_FAKE_SOURCE=true)`);
+    }
+    let token = env[s.tokenEnv];
+    const fileVar = `${s.tokenEnv}_FILE`;
+    const path = env[fileVar];
+    if (token !== undefined && token !== "" && path !== undefined && path !== "") {
+      add(at, `set either ${s.tokenEnv} or ${fileVar}, not both`);
+      return;
+    }
+    if ((token === undefined || token === "") && path !== undefined && path !== "") {
+      try {
+        token = read(path).replace(/\r?\n$/, "");
+      } catch {
+        add(at, `${fileVar}: the file cannot be read`);
+        return;
+      }
+    }
+    if (token === undefined || token === "") {
+      add(at, `tokenEnv ${s.tokenEnv} is not set`);
+      return;
+    }
+    out.push({
+      name: s.name,
+      url: s.url,
+      tokenEnv: s.tokenEnv,
+      kind: s.kind,
+      personal: s.personal,
+      ...(s.maxResults !== undefined ? { maxResults: s.maxResults } : {}),
+      ...(s.timeoutMs !== undefined ? { timeoutMs: s.timeoutMs } : {}),
+      token,
+    });
+  });
+  return problems.length > start ? null : out;
 };
 
 /** The name that the repo's demo golden set goes by; a deployment's set may not take it. */
@@ -1874,6 +2014,10 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     problems.push("IP_FAKE_SOURCE_CONTROL_PORT: is only allowed with IP_FAKE_SOURCE=true");
   }
   const history = readHistory(e, problems);
+  const mcpSources =
+    e.IP_MCP_SOURCES_FILE === undefined
+      ? []
+      : (readMcpSources(e.IP_MCP_SOURCES_FILE, read, values, fakeSource !== null, problems) ?? []);
   const evalSets =
     e.IP_EVAL_SETS === undefined
       ? []
@@ -2169,6 +2313,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     akashic,
     fakeSource,
     history,
+    mcpSources,
     evalSets,
     runtime,
     agentRuntime: e.IP_AGENT_RUNTIME === "fake" ? { kind: "fake" } : null,

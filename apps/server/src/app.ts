@@ -58,6 +58,7 @@ import { buildEvals } from "./evals-wiring.js";
 import { type BuiltHostPorts, buildHostPorts } from "./host-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
+import { sourceSettingsOf } from "./mcp-sources-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
 import { readiness } from "./readiness.js";
@@ -548,6 +549,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     timeline,
     reports,
     qaService,
+    sourceSettings: () => sourceSettingsOf(qaPorts.sources),
     evals:
       deps.evals ??
       buildEvals({ config: deps.config, store: deps.store, clock: deps.clock, qa: qaService }),

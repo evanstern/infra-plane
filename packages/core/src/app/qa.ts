@@ -584,7 +584,10 @@ export const createQa = (opts: QaOptions): Qa => {
       routed = [...q.routed];
       timedOut = [...q.timedOut];
       failed = [...q.failed];
-      send({ type: "sources", data: { searched: routed, timedOut, failed } });
+      send({
+        type: "sources",
+        data: { searched: routed, timedOut, failed },
+      });
 
       // The tool phase (spec 038): only with a model that calls tools and a non-empty chat set.
       let toolChunks: readonly ToolChunk[] = [];

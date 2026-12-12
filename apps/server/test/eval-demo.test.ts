@@ -15,7 +15,7 @@ const thresholds = parseThresholds(
 describe("the demo golden set", () => {
   it("holds answer cases with mustCite and abstain cases", () => {
     expect(set.cases.length).toBeGreaterThanOrEqual(8);
-    expect(set.cases.length).toBeLessThanOrEqual(16);
+    expect(set.cases.length).toBeLessThanOrEqual(20);
     expect(set.cases.some((c) => c.expect === "answer" && c.mustCite.length > 0)).toBe(true);
     expect(set.cases.some((c) => c.expect === "abstain")).toBe(true);
   });
@@ -45,6 +45,14 @@ describe("the demo golden set", () => {
       ]),
     );
     expect(result.totals.citations.reasons.parse ?? 0).toBe(0);
+  });
+
+  it("cites the personal notes, which every run searches (spec 071 D4)", async () => {
+    const { result } = await runDemoEval(set, thresholds);
+    const notes = set.cases.find((c) => c.id === "personal-notes");
+    expect(notes?.mustCite).toContain("notes:note-spare");
+    expect(set.cases.map((c) => c.id)).not.toContain("personal-notes-off");
+    expect(result.cases.find((c) => c.caseId === "personal-notes")?.passed).toBe(true);
   });
 
   it("fails, naming the cases, when a required citation is dropped", async () => {

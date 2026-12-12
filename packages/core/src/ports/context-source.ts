@@ -41,6 +41,11 @@ export interface SourceCapabilities {
   /** "as-indexed": versions lag the engine's own indexing (ADR-0015). "live": versions are read times. */
   readonly versionBasis: "exact" | "as-indexed" | "live";
   readonly kind: "document" | "live";
+  /**
+   * True for a source that holds the operator's own material (spec 071 D4). Q&A searches it only
+   * when the operator opts in for the question; agents, schedules and evals never do. Absent: false.
+   */
+  readonly personal?: boolean;
 }
 
 export interface ContextSourcePort {
