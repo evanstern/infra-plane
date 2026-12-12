@@ -48,8 +48,11 @@ export const buildHygiene = (
   // The port the host ports built (shared with the write gate), or the one a test hands in.
   const port: HostFactsPort | undefined =
     options.port ??
-    buildHostPorts(config, { clock: options.clock, ...(options.env ? { env: options.env } : {}) })
-      ?.facts;
+    buildHostPorts(config, {
+      clock: options.clock,
+      store: options.store,
+      ...(options.env ? { env: options.env } : {}),
+    })?.facts;
   if (!port) return null;
   const service = createHygieneService({
     store: options.store,

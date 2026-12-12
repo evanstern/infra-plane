@@ -111,12 +111,16 @@ describe("the request", () => {
     expect(t.ops.stored.size).toBe(0);
   });
 
-  it("the production record operations are the operator-only inbox, schedule, knowledge capture, start_investigation and update_service writes, each with a preview", () => {
+  it("the production record operations are the operator-only inbox, schedule, knowledge capture, start_investigation, update_service and host_access writes, each with a preview", () => {
     const records = operationRegistry.list.filter(
       (o) => o.effect === "record" && OPERATOR_ONLY_OPERATIONS.includes(o.id),
     );
     expect(records.map((o) => o.id).sort()).toEqual([
       "forge_open_runbook_change",
+      "host_access_disable",
+      "host_access_enable",
+      "host_access_reset",
+      "host_access_set",
       "inbox_dismiss",
       "inbox_open_research",
       "inbox_snooze",

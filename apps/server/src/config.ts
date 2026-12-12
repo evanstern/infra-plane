@@ -102,9 +102,14 @@ export interface HygienePatchEntry {
   readonly identityEnv: string;
 }
 
-/** Host hygiene (spec 048): none (the feature is absent), the demo's fake hosts, or a hosts file. */
+/**
+ * Host hygiene (spec 048): none (the feature is absent), the demo's fake hosts, SSH with hosts set
+ * up in the app (spec 064), or a hosts file (which implies SSH; the app may layer over it).
+ */
 export type HygieneConfig =
   | { readonly source: "fake" }
+  /** SSH collection and patching with hosts defined only in the app (spec 064, IP_HYGIENE=ssh). */
+  | { readonly source: "ssh" }
   | {
       readonly source: "file";
       readonly file: string;
@@ -576,7 +581,7 @@ const schema = z.object({
   IP_STORAGE_FILE: optional,
   IP_ALERTS: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_ALERTS_FILE: optional,
-  IP_HYGIENE: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_HYGIENE: z.enum(["fake", "ssh"], { error: 'must be "fake" or "ssh"' }).optional(),
   IP_HYGIENE_HOSTS_FILE: optional,
   IP_DRILL: z.enum(["fake", "proxmox"], { error: 'must be "fake" or "proxmox"' }).optional(),
   IP_DRILL_VMID_RANGE: optional,
@@ -2201,7 +2206,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   }
   let hygiene: HygieneConfig | null = null;
   const hygieneFile = e.IP_HYGIENE_HOSTS_FILE;
-  if (e.IP_HYGIENE !== undefined && hygieneFile !== undefined) {
+  if (e.IP_HYGIENE === "fake" && hygieneFile !== undefined) {
     problems.push("IP_HYGIENE: not allowed together with IP_HYGIENE_HOSTS_FILE; choose one");
   } else if (e.IP_HYGIENE === "fake") {
     if (e.NODE_ENV === "production") {
@@ -2211,6 +2216,8 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   } else if (hygieneFile !== undefined) {
     const targets = readHygieneTargets(hygieneFile, read, values, problems);
     if (targets) hygiene = { source: "file", file: hygieneFile, targets };
+  } else if (e.IP_HYGIENE === "ssh") {
+    hygiene = { source: "ssh" };
   }
   let drill: DrillConfig | null = null;
   if (e.IP_DRILL === undefined) {

@@ -50,6 +50,8 @@ export interface HostActionsPort {
   capabilities(): HostActionsCapabilities;
   /** The hosts it can act on, each placed on an inventory entity (`vm:<vmid>` or `node:<name>`). */
   targets(): readonly HostTarget[];
+  /** Re-reads the targets from a live source (spec 064); absent for a fixed list. */
+  refresh?(): Promise<void>;
   /**
    * Runs the patch on one target and returns what it did. A package manager that fails is a
    * result (`outcome: "failed"`), not an error. A `deadline` already past throws `timeout`.

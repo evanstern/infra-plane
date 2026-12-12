@@ -162,6 +162,10 @@ describe("record operations (sanctioned move, operator answer 2)", () => {
     expect(records.sort()).toEqual(
       [
         "forge_open_runbook_change",
+        "host_access_disable",
+        "host_access_enable",
+        "host_access_reset",
+        "host_access_set",
         "inbox_dismiss",
         "inbox_open_research",
         "inbox_snooze",

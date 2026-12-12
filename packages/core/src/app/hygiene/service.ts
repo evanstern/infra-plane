@@ -28,11 +28,11 @@ export interface HygieneService {
 export interface HygieneServiceOptions {
   readonly store: RecordStorePort;
   /** The source of the targets; the service lists its targets and never collects. */
-  readonly port: Pick<HostFactsPort, "targets">;
+  readonly port: Pick<HostFactsPort, "targets" | "refresh">;
   readonly inventory: Pick<InventoryService, "snapshot">;
   readonly clock: () => Date;
   /** The host-actions port (spec 063): its targets say which hosts can be patched. Optional. */
-  readonly actions?: Pick<HostActionsPort, "targets">;
+  readonly actions?: Pick<HostActionsPort, "targets" | "refresh">;
 }
 
 /** The inventory name of a `vm:<vmid>` or `node:<name>` entity; null when it is not there. */
@@ -129,9 +129,12 @@ export const createHygieneService = (opts: HygieneServiceOptions): HygieneServic
           "That is not a host entity (vm:<vmid> or node:<name>).",
         );
       }
+      await opts.actions?.refresh?.();
       return viewOf(key);
     },
     async report() {
+      await opts.port.refresh?.();
+      await opts.actions?.refresh?.();
       const entities = [...new Set(opts.port.targets().map((t) => t.entity))].sort();
       const views = await Promise.all(entities.map(viewOf));
       const rows = views
