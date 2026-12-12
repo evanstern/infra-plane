@@ -2,6 +2,7 @@
 // sends (ids only, never facts), the UI intents the model may ask the page to perform, the turn
 // request that carries them, and the panel's view of a profile. Zod only (ADR-0021).
 import { z } from "zod";
+import { NAVIGABLE_ENTITY_KINDS } from "./app-pages.js";
 import { subjectKeySchema } from "./backups.js";
 import { dependencyEntityKeySchema } from "./dependencies.js";
 import { inboxItemIdSchema } from "./inbox.js";
@@ -99,10 +100,28 @@ export const uiIntentInputSchemas = {
     })
     .strict(),
   highlight: z.object({ ids: z.array(refId).min(1).max(20) }).strict(),
-  navigate: z.object({ to: appPath }).strict(),
+  navigate: z
+    .object({
+      to: appPath.optional(),
+      entity: z
+        .object({
+          kind: z.enum(NAVIGABLE_ENTITY_KINDS),
+          key: z.string().min(1).max(200),
+          tab: z.string().min(1).max(40).optional(),
+        })
+        .strict()
+        .optional(),
+    })
+    .strict()
+    .refine((v) => (v.to === undefined) !== (v.entity === undefined), {
+      message: "give exactly one of `to` and `entity`",
+    }),
   group: z.object({ by: fieldName }).strict(),
   sort: z.object({ by: fieldName, direction: z.enum(["asc", "desc"]).optional() }).strict(),
 } as const satisfies Record<UiIntent, z.ZodType>;
+
+/** What the browser receives for `navigate`: the resolved path, never the entity form. */
+export const uiNavigateResolvedSchema = z.object({ to: appPath }).strict();
 
 /** The `data-ui-intent` part: one validated intent for the browser to apply if the view declares it. */
 export const uiIntentPartSchema = z.discriminatedUnion("intent", [
@@ -124,7 +143,7 @@ export const uiIntentPartSchema = z.discriminatedUnion("intent", [
   z.object({
     callId: z.string(),
     intent: z.literal("navigate"),
-    input: uiIntentInputSchemas.navigate,
+    input: uiNavigateResolvedSchema,
   }),
   z.object({
     callId: z.string(),
