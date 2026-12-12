@@ -311,7 +311,7 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
     const closeListeners: ((r: string | null) => void)[] = [];
     const pending: Uint8Array[] = [];
     let closedWith: { reason: string | null } | null = null;
-    let answeredVersion = false;
+    let sentCount = 0;
     const deliver = (data: Uint8Array): void => {
       if (closedWith) return;
       if (messageListeners.length === 0) pending.push(data);
@@ -332,11 +332,11 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
         const list = clientFrames.get(vmid) ?? [];
         list.push(new Uint8Array(data));
         clientFrames.set(vmid, list);
-        if (!answeredVersion) {
-          // The client's version reply: offer one security type, None (1).
-          answeredVersion = true;
-          setTimeout(() => deliver(new Uint8Array([1, 1])), 0).unref();
-        }
+        sentCount += 1;
+        // The browser-facing RFB handshake the Proxmox adapter also presents (spec 062 D2): the
+        // client's version reply gets one security type, None; its choice gets SecurityResult OK.
+        if (sentCount === 1) setTimeout(() => deliver(new Uint8Array([1, 1])), 0).unref();
+        if (sentCount === 2) setTimeout(() => deliver(new Uint8Array([0, 0, 0, 0])), 0).unref();
       },
       onMessage(listener) {
         messageListeners.push(listener);

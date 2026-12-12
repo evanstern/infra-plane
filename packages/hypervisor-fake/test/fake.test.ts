@@ -198,6 +198,10 @@ describe("fake hypervisor: resources, metrics, resize and console (spec 062)", (
     stream?.send(new TextEncoder().encode("RFB 003.008\n"));
     await new Promise((r) => setTimeout(r, 10));
     expect(hv.consoleFrames(9001).length).toBe(1);
+    expect(frames[1]).toBe("\u0001\u0001");
+    stream?.send(Uint8Array.of(1));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(frames[2]).toBe("\u0000\u0000\u0000\u0000");
     expect(hv.openConsoles()).toBe(1);
     await handle?.close();
     expect(hv.openConsoles()).toBe(0);

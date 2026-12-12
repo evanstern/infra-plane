@@ -2,9 +2,18 @@
 // All names, ids and tokens are invented; see README.md.
 import { createHash } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { WebSocketServer } from "ws";
+import { vncAuthResponse } from "../../src/rfb.js";
 
 export const FIXTURE_TOKEN_ID = "infra-plane@pve!ci";
 export const FIXTURE_TOKEN_SECRET = "00000000-0000-4000-8000-000000000000";
+/** The console-only user (spec 062). Invented; the token above is refused on the console routes. */
+export const FIXTURE_CONSOLE_USER = "console@pve";
+export const FIXTURE_CONSOLE_PASSWORD = "console-fixture-password";
+export const FIXTURE_AUTH_TICKET = "PVE:console@pve:FIXTUREAUTHTICKET";
+export const FIXTURE_CSRF = "fixture-csrf-token";
+/** What the fixture's console sends after the RFB handshake, so tests can see the pipe is open. */
+export const FIXTURE_SERVER_INIT = "FIXTURE-SERVERINIT";
 
 interface FxSnapshot {
   name: string;
@@ -26,6 +35,11 @@ interface FxVm {
   snapshotFeature: boolean;
   extraConfig: Record<string, string>;
   snapshots: FxSnapshot[];
+  cores: number;
+  sockets: number;
+  memory: number;
+  /** Disk keys to volume and size in GiB (fractions allowed, written as M). */
+  disks: Record<string, { volume: string; sizeGiB: number }>;
 }
 
 interface FxTask {
@@ -49,10 +63,27 @@ const seedVms = (): FxVm[] => {
     snapshotFeature: true,
     extraConfig: {},
     snapshots: [],
+    cores: 2,
+    sockets: 1,
+    memory: 2048,
+    disks: { scsi0: { volume: "local-lvm:vm-disk-0", sizeGiB: 10 } },
     ...extra,
   });
   return [
-    vm(101, "running-vm"),
+    vm(101, "running-vm", {
+      cores: 4,
+      memory: 4096,
+      disks: {
+        scsi0: { volume: "local-lvm:vm-101-disk-0", sizeGiB: 10 },
+        virtio1: { volume: "local-lvm:vm-101-disk-1", sizeGiB: 0.5 },
+      },
+      extraConfig: {
+        balloon: "1024",
+        hostpci0: "0000:01:00,pcie=1,x-vga=1",
+        ide2: "none,media=cdrom",
+        usb0: "host=1234:abcd",
+      },
+    }),
     vm(102, "stopped-vm", { status: "stopped" }),
     vm(103, "ignores-shutdown", { ignoresShutdown: true }),
     vm(104, "no-snapshot-storage", { snapshotFeature: false }),
@@ -60,7 +91,11 @@ const seedVms = (): FxVm[] => {
     vm(106, "locked-vm", { lock: "backup" }),
     vm(107, "a-template", { template: 1, status: "stopped" }),
     vm(108, "a-container", { type: "lxc" }),
-    vm(201, "other-node-vm", { node: "pve-b" }),
+    vm(201, "other-node-vm", {
+      node: "pve-b",
+      sockets: 2,
+      extraConfig: { balloon: "0", hostpci0: "0000:03:00.0" },
+    }),
   ];
 };
 
@@ -112,8 +147,14 @@ export interface PveFixture {
   readonly baseUrl: string;
   /** Requests seen, as "METHOD path" (query stripped), for assertions. */
   readonly requests: string[];
-  /** Raw form bodies of POST requests, keyed by "METHOD path". */
+  /** Raw form bodies of POST and PUT requests, keyed by "METHOD path". */
   readonly bodies: Map<string, string>;
+  /** Console sign-ins seen (spec 062): the user names only. */
+  readonly consoleLogins: string[];
+  /** Websocket upgrades seen: request path with query, cookie header, subprotocols. */
+  readonly upgrades: { url: string; cookie: string | undefined; protocols: string | undefined }[];
+  /** The VNC tickets the fixture handed out (the VNC passwords), oldest first. */
+  readonly vncTickets: string[];
   close(): Promise<void>;
 }
 
@@ -140,7 +181,13 @@ export const startPveFixture = async (): Promise<PveFixture> => {
   ];
   const requests: string[] = [];
   const bodies = new Map<string, string>();
+  const consoleLogins: string[] = [];
+  const upgrades: PveFixture["upgrades"] = [];
+  const vncTickets: string[] = [];
+  /** port -> {vmid, ticket} of open vncproxy sessions. */
+  const proxies = new Map<string, { node: string; vmid: number; ticket: string }>();
   let taskSeq = 0;
+  let proxySeq = 5900;
 
   const reply = (res: ServerResponse, data: unknown): boolean => {
     res.writeHead(200, { "Content-Type": "application/json" });
@@ -160,12 +207,17 @@ export const startPveFixture = async (): Promise<PveFixture> => {
     vms.find((v) => v.node === node && String(v.vmid) === vmid && v.type === "qemu");
 
   const configOf = (v: FxVm): Record<string, unknown> => {
+    const size = (g: number): string => (Number.isInteger(g) ? `${g}G` : `${g * 1024}M`);
+    const disks = Object.fromEntries(
+      Object.entries(v.disks).map(([k, d]) => [k, `${d.volume},size=${size(d.sizeGiB)}`]),
+    );
     const body = {
       name: v.name,
-      cores: 2,
-      memory: 2048,
+      cores: v.cores,
+      sockets: v.sockets,
+      memory: v.memory,
       ostype: "l26",
-      scsi0: "local-lvm:vm-disk-0,size=10G",
+      ...disks,
       ...v.extraConfig,
       ...(v.lock ? { lock: v.lock } : {}),
     };
@@ -230,6 +282,38 @@ export const startPveFixture = async (): Promise<PveFixture> => {
           ...(v.lock ? { lock: v.lock } : {}),
         })),
       );
+    }
+
+    if (method === "POST" && path === "/access/ticket") {
+      const user = body.get("username") ?? "";
+      if (user === FIXTURE_CONSOLE_USER && body.get("password") === FIXTURE_CONSOLE_PASSWORD) {
+        consoleLogins.push(user);
+        return reply(res, {
+          username: user,
+          ticket: FIXTURE_AUTH_TICKET,
+          CSRFPreventionToken: FIXTURE_CSRF,
+        });
+      }
+      return fail(res, 401, "authentication failure");
+    }
+    const pci = /^\/nodes\/([^/]+)\/hardware\/pci$/.exec(path);
+    if (method === "GET" && pci) {
+      if (pci[1] !== "pve-a")
+        return fail(res, 403, "Permission check failed (/nodes/pve-b, Sys.Audit)");
+      return reply(res, [
+        {
+          id: "0000:01:00.0",
+          class: "0x030000",
+          vendor_name: "Example Corp",
+          device_name: "Example GPU",
+        },
+        {
+          id: "0000:02:00.0",
+          class: "0x020000",
+          vendor_name: "Example Corp",
+          device_name: "Example NIC",
+        },
+      ]);
     }
 
     const task = /^\/nodes\/([^/]+)\/tasks\/([^/]+)\/(status|log)$/.exec(path);
@@ -354,6 +438,37 @@ export const startPveFixture = async (): Promise<PveFixture> => {
         });
       }
       if (rest === "config") return reply(res, configOf(v));
+      if (rest === "rrddata") {
+        const frame = query.get("timeframe") ?? "";
+        const count = { hour: 60, day: 48, week: 56 }[frame];
+        if (count === undefined || query.get("cf") !== "AVERAGE") {
+          return fail(res, 400, "Parameter verification failed. - timeframe: invalid");
+        }
+        const step = { hour: 60, day: 1800, week: 10800 }[frame] ?? 60;
+        const end = Math.floor(1_700_100_000 / step) * step;
+        const maxmem = v.memory * 1024 * 1024;
+        return reply(
+          res,
+          Array.from({ length: count }, (_, i) => {
+            const time = end - (count - 1 - i) * step;
+            // The oldest point of a fresh VM has no data yet.
+            if (i === 0) return { time };
+            return {
+              time,
+              cpu: 0.1 + 0.001 * i,
+              maxcpu: v.cores,
+              mem: maxmem * 0.5,
+              maxmem,
+              disk: 0,
+              maxdisk: 10 * GIB,
+              diskread: 1000 + i,
+              diskwrite: 2000 + i,
+              netin: 300 + i,
+              netout: 400 + i,
+            };
+          }),
+        );
+      }
       if (rest === "feature") {
         return reply(res, { hasFeature: v.snapshotFeature ? 1 : 0, nodes: [] });
       }
@@ -372,8 +487,35 @@ export const startPveFixture = async (): Promise<PveFixture> => {
       return fail(res, 404, `Method 'GET ${path}' not implemented`);
     }
 
-    // POST: every write on a locked VM fails the way PVE does.
+    // Every write on a locked VM fails the way PVE does.
     if (v.lock) return fail(res, 500, `VM is locked (${v.lock})`);
+    if (method === "PUT" && rest === "resize") {
+      const key = body.get("disk") ?? "";
+      const disk = v.disks[key];
+      const m = /^(\d+)G$/.exec(body.get("size") ?? "");
+      if (!disk) return fail(res, 500, `disk '${key}' does not exist`);
+      if (!m) return fail(res, 400, "Parameter verification failed. - size: invalid format");
+      if (Number(m[1]) <= disk.sizeGiB) {
+        return fail(res, 500, "shrinking disks is not supported");
+      }
+      disk.sizeGiB = Number(m[1]);
+      return reply(res, makeTask(v, "qmresize", "ok"));
+    }
+    if (method === "POST" && rest === "vncproxy") {
+      if (v.status !== "running") return fail(res, 500, `VM ${v.vmid} not running`);
+      if (body.get("websocket") !== "1") return fail(res, 400, "websocket must be 1");
+      proxySeq += 1;
+      const ticket = `PVE:VNC:${proxySeq}:FIXTUREVNCSECRET`;
+      vncTickets.push(ticket);
+      proxies.set(String(proxySeq), { node: v.node, vmid: v.vmid, ticket });
+      return reply(res, {
+        port: String(proxySeq),
+        ticket,
+        user: FIXTURE_CONSOLE_USER,
+        cert: "-----BEGIN CERTIFICATE-----fixture",
+        upid: makeTask(v, "vncproxy", "ok"),
+      });
+    }
     if (rest === "status/start") {
       v.status = "running";
       return reply(res, makeTask(v, "qmstart", "ok"));
@@ -429,15 +571,92 @@ export const startPveFixture = async (): Promise<PveFixture> => {
       const url = new URL(req.url ?? "/", "http://fixture");
       const method = req.method ?? "GET";
       const prefix = "/api2/json";
-      if (req.headers.authorization !== `PVEAPIToken=${FIXTURE_TOKEN_ID}=${FIXTURE_TOKEN_SECRET}`) {
-        return fail(res, 401, "no ticket");
-      }
       if (!url.pathname.startsWith(prefix)) return fail(res, 404, "not found");
       const path = url.pathname.slice(prefix.length);
       const raw = Buffer.concat(chunks).toString("utf8");
+      if (path === "/access/ticket") {
+        // The one unauthenticated route: the console's password login.
+        requests.push(`${method} ${path}`);
+        route(method, path, url.searchParams, form(raw), res);
+        return;
+      }
+      if (/\/vncproxy$/.test(path)) {
+        // The console routes take a ticket and its CSRF token, never the API token.
+        if (
+          req.headers.cookie !== `PVEAuthCookie=${encodeURIComponent(FIXTURE_AUTH_TICKET)}` ||
+          req.headers.csrfpreventiontoken !== FIXTURE_CSRF
+        ) {
+          return fail(res, 401, "no ticket");
+        }
+      } else if (
+        req.headers.authorization !== `PVEAPIToken=${FIXTURE_TOKEN_ID}=${FIXTURE_TOKEN_SECRET}`
+      ) {
+        return fail(res, 401, "no ticket");
+      }
       requests.push(`${method} ${path}`);
-      if (method === "POST") bodies.set(`${method} ${path}`, raw);
+      if (method === "POST" || method === "PUT") bodies.set(`${method} ${path}`, raw);
       route(method, path, url.searchParams, form(raw), res);
+    });
+  });
+
+  // The console websocket: an RFB server with VNC authentication, the ticket as the password.
+  const wss = new WebSocketServer({ noServer: true });
+  server.on("upgrade", (req, socket, head) => {
+    const url = new URL(req.url ?? "/", "http://fixture");
+    const m = /^\/api2\/json\/nodes\/([^/]+)\/qemu\/(\d+)\/vncwebsocket$/.exec(url.pathname);
+    const session = proxies.get(url.searchParams.get("port") ?? "");
+    upgrades.push({
+      url: `${url.pathname}${url.search}`,
+      cookie: req.headers.cookie,
+      protocols: req.headers["sec-websocket-protocol"],
+    });
+    const ok =
+      m !== null &&
+      session !== undefined &&
+      session.node === m[1] &&
+      String(session.vmid) === m[2] &&
+      url.searchParams.get("vncticket") === session.ticket &&
+      req.headers.cookie === `PVEAuthCookie=${encodeURIComponent(FIXTURE_AUTH_TICKET)}`;
+    if (!ok) {
+      socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
+      socket.destroy();
+      return;
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      let buf = Buffer.alloc(0);
+      let stage: "version" | "security" | "response" | "init" | "open" = "version";
+      const challenge = Buffer.from("fixturechallenge");
+      ws.send(Buffer.from("RFB 003.008\n"));
+      ws.on("message", (data: Buffer) => {
+        buf = Buffer.concat([buf, data]);
+        for (;;) {
+          if (stage === "version" && buf.length >= 12) {
+            buf = buf.subarray(12);
+            ws.send(Uint8Array.of(1, 2));
+            stage = "security";
+          } else if (stage === "security" && buf.length >= 1) {
+            buf = buf.subarray(1);
+            ws.send(challenge);
+            stage = "response";
+          } else if (stage === "response" && buf.length >= 16) {
+            const good = Buffer.from(vncAuthResponse(challenge, session?.ticket ?? ""));
+            const answer = buf.subarray(0, 16);
+            buf = buf.subarray(16);
+            ws.send(Uint8Array.of(0, 0, 0, answer.equals(good) ? 0 : 1));
+            if (!answer.equals(good)) return ws.close();
+            stage = "init";
+          } else if (stage === "init" && buf.length >= 1) {
+            buf = buf.subarray(1);
+            ws.send(Buffer.from(FIXTURE_SERVER_INIT));
+            stage = "open";
+          } else if (stage === "open" && buf.length > 0) {
+            ws.send(Buffer.concat([Buffer.from("ECHO:"), buf]));
+            buf = Buffer.alloc(0);
+          } else {
+            return;
+          }
+        }
+      });
     });
   });
 
@@ -448,8 +667,12 @@ export const startPveFixture = async (): Promise<PveFixture> => {
     baseUrl: `http://127.0.0.1:${address.port}`,
     requests,
     bodies,
+    consoleLogins,
+    upgrades,
+    vncTickets,
     close: () =>
       new Promise<void>((resolve) => {
+        for (const c of wss.clients) c.terminate();
         server.closeAllConnections();
         server.close(() => resolve());
       }),

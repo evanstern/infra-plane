@@ -1,5 +1,6 @@
 // Proxmox VE hypervisor adapter (R2). Thin client over the REST API; QEMU VMs only (R3).
 import type {
+  ConsoleHandle,
   HvNode,
   HypervisorCapabilities,
   HypervisorPort,
@@ -8,28 +9,40 @@ import type {
   VmRef,
   VmStatus,
 } from "@infra-plane/core";
-import { isPortError } from "@infra-plane/core";
+import { isPortError, PortError } from "@infra-plane/core";
 import * as actions from "./actions.js";
 import * as backups from "./backups.js";
 import { createPveClient, type PveClient, type PveClientOptions } from "./client.js";
+import { type ConsoleCredential, openConsole } from "./console.js";
+import * as resources from "./resources.js";
 import * as snapshots from "./snapshots.js";
 import * as tasks from "./tasks.js";
 
 export { createPveClient, type PveClient, type PveClientOptions } from "./client.js";
+export type { ConsoleCredential } from "./console.js";
 export { taskStatus as pveTaskStatus } from "./tasks.js";
 
 export interface ProxmoxHypervisorOptions extends PveClientOptions {
   readonly clock?: () => Date;
   /** Inject a prepared client instead of building one from the connection options. */
   readonly client?: PveClient;
+  /**
+   * The console-only user (spec 062). Separate from the API token, which the hypervisor refuses on
+   * the console routes. Values come from the composition root; absent turns the console off.
+   */
+  readonly console?: ConsoleCredential;
 }
 
-const CAPABILITIES: HypervisorCapabilities = {
+const BASE_CAPABILITIES: HypervisorCapabilities = {
   power: { start: true, shutdown: true, reboot: true },
   snapshots: { create: true, rollback: true, memoryState: true },
   configDigest: true,
   taskLog: true,
   backups: { list: true, create: true },
+  resources: true,
+  metrics: true,
+  resizeDisk: true,
+  console: false,
 };
 
 interface ResourceRow {
@@ -56,6 +69,10 @@ const vmStatus = (s: string | undefined): VmStatus =>
 export const createProxmoxHypervisor = (opts: ProxmoxHypervisorOptions): HypervisorPort => {
   const client = opts.client ?? createPveClient(opts);
   const clock = opts.clock ?? (() => new Date());
+  const capabilities: HypervisorCapabilities = {
+    ...BASE_CAPABILITIES,
+    console: opts.console !== undefined,
+  };
 
   const toVm = (r: ResourceRow, ref: VmRef, configDigest: string | null): Vm => ({
     ref,
@@ -86,7 +103,7 @@ export const createProxmoxHypervisor = (opts: ProxmoxHypervisorOptions): Hypervi
   };
 
   return {
-    capabilities: () => CAPABILITIES,
+    capabilities: () => capabilities,
 
     async listNodes(): Promise<HvNode[]> {
       const rows = ((await client.get("/nodes")) ?? []) as { node: string; status?: string }[];
@@ -132,5 +149,18 @@ export const createProxmoxHypervisor = (opts: ProxmoxHypervisorOptions): Hypervi
     backup: (ref, o) => backups.backup(client, ref, o),
     taskStatus: (task) => tasks.taskStatus(client, task),
     taskLog: (task, o) => tasks.taskLog(client, task, o),
+
+    vmResources: (ref) => resources.vmResources(client, ref, clock()),
+    vmMetrics: (ref, timeframe) => resources.vmMetrics(client, ref, timeframe, clock()),
+    resizeDisk: (ref, disk, newSizeGiB) => resources.resizeDisk(client, ref, disk, newSizeGiB),
+
+    async openConsole(ref): Promise<ConsoleHandle> {
+      if (opts.console === undefined) {
+        throw new PortError("Invalid", "the console is not configured for this hypervisor");
+      }
+      const vm = await readVm(ref, false);
+      if (vm.status !== "running") throw new PortError("Conflict", "VM is not running");
+      return openConsole(opts, opts.console, ref);
+    },
   };
 };

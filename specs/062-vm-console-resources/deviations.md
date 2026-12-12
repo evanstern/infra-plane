@@ -1,0 +1,98 @@
+# Deviations and open items: VM console and resource views (spec 062)
+
+Phases 1 and 2 (T001 to T006). Plan, research and spec are unchanged.
+
+## D1. The console flow is unverified against a live host
+
+R1 and `packages/hypervisor-proxmox/src/console.ts` describe the flow: `POST /access/ticket` with the
+console user, `POST .../vncproxy` with `websocket=1` (cookie plus CSRF header), then the
+`vncwebsocket` upgrade with the cookie and `vncticket`. It is exercised only against the in-test
+fixture server, whose behaviour is written from the same research (and from recollection of the
+Proxmox API). It must be tried against a live host, with the operator's go-ahead (W2-OC-3), before
+production use. Items the live run must confirm: the websocket subprotocol (`binary` is sent), that
+the API token is refused on these routes (the fixture assumes it, per R1), the RFB version and
+security types the console offers (3.8 or 3.7, VNC authentication), and the TLS behaviour with the
+configured CA (the adapter passes `ca` and `rejectUnauthorized` to `ws`; not exercised, the fixture is
+plain HTTP).
+
+## D2. The VNC password is the vncproxy ticket: an RFB shim keeps it inside the adapter
+
+The hypervisor's console socket is protected by VNC authentication whose password is the
+per-session `ticket` from `vncproxy`. A noVNC client would have to be handed that ticket, which
+breaks the rule that no credential reaches the browser (SC-002). The adapter therefore answers the
+hypervisor's challenge itself (`src/rfb.ts`: single DES with bit-reversed key, run as two-key 3DES
+because OpenSSL 3 does not ship single DES; checked against an independent `openssl` legacy-provider
+vector) and presents the browser an RFB 3.8 socket that offers security type None. Consequences for
+the core and web phases:
+
+- The browser side of the pipe is a plain RFB 3.8 server with no authentication; noVNC must be
+  configured without a password prompt. The server's session cookie, origin and operator checks are
+  the only gate in front of it (they are required by FR-005 in any case).
+- `ConsoleStream` frames are the raw RFB byte stream, in arbitrary chunking; the server pipes bytes,
+  never parses frames.
+- The fake console speaks the same browser-facing handshake (greeting, one security type None,
+  SecurityResult OK) so tests and the demo exercise the same path.
+
+## D3. `resizeDisk` returns a task id; a synchronous answer is handled
+
+R2 says `PUT .../resize` returns a task id. My recollection of the PVE API viewer is that resize may
+answer `null` (done synchronously). The adapter accepts both: a `UPID:` answer is returned as the
+task; any other answer returns the synthetic ref `RESIZED:<node>:<vmid>:<disk>`, for which
+`taskStatus` answers `ok` and `taskLog` is empty. Unverified; the live run decides which case is real.
+
+## D4. Resize prechecks run in the adapter
+
+The adapter reads `config` before the `PUT` and refuses with `PortError`: `Conflict` for a locked VM,
+`NotFound` for an unknown disk, `Invalid` for a size that is not a whole number of GiB or not larger
+than the current one. This is in addition to the gate's own shrink and ceiling refusal (T008); a
+shrink never reaches the hypervisor from either layer.
+
+## D5. Port shape
+
+- Capabilities `resources`, `metrics`, `resizeDisk`, `console` and the four methods are **optional**
+  on `HypervisorCapabilities` and `HypervisorPort` (absent reads as false), so no existing adapter,
+  stub or fake needed a change and SC-003 holds structurally. Callers use `caps.x === true` and
+  `hv.method?.()`; the fake and Proxmox adapters implement them.
+- `openConsole(ref)` returns a `ConsoleHandle { connect(): Promise<ConsoleStream>; close() }`.
+  `ConsoleStream` is `send(bytes)`, `onMessage`, `onClose(reason)`, `close()`. The adapter signs in
+  and opens the proxy in `openConsole` (so `Forbidden`, `Conflict`, `NotFound` surface there) and
+  opens the socket in `connect()`. Close reasons are short codes (`closed`, `vm-stopped` from the
+  fake, `console-auth-failed`, `handshake-timeout`, ...).
+- `vmMetrics(ref, timeframe)` keeps gaps as `null` per field; `cpuPct` is percent of all vCPUs.
+  Timeframes are `hour | day | week` (the fake serves 60, 48 and 336 points; PVE serves its own
+  resolution, 56 for the week fixture).
+- The Proxmox adapter takes the console credential as `console: { user, password }` in its options
+  (values from the composition root, per FR-002). Without it `capabilities().console` is false.
+
+## D6. Demo seed
+
+The fake hypervisor keeps the four demo VMs of the existing seed (many tests pin them). The R6
+profiles sit on them: `demo-db` is over-allocated on CPU (p95 about 5% of 4 cores), `demo-ci` is
+starved of memory (p95 about 92%) and carries the passed-through GPU `hostpci0`. quickstart step 2
+speaks of a "demo media VM"; the core or server phase decides which VM hosts the media server
+placement (the fake media server has two transcodes, one in software).
+
+## D7. Existing code touched to keep the tree green after `vm.disk.grow` joined `PLAN_ACTIONS`
+
+- `packages/core/src/app/gate.ts`: the exhaustive switches name `vm.disk.grow` beside the other
+  actions this family does not handle yet (`supported` returns false; `prepare` and `callStep` throw
+  the same "not a VM action" error). T008 replaces these with the real family.
+- `packages/core/src/app/plan-display.ts`: label `Grow a disk of`.
+- `apps/server/test/fixtures/mcp-tools-list*.golden.json` (five files): the `plan_change` action
+  enum now lists `vm.disk.grow`. T010 reviews this against the agent-tool decision (FR-006 lists
+  `propose_disk_grow` as its own operation); if `plan_change` must not offer the action, filter it in
+  the tool's enum and revert these goldens.
+- `packages/contracts/test/runtime.test.ts` and `wire.test.ts`: positional assertions on
+  `PLAN_ACTIONS` (`slice(-2)`, length) adjusted; `vm.disk.grow` is appended last.
+
+## D8. Dependency
+
+`ws@8.23.1` (published 2026-11-27) and `@types/ws@8.18.2` (dev), added to
+`packages/hypervisor-proxmox` only. Both versions were already in the lockfile as transitive
+dependencies; the lockfile diff is the two importer entries. `@hono/node-ws` and `@novnc/novnc`
+(R4) are for the server and web phases and are not added here.
+
+## D9. Pre-existing failure
+
+`pnpm lint:root` (biome over `docs/design/chat/round-1/src/base.css`) exits 1 on unmodified files;
+it does not involve this change.

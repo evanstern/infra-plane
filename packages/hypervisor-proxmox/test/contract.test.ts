@@ -2,6 +2,8 @@ import { hypervisorContract } from "@infra-plane/core/test/contract";
 import { expect, it } from "vitest";
 import { createProxmoxHypervisor } from "../src/index.js";
 import {
+  FIXTURE_CONSOLE_PASSWORD,
+  FIXTURE_CONSOLE_USER,
   FIXTURE_TOKEN_ID,
   FIXTURE_TOKEN_SECRET,
   startPveFixture,
@@ -14,6 +16,7 @@ const connect = async () => {
     baseUrl: fixture.baseUrl,
     tokenId: FIXTURE_TOKEN_ID,
     tokenSecret: FIXTURE_TOKEN_SECRET,
+    console: { user: FIXTURE_CONSOLE_USER, password: FIXTURE_CONSOLE_PASSWORD },
   });
   return { fixture, hv };
 };
