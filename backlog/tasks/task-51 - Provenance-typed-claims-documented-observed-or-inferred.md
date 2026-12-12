@@ -1,11 +1,11 @@
 ---
 id: TASK-51
 title: 'Provenance-typed claims: documented, observed or inferred'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T03:50:20Z'
+updated_date: '2026-12-12T04:04:52Z'
 labels:
   - placeholder
   - roadmap
@@ -36,10 +36,10 @@ ordinal: 50000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Each claim sentence in Ask and the assistant panel shows documented, observed or inferred, settled after level 3
-- [ ] #2 A disagreement between a document and live state shows both sources side by side, live first and labelled followed
-- [ ] #3 An uncited sentence without [inferred] is still flagged uncited
-- [ ] #4 ADR-0050 Accepted; Provenance family passes the token check; eval runs report provenance accuracy
+- [x] #1 Each claim sentence in Ask and the assistant panel shows documented, observed or inferred, settled after level 3
+- [x] #2 A disagreement between a document and live state shows both sources side by side, live first and labelled followed
+- [x] #3 An uncited sentence without [inferred] is still flagged uncited
+- [x] #4 ADR-0050 Accepted; Provenance family passes the token check; eval runs report provenance accuracy
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -56,4 +56,14 @@ Product design (TASK-96): Lives on each answer sentence in Ask and the assistant
 Dispatch: tier=sonnet pinned=sonnet served=claude-sonnet-5-5
 
 Operator answers 2026-12-12 (decision cards): new ADR-0050 extends ADR-0010; model marks inferences. Phase 1 (T001-T005) done, check 167/168 (store-postgres baseline).
+
+Dispatch: tier=sonnet pinned=sonnet served=claude-sonnet-5-5
+
+Phase 2 (T006-T010) done. sources-disagree uses action solid (warn is reserved for destructive), noted in ADR-0050. Local check 175/176 (store-postgres baseline); eval:demo 14/14, provenance accuracy 100%. e2e/provenance.spec.ts runs in CI.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Sentence provenance (spec 069, ADR-0050 extends ADR-0010). Each claim sentence carries documented, observed or inferred, derived from handle kinds and level-3 verdicts and settled when level 3 ends. The model marks inferences with [inferred] and disagreements with [Sa differs Sb]; a bare uncited claim stays flagged. Ask and the assistant panel show a Provenance mark and a side-by-side disagreement view, live first and labelled followed. Golden cases take expectProvenance and runs report provenance accuracy; the demo set gained four cases.
+<!-- SECTION:FINAL_SUMMARY:END -->
