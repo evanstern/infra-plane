@@ -12,10 +12,7 @@ import {
 } from "@infra-plane/contracts";
 import { newId } from "../../domain/ids.js";
 import { GateError } from "../../domain/plan.js";
-import type {
-  AgentRuntimeCapabilities,
-  AgentRuntimePort,
-} from "../../ports/agent-runtime.js";
+import type { AgentRuntimeCapabilities, AgentRuntimePort } from "../../ports/agent-runtime.js";
 import { isPortError } from "../../ports/errors.js";
 import type { RecordStorePort, StoredRecord } from "../../ports/record-store.js";
 import type { AgentKeyService } from "../agent-keys.js";

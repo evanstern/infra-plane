@@ -95,6 +95,7 @@ const setup = async (o: Opts = {}) => {
     ...(o.forgeFiles ?? {}),
   });
   const inbox = createInboxService({
+    hypervisorLabel: "Proxmox",
     store,
     clock,
     backups: { state: () => backupState([]), refreshNow: async () => undefined },
@@ -464,6 +465,7 @@ describe("image.update Inbox kind", () => {
     });
     await absorbing.read();
     const inbox = createInboxService({
+      hypervisorLabel: "Proxmox",
       store,
       clock: () => NOW,
       backups: { state: () => backupState([]), refreshNow: async () => undefined },

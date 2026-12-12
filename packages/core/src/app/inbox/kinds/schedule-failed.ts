@@ -39,7 +39,7 @@ export const scheduleFailed: InboxKind = {
           { limit: 1 },
         )
       ).items[0];
-      if (!latest || latest.state !== "failed") continue;
+      if (latest?.state !== "failed") continue;
       const startedAt = asDate(latest.startedAt ?? latest.createdAt);
       const finishedAt = asDate(latest.finishedAt ?? startedAt);
       items.push({

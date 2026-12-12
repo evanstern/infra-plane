@@ -10,12 +10,12 @@ Every runtime is an adapter behind one port, `AgentRuntimePort` (`packages/core/
 The port does not change when a runtime is added (ADR-0072): what an adapter cannot do shows in its
 `capabilities()` and throws `Unsupported`.
 
-| Runtime   | Package                          | How events arrive | Cancel | Resume | How it is added                              |
-| --------- | -------------------------------- | ----------------- | ------ | ------ | -------------------------------------------- |
-| Hermes    | `packages/agent-runtime-hermes`    | polled (SSE read per poll) | yes | yes | Settings, Agent runtimes (URL and key name)  |
-| Paperclip | `packages/agent-runtime-paperclip` | polled            | yes    | yes    | `IP_AGENT_RUNTIME=paperclip` and `IP_PAPERCLIP_*` |
-| OpenClaw  | `packages/agent-runtime-openclaw`  | streamed over a WebSocket, buffered | yes | yes | `IP_AGENT_RUNTIME=openclaw` and `IP_OPENCLAW_*` |
-| Fake      | `packages/agent-runtime-fake`      | polled            | yes    | yes    | demo only, `IP_AGENT_RUNTIME=fake`           |
+| Runtime   | Package                            | How events arrive                   | Cancel | Resume | How it is added                                   |
+| --------- | ---------------------------------- | ----------------------------------- | ------ | ------ | ------------------------------------------------- |
+| Hermes    | `packages/agent-runtime-hermes`    | polled (SSE read per poll)          | yes    | yes    | Settings, Agent runtimes (URL and key name)       |
+| Paperclip | `packages/agent-runtime-paperclip` | polled                              | yes    | yes    | `IP_AGENT_RUNTIME=paperclip` and `IP_PAPERCLIP_*` |
+| OpenClaw  | `packages/agent-runtime-openclaw`  | streamed over a WebSocket, buffered | yes    | yes    | `IP_AGENT_RUNTIME=openclaw` and `IP_OPENCLAW_*`   |
+| Fake      | `packages/agent-runtime-fake`      | polled                              | yes    | yes    | demo only, `IP_AGENT_RUNTIME=fake`                |
 
 One runtime at a time is the rule: `IP_AGENT_RUNTIME` selects the one that is configured at start-up
 (added as a runtime record named `paperclip` or `openclaw`, with its key variable's name, never a
@@ -48,15 +48,15 @@ reference is the issue id.
 
 ### Configure
 
-| Variable                    | What it is                                                                                     |
-| --------------------------- | ---------------------------------------------------------------------------------------------- |
-| `IP_AGENT_RUNTIME`          | `paperclip`.                                                                                   |
-| `IP_PAPERCLIP_URL`          | Base URL of the server, for example `https://paperclip.example.internal` (no `/api`).         |
+| Variable                    | What it is                                                                                      |
+| --------------------------- | ----------------------------------------------------------------------------------------------- |
+| `IP_AGENT_RUNTIME`          | `paperclip`.                                                                                    |
+| `IP_PAPERCLIP_URL`          | Base URL of the server, for example `https://paperclip.example.internal` (no `/api`).           |
 | `IP_PAPERCLIP_API_KEY`      | An agent API key (bearer token). Environment or `IP_PAPERCLIP_API_KEY_FILE` only; never logged. |
-| `IP_PAPERCLIP_COMPANY`      | The company's id; issues are created in it.                                                    |
-| `IP_PAPERCLIP_PROJECT`      | Optional. A project's id; issues are filed under it.                                           |
-| `IP_PAPERCLIP_AGENT`        | The agent's id or shortname; issues are assigned to it.                                        |
-| `IP_PAPERCLIP_FIXTURE_PORT` | Demo and e2e only: starts the built-in fixture Paperclip on this loopback port.                |
+| `IP_PAPERCLIP_COMPANY`      | The company's id; issues are created in it.                                                     |
+| `IP_PAPERCLIP_PROJECT`      | Optional. A project's id; issues are filed under it.                                            |
+| `IP_PAPERCLIP_AGENT`        | The agent's id or shortname; issues are assigned to it.                                         |
+| `IP_PAPERCLIP_FIXTURE_PORT` | Demo and e2e only: starts the built-in fixture Paperclip on this loopback port.                 |
 
 A missing variable stops start-up with an error that names the variable only.
 
@@ -69,13 +69,13 @@ A missing variable stops start-up with an error that names the variable only.
   returns the same issue and creates no second one.
 - **Get** reads the issue (`GET /api/issues/{id}`) and maps its status:
 
-  | Paperclip status       | Run state        |
-  | ---------------------- | ---------------- |
-  | `backlog`, `todo`      | `submitted`      |
-  | `in_progress`          | `working`        |
-  | `in_review`, `blocked` | `input-required` |
-  | `done`                 | `completed`      |
-  | `cancelled`            | `canceled`       |
+  | Paperclip status       | Run state                                                 |
+  | ---------------------- | --------------------------------------------------------- |
+  | `backlog`, `todo`      | `submitted`                                               |
+  | `in_progress`          | `working`                                                 |
+  | `in_review`, `blocked` | `input-required`                                          |
+  | `done`                 | `completed`                                               |
+  | `cancelled`            | `canceled`                                                |
   | anything else          | `working`, with a message event "Paperclip status: <raw>" |
 
   The result is the agent's last comment once the issue is done or waiting.
@@ -145,12 +145,12 @@ port). A run is a session; the run's reference is the session key, derived from 
 
 ### Configure
 
-| Variable             | What it is                                                                              |
-| -------------------- | --------------------------------------------------------------------------------------- |
-| `IP_AGENT_RUNTIME`   | `openclaw`.                                                                             |
-| `IP_OPENCLAW_URL`    | The gateway URL: `ws`, `wss`, `http` or `https`, for example `wss://openclaw.example.internal`. |
-| `IP_OPENCLAW_TOKEN`  | The gateway token. Environment or `IP_OPENCLAW_TOKEN_FILE` only; never logged.          |
-| `IP_OPENCLAW_AGENT`  | Optional. The agent id runs start as; unset: the gateway's default.                     |
+| Variable            | What it is                                                                                      |
+| ------------------- | ----------------------------------------------------------------------------------------------- |
+| `IP_AGENT_RUNTIME`  | `openclaw`.                                                                                     |
+| `IP_OPENCLAW_URL`   | The gateway URL: `ws`, `wss`, `http` or `https`, for example `wss://openclaw.example.internal`. |
+| `IP_OPENCLAW_TOKEN` | The gateway token. Environment or `IP_OPENCLAW_TOKEN_FILE` only; never logged.                  |
+| `IP_OPENCLAW_AGENT` | Optional. The agent id runs start as; unset: the gateway's default.                             |
 
 ### What infra-plane does
 

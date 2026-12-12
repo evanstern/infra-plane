@@ -4,7 +4,7 @@ import { createLogService, type LogQueryPort, type LogWorld } from "@infra-plane
 import { describe, expect, it } from "vitest";
 import { createFakeLlm, type FakeReply } from "../src/index.js";
 
-const NOW = new Date("2026-12-12T09:30:00.000Z");
+const NOW = new Date();
 const world: LogWorld = {
   nodes: ["pve-example-01"],
   vms: [{ vmid: 100, name: "vm-docker-example" }],

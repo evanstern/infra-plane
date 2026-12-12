@@ -45,6 +45,7 @@ const setup = (over: { knowledge?: boolean; readOnly?: boolean; forge?: boolean 
     "example/runbooks@main:docs/relay.md": "# Relay\n\n1. Check the log.\n2. Restart.\n",
   });
   const inbox = createInboxService({
+    hypervisorLabel: "Proxmox",
     store,
     clock,
     backups: { state: () => backupState([]), refreshNow: async () => undefined },
