@@ -46,6 +46,7 @@ import {
   type Gate,
   type GatewayService,
   type HealthService,
+  type HousekeepingService,
   type HygieneService,
   type ImageUpdatesService,
   type InventoryService,
@@ -76,6 +77,7 @@ import { buildEvals } from "./evals-wiring.js";
 import { type BuiltExpiry, buildExpiry } from "./expiry-wiring.js";
 import { buildGateway } from "./gateway-wiring.js";
 import { type BuiltHostPorts, buildHostPorts } from "./host-wiring.js";
+import { type BuiltHousekeeping, buildHousekeeping } from "./housekeeping-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { hypervisorLabel } from "./hypervisor-label.js";
 import { buildDriftChecks } from "./iac-wiring.js";
@@ -156,6 +158,7 @@ export const buildDomainServices = (
     | "runtime"
     | "health"
     | "storage"
+    | "housekeeping"
     | "expiry"
     | "dependencyWiring"
     | "alerts"
@@ -187,6 +190,8 @@ export const buildDomainServices = (
   storage: StorageService | null;
   /** The storage adapters built here, for the demo control ports; absent when `deps.storage` was given. */
   builtStorage: BuiltStorage | null;
+  /** Null when no host housekeeping is configured (spec 110). Start-up starts and stops it. */
+  housekeeping: HousekeepingService | null;
   /** Null when no expiry source is configured (spec 065). Start-up seeds its schedule. */
   expiry: ExpiryService | null;
   /** The expiry sources built here, for the demo control port and the `expiry.collect` job kind. */
@@ -242,6 +247,14 @@ export const buildDomainServices = (
         vmMetrics: () => healthRef?.report().metrics ?? [],
       });
   const storage = deps.storage ?? builtStorage?.service ?? null;
+  // Host housekeeping (spec 110): a check source of the health service and the gate's `node` family.
+  const builtHousekeeping: BuiltHousekeeping | null = deps.housekeeping
+    ? null
+    : buildHousekeeping(deps.config, {
+        clock: deps.clock,
+        intervalMs: (deps.config.health?.pollSeconds ?? 60) * 1000,
+      });
+  const housekeeping = deps.housekeeping ?? builtHousekeeping?.service ?? null;
   // Expiry watch (spec 065): the sources, their service and the collect job kind.
   const builtExpiry = deps.expiry
     ? null
@@ -258,6 +271,7 @@ export const buildDomainServices = (
           ...(expiry ? { expiry } : {}),
           ...(runtime ? { runtime } : {}),
           ...(storage ? { storage } : {}),
+          ...(housekeeping ? { housekeeping } : {}),
         });
   const health = deps.health ?? monitoring?.health?.service ?? null;
   healthRef = health;
@@ -319,6 +333,7 @@ export const buildDomainServices = (
       : {}),
     ...(runtime ? { runtimes: runtime.runtimes() } : {}),
     ...(storage ? { storage } : {}),
+    ...(housekeeping ? { housekeeping: { housekeeping } } : {}),
     // Each plan stores the blast radius it was made with (spec 055).
     blastRadius: dependencyWiring.blastRadiusForPlan,
     ...(drills ? { drill: drills.gateOptions(backups) } : {}),
@@ -339,6 +354,7 @@ export const buildDomainServices = (
     monitoring,
     storage,
     builtStorage,
+    housekeeping,
     expiry,
     builtExpiry,
     dependencyWiring,
@@ -397,6 +413,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     runtime?: RuntimeInventoryService | null;
     health?: HealthService | null;
     storage?: StorageService | null;
+    housekeeping?: HousekeepingService | null;
     expiry?: ExpiryService | null;
     builtExpiry?: BuiltExpiry | null;
     dependencyWiring?: DependencyWiring;
@@ -415,6 +432,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       : buildDomainServices({ ...deps, catalogHolder, gatewayHolder });
   const runtime = deps.runtime ?? domain.runtime ?? null;
   const storage = deps.storage ?? domain.storage ?? null;
+  const housekeeping = deps.housekeeping ?? domain.housekeeping ?? null;
   const expiry: ExpiryService | undefined = deps.expiry ?? domain.expiry ?? undefined;
   const dependencyWiring =
     deps.dependencyWiring ??
@@ -524,6 +542,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
           vms: domain.inventory,
           ...(runtime ? { runtime } : {}),
           ...(storage ? { storage } : {}),
+          ...(housekeeping ? { housekeeping } : {}),
           ...(expiry ? { expiry } : {}),
         });
   const health = deps.health ?? domain.health ?? monitoring?.health?.service ?? null;
@@ -764,6 +783,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
     ...(storage ? { storage } : {}),
+    ...(housekeeping ? { housekeeping } : {}),
     ...(expiry ? { expiry } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),

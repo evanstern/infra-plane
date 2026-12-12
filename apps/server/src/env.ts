@@ -31,6 +31,7 @@ import type {
   GatewayService,
   HealthService,
   HostAccessService,
+  HousekeepingService,
   HygieneService,
   HypervisorPort,
   IdentityPort,
@@ -98,6 +99,8 @@ export interface AppDeps {
   readonly health?: HealthService;
   /** Storage service; absent when no storage is configured (spec 060). Start-up builds and starts it. */
   readonly storage?: StorageService;
+  /** The host housekeeping service; absent when `IP_HOUSEKEEPING` is unset (spec 110). */
+  readonly housekeeping?: HousekeepingService;
   /** Expiry watch (spec 065); absent when no expiry source is configured. Start-up builds it to seed its schedule. */
   readonly expiry?: ExpiryService;
   /** The `expiry.collect` job kind (spec 065), built with the expiry service and given to the scheduler. */

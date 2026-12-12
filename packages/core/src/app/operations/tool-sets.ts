@@ -50,6 +50,7 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_drift_checks",
     "list_secrets",
     "get_host_hygiene",
+    "get_host_housekeeping",
     "list_host_hygiene",
     "host_access_list",
     "backup_skip_list",
@@ -239,6 +240,7 @@ export const portFeatures = (
         | "health"
         | "catalog"
         | "storage"
+        | "housekeeping"
         | "dependencies"
         | "hygiene"
         | "hostAccess"
@@ -275,6 +277,8 @@ export const portFeatures = (
         },
       }
     : {}),
+  // The housekeeping service exists when IP_HOUSEKEEPING is set (spec 110).
+  ...(services.housekeeping ? { housekeeping: { configured: true } } : {}),
   // The drift service exists when a desired-state source is configured (spec 056).
   ...(services.drift ? { drift: { sources: true } } : {}),
   // The drift-check service exists when a desired-state source or an IaC workspace is configured (spec 073).
