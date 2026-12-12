@@ -119,8 +119,8 @@ describe("summarizeIacChanges", () => {
 const z0 = () => ({ add: 0, change: 0, destroy: 0, replace: 0 });
 
 describe("iac.apply on the wire", () => {
-  it("is appended last and takes a proposal, or a workspace and revision, in params", () => {
-    expect(PLAN_ACTIONS.at(-1)).toBe("iac.apply");
+  it("is appended before ext.call and takes a proposal, or a workspace and revision, in params", () => {
+    expect(PLAN_ACTIONS.at(-2)).toBe("iac.apply");
     expect(isIacPlanAction("iac.apply")).toBe(true);
     const ok = (v: unknown) => planChangeRequestSchema.safeParse(v).success;
     expect(ok({ action: "iac.apply", params: { proposal: "p1" } })).toBe(true);

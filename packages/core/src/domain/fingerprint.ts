@@ -111,6 +111,9 @@ export interface DrillFingerprint {
   readonly backupId: string | null;
   readonly backupExists: boolean;
   readonly targetCounter: number;
+  /** An archive drill (spec 082): the archive's size and sidecar hash; a change is drift. */
+  readonly archiveSize?: number | null;
+  readonly archiveSha256?: string | null;
 }
 
 /**
@@ -189,6 +192,33 @@ export const iacDriftFields = (
   return IAC_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
 };
 
+/**
+ * Fingerprint of an `ext.call` plan (spec 078): a hash of the arguments, whether the tool is still
+ * offered as a `change` tool, and the per-target counter.
+ */
+export interface ExtFingerprint {
+  readonly server: string;
+  readonly tool: string;
+  readonly argsSha256: string;
+  readonly offered: boolean;
+  readonly targetCounter: number;
+}
+
+export const EXT_DRIFT_FIELDS = [
+  "argsSha256",
+  "offered",
+  "targetCounter",
+] as const satisfies readonly (keyof ExtFingerprint)[];
+
+/** Names of the drift fields that differ; a server that is gone (null) is ["missing"]. */
+export const extDriftFields = (
+  planned: ExtFingerprint,
+  current: ExtFingerprint | null,
+): string[] => {
+  if (current === null) return ["missing"];
+  return EXT_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
+};
+
 /** What a plan's fingerprint can be. */
 export type PlanFingerprint =
   | Fingerprint
@@ -198,7 +228,8 @@ export type PlanFingerprint =
   | HostPatchFingerprint
   | StackFingerprint
   | NetworkFingerprint
-  | IacFingerprint;
+  | IacFingerprint
+  | ExtFingerprint;
 
 export const HOST_PATCH_DRIFT_FIELDS = [
   "pendingHash",
@@ -233,6 +264,8 @@ export const stackDriftFields = (
 export const DRILL_DRIFT_FIELDS = [
   "backupId",
   "backupExists",
+  "archiveSize",
+  "archiveSha256",
   "targetCounter",
 ] as const satisfies readonly (keyof DrillFingerprint)[];
 

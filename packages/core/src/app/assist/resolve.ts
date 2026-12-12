@@ -32,12 +32,17 @@ export const resolveProfileToolSet = (
   profile: AssistProfile,
   features: PortFeatures,
   limit: number = ASSIST_TOOL_LIMIT,
+  /** Pass-through tools offered this turn (spec 078): after the profile's own tools, inside the limit. */
+  extOperations: readonly AnyOperation[] = [],
 ): ProfileToolSet => {
-  const all = resolveToolSet(
-    registry,
-    { id: `assist.${profile.id}`, operations: profileToolIds(profile) },
-    features,
-  );
+  const all = [
+    ...resolveToolSet(
+      registry,
+      { id: `assist.${profile.id}`, operations: profileToolIds(profile) },
+      features,
+    ),
+    ...extOperations,
+  ];
   return { all, operations: all.slice(0, limit) };
 };
 
@@ -50,8 +55,15 @@ export const assistProfileView = (
   registry: OperationRegistry,
   profile: AssistProfile,
   features: PortFeatures,
+  extOperations: readonly AnyOperation[] = [],
 ): AssistProfileView => {
-  const { all, operations } = resolveProfileToolSet(registry, profile, features);
+  const { all, operations } = resolveProfileToolSet(
+    registry,
+    profile,
+    features,
+    ASSIST_TOOL_LIMIT,
+    extOperations,
+  );
   const inTurn = new Set(operations.map((o) => o.id));
   const planKinds: PlanAction[] = all.some((o) => o.id === PLAN_CHANGE_OPERATION_ID)
     ? [...profile.writes.planKinds]
@@ -65,6 +77,7 @@ export const assistProfileView = (
       effect: o.effect,
       ...(o.mark === undefined ? {} : { mark: o.mark }),
       inTurn: inTurn.has(o.id),
+      ...(o.ext ? { server: o.ext.server } : {}),
     })),
     planKinds,
     count: all.length,

@@ -35,13 +35,20 @@ export interface GatewayWiringOptions {
   readonly env?: Env;
 }
 
-/** The demo's one baseline upstream: the in-process server, its two read-only tools named. */
+/** The demo's one baseline upstream: the in-process server, its three tools named and offered. */
 export const DEMO_UPSTREAM: McpUpstreamFileEntry = {
   name: "demo",
   url: DEMO_URL,
   description: "The built-in demo MCP server (IP_MCP_UPSTREAMS=fake).",
   policy: "allowList",
-  allowTools: ["echo", "stats"],
+  // restart_thing is allowed here so it can be offered as a `change` tool (spec 078 D10): an
+  // offer needs the policy to allow the tool (D2). The policy still refuses any name not listed.
+  allowTools: ["echo", "stats", "restart_thing"],
+  offered: [
+    { tool: "echo", effect: "read" },
+    { tool: "stats", effect: "read" },
+    { tool: "restart_thing", effect: "change" },
+  ],
 };
 
 export const buildGateway = (config: Config, options: GatewayWiringOptions): GatewayService => {

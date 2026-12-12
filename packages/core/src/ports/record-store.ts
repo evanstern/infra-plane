@@ -34,6 +34,8 @@ export type RecordType =
   | "backup-skip"
   | "network-sync"
   | "dns-managed"
+  | "incident"
+  | "postmortem"
   | "image-update-check"
   | "image-update"
   | "expiry-reading"

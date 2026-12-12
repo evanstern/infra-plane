@@ -18,6 +18,7 @@ export const PREVIEW_TITLE: Record<DeployPreviewKind, string> = {
   "route-diff": "Route diff",
   "record-table": "DNS records",
   "iac-plan": "IaC plan",
+  "ext-call": "Tool call",
 };
 
 /** One line on where each preview comes from, so the operator knows what it can and cannot prove. */
@@ -30,6 +31,8 @@ export const PREVIEW_NOTE: Record<DeployPreviewKind, string> = {
     "The DNS records the repository declares against the records the server holds now.",
   "iac-plan":
     "The saved plan the IaC tool made for the workspace. Applying runs exactly this plan; nothing has been changed yet.",
+  "ext-call":
+    "The server, the tool and the arguments the gateway will send. Nothing has been sent. infra-plane cannot undo what that server then does.",
 };
 
 export interface ParsedDiff {

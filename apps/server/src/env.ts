@@ -36,6 +36,7 @@ import type {
   ImageBumpProposer,
   ImageUpdatesService,
   InboxService,
+  IncidentService,
   InventoryService,
   JobKind,
   KeepRule,
@@ -147,6 +148,8 @@ export interface AppDeps {
   readonly imageUpdatesJob?: JobKind;
   /** The reference the network service resolves catalog targets through; createApp sets it when the catalog is built. */
   readonly catalogHolder?: { current: CatalogService | undefined };
+  /** The gateway the gate's `ext` family calls, reached late; createApp sets it (spec 078). */
+  readonly gatewayHolder?: { current: GatewayService | undefined };
   /** The `network.read` job kind; present with the network service. */
   readonly networkJob?: JobKind;
   /** Scheduled drift checks (spec 073); createApp builds them from the configuration when omitted. */
@@ -163,6 +166,10 @@ export interface AppDeps {
   readonly qaService?: Qa;
   /** The Inbox service; createApp builds one when omitted (start-up builds it to share with the operations). */
   readonly inbox?: InboxService;
+  /** Incidents and postmortem drafts (spec 066); createApp builds them when omitted. */
+  readonly incidents?: IncidentService;
+  /** The `incident.draft` job kind; built with the incident service and given to the scheduler. */
+  readonly incidentJob?: JobKind;
   /** The scheduler service; createApp builds one when omitted (start-up builds it to recover and tick). */
   readonly scheduler?: SchedulerService;
   /** The report service (spec 054); createApp builds one when omitted. */
@@ -201,6 +208,8 @@ export interface AppServices extends AppDeps {
   readonly qaReview: QaReview;
   /** The Inbox: ranked items from plans and backups, with snooze and dismiss. */
   readonly inbox: InboxService;
+  /** Incidents and postmortem drafts (spec 066). */
+  readonly incidents: IncidentService;
   readonly vmResources: VmResourcesService;
   readonly consoleSessions: ConsoleSessions;
   /** Schedules and their runs (spec 047). The ticker is started by start-up, not here. */

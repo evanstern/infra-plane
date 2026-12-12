@@ -136,11 +136,22 @@ services:
       # token "demo-token", a default route and one detector of each kind on demo entities.
       IP_ALERTS: fake
       IP_ALERTS_CONTROL_PORT: "9503"
+      # Incidents (spec 066): a critical alert group offers "Declare incident" after one minute
+      # (the shortest the setting allows, so the walk does not wait the default fifteen), and
+      # postmortems are filed in a fake knowledge store that lives with the process.
+      IP_INCIDENT_SUGGEST_AFTER_MINUTES: "1"
+      IP_INCIDENT_KNOWLEDGE_STORE: fake
       # Host hygiene (spec 048): fake host facts placed on the fake VMs.
       IP_HYGIENE: fake
       # Restore drills (spec 049): a fake pool of throwaway targets; the fake VMs' backups restore
       # into it, and no hypervisor is touched.
       IP_DRILL: fake
+      # Spec 082: service drills unpack a verified archive into a fake scratch folder; the demo
+      # service "db" declares one.
+      IP_DRILL_ARCHIVE: fake
+      # Spec 067: demo VM 9001 declares a database check, an http check and a failing advisory
+      # check; the fake guest answers them.
+      IP_DRILLS_FILE: /srv/demo/drills.json
       # Storage health (spec 060): two fake storage instances (five shares), a fake mount probe
       # with three client mounts on the fake VMs, and 60 days of seeded capacity history.
       IP_STORAGE: fake
@@ -190,3 +201,4 @@ services:
     volumes:
       - ./demo/backups:/srv/demo/backups:ro
       - ./demo/backup-subjects.json:/srv/demo/backup-subjects.json:ro
+      - ./demo/drills.json:/srv/demo/drills.json:ro

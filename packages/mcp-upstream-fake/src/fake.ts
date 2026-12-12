@@ -73,7 +73,12 @@ const stats: FakeTool = {
   description: "Returns demo counters.",
   inputSchema: { type: "object", properties: {} },
   annotations: { readOnlyHint: true },
-  call: () => JSON.stringify({ widgets: 3, uptimeDays: 12 }),
+  // A JSON array of flat rows, so a pass-through result renders as a table (spec 078 D6).
+  call: () =>
+    JSON.stringify([
+      { counter: "widgets", value: 3 },
+      { counter: "uptimeDays", value: 12 },
+    ]),
 };
 
 const restartThing: FakeTool = {

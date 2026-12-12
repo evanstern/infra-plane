@@ -2,6 +2,7 @@ import type { PlanDetailView as PlanDetail, PlanRawChange } from "@infra-plane/c
 import { ChevronRight, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
+import { drillCheckRowsOf } from "../../lib/drill-checks";
 import { formatTime, useTimeFormat } from "../../lib/format";
 import { cn } from "../../lib/utils";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
@@ -167,6 +168,28 @@ export function patchOutcomeOf(plan: PlanDetail): PatchOutcomeView | null {
   };
 }
 
+/** The checks a `drill.run` plan will run, each with how it logs in and "advisory" (spec 067 D8). */
+export function DrillChecks({ plan }: { plan: PlanDetail }) {
+  const rows = drillCheckRowsOf(plan.steps);
+  if (rows.length === 0) return null;
+  return (
+    <section data-slot="drill-checks" className="flex flex-col gap-1.5 text-sm">
+      <h3 className="text-sm font-semibold text-fg-muted">Checks</h3>
+      <ul aria-label="Drill checks" className="list-disc pl-[18px]">
+        {rows.map((r, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed, ordered list
+          <li key={`${r.kind}-${i}`}>
+            <span className="font-medium">{r.kind}</span>{" "}
+            <span className="font-mono">{r.summary}</span>
+            {r.login ? <span className="text-fg-muted">, {r.login}</span> : null}
+            {r.advisory ? <span className="text-fg-muted"> (advisory)</span> : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** The scope and the package list of a `host.patch` plan, with the count and "and N more". */
 export function PatchPackages({ plan }: { plan: PlanDetail }) {
   const pending = patchPendingOf(plan);
@@ -255,7 +278,7 @@ const targetLabel = (plan: PlanDetail) =>
     ? `${plan.target.workloadName} (on ${plan.target.host})`
     : plan.target.kind === "stack"
       ? `${plan.target.stack} (on ${plan.target.host})`
-      : plan.target.kind === "mount"
+      : plan.target.kind === "mount" || plan.target.kind === "ext"
         ? plan.target.name
         : plan.target.kind === "drill"
           ? `${plan.target.name} (drill target ${plan.target.targetId})`
@@ -570,6 +593,12 @@ export function PlanCard({
               </span>
             ) : plan.target.kind === "drill" ? (
               <>drill target {plan.target.targetId}</>
+            ) : plan.target.kind === "ext" ? (
+              <span data-slot="ext-target">
+                tool <span className="font-mono">{plan.target.tool}</span> of the MCP server{" "}
+                <span className="font-mono">{plan.target.server}</span>, called through the gateway.
+                infra-plane cannot undo it.
+              </span>
             ) : plan.target.kind === "network" ? (
               <>
                 {plan.target.role === "proxy" ? "proxy" : "DNS"} instance{" "}
@@ -614,6 +643,7 @@ export function PlanCard({
         </section>
 
         {plan.action === "host.patch" ? <PatchPackages plan={plan} /> : null}
+        {plan.action === "drill.run" ? <DrillChecks plan={plan} /> : null}
         {plan.action === "vm.backup" ? <BackupDisks plan={plan} /> : null}
         {warnings.length > 0 ? (
           <section data-slot="plan-warnings" className="flex flex-col gap-2 text-sm">
@@ -750,6 +780,17 @@ export function PlanCard({
                 <dt className="text-fg-muted">Saved plan</dt>
                 <dd className="font-mono">{plan.fingerprint.planHash.slice(0, 12)}</dd>
               </>
+            ) : "argsSha256" in plan.fingerprint ? (
+              <>
+                <dt className="text-fg-muted">Tool</dt>
+                <dd className="font-mono">
+                  {plan.fingerprint.server} / {plan.fingerprint.tool}
+                </dd>
+                <dt className="text-fg-muted">Arguments</dt>
+                <dd className="font-mono">{plan.fingerprint.argsSha256.slice(0, 12)}</dd>
+                <dt className="text-fg-muted">Still offered</dt>
+                <dd className="font-mono">{plan.fingerprint.offered ? "yes" : "no"}</dd>
+              </>
             ) : "desiredHash" in plan.fingerprint ? (
               <>
                 <dt className="text-fg-muted">Instance</dt>
@@ -790,7 +831,9 @@ export function PlanCard({
                     ? "stack"
                     : "desiredHash" in plan.fingerprint
                       ? "instance"
-                      : "VM"}{" "}
+                      : "argsSha256" in plan.fingerprint
+                        ? "tool's offer"
+                        : "VM"}{" "}
             no longer matches this state.
           </p>
         </section>

@@ -130,6 +130,7 @@ export function HostAccessCard({
                   <TableHead>Address</TableHead>
                   <TableHead>Hygiene account</TableHead>
                   <TableHead>Patch account</TableHead>
+                  <TableHead>Drill account</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>
                     <span className="sr-only">Actions</span>
@@ -164,6 +165,19 @@ export function HostAccessCard({
                           </>
                         ) : (
                           "no patching"
+                        )}
+                      </TableCell>
+                      <TableCell className="whitespace-normal">
+                        {h.drill ? (
+                          <>
+                            <span>{h.drill.user ?? "-"}</span>
+                            <SourceMark source={h.sources.drillUser} />
+                            <br />
+                            <span className="mono text-xs">{h.drill.keyRef?.name ?? "no key"}</span>
+                            <SourceMark source={h.sources.drillKey} />
+                          </>
+                        ) : (
+                          "no archive drills"
                         )}
                       </TableCell>
                       <TableCell>

@@ -90,7 +90,7 @@ describe("user story 1: an agent reaches the demo upstream", () => {
     const list = (await (await gw(rpc(2, "tools/list"))).json()) as {
       result: { tools: { name: string }[] };
     };
-    expect(list.result.tools.map((t) => t.name)).toEqual(["echo", "stats"]);
+    expect(list.result.tools.map((t) => t.name)).toEqual(["echo", "stats", "restart_thing"]);
     const call = await gw(rpc(3, "tools/call", { name: "echo", arguments: { text: "hi" } }));
     expect(await call.json()).toMatchObject({ result: { content: [{ text: "hi" }] } });
     const entries = (await gatewayAudit()).slice(before);
@@ -103,12 +103,12 @@ describe("user story 1: an agent reaches the demo upstream", () => {
     expect(entries[0]?.actor).toEqual({ kind: "agent", keyId });
   });
 
-  it("refuses restart_thing without reaching the upstream, and lists nothing the key cannot call", async () => {
+  it("refuses a tool the policy does not name (wipe_thing) without reaching the upstream, and lists nothing the key cannot call", async () => {
     fake.clearCalls();
-    const r = await gw(rpc(4, "tools/call", { name: "restart_thing", arguments: { name: "x" } }));
+    const r = await gw(rpc(4, "tools/call", { name: "wipe_thing", arguments: { name: "x" } }));
     const body = (await r.json()) as { error: { code: number; data: { error: { code: string } } } };
     expect(body.error.data.error.code).toBe("gateway.tool_not_allowed");
-    expect(fake.calls.some((c) => c.tool === "restart_thing")).toBe(false);
+    expect(fake.calls.some((c) => c.tool === "wipe_thing")).toBe(false);
     const e = (await gatewayAudit()).at(-1);
     expect(e).toMatchObject({ outcome: "refused", reason: "gateway.tool_not_allowed" });
     expect(JSON.stringify(e)).not.toContain('"name":"x"');
@@ -183,7 +183,7 @@ describe("user story 2: /api/mcp-upstreams", () => {
     expect(list.upstreams.find((u) => u.name === "demo")).toMatchObject({
       origin: "file",
       policy: "allowList",
-      allowTools: ["echo", "stats"],
+      allowTools: ["echo", "stats", "restart_thing"],
       status: "ok",
     });
     const check = mcpUpstreamCheckResultSchema.parse(
@@ -193,7 +193,7 @@ describe("user story 2: /api/mcp-upstreams", () => {
     expect(check.tools.map((t) => [t.name, t.readOnlyHint, t.allowed])).toEqual([
       ["echo", true, true],
       ["stats", true, true],
-      ["restart_thing", false, false],
+      ["restart_thing", false, true],
     ]);
   });
 

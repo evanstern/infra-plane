@@ -3,6 +3,7 @@
 // available right now: unknown ids drop out, and so does every operation whose `requires` names a
 // port feature the configured adapter does not have.
 
+import { isExtEntry } from "@infra-plane/contracts";
 import { createRegistry, type OperationRegistry } from "./registry.js";
 import type { AnyOperation, OperationServices, Requirement } from "./types.js";
 
@@ -81,6 +82,8 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_alert_groups",
     "get_alert_group",
     "list_detectors",
+    "list_incidents",
+    "get_incident",
     "schedule_list",
     "schedule_runs",
   ],
@@ -127,6 +130,21 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "host_access_disable",
   "host_access_enable",
   "host_access_reset",
+  // Incidents (spec 066 D6, SC-004): an operator declares, acknowledges, notes, resolves, edits
+  // and files; no agent key changes an incident. `incident_note_remove`, `incident_delete` and
+  // `postmortem_unfile` are the inverses the Undo of a note, a declaration and a filing call.
+  "incident_declare",
+  "incident_acknowledge",
+  "incident_note_add",
+  "incident_note_remove",
+  "incident_members_set",
+  "incident_plan_link",
+  "incident_resolve",
+  "incident_reopen",
+  "incident_delete",
+  "postmortem_edit",
+  "postmortem_file",
+  "postmortem_unfile",
   // Backup skip list (spec 081): an operator edits which disks a VM backup skips.
   "backup_skip_set",
   "backup_skip_remove",
@@ -212,6 +230,7 @@ export const portFeatures = (
         | "dependencies"
         | "hygiene"
         | "hostAccess"
+        | "incidents"
         | "backupSkip"
         | "expiry"
         | "gateway"
@@ -261,6 +280,8 @@ export const portFeatures = (
   ...(services.hostAccess
     ? { hostAccess: { configured: true, write: !services.hostAccess.readOnly } }
     : {}),
+  // The incident service exists whenever the record store does (spec 066).
+  ...(services.incidents ? { incidents: { configured: true } } : {}),
   // The skip list exists on the server whatever the hypervisor (spec 081).
   ...(services.backupSkip ? { backupSkip: { configured: true } } : {}),
   // The expiry service exists when an expiry source is configured (spec 065).
@@ -325,7 +346,33 @@ export const resolveToolSet = (
   return out;
 };
 
+/**
+ * A key's tool-set id may carry pass-through entries after a `+` (spec 078 D3):
+ * `agent.default+ext:*` or `agent.default+ext:demo+ext:ops`. The part before the first `+` is a
+ * named set (empty: the default agent set); each `ext:` entry names a server or `*`.
+ */
+export const parseToolSetId = (
+  id: string,
+): {
+  readonly base: string | null;
+  readonly ext: "*" | string[] | null;
+  readonly bad: string | null;
+} => {
+  const [head = "", ...rest] = id.split("+");
+  const entries = rest.filter((e) => e !== "");
+  const bad = entries.find((e) => !isExtEntry(e)) ?? null;
+  const names = entries.filter(isExtEntry).map((e) => e.slice("ext:".length));
+  const ext = names.length === 0 ? null : names.includes("*") ? "*" : [...new Set(names)];
+  return { base: head === "" ? null : head, ext, bad };
+};
+
+/** The tool-set id for a key with these `ext:` entries; null (the default set) when there are none. */
+export const toolSetIdWithExt = (entries: readonly string[]): string | null =>
+  entries.length === 0 ? null : [DEFAULT_AGENT_TOOL_SET.id, ...new Set(entries)].join("+");
+
 export interface KeyToolSetResolution {
+  /** Servers whose offered tools join the set (`ext:*` or `ext:<server>`); absent: none (spec 078). */
+  readonly ext?: "*" | readonly string[];
   /** The operations offered; a registry restricted to them, for invoking. */
   readonly operations: AnyOperation[];
   readonly registry: OperationRegistry;
@@ -340,8 +387,10 @@ export const resolveKeyToolSet = (
   features: PortFeatures,
   catalog: ReadonlyMap<string, ToolSet> = toolSets,
 ): KeyToolSetResolution => {
-  const set = toolSetId == null ? DEFAULT_AGENT_TOOL_SET : catalog.get(toolSetId);
-  if (!set) {
+  const parsed = toolSetId == null ? null : parseToolSetId(toolSetId);
+  const set =
+    parsed === null || parsed.base === null ? DEFAULT_AGENT_TOOL_SET : catalog.get(parsed.base);
+  if (!set || parsed?.bad) {
     return {
       operations: [],
       registry: createRegistry([]),
@@ -349,5 +398,9 @@ export const resolveKeyToolSet = (
     };
   }
   const operations = resolveToolSet(registry, set, features);
-  return { operations, registry: createRegistry(operations) };
+  return {
+    operations,
+    registry: createRegistry(operations),
+    ...(parsed?.ext ? { ext: parsed.ext } : {}),
+  };
 };

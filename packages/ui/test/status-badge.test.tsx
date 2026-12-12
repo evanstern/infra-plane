@@ -78,6 +78,15 @@ describe("StatusBadge", () => {
     expect(new Set(capability.map((s) => s.icon)).size).toBe(4);
   });
 
+  it("has the Incident family of spec 066: open, acknowledged and resolved", () => {
+    const incident = STATES.filter((s) => s.family === "Incident");
+    expect(incident.map((s) => [s.state, s.icon, s.hue, s.rung])).toEqual([
+      ["open", "Siren", "action", "solid"],
+      ["acknowledged", "UserCheck", "info", "mid"],
+      ["resolved", "CircleCheck:ring", "neutral", "pale"],
+    ]);
+  });
+
   it("draws unknown states with a dashed outline", () => {
     const { container } = render(<StatusBadge family="VM" state="unknown" />);
     expect(container.querySelector("[data-slot=status-badge]")?.className).toContain(
