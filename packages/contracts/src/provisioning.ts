@@ -121,7 +121,18 @@ export const provisioningProfileSchema = z
     /** The forge repository, `owner/name`. */
     repo: z.string().regex(/^[^/\s]+\/[^/\s]+$/, "the repository is owner/name"),
     base: z.string().min(1).default("main"),
-    /** The new file's path, with `{name}`; relative to the repository root. */
+    /**
+     * Where the workspace's root sits inside the repository ("" is the repository root). The new
+     * file lands at `<workspacePath>/<path>` in the pull request, and `<path>` in the plan's copy.
+     */
+    workspacePath: z
+      .string()
+      .max(300)
+      .refine((p) => !p.startsWith("/") && !p.split("/").includes(".."), {
+        message: "a repository path is relative and has no ..",
+      })
+      .default(""),
+    /** The new file's path, with `{name}`; relative to the workspace root. */
     path: relativePath.refine((p) => p.includes("{name}"), { message: "path holds {name}" }),
     /** The template file's path in the repository, with `{{field}}` placeholders. */
     template: relativePath,

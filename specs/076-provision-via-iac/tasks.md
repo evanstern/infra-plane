@@ -28,7 +28,7 @@
 
 ## Phase 3: Core
 
-- [ ] T007 Provisioning service and records `vm-proposal`, `iac-apply`; name checks
+- [x] T007 Provisioning service and records `vm-proposal`, `iac-apply`; name checks
 - [ ] T008 Operations `vm_preview`, `vm_propose` (confirm card, draft PR), `list_vm_proposals`; golden tool lists
 - [ ] T009 Gate family `iac` (`iac.apply`: preview, fingerprint, risky, revision check, operator-only apply, progress, Timeline events)
 - [ ] T010 Inbox kind `vm.proposal` (absorbed by its apply plan); job kind `vm-proposals.read`; redaction test

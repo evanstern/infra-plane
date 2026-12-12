@@ -188,6 +188,9 @@ describe("the proposal file and the cloud-init preview", () => {
     expect(a.sha256).toMatch(/^[0-9a-f]{64}$/);
     expect(a.sha256).toBe(b.sha256);
     expect(filePathFor(p, "web-a")).toBe("vms/web-a.tf");
+    const nested = profile({ workspacePath: "infra/compute/" });
+    expect(renderProposalFile(nested, "x", values).path).toBe("infra/compute/vms/web-a.tf");
+    expect(filePathFor(nested, "web-a")).toBe("vms/web-a.tf");
   });
 
   it("renders cloud-init as yaml whatever the file format, with secrets only as references", () => {

@@ -27,10 +27,22 @@ import { stringify as yamlStringify } from "yaml";
 /** The page every refusal points at. */
 export const PROVISIONING_DOC = "docs/provisioning.md";
 
-/** A refusal while validating or rendering a profile's values or templates. */
+/** The registry codes provisioning refuses with (spec 076). */
+export type ProvisioningErrorCode = Extract<
+  ErrorCode,
+  | "vm.field_invalid"
+  | "vm.template_missing"
+  | "vm.name_taken"
+  | "iac.behind"
+  | "iac.plan_stale"
+  | "iac.plan_failed"
+  | "iac.apply_unsupported"
+>;
+
+/** A refusal while validating, rendering or planning a provisioning change. */
 export class ProvisioningError extends Error {
   constructor(
-    readonly code: Extract<ErrorCode, "vm.field_invalid" | "vm.template_missing" | "vm.name_taken">,
+    readonly code: ProvisioningErrorCode,
     message: string,
     /** The field at fault, when one is. */
     readonly field: string | null = null,
@@ -265,7 +277,14 @@ export const checkPlaceholders = (
   }
 };
 
-/** The new file's path for a VM name. The name is a DNS label, so it cannot leave the directory. */
+/** The new file's repository path: the workspace's place in the repository, then the path. */
+export const repoPathFor = (profile: ProvisioningProfile, name: string): string => {
+  const rel = filePathFor(profile, name);
+  const base = profile.workspacePath.replace(/\/+$/, "");
+  return base === "" ? rel : `${base}/${rel}`;
+};
+
+/** The new file's path in the workspace for a VM name. The name is a DNS label, so it cannot leave the directory. */
 export const filePathFor = (profile: ProvisioningProfile, name: string): string => {
   if (!VM_NAME_RE.test(name))
     refuse(profile, "name", "a VM name is lower-case letters, digits and dashes");
@@ -289,7 +308,7 @@ export const renderProposalFile = (
     values,
   });
   return {
-    path: filePathFor(profile, typeof name === "string" ? name : ""),
+    path: repoPathFor(profile, typeof name === "string" ? name : ""),
     content,
     sha256: sha256(content),
   };

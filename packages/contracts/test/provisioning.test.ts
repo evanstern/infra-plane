@@ -33,7 +33,7 @@ const profile = {
 describe("provisioning profile", () => {
   it("fills defaults", () => {
     const p = provisioningProfileSchema.parse(profile);
-    expect(p).toMatchObject({ base: "main", format: "hcl" });
+    expect(p).toMatchObject({ base: "main", format: "hcl", workspacePath: "" });
     expect(p.fields[0]).toMatchObject({ required: true, help: "" });
   });
 
@@ -46,6 +46,7 @@ describe("provisioning profile", () => {
     bad({ ...profile, path: "../x/{name}.tf" });
     bad({ ...profile, template: "/etc/vm.tmpl" });
     bad({ ...profile, repo: "no-slash" });
+    bad({ ...profile, workspacePath: "../up" });
   });
 
   it("checks field rules: enum source, pattern, bounds, duplicates", () => {

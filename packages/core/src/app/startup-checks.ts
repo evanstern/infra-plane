@@ -32,6 +32,9 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   // One record per applied network sync, and the managed names of a DNS instance (spec 074).
   "network-sync": ["conditionalWrite"],
   "dns-managed": ["conditionalWrite"],
+  // A proposal is updated as its pull request moves and as it is applied; an apply is written once (spec 076).
+  "vm-proposal": ["conditionalWrite"],
+  "iac-apply": [],
   // Updated as each case is scored (spec 068), so compare-and-set is needed.
   "eval-run": ["conditionalWrite"],
   // An open research item the operator asked for on an abstained answer (spec 072 D5).
