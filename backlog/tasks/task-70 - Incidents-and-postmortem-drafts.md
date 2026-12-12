@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T07:47:46Z'
+updated_date: '2026-12-12T07:47:53Z'
 labels:
   - placeholder
   - roadmap
@@ -42,4 +42,6 @@ ordinal: 69000
 Product design (TASK-96): Lives as the inbox item kind 'open incident' under Cannot wait with its evidence view, as an incident group on the Timeline, and as the incident page; there is no incidents list page (docs/design/product/SPEC.md sections 6.2, 9.2). Carries the Incident family and the incident group (docs/design/design-system/additions-proposal.md sections 1.2, 4.7). Acknowledge is a record write.
 
 Operator answer 2026-12-12 07:47Z (decision card): the operator declares incidents (from an alert group or any Inbox item); a critical alert group open over 15 minutes shows a Declare incident suggestion.
+
+Operator answer 2026-12-12 07:47Z (decision card): a postmortem draft is a record in infra-plane; filing sends it to Akashic through the knowledge store port (TASK-53), so it becomes citable.
 <!-- SECTION:NOTES:END -->
