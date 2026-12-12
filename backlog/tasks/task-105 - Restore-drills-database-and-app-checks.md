@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-12T01:31:16Z'
-updated_date: '2026-12-12T09:54:02Z'
+updated_date: '2026-12-12T10:17:27Z'
 labels:
   - roadmap
   - slice
@@ -46,4 +46,7 @@ Operator answer 2026-12-12 09:53Z (decision card): database checks log in as a l
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 1 judgment calls: secret passed via guest-agent input-data read into the env by a sh wrapper (the agent exec has no env field), argv stays a list; secret only on database checks (not sqlite); extra database key user; retrySec counts from the check start; exit 127 or not-found = client missing; startup refusal for exec-less adapters lives in drill wiring; GNU wget required for the fallback.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 2 (T003-T006): web, e2e 197/197, screens. Judgment calls: plan preview built in the UI from step params (packages/ui/src/lib/drill-checks.ts mirrors core describers); results as plain text with (advisory), no new tokens.
 <!-- SECTION:NOTES:END -->
