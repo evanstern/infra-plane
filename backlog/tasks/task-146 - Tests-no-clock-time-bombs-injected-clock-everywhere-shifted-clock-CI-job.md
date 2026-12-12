@@ -1,11 +1,11 @@
 ---
 id: TASK-146
 title: 'Tests: no clock time bombs (injected clock everywhere, shifted-clock CI job)'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-12T12:25:44Z'
-updated_date: '2026-12-12T21:48:21Z'
+updated_date: '2026-12-12T22:11:50Z'
 labels:
   - testing
   - ci
@@ -22,10 +22,10 @@ Two tests went red on main on 2026-12-12 once real time passed their pinned cloc
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Fakes (llm-fake, iac-fake, deploy fakes) and store-memory compare deadlines and leases with the injected clock, never Date.now(), or the tests pass deadlines derived from real time
-- [ ] #2 The full test suite passes with the clock shifted +2 h and +3 days by a checked-in shim (scripts/clock-shift.cjs)
-- [ ] #3 A CI job runs the unit tests with the shifted clock, so a new time bomb fails at PR time
-- [ ] #4 docs (testing notes) say how to pin a clock without creating a bomb
+- [x] #1 Fakes (llm-fake, iac-fake, deploy fakes) and store-memory compare deadlines and leases with the injected clock, never Date.now(), or the tests pass deadlines derived from real time
+- [x] #2 The full test suite passes with the clock shifted +2 h and +3 days by a checked-in shim (scripts/clock-shift.cjs)
+- [x] #3 A CI job runs the unit tests with the shifted clock, so a new time bomb fails at PR time
+- [x] #4 docs (testing notes) say how to pin a clock without creating a bomb
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -33,3 +33,17 @@ Two tests went red on main on 2026-12-12 once real time passed their pinned cloc
 <!-- SECTION:PLAN:BEGIN -->
 Spec specs/104-no-clock-time-bombs: clock-shift shim, injected clock in stores and fakes, fix remaining red files, CI clock-shift job (+2 h, +3 days), docs/testing.md.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Dispatch: tier=sonnet pinned=sonnet served=claude-sonnet-5-5
+
+Unit suite (turbo test --force, 163 tasks) unshifted, +2 h and +3 days: 672 files / 8001 tests pass each. Only real bomb: expiry-tls tls.test.ts (cert days vs Date.now()). Follow-up idea: core gate-iac, gate-network, gate-stack, vm-transcodes, secrets build deadlines from Date.now() (none fail at +3 days).
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+scripts/clock-shift.cjs (Proxy over Date, CLOCK_SHIFT_MS) shifts no-arg time; fakes (dns, proxy, image-updates, media, deploy, iac, llm, notifier, secrets, drill) take an injected clock; expiry-tls test uses unshifted time for real certs. CI job 'clock shift' runs unit tests at +2 h and +3 days; turbo hashes CLOCK_SHIFT_MS/NODE_OPTIONS. docs/testing.md explains pinning a clock without a bomb. pnpm check 332/332.
+<!-- SECTION:FINAL_SUMMARY:END -->
