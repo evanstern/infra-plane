@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T01:01:17Z'
+updated_date: '2026-12-12T01:19:52Z'
 labels:
   - placeholder
   - roadmap
@@ -42,7 +42,7 @@ ordinal: 47000
 - [x] #1 Phase 1: drift contracts, runtime unit, desired-state port and contract suite
 - [x] #2 Phase 2: fake, iac-dir and catalog adapters; docker unit label
 - [x] #3 Phase 3: drift service, get_drift, drift.detected inbox kind, config, routes
-- [ ] #4 Phase 4: Drift report, stack section, service disagreements
+- [x] #4 Phase 4: Drift report, stack section, service disagreements
 - [ ] #5 Phase 5: e2e and docs per adapter; CI check, e2e, gitleaks and deny-list green
 <!-- AC:END -->
 
@@ -61,4 +61,7 @@ Spec: specs/056-desired-vs-actual
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phases 1-3 (T001-T008, 2b93f65..a9f6cbd), deviations D1-D13. Rulings: D1-D4 accepted; data-model amended to match; phase 4 adds the Drift family and the drift.detected evidence body (D13), and gives the QA tool services drift.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phases 4-5 (T009-T012, 2342914..9473705), deviations D14-D20. 2026-12-12 01:13Z Evan answered the W2-OC-1 card: 'Yes, all four' (config-first recommendations for 47, 48, 44, 59). Follow-up: the loaded Estate page lacks the Reports link row (only in its loading fallback, since TASK-66).
 <!-- SECTION:NOTES:END -->
