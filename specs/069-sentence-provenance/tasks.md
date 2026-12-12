@@ -16,5 +16,5 @@
 - [x] T007 UI and web: mark in Ask and the assistant panel; side-by-side disagreement view;
       design page entry
 - [x] T008 Evals: provenance accuracy metric; four demo cases; thresholds; `pnpm eval:demo`
-- [ ] T009 e2e: provenance marks and disagreement view on the demo
-- [ ] T010 Screens 1440 and 390, light and dark; Biome, `pnpm check`, token check, deny-list
+- [x] T009 e2e: provenance marks and disagreement view on the demo
+- [x] T010 Screens 1440 and 390, light and dark; Biome, `pnpm check`, token check, deny-list
