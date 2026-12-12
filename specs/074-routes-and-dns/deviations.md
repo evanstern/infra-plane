@@ -51,3 +51,11 @@
   `/estate/services/<service>/dns-records`; the `network.out-of-sync` Inbox action already links there.
   The Routes tab shows on a service that a proxy instance maps to (`service` key), whether or not any row
   exists.
+- **D15 (T013): demo catalog reason.** The demo `dns` service declares no backup with its own reason
+  ("Records come from the repository."), so the coverage e2e that looks for the proxy's "Stateless" reason
+  still finds one link.
+- **D16 (T013): e2e run.** No Docker daemon here, so `e2e/network.spec.ts` ran against the dev server
+  (`IP_DEV_STORE=memory`, demo fakes including `IP_NETWORK=fake`, fake issuer, a temporary hosts line, a
+  temporary Playwright config) on alternate ports: the 4 network specs passed, as did the gallery
+  (97 states) and coverage specs. The quickstart specs need the hypervisor control port and Postgres
+  and were not run. The walk needs a fresh server (it syncs the fakes).

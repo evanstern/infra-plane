@@ -102,6 +102,8 @@ export interface AppDeps {
   readonly deploys?: DeployService;
   /** Proxy routes and DNS records (spec 074); createApp builds them from the configuration when omitted. */
   readonly network?: NetworkService;
+  /** The reference the network service resolves catalog targets through; createApp sets it when the catalog is built. */
+  readonly catalogHolder?: { current: CatalogService | undefined };
   /** The `network.read` job kind; present with the network service. */
   readonly networkJob?: JobKind;
   /** Cited Q&A ports; createApp builds them from the configuration when omitted. */

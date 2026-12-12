@@ -300,7 +300,9 @@ export const buildQaService = (
   });
 
 export const createApp = (deps: AppDeps): Hono<AppEnv> => {
-  const catalogHolder: { current: CatalogService | undefined } = { current: undefined };
+  const catalogHolder: { current: CatalogService | undefined } = deps.catalogHolder ?? {
+    current: undefined,
+  };
   const domain: {
     inventory: InventoryService;
     gate: Gate;
