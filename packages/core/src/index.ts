@@ -37,6 +37,7 @@ export * from "./app/evals/score.js";
 export * from "./app/evals/service.js";
 export * from "./app/expiry/index.js";
 export * from "./app/gate.js";
+export * from "./app/gate-cert.js";
 export * from "./app/gate-drill.js";
 export * from "./app/gate-host.js";
 export * from "./app/gate-host-command.js";

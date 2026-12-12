@@ -19,7 +19,7 @@
 
 - [x] T001 Port and contract suite; fake (D1)
 - [x] T002 Command adapter over host access (D2); SC1
-- [ ] T003 Gate family `cert`, expiry re-check (D3); SC2
+- [x] T003 Gate family `cert`, expiry re-check (D3); SC2
 - [ ] T004 Inbox and web Renew (D4)
 - [ ] T005 Config, wiring, operation, demo, goldens (D5); e2e SC3
 - [ ] T006 Docs (D6); full check

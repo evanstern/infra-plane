@@ -42,6 +42,12 @@ export interface ExpiryService {
   report(): Promise<ExpiryReportView>;
   /** Reads every source once and stores one reading. */
   collect(deadline: Date): Promise<ExpiryCollectResult>;
+  /**
+   * Reads every source now (waiting out a read already in flight, so the result is not older than
+   * this call) and returns the item's row as the new reading holds it; null when the item is not
+   * in it. Used after a certificate renewal (spec 111) to see the new not-after.
+   */
+  recheck(itemId: string, deadline: Date): Promise<ExpiryItemView | null>;
   windows(): Promise<ExpiryWindowsView>;
   /**
    * Operator only. Replaces the app's overrides (an empty object clears them). `expectedVersion`
@@ -271,15 +277,24 @@ export const createExpiryService = (opts: ExpiryServiceOptions): ExpiryService =
     };
   };
 
+  const collect = (deadline: Date): Promise<ExpiryCollectResult> => {
+    inflight ??= collectOnce(deadline).finally(() => {
+      inflight = null;
+    });
+    return inflight;
+  };
+
   return {
     report: reportOf,
     sourceNames: () => opts.sources.map((s) => s.name),
 
-    collect(deadline) {
-      inflight ??= collectOnce(deadline).finally(() => {
-        inflight = null;
-      });
-      return inflight;
+    collect,
+
+    async recheck(itemId, deadline) {
+      // A read already running began before this call; let it finish, then read again.
+      if (inflight) await inflight.catch(() => undefined);
+      await collect(deadline);
+      return (await reportOf()).items.find((i) => i.id === itemId) ?? null;
     },
 
     windows: viewOf,

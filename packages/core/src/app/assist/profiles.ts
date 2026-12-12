@@ -83,7 +83,10 @@ export const ASSIST_PROFILES: readonly AssistProfile[] = [
     id: "inbox",
     name: "Inbox",
     tools: ["inbox_list", "get_plan"],
-    writes: { records: ["inbox_snooze", "inbox_dismiss"], planKinds: ["vm.backup"] },
+    writes: {
+      records: ["inbox_snooze", "inbox_dismiss"],
+      planKinds: ["vm.backup", "cert.renew"],
+    },
     intents: ["select", "filter", "navigate"],
     suggestions: [
       { prompt: "Summarise what cannot wait", effect: "read" },
@@ -102,7 +105,7 @@ export const ASSIST_PROFILES: readonly AssistProfile[] = [
     tools: ["inbox_item", "list_timeline"],
     writes: {
       records: ["inbox_snooze", "inbox_dismiss", "start_investigation"],
-      planKinds: ["vm.backup"],
+      planKinds: ["vm.backup", "cert.renew"],
     },
     intents: ["select", "navigate"],
     suggestions: [

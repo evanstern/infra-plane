@@ -15,6 +15,7 @@ import {
   type BackupEstimateView,
   type BackupPlanDisks,
   type BlastRadiusView,
+  isCertRenewPlanAction,
   isDrillPlanAction,
   isExtPlanAction,
   isHostCommandPlanAction,
@@ -32,6 +33,7 @@ import {
   applyRefusal,
   effectiveStatus,
   GateError,
+  isCertRenewalTarget,
   isDrillTarget,
   isExtTarget,
   isHostCommandTarget,
@@ -65,6 +67,7 @@ import type { WorkloadRuntimePort } from "../ports/workload-runtime.js";
 import type { AuditService } from "./audit-service.js";
 import { estimateBackup, planDisks, skipRefusal } from "./backups/skip-check.js";
 import type { BackupSkipService } from "./backups/skip-list.js";
+import { type CertGateOptions, createCertFamily } from "./gate-cert.js";
 import { createDiskFamily } from "./gate-disk.js";
 import { createDrillFamily, type DrillGateOptions } from "./gate-drill.js";
 import { createExtFamily, type ExtGateOptions } from "./gate-ext.js";
@@ -206,6 +209,8 @@ export interface GateOptions {
   readonly ext?: ExtGateOptions;
   /** Runbook host commands (spec 119); absent: `host.command` is refused as unsupported. */
   readonly hostCommand?: HostCommandGateOptions;
+  /** Certificate renewal (spec 111); absent: `cert.renew` is refused as unsupported. */
+  readonly cert?: CertGateOptions;
   /**
    * Which plan actions are risky and get a safety snapshot step first (spec 050 D3). Defaults to
    * RISKY_ACTIONS; tests inject a table to prove the guard gives a risky kind its step.
@@ -661,6 +666,7 @@ export const createGate = (opts: GateOptions): Gate => {
       isIacTarget(plan.target) ||
       isExtTarget(plan.target) ||
       isHostCommandTarget(plan.target) ||
+      isCertRenewalTarget(plan.target) ||
       plan.vmid === null
     ) {
       throw new Error(`plan ${plan.id} is not a VM plan`);
@@ -1001,7 +1007,8 @@ export const createGate = (opts: GateOptions): Gate => {
       !action.startsWith("route.") &&
       !action.startsWith("iac.") &&
       !action.startsWith("dns.") &&
-      !action.startsWith("ext."),
+      !action.startsWith("ext.") &&
+      !action.startsWith("cert."),
 
     async plan(input: PlanInput): Promise<PlannedChange> {
       const action = input.action;
@@ -1206,6 +1213,7 @@ export const createGate = (opts: GateOptions): Gate => {
     ...(opts.iac ? [createIacFamily(kit, opts.iac)] : []),
     ...(opts.ext ? [createExtFamily(kit, opts.ext)] : []),
     ...(opts.hostCommand ? [createHostCommandFamily(kit, opts.hostCommand)] : []),
+    ...(opts.cert ? [createCertFamily(kit, opts.cert)] : []),
     vmFamily,
   ];
   const familyFor = (action: PlanAction): ActionFamily => {
@@ -1213,6 +1221,12 @@ export const createGate = (opts: GateOptions): Gate => {
     if (found) return found;
     if (action.startsWith("drill.")) {
       throw new GateError("unsupported", "restore drills are not configured");
+    }
+    if (action === "cert.renew") {
+      throw new GateError(
+        "unsupported",
+        "certificate renewal is off (set IP_CERT_RENEWAL); docs/cert-renewal.md",
+      );
     }
     if (action === "host.command") {
       throw new GateError(
@@ -1269,7 +1283,8 @@ export const createGate = (opts: GateOptions): Gate => {
       isDrillTarget(target) ||
       isMountTarget(target) ||
       isExtTarget(target) ||
-      isHostCommandTarget(target)
+      isHostCommandTarget(target) ||
+      isCertRenewalTarget(target)
     ) {
       return null;
     }
@@ -1303,6 +1318,7 @@ export const createGate = (opts: GateOptions): Gate => {
       isIacPlanAction(action) ||
       isExtPlanAction(action) ||
       isHostCommandPlanAction(action) ||
+      isCertRenewPlanAction(action) ||
       !hypervisor.capabilities().snapshots.create
     ) {
       throw new GateError("unsupported", NO_SAFETY_SNAPSHOT);
@@ -1320,7 +1336,8 @@ export const createGate = (opts: GateOptions): Gate => {
       isNetworkTarget(t) ||
       isIacTarget(t) ||
       isExtTarget(t) ||
-      isHostCommandTarget(t)
+      isHostCommandTarget(t) ||
+      isCertRenewalTarget(t)
     )
       throw new GateError("unsupported", NO_SAFETY_SNAPSHOT);
     const safety = {
@@ -1430,6 +1447,10 @@ export const createGate = (opts: GateOptions): Gate => {
       // A host command changes a host: an operator applies it (ADR-0075).
       if (isHostCommandPlanAction(plan.action) && caller.actor.kind !== "operator") {
         throw new GateError("not-operator", "only an operator can apply a host command");
+      }
+      // A renewal runs commands on a host: an operator applies it (ADR-0094).
+      if (isCertRenewPlanAction(plan.action) && caller.actor.kind !== "operator") {
+        throw new GateError("not-operator", "only an operator can apply a certificate renewal");
       }
       // A deploy changes a host: an operator applies it. An agent may plan one, never apply it.
       if (isStackPlanAction(plan.action) && caller.actor.kind !== "operator") {

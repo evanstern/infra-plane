@@ -25,3 +25,11 @@ The spec 119 host-command port hands its one command text to the host's `/bin/sh
 single-quotes every argv word (an embedded quote becomes `'\''`), so no word is split, expanded or
 interpolated, but the host does start a shell process to run the quoted line. A transport that
 execs argv without any shell would need a second SSH runner, which plan D2 rules out.
+
+## D5. Error codes and the item key (T003)
+
+No new error codes: a certificate no entry covers is `unsupported` (like a host with no runbook
+account), an item the expiry watch does not report as a certificate is `bad-input`. The "expiry item
+key" is the expiry item `id` (for example `<source>:certificate:<host>:443`), the same id the
+expiry report and the Inbox item id carry. A renewal entry's `host` and the item's own `entity` are
+independent: the entry says where the commands run.

@@ -248,6 +248,36 @@ export const hostCommandDriftFields = (
   return HOST_COMMAND_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
 };
 
+/**
+ * Fingerprint of a `cert.renew` plan (spec 111): the expiry item's not-after as the expiry watch
+ * last read it, a hash of the renew and reload argv lists, the timeout, the account's user and the
+ * per-target counter. A certificate renewed elsewhere since the plan moves not-after: drift.
+ */
+export interface CertRenewalFingerprint {
+  readonly notAfter: string;
+  readonly commandsSha256: string;
+  readonly timeoutSec: number;
+  readonly account: string;
+  readonly targetCounter: number;
+}
+
+export const CERT_RENEWAL_DRIFT_FIELDS = [
+  "notAfter",
+  "commandsSha256",
+  "timeoutSec",
+  "account",
+  "targetCounter",
+] as const satisfies readonly (keyof CertRenewalFingerprint)[];
+
+/** Names of the drift fields that differ; an entry or item that is gone (null) is ["missing"]. */
+export const certRenewalDriftFields = (
+  planned: CertRenewalFingerprint,
+  current: CertRenewalFingerprint | null,
+): string[] => {
+  if (current === null) return ["missing"];
+  return CERT_RENEWAL_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
+};
+
 /** What a plan's fingerprint can be. */
 export type PlanFingerprint =
   | Fingerprint
@@ -259,7 +289,8 @@ export type PlanFingerprint =
   | NetworkFingerprint
   | IacFingerprint
   | ExtFingerprint
-  | HostCommandFingerprint;
+  | HostCommandFingerprint
+  | CertRenewalFingerprint;
 
 export const HOST_PATCH_DRIFT_FIELDS = [
   "pendingHash",
