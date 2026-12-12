@@ -51,6 +51,7 @@ export * from "./app/logs/index.js";
 export * from "./app/network/index.js";
 export * from "./app/operations/index.js";
 export * from "./app/plan-display.js";
+export * from "./app/provisioning/index.js";
 export * from "./app/qa.js";
 export * from "./app/qa-capture.js";
 export * from "./app/qa-confirmations.js";
