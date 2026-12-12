@@ -59,9 +59,7 @@
           "maximum": 9007199254740991
         }
       },
-      "required": [
-        "vmid"
-      ]
+      "required": ["vmid"]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -139,9 +137,7 @@
           ]
         }
       },
-      "required": [
-        "action"
-      ]
+      "required": ["action"]
     },
     "annotations": {
       "readOnlyHint": false,
@@ -162,9 +158,7 @@
           "maximum": 9007199254740991
         }
       },
-      "required": [
-        "vmid"
-      ]
+      "required": ["vmid"]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -187,16 +181,10 @@
         "timeframe": {
           "default": "day",
           "type": "string",
-          "enum": [
-            "hour",
-            "day",
-            "week"
-          ]
+          "enum": ["hour", "day", "week"]
         }
       },
-      "required": [
-        "vmid"
-      ]
+      "required": ["vmid"]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -217,9 +205,7 @@
           "maximum": 9007199254740991
         }
       },
-      "required": [
-        "vmid"
-      ]
+      "required": ["vmid"]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -249,11 +235,7 @@
           "maximum": 9007199254740991
         }
       },
-      "required": [
-        "vmid",
-        "disk",
-        "newSizeGiB"
-      ]
+      "required": ["vmid", "disk", "newSizeGiB"]
     },
     "annotations": {
       "readOnlyHint": false,
@@ -273,9 +255,7 @@
           "minLength": 1
         }
       },
-      "required": [
-        "planId"
-      ]
+      "required": ["planId"]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -300,9 +280,7 @@
           "maximum": 60
         }
       },
-      "required": [
-        "planId"
-      ]
+      "required": ["planId"]
     },
     "annotations": {
       "readOnlyHint": false,
@@ -332,9 +310,7 @@
           "maximum": 9007199254740991
         }
       },
-      "required": [
-        "planId"
-      ]
+      "required": ["planId"]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -351,15 +327,7 @@
       "properties": {
         "status": {
           "type": "string",
-          "enum": [
-            "pending",
-            "approved",
-            "rejected",
-            "expired",
-            "invalid",
-            "applying",
-            "applied"
-          ]
+          "enum": ["pending", "approved", "rejected", "expired", "invalid", "applying", "applied"]
         },
         "vmid": {
           "type": "integer",
@@ -400,9 +368,7 @@
           "maximum": 9007199254740991
         }
       },
-      "required": [
-        "vmid"
-      ]
+      "required": ["vmid"]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -442,9 +408,7 @@
           "description": "The subject key, vm:<vmid> or service:<name>."
         }
       },
-      "required": [
-        "key"
-      ]
+      "required": ["key"]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -465,9 +429,7 @@
           "description": "The host entity: vm:<vmid> or node:<name>, for example vm:9002."
         }
       },
-      "required": [
-        "entity"
-      ]
+      "required": ["entity"]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -599,15 +561,10 @@
         },
         "conversationId": {
           "description": "Continue this conversation.",
-          "type": [
-            "string",
-            "null"
-          ]
+          "type": ["string", "null"]
         }
       },
-      "required": [
-        "question"
-      ]
+      "required": ["question"]
     },
     "annotations": {
       "readOnlyHint": false,
@@ -627,9 +584,7 @@
           "description": "The answer id."
         }
       },
-      "required": [
-        "answerId"
-      ]
+      "required": ["answerId"]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -649,9 +604,7 @@
           "description": "The answer id."
         }
       },
-      "required": [
-        "answerId"
-      ]
+      "required": ["answerId"]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -690,9 +643,7 @@
           "description": "The conversation id."
         }
       },
-      "required": [
-        "conversationId"
-      ]
+      "required": ["conversationId"]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -754,9 +705,7 @@
           "description": "An entity key: vm:<vmid>, node:<name>, host:<name>, stack:<host>/<stack>, workload:<host>/<id> or service:<name>."
         }
       },
-      "required": [
-        "entity"
-      ]
+      "required": ["entity"]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -803,9 +752,7 @@
           ]
         }
       },
-      "required": [
-        "entity"
-      ]
+      "required": ["entity"]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -841,9 +788,7 @@
           "description": "The item id, <kind>:<subject>, as inbox_list shows it."
         }
       },
-      "required": [
-        "itemId"
-      ]
+      "required": ["itemId"]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -860,11 +805,7 @@
       "properties": {
         "status": {
           "type": "string",
-          "enum": [
-            "open",
-            "acknowledged",
-            "resolved"
-          ]
+          "enum": ["open", "acknowledged", "resolved"]
         },
         "entity": {
           "type": "string",
@@ -895,9 +836,7 @@
           "description": "The incident id, from list_incidents."
         }
       },
-      "required": [
-        "id"
-      ]
+      "required": ["id"]
     },
     "annotations": {
       "readOnlyHint": true,
@@ -942,9 +881,7 @@
           "minLength": 1
         }
       },
-      "required": [
-        "scheduleId"
-      ]
+      "required": ["scheduleId"]
     },
     "annotations": {
       "readOnlyHint": true,
