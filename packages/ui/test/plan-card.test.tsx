@@ -8,6 +8,7 @@ import {
   planApplied,
   planBackup,
   planReboot,
+  planRemount,
   planRollback,
 } from "../src/lib/fixtures";
 
@@ -27,6 +28,28 @@ describe("PlanCard, vm.backup", () => {
     ).toBeTruthy();
     expect(screen.getByText(/The newest backup is 12\.4 GiB\./)).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Destructive action" })).toBeNull();
+  });
+});
+
+describe("PlanCard, storage.remount", () => {
+  it("names the mount point, links the share and the VM, and has no destructive band", () => {
+    renderCard({ plan: planRemount as never });
+    const target = document.querySelector("[data-slot=mount-target]");
+    expect(target?.textContent).toContain("/mnt/media");
+    expect(screen.getByRole("link", { name: "nas-a/media" }).getAttribute("href")).toBe(
+      "/estate/shares/nas-a/media",
+    );
+    expect(screen.getByRole("link", { name: "VMID 9001" }).getAttribute("href")).toBe(
+      "/estate/vms/9001",
+    );
+    expect(screen.getByText(/Expected result: The mount answers and reads ok/)).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Destructive action" })).toBeNull();
+  });
+
+  it("omits the VM link when the host has no VM", () => {
+    const p = { ...planRemount, target: { ...planRemount.target, vmid: null } };
+    renderCard({ plan: p as never });
+    expect(screen.queryByRole("link", { name: /VMID/ })).toBeNull();
   });
 });
 

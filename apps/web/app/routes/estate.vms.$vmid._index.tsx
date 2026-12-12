@@ -12,6 +12,7 @@ import { Link, useOutletContext } from "react-router";
 import { CheckVmCard } from "~/components/agents/check-vm";
 import { RunRequest } from "~/components/command-bar/run-request";
 import { Pill } from "~/components/pill";
+import { CapacityChart } from "~/components/storage/capacity-chart";
 import { cpuText, formatBytes } from "~/lib/resources";
 import { stackAddress } from "~/lib/runtime";
 import type { VmLayoutData } from "~/lib/vm-layout";
@@ -22,7 +23,8 @@ export function meta() {
 }
 
 export default function VmOverview() {
-  const { vm, stacks, stale, canBackUp, hasAgentRuntime } = useOutletContext<VmLayoutData>();
+  const { vm, stacks, stale, canBackUp, hasAgentRuntime, diskForecast } =
+    useOutletContext<VmLayoutData>();
   const facts: [string, string][] = [
     ["Node", vm.node],
     ["State", vm.status],
@@ -60,6 +62,18 @@ export default function VmOverview() {
           </dl>
         </CardContent>
       </Card>
+      {diskForecast && diskForecast.points.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>Disk use</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <CapacityChart forecast={diskForecast} />
+          </CardContent>
+        </Card>
+      ) : null}
       <CheckVmCard vm={vm} hasRuntime={hasAgentRuntime === true} />
       {stacks.length > 0 ? (
         <Card>

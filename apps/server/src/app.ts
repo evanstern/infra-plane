@@ -39,11 +39,12 @@ import {
   operationRegistry,
   type Qa,
   type RuntimeInventoryService,
+  type StorageService,
 } from "@infra-plane/core";
 import { createMcpHandler, type McpServices } from "@infra-plane/mcp";
 import { Hono } from "hono";
 import { buildAgentServices } from "./agent-runtime-wiring.js";
-import { buildMonitoring } from "./alerts-wiring.js";
+import { type BuiltMonitoring, buildMonitoring } from "./alerts-wiring.js";
 import { buildBackupService } from "./backups-wiring.js";
 import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
 import { buildDependencies, type DependencyWiring } from "./dependencies-wiring.js";
@@ -59,6 +60,7 @@ import { buildReports, buildTimeline } from "./reports-wiring.js";
 import { buildRuntime } from "./runtime-wiring.js";
 import { buildScheduler } from "./scheduler-wiring.js";
 import { buildSecrets } from "./secrets-wiring.js";
+import { type BuiltStorage, buildStorage } from "./storage-wiring.js";
 import { mountWeb } from "./web.js";
 
 export type { AppDeps, AppEnv, AppServices } from "./env.js";
@@ -101,6 +103,7 @@ export const buildDomainServices = (
     | "inventory"
     | "runtime"
     | "health"
+    | "storage"
     | "dependencyWiring"
     | "alerts"
     | "detectors"
@@ -113,6 +116,12 @@ export const buildDomainServices = (
   runtime: RuntimeInventoryService | null;
   /** Null when no health source and no runtime is configured. Start-up starts and stops it. */
   health: HealthService | null;
+  /** The monitoring built here (health, alerts, detectors); null when `deps.health` was given. */
+  monitoring: BuiltMonitoring | null;
+  /** Null when no storage is configured. Start-up starts and stops it. */
+  storage: StorageService | null;
+  /** The storage adapters built here, for the demo control ports; absent when `deps.storage` was given. */
+  builtStorage: BuiltStorage | null;
   /** The dependency map (spec 055); hand it to createApp so the catalog is bound to it. */
   dependencyWiring: DependencyWiring;
   /** Null when alerts are not configured. Start-up starts and stops it. */
@@ -142,6 +151,18 @@ export const buildDomainServices = (
     inventory,
     clock: deps.clock,
   });
+  // Storage reads the health report's host metrics (VM disk use) and is a check source of the
+  // health service, so each is handed to the other late (the metrics getter below).
+  let healthRef: HealthService | null = null;
+  const builtStorage = deps.storage
+    ? null
+    : buildStorage(deps.config, {
+        clock: deps.clock,
+        store: deps.store,
+        vms: inventory,
+        vmMetrics: () => healthRef?.report().metrics ?? [],
+      });
+  const storage = deps.storage ?? builtStorage?.service ?? null;
   const monitoring =
     deps.health && (deps.alerts || deps.config.alerts === null)
       ? null
@@ -151,8 +172,10 @@ export const buildDomainServices = (
           backups,
           vms: inventory,
           ...(runtime ? { runtime } : {}),
+          ...(storage ? { storage } : {}),
         });
   const health = deps.health ?? monitoring?.health?.service ?? null;
+  healthRef = health;
   const alerts = deps.alerts ?? monitoring?.alerts ?? null;
   const detectors = deps.detectors ?? monitoring?.detectors ?? null;
   const drills = buildDrills(deps.config, {
@@ -172,6 +195,7 @@ export const buildDomainServices = (
       : {}),
     backupStepDeadlineMs: deps.config.backup.stepDeadlineMs,
     ...(runtime ? { runtimes: runtime.runtimes() } : {}),
+    ...(storage ? { storage } : {}),
     // Each plan stores the blast radius it was made with (spec 055).
     blastRadius: dependencyWiring.blastRadiusForPlan,
     ...(drills
@@ -195,6 +219,9 @@ export const buildDomainServices = (
     backups,
     runtime,
     health,
+    monitoring,
+    storage,
+    builtStorage,
     dependencyWiring,
     alerts,
     detectors,
@@ -238,6 +265,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     backups?: BackupService;
     runtime?: RuntimeInventoryService | null;
     health?: HealthService | null;
+    storage?: StorageService | null;
     dependencyWiring?: DependencyWiring;
     alerts?: AlertService | null;
     detectors?: DetectorService | null;
@@ -248,6 +276,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       ? { inventory: deps.inventory, gate: deps.gate }
       : buildDomainServices(deps);
   const runtime = deps.runtime ?? domain.runtime ?? null;
+  const storage = deps.storage ?? domain.storage ?? null;
   const dependencyWiring =
     deps.dependencyWiring ??
     domain.dependencyWiring ??
@@ -298,6 +327,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
           backups,
           vms: domain.inventory,
           ...(runtime ? { runtime } : {}),
+          ...(storage ? { storage } : {}),
         });
   const health = deps.health ?? domain.health ?? monitoring?.health?.service ?? null;
   const alerts = deps.alerts ?? domain.alerts ?? monitoring?.alerts ?? null;
@@ -337,6 +367,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       inventory: domain.inventory,
       runs: agent.agentRuns,
       ...(health ? { health } : {}),
+      ...(storage ? { storage } : {}),
       ...(drift ? { drift } : {}),
       ...(secrets ? { secrets } : {}),
       ...(hygiene ? { hygiene } : {}),
@@ -377,6 +408,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       backups,
       runtime ?? undefined,
       health ?? undefined,
+      storage ?? undefined,
       alerts ? { service: alerts, ...(detectors ? { detectors } : {}) } : undefined,
     );
   const timeline = buildTimeline(deps.store, backups, alerts !== null);
@@ -412,6 +444,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     backups,
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
+    ...(storage ? { storage } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),

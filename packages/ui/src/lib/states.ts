@@ -22,7 +22,9 @@ export type Family =
   | "Drift"
   | "Hygiene"
   | "Run"
+  | "Capacity"
   | "Hypothesis"
+  | "Provenance"
   | "Secret";
 
 export type Hue =
@@ -78,7 +80,12 @@ export type IconKey =
   | "ShieldAlert"
   | "RotateCcw"
   | "Send"
-  | "Hand";
+  | "Hand"
+  | "TrendingUp"
+  | "HardDrive"
+  | "FileText"
+  | "Lightbulb"
+  | "GitCompareArrows";
 
 export interface StateEntry {
   readonly family: Family;
@@ -148,6 +155,11 @@ export const STATES: readonly StateEntry[] = [
   entry("Marker", "stale-data", "History", "stale", "pale", { label: "stale data" }),
   entry("Marker", "destructive", "TriangleAlert", "warn", "solid"),
   entry("Marker", "uncited", "CircleDashed", "unknown", "mid", { dashed: true }),
+  // Spec 069: a sentence whose two cited sources disagree. Action solid, not warn: warn is reserved
+  // for destructive state (ADR-0050, Marks).
+  entry("Marker", "sources-disagree", "GitCompareArrows", "action", "solid", {
+    label: "sources disagree",
+  }),
 
   entry("Node", "online", "Circle:filled", "ok", "mid"),
   entry("Node", "offline", "CircleX:ring", "danger", "pale"),
@@ -217,10 +229,22 @@ export const STATES: readonly StateEntry[] = [
   entry("Run", "failed", "CircleX:filled", "danger", "solid"),
   entry("Run", "canceled", "Ban", "neutral", "pale"),
 
+  // Capacity (spec 060): "will storage fill". `full` is warn, not danger: danger is reserved for
+  // failure and refusal, and a full disk is a state to act on before it fails.
+  entry("Capacity", "ok", "Circle:filled", "ok", "mid"),
+  entry("Capacity", "filling", "TrendingUp", "info", "mid"),
+  entry("Capacity", "full", "HardDrive", "warn", "solid"),
+  entry("Capacity", "unknown", "CircleHelp", "unknown", "pale", { dashed: true }),
   // Hypothesis (spec 053 D4): what an investigator believes about its subject, newest state wins.
   entry("Hypothesis", "open", "CircleHelp", "action", "solid"),
   entry("Hypothesis", "supported", "CircleCheck:ring", "ok", "mid"),
   entry("Hypothesis", "ruled-out", "CircleMinus", "neutral", "pale", { label: "ruled out" }),
+
+  // Provenance (spec 069, ADR-0050): where an answer sentence comes from. No danger or warn hue:
+  // none of these is a fault.
+  entry("Provenance", "documented", "FileText", "info", "pale"),
+  entry("Provenance", "observed", "Activity", "ok", "mid"),
+  entry("Provenance", "inferred", "Lightbulb", "violet", "pale", { dashed: true }),
 
   // Secret (additions-proposal §1.2, spec 057): a secret's rotation state, worst first. Names only.
   entry("Secret", "overdue", "Clock", "action", "solid"),

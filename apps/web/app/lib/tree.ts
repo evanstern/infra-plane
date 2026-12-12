@@ -5,18 +5,28 @@ import {
   type CatalogEntryView,
   type CoverageRow,
   type RuntimeHostState,
+  type ShareView,
   type SubjectStateView,
 } from "@infra-plane/contracts";
 import { findState, type Rung } from "@infra-plane/ui/lib/states";
 import type { Inventory } from "~/lib/api";
 import { type PillSpec, stackAddress, stackFlagPill } from "~/lib/runtime";
 import { isGapCell, serviceAddress } from "~/lib/services";
+import { STORAGE_REPORT_ADDRESS, shareAddress } from "~/lib/storage";
 
-export type TreeKind = "realm" | "group" | "node" | "vm" | "stack" | "service";
+export type TreeKind = "realm" | "group" | "node" | "vm" | "stack" | "service" | "share";
 
 /** A state worth a pill on a tree row: a family and a state of the state table. */
 export interface TreeFlag {
-  family: "Node" | "VM" | "Backup flag" | "Verification" | "Step" | "Check" | "Coverage";
+  family:
+    | "Node"
+    | "VM"
+    | "Backup flag"
+    | "Verification"
+    | "Step"
+    | "Check"
+    | "Coverage"
+    | "Capacity";
   state: string;
   /** The runtime's own word, shown after the table's label (a stack's "unhealthy"). */
   detail?: string;
@@ -40,6 +50,8 @@ const RUNG_RANK: Record<Rung, number> = { solid: 0, mid: 1, pale: 2 };
 // is unknown. Everything else (running, stopped, paused, online) is a plain state, not a flag.
 const NODE_FLAG_STATES = new Set(["offline", "unknown"]);
 const VM_FLAG_STATES = new Set(["unknown"]);
+// Capacity is a flag only when storage is filling or full; ok and unknown are plain states.
+const CAPACITY_FLAG_STATES = new Set(["filling", "full"]);
 
 function urgency(flag: TreeFlag): [number, number, number] | null {
   const entry = findState(flag.family, flag.state);
@@ -63,6 +75,8 @@ export function topFlag(flags: readonly TreeFlag[]): TreeFlag | null {
   for (const flag of flags) {
     if (!flag.declared && flag.family === "Node" && !NODE_FLAG_STATES.has(flag.state)) continue;
     if (!flag.declared && flag.family === "VM" && !VM_FLAG_STATES.has(flag.state)) continue;
+    if (!flag.declared && flag.family === "Capacity" && !CAPACITY_FLAG_STATES.has(flag.state))
+      continue;
     const rank = urgency(flag);
     if (!rank) continue;
     const better =
@@ -147,6 +161,57 @@ function stackRows(
 const worst = (rows: readonly TreeNode[]): TreeFlag | null =>
   topFlag(rows.flatMap((r) => (r.flag ? [r.flag] : [])));
 
+/** A share row's flag: a client mount that is down, else its Capacity when filling or full. */
+function shareFlag(share: ShareView): TreeFlag | null {
+  const flags: TreeFlag[] = [{ family: "Capacity", state: share.capacity }];
+  for (const m of share.mounts) {
+    if (m.state === "stale" || m.state === "missing" || m.state === "read-only") {
+      flags.push({ family: "Check", state: "down", detail: m.state });
+    }
+  }
+  return topFlag(flags);
+}
+
+/**
+ * The "Shares" group (spec 060): shares in the order given, grouped by instance when there is
+ * more than one. Null when there are no shares.
+ */
+function sharesGroup(shares: readonly ShareView[]): TreeNode | null {
+  if (shares.length === 0) return null;
+  const rows = (list: readonly ShareView[]): TreeNode[] =>
+    list.map((s) => ({
+      id: s.key,
+      kind: "share" as const,
+      name: s.name,
+      to: shareAddress(s.instance, s.name),
+      flag: shareFlag(s),
+      children: [],
+    }));
+  const instances = [...new Set(shares.map((s) => s.instance))];
+  const children: TreeNode[] =
+    instances.length > 1
+      ? instances.map((instance) => {
+          const own = rows(shares.filter((s) => s.instance === instance));
+          return {
+            id: `group:shares:${instance}`,
+            kind: "group" as const,
+            name: instance,
+            to: STORAGE_REPORT_ADDRESS,
+            flag: worst(own),
+            children: own,
+          };
+        })
+      : rows(shares);
+  return {
+    id: "group:shares",
+    kind: "group",
+    name: "Shares",
+    to: STORAGE_REPORT_ADDRESS,
+    flag: worst(children),
+    children,
+  };
+}
+
 /**
  * Builds the tree from the inventory, the backup subjects, (spec 044) the runtime hosts and (spec
  * 046) the service catalog. Rows keep the inventory's order. A host's stacks sit under the VM it
@@ -161,6 +226,7 @@ export function buildEstateTree(
   realmName = "Estate",
   hosts: readonly RuntimeHostState[] = [],
   catalog: ServiceTreeInput = { entries: [], rows: [] },
+  shares: readonly ShareView[] = [],
 ): TreeNode {
   const backupFlags = new Map(subjects.map((s) => [s.subject.key, s.flags]));
   const vmids = new Set(inventory.vms.map((vm) => vm.vmid));
@@ -242,6 +308,8 @@ export function buildEstateTree(
       children: loose,
     });
   }
+  const sharesRow = sharesGroup(shares);
+  if (sharesRow) children.push(sharesRow);
   return {
     id: "realm",
     kind: "realm",

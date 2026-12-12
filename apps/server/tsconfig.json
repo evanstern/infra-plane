@@ -118,6 +118,21 @@
       "path": "../../packages/source-health"
     },
     {
+      "path": "../../packages/storage-fake"
+    },
+    {
+      "path": "../../packages/storage-synology"
+    },
+    {
+      "path": "../../packages/mount-fake"
+    },
+    {
+      "path": "../../packages/mount-ssh"
+    },
+    {
+      "path": "../../packages/source-storage"
+    },
+    {
       "path": "../../packages/alerts-intake"
     },
     {

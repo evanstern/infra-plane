@@ -215,6 +215,7 @@ const sentence = (index: number, cites: CitationView[]) => ({
   citations: cites,
   uncited: false,
   heading: false,
+  provenance: null,
 });
 
 describe("sources line and count pills under an answer", () => {

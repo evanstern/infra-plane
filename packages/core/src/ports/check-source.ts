@@ -3,7 +3,15 @@
 // Read-only. Adapters throw only PortError with codes Unreachable | Forbidden | Invalid |
 // Unsupported, and never put a credential in a message.
 
-export type SourceCheckKind = "http" | "tcp" | "dns" | "container" | "detector" | "other";
+export type SourceCheckKind =
+  | "http"
+  | "tcp"
+  | "dns"
+  | "container"
+  | "share"
+  | "volume"
+  | "detector"
+  | "other";
 
 export interface CheckSourceCapabilities {
   /** Results carry the texts of the conditions that failed. */
@@ -34,6 +42,13 @@ export interface SourceCheck {
   readonly intervalSec: number | null;
   /** Newest first, at most `MAX_CHECK_RESULTS`. */
   readonly results: readonly CheckResult[];
+  /**
+   * The entity key the source itself places the check on (spec 060: the storage service knows
+   * which share a mount belongs to). Absent: placement by `group` and `name`. Null: unplaced.
+   */
+  readonly entity?: string | null;
+  /** Further entities whose health views and roll-up include the check; the check lists once. */
+  readonly alsoEntities?: readonly string[];
 }
 
 export const MAX_CHECK_RESULTS = 50;

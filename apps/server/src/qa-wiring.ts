@@ -15,6 +15,7 @@ import type {
   HypervisorPort,
   LlmProviderPort,
   RuntimeInventoryService,
+  StorageService,
 } from "@infra-plane/core";
 import { createDemoLlm } from "@infra-plane/llm-fake";
 import { createOpenAiLlm } from "@infra-plane/llm-openai";
@@ -30,6 +31,7 @@ import {
 import { createHealthSource } from "@infra-plane/source-health";
 import { createHypervisorSource } from "@infra-plane/source-hypervisor";
 import { createRuntimeSource } from "@infra-plane/source-runtime";
+import { createStorageSource } from "@infra-plane/source-storage";
 import type { Config } from "./config.js";
 
 export type OpenAiLlmConfig = Extract<NonNullable<Config["llm"]>, { kind: "openai" }>;
@@ -57,6 +59,10 @@ export interface QaAdapterFactories {
     options: { readonly uiBaseUrl: string },
   ) => SourceAdapter;
   sourceHealth: (health: HealthService, options: { readonly uiBaseUrl: string }) => SourceAdapter;
+  sourceStorage: (
+    storage: StorageService,
+    options: { readonly uiBaseUrl: string },
+  ) => SourceAdapter;
   sourceAlerts: (
     alerts: AlertService,
     options: { readonly uiBaseUrl: string; readonly detectors?: DetectorViewsSource },
@@ -83,6 +89,8 @@ export const realQaFactories: QaAdapterFactories = {
     createRuntimeSource(runtime, { name: RUNTIME_SOURCE_NAME, uiBaseUrl: o.uiBaseUrl }),
   sourceHealth: (health, o) =>
     createHealthSource(health, { name: HEALTH_SOURCE_NAME, uiBaseUrl: o.uiBaseUrl }),
+  sourceStorage: (storage, o) =>
+    createStorageSource(storage, { name: STORAGE_SOURCE_NAME, uiBaseUrl: o.uiBaseUrl }),
   sourceAlerts: (alerts, o) =>
     createAlertsSource(alerts, {
       name: ALERTS_SOURCE_NAME,
@@ -117,6 +125,7 @@ export const LIVE_SOURCE_NAME = "hypervisor";
 export const BACKUPS_SOURCE_NAME = "backups";
 export const RUNTIME_SOURCE_NAME = "runtime";
 export const HEALTH_SOURCE_NAME = "health";
+export const STORAGE_SOURCE_NAME = "storage";
 export const ALERTS_SOURCE_NAME = "alerts";
 
 export const buildQaPorts = (
@@ -129,6 +138,8 @@ export const buildQaPorts = (
   runtime?: RuntimeInventoryService,
   /** The health service; when absent (no source and no runtime) no health source is registered. */
   health?: HealthService,
+  /** The storage service; when absent (no storage configured) no storage source is registered. */
+  storage?: StorageService,
   /** The alert service; when absent (alerts not configured) no alerts source is registered. */
   alerts?: { readonly service: AlertService; readonly detectors?: DetectorViewsSource },
 ): QaPorts => {
@@ -163,6 +174,8 @@ export const buildQaPorts = (
   // Health is live too (spec 045); the source exists only when the service does.
   if (health) sources.push(factories.sourceHealth(health, { uiBaseUrl: config.publicUrl }));
 
+  // Storage is live too (spec 060); the source exists only when the service does.
+  if (storage) sources.push(factories.sourceStorage(storage, { uiBaseUrl: config.publicUrl }));
   // Alert groups are live too (spec 059); the source exists only when alerts are configured.
   if (alerts) {
     sources.push(

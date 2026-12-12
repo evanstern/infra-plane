@@ -10,6 +10,7 @@ import type {
 import { type EntityHealth, getEntityHealth } from "~/lib/api";
 import { parseStackKey, stackAddress } from "~/lib/runtime";
 import { serviceAddress } from "~/lib/services";
+import { shareKeyAddress } from "~/lib/storage";
 import { nodeAddress, vmAddress } from "~/lib/tree";
 
 /** The Check family pill for a check's state (additions §1.2): the table gives icon, label and hue. */
@@ -38,6 +39,8 @@ export function entityLabel(key: string | null): string {
       return `Host ${rest}`;
     case "service":
       return `Service ${rest}`;
+    case "share":
+      return `Share ${rest}`;
     case "stack":
     case "workload": {
       const parsed = parseStackKey(rest);
@@ -58,6 +61,7 @@ export function entityHref(key: string | null): string | null {
   if (kind === "vm") return vmAddress(rest);
   if (kind === "node") return nodeAddress(rest);
   if (kind === "service") return serviceAddress(rest);
+  if (kind === "share") return shareKeyAddress(key);
   if (kind === "stack") {
     const parsed = parseStackKey(rest);
     return parsed ? stackAddress(parsed.host, parsed.stack) : null;

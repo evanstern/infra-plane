@@ -130,7 +130,10 @@ export function sseAnswer(text: string, extra: [string, unknown][]): Response {
       ["turn", { answerId: "a1", conversationId: "urn:c:1", turn: 1 }],
       ["sources", { searched: ["docs"], timedOut: [], failed: [] }],
       ...extra,
-      ["sentence", { index: 0, text, citations: [], uncited: false, heading: false }],
+      [
+        "sentence",
+        { index: 0, text, citations: [], uncited: false, heading: false, provenance: null },
+      ],
       ["done", { answerId: "a1", cutOff: false }],
     ] as never)}data: [DONE]\n\n`,
     { status: 200, headers: { "content-type": "text/event-stream" } },

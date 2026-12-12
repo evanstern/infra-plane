@@ -16,8 +16,7 @@ const FORBIDDEN = [
   /^hono$/,
   /^@hono\//,
   /^@modelcontextprotocol\//, // includes @modelcontextprotocol/client (ADR-0015: source-akashic only)
-  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|health-fake|health-gatus|metrics-beszel|host-fake|host-ssh|secrets-fake|secrets-vaultwarden)$/, // new adapters, named explicitly
-  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|health-fake|health-gatus|metrics-beszel|agent-runtime-fake|agent-runtime-hermes|secrets-fake|secrets-vaultwarden)$/, // new adapters, named explicitly
+  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|source-storage|health-fake|health-gatus|metrics-beszel|storage-fake|storage-synology|mount-fake|mount-ssh|host-fake|host-ssh|agent-runtime-fake|agent-runtime-hermes|secrets-fake|secrets-vaultwarden)$/, // new adapters, named explicitly
   /^react/,
   /^@react-router\//,
   /^undici$/,
@@ -104,10 +103,25 @@ const PURE_ADAPTERS = [
     dir: "packages/source-health",
     testOnly: new Set(["vitest", "@infra-plane/health-fake", "@infra-plane/runtime-fake"]),
   },
+  // Spec 060: the live storage context source imports the core only (ADR-0015).
+  {
+    dir: "packages/source-storage",
+    testOnly: new Set([
+      "vitest",
+      "@infra-plane/storage-fake",
+      "@infra-plane/mount-fake",
+      "@infra-plane/store-memory",
+    ]),
+  },
   // Spec 045 (ADR-0027): the health adapters import the core port and nothing else.
   { dir: "packages/health-fake", testOnly: new Set(["vitest"]) },
   { dir: "packages/health-gatus", testOnly: new Set(["vitest"]) },
   { dir: "packages/metrics-beszel", testOnly: new Set(["vitest"]) },
+  // Spec 060 (ADR-0032): the storage and mount-probe adapters import the core port and nothing else.
+  { dir: "packages/storage-fake", testOnly: new Set(["vitest"]) },
+  { dir: "packages/mount-fake", testOnly: new Set(["vitest"]) },
+  { dir: "packages/storage-synology", testOnly: new Set(["vitest"]) },
+  { dir: "packages/mount-ssh", testOnly: new Set(["vitest"]) },
   // Spec 056: the fake desired-state source imports the core port and nothing else.
   { dir: "packages/desired-fake", testOnly: new Set(["vitest"]) },
   // Spec 057: the secret-source adapters import the core port and nothing else.

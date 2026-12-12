@@ -35,6 +35,7 @@ import type {
   RuntimeInventoryService,
   SchedulerService,
   SecretsService,
+  StorageService,
   TimelineService,
 } from "@infra-plane/core";
 import type { Config } from "./config.js";
@@ -69,6 +70,8 @@ export interface AppDeps {
   readonly operations?: import("./agent-runtime-wiring.js").OperationsBinding;
   /** Health service; absent when no health source and no runtime is configured (spec 045). Start-up builds and starts it. */
   readonly health?: HealthService;
+  /** Storage service; absent when no storage is configured (spec 060). Start-up builds and starts it. */
+  readonly storage?: StorageService;
   /** Alert service; absent when alerts are not configured (spec 059). Start-up builds and starts it. */
   readonly alerts?: AlertService;
   /** Detector service, the `detectors` health source; absent with the alert service. */

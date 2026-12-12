@@ -32,6 +32,7 @@ import type {
   RuntimeInventoryService,
   SchedulerService,
   SecretsService,
+  StorageService,
   TimelineService,
 } from "@infra-plane/core";
 import type { SessionManager, SessionRecord } from "./auth/session.js";
@@ -60,6 +61,8 @@ export interface ApiServices {
   readonly runtime?: RuntimeInventoryService;
   /** The health service; absent when no health source and no runtime is configured (spec 045). */
   readonly health?: HealthService;
+  /** The storage service; absent when no storage is configured (spec 060). */
+  readonly storage?: StorageService;
   /** The alert service; absent when alerts are not configured: every alert route is 404 (spec 059). */
   readonly alerts?: AlertService;
   /** The detector service; present with the alert service. */
