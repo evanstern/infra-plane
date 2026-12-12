@@ -75,6 +75,8 @@ export interface HypervisorCapabilities {
   readonly snapshots: {
     readonly create: boolean;
     readonly rollback: boolean;
+    /** Spec 050: `deleteSnapshot` and the `snapshot.delete` precheck. */
+    readonly delete: boolean;
     readonly memoryState: boolean;
   };
   readonly configDigest: boolean;
@@ -93,6 +95,7 @@ export type HypervisorAction =
       readonly includeMemory: boolean;
     }
   | { readonly kind: "snapshot.rollback"; readonly name: string }
+  | { readonly kind: "snapshot.delete"; readonly name: string }
   | { readonly kind: "vm.backup"; readonly storage: string; readonly mode: "snapshot" };
 
 export type PrecheckResult =
@@ -120,6 +123,13 @@ export interface HypervisorPort {
   ): Promise<TaskRef>;
   /** MUST NOT start the VM afterwards; a snapshot with memory state resumes running by design. */
   rollback(ref: VmRef, opts: { name: string }): Promise<TaskRef>;
+  /**
+   * Deletes one snapshot of the VM (spec 050). The precheck refuses an unknown name, a locked VM
+   * and the hypervisor's "current" pseudo-entry; a snapshot the hypervisor will not delete (for
+   * example one with children, where it refuses) ends the task failed. Throws Invalid when
+   * capabilities().snapshots.delete is false.
+   */
+  deleteSnapshot(ref: VmRef, opts: { name: string }): Promise<TaskRef>;
   /** Empty when capabilities().backups.list is false. */
   listBackups(): Promise<HypervisorBackup[]>;
   /** Throws Invalid when capabilities().backups.create is false. */
