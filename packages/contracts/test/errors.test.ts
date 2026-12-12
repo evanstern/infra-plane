@@ -106,6 +106,7 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "storage.unknown_share": [404, false],
   "storage.unknown_instance": [404, false],
   "storage.no_remount": [409, false],
+  "storage.share_from_file": [409, false],
   "drift.not_found": [404, false],
   "secrets.bad_entity": [400, false],
   "deploy.no_runner": [409, false],

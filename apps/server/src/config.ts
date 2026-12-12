@@ -3089,6 +3089,11 @@ const readStorageFile = (
     const at = `instances[${n}] "${i.name}": `;
     if (instances.has(i.name)) add(at, "duplicate instance name");
     instances.add(i.name);
+    const declared = new Set<string>();
+    i.shares.forEach((sh, k) => {
+      if (declared.has(sh.name)) add(`${at}shares[${k}] "${sh.name}": `, "duplicate share name");
+      declared.add(sh.name);
+    });
     if (i.kind === "fake") {
       add(at, "kind fake is only for the demo (IP_STORAGE=fake)");
       return;

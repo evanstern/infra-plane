@@ -55,7 +55,7 @@ const wiki = engine({
 
 const empty = { nodes: [], vms: [], confirmedAt: null, stale: false };
 const treeOf = (engines: EngineSummary[]) =>
-  buildEstateTree(empty, [], undefined, [], { entries: [], rows: [] }, [], engines);
+  buildEstateTree(empty, [], undefined, [], { entries: [], rows: [] }, [], [], engines);
 
 afterEach(cleanup);
 
@@ -107,6 +107,7 @@ describe("the tree group", () => {
       [],
       { entries: [], rows: [] },
       [share],
+      [],
       [engine()],
     );
     expect(tree.children.map((n) => n.id)).toEqual(["group:shares", "group:engines"]);

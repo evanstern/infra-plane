@@ -23,6 +23,7 @@ export type RecordType =
   | "agent-runtime"
   | "agent-run"
   | "capacity-sample"
+  | "storage-share"
   | "agent-report"
   | "eval-run"
   | "host-facts"

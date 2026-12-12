@@ -359,6 +359,12 @@ export const ERROR_CODES = {
     retryable: false,
     message: "This mount probe cannot remount.",
   },
+  // Declared shares (spec 082): a file entry can be disabled, not deleted (ADR-0043).
+  "storage.share_from_file": {
+    status: 409,
+    retryable: false,
+    message: "That share is declared in the deployment file; disable it instead of removing it.",
+  },
   // Host hygiene (spec 048).
   "hygiene.bad_entity": {
     status: 400,

@@ -105,6 +105,13 @@ describe("storage wire schemas", () => {
       reachable: true,
       lastReadAt: "2026-12-12T10:00:00.000Z",
       error: null,
+      lastScanAt: "2026-12-12T10:00:00.000Z",
+      nextScanAt: "2026-12-12T10:01:00.000Z",
+      scanning: false,
+      accessMode: "fileStation",
+      account: "infra-plane-ro",
+      shareCount: 3,
+      hiddenCount: 1,
     };
     expect(storageInstanceViewSchema.parse(inst)).toEqual(inst);
     expect(shareViewSchema.parse(share)).toEqual(share);

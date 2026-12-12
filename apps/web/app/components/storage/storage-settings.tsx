@@ -11,18 +11,23 @@ import {
   TableRow,
 } from "@infra-plane/ui/components/ui/table";
 import { formatAgo, formatTime } from "@infra-plane/ui/lib/format";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { AddShareForm, RescanButton, ShareEntriesTable } from "~/components/storage/share-parts";
 import {
+  getInstanceShares,
   getStorageInstances,
   getStorageProbes,
+  type InstanceShares,
   type MountProbeStatusView,
   type StorageInstanceView,
 } from "~/lib/api";
+import { lastScannedText } from "~/lib/storage";
 import { useNowMs } from "~/lib/use-now";
 
 interface Loaded {
   instances: StorageInstanceView[];
   probes: MountProbeStatusView[];
+  shares: InstanceShares[];
 }
 
 function lastRead(at: string | null, nowMs: number): string {
@@ -37,20 +42,28 @@ export function StorageSettings() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const nowMs = useNowMs();
+  const [reload, setReload] = useState(0);
+  const changed = useCallback(() => setReload((n) => n + 1), []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `reload` is the refresh trigger
   useEffect(() => {
     let cancelled = false;
-    Promise.all([getStorageInstances(), getStorageProbes()]).then(
-      ([instances, probes]) => {
-        if (!cancelled) setLoaded({ instances, probes });
-      },
-      () => {
-        if (!cancelled) setFailed(true);
-      },
-    );
+    Promise.all([getStorageInstances(), getStorageProbes()])
+      .then(async ([instances, probes]) => {
+        const shares = await Promise.all(instances.map((i) => getInstanceShares(i.name)));
+        return { instances, probes, shares: shares.flatMap((x) => (x ? [x] : [])) };
+      })
+      .then(
+        (l) => {
+          if (!cancelled) setLoaded(l);
+        },
+        () => {
+          if (!cancelled) setFailed(true);
+        },
+      );
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reload]);
 
   if (failed) {
     return (
@@ -79,7 +92,10 @@ export function StorageSettings() {
       </CardHeader>
       <CardContent className="space-y-6">
         <section className="space-y-2">
-          <h3 className="text-sm font-medium">Instances</h3>
+          <div className="flex flex-wrap items-center gap-3">
+            <h3 className="text-sm font-medium">Instances</h3>
+            <RescanButton instance={null} onDone={changed} />
+          </div>
           <div className="overflow-x-auto">
             <Table aria-label="Storage instances">
               <TableHeader>
@@ -88,6 +104,7 @@ export function StorageSettings() {
                   <TableHead>Adapter</TableHead>
                   <TableHead>Last report</TableHead>
                   <TableHead>Reachable</TableHead>
+                  <TableHead>Scan</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -97,11 +114,42 @@ export function StorageSettings() {
                     <TableCell>{i.kind}</TableCell>
                     <TableCell>{lastRead(i.lastReadAt, nowMs)}</TableCell>
                     <TableCell>{yesNo(i.reachable, i.error)}</TableCell>
+                    <TableCell>
+                      <span className="mr-2 text-xs text-muted-foreground">
+                        {lastScannedText(i.lastScanAt, nowMs)}
+                      </span>
+                      <RescanButton instance={i.name} onDone={changed} />
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </div>
+        </section>
+        <section className="space-y-3" data-slot="declared-shares">
+          <h3 className="text-sm font-medium">Declared shares</h3>
+          <p className="text-sm text-muted-foreground">
+            A share you expect on an instance. One the read account cannot see is shown as not
+            visible, with the reason.
+          </p>
+          {loaded.shares.map((g) => {
+            const declared = g.entries.filter((e) => e.declared !== null);
+            return declared.length === 0 ? null : (
+              <div key={g.instance.name} className="space-y-1">
+                <p className="mono text-sm">{g.instance.name}</p>
+                <ShareEntriesTable
+                  instance={g.instance.name}
+                  entries={declared}
+                  onChanged={changed}
+                />
+              </div>
+            );
+          })}
+          <AddShareForm
+            instances={loaded.instances.map((i) => i.name)}
+            instance={null}
+            onAdded={changed}
+          />
         </section>
         <section className="space-y-2">
           <h3 className="text-sm font-medium">Mount probes</h3>

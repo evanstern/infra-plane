@@ -120,6 +120,7 @@ export const buildStorage = (
       instances: demo.instances,
       probes: [{ port: mounts.probe, timeoutMs: 5_000 }],
       mounts: mounts.mounts.map((m) => ({ ...m })),
+      declaredShares: demo.declared.map((d) => ({ ...d })),
     });
     return { service, fakes: { storage: demo.instances, probes: [mounts.probe] } };
   }
@@ -130,6 +131,13 @@ export const buildStorage = (
     instances: built.instances,
     probes: built.probes,
     mounts: s.mounts,
+    declaredShares: s.instances.flatMap((i) =>
+      i.shares.map((sh) => ({
+        instance: i.name,
+        name: sh.name,
+        ...(sh.note !== undefined ? { note: sh.note } : {}),
+      })),
+    ),
     forecast: s.forecast,
     intervalMs: built.intervalMs,
     sampleEveryMs: durationMs(s.sampling.every),

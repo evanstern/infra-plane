@@ -165,6 +165,24 @@ export function shareTabView(tab: string): ViewHandle {
   };
 }
 
+export const sharesView: ViewHandle = () => ({
+  key: "estate:shares",
+  name: "Shares",
+  icon: "view",
+  kind: "storage",
+});
+
+export const shareInstanceView: ViewHandle = (_data, { params }) => {
+  const name = params.instance ?? "";
+  return {
+    key: `shares:${name}`,
+    name: `Shares of ${name}`,
+    icon: "view",
+    kind: "storage",
+    subject: name,
+  };
+};
+
 export const enginesView: ViewHandle = () => {
   return { key: "estate:engines", name: "Context engines", icon: "view", kind: "engines" };
 };

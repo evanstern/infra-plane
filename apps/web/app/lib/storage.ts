@@ -4,9 +4,40 @@ import type {
   CapacityState,
   ClientMountView,
   MountState,
+  StorageInstanceView,
   StorageSubject,
 } from "@infra-plane/contracts";
+import { formatAgo, formatTime } from "@infra-plane/ui/lib/format";
 import type { PillSpec } from "~/lib/runtime";
+
+/** `/estate/shares`: the Shares page, every instance with its shares (spec 082 D5). */
+export const SHARES_ADDRESS = "/estate/shares";
+
+/** `/estate/shares/<instance>`: one instance's shares. */
+export const instanceAddress = (instance: string): string =>
+  `${SHARES_ADDRESS}/${encodeURIComponent(instance)}`;
+
+/** "Last scanned 14:02:11 (3 min ago)", or "Not scanned yet". */
+export function lastScannedText(at: string | null, nowMs: number): string {
+  if (at === null) return "Not scanned yet";
+  return nowMs > 0
+    ? `Last scanned ${formatTime(at)} (${formatAgo(at, nowMs)})`
+    : `Last scanned ${formatTime(at)}`;
+}
+
+/** "Next scan 14:03:11", or "No scan scheduled". */
+export const nextScanText = (at: string | null): string =>
+  at === null ? "No scan scheduled" : `Next scan ${formatTime(at)}`;
+
+/** The instance's health in a word for its header: reachable, or unreachable with the reason. */
+export const instanceHealthText = (i: Pick<StorageInstanceView, "reachable" | "error">): string =>
+  i.reachable ? "Reachable" : `Unreachable${i.error ? ` (${i.error})` : ""}`;
+
+/** "3 shares" or "3 shares, 1 not visible". */
+export function shareCountText(i: Pick<StorageInstanceView, "shareCount" | "hiddenCount">): string {
+  const n = `${i.shareCount} ${i.shareCount === 1 ? "share" : "shares"}`;
+  return i.hiddenCount > 0 ? `${n}, ${i.hiddenCount} not visible` : n;
+}
 
 /** `/estate/shares/<instance>/<share>`; each part is encoded. */
 export const shareAddress = (instance: string, share: string): string =>

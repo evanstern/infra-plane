@@ -27,6 +27,8 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "agent-runtime": ["conditionalWrite"],
   "agent-run": ["conditionalWrite"],
   "capacity-sample": ["conditionalWrite"],
+  // A declared share is one record per instance and name, updated in place; a remove is a tombstone (spec 082).
+  "storage-share": ["conditionalWrite"],
   // Written once and never updated (D1): no compare-and-set, but it must not be a lossy store.
   "agent-report": ["conditionalWrite"],
   // A running deploy is updated as events arrive (spec 058).

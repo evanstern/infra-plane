@@ -7,13 +7,14 @@ import {
   type EngineSummary,
   type RuntimeHostState,
   type ShareView,
+  type StorageInstanceView,
   type SubjectStateView,
 } from "@infra-plane/contracts";
 import { findState, type Rung } from "@infra-plane/ui/lib/states";
 import type { Inventory } from "~/lib/api";
 import { type PillSpec, stackAddress, stackFlagPill } from "~/lib/runtime";
 import { isGapCell, serviceAddress } from "~/lib/services";
-import { STORAGE_REPORT_ADDRESS, shareAddress } from "~/lib/storage";
+import { instanceAddress, SHARES_ADDRESS, shareAddress } from "~/lib/storage";
 
 export type TreeKind = "realm" | "group" | "node" | "vm" | "stack" | "service" | "share" | "engine";
 
@@ -180,40 +181,46 @@ function shareFlag(share: ShareView): TreeFlag | null {
 }
 
 /**
- * The "Shares" group (spec 060): shares in the order given, grouped by instance when there is
- * more than one. Null when there are no shares.
+ * The "Shares" group (spec 060, spec 082 D5): Shares, then one row per NAS instance, then that
+ * instance's shares. An instance with no readable share still has its row (its declared shares
+ * are on its page). Null when there is nothing to show.
  */
-function sharesGroup(shares: readonly ShareView[]): TreeNode | null {
-  if (shares.length === 0) return null;
-  const rows = (list: readonly ShareView[]): TreeNode[] =>
-    list.map((s) => ({
-      id: s.key,
-      kind: "share" as const,
-      name: s.name,
-      to: shareAddress(s.instance, s.name),
-      flag: shareFlag(s),
-      children: [],
-    }));
-  const instances = [...new Set(shares.map((s) => s.instance))];
-  const children: TreeNode[] =
-    instances.length > 1
-      ? instances.map((instance) => {
-          const own = rows(shares.filter((s) => s.instance === instance));
-          return {
-            id: `group:shares:${instance}`,
-            kind: "group" as const,
-            name: instance,
-            to: STORAGE_REPORT_ADDRESS,
-            flag: worst(own),
-            children: own,
-          };
-        })
-      : rows(shares);
+function sharesGroup(
+  shares: readonly ShareView[],
+  storageInstances: readonly StorageInstanceView[],
+): TreeNode | null {
+  const names = [
+    ...new Set([...storageInstances.map((i) => i.name), ...shares.map((s) => s.instance)]),
+  ];
+  if (names.length === 0) return null;
+  const children: TreeNode[] = names.map((instance) => {
+    const own: TreeNode[] = shares
+      .filter((s) => s.instance === instance)
+      .map((s) => ({
+        id: s.key,
+        kind: "share" as const,
+        name: s.name,
+        to: shareAddress(s.instance, s.name),
+        flag: shareFlag(s),
+        children: [],
+      }));
+    const view = storageInstances.find((i) => i.name === instance);
+    const down: TreeFlag | null =
+      view && !view.reachable ? { family: "Check", state: "down", detail: "unreachable" } : null;
+    return {
+      id: `group:shares:${instance}`,
+      kind: "group" as const,
+      name: instance,
+      to: instanceAddress(instance),
+      flag: topFlag([...(down ? [down] : []), ...own.flatMap((r) => (r.flag ? [r.flag] : []))]),
+      children: own,
+    };
+  });
   return {
     id: "group:shares",
     kind: "group",
     name: "Shares",
-    to: STORAGE_REPORT_ADDRESS,
+    to: SHARES_ADDRESS,
     flag: worst(children),
     children,
   };
@@ -263,6 +270,7 @@ export function buildEstateTree(
   hosts: readonly RuntimeHostState[] = [],
   catalog: ServiceTreeInput = { entries: [], rows: [] },
   shares: readonly ShareView[] = [],
+  storageInstances: readonly StorageInstanceView[] = [],
   engines: readonly EngineSummary[] = [],
 ): TreeNode {
   const backupFlags = new Map(subjects.map((s) => [s.subject.key, s.flags]));
@@ -345,7 +353,7 @@ export function buildEstateTree(
       children: loose,
     });
   }
-  const sharesRow = sharesGroup(shares);
+  const sharesRow = sharesGroup(shares, storageInstances);
   if (sharesRow) children.push(sharesRow);
   const enginesRow = enginesGroup(engines);
   if (enginesRow) children.push(enginesRow);

@@ -58,6 +58,7 @@ import {
   type DriftCheckView,
   type DriftReport,
   type DrillsResponse,
+  declaredShareRemovedSchema,
   dependenciesResponseSchema,
   dependencyGraphSchema,
   deploysResponseSchema,
@@ -124,6 +125,7 @@ import {
   type IncidentAcknowledgeRequest,
   type IncidentDeclareRequest,
   type IncidentView,
+  type InstanceShares,
   type Inventory,
   type InventoryNode,
   type InventoryVm,
@@ -133,6 +135,7 @@ import {
   inboxListSchema,
   inboxQuietSchema,
   incidentViewSchema,
+  instanceSharesSchema,
   inventorySchema,
   type LogCountInput,
   type LogCounts,
@@ -184,6 +187,7 @@ import {
   type ReconcileView,
   type RecordProofRequest,
   type RecordsResponse,
+  type RescanResult,
   type ResearchOpened,
   type RestoreProofView,
   type RoutesResponse,
@@ -192,6 +196,7 @@ import {
   type RunView,
   reconcileViewSchema,
   recordsResponseSchema,
+  rescanResultSchema,
   researchOpenedSchema,
   restoreProofSchema,
   revokedAgentKeySchema,
@@ -210,6 +215,7 @@ import {
   type SchemaOf,
   type SecretInventory,
   type ShareDetail,
+  type ShareEntry,
   type ShareView,
   type SnapshotListView,
   type SnapshotView,
@@ -227,6 +233,7 @@ import {
   scheduleSchema,
   secretInventorySchema,
   shareDetailSchema,
+  shareEntrySchema,
   shareViewSchema,
   snapshotListSchema,
   stackDetailSchema,
@@ -1069,7 +1076,16 @@ export function getNewSince(query: NewSinceQuery = {}): Promise<PatternReport> {
 }
 // ---- Storage health (spec 060) ----
 
-export type { ForecastDetail, MountProbeStatusView, ShareDetail, ShareView, StorageInstanceView };
+export type {
+  ForecastDetail,
+  InstanceShares,
+  MountProbeStatusView,
+  RescanResult,
+  ShareDetail,
+  ShareEntry,
+  ShareView,
+  StorageInstanceView,
+};
 export type StorageReportView = StorageReport;
 
 /** A deployment with no storage answers 404 on every storage route; that reads as none. */
@@ -1137,6 +1153,55 @@ export const getStorageForecast = (subject: string): Promise<ForecastDetail | nu
       request(`/api/storage/forecast/${encodeURIComponent(subject)}`, null, forecastDetailSchema),
     null,
   );
+
+/** One instance's shares, discovered and declared; null when storage or the instance is absent. */
+export const getInstanceShares = (instance: string): Promise<InstanceShares | null> =>
+  orAbsent(
+    () =>
+      request(
+        `/api/storage/instances/${encodeURIComponent(instance)}/shares`,
+        null,
+        instanceSharesSchema,
+      ),
+    null,
+  );
+
+/** POST /api/storage/rescan: re-reads one instance, or every instance when `instance` is absent. */
+export function rescanStorage(instance: string | null, csrf: string | null): Promise<RescanResult> {
+  return request("/api/storage/rescan", csrf, rescanResultSchema, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(instance === null ? {} : { instance }),
+  });
+}
+
+/** Declares a share on an instance (or changes its note or disabled flag). Operator only. */
+export function declareShare(
+  instance: string,
+  body: { name: string; note?: string | null; disabled?: boolean },
+  csrf: string | null,
+): Promise<ShareEntry> {
+  return request(
+    `/api/storage/instances/${encodeURIComponent(instance)}/declared-shares`,
+    csrf,
+    shareEntrySchema,
+    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) },
+  );
+}
+
+/** Removes a declaration the app holds; a declaration from the file is refused (409). */
+export async function removeDeclaredShare(
+  instance: string,
+  name: string,
+  csrf: string | null,
+): Promise<void> {
+  await request(
+    `/api/storage/instances/${encodeURIComponent(instance)}/declared-shares/${encodeURIComponent(name)}`,
+    csrf,
+    declaredShareRemovedSchema,
+    { method: "DELETE" },
+  );
+}
 
 /** "Remount" on a declared client mount: a plan, never a write on click. */
 export function createRemountPlan(

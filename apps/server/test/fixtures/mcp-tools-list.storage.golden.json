@@ -482,6 +482,26 @@
     }
   },
   {
+    "name": "storage_rescan",
+    "description": "Re-reads the share list and every share's facts from the storage instance now, instead of waiting for the next scheduled scan: use it after something changed on the NAS. `instance` scans only that instance; without it every instance is scanned. A scan already running is joined. It only reads the appliance. Returns each instance with when it was last scanned, when the next scheduled scan starts, its share count and how many declared shares it cannot see. An unreachable instance keeps its last good list and says why.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "instance": {
+          "description": "Only this storage instance; default all.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
     "name": "get_share",
     "description": "Reads one share: its volume, use and quota, Capacity state and fill date, the client mounts with their probed state, and its forecast with the samples behind it. `share` is <instance>/<share> or the entity key share:<instance>/<share>.",
     "inputSchema": {

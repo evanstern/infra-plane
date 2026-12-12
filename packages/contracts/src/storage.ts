@@ -30,6 +30,11 @@ export const storageCapabilitiesSchema = z.object({
 });
 export type StorageCapabilitiesView = z.infer<typeof storageCapabilitiesSchema>;
 
+/** How an adapter reads the appliance (spec 082 D4): with an administrator or as a plain reader. */
+export const STORAGE_ACCESS_MODES = ["admin", "fileStation"] as const;
+export const storageAccessModeSchema = z.enum(STORAGE_ACCESS_MODES);
+export type StorageAccessMode = z.infer<typeof storageAccessModeSchema>;
+
 export const storageInstanceViewSchema = z.object({
   name: z.string(),
   kind: z.string(),
@@ -38,6 +43,20 @@ export const storageInstanceViewSchema = z.object({
   lastReadAt: z.string().nullable(),
   /** A port error code (`Unreachable`, `Forbidden`, ...) or null. */
   error: z.string().nullable(),
+  /** When the last scan finished, good or not; null before the first one (spec 082 D2). */
+  lastScanAt: z.string().nullable(),
+  /** When the next scheduled scan starts; null when the poll is not running. */
+  nextScanAt: z.string().nullable(),
+  /** A scan of this instance is running now. */
+  scanning: z.boolean(),
+  /** `fileStation` when the read account is no administrator (it lists readable shares only). */
+  accessMode: storageAccessModeSchema.nullable(),
+  /** The read account's user name (configuration, not a secret), or null when not known. */
+  account: z.string().nullable(),
+  /** Shares read from the NAS at the last good read. */
+  shareCount: z.number().int().nonnegative(),
+  /** Declared shares the read account cannot see. */
+  hiddenCount: z.number().int().nonnegative(),
 });
 export type StorageInstanceView = z.infer<typeof storageInstanceViewSchema>;
 
@@ -82,6 +101,104 @@ export const shareViewSchema = z.object({
   at: z.string(),
 });
 export type ShareView = z.infer<typeof shareViewSchema>;
+
+// ---- declared shares, visibility and the re-scan (spec 082) ----
+
+/** A share name an operator declares: one path segment, no slash, backslash or control char. */
+const plainName = (s: string): boolean =>
+  ![...s].some((c) => c === "/" || c === "\\" || c.charCodeAt(0) < 32);
+export const shareNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .refine(plainName, "a share name has no slash or control character");
+
+export const DECLARED_SHARE_SOURCES = ["file", "app"] as const;
+export const declaredShareSourceSchema = z.enum(DECLARED_SHARE_SOURCES);
+export type DeclaredShareSource = z.infer<typeof declaredShareSourceSchema>;
+
+/** One entry of `shares:` of an instance in the deployment file. */
+export const declaredShareFileSchema = z.object({
+  name: shareNameSchema,
+  note: z.string().max(300).optional(),
+});
+export type DeclaredShareFile = z.infer<typeof declaredShareFileSchema>;
+
+/** `POST /api/storage/instances/:instance/declared-shares`. `disabled` hides a file entry. */
+export const declaredSharePutRequestSchema = z.object({
+  name: shareNameSchema,
+  note: z.string().max(300).nullable().optional(),
+  disabled: z.boolean().optional(),
+});
+export type DeclaredSharePutRequest = z.infer<typeof declaredSharePutRequestSchema>;
+
+export const SHARE_VISIBILITIES = ["visible", "not-visible"] as const;
+export const shareVisibilitySchema = z.enum(SHARE_VISIBILITIES);
+export type ShareVisibility = z.infer<typeof shareVisibilitySchema>;
+
+/** Why a declared share is not visible, and what to do about it. */
+export const shareReasonSchema = z.object({
+  /** `no-read-access`, `not-found`, `not-scanned`. */
+  code: z.enum(["no-read-access", "not-found", "not-scanned"]),
+  /** One sentence. Names the read account for `no-read-access`. */
+  summary: z.string(),
+  /** The fix, as steps for the NAS's own admin screens; the adapter words it. */
+  fix: z.string(),
+});
+export type ShareReason = z.infer<typeof shareReasonSchema>;
+
+export const shareEntrySchema = z.object({
+  /** `share:<instance>/<name>`. */
+  key: z.string(),
+  name: z.string(),
+  visibility: shareVisibilitySchema,
+  /** Declared by an operator (file or app); a discovered share only is `null`. */
+  declared: declaredShareSourceSchema.nullable(),
+  /** True when a file entry is disabled by an app record (it is then not shown as hidden). */
+  disabled: z.boolean(),
+  note: z.string().nullable(),
+  /** The record version of the app overlay, for edits; null when there is none. */
+  version: z.number().int().positive().nullable(),
+  /** The share's facts; null when it is not visible. */
+  share: z.lazy(() => shareViewSchema).nullable(),
+  /** Why it is not visible; null when it is. */
+  reason: shareReasonSchema.nullable(),
+});
+export type ShareEntry = z.infer<typeof shareEntrySchema>;
+
+/** `GET /api/storage/instances/:instance/shares`. */
+export const instanceSharesSchema = z.object({
+  instance: storageInstanceViewSchema,
+  /** Said when the account reads shares only through File Station; null otherwise. */
+  note: z.string().nullable(),
+  /** The last scan failed; the shares are those of the last good read (spec 082 edge case). */
+  stale: z.boolean(),
+  entries: z.array(shareEntrySchema),
+});
+export type InstanceShares = z.infer<typeof instanceSharesSchema>;
+
+/** `DELETE /api/storage/instances/:instance/declared-shares/:name`. */
+export const declaredShareRemovedSchema = z.object({
+  instance: z.string(),
+  name: z.string(),
+  removed: z.literal(true),
+});
+export type DeclaredShareRemoved = z.infer<typeof declaredShareRemovedSchema>;
+
+/** `POST /api/storage/rescan` body: one instance, or every instance when absent. */
+export const rescanRequestSchema = z.object({
+  instance: z.string().min(1).optional(),
+});
+export type RescanRequest = z.infer<typeof rescanRequestSchema>;
+
+export const rescanResultSchema = z.object({
+  /** When the request was served. */
+  scannedAt: z.string(),
+  /** The instances scanned, as they read after the scan. */
+  instances: z.array(storageInstanceViewSchema),
+});
+export type RescanResult = z.infer<typeof rescanResultSchema>;
 
 export const forecastSchema = z.object({
   /** A share key, `volume:<instance>/<id>` or `vm:<id>/disk`. */
@@ -221,6 +338,8 @@ export const storageInstanceConfigSchema = z.object({
   passwordEnv: z.string().optional(),
   /** A PEM file path for a private CA (as the hypervisor adapter does). */
   caFile: z.string().optional(),
+  /** Shares the operator expects on this instance, whether or not the read account can see them. */
+  shares: z.array(declaredShareFileSchema).default([]),
 });
 export type StorageInstanceConfig = z.infer<typeof storageInstanceConfigSchema>;
 

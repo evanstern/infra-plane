@@ -8,16 +8,18 @@ has is a remount on a client host, through the gate (ADR-0009). The design is
 
 What you get once it is configured:
 
-- a **Shares** group in the estate tree (grouped by instance when there is more than one) and a
-  page per share, `/estate/shares/<instance>/<share>`, with Overview, Health, Dependencies and
-  Changes tabs;
+- a **Shares** page, `/estate/shares`, and a **Shares** group in the estate tree: Shares, then
+  each NAS instance, then its shared folders (`/estate/shares/<instance>` lists one instance's
+  folders), with a **Re-scan** button and the last and next scan time of each instance;
+- a page per share, `/estate/shares/<instance>/<share>`, with Overview, Health, Dependencies and
+  Changes tabs; its breadcrumb is Estate / Shares / instance / share;
 - the **Storage report**, `/estate/reports/storage`: every share, volume and VM disk with use,
   Capacity state and fill date;
 - stale or missing mounts as checks in the Health report (and on the share's and the VM's Health
   tabs), and a **Remount** action that makes a plan;
 - a `storage.will-fill` item in the Inbox, under "This week", with the chart as its evidence;
 - a **Storage** section in Settings (instances and mount probes), the read operations
-  `list_storage`, `get_share` and `get_storage_forecast`, and the plan operation `propose_remount`
+  `list_storage`, `get_share`, `get_storage_forecast` and `storage_rescan`, and the plan operation `propose_remount`
   for agents (they may propose a remount, never approve it);
 - storage as a live source for cited answers in the assistant.
 
@@ -44,7 +46,8 @@ file, the entry and the rule, never a credential. Every field except `instances`
       "url": "https://nas.example.internal:5001",
       "userEnv": "IP_NAS_A_USER",
       "passwordEnv": "IP_NAS_A_PASSWORD",
-      "caFile": "/run/secrets/nas-ca.pem"
+      "caFile": "/run/secrets/nas-ca.pem",
+      "shares": [{ "name": "downloads", "note": "Expected here" }]
     }
   ],
   "probes": [
@@ -71,30 +74,31 @@ file, the entry and the rule, never a credential. Every field except `instances`
 }
 ```
 
-| Field                                | Meaning                                                                                                                                           |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sampling.every`                     | How often a capacity sample is written for each share, volume and VM disk. `<n>` with `ms`, `s`, `m`, `h` or `d`. Default `1h`.                   |
-| `sampling.keepDays`                  | Retention advisory. The record store has no delete yet, so nothing is pruned (spec 060, deviation D9). Default 400.                               |
-| `forecast.windowDays`                | Days of samples the line is fitted to. Default 30.                                                                                                |
-| `forecast.horizonDays`               | A fill date within this many days makes the state `filling`. Default 90.                                                                          |
-| `forecast.minDays`                   | Days between the first and last sample before a line is fitted; with fewer the state is `unknown`. Default 7.                                     |
-| `forecast.fullPct`                   | Percent used at or above which the state is `full`, whatever the trend. Default 95.                                                               |
-| `instances[].name`                   | Unique name, no `/`. It is part of the share key `share:<instance>/<share>`.                                                                      |
-| `instances[].kind`                   | `synology`. `fake` is refused here; it exists only through `IP_STORAGE=fake`. A second Synology is another entry; a new product is a new adapter. |
-| `instances[].url`                    | Origin of the NAS's web API, `http(s)`.                                                                                                           |
-| `instances[].userEnv`, `passwordEnv` | Names of the environment variables that hold the read-only account. An unset variable refuses start-up, by name.                                  |
-| `instances[].caFile`                 | PEM file of the private CA that signed the NAS certificate.                                                                                       |
-| `probes[].name`                      | Unique name; a mount names it in `probe`.                                                                                                         |
-| `probes[].kind`                      | `ssh`. `fake` is demo only.                                                                                                                       |
-| `probes[].user`, `knownHostsFile`    | The remote account and the known-hosts file the host key is checked against.                                                                      |
-| `probes[].keyFileEnv`                | Name of the environment variable that holds the **path** of the private key file (never the key).                                                 |
-| `probes[].every`, `timeout`          | Probe interval (the shortest one sets the poll interval of the whole service) and the bound on one `stat`. Defaults `60s` and `5s`.               |
-| `mounts[].host`                      | A plain host name the probe connects to.                                                                                                          |
-| `mounts[].vm`                        | The VM the host runs on, when it has one: the mount's check also shows on that VM.                                                                |
-| `mounts[].mountPoint`                | Absolute path, matching `^/[A-Za-z0-9._/-]+$`, no `..` segment.                                                                                   |
-| `mounts[].share`                     | `<instance>/<share>`; the instance must be listed.                                                                                                |
-| `mounts[].mode`                      | `rw` (default) or `ro`. A mount declared `rw` but mounted read-only is `read-only`.                                                               |
-| `mounts[].probe`                     | The name of a listed probe.                                                                                                                       |
+| Field                                | Meaning                                                                                                                                                  |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sampling.every`                     | How often a capacity sample is written for each share, volume and VM disk. `<n>` with `ms`, `s`, `m`, `h` or `d`. Default `1h`.                          |
+| `sampling.keepDays`                  | Retention advisory. The record store has no delete yet, so nothing is pruned (spec 060, deviation D9). Default 400.                                      |
+| `forecast.windowDays`                | Days of samples the line is fitted to. Default 30.                                                                                                       |
+| `forecast.horizonDays`               | A fill date within this many days makes the state `filling`. Default 90.                                                                                 |
+| `forecast.minDays`                   | Days between the first and last sample before a line is fitted; with fewer the state is `unknown`. Default 7.                                            |
+| `forecast.fullPct`                   | Percent used at or above which the state is `full`, whatever the trend. Default 95.                                                                      |
+| `instances[].name`                   | Unique name, no `/`. It is part of the share key `share:<instance>/<share>`.                                                                             |
+| `instances[].kind`                   | `synology`. `fake` is refused here; it exists only through `IP_STORAGE=fake`. A second Synology is another entry; a new product is a new adapter.        |
+| `instances[].url`                    | Origin of the NAS's web API, `http(s)`.                                                                                                                  |
+| `instances[].userEnv`, `passwordEnv` | Names of the environment variables that hold the read-only account. An unset variable refuses start-up, by name.                                         |
+| `instances[].caFile`                 | PEM file of the private CA that signed the NAS certificate.                                                                                              |
+| `instances[].shares`                 | Shares you expect on the instance, `{name, note?}`, whether or not the read account can see them (see "Declared shares"). Names are unique per instance. |
+| `probes[].name`                      | Unique name; a mount names it in `probe`.                                                                                                                |
+| `probes[].kind`                      | `ssh`. `fake` is demo only.                                                                                                                              |
+| `probes[].user`, `knownHostsFile`    | The remote account and the known-hosts file the host key is checked against.                                                                             |
+| `probes[].keyFileEnv`                | Name of the environment variable that holds the **path** of the private key file (never the key).                                                        |
+| `probes[].every`, `timeout`          | Probe interval (the shortest one sets the poll interval of the whole service) and the bound on one `stat`. Defaults `60s` and `5s`.                      |
+| `mounts[].host`                      | A plain host name the probe connects to.                                                                                                                 |
+| `mounts[].vm`                        | The VM the host runs on, when it has one: the mount's check also shows on that VM.                                                                       |
+| `mounts[].mountPoint`                | Absolute path, matching `^/[A-Za-z0-9._/-]+$`, no `..` segment.                                                                                          |
+| `mounts[].share`                     | `<instance>/<share>`; the instance must be listed.                                                                                                       |
+| `mounts[].mode`                      | `rw` (default) or `ro`. A mount declared `rw` but mounted read-only is `read-only`.                                                                      |
+| `mounts[].probe`                     | The name of a listed probe.                                                                                                                              |
 
 The credentials stay in Vaultwarden. The server reads each named variable once at start-up; they
 are never written to the file, logged or put in an error.
@@ -146,6 +150,55 @@ Check the first reading against your NAS before relying on it, and tell the oper
 
 An instance that cannot be read keeps its last good data. Its shares show the read time and a
 notice names the instance; nothing is shown as healthy because it could not be read.
+
+## Re-scan: read the NAS now
+
+The poll reads every instance once a minute. After you change something on the NAS (a folder, a
+permission), press **Re-scan** on the Shares page (per instance, or **Re-scan all**), on an
+instance's page or in Settings, instead of waiting. The same is the read operation
+`storage_rescan` (optional `instance`; in the default tool set; it only reads the NAS) and
+`POST /api/storage/rescan` (body `{"instance": "nas-a"}` or `{}`).
+
+A re-scan signs the adapter in again first, so a permission granted since the last sign-in is
+seen (a DSM session keeps the rights the account had when it signed in; the adapter also signs in
+again every five minutes), then reads the share list and every share's facts. A scan that is
+running for an instance is joined, not repeated. Each instance shows **Last scanned** (when the
+last scan finished, even if it failed) and **Next scan**. An instance that cannot be read keeps its
+last list, marked as from the last good read, with the error. The audit log records who asked for
+a re-scan.
+
+## Declared shares
+
+An account outside the administrators group lists only the shared folders it may read, so a folder
+it cannot read is simply absent. To make that visible, **declare** the share by name:
+
+- in the deployment file, under the instance: `"shares": [{ "name": "downloads", "note": "..." }]`;
+- in the app: **Add a share** on the instance's page (`/estate/shares/<instance>`), or Settings →
+  Storage → Declared shares. The app stores it as a `storage-share` record; an operator only (an
+  agent has no operation that changes declared shares). `POST
+  /api/storage/instances/<instance>/declared-shares` (`{name, note?, disabled?}`) and `DELETE
+  /api/storage/instances/<instance>/declared-shares/<name>` are the API.
+
+The file is the baseline (ADR-0043): a share declared in the file cannot be removed in the app,
+only **disabled** (and enabled again); a share the app declares can be removed. A declared name
+that the NAS lists is shown once, as a normal share (declared and discovered shares merge by name).
+`GET /api/storage/instances/<instance>/shares` returns both with their visibility.
+
+A declared share the read account cannot see is shown as **Not visible**, with the reason:
+
+| Reason           | Said when                                                                                                                                                             |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `no-read-access` | The adapter is in File Station mode (or its mode is not known): the account lacks read access, or the name does not match. Names the account and gives the fix steps. |
+| `not-found`      | The adapter reads as an administrator and the NAS lists no such folder: a typo or a rename.                                                                           |
+| `not-scanned`    | The instance has not been read yet (for example it is unreachable).                                                                                                   |
+
+An instance read through File Station also carries the note "Only shares this account can read are
+listed." The adapter exposes its mode (`admin` or `fileStation`) and its fix wording, so another
+vendor's adapter words its own steps.
+
+**To fix a Not visible share on a Synology NAS**: in DSM open Control Panel, Shared Folder, select
+the folder, Edit, Permissions; set the read account (shown in the reason) to **Read only**, save,
+and press Re-scan. infra-plane never changes permissions. The share then shows as a normal share.
 
 ## What the SSH probe runs
 
