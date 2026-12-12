@@ -1,0 +1,25 @@
+---
+id: TASK-108
+title: 'Restore drills: scope the token with a resource pool'
+status: To Do
+assignee: []
+created_date: '2026-12-12T02:45:00Z'
+labels:
+  - debt
+dependencies: []
+priority: medium
+ordinal: 106000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Found 2026-12-12 by reading the Proxmox VE 8.4 source. When a VM is destroyed, Proxmox removes every permission set on that VM's own path. docs/restore-drills.md advises scoping the token's extra rights to the drill id range. With that set-up the first drill passes, its tear-down removes the permission on the lowest id, and the next drill is refused. A resource pool keeps its permissions: the adapter restores into a named pool and the rights are set on the pool. This must be done before drills run on a schedule.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 An optional setting names a resource pool, and the restore passes it to the hypervisor
+- [ ] #2 Two drills in a row pass when the token holds its drill rights on the pool only
+- [ ] #3 docs/restore-drills.md lists the exact rights for the pool, the storages, the source VM and the bridge, and warns that per-VM permissions are removed at tear-down
+<!-- AC:END -->
