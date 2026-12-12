@@ -12,6 +12,8 @@
 import { randomBytes } from "node:crypto";
 import {
   type ApprovalVia,
+  type BackupEstimateView,
+  type BackupPlanDisks,
   type BlastRadiusView,
   isDrillPlanAction,
   isExtPlanAction,
@@ -20,6 +22,7 @@ import {
   isStackPlanAction,
   isStoragePlanAction,
   isWorkloadPlanAction,
+  type PlanWarning,
 } from "@infra-plane/contracts";
 import type { Actor } from "../domain/audit.js";
 import { captureFingerprint, driftFields, type Fingerprint } from "../domain/fingerprint.js";
@@ -58,6 +61,8 @@ import type { HypervisorAction, HypervisorPort, TaskRef, Vm, VmRef } from "../po
 import type { RecordStorePort, StoredRecord } from "../ports/record-store.js";
 import type { WorkloadRuntimePort } from "../ports/workload-runtime.js";
 import type { AuditService } from "./audit-service.js";
+import { estimateBackup, planDisks, skipRefusal } from "./backups/skip-check.js";
+import type { BackupSkipService } from "./backups/skip-list.js";
 import { createDiskFamily } from "./gate-disk.js";
 import { createDrillFamily, type DrillGateOptions } from "./gate-drill.js";
 import { createExtFamily, type ExtGateOptions } from "./gate-ext.js";
@@ -82,6 +87,12 @@ export type { ApprovalVia };
 export interface DecisionOptions {
   /** Where the operator decided. Absent: the plan page, and the record carries no `via`. */
   readonly via?: ApprovalVia;
+  /**
+   * Spec 081 D10: the codes of the plan's warnings that the operator overrides. Approve only. The
+   * plan page is the one caller that sends them; an approval that does not name every warning of
+   * the plan is refused with `plan.warning-not-overridden`.
+   */
+  readonly overrideWarnings?: readonly string[];
 }
 
 export type OperatorActor = Extract<Actor, { kind: "operator" }>;
@@ -98,6 +109,8 @@ export interface ApprovalRecord extends StoredRecord {
   readonly decidedAt: string;
   /** Where the operator decided (spec 040); absent means the plan page. */
   readonly via?: ApprovalVia;
+  /** The plan warnings the approval overrode (spec 081 D10); absent when it overrode none. */
+  readonly overriddenWarnings?: readonly string[];
 }
 
 interface TargetCounterRecord extends StoredRecord {
@@ -147,6 +160,16 @@ export interface GateOptions {
   readonly backupStepDeadlineMs?: number;
   /** Target storage of a `vm.backup` plan that names none (IP_BACKUP_VM_STORAGE). */
   readonly backupDefaultStorage?: string;
+  /**
+   * The skip list (spec 081): a `vm.backup` plan is refused when a listed disk of the VM has no
+   * false `backup` option. Absent: no entries.
+   */
+  readonly backupSkip?: Pick<BackupSkipService, "entriesFor">;
+  /**
+   * Spec 081 D8: a `vm.backup` plan whose size estimate is more than this many bytes carries the
+   * warning `backup.too-big`. Absent or 0: no warning.
+   */
+  readonly backupWarnBytes?: number | null;
   /** Injected for tests; defaults to a real timer. */
   readonly sleep?: (ms: number) => Promise<void>;
   /** Cap on stored task-log lines per step. Default TASK_LOG_MAX_LINES. */
@@ -267,6 +290,17 @@ const lastBackupText = (target: { hasPrevious: boolean; lastSizeBytes: number | 
     ? "The size of the newest backup is not known."
     : `The newest backup is ${formatSize(target.lastSizeBytes)}.`;
 };
+
+/** The warning code of a backup estimated above the limit (spec 081 D9). */
+export const BACKUP_TOO_BIG = "backup.too-big";
+
+/** Decimal gigabytes, the unit of IP_BACKUP_WARN_SIZE_GB (10^9 bytes). */
+const gb = (bytes: number): string => `${(bytes / 1e9).toFixed(1)} GB`;
+
+const estimateText = (e: BackupEstimateView | undefined): string =>
+  e === undefined
+    ? "No size estimate is known."
+    : `The size is estimated at ${gb(e.bytes)}, from ${e.basis === "last-backup" ? "the newest backup" : "the sizes of the disks it includes"}.`;
 
 const counterId = (adapter: string, vmid: number): string =>
   `urn:infra-plane:target-counter:${encodeURIComponent(adapter)}:${vmid}`;
@@ -888,6 +922,26 @@ export const createGate = (opts: GateOptions): Gate => {
     if (plan.version !== planVersion) {
       throw new GateError("stale-version", "the plan changed since it was shown; reload it");
     }
+    // Spec 081 D10 and D11: every warning of the plan must be named. The plan page is the only
+    // caller that sends the codes; a chat approval is refused, and so is any other path that does
+    // not name them, because this is the one function every approval goes through.
+    const warnings = decision === "approve" ? (plan.warnings ?? []) : [];
+    if (warnings.length > 0) {
+      if (decisionOpts.via === "chat") {
+        throw new GateError(
+          "plan.warning-not-overridden",
+          "this plan has a warning that can be overridden only on the plan page",
+        );
+      }
+      const given = new Set(decisionOpts.overrideWarnings ?? []);
+      const missing = warnings.filter((w) => !given.has(w.code));
+      if (missing.length > 0) {
+        throw new GateError(
+          "plan.warning-not-overridden",
+          `override the warning to approve this plan: ${missing.map((w) => w.code).join(", ")}`,
+        );
+      }
+    }
     const approval: ApprovalRecord = {
       id: newId("approval"),
       version: 1,
@@ -898,6 +952,7 @@ export const createGate = (opts: GateOptions): Gate => {
       planVersion,
       decidedAt: iso(),
       ...(decisionOpts.via === undefined ? {} : { via: decisionOpts.via }),
+      ...(warnings.length > 0 ? { overriddenWarnings: warnings.map((w) => w.code) } : {}),
     };
     const next = {
       ...plan,
@@ -948,9 +1003,34 @@ export const createGate = (opts: GateOptions): Gate => {
       let prepared = prepare(action, input.params ?? {});
       const vm = await locate(vmid);
       let backupTarget: BackupTarget | null = null;
+      let backupDisks: BackupPlanDisks | undefined;
+      let backupEstimate: BackupEstimateView | undefined;
+      const warnings: PlanWarning[] = [];
       if (action === "vm.backup") {
         backupTarget = await finishBackup(vm, prepared);
         prepared = backupTarget.prepared;
+        // Spec 081 D4 and D6: a listed disk without the mark refuses the plan before the adapter's
+        // own checks, so the reason names the entry and the command. The facts hold no device path.
+        const facts = hypervisor.backupDisks
+          ? await hv(() =>
+              (hypervisor.backupDisks as NonNullable<typeof hypervisor.backupDisks>)(vm.ref),
+            )
+          : null;
+        if (facts !== null) {
+          const entries = (await opts.backupSkip?.entriesFor(vm.ref.vmid)) ?? [];
+          const refusal = skipRefusal(vm.ref.vmid, entries, facts);
+          if (refusal !== null) throw new GateError("precheck-failed", redactSecrets(refusal));
+          backupDisks = planDisks(entries, facts);
+        }
+        backupEstimate =
+          estimateBackup(backupDisks?.included ?? null, backupTarget.lastSizeBytes) ?? undefined;
+        const limit = opts.backupWarnBytes ?? 0;
+        if (limit > 0 && backupEstimate !== undefined && backupEstimate.bytes > limit) {
+          warnings.push({
+            code: BACKUP_TOO_BIG,
+            message: `The backup is estimated at ${gb(backupEstimate.bytes)}, above the limit of ${gb(limit)}.`,
+          });
+        }
       }
       if (
         prepared.snapshotName !== null &&
@@ -1023,7 +1103,7 @@ export const createGate = (opts: GateOptions): Gate => {
           break;
         }
         case "vm.backup":
-          expectedResult = `VM ${vm.name} (${vm.ref.vmid}) will be backed up to storage ${prepared.params.storage as string} in snapshot mode; the VM keeps running. ${lastBackupText(backupTarget)}`;
+          expectedResult = `VM ${vm.name} (${vm.ref.vmid}) will be backed up to storage ${prepared.params.storage as string} in snapshot mode; the VM keeps running. ${lastBackupText(backupTarget)} ${estimateText(backupEstimate)}`;
           break;
       }
       const counter = await ensureCounter(vmCounter(vmid));
@@ -1040,6 +1120,9 @@ export const createGate = (opts: GateOptions): Gate => {
         ),
         destructive: action === "snapshot.rollback" || action === "snapshot.delete",
         expectedResult,
+        ...(backupDisks ? { backupDisks } : {}),
+        ...(backupEstimate ? { backupEstimate } : {}),
+        ...(warnings.length > 0 ? { warnings } : {}),
       };
     },
 
@@ -1271,6 +1354,9 @@ export const createGate = (opts: GateOptions): Gate => {
         outcomeMessage: null,
         ...(blastRadius ? { blastRadius } : {}),
         ...(planned.previews ? { previews: planned.previews } : {}),
+        ...(planned.backupDisks ? { backupDisks: planned.backupDisks } : {}),
+        ...(planned.backupEstimate ? { backupEstimate: planned.backupEstimate } : {}),
+        ...(planned.warnings && planned.warnings.length > 0 ? { warnings: planned.warnings } : {}),
       };
       await store.put("plan", plan as PlanRecord & StoredRecord);
       return plan;

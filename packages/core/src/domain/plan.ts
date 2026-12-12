@@ -8,6 +8,8 @@
 // Every timestamp except createdAt is an ISO string: record stores revive only createdAt as a
 // Date, so a Date field would compare as a string on one store and a Date on another.
 import {
+  type BackupEstimateView,
+  type BackupPlanDisks,
   type BlastRadiusView,
   type DeployPreview,
   type DrillPlanTarget,
@@ -20,6 +22,7 @@ import {
   type PlanOutcome,
   type PlanStatus,
   type PlanStepKind,
+  type PlanWarning,
   type StackPlanTarget,
   type StepStatus,
 } from "@infra-plane/contracts";
@@ -130,6 +133,12 @@ export interface PlanRecord {
   readonly blastRadius?: BlastRadiusView;
   /** What a stack plan shows before approval (spec 058): each preview the runner offers. */
   readonly previews?: readonly DeployPreview[];
+  /** Warnings an approval must override (spec 081 D9); absent on plans without one. */
+  readonly warnings?: readonly PlanWarning[];
+  /** A backup plan's included and skipped disks (spec 081 D6); no device path. */
+  readonly backupDisks?: BackupPlanDisks;
+  /** A backup plan's size estimate (spec 081 D7). */
+  readonly backupEstimate?: BackupEstimateView;
   readonly [field: string]: unknown;
 }
 
@@ -175,6 +184,10 @@ export type GateErrorCode = Extract<
   | "host_access.not_found"
   | "host_access.read_only"
   | "host_access.invalid"
+  | "backup_skip.conflict"
+  | "backup_skip.not_found"
+  | "backup_skip.invalid"
+  | "plan.warning-not-overridden"
   | "expiry.conflict"
   | "expiry.invalid"
   | "expiry.not_configured"

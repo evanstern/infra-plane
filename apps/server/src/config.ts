@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import {
   type AlertsConfig,
   alertsConfigSchema,
+  type BackupSkipEntry,
+  backupSkipFileSchema,
   DEPENDENCY_SOURCES,
   type ExpiryConfigFile,
   evalIdSchema,
@@ -572,6 +574,17 @@ export interface Config {
     readonly proofMaxAgeDays: number;
     /** Default target storage for `vm.backup`. */
     readonly vmStorage: string | undefined;
+    /** Path of the skip list file (spec 081); null when none is configured. */
+    readonly skipFile: string | null;
+    /** The skip file's entries: the baseline the app's records overlay. Empty without a file. */
+    readonly skipEntries: readonly BackupSkipEntry[];
+    /**
+     * A `vm.backup` plan estimated above this many bytes carries a warning the operator must
+     * override (spec 081 D8, IP_BACKUP_WARN_SIZE_GB in units of 10^9 bytes); null: off.
+     */
+    readonly warnSizeBytes: number | null;
+    /** A local storage for fleecing during a backup (spec 081 D12); undefined: no fleecing. */
+    readonly fleecingStorage: string | undefined;
     readonly stepDeadlineMs: number;
   };
 }
@@ -817,6 +830,19 @@ const schema = z.object({
     .max(3650, { error: "must be a whole number from 1 to 3650" })
     .default(30),
   IP_BACKUP_VM_STORAGE: optional,
+  IP_BACKUP_SKIP_FILE: optional,
+  IP_BACKUP_FLEECING_STORAGE: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/, {
+      error: "must be a storage id: letters, digits, . - _, at most 100 characters",
+    })
+    .optional(),
+  IP_BACKUP_WARN_SIZE_GB: z.coerce
+    .number({ error: "must be a number from 0 to 100000 (0 turns the warning off)" })
+    .min(0, { error: "must be a number from 0 to 100000 (0 turns the warning off)" })
+    .max(100000, { error: "must be a number from 0 to 100000 (0 turns the warning off)" })
+    .default(200),
   IP_BACKUP_STEP_DEADLINE_MIN: z.coerce
     .number({ error: "must be a whole number from 15 to 1440" })
     .int({ error: "must be a whole number from 15 to 1440" })
@@ -2975,6 +3001,24 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       problems.push(`IP_BACKUP_SUBJECTS_FILE: ${subjectsFile}: the file ${why}`);
     }
   }
+  // The skip list (spec 081, ADR-0043): a file is the baseline; a bad file stops start-up.
+  let skipEntries: BackupSkipEntry[] = [];
+  const skipFile = e.IP_BACKUP_SKIP_FILE;
+  if (skipFile !== undefined) {
+    try {
+      const parsedSkip = backupSkipFileSchema.safeParse(JSON.parse(read(skipFile)));
+      if (parsedSkip.success) skipEntries = parsedSkip.data;
+      else {
+        for (const issue of parsedSkip.error.issues) {
+          const where = issue.path.length ? `${issue.path.join(".")}: ` : "";
+          problems.push(`IP_BACKUP_SKIP_FILE: ${skipFile}: ${where}${issue.message}`);
+        }
+      }
+    } catch (err) {
+      const why = err instanceof SyntaxError ? "is not valid JSON" : "cannot be read";
+      problems.push(`IP_BACKUP_SKIP_FILE: ${skipFile}: the file ${why}`);
+    }
+  }
   let runtime: RuntimeConfig | null = null;
   const runtimeFile = e.IP_RUNTIME_HOSTS_FILE;
   if (e.IP_RUNTIME !== undefined && runtimeFile !== undefined) {
@@ -3406,6 +3450,10 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       verifyBytes: e.IP_BACKUP_VERIFY_BYTES,
       proofMaxAgeDays: e.IP_BACKUP_PROOF_MAX_AGE_DAYS,
       vmStorage: e.IP_BACKUP_VM_STORAGE,
+      skipFile: skipFile ?? null,
+      skipEntries,
+      warnSizeBytes: e.IP_BACKUP_WARN_SIZE_GB === 0 ? null : e.IP_BACKUP_WARN_SIZE_GB * 1e9,
+      fleecingStorage: e.IP_BACKUP_FLEECING_STORAGE,
       stepDeadlineMs: e.IP_BACKUP_STEP_DEADLINE_MIN * 60_000,
     },
   };

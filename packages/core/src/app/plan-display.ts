@@ -89,6 +89,7 @@ export const planPayload = (plan: PlanRecord, variant: PlanVariant): PlanPayload
         rawChange: planRawChange(plan),
         ...(plan.blastRadius ? { blastRadius: plan.blastRadius } : {}),
         ...(plan.previews && plan.previews.length > 0 ? { previews: [...plan.previews] } : {}),
+        ...(plan.warnings && plan.warnings.length > 0 ? { warnings: [...plan.warnings] } : {}),
       };
     case "row":
       return { variant, ...common };

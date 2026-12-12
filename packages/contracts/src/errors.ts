@@ -154,6 +154,28 @@ export const ERROR_CODES = {
     retryable: false,
     message: "Those host access settings are not valid.",
   },
+  // Backup skip list (spec 081).
+  "backup_skip.conflict": {
+    status: 409,
+    retryable: false,
+    message: "The skip list changed; reload and try again.",
+  },
+  "backup_skip.not_found": {
+    status: 404,
+    retryable: false,
+    message: "That disk is not on the skip list.",
+  },
+  "backup_skip.invalid": {
+    status: 400,
+    retryable: false,
+    message: "That skip list entry is not valid.",
+  },
+  // A plan warning the approval did not override (spec 081 D10).
+  "plan.warning-not-overridden": {
+    status: 422,
+    retryable: false,
+    message: "The plan has a warning that must be overridden on the plan page.",
+  },
   // Expiry watch (spec 065).
   "expiry.conflict": {
     status: 409,

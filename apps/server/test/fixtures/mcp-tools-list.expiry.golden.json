@@ -417,6 +417,20 @@
     }
   },
   {
+    "name": "backup_skip_list",
+    "description": "Lists the disks a VM backup must always skip: VM, disk, the reason, where each entry comes from (the skip file or the app), whether it is enabled, and what the VM shows for it: marked (backup=0 is set in Proxmox), unmarked (a backup plan for the VM is refused until an administrator sets backup=0 as root), not-found or unknown. The list never holds a device path.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
     "name": "list_expiry",
     "description": "Lists what expires next, soonest first: certificates, domains and VPN node keys with their Expiry state (valid, expiring, expired), days left, source, the entity they sit on and whether the last read failed (stale); and the tunnels with their Check state (up, down, silent). Filters: `kind` (certificate, domain, vpn-key, or tunnel for tunnels only), `entity` (an entity key such as vm:9001) and `withinDays` (only items that expire inside that many days, expired ones included). Also returns the windows in force and each source's status.",
     "inputSchema": {

@@ -407,11 +407,57 @@ export interface PlanCardProps {
   nowMs: number;
   busy?: boolean;
   /** When set, a pending plan shows the approve guard. */
-  onApprove?: (planVersion: number) => void;
+  onApprove?: (planVersion: number, overrideWarnings?: string[]) => void;
   onReject?: () => void;
   /** Rendered last inside the card, for example the Apply button. */
   actions?: React.ReactNode;
   className?: string;
+}
+
+const GB = 1e9;
+const sizeText = (bytes: number | null): string =>
+  bytes === null ? "size unknown" : `${(bytes / GB).toFixed(1)} GB`;
+
+/**
+ * The disks of a `vm.backup` plan (spec 081 D6, D7): the included disks with their sizes, the
+ * skipped disks with the reason, and the size estimate with its basis. No device path is shown.
+ */
+export function BackupDisks({ plan }: { plan: PlanDetail }) {
+  if (!plan.backupDisks && !plan.backupEstimate) return null;
+  return (
+    <section data-slot="backup-disks" className="flex flex-col gap-1.5 text-sm">
+      <h3 className="text-sm font-semibold text-fg-muted">Disks</h3>
+      {plan.backupDisks ? (
+        <>
+          <ul aria-label="Included disks" className="m-0 list-disc pl-[18px]">
+            {plan.backupDisks.included.map((d) => (
+              <li key={d.key}>
+                <span className="font-mono">{d.key}</span>: included, {sizeText(d.sizeBytes)}
+              </li>
+            ))}
+          </ul>
+          {plan.backupDisks.skipped.length > 0 ? (
+            <ul aria-label="Skipped disks" className="m-0 list-disc pl-[18px]">
+              {plan.backupDisks.skipped.map((d) => (
+                <li key={d.key}>
+                  <span className="font-mono">{d.key}</span>: skipped, {d.skipped}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </>
+      ) : null}
+      <p data-slot="backup-estimate">
+        {plan.backupEstimate
+          ? `Estimated size: ${sizeText(plan.backupEstimate.bytes)}, from ${
+              plan.backupEstimate.basis === "last-backup"
+                ? "the newest backup"
+                : "the sizes of the included disks"
+            }.`
+          : "No size estimate is known."}
+      </p>
+    </section>
+  );
 }
 
 /**
@@ -430,6 +476,17 @@ export function PlanCard({
   className,
 }: PlanCardProps) {
   const timeFormat = useTimeFormat();
+  // Spec 081 D11: a check box per warning, unchecked at first. Approve stays disabled until every
+  // box is checked, and the card sends the codes with the approval. Reset when the plan changes.
+  const [overridden, setOverridden] = useState<string[]>([]);
+  const overrideKey = `${plan.id}|${plan.version}`;
+  const [seenOverride, setSeenOverride] = useState(overrideKey);
+  if (seenOverride !== overrideKey) {
+    setSeenOverride(overrideKey);
+    setOverridden([]);
+  }
+  const warnings = plan.warnings ?? [];
+  const unchecked = warnings.filter((w) => !overridden.includes(w.code));
   const live = plan.status === "pending" || plan.status === "approved";
   const remaining = Date.parse(plan.expiresAt) - nowMs;
   const loss = lossOf(plan);
@@ -563,6 +620,36 @@ export function PlanCard({
         </section>
 
         {plan.action === "host.patch" ? <PatchPackages plan={plan} /> : null}
+        {plan.action === "vm.backup" ? <BackupDisks plan={plan} /> : null}
+        {warnings.length > 0 ? (
+          <section data-slot="plan-warnings" className="flex flex-col gap-2 text-sm">
+            <h3 className="text-sm font-semibold text-fg-muted">Warnings</h3>
+            {warnings.map((w) => (
+              <label
+                key={w.code}
+                className="flex items-start gap-2 rounded-md border border-border bg-bg-warn-soft px-3 py-2 text-fg-warn"
+              >
+                <input
+                  type="checkbox"
+                  disabled={plan.status !== "pending"}
+                  checked={
+                    overridden.includes(w.code) ||
+                    plan.approval?.overriddenWarnings?.includes(w.code) === true
+                  }
+                  onChange={(e) =>
+                    setOverridden((prev) =>
+                      e.target.checked ? [...prev, w.code] : prev.filter((c) => c !== w.code),
+                    )
+                  }
+                  className="mt-0.5 size-4 shrink-0 accent-bg-primary"
+                />
+                <span>
+                  {w.message} <span className="font-mono">({w.code})</span> I accept this warning.
+                </span>
+              </label>
+            ))}
+          </section>
+        ) : null}
         {plan.previews && plan.previews.length > 0 ? (
           <PlanPreviews previews={plan.previews} />
         ) : null}
@@ -752,7 +839,10 @@ export function PlanCard({
             scope={plan.id}
             approveLabel={approveLabelOf(plan)}
             busy={busy}
-            onApprove={onApprove}
+            {...(unchecked.length > 0
+              ? { blockedReason: "Accept every warning to enable Approve." }
+              : {})}
+            onApprove={(v) => (warnings.length > 0 ? onApprove(v, overridden) : onApprove(v))}
             onReject={onReject}
           />
         ) : null}
