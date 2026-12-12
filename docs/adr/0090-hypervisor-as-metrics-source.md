@@ -3,7 +3,7 @@
 number: 0090
 title: The hypervisor is a health metrics source; history stays on the hypervisor port
 date: 2026-12-12
-status: Proposed
+status: Accepted
 tags: [architecture, health, metrics, hypervisor, ports]
 ---
 
