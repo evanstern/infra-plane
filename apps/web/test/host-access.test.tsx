@@ -310,7 +310,10 @@ describe("the form", () => {
       within(form).getAllByLabelText("Key variable name")[0] as HTMLElement,
       "IP_KEY_HYGIENE",
     );
-    await user.type(within(form).getByLabelText("Known hosts"), LINE);
+    // Paste the long known-hosts line: typing it key by key re-renders the four-account form
+    // per character and timed out on CI runners.
+    await user.click(within(form).getByLabelText("Known hosts"));
+    await user.paste(LINE);
     await user.click(within(form).getByRole("button", { name: "Save host" }));
     await waitFor(() => expect(putHostAccess).toHaveBeenCalledTimes(1));
     const [entity, fields, version, csrf] = putHostAccess.mock.calls[0] as unknown[];
