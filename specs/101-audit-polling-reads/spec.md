@@ -1,8 +1,7 @@
 # Feature Specification: Audit log without polling rows
 
 **Feature branch:** `claude/project-thread-k8jklu` · **Card:** TASK-124 · **Spec:** 101
-**Status:** Final pending the operator's answer on the read rule (AC 4 changes ADR-0009, so it
-was asked by decision card per W4-OC-1; built on the recommended option).
+**Status:** Final. The operator chose "Write repeated reads once" by decision card on 2026-12-12 (AC 4 changes ADR-0009, W4-OC-1).
 
 ## Context
 
