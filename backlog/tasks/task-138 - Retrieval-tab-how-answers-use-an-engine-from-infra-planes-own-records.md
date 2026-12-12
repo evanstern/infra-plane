@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-12T10:44:31Z'
-updated_date: '2026-12-12T12:07:03Z'
+updated_date: '2026-12-12T12:20:04Z'
 labels:
   - roadmap
   - context-engines
@@ -27,11 +27,11 @@ From TASK-135 (design round, decision record docs/decisions/task-135-context-eng
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The spec first checks that the per-answer record holds the engine of each citation and of each search that timed out or was skipped; anything missing is added to the record from this card on, and the tab says from when its figures count.
-- [ ] #2 The stat row, the 14-day chart (with a text equivalent) and the most cited table match a count made directly on the store in a test with fixed answers.
-- [ ] #3 "Where it did not help" lists questions with the reason (no hit, not in time, not searched) and links to the answer.
-- [ ] #4 Evaluation shows TASK-52's results filtered to cases that expect this engine, or an empty state when there is none.
-- [ ] #5 The tab renders for an engine that is unreachable, with no call made to the engine.
+- [x] #1 The spec first checks that the per-answer record holds the engine of each citation and of each search that timed out or was skipped; anything missing is added to the record from this card on, and the tab says from when its figures count.
+- [x] #2 The stat row, the 14-day chart (with a text equivalent) and the most cited table match a count made directly on the store in a test with fixed answers.
+- [x] #3 "Where it did not help" lists questions with the reason (no hit, not in time, not searched) and links to the answer.
+- [x] #4 Evaluation shows TASK-52's results filtered to cases that expect this engine, or an empty state when there is none.
+- [x] #5 The tab renders for an engine that is unreachable, with no call made to the engine.
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -39,3 +39,9 @@ From TASK-135 (design round, decision record docs/decisions/task-135-context-eng
 <!-- SECTION:PLAN:BEGIN -->
 Spec 084 (specs/084-engine-retrieval-tab). No operator question open. Built on task-137-wip; implementation dispatched to sonnet-implementer.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Implemented per specs/084-engine-retrieval-tab (plan.md D1 findings: citation engine and routed/timedOut/failed already stored; freshness outcomes were not, so AnswerRecord.freshness added and stored on check). Deviations in specs/084-engine-retrieval-tab/deviations.md. Gates: turbo lint lint:root boundaries tokens build typecheck test eval:demo green except the known local drift-check-redaction failure; e2e engines.spec.ts (8) and qa.spec.ts (2) pass.
+<!-- SECTION:NOTES:END -->
