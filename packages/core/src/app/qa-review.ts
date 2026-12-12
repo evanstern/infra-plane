@@ -102,10 +102,13 @@ export const createQaReview = (store: RecordStorePort): QaReview => {
       throw new QaError("forbidden", "only an operator or an agent can review conversations");
     }
     const limit = Math.min(Math.max(page.limit ?? CONVERSATION_PAGE_SIZE, 1), 100);
-    // An agent's list is filtered by the store on its key; the operator's list is unfiltered.
+    // An agent's list is filtered by the store on its key. Eval conversations (spec 068) carry a
+    // tag and never list; a conversation without one has no `tag` field, which `null` matches.
     const result = await store.query<ConversationRecord>(
       "conversation",
-      actor.kind === "agent" ? { where: { actorKey: actorKeyOf(actor) } } : {},
+      {
+        where: actor.kind === "agent" ? { actorKey: actorKeyOf(actor), tag: null } : { tag: null },
+      },
       page.cursor === undefined ? { limit } : { limit, cursor: page.cursor },
     );
     return { items: result.items.map(summaryOf), nextCursor: result.nextCursor };

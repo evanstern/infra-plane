@@ -1,0 +1,8 @@
+{
+  "minCitationPrecision": 1,
+  "minCitationRecall": 1,
+  "minAbstentionAccuracy": 1,
+  "minJudgeVerifiedRate": 1,
+  "maxParseReasons": 0,
+  "maxFailedCases": 0
+}

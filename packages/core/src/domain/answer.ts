@@ -58,6 +58,11 @@ export const conversationRecordSchema = z.object({
   /** Truncated to 200 characters. */
   firstQuestion: z.string().max(200),
   lastTurnAt: iso,
+  /**
+   * `eval` marks a conversation an answer-quality run started (spec 068). Review lists skip it, so
+   * eval questions never show in Ask history. Absent on every ordinary conversation.
+   */
+  tag: z.literal("eval").optional(),
 });
 export type ConversationRecord = z.infer<typeof conversationRecordSchema>;
 

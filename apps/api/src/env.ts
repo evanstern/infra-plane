@@ -15,6 +15,7 @@ import type {
   DetectorService,
   DriftService,
   DrillService,
+  EvalService,
   Gate,
   HealthService,
   HygieneService,
@@ -89,6 +90,8 @@ export interface ApiServices {
   readonly timeline: TimelineService;
   /** Agent reports: weekly digests (spec 054). */
   readonly reports: ReportService;
+  /** Answer-quality evals: golden sets and their runs (spec 068). */
+  readonly evals: EvalService;
 }
 
 export interface ApiEnv {
