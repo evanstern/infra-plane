@@ -2216,6 +2216,8 @@ const readHygieneTargets = (
   }));
 };
 
+const HEALTH_HYPERVISOR_DOCS = 'see docs/health-sources.md, "Hypervisor"';
+
 /**
  * Parses and checks the health sources file; problems name the file, the source and the rule,
  * never a credential. Each credential is named by an environment variable that must be set.
@@ -2282,6 +2284,23 @@ const readHealthSources = (
     seen.add(s.name);
     if (s.kind === "fake") {
       add(at, "kind fake is only for the demo (IP_HEALTH=fake)");
+      return;
+    }
+    if (s.kind === "hypervisor") {
+      // Spec 106 (ADR-0090): reads through the hypervisor already configured (IP_HYPERVISOR).
+      for (const k of [
+        "url",
+        "tokenEnv",
+        "usernameEnv",
+        "identityEnv",
+        "passwordEnv",
+        "placement",
+        "overrides",
+      ] as const) {
+        if (s[k] !== undefined) {
+          add(at, `${k} is not used by kind hypervisor; ${HEALTH_HYPERVISOR_DOCS}`);
+        }
+      }
       return;
     }
     if (s.url === undefined) add(at, "url is required");

@@ -498,7 +498,13 @@ separation. The names are placeholders.
 7. Set `IP_PVE_TOKEN_ID` to `infra-plane@pve!compose`.
 
 To limit infra-plane to some VMs, grant the role on `/vms/<vmid>` or on a pool instead of `/`.
-Keep `Sys.Audit` on `/`. infra-plane needs it to read task logs.
+Keep `Sys.Audit` on `/`. infra-plane needs it to read task logs, and for the node reads below.
+
+Reads added by spec 106 (all read only, covered by `Sys.Audit` and `VM.Audit` above):
+`GET /cluster/resources` (current load of every node and VM, for a health source of kind
+`hypervisor`), `GET /nodes/<node>/status` (node allocation) and
+`GET /nodes/<node>/rrddata?timeframe=&cf=AVERAGE` (node history). See `docs/health-sources.md`,
+"Hypervisor".
 
 ### TLS
 

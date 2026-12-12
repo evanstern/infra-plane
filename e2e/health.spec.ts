@@ -64,9 +64,11 @@ test.describe("unified health walk", () => {
     const webHost = metrics.locator("div", {
       has: page.getByRole("heading", { name: "demo-web", exact: true }),
     });
-    await expect(webHost.getByText("CPU", { exact: true })).toBeVisible();
-    await expect(webHost.getByText("Memory", { exact: true })).toBeVisible();
-    await expect(webHost.getByText("Disk", { exact: true })).toBeVisible();
+    // Spec 106: the demo hypervisor source reports demo-web too, so the VM shows one sample per
+    // source (ADR-0090); assert on the first.
+    await expect(webHost.getByText("CPU", { exact: true }).first()).toBeVisible();
+    await expect(webHost.getByText("Memory", { exact: true }).first()).toBeVisible();
+    await expect(webHost.getByText("Disk", { exact: true }).first()).toBeVisible();
     const findings = page.getByRole("region", { name: "Findings", exact: true });
     await expect(findings).toContainText(/Disk pressure/);
     await expect(findings).toContainText(/demo-web is \d+(\.\d+)?% full/);
