@@ -21,7 +21,10 @@ export interface HostActionsHarness {
 
 const soon = () => new Date(Date.now() + 30_000);
 
-export const hostActionsContract = (name: string, build: () => Promise<HostActionsHarness>): void => {
+export const hostActionsContract = (
+  name: string,
+  build: () => Promise<HostActionsHarness>,
+): void => {
   describe(`HostActionsPort contract: ${name}`, () => {
     let h: HostActionsHarness | undefined;
     const harness = async (): Promise<HostActionsHarness> => {

@@ -5,6 +5,7 @@ export * from "./check-source.js";
 export * from "./context-source.js";
 export * from "./drill-target.js";
 export * from "./errors.js";
+export * from "./host-actions.js";
 export * from "./host-facts.js";
 export * from "./hypervisor.js";
 export * from "./identity.js";

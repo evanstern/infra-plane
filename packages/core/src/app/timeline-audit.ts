@@ -56,6 +56,7 @@ const ACTION_WORDS: Readonly<Record<string, string>> = {
   "vm.backup": "backup",
   "workload.restart": "restart",
   "workload.stop": "stop",
+  "host.patch": "patch",
 };
 
 const oneLine = (s: string): string => {

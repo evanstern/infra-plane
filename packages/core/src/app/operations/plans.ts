@@ -57,12 +57,19 @@ export const planChange = defineOperation({
     "Restore drills, when configured: drill.run (with vmid; {backupId?}; restores a backup of the " +
     "VM into a throwaway VM, checks it, records a restore proof and removes it) and drill.cleanup " +
     "({targetId}; no vmid; removes a throwaway VM a drill left behind). " +
+    "Host patching, when a patch account is configured: host.patch (with vmid, or host as " +
+    'vm:<vmid>; {scope: "all" | "security"}; installs the pending package updates through a ' +
+    "fixed patch script, after a safety snapshot of the VM; refused when none are pending, for " +
+    "a node, and for a host with no patch account; a reboot it may need is planned separately). " +
+    "Only an operator approves a patch plan, on the plan page. " +
     "Plans expire.",
   input: planChangeShape
     .extend({
       action: planChangeShape.shape.action.describe("The change to plan."),
       vmid: planChangeShape.shape.vmid.describe("The VM's id (VM actions)."),
-      host: planChangeShape.shape.host.describe("The runtime host's name (workload actions)."),
+      host: planChangeShape.shape.host.describe(
+        "The runtime host's name (workload actions), or vm:<vmid> (host.patch).",
+      ),
       workloadId: planChangeShape.shape.workloadId.describe(
         "The workload's id on that host (workload actions).",
       ),
@@ -92,7 +99,9 @@ export const planChange = defineOperation({
         ? `plan for vm ${a.vmid}`
         : a.action === "drill.cleanup"
           ? "plan to clean up a drill VM"
-          : `plan for workload ${a.workloadId ?? ""} on ${a.host ?? ""}`,
+          : a.action === "host.patch"
+            ? `plan to patch ${a.host ?? ""}`
+            : `plan for workload ${a.workloadId ?? ""} on ${a.host ?? ""}`,
   },
   run: async ({ services, actor }, args) =>
     view(

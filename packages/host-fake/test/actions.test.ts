@@ -19,7 +19,15 @@ describe("demo host actions", () => {
     const { actions } = demo();
     expect(actions.targets().map((t) => t.entity)).toEqual([...DEMO_HOST_ENTITIES]);
     expect(actions.capabilities()).toEqual({ actions: ["patch"], scopes: ["all", "security"] });
-    expect(Object.keys(actions).sort()).toEqual(["capabilities", "kind", "patch", "targets"]);
+    // The port's own operations, plus the two switches a test uses.
+    expect(Object.keys(actions).sort()).toEqual([
+      "capabilities",
+      "kind",
+      "patch",
+      "setBehaviour",
+      "setError",
+      "targets",
+    ]);
     expect(actions.kind).toBe("fake");
   });
 
@@ -92,9 +100,9 @@ describe("demo host actions", () => {
       .catch((e: unknown) => e);
     expect(isHostActionsError(err, "host-key-mismatch")).toBe(true);
     actions.setError("vm:9001", null);
-    expect(
-      (await actions.patch({ entity: "vm:9001" }, { scope: "all" }, later())).outcome,
-    ).toBe("succeeded");
+    expect((await actions.patch({ entity: "vm:9001" }, { scope: "all" }, later())).outcome).toBe(
+      "succeeded",
+    );
   });
 
   it("a patch with nothing in scope changes nothing and succeeds", async () => {

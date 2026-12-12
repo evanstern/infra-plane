@@ -63,7 +63,7 @@ describe("the embedded patch script", () => {
     ];
     for (const w of forbidden) expect(words, `uses ${w}`).not.toContain(w);
     // Writes go only to its own temp directory or to /dev/null.
-    for (const m of code.matchAll(/>\s*("?)([^\s"]+)\1/g)) {
+    for (const m of code.replace(/2>&1/g, "").matchAll(/>>?\s*("?)([^\s"]+)\1/g)) {
       expect(m[2]).toMatch(/^(\$tmp\/[a-z]+|\/dev\/null)$/);
     }
     expect(code).not.toMatch(/\bremove\b|\bautoremove\b|\bpurge\b|dist-upgrade|full-upgrade/);

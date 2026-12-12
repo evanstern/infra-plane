@@ -36,11 +36,13 @@ const target = (over: Partial<SshPatchTargetConfig> = {}): SshPatchTargetConfig 
 const build = (cfg: SshPatchTargetConfig, exec: SshExec, known = "known") =>
   createSshHostActions({ targets: [cfg], clock: () => NOW, exec, readFile: () => known });
 
-const ok = (name = "patch-apt-ok.txt"): SshExec => async () => ({
-  stdout: fixture(name),
-  stderr: "",
-  code: 0,
-});
+const ok =
+  (name = "patch-apt-ok.txt"): SshExec =>
+  async () => ({
+    stdout: fixture(name),
+    stderr: "",
+    code: 0,
+  });
 
 const wordOf = async (p: Promise<unknown>): Promise<string> => {
   try {
@@ -94,9 +96,9 @@ describe("ssh patch adapter", () => {
       null,
       42,
     ]) {
-      expect(
-        await wordOf(port.patch({ entity: "vm:9001" }, { scope } as never, later())),
-      ).toBe("unsupported");
+      expect(await wordOf(port.patch({ entity: "vm:9001" }, { scope } as never, later()))).toBe(
+        "unsupported",
+      );
     }
     expect([...commands].sort()).toEqual([
       `sudo -n ${PATCH_PATH} all`,
@@ -122,7 +124,11 @@ describe("ssh patch adapter", () => {
 
   it("parses reboot required on apt and dnf", async () => {
     for (const name of ["patch-apt-reboot.txt", "patch-dnf-reboot.txt"]) {
-      const r = await build(target(), ok(name)).patch({ entity: "vm:9001" }, { scope: "all" }, later());
+      const r = await build(target(), ok(name)).patch(
+        { entity: "vm:9001" },
+        { scope: "all" },
+        later(),
+      );
       expect(r.rebootRequired).toBe(true);
     }
   });

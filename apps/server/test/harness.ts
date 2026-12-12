@@ -111,6 +111,8 @@ export const startHarness = async (
     };
     /** A host-facts port (spec 048); absent means host hygiene is off. */
     hygienePort?: HostFactsPort;
+    /** A host-actions port (spec 063); with `hygienePort` it turns on `host.patch` plans. */
+    hostActionsPort?: import("@infra-plane/core").HostActionsPort;
     /** A drill-target port (spec 049); absent means restore drills are off. */
     drillPort?: import("@infra-plane/core").DrillTargetPort;
     /** The service catalog and its coverage matrix (spec 046); absent means no catalog. */
@@ -223,6 +225,9 @@ export const startHarness = async (
         }
       : {}),
     ...(opts.runtime ? { runtimes: opts.runtime.runtimes() } : {}),
+    ...(opts.hygienePort && opts.hostActionsPort
+      ? { hostPatch: { actions: opts.hostActionsPort, facts: opts.hygienePort } }
+      : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
       void backups.refreshNow().catch(() => undefined);

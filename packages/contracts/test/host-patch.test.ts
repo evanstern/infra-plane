@@ -13,8 +13,12 @@ const ok = (input: unknown) => planChangeRequestSchema.safeParse(input);
 
 describe("plan_change for host.patch", () => {
   it("takes a vmid or a host entity, and a scope in params", () => {
-    expect(ok({ action: "host.patch", vmid: 101, params: { scope: "security" } }).success).toBe(true);
-    expect(ok({ action: "host.patch", host: "vm:101", params: { scope: "all" } }).success).toBe(true);
+    expect(ok({ action: "host.patch", vmid: 101, params: { scope: "security" } }).success).toBe(
+      true,
+    );
+    expect(ok({ action: "host.patch", host: "vm:101", params: { scope: "all" } }).success).toBe(
+      true,
+    );
     expect(ok({ action: "host.patch", host: "node:pve-a", params: { scope: "all" } }).success).toBe(
       true,
     );

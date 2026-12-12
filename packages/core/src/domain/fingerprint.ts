@@ -70,8 +70,37 @@ export interface DrillFingerprint {
   readonly targetCounter: number;
 }
 
+/**
+ * Fingerprint of a `host.patch` plan (spec 063): a hash of the pending set in scope, and how many
+ * packages it holds. Drift means the set changed between plan and apply.
+ */
+export interface HostPatchFingerprint {
+  readonly pendingHash: string;
+  readonly pending: number;
+  readonly targetCounter: number;
+}
+
 /** What a plan's fingerprint can be. */
-export type PlanFingerprint = Fingerprint | WorkloadFingerprint | DrillFingerprint;
+export type PlanFingerprint =
+  | Fingerprint
+  | WorkloadFingerprint
+  | DrillFingerprint
+  | HostPatchFingerprint;
+
+export const HOST_PATCH_DRIFT_FIELDS = [
+  "pendingHash",
+  "pending",
+  "targetCounter",
+] as const satisfies readonly (keyof HostPatchFingerprint)[];
+
+/** Names of the drift fields that differ; a host with no readable state (null) is ["missing"]. */
+export const hostPatchDriftFields = (
+  planned: HostPatchFingerprint,
+  current: HostPatchFingerprint | null,
+): string[] => {
+  if (current === null) return ["missing"];
+  return HOST_PATCH_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
+};
 
 export const DRILL_DRIFT_FIELDS = [
   "backupId",

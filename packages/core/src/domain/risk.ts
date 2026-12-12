@@ -5,8 +5,8 @@ import type { PlanAction } from "./plan.js";
 
 /**
  * Risky: the change can lose state the operator cannot get back by planning another change.
- * Only rollback is risky today; disk expansion and later config changes add themselves as they are
- * built. Shutdown, reboot, start, snapshot create, snapshot delete and backup stay unguarded.
+ * Rollback and `host.patch` are risky today; disk expansion and later config changes add themselves
+ * as they are built. Shutdown, reboot, start, snapshot create, snapshot delete and backup stay unguarded.
  */
 export const RISKY_ACTIONS: Readonly<Record<PlanAction, boolean>> = {
   "vm.start": false,
@@ -20,4 +20,6 @@ export const RISKY_ACTIONS: Readonly<Record<PlanAction, boolean>> = {
   "workload.stop": false,
   "drill.run": false,
   "drill.cleanup": false,
+  // A package upgrade changes the VM's disk state (ADR-0042); the snapshot is the undo.
+  "host.patch": true,
 };

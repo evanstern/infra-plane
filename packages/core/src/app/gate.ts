@@ -57,6 +57,7 @@ import type {
   TargetCounterRef,
 } from "./gate-family.js";
 import { timeoutParam } from "./gate-family.js";
+import { createHostFamily, type HostGateOptions } from "./gate-host.js";
 import { createWorkloadFamily } from "./gate-workload.js";
 
 export type { ApprovalVia };
@@ -145,6 +146,8 @@ export interface GateOptions {
   readonly blastRadius?: (entity: string, action: PlanAction) => Promise<BlastRadiusView>;
   /** Restore drills (spec 049); absent: `drill.run` and `drill.cleanup` are refused as unsupported. */
   readonly drill?: DrillGateOptions;
+  /** Host patching (spec 063); absent: `host.patch` is refused as unsupported. */
+  readonly hostPatch?: HostGateOptions;
   /**
    * Which plan actions are risky and get a safety snapshot step first (spec 050 D3). Defaults to
    * RISKY_ACTIONS; tests inject a table to prove the guard gives a risky kind its step.
@@ -366,7 +369,7 @@ export const createGate = (opts: GateOptions): Gate => {
 
   /** The workload actions belong to the workload family; the VM family never sees them. */
   const workloadNotYet = (action: PlanAction): Error =>
-    new Error(`${action} is not a VM action (it belongs to the workload family)`);
+    new Error(`${action} is not a VM action (it belongs to another action family)`);
 
   const prepare = (action: PlanAction, raw: Readonly<Record<string, unknown>>): Prepared => {
     switch (action) {
@@ -374,6 +377,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "workload.stop":
       case "drill.run":
       case "drill.cleanup":
+      case "host.patch":
         throw workloadNotYet(action);
       case "vm.start":
         return {
@@ -517,6 +521,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "workload.stop":
       case "drill.run":
       case "drill.cleanup":
+      case "host.patch":
         return false;
       case "vm.start":
         return caps.power.start;
@@ -552,6 +557,8 @@ export const createGate = (opts: GateOptions): Gate => {
       case "workload.stop":
       case "drill.run":
       case "drill.cleanup":
+      case "host.patch":
+      case "hygiene.recollect":
       case "drill.restore":
       case "drill.start":
       case "drill.check":
@@ -827,7 +834,10 @@ export const createGate = (opts: GateOptions): Gate => {
 
   const vmFamily: ActionFamily = {
     noun: "VM",
-    owns: (action) => !action.startsWith("workload.") && !action.startsWith("drill."),
+    owns: (action) =>
+      !action.startsWith("workload.") &&
+      !action.startsWith("drill.") &&
+      !action.startsWith("host."),
 
     async plan(input: PlanInput): Promise<PlannedChange> {
       const action = input.action;
@@ -878,6 +888,7 @@ export const createGate = (opts: GateOptions): Gate => {
         case "workload.stop":
         case "drill.run":
         case "drill.cleanup":
+        case "host.patch":
           throw workloadNotYet(action);
         case "vm.start":
           expectedResult = "The VM will be running.";
@@ -962,9 +973,22 @@ export const createGate = (opts: GateOptions): Gate => {
     setStep,
     errText,
   };
+  /**
+   * The risky-action guard puts a VM step (`snapshot.create`) in front of a family's own steps. A
+   * family that is not the VM family hands that step to the VM family to run (spec 063), so it
+   * knows nothing about the guard.
+   */
+  const withVmGuardStep = (family: ActionFamily): ActionFamily => ({
+    ...family,
+    runStep: (plan, step) =>
+      step.kind === "snapshot.create" ? vmFamily.runStep(plan, step) : family.runStep(plan, step),
+  });
   const families: ActionFamily[] = [
     createWorkloadFamily(kit, opts.runtimes ?? new Map()),
     ...(opts.drill ? [createDrillFamily(kit, { ...opts.drill, hypervisor, adapter })] : []),
+    ...(opts.hostPatch
+      ? [withVmGuardStep(createHostFamily(kit, { ...opts.hostPatch, hypervisor, adapter }))]
+      : []),
     vmFamily,
   ];
   const familyFor = (action: PlanAction): ActionFamily => {
@@ -972,6 +996,9 @@ export const createGate = (opts: GateOptions): Gate => {
     if (found) return found;
     if (action.startsWith("drill.")) {
       throw new GateError("unsupported", "restore drills are not configured");
+    }
+    if (action.startsWith("host.")) {
+      throw new GateError("unsupported", "host patching is not configured");
     }
     return vmFamily;
   };

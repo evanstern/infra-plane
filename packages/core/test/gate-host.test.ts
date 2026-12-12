@@ -7,10 +7,11 @@ import type { HostFacts } from "@infra-plane/contracts";
 import { PLAN_ACTIONS } from "@infra-plane/contracts";
 import { describe, expect, it } from "vitest";
 import { patchOutcomeOf } from "../src/app/gate-host.js";
+import type { HostFactsRecord } from "../src/app/hygiene/records.js";
 import { isGateError, type PlanRecord } from "../src/domain/plan.js";
 import { RISKY_ACTIONS } from "../src/domain/risk.js";
 import type { HostErrorWord } from "../src/ports/host-facts.js";
-import { type Harness, agentCaller, makeHarness, opCaller, operator } from "./support/harness.js";
+import { agentCaller, type Harness, makeHarness, opCaller, operator } from "./support/harness.js";
 import {
   createStubHostActions,
   patchResultOf,
@@ -105,7 +106,7 @@ describe("planning host.patch", () => {
       [1, "host.patch"],
       [2, "hygiene.recollect"],
     ]);
-    expect(String((p.steps[0]?.params as { name: string }).name)).toMatch(SAFETY);
+    expect(String(p.steps[0]?.params.name)).toMatch(SAFETY);
     expect(p.steps[1]?.params).toMatchObject({
       entity: "vm:101",
       scope: "security",
@@ -125,7 +126,7 @@ describe("planning host.patch", () => {
     const s = setup();
     const p = await planPatch(s, { scope: "all" });
     expect(p.steps[1]?.params).toMatchObject({ scope: "all", count: 3 });
-    expect((p.steps[1]?.params as { packages: unknown[] }).packages).toHaveLength(3);
+    expect(p.steps[1]?.params.packages).toHaveLength(3);
   });
 
   it("the fingerprint is a hash of the pending set: stable for the same set, different for another", async () => {
@@ -186,7 +187,11 @@ describe("planning host.patch", () => {
   it("refuses a node: the guard needs a VM to snapshot", async () => {
     const s = setup({ patchable: ["vm:101", "node:pve-example"] });
     const err = await s.h.gate
-      .planChange(opCaller, { action: "host.patch", host: "node:pve-example", params: { scope: "all" } })
+      .planChange(opCaller, {
+        action: "host.patch",
+        host: "node:pve-example",
+        params: { scope: "all" },
+      })
       .catch((e: unknown) => e);
     expect(isGateError(err) && err.code).toBe("unsupported");
     expect((err as Error).message).toMatch(/node/i);
@@ -203,7 +208,11 @@ describe("planning host.patch", () => {
     const s = setup({ patchable: ["vm:999"] });
     expect(
       await codeOf(
-        s.h.gate.planChange(opCaller, { action: "host.patch", vmid: 999, params: { scope: "all" } }),
+        s.h.gate.planChange(opCaller, {
+          action: "host.patch",
+          vmid: 999,
+          params: { scope: "all" },
+        }),
       ),
     ).toBe("not-found");
   });
@@ -298,7 +307,7 @@ describe("applying host.patch", () => {
     expect(s.actions.calls[0]).toMatchObject({ entity: "vm:101", scope: "security" });
     // The re-collect stored fresh facts, so a read shows the change.
     const records = (
-      await s.h.store.query<{ entity: string; facts: HostFacts | null }>(
+      await s.h.store.query<HostFactsRecord>(
         "host-facts",
         { where: { entity: "vm:101" } },
         { limit: 10 },
@@ -355,7 +364,11 @@ describe("applying host.patch", () => {
     expect(s.h.hv.calls.map((c) => c.action)).toEqual(["createSnapshot"]);
     expect(done.steps[1]?.message).toContain("dpkg returned an error");
     expect(patchOutcomeOf(done)).toMatchObject({ outcome: "failed" });
-    const records = await s.h.store.query("host-facts", { where: { entity: "vm:101" } }, { limit: 5 });
+    const records = await s.h.store.query(
+      "host-facts",
+      { where: { entity: "vm:101" } },
+      { limit: 5 },
+    );
     expect(records.items).toHaveLength(1);
   });
 
@@ -384,7 +397,11 @@ describe("applying host.patch", () => {
     expect(done.outcome).toBe("failed");
     expect(done.steps.map((x) => x.status)).toEqual(["failed", "skipped", "skipped"]);
     expect(s.actions.calls).toEqual([]);
-    const records = await s.h.store.query("host-facts", { where: { entity: "vm:101" } }, { limit: 5 });
+    const records = await s.h.store.query(
+      "host-facts",
+      { where: { entity: "vm:101" } },
+      { limit: 5 },
+    );
     expect(records.items).toEqual([]);
   });
 

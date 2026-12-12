@@ -64,6 +64,18 @@ export interface HygieneTargetEntry {
   readonly identityEnv: string;
   readonly knownHostsPath: string;
   readonly sudo: boolean;
+  /**
+   * The patch account (spec 063, ADR-0042): a separate account whose sudo rule allows one fixed
+   * patch script. Absent: the host cannot be patched from infra-plane. The key is never in the file.
+   */
+  readonly patch?: HygienePatchEntry;
+}
+
+/** The patch account of a hygiene target: its user, and the variable that holds its private key. */
+export interface HygienePatchEntry {
+  readonly user: string;
+  /** Name of the environment variable that holds the private key, or the path of a file holding it. */
+  readonly identityEnv: string;
 }
 
 /** Host hygiene (spec 048): none (the feature is absent), the demo's fake hosts, or a hosts file. */
@@ -466,7 +478,8 @@ const runtimeHostsFileSchema = z
 
 /**
  * The hygiene hosts file (spec 048). Strict. The private key never appears here: `identityEnv`
- * names the environment variable that holds it (or the path of a file that does).
+ * names the environment variable that holds it (or the path of a file that does). An optional
+ * `patch` entry (spec 063) names the patch account the same way.
  */
 const hygieneHostsFileSchema = z
   .array(
@@ -481,6 +494,15 @@ const hygieneHostsFileSchema = z
           .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be an environment variable name"),
         knownHostsPath: z.string().min(1, "must not be empty"),
         sudo: z.boolean().default(false),
+        patch: z
+          .object({
+            user: z.string().min(1, "must not be empty"),
+            identityEnv: z
+              .string()
+              .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be an environment variable name"),
+          })
+          .strict()
+          .optional(),
       })
       .strict(),
   )
@@ -714,8 +736,16 @@ const readHygieneTargets = (
     if (seen.has(t.entity)) add(at, "duplicate entity");
     seen.add(t.entity);
     if ((env[t.identityEnv] ?? "") === "") add(at, `identityEnv ${t.identityEnv} is not set`);
+    if (t.patch && (env[t.patch.identityEnv] ?? "") === "") {
+      add(at, `patch.identityEnv ${t.patch.identityEnv} is not set`);
+    }
   });
-  return problems.length > start ? null : parsed.data.map((t) => ({ ...t }));
+  if (problems.length > start) return null;
+  // `patch` is left out, not undefined, for a target that has none.
+  return parsed.data.map(({ patch, ...t }) => ({
+    ...t,
+    ...(patch ? { patch: { ...patch } } : {}),
+  }));
 };
 
 /**

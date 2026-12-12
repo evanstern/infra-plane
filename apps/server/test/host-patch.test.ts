@@ -112,7 +112,7 @@ describe("a patch from plan to up to date (SC-001)", () => {
       vmid: 9001,
       params: { scope: "security" },
     });
-    expect(res.status).toBe(409);
+    expect(res.status).toBe(422);
   });
 
   it("the reboot fixture leaves reboot required in the facts and in the plan's patch step", async () => {
@@ -135,13 +135,23 @@ describe("a patch from plan to up to date (SC-001)", () => {
 
 describe("without a host-actions port", () => {
   it("a patch plan is refused as unsupported", async () => {
-    const res = await api(bare, "POST", "/api/plans", {
-      action: "host.patch",
-      vmid: 9001,
-      params: { scope: "all" },
+    const r = await signIn(bare, "operator@example.internal");
+    const ctx = await bare.app.request("/__test/web-context", {
+      headers: { cookie: `ip_session=${r.cookie}` },
     });
-    expect([400, 409, 501]).toContain(res.status);
-    expect(res.status).not.toBe(201);
+    const token = ((await ctx.json()) as { csrfToken: string }).csrfToken;
+    const res = await bare.app.request("/api/plans", {
+      method: "POST",
+      headers: {
+        cookie: `ip_session=${r.cookie}`,
+        origin: ORIGIN,
+        "x-csrf-token": token,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ action: "host.patch", vmid: 9001, params: { scope: "all" } }),
+    });
+    expect(res.status).toBe(422);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe("unsupported");
   });
 });
 
@@ -157,7 +167,7 @@ describe("plan_change over MCP", () => {
   it("an agent can propose a patch, and cannot approve it", async () => {
     const proposed = await rpc("tools/call", {
       name: "plan_change",
-      arguments: { action: "host.patch", vmid: 9002, params: { scope: "all" } },
+      arguments: { action: "host.patch", vmid: 9001, params: { scope: "all" } },
     });
     const text = JSON.stringify(proposed.result);
     expect(text).toContain("host.patch");

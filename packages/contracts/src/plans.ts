@@ -3,6 +3,7 @@ import { z } from "zod";
 import { actorSchema } from "./actor.js";
 import { auditEntrySchema } from "./audit.js";
 import { blastRadiusSchema } from "./dependencies.js";
+import { HOST_ENTITY_PATTERN, HOST_PATCH_SCOPES } from "./host-hygiene.js";
 import { workloadFingerprintSchema, workloadPlanTargetSchema } from "./runtime.js";
 
 export const PLAN_STATUSES = [
@@ -26,6 +27,7 @@ export const PLAN_ACTIONS = [
   "workload.stop",
   "drill.run",
   "drill.cleanup",
+  "host.patch",
 ] as const;
 /**
  * The steps of the drill family (spec 049). They are step kinds only: a plan is never requested
@@ -38,7 +40,9 @@ export const DRILL_STEP_KINDS = [
   "drill.record",
   "drill.teardown",
 ] as const;
-export const PLAN_STEP_KINDS = [...PLAN_ACTIONS, ...DRILL_STEP_KINDS] as const;
+/** The step kinds of the host family (spec 063) that are not plan actions: a read-only re-collection. */
+export const HOST_STEP_KINDS = ["hygiene.recollect"] as const;
+export const PLAN_STEP_KINDS = [...PLAN_ACTIONS, ...DRILL_STEP_KINDS, ...HOST_STEP_KINDS] as const;
 export const PLAN_OUTCOMES = ["succeeded", "failed", "unknown"] as const;
 export const STEP_STATUSES = [
   "pending",
@@ -134,11 +138,23 @@ export const drillFingerprintSchema = z.object({
 });
 export type DrillFingerprint = z.infer<typeof drillFingerprintSchema>;
 
-/** A plan's fingerprint: VM-shaped, the workload fingerprint, or the drill fingerprint. */
+/**
+ * The fingerprint of a `host.patch` plan (spec 063): a hash of the pending set in scope, and how
+ * many packages it holds. Drift means the set changed between plan and apply.
+ */
+export const hostPatchFingerprintSchema = z.object({
+  pendingHash: z.string(),
+  pending: z.number(),
+  targetCounter: z.number(),
+});
+export type HostPatchFingerprint = z.infer<typeof hostPatchFingerprintSchema>;
+
+/** A plan's fingerprint: VM-shaped, the workload, drill or host-patch fingerprint. */
 export const planFingerprintSchema = z.union([
   fingerprintSchema,
   workloadFingerprintSchema,
   drillFingerprintSchema,
+  hostPatchFingerprintSchema,
 ]);
 
 /** A plan as `planJson` serves it: every timestamp an ISO string. */
@@ -233,6 +249,11 @@ export const DRILL_PLAN_ACTIONS = ["drill.run", "drill.cleanup"] as const;
 export const isDrillPlanAction = (action: string): boolean =>
   (DRILL_PLAN_ACTIONS as readonly string[]).includes(action);
 
+/** The host action (spec 063): `host.patch` names a VM by `vmid`, or a host entity by `host`. */
+export const HOST_PLAN_ACTIONS = ["host.patch"] as const;
+export const isHostPlanAction = (action: string): boolean =>
+  (HOST_PLAN_ACTIONS as readonly string[]).includes(action);
+
 /**
  * The shape of a plan request: VM actions name a `vmid`, the two workload actions (spec 044,
  * D4/D14) name a runtime `host` and a `workloadId`. Kept unrefined so a surface can extend it.
@@ -266,6 +287,38 @@ export const refinePlanChange = (
           message: `drill.cleanup takes params.targetId, not ${k}`,
         });
       }
+    }
+  } else if (isHostPlanAction(v.action)) {
+    // One target: a VM by `vmid`, or a host entity (`vm:<vmid>`, `node:<name>`) by `host`. A node
+    // passes here and is refused by the gate, which says why.
+    if ((v.vmid === undefined) === (v.host === undefined)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["vmid"],
+        message: `${v.action} takes either vmid or host (vm:<vmid> or node:<name>)`,
+      });
+    }
+    if (v.host !== undefined && !HOST_ENTITY_PATTERN.test(v.host)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["host"],
+        message: "host must be vm:<vmid> or node:<name>",
+      });
+    }
+    if (v.workloadId !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["workloadId"],
+        message: `${v.action} takes vmid or host, not workloadId`,
+      });
+    }
+    const scope = v.params?.scope;
+    if (typeof scope !== "string" || !(HOST_PATCH_SCOPES as readonly string[]).includes(scope)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["params", "scope"],
+        message: `${v.action} takes params.scope: ${HOST_PATCH_SCOPES.join(" or ")}`,
+      });
     }
   } else if (isWorkloadPlanAction(v.action)) {
     for (const k of ["host", "workloadId"] as const) {

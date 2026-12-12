@@ -17,6 +17,7 @@ export const ACTION_TEXT: Record<string, string> = {
   "snapshot.rollback": "Roll the VM back to a snapshot",
   "snapshot.delete": "Delete snapshots of the VM",
   "vm.backup": "Back up the VM to a backup storage",
+  "host.patch": "Install pending package updates on the VM",
 };
 
 export function formatRemaining(ms: number): string {
@@ -420,6 +421,13 @@ export function PlanCard({
                 <dd className="font-mono">{plan.fingerprint.backupId ?? "none"}</dd>
                 <dt className="text-fg-muted">Backup exists</dt>
                 <dd className="font-mono">{plan.fingerprint.backupExists ? "yes" : "no"}</dd>
+              </>
+            ) : "pendingHash" in plan.fingerprint ? (
+              <>
+                <dt className="text-fg-muted">Pending packages</dt>
+                <dd className="font-mono">{plan.fingerprint.pending}</dd>
+                <dt className="text-fg-muted">Pending set</dt>
+                <dd className="font-mono">{plan.fingerprint.pendingHash.slice(0, 12)}</dd>
               </>
             ) : (
               <>

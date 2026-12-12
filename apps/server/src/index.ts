@@ -123,14 +123,15 @@ const main = async (): Promise<void> => {
   }
 
   // Plans left applying by a previous process are closed as unknown, never retried (FR-014).
-  const { inventory, gate, backups, dependencyWiring, drills, drillJob } = buildDomainServices({
-    config,
-    store,
-    hypervisor,
-    audit,
-    clock,
-    ...(runtime ? { runtime } : {}),
-  });
+  const { inventory, gate, backups, dependencyWiring, drills, drillJob, hostPorts } =
+    buildDomainServices({
+      config,
+      store,
+      hypervisor,
+      audit,
+      clock,
+      ...(runtime ? { runtime } : {}),
+    });
 
   // Health (spec 045): sources, joined with the runtime inventory and the hypervisor's VMs. The
   // service exists when a health source or a runtime host is configured (D16). Credentials are read
@@ -211,7 +212,12 @@ const main = async (): Promise<void> => {
   await ensureConfiguredAgentRuntime(config, agent);
   const follower = buildRunFollower(config, agent);
   // Host hygiene (spec 048): the facts port named by the configuration, its service and job kind.
-  const hygieneBuilt = buildHygiene(config, { clock, store, inventory });
+  const hygieneBuilt = buildHygiene(config, {
+    clock,
+    store,
+    inventory,
+    ...(hostPorts ? { port: hostPorts.facts } : {}),
+  });
   const hygiene = hygieneBuilt?.service;
   const inbox = createInboxService({
     store,

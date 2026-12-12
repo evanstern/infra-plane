@@ -2,8 +2,8 @@
 // cannot import an adapter package, so the host.patch family runs against this.
 import type { HostPatchResult } from "@infra-plane/contracts";
 import {
-  type HostActionsPort,
   HostActionsError,
+  type HostActionsPort,
   type HostErrorWord,
   type HostPatchScope,
 } from "../../src/ports/host-actions.js";

@@ -49,6 +49,7 @@ import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
 import { buildDependencies, type DependencyWiring } from "./dependencies-wiring.js";
 import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
+import { type BuiltHostPorts, buildHostPorts } from "./host-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
@@ -101,7 +102,7 @@ export const buildDomainServices = (
     | "dependencyWiring"
     | "alerts"
     | "detectors"
-  > & { readonly drillPort?: BuiltDrills["port"] },
+  > & { readonly drillPort?: BuiltDrills["port"]; readonly hostPorts?: BuiltHostPorts | null },
 ): {
   inventory: InventoryService;
   gate: Gate;
@@ -119,6 +120,8 @@ export const buildDomainServices = (
   drills: BuiltDrills | null;
   /** The `drill.propose` job kind; null when drills are not configured. */
   drillJob: JobKind | null;
+  /** The host-facts and host-actions ports (spec 063), shared by the gate and hygiene; null without hygiene. */
+  hostPorts: BuiltHostPorts | null;
 } => {
   const runtime =
     deps.runtime ?? buildRuntime(deps.config, { clock: deps.clock })?.inventory ?? null;
@@ -157,6 +160,10 @@ export const buildDomainServices = (
     clock: deps.clock,
     ...(deps.drillPort ? { port: deps.drillPort } : {}),
   });
+  const hostPorts =
+    deps.hostPorts === undefined
+      ? buildHostPorts(deps.config, { clock: deps.clock })
+      : deps.hostPorts;
   const gate = createGate({
     store: deps.store,
     hypervisor: deps.hypervisor,
@@ -180,6 +187,7 @@ export const buildDomainServices = (
           },
         }
       : {}),
+    ...(hostPorts ? { hostPatch: { actions: hostPorts.actions, facts: hostPorts.facts } } : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
       void backups.refreshNow().catch(() => undefined);
@@ -197,6 +205,7 @@ export const buildDomainServices = (
     detectors,
     drills,
     drillJob: drills ? drills.job({ gate, backups }) : null,
+    hostPorts,
   };
 };
 
@@ -240,6 +249,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     detectors?: DetectorService | null;
     drills?: BuiltDrills | null;
     drillJob?: JobKind | null;
+    hostPorts?: BuiltHostPorts | null;
   } =
     deps.inventory && deps.gate
       ? { inventory: deps.inventory, gate: deps.gate }
@@ -302,6 +312,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         clock: deps.clock,
         store: deps.store,
         inventory: domain.inventory,
+        // The facts port the write gate shares, so a patch and the hygiene view see one host state.
+        ...(domain.hostPorts ? { port: domain.hostPorts.facts } : {}),
       });
   const hygiene: HygieneService | undefined = deps.hygiene ?? builtHygiene?.service;
   const inbox =

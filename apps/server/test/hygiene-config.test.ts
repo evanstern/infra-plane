@@ -118,7 +118,13 @@ describe("hygiene configuration", () => {
     const patchCreds: Env = { ...creds, IP_TEST_PATCH_KEY: KEY_VALUE };
 
     it("parses patch: {user, identityEnv} per target and keeps the variable name, never the key", () => {
-      const c = withHosts([{ ...target, patch }, { ...target, entity: "vm:9002" }], patchCreds);
+      const c = withHosts(
+        [
+          { ...target, patch },
+          { ...target, entity: "vm:9002" },
+        ],
+        patchCreds,
+      );
       if (c.hygiene?.source !== "file") throw new Error("unreachable");
       expect(c.hygiene.targets[0]?.patch).toEqual(patch);
       expect(c.hygiene.targets[1]?.patch).toBeUndefined();
@@ -137,9 +143,9 @@ describe("hygiene configuration", () => {
     });
 
     it("refuses a bad shape: missing user, bad variable name, unknown key, a key in the file", () => {
-      expect(problemsOf([{ ...target, patch: { identityEnv: patch.identityEnv } }], patchCreds)).toContain(
-        "patch",
-      );
+      expect(
+        problemsOf([{ ...target, patch: { identityEnv: patch.identityEnv } }], patchCreds),
+      ).toContain("patch");
       expect(problemsOf([{ ...target, patch: { ...patch, user: "" } }], patchCreds)).toContain(
         "user",
       );
