@@ -11,16 +11,18 @@ export function TreeDrawer({
   tree,
   open,
   onOpenChange,
+  newVm = false,
 }: {
   tree: TreeNode | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  newVm?: boolean;
 }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent title="Estate">
         {tree ? (
-          <EstateTree tree={tree} onNavigate={() => onOpenChange(false)} />
+          <EstateTree tree={tree} newVm={newVm} onNavigate={() => onOpenChange(false)} />
         ) : (
           <p className="p-3 text-sm text-muted-foreground">Loading...</p>
         )}

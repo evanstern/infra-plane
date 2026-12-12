@@ -106,3 +106,31 @@ export const DEMO_RUNBOOK_CONTENT = [
   "Review this runbook every quarter.",
   "",
 ].join("\n");
+
+/** The demo VM template of the provisioning profile (spec 076): placeholders only, no real provider. */
+export const DEMO_VM_TEMPLATE_PATH = "templates/vm.tf.tmpl";
+
+export const DEMO_VM_TEMPLATE_CONTENT = [
+  "# New VM {{name}} (demo template: a placeholder resource, no real provider).",
+  'resource "fake_vm" "{{name}}" {',
+  '  name     = "{{name}}"',
+  '  node     = "{{node}}"',
+  '  template = "{{template}}"',
+  "  cores    = {{cores}}",
+  "  memory   = {{memory}}",
+  "}",
+  "",
+].join("\n");
+
+/** The demo cloud-init template: a secret is only ever a reference, never a value. */
+export const DEMO_CLOUD_INIT_PATH = "templates/cloud-init.yaml.tmpl";
+
+export const DEMO_CLOUD_INIT_CONTENT = [
+  "#cloud-config",
+  "hostname: {{name}}",
+  "users:",
+  "  - name: ops",
+  "    ssh_authorized_keys:",
+  '      - "{{secret:ops_public_key}}"',
+  "",
+].join("\n");

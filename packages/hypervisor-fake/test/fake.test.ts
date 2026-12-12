@@ -1,6 +1,6 @@
 import { PortError } from "@infra-plane/core";
 import { describe, expect, it } from "vitest";
-import { createFakeHypervisor, startFakeControl } from "../src/index.js";
+import { createFakeHypervisor, type FakeSeed, startFakeControl } from "../src/index.js";
 
 const done = async (hv: ReturnType<typeof createFakeHypervisor>, task: string) => {
   for (;;) {
@@ -286,5 +286,74 @@ describe("fake snapshot delete (spec 050)", () => {
       exitMessage: "snapshot has children",
     });
     expect((await hv.listSnapshots(ref)).map((s) => s.name)).toEqual(["keep1"]);
+  });
+});
+
+describe("templates, storages, bridges and addVm (spec 076)", () => {
+  const seed = (): FakeSeed => ({
+    nodes: [{ name: "node-a" }, { name: "node-b" }],
+    vms: [
+      { vmid: 10, name: "base", node: "node-a", status: "stopped", template: true },
+      {
+        vmid: 11,
+        name: "full",
+        node: "node-a",
+        status: "stopped",
+        template: true,
+        lineageUnknown: true,
+      },
+      { vmid: 20, name: "web", node: "node-a", status: "running", clonedFrom: 10 },
+      { vmid: 21, name: "web-2", node: "node-b", status: "stopped", clonedFrom: 10 },
+    ],
+  });
+
+  it("lists templates with clone lineage, or null when the fake is told it is unknown", async () => {
+    const hv = createFakeHypervisor({ seed: seed(), taskDelayMs: 1 });
+    expect(hv.capabilities()).toMatchObject({ templates: true, storages: true, bridges: true });
+    expect(await hv.listTemplates()).toEqual([
+      { node: "node-a", vmid: 10, name: "base", clones: [20, 21] },
+      { node: "node-a", vmid: 11, name: "full", clones: null },
+    ]);
+    expect((await hv.listVms()).map((v) => v.ref.vmid)).toEqual([20, 21]);
+  });
+
+  it("lists storages and bridges per node, from the seed or the defaults", async () => {
+    const hv = createFakeHypervisor({ seed: seed() });
+    const s = await hv.listStorages();
+    expect(
+      s
+        .filter((x) => x.node === "node-b")
+        .map((x) => x.id)
+        .sort(),
+    ).toEqual(["backups", "local-example"]);
+    expect(s.find((x) => x.id === "local-example")?.content).toContain("images");
+    expect(await hv.listBridges()).toEqual([
+      { node: "node-a", name: "vmbr0" },
+      { node: "node-b", name: "vmbr0" },
+    ]);
+    const custom = createFakeHypervisor({
+      seed: {
+        ...seed(),
+        storages: [{ node: "node-a", id: "fast", content: ["images"] }],
+        bridges: [{ node: "node-a", name: "br-lan" }],
+      },
+    });
+    expect(await custom.listStorages()).toEqual([
+      { node: "node-a", id: "fast", content: ["images"] },
+    ]);
+    expect(await custom.listBridges()).toEqual([{ node: "node-a", name: "br-lan" }]);
+  });
+
+  it("adds a VM out of band with the next free id, and refuses a taken id or name", async () => {
+    const hv = createFakeHypervisor({ seed: seed() });
+    const ref = hv.addVm({ name: "fresh", node: "node-b", status: "running", clonedFrom: 10 });
+    expect(ref).toEqual({ node: "node-b", vmid: 22 });
+    expect((await hv.getVm(ref))?.name).toBe("fresh");
+    expect((await hv.listTemplates())[0]?.clones).toEqual([20, 21, 22]);
+    expect(() => hv.addVm({ name: "web", node: "node-a", status: "running" })).toThrow(/name/);
+    expect(() => hv.addVm({ vmid: 20, name: "other", node: "node-a", status: "running" })).toThrow(
+      /20/,
+    );
+    expect(() => hv.addVm({ name: "x", node: "no-node", status: "running" })).toThrow(/node/);
   });
 });

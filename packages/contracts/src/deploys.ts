@@ -11,6 +11,8 @@ export const DEPLOY_PREVIEW_KINDS = [
   // The network family (spec 074): a per-file unified diff, and a table of record changes.
   "route-diff",
   "record-table",
+  // The iac family (spec 076): one planned change per line, `<action>\t<address>`.
+  "iac-plan",
 ] as const;
 export const deployPreviewKindSchema = z.enum(DEPLOY_PREVIEW_KINDS);
 export type DeployPreviewKind = z.infer<typeof deployPreviewKindSchema>;
