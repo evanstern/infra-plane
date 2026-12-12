@@ -39,10 +39,12 @@ import {
   createdAgentRuntimeSchema,
   type DependenciesResponse,
   type DependencyGraphView,
+  type DeploysResponse,
   type DriftReport,
   type DrillsResponse,
   dependenciesResponseSchema,
   dependencyGraphSchema,
+  deploysResponseSchema,
   driftReportSchema,
   drillsResponseSchema,
   type EntityHealthView,
@@ -889,4 +891,40 @@ export type { SecretInventory };
 export function getSecrets(entity?: string): Promise<SecretInventory> {
   const q = entity ? `?entity=${encodeURIComponent(entity)}` : "";
   return request(`/api/secrets${q}`, null, secretInventorySchema);
+}
+
+// ---- Deploys (spec 058): history, and the plans a deploy and a rollback make ----
+
+export type { DeploysResponse };
+
+/** GET /api/deploys: the stack's deploys, newest first, with the runner that serves it. */
+export function getDeploys(host: string, stack: string): Promise<DeploysResponse> {
+  return request(
+    `/api/deploys?stack=${encodeURIComponent(`${host}/${stack}`)}`,
+    null,
+    deploysResponseSchema,
+  );
+}
+
+/**
+ * "Deploy" on a stack, and "Roll back to this" on one of its deploys: a plan, never a write on
+ * click. `revision` is the revision to return to for a rollback; a deploy goes to the declared one.
+ */
+export function createStackPlan(
+  action: "stack.deploy" | "stack.rollback",
+  host: string,
+  stack: string,
+  csrf: string | null,
+  revision?: string,
+): Promise<Plan> {
+  return request("/api/plans", csrf, planSchema, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      action,
+      host,
+      stack,
+      params: revision === undefined ? {} : { revision },
+    }),
+  });
 }

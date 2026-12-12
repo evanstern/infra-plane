@@ -76,3 +76,24 @@
 - **D22. Goldens.** No existing harness configures deploys, so none of the seven existing tool-list
   goldens changed; a new `mcp-tools-list.deploys.golden.json` (the default list plus
   `list_deploys`) is checked by `deploy-api.test.ts`.
+
+## Phase 5 (T010, T011)
+
+- **D23. Outcome pill.** A deploy's outcome (`running`, `succeeded`, `failed`) wears the existing
+  `Step` family, which already holds those three states, so the state table, the token check and
+  the gallery count (81) did not change.
+- **D24. Where the pieces sit.** The Deploy button is in the stack header (`StackDeployAction`); the
+  "No deploy runner serves this stack" line (which names `IP_DEPLOY_FILE` and
+  `docs/deploy-runners.md`) shows on the stack's Overview and in the Deploys section of the Changes
+  tab, only when the deploy read succeeded and no runner serves the stack. When the declared
+  revision already runs, the header shows "Deploy: up to date" in place of the button (the same
+  words follow a `deploy.up_to_date` refusal). Rollback is offered on every successful deploy that
+  is not the current one, and shown disabled with the reason when the source keeps no history.
+- **D25. Previews in chat.** The assistant's full plan block (spec 040) also carries `previews`
+  (`PlanPayload` full variant gained an optional `previews`), so "Deploy shop" in chat shows the
+  same diffs as the plan page. The preview texts are the redacted ones stored on the plan.
+- **D26. Stack plan wording.** The plan page's drift notice names the stack for a stack plan, and the
+  fingerprint note says "stack" for the images fingerprint.
+- **D27. The deploy.failed body.** It reads `GET /api/deploys` for the stack and shows the latest
+  record's revision pair, runner, last events and the last revision that deployed successfully, with
+  a link to the Changes tab; it adds no endpoint.

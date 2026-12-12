@@ -7,6 +7,7 @@ import { cn } from "../../lib/utils";
 import { ActorTag, toActorTag } from "./actor-tag";
 import { ApproveGuard } from "./approve-guard";
 import { BlastRadiusList } from "./blast-radius-list";
+import { PlanPreviews } from "./plan-previews";
 import { StatusBadge } from "./status-badge";
 
 export const ACTION_TEXT: Record<string, string> = {
@@ -17,6 +18,8 @@ export const ACTION_TEXT: Record<string, string> = {
   "snapshot.rollback": "Roll the VM back to a snapshot",
   "snapshot.delete": "Delete snapshots of the VM",
   "vm.backup": "Back up the VM to a backup storage",
+  "stack.deploy": "Deploy the stack",
+  "stack.rollback": "Roll the stack back to an earlier revision",
 };
 
 export function formatRemaining(ms: number): string {
@@ -106,6 +109,9 @@ const targetName = (plan: PlanDetail): string =>
     : plan.target.kind === "stack"
       ? plan.target.stack
       : plan.target.name;
+
+/** A revision id as the page shows it: a long commit id is cut to 12 characters. */
+export const shortRevision = (rev: string): string => (rev.length > 12 ? rev.slice(0, 12) : rev);
 
 const targetLabel = (plan: PlanDetail) =>
   plan.target.kind === "workload"
@@ -329,7 +335,13 @@ export function PlanCard({
               <>on host {plan.target.host}</>
             ) : plan.target.kind === "stack" ? (
               <>
-                on host {plan.target.host}, revision {plan.target.revision}
+                on host {plan.target.host}, revision{" "}
+                <span data-slot="revision-pair" className="font-mono">
+                  {plan.target.previousRevision
+                    ? `${shortRevision(plan.target.previousRevision)} → ${shortRevision(plan.target.revision)}`
+                    : shortRevision(plan.target.revision)}
+                </span>
+                {plan.target.previousRevision ? "" : " (no earlier deploy is recorded)"}
               </>
             ) : plan.target.kind === "drill" ? (
               <>drill target {plan.target.targetId}</>
@@ -365,6 +377,10 @@ export function PlanCard({
             </p>
           ) : null}
         </section>
+
+        {plan.previews && plan.previews.length > 0 ? (
+          <PlanPreviews previews={plan.previews} />
+        ) : null}
 
         {plan.rawChange ? <RawChangeSection raw={plan.rawChange} /> : null}
 
@@ -464,7 +480,9 @@ export function PlanCard({
               ? "workload"
               : "backupExists" in plan.fingerprint
                 ? "backup"
-                : "VM"}{" "}
+                : "images" in plan.fingerprint
+                  ? "stack"
+                  : "VM"}{" "}
             no longer matches this state.
           </p>
         </section>
