@@ -75,6 +75,7 @@ export * from "./domain/audit.js";
 export * from "./domain/backups.js";
 export * from "./domain/chunk.js";
 export * from "./domain/citation-checks.js";
+export * from "./domain/deploy-redact.js";
 export * from "./domain/fingerprint.js";
 export * from "./domain/glob.js";
 export * from "./domain/handles.js";

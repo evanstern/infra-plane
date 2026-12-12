@@ -600,6 +600,26 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/deploy-exec:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/deploy-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/desired-fake:
     dependencies:
       '@infra-plane/core':

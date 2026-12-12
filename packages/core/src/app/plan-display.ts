@@ -15,6 +15,8 @@ const ACTION_LABEL: Record<PlanRecord["action"], string> = {
   "workload.stop": "Stop",
   "drill.run": "Restore drill of",
   "drill.cleanup": "Clean up a drill VM:",
+  "stack.deploy": "Deploy",
+  "stack.rollback": "Roll back",
 };
 
 /** The name a plan's target goes by: a VM's name or a workload's. */

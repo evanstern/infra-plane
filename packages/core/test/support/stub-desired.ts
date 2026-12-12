@@ -78,7 +78,8 @@ export const createStubDesired = (
     files: async (ref: StackRef, revision: string): Promise<readonly StackFile[]> => {
       if (s.fail !== null) throw new PortError("Unreachable", s.fail);
       const list = s.revisions[`${ref.host}/${ref.stack}`];
-      if (!list?.length) throw new PortError("Unsupported", "the stub holds no files for this stack");
+      if (!list?.length)
+        throw new PortError("Unsupported", "the stub holds no files for this stack");
       const hit = list.find((r) => r.revision === revision);
       if (!hit) throw new PortError("NotFound", `no revision ${revision}`);
       if (!s.history && hit !== list[list.length - 1]) {
