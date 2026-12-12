@@ -597,6 +597,27 @@ describe("loadConfig", () => {
       expect(err.message).toContain("IP_AKASHIC_TOKEN");
     });
 
+    it("reads the engine limits, with defaults, and refuses invalid ones (spec 085 D1)", () => {
+      expect(loadConfig(base).engineLimits).toEqual({ unreachableAfter: 3, slowFraction: 0.5 });
+      expect(
+        loadConfig({ ...base, IP_ENGINE_UNREACHABLE_AFTER: "5", IP_ENGINE_SLOW_FRACTION: "0.25" })
+          .engineLimits,
+      ).toEqual({ unreachableAfter: 5, slowFraction: 0.25 });
+      expect(loadConfig({ ...base, IP_ENGINE_SLOW_FRACTION: "1" }).engineLimits.slowFraction).toBe(
+        1,
+      );
+      for (const bad of ["0", "-1", "1.5", "x", "2.5"]) {
+        expect(failure({ ...base, IP_ENGINE_UNREACHABLE_AFTER: bad }).message).toContain(
+          "IP_ENGINE_UNREACHABLE_AFTER",
+        );
+      }
+      for (const bad of ["0", "-0.1", "1.1", "x"]) {
+        expect(failure({ ...base, IP_ENGINE_SLOW_FRACTION: bad }).message).toContain(
+          "IP_ENGINE_SLOW_FRACTION",
+        );
+      }
+    });
+
     it("bounds the deadline and the turn limit", () => {
       expect(
         loadConfig({ ...base, IP_SOURCE_DEADLINE_MS: "250", IP_QA_MAX_TURNS: "3" }),

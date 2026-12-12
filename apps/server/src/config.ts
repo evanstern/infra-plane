@@ -557,6 +557,8 @@ export interface Config {
   };
   /** Per-source deadline for search and fetch. */
   readonly sourceDeadlineMs: number;
+  /** When a context engine reads unreachable or slow (spec 085 D1). */
+  readonly engineLimits: { readonly unreachableAfter: number; readonly slowFraction: number };
   /** Turn limit per conversation. */
   readonly qaMaxTurns: number;
   readonly qaJudgeMaxTokens: number;
@@ -817,6 +819,17 @@ const schema = z.object({
     .min(100, { error: "must be a whole number from 100 to 60000" })
     .max(60000, { error: "must be a whole number from 100 to 60000" })
     .default(4000),
+  IP_ENGINE_UNREACHABLE_AFTER: z.coerce
+    .number({ error: "must be a whole number of 1 or more" })
+    .int({ error: "must be a whole number of 1 or more" })
+    .min(1, { error: "must be a whole number of 1 or more" })
+    .max(1000, { error: "must be a whole number from 1 to 1000" })
+    .default(3),
+  IP_ENGINE_SLOW_FRACTION: z.coerce
+    .number({ error: "must be a number above 0 and up to 1" })
+    .gt(0, { error: "must be a number above 0 and up to 1" })
+    .max(1, { error: "must be a number above 0 and up to 1" })
+    .default(0.5),
   IP_QA_MAX_TURNS: z.coerce
     .number({ error: "must be a whole number from 1 to 100" })
     .int({ error: "must be a whole number from 1 to 100" })
@@ -3993,6 +4006,10 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     dependencySources,
     incident: { suggestAfterMinutes: e.IP_INCIDENT_SUGGEST_AFTER_MINUTES, store: incidentStore },
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
+    engineLimits: {
+      unreachableAfter: e.IP_ENGINE_UNREACHABLE_AFTER,
+      slowFraction: e.IP_ENGINE_SLOW_FRACTION,
+    },
     qaMaxTurns: e.IP_QA_MAX_TURNS,
     qaJudgeMaxTokens: e.IP_QA_JUDGE_MAX_TOKENS,
     backup: {

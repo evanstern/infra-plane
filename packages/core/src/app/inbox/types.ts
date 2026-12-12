@@ -4,6 +4,7 @@ import type {
   DeployRecordView,
   DriftCheckView,
   DriftReport,
+  EngineUnreachable,
   ExpiryReportView,
   ForecastDetail,
   HealthReportView,
@@ -77,6 +78,8 @@ export interface CollectContext {
   readonly imageUpdates?: readonly ImageUpdateView[];
   /** Image updates a pending `stack.deploy` plan carries, by plan id (spec 075, SPEC 3.2). */
   readonly imageUpdatesByPlan?: ReadonlyMap<string, readonly ImageUpdateView[]>;
+  /** Context engines whose state is `unreachable`, with the streak facts (spec 085); absent without engines. */
+  readonly engines?: readonly (EngineUnreachable & { readonly name: string })[];
   /** For a kind that needs more than the above (later slices). */
   readonly store?: RecordStorePort;
 }

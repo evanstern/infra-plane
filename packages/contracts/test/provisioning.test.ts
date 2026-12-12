@@ -164,7 +164,9 @@ describe("registries", () => {
       "iac.apply_unsupported",
     ]);
     expect(ERROR_CODES["iac.behind"].status).toBe(409);
-    expect(TIMELINE_KINDS.slice(-3)).toEqual(["vm.proposed", "iac.applied", "iac.apply-failed"]);
+    expect(TIMELINE_KINDS).toEqual(
+      expect.arrayContaining(["vm.proposed", "iac.applied", "iac.apply-failed"]),
+    );
   });
 
   it("parses a proposal record view", () => {

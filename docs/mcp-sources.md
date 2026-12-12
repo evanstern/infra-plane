@@ -166,3 +166,13 @@ with three demo notes (a warm-up note for `demo-web`, a maintenance window for `
 disk for `node-b`). It needs no file and no token. On the demo, ask "Where is my spare disk kept?":
 the answer cites `notes`, and the Sources line reads `notes (personal)`. The name `notes` is then taken, so a file entry may not use it.
 Not allowed when `NODE_ENV=production`.
+
+## When an engine is unreachable or slow (spec 085)
+
+An engine is **unreachable** after `IP_ENGINE_UNREACHABLE_AFTER` failed searches in a row (default 3)
+and **slow** when the median of its last 10 searches is over `IP_ENGINE_SLOW_FRACTION` of its deadline
+(default 0.5). An unreachable engine raises one Inbox item (`engine.unreachable`, This week) that
+closes itself on the next search that answers. Its page shows a banner with **Test the connection**,
+reads its capabilities as unknown (with the last known value), and gets a Health tab (24-hour
+reachability strip from the recorded calls) and a Changes tab (became unreachable, answering again,
+became slow, no longer slow; also on the Timeline).

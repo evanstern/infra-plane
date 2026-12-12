@@ -806,7 +806,7 @@
         },
         "entity": {
           "type": "string",
-          "pattern": "^(vm:[1-9][0-9]*|node:.+|service:.+|stack:[^/]+\\/.+|workload:[^/]+\\/.+|share:[^/]+\\/.+)$"
+          "pattern": "^(vm:[1-9][0-9]*|node:.+|service:.+|stack:[^/]+\\/.+|workload:[^/]+\\/.+|share:[^/]+\\/.+|engine:.+)$"
         },
         "window": {
           "type": "string",

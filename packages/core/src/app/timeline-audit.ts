@@ -103,6 +103,12 @@ const mountEntityOf = (entry: AuditEntry): EntityKey | null => {
   return share === null ? null : parseEntityKey(`share:${share}`);
 };
 
+/** The entity of a plan that targets a context engine (`engine:<name>`; plans on engines come with TASK-141). */
+const engineEntityOf = (entry: AuditEntry): EntityKey | null => {
+  const target = str(entry.target?.entity);
+  return target?.startsWith("engine:") ? parseEntityKey(target) : null;
+};
+
 const eventId = (recordId: string): string => `audit:${parseId(recordId)?.uuid ?? recordId}`;
 
 const planLink = (planId: string | null): string | null =>
@@ -149,7 +155,7 @@ const mapEntry = (entry: AuditEntry): TimelineEvent | null => {
     vmKey ??
     str(entry.target?.workloadId) ??
     null;
-  let entity: EntityKey | null = mountKey ?? workloadKey ?? vmKey;
+  let entity: EntityKey | null = mountKey ?? workloadKey ?? vmKey ?? engineEntityOf(entry);
   let kind: TimelineKind = TOOL_KINDS[tool];
   let link: string | null = planLink(entry.planId);
   let summary: string;

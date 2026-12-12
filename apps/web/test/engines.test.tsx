@@ -213,6 +213,7 @@ const detail = (over: Partial<EngineDetail> = {}): EngineDetail => ({
   ],
   latency: { medianMs: 120, p95Ms: 480, searches: 9 },
   lastAnsweredAt: null,
+  unreachable: null,
   runsOn: null,
   ...over,
 });
@@ -274,10 +275,12 @@ describe("the Overview", () => {
 });
 
 describe("the page frame", () => {
-  it("has the Overview and Retrieval tabs, Retrieval after Overview", () => {
+  it("has Overview, Retrieval, Health and Changes, in that order", () => {
     expect(ENTITY_TABS.engine.map((t) => [t.id, t.path])).toEqual([
       ["overview", ""],
       ["retrieval", "retrieval"],
+      ["health", "health"],
+      ["changes", "changes"],
     ]);
     expect(visibleTabs("engine", ["overview", "retrieval"]).map((t) => t.id)).toEqual([
       "overview",

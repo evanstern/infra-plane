@@ -4,6 +4,7 @@
 import {
   type ContextEngineService,
   createContextEngineService,
+  DEFAULT_ENGINE_STATE_RULES,
   type RecordStorePort,
 } from "@infra-plane/core";
 import type { QaPorts } from "./qa-wiring.js";
@@ -14,7 +15,12 @@ import type { QaPorts } from "./qa-wiring.js";
  */
 export const withEngines = (
   qa: QaPorts,
-  deps: { readonly store: RecordStorePort; readonly clock: () => Date; readonly timeZone?: string },
+  deps: {
+    readonly store: RecordStorePort;
+    readonly clock: () => Date;
+    readonly timeZone?: string;
+    readonly limits?: { readonly unreachableAfter: number; readonly slowFraction: number };
+  },
 ): QaPorts => {
   if (qa.engineService) return qa;
   const service: ContextEngineService = createContextEngineService({
@@ -22,6 +28,7 @@ export const withEngines = (
     clock: deps.clock,
     engines: qa.engines ?? [],
     searchDeadlineMs: qa.sourceDeadlineMs,
+    ...(deps.limits ? { rules: { ...DEFAULT_ENGINE_STATE_RULES, ...deps.limits } } : {}),
     ...(deps.timeZone ? { timeZone: deps.timeZone } : {}),
   });
   return {

@@ -8,6 +8,7 @@ import {
   ENGINE_NAME_RESERVED,
   ENGINE_STATES,
   engineDetailSchema,
+  engineHealthSchema,
   engineListSchema,
   engineRetrievalSchema,
   engineSummarySchema,
@@ -36,6 +37,7 @@ describe("engine contracts", () => {
       latency: { medianMs: 100, p95Ms: 200, searches: 3 },
       lastAnsweredAt: null,
       runsOn: null,
+      unreachable: null,
     });
     expect(detail.capabilities[0]?.id).toBe("search");
   });
@@ -50,6 +52,7 @@ describe("engine contracts", () => {
         latency: { medianMs: null, p95Ms: null, searches: 0 },
         lastAnsweredAt: null,
         runsOn: null,
+        unreachable: null,
       }).success,
     ).toBe(true);
   });
@@ -142,5 +145,27 @@ describe("retrieval contract (spec 084)", () => {
   it("has no field that could hold a URL, token or header", () => {
     const keys = JSON.stringify(Object.keys(engineRetrievalSchema.shape));
     expect(keys).not.toMatch(/url|token|header|secret/i);
+  });
+});
+
+describe("engine health contracts (spec 085)", () => {
+  it("parses a health strip of 48 cells and refuses another length", () => {
+    const cell = { start: "2026-12-10T12:00:00.000Z", state: "answered", searches: 1, failures: 0 };
+    const base = {
+      engine: "docs",
+      state: "reachable",
+      windowStart: "2026-12-09T12:30:00.000Z",
+      windowEnd: "2026-12-10T12:30:00.000Z",
+      countingFrom: null,
+      slowLimitMs: 2000,
+      rows: [{ op: "search", newest: null, calls: 0, failures: 0 }],
+      unreachable: null,
+    };
+    expect(engineHealthSchema.safeParse({ ...base, cells: Array(48).fill(cell) }).success).toBe(
+      true,
+    );
+    expect(engineHealthSchema.safeParse({ ...base, cells: Array(47).fill(cell) }).success).toBe(
+      false,
+    );
   });
 });

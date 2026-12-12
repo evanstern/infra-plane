@@ -1,3 +1,4 @@
+export * from "./health.js";
 export * from "./observe.js";
 export * from "./records.js";
 export * from "./retrieval.js";

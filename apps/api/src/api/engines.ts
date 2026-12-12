@@ -8,6 +8,10 @@
 // GET /api/engines/:engine/retrieval → EngineRetrieval (engines.retrieval); 404 for an unknown name
 //   The Retrieval tab (spec 084): counted from the answer and engine-call records, no engine is called.
 //
+// GET /api/engines/:engine/health → EngineHealth (engines.health); 404 for an unknown name
+//   The Health tab (spec 085): the 48-cell strip, the per-call rows and the streak facts, from the
+//   engine-call records only. The detail response also carries `unreachable` while it is.
+//
 // POST /api/engines/:engine/search { query } → EngineSearchResult (engines.search)
 // POST /api/engines/:engine/fetch   { id }    → EngineFetchResult  (engines.fetch)
 //   Try a search (spec 083): one call to one engine under its own deadline. A read, audited as
@@ -18,6 +22,7 @@
 // No URL, token, header or secret value is in any response: the service never holds one.
 import {
   type EngineDetail,
+  type EngineHealth,
   type EngineList,
   type EngineRetrieval,
   engineFetchRequestSchema,
@@ -56,6 +61,15 @@ export const enginesRoutes = (): Hono<ApiEnv> => {
         (await c.get("services").engines?.retrieval(name)) ?? null;
       if (!retrieval) throw new GateError("not-found", `No context engine is named ${name}.`);
       return c.json(retrieval);
+    });
+  });
+
+  r.get("/:engine/health", (c) => {
+    const name = c.req.param("engine");
+    return audited(c, "engines.health", { target: { entity: `engine:${name}` } }, async () => {
+      const health: EngineHealth | null = (await c.get("services").engines?.health(name)) ?? null;
+      if (!health) throw new GateError("not-found", `No context engine is named ${name}.`);
+      return c.json(health);
     });
   });
 
