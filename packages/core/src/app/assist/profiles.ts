@@ -291,10 +291,13 @@ export const ASSIST_PROFILES: readonly AssistProfile[] = [
     suggestions: [
       { prompt: "What changed in the last day?", effect: "read" },
       { prompt: "Only show one VM", effect: "ui" },
+      { prompt: "Find the change that mentions a name", effect: "read" },
     ],
     preamble:
       "The Timeline lists changes across the estate, newest first. Read events with the " +
-      "filters the operator names, and filter the page to match.",
+      "filters the operator names, and filter the page to match. To find a change by a name, " +
+      "such as a snapshot name, search by text with q: it matches the summary, the entity and " +
+      "the parameters of an event. entity takes a key such as vm:101, never a name.",
   }),
 ];
 

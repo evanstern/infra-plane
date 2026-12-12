@@ -13,6 +13,8 @@ export interface WebLoadContext {
   identity(): Promise<OperatorView | null>;
   /** CSRF token for this session, sent back by the UI on state-changing /api calls. */
   csrfToken(): Promise<string | null>;
+  /** The deployment time zone (IP_TIMEZONE), an IANA name; absent when the host does not say. */
+  readonly timeZone?: string;
 }
 
 export type WebRequestHandler = (request: Request, context: WebLoadContext) => Promise<Response>;

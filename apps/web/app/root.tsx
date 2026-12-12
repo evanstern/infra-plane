@@ -25,6 +25,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   return {
     operator: operator ? { displayName: operator.displayName } : null,
     csrf,
+    timeZone: web.timeZone ?? "UTC",
     theme: readThemeCookie(request.headers.get("cookie")),
     assistantMode: readAssistantModeCookie(request.headers.get("cookie")),
   };

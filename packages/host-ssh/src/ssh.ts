@@ -54,12 +54,19 @@ export interface ExecRequest {
   readonly deadline: Date;
   /** Called with the host's public key blob; the connection proceeds only on "match". */
   readonly checkHostKey: (key: Buffer) => HostKeyStatus;
+  /**
+   * When set, each output stream keeps at most this many bytes and the rest is dropped (the result
+   * says so) instead of failing the call; the command runs to its end. Spec 119: a runbook command.
+   */
+  readonly capOutputBytes?: number;
 }
 
 export interface ExecResult {
   readonly stdout: string;
   readonly stderr: string;
   readonly code: number | null;
+  /** True when `capOutputBytes` dropped output of either stream. */
+  readonly truncated?: boolean;
 }
 
 /** Runs one command over SSH. Rejects only with HostFactsError. */
@@ -96,7 +103,19 @@ export const ssh2Exec: SshExec = (req) =>
         const out: Buffer[] = [];
         const errOut: Buffer[] = [];
         let size = 0;
+        let dropped = false;
+        const cap = req.capOutputBytes;
+        const kept = new Map<Buffer[], number>();
         const take = (into: Buffer[]) => (chunk: Buffer) => {
+          if (cap !== undefined) {
+            const have = kept.get(into) ?? 0;
+            const room = Math.max(0, cap - have);
+            if (chunk.length > room) dropped = true;
+            const piece = chunk.subarray(0, room);
+            kept.set(into, have + piece.length);
+            if (piece.length > 0) into.push(piece);
+            return;
+          }
           size += chunk.length;
           if (size > MAX_OUTPUT_BYTES) {
             done(() =>
@@ -114,6 +133,7 @@ export const ssh2Exec: SshExec = (req) =>
               stdout: Buffer.concat(out).toString("utf8"),
               stderr: Buffer.concat(errOut).toString("utf8"),
               code,
+              ...(dropped ? { truncated: true } : {}),
             }),
           ),
         );
