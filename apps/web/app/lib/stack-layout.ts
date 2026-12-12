@@ -1,5 +1,6 @@
 import type {
   DeploysResponse,
+  ImageUpdateView,
   LogStoreView,
   ReconcileView,
   RuntimeHostState,
@@ -20,4 +21,6 @@ export interface StackLayoutData {
   deploys?: DeploysResponse | null;
   /** The stack's reconcile switch (spec 073); null when drift checks are not configured. */
   reconcile?: ReconcileView | null;
+  /** The stack's pending image updates (spec 075); null where no image-update source is configured. */
+  updates?: readonly ImageUpdateView[] | null;
 }

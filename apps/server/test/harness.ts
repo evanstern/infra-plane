@@ -52,16 +52,20 @@ import {
 import { createFakeHypervisor, type FakeHypervisor } from "@infra-plane/hypervisor-fake";
 import { FAKE_OPERATOR_GROUP, type FakeIssuer, startFakeIssuer } from "@infra-plane/identity-fake";
 import { createOidcIdentity } from "@infra-plane/identity-oidc";
+import { createDemoLlm } from "@infra-plane/llm-fake";
 import { createMemoryStore } from "@infra-plane/store-memory";
 import type { Hono } from "hono";
 import { buildAgentServices } from "../src/agent-runtime-wiring.js";
-import { createApp } from "../src/app.js";
+import { buildBackupSkip, createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { buildDependencies } from "../src/dependencies-wiring.js";
+import { buildDesiredPorts } from "../src/drift-wiring.js";
 import { type BuiltDrills, buildDrills } from "../src/drill-wiring.js";
 import type { AppEnv } from "../src/env.js";
 import { type BuiltHygiene, buildHygiene } from "../src/hygiene-wiring.js";
 import { buildDriftChecks } from "../src/iac-wiring.js";
+import { buildImageUpdatesWiring } from "../src/image-updates-wiring.js";
+import { buildProvisioningWiring, type ProvisioningWiring } from "../src/provisioning-wiring.js";
 import type { QaPorts } from "../src/qa-wiring.js";
 import { createReportBinding } from "../src/reports-wiring.js";
 import { buildScheduler } from "../src/scheduler-wiring.js";
@@ -99,6 +103,8 @@ export interface Harness {
   readonly expiry: ExpiryService | null;
   /** Restore drills (spec 049): the service, job kind and port, when the harness was given a port. */
   readonly drills: BuiltDrills | null;
+  /** Provision a VM through IaC (spec 076): built when the config has a profile (IP_IAC=fake). */
+  readonly provisioning: ProvisioningWiring | null;
   /** The audit service and console sessions the app serves (spec 062), for the websocket tests. */
   readonly audit: ReturnType<typeof createAuditService>;
   readonly consoleSessions: ConsoleSessions;
@@ -283,12 +289,22 @@ export const startHarness = async (
       })
     : null;
   const network = opts.network?.({ store, clock });
+  // Provision a VM through IaC (spec 076): built from the config (IP_IAC), with the gate's apply family.
+  const provisioning = buildProvisioningWiring(config, { store, clock, hypervisor });
+  const backupSkip = buildBackupSkip({ config, store, hypervisor, clock });
   const gate = createGate({
     store,
     hypervisor,
     audit,
     clock,
     adapter: "fake",
+    backupSkip,
+    ...(config.backup.vmStorage !== undefined
+      ? { backupDefaultStorage: config.backup.vmStorage }
+      : {}),
+    ...(config.backup.warnSizeBytes !== null
+      ? { backupWarnBytes: config.backup.warnSizeBytes }
+      : {}),
     ...(opts.deploy && deployService
       ? {
           stack: {
@@ -299,6 +315,7 @@ export const startHarness = async (
         }
       : {}),
     ...(network ? { network: { network } } : {}),
+    ...(provisioning ? { iac: { provisioning: provisioning.service } } : {}),
     pollMs: 10,
     ...(opts.diskCeilingGiB !== undefined ? { diskCeilingGiB: opts.diskCeilingGiB } : {}),
     ...(opts.taskLogMaxLines === undefined ? {} : { taskLogMaxLines: opts.taskLogMaxLines }),
@@ -343,6 +360,7 @@ export const startHarness = async (
     ...(opts.drift ? { drift: opts.drift } : {}),
     ...(deployService ? { deploys: deployService } : {}),
     ...(opts.deploy ? { deployRunners: opts.deploy.runners } : {}),
+    ...(provisioning ? { runners: provisioning.runners } : {}),
   });
   // Host access (spec 064): over the harness store, with the harness's own facts port for "test".
   const hostAccess = opts.hygienePort
@@ -354,6 +372,15 @@ export const startHarness = async (
       })
     : null;
   if (hostAccess && opts.hygienePort) hostAccess.bindFacts(opts.hygienePort);
+  // Image updates (spec 075): built from the config (IP_IMAGE_UPDATES), the desired-state ports and
+  // the demo model when IP_LLM_KIND=fake.
+  const imageUpdates = buildImageUpdatesWiring(config, {
+    store,
+    clock,
+    llm: config.llm?.kind === "fake" ? createDemoLlm({ answerDelayMs: 0, judgeDelayMs: 0 }) : null,
+    desired: buildDesiredPorts(config, { catalog: () => undefined }),
+    gate,
+  });
   const expiry = opts.expirySources
     ? createExpiryService({ store, clock, sources: opts.expirySources })
     : null;
@@ -371,6 +398,8 @@ export const startHarness = async (
     ...(expiry ? { expiryJob: createExpiryCollectJob(expiry) } : {}),
     ...(drills ? { drillJob: drills.job({ gate, backups }) } : {}),
     ...(driftChecks ? { driftCheckJob: driftChecks.job } : {}),
+    ...(provisioning ? { provisioningJob: provisioning.job } : {}),
+    ...(imageUpdates ? { imageUpdatesJob: imageUpdates.job } : {}),
   });
   const stopTicker = opts.ticker ? startTicker({ service: scheduler }) : () => undefined;
   const agent = buildAgentServices({
@@ -392,6 +421,7 @@ export const startHarness = async (
     hypervisor,
     inventory,
     gate,
+    backupSkip,
     backups,
     dependencyWiring,
     scheduler,
@@ -417,6 +447,14 @@ export const startHarness = async (
     ...(opts.secrets ? { secrets: opts.secrets } : {}),
     ...(deployService ? { deploys: deployService } : {}),
     ...(network ? { network } : {}),
+    ...(provisioning
+      ? {
+          provisioning: provisioning.service,
+          provisioningJob: provisioning.job,
+          iacRunners: provisioning.runners,
+        }
+      : {}),
+    ...(imageUpdates ? { imageUpdates: imageUpdates.service } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),
     ...(opts.capture ? { capture: opts.capture } : {}),
     ...(opts.recordRegistry
@@ -463,6 +501,7 @@ export const startHarness = async (
     hygiene,
     expiry,
     drills,
+    provisioning,
     audit,
     consoleSessions,
     clock,

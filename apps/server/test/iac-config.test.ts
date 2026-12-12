@@ -60,6 +60,8 @@ describe("IaC configuration", () => {
       file: FILE,
       workspaces: [terraform, { id: "demo", adapter: "fake" }],
       reconcile: ["docker-example-01/shop"],
+      profiles: [],
+      terraform: { apply: false },
     });
   });
 
@@ -131,6 +133,105 @@ describe("IaC configuration", () => {
         throw new Error("EACCES");
       }),
     ).toThrow(/IP_IAC_FILE: .*cannot be read/);
+  });
+});
+
+// Spec 076 T011: provisioning profiles and the terraform apply keys of the IaC file.
+const profile = {
+  id: "web-vm",
+  label: "Web VM",
+  workspace: "network",
+  repo: "example/infra",
+  path: "vms/{name}.tf",
+  template: "templates/vm.tf.tmpl",
+  fields: [{ name: "name", type: "string" }],
+};
+const forgeEnv: Env = { IP_CHANGE_REPOS: "example/infra", IP_GITHUB_TOKEN: "gh-token-for-tests" };
+
+describe("IaC file provisioning keys (spec 076)", () => {
+  it("parses profiles with defaults and the terraform keys", () => {
+    const c = withFile(
+      {
+        workspaces: [{ ...terraform, applyTimeoutSec: 900, copyExclude: [".git", ".terraform"] }],
+        terraform: { apply: true, planTtlSec: 600, planDir: "/var/lib/infra-plane/plans" },
+        profiles: [profile],
+      },
+      forgeEnv,
+    );
+    expect(c.iac).toMatchObject({
+      source: "file",
+      terraform: { apply: true, planTtlSec: 600, planDir: "/var/lib/infra-plane/plans" },
+    });
+    const file = c.iac?.source === "file" ? c.iac : null;
+    expect(file?.workspaces[0]).toMatchObject({
+      applyTimeoutSec: 900,
+      copyExclude: [".git", ".terraform"],
+    });
+    expect(file?.profiles[0]).toMatchObject({
+      id: "web-vm",
+      base: "main",
+      format: "hcl",
+      workspacePath: "",
+    });
+  });
+
+  it("a bad profile names the key, the profile and docs/provisioning.md", () => {
+    const p = problemsOf(
+      { workspaces: [terraform], profiles: [{ ...profile, path: "vms/fixed.tf" }] },
+      forgeEnv,
+    );
+    expect(p).toContain('profiles[0] "web-vm": path: path holds {name}');
+    expect(p).toContain("IP_IAC_FILE");
+    expect(p).toContain("docs/provisioning.md");
+    expect(problemsOf({ workspaces: [terraform], profiles: [{ id: "x" }] }, forgeEnv)).toContain(
+      "profiles[0]",
+    );
+    expect(
+      problemsOf({ workspaces: [terraform], profiles: [{ ...profile, apply: true }] }, forgeEnv),
+    ).toContain("docs/provisioning.md");
+  });
+
+  it("refuses a profile on an unknown workspace, outside the change repositories, or listed twice", () => {
+    expect(
+      problemsOf(
+        { workspaces: [terraform], profiles: [{ ...profile, workspace: "nope" }] },
+        forgeEnv,
+      ),
+    ).toContain('profiles[0] "web-vm": workspace "nope" is not a workspace of this file');
+    const repo = problemsOf(
+      { workspaces: [terraform], profiles: [{ ...profile, repo: "other/repo" }] },
+      forgeEnv,
+    );
+    expect(repo).toContain("IP_CHANGE_REPOS");
+    expect(repo).toContain("docs/provisioning.md");
+    expect(problemsOf({ workspaces: [terraform], profiles: [profile] })).toContain(
+      "IP_CHANGE_REPOS",
+    );
+    expect(
+      problemsOf({ workspaces: [terraform], profiles: [profile, profile] }, forgeEnv),
+    ).toContain("listed twice");
+  });
+
+  it("refuses terraform keys that are not valid", () => {
+    expect(
+      problemsOf({ workspaces: [terraform], terraform: { apply: "yes" } }, forgeEnv),
+    ).toContain("terraform.apply");
+    expect(
+      problemsOf({ workspaces: [terraform], terraform: { planTtlSec: 0 } }, forgeEnv),
+    ).toContain("terraform.planTtlSec");
+    expect(
+      problemsOf({ workspaces: [{ id: "f", adapter: "fake", applyTimeoutSec: 5 }] }),
+    ).toContain("applyTimeoutSec is not used by adapter fake");
+    expect(
+      problemsOf({ workspaces: [{ ...terraform, copyExclude: ["a/b"] }] }, forgeEnv),
+    ).toContain("copyExclude");
+  });
+
+  it("a runner applies only when the file says terraform.apply", () => {
+    const off = withFile({ workspaces: [terraform] });
+    expect(buildIacRunners(off)[0]?.describe().capabilities?.apply).toBe(false);
+    const on = withFile({ workspaces: [terraform], terraform: { apply: true } });
+    expect(buildIacRunners(on)[0]?.describe().capabilities?.apply).toBe(true);
   });
 });
 

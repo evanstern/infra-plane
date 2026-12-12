@@ -2,9 +2,12 @@ import { createHash } from "node:crypto";
 import {
   type ConsoleHandle,
   type ConsoleStream,
+  type HvBridge,
   type HvDevice,
   type HvDisk,
   type HvNode,
+  type HvStorage,
+  type HvTemplate,
   type HypervisorAction,
   type HypervisorBackup,
   type HypervisorCapabilities,
@@ -19,6 +22,7 @@ import {
   type TaskRef,
   type TaskState,
   type Vm,
+  type VmBackupDisk,
   type VmMetrics,
   type VmRef,
   type VmResources,
@@ -50,6 +54,10 @@ export interface FakeVmSeed {
   devices?: HvDevice[];
   /** Typical use for the synthetic history, in percent. Default: 10 CPU and 25 memory. */
   usage?: { cpuPct: number; memPct: number };
+  /** Spec 076: the template this VM was cloned from (a linked clone, so lineage is known). */
+  clonedFrom?: number;
+  /** Spec 076: a template whose clones the fake cannot tell (a full-clone source): `clones` is null. */
+  lineageUnknown?: boolean;
 }
 
 /** A backup (or failed backup run) that exists before the fake starts. */
@@ -69,6 +77,10 @@ export interface FakeBackupSeed {
 export interface FakeSeed {
   nodes: { name: string; status?: NodeStatus }[];
   vms: FakeVmSeed[];
+  /** Spec 076: absent, each node offers `local-example` (images) and `backups`. */
+  storages?: { node: string; id: string; content: string[] }[];
+  /** Spec 076: absent, each node has `vmbr0`. */
+  bridges?: { node: string; name: string }[];
   /** Absent: no backups are seeded. */
   backups?: FakeBackupSeed[];
 }
@@ -99,6 +111,14 @@ export interface FakeVmState {
 }
 
 export interface FakeHypervisor extends HypervisorPort {
+  listTemplates(): Promise<HvTemplate[]>;
+  listStorages(): Promise<HvStorage[]>;
+  listBridges(): Promise<HvBridge[]>;
+  /**
+   * Adds a VM out of band, as an IaC apply would (spec 076). `vmid` defaults to the next free id
+   * above every existing one. Throws when the id or the name is taken or the node is unknown.
+   */
+  addVm(seed: Omit<FakeVmSeed, "vmid"> & { vmid?: number }): VmRef;
   vmResources(ref: VmRef): Promise<VmResources>;
   vmMetrics(ref: VmRef, timeframe: MetricTimeframe): Promise<VmMetrics>;
   resizeDisk(ref: VmRef, disk: string, newSizeGiB: number): Promise<TaskRef>;
@@ -113,6 +133,8 @@ export interface FakeHypervisor extends HypervisorPort {
   failNext(op: FakeOp, message: string): void;
   /** While on, `listBackups` throws `Unreachable`, like a storage that cannot be read. */
   setBackupsUnreachable(on: boolean): void;
+  /** Replaces the disks a backup of this VM sees (spec 081); absent: one included disk, scsi0. */
+  setBackupDisks(vmid: number, disks: readonly VmBackupDisk[]): void;
   snapshotState(): { nodes: HvNode[]; vms: FakeVmState[] };
 }
 
@@ -162,6 +184,8 @@ export const defaultSeed = (): FakeSeed => ({
       name: "demo-off",
       node: "node-b",
       status: "stopped",
+      // A linked clone of the demo template (spec 076 C7).
+      clonedFrom: 9100,
       cpuCount: 1,
       memoryMax: GiB,
       diskMax: 10 * GiB,
@@ -208,6 +232,9 @@ interface FakeVm {
   balloonMiB: number | null;
   devices: HvDevice[];
   usage: { cpuPct: number; memPct: number };
+  template: boolean;
+  clonedFrom: number | null;
+  lineageUnknown: boolean;
   startedAt: Date | null;
   configRev: number;
   snapshots: FakeSnapshot[];
@@ -233,33 +260,36 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
   }));
 
   const vms = new Map<number, FakeVm>();
-  for (const s of seed.vms) {
-    vms.set(s.vmid, {
-      seed: { vmid: s.vmid, name: s.name, node: s.node },
-      hidden: s.template === true || (s.kind ?? "qemu") !== "qemu",
-      status: s.status,
-      lock: s.lock ?? null,
-      ignoresShutdown: s.ignoresShutdown ?? false,
-      snapshotStorage: s.snapshotStorage ?? true,
-      memoryBlocked: s.memoryBlocked ?? false,
-      cpuCount: s.cpuCount ?? 1,
-      memoryMax: s.memoryMax ?? GiB,
-      diskMax: s.diskMax ?? 10 * GiB,
-      sockets: s.sockets ?? 1,
-      balloonMiB: s.balloonMiB ?? null,
-      devices: s.devices ?? [],
-      usage: s.usage ?? { cpuPct: 10, memPct: 25 },
-      startedAt: s.status === "running" ? clock() : null,
-      configRev: 0,
-      snapshots: [],
-    });
-  }
+  const buildVm = (s: FakeVmSeed): FakeVm => ({
+    seed: { vmid: s.vmid, name: s.name, node: s.node },
+    hidden: s.template === true || (s.kind ?? "qemu") !== "qemu",
+    status: s.status,
+    lock: s.lock ?? null,
+    ignoresShutdown: s.ignoresShutdown ?? false,
+    snapshotStorage: s.snapshotStorage ?? true,
+    memoryBlocked: s.memoryBlocked ?? false,
+    cpuCount: s.cpuCount ?? 1,
+    memoryMax: s.memoryMax ?? GiB,
+    diskMax: s.diskMax ?? 10 * GiB,
+    sockets: s.sockets ?? 1,
+    balloonMiB: s.balloonMiB ?? null,
+    devices: s.devices ?? [],
+    usage: s.usage ?? { cpuPct: 10, memPct: 25 },
+    template: s.template === true && (s.kind ?? "qemu") === "qemu",
+    clonedFrom: s.clonedFrom ?? null,
+    lineageUnknown: s.lineageUnknown ?? false,
+    startedAt: s.status === "running" ? clock() : null,
+    configRev: 0,
+    snapshots: [],
+  });
+  for (const s of seed.vms) vms.set(s.vmid, buildVm(s));
 
   const tasks = new Map<TaskRef, FakeTask>();
   const failures = new Map<FakeOp, string>();
   let taskSeq = 0;
   let backupSeq = 0;
   let backupsUnreachable = false;
+  const backupDisksOf = new Map<number, readonly VmBackupDisk[]>();
 
   const volid = (storage: string, vmid: number, at: Date): string =>
     `${storage}:backup/vzdump-qemu-${vmid}-${at.toISOString().replace(/[-:]/g, "").slice(0, 15)}-${++backupSeq}.vma.zst`;
@@ -296,6 +326,9 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
     metrics: true,
     resizeDisk: true,
     console: true,
+    templates: true,
+    storages: true,
+    bridges: true,
   };
 
   // ---- consoles (spec 062): an in-process duplex speaking a minimal RFB greeting ------------
@@ -686,6 +719,26 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
         nextLine: Math.max(from, t.log.length),
       };
     },
+    backupDisks: async (ref): Promise<readonly VmBackupDisk[]> => {
+      const vm = find(ref);
+      return (
+        backupDisksOf.get(ref.vmid) ?? [
+          {
+            key: "scsi0",
+            sizeBytes: vm.diskMax,
+            included: true,
+            backupOption: null,
+            physical: false,
+          },
+        ]
+      ).map((d) => ({ ...d }));
+    },
+    setBackupDisks: (vmid, disks) => {
+      backupDisksOf.set(
+        vmid,
+        disks.map((d) => ({ ...d })),
+      );
+    },
     vmResources: async (ref): Promise<VmResources> => {
       const vm = find(ref);
       return {
@@ -766,6 +819,46 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
     },
     setBackupsUnreachable: (on) => {
       backupsUnreachable = on;
+    },
+    async listTemplates() {
+      return [...vms.values()]
+        .filter((v) => v.template)
+        .map(
+          (t): HvTemplate => ({
+            node: t.seed.node,
+            vmid: t.seed.vmid,
+            name: t.seed.name,
+            clones: t.lineageUnknown
+              ? null
+              : [...vms.values()]
+                  .filter((v) => v.clonedFrom === t.seed.vmid)
+                  .map((v) => v.seed.vmid)
+                  .sort((a, b) => a - b),
+          }),
+        );
+    },
+    async listStorages() {
+      if (seed.storages) return seed.storages.map((x) => ({ ...x, content: [...x.content] }));
+      return nodes.flatMap((n) => [
+        { node: n.name, id: "local-example", content: ["images", "rootdir"] },
+        { node: n.name, id: DEFAULT_STORAGE, content: ["backup"] },
+      ]);
+    },
+    async listBridges() {
+      if (seed.bridges) return seed.bridges.map((x) => ({ ...x }));
+      return nodes.map((n) => ({ node: n.name, name: "vmbr0" }));
+    },
+    addVm(s) {
+      if (!nodes.some((n) => n.name === s.node)) {
+        throw new PortError("Invalid", `the fake has no node ${s.node}`);
+      }
+      const vmid = s.vmid ?? Math.max(0, ...vms.keys()) + 1;
+      if (vms.has(vmid)) throw new PortError("Conflict", `VM id ${vmid} is taken`);
+      if ([...vms.values()].some((v) => !v.hidden && v.seed.name === s.name)) {
+        throw new PortError("Conflict", `a VM named ${s.name} exists (name is taken)`);
+      }
+      vms.set(vmid, buildVm({ ...s, vmid }));
+      return { node: s.node, vmid };
     },
     snapshotState: () => ({
       nodes: nodes.map((n) => ({ ...n })),

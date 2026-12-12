@@ -2,6 +2,7 @@
 // and writes a cited answer from them, so the handle numbers always match what was supplied.
 // Judge calls get a word-overlap verdict. No network, no randomness.
 import {
+  INCIDENT_DRAFT_PROMPT_START,
   type LlmCapabilities,
   type LlmProviderPort,
   type LlmStreamEnd,
@@ -210,6 +211,37 @@ export const demoVerdict = (claim: string, excerpt: string): "SUPPORTED" | "UNSU
   return want.filter((w) => have.has(w)).length / want.length >= 0.6 ? "SUPPORTED" : "UNSUPPORTED";
 };
 
+/** The system prompt the image-updates summarizer sends (spec 075 R5). */
+const SUMMARY_PROMPT_START = "You summarise the release notes of one container image update";
+
+/**
+ * The demo's summary: the bullets of the notes, breaking changes first, then security fixes, then
+ * the rest, at most five lines. The notes are data in the user message's envelope and are only
+ * quoted, never followed.
+ */
+export const demoReleaseSummary = (user: string): string => {
+  let notes = "";
+  try {
+    const env = JSON.parse(user) as { content?: { notes?: unknown } };
+    if (typeof env.content?.notes === "string") notes = env.content.notes;
+  } catch {
+    // not an envelope: nothing to summarise
+  }
+  const bullets = notes
+    .split("\n")
+    .map((l) => /^\s*[-*]\s+(.*\S)\s*$/.exec(l)?.[1])
+    .filter((b): b is string => b !== undefined);
+  if (bullets.length === 0)
+    return "The release notes list no changes in a form this demo can summarise.";
+  const rank = (b: string): number => (/^breaking/i.test(b) ? 0 : /^security/i.test(b) ? 1 : 2);
+  return bullets
+    .map((b, i) => ({ b, i }))
+    .sort((x, y) => rank(x.b) - rank(y.b) || x.i - y.i)
+    .slice(0, 5)
+    .map((x) => x.b)
+    .join("\n");
+};
+
 /** The system prompt the core's capture drafting sends (spec 072 D1). */
 const DRAFT_MARKER = "You turn a finished conversation about an infrastructure environment";
 
@@ -255,6 +287,65 @@ const demoCaptureDraft = (system: string, user: string): string => {
     title: `Lesson: ${short}`,
     body: answer || question,
     tags: ["demo", "lesson"],
+  });
+};
+
+interface DraftSource {
+  readonly handle: string;
+  readonly kind: string;
+  readonly label: string;
+}
+
+/** The numbered sources of an incident draft prompt (spec 066 D9), in order. */
+const incidentSources = (user: string): DraftSource[] =>
+  [...user.matchAll(/^\[(S\d+)\] kind=(\S+) id=\S+ at=\S+\n([^\n]*)$/gm)].map((m) => ({
+    handle: m[1] as string,
+    kind: m[2] as string,
+    label: m[3] as string,
+  }));
+
+/**
+ * The scripted postmortem draft of the demo and the tests (spec 066 D9): one JSON object with the
+ * seven sections, built from the sources in the prompt, so every handle it cites was supplied.
+ * Each section cites what it states; the cause is the one sentence the model owns, marked
+ * `[inferred]`. Deterministic: the same prompt gives the same draft.
+ */
+export const demoPostmortemDraft = (user: string): string => {
+  const src = incidentSources(user);
+  const first = src[0];
+  const at = (h: DraftSource | undefined): string => (h ? ` [${h.handle}]` : "");
+  const title = /^Incident: "(.*)"$/m.exec(user)?.[1] ?? "The incident";
+  const resolved = src.find((s) => s.label.startsWith("Resolved"));
+  const acked = src.find((s) => s.label.startsWith("Acknowledged"));
+  const alerts = src.filter((s) => s.kind === "alert");
+  const notes = src.filter((s) => s.kind === "note");
+  const clip = (t: string): string => t.replace(/[.\s]+$/, "");
+  const lines = (l: string[]): string => l.join(" ");
+  return JSON.stringify({
+    summary: lines([
+      `${clip(title)} was declared${at(first)}.`,
+      ...(resolved ? [`${clip(resolved.label)}${at(resolved)}.`] : []),
+    ]),
+    impact: lines(
+      alerts.length > 0
+        ? alerts.map((a) => `${clip(a.label)}${at(a)}.`)
+        : [`No alert is recorded for this incident${at(first)}.`],
+    ),
+    timeline: lines(src.slice(0, 8).map((s) => `${clip(s.label)}${at(s)}.`)),
+    cause: lines([
+      resolved
+        ? `The fix named in the resolution points at the cause${at(resolved)} [inferred]`
+        : `The records do not name a cause${at(first)} [inferred]`,
+    ]).replace(/ \[inferred\]$/, ". [inferred]"),
+    "went-well": acked
+      ? `${clip(acked.label)}${at(acked)}.`
+      : `Nobody acknowledged the incident before it was resolved${at(first)}.`,
+    "what-to-change": lines(
+      notes.length > 0
+        ? notes.map((n) => `${clip(n.label)}${at(n)}.`)
+        : [`No note proposes a change${at(first)}.`],
+    ),
+    "follow-ups": `Review the incident with the team and record what to change${at(first)}.`,
   });
 };
 
@@ -369,6 +460,10 @@ export const createDemoLlm = (options: DemoLlmOptions = {}): LlmProviderPort => 
       yield m ? demoVerdict(m[1] as string, m[2] as string) : "UNSUPPORTED";
       return { stopReason: "stop" };
     }
+    if (req.messages[0]?.content.startsWith(INCIDENT_DRAFT_PROMPT_START)) {
+      yield demoPostmortemDraft(user);
+      return { stopReason: "stop" };
+    }
     if (req.messages[0]?.content.includes(DRAFT_MARKER)) {
       yield demoCaptureDraft(req.messages[0].content, user);
       return { stopReason: "stop" };
@@ -376,6 +471,10 @@ export const createDemoLlm = (options: DemoLlmOptions = {}): LlmProviderPort => 
     const system = req.messages[0];
     if (system?.role === "system" && system.content.startsWith(DRAFT_PROMPT_START)) {
       yield demoDraft(system.content, user.replace(/^Question: /, ""));
+      return { stopReason: "stop" };
+    }
+    if (system?.role === "system" && system.content.startsWith(SUMMARY_PROMPT_START)) {
+      yield demoReleaseSummary(user);
       return { stopReason: "stop" };
     }
     const { sources, question } = readPrompt(user);

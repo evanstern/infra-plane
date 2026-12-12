@@ -171,7 +171,13 @@ export function PlanBlock({
               scope={`block:${plan.planId}`}
               busy={busy}
               shortcut={false}
-              {...(opened ? {} : { blockedReason: `${RAW_FIRST}.` })}
+              {...(plan.warnings && plan.warnings.length > 0
+                ? {
+                    blockedReason: `This plan has a warning (${plan.warnings.map((w) => w.code).join(", ")}). Open the plan page to approve it.`,
+                  }
+                : opened
+                  ? {}
+                  : { blockedReason: `${RAW_FIRST}.` })}
               onApprove={onApprove}
               onReject={onReject}
             />

@@ -11,6 +11,7 @@ import type {
   AlertService,
   AuditService,
   BackupService,
+  BackupSkipService,
   CatalogService,
   ConsoleSessions,
   CoverageService,
@@ -32,13 +33,17 @@ import type {
   HygieneService,
   HypervisorPort,
   IdentityPort,
+  ImageBumpProposer,
+  ImageUpdatesService,
   InboxService,
+  IncidentService,
   InventoryService,
   JobKind,
   KeepRule,
   KnowledgeStorePort,
   LogService,
   NetworkService,
+  ProvisioningService,
   Qa,
   QaCapture,
   QaConfirmations,
@@ -51,6 +56,7 @@ import type {
   SecretsService,
   StorageService,
   TimelineService,
+  VmProposer,
   VmResourcesService,
   VmTranscodesService,
 } from "@infra-plane/core";
@@ -102,6 +108,8 @@ export interface AppDeps {
   readonly hygiene?: HygieneService;
   /** Host access settings (spec 064); createApp takes the host ports' service when omitted. */
   readonly hostAccess?: HostAccessService;
+  /** The backup skip list (spec 081); createApp builds it from the configuration when omitted. */
+  readonly backupSkip?: BackupSkipService;
   /** The MCP auth gateway (spec 077); createApp builds it from the configuration when omitted. */
   readonly gateway?: GatewayService;
   /** The demo's in-process MCP upstream, built at start-up so its control port and the app share it. */
@@ -128,6 +136,16 @@ export interface AppDeps {
   readonly deploys?: DeployService;
   /** Proxy routes and DNS records (spec 074); createApp builds them from the configuration when omitted. */
   readonly network?: NetworkService;
+  /** Provision a VM through IaC (spec 076); createApp builds it from the configuration when omitted. */
+  readonly provisioning?: ProvisioningService;
+  /** The `vm-proposals.read` job kind (spec 076); built with the service and given to the scheduler. */
+  readonly provisioningJob?: JobKind;
+  /** The IaC runners provisioning and the drift checks share (spec 076). */
+  readonly iacRunners?: readonly import("@infra-plane/core").IacRunnerPort[];
+  /** Available image updates (spec 075); createApp builds them from the configuration when omitted. */
+  readonly imageUpdates?: ImageUpdatesService;
+  /** The `image-updates.read` job kind (spec 075); built with the service and given to the scheduler. */
+  readonly imageUpdatesJob?: JobKind;
   /** The reference the network service resolves catalog targets through; createApp sets it when the catalog is built. */
   readonly catalogHolder?: { current: CatalogService | undefined };
   /** The `network.read` job kind; present with the network service. */
@@ -146,6 +164,10 @@ export interface AppDeps {
   readonly qaService?: Qa;
   /** The Inbox service; createApp builds one when omitted (start-up builds it to share with the operations). */
   readonly inbox?: InboxService;
+  /** Incidents and postmortem drafts (spec 066); createApp builds them when omitted. */
+  readonly incidents?: IncidentService;
+  /** The `incident.draft` job kind; built with the incident service and given to the scheduler. */
+  readonly incidentJob?: JobKind;
   /** The scheduler service; createApp builds one when omitted (start-up builds it to recover and tick). */
   readonly scheduler?: SchedulerService;
   /** The report service (spec 054); createApp builds one when omitted. */
@@ -184,6 +206,8 @@ export interface AppServices extends AppDeps {
   readonly qaReview: QaReview;
   /** The Inbox: ranked items from plans and backups, with snooze and dismiss. */
   readonly inbox: InboxService;
+  /** Incidents and postmortem drafts (spec 066). */
+  readonly incidents: IncidentService;
   readonly vmResources: VmResourcesService;
   readonly consoleSessions: ConsoleSessions;
   /** Schedules and their runs (spec 047). The ticker is started by start-up, not here. */
@@ -192,6 +216,10 @@ export interface AppServices extends AppDeps {
   readonly qaConfirmations: QaConfirmations;
   /** The unified change timeline over the audit, backup, schedule-run and report sources. */
   readonly timeline: TimelineService;
+  /** Prepares the confirm card of "Open draft PR" (spec 076); only useful with `provisioning`. */
+  readonly vmProposals: VmProposer;
+  /** Prepares the confirm card of "Open bump PR" (spec 075); only useful with `imageUpdates`. */
+  readonly imageBumps: ImageBumpProposer;
   /** The dependency map and blast radius (spec 055); wired whenever the hypervisor is. */
   readonly dependencies?: DependencyService;
   /** Agent reports: weekly digests (spec 054). */

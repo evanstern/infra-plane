@@ -17,19 +17,23 @@ import {
 import {
   type AlertService,
   type BackupService,
+  type BackupSkipService,
   type CatalogService,
   CHAT_BASE_TOOL_SET,
   type CoverageService,
   createAgentKeyService,
+  createBackupSkipService,
   createConsoleSessions,
   createDocumentService,
   createGate,
+  createImageBumpProposer,
   createInboxService,
   createInventoryService,
   createQa,
   createQaCapture,
   createQaConfirmations,
   createQaReview,
+  createVmProposer,
   createVmResourcesService,
   createVmTranscodes,
   type DeployRunners,
@@ -40,12 +44,14 @@ import {
   type Gate,
   type HealthService,
   type HygieneService,
+  type ImageUpdatesService,
   type InventoryService,
   type JobKind,
   type LogService,
   type NetworkService,
   type OperationServices,
   operationRegistry,
+  type ProvisioningService,
   type Qa,
   type RuntimeInventoryService,
   type StorageService,
@@ -67,12 +73,16 @@ import { type BuiltExpiry, buildExpiry } from "./expiry-wiring.js";
 import { buildGateway } from "./gateway-wiring.js";
 import { type BuiltHostPorts, buildHostPorts } from "./host-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
+import { hypervisorLabel } from "./hypervisor-label.js";
 import { buildDriftChecks } from "./iac-wiring.js";
+import { buildImageUpdatesWiring } from "./image-updates-wiring.js";
+import { buildIncidents } from "./incidents-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { sourceSettingsOf } from "./mcp-sources-wiring.js";
 import { buildMedia } from "./media-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildNetworkWiring, type NetworkWiring } from "./network-wiring.js";
+import { buildProvisioningWiring, type ProvisioningWiring } from "./provisioning-wiring.js";
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
 import { readiness } from "./readiness.js";
 import { buildReports, buildTimeline } from "./reports-wiring.js";
@@ -111,6 +121,25 @@ const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T> =>
  * The inventory poll and the write gate, wired together: every finished apply refreshes the
  * inventory. Start-up calls this itself so it can run gate.recover() before listening.
  */
+/**
+ * The backup skip list (spec 081): the file is the baseline, app records overlay it. The gate
+ * checks it on every backup plan; the settings page reads each entry's disk state through it.
+ */
+export const buildBackupSkip = (
+  deps: Pick<AppDeps, "config" | "store" | "hypervisor" | "clock">,
+): BackupSkipService =>
+  createBackupSkipService({
+    store: deps.store,
+    clock: deps.clock,
+    fileEntries: deps.config.backup.skipEntries,
+    readDisks: async (vmid) => {
+      const read = deps.hypervisor.backupDisks;
+      if (!read) return null;
+      const vm = (await deps.hypervisor.listVms()).find((v) => v.ref.vmid === vmid);
+      return vm ? read.call(deps.hypervisor, vm.ref) : null;
+    },
+  });
+
 export const buildDomainServices = (
   deps: Pick<
     AppDeps,
@@ -120,6 +149,7 @@ export const buildDomainServices = (
     | "audit"
     | "clock"
     | "inventory"
+    | "backupSkip"
     | "runtime"
     | "health"
     | "storage"
@@ -128,6 +158,8 @@ export const buildDomainServices = (
     | "alerts"
     | "detectors"
     | "network"
+    | "provisioning"
+    | "iacRunners"
   > & {
     readonly drillPort?: BuiltDrills["port"];
     readonly hostPorts?: BuiltHostPorts | null;
@@ -137,6 +169,8 @@ export const buildDomainServices = (
 ): {
   inventory: InventoryService;
   gate: Gate;
+  /** The backup skip list (spec 081), shared by the gate and the settings routes. */
+  backupSkip: BackupSkipService;
   backups: BackupService;
   /** Null when no runtime is configured. Start-up starts and stops it. */
   runtime: RuntimeInventoryService | null;
@@ -167,6 +201,8 @@ export const buildDomainServices = (
   deploys: DeployService | null;
   /** Null when no proxy or DNS instance is configured (spec 074). */
   network: NetworkWiring | null;
+  /** Null when no provisioning profile is configured (spec 076). */
+  provisioning: ProvisioningWiring | null;
   /** The deploy runners, for each stack's check mode (spec 073); null with `deploys`. */
   deployRunners: DeployRunners | null;
 } => {
@@ -243,20 +279,36 @@ export const buildDomainServices = (
           catalog: () => holder?.current,
         })
       : null;
+  // Provision a VM through IaC (spec 076): the gate's `iac` family applies through the same service.
+  const provisioningWiring = deps.provisioning
+    ? null
+    : buildProvisioningWiring(deps.config, {
+        store: deps.store,
+        clock: deps.clock,
+        hypervisor: deps.hypervisor,
+        ...(deps.iacRunners ? { runners: deps.iacRunners } : {}),
+      });
+  const provisioningService = deps.provisioning ?? provisioningWiring?.service;
+  const backupSkip = deps.backupSkip ?? buildBackupSkip(deps);
   const gate = createGate({
     store: deps.store,
     hypervisor: deps.hypervisor,
+    backupSkip,
     audit: deps.audit,
     clock: deps.clock,
     adapter: deps.config.hypervisor.kind,
     ...(deployWiring ? { stack: deployWiring.stack } : {}),
     ...(networkWiring ? { network: networkWiring.gate } : {}),
+    ...(provisioningService ? { iac: { provisioning: provisioningService } } : {}),
     planTtlMinutes: deps.config.planTtlMinutes,
     ...(deps.config.diskCeilingGiB !== null ? { diskCeilingGiB: deps.config.diskCeilingGiB } : {}),
     ...(deps.config.backup.vmStorage !== undefined
       ? { backupDefaultStorage: deps.config.backup.vmStorage }
       : {}),
     backupStepDeadlineMs: deps.config.backup.stepDeadlineMs,
+    ...(deps.config.backup.warnSizeBytes !== null
+      ? { backupWarnBytes: deps.config.backup.warnSizeBytes }
+      : {}),
     ...(runtime ? { runtimes: runtime.runtimes() } : {}),
     ...(storage ? { storage } : {}),
     // Each plan stores the blast radius it was made with (spec 055).
@@ -281,6 +333,7 @@ export const buildDomainServices = (
   return {
     inventory,
     gate,
+    backupSkip,
     backups,
     runtime,
     health,
@@ -297,6 +350,7 @@ export const buildDomainServices = (
     hostPorts,
     deploys: deployWiring?.service ?? null,
     network: networkWiring,
+    provisioning: provisioningWiring,
     deployRunners: deployWiring?.runners ?? null,
   };
 };
@@ -334,6 +388,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     current: undefined,
   };
   const domain: {
+    backupSkip?: BackupSkipService;
     inventory: InventoryService;
     gate: Gate;
     backups?: BackupService;
@@ -350,6 +405,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     hostPorts?: BuiltHostPorts | null;
     deploys?: DeployService | null;
     network?: NetworkWiring | null;
+    provisioning?: ProvisioningWiring | null;
     deployRunners?: DeployRunners | null;
   } =
     deps.inventory && deps.gate
@@ -421,6 +477,23 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     deps.deploys ?? domain.deploys ?? localDeploy?.service ?? undefined;
   const deployRunners =
     deps.deployRunners ?? domain.deployRunners ?? localDeploy?.runners ?? undefined;
+  // Provision a VM through IaC (spec 076): handed in, built with the gate, or built here (then
+  // without the gate's apply family, which only the gate that was built with it has).
+  const localProvisioning =
+    deps.provisioning || domain.provisioning
+      ? null
+      : buildProvisioningWiring(deps.config, {
+          store: deps.store,
+          clock: deps.clock,
+          hypervisor: deps.hypervisor,
+          ...(deps.iacRunners ? { runners: deps.iacRunners } : {}),
+        });
+  const provisioning: ProvisioningService | undefined =
+    deps.provisioning ?? domain.provisioning?.service ?? localProvisioning?.service;
+  const provisioningJob: JobKind | undefined =
+    deps.provisioningJob ?? domain.provisioning?.job ?? localProvisioning?.job;
+  const iacRunners =
+    deps.iacRunners ?? domain.provisioning?.runners ?? localProvisioning?.runners ?? undefined;
   // Scheduled drift checks (spec 073): handed in, or built over the drift, deploy and IaC ports.
   const builtDriftChecks =
     deps.driftChecks && deps.reconciler
@@ -432,6 +505,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
           ...(drift ? { drift } : {}),
           ...(deploys ? { deploys } : {}),
           ...(deployRunners ? { deployRunners } : {}),
+          ...(iacRunners ? { runners: iacRunners } : {}),
         });
   const driftChecks = deps.driftChecks ?? builtDriftChecks?.service;
   const reconciler = deps.reconciler ?? builtDriftChecks?.reconciler;
@@ -456,6 +530,32 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   const drillJob: JobKind | undefined = deps.drillJob ?? domain.drillJob ?? undefined;
   const networkJob: JobKind | undefined =
     deps.networkJob ?? (domain.network ? domain.network.job : undefined);
+  // Image updates (spec 075): handed in, or built over the desired-state ports, the model and the gate.
+  // The model is the Q&A ports' (the demo's fake or the configured one), so the Q&A ports come first.
+  const qaBase =
+    deps.qa ??
+    buildQaPorts(
+      deps.config,
+      deps.hypervisor,
+      undefined,
+      backups,
+      runtime ?? undefined,
+      health ?? undefined,
+      storage ?? undefined,
+      alerts ? { service: alerts, ...(detectors ? { detectors } : {}) } : undefined,
+    );
+  const builtImageUpdates = deps.imageUpdates
+    ? null
+    : buildImageUpdatesWiring(deps.config, {
+        store: deps.store,
+        clock: deps.clock,
+        llm: qaBase.llm,
+        desired: buildDesiredPorts(deps.config, { catalog: () => catalogRef }),
+        gate: deps.gate ?? domain.gate,
+      });
+  const imageUpdates: ImageUpdatesService | undefined =
+    deps.imageUpdates ?? builtImageUpdates?.service;
+  const imageUpdatesJob: JobKind | undefined = deps.imageUpdatesJob ?? builtImageUpdates?.job;
   const agentKeys = createAgentKeyService(deps.store, deps.clock);
   const agent =
     deps.agentRuntimes && deps.agentRuns
@@ -501,7 +601,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       clock: deps.clock,
       backups,
       inventory: domain.inventory,
-      hypervisorLabel: deps.config.hypervisor.kind === "proxmox" ? "Proxmox" : "Demo hypervisor",
+      hypervisorLabel: hypervisorLabel(deps.config),
       runs: agent.agentRuns,
       ...(health ? { health } : {}),
       ...(storage ? { storage } : {}),
@@ -510,9 +610,12 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       ...(secrets ? { secrets } : {}),
       ...(deploys ? { deploys } : {}),
       ...(network ? { network } : {}),
+      ...(provisioning ? { provisioning } : {}),
+      ...(imageUpdates ? { imageUpdates } : {}),
       ...(hygiene ? { hygiene } : {}),
       ...(expiry ? { expiry } : {}),
       ...(drills ? { drills } : {}),
+      incidentSuggestAfterMs: deps.config.incident.suggestAfterMinutes * 60_000,
     });
   // Service catalog (spec 046): the configured one, and the coverage matrix over it. Both read the
   // services above; a catalog handed in without coverage gets the default coverage service.
@@ -543,19 +646,23 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         })
       : undefined);
   dependencyWiring.bindCatalog(catalog);
-  const qaBase =
-    deps.qa ??
-    buildQaPorts(
-      deps.config,
-      deps.hypervisor,
-      undefined,
-      backups,
-      runtime ?? undefined,
-      health ?? undefined,
-      storage ?? undefined,
-      alerts ? { service: alerts, ...(detectors ? { detectors } : {}) } : undefined,
-    );
   const capture = deps.capture ?? buildCaptureServices(deps.config);
+  // Incidents (spec 066): handed in by start-up, or built here over the Inbox and the model.
+  const builtIncidents = deps.incidents
+    ? null
+    : buildIncidents(deps.config, {
+        store: deps.store,
+        clock: deps.clock,
+        audit: deps.audit,
+        inbox,
+        llm: qaBase.llm,
+        knowledgeStore: capture.knowledgeStore,
+      });
+  const incidents =
+    deps.incidents ?? (builtIncidents as NonNullable<typeof builtIncidents>).service;
+  const incidentJob = deps.incidentJob ?? builtIncidents?.job;
+  // D4: a new alert group on an entity of an open incident joins it.
+  alerts?.onGroupOpened((g) => incidents.joinGroup(g));
   // The central log store (spec 061): the configured service, and its live Q&A source when this
   // function built the Q&A ports. Start-up that hands in its own ports adds the source itself.
   const builtLogs = deps.logs
@@ -575,7 +682,15 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         clock: deps.clock,
         uiBaseUrl: deps.config.publicUrl,
       });
-  const timeline = buildTimeline(deps.store, backups, alerts !== null, deploys, network);
+  const timeline = buildTimeline(
+    deps.store,
+    backups,
+    alerts !== null,
+    deploys,
+    network,
+    provisioning,
+    imageUpdates,
+  );
   // VM resource views, media-server transcodes and operator console sessions (spec 062).
   const vmResources =
     deps.vmResources ??
@@ -631,6 +746,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),
     ...(hostAccess ? { hostAccess } : {}),
+    backupSkip: deps.backupSkip ?? domain.backupSkip ?? buildBackupSkip(deps),
     gateway,
     ...(logs ? { logs } : {}),
     ...(drills ? { drills } : {}),
@@ -642,10 +758,25 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
+    ...(provisioning ? { provisioning } : {}),
+    vmProposals: createVmProposer({
+      store: deps.store,
+      registry: operationRegistry,
+      services: () => services,
+      clock: deps.clock,
+    }),
+    ...(imageUpdates ? { imageUpdates } : {}),
+    imageBumps: createImageBumpProposer({
+      store: deps.store,
+      registry: operationRegistry,
+      services: () => services,
+      clock: deps.clock,
+    }),
     dependencies: dependencyWiring.service,
     qa: qaPorts,
     qaReview: createQaReview(deps.store),
     inbox,
+    incidents,
     vmResources,
     consoleSessions,
     ...(transcodes ? { transcodes } : {}),
@@ -691,6 +822,9 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         ...(drillJob ? { drillJob } : {}),
         ...(networkJob ? { networkJob } : {}),
         ...(driftCheckJob ? { driftCheckJob } : {}),
+        ...(incidentJob ? { incidentJob } : {}),
+        ...(provisioningJob ? { provisioningJob } : {}),
+        ...(imageUpdatesJob ? { imageUpdatesJob } : {}),
       }),
     timeline,
     reports,

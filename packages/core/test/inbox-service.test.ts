@@ -53,7 +53,7 @@ const setup = (
   const refreshed = { n: 0 };
   const svc = createInboxService({
     ...(over.runs ? { runs: over.runs } : {}),
-    ...(over.hypervisorLabel ? { hypervisorLabel: over.hypervisorLabel } : {}),
+    hypervisorLabel: over.hypervisorLabel ?? "Test hypervisor",
     store,
     clock: () => new Date(now),
     backups: {
@@ -395,8 +395,8 @@ describe("quiet", () => {
     };
     const q = await quiet(svc);
     expect(q.sources.map((s) => [s.reads, s.name, s.label])).toEqual([
-      ["inventory", "hypervisor", "Hypervisor: VMs"],
-      ["backups", "hypervisor", "Hypervisor: backups"],
+      ["inventory", "hypervisor", "Test hypervisor: VMs"],
+      ["backups", "hypervisor", "Test hypervisor: backups"],
       ["backups", "archive", "Backup archive"],
       ["backups", "vault-b", "Backup archive: vault-b"],
     ]);

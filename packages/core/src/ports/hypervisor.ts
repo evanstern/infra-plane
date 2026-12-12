@@ -70,6 +70,23 @@ export interface HypervisorBackup {
   readonly verification: "ok" | "failed" | null;
 }
 
+/**
+ * One disk of a VM as a backup sees it (spec 081 D4). It carries no volume and no device path: a
+ * path holds a disk's serial number, so only `physical` says that the volume is a device.
+ */
+export interface VmBackupDisk {
+  /** The hypervisor's disk key, for example "scsi1". */
+  readonly key: string;
+  /** Bytes, or null when the hypervisor reports no readable size. */
+  readonly sizeBytes: number | null;
+  /** A backup of the VM includes this disk. */
+  readonly included: boolean;
+  /** The disk's own `backup` option: "off" excludes it, "on" includes it, null when not set. */
+  readonly backupOption: "on" | "off" | null;
+  /** The volume is a physical device or a raw path. */
+  readonly physical: boolean;
+}
+
 export interface HypervisorCapabilities {
   readonly power: { readonly start: boolean; readonly shutdown: boolean; readonly reboot: boolean };
   readonly snapshots: {
@@ -90,6 +107,35 @@ export interface HypervisorCapabilities {
   readonly metrics?: boolean;
   readonly resizeDisk?: boolean;
   readonly console?: boolean;
+  /**
+   * Spec 076 (ADR-0064). Absent reads as false. Each gates one optional read method below; a call
+   * whose capability is false throws `Invalid`.
+   */
+  readonly templates?: boolean;
+  readonly storages?: boolean;
+  readonly bridges?: boolean;
+}
+
+/** A VM template (spec 076 C7): a VM the hypervisor marks as a template, with its clones if known. */
+export interface HvTemplate {
+  readonly node: string;
+  readonly vmid: number;
+  readonly name: string;
+  /** VM ids cloned from it when the hypervisor reports lineage; null when it cannot (R5). */
+  readonly clones: readonly number[] | null;
+}
+
+/** A storage a node offers, with the kinds of content it holds (for example "images"). */
+export interface HvStorage {
+  readonly node: string;
+  readonly id: string;
+  readonly content: readonly string[];
+}
+
+/** A network bridge of a node. */
+export interface HvBridge {
+  readonly node: string;
+  readonly name: string;
 }
 
 export type HvDeviceKind = "gpu" | "usb" | "other";
@@ -216,6 +262,11 @@ export interface HypervisorPort {
   backup(ref: VmRef, opts: { storage: string; mode: "snapshot" }): Promise<TaskRef>;
   taskStatus(task: TaskRef): Promise<TaskState>;
   taskLog(task: TaskRef, opts: { fromLine: number }): Promise<TaskLogPage>;
+  /**
+   * Spec 081. The disks of a VM as a backup sees them, in key order; read only. Absent when the
+   * adapter cannot say, and the gate then skips the skip-list check.
+   */
+  backupDisks?(ref: VmRef): Promise<readonly VmBackupDisk[]>;
   /** Present when capabilities().resources. Throws NotFound for a missing VM. */
   vmResources?(ref: VmRef): Promise<VmResources>;
   /** Present when capabilities().metrics. Throws NotFound for a missing VM. */
@@ -231,4 +282,10 @@ export interface HypervisorPort {
    * ticket and credential inside the adapter.
    */
   openConsole?(ref: VmRef): Promise<ConsoleHandle>;
+  /** Present when capabilities().templates. VM templates only; read only. */
+  listTemplates?(): Promise<HvTemplate[]>;
+  /** Present when capabilities().storages. Read only. */
+  listStorages?(): Promise<HvStorage[]>;
+  /** Present when capabilities().bridges. Read only. */
+  listBridges?(): Promise<HvBridge[]>;
 }

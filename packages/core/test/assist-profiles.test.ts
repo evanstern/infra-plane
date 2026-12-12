@@ -161,6 +161,8 @@ describe("record operations (sanctioned move, operator answer 2)", () => {
     const records = all.filter((id) => OPERATOR_ONLY_OPERATIONS.includes(id));
     expect(records.sort()).toEqual(
       [
+        "backup_skip_remove",
+        "backup_skip_set",
         "expiry_windows_set",
         "forge_open_runbook_change",
         "gateway_upstream_disable",
@@ -171,13 +173,26 @@ describe("record operations (sanctioned move, operator answer 2)", () => {
         "host_access_enable",
         "host_access_reset",
         "host_access_set",
+        "image_open_bump_pr",
         "inbox_dismiss",
         "inbox_open_research",
         "inbox_snooze",
         "inbox_undo",
+        "incident_acknowledge",
+        "incident_declare",
+        "incident_delete",
+        "incident_members_set",
+        "incident_note_add",
+        "incident_note_remove",
+        "incident_plan_link",
+        "incident_reopen",
+        "incident_resolve",
         "knowledge_capture_decision",
         "knowledge_capture_lesson",
         "knowledge_undo_capture",
+        "postmortem_edit",
+        "postmortem_file",
+        "postmortem_unfile",
         "schedule_create",
         "schedule_delete",
         "schedule_pause",
@@ -186,6 +201,7 @@ describe("record operations (sanctioned move, operator answer 2)", () => {
         "schedule_update",
         "start_investigation",
         "update_service",
+        "vm_propose",
       ].sort(),
     );
     for (const op of records) expect(OPERATOR_ONLY_OPERATIONS).toContain(op);

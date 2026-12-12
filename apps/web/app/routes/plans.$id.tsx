@@ -12,6 +12,7 @@ import {
   TableRow,
 } from "@infra-plane/ui/components/ui/table";
 import { useCallback, useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { useRebootPlan } from "~/components/health/patch-links";
 import { SignInCard } from "~/components/sign-in-card";
 import { useCsrf } from "~/components/vm-actions";
@@ -25,6 +26,7 @@ import {
   type PlanDetail,
   type SignedOut,
 } from "~/lib/api";
+import { incidentIdFromParam, incidentPagePath } from "~/lib/incidents";
 import { planView } from "~/lib/views";
 import type { Route } from "./+types/plans.$id";
 
@@ -68,6 +70,9 @@ function PlanView({
   const [lines, setLines] = useState<LogLine[]>([]);
   const [truncatedAfter, setTruncatedAfter] = useState<number[]>([]);
   const planId = loaderData.id;
+  // A plan opened from an incident page arrives with `?incident=<id>` (spec 066 D7): a link back.
+  const [searchParams] = useSearchParams();
+  const fromIncident = incidentIdFromParam(searchParams.get("incident"));
   const reboot = useRebootPlan(loaderData.vmid);
 
   useEffect(() => {
@@ -139,12 +144,16 @@ function PlanView({
     return () => clearInterval(id);
   }, [plan.status, reload]);
 
-  async function decide(decision: "approve" | "reject", version: number) {
+  async function decide(
+    decision: "approve" | "reject",
+    version: number,
+    overrideWarnings?: string[],
+  ) {
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
-      await decidePlan(planId, decision, version, csrf);
+      await decidePlan(planId, decision, version, csrf, undefined, overrideWarnings);
       await reload();
     } catch (e) {
       if (e instanceof ApiError && (e.code === "stale-version" || e.status === 409)) {
@@ -188,6 +197,19 @@ function PlanView({
     <section className="space-y-6">
       <h1 className="text-2xl font-semibold">Plan: {ACTION_TEXT[plan.action] ?? plan.action}</h1>
 
+      {fromIncident ? (
+        <p className="text-sm">
+          Opened from{" "}
+          <Link
+            to={incidentPagePath(fromIncident)}
+            className="text-fg-accent underline-offset-2 hover:underline"
+          >
+            its incident
+          </Link>
+          .
+        </p>
+      ) : null}
+
       {notice ? (
         <p role="status" className="rounded-md border p-3 text-sm">
           {notice}
@@ -206,7 +228,7 @@ function PlanView({
         plan={plan}
         nowMs={nowMs}
         busy={busy}
-        onApprove={(version) => void decide("approve", version)}
+        onApprove={(version, overrides) => void decide("approve", version, overrides)}
         onReject={() => void decide("reject", plan.version)}
         actions={
           plan.status === "approved" ? (

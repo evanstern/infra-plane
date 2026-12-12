@@ -1,11 +1,11 @@
 ---
 id: TASK-129
 title: 'Inbox: name the hypervisor''s two reads so one host does not look like two'
-status: Done
+status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-12T06:01:00Z'
-updated_date: '2026-12-12T06:42:00Z'
+updated_date: '2026-12-12T06:50:00Z'
 labels: []
 dependencies: []
 priority: medium
@@ -20,7 +20,7 @@ Found 2026-12-12 in production. The Inbox quiet panel lists two sources, both na
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [x] #1 With Proxmox configured the quiet panel lists Proxmox: VMs and Proxmox: backups
+- [ ] #1 With Proxmox configured the quiet panel lists Proxmox: VMs and Proxmox: backups
 - [x] #2 The count says what is counted: reads that answered, not hosts
 - [x] #3 Every row has a unique key
 - [x] #4 Stored backup source names are unchanged
@@ -29,6 +29,10 @@ Found 2026-12-12 in production. The Inbox quiet panel lists two sources, both na
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Reopened 2026-12-12: production shows Hypervisor: VMs. apps/server/src/index.ts builds its own inbox service for the production process and does not pass hypervisorLabel; only the app.ts fallback, which the tests use, does.
+
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
 

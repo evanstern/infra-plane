@@ -19,9 +19,14 @@ import {
   alertGroupViewSchema,
   auditPageSchema,
   type BackupCapabilitiesView,
+  type BackupSkipFields,
+  type BackupSkipList,
+  type BackupSkipWriteResult,
   type BackupStateView,
   type BlastRadiusView,
   backupCapabilitiesSchema,
+  backupSkipListSchema,
+  backupSkipWriteResultSchema,
   backupStateSchema,
   blastRadiusSchema,
   type CaptureDraft,
@@ -83,6 +88,7 @@ import {
   type HostAccessResetResult,
   type HostAccessTestResult,
   type HostAccessView,
+  type HvTemplatesResponse,
   type HygieneEntityView,
   type HygieneReportView,
   healthReportSchema,
@@ -90,18 +96,28 @@ import {
   hostAccessResetResultSchema,
   hostAccessTestResultSchema,
   hostAccessViewSchema,
+  hvTemplatesResponseSchema,
   hygieneEntityViewSchema,
   hygieneReportSchema,
+  type ImageSourceState,
+  type ImageUpdatesResponse,
+  type ImageUpdateView,
   type InboxItemResponseView,
   type InboxItemView,
   type InboxListView,
   type InboxQuietView,
+  type IncidentAcknowledgeRequest,
+  type IncidentDeclareRequest,
+  type IncidentView,
   type Inventory,
   type InventoryNode,
   type InventoryVm,
+  imageUpdatesResponseSchema,
+  imageUpdateViewSchema,
   inboxItemResponseSchema,
   inboxListSchema,
   inboxQuietSchema,
+  incidentViewSchema,
   inventorySchema,
   type LogCountInput,
   type LogCounts,
@@ -138,10 +154,16 @@ import {
   type PlanStatus,
   type PlanStepView,
   type PlanView,
+  type PostmortemEditRequest,
+  type PostmortemView,
+  type ProvisioningProfilesResponse,
+  type ProvisioningProfileView,
   patternReportSchema,
   planDetailSchema,
   planPageSchema,
   planSchema,
+  postmortemViewSchema,
+  provisioningProfilesResponseSchema,
   type QueryDraft,
   queryDraftSchema,
   type ReconcileView,
@@ -204,7 +226,13 @@ import {
   testSendResultSchema,
   timelinePageSchema,
   type VerifyResult,
+  type VmPreview,
+  type VmProposalsResponse,
+  type VmProposalView,
   verifyResultSchema,
+  vmPreviewSchema,
+  vmProposalSchema,
+  vmProposalsResponseSchema,
 } from "@infra-plane/contracts";
 
 // The wire shapes are declared once, in `@infra-plane/contracts` (ADR-0021). The names the screens
@@ -529,11 +557,17 @@ export function decidePlan(
   csrf: string | null,
   /** Where the operator decided; the plan page sends nothing, the chat block sends "chat". */
   via?: ApprovalVia,
+  /** The plan warnings the operator accepted (spec 081 D10); only the plan page sends them. */
+  overrideWarnings?: string[],
 ): Promise<Plan> {
   return request(`/api/plans/${encodeURIComponent(id)}/${decision}`, csrf, planSchema, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(via ? { planVersion, via } : { planVersion }),
+    body: JSON.stringify({
+      planVersion,
+      ...(via ? { via } : {}),
+      ...(overrideWarnings && overrideWarnings.length > 0 ? { overrideWarnings } : {}),
+    }),
   });
 }
 
@@ -1479,5 +1513,274 @@ export function createNetworkPlan(
       action,
       params: { [action === "route.sync" ? "proxy" : "dns"]: instance },
     }),
+  });
+}
+
+// ---- Provision a VM through IaC (spec 076): profiles, preview, the draft pull request's confirm card, proposals ----
+
+export type {
+  HvTemplatesResponse,
+  ProvisioningProfilesResponse,
+  ProvisioningProfileView,
+  VmPreview,
+  VmProposalsResponse,
+  VmProposalView,
+};
+
+/** GET /api/provisioning/profiles: each profile with its fields and the options its pickers offer. */
+export function getProvisioningProfiles(): Promise<ProvisioningProfilesResponse> {
+  return request("/api/provisioning/profiles", null, provisioningProfilesResponseSchema);
+}
+
+/** Renders the file, the cloud-init preview and the speculative plan. Nothing is written anywhere. */
+export function previewVm(
+  profile: string,
+  values: Readonly<Record<string, unknown>>,
+  csrf: string | null,
+): Promise<VmPreview> {
+  return request("/api/provisioning/preview", csrf, vmPreviewSchema, jsonPost({ profile, values }));
+}
+
+/**
+ * "Open draft PR": prepares the confirm card (the file diff, the plan, the cloud-init) on an answer
+ * of the operator. Nothing is written to the forge until the confirmation is settled with
+ * `settleConfirmation`. Operator only.
+ */
+export function proposeVm(
+  profile: string,
+  values: Readonly<Record<string, unknown>>,
+  csrf: string | null,
+): Promise<CaptureSubmitResponse> {
+  return request(
+    "/api/provisioning/propose",
+    csrf,
+    captureSubmitResponseSchema,
+    jsonPost({ profile, values }),
+  );
+}
+
+export function getVmProposals(): Promise<VmProposalsResponse> {
+  return request("/api/vm-proposals", null, vmProposalsResponseSchema);
+}
+
+/** One proposal; null when there is none with that id. */
+export async function getVmProposal(id: string): Promise<VmProposalView | null> {
+  try {
+    return await request(`/api/vm-proposals/${encodeURIComponent(id)}`, null, vmProposalSchema);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+// ---- Image updates (spec 075): findings, their sources, and the bump pull request's confirm card ----
+
+export type { ImageSourceState, ImageUpdatesResponse, ImageUpdateView };
+
+/** GET /api/image-updates: the findings with summary and proposal, each source's state, the last read. */
+export function getImageUpdates(): Promise<ImageUpdatesResponse> {
+  return request("/api/image-updates", null, imageUpdatesResponseSchema);
+}
+
+/** GET /api/image-updates/:id: one finding; null when it is gone (resolved at the last read). */
+export async function getImageUpdate(id: string): Promise<ImageUpdateView | null> {
+  try {
+    return await request(
+      `/api/image-updates/${encodeURIComponent(id)}`,
+      null,
+      imageUpdateViewSchema,
+    );
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** The hypervisor's VM templates with the VMs cloned from them (`supported` false: it cannot say). */
+export function getHypervisorTemplates(): Promise<HvTemplatesResponse> {
+  return request("/api/hypervisor/templates", null, hvTemplatesResponseSchema);
+}
+
+/** Plans the apply of a merged proposal (`iac.apply`). Nothing runs until an operator approves and applies it. */
+export function createIacApplyPlan(proposalId: string, csrf: string | null): Promise<Plan> {
+  return request(
+    "/api/plans",
+    csrf,
+    planSchema,
+    jsonPost({
+      action: "iac.apply",
+      params: { proposal: proposalId },
+    }),
+  );
+} /**
+ * "Open bump PR": prepares the confirm card (the file diff) on an answer of the operator. Nothing is
+ * written to the forge until the confirmation is settled with `settleConfirmation`. Operator only.
+ */
+export function proposeImageBump(id: string, csrf: string | null): Promise<CaptureSubmitResponse> {
+  return request(
+    `/api/image-updates/${encodeURIComponent(id)}/bump`,
+    csrf,
+    captureSubmitResponseSchema,
+    { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
+  );
+}
+
+// ---- Skipped disks (spec 081) ----
+
+const backupSkipPath = (vmid: number, disk: string) =>
+  `/api/backup-skip/${vmid}/${encodeURIComponent(disk)}`;
+
+/** GET /api/backup-skip: the effective skip list, each entry with its source and its state. */
+export function getBackupSkip(): Promise<BackupSkipList> {
+  return request("/api/backup-skip", null, backupSkipListSchema);
+}
+
+/** PUT /api/backup-skip/:vmid/:disk: writes the app record as given; an empty record drops it. */
+export function putBackupSkip(
+  vmid: number,
+  disk: string,
+  fields: BackupSkipFields,
+  expectedVersion: number | null,
+  csrf: string | null,
+): Promise<BackupSkipWriteResult> {
+  return request(backupSkipPath(vmid, disk), csrf, backupSkipWriteResultSchema, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ...fields, expectedVersion }),
+  });
+}
+
+/** DELETE /api/backup-skip/:vmid/:disk: removes an app entry, or disables a file entry. */
+export function removeBackupSkip(
+  vmid: number,
+  disk: string,
+  version: number | null,
+  csrf: string | null,
+): Promise<BackupSkipWriteResult> {
+  return request(backupSkipPath(vmid, disk), csrf, backupSkipWriteResultSchema, {
+    ...jsonPost({ expectedVersion: version }),
+    method: "DELETE",
+  });
+}
+
+// ---- Incidents and postmortem drafts (spec 066) ----
+
+export type { IncidentView, PostmortemView };
+
+const incidentPath = (id: string) => `/api/incidents/${encodeURIComponent(id)}`;
+
+const incidentWrite = (path: string, csrf: string | null, body: unknown, method = "POST") =>
+  request(path, csrf, incidentViewSchema, { ...jsonPost(body), method });
+
+export function getIncident(id: string): Promise<IncidentView> {
+  return request(incidentPath(id), null, incidentViewSchema);
+}
+
+/** Declares an incident from an Inbox item id or an alert group id (D2). Operator only. */
+export function declareIncident(
+  input: IncidentDeclareRequest,
+  csrf: string | null,
+): Promise<IncidentView> {
+  return incidentWrite("/api/incidents", csrf, input);
+}
+
+export function acknowledgeIncident(
+  id: string,
+  input: IncidentAcknowledgeRequest,
+  csrf: string | null,
+): Promise<IncidentView> {
+  return incidentWrite(`${incidentPath(id)}/acknowledge`, csrf, input);
+}
+
+export function addIncidentNote(
+  id: string,
+  text: string,
+  version: number,
+  csrf: string | null,
+): Promise<IncidentView> {
+  return incidentWrite(`${incidentPath(id)}/notes`, csrf, { text, expectedVersion: version });
+}
+
+/** Removes (or adds) members of the incident: alert groups, Inbox items and Timeline events. */
+export function setIncidentMembers(
+  id: string,
+  input: {
+    add?: { kind: IncidentView["members"][number]["kind"]; id: string }[];
+    remove?: { kind: IncidentView["members"][number]["kind"]; id: string }[];
+  },
+  version: number,
+  csrf: string | null,
+): Promise<IncidentView> {
+  return incidentWrite(`${incidentPath(id)}/members`, csrf, { ...input, expectedVersion: version });
+}
+
+export function linkIncidentPlan(
+  id: string,
+  planId: string,
+  version: number,
+  csrf: string | null,
+): Promise<IncidentView> {
+  return incidentWrite(`${incidentPath(id)}/plans`, csrf, { planId, expectedVersion: version });
+}
+
+export function resolveIncident(
+  id: string,
+  resolution: string,
+  version: number,
+  csrf: string | null,
+): Promise<IncidentView> {
+  return incidentWrite(`${incidentPath(id)}/resolve`, csrf, {
+    resolution,
+    expectedVersion: version,
+  });
+}
+
+export function reopenIncident(
+  id: string,
+  version: number,
+  csrf: string | null,
+): Promise<IncidentView> {
+  return incidentWrite(`${incidentPath(id)}/reopen`, csrf, { expectedVersion: version });
+}
+
+/** The postmortem draft, or null when the incident has none yet (404 `postmortem.not_found`). */
+export async function getPostmortem(id: string): Promise<PostmortemView | null> {
+  try {
+    return await request(`${incidentPath(id)}/postmortem`, null, postmortemViewSchema);
+  } catch (e) {
+    if (e instanceof ApiError && e.code === "postmortem.not_found") return null;
+    throw e;
+  }
+}
+
+export function editPostmortem(
+  id: string,
+  input: PostmortemEditRequest,
+  csrf: string | null,
+): Promise<PostmortemView> {
+  return request(`${incidentPath(id)}/postmortem`, csrf, postmortemViewSchema, {
+    ...jsonPost(input),
+    method: "PUT",
+  });
+}
+
+/** Files the draft to the knowledge store. A filed one is replaced only with `confirmReplace`. */
+export function filePostmortem(
+  id: string,
+  input: { confirmReplace?: boolean },
+  csrf: string | null,
+): Promise<PostmortemView> {
+  return request(
+    `${incidentPath(id)}/postmortem/file`,
+    csrf,
+    postmortemViewSchema,
+    jsonPost(input),
+  );
+}
+
+/** The inverse of filing: deletes the filed record from the knowledge store. */
+export function unfilePostmortem(id: string, csrf: string | null): Promise<PostmortemView> {
+  return request(`${incidentPath(id)}/postmortem/file`, csrf, postmortemViewSchema, {
+    method: "DELETE",
   });
 }

@@ -11,10 +11,13 @@ import { DriftBody } from "./drift-body";
 import { DrillLeftoverBody } from "./drill-leftover-body";
 import { HygieneBody } from "./hygiene-body";
 import { IacDriftedBody } from "./iac-drifted-body";
+import { ImageUpdateBody } from "./image-update-body";
+import { IncidentOpenBody } from "./incident-body";
 import { NetworkOutOfSyncBody } from "./network-body";
 import { ResearchOpenBody } from "./research-open-body";
 import { SecretBody } from "./secret-body";
 import { StorageWillFillBody } from "./storage-will-fill-body";
+import { VmProposalBody } from "./vm-proposal-body";
 
 export type EvidenceBody = ComponentType<{ item: InboxItem }>;
 
@@ -57,3 +60,9 @@ registerEvidenceBody("deploy.failed", DeployFailedBody);
 registerEvidenceBody("network.out-of-sync", NetworkOutOfSyncBody);
 // The IaC kind of spec 073 lists the workspace's resources that differ (names only, no values).
 registerEvidenceBody("iac.drifted", IacDriftedBody);
+// An open incident of spec 066 shows the chart of the first member that has one.
+registerEvidenceBody("incident.open", IncidentOpenBody);
+// The VM proposal kind of spec 076 shows the proposal, its pull request and the plan as proposed.
+registerEvidenceBody("vm.proposal", VmProposalBody);
+// The image update kind of spec 075 shows the tags, stacks, the model's summary and the pull request.
+registerEvidenceBody("image.update", ImageUpdateBody);

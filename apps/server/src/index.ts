@@ -48,6 +48,7 @@ import {
 } from "./agent-runtime-wiring.js";
 import { startAlertsControl } from "./alerts-control.js";
 import { buildDomainServices, buildQaService, createApp } from "./app.js";
+import { buildCaptureServices } from "./capture-wiring.js";
 import { buildCatalog } from "./catalog-wiring.js";
 import { type Config, loadConfig } from "./config.js";
 import { seedDemoDeploys } from "./deploy-wiring.js";
@@ -55,8 +56,12 @@ import { drain } from "./drain.js";
 import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { assertNoPoolConflicts } from "./drill-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
+import { hypervisorLabel } from "./hypervisor-label.js";
 import { buildDriftChecks } from "./iac-wiring.js";
+import { buildImageUpdatesWiring } from "./image-updates-wiring.js";
+import { buildIncidents } from "./incidents-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
+import { startConfiguredProvisioningControl } from "./provisioning-control.js";
 import { buildQaPorts } from "./qa-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
 import { buildTimeline, createReportBinding } from "./reports-wiring.js";
@@ -76,6 +81,10 @@ const createHypervisor = (config: Config): HypervisorPort => {
     ...(pve.caFile !== undefined ? { ca: readFileSync(pve.caFile, "utf8") } : {}),
     // The console-only user (spec 062); read once from the environment by the configuration.
     ...(pve.console !== undefined ? { console: pve.console } : {}),
+    // Fleecing (spec 081 D12): sent with a backup only when a storage is named.
+    ...(config.backup.fleecingStorage !== undefined
+      ? { fleecingStorage: config.backup.fleecingStorage }
+      : {}),
   });
 };
 
@@ -155,6 +164,7 @@ const main = async (): Promise<void> => {
     drillJob,
     deploys,
     network: networkWiring,
+    provisioning: provisioningWiring,
     deployRunners,
     monitoring,
     storage,
@@ -304,6 +314,7 @@ const main = async (): Promise<void> => {
       ...(drift ? { drift } : {}),
       ...(deploys ? { deploys } : {}),
       ...(deployRunners ? { deployRunners } : {}),
+      ...(provisioningWiring ? { runners: provisioningWiring.runners } : {}),
     }) ?? undefined;
   const driftChecks = driftChecksBuilt?.service;
   // Secret inventory (spec 057): names, folders and ages; no value is ever read.
@@ -314,6 +325,15 @@ const main = async (): Promise<void> => {
       catalog: () => catalogRef,
     }) ?? undefined;
   const network = networkWiring?.service;
+  // Available image updates (spec 075): sources from the file, summaries by the configured model.
+  const imageUpdatesWiring = buildImageUpdatesWiring(config, {
+    store,
+    clock,
+    llm: qaPortsBase.llm,
+    desired: buildDesiredPorts(config, { catalog: () => catalogRef }),
+    gate,
+  });
+  const imageUpdates = imageUpdatesWiring?.service;
   const agent = buildAgentServices({
     config,
     store,
@@ -336,6 +356,7 @@ const main = async (): Promise<void> => {
   const inbox = createInboxService({
     store,
     clock,
+    hypervisorLabel: hypervisorLabel(config),
     backups,
     inventory,
     runs: agent.agentRuns,
@@ -349,6 +370,19 @@ const main = async (): Promise<void> => {
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
+    ...(provisioningWiring ? { provisioning: provisioningWiring.service } : {}),
+    ...(imageUpdates ? { imageUpdates } : {}),
+    incidentSuggestAfterMs: config.incident.suggestAfterMinutes * 60_000,
+  });
+  const capture = buildCaptureServices(config);
+  // Incidents (spec 066): built here so the scheduler can offer the `incident.draft` job.
+  const incidentsBuilt = buildIncidents(config, {
+    store,
+    clock,
+    audit,
+    inbox,
+    llm: qaPortsBase.llm,
+    knowledgeStore: capture.knowledgeStore,
   });
   // The service catalog (spec 046) and the central log store (spec 061), which places lines on
   // the catalog's services. The demo store is built here so its control port and the app share it.
@@ -418,6 +452,9 @@ const main = async (): Promise<void> => {
     ...(drillJob ? { drillJob } : {}),
     ...(networkWiring ? { networkJob: networkWiring.job } : {}),
     ...(driftChecksBuilt ? { driftCheckJob: driftChecksBuilt.job } : {}),
+    incidentJob: incidentsBuilt.job,
+    ...(provisioningWiring ? { provisioningJob: provisioningWiring.job } : {}),
+    ...(imageUpdatesWiring ? { imageUpdatesJob: imageUpdatesWiring.job } : {}),
   });
   // Expiry watch (spec 065): the collect schedule exists from the first start (never re-created).
   if (builtExpiry && (await seedExpirySchedule(scheduler, store, builtExpiry.collectEvery))) {
@@ -435,17 +472,28 @@ const main = async (): Promise<void> => {
     inventory,
     gate,
     backups,
-    timeline: buildTimeline(store, backups, alerts !== undefined, deploys ?? undefined, network),
+    timeline: buildTimeline(
+      store,
+      backups,
+      alerts !== undefined,
+      deploys ?? undefined,
+      network,
+      provisioningWiring?.service,
+      imageUpdates,
+    ),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     qaService,
     qaReview: createQaReview(store),
     inbox,
+    incidents: incidentsBuilt.service,
     ...(drift ? { drift } : {}),
     ...(driftChecks ? { driftChecks } : {}),
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
+    ...(provisioningWiring ? { provisioning: provisioningWiring.service } : {}),
+    ...(imageUpdates ? { imageUpdates } : {}),
     scheduler,
     ...(logs ? { logs } : {}),
     ...(runtime ? { runtime } : {}),
@@ -480,6 +528,15 @@ const main = async (): Promise<void> => {
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
     ...(networkWiring ? { networkJob: networkWiring.job } : {}),
+    ...(provisioningWiring
+      ? {
+          provisioning: provisioningWiring.service,
+          provisioningJob: provisioningWiring.job,
+          iacRunners: provisioningWiring.runners,
+        }
+      : {}),
+    ...(imageUpdates ? { imageUpdates } : {}),
+    ...(imageUpdatesWiring ? { imageUpdatesJob: imageUpdatesWiring.job } : {}),
     catalogHolder,
     ...(deployRunners ? { deployRunners } : {}),
     ...(alerts ? { alerts } : {}),
@@ -494,9 +551,14 @@ const main = async (): Promise<void> => {
     qa: qaPorts,
     qaService,
     inbox,
+    incidents: incidentsBuilt.service,
+    incidentJob: incidentsBuilt.job,
+    capture,
     scheduler,
     reportBinding,
   });
+  // Demo only: a port that merges a fake pull request (IP_IAC=fake; spec 076 quickstart step 3).
+  const provisioningControl = await startConfiguredProvisioningControl(provisioningWiring?.demo);
   backups.start();
   const stopTicker = startTicker({
     service: scheduler,
@@ -541,6 +603,7 @@ const main = async (): Promise<void> => {
     void runtimeControl?.close();
     void fakeControl?.close();
     void sourceControl?.close();
+    void provisioningControl?.close();
     void logsControl?.close();
     void mcpUpstreamControl?.close();
     server.close(() => {

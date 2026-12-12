@@ -34,6 +34,7 @@ hypervisorContract("proxmox (fixture server)", async () => {
       memoryBlocked: ref(105),
       locked: ref(106),
       missing: ref(999),
+      template: ref(107),
     },
     waitForTask: (task) => waitForTask(hv, task),
     cleanup: () => fixture.close(),

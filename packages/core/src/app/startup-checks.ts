@@ -22,6 +22,7 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "schedule-run": ["conditionalWrite"],
   "host-facts": ["conditionalWrite"],
   "host-access": ["conditionalWrite"],
+  "backup-skip": ["conditionalWrite"],
   "mcp-upstream": ["conditionalWrite"],
   "agent-runtime": ["conditionalWrite"],
   "agent-run": ["conditionalWrite"],
@@ -33,6 +34,14 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   // One record per applied network sync, and the managed names of a DNS instance (spec 074).
   "network-sync": ["conditionalWrite"],
   "dns-managed": ["conditionalWrite"],
+  incident: ["conditionalWrite"],
+  postmortem: ["conditionalWrite"],
+  // A proposal is updated as its pull request moves and as it is applied; an apply is written once (spec 076).
+  "vm-proposal": ["conditionalWrite"],
+  "iac-apply": [],
+  // A ring of reads, and one record per finding that is updated as a summary or a bump arrives (spec 075).
+  "image-update-check": ["conditionalWrite"],
+  "image-update": ["conditionalWrite"],
   // Updated as each case is scored (spec 068), so compare-and-set is needed.
   "eval-run": ["conditionalWrite"],
   // An open research item the operator asked for on an abstained answer (spec 072 D5).

@@ -3,6 +3,7 @@
 import { fingerprintOf, type InboxItem } from "../../../domain/inbox.js";
 import { effectiveStatus, planTargetName } from "../../../domain/plan.js";
 import type { InboxKind } from "../types.js";
+import { imageEvidence } from "./image-update.js";
 
 const hhmm = (iso: string): string => {
   const d = new Date(iso);
@@ -12,7 +13,7 @@ const hhmm = (iso: string): string => {
 export const planPending: InboxKind = {
   id: "plan.pending",
   group: "cannot-wait",
-  collect: ({ pendingPlans, now }) =>
+  collect: ({ pendingPlans, now, imageUpdatesByPlan }) =>
     pendingPlans
       .filter((p) => effectiveStatus(p, now) === "pending")
       .map((p): InboxItem => {
@@ -53,19 +54,26 @@ export const planPending: InboxKind = {
                         name,
                         href: `/plans/${encodeURIComponent(p.id)}`,
                       }
-                    : p.target.kind === "drill"
+                    : p.target.kind === "iac"
                       ? {
-                          kind: "drill-target",
-                          id: p.target.targetId,
+                          kind: "iac-workspace",
+                          id: p.target.workspace,
                           name,
                           href: `/plans/${encodeURIComponent(p.id)}`,
                         }
-                      : {
-                          kind: "vm",
-                          id: String(p.target.vmid),
-                          name,
-                          href: `/estate/vms/${p.target.vmid}`,
-                        },
+                      : p.target.kind === "drill"
+                        ? {
+                            kind: "drill-target",
+                            id: p.target.targetId,
+                            name,
+                            href: `/plans/${encodeURIComponent(p.id)}`,
+                          }
+                        : {
+                            kind: "vm",
+                            id: String(p.target.vmid),
+                            name,
+                            href: `/estate/vms/${p.target.vmid}`,
+                          },
           since: created,
           sinceWord: "waiting",
           deadline: new Date(p.expiresAt),
@@ -92,6 +100,8 @@ export const planPending: InboxKind = {
               at: created,
               stale: false,
             },
+            // An image update this plan's revision carries is evidence here, not a second item.
+            ...(imageUpdatesByPlan?.get(p.id) ?? []).flatMap((v) => imageEvidence(v, created)),
           ],
           report: { label: "Plans", href: "/plans" },
           note: null,

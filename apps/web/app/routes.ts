@@ -16,6 +16,10 @@ export default [
     route("changes", "routes/estate.nodes.$node.changes.tsx"),
     route("logs", "routes/estate.nodes.$node.logs.tsx"),
   ]),
+  // Provision a VM through IaC (spec 076): the form, and the proposal an Inbox item links to.
+  // "proposals" is a static segment, so it ranks above `:vmid`.
+  route("provision", "routes/provision.tsx"),
+  route("estate/vms/proposals/:id", "routes/estate.vms.proposals.$id.tsx"),
   route("estate/vms/:vmid", "routes/estate.vms.$vmid.tsx", [
     index("routes/estate.vms.$vmid._index.tsx"),
     route("backups", "routes/estate.vms.$vmid.backups.tsx"),
@@ -63,6 +67,8 @@ export default [
   route("estate/reports/health", "routes/estate.reports.health.tsx"),
   route("estate/reports/drift", "routes/estate.reports.drift.tsx"),
   route("secrets", "routes/secrets.tsx"),
+  // Available image updates (spec 075): reached from an Inbox item and the stack page.
+  route("updates", "routes/updates.tsx"),
   route("estate/reports/hygiene", "routes/estate.reports.hygiene.tsx"),
   route("estate/reports/logs", "routes/estate.reports.logs.tsx"),
 
@@ -83,6 +89,8 @@ export default [
   route("ask/:id", "routes/ask.$id.tsx"),
   route("conversations", "routes/conversations.tsx"),
   route("timeline", "routes/timeline.tsx"),
+  // An incident has a page and no list (spec 066 D7); the Timeline lists them by kind.
+  route("incidents/:id", "routes/incidents.$id.tsx"),
   route("audit", "routes/audit.tsx"),
   route("agent-keys", "routes/agent-keys.tsx"),
   route("design", "routes/design.tsx"),

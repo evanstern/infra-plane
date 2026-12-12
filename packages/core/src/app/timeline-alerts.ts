@@ -44,7 +44,7 @@ const reopening = (a: AlertRecord): string => a.id.slice(a.id.lastIndexOf(":") +
 const groupLabel = (groupId: string, groups: ReadonlyMap<string, AlertGroupRecord>): string =>
   groupId === "test" ? "a test" : (groups.get(groupId)?.key ?? groupId);
 
-const alertEvents = (a: AlertRecord): TimelineEvent[] => {
+export const alertEvents = (a: AlertRecord): TimelineEvent[] => {
   const base = {
     actor: { kind: "system" } as const,
     via: null,

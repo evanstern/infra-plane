@@ -74,6 +74,9 @@ describe("drill configuration", () => {
       vmidRange: { from: 9900, to: 9949 },
       node: "node-a",
       storage: "scratch",
+      pool: null,
+      memoryMib: null,
+      restoreTimeoutMin: 120,
       declarationsFile: null,
       declarations: [],
     });
@@ -189,6 +192,50 @@ describe("drill declarations file", () => {
         throw new Error("EACCES");
       }),
     ).toThrow(/cannot be read/);
+  });
+
+  it("reads the pool, the memory limit and the restore budget (spec 080)", () => {
+    expect(loadConfig(proxmox).drill).toMatchObject({
+      pool: null,
+      memoryMib: null,
+      restoreTimeoutMin: 120,
+    });
+    expect(
+      loadConfig({
+        ...proxmox,
+        IP_DRILL_POOL: "drill-pool.1",
+        IP_DRILL_MEMORY_MIB: "4096",
+        IP_DRILL_RESTORE_TIMEOUT_MIN: "180",
+      }).drill,
+    ).toMatchObject({ pool: "drill-pool.1", memoryMib: 4096, restoreTimeoutMin: 180 });
+  });
+
+  it.each([
+    ["IP_DRILL_POOL", "bad pool"],
+    ["IP_DRILL_POOL", "-lead"],
+    ["IP_DRILL_MEMORY_MIB", "511"],
+    ["IP_DRILL_MEMORY_MIB", "1048577"],
+    ["IP_DRILL_MEMORY_MIB", "4g"],
+    ["IP_DRILL_RESTORE_TIMEOUT_MIN", "4"],
+    ["IP_DRILL_RESTORE_TIMEOUT_MIN", "1441"],
+    ["IP_DRILL_RESTORE_TIMEOUT_MIN", "1.5"],
+  ])("refuses %s=%s and names the variable", (name, value) => {
+    expect(problemsOf({ ...proxmox, [name]: value })).toContain(`${name}: `);
+  });
+
+  it("refuses the three settings with the fake adapter and without IP_DRILL", () => {
+    for (const [name, value] of [
+      ["IP_DRILL_POOL", "drills"],
+      ["IP_DRILL_MEMORY_MIB", "4096"],
+      ["IP_DRILL_RESTORE_TIMEOUT_MIN", "60"],
+    ] as const) {
+      expect(problemsOf({ ...base, IP_DRILL: "fake", [name]: value })).toContain(
+        `${name}: is only used with IP_DRILL=proxmox`,
+      );
+      expect(problemsOf({ ...base, [name]: value })).toContain(
+        `${name}: is only used with IP_DRILL`,
+      );
+    }
   });
 });
 

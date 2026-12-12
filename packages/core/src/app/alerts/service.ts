@@ -112,6 +112,11 @@ export interface AlertService {
   settings(): Promise<NotificationSettingsView>;
   /** One test push, not retried; throws `alerts.unknown_notifier`. The caller audits it. */
   testNotifier(name: string): Promise<TestSendResult>;
+  /**
+   * Calls `listener` for every new group, after it is stored (spec 066 D4: an open incident takes
+   * a group on its entity). A listener that throws never stops intake.
+   */
+  onGroupOpened(listener: (group: AlertGroupRecord) => Promise<void> | void): void;
   /** Resolves when no delivery attempt is running (for tests and shutdown). */
   idle(): Promise<void>;
 }
@@ -156,6 +161,8 @@ export const createAlertService = (opts: AlertServiceOptions): AlertService => {
     notifiers: new Map([...notifierRuntimes].map(([name, n]) => [name, n.port])),
     ...(opts.delivery ?? {}),
   });
+
+  const groupListeners: ((group: AlertGroupRecord) => Promise<void> | void)[] = [];
 
   // --- records -------------------------------------------------------------------------------
 
@@ -229,6 +236,13 @@ export const createAlertService = (opts: AlertServiceOptions): AlertService => {
       ...(init.source ? { source: init.source } : {}),
     };
     await store.put("alert-group", g);
+    for (const listener of groupListeners) {
+      try {
+        await listener(g);
+      } catch {
+        // A listener never stops intake.
+      }
+    }
     return g;
   };
 
@@ -664,6 +678,10 @@ export const createAlertService = (opts: AlertServiceOptions): AlertService => {
       };
       await store.put("notification", rec);
       return { outcome, error };
+    },
+
+    onGroupOpened(listener) {
+      groupListeners.push(listener);
     },
 
     idle: () => queue.idle(),

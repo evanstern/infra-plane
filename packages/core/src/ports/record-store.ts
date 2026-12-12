@@ -31,11 +31,18 @@ export type RecordType =
   | "drift-check"
   | "reconcile-setting"
   | "host-access"
+  | "backup-skip"
   | "network-sync"
   | "dns-managed"
+  | "incident"
+  | "postmortem"
+  | "image-update-check"
+  | "image-update"
   | "expiry-reading"
   | "expiry-windows"
-  | "mcp-upstream";
+  | "mcp-upstream"
+  | "vm-proposal"
+  | "iac-apply";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {

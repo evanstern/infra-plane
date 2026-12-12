@@ -51,10 +51,10 @@ afterEach(async () => {
 });
 
 describe("knowledge-akashic", () => {
-  it("declares itself as akashic, writable, holding lessons and decisions", () => {
+  it("declares itself as akashic, writable, holding lessons, decisions and postmortems", () => {
     const k = make();
     expect(k.kind).toBe("akashic");
-    expect(k.capabilities()).toEqual({ write: true, types: ["lesson", "decision"] });
+    expect(k.capabilities()).toEqual({ write: true, types: ["lesson", "decision", "postmortem"] });
   });
 
   it("writes a lesson as a tagged notes entry: type tag, URN tag, then the operator's tags", async () => {

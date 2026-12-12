@@ -90,6 +90,9 @@ services:
       # packages/mount-fake).
       - "127.0.0.1:9504:9504"
       - "127.0.0.1:9505:9505"
+      # Out-of-band control of the demo forge's merge (spec 076: POST /pulls/<number>/merge marks
+      # a fake pull request merged and commits its file into the demo checkout).
+      - "127.0.0.1:9510:9510"
       # Out-of-band control of the fake expiry source (spec 065: advance time, renew an item, set a
       # tunnel; see packages/expiry-fake).
       - "127.0.0.1:9507:9507"
@@ -133,6 +136,11 @@ services:
       # token "demo-token", a default route and one detector of each kind on demo entities.
       IP_ALERTS: fake
       IP_ALERTS_CONTROL_PORT: "9503"
+      # Incidents (spec 066): a critical alert group offers "Declare incident" after one minute
+      # (the shortest the setting allows, so the walk does not wait the default fifteen), and
+      # postmortems are filed in a fake knowledge store that lives with the process.
+      IP_INCIDENT_SUGGEST_AFTER_MINUTES: "1"
+      IP_INCIDENT_KNOWLEDGE_STORE: fake
       # Host hygiene (spec 048): fake host facts placed on the fake VMs.
       IP_HYGIENE: fake
       # Restore drills (spec 049): a fake pool of throwaway targets; the fake VMs' backups restore
@@ -170,6 +178,14 @@ services:
       # (placeholder resource names). Nothing runs and no repository is read. Reconcile is switched
       # per stack in the app (quickstart 3).
       IP_IAC: fake
+      # Provision a VM through IaC (spec 076): with IP_IAC=fake the demo has one profile (demo-vm),
+      # its template seeded in the demo forge, and an apply that adds the VM to the fake
+      # hypervisor. Nothing runs and no repository or forge is contacted.
+      IP_PROVISIONING_CONTROL_PORT: "9510"
+      # Available image updates (spec 075): a fake source with one major, one minor (with an
+      # existing pull request) and one patch update, summarised by the demo model. "Open bump PR"
+      # opens a draft pull request on the fake forge. Nothing contacts a registry or a forge.
+      IP_IMAGE_UPDATES: fake
       # Cited Q&A without a real model or knowledge source: the scripted demo model, and a
       # scripted document source with a placeholder corpus, next to the live hypervisor source.
       IP_LLM_KIND: fake

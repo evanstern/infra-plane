@@ -497,3 +497,189 @@ describe("proxmox drill: exec (spec 067)", () => {
     expect(fx.calls).toHaveLength(0);
   });
 });
+
+describe("proxmox drill: pool, memory, passthrough and restore time (spec 080)", () => {
+  const restoreCall = (fx: ReturnType<typeof createFakePve>) =>
+    fx.calls.find((c) => c.method === "POST" && c.path === `/nodes/${NODE}/qemu`);
+
+  it("SC1: sends the pool on the restore call, and nothing without one", async () => {
+    const a = make(createFakePve(), { pool: "drills" });
+    await a.port.prepare(BACKUP, { planId: "p" });
+    expect(restoreCall(a.fx)?.params).toMatchObject({ pool: "drills" });
+    const b = make();
+    await b.port.prepare(BACKUP, { planId: "p" });
+    expect(restoreCall(b.fx)?.params).not.toHaveProperty("pool");
+  });
+
+  it("refuses a pool name that is not valid", () => {
+    expect(() => make(createFakePve(), { pool: "bad pool" })).toThrow();
+  });
+
+  it("SC2: two drills in a row pass with rights on the pool only", async () => {
+    const fx = createFakePve();
+    fx.grants = { "/pool/drills": ["VM.Allocate", "VM.PowerMgmt"] };
+    const { port } = make(fx, { pool: "drills" });
+    for (let i = 0; i < 2; i++) {
+      const t = await port.prepare(BACKUP, { planId: `p${i}` });
+      await port.start(t);
+      await port.teardown(t);
+    }
+    expect(fx.vms.size).toBe(0);
+    expect(fx.grants["/pool/drills"]).toHaveLength(2);
+  });
+
+  it("SC2: a right on the VM's own path serves one drill only", async () => {
+    const fx = createFakePve();
+    fx.grants = { "/vms/9900": ["VM.Allocate"] };
+    const { port } = make(fx);
+    const t = await port.prepare(BACKUP, { planId: "p0" });
+    await port.teardown(t);
+    await expect(port.prepare(BACKUP, { planId: "p1" })).rejects.toSatisfy(forbidden);
+  });
+
+  it("SC3: cuts a bigger VM to the limit and turns the balloon off, after the marker", async () => {
+    const fx = createFakePve();
+    fx.restoredConfig = { ...fx.restoredConfig, memory: "32768", balloon: "2048" };
+    const { port } = make(fx, { memoryMib: 4096 });
+    await port.prepare(BACKUP, { planId: "p" });
+    expect(fx.vms.get(9900)?.config.memory).toBe("4096");
+    expect(fx.vms.get(9900)?.config.balloon).toBe("0");
+    const writes = fx.calls.filter((c) => c.method === "POST" && c.path.endsWith("/config"));
+    expect(writes.at(-1)?.params).toEqual({ memory: 4096, balloon: 0 });
+  });
+
+  it("waits for the config tasks, so the memory is applied before any start", async () => {
+    const fx = createFakePve();
+    fx.restoredConfig = { ...fx.restoredConfig, memory: "32768" };
+    fx.configPolls = 3;
+    const { port } = make(fx, { memoryMib: 4096 });
+    const t = await port.prepare(BACKUP, { planId: "p" });
+    expect(fx.vms.get(9900)?.config.memory).toBe("4096");
+    expect(fx.vms.get(9900)?.config.net0).toMatch(/link_down=1$/);
+    expect(fx.vms.get(9900)?.config.tags).toContain(DRILL_MARKER_TAG);
+    await expect(port.start(t)).resolves.toBeUndefined();
+  });
+
+  it("removes the VM when a config task fails", async () => {
+    const fx = createFakePve();
+    fx.configPolls = 1;
+    fx.configExit = "config failed";
+    const { port } = make(fx);
+    await expect(port.prepare(BACKUP, { planId: "p" })).rejects.toSatisfy((e: unknown) =>
+      isPortError(e, "Invalid"),
+    );
+    expect(fx.vms.size).toBe(0);
+  });
+
+  it("start refuses a VM above the memory limit", async () => {
+    const fx = createFakePve();
+    fx.restoredConfig = { ...fx.restoredConfig, memory: "2048" };
+    const { port } = make(fx, { memoryMib: 4096 });
+    const t = await port.prepare(BACKUP, { planId: "p" });
+    const vm = fx.vms.get(9900);
+    if (vm) vm.config.memory = "8192";
+    await expect(port.start(t)).rejects.toSatisfy(forbidden);
+    expect(fx.vms.get(9900)?.status).toBe("stopped");
+  });
+
+  it("SC3: leaves a VM at or under the limit alone, and reads current=<n>", async () => {
+    for (const memory of ["2048", "4096", "current=1024"]) {
+      const fx = createFakePve();
+      fx.restoredConfig = { ...fx.restoredConfig, memory };
+      const { port } = make(fx, { memoryMib: 4096 });
+      await port.prepare(BACKUP, { planId: "p" });
+      expect(fx.vms.get(9900)?.config.memory).toBe(memory);
+      expect(fx.vms.get(9900)?.config).not.toHaveProperty("balloon");
+    }
+    const big = createFakePve();
+    big.restoredConfig = { ...big.restoredConfig, memory: "current=8192" };
+    await make(big, { memoryMib: 4096 }).port.prepare(BACKUP, { planId: "p" });
+    expect(big.vms.get(9900)?.config.memory).toBe("4096");
+  });
+
+  it("treats an absent memory as 512, and changes nothing without a limit", async () => {
+    const a = createFakePve();
+    await make(a, { memoryMib: 512 }).port.prepare(BACKUP, { planId: "p" });
+    expect(a.vms.get(9900)?.config).not.toHaveProperty("balloon");
+    const fx = createFakePve();
+    fx.restoredConfig = { ...fx.restoredConfig, memory: "65536" };
+    await make(fx).port.prepare(BACKUP, { planId: "p" });
+    expect(fx.vms.get(9900)?.config.memory).toBe("65536");
+  });
+
+  it("SC4: removes a restored VM with hostpci, without starting it, naming keys not values", async () => {
+    const fx = createFakePve();
+    fx.restoredConfig = {
+      ...fx.restoredConfig,
+      hostpci0: "0000:01:00.0,pcie=1",
+      usb0: "host=1234:5678",
+      usb1: "spice",
+    };
+    const { port } = make(fx);
+    const err = await port.prepare(BACKUP, { planId: "p" }).catch((e: unknown) => e);
+    expect(isPortError(err, "Invalid")).toBe(true);
+    const message = (err as Error).message;
+    expect(message).toContain("hostpci0");
+    expect(message).toContain("usb0");
+    expect(message).not.toContain("usb1");
+    expect(message).not.toContain("0000:01");
+    expect(message).not.toContain("1234:5678");
+    expect(fx.vms.size).toBe(0);
+    expect(sequence(fx.calls).some((l) => l.endsWith("/status/start"))).toBe(false);
+  });
+
+  it("start refuses a drill VM that gained a passthrough device", async () => {
+    const { fx, port } = make();
+    const t = await port.prepare(BACKUP, { planId: "p" });
+    const vm = fx.vms.get(9900);
+    if (vm) vm.config.hostpci0 = "0000:01:00.0";
+    await expect(port.start(t)).rejects.toSatisfy(forbidden);
+    expect(fx.vms.get(9900)?.status).toBe("stopped");
+  });
+
+  it("allows a spice usb device", async () => {
+    const fx = createFakePve();
+    fx.restoredConfig = { ...fx.restoredConfig, usb0: "spice,usb3=1" };
+    const { port } = make(fx);
+    const t = await port.prepare(BACKUP, { planId: "p" });
+    await expect(port.start(t)).resolves.toBeUndefined();
+  });
+
+  describe("SC5: restore budget (fake clock)", () => {
+    const clocked = (over: Partial<ProxmoxDrillTargetOptions> = {}) => {
+      let t = 0;
+      const fx = createFakePve();
+      fx.restorePolls = 40; // 40 polls of one minute: longer than the 30 minute task budget
+      const port = createProxmoxDrillTarget({
+        client: fx,
+        node: NODE,
+        storage: "scratch",
+        range: RANGE,
+        pollMs: 60_000,
+        now: () => t,
+        sleep: async (ms) => {
+          t += ms;
+        },
+        ...over,
+      });
+      return { fx, port };
+    };
+
+    it("passes a 40 minute restore with the default budget", async () => {
+      const { fx, port } = clocked();
+      await expect(port.prepare(BACKUP, { planId: "p" })).resolves.toEqual({
+        id: "9900",
+        label: "drill-9900",
+      });
+      expect(fx.vms.has(9900)).toBe(true);
+    });
+
+    it("stops a restore that passes its own budget, and removes the VM", async () => {
+      const { fx, port } = clocked({ restoreTimeoutMs: 10 * 60_000 });
+      await expect(port.prepare(BACKUP, { planId: "p" })).rejects.toSatisfy((e: unknown) =>
+        isPortError(e, "Unreachable"),
+      );
+      expect(fx.vms.size).toBe(0);
+    });
+  });
+});

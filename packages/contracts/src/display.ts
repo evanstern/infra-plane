@@ -10,6 +10,7 @@ import {
   planRawChangeSchema,
   planStatusSchema,
   planStepKindSchema,
+  planWarningSchema,
 } from "./plans.js";
 
 /** Kinds phase 1 knows (ADR-0024 decision 3). */
@@ -196,6 +197,8 @@ export const planPayloadSchema = z.discriminatedUnion("variant", [
     blastRadius: blastRadiusSchema.optional(),
     /** What a stack plan shows before approval (spec 058): each preview the runner offers. */
     previews: z.array(deployPreviewSchema).optional(),
+    /** Spec 081: warnings an approval must override on the plan page; absent when none. */
+    warnings: z.array(planWarningSchema).optional(),
   }),
   z.object({ variant: z.literal("row"), ...planCommon }),
   z.object({
