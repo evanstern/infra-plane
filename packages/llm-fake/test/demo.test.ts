@@ -39,3 +39,45 @@ describe("demo model, why-question", () => {
     expect(out).toContain("NO_SUPPORTED_ANSWER");
   });
 });
+
+describe("demo model, capture drafts (spec 072)", () => {
+  const draftOf = async (system: string, user: string) =>
+    JSON.parse(
+      await createDemoLlm({ answerDelayMs: 0, judgeDelayMs: 0 }).complete({
+        purpose: "answer",
+        messages: [
+          {
+            role: "system",
+            content: `You turn a finished conversation about an infrastructure environment into a durable record.\n${system}`,
+          },
+          { role: "user", content: user },
+        ],
+        maxTokens: 100,
+        deadline: new Date(Date.now() + 5000),
+      }),
+    );
+  const conversation =
+    'Sources:\n[S1] "Backup runbook" (docs)\n\nConversation:\nQuestion: How long does a restore take?\nAnswer: A restore takes ten minutes [S1]. Plan for it.';
+
+  it("drafts a lesson from the last question and answer", async () => {
+    const d = await draftOf("Write a lesson learned: {...}", conversation);
+    expect(d.title).toBe("Lesson: How long does a restore take?");
+    expect(d.body).toContain("A restore takes ten minutes [S1].");
+    expect(d.tags).toContain("lesson");
+  });
+
+  it("drafts a decision with its fields", async () => {
+    const d = await draftOf("Write a decision record: {...}", conversation);
+    expect(d.context).toBe("How long does a restore take?");
+    expect(d.choice).toBe("A restore takes ten minutes [S1].");
+  });
+
+  it("drafts the runbook file by appending to the current content", async () => {
+    const d = await draftOf(
+      "Write the new content of one runbook file in markdown: {...}",
+      `${conversation}\n\nFile: runbooks/a.md\nCurrent content:\n"""\n# A\n"""`,
+    );
+    expect(d.content.startsWith("# A\n\n## Lesson from a conversation")).toBe(true);
+    expect(d.content).toContain("A restore takes ten minutes [S1].");
+  });
+});

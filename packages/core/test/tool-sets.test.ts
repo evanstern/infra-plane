@@ -83,6 +83,11 @@ describe("default agent tool set", () => {
       "schedule_resume",
       "schedule_delete",
       "schedule_run_now",
+      "knowledge_capture_lesson",
+      "knowledge_capture_decision",
+      "knowledge_undo_capture",
+      "forge_open_runbook_change",
+      "inbox_open_research",
       "query_logs_native",
     ]);
     for (const id of OPERATOR_ONLY_OPERATIONS) expect(operationRegistry.get(id)).toBeDefined();

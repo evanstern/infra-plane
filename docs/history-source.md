@@ -31,8 +31,8 @@ Three variables, in `deploy/.env` (see `docs/deploy.md` for the full table):
 | `IP_GITHUB_API_URL` | no                    | API root. Default `https://api.github.com`. For GitHub Enterprise Server use `https://<your-host>/api/v3`.                                                     |
 
 Leave `IP_HISTORY_REPOS` unset and the source is off. Setting `IP_GITHUB_TOKEN` or
-`IP_GITHUB_API_URL` without `IP_HISTORY_REPOS` refuses start-up, so a half-finished setup is not
-silent.
+`IP_GITHUB_API_URL` with neither `IP_HISTORY_REPOS` nor `IP_CHANGE_REPOS` (runbook changes, see
+`docs/knowledge-capture.md`) refuses start-up, so a half-finished setup is not silent.
 
 ## The token: minimum read-only scopes
 

@@ -24,12 +24,24 @@
 //   who asked may settle it. Audited as `qa.confirm`, `qa.cancel_confirmation` and `qa.undo`;
 //   QaError maps to its registry code (404, 403, 409 not-pending, 409 expired, 400).
 //
+// GET  /api/qa/capture                              → CaptureOptions (the kinds this deployment captures)
+// POST /api/qa/conversations/:id/capture/draft  { kind, repo?, path?, base? } → CaptureDraft
+// POST /api/qa/conversations/:id/capture        { answerId?, draft } → { answerId, confirmation }
+//   Capture from a conversation (spec 072). The draft is the assistant's, for the operator to edit;
+//   submit puts the edited draft on the answer as one pending confirmation, settled through the
+//   confirmation endpoints above (the write itself is audited then). Audited as
+//   `qa.capture_options`, `qa.capture_draft` and `qa.capture_submit`; only the operator who asked.
+// POST /api/qa/answers/:id/research                 → { itemId, href }
+//   Opens a research item in the inbox for an abstained answer (`inbox_open_research`).
+//
 // The question is audited once as `qa.ask`, with its text in the arguments (principle III), and the
 // entry names the answer record. A client that disconnects does not stop the turn.
 import {
   type ConfirmationView,
   type ConversationPage,
   type ConversationView,
+  captureDraftRequestSchema,
+  captureSubmitRequestSchema,
   confirmRequestSchema,
   type DeepReadonly,
   type FreshnessEntry,
@@ -219,6 +231,66 @@ export const qaRoutes = (): Hono<ApiEnv> => {
     "/answers/:id/confirmations/:cid/undo",
     settle("qa.undo", (svc, actor, id, cid) => svc.undo(actor, id, cid)),
   );
+
+  // Capture from a conversation (spec 072).
+  r.get("/capture", (c) =>
+    audited(c, "qa.capture_options", {}, async (actor) =>
+      c.json(c.get("services").qaCapture.options(actor)),
+    ),
+  );
+
+  r.post("/conversations/:id/capture/draft", async (c) => {
+    const id = c.req.param("id");
+    const raw = await readBody(c);
+    const sent = asRecord(raw);
+    return audited(
+      c,
+      "qa.capture_draft",
+      {
+        target: { conversationId: id },
+        args: { kind: sent.kind ?? null, repo: sent.repo ?? null, path: sent.path ?? null },
+      },
+      async (actor) => {
+        parseInput(qaIdParamSchema, c.req.param());
+        const request = parseInput(captureDraftRequestSchema, raw);
+        return c.json(await c.get("services").qaCapture.draft(actor, id, request));
+      },
+    );
+  });
+
+  r.post("/conversations/:id/capture", async (c) => {
+    const id = c.req.param("id");
+    const raw = await readBody(c);
+    const sent = asRecord(raw);
+    const kind = asRecord(sent.draft).kind;
+    return audited(
+      c,
+      "qa.capture_submit",
+      {
+        target: { conversationId: id },
+        args: { answerId: sent.answerId ?? null, kind: kind ?? null },
+      },
+      async (actor, produced) => {
+        parseInput(qaIdParamSchema, c.req.param());
+        const body = parseInput(captureSubmitRequestSchema, raw);
+        const out = await c.get("services").qaCapture.submit(actor, id, body);
+        produced.target = {
+          conversationId: id,
+          answerId: out.answerId,
+          confirmationId: out.confirmation.id,
+        };
+        return c.json(out);
+      },
+    );
+  });
+
+  r.post("/answers/:id/research", (c) => {
+    const id = c.req.param("id");
+    return audited(c, "qa.open_research", { target: { answerId: id } }, async (actor) => {
+      parseInput(qaIdParamSchema, c.req.param());
+      return c.json(await c.get("services").qaCapture.openResearch(actor, id));
+    });
+  });
 
   return r;
 };
