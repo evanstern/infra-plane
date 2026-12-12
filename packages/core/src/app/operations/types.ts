@@ -24,6 +24,7 @@ import type { AuditService } from "../audit-service.js";
 import type { BackupService } from "../backups.js";
 import type { CatalogService } from "../catalog.js";
 import type { CoverageService } from "../coverage.js";
+import type { DependencyService } from "../dependencies/service.js";
 import type { Gate } from "../gate.js";
 import type { HealthService } from "../health.js";
 import type { InboxService } from "../inbox/service.js";
@@ -53,6 +54,8 @@ export interface OperationServices {
   readonly catalog?: CatalogService;
   /** The coverage matrix over the catalog and the other services (spec 046). */
   readonly coverage?: CoverageService;
+  /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
+  readonly dependencies?: DependencyService;
   readonly inbox: InboxService;
   readonly timeline: TimelineService;
 }

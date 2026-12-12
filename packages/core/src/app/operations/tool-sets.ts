@@ -43,6 +43,8 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_service",
     "get_coverage",
     "list_timeline",
+    "get_dependencies",
+    "get_blast_radius",
     "inbox_list",
     "inbox_item",
   ],
@@ -79,6 +81,9 @@ export const CHAT_BASE_TOOL_SET: ToolSet = {
     "get_plan",
     "list_backups",
     "get_backup_subject",
+    // What an action on an entity takes with it (spec 055).
+    "get_dependencies",
+    "get_blast_radius",
     // Proposes a plan the operator approves (spec 040); the plan block shows itself.
     "plan_change",
     // After the reads, so a model sees the handle it can show (spec 039).
@@ -97,13 +102,15 @@ export type PortFeatures = Readonly<Record<string, unknown>>;
 /** The features of the ports the services hold. */
 export const portFeatures = (
   services: Pick<OperationServices, "hypervisor"> &
-    Partial<Pick<OperationServices, "runtime" | "health" | "catalog">>,
+    Partial<Pick<OperationServices, "runtime" | "health" | "catalog" | "dependencies">>,
 ): PortFeatures => ({
   hypervisor: services.hypervisor.capabilities(),
   // The runtime "port" is present when the inventory service exists, i.e. hosts are configured.
   ...(services.runtime ? { runtime: { hosts: true } } : {}),
   // The health service exists when a health source or a runtime host is configured (spec 045).
   ...(services.health ? { health: { sources: true } } : {}),
+  // The dependency service exists whenever the hypervisor is configured (spec 055).
+  ...(services.dependencies ? { dependencies: { graph: true } } : {}),
   // The catalog service exists when a catalog is configured; `write` says its adapter can write (spec 046).
   ...(services.catalog
     ? { catalog: { configured: true, write: services.catalog.writable() } }
