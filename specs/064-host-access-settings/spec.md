@@ -1,12 +1,12 @@
 # Feature Specification: Edit host access in the app
 
-**Feature Branch**: `claude/project-thread-moenit` (task TASK-113)
+**Feature Branch**: `claude/project-thread-moenit` (task TASK-125)
 
 **Created**: 2026-12-12
 
 **Status**: Draft
 
-**Input**: TASK-113. It was added to wave 3, lane A on Evan's word (2026-12-12, on TASK-104):
+**Input**: TASK-125. It was added to wave 3, lane A on Evan's word (2026-12-12, on TASK-104):
 the account that applies patches "should be something that we ensure is configurable IN APP
 and or via config options / env vars". It builds on:
 

@@ -1,7 +1,7 @@
 # Tasks: Edit host access in the app
 
-**Input**: [spec.md](spec.md), [plan.md](plan.md). Task TASK-113, spec 064.
-Commit as `TASK-113 T0xx: <summary>`. Tests first.
+**Input**: [spec.md](spec.md), [plan.md](plan.md). Task TASK-125, spec 064.
+Commit as `TASK-125 T0xx: <summary>`. Tests first.
 
 ## Phase 1: Core, adapters, operations, API
 

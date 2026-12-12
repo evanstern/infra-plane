@@ -1,17 +1,17 @@
 ---
-id: TASK-113
+id: TASK-125
 title: 'Edit host access in the app: hygiene and patch accounts per host'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
-created_date: '2026-12-12T03:33:52Z'
-updated_date: '2026-12-12T04:01:55Z'
+created_date: '2026-12-12T05:23:05Z'
+updated_date: '2026-12-12T05:23:18Z'
 labels:
   - roadmap
   - slice
 dependencies:
   - TASK-104
-ordinal: 105000
+ordinal: 120000
 ---
 
 ## Description
@@ -28,11 +28,11 @@ ordinal: 105000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Hosts can be added and edited in Settings, stored as audited records layered over the hosts file, with each field's source shown
-- [ ] #2 Keys are referenced by env-var name only and resolved at use; no key value appears in any response, log or audit entry
-- [ ] #3 Changes apply on the next collection or patch without a restart; IP_HYGIENE=ssh works with no hosts file
-- [ ] #4 File-only deployments behave as before
-- [ ] #5 host_access_list is offered to agents; host access writes are operator-only with preview and inverse
+- [x] #1 Hosts can be added and edited in Settings, stored as audited records layered over the hosts file, with each field's source shown
+- [x] #2 Keys are referenced by env-var name only and resolved at use; no key value appears in any response, log or audit entry
+- [x] #3 Changes apply on the next collection or patch without a restart; IP_HYGIENE=ssh works with no hosts file
+- [x] #4 File-only deployments behave as before
+- [x] #5 host_access_list is offered to agents; host access writes are operator-only with preview and inverse
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -48,4 +48,15 @@ Operator answer 2026-12-12 03:45Z (decision card): keys chosen by env var or sec
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 1: host_access_list appears only when hygiene is configured (hygiene golden), like the other hygiene tools; reset writes a tombstone (store has no delete); ports gain optional refresh().
+
+Renumbered from TASK-113 on 2026-12-12: main's board sync took TASK-113 for the citation-judge card while this card lived on its branch. Spec 064, ADR-0043 and commits up to this one say TASK-113.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 2 (Settings section, e2e, screenshots): additive mode field ssh|fake|none on the list; status badges reuse Check/Verification/Coverage families, no new tokens. Local check 211/212 (store-postgres passes once Docker runs), full e2e 156/156 against the real-Postgres demo.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Host access is editable in Settings: host-access records layered over the hosts file with per-field source marks, keys by env-var or secret name resolved at use (never stored or shown), IP_HYGIENE=ssh with no file, SSH adapters read targets through a provider so edits apply without a restart, audited operator-only set/disable/enable/reset with preview and inverse, host_access_list for agents. ADR-0043 records configuration layering. Spec 064.
+<!-- SECTION:FINAL_SUMMARY:END -->

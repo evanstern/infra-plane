@@ -1,6 +1,6 @@
 # Implementation Plan: Edit host access in the app
 
-**Spec**: [spec.md](spec.md). Task TASK-113, spec 064.
+**Spec**: [spec.md](spec.md). Task TASK-125, spec 064.
 
 ## Patterns to follow
 

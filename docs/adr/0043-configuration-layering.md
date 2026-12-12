@@ -13,7 +13,7 @@ tags: [architecture, configuration, hygiene, ssh, security, records]
 
 Host hygiene (ADR-0029) and patching (ADR-0042) read their targets from a deployment file,
 `IP_HYGIENE_HOSTS_FILE`. That is right for config-as-code, but an operator who adds a VM, rotates
-an account or sets up a patch account has to edit a file and restart. Spec 064 (TASK-113) asks that
+an account or sets up a patch account has to edit a file and restart. Spec 064 (TASK-125) asks that
 the account that logs in to a host be configurable in the app as well as by file and environment
 variables. ADR-0002 keeps site data out of the repository, and the keys must stay in the operator's
 vault and reach infra-plane through deployment configuration. The same need will come back for any
