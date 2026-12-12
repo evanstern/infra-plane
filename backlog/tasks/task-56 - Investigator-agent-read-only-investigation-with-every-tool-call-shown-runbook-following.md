@@ -3,10 +3,11 @@ id: TASK-56
 title: >-
   Investigator agent: read-only investigation with every tool call shown,
   runbook-following
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:52:57Z'
+updated_date: '2026-12-12T00:29:32Z'
 labels:
   - placeholder
   - roadmap
@@ -36,6 +37,20 @@ ordinal: 55000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Investigate on an alert inbox item starts an investigation run on an investigator runtime, showing hypotheses and every tool call
+- [ ] #2 The investigator key can propose plans and report hypotheses on its own run, and nothing else writes
+- [ ] #3 A matching runbook is found, loaded and shown on the run page
+- [ ] #4 Logs and documents reach the agent in an untrusted envelope, proven on every listed tool
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/053-investigator. Phase 1 core, MCP, API; phase 2 web, chat start, e2e, screens. Trigger question asked by decision card 2026-12-12; draft follows the recommended answer (inbox items and the assistant).
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
