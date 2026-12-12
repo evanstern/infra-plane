@@ -5,3 +5,5 @@
 11dd04a0710778643439247815ba2b32de3fde31:packages/host-ssh/test/errors.test.ts:generic-api-key:60
 # secret-inventory redaction test: a fake placeholder password in a test fixture (not a secret); the test builds it at run time since this fix; TASK-44
 8a5eee8dcbab3a64cb833a455d14413f07599722:apps/server/test/secrets-redaction.test.ts:generic-api-key:41
+# deploy redaction test: a fake placeholder env value in a test fixture (not a secret); the test builds it at run time since this fix; TASK-59
+20794f33c5c2d2fd6b24acacfc1683ca990d3bba:apps/server/test/deploy-redaction.test.ts:generic-api-key:28

@@ -98,8 +98,15 @@ describe("runtime wire schemas", () => {
 describe("workload plans on the wire", () => {
   it("list the two actions after the VM ones", () => {
     expect(PLAN_ACTIONS.slice(7, 9)).toEqual(["workload.restart", "workload.stop"]);
-    // Spec 049 adds the drill actions after them; spec 060 adds storage.remount last.
-    expect(PLAN_ACTIONS.slice(-3)).toEqual(["drill.run", "drill.cleanup", "storage.remount"]);
+    // Spec 049 adds the drill actions after them; spec 058 the stack actions, then spec 060
+    // storage.remount last.
+    expect(PLAN_ACTIONS.slice(-5)).toEqual([
+      "drill.run",
+      "drill.cleanup",
+      "stack.deploy",
+      "stack.rollback",
+      "storage.remount",
+    ]);
     expect(planActionSchema.safeParse("workload.stop").success).toBe(true);
   });
 

@@ -5,6 +5,7 @@ import { queryAudit, verifyAudit } from "./audit.js";
 import { getBackupSubject, listBackups } from "./backups.js";
 import { getCoverage, getService, listServices, updateService } from "./catalog.js";
 import { getBlastRadius, getDependencies } from "./dependencies.js";
+import { listDeploys } from "./deploys.js";
 import { getDrift } from "./drift.js";
 import { listDrills } from "./drills.js";
 import { getEntityHealth, getHealthReport } from "./health.js";
@@ -80,6 +81,7 @@ export const operationRegistry = createRegistry([
   getHostHygiene,
   listHostHygiene,
   listDrills,
+  listDeploys,
   queryAudit,
   verifyAudit,
   askQuestion,

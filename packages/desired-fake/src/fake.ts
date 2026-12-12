@@ -10,6 +10,9 @@ import {
   type DesiredStatePort,
   type DesiredStateRole,
   PortError,
+  type StackFile,
+  type StackRef,
+  type StackRevision,
 } from "@infra-plane/core";
 
 export interface FakeDeclaredStack {
@@ -23,6 +26,12 @@ export interface FakeDeclaredStack {
   }[];
 }
 
+/** One revision of a stack's declared files (spec 058). */
+export interface FakeRevision {
+  readonly revision: string;
+  readonly files: readonly StackFile[];
+}
+
 export interface FakeDesiredStateSeed {
   /** The source id from configuration. */
   readonly id: string;
@@ -33,12 +42,21 @@ export interface FakeDesiredStateSeed {
   readonly stacks: readonly FakeDeclaredStack[];
   /** Files that did not parse; served beside the stacks. */
   readonly issues?: readonly DesiredStateIssue[];
+  /**
+   * Revisions by `host/stack`, oldest first; the last is the current one (spec 058). A declared
+   * stack with none is served as Unsupported, like a source that holds no files.
+   */
+  readonly revisions?: Readonly<Record<string, readonly FakeRevision[]>>;
+  /** Whether old revisions can be served. Default true. */
+  readonly history?: boolean;
 }
 
 export interface FakeDesiredState extends DesiredStatePort {
   /** Out of band: replaces everything the source declares. */
   setStacks(stacks: readonly FakeDeclaredStack[]): void;
   setIssues(issues: readonly DesiredStateIssue[]): void;
+  /** Out of band: a new commit. Appends a revision to a stack and makes it current. */
+  commit(ref: StackRef, revision: FakeRevision): void;
   /** While on, `list` throws Unreachable. */
   setUnreachable(on: boolean): void;
 }
@@ -50,6 +68,23 @@ export const createFakeDesiredState = (seed: FakeDesiredStateSeed): FakeDesiredS
   let stacks: readonly FakeDeclaredStack[] = seed.stacks;
   let issues: readonly DesiredStateIssue[] = seed.issues ?? [];
   let unreachable = false;
+  const history = seed.history ?? true;
+  const revisions = new Map<string, FakeRevision[]>(
+    Object.entries(seed.revisions ?? {}).map(([k, v]) => [k, [...v]]),
+  );
+  const declaredKey = (ref: StackRef): string | null => {
+    const key = `${ref.host}/${ref.stack}`;
+    return stacks.some((s) => `${s.host}/${s.stack}` === key) ? key : null;
+  };
+  const revisionsOf = (ref: StackRef): FakeRevision[] => {
+    if (unreachable)
+      throw new PortError("Unreachable", `desired-state source ${id} cannot be read`);
+    const key = declaredKey(ref);
+    if (key === null) throw new PortError("NotFound", `${ref.host}/${ref.stack} is not declared`);
+    const list = revisions.get(key);
+    if (!list?.length) throw new PortError("Unsupported", `${id} holds no files for ${key}`);
+    return list;
+  };
 
   const view = (s: FakeDeclaredStack): DeclaredStack => {
     const file = `${s.stack}/compose.yaml`;
@@ -81,6 +116,26 @@ export const createFakeDesiredState = (seed: FakeDesiredStateSeed): FakeDesiredS
     },
     setStacks(next) {
       stacks = next;
+    },
+    async revision(ref): Promise<StackRevision> {
+      const list = revisionsOf(ref);
+      return { revision: list[list.length - 1]?.revision ?? "", kind: "git", history };
+    },
+    async files(ref, revision): Promise<readonly StackFile[]> {
+      const list = revisionsOf(ref);
+      const hit = list.find((r) => r.revision === revision);
+      if (!hit) {
+        if (!history) throw new PortError("Unsupported", `${id} keeps no history`);
+        throw new PortError("NotFound", `no revision ${revision}`);
+      }
+      if (!history && hit !== list[list.length - 1]) {
+        throw new PortError("Unsupported", `${id} keeps no history`);
+      }
+      return [...hit.files].sort((a, b) => a.path.localeCompare(b.path));
+    },
+    commit(ref, revision) {
+      const key = `${ref.host}/${ref.stack}`;
+      revisions.set(key, [...(revisions.get(key) ?? []), revision]);
     },
     setIssues(next) {
       issues = next;

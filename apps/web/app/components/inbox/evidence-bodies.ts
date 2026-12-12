@@ -6,6 +6,7 @@ import { ScheduleFailedBody } from "~/components/schedules/failed-run-body";
 import type { InboxItem } from "~/lib/api";
 import { AlertGroupBody } from "./alert-group-body";
 import { CheckHistoryBody } from "./check-history-body";
+import { DeployFailedBody } from "./deploy-failed-body";
 import { DriftBody } from "./drift-body";
 import { DrillLeftoverBody } from "./drill-leftover-body";
 import { HygieneBody } from "./hygiene-body";
@@ -44,3 +45,5 @@ registerEvidenceBody("hygiene.attention", HygieneBody);
 registerEvidenceBody("drill.leftover", DrillLeftoverBody);
 // The secret kind of spec 057 shows the secret's rule, age and the stacks that reference it.
 registerEvidenceBody("secret.rotation-overdue", SecretBody);
+// The deploy kind of spec 058 shows the failed deploy's revisions and the runner's last events.
+registerEvidenceBody("deploy.failed", DeployFailedBody);
