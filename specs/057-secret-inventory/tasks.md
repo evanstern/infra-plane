@@ -21,7 +21,7 @@
 
 - [x] T003 [P] packages/secrets-fake (demo per quickstart)
 - [x] T004 [P] packages/secrets-vaultwarden against a fake `bw serve` server (R1; items carry passwords, notes, fields, TOTP that must never pass the adapter)
-- [ ] T005 iac-dir names-only secret refs (R2, R3) and the `stack-refs` adapter over desired-state sources
+- [x] T005 iac-dir names-only secret refs (R2, R3) and the `stack-refs` adapter over desired-state sources
 
 ## Phase 3: Core, server, API
 
