@@ -37,4 +37,4 @@
 ## Phase 5: E2E and docs
 
 - [x] T011 e2e/secrets.spec.ts (quickstart 1 to 3)
-- [ ] T012 docs/secrets.md per FR-010; README; deploy.md
+- [x] T012 docs/secrets.md per FR-010; README; deploy.md
