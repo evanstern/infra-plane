@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T00:29:44Z'
+updated_date: '2026-12-12T00:43:03Z'
 labels:
   - placeholder
   - roadmap
@@ -41,9 +41,9 @@ ordinal: 46000
 - [x] #1 Phase 1: dependency contracts, catalog dependsOn, plan blastRadius
 - [x] #2 Phase 2: sources, graph, blast radius, plan_change stores it, operations
 - [x] #3 Phase 3: catalog adapters, demo data, wiring, HTTP routes
-- [ ] #4 Phase 4: blast radius list on plan page and block, Dependencies tab, Depends on rows
-- [ ] #5 Phase 5: /estate/map with view handle and assist profile
-- [ ] #6 Phase 6: e2e and docs; CI check, e2e, gitleaks and deny-list green
+- [x] #4 Phase 4: blast radius list on plan page and block, Dependencies tab, Depends on rows
+- [x] #5 Phase 5: /estate/map with view handle and assist profile
+- [x] #6 Phase 6: e2e and docs; CI check, e2e, gitleaks and deny-list green
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -61,4 +61,7 @@ Spec: specs/055-dependency-map
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phases 1-3 (T001-T008, 3fc4761..ebdaf4a), deviations D1-D11. Rulings: D4 accepted (HTTP stays operator-session; agents use MCP); host names in the runtime missing reason accepted. 2026-12-12 Evan asked for config-first flexibility (more adapters, fewer assumptions, docs for AI setup); recommendation posted: dependency sources each toggled in config (IP_DEPENDENCY_SOURCES), origin shown per edge.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+T008a, T009-T014 (7b8db3a..3a45c03), deviations D12-D19. Rulings: D13 accepted (map linked from Estate, no top-bar section); D15 follow-up (service form knownServices); AC 6 e2e proof rides CI.
 <!-- SECTION:NOTES:END -->
