@@ -42,6 +42,7 @@ export * from "./app/inbox/kinds.js";
 export * from "./app/inbox/service.js";
 export * from "./app/inbox/views.js";
 export * from "./app/inventory.js";
+export * from "./app/logs/index.js";
 export * from "./app/operations/index.js";
 export * from "./app/plan-display.js";
 export * from "./app/qa.js";

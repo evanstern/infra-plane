@@ -4,7 +4,13 @@ import { nodePath } from "~/components/node-vms";
 import { EntityFrame } from "~/components/shell/entity-frame";
 import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
-import { getBackupCapabilities, getInventory, isSignedOut, loadSignedIn } from "~/lib/api";
+import {
+  getBackupCapabilities,
+  getInventory,
+  getLogStore,
+  isSignedOut,
+  loadSignedIn,
+} from "~/lib/api";
 import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
 import { hasHygieneContent, loadHygieneOrNull } from "~/lib/hygiene";
 import type { NodeLayoutData } from "~/lib/node-layout";
@@ -20,7 +26,7 @@ export function meta({ params }: Route.MetaArgs) {
 // The node's frame: its header and tab list; each tab is a child route (lib/entity-tabs.ts).
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return loadSignedIn(async () => {
-    const [inventory, canBackUp, health, hygiene] = await Promise.all([
+    const [inventory, canBackUp, health, hygiene, logStore] = await Promise.all([
       getInventory(),
       getBackupCapabilities().then(
         (c) => c.backupsCreate,
@@ -30,6 +36,8 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       loadEntityHealthOrNull(`node:${params.node}`),
       // Collected host hygiene also fills the tab (spec 048); a failed read leaves it to health.
       loadHygieneOrNull(`node:${params.node}`),
+      // The Logs tab shows only when a log store exists (spec 061).
+      getLogStore(),
     ]);
     const node = inventory.nodes.find((n) => n.name === params.node) ?? null;
     return {
@@ -42,6 +50,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
             "overview",
             ...(hasHealthContent(health) || hasHygieneContent(hygiene) ? ["health"] : []),
             "changes",
+            ...(logStore ? ["logs"] : []),
           ]
         : [],
     };

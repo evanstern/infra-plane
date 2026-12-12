@@ -12,6 +12,7 @@ export * from "./host-facts.js";
 export * from "./hypervisor.js";
 export * from "./identity.js";
 export * from "./llm-provider.js";
+export * from "./log-query.js";
 export * from "./metrics-source.js";
 export * from "./mount-probe.js";
 export * from "./notifier.js";

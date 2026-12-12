@@ -9,6 +9,7 @@ import { SignInCard } from "~/components/sign-in-card";
 import { WorkloadActions } from "~/components/workload-actions";
 import {
   getInventory,
+  getLogStore,
   getRuntimeHosts,
   getStackDetail,
   isSignedOut,
@@ -36,9 +37,17 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
     const key = params.stack;
     const parsed = parseStackKey(key);
     if (!parsed) {
-      return { key, host: null, detail: null, vm: null, deploys: null, tabs: [] as string[] };
+      return {
+        key,
+        host: null,
+        detail: null,
+        vm: null,
+        logStore: null,
+        deploys: null,
+        tabs: [] as string[],
+      };
     }
-    const [hosts, detail, inventory, health, deps, secrets, deploys] = await Promise.all([
+    const [hosts, detail, inventory, health, deps, logStore, secrets, deploys] = await Promise.all([
       getRuntimeHosts(),
       getStackDetail(parsed.host, parsed.stack),
       getInventory().catch(() => null),
@@ -46,6 +55,8 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       loadEntityHealthOrNull(`stack:${key}`),
       // The Dependencies tab shows only when the stack has an edge (spec 055).
       loadDependenciesOrNull(`stack:${key}`),
+      // With a log store the Logs tab reads it (spec 061); none: the tab reads the runtime.
+      getLogStore(),
       // The Secrets tab shows only when the stack has a secret row (spec 057).
       loadSecretsOrNull(key),
       // Deploy shows only where a runner serves the stack (spec 058).
@@ -59,6 +70,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       host,
       detail,
       vm: vm ? { vmid: vm.vmid, name: vm.name, node: vm.node } : null,
+      logStore,
       deploys,
       tabs: known
         ? [
@@ -67,7 +79,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
             "changes",
             ...(hasDependencyEdges(deps) ? ["dependencies"] : []),
             ...(hasSecretRows(secrets) ? ["secrets"] : []),
-            ...(host.capabilities.logs ? ["logs"] : []),
+            ...(host.capabilities.logs || logStore ? ["logs"] : []),
           ]
         : [],
     };
@@ -87,6 +99,7 @@ export function HydrateFallback() {
 export default function StackLayout({ loaderData }: Route.ComponentProps) {
   if (isSignedOut(loaderData)) return <SignInCard />;
   const { key, host, detail, vm, tabs, deploys = null } = loaderData;
+  const logStore = "logStore" in loaderData ? loaderData.logStore : null;
 
   if (!host || !detail) {
     return (
@@ -106,7 +119,7 @@ export default function StackLayout({ loaderData }: Route.ComponentProps) {
   const summary = host.stacks.find((s) => s.name === detail.name);
   const flag = summary ? stackFlagPill(host, summary) : null;
   const base = stackAddress(host.name, detail.name);
-  const context: StackLayoutData = { host, detail, vm, key, deploys };
+  const context: StackLayoutData = { host, detail, vm, key, logStore, deploys };
   // A single-workload stack gets its workload's actions in the header (spec 044, US3).
   const only = detail.workloads.length === 1 ? detail.workloads[0] : undefined;
   return (

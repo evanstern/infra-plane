@@ -50,6 +50,8 @@ test.describe("workload runtime walk", () => {
     test.setTimeout(90_000);
     await signIn(page, stackPath("shop"));
     await page.getByRole("link", { name: "Logs" }).click();
+    // With a log store (spec 061) the tab opens on the store; the runtime stream is one switch away.
+    await page.getByRole("checkbox", { name: "Live from the runtime" }).check();
     const log = page.getByRole("log");
     await expect(log.getByText("listening on :8080")).toBeVisible();
     await expect(log.getByText("GET /cart 200")).toBeVisible();

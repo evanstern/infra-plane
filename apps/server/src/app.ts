@@ -36,6 +36,7 @@ import {
   type HygieneService,
   type InventoryService,
   type JobKind,
+  type LogService,
   type OperationServices,
   operationRegistry,
   type Qa,
@@ -56,6 +57,7 @@ import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { buildEvals } from "./evals-wiring.js";
 import { type BuiltHostPorts, buildHostPorts } from "./host-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
+import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
 import { readiness } from "./readiness.js";
@@ -433,7 +435,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         })
       : undefined);
   dependencyWiring.bindCatalog(catalog);
-  const qaPorts =
+  const qaBase =
     deps.qa ??
     buildQaPorts(
       deps.config,
@@ -445,6 +447,25 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       storage ?? undefined,
       alerts ? { service: alerts, ...(detectors ? { detectors } : {}) } : undefined,
     );
+  // The central log store (spec 061): the configured service, and its live Q&A source when this
+  // function built the Q&A ports. Start-up that hands in its own ports adds the source itself.
+  const builtLogs = deps.logs
+    ? null
+    : buildLogs(deps.config, {
+        clock: deps.clock,
+        inventory: domain.inventory,
+        llm: qaBase.llm,
+        ...(runtime ? { runtime } : {}),
+        ...(catalog ? { catalog } : {}),
+        ...(deps.logsFakeStore ? { fakeStore: deps.logsFakeStore } : {}),
+      });
+  const logs: LogService | undefined = deps.logs ?? builtLogs?.service;
+  const qaPorts = deps.qa
+    ? qaBase
+    : withLogsSource(qaBase, builtLogs, {
+        clock: deps.clock,
+        uiBaseUrl: deps.config.publicUrl,
+      });
   const timeline = buildTimeline(deps.store, backups, alerts !== null, deploys);
   const reports =
     deps.reports ??
@@ -482,6 +503,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),
+    ...(logs ? { logs } : {}),
     ...(drills ? { drills } : {}),
     ...(catalog ? { catalog } : {}),
     ...(coverage ? { coverage } : {}),

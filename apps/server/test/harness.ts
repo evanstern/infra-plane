@@ -28,6 +28,7 @@ import {
   type HostFactsPort,
   type IdentityPort,
   type InventoryService,
+  type LogService,
   type OperationRegistry,
   type OperationServices,
   type RecordStorePort,
@@ -107,6 +108,8 @@ export const startHarness = async (
     runtime?: RuntimeInventoryService;
     /** The health service (spec 045); absent means createApp builds one when a runtime is given. */
     health?: HealthService;
+    /** The log service (spec 061); absent means the feature is off. */
+    logs?: LogService;
     /** The storage service (spec 060); absent means the feature is off (routes answer 404). */
     storage?: StorageService;
     /**
@@ -317,6 +320,7 @@ export const startHarness = async (
     clock,
     ...(opts.runtime ? { runtime: opts.runtime } : {}),
     ...(opts.health ? { health: opts.health } : {}),
+    ...(opts.logs ? { logs: opts.logs } : {}),
     ...(opts.storage ? { storage: opts.storage } : {}),
     ...(alertServices ? { alerts: alertServices.alerts } : {}),
     ...(alertServices?.detectors ? { detectors: alertServices.detectors } : {}),

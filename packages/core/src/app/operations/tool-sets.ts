@@ -30,6 +30,10 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_runtime_hosts",
     "get_stack",
     "get_workload_logs",
+    "query_logs",
+    "count_logs",
+    "log_patterns",
+    "draft_log_query",
     "get_health_report",
     "get_entity_health",
     "list_storage",
@@ -110,6 +114,9 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "schedule_resume",
   "schedule_delete",
   "schedule_run_now",
+  // A native query (the store's own language) is harder to bound than a neutral one (spec 061 R7):
+  // the operator runs it through the web app; no agent key is offered it.
+  "query_logs_native",
 ];
 
 /**
@@ -165,6 +172,7 @@ export const portFeatures = (
         | "detectors"
         | "drills"
         | "drift"
+        | "logs"
         | "secrets"
         | "deploys"
       >
@@ -195,6 +203,16 @@ export const portFeatures = (
   ...(services.detectors ? { detectors: { list: true } } : {}),
   // The hygiene service exists when a host-facts source is configured (spec 048).
   ...(services.hygiene ? { hygiene: { hosts: true } } : {}),
+  // The log service exists when a log store is configured; `native` and `draft` say what it can do (spec 061).
+  ...(services.logs
+    ? {
+        logs: {
+          configured: true,
+          native: services.logs.view().nativeQuery,
+          draft: services.logs.draftAvailable,
+        },
+      }
+    : {}),
   // The deploy service exists when deploy runners are configured (spec 058).
   ...(services.deploys ? { deploys: { configured: true } } : {}),
   // The drill service exists when restore drills are configured (spec 049).
