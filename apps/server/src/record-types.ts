@@ -13,4 +13,8 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "answer",
   "restore-proof",
   "inbox-disposition",
+  "alert",
+  "alert-group",
+  "heartbeat",
+  "notification",
 ];

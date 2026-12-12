@@ -25,6 +25,10 @@ const routing = (over: Record<string, { ownerId: string; store: RecordStorePort 
     answer: s,
     "restore-proof": s,
     "inbox-disposition": s,
+    alert: s,
+    "alert-group": s,
+    heartbeat: s,
+    notification: s,
     ...over,
   } as Parameters<typeof checkRecordOwnership>[0];
 };
@@ -80,4 +84,17 @@ describe("checkRecordOwnership", () => {
       checkRecordOwnership(routing({ conversation: other, answer: other })),
     ).not.toThrow();
   });
+});
+
+describe("checkRecordOwnership for the alert record types", () => {
+  it.each(["alert", "alert-group", "heartbeat", "notification"] as const)(
+    "needs conditional writes for %s",
+    (type) => {
+      expect(() =>
+        checkRecordOwnership(
+          routing({ [type]: { ownerId: "weak", store: storeWith({ conditionalWrite: false }) } }),
+        ),
+      ).toThrow(/conditionalWrite/);
+    },
+  );
 });
