@@ -2,7 +2,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import EstatePage from "../app/routes/estate";
+import EstatePage, { HydrateFallback } from "../app/routes/estate";
 import { COVERAGE } from "./coverage-fixtures";
 
 type Loose = (props: { loaderData: unknown }) => React.ReactNode;
@@ -100,5 +100,22 @@ describe("Estate without a catalog", () => {
       "/estate/services/new",
     );
     expect(screen.getByText(/No services are catalogued yet/)).toBeTruthy();
+  });
+});
+
+describe("Estate Reports row (spec 056)", () => {
+  it("links the Drift report beside Backups and Health", () => {
+    const router = createMemoryRouter([{ path: "/", element: <HydrateFallback /> }]);
+    render(<RouterProvider router={router} />);
+    const row = screen.getByRole("navigation", { name: "Reports" });
+    expect(
+      within(row)
+        .getAllByRole("link")
+        .map((a) => [a.textContent, a.getAttribute("href")]),
+    ).toEqual([
+      ["Backups report", "/estate/reports/backups"],
+      ["Health report", "/estate/reports/health"],
+      ["Drift report", "/estate/reports/drift"],
+    ]);
   });
 });

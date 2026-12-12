@@ -18,7 +18,8 @@ export type Family =
   | "Backup flag"
   | "Restore proof"
   | "Check"
-  | "Coverage";
+  | "Coverage"
+  | "Drift";
 
 export type Hue =
   | "ok"
@@ -182,6 +183,12 @@ export const STATES: readonly StateEntry[] = [
   entry("Coverage", "not-applicable", "CircleMinus", "neutral", "pale", {
     label: "not applicable",
   }),
+
+  // Drift (additions-proposal §1.2, spec 056): a stack's declared, on-host and running columns.
+  entry("Drift", "in-sync", "CircleCheck:ring", "ok", "mid", { label: "in sync" }),
+  entry("Drift", "drifted", "CircleAlert", "action", "solid"),
+  entry("Drift", "missing", "CircleDashed", "action", "solid"),
+  entry("Drift", "unknown", "CircleHelp", "unknown", "pale", { dashed: true }),
 ];
 
 /**

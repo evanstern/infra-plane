@@ -23,10 +23,14 @@ import {
   confirmationViewSchema,
   coverageSchema,
   createdAgentKeySchema,
+  type DriftReport,
+  driftReportSchema,
   type EntityHealthView,
   type ErrorCode,
   entityHealthSchema,
   errorEnvelopeSchema,
+  type FactDisagreement,
+  factDisagreementSchema,
   type HealthReportView,
   healthReportSchema,
   type InboxItemResponseView,
@@ -62,9 +66,11 @@ import {
   type SnapshotListView,
   type SnapshotView,
   type StackDetail,
+  type StackDrift,
   type SubjectDetailView,
   snapshotListSchema,
   stackDetailSchema,
+  stackDriftSchema,
   subjectDetailSchema,
   type TimelinePage,
   timelinePageSchema,
@@ -557,4 +563,36 @@ export function conflictCurrent(error: unknown): CatalogEntry | null {
   if (typeof details !== "object" || details === null) return null;
   const parsed = catalogEntrySchema.safeParse((details as { current?: unknown }).current);
   return parsed.success ? parsed.data : null;
+}
+
+// ---- Desired vs actual (spec 056) ----
+
+export type { DriftReport, FactDisagreement, StackDrift };
+
+/** GET /api/drift. A deployment with no desired-state source answers an empty report. */
+export function getDriftReport(): Promise<DriftReport> {
+  return request("/api/drift", null, driftReportSchema);
+}
+
+/** One stack's three-way view; null when no source or runtime knows the stack. */
+export async function getStackDrift(host: string, stack: string): Promise<StackDrift | null> {
+  try {
+    return await request(
+      `/api/drift/${encodeURIComponent(host)}/${encodeURIComponent(stack)}`,
+      null,
+      stackDriftSchema,
+    );
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** GET /api/services/:name/disagreements: catalog facts that live state contradicts. */
+export function getServiceDisagreements(name: string): Promise<FactDisagreement[]> {
+  return request(
+    `/api/services/${encodeURIComponent(name)}/disagreements`,
+    null,
+    factDisagreementSchema.array(),
+  );
 }

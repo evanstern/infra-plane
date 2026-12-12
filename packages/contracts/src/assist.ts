@@ -13,6 +13,7 @@ export const ASSIST_PROFILE_IDS = [
   "inbox",
   "inbox.item",
   "estate.vm",
+  "estate.drift",
   "estate.report.backups",
   "plans.plan",
   "timeline",
@@ -32,6 +33,7 @@ export const assistContextSchemas = {
   inbox: z.object({ itemId: inboxItemIdSchema.optional() }).strict(),
   "inbox.item": z.object({ itemId: inboxItemIdSchema }).strict(),
   "estate.vm": z.object({ vmid: vmidSchema }).strict(),
+  "estate.drift": z.object({}).strict(),
   "estate.report.backups": z.object({ key: subjectKeySchema.optional() }).strict(),
   "plans.plan": z.object({ planId: planIdSchema }).strict(),
   timeline: z
