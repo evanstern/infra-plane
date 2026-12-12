@@ -38,7 +38,7 @@
 
 ## Phase 5: Web
 
-- [ ] T012 Routes tab and DNS records tab on mapped service pages; Plan sync; diff previews on the plan page and chat plan block; evidence body; tests
+- [x] T012 Routes tab and DNS records tab on mapped service pages; Plan sync; diff previews on the plan page and chat plan block; evidence body; tests
 
 ## Phase 6: E2E and docs
 

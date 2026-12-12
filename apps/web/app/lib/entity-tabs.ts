@@ -52,6 +52,9 @@ export const ENTITY_TABS: Record<EntityKind, readonly EntityTab[]> = {
     { id: "changes", label: "Changes", path: "changes" },
     { id: "dependencies", label: "Dependencies", path: "dependencies" },
     { id: "secrets", label: "Secrets", path: "secrets" },
+    // Spec 074: only on the service a proxy or DNS instance is mapped to.
+    { id: "routes", label: "Routes", path: "routes" },
+    { id: "dns-records", label: "DNS records", path: "dns-records" },
     { id: "logs", label: "Logs", path: "logs" },
     { id: "docs", label: "Docs", path: "docs" },
   ],

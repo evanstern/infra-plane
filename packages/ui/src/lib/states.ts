@@ -25,7 +25,8 @@ export type Family =
   | "Capacity"
   | "Hypothesis"
   | "Provenance"
-  | "Secret";
+  | "Secret"
+  | "Network";
 
 export type Hue =
   | "ok"
@@ -253,6 +254,16 @@ export const STATES: readonly StateEntry[] = [
   entry("Secret", "unknown", "CircleHelp", "unknown", "pale", { dashed: true }),
   entry("Secret", "no-rule", "CircleMinus", "neutral", "pale", { label: "no rule" }),
   entry("Secret", "fresh", "CircleCheck:ring", "ok", "mid"),
+
+  // Network (spec 074): a proxy route or DNS record against the repository's declarations.
+  entry("Network", "in-sync", "CircleCheck:ring", "ok", "mid", { label: "in sync" }),
+  entry("Network", "changed", "CircleAlert", "action", "solid"),
+  entry("Network", "missing", "CircleDashed", "action", "solid"),
+  entry("Network", "extra", "CircleMinus", "info", "mid"),
+  entry("Network", "unresolved", "TriangleAlert", "action", "mid"),
+  entry("Network", "conflict", "CircleX", "action", "solid"),
+  entry("Network", "unmanaged", "Lock", "neutral", "pale"),
+  entry("Network", "unknown", "CircleHelp", "unknown", "pale", { dashed: true }),
 ];
 
 /**

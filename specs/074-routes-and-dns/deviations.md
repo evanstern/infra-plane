@@ -41,3 +41,13 @@
   existing `proxy` service. Tests that listed three demo services now list four.
 - **D11 (T011): CA file.** A Pi-hole `caFile` becomes a small `node:https` based `fetch` (`caFetch`) in the
   server wiring, so no HTTP library is added (D6).
+- **D12 (T012): a `Network` state family.** The row states (in sync, changed, missing, extra,
+  unresolved, conflict, unmanaged, unknown) are a new status-badge family, `Network`, so a row never
+  borrows the Drift or Secret words. The design gallery and `e2e/gallery.spec.ts` count (97) follow it.
+- **D13 (T012): diff views.** The plan page and the chat plan block already render previews through
+  `PlanPreviews`; `route-diff` uses the TASK-101 `DiffView` per file as is, and `record-table` gains a
+  table (Change, Name, Type, Before, After) in the same component.
+- **D14 (T012): tab paths.** The Routes tab is `/estate/services/<service>/routes` and the DNS records tab
+  `/estate/services/<service>/dns-records`; the `network.out-of-sync` Inbox action already links there.
+  The Routes tab shows on a service that a proxy instance maps to (`service` key), whether or not any row
+  exists.
