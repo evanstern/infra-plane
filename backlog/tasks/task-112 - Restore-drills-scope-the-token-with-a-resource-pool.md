@@ -1,9 +1,9 @@
 ---
-id: TASK-108
+id: TASK-112
 title: 'Restore drills: scope the token with a resource pool'
 status: To Do
 assignee: []
-created_date: '2026-12-12T02:45:00Z'
+created_date: '2026-12-12T02:54:00Z'
 labels:
   - debt
 dependencies: []

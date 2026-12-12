@@ -1,11 +1,11 @@
 ---
-id: TASK-107
+id: TASK-111
 title: 'Hermes adapter: match the real runs API before the first live run'
 status: Done
 assignee:
   - '@claude'
-created_date: '2026-12-12T02:34:00Z'
-updated_date: '2026-12-12T02:52:00Z'
+created_date: '2026-12-12T02:54:00Z'
+updated_date: '2026-12-12T02:54:00Z'
 labels:
   - agents
 dependencies: []

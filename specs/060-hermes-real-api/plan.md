@@ -1,6 +1,6 @@
 # Implementation Plan: Hermes adapter against the real runs API
 
-**Spec:** 060 · **Card:** TASK-107 · **Tier:** sonnet
+**Spec:** 060 · **Card:** TASK-111 · **Tier:** sonnet
 
 - `packages/core/src/app/agent-runs/runs.ts`: `recordPlan(keyId, planId)` beside `recordRunbook`;
   the D2 guard in `readRuntime`.

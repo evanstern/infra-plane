@@ -1,6 +1,6 @@
 # Feature Specification: Hermes adapter against the real runs API
 
-**Feature branch:** `claude/project-thread-jm8wq5` · **Card:** TASK-107 · **Spec:** 060
+**Feature branch:** `claude/project-thread-jm8wq5` · **Card:** TASK-111 · **Spec:** 060
 **Status:** Final. Amends spec 052 (D2, D3). ADR-0008 and ADR-0009 stand.
 
 ## Context
