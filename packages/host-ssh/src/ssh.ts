@@ -46,8 +46,11 @@ export interface ExecRequest {
   readonly privateKey: string;
   /** The one command to run; always the fixed collector invocation. */
   readonly command: string;
-  /** Written to the command's standard input, then closed; null writes nothing. */
-  readonly stdin: string | null;
+  /**
+   * Written to the command's standard input, then closed; null writes nothing. A byte stream (spec
+   * 082: an archive copied to a drill host) is written chunk by chunk with back-pressure.
+   */
+  readonly stdin: string | AsyncIterable<Uint8Array> | null;
   readonly deadline: Date;
   /** Called with the host's public key blob; the connection proceeds only on "match". */
   readonly checkHostKey: (key: Buffer) => HostKeyStatus;
@@ -114,8 +117,24 @@ export const ssh2Exec: SshExec = (req) =>
             }),
           ),
         );
-        if (req.stdin !== null) stream.end(req.stdin);
-        else stream.end();
+        if (req.stdin === null) stream.end();
+        else if (typeof req.stdin === "string") stream.end(req.stdin);
+        else {
+          const source = req.stdin;
+          void (async () => {
+            try {
+              for await (const chunk of source) {
+                if (settled) return;
+                if (!stream.write(chunk)) {
+                  await new Promise<void>((r) => stream.once("drain", () => r()));
+                }
+              }
+              stream.end();
+            } catch (err) {
+              done(() => reject(mapSshError(err, state)));
+            }
+          })();
+        }
       });
     });
     try {

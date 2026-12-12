@@ -65,10 +65,69 @@ test.describe("restore drills", () => {
     expect(page.url()).toBe(planUrl);
   });
 
+  test("plan a drill for service:db, apply it, and see a passed proof by drill with unpack, file and command checks", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await signIn(page);
+    // The demo's db is a declared backup subject, not a catalog service: its page is the report.
+    await page.goto("/estate/reports/backups/service:db");
+
+    const drills = page.getByRole("region", { name: "Drills" });
+    await expect(drills).toBeVisible();
+    // The demo's db declares one file and one command; unpack always runs first.
+    const declared = drills.getByRole("list", { name: "Declared checks" });
+    await expect(declared.getByText("the archive into the scratch folder")).toBeVisible();
+    await expect(declared.getByText("/data/db.sqlite")).toBeVisible();
+    await expect(declared.getByText("run ls data")).toBeVisible();
+    await expect(drills.getByText(/boot and guest agent/i)).toHaveCount(0);
+    await drills.getByRole("button", { name: "Plan a drill" }).click();
+
+    await page.waitForURL(/\/plans\/[^/]+$/);
+    const planUrl = page.url();
+    // The preview names the scratch folder, the archive and the unpack tool, and starts nothing.
+    await expect(page.getByText(/scratch folder/).first()).toBeVisible();
+    await expect(page.getByText(/db-2026-12-01\.tar\.zst/).first()).toBeVisible();
+    await expect(page.getByText(/No service is started/)).toBeVisible();
+    const planChecks = page.getByRole("list", { name: "Drill checks" });
+    await expect(planChecks.getByText("the archive into the scratch folder")).toBeVisible();
+    await expect(planChecks.getByText(/file \/data\/db\.sqlite/)).toBeVisible();
+    await expect(planChecks.getByText(/run ls data/)).toBeVisible();
+    await page.getByRole("button", { name: "Approve" }).click();
+    await expect(page.getByLabel("Plan status: approved")).toBeVisible();
+    await page.getByRole("button", { name: "Apply" }).click();
+    await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText("outcome: succeeded")).toBeVisible();
+
+    await page.goto("/estate/reports/backups/service:db");
+    const byDrill = page.getByRole("link", { name: "by drill" }).first();
+    await expect(byDrill).toBeVisible();
+    await expect(page.getByLabel("Restore passed").first()).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "Drills" }).getByLabel("Drill passed"),
+    ).toBeVisible();
+    const proofChecks = page.getByRole("list", { name: "Proof checks" }).first();
+    await expect(proofChecks.getByText(/^unpack: passed$/)).toBeVisible();
+    await expect(proofChecks.getByText(/^file \/data\/db\.sqlite: passed$/)).toBeVisible();
+    await expect(proofChecks.getByText(/^command ls: passed$/)).toBeVisible();
+    await expect(page.getByText(/scratch folder on/).first()).toBeVisible();
+    await byDrill.click();
+    await page.waitForURL(/\/plans\/[^/]+$/);
+    expect(page.url()).toBe(planUrl);
+  });
+
   test("the Inbox link opens the plan on arrival", async ({ page }) => {
     await signIn(page);
     await page.goto("/estate/vms/9001/backups?plan=drill.run#drills");
     await page.waitForURL(/\/plans\/[^/]+$/);
     await expect(page.getByRole("button", { name: "Approve" })).toBeVisible();
+  });
+
+  test("the Inbox link for a service opens its drill plan on arrival", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/estate/reports/backups/service:db?plan=drill.run#drills");
+    await page.waitForURL(/\/plans\/[^/]+$/);
+    await expect(page.getByRole("button", { name: "Approve" })).toBeVisible();
+    await expect(page.getByText(/No service is started/)).toBeVisible();
   });
 });

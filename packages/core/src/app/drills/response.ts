@@ -7,6 +7,11 @@ export const drillsResponseOf = async (
   drills: DrillService,
   subject?: string,
 ): Promise<DrillsResponse> => {
+  // A subject of a kind with no adapter reads as not configured (spec 082): only IP_DRILL_ARCHIVE
+  // set means VM pages say so while service pages work, and the reverse.
+  const kinds = drills.kinds?.();
+  if (kinds && subject?.startsWith("service:") && !kinds.archive) return NO_DRILLS;
+  if (kinds && subject?.startsWith("vm:") && !kinds.vm) return NO_DRILLS;
   const [listed, leftovers] = await Promise.all([drills.list(subject), drills.leftovers()]);
   return {
     configured: true,

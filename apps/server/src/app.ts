@@ -161,7 +161,7 @@ export const buildDomainServices = (
     | "provisioning"
     | "iacRunners"
   > & {
-    readonly drillPort?: BuiltDrills["port"];
+    readonly drillPort?: import("@infra-plane/core").DrillTargetPort;
     readonly hostPorts?: BuiltHostPorts | null;
     /** The catalog, reached late: the network service resolves targets through it (spec 074). */
     readonly catalogHolder?: { current: CatalogService | undefined };
@@ -258,15 +258,16 @@ export const buildDomainServices = (
   healthRef = health;
   const alerts = deps.alerts ?? monitoring?.alerts ?? null;
   const detectors = deps.detectors ?? monitoring?.detectors ?? null;
-  const drills = buildDrills(deps.config, {
-    store: deps.store,
-    clock: deps.clock,
-    ...(deps.drillPort ? { port: deps.drillPort } : {}),
-  });
   const hostPorts =
     deps.hostPorts === undefined
       ? buildHostPorts(deps.config, { clock: deps.clock, store: deps.store })
       : deps.hostPorts;
+  const drills = buildDrills(deps.config, {
+    store: deps.store,
+    clock: deps.clock,
+    ...(deps.drillPort ? { port: deps.drillPort } : {}),
+    ...(hostPorts ? { hostAccess: hostPorts.hostAccess } : {}),
+  });
   // Deploy runners (spec 058): the gate's stack family and the deploy records share them.
   const deployWiring = buildDeployWiring(deps.config, { store: deps.store, clock: deps.clock });
   // Proxy routes and DNS records (spec 074): the gate's network family and the service share one.
@@ -313,16 +314,7 @@ export const buildDomainServices = (
     ...(storage ? { storage } : {}),
     // Each plan stores the blast radius it was made with (spec 055).
     blastRadius: dependencyWiring.blastRadiusForPlan,
-    ...(drills
-      ? {
-          drill: {
-            port: drills.port,
-            checksFor: (subject: string) => drills.service.checksFor(subject),
-            resolveSecret: drills.resolveSecret,
-            backups,
-          },
-        }
-      : {}),
+    ...(drills ? { drill: drills.gateOptions(backups) } : {}),
     ...(hostPorts ? { hostPatch: { actions: hostPorts.actions, facts: hostPorts.facts } } : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);

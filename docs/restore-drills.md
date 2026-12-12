@@ -320,6 +320,100 @@ SQLite has no password, so `secret` is refused. To verify: in the VM,
 | `secret <VAR> is not set`        | The environment variable is empty in the infra-plane process. |
 | `the guest agent did not answer` | The agent stopped answering while the check ran.              |
 
+## Archive drills
+
+A service that is backed up as an archive file (the archive folder, `IP_BACKUP_ARCHIVE_DIR`) is
+drilled without a VM (spec 082, ADR-0047). The drill copies the newest **verified** archive (the
+one whose `.sha256` sidecar matched) to a scratch folder on a **drill host**, unpacks it, checks the
+declared files and commands inside it, records a restore proof and removes the folder. Nothing is
+started and nothing outside the scratch folder is touched. `IP_DRILL` (VM drills) and
+`IP_DRILL_ARCHIVE` are independent: set either, or both.
+
+### Settings
+
+| Variable                    | Needed        | Meaning                                                                                    |
+| --------------------------- | ------------- | ------------------------------------------------------------------------------------------ |
+| `IP_DRILL_ARCHIVE`          | to turn it on | `ssh`, or `fake` for the demo (refused in production).                                     |
+| `IP_DRILL_ARCHIVE_HOST`     | with `ssh`    | The host that runs the drills, as in host access, such as `vm:<vmid>`.                     |
+| `IP_DRILL_ARCHIVE_BASE`     | with `ssh`    | Absolute path of the folder the drill account owns, such as `/var/lib/infra-plane-drills`. |
+| `IP_DRILL_ARCHIVE_MAX_GB`   | no            | Largest archive a drill copies, in GB (1 to 10000). Default 50.                            |
+| `IP_BACKUP_ARCHIVE_DIR`     | with `ssh`    | The archive folder the drill reads (already used by the archive backup source).            |
+| `IP_HYGIENE` and hosts file | with `ssh`    | The drill host is reached through host access; its entry needs a `drill` account (below).  |
+
+A wrong or missing value stops start-up with a message that names the variable and points here.
+
+### Set up the drill host
+
+1. Pick a host with enough free space for **twice** the largest archive (the copy and the unpacked
+   tree), and the tools for your archive formats: `tar` (with `gzip`, `zstd` or `xz` as the files
+   need), `unzip` for `.zip`, plus `sha256sum`, `realpath` and `df` (coreutils).
+2. Create an unprivileged account that owns the base folder and nothing else. It needs no sudo:
+
+```sh
+useradd --create-home --shell /bin/sh --comment "infra-plane drill" svc-drill
+passwd --lock svc-drill
+install -d -m 700 -o svc-drill -g svc-drill /var/lib/infra-plane-drills
+install -d -m 700 -o svc-drill -g svc-drill /home/svc-drill/.ssh
+# paste the PUBLIC key; the private key lives in the secret store
+echo "ssh-ed25519 AAAA...example drill@example.internal" > /home/svc-drill/.ssh/authorized_keys
+chown svc-drill:svc-drill /home/svc-drill/.ssh/authorized_keys
+chmod 600 /home/svc-drill/.ssh/authorized_keys
+```
+
+3. Add the account to the host's entry in the hosts file (`docs/host-hygiene.md`, section 4), next
+   to the read-only account, or through the host access page:
+
+```json
+{
+  "entity": "vm:9001",
+  "address": "drill-host.example.internal",
+  "user": "svc-ro",
+  "identityEnv": "IP_HOST_KEY_RO",
+  "knownHostsPath": "/etc/infra-plane/known_hosts",
+  "drill": { "user": "svc-drill", "identityEnv": "IP_HOST_KEY_DRILL" }
+}
+```
+
+4. Set the variables and declare the service's checks in `IP_DRILLS_FILE`. A `service:<name>`
+   entry takes `files` (existence, optional `sha256`) and `command` checks only; paths and commands
+   run inside the unpacked folder, as the drill account. `http`, `database` and `runAs` are refused:
+
+```sh
+IP_DRILL_ARCHIVE=ssh
+IP_DRILL_ARCHIVE_HOST=vm:9001
+IP_DRILL_ARCHIVE_BASE=/var/lib/infra-plane-drills
+```
+
+```json
+[
+  {
+    "subject": "service:wiki",
+    "files": [{ "path": "/data/db.sqlite" }],
+    "checks": [{ "kind": "command", "argv": ["ls", "data"] }]
+  }
+]
+```
+
+### What a drill does
+
+1. Restore: checks free space, creates `drill-<id>` with a marker file, streams the archive in,
+   compares its hash with the sidecar, lists the archive and refuses an absolute or `..` entry, then
+   unpacks with safe options (tar: no owner, no permissions from the archive).
+2. Check: the `unpack` check (hash, listing, unpack), then your files and commands.
+3. Record, and teardown (always): the folder is removed only when its marker file is present.
+
+A changed hash, a refused entry, a missing tool or a failed unpack is a **failed proof**, not a
+failed restore. No space, an unreachable host or a failed copy fails the step and records nothing.
+Formats: `.tar`, `.tar.gz` and `.tgz`, `.tar.zst`, `.tar.xz`, `.zip`; another name is refused when
+the drill is planned. A leftover folder raises an inbox item with a cleanup action.
+
+### How to verify
+
+Plan one drill for a service (the Backups tab, or "Plan a drill" on its unproven-backup item), read
+the plan (archive, size, host and folder), and approve it. Check the proof shows `unpack`, your
+files and commands as passed, and that `ls /var/lib/infra-plane-drills` on the drill host is empty
+afterwards.
+
 ## What the adapter changes on the hypervisor
 
 Only VMs in the id range. In order, for one drill:
