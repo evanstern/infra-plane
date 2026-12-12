@@ -20,7 +20,7 @@ const ids = (profileId: string, f = features) =>
   );
 
 describe("profiles", () => {
-  it("are the seven of spec decision 4, each with a strict context schema", () => {
+  it("are the eight (spec 042 decision 4, and estate.map of spec 055), each with a strict context schema", () => {
     expect(ASSIST_PROFILES.map((p) => p.id).sort()).toEqual([...ASSIST_PROFILE_IDS].sort());
     for (const p of ASSIST_PROFILES) {
       expect(p.context.safeParse({ unknownKey: 1 }).success, p.id).toBe(false);
@@ -34,6 +34,29 @@ describe("profiles", () => {
         expect(operationRegistry.get(id), `${p.id}: ${id}`).toBeDefined();
       }
     }
+  });
+});
+
+describe("estate.map profile (spec 055)", () => {
+  const graph = { hypervisor: { taskLog: true }, dependencies: { graph: true } };
+  it("reads dependencies and blast radius first, and writes nothing", () => {
+    expect(ids("estate.map", graph as never).slice(0, 2)).toEqual([
+      "get_dependencies",
+      "get_blast_radius",
+    ]);
+    const p = profileOrBase("estate.map" as never);
+    expect(p.writes).toEqual({ records: [], planKinds: [] });
+    expect(p.suggestions.map((s) => s.prompt)).toEqual([
+      "What breaks if this goes away?",
+      "What does this need?",
+    ]);
+  });
+
+  it("takes an optional entity key and nothing else", () => {
+    const p = profileOrBase("estate.map" as never);
+    expect(p.context.safeParse({}).success).toBe(true);
+    expect(p.context.safeParse({ entity: "vm:9001" }).success).toBe(true);
+    expect(p.context.safeParse({ entity: "not a key" }).success).toBe(false);
   });
 });
 

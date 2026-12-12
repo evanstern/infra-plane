@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import {
   type AlertsConfig,
   alertsConfigSchema,
+  DEPENDENCY_SOURCES,
   type HealthSourceConfig,
   HOST_ENTITY_PATTERN,
   healthSourceConfigSchema,
@@ -193,6 +194,11 @@ export interface Config {
   readonly safetySnapshots: { readonly keep: number; readonly maxAgeDays: number };
   /** The service catalog (spec 046). Null when neither IP_CATALOG nor IP_CATALOG_FILE is set. */
   readonly catalog: CatalogConfig | null;
+  /**
+   * Dependency sources switched on (spec 055, FR-014). Null when IP_DEPENDENCY_SOURCES is unset:
+   * every source whose port is configured.
+   */
+  readonly dependencySources: readonly ("hypervisor" | "runtime" | "catalog")[] | null;
   /** Backup visibility (spec 030). */
   readonly backup: {
     /** Path of the declared list; null when none is configured. */
@@ -357,6 +363,7 @@ const schema = z.object({
     .enum(["akashic", "file", "fake"], { error: 'must be "akashic", "file" or "fake"' })
     .optional(),
   IP_CATALOG_FILE: optional,
+  IP_DEPENDENCY_SOURCES: optional,
   IP_BACKUP_SUBJECTS_FILE: optional,
   IP_BACKUP_ARCHIVE_DIR: optional,
   IP_BACKUP_REFRESH_SEC: z.coerce
@@ -1123,6 +1130,26 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       catalog = { source: "akashic" };
     }
   }
+  let dependencySources: Config["dependencySources"] = null;
+  const depList = e.IP_DEPENDENCY_SOURCES;
+  if (depList !== undefined) {
+    const names = [
+      ...new Set(
+        depList
+          .split(",")
+          .map((n) => n.trim())
+          .filter((n) => n !== ""),
+      ),
+    ];
+    const bad = names.filter((n) => !(DEPENDENCY_SOURCES as readonly string[]).includes(n));
+    if (bad.length > 0) {
+      problems.push(
+        `IP_DEPENDENCY_SOURCES: unknown source ${bad.map((n) => `"${n}"`).join(", ")}; use a comma list of ${DEPENDENCY_SOURCES.join(", ")} (see docs/dependencies.md)`,
+      );
+    } else if (names.length > 0) {
+      dependencySources = names as unknown as NonNullable<Config["dependencySources"]>;
+    }
+  }
   if (e.IP_AGENT_RUNTIME === "fake" && e.NODE_ENV === "production") {
     problems.push("IP_AGENT_RUNTIME: fake is not allowed when NODE_ENV=production");
   }
@@ -1161,6 +1188,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       maxAgeDays: e.IP_SAFETY_SNAPSHOT_MAX_AGE_DAYS,
     },
     catalog,
+    dependencySources,
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
     qaMaxTurns: e.IP_QA_MAX_TURNS,
     qaJudgeMaxTokens: e.IP_QA_JUDGE_MAX_TOKENS,

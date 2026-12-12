@@ -336,6 +336,7 @@ describe("buildEstateTree: services (spec 046)", () => {
     docs: [],
     backup: null,
     notes: "",
+    dependsOn: [],
     version: 1,
     updatedAt: "2026-12-11T10:00:00.000Z",
     updatedBy: null,

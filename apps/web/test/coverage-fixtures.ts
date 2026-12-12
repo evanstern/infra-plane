@@ -113,6 +113,7 @@ export const shopEntry: CatalogEntryView = {
   ],
   backup: { expected: "subject", subject: "service:shop" },
   notes: "Owned by the example team.",
+  dependsOn: [],
   version: 3,
   updatedAt: "2026-12-11T10:00:00.000Z",
   updatedBy: "operator@example.internal",

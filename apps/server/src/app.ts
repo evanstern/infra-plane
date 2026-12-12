@@ -46,6 +46,7 @@ import { buildAgentServices } from "./agent-runtime-wiring.js";
 import { buildMonitoring } from "./alerts-wiring.js";
 import { buildBackupService } from "./backups-wiring.js";
 import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
+import { buildDependencies, type DependencyWiring } from "./dependencies-wiring.js";
 import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { buildHygiene } from "./hygiene-wiring.js";
@@ -97,6 +98,7 @@ export const buildDomainServices = (
     | "inventory"
     | "runtime"
     | "health"
+    | "dependencyWiring"
     | "alerts"
     | "detectors"
   > & { readonly drillPort?: BuiltDrills["port"] },
@@ -108,6 +110,8 @@ export const buildDomainServices = (
   runtime: RuntimeInventoryService | null;
   /** Null when no health source and no runtime is configured. Start-up starts and stops it. */
   health: HealthService | null;
+  /** The dependency map (spec 055); hand it to createApp so the catalog is bound to it. */
+  dependencyWiring: DependencyWiring;
   /** Null when alerts are not configured. Start-up starts and stops it. */
   alerts: AlertService | null;
   detectors: DetectorService | null;
@@ -120,6 +124,14 @@ export const buildDomainServices = (
     deps.runtime ?? buildRuntime(deps.config, { clock: deps.clock })?.inventory ?? null;
   const inventory =
     deps.inventory ?? createInventoryService(deps.hypervisor, { clock: deps.clock });
+  const dependencyWiring =
+    deps.dependencyWiring ??
+    buildDependencies({
+      inventory,
+      runtime,
+      clock: deps.clock,
+      sources: deps.config.dependencySources,
+    });
   const backups = buildBackupService({
     config: deps.config,
     store: deps.store,
@@ -157,6 +169,8 @@ export const buildDomainServices = (
       : {}),
     backupStepDeadlineMs: deps.config.backup.stepDeadlineMs,
     ...(runtime ? { runtimes: runtime.runtimes() } : {}),
+    // Each plan stores the blast radius it was made with (spec 055).
+    blastRadius: dependencyWiring.blastRadiusForPlan,
     ...(drills
       ? {
           drill: {
@@ -178,6 +192,7 @@ export const buildDomainServices = (
     backups,
     runtime,
     health,
+    dependencyWiring,
     alerts,
     detectors,
     drills,
@@ -220,6 +235,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     backups?: BackupService;
     runtime?: RuntimeInventoryService | null;
     health?: HealthService | null;
+    dependencyWiring?: DependencyWiring;
     alerts?: AlertService | null;
     detectors?: DetectorService | null;
     drills?: BuiltDrills | null;
@@ -229,6 +245,15 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       ? { inventory: deps.inventory, gate: deps.gate }
       : buildDomainServices(deps);
   const runtime = deps.runtime ?? domain.runtime ?? null;
+  const dependencyWiring =
+    deps.dependencyWiring ??
+    domain.dependencyWiring ??
+    buildDependencies({
+      inventory: domain.inventory,
+      runtime,
+      clock: deps.clock,
+      sources: deps.config.dependencySources,
+    });
   const backups =
     deps.backups ??
     domain.backups ??
@@ -315,6 +340,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
           ...(health ? { health } : {}),
         })
       : undefined);
+  dependencyWiring.bindCatalog(catalog);
   const qaPorts =
     deps.qa ??
     buildQaPorts(
@@ -364,6 +390,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(drills ? { drills } : {}),
     ...(catalog ? { catalog } : {}),
     ...(coverage ? { coverage } : {}),
+    dependencies: dependencyWiring.service,
     qa: qaPorts,
     qaReview: createQaReview(deps.store),
     inbox,

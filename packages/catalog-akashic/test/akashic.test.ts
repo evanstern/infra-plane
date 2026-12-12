@@ -231,3 +231,43 @@ describe("catalog-akashic", () => {
     ).toBe(false);
   });
 });
+
+describe("catalog-akashic dependsOn (spec 055)", () => {
+  const links = [
+    { service: "proxy", label: "routes to" },
+    { service: "not-in-catalog", label: "calls" },
+  ];
+
+  it("writes dependsOn inside the fenced block and reads it back", async () => {
+    const c = make();
+    const e = await c.put({ ...input("shop"), dependsOn: links }, null, null, soon());
+    const body = fake.entries.get(e.sourceId ?? "")?.body ?? "";
+    expect(body).toContain('"dependsOn"');
+    const parsed = parseEntryBody(body);
+    expect(parsed.ok && parsed.entry.dependsOn).toEqual(links);
+    expect((await c.get("shop", soon()))?.dependsOn).toEqual(links);
+  });
+
+  it("keeps operator text outside the block when dependsOn changes", async () => {
+    const c = make();
+    const v1 = await c.put(input("shop"), null, null, soon());
+    const stored = fake.entries.get(v1.sourceId ?? "");
+    if (!stored) throw new Error("no entry");
+    stored.body = `Operator note above.\n\n${stored.body}\nOperator note below.\n`;
+    const v2 = await c.put({ ...input("shop"), dependsOn: links }, v1.version, null, soon());
+    const body = fake.entries.get(v2.sourceId ?? "")?.body ?? "";
+    expect(body).toContain("Operator note below.");
+    expect((await c.get("shop", soon()))?.dependsOn).toEqual(links);
+  });
+
+  it("reads a block written before dependsOn as empty, and stores empty for an input without it", async () => {
+    const c = make();
+    const e = await c.put(input("shop"), null, null, soon());
+    const stored = fake.entries.get(e.sourceId ?? "");
+    if (!stored) throw new Error("no entry");
+    stored.body = stored.body.replace(/\n\s*"dependsOn": \[\],?/, "");
+    expect(stored.body).not.toContain("dependsOn");
+    expect((await c.get("shop", soon()))?.dependsOn).toEqual([]);
+    expect(e.dependsOn).toEqual([]);
+  });
+});

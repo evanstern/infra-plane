@@ -10,7 +10,12 @@
 // audits only the apply lifecycle (intent, outcome, recovery), so nothing is audited twice.
 // Audit is never written inside a transaction (ADR-0011: audit may move to another store).
 import { randomBytes } from "node:crypto";
-import { type ApprovalVia, isDrillPlanAction, isWorkloadPlanAction } from "@infra-plane/contracts";
+import {
+  type ApprovalVia,
+  type BlastRadiusView,
+  isDrillPlanAction,
+  isWorkloadPlanAction,
+} from "@infra-plane/contracts";
 import type { Actor } from "../domain/audit.js";
 import { captureFingerprint, driftFields, type Fingerprint } from "../domain/fingerprint.js";
 import { newId } from "../domain/ids.js";
@@ -132,6 +137,12 @@ export interface GateOptions {
     string,
     { readonly port: WorkloadRuntimePort; readonly vmid: number | null }
   >;
+  /**
+   * Computes the blast radius of a plan's target (spec 055, research R3): `entity` is `vm:<vmid>` or
+   * `workload:<host>/<id>`. Called once, when the plan is made; a throw is swallowed and the plan
+   * carries none. Evidence for the approver, never a precondition.
+   */
+  readonly blastRadius?: (entity: string, action: PlanAction) => Promise<BlastRadiusView>;
   /** Restore drills (spec 049); absent: `drill.run` and `drill.cleanup` are refused as unsupported. */
   readonly drill?: DrillGateOptions;
   /**
@@ -965,6 +976,23 @@ export const createGate = (opts: GateOptions): Gate => {
     return vmFamily;
   };
 
+  /** The blast radius of a planned target; null when none is wired or the computation failed. */
+  const radiusOf = async (
+    action: PlanAction,
+    target: PlanRecord["target"],
+  ): Promise<BlastRadiusView | null> => {
+    // A drill target is a disposable restore VM, not an entity of the map: no radius (D20).
+    if (!opts.blastRadius || isDrillTarget(target)) return null;
+    const entity = isWorkloadTarget(target)
+      ? `workload:${target.host}/${target.workloadId}`
+      : `vm:${target.vmid}`;
+    try {
+      return await opts.blastRadius(entity, action);
+    } catch {
+      return null;
+    }
+  };
+
   // ---- the risky-action guard (spec 050 D3) ------------------------------------------------------
 
   const risk = opts.risk ?? RISKY_ACTIONS;
@@ -1021,6 +1049,7 @@ export const createGate = (opts: GateOptions): Gate => {
       const built = await familyFor(action).plan({ ...input, action }, id);
       const planned = risky ? await withSafetyStep(built, id) : built;
       const now = clock();
+      const blastRadius = await radiusOf(action, planned.target);
       const plan: PlanRecord = {
         id,
         version: 1,
@@ -1040,6 +1069,7 @@ export const createGate = (opts: GateOptions): Gate => {
         approvalId: null,
         outcome: null,
         outcomeMessage: null,
+        ...(blastRadius ? { blastRadius } : {}),
       };
       await store.put("plan", plan as PlanRecord & StoredRecord);
       return plan;
