@@ -921,6 +921,9 @@ importers:
       '@infra-plane/config':
         specifier: workspace:*
         version: link:../config
+      '@infra-plane/desired-fake':
+        specifier: workspace:*
+        version: link:../desired-fake
 
   packages/image-updates-renovate:
     dependencies:

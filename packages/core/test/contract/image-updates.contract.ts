@@ -4,7 +4,7 @@
 // each image and candidate once, never leaks a credential, and honours a deadline already past.
 import { imageUpdateTypeSchema, imageUseSchema } from "@infra-plane/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type ImageUpdateSourcePort, isPortError } from "../../src/index.js";
+import { type ImageUpdateSourcePort, isPortError, splitImageRef } from "../../src/index.js";
 
 export interface ImageUpdateSourceHarness {
   readonly port: ImageUpdateSourcePort;
@@ -52,7 +52,8 @@ export const imageUpdateSourceContract = (
     it("gives every finding a tag-free image, two different tags, a known type and valid uses", async () => {
       const r = await h.port.listFindings(future(30_000));
       for (const f of r.findings) {
-        expect(f.image).not.toMatch(/[:@\s]/);
+        expect(f.image).not.toMatch(/[@\s]/);
+        expect(splitImageRef(f.image).tag).toBeNull();
         expect(f.current).not.toBe("");
         expect(f.candidate).not.toBe("");
         expect(f.current).not.toBe(f.candidate);

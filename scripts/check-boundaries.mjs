@@ -156,7 +156,10 @@ const PURE_ADAPTERS = [
     dir: "packages/image-updates-renovate",
     testOnly: new Set(["vitest", "@infra-plane/forge-fake", "@infra-plane/desired-fake"]),
   },
-  { dir: "packages/image-updates-registry", testOnly: new Set(["vitest"]) },
+  {
+    dir: "packages/image-updates-registry",
+    testOnly: new Set(["vitest", "@infra-plane/desired-fake"]),
+  },
 ];
 const isAllowedForPureAdapter = (spec, extra) =>
   spec === "@infra-plane/core" || (extra?.has(spec) ?? false);

@@ -23,6 +23,7 @@
     "lint": "biome check ."
   },
   "devDependencies": {
-    "@infra-plane/config": "workspace:*"
+    "@infra-plane/config": "workspace:*",
+    "@infra-plane/desired-fake": "workspace:*"
   }
 }
