@@ -241,6 +241,7 @@ test.describe("entity tabs", () => {
       "Health",
       "Changes",
       "Logs",
+      "Docs",
     ]);
 
     await tabs.getByRole("link", { name: "Snapshots" }).click();
