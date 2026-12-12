@@ -4,11 +4,12 @@
 // GET /api/drift               → DriftReport   (drift.report)
 // GET /api/drift/:host/:stack  → StackDrift    (drift.stack; 404 `drift.not_found`)
 //
+// With scheduled drift checks (spec 073) the report also carries `lastCheck` and `workspaces`.
 // With no desired-state source configured the report is empty (`sources: []`) and a stack read is
 // 404. A source that cannot be read is named in `sources` and the rest is still served.
 import type { DriftReport } from "@infra-plane/contracts";
 import { driftStackParamSchema } from "@infra-plane/contracts";
-import { GateError } from "@infra-plane/core";
+import { GateError, withDriftChecks } from "@infra-plane/core";
 import { Hono } from "hono";
 import type { ApiEnv } from "../env.js";
 import { audited } from "./audited.js";
@@ -19,12 +20,12 @@ export const driftRoutes = (): Hono<ApiEnv> => {
 
   r.get("/", (c) =>
     audited(c, "drift.report", {}, async () => {
-      const { drift, clock } = c.get("services");
+      const { drift, driftChecks, clock } = c.get("services");
       if (!drift) {
         const empty: DriftReport = { stacks: [], sources: [], readAt: clock().toISOString() };
-        return c.json(empty);
+        return c.json(await withDriftChecks(empty, driftChecks));
       }
-      return c.json(await drift.report());
+      return c.json(await withDriftChecks(await drift.report(), driftChecks));
     }),
   );
 

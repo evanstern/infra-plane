@@ -338,6 +338,27 @@
     }
   },
   {
+    "name": "list_drift_checks",
+    "description": "Lists the latest scheduled drift checks, newest first: when each ran, whether it succeeded, and counts of stacks checked, stacks drifted, stacks with config-management drift, infrastructure workspaces drifted or failed, and deploy plans proposed by reconcile. Counts only; read get_drift for the findings. It never starts a check.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "limit": {
+          "description": "How many checks to list; default 10.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
     "name": "query_audit",
     "description": "Queries the audit log, newest first, 50 per page. Filters: from/to (ISO-8601), actor (actorKey: operator:<issuer>|<subject>, agent:<keyId>, system, anonymous), vmid, outcome (allowed, refused, succeeded, failed, unknown), planId. Pass nextCursor back as cursor.",
     "inputSchema": {

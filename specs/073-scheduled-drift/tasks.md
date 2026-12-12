@@ -31,7 +31,7 @@
 
 ## Phase 4: Server and API
 
-- [ ] T009 Config `IP_IAC_FILE`, `IP_IAC=fake`; wiring; job kind registration; routes; demo compose; tests
+- [x] T009 Config `IP_IAC_FILE`, `IP_IAC=fake`; wiring; job kind registration; routes; demo compose; tests
 
 ## Phase 5: Web
 

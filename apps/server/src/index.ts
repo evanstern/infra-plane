@@ -45,6 +45,7 @@ import { drain } from "./drain.js";
 import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { assertNoPoolConflicts } from "./drill-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
+import { buildDriftChecks } from "./iac-wiring.js";
 import { buildQaPorts } from "./qa-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
 import { buildTimeline, createReportBinding } from "./reports-wiring.js";
@@ -138,6 +139,7 @@ const main = async (): Promise<void> => {
     drills,
     drillJob,
     deploys,
+    deployRunners,
     monitoring,
     storage,
     builtStorage,
@@ -255,6 +257,17 @@ const main = async (): Promise<void> => {
     }) ?? undefined;
   // The demo's earlier deploys, so a first deploy has a revision pair (IP_DEPLOY=fake only).
   if (deploys) await seedDemoDeploys(config, deploys, clock);
+  // Scheduled drift checks (spec 073): stack, config and IaC evidence, and the opt-in reconcile.
+  const driftChecksBuilt =
+    buildDriftChecks(config, {
+      store,
+      clock,
+      gate,
+      ...(drift ? { drift } : {}),
+      ...(deploys ? { deploys } : {}),
+      ...(deployRunners ? { deployRunners } : {}),
+    }) ?? undefined;
+  const driftChecks = driftChecksBuilt?.service;
   // Secret inventory (spec 057): names, folders and ages; no value is ever read.
   const secrets =
     buildSecrets(config, {
@@ -285,6 +298,7 @@ const main = async (): Promise<void> => {
     ...(hygiene ? { hygiene } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(drift ? { drift } : {}),
+    ...(driftChecks ? { driftChecks } : {}),
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
   });
@@ -311,6 +325,7 @@ const main = async (): Promise<void> => {
     jobServices: reportBinding.services,
     ...(hygieneBuilt ? { hygieneJob: hygieneBuilt.job } : {}),
     ...(drillJob ? { drillJob } : {}),
+    ...(driftChecksBuilt ? { driftCheckJob: driftChecksBuilt.job } : {}),
   });
   const interrupted = await scheduler.recover();
   if (interrupted > 0)
@@ -331,6 +346,7 @@ const main = async (): Promise<void> => {
     qaReview: createQaReview(store),
     inbox,
     ...(drift ? { drift } : {}),
+    ...(driftChecks ? { driftChecks } : {}),
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
     scheduler,
@@ -355,8 +371,11 @@ const main = async (): Promise<void> => {
     ...(storage ? { storage } : {}),
     ...(builtCatalog ? { catalog: builtCatalog.catalog, coverage: builtCatalog.coverage } : {}),
     ...(drift ? { drift } : {}),
+    ...(driftChecks ? { driftChecks } : {}),
+    ...(driftChecksBuilt ? { reconciler: driftChecksBuilt.reconciler } : {}),
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
+    ...(deployRunners ? { deployRunners } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),

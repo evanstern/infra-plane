@@ -76,3 +76,42 @@ item already has an `evidence` array of rows, so the kinds ride on each row as a
 `list_drift_checks` needs the drift-check service, which the server wires in T009, so the tools/list
 goldens gain it there; T007 changes only the extended `get_drift` description in
 `mcp-tools-list.drift.golden.json`.
+
+## D11 - A GET on the reconcile path, for the stack page (T009)
+
+The surfaces file names only `PUT /api/stacks/:host/:stack/reconcile`. The stack page must show the
+effective value and its source before anyone presses the switch, so the same path also answers
+`GET` with the `ReconcileView` (setting, effective, source). Operator session, audited as
+`reconcile.get`; no new contract (`reconcileViewSchema` already exists). With no drift checks
+configured both verbs answer 422 `unsupported`.
+
+## D12 - The IaC file (T009)
+
+`IP_IAC_FILE` accepts `workspaces` and `reconcile`, each defaulting to an empty list, but not both
+empty. `adapter: "fake"` is allowed in a file (a workspace that is always in sync, for setting up
+the rest of a deployment; refused when `NODE_ENV=production`) and takes no other key. A non-empty
+`reconcile` needs deploy runners (`IP_DEPLOY_FILE`), because a reconcile plan is a deploy plan;
+the error names `docs/drift-checks.md`. Workspaces alone need no desired-state source. One
+`terraform` runner serves all `terraform` workspaces and one `fake` runner all `fake` ones.
+
+## D13 - Composition: `deployRunners` on AppDeps (T009)
+
+The drift-check service needs each stack's deploy runner (check mode), which the deploy wiring
+builds with the gate. `buildDomainServices` now also returns `deployRunners`, and `AppDeps` gains
+optional `deployRunners`, `driftChecks`, `reconciler` and `driftCheckJob` (built by `createApp`
+when omitted, like the other services; start-up builds them first so the scheduler gets the job
+kind). The job kind is offered whenever the service exists, that is when a desired-state source or
+an IaC workspace is configured.
+
+## D14 - The demo's config drift clears once the declared revision is deployed (T009)
+
+Quickstart 4 says the next check shows the stack in sync after the plan is applied. The demo
+runner's `check-diff` text was a constant, so a stack could never become clean. `FakeDeployRunnerSeed.previewText`
+may now be a function of the request, and the demo runner answers an empty diff when a scheduled
+check asks at the last demo revision (`revision` equal to `previousRevision`, `shop-rev-2` or
+`proxy-rev-2`); a plan's own preview (two different revisions) keeps the scripted diff, so spec 058's
+walk is unchanged. What the demo shows: the shop's config drift ends after the reconcile plan is
+applied; its stack-drift finding (the cache the declaration omits) is a property of the fake
+declared source and stays. The failing proxy runner shares the diff, so the demo has two stacks
+with config drift (shop and proxy), not one as SC-001 says; the proxy's never clears because its
+deploys fail.
