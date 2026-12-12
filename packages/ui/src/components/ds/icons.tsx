@@ -20,6 +20,7 @@ import {
   FileX,
   GitCompareArrows,
   Hand,
+  HardDrive,
   History,
   Hourglass,
   Lightbulb,
@@ -36,6 +37,7 @@ import {
   SkipForward,
   SquareX,
   TrendingDown,
+  TrendingUp,
   TriangleAlert,
 } from "lucide-react";
 import type { IconKey } from "../../lib/states";
@@ -145,6 +147,8 @@ const ICONS: Record<IconKey, React.ComponentType<LucideProps>> = {
   RotateCcw,
   Send,
   Hand,
+  TrendingUp,
+  HardDrive,
   FileText,
   Lightbulb,
   GitCompareArrows,

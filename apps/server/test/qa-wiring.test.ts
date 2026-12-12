@@ -103,6 +103,7 @@ describe("Q&A wiring", () => {
       sourceBackups: () => createFakeSource({ name: "backups", kind: "live" }),
       sourceRuntime: () => createFakeSource({ name: "runtime", kind: "live" }),
       sourceHealth: () => createFakeSource({ name: "health", kind: "live" }),
+      sourceStorage: () => createFakeSource({ name: "storage", kind: "live" }),
       sourceAlerts: () => createFakeSource({ name: "alerts", kind: "live" }),
     });
     await qa.probes.gateway?.(new Date());
@@ -115,6 +116,7 @@ describe("Q&A wiring", () => {
       sourceBackups: () => createFakeSource({ name: "backups", kind: "live" }),
       sourceRuntime: () => createFakeSource({ name: "runtime", kind: "live" }),
       sourceHealth: () => createFakeSource({ name: "health", kind: "live" }),
+      sourceStorage: () => createFakeSource({ name: "storage", kind: "live" }),
       sourceAlerts: () => createFakeSource({ name: "alerts", kind: "live" }),
     });
     expect(bare.probes).toEqual({});
@@ -134,6 +136,7 @@ describe("Q&A wiring", () => {
       sourceBackups: () => createFakeSource({ name: "backups", kind: "live" }),
       sourceRuntime: () => createFakeSource({ name: "runtime", kind: "live" }),
       sourceHealth: () => createFakeSource({ name: "health", kind: "live" }),
+      sourceStorage: () => createFakeSource({ name: "storage", kind: "live" }),
       sourceAlerts: () => createFakeSource({ name: "alerts", kind: "live" }),
     });
     expect(qa.llm).toBe(real);

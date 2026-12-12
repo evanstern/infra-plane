@@ -11,6 +11,7 @@ import {
   getBackups,
   getInventory,
   getRuntimeHosts,
+  getStorageForecast,
   isSignedOut,
   listAgentRuntimes,
   loadSignedIn,
@@ -32,7 +33,7 @@ export function meta({ params }: Route.MetaArgs) {
 // shows only when the VM has something to show on it, so the loader reports the tab ids.
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return loadSignedIn(async () => {
-    const [inventory, canBackUp, subjects, hosts, hasAgentRuntime, health, hygiene] =
+    const [inventory, canBackUp, subjects, hosts, hasAgentRuntime, health, diskForecast, hygiene] =
       await Promise.all([
         getInventory(),
         getBackupCapabilities().then(
@@ -53,6 +54,8 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
         ),
         // The Health tab shows only when something reports on the VM (SPEC 7.2); a failed read hides it.
         loadEntityHealthOrNull(`vm:${params.vmid}`),
+        // The disk forecast shows where samples exist (spec 060); no storage or a failed read hides it.
+        getStorageForecast(`vm:${params.vmid}/disk`).catch(() => null),
         // Collected host hygiene also fills the tab (spec 048); a failed read leaves it to health.
         loadHygieneOrNull(`vm:${params.vmid}`),
       ]);
@@ -87,6 +90,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       canBackUp,
       tabs,
       hasAgentRuntime,
+      diskForecast,
     };
   });
 }
@@ -103,7 +107,8 @@ export function HydrateFallback() {
 
 export default function VmLayout({ loaderData }: Route.ComponentProps) {
   if (isSignedOut(loaderData)) return <SignInCard />;
-  const { vm, stale, confirmedAt, vmid, canBackUp, tabs, stacks, hasAgentRuntime } = loaderData;
+  const { vm, stale, confirmedAt, vmid, canBackUp, tabs, stacks, hasAgentRuntime, diskForecast } =
+    loaderData;
 
   if (!vm) {
     return (
@@ -118,7 +123,15 @@ export default function VmLayout({ loaderData }: Route.ComponentProps) {
     );
   }
 
-  const context: VmLayoutData = { vm, stale, confirmedAt, canBackUp, stacks, hasAgentRuntime };
+  const context: VmLayoutData = {
+    vm,
+    stale,
+    confirmedAt,
+    canBackUp,
+    stacks,
+    hasAgentRuntime,
+    diskForecast,
+  };
   return (
     <div className="space-y-6">
       <EntityFrame

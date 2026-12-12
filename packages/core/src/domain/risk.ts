@@ -20,4 +20,5 @@ export const RISKY_ACTIONS: Readonly<Record<PlanAction, boolean>> = {
   "workload.stop": false,
   "drill.run": false,
   "drill.cleanup": false,
+  "storage.remount": false,
 };
