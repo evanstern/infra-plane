@@ -31,4 +31,4 @@
 
 ## Phase 3
 
-- [ ] T008 Docs (D8); full check
+- [x] T008 Docs (D8); full check
