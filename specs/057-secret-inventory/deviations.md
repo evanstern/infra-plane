@@ -65,3 +65,21 @@
   a structural test: no registered operation id names a value read, and `list_secrets` is read only
   and states it never returns a value. The model-side refusal state is covered by the web assist
   profile in T009.
+
+## Phase 4 to 5 (T009 to T012)
+
+- **D20. Secret family.** Six states in the served order (`overdue, due, unmanaged, unknown,
+  no-rule, fresh`), label "no rule" for `no-rule`; the gallery count rose from 75 to 81. `overdue`
+  and `unmanaged` share the action hue and differ by icon (Clock, ShieldAlert); `due` is info.
+- **D21. Profile and refusal.** Assist profile `secrets` reads `list_secrets` and takes no ids. The
+  value-request refusal (D19) is stated in the profile preamble and limit and pinned by a profile
+  test; no tool exists that could answer such a request.
+- **D22. Tabs and evidence.** The Secrets tab sits after Dependencies and drops the Used by
+  column (the entity is fixed). The Inbox evidence body reads the whole inventory and picks the row
+  named by the item id, since `forEntity` takes a stack or service, not a row key.
+- **D23. User menu.** `/secrets` is now an available user-menu entry (after Audit); the shell tests
+  and `e2e/shell.spec.ts` list it.
+- **D24. E2E run.** Docker has no daemon in the build container, so the demo compose could not
+  start. The walk ran against the dev server (`IP_DEV_STORE=memory`, the fake issuer and `IP_SECRETS=fake`
+  and the other demo fakes) with Chromium 1243 by a temporary config; `e2e/secrets.spec.ts`, `shell.spec.ts` and
+  `gallery.spec.ts` passed (50 tests). The user-menu step retries its click until the page hydrates.

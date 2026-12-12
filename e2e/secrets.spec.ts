@@ -24,8 +24,13 @@ test.describe("secret inventory walk", () => {
   }) => {
     test.setTimeout(90_000);
     await signIn(page, "/estate");
-    await page.getByRole("button", { name: /^Account menu/ }).click();
-    await page.getByRole("menuitem", { name: "Secrets", exact: true }).click();
+    // The menu opens once the page has hydrated: retry the click until it does.
+    const item = page.getByRole("menuitem", { name: "Secrets", exact: true });
+    await expect(async () => {
+      await page.getByRole("button", { name: /^Account menu/ }).click();
+      await expect(item).toBeVisible({ timeout: 2_000 });
+    }).toPass();
+    await item.click();
     await expect(page).toHaveURL(/\/secrets$/);
     await expect(
       page.getByRole("heading", { name: "Secrets", exact: true, level: 1 }),
