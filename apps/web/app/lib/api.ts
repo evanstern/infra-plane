@@ -10,8 +10,10 @@ import {
   auditPageSchema,
   type BackupCapabilitiesView,
   type BackupStateView,
+  type BlastRadiusView,
   backupCapabilitiesSchema,
   backupStateSchema,
+  blastRadiusSchema,
   type CatalogEntryView,
   type CatalogList,
   type CatalogPutRequest,
@@ -565,7 +567,7 @@ export function conflictCurrent(error: unknown): CatalogEntry | null {
 
 // ---- Dependency map (spec 055) ----
 
-export type { DependenciesResponse, DependencyGraphView };
+export type { BlastRadiusView, DependenciesResponse, DependencyGraphView };
 
 /** GET /api/dependencies?entity=<key>: what the entity needs and what needs it. */
 export function getDependencies(key: string): Promise<DependenciesResponse> {
@@ -579,4 +581,10 @@ export function getDependencies(key: string): Promise<DependenciesResponse> {
 /** GET /api/map: the whole graph, entities and edges, with the sources that were missing. */
 export function getDependencyMap(): Promise<DependencyGraphView> {
   return request("/api/map", null, dependencyGraphSchema);
+}
+
+/** GET /api/blast-radius: what an action on the entity takes with it (default: it goes away). */
+export function getBlastRadius(key: string, action?: PlanAction): Promise<BlastRadiusView> {
+  const query = `entity=${encodeURIComponent(key)}${action ? `&action=${encodeURIComponent(action)}` : ""}`;
+  return request(`/api/blast-radius?${query}`, null, blastRadiusSchema);
 }

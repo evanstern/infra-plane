@@ -42,7 +42,7 @@
 
 ## Phase 5: Web, map
 
-- [ ] T012 `/estate/map` per US4 and R5 (columns, lines, selection highlights the blast radius, keyboard, narrow fallback); sections link; `handle.view`; `estate.map` assist profile; tests
+- [x] T012 `/estate/map` per US4 and R5 (columns, lines, selection highlights the blast radius, keyboard, narrow fallback); sections link; `handle.view`; `estate.map` assist profile; tests
 
 ## Phase 6: E2E and docs
 

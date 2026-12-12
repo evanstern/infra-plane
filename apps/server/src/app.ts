@@ -108,12 +108,13 @@ export const buildDomainServices = (
   const inventory =
     deps.inventory ?? createInventoryService(deps.hypervisor, { clock: deps.clock });
   const dependencyWiring =
-    deps.dependencyWiring ?? buildDependencies({
-        inventory,
-        runtime,
-        clock: deps.clock,
-        sources: deps.config.dependencySources,
-      });
+    deps.dependencyWiring ??
+    buildDependencies({
+      inventory,
+      runtime,
+      clock: deps.clock,
+      sources: deps.config.dependencySources,
+    });
   const health =
     deps.health ??
     buildHealth(deps.config, {
