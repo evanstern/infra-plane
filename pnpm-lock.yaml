@@ -391,6 +391,9 @@ importers:
       '@infra-plane/source-hypervisor':
         specifier: workspace:*
         version: link:../../packages/source-hypervisor
+      '@infra-plane/source-mcp':
+        specifier: workspace:*
+        version: link:../../packages/source-mcp
       '@infra-plane/source-runtime':
         specifier: workspace:*
         version: link:../../packages/source-runtime

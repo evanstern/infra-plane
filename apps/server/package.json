@@ -43,6 +43,7 @@
     "@infra-plane/source-fake": "workspace:*",
     "@infra-plane/source-health": "workspace:*",
     "@infra-plane/source-hypervisor": "workspace:*",
+    "@infra-plane/source-mcp": "workspace:*",
     "@infra-plane/source-runtime": "workspace:*",
     "@infra-plane/store-memory": "workspace:*",
     "@infra-plane/store-postgres": "workspace:*",

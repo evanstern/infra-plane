@@ -2,10 +2,10 @@
 
 ## Phase 1: Adapter, config, opt-in in core
 
-- [ ] T001 `source-mcp` adapter (search, fetch, versions, deadlines, caps); tests on an in-process server
-- [ ] T002 Fake search/fetch server with demo notes
-- [ ] T003 Config file `IP_MCP_SOURCES_FILE`, zod validation, wiring; fake under `IP_FAKE_SOURCE`
-- [ ] T004 Core personal opt-in: request field, enforcement (operator only), record; agents, schedules and evals never opt in; tests
+- [x] T001 `source-mcp` adapter (search, fetch, versions, deadlines, caps); tests on an in-process server
+- [x] T002 Fake search/fetch server with demo notes
+- [x] T003 Config file `IP_MCP_SOURCES_FILE`, zod validation, wiring; fake under `IP_FAKE_SOURCE`
+- [x] T004 Core personal opt-in: request field, enforcement (operator only), record; agents, schedules and evals never opt in; tests
 
 ## Phase 2: UI, evals, docs
 
