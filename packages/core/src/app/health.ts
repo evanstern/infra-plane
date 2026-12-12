@@ -140,6 +140,8 @@ interface Computed {
   readonly metrics: MetricsSampleView[];
   readonly sources: HealthSourceStatus[];
   readonly world: PlacementWorld;
+  /** Extra entities of a check (`SourceCheck.alsoEntities`), by served check id. */
+  readonly also: ReadonlyMap<string, readonly string[]>;
 }
 
 export const createHealthService = (
@@ -251,6 +253,7 @@ export const createHealthService = (
     const findings: FindingView[] = [];
     const metrics: MetricsSampleView[] = [];
     const status: HealthSourceStatus[] = [];
+    const also = new Map<string, readonly string[]>();
     const now = opts.clock();
 
     for (const s of checkStates) {
@@ -265,9 +268,13 @@ export const createHealthService = (
       // An unreachable source keeps the states it had when it was last read.
       const at = s.reachable ? now : s.readAt;
       for (const c of s.data) {
-        const entity = placeCheck(world, s.rules, { group: c.group, name: c.name });
+        const entity =
+          c.entity !== undefined
+            ? c.entity
+            : placeCheck(world, s.rules, { group: c.group, name: c.name });
         const evaluated = evaluateCheck(c.results, c.intervalSec, at, s.thresholds);
         const id = `${s.port.name}:${c.id}`;
+        if (c.alsoEntities && c.alsoEntities.length > 0) also.set(id, c.alsoEntities);
         const newest = c.results[0];
         checks.push({
           id,
@@ -354,7 +361,7 @@ export const createHealthService = (
     }
 
     checks.sort(compareChecks);
-    return { checks, findings, metrics, sources: status, world };
+    return { checks, findings, metrics, sources: status, world, also };
   };
 
   const containerCheck = (w: Workload): HealthCheckView | null => {
@@ -383,11 +390,13 @@ export const createHealthService = (
   const rollUp = (c: Computed): Map<string, CheckState> => {
     const worst = new Map<string, CheckState>();
     for (const check of c.checks) {
-      let at: string | null = check.entity;
-      for (let depth = 0; at !== null && depth < 8; depth++) {
-        const prev = worst.get(at);
-        worst.set(at, prev === undefined ? check.state : worse(prev, check.state));
-        at = parentOf(c.world, at);
+      for (const start of [check.entity, ...(c.also.get(check.id) ?? [])]) {
+        let at: string | null = start;
+        for (let depth = 0; at !== null && depth < 8; depth++) {
+          const prev = worst.get(at);
+          worst.set(at, prev === undefined ? check.state : worse(prev, check.state));
+          at = parentOf(c.world, at);
+        }
       }
     }
     return worst;
@@ -427,7 +436,9 @@ export const createHealthService = (
       const c = compute();
       const within = (entity: string | null): boolean =>
         entity !== null && isWithin(c.world, entity, key);
-      const checks = c.checks.filter((x) => within(x.entity));
+      const checks = c.checks.filter(
+        (x) => within(x.entity) || (c.also.get(x.id) ?? []).some((e) => within(e)),
+      );
       return {
         checks,
         findings: c.findings.filter((x) => within(x.entity)),

@@ -115,6 +115,10 @@ export type GateErrorCode = Extract<
   | "catalog.read_only"
   | "catalog.invalid"
   | "agent.run_finished"
+  | "storage.bad_share"
+  | "storage.unknown_share"
+  | "storage.unknown_instance"
+  | "storage.no_remount"
 >;
 
 /** A refusal by the write gate. Surfaces map it to their own refusal (and audit it). */
