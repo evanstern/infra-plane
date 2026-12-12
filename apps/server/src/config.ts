@@ -270,6 +270,31 @@ export type DeployConfig =
       readonly runners: readonly DeployRunnerSettings[];
     };
 
+/** One IaC workspace of the IaC file (spec 073, docs/iac-runners.md). */
+export interface IacWorkspaceSettings {
+  readonly id: string;
+  readonly adapter: "terraform" | "fake";
+  /** The directory the plan runs in (terraform). */
+  readonly root?: string;
+  /** `terraform` (default) or `tofu`, or a path to either. */
+  readonly binary?: string;
+  readonly varFiles?: readonly string[];
+  /** Names of environment variables the tool may see; their values are redacted from output. */
+  readonly env?: readonly string[];
+  readonly timeoutSec?: number;
+}
+
+/** IaC drift (spec 073): none, the demo's fake workspaces, or an IaC file. */
+export type IacConfig =
+  | { readonly source: "fake" }
+  | {
+      readonly source: "file";
+      readonly file: string;
+      readonly workspaces: readonly IacWorkspaceSettings[];
+      /** `host/stack` keys opted in to reconcile by configuration (docs/drift-checks.md). */
+      readonly reconcile: readonly string[];
+    };
+
 export interface Config {
   readonly port: number;
   /** Origin and base path the browser uses, without a trailing slash. */
@@ -380,6 +405,8 @@ export interface Config {
   readonly secrets: SecretsConfig | null;
   /** Deploy runners (spec 058). Null when neither IP_DEPLOY nor IP_DEPLOY_FILE is set. */
   readonly deploy: DeployConfig | null;
+  /** IaC drift workspaces and reconcile keys (spec 073). Null when neither IP_IAC nor IP_IAC_FILE is set. */
+  readonly iac: IacConfig | null;
   /**
    * Dependency sources switched on (spec 055, FR-014). Null when IP_DEPENDENCY_SOURCES is unset:
    * every source whose port is configured.
@@ -578,6 +605,8 @@ const schema = z.object({
   IP_SECRETS_FILE: optional,
   IP_DEPLOY: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_DEPLOY_FILE: optional,
+  IP_IAC: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_IAC_FILE: optional,
   IP_DEPENDENCY_SOURCES: optional,
   IP_BACKUP_SUBJECTS_FILE: optional,
   IP_BACKUP_ARCHIVE_DIR: optional,
@@ -770,6 +799,9 @@ const SECRETS_DOC = "docs/secrets.md";
 
 const DEPLOY_DOC = "docs/deploy-runners.md";
 
+const IAC_DOC = "docs/iac-runners.md";
+const DRIFT_CHECKS_DOC = "docs/drift-checks.md";
+
 const envName = z
   .string()
   .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be an environment variable name");
@@ -836,6 +868,60 @@ const DEPLOY_KIND_KEYS = {
   fake: [],
 } as const;
 const DEPLOY_COMMON_KEYS = ["env", "tokenEnv", "redact", "deadlineSec", "keyFile", "cwd"] as const;
+
+const whole = (what: string) => ({ error: `must be a whole number of ${what}` });
+
+/**
+ * The IaC file (spec 073). Strict, so a misspelled key is an error. No key holds a value: the
+ * tool's credentials are named by `env` and read from the deployment's environment. Which keys an
+ * adapter may use is checked after parsing.
+ */
+const iacFileSchema = z
+  .object({
+    workspaces: z
+      .array(
+        z
+          .object({
+            id: z
+              .string()
+              .regex(
+                /^[A-Za-z0-9][A-Za-z0-9_.-]*$/,
+                "must start with a letter or digit and use only letters, digits, _ . -",
+              ),
+            adapter: z.enum(["terraform", "fake"], { error: 'must be "terraform" or "fake"' }),
+            root: z.string().min(1, "must not be empty").optional(),
+            binary: z
+              .string()
+              .regex(/^[\w./+@-]+$/, "must be a program name or path such as terraform or tofu")
+              .refine((b) => !b.startsWith("-"), "must not start with -")
+              .optional(),
+            varFiles: argList.optional(),
+            env: z.array(envName).optional(),
+            timeoutSec: z
+              .number(whole("seconds from 1 to 86400"))
+              .int(whole("seconds from 1 to 86400"))
+              .min(1, whole("seconds from 1 to 86400"))
+              .max(86400, whole("seconds from 1 to 86400"))
+              .optional(),
+          })
+          .strict(),
+      )
+      .default([]),
+    reconcile: z
+      .array(
+        z
+          .string()
+          .regex(/^[^/\s]+\/[^/\s]+$/, "must be host/stack, such as docker-example-01/shop"),
+      )
+      .default([]),
+  })
+  .strict();
+
+/** Keys an adapter may use besides `id` and `adapter`. */
+const IAC_ADAPTER_KEYS = {
+  terraform: ["root", "binary", "varFiles", "env", "timeoutSec"],
+  fake: [],
+} as const;
 
 /**
  * The hygiene hosts file (spec 048). Strict. The private key never appears here: `identityEnv`
@@ -1777,6 +1863,85 @@ const readDeployFile = (
   return problems.length > start ? null : { source: "file", file, runners };
 };
 
+/**
+ * Parses and checks the IaC file (spec 073); problems name the file, the workspace and the key,
+ * and point at docs/iac-runners.md (workspaces) or docs/drift-checks.md (reconcile). Nothing here is
+ * a value: the tool's credentials are named by `env`.
+ */
+const readIacFile = (
+  file: string,
+  read: ReadSecretFile,
+  env: Readonly<Record<string, string | undefined>>,
+  hasDeploy: boolean,
+  problems: string[],
+): Extract<IacConfig, { source: "file" }> | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string, doc = IAC_DOC) =>
+    problems.push(`IP_IAC_FILE: ${file}: ${where}${msg} (see ${doc})`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add("", `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = iacFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const [top, i] = issue.path;
+      if (top === "workspaces" && typeof i === "number") {
+        const rest = issue.path.slice(2).join(".");
+        add(`workspaces[${i}]: ${rest}${rest ? ": " : ""}`, issue.message);
+      } else if (top === "reconcile" && typeof i === "number") {
+        add(`reconcile[${i}]: `, issue.message, DRIFT_CHECKS_DOC);
+      } else {
+        const where = issue.path.join(".");
+        add(where ? `${where}: ` : "", issue.message);
+      }
+    }
+    return null;
+  }
+  const { workspaces: list, reconcile } = parsed.data;
+  if (list.length === 0 && reconcile.length === 0) {
+    add("", "list at least one workspace, or a reconcile entry");
+  }
+  if (reconcile.length > 0 && !hasDeploy) {
+    add(
+      "reconcile: ",
+      "reconcile proposes deploy plans, so it needs deploy runners; set IP_DEPLOY_FILE (docs/deploy-runners.md)",
+      DRIFT_CHECKS_DOC,
+    );
+  }
+  const seen = new Set<string>();
+  const workspaces: IacWorkspaceSettings[] = [];
+  list.forEach((w, i) => {
+    const at = `workspaces[${i}] "${w.id}": `;
+    if (seen.has(w.id)) add(at, "duplicate workspace id");
+    seen.add(w.id);
+    const allowed = new Set<string>(IAC_ADAPTER_KEYS[w.adapter]);
+    for (const key of Object.keys(w)) {
+      if (["id", "adapter"].includes(key)) continue;
+      if (!allowed.has(key)) add(at, `${key} is not used by adapter ${w.adapter}`);
+    }
+    if (w.adapter === "terraform" && w.root === undefined) {
+      add(at, "root is required (the directory the plan runs in)");
+    }
+    if (w.adapter === "fake" && env.NODE_ENV === "production") {
+      add(at, "adapter fake is not allowed when NODE_ENV=production");
+    }
+    workspaces.push({
+      id: w.id,
+      adapter: w.adapter,
+      ...(w.root !== undefined ? { root: w.root } : {}),
+      ...(w.binary !== undefined ? { binary: w.binary } : {}),
+      ...(w.varFiles !== undefined ? { varFiles: w.varFiles } : {}),
+      ...(w.env !== undefined ? { env: w.env } : {}),
+      ...(w.timeoutSec !== undefined ? { timeoutSec: w.timeoutSec } : {}),
+    });
+  });
+  return problems.length > start ? null : { source: "file", file, workspaces, reconcile };
+};
+
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /**
@@ -2267,6 +2432,18 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   } else if (deployFile !== undefined) {
     deploy = readDeployFile(deployFile, read, values, desiredState !== null, problems);
   }
+  let iac: IacConfig | null = null;
+  const iacFile = e.IP_IAC_FILE;
+  if (e.IP_IAC !== undefined && iacFile !== undefined) {
+    problems.push(`IP_IAC: not allowed together with IP_IAC_FILE; choose one (see ${IAC_DOC})`);
+  } else if (e.IP_IAC === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_IAC: fake is not allowed when NODE_ENV=production");
+    }
+    iac = { source: "fake" };
+  } else if (iacFile !== undefined) {
+    iac = readIacFile(iacFile, read, values, deploy !== null, problems);
+  }
   let dependencySources: Config["dependencySources"] = null;
   const depList = e.IP_DEPENDENCY_SOURCES;
   if (depList !== undefined) {
@@ -2333,6 +2510,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     desiredState,
     secrets,
     deploy,
+    iac,
     dependencySources,
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
     qaMaxTurns: e.IP_QA_MAX_TURNS,

@@ -27,7 +27,11 @@ test.describe("desired vs actual walk", () => {
     const table = page.getByRole("table", { name: "Stacks", exact: true });
     for (const stack of ["proxy", "shop", "metrics"]) {
       const row = table.getByRole("row", { name: new RegExp(`^.*${stack}`) }).first();
-      await expect(row.locator('[data-family="Drift"][data-state="drifted"]')).toBeVisible();
+      // A stack a scheduled check found drifted in config too (spec 073) shows a second pill in its
+      // Config column, so the first drifted pill of the row is the one under test.
+      await expect(
+        row.locator('[data-family="Drift"][data-state="drifted"]').first(),
+      ).toBeVisible();
     }
     // The undeclared stack has no declaration at all.
     await expect(

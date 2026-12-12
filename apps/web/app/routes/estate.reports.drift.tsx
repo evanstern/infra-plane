@@ -11,11 +11,18 @@ import {
 import { formatAgo } from "@infra-plane/ui/lib/format";
 import { Fragment, useState } from "react";
 import { Link } from "react-router";
+import {
+  ConfigDiff,
+  ConfigPill,
+  InfrastructureSection,
+  LastChecked,
+} from "~/components/drift/drift-check-sections";
 import { FindingList } from "~/components/drift/drift-sections";
 import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
 import { type DriftReport, getDriftReport, isSignedOut, loadSignedIn } from "~/lib/api";
 import { hasOnHost, stackDriftAddress } from "~/lib/drift";
+import { configOf, type LoadedCheck, loadLatestCheck } from "~/lib/drift-checks";
 import { useNowMs } from "~/lib/use-now";
 import { driftReportView } from "~/lib/views";
 import type { Route } from "./+types/estate.reports.drift";
@@ -26,8 +33,15 @@ export function meta(_: Route.MetaArgs) {
   return [{ title: "Drift - infra-plane" }];
 }
 
+/** The report, and (spec 073) the latest scheduled check in full with the schedule that ran it. */
+export type DriftReportLoad = DriftReport & { loadedCheck?: LoadedCheck | null };
+
 export async function clientLoader() {
-  return loadSignedIn(() => getDriftReport());
+  return loadSignedIn(async (): Promise<DriftReportLoad> => {
+    const report = await getDriftReport();
+    const loadedCheck = await loadLatestCheck(report.lastCheck?.id ?? null);
+    return { ...report, loadedCheck };
+  });
 }
 clientLoader.hydrate = true as const;
 
@@ -66,11 +80,14 @@ function SourcesLine({ sources, nowMs }: { sources: readonly DriftSourceStatus[]
   );
 }
 
-function DriftReportView({ report }: { report: DriftReport }) {
+function DriftReportView({ report }: { report: DriftReportLoad }) {
   const nowMs = useNowMs() || Date.now();
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const onHost = hasOnHost(report.stacks);
-  const columns = onHost ? 4 : 3;
+  // The Config column shows only when a check has listed stacks (spec 073).
+  const check = report.loadedCheck?.check ?? null;
+  const showConfig = check !== null && check.stacks.length > 0;
+  const columns = (onHost ? 4 : 3) + (showConfig ? 1 : 0);
   const toggle = (key: string) =>
     setOpen((cur) => {
       const next = new Set(cur);
@@ -82,6 +99,7 @@ function DriftReportView({ report }: { report: DriftReport }) {
       <TreeButton />
       <h1 className="text-2xl font-semibold">Drift</h1>
       <SourcesLine sources={report.sources} nowMs={nowMs} />
+      <LastChecked lastCheck={report.lastCheck} loaded={report.loadedCheck ?? null} nowMs={nowMs} />
       {report.sources.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           No desired-state source is configured. Add one to compare what is declared with what runs
@@ -101,18 +119,24 @@ function DriftReportView({ report }: { report: DriftReport }) {
                 <TableHead>Declared</TableHead>
                 {onHost ? <TableHead>On host</TableHead> : null}
                 <TableHead>Running</TableHead>
+                {showConfig ? <TableHead>Config</TableHead> : null}
               </TableRow>
             </TableHeader>
             <TableBody>
               {report.stacks.map((s) => {
                 const key = `${s.host}/${s.stack}`;
                 const expanded = open.has(key);
+                const config = configOf(check, key);
+                const expandable =
+                  s.findings.length > 0 ||
+                  config?.state === "drifted" ||
+                  config?.state === "failed";
                 return (
                   <Fragment key={key}>
                     <TableRow>
                       <TableCell>
                         <div className="flex items-center gap-2">
-                          {s.findings.length > 0 ? (
+                          {expandable ? (
                             <button
                               type="button"
                               aria-expanded={expanded}
@@ -145,11 +169,21 @@ function DriftReportView({ report }: { report: DriftReport }) {
                       <TableCell>
                         {s.running ? <StatusBadge family="Drift" state={s.running} /> : null}
                       </TableCell>
+                      {showConfig ? (
+                        <TableCell>{config ? <ConfigPill config={config} /> : null}</TableCell>
+                      ) : null}
                     </TableRow>
                     {expanded ? (
                       <TableRow>
                         <TableCell colSpan={columns}>
-                          <FindingList findings={s.findings} label={`Findings for ${s.stack}`} />
+                          {s.findings.length > 0 ? (
+                            <FindingList findings={s.findings} label={`Findings for ${s.stack}`} />
+                          ) : null}
+                          {config &&
+                          config.state !== "in-sync" &&
+                          config.state !== "not-checked" ? (
+                            <ConfigDiff config={config} label={`Config check for ${s.stack}`} />
+                          ) : null}
                         </TableCell>
                       </TableRow>
                     ) : null}
@@ -160,6 +194,10 @@ function DriftReportView({ report }: { report: DriftReport }) {
           </Table>
         </>
       )}
+      <InfrastructureSection
+        workspaces={report.workspaces}
+        checked={report.lastCheck !== undefined}
+      />
     </section>
   );
 }

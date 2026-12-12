@@ -10,6 +10,7 @@ import { DeployFailedBody } from "./deploy-failed-body";
 import { DriftBody } from "./drift-body";
 import { DrillLeftoverBody } from "./drill-leftover-body";
 import { HygieneBody } from "./hygiene-body";
+import { IacDriftedBody } from "./iac-drifted-body";
 import { SecretBody } from "./secret-body";
 import { StorageWillFillBody } from "./storage-will-fill-body";
 
@@ -47,3 +48,5 @@ registerEvidenceBody("drill.leftover", DrillLeftoverBody);
 registerEvidenceBody("secret.rotation-overdue", SecretBody);
 // The deploy kind of spec 058 shows the failed deploy's revisions and the runner's last events.
 registerEvidenceBody("deploy.failed", DeployFailedBody);
+// The IaC kind of spec 073 lists the workspace's resources that differ (names only, no values).
+registerEvidenceBody("iac.drifted", IacDriftedBody);

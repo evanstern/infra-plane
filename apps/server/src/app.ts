@@ -28,6 +28,7 @@ import {
   createQa,
   createQaConfirmations,
   createQaReview,
+  type DeployRunners,
   type DeployService,
   type DetectorService,
   type DrillService,
@@ -58,6 +59,7 @@ import { buildEvals } from "./evals-wiring.js";
 import { type BuiltHostPorts, buildHostPorts } from "./host-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { hypervisorLabel } from "./hypervisor-label.js";
+import { buildDriftChecks } from "./iac-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { sourceSettingsOf } from "./mcp-sources-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
@@ -142,6 +144,8 @@ export const buildDomainServices = (
   hostPorts: BuiltHostPorts | null;
   /** Null when no deploy runner is configured (spec 058). */
   deploys: DeployService | null;
+  /** The deploy runners, for each stack's check mode (spec 073); null with `deploys`. */
+  deployRunners: DeployRunners | null;
 } => {
   const runtime =
     deps.runtime ?? buildRuntime(deps.config, { clock: deps.clock })?.inventory ?? null;
@@ -248,6 +252,7 @@ export const buildDomainServices = (
     drillJob: drills ? drills.job({ gate, backups }) : null,
     hostPorts,
     deploys: deployWiring?.service ?? null,
+    deployRunners: deployWiring?.runners ?? null,
   };
 };
 
@@ -294,6 +299,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     drillJob?: JobKind | null;
     hostPorts?: BuiltHostPorts | null;
     deploys?: DeployService | null;
+    deployRunners?: DeployRunners | null;
   } =
     deps.inventory && deps.gate
       ? { inventory: deps.inventory, gate: deps.gate }
@@ -341,15 +347,33 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     }) ??
     undefined;
   // Deploy records and runners (spec 058): handed in, built with the gate, or built here.
+  const localDeploy =
+    (deps.deploys ?? domain.deploys)
+      ? null
+      : buildDeployWiring(deps.config, {
+          store: deps.store,
+          clock: deps.clock,
+          catalog: () => catalogRef,
+        });
   const deploys: DeployService | undefined =
-    deps.deploys ??
-    domain.deploys ??
-    buildDeployWiring(deps.config, {
-      store: deps.store,
-      clock: deps.clock,
-      catalog: () => catalogRef,
-    })?.service ??
-    undefined;
+    deps.deploys ?? domain.deploys ?? localDeploy?.service ?? undefined;
+  const deployRunners =
+    deps.deployRunners ?? domain.deployRunners ?? localDeploy?.runners ?? undefined;
+  // Scheduled drift checks (spec 073): handed in, or built over the drift, deploy and IaC ports.
+  const builtDriftChecks =
+    deps.driftChecks && deps.reconciler
+      ? null
+      : buildDriftChecks(deps.config, {
+          store: deps.store,
+          clock: deps.clock,
+          gate: deps.gate ?? domain.gate,
+          ...(drift ? { drift } : {}),
+          ...(deploys ? { deploys } : {}),
+          ...(deployRunners ? { deployRunners } : {}),
+        });
+  const driftChecks = deps.driftChecks ?? builtDriftChecks?.service;
+  const reconciler = deps.reconciler ?? builtDriftChecks?.reconciler;
+  const driftCheckJob = deps.driftCheckJob ?? builtDriftChecks?.job;
   const known = deps.health ?? domain.health;
   const monitoring =
     known !== undefined || domain.health === null
@@ -408,6 +432,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       ...(health ? { health } : {}),
       ...(storage ? { storage } : {}),
       ...(drift ? { drift } : {}),
+      ...(driftChecks ? { driftChecks } : {}),
       ...(secrets ? { secrets } : {}),
       ...(deploys ? { deploys } : {}),
       ...(hygiene ? { hygiene } : {}),
@@ -513,6 +538,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(catalog ? { catalog } : {}),
     ...(coverage ? { coverage } : {}),
     ...(drift ? { drift } : {}),
+    ...(driftChecks ? { driftChecks } : {}),
+    ...(reconciler ? { reconciler } : {}),
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
     dependencies: dependencyWiring.service,
@@ -547,6 +574,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         jobServices: reports.jobServices(),
         ...(builtHygiene ? { hygieneJob: builtHygiene.job } : {}),
         ...(drillJob ? { drillJob } : {}),
+        ...(driftCheckJob ? { driftCheckJob } : {}),
       }),
     timeline,
     reports,

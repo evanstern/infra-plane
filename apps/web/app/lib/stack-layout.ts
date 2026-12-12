@@ -1,6 +1,7 @@
 import type {
   DeploysResponse,
   LogStoreView,
+  ReconcileView,
   RuntimeHostState,
   StackDetail,
 } from "@infra-plane/contracts";
@@ -17,4 +18,6 @@ export interface StackLayoutData {
   logStore?: LogStoreView | null;
   /** The stack's deploys and the runner that serves it (spec 058); null when the read failed. */
   deploys?: DeploysResponse | null;
+  /** The stack's reconcile switch (spec 073); null when drift checks are not configured. */
+  reconcile?: ReconcileView | null;
 }

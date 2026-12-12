@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
 import { chartPayloadSchema } from "./display.js";
+import { driftEvidenceKindSchema } from "./drift.js";
 
 export const INBOX_GROUPS = ["cannot-wait", "this-week", "when-you-can"] as const;
 export const inboxGroupSchema = z.enum(INBOX_GROUPS);
@@ -23,6 +24,8 @@ export const evidenceRowSchema = z.object({
   at: z.string(),
   /** The fact is past its freshness limit. */
   stale: z.boolean(),
+  /** For `drift.detected` (spec 073): which kind of evidence the row is. Absent on other kinds. */
+  kind: driftEvidenceKindSchema.optional(),
 });
 export type EvidenceRowView = z.infer<typeof evidenceRowSchema>;
 

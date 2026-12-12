@@ -244,7 +244,7 @@ describe("tools/list golden with a desired-state source", () => {
     await h.close();
   });
 
-  it("adds get_drift and nothing else to the default tool list", async () => {
+  it("adds get_drift and list_drift_checks (spec 073) and nothing else to the default tool list", async () => {
     const tools = (await rpc(h, secret, "tools/list", {})).result?.tools as { name: string }[];
     const text = `${JSON.stringify(tools, null, 2)}\n`;
     if (process.env.UPDATE_GOLDEN === "1") writeFileSync(GOLDEN, text);
@@ -252,8 +252,8 @@ describe("tools/list golden with a desired-state source", () => {
     const base = JSON.parse(
       readFileSync(join(dirname(GOLDEN), "mcp-tools-list.golden.json"), "utf8"),
     ) as { name: string }[];
-    expect(tools.map((t) => t.name).filter((n) => n !== "get_drift")).toEqual(
-      base.map((t) => t.name),
-    );
+    expect(
+      tools.map((t) => t.name).filter((n) => n !== "get_drift" && n !== "list_drift_checks"),
+    ).toEqual(base.map((t) => t.name));
   });
 });
