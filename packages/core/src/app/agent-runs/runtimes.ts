@@ -12,7 +12,10 @@ import {
 } from "@infra-plane/contracts";
 import { newId } from "../../domain/ids.js";
 import { GateError } from "../../domain/plan.js";
-import type { AgentRuntimePort } from "../../ports/agent-runtime.js";
+import type {
+  AgentRuntimeCapabilities,
+  AgentRuntimePort,
+} from "../../ports/agent-runtime.js";
 import { isPortError } from "../../ports/errors.js";
 import type { RecordStorePort, StoredRecord } from "../../ports/record-store.js";
 import type { AgentKeyService } from "../agent-keys.js";
@@ -57,6 +60,21 @@ export const roleOf = (r: Pick<AgentRuntimeRecord, "role">): RuntimeRole =>
 export const toolSetForRole = (role: RuntimeRole): string =>
   role === "investigator" ? INVESTIGATOR_TOOL_SET.id : DEFAULT_AGENT_TOOL_SET.id;
 
+/** An adapter may offer a cheap read of its runtime (a list or ping); Check in Settings uses it. */
+export interface AgentRuntimeProbe {
+  probe(): Promise<unknown>;
+}
+
+const hasProbe = (p: AgentRuntimePort): p is AgentRuntimePort & AgentRuntimeProbe =>
+  typeof (p as Partial<AgentRuntimeProbe>).probe === "function";
+
+/** What Check reports. `detail` is a port code or a message that names a variable, never a value. */
+export interface AgentRuntimeCheckResult {
+  readonly ok: boolean;
+  readonly status: string;
+  readonly detail: string;
+}
+
 export interface AgentRuntimeService {
   /** Adapter kinds this deployment can add. */
   kinds(): string[];
@@ -73,6 +91,10 @@ export interface AgentRuntimeService {
   revoke(id: string): Promise<AgentRuntimeRecord | null>;
   /** The adapter of a runtime, built once. Throws GateError not-found or precheck-failed. */
   port(id: string): Promise<AgentRuntimePort>;
+  /** What the runtime's adapter can do; null when it cannot be built here. */
+  capabilities(id: string): Promise<AgentRuntimeCapabilities | null>;
+  /** A cheap read on the runtime (spec 079 D4). Null for an unknown runtime; never throws. */
+  check(id: string): Promise<AgentRuntimeCheckResult | null>;
 }
 
 export interface AgentRuntimeServiceOptions {
@@ -178,7 +200,7 @@ export const createAgentRuntimeService = (
     return { runtime: record, secret };
   };
 
-  return {
+  const service: AgentRuntimeService = {
     kinds: () => Object.keys(factories),
     list,
     get: (id) => store.get<AgentRuntimeRecord>("agent-runtime", id),
@@ -233,5 +255,42 @@ export const createAgentRuntimeService = (
       ports.set(id, port);
       return port;
     },
+
+    async capabilities(id) {
+      try {
+        return (await service.port(id)).capabilities();
+      } catch {
+        return null;
+      }
+    },
+
+    async check(id) {
+      const record = await store.get<AgentRuntimeRecord>("agent-runtime", id);
+      if (!record) return null;
+      if (record.revokedAt !== null) {
+        return { ok: false, status: "Revoked", detail: "the runtime is revoked" };
+      }
+      let port: AgentRuntimePort;
+      try {
+        port = await service.port(id);
+      } catch (err) {
+        // A GateError message names a variable only, never a value.
+        const detail = err instanceof GateError ? err.message : "the adapter could not be built";
+        return { ok: false, status: "NotConfigured", detail };
+      }
+      if (!hasProbe(port)) {
+        return { ok: true, status: "Reachable", detail: "the adapter runs in this process" };
+      }
+      try {
+        await port.probe();
+        return { ok: true, status: "Reachable", detail: "the runtime answered" };
+      } catch (err) {
+        const code = isPortError(err) ? err.code : "Unreachable";
+        // Port messages are fixed text (no URL, no key); show the code and that text only.
+        const text = isPortError(err) ? err.message : "the runtime could not be reached";
+        return { ok: false, status: code, detail: text };
+      }
+    },
   };
+  return service;
 };
