@@ -10,6 +10,7 @@ import {
   getHypervisorTemplates,
   getInventory,
   getLogStore,
+  getNodeHousekeeping,
   getProvisioningProfiles,
   isSignedOut,
   loadSignedIn,
@@ -30,7 +31,7 @@ export function meta({ params }: Route.MetaArgs) {
 // The node's frame: its header and tab list; each tab is a child route (lib/entity-tabs.ts).
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return loadSignedIn(async () => {
-    const [inventory, canBackUp, health, hygiene, logStore, templates, canProvision] =
+    const [inventory, canBackUp, health, hygiene, logStore, templates, canProvision, housekeeping] =
       await Promise.all([
         getInventory(),
         getBackupCapabilities().then(
@@ -49,6 +50,8 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
           (r) => r.profiles.length > 0,
           () => false,
         ),
+        // The Housekeeping panel on the Overview (spec 110); a failed read leaves it out.
+        getNodeHousekeeping(params.node).catch(() => null),
       ]);
     const node = inventory.nodes.find((n) => n.name === params.node) ?? null;
     return {
@@ -57,6 +60,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       canBackUp,
       templates,
       canProvision,
+      housekeeping,
       name: params.node,
       tabs: node
         ? [
@@ -82,7 +86,8 @@ export function HydrateFallback() {
 
 export default function NodeLayout({ loaderData }: Route.ComponentProps) {
   if (isSignedOut(loaderData)) return <SignInCard />;
-  const { node, inventory, canBackUp, templates, canProvision, name, tabs } = loaderData;
+  const { node, inventory, canBackUp, templates, canProvision, housekeeping, name, tabs } =
+    loaderData;
   if (!node) {
     return (
       <section className="space-y-4">
@@ -95,7 +100,14 @@ export default function NodeLayout({ loaderData }: Route.ComponentProps) {
       </section>
     );
   }
-  const context: NodeLayoutData = { node, inventory, canBackUp, templates, canProvision };
+  const context: NodeLayoutData = {
+    node,
+    inventory,
+    canBackUp,
+    templates,
+    canProvision,
+    housekeeping,
+  };
   return (
     <div className="space-y-6">
       <EntityFrame
