@@ -15,6 +15,7 @@ import { formatTime } from "@infra-plane/ui/lib/format";
 import { Link } from "react-router";
 import {
   engineAddress,
+  lastKnownText,
   latencyText,
   outcomeText,
   retrievalGlanceText,
@@ -23,6 +24,7 @@ import {
 import { ENTITY_TABS } from "~/lib/entity-tabs";
 import { AdapterTag, PersonalTag } from "./adapter-tag";
 import { TryASearch } from "./try-a-search";
+import { UnreachableBanner } from "./unreachable-banner";
 
 const CAPABILITY_LABELS: Record<string, string> = {
   search: "Search",
@@ -74,9 +76,11 @@ export function EngineOverview({ detail }: { detail: EngineDetail }) {
     ["Latency", latencySummary(detail)],
     ["Runs on", detail.runsOn ?? "Outside the estate. infra-plane sees only its endpoint."],
   ];
+  const unreachable = engine.state === "unreachable";
   const otherTabs = ENTITY_TABS.engine.filter((t) => t.id !== "overview");
   return (
     <div className="space-y-6">
+      <UnreachableBanner detail={detail} />
       <TryASearch detail={detail} />
 
       <Card data-slot="engine-facts">
@@ -148,7 +152,16 @@ export function EngineOverview({ detail }: { detail: EngineDetail }) {
                     {CAPABILITY_LABELS[c.id] ?? c.id}
                   </TableHead>
                   <TableCell>
-                    <StatusBadge family="Capability" state={c.state} />
+                    {unreachable ? (
+                      <>
+                        <StatusBadge family="Capability" state="unknown" />
+                        <span data-slot="last-known" className="ml-2 text-muted-foreground">
+                          {lastKnownText(c.state)}
+                        </span>
+                      </>
+                    ) : (
+                      <StatusBadge family="Capability" state={c.state} />
+                    )}
                   </TableCell>
                   <TableCell className="whitespace-normal text-sm">{c.sentence}</TableCell>
                 </TableRow>

@@ -92,7 +92,9 @@ export function buildAssistContext(input: ContextInput): {
             ? `service:${params.service}`
             : params.node
               ? `node:${params.node}`
-              : null;
+              : params.engine
+                ? `engine:${params.engine}`
+                : null;
       if (entity) raw = { entity };
       break;
     }

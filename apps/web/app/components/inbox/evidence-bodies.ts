@@ -9,6 +9,7 @@ import { CheckHistoryBody } from "./check-history-body";
 import { DeployFailedBody } from "./deploy-failed-body";
 import { DriftBody } from "./drift-body";
 import { DrillLeftoverBody } from "./drill-leftover-body";
+import { EngineUnreachableBody } from "./engine-unreachable-body";
 import { HygieneBody } from "./hygiene-body";
 import { IacDriftedBody } from "./iac-drifted-body";
 import { ImageUpdateBody } from "./image-update-body";
@@ -63,3 +64,5 @@ registerEvidenceBody("iac.drifted", IacDriftedBody);
 registerEvidenceBody("vm.proposal", VmProposalBody);
 // The image update kind of spec 075 shows the tags, stacks, the model's summary and the pull request.
 registerEvidenceBody("image.update", ImageUpdateBody);
+// The engine kind of spec 085 says what an unreachable engine means for answers.
+registerEvidenceBody("engine.unreachable", EngineUnreachableBody);
