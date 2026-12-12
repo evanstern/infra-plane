@@ -10,7 +10,7 @@ This runbook carries over everything in the wave-1, wave-2 and wave-3 runbooks
 source order, the lanes, tiers and dispatch, the per-PR gates, and W3-OC-1 to W3-OC-5. Read those
 first. This file adds wave 4's scope, order, checkpoints and log.
 
-**Status:** proposed · operator sign-off: pending
+**Status:** signed off · operator sign-off: Evan, 2026-12-12 19:59Z ("Sign off, lanes merge on green")
 
 ## State when this runbook was written (2026-12-12, about 12:45Z)
 
@@ -18,7 +18,7 @@ first. This file adds wave 4's scope, order, checkpoints and log.
   - Lane A: TASK-104, 125, 41, 70, 105 and 106 (PRs 72, 77, 86, 90, 97, 98).
   - Lane B: TASK-52, 51, 50, 49 and 53.
   - Lane C: TASK-60, 62, 61 and 63.
-- **Lane D is still running wave 3:** TASK-102 (pass-through tools) and then TASK-55, 57 and 77.
+- **Lane D was still running wave 3:** TASK-102 (pass-through tools) and then TASK-55, 57 and 77. It finished at 16:03Z (PR 106, cb75e4a).
 - **Other threads, outside the sweep:**
   - live testing has filed bug and UX cards and fixed some backup cards (TASK-112, 129, 134, 145);
   - the context-engines thread has carded TASK-136 to 144.
