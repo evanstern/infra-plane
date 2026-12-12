@@ -7,6 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-12T10:04:00Z'
+updated_date: '2026-12-12T10:10:00Z'
 labels:
   - backups
 dependencies: []
@@ -22,9 +23,17 @@ Found 2026-12-12 in production. The vm.backup precheck only tests that the stora
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A plan is refused, with the missing privilege and path, when the token lacks VM.Backup on the VM or Datastore.AllocateSpace on the storage
-- [ ] #2 A plan is refused, with both sizes, when the backup could need more space than the storage has free
-- [ ] #3 A plan is refused, with the disk names, when a physical disk would be included
+- [x] #1 A plan is refused, with the missing privilege and path, when the token lacks VM.Backup on the VM or Datastore.AllocateSpace on the storage
+- [x] #2 A plan is refused, with both sizes, when the backup could need more space than the storage has free
+- [x] #3 A plan is refused, with the disk names, when a physical disk would be included
 - [ ] #4 A safe backup is still planned and applied as before
-- [ ] #5 docs/deploy.md describes the three refusals and how to resolve each
+- [x] #5 docs/deploy.md describes the three refusals and how to resolve each
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+Read-only run of the built check against a real Proxmox VE 8.4 with the app's own token, 2026-12-12: a VM with a physical disk refused, four VMs refused on the small storage, all others allowed. Gate failures in pnpm check come from main (inbox test options and a fixed date in log-drafts.test.ts); the fixes are in open PRs 90 and 91.
+<!-- SECTION:NOTES:END -->
