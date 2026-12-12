@@ -3,9 +3,11 @@ id: TASK-116
 title: >-
   Approval in chat: remove the open-the-raw-change condition and format the raw
   change
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T04:37:00Z'
+updated_date: '2026-12-12T20:51:44Z'
 labels:
   - decision
   - web
@@ -28,3 +30,9 @@ Operator feedback 2026-12-12, during live test 3, on approving a non-destructive
 - [ ] #4 The raw change shows parameters as formatted, labelled values, not as one line of JSON
 - [ ] #5 The ADR states the rule for destructive plans
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 093, ADR-0080 supersedes ADR-0022 decision 8 (operator's own request on the card). Approve in the chat plan block without opening the raw change; destructive plans unchanged (plan page + acknowledgement); raw change params as labelled, formatted values. One sonnet dispatch.
+<!-- SECTION:PLAN:END -->
