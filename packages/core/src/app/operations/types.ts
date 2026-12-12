@@ -20,8 +20,10 @@ import type { Actor } from "../../domain/audit.js";
 import type { HypervisorPort } from "../../ports/hypervisor.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import type { AgentKeyService } from "../agent-keys.js";
+import type { AlertService } from "../alerts/service.js";
 import type { AuditService } from "../audit-service.js";
 import type { BackupService } from "../backups.js";
+import type { DetectorService } from "../detectors/service.js";
 import type { Gate } from "../gate.js";
 import type { HealthService } from "../health.js";
 import type { InboxService } from "../inbox/service.js";
@@ -49,6 +51,10 @@ export interface OperationServices {
   readonly health?: HealthService;
   readonly inbox: InboxService;
   readonly timeline: TimelineService;
+  /** The alert service; present when `IP_ALERTS_FILE` or the demo configures alerts (spec 059). */
+  readonly alerts?: AlertService;
+  /** The detector service; present when alerts are configured, even with no detectors (spec 059). */
+  readonly detectors?: DetectorService;
 }
 
 /** What an operation touches (ADR-0022 decision 5). */

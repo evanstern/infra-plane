@@ -42,6 +42,9 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_timeline",
     "inbox_list",
     "inbox_item",
+    "list_alert_groups",
+    "get_alert_group",
+    "list_detectors",
   ],
 };
 
@@ -92,13 +95,16 @@ export type PortFeatures = Readonly<Record<string, unknown>>;
 /** The features of the ports the services hold. */
 export const portFeatures = (
   services: Pick<OperationServices, "hypervisor"> &
-    Partial<Pick<OperationServices, "runtime" | "health">>,
+    Partial<Pick<OperationServices, "runtime" | "health" | "alerts" | "detectors">>,
 ): PortFeatures => ({
   hypervisor: services.hypervisor.capabilities(),
   // The runtime "port" is present when the inventory service exists, i.e. hosts are configured.
   ...(services.runtime ? { runtime: { hosts: true } } : {}),
   // The health service exists when a health source or a runtime host is configured (spec 045).
   ...(services.health ? { health: { sources: true } } : {}),
+  // The alert and detector services exist when alerts are configured (spec 059).
+  ...(services.alerts ? { alerts: { groups: true } } : {}),
+  ...(services.detectors ? { detectors: { list: true } } : {}),
 });
 
 /** True when the dotted path resolves to `true` in that port's capabilities; missing is false. */
