@@ -148,7 +148,7 @@ export const createFakeIacRunner = (seed: FakeIacRunnerSeed): FakeIacRunner => {
     return `fake_vm.${dot > 0 ? base.slice(0, dot) : base}`;
   };
   const checkDeadline = (deadline: Date): void => {
-    if (deadline.getTime() <= Date.now() || unreachable) {
+    if (deadline.getTime() <= now().getTime() || unreachable) {
       throw new PortError("Unreachable", `${seed.id} was called past its deadline`);
     }
   };
@@ -356,7 +356,7 @@ export const createFakeIacRunner = (seed: FakeIacRunnerSeed): FakeIacRunner => {
       get(workspace).stateEpoch += 1;
     },
     async checkDrift(workspace, deadline): Promise<IacWorkspaceFinding> {
-      if (deadline.getTime() <= Date.now() || unreachable) {
+      if (deadline.getTime() <= now().getTime() || unreachable) {
         throw new PortError("Unreachable", `${seed.id} was called past its deadline`);
       }
       const s = get(workspace);

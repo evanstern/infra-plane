@@ -13,6 +13,8 @@ export interface FakeNotifierOptions {
   readonly name: string;
   readonly kind?: string;
   readonly capabilities?: NotifierCapabilities;
+  /** Clock the deadline is compared with and `at` is stamped from. Default: wall time. */
+  readonly clock?: () => Date;
 }
 
 export interface SentNotification {
@@ -45,6 +47,7 @@ const FAIL_TEXT: Record<FailCode, string> = {
 };
 
 export const createFakeNotifier = (opts: FakeNotifierOptions): FakeNotifier => {
+  const clock = opts.clock ?? (() => new Date());
   const caps: NotifierCapabilities = opts.capabilities ?? {
     actions: false,
     priority: true,
@@ -84,7 +87,7 @@ export const createFakeNotifier = (opts: FakeNotifierOptions): FakeNotifier => {
     },
     async send(n, deadline) {
       attempts += 1;
-      const remaining = deadline.getTime() - Date.now();
+      const remaining = deadline.getTime() - clock().getTime();
       if (remaining <= 0) {
         throw new PortError("Unreachable", `${opts.name} send past its deadline`);
       }
@@ -102,7 +105,7 @@ export const createFakeNotifier = (opts: FakeNotifierOptions): FakeNotifier => {
       }
       if (failing) throw new PortError(failing, `${opts.name}: ${FAIL_TEXT[failing]}`);
       const providerId = `fake-${sent.length + 1}`;
-      sent.push({ notification: n, deadline, providerId, at: new Date() });
+      sent.push({ notification: n, deadline, providerId, at: clock() });
       return { providerId };
     },
   };

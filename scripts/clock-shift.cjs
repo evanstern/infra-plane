@@ -17,21 +17,26 @@ const SHIFT_MS =
     : 7_200_000;
 
 if (!RealDate.__clockShifted) {
-  class ShiftedDate extends RealDate {
-    constructor(...args) {
-      if (args.length === 0) {
-        super(RealDate.now() + SHIFT_MS);
-      } else {
-        super(...args);
-      }
-    }
-
-    static now() {
-      return RealDate.now() + SHIFT_MS;
-    }
-  }
-
-  Object.defineProperty(ShiftedDate, "__clockShifted", { value: true });
-  Object.defineProperty(ShiftedDate, "name", { value: "Date" });
+  // A Proxy over the real Date keeps one prototype, so values made by structuredClone,
+  // JSON revivers or native code are still `instanceof Date`.
+  const ShiftedDate = new Proxy(RealDate, {
+    construct(target, args, newTarget) {
+      const made = args.length === 0 ? [RealDate.now() + SHIFT_MS] : args;
+      return Reflect.construct(target, made, newTarget === ShiftedDate ? target : newTarget);
+    },
+    apply() {
+      return new RealDate(RealDate.now() + SHIFT_MS).toString();
+    },
+    get(target, prop, receiver) {
+      if (prop === "now") return () => RealDate.now() + SHIFT_MS;
+      if (prop === "__clockShifted") return true;
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+  Object.defineProperty(RealDate.prototype, "constructor", {
+    value: ShiftedDate,
+    writable: true,
+    configurable: true,
+  });
   globalThis.Date = ShiftedDate;
 }
