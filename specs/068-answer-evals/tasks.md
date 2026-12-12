@@ -13,7 +13,7 @@
 ## Phase 2: Records, API, web
 
 - [x] T006 Core and API: eval-run records, `IP_EVAL_SETS`, routes, audit, operator-only
-- [ ] T007 Web: Settings > Answer quality with runs, metrics, trend and case table
+- [x] T007 Web: Settings > Answer quality with runs, metrics, trend and case table
 - [ ] T008 e2e: run the demo set from Settings and see its metrics
 - [ ] T009 Screens; 1440 and 390; light and dark
 - [ ] T010 Biome, `pnpm check`, token check, deny-list
