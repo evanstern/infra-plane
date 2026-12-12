@@ -1,11 +1,11 @@
 ---
 id: TASK-129
 title: 'Inbox: name the hypervisor''s two reads so one host does not look like two'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-12T06:01:00Z'
-updated_date: '2026-12-12T06:05:00Z'
+updated_date: '2026-12-12T06:42:00Z'
 labels: []
 dependencies: []
 priority: medium
@@ -31,3 +31,9 @@ Found 2026-12-12 in production. The Inbox quiet panel lists two sources, both na
 <!-- SECTION:NOTES:BEGIN -->
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The Inbox names the two reads of one host, for example Proxmox: VMs and Proxmox: backups, and counts reads that answered. Merged in PR 81.
+<!-- SECTION:FINAL_SUMMARY:END -->
