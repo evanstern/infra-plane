@@ -1,11 +1,11 @@
-import type { ApprovalView, DisplayPart } from "@infra-plane/contracts";
+import type { ApprovalView, DisplayPart, PlanRawChange } from "@infra-plane/contracts";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { DisplayBlock } from "../src/components/ds/display-blocks";
 import { PlanBlock, PlanBlockCompact, PlanRow } from "../src/components/ds/plan-block";
-import { PlanCard } from "../src/components/ds/plan-card";
+import { PlanCard, RawChangeSection, rawChangeLines } from "../src/components/ds/plan-card";
 import {
   blastRadiusSix,
   chatPlanCompact,
@@ -18,28 +18,57 @@ const NOW = Date.parse("2026-12-09T12:05:00Z");
 const noop = () => undefined;
 
 describe("PlanBlock", () => {
-  it("keeps Approve disabled, with the reason in text, until the raw change is opened", async () => {
+  it("enables Approve without opening the raw change, which stays closed by default (ADR-0080)", () => {
     const onApprove = vi.fn();
     render(<PlanBlock plan={chatPlanFull} nowMs={NOW} onApprove={onApprove} onReject={noop} />);
     const approve = screen.getByRole("button", { name: /^Approve/ }) as HTMLButtonElement;
-    expect(approve.disabled).toBe(true);
-    expect(screen.getByText("Open the raw change to enable Approve.")).toBeTruthy();
-    // The closed section shows the first lines of the change.
+    expect(approve.disabled).toBe(false);
+    expect(screen.queryByText(/Open the raw change to enable Approve/)).toBeNull();
+    // The raw change is closed, and its section shows the first lines of the change.
+    const section = document.querySelector('[data-slot="raw-change"]') as HTMLElement;
+    expect(section.getAttribute("data-open")).toBe("false");
     expect(screen.getByText(/\$ qm reboot 9001/)).toBeTruthy();
-    await userEvent.click(screen.getByText("The raw change"));
-    expect((screen.getByRole("button", { name: /^Approve/ }) as HTMLButtonElement).disabled).toBe(
-      false,
-    );
-    expect(screen.queryByText("Open the raw change to enable Approve.")).toBeNull();
   });
 
-  it("keeps Approve disabled for a plan with a warning, even with the raw change open, and points to the plan page (spec 081 D11)", async () => {
+  it("approves from a click on Approve alone", async () => {
+    const onApprove = vi.fn();
+    render(<PlanBlock plan={chatPlanFull} nowMs={NOW} onApprove={onApprove} onReject={noop} />);
+    await userEvent.click(screen.getByRole("button", { name: /^Approve/ }));
+    expect(onApprove).toHaveBeenCalledExactlyOnceWith(chatPlanFull.version);
+  });
+
+  it("opens the raw change on a click and shows labelled params", async () => {
+    const withParams = {
+      ...chatPlanFull,
+      rawChange: {
+        action: "snapshot.create" as const,
+        params: { name: "before-change", keepMemory: false },
+        steps: [
+          {
+            index: 0,
+            kind: "snapshot.create" as const,
+            params: { name: "before-change", keepMemory: false },
+          },
+        ],
+      },
+    };
+    render(<PlanBlock plan={withParams} nowMs={NOW} onApprove={vi.fn()} onReject={noop} />);
+    await userEvent.click(screen.getByText("The raw change"));
+    const section = document.querySelector('[data-slot="raw-change"]') as HTMLElement;
+    expect(section.getAttribute("data-open")).toBe("true");
+    const dts = within(section)
+      .getAllByRole("term")
+      .map((t) => t.textContent);
+    expect(dts).toContain("keepMemory");
+    expect(within(section).getAllByText("false").length).toBeGreaterThan(0);
+  });
+
+  it("keeps Approve disabled for a plan with a warning, and points to the plan page (spec 081 D11)", async () => {
     const warned = {
       ...chatPlanFull,
       warnings: [{ code: "backup.too-big", message: "The backup is estimated at 250.0 GB." }],
     };
     render(<PlanBlock plan={warned} nowMs={NOW} onApprove={vi.fn()} onReject={noop} />);
-    await userEvent.click(screen.getByText("The raw change"));
     expect((screen.getByRole("button", { name: /^Approve/ }) as HTMLButtonElement).disabled).toBe(
       true,
     );
@@ -58,7 +87,6 @@ describe("PlanBlock", () => {
         onReject={onReject}
       />,
     );
-    await userEvent.click(screen.getByText("The raw change"));
     await userEvent.click(screen.getByRole("button", { name: /^Approve/ }));
     expect(onApprove).toHaveBeenCalledExactlyOnceWith(2);
     await userEvent.click(screen.getByRole("button", { name: "Reject" }));
@@ -68,7 +96,6 @@ describe("PlanBlock", () => {
   it("binds no global shortcut: cmd+Enter approves nothing", async () => {
     const onApprove = vi.fn();
     render(<PlanBlock plan={chatPlanFull} nowMs={NOW} onApprove={onApprove} onReject={noop} />);
-    await userEvent.click(screen.getByText("The raw change"));
     await userEvent.keyboard("{Meta>}{Enter}{/Meta}");
     expect(onApprove).not.toHaveBeenCalled();
   });
@@ -219,5 +246,86 @@ describe("PlanBlock blast radius", () => {
   it("shows no section when the payload has none", () => {
     render(<PlanBlock plan={chatPlanFull} nowMs={NOW} onApprove={noop} onReject={noop} />);
     expect(screen.queryByText(/Blast radius/)).toBeNull();
+  });
+});
+
+describe("raw change formatting (spec 093 D3)", () => {
+  const raw: PlanRawChange = {
+    action: "snapshot.delete",
+    params: {
+      name: "before-change",
+      count: 3,
+      live: true,
+      note: null,
+      few: ["a", "b", "c"],
+      many: ["a", "b", "c", "d"],
+      nested: { size: 2, deep: { x: 1 }, tags: ["p", "q"] },
+    },
+    steps: [{ index: 0, kind: "snapshot.delete", params: { names: ["s1", "s2"] } }],
+  };
+
+  it("lists each key as a label with a formatted value, in key order", () => {
+    render(<RawChangeSection raw={raw} />);
+    const section = document.querySelector('[data-slot="raw-change"]') as HTMLElement;
+    const list = within(section).getByRole("list", { name: "Raw action parameters" });
+    const terms = within(list)
+      .getAllByRole("term")
+      .map((t) => t.textContent);
+    expect(terms.slice(0, 7)).toEqual(["name", "count", "live", "note", "few", "many", "nested"]);
+    const value = (key: string) =>
+      within(list).getByText(key, { selector: "dt" }).nextElementSibling as HTMLElement;
+    expect(value("name").textContent).toBe("before-change");
+    expect(value("count").textContent).toBe("3");
+    expect(value("live").textContent).toBe("true");
+    expect(value("note").textContent).toBe("none");
+    expect(value("few").textContent).toBe("a, b, c");
+    // Longer than three: one per line.
+    expect(
+      within(value("many"))
+        .getAllByRole("listitem")
+        .map((i) => i.textContent),
+    ).toEqual(["a", "b", "c", "d"]);
+    // One level of nesting becomes a sub-list; the next level is compact JSON.
+    const nested = value("nested");
+    expect(
+      within(nested).getByText("size", { selector: "dt" }).nextElementSibling?.textContent,
+    ).toBe("2");
+    expect(
+      within(nested).getByText("deep", { selector: "dt" }).nextElementSibling?.textContent,
+    ).toBe('{"x":1}');
+    expect(
+      within(nested).getByText("tags", { selector: "dt" }).nextElementSibling?.textContent,
+    ).toBe("p, q");
+    // No single JSON line of the whole params.
+    expect(screen.queryByText(/\{"name":"before-change"/)).toBeNull();
+  });
+
+  it("builds the preview lines as key: value, nested keys indented", () => {
+    const lines = rawChangeLines(raw);
+    expect(lines.slice(0, 8)).toEqual([
+      "snapshot.delete",
+      "name: before-change",
+      "count: 3",
+      "live: true",
+      "note: none",
+      "few: a, b, c",
+      "many: a, b, c, d",
+      "nested:",
+    ]);
+    expect(lines).toContain("  size: 2");
+    expect(lines).toContain('  deep: {"x":1}');
+    expect(lines).toContain("step 1: snapshot.delete");
+    expect(lines).toContain("  names: s1, s2");
+  });
+
+  it("keeps the adapter's command verbatim in the preview and the body", () => {
+    expect(rawChangeLines({ ...raw, command: "qm reboot 9001" })).toEqual(["$ qm reboot 9001"]);
+  });
+
+  it("shows the first lines as key: value while collapsed", () => {
+    render(<RawChangeSection raw={raw} mode="collapsed" />);
+    const peek = document.querySelector('[data-slot="raw-peek"]') as HTMLElement;
+    expect(peek.textContent).toContain("name: before-change");
+    expect(peek.textContent).toContain("…");
   });
 });
