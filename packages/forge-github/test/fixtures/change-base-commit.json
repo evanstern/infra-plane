@@ -1,0 +1,9 @@
+{
+  "sha": "aa11bb22cc33dd44ee55ff66aa77bb88cc99dd00",
+  "message": "Example base commit",
+  "tree": {
+    "sha": "1111111111111111111111111111111111111111",
+    "url": "https://api.github.example.internal/repos/example/infra/git/trees/1111111111111111111111111111111111111111"
+  },
+  "parents": []
+}

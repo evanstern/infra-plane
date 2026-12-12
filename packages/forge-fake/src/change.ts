@@ -1,0 +1,103 @@
+// In-memory change side of the forge (spec 072 D4): files by repository and ref, and the pull
+// requests opened against them. Nothing is merged. For tests and the demo.
+import {
+  type ForgeChangePort,
+  type ForgeFileRequest,
+  type OpenedPullRequest,
+  type OpenPullRequestRequest,
+  PortError,
+} from "@infra-plane/core";
+
+export interface FakeOpenedPullRequest extends OpenPullRequestRequest {
+  readonly number: number;
+  readonly url: string;
+  readonly draft: boolean;
+}
+
+export interface FakeForgeChange extends ForgeChangePort {
+  /** Puts a file on a branch, as if it were already committed there. */
+  putFile(repo: string, ref: string, path: string, content: string): void;
+  /** Every pull request opened, oldest first. */
+  readonly pullRequests: () => readonly FakeOpenedPullRequest[];
+  /** true: every call throws Unreachable. */
+  setDown(down: boolean): void;
+}
+
+export interface FakeForgeChangeOptions {
+  /** Repositories that exist, as `owner/name`. Default: any. */
+  readonly repos?: readonly string[];
+  /** The base branch every repository has. Default "main". */
+  readonly defaultBranch?: string;
+  /** Files already on the default branch. */
+  readonly files?: readonly { repo: string; path: string; content: string }[];
+}
+
+export const FAKE_CHANGE_URL = "https://forge.example.internal";
+
+export const createFakeForgeChange = (options: FakeForgeChangeOptions = {}): FakeForgeChange => {
+  const main = options.defaultBranch ?? "main";
+  const files = new Map<string, string>();
+  const key = (repo: string, ref: string, path: string) => `${repo}@${ref}:${path}`;
+  for (const f of options.files ?? []) files.set(key(f.repo, main, f.path), f.content);
+  const branches = new Map<string, Set<string>>();
+  const prs: FakeOpenedPullRequest[] = [];
+  let down = false;
+
+  const branchesOf = (repo: string): Set<string> => {
+    let s = branches.get(repo);
+    if (!s) {
+      s = new Set([main]);
+      branches.set(repo, s);
+    }
+    return s;
+  };
+  const known = (repo: string) => options.repos === undefined || options.repos.includes(repo);
+  const up = () => {
+    if (down) throw new PortError("Unreachable", "forge is down");
+  };
+
+  return {
+    name: "forge-fake",
+    pullRequests: () => prs.map((p) => ({ ...p })),
+    putFile(repo, ref, path, content) {
+      branchesOf(repo).add(ref);
+      files.set(key(repo, ref, path), content);
+    },
+    setDown(d) {
+      down = d;
+    },
+    async readFile({ repo, ref, path }: ForgeFileRequest) {
+      up();
+      return files.get(key(repo, ref, path)) ?? null;
+    },
+    async openPullRequest(req): Promise<OpenedPullRequest> {
+      up();
+      if (!known(req.repo)) throw new PortError("NotFound", "no such repository");
+      const have = branchesOf(req.repo);
+      if (!have.has(req.base)) throw new PortError("NotFound", "no such base branch");
+      if (have.has(req.branch)) throw new PortError("Exists", "the branch already exists");
+      have.add(req.branch);
+      for (const f of req.files) {
+        // The new branch starts as the base's files, then carries the changed ones.
+        files.set(key(req.repo, req.branch, f.path), f.content);
+      }
+      for (const [k, v] of [...files]) {
+        const prefix = `${req.repo}@${req.base}:`;
+        if (k.startsWith(prefix)) {
+          const own = key(req.repo, req.branch, k.slice(prefix.length));
+          if (!files.has(own)) files.set(own, v);
+        }
+      }
+      const number = prs.filter((p) => p.repo === req.repo).length + 1;
+      const url = `${FAKE_CHANGE_URL}/${req.repo}/pull/${number}`;
+      prs.push({
+        ...req,
+        files: req.files.map((f) => ({ ...f })),
+        draft: req.draft ?? true,
+        number,
+        url,
+      });
+      return { number, url };
+    },
+  };
+};
