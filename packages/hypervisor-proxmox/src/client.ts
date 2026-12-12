@@ -16,11 +16,14 @@ export interface PveClientOptions {
   readonly timeoutMs?: number;
 }
 
+/** A form value: a list is sent as the parameter repeated, as PVE reads array parameters. */
+export type PveFormValue = string | number | readonly string[];
+
 export interface PveClient {
   get(path: string, query?: Record<string, string | number>): Promise<unknown>;
-  post(path: string, form?: Record<string, string | number>): Promise<unknown>;
+  post(path: string, form?: Record<string, PveFormValue>): Promise<unknown>;
   /** PUT with a form body, as PVE expects. Used by disk resize (spec 062). */
-  put(path: string, form?: Record<string, string | number>): Promise<unknown>;
+  put(path: string, form?: Record<string, PveFormValue>): Promise<unknown>;
   /** DELETE; parameters ride the query string, as PVE expects. Used by the restore-drill adapter. */
   delete(path: string, query?: Record<string, string | number>): Promise<unknown>;
 }
@@ -89,18 +92,22 @@ export const createRawPveClient = (
   const send = (
     method: "GET" | "POST" | "PUT" | "DELETE",
     path: string,
-    params: Record<string, string | number> | undefined,
+    params: Record<string, PveFormValue> | undefined,
   ): Promise<RawResponse> =>
     new Promise((resolve, reject) => {
       const qs = new URLSearchParams(
         Object.entries(method === "POST" || method === "PUT" ? {} : (params ?? {})).map(
-          ([k, v]) => [k, String(v)],
+          ([k, v]) => [k, String(v)] as [string, string],
         ),
       ).toString();
       const form =
         method === "POST" || method === "PUT"
           ? new URLSearchParams(
-              Object.entries(params ?? {}).map(([k, v]) => [k, String(v)]),
+              Object.entries(params ?? {}).flatMap(([k, v]): [string, string][] =>
+                typeof v === "string" || typeof v === "number"
+                  ? [[k, String(v)]]
+                  : v.map((x): [string, string] => [k, x]),
+              ),
             ).toString()
           : "";
       const reqHeaders: Record<string, string> = { ...headers, Accept: "application/json" };
@@ -149,7 +156,7 @@ export const createRawPveClient = (
   const call = async (
     method: "GET" | "POST" | "PUT" | "DELETE",
     path: string,
-    params?: Record<string, string | number>,
+    params?: Record<string, PveFormValue>,
   ): Promise<unknown> => {
     let res: RawResponse;
     try {

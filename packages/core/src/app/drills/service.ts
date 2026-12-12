@@ -7,6 +7,7 @@ import { asDate, type RestoreProof } from "../../domain/restore-proof.js";
 import type { DrillCheck, DrillTargetPort } from "../../ports/drill-target.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import { checkResultsOf, type DrillChecks, restoreTargetOf } from "../gate-drill.js";
+import { type DrillExecCheck, isRequired, labelOfCheck } from "./checks.js";
 
 export const DEFAULT_BOOT_TIMEOUT_SEC = 300;
 
@@ -16,6 +17,8 @@ export interface DrillDeclaration {
   readonly subject: string;
   readonly bootTimeoutSec: number;
   readonly files: readonly { readonly path: string; readonly sha256?: string }[];
+  /** Checks that run in the guest (spec 067), after the file checks, in declared order. */
+  readonly checks?: readonly DrillExecCheck[];
 }
 
 /** A throwaway target a drill left behind. */
@@ -56,7 +59,7 @@ export const checksOf = (d: DrillDeclaration | undefined): DrillChecks => {
       : { kind: "file", path: f.path, sha256: f.sha256 },
   );
   return {
-    checks: [{ kind: "boot" }, { kind: "agent" }, ...files],
+    checks: [{ kind: "boot" }, { kind: "agent" }, ...files, ...(d?.checks ?? [])],
     bootTimeoutSec: d?.bootTimeoutSec ?? DEFAULT_BOOT_TIMEOUT_SEC,
   };
 };
@@ -136,7 +139,14 @@ export const createDrillService = (opts: DrillServiceOptions): DrillService => {
             : null,
           failedChecks: (results ?? [])
             .filter((r) => r.status !== "passed")
-            .map((r) => (r.check.kind === "file" ? `file ${r.check.path}` : r.check.kind)),
+            .map((r) => `${labelOfCheck(r.check)}${isRequired(r.check) ? "" : " (advisory)"}`),
+          checks: (results ?? []).map((r) => ({
+            name: labelOfCheck(r.check),
+            kind: r.check.kind,
+            status: r.status,
+            required: isRequired(r.check),
+            detail: r.detail,
+          })),
           teardownFailed: teardownFailed(p),
         };
       });

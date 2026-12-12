@@ -5,8 +5,8 @@ Commit each task as `TASK-105 T0xx: <summary>`. Tests first where behaviour chan
 
 ## Phase 1: Port, drivers, adapters, config
 
-- [ ] T001 Tests: exec capability contracts; drivers (postgres, mysql, sqlite argv/env/parse; http curl then wget); retry, timeout, required and advisory outcomes; secret resolution and the no-leak grep; Proxmox exec fixtures; config schema and startup refusals
-- [ ] T002 Build: port changes, `packages/core/src/app/drills` drivers, proof outcome rule, `drill-proxmox` exec, `drill-fake` scripts, contracts, config, demo declarations, `list_drills` golden, ADR-0046, `docs/restore-drills.md`
+- [x] T001 Tests: exec capability contracts; drivers (postgres, mysql, sqlite argv/env/parse; http curl then wget); retry, timeout, required and advisory outcomes; secret resolution and the no-leak grep; Proxmox exec fixtures; config schema and startup refusals
+- [x] T002 Build: port changes, `packages/core/src/app/drills` drivers, proof outcome rule, `drill-proxmox` exec, `drill-fake` scripts, contracts, config, demo declarations, `list_drills` golden, ADR-0046, `docs/restore-drills.md`
 
 ## Phase 2: Web and proof
 

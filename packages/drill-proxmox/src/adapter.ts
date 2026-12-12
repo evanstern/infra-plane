@@ -12,12 +12,17 @@ import {
   type DrillCapabilities,
   type DrillCheck,
   type DrillCheckResult,
+  type DrillExecFn,
+  type DrillExecRequest,
+  type DrillExecResult,
   type DrillPrepareOptions,
+  type DrillSecrets,
   type DrillTarget,
   type DrillTargetPort,
   drillMarkerDescription,
   isPortError,
   PortError,
+  runExecCheck,
 } from "@infra-plane/core";
 import { type PveClient, pveTaskStatus } from "@infra-plane/hypervisor-proxmox";
 
@@ -38,6 +43,8 @@ export interface ProxmoxDrillTargetOptions {
   readonly pollMs?: number;
   /** Budget for one PVE task (a restore can be long). Default 30 minutes. */
   readonly taskTimeoutMs?: number;
+  /** Pause between attempts of an in-guest check. Default 2000 ms. */
+  readonly retryPauseMs?: number;
   readonly sleep?: (ms: number) => Promise<void>;
   readonly now?: () => number;
 }
@@ -53,7 +60,37 @@ export interface ProxmoxDrillTarget extends DrillTargetPort {
 const CAPABILITIES: DrillCapabilities = {
   sources: ["hypervisor-vm"],
   checks: DRILL_CHECK_KINDS,
+  exec: true,
 };
+
+const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/**
+ * The guest-agent command list for one request (spec 067 D1, D4). The agent's exec call has no
+ * environment parameter, so a request with an environment runs through `sh`, which reads each
+ * value from standard input (the call's `input-data`), exports it and `exec`s the real command.
+ * The value is never in the argv, and the argv stays a list; `runAs` goes through `runuser`.
+ */
+export const execCommandOf = (req: DrillExecRequest): { command: string[]; inputData?: string } => {
+  const inner =
+    req.runAs === undefined ? [...req.argv] : ["runuser", "-u", req.runAs, "--", ...req.argv];
+  const names = Object.keys(req.env);
+  if (names.length === 0) return { command: inner };
+  for (const n of names) {
+    if (!ENV_NAME.test(n))
+      throw new PortError("Invalid", "an environment variable name is not valid");
+    if (/[\r\n]/.test(req.env[n] ?? "")) {
+      throw new PortError("Invalid", `the value of ${n} cannot be passed: it holds a line break`);
+    }
+  }
+  const reads = names.map((n, i) => `IFS= read -r v${i} && export ${n}="$v${i}"`).join(" && ");
+  return {
+    command: ["/bin/sh", "-c", `${reads} && exec "$@"`, "sh", ...inner],
+    inputData: `${names.map((n) => req.env[n]).join("\n")}\n`,
+  };
+};
+
+const NO_AGENT = /guest agent is not running|not running|timeout|timed out|unreachable/i;
 
 interface ResourceRow {
   type?: string;
@@ -145,11 +182,59 @@ export const createProxmoxDrillTarget = (opts: ProxmoxDrillTargetOptions): Proxm
     return false;
   };
 
+  /** Runs one command in the guest: guest-agent exec, then exec-status until it has exited. */
+  const execIn =
+    (vmid: number): DrillExecFn =>
+    async (req): Promise<DrillExecResult> => {
+      const { command, inputData } = execCommandOf(req);
+      let pid: number;
+      try {
+        const started = (await client.post(`${vmPath(vmid)}/agent/exec`, {
+          command,
+          ...(inputData === undefined ? {} : { "input-data": inputData }),
+        })) as { pid?: unknown } | null;
+        if (typeof started?.pid !== "number") return { kind: "no-agent" };
+        pid = started.pid;
+      } catch (err) {
+        if (isPortError(err, "Forbidden")) throw err;
+        const text = err instanceof Error ? err.message : "";
+        return NO_AGENT.test(text) ? { kind: "no-agent" } : { kind: "not-found" };
+      }
+      const stop = now() + req.timeoutSec * 1000;
+      for (;;) {
+        let st: {
+          exited?: unknown;
+          exitcode?: unknown;
+          signal?: unknown;
+          "out-data"?: unknown;
+          "err-data"?: unknown;
+        } | null;
+        try {
+          st = (await client.get(`${vmPath(vmid)}/agent/exec-status`, { pid })) as typeof st;
+        } catch (err) {
+          if (isPortError(err, "Forbidden")) throw err;
+          return { kind: "no-agent" };
+        }
+        if (st?.exited === 1 || st?.exited === true) {
+          const code = typeof st.exitcode === "number" ? st.exitcode : st.signal ? 128 : 0;
+          return {
+            kind: "exited",
+            exitCode: code,
+            stdout: typeof st["out-data"] === "string" ? st["out-data"] : "",
+            stderr: typeof st["err-data"] === "string" ? st["err-data"] : "",
+          };
+        }
+        if (now() >= stop) return { kind: "timeout" };
+        await sleep(pollMs);
+      }
+    };
+
   const probeOne = async (
     vmid: number,
     check: DrillCheck,
     deadline: Date,
     ctx: { agentUp: boolean },
+    secrets: DrillSecrets,
   ): Promise<DrillCheckResult> => {
     const done = (status: DrillCheckResult["status"], detail: string): DrillCheckResult => ({
       check,
@@ -185,6 +270,18 @@ export const createProxmoxDrillTarget = (opts: ProxmoxDrillTargetOptions): Proxm
         return ok
           ? done("passed", "the guest agent answered")
           : done("failed", "the guest agent did not answer");
+      }
+      case "command":
+      case "http":
+      case "database": {
+        if (!ctx.agentUp) return done("not-run", "no guest agent");
+        return runExecCheck(check, {
+          exec: execIn(vmid),
+          secrets,
+          now,
+          sleep,
+          pauseMs: opts.retryPauseMs ?? 2000,
+        });
       }
       case "file": {
         if (!ctx.agentUp) return done("not-run", "no guest agent");
@@ -283,12 +380,12 @@ export const createProxmoxDrillTarget = (opts: ProxmoxDrillTargetOptions): Proxm
       await waitTask(await client.post(`${vmPath(vmid)}/status/start`), "start");
     },
 
-    async probe(target, checks, deadline) {
+    async probe(target, checks, deadline, secrets = {}) {
       const vmid = poolId(target);
       const ctx = { agentUp: true };
       const results: DrillCheckResult[] = [];
       for (const check of checks) {
-        const r = await probeOne(vmid, check, deadline, ctx);
+        const r = await probeOne(vmid, check, deadline, ctx, secrets);
         results.push(r);
         if (check.kind === "boot" && r.status !== "passed") ctx.agentUp = false;
       }
