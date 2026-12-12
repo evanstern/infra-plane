@@ -686,7 +686,9 @@ export const createStorageService = (opts: StorageServiceOptions): StorageServic
     return {
       name: s.port.instance,
       kind: s.port.kind,
-      capabilities: { ...s.port.capabilities() },
+      capabilities: (({ volumes, shares, quotas }) => ({ volumes, shares, quotas }))(
+        s.port.capabilities(),
+      ),
       reachable: s.reachable,
       lastReadAt: s.readAt?.toISOString() ?? null,
       error: s.error,

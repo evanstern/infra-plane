@@ -17,7 +17,7 @@
 
 ## Phase 1
 
-- [ ] T001 Port `history` capability and contract case; fake (D1, D3)
+- [x] T001 Port `history` capability and contract case; fake (D1, D3)
 - [ ] T002 Proxmox storage adapter and fixture routes (D2); SC1, SC4
 - [ ] T003 Forecast backfill in the storage service (D4); SC2
 - [ ] T004 Config kind `proxmox`, wiring, start-up check (D5); SC3
