@@ -38,6 +38,11 @@ export const workloadSchema = z.object({
   stack: z.string(),
   id: z.string(),
   name: z.string(),
+  /**
+   * The runtime-neutral name of the workload's definition (a compose service, a unit), so a running
+   * workload can be matched to a declared one (spec 056). Absent or null when the adapter cannot say.
+   */
+  unit: z.string().nullable().optional(),
   image: z.object({ ref: z.string(), digest: z.string().nullable() }).nullable(),
   state: workloadStateSchema,
   /** Null when the adapter or the workload reports no health. */
@@ -71,6 +76,13 @@ export const runtimeLogLineSchema = z.object({
   text: z.string(),
 });
 export type RuntimeLogLineView = z.infer<typeof runtimeLogLineSchema>;
+
+/**
+ * The `end` frame of the workload log stream (`.../logs/stream`): the server sends `{}`. The
+ * stream's `error` frame carries a `code`, so the one schema covers both closing frames.
+ */
+export const workloadLogEndFrameSchema = z.object({ code: z.string().optional() });
+export type WorkloadLogEndFrame = z.infer<typeof workloadLogEndFrameSchema>;
 
 export const stackSummarySchema = z.object({
   name: z.string(),

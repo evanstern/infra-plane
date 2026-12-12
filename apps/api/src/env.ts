@@ -6,10 +6,15 @@ import type {
   AgentKeyService,
   AgentRunService,
   AgentRuntimeService,
+  AlertService,
   AuditService,
   BackupService,
   CatalogService,
   CoverageService,
+  DependencyService,
+  DetectorService,
+  DriftService,
+  DrillService,
   Gate,
   HealthService,
   HygieneService,
@@ -17,12 +22,15 @@ import type {
   IdentityPort,
   InboxService,
   InventoryService,
+  KeepRule,
   Qa,
   QaConfirmations,
   QaReview,
   RecordStorePort,
+  ReportService,
   RuntimeInventoryService,
   SchedulerService,
+  SecretsService,
   TimelineService,
 } from "@infra-plane/core";
 import type { SessionManager, SessionRecord } from "./auth/session.js";
@@ -51,12 +59,26 @@ export interface ApiServices {
   readonly runtime?: RuntimeInventoryService;
   /** The health service; absent when no health source and no runtime is configured (spec 045). */
   readonly health?: HealthService;
+  /** The alert service; absent when alerts are not configured: every alert route is 404 (spec 059). */
+  readonly alerts?: AlertService;
+  /** The detector service; present with the alert service. */
+  readonly detectors?: DetectorService;
   /** The host hygiene service; absent when no hygiene source is configured (spec 048). */
   readonly hygiene?: HygieneService;
+  /** The restore-drill service; absent when drills are not configured (spec 049). */
+  readonly drills?: DrillService;
+  /** The keep rule of safety snapshots (spec 050 D5); the defaults when absent. */
+  readonly safetyKeepRule?: KeepRule;
   /** The service catalog; absent when none is configured (spec 046). */
   readonly catalog?: CatalogService;
   /** The coverage matrix; absent when no catalog is configured (spec 046). */
   readonly coverage?: CoverageService;
+  /** The drift service; absent when no desired-state source is configured (spec 056). */
+  readonly drift?: DriftService;
+  /** The secret inventory; absent when no secret source is configured (spec 057). */
+  readonly secrets?: SecretsService;
+  /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
+  readonly dependencies?: DependencyService;
   readonly inbox: InboxService;
   readonly scheduler: SchedulerService;
   /** Configured agent runtimes and the runs started on them (spec 052). */
@@ -65,6 +87,8 @@ export interface ApiServices {
   /** Confirm, cancel and undo of a record write the assistant asked for (spec 040). */
   readonly qaConfirmations: QaConfirmations;
   readonly timeline: TimelineService;
+  /** Agent reports: weekly digests (spec 054). */
+  readonly reports: ReportService;
 }
 
 export interface ApiEnv {

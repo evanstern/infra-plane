@@ -20,7 +20,7 @@ const ids = (profileId: string, f = features) =>
   );
 
 describe("profiles", () => {
-  it("are the seven of spec decision 4, each with a strict context schema", () => {
+  it("are the eight (spec 042 decision 4, and estate.map of spec 055), each with a strict context schema", () => {
     expect(ASSIST_PROFILES.map((p) => p.id).sort()).toEqual([...ASSIST_PROFILE_IDS].sort());
     for (const p of ASSIST_PROFILES) {
       expect(p.context.safeParse({ unknownKey: 1 }).success, p.id).toBe(false);
@@ -34,6 +34,29 @@ describe("profiles", () => {
         expect(operationRegistry.get(id), `${p.id}: ${id}`).toBeDefined();
       }
     }
+  });
+});
+
+describe("estate.map profile (spec 055)", () => {
+  const graph = { hypervisor: { taskLog: true }, dependencies: { graph: true } };
+  it("reads dependencies and blast radius first, and writes nothing", () => {
+    expect(ids("estate.map", graph as never).slice(0, 2)).toEqual([
+      "get_dependencies",
+      "get_blast_radius",
+    ]);
+    const p = profileOrBase("estate.map" as never);
+    expect(p.writes).toEqual({ records: [], planKinds: [] });
+    expect(p.suggestions.map((s) => s.prompt)).toEqual([
+      "What breaks if this goes away?",
+      "What does this need?",
+    ]);
+  });
+
+  it("takes an optional entity key and nothing else", () => {
+    const p = profileOrBase("estate.map" as never);
+    expect(p.context.safeParse({}).success).toBe(true);
+    expect(p.context.safeParse({ entity: "vm:9001" }).success).toBe(true);
+    expect(p.context.safeParse({ entity: "not a key" }).success).toBe(false);
   });
 });
 
@@ -151,6 +174,58 @@ describe("record operations (sanctioned move, operator answer 2)", () => {
       (s) => s.operations,
     );
     for (const op of records) expect(agentOnly).not.toContain(op);
+  });
+});
+
+describe("estate.drift (spec 056)", () => {
+  const withDrift = { ...features, drift: { sources: true } };
+
+  it("reads get_drift first, then the base set", () => {
+    expect(ids("estate.drift", withDrift)).toEqual([
+      "get_drift",
+      "list_timeline",
+      "get_vm",
+      "show",
+      "ui.navigate",
+    ]);
+  });
+
+  it("drops get_drift when no desired-state source is configured", () => {
+    expect(ids("estate.drift")).not.toContain("get_drift");
+  });
+
+  it("writes nothing and takes no ids", () => {
+    const p = profileOrBase("estate.drift" as never);
+    expect(p.writes).toEqual({ records: [], planKinds: [] });
+    expect(p.context.safeParse({}).success).toBe(true);
+    expect(p.context.safeParse({ host: "x" }).success).toBe(false);
+  });
+});
+
+describe("secrets (spec 057)", () => {
+  const withSecrets = { ...features, secrets: { sources: true } };
+
+  it("reads list_secrets first, then the base set", () => {
+    expect(ids("secrets", withSecrets)).toEqual([
+      "list_secrets",
+      "list_timeline",
+      "get_vm",
+      "show",
+      "ui.navigate",
+    ]);
+  });
+
+  it("drops list_secrets when no secret source is configured", () => {
+    expect(ids("secrets")).not.toContain("list_secrets");
+  });
+
+  it("writes nothing, takes no ids and refuses a request for a value", () => {
+    const p = profileOrBase("secrets" as never);
+    expect(p.writes).toEqual({ records: [], planKinds: [] });
+    expect(p.context.safeParse({}).success).toBe(true);
+    expect(p.context.safeParse({ name: "x" }).success).toBe(false);
+    expect(p.preamble).toMatch(/request for a value .* is refused/);
+    expect(p.limit).toMatch(/never reads or shows a secret's value/);
   });
 });
 

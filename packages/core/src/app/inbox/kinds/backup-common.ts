@@ -68,6 +68,8 @@ export interface BackupItemParts {
   readonly sinceWord: string;
   readonly rankReason: string;
   readonly action: InboxLink;
+  /** A second action; null or absent when the item has one. */
+  readonly secondary?: InboxLink | null;
   readonly evidence: readonly EvidenceRow[];
   readonly note?: string;
 }
@@ -91,7 +93,7 @@ export const backupItem = (p: BackupItemParts): InboxItem => ({
     p.state.proof.newest?.id ?? null,
   ]),
   action: p.action,
-  secondary: null,
+  secondary: p.secondary ?? null,
   evidence: p.evidence,
   report: BACKUPS_REPORT,
   note: p.note ?? null,

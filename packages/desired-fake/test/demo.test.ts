@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { createDemoDesiredState, createFakeDesiredState } from "../src/index.js";
+
+describe("createFakeDesiredState", () => {
+  it("can be changed out of band like a commit to the repository", async () => {
+    const f = createFakeDesiredState({ id: "r", stacks: [] });
+    expect((await f.list()).stacks).toEqual([]);
+    f.setStacks([{ host: "h", stack: "s", units: [{ name: "u", image: "i:1" }] }]);
+    const { stacks } = await f.list();
+    expect(stacks).toHaveLength(1);
+    expect(stacks[0]).toMatchObject({
+      sourceId: "r",
+      host: "h",
+      stack: "s",
+      file: "s/compose.yaml",
+    });
+    expect(stacks[0]?.units[0]).toMatchObject({ name: "u", image: "i:1", line: null });
+  });
+
+  it("does not let a caller change what it listed", async () => {
+    const f = createFakeDesiredState({
+      id: "r",
+      stacks: [{ host: "h", stack: "s", units: [{ name: "u", image: "i:1" }] }],
+    });
+    const first = await f.list();
+    (first.stacks as unknown[]).length = 0;
+    expect((await f.list()).stacks).toHaveLength(1);
+  });
+});
+
+describe("createDemoDesiredState", () => {
+  it("declares the demo stacks with one image bumped, one unit left out and one stack undeclared", async () => {
+    const { stacks, issues } = await createDemoDesiredState().list();
+    expect(issues).toEqual([]);
+    const by = Object.fromEntries(
+      stacks.map((s) => [`${s.host}/${s.stack}`, s.units.map((u) => `${u.name}=${u.image}`)]),
+    );
+    expect(Object.keys(by).sort()).toEqual(["docker-example-01/proxy", "docker-example-01/shop"]);
+    // The proxy's image is declared at a newer tag than the one running.
+    expect(by["docker-example-01/proxy"]).toEqual([
+      "edge=registry.example.internal/mirror/caddy:2.7",
+    ]);
+    // The shop declares web and worker; the cache runs without a declaration.
+    expect(by["docker-example-01/shop"]).toEqual([
+      "web=registry.example.internal/shop/web:4.2.0",
+      "worker=registry.example.internal/shop/worker:4.2.0",
+    ]);
+  });
+});

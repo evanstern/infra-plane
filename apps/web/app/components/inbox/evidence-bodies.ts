@@ -4,8 +4,12 @@
 import type { ComponentType } from "react";
 import { ScheduleFailedBody } from "~/components/schedules/failed-run-body";
 import type { InboxItem } from "~/lib/api";
+import { AlertGroupBody } from "./alert-group-body";
 import { CheckHistoryBody } from "./check-history-body";
+import { DriftBody } from "./drift-body";
+import { DrillLeftoverBody } from "./drill-leftover-body";
 import { HygieneBody } from "./hygiene-body";
+import { SecretBody } from "./secret-body";
 
 export type EvidenceBody = ComponentType<{ item: InboxItem }>;
 
@@ -26,5 +30,14 @@ registerEvidenceBody("schedule.failed", ScheduleFailedBody);
 // The check kinds of spec 045 show the check's recent results.
 registerEvidenceBody("check.down", CheckHistoryBody);
 registerEvidenceBody("check.silent", CheckHistoryBody);
+
+// The drift kind of spec 056 shows the stack's declared and running images side by side.
+registerEvidenceBody("drift.detected", DriftBody);
+// Alert groups (spec 059) list their alerts and last pushes.
+registerEvidenceBody("alert.group", AlertGroupBody);
 // The hygiene kind of spec 048 shows the host's pending updates and reboot reason.
 registerEvidenceBody("hygiene.attention", HygieneBody);
+// The drill kind of spec 049 names the target left behind and the plan whose teardown failed.
+registerEvidenceBody("drill.leftover", DrillLeftoverBody);
+// The secret kind of spec 057 shows the secret's rule, age and the stacks that reference it.
+registerEvidenceBody("secret.rotation-overdue", SecretBody);

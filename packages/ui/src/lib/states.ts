@@ -19,9 +19,11 @@ export type Family =
   | "Restore proof"
   | "Check"
   | "Coverage"
+  | "Drift"
   | "Hygiene"
   | "Run"
-  | "Hypothesis";
+  | "Hypothesis"
+  | "Secret";
 
 export type Hue =
   | "ok"
@@ -191,6 +193,12 @@ export const STATES: readonly StateEntry[] = [
     label: "not applicable",
   }),
 
+  // Drift (additions-proposal §1.2, spec 056): a stack's declared, on-host and running columns.
+  entry("Drift", "in-sync", "CircleCheck:ring", "ok", "mid", { label: "in sync" }),
+  entry("Drift", "drifted", "CircleAlert", "action", "solid"),
+  entry("Drift", "missing", "CircleDashed", "action", "solid"),
+  entry("Drift", "unknown", "CircleHelp", "unknown", "pale", { dashed: true }),
+
   // Hygiene (additions-proposal §5, spec 048 D5): a host's worst state; no danger hue.
   entry("Hygiene", "current", "CircleCheck:ring", "ok", "mid", { label: "up to date" }),
   entry("Hygiene", "updates", "ArrowUpCircle", "info", "mid", { label: "updates pending" }),
@@ -213,6 +221,14 @@ export const STATES: readonly StateEntry[] = [
   entry("Hypothesis", "open", "CircleHelp", "action", "solid"),
   entry("Hypothesis", "supported", "CircleCheck:ring", "ok", "mid"),
   entry("Hypothesis", "ruled-out", "CircleMinus", "neutral", "pale", { label: "ruled out" }),
+
+  // Secret (additions-proposal §1.2, spec 057): a secret's rotation state, worst first. Names only.
+  entry("Secret", "overdue", "Clock", "action", "solid"),
+  entry("Secret", "due", "Hourglass", "info", "mid"),
+  entry("Secret", "unmanaged", "ShieldAlert", "action", "solid"),
+  entry("Secret", "unknown", "CircleHelp", "unknown", "pale", { dashed: true }),
+  entry("Secret", "no-rule", "CircleMinus", "neutral", "pale", { label: "no rule" }),
+  entry("Secret", "fresh", "CircleCheck:ring", "ok", "mid"),
 ];
 
 /**

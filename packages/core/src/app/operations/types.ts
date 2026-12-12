@@ -17,15 +17,21 @@ import type {
 } from "@infra-plane/contracts";
 import type { z } from "zod";
 import type { Actor } from "../../domain/audit.js";
+import type { KeepRule } from "../../domain/safety-snapshots.js";
 import type { HypervisorPort } from "../../ports/hypervisor.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import type { AgentKeyService } from "../agent-keys.js";
 import type { AgentRunService } from "../agent-runs/runs.js";
+import type { AlertService } from "../alerts/service.js";
 import type { AuditService } from "../audit-service.js";
 import type { BackupService } from "../backups.js";
 import type { CatalogService } from "../catalog.js";
 import type { CoverageService } from "../coverage.js";
+import type { DependencyService } from "../dependencies/service.js";
+import type { DetectorService } from "../detectors/service.js";
 import type { DocumentService } from "../documents.js";
+import type { DriftService } from "../drift.js";
+import type { DrillService } from "../drills/service.js";
 import type { Gate } from "../gate.js";
 import type { HealthService } from "../health.js";
 import type { HygieneService } from "../hygiene/service.js";
@@ -35,6 +41,7 @@ import type { Qa } from "../qa.js";
 import type { QaReview } from "../qa-review.js";
 import type { RuntimeInventoryService } from "../runtime-inventory.js";
 import type { SchedulerService } from "../scheduler/service.js";
+import type { SecretsService } from "../secrets.js";
 import type { TimelineService } from "../timeline.js";
 
 /** The services operations read, as the core's own interface (was McpServices in apps/mcp). */
@@ -55,13 +62,27 @@ export interface OperationServices {
   readonly health?: HealthService;
   /** The host hygiene service; present when a hygiene source is configured (spec 048). */
   readonly hygiene?: HygieneService;
+  /** The restore-drill service; present when drills are configured (spec 049). */
+  readonly drills?: DrillService;
+  /** The keep rule of safety snapshots (spec 050 D5); the defaults when absent. */
+  readonly safetyKeepRule?: KeepRule;
   /** The service catalog; present when one is configured (spec 046). */
   readonly catalog?: CatalogService;
   /** The coverage matrix over the catalog and the other services (spec 046). */
   readonly coverage?: CoverageService;
+  /** The drift service; present when a desired-state source is configured (spec 056). */
+  readonly drift?: DriftService;
+  /** The secret inventory; present when a secret source is configured (spec 057). */
+  readonly secrets?: SecretsService;
+  /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
+  readonly dependencies?: DependencyService;
   readonly inbox: InboxService;
   readonly scheduler: SchedulerService;
   readonly timeline: TimelineService;
+  /** The alert service; present when `IP_ALERTS_FILE` or the demo configures alerts (spec 059). */
+  readonly alerts?: AlertService;
+  /** The detector service; present when alerts are configured, even with no detectors (spec 059). */
+  readonly detectors?: DetectorService;
   /** Agent runs (spec 052); the investigation operations need it. */
   readonly agentRuns?: AgentRunService;
   /** Runbook search and document reads over the document sources (spec 053 D5). */

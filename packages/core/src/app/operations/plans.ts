@@ -49,9 +49,14 @@ export const planChange = defineOperation({
     "in the UI and apply_change runs it. VM actions (with vmid): vm.start, vm.shutdown " +
     "({timeoutSec?}), vm.reboot ({timeoutSec?}), snapshot.create ({name, description?, " +
     "includeMemory?}), snapshot.rollback ({name}; takes a safety snapshot first), " +
+    "snapshot.delete ({names}: 1 to 20 snapshot names of the VM; destructive, so an operator " +
+    "approves it on the plan page only), " +
     'vm.backup ({storage?, mode?: "snapshot"}; backs up a running VM to the named or default ' +
     "storage). Workload actions (with host and workloadId from get_stack): workload.restart " +
     "({timeoutSec?}), workload.stop ({timeoutSec?}; refused unless the workload is running). " +
+    "Restore drills, when configured: drill.run (with vmid; {backupId?}; restores a backup of the " +
+    "VM into a throwaway VM, checks it, records a restore proof and removes it) and drill.cleanup " +
+    "({targetId}; no vmid; removes a throwaway VM a drill left behind). " +
     "Plans expire.",
   input: planChangeShape
     .extend({
@@ -70,7 +75,9 @@ export const planChange = defineOperation({
     target: (a) =>
       a.vmid !== undefined
         ? { vmid: a.vmid }
-        : { host: a.host ?? null, workloadId: a.workloadId ?? null },
+        : a.action === "drill.cleanup"
+          ? { drillTarget: typeof a.params?.targetId === "string" ? a.params.targetId : null }
+          : { host: a.host ?? null, workloadId: a.workloadId ?? null },
     // A workload plan's entry carries the plan's own target (stack included), as approve does.
     resultTarget: (r) => {
       const t = r.target;
@@ -83,23 +90,30 @@ export const planChange = defineOperation({
     target: (a) =>
       a.vmid !== undefined
         ? `plan for vm ${a.vmid}`
-        : `plan for workload ${a.workloadId ?? ""} on ${a.host ?? ""}`,
+        : a.action === "drill.cleanup"
+          ? "plan to clean up a drill VM"
+          : `plan for workload ${a.workloadId ?? ""} on ${a.host ?? ""}`,
   },
-  run: async ({ services, actor }, args) =>
-    view(
-      await gated(() =>
-        services.gate.planChange(
-          { actor, surface: "mcp" },
-          {
-            action: args.action,
-            ...(args.vmid !== undefined ? { vmid: args.vmid } : {}),
-            ...(args.host !== undefined ? { host: args.host } : {}),
-            ...(args.workloadId !== undefined ? { workloadId: args.workloadId } : {}),
-            params: args.params ?? {},
-          },
-        ),
+  run: async ({ services, actor }, args) => {
+    const plan = await gated(() =>
+      services.gate.planChange(
+        { actor, surface: "mcp" },
+        {
+          action: args.action,
+          ...(args.vmid !== undefined ? { vmid: args.vmid } : {}),
+          ...(args.host !== undefined ? { host: args.host } : {}),
+          ...(args.workloadId !== undefined ? { workloadId: args.workloadId } : {}),
+          params: args.params ?? {},
+        },
       ),
-    ),
+    );
+    // The run holds on the plan the agent just made (spec 060 D1). A failure here never fails
+    // the plan: the plan stands.
+    if (actor.kind === "agent" && services.agentRuns) {
+      await services.agentRuns.recordPlan(actor.keyId, plan.id).catch(() => undefined);
+    }
+    return view(plan);
+  },
 });
 
 export const getPlan = defineOperation({

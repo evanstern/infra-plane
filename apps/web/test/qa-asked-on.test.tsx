@@ -44,11 +44,14 @@ describe("Asked on", () => {
   it("has a name for every profile", () => {
     expect(Object.keys(PROFILE_NAMES).sort()).toEqual([
       "base",
+      "estate.drift",
+      "estate.map",
       "estate.report.backups",
       "estate.vm",
       "inbox",
       "inbox.item",
       "plans.plan",
+      "secrets",
       "timeline",
     ]);
   });

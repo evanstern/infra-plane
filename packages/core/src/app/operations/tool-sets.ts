@@ -32,8 +32,11 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_workload_logs",
     "get_health_report",
     "get_entity_health",
+    "get_drift",
+    "list_secrets",
     "get_host_hygiene",
     "list_host_hygiene",
+    "list_drills",
     "query_audit",
     "verify_audit",
     "ask_question",
@@ -45,8 +48,13 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_service",
     "get_coverage",
     "list_timeline",
+    "get_dependencies",
+    "get_blast_radius",
     "inbox_list",
     "inbox_item",
+    "list_alert_groups",
+    "get_alert_group",
+    "list_detectors",
     "schedule_list",
     "schedule_runs",
   ],
@@ -117,6 +125,9 @@ export const CHAT_BASE_TOOL_SET: ToolSet = {
     "get_plan",
     "list_backups",
     "get_backup_subject",
+    // What an action on an entity takes with it (spec 055).
+    "get_dependencies",
+    "get_blast_radius",
     // Proposes a plan the operator approves (spec 040); the plan block shows itself.
     "plan_change",
     // After the reads, so a model sees the handle it can show (spec 039).
@@ -136,15 +147,40 @@ export type PortFeatures = Readonly<Record<string, unknown>>;
 /** The features of the ports the services hold. */
 export const portFeatures = (
   services: Pick<OperationServices, "hypervisor"> &
-    Partial<Pick<OperationServices, "runtime" | "health" | "catalog" | "hygiene">>,
+    Partial<
+      Pick<
+        OperationServices,
+        | "runtime"
+        | "health"
+        | "catalog"
+        | "dependencies"
+        | "hygiene"
+        | "alerts"
+        | "detectors"
+        | "drills"
+        | "drift"
+        | "secrets"
+      >
+    >,
 ): PortFeatures => ({
   hypervisor: services.hypervisor.capabilities(),
   // The runtime "port" is present when the inventory service exists, i.e. hosts are configured.
   ...(services.runtime ? { runtime: { hosts: true } } : {}),
   // The health service exists when a health source or a runtime host is configured (spec 045).
   ...(services.health ? { health: { sources: true } } : {}),
+  // The drift service exists when a desired-state source is configured (spec 056).
+  ...(services.drift ? { drift: { sources: true } } : {}),
+  // The secrets service exists when a secret source is configured (spec 057).
+  ...(services.secrets ? { secrets: { sources: true } } : {}),
+  // The dependency service exists whenever the hypervisor is configured (spec 055).
+  ...(services.dependencies ? { dependencies: { graph: true } } : {}),
+  // The alert and detector services exist when alerts are configured (spec 059).
+  ...(services.alerts ? { alerts: { groups: true } } : {}),
+  ...(services.detectors ? { detectors: { list: true } } : {}),
   // The hygiene service exists when a host-facts source is configured (spec 048).
   ...(services.hygiene ? { hygiene: { hosts: true } } : {}),
+  // The drill service exists when restore drills are configured (spec 049).
+  ...(services.drills ? { drill: { configured: true } } : {}),
   // The catalog service exists when a catalog is configured; `write` says its adapter can write (spec 046).
   ...(services.catalog
     ? { catalog: { configured: true, write: services.catalog.writable() } }

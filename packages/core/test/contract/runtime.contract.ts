@@ -11,6 +11,8 @@ import {
 export interface RuntimeContractFixtures {
   /** A running workload in a named stack. Restart and stop act on it. */
   readonly running: { readonly id: string; readonly stack: string };
+  /** A workload whose definition the adapter names (spec 056); its `unit` must equal `unit`. */
+  readonly unit?: { readonly id: string; readonly unit: string };
   /** A workload with no stack label; the runtime reports it in the `ungrouped` stack. */
   readonly ungrouped?: { readonly id: string };
   /** An id the runtime does not know. */
@@ -98,6 +100,14 @@ export const runtimeContract = (
       if (!u) return ctx.skip();
       const w = (await h.runtime.listWorkloads()).find((x) => x.id === u.id);
       expect(w?.stack).toBe(UNGROUPED_STACK);
+    });
+
+    it("3b. names the definition of a workload the adapter can match to a declaration", async (ctx) => {
+      const u = h.fixtures.unit;
+      if (!u) return ctx.skip();
+      const w = (await h.runtime.listWorkloads()).find((x) => x.id === u.id);
+      expect(w?.unit).toBe(u.unit);
+      expect((await h.runtime.getWorkload(u.id))?.unit).toBe(u.unit);
     });
 
     it("4. gets one workload, and null for an unknown id", async () => {

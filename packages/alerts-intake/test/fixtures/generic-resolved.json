@@ -1,0 +1,1 @@
+{ "alerts": [{ "id": "disk-full", "status": "resolved", "name": "Disk almost full" }] }

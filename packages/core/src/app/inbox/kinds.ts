@@ -1,4 +1,5 @@
 // The Inbox's kind list (D1). A slice adds a kind with one module and one line here.
+import { alertGroup } from "./kinds/alert-group.js";
 import { backupBehind } from "./kinds/backup-behind.js";
 import { backupNoBackup } from "./kinds/backup-no-backup.js";
 import { backupRestoreFailed } from "./kinds/backup-restore-failed.js";
@@ -6,16 +7,20 @@ import { backupUnproven } from "./kinds/backup-unproven.js";
 import { backupVerificationFailed } from "./kinds/backup-verification-failed.js";
 import { checkDown } from "./kinds/check-down.js";
 import { checkSilent } from "./kinds/check-silent.js";
+import { driftDetected } from "./kinds/drift-detected.js";
+import { drillLeftover } from "./kinds/drill-leftover.js";
 import { hygieneAttention } from "./kinds/hygiene-attention.js";
 import { planPending } from "./kinds/plan-pending.js";
 import { runWaiting } from "./kinds/run-waiting.js";
 import { scheduleFailed } from "./kinds/schedule-failed.js";
+import { secretRotationOverdue } from "./kinds/secret-rotation-overdue.js";
 import type { InboxKind } from "./types.js";
 
 export type { CollectContext, InboxKind } from "./types.js";
 
 export const INBOX_KINDS: readonly InboxKind[] = [
   planPending,
+  drillLeftover,
   backupVerificationFailed,
   backupRestoreFailed,
   backupNoBackup,
@@ -24,6 +29,9 @@ export const INBOX_KINDS: readonly InboxKind[] = [
   scheduleFailed,
   checkDown,
   checkSilent,
+  driftDetected,
+  alertGroup,
   hygieneAttention,
   runWaiting,
+  secretRotationOverdue,
 ];

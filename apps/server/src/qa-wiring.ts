@@ -7,8 +7,10 @@
 // Only `IP_LLM_KIND=fake` and `IP_FAKE_SOURCE` select fakes, and config refuses both in production.
 // The readiness probes come from the real adapters that were built (`probes`).
 import type {
+  AlertService,
   BackupService,
   ContextSourcePort,
+  DetectorViewsSource,
   HealthService,
   HypervisorPort,
   LlmProviderPort,
@@ -17,6 +19,7 @@ import type {
 import { createDemoLlm } from "@infra-plane/llm-fake";
 import { createOpenAiLlm } from "@infra-plane/llm-openai";
 import { createAkashicSource } from "@infra-plane/source-akashic";
+import { createAlertsSource } from "@infra-plane/source-alerts";
 import { createBackupsSource } from "@infra-plane/source-backups";
 import {
   createFakeSource,
@@ -54,6 +57,10 @@ export interface QaAdapterFactories {
     options: { readonly uiBaseUrl: string },
   ) => SourceAdapter;
   sourceHealth: (health: HealthService, options: { readonly uiBaseUrl: string }) => SourceAdapter;
+  sourceAlerts: (
+    alerts: AlertService,
+    options: { readonly uiBaseUrl: string; readonly detectors?: DetectorViewsSource },
+  ) => SourceAdapter;
 }
 
 /** The real adapters, selected by configuration. */
@@ -76,6 +83,12 @@ export const realQaFactories: QaAdapterFactories = {
     createRuntimeSource(runtime, { name: RUNTIME_SOURCE_NAME, uiBaseUrl: o.uiBaseUrl }),
   sourceHealth: (health, o) =>
     createHealthSource(health, { name: HEALTH_SOURCE_NAME, uiBaseUrl: o.uiBaseUrl }),
+  sourceAlerts: (alerts, o) =>
+    createAlertsSource(alerts, {
+      name: ALERTS_SOURCE_NAME,
+      uiBaseUrl: o.uiBaseUrl,
+      ...(o.detectors ? { detectors: o.detectors } : {}),
+    }),
 };
 
 /** Readiness probes of the real adapters in use; a key is absent when that dependency is not real. */
@@ -87,7 +100,7 @@ export interface QaProbes {
 export interface QaPorts {
   /** Null when no model is configured: the Q&A surface answers "model unavailable". */
   readonly llm: LlmProviderPort | null;
-  /** Akashic (when configured), the live-state source, the backups source, the runtime source, then the health source. */
+  /** Akashic (when configured), the live-state source, the backups source, the runtime source, then the health source and the alerts source. */
   readonly sources: readonly ContextSourcePort[];
   readonly sourceDeadlineMs: number;
   readonly maxTurns: number;
@@ -104,6 +117,7 @@ export const LIVE_SOURCE_NAME = "hypervisor";
 export const BACKUPS_SOURCE_NAME = "backups";
 export const RUNTIME_SOURCE_NAME = "runtime";
 export const HEALTH_SOURCE_NAME = "health";
+export const ALERTS_SOURCE_NAME = "alerts";
 
 export const buildQaPorts = (
   config: Config,
@@ -115,6 +129,8 @@ export const buildQaPorts = (
   runtime?: RuntimeInventoryService,
   /** The health service; when absent (no source and no runtime) no health source is registered. */
   health?: HealthService,
+  /** The alert service; when absent (alerts not configured) no alerts source is registered. */
+  alerts?: { readonly service: AlertService; readonly detectors?: DetectorViewsSource },
 ): QaPorts => {
   let llm: LlmProviderPort | null = null;
   let gateway: Probe | undefined;
@@ -146,6 +162,16 @@ export const buildQaPorts = (
 
   // Health is live too (spec 045); the source exists only when the service does.
   if (health) sources.push(factories.sourceHealth(health, { uiBaseUrl: config.publicUrl }));
+
+  // Alert groups are live too (spec 059); the source exists only when alerts are configured.
+  if (alerts) {
+    sources.push(
+      factories.sourceAlerts(alerts.service, {
+        uiBaseUrl: config.publicUrl,
+        ...(alerts.detectors ? { detectors: alerts.detectors } : {}),
+      }),
+    );
+  }
 
   return {
     llm,

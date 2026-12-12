@@ -84,6 +84,34 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That is not a valid entity key.",
   },
+  // Alerts and detectors (spec 059).
+  "alerts.bad_token": {
+    status: 401,
+    retryable: false,
+    message: "The sender token is missing or wrong.",
+  },
+  "alerts.bad_payload": {
+    status: 400,
+    retryable: false,
+    message: "The alert payload is not valid.",
+  },
+  "alerts.unknown_sender": {
+    status: 404,
+    retryable: false,
+    message: "That sender is not configured.",
+  },
+  "alerts.too_large": { status: 413, retryable: false, message: "The request body is too large." },
+  "alerts.rate_limited": { status: 429, retryable: true, message: "Too many requests; slow down." },
+  "alerts.unknown_group": {
+    status: 404,
+    retryable: false,
+    message: "That alert group was not found.",
+  },
+  "alerts.unknown_notifier": {
+    status: 404,
+    retryable: false,
+    message: "That notifier is not configured.",
+  },
   // Service catalog (spec 046).
   "catalog.conflict": {
     status: 409,
@@ -105,6 +133,17 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That service entry is not valid.",
   },
+  // Dependency map and blast radius (spec 055).
+  "dependencies.bad_entity": {
+    status: 400,
+    retryable: false,
+    message: "That is not a valid entity key.",
+  },
+  "dependencies.not_found": {
+    status: 404,
+    retryable: false,
+    message: "That entity is not in the dependency graph.",
+  },
   // Agent runs (spec 052).
   "agent.run_finished": {
     status: 409,
@@ -116,6 +155,18 @@ export const ERROR_CODES = {
     status: 400,
     retryable: false,
     message: "That is not a valid host entity (vm:<vmid> or node:<name>).",
+  },
+  // Desired vs actual (spec 056).
+  "drift.not_found": {
+    status: 404,
+    retryable: false,
+    message: "No desired-state source or runtime knows that stack.",
+  },
+  // Secret inventory (spec 057).
+  "secrets.bad_entity": {
+    status: 400,
+    retryable: false,
+    message: "That is not a valid stack or service key.",
   },
 } as const satisfies Record<
   string,

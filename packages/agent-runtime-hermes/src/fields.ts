@@ -1,11 +1,13 @@
-// Every Hermes wire name this adapter assumes, in one place. The Hermes docs name the endpoints,
-// statuses and event types but not the event payload fields, so each field below is a list of
-// candidate names tried in order; a payload that has none of them yields an empty value, never an
-// error. When a recorded real run shows the true names, edit this file and the fixtures only.
+// Every Hermes wire name this adapter reads, in one place. Spec 060 settled them against the
+// Hermes source (gateway/platforms/api_server_runs.py): an SSE frame has no `event:` line, the type
+// is the payload's `event`, and each payload has `seq`. Each field below is still a list of
+// candidate names tried in order, so a payload that has none of them yields an empty value, never
+// an error.
 import type { AgentRunState } from "@infra-plane/core";
 
 /** Documented: run status -> port state (spec 052 D2). Unlisted statuses are treated as working. */
 export const STATUS_STATE: Readonly<Record<string, AgentRunState>> = {
+  queued: "working",
   started: "working",
   running: "working",
   stopping: "working",
@@ -30,15 +32,19 @@ export const EVENT = {
 
 /** ASSUMED payload field names, candidates in priority order. */
 export const FIELD = {
-  /** Event type when the SSE frame has no `event:` line. */
-  type: ["type", "event"],
+  /** Event type when the SSE frame has no `event:` line (Hermes: the payload's `event`). */
+  type: ["event", "type"],
+  /** The event's own sequence number; also sent as the frame's `id:`. */
+  seq: ["seq"],
   /** Text of a message.delta / message.interim. */
   text: ["delta", "text", "content"],
   /** The final output of run.completed (and of GET /v1/runs/{id}). */
   output: ["output", "result", "text"],
   toolName: ["tool", "name", "tool_name"],
   toolArgs: ["arguments", "args", "input", "params"],
-  toolResult: ["result", "output", "content", "summary"],
+  toolResult: ["result", "output", "content", "summary", "preview"],
+  /** tool.started carries a string preview of the call, not an arguments object. */
+  toolPreview: ["preview"],
   /** Pairs a tool.completed with its tool.started. */
   toolCallId: ["tool_call_id", "call_id", "id"],
   timestamp: ["timestamp", "ts", "created_at", "time"],
@@ -64,6 +70,22 @@ export const pick = (o: Record<string, unknown>, keys: readonly string[]): unkno
 export const pickString = (o: Record<string, unknown>, keys: readonly string[]): string | null => {
   const v = pick(o, keys);
   return typeof v === "string" ? v : null;
+};
+
+/** True when a payload's `already_streamed` flag is set: the interim text also went out as deltas. */
+export const alreadyStreamed = (o: Record<string, unknown>): boolean => o.already_streamed === true;
+
+/**
+ * Arguments of a tool call as an object: an object or JSON string as is; otherwise a string
+ * preview shows as `{ "preview": "<text>" }`; anything else empty (spec 060 D7).
+ */
+export const argumentsOf = (o: Record<string, unknown>): Record<string, unknown> => {
+  const given = asArguments(pick(o, FIELD.toolArgs));
+  if (Object.keys(given).length > 0) return given;
+  const preview = pickString(o, FIELD.toolPreview);
+  if (preview === null) return given;
+  const parsed = asArguments(preview);
+  return Object.keys(parsed).length > 0 ? parsed : preview === "" ? {} : { preview };
 };
 
 /** Arguments as an object: an object as is, a JSON string parsed, anything else empty. */

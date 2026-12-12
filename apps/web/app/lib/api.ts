@@ -3,19 +3,27 @@ import {
   type ActorView,
   type AddAgentRuntimeRequest,
   type AgentKeyView,
+  type AgentReportList,
+  type AgentReportView,
   type AgentRuntimeList,
   type AgentRuntimeView,
+  type AlertGroupView,
   type ApprovalVia,
   type ApprovalView,
   type AuditEntryView,
   type AuditPage,
   agentKeyListSchema,
+  agentReportListSchema,
+  agentReportSchema,
   agentRuntimeListSchema,
+  alertGroupViewSchema,
   auditPageSchema,
   type BackupCapabilitiesView,
   type BackupStateView,
+  type BlastRadiusView,
   backupCapabilitiesSchema,
   backupStateSchema,
+  blastRadiusSchema,
   type CatalogEntryView,
   type CatalogList,
   type CatalogPutRequest,
@@ -29,10 +37,20 @@ import {
   coverageSchema,
   createdAgentKeySchema,
   createdAgentRuntimeSchema,
+  type DependenciesResponse,
+  type DependencyGraphView,
+  type DriftReport,
+  type DrillsResponse,
+  dependenciesResponseSchema,
+  dependencyGraphSchema,
+  driftReportSchema,
+  drillsResponseSchema,
   type EntityHealthView,
   type ErrorCode,
   entityHealthSchema,
   errorEnvelopeSchema,
+  type FactDisagreement,
+  factDisagreementSchema,
   type HealthReportView,
   type HygieneEntityView,
   type HygieneReportView,
@@ -52,6 +70,8 @@ import {
   inventorySchema,
   type LogPage,
   logPageSchema,
+  type NotificationSettingsView,
+  notificationSettingsViewSchema,
   type PlanAction,
   type PlanDetailView,
   type PlanOutcome,
@@ -81,9 +101,11 @@ import {
   type ScheduleUpdateRequest,
   type ScheduleView,
   type SchemaOf,
+  type SecretInventory,
   type SnapshotListView,
   type SnapshotView,
   type StackDetail,
+  type StackDrift,
   type StartInvestigationRequest,
   type StartRunRequest,
   type SubjectDetailView,
@@ -92,10 +114,14 @@ import {
   scheduleRunSchema,
   scheduleRunsPageSchema,
   scheduleSchema,
+  secretInventorySchema,
   snapshotListSchema,
   stackDetailSchema,
+  stackDriftSchema,
   subjectDetailSchema,
+  type TestSendResult,
   type TimelinePage,
+  testSendResultSchema,
   timelinePageSchema,
   type VerifyResult,
   verifyResultSchema,
@@ -643,6 +669,27 @@ export function cancelRun(id: string, csrf: string | null): Promise<RunView> {
 
 export const runPath = (id: string): string => `/agents/runs/${encodeURIComponent(id)}`;
 
+// ---- Agent reports (spec 054) ----
+
+export type ReportList = AgentReportList;
+export type Report = AgentReportView;
+
+export function listReports(cursor?: string | null): Promise<ReportList> {
+  const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+  return request(`/api/agents/reports${q}`, null, agentReportListSchema);
+}
+
+export function getReport(id: string): Promise<Report> {
+  return request(`/api/agents/reports/${encodeURIComponent(id)}`, null, agentReportSchema);
+}
+
+/** "Write now": a digest of the last seven days, all sections. */
+export function writeReport(csrf: string | null): Promise<Report> {
+  return request("/api/agents/reports", csrf, agentReportSchema, jsonPost({}));
+}
+
+export const reportPath = (id: string): string => `/agents/reports/${encodeURIComponent(id)}`;
+
 // ---- Unified health (spec 045) ----
 
 export type HealthReport = HealthReportView;
@@ -656,6 +703,39 @@ export function getHealthReport(): Promise<HealthReport> {
 /** GET /api/health/entities/:key: the entity's checks, metrics and findings, with its children's. */
 export function getEntityHealth(key: string): Promise<EntityHealth> {
   return request(`/api/health/entities/${encodeURIComponent(key)}`, null, entityHealthSchema);
+}
+
+// ---- Alerts and detectors (spec 059) ----
+
+export type NotificationSettings = NotificationSettingsView;
+export type AlertGroup = AlertGroupView;
+
+/**
+ * GET /api/alerts/settings. Null when the deployment has no alerts (the routes answer 404), so the
+ * Notifications section is hidden rather than shown empty.
+ */
+export async function getNotificationSettings(): Promise<NotificationSettings | null> {
+  try {
+    return await request("/api/alerts/settings", null, notificationSettingsViewSchema);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** GET /api/alerts/groups/:id. */
+export function getAlertGroup(id: string): Promise<AlertGroup> {
+  return request(`/api/alerts/groups/${encodeURIComponent(id)}`, null, alertGroupViewSchema);
+}
+
+/** POST /api/alerts/notifiers/:name/test: one test push, recorded either way. */
+export function sendTestNotification(name: string, csrf: string | null): Promise<TestSendResult> {
+  return request(
+    `/api/alerts/notifiers/${encodeURIComponent(name)}/test`,
+    csrf,
+    testSendResultSchema,
+    { method: "POST" },
+  );
 }
 
 // ---- Host hygiene (spec 048) ----
@@ -721,4 +801,92 @@ export function conflictCurrent(error: unknown): CatalogEntry | null {
   if (typeof details !== "object" || details === null) return null;
   const parsed = catalogEntrySchema.safeParse((details as { current?: unknown }).current);
   return parsed.success ? parsed.data : null;
+}
+
+// ---- Desired vs actual (spec 056) ----
+
+export type { DriftReport, FactDisagreement, StackDrift };
+
+/** GET /api/drift. A deployment with no desired-state source answers an empty report. */
+export function getDriftReport(): Promise<DriftReport> {
+  return request("/api/drift", null, driftReportSchema);
+}
+
+/** One stack's three-way view; null when no source or runtime knows the stack. */
+export async function getStackDrift(host: string, stack: string): Promise<StackDrift | null> {
+  try {
+    return await request(
+      `/api/drift/${encodeURIComponent(host)}/${encodeURIComponent(stack)}`,
+      null,
+      stackDriftSchema,
+    );
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** GET /api/services/:name/disagreements: catalog facts that live state contradicts. */
+export function getServiceDisagreements(name: string): Promise<FactDisagreement[]> {
+  return request(
+    `/api/services/${encodeURIComponent(name)}/disagreements`,
+    null,
+    factDisagreementSchema.array(),
+  );
+}
+// ---- Dependency map (spec 055) ----
+
+export type { BlastRadiusView, DependenciesResponse, DependencyGraphView };
+
+/** GET /api/dependencies?entity=<key>: what the entity needs and what needs it. */
+export function getDependencies(key: string): Promise<DependenciesResponse> {
+  return request(
+    `/api/dependencies?entity=${encodeURIComponent(key)}`,
+    null,
+    dependenciesResponseSchema,
+  );
+}
+
+/** GET /api/map: the whole graph, entities and edges, with the sources that were missing. */
+export function getDependencyMap(): Promise<DependencyGraphView> {
+  return request("/api/map", null, dependencyGraphSchema);
+}
+
+/** GET /api/blast-radius: what an action on the entity takes with it (default: it goes away). */
+export function getBlastRadius(key: string, action?: PlanAction): Promise<BlastRadiusView> {
+  const query = `entity=${encodeURIComponent(key)}${action ? `&action=${encodeURIComponent(action)}` : ""}`;
+  return request(`/api/blast-radius?${query}`, null, blastRadiusSchema);
+}
+
+// ---- Restore drills (spec 049) ----
+
+export type { DrillsResponse };
+
+/** GET /api/drills?subject=: the drills of one subject, the declared checks and the leftovers. */
+export function getDrills(subject: string): Promise<DrillsResponse> {
+  return request(`/api/drills?subject=${encodeURIComponent(subject)}`, null, drillsResponseSchema);
+}
+
+/** "Plan a drill": a `drill.run` plan for the VM; nothing runs until the plan is approved. */
+export function createDrillPlan(vmid: number, csrf: string | null): Promise<Plan> {
+  return createPlan("drill.run", vmid, {}, csrf);
+}
+
+/** "Plan a drill clean-up": a `drill.cleanup` plan for a target a drill left behind. */
+export function createDrillCleanupPlan(targetId: string, csrf: string | null): Promise<Plan> {
+  return request("/api/plans", csrf, planSchema, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action: "drill.cleanup", params: { targetId } }),
+  });
+}
+
+// ---- Secret inventory (spec 057): names, sources, ages and states; never a value ----
+
+export type { SecretInventory };
+
+/** GET /api/secrets, or one stack's or service's rows with `entity`. No source answers an empty inventory. */
+export function getSecrets(entity?: string): Promise<SecretInventory> {
+  const q = entity ? `?entity=${encodeURIComponent(entity)}` : "";
+  return request(`/api/secrets${q}`, null, secretInventorySchema);
 }

@@ -23,6 +23,8 @@ export type ViewKind =
   | "backups"
   | "backup-subject"
   | "health"
+  | "drift"
+  | "secrets"
   | "plans"
   | "plan"
   | "timeline"
@@ -139,6 +141,8 @@ const TAB_LABELS: Record<string, string> = {
   changes: "Changes",
   logs: "Logs",
   health: "Health",
+  dependencies: "Dependencies",
+  secrets: "Secrets",
   overview: "Overview",
 };
 
@@ -211,12 +215,24 @@ export const backupsReportView: ViewHandle = () => {
   return { key: "estate:backups", name: "Backups", icon: "backups", kind: "backups" };
 };
 
+export const dependencyMapView: ViewHandle = () => {
+  return { key: "estate:map", name: "Dependency map", icon: "estate", kind: "estate" };
+};
+
 export const healthReportView: ViewHandle = () => {
   return { key: "estate:health", name: "Health", icon: "view", kind: "health" };
 };
 
+export const driftReportView: ViewHandle = () => {
+  return { key: "estate:drift", name: "Drift", icon: "view", kind: "drift" };
+};
+
 export const hygieneReportView: ViewHandle = () => {
   return { key: "estate:hygiene", name: "Hygiene", icon: "view", kind: "other" };
+};
+
+export const secretsView: ViewHandle = () => {
+  return { key: "secrets", name: "Secrets", icon: "view", kind: "secrets" };
 };
 
 export const backupSubjectView: ViewHandle = (_data, { params }) => {

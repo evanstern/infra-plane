@@ -8,7 +8,7 @@
 //
 // Each call is audited once by `audited`; a stream open is audited once, never per line. The
 // stream ends when the client disconnects (the adapter's follow is aborted).
-import { logQuerySchema } from "@infra-plane/contracts";
+import { logQuerySchema, type WorkloadLogEndFrame } from "@infra-plane/contracts";
 import {
   createRuntimeLogs,
   logLineJson,
@@ -96,14 +96,18 @@ export const runtimeRoutes = (): Hono<ApiEnv> => {
           if (stream.aborted) break;
           await stream.writeSSE({ event: "line", data: JSON.stringify(logLineJson(line)) });
         }
-        if (!stream.aborted) await stream.writeSSE({ event: "end", data: "{}" });
+        if (!stream.aborted) {
+          const frame: WorkloadLogEndFrame = {};
+          await stream.writeSSE({ event: "end", data: JSON.stringify(frame) });
+        }
       } catch (err) {
         if (!stream.aborted) {
           const code =
             err && typeof err === "object" && "code" in err
               ? String((err as { code: unknown }).code)
               : "internal";
-          await stream.writeSSE({ event: "error", data: JSON.stringify({ code }) });
+          const frame: WorkloadLogEndFrame = { code };
+          await stream.writeSSE({ event: "error", data: JSON.stringify(frame) });
         }
       } finally {
         clearInterval(heartbeat);

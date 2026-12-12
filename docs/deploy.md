@@ -54,11 +54,25 @@ that contains the value. A trailing newline in the file is ignored. Never set bo
 | `IP_RUNTIME_CONTROL_PORT`                              | no             | Demo only, with `IP_RUNTIME=fake` or fake hosts: port that stops, starts and changes fake workloads.                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `IP_HEALTH_SOURCES_FILE`                               | no             | Path of a JSON file that lists health sources (kinds `gatus`, `beszel`); format in `docs/health-sources.md`. Credentials are named by environment variables in the file (`tokenEnv`, `usernameEnv`, `passwordEnv`, `identityEnv`), never written in it; an unset variable refuses start-up by name. Unset with no runtime host: the health report is empty.                                                                                                                                                                     |
 | `IP_HEALTH`                                            | no             | Demo only: `fake` configures fake check and metrics sources placed on the fake VMs and runtime stacks. Not allowed together with `IP_HEALTH_SOURCES_FILE`, or when `NODE_ENV=production`.                                                                                                                                                                                                                                                                                                                                       |
+| `IP_ALERTS_FILE`                                       | no             | Path of a YAML or JSON file with senders, notifiers, routes and detectors; format in `docs/alerts.md`. Tokens are named by environment variables in the file (`tokenEnv`); an unset variable refuses start-up by name. Unset: alerts and detectors are absent and every `/api/alerts` route is 404.                                                                                                                                                                                                                             |
+| `IP_ALERTS`                                            | no             | Demo only: `fake` configures a fake notifier, a sender `demo` (token `demo-token`), a default route and one detector of each kind. Not allowed together with `IP_ALERTS_FILE`, or when `NODE_ENV=production`.                                                                                                                                                                                                                                                                                                                   |
 | `IP_HEALTH_POLL_SECONDS`                               | no             | Seconds between health source polls. Whole number, 5 to 3600. Default `60`.                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `IP_HYGIENE_HOSTS_FILE`                                | no             | Path of a JSON file that lists hosts to read hygiene facts from over SSH; format and account setup in `docs/host-hygiene.md`. The key is named by an environment variable (`identityEnv`), never written in the file; an unset one refuses start-up by name. Unset: absent.                                                                                                                                                                                                                                                     |
 | `IP_HYGIENE`                                           | no             | Demo only: `fake` configures fake host facts on the fake hypervisor's VMs. Not allowed together with `IP_HYGIENE_HOSTS_FILE`, or when `NODE_ENV=production`.                                                                                                                                                                                                                                                                                                                                                                    |
+| `IP_DRILL`                                             | no             | `proxmox` or `fake`. Turns on restore drills (spec 049, `docs/restore-drills.md`). `proxmox` needs `IP_HYPERVISOR=proxmox`, `IP_DRILL_VMID_RANGE`, `IP_DRILL_NODE` and `IP_DRILL_STORAGE`, and reuses the hypervisor connection and its secret. `fake` is demo only and is refused when `NODE_ENV=production`. Unset: drills are absent.                                                                                                                                                                                        |
+| `IP_DRILL_VMID_RANGE`                                  | with `proxmox` | The VM ids the drill adapter may use and touch, such as `9900-9949` (first-last, both included, from 100, at most 1000 ids). No other VM may sit in it.                                                                                                                                                                                                                                                                                                                                                                         |
+| `IP_DRILL_NODE`                                        | with `proxmox` | The hypervisor node the throwaway VMs are restored on.                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `IP_DRILL_STORAGE`                                     | with `proxmox` | The storage the restored disks go to.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `IP_DRILLS_FILE`                                       | no             | Path of a JSON file that declares the checks of each VM's drill: `[{ "subject": "vm:<vmid>", "bootTimeoutSec": 300, "files": [{ "path": "...", "sha256": "..." }] }]`. A VM without an entry gets the boot and guest-agent checks only. Format in `docs/restore-drills.md`. Only with `IP_DRILL`.                                                                                                                                                                                                                               |
+| `IP_SAFETY_SNAPSHOT_KEEP`                              | no             | How many safety snapshots of one VM are kept (spec 050). Whole number from 1 to 50. Default 3. Older ones are proposed for deletion by the clean-up job.                                                                                                                                                                                                                                                                                                                                                                        |
+| `IP_SAFETY_SNAPSHOT_MAX_AGE_DAYS`                      | no             | How old a safety snapshot may get before the clean-up job proposes it for deletion. Whole number from 1 to 3650. Default 30. The newest safety snapshot of a VM is never proposed.                                                                                                                                                                                                                                                                                                                                              |
 | `IP_CATALOG`                                           | no             | `akashic`, `file` or `fake`. The service catalog behind the service pages and the coverage matrix. `akashic` keeps one curated entry per service in Akashic and needs `IP_AKASHIC_URL` (and `IP_AKASHIC_TOKEN` when the endpoint needs one); start-up is refused without them. `file` reads and writes `IP_CATALOG_FILE`. `fake` is demo only (a seeded in-memory catalog; not allowed when `NODE_ENV=production`). Unset with no `IP_CATALOG_FILE`: no catalog; the service pages show the plain list and the matrix is empty. |
 | `IP_CATALOG_FILE`                                      | no             | Path of the catalog file (JSON, `{ "services": [...] }`; written atomically; a missing file is an empty catalog). Setting it alone selects `IP_CATALOG=file`. Not allowed with `IP_CATALOG=akashic` or `fake`.                                                                                                                                                                                                                                                                                                                  |
+| `IP_DEPENDENCY_SOURCES`                                | no             | Comma list of `hypervisor`, `runtime` and `catalog`: the sources the dependency map and every plan's blast radius read. Default (unset): every source whose port is configured. An unknown name refuses start-up and the message names `docs/dependencies.md`, which has one section per source. A source switched off is not read; one switched on that fails is listed as missing.                                                                                                                                            |
+| `IP_DESIRED_STATE_FILE`                                | no             | Path of a JSON file that lists desired-state sources (adapters `iac-dir`, `catalog`, `fake`); format, every key and a verification step per adapter in `docs/desired-state.md`. A file that is not valid refuses start-up, naming the key. Unset: no Drift report data; `GET /api/drift` answers an empty report.                                                                                                                                                                                                               |
+| `IP_DESIRED_STATE`                                     | no             | Demo only: `fake` configures one fake declared source for the demo runtime's stacks (the Drift report shows three seeded drifts). Not allowed together with `IP_DESIRED_STATE_FILE`, or when `NODE_ENV=production`.                                                                                                                                                                                                                                                                                                             |
+| `IP_SECRETS_FILE`                                      | no             | Path of a JSON file that lists secret sources (adapters `stack-refs`, `vaultwarden`, `fake`) with mapping and rotation rules; format, every key and a verification step per adapter in `docs/secrets.md`. A file that is not valid refuses start-up, naming the key. The file holds no secret: a token is named by `tokenEnv`. Unset: no inventory data; `GET /api/secrets` answers an empty inventory.                                                                                                                         |
+| `IP_SECRETS`                                           | no             | Demo only: `fake` configures a fake source of secret names and ages with demo rotation rules (the Secrets page shows every state). Not allowed together with `IP_SECRETS_FILE`, or when `NODE_ENV=production`.                                                                                                                                                                                                                                                                                                                  |
 | `IP_LLM_KIND`                                          | no             | `openai` or `fake`. Unset: the Ask page answers "model unavailable". `fake` is demo only.                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `IP_LLM_URL`                                           | with `openai`  | API base of the OpenAI-compatible gateway, for example `https://llm.example.internal/v1`. The adapter appends `/chat/completions`. Refused if it already ends in `/chat/completions`.                                                                                                                                                                                                                                                                                                                                           |
 | `IP_LLM_API_KEY` / `IP_LLM_API_KEY_FILE`               | no             | Gateway credential. Secret.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -173,12 +187,43 @@ Without `Sys.Audit`, the failed-run list shows only the tasks that the token sta
 The Akashic entry format, the file format, who can write and how each column is decided are in
 [`service-catalog.md`](service-catalog.md).
 
+## Desired vs actual
+
+`IP_DESIRED_STATE_FILE` and `IP_DESIRED_STATE` (table above) turn on the Drift report. To read a
+repository checkout with the `iac-dir` adapter, bind-mount the checkout read-only into the
+container (for example `/srv/iac:/srv/iac:ro`) and give its container path as `root` in the sources
+file. The format, every key per adapter, examples and verification are in
+[`desired-state.md`](desired-state.md).
+
 ## Change timeline
 
 The Timeline page and each VM or node Changes tab read the audit log and the backup state. They
 need no setting of their own. If the backup state cannot be read, the page lists the source as
 unreachable and shows the rest. The MCP tool `list_timeline` returns the same events to an agent
 key.
+
+## Safety snapshots
+
+A change that can lose a VM's state is _risky_. Today that is a rollback. Before the steps of a
+risky plan, infra-plane takes a safety snapshot of the VM: a snapshot named `ip-safety-` and eight
+hex digits, without memory, with a description that names the plan. This holds whoever proposed
+the plan and whoever applies it. A risky plan is refused when the hypervisor cannot take snapshots.
+
+- **Where they show.** `list_snapshots` and the Snapshots tab mark a safety snapshot (`safety`),
+  name the plan that took it (`planId`) and say whether it is past the keep rule (`pastKeepRule`).
+  Snapshots you take yourself are never safety snapshots.
+- **The keep rule.** A safety snapshot is past the rule when it is not among the newest
+  `IP_SAFETY_SNAPSHOT_KEEP` safety snapshots of its VM, or when it is older than
+  `IP_SAFETY_SNAPSHOT_MAX_AGE_DAYS`. The newest one is never past the rule.
+- **Clean-up.** Nothing deletes a snapshot unseen. Add a schedule of the job kind
+  `snapshots.propose-cleanup` ("Propose safety snapshot clean-up", on the Agents page). Each run
+  proposes one `snapshot.delete` plan per VM, as the system actor, holding that VM's safety
+  snapshots past the rule (at most 20 names; the next run takes the rest). It skips a VM that
+  already has a snapshot delete plan pending, approved or applying. You approve each plan on the
+  plan page; a snapshot delete is destructive, so it cannot be approved in chat or by an agent key.
+- **Deleting by hand.** Plan `snapshot.delete` with `params.names` (1 to 20 snapshot names of one
+  VM). The Proxmox token needs `VM.Snapshot`, which the role in "Proxmox access" already holds. A
+  name that has gone by the time the plan is applied counts as drift and the plan is refused.
 
 ## Secrets
 
@@ -224,6 +269,20 @@ The server migrates its database at start-up. The migration has no downgrade.
 2. Verify the backup. See "Back up and restore".
 3. If the server fails to start after a migration, restore the backup.
 4. Do not roll back to an older image. An older image may not read the migrated database.
+
+### Keep a host on `main` with a pull timer
+
+A host can follow `main` with a scheduled job. The job runs on a timer.
+
+1. The job compares the running image digest with the registry's `main` digest.
+2. If the digests differ, the job backs up the database.
+3. The job pulls the new image.
+4. The job recreates the app together with any container that shares its network namespace.
+5. The job waits until both containers are healthy.
+
+Every merge that publishes an image therefore reaches that host without a manual step.
+Merging to `main` is deploying to that host.
+A new feature that needs an `IP_*` setting stays absent on that host until you add the setting there.
 
 ### Check an anonymous pull
 
@@ -391,3 +450,11 @@ These commands support the walk-throughs in `specs/001-vm-lifecycle/quickstart.m
 - `pnpm demo:fake stop|start <vm name>` changes a fake VM out of band. It calls the control
   port of the fake hypervisor (`IP_FAKE_CONTROL_URL`, default `http://localhost:9500`). The demo
   stack sets `IP_FAKE_CONTROL_PORT=9500`.
+
+## Secret inventory
+
+`IP_SECRETS_FILE` and `IP_SECRETS` (table above) turn on the Secrets page. Mount the secrets file
+read-only into the container. The `stack-refs` adapter needs `IP_DESIRED_STATE_FILE`; the
+`vaultwarden` adapter needs a `bw serve` reachable from the container only (loopback or a private
+network). Nothing in the file is a secret. The format, every key per adapter, mapping and rotation
+rules, examples and verification are in [`secrets.md`](secrets.md).

@@ -1,0 +1,3 @@
+services:
+  prom:
+    image: example.internal/mirror/prometheus:${PROM_TAG}

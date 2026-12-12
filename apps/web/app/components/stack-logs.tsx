@@ -2,6 +2,7 @@ import {
   type RuntimeHostState,
   runtimeLogLineSchema,
   type StackDetail,
+  workloadLogEndFrameSchema,
 } from "@infra-plane/contracts";
 import { type LogLine, LogStream } from "@infra-plane/ui/components/ds/log-stream";
 import { Button } from "@infra-plane/ui/components/ui/button";
@@ -99,10 +100,12 @@ export function StackLogs({ host, detail }: { host: RuntimeHostState; detail: St
       setFollowing(false);
       let reason = "";
       try {
-        const code = (JSON.parse((event as MessageEvent<string>).data) as { code?: string }).code;
-        if (code) reason = ` (${code})`;
+        const parsed = workloadLogEndFrameSchema.safeParse(
+          JSON.parse((event as MessageEvent<string>).data),
+        );
+        if (parsed.success && parsed.data.code) reason = ` (${parsed.data.code})`;
       } catch {
-        // A connection failure carries no data.
+        // A connection failure carries no data, and a frame that is not JSON shows no reason.
       }
       setNote(`The stream ended${reason}.`);
     };

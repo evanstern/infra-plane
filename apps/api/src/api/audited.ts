@@ -1,7 +1,13 @@
 // The UI surface's audit wrapper, shared by every /api route that runs an operation.
 // Each call writes exactly one audit entry: succeeded, refused (a GateError, with its reason and
 // registry code and status) or failed (anything else, rethrown).
-import { type Actor, isGateError, isQaError, isTimelineError } from "@infra-plane/core";
+import {
+  type Actor,
+  isAlertsError,
+  isGateError,
+  isQaError,
+  isTimelineError,
+} from "@infra-plane/core";
 import type { Context } from "hono";
 import { operatorActor } from "../auth/session.js";
 import type { ApiEnv } from "../env.js";
@@ -55,6 +61,10 @@ export const audited = async (
       return sendError(c, err.code, err.message, err.details);
     }
     if (isQaError(err)) {
+      await audit.record({ ...base, outcome: "refused", reason: err.message });
+      return sendError(c, err.code, err.message);
+    }
+    if (isAlertsError(err)) {
       await audit.record({ ...base, outcome: "refused", reason: err.message });
       return sendError(c, err.code, err.message);
     }

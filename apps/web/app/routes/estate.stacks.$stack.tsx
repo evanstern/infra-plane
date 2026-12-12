@@ -13,8 +13,10 @@ import {
   isSignedOut,
   loadSignedIn,
 } from "~/lib/api";
+import { hasDependencyEdges, loadDependenciesOrNull } from "~/lib/dependencies";
 import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
 import { parseStackKey, stackAddress, stackFlagPill } from "~/lib/runtime";
+import { hasSecretRows, loadSecretsOrNull } from "~/lib/secrets";
 import type { StackLayoutData } from "~/lib/stack-layout";
 import { stackView } from "~/lib/views";
 import type { Route } from "./+types/estate.stacks.$stack";
@@ -32,12 +34,16 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
     const key = params.stack;
     const parsed = parseStackKey(key);
     if (!parsed) return { key, host: null, detail: null, vm: null, tabs: [] as string[] };
-    const [hosts, detail, inventory, health] = await Promise.all([
+    const [hosts, detail, inventory, health, deps, secrets] = await Promise.all([
       getRuntimeHosts(),
       getStackDetail(parsed.host, parsed.stack),
       getInventory().catch(() => null),
       // The Health tab shows only when something reports on the stack (SPEC 7.2).
       loadEntityHealthOrNull(`stack:${key}`),
+      // The Dependencies tab shows only when the stack has an edge (spec 055).
+      loadDependenciesOrNull(`stack:${key}`),
+      // The Secrets tab shows only when the stack has a secret row (spec 057).
+      loadSecretsOrNull(key),
     ]);
     const host = hosts.find((h) => h.name === parsed.host) ?? null;
     const vm = inventory?.vms.find((v) => v.vmid === host?.vmid) ?? null;
@@ -52,6 +58,8 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
             "overview",
             ...(hasHealthContent(health) ? ["health"] : []),
             "changes",
+            ...(hasDependencyEdges(deps) ? ["dependencies"] : []),
+            ...(hasSecretRows(secrets) ? ["secrets"] : []),
             ...(host.capabilities.logs ? ["logs"] : []),
           ]
         : [],

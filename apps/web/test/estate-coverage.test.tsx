@@ -2,7 +2,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import EstatePage from "../app/routes/estate";
+import EstatePage, { HydrateFallback } from "../app/routes/estate";
 import { COVERAGE } from "./coverage-fixtures";
 
 type Loose = (props: { loaderData: unknown }) => React.ReactNode;
@@ -57,6 +57,16 @@ function renderPage(data: Record<string, unknown>) {
   render(<RouterProvider router={router} />);
 }
 
+describe("Estate map link (spec 055)", () => {
+  it("links to the dependency map", async () => {
+    renderPage({ coverage: COVERAGE, catalog: { ...catalog, entries: [{}] } });
+    await screen.findByRole("table", { name: "Service coverage" });
+    expect(screen.getByRole("link", { name: "Dependency map" }).getAttribute("href")).toBe(
+      "/estate/map",
+    );
+  });
+});
+
 describe("Estate with a catalog", () => {
   it("shows the matrix above the node and VM list, with Add a service", async () => {
     renderPage({ coverage: COVERAGE, catalog: { ...catalog, entries: [{}] } });
@@ -100,5 +110,37 @@ describe("Estate without a catalog", () => {
       "/estate/services/new",
     );
     expect(screen.getByText(/No services are catalogued yet/)).toBeTruthy();
+  });
+});
+
+describe("Estate Reports row (spec 056)", () => {
+  it("links the Drift report beside Backups and Health", () => {
+    const router = createMemoryRouter([{ path: "/", element: <HydrateFallback /> }]);
+    render(<RouterProvider router={router} />);
+    const row = screen.getByRole("navigation", { name: "Reports" });
+    expect(
+      within(row)
+        .getAllByRole("link")
+        .map((a) => [a.textContent, a.getAttribute("href")]),
+    ).toEqual([
+      ["Backups report", "/estate/reports/backups"],
+      ["Health report", "/estate/reports/health"],
+      ["Drift report", "/estate/reports/drift"],
+    ]);
+  });
+
+  it("keeps the same links on the loaded page (D21)", async () => {
+    renderPage({ coverage: { columns: [], rows: [], sources: [] }, catalog });
+    await screen.findByRole("link", { name: "node-example-01" });
+    const row = screen.getByRole("navigation", { name: "Reports" });
+    expect(
+      within(row)
+        .getAllByRole("link")
+        .map((a) => [a.textContent, a.getAttribute("href")]),
+    ).toEqual([
+      ["Backups report", "/estate/reports/backups"],
+      ["Health report", "/estate/reports/health"],
+      ["Drift report", "/estate/reports/drift"],
+    ]);
   });
 });

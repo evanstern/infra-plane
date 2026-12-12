@@ -5,6 +5,7 @@ import { createHypervisorBackupSource } from "@infra-plane/backup-hypervisor";
 import {
   type AgentRunService,
   type AgentRuntimeService,
+  type AlertService,
   type AuditEntry,
   type BackupService,
   type BackupSourcePort,
@@ -16,6 +17,8 @@ import {
   createGate,
   createInventoryService,
   createQaConfirmations,
+  type DetectorService,
+  type DriftService,
   type Gate,
   GateError,
   type HealthService,
@@ -27,6 +30,7 @@ import {
   type RecordStorePort,
   type RuntimeInventoryService,
   type SchedulerService,
+  type SecretsService,
   type SubjectsConfig,
   startTicker,
 } from "@infra-plane/core";
@@ -38,9 +42,12 @@ import type { Hono } from "hono";
 import { buildAgentServices } from "../src/agent-runtime-wiring.js";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
+import { buildDependencies } from "../src/dependencies-wiring.js";
+import { type BuiltDrills, buildDrills } from "../src/drill-wiring.js";
 import type { AppEnv } from "../src/env.js";
 import { type BuiltHygiene, buildHygiene } from "../src/hygiene-wiring.js";
 import type { QaPorts } from "../src/qa-wiring.js";
+import { createReportBinding } from "../src/reports-wiring.js";
 import { buildScheduler } from "../src/scheduler-wiring.js";
 import type { WebOptions } from "../src/web.js";
 import { buildWebLoadContext } from "../src/web-context.js";
@@ -72,6 +79,8 @@ export interface Harness {
   readonly health: HealthService | null;
   /** Host hygiene (spec 048): the service, job kind and port, when the harness was given a port. */
   readonly hygiene: BuiltHygiene | null;
+  /** Restore drills (spec 049): the service, job kind and port, when the harness was given a port. */
+  readonly drills: BuiltDrills | null;
   /** Moves the app clock (sessions, keys, probe cache) forward. */
   advance(ms: number): void;
   setStoreUp(up: boolean): void;
@@ -94,11 +103,25 @@ export const startHarness = async (
     runtime?: RuntimeInventoryService;
     /** The health service (spec 045); absent means createApp builds one when a runtime is given. */
     health?: HealthService;
+    /**
+     * The alert and detector services (spec 059), built over the harness's store and clock;
+     * absent means the feature is off and every alert route answers 404.
+     */
+    alerts?: (ctx: { store: RecordStorePort; clock: () => Date; backups: BackupService }) => {
+      alerts: AlertService;
+      detectors?: DetectorService;
+    };
     /** A host-facts port (spec 048); absent means host hygiene is off. */
     hygienePort?: HostFactsPort;
+    /** A drill-target port (spec 049); absent means restore drills are off. */
+    drillPort?: import("@infra-plane/core").DrillTargetPort;
     /** The service catalog and its coverage matrix (spec 046); absent means no catalog. */
     catalog?: CatalogService;
     coverage?: CoverageService;
+    /** The drift service (spec 056); absent means no desired-state source. */
+    drift?: DriftService;
+    /** The secret inventory (spec 057); absent means no secret source. */
+    secrets?: SecretsService;
     /** A registry holding record operations: the confirmations service settles over it. */
     recordRegistry?: OperationRegistry;
     /** Start the scheduler's ticker (off by default so no test sees a run it did not ask for). */
@@ -107,6 +130,8 @@ export const startHarness = async (
     timeZone?: string;
     /** IP_AGENT_RUNTIME=fake: the scripted agent runtime is offered and configured (spec 052). */
     agentRuntime?: "fake";
+    /** Cap on stored task-log lines per step (spec 051 reaches the truncated frame with it). */
+    taskLogMaxLines?: number;
   } = {},
 ): Promise<Harness> => {
   const issuer = await startFakeIssuer({
@@ -176,6 +201,15 @@ export const startHarness = async (
       return realBackups.recordProof(actor, key, input);
     },
   };
+  const dependencyWiring = buildDependencies({
+    inventory,
+    runtime: opts.runtime ?? null,
+    clock,
+    sources: config.dependencySources,
+  });
+  const drills = opts.drillPort
+    ? buildDrills(config, { store, clock, port: opts.drillPort })
+    : null;
   const gate = createGate({
     store,
     hypervisor,
@@ -183,6 +217,17 @@ export const startHarness = async (
     clock,
     adapter: "fake",
     pollMs: 10,
+    ...(opts.taskLogMaxLines === undefined ? {} : { taskLogMaxLines: opts.taskLogMaxLines }),
+    blastRadius: dependencyWiring.blastRadiusForPlan,
+    ...(drills
+      ? {
+          drill: {
+            port: drills.port,
+            checksFor: (subject: string) => drills.service.checksFor(subject),
+            backups,
+          },
+        }
+      : {}),
     ...(opts.runtime ? { runtimes: opts.runtime.runtimes() } : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
@@ -190,17 +235,23 @@ export const startHarness = async (
     },
   });
   await backups.refreshNow();
+  const alertServices = opts.alerts?.({ store, clock, backups });
+  const reportBinding = createReportBinding();
   const hygiene = opts.hygienePort
     ? buildHygiene(config, { clock, store, inventory, port: opts.hygienePort })
     : null;
   const scheduler = buildScheduler({
+    jobServices: reportBinding.services,
     store,
     hypervisor,
+    gate,
+    safetyRule: config.safetySnapshots,
     backups,
     probes: opts.qa?.probes ?? {},
     clock,
     timeZone: config.timeZone,
     ...(hygiene ? { hygieneJob: hygiene.job } : {}),
+    ...(drills ? { drillJob: drills.job({ gate, backups }) } : {}),
   });
   const stopTicker = opts.ticker ? startTicker({ service: scheduler }) : () => undefined;
   const agent = buildAgentServices({
@@ -219,14 +270,21 @@ export const startHarness = async (
     inventory,
     gate,
     backups,
+    dependencyWiring,
     scheduler,
+    reportBinding,
     audit,
     clock,
     ...(opts.runtime ? { runtime: opts.runtime } : {}),
     ...(opts.health ? { health: opts.health } : {}),
+    ...(alertServices ? { alerts: alertServices.alerts } : {}),
+    ...(alertServices?.detectors ? { detectors: alertServices.detectors } : {}),
     ...(hygiene ? { hygiene: hygiene.service } : {}),
+    ...(drills ? { drills: drills.service } : {}),
     ...(opts.catalog ? { catalog: opts.catalog } : {}),
     ...(opts.coverage ? { coverage: opts.coverage } : {}),
+    ...(opts.drift ? { drift: opts.drift } : {}),
+    ...(opts.secrets ? { secrets: opts.secrets } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),
     ...(opts.recordRegistry
       ? {
@@ -270,6 +328,7 @@ export const startHarness = async (
     agent,
     health: opts.health ?? null,
     hygiene,
+    drills,
     advance: (ms) => {
       offset += ms;
     },
