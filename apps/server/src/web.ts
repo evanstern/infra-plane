@@ -35,6 +35,8 @@ export interface WebOptions {
   readonly clientRoot?: string;
   /** Loads the React Router handler (default: dynamic import of the web server build). */
   readonly loadHandler?: () => Promise<WebRequestHandler>;
+  /** The deployment time zone, passed to the UI loaders (IP_TIMEZONE). */
+  readonly timeZone?: string;
 }
 
 // apps/server/{src,dist}/web.* and apps/web/build/ sit in the same relative position in a
@@ -83,6 +85,6 @@ export const mountWeb = (app: Hono<AppEnv>, opts: WebOptions = {}): void => {
     } catch {
       return c.text("The web UI is not built. Run: pnpm --filter @infra-plane/web build", 503);
     }
-    return web(c.req.raw, buildWebLoadContext(c));
+    return web(c.req.raw, buildWebLoadContext(c, opts.timeZone));
   });
 };
