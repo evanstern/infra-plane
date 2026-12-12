@@ -3,6 +3,13 @@ import { z } from "zod";
 import { actorSchema } from "./actor.js";
 import { auditEntrySchema } from "./audit.js";
 import { blastRadiusSchema } from "./dependencies.js";
+import {
+  deployPreviewSchema,
+  isStackPlanAction,
+  stackFingerprintSchema,
+  stackPlanTargetSchema,
+} from "./deploys.js";
+import { HOST_ENTITY_PATTERN, HOST_PATCH_SCOPES } from "./host-hygiene.js";
 import { workloadFingerprintSchema, workloadPlanTargetSchema } from "./runtime.js";
 import { mountFingerprintSchema, mountPlanTargetSchema, remountParamsSchema } from "./storage.js";
 
@@ -27,7 +34,10 @@ export const PLAN_ACTIONS = [
   "workload.stop",
   "drill.run",
   "drill.cleanup",
+  "stack.deploy",
+  "stack.rollback",
   "storage.remount",
+  "host.patch",
 ] as const;
 /**
  * The steps of the drill family (spec 049). They are step kinds only: a plan is never requested
@@ -40,7 +50,9 @@ export const DRILL_STEP_KINDS = [
   "drill.record",
   "drill.teardown",
 ] as const;
-export const PLAN_STEP_KINDS = [...PLAN_ACTIONS, ...DRILL_STEP_KINDS] as const;
+/** The step kinds of the host family (spec 063) that are not plan actions: a read-only re-collection. */
+export const HOST_STEP_KINDS = ["hygiene.recollect"] as const;
+export const PLAN_STEP_KINDS = [...PLAN_ACTIONS, ...DRILL_STEP_KINDS, ...HOST_STEP_KINDS] as const;
 export const PLAN_OUTCOMES = ["succeeded", "failed", "unknown"] as const;
 export const STEP_STATUSES = [
   "pending",
@@ -109,14 +121,15 @@ export const drillPlanTargetSchema = z.object({
 export type DrillPlanTarget = z.infer<typeof drillPlanTargetSchema>;
 
 /**
- * A plan's target: a VM, a workload (spec 044, research R4), a client mount (spec 060) or a drill
- * target (spec 049).
+ * A plan's target: a VM, a workload (spec 044, research R4), a client mount (spec 060), a drill
+ * target (spec 049) or a stack (spec 058).
  */
 export const planTargetSchema = z.union([
   vmPlanTargetSchema,
   workloadPlanTargetSchema,
   mountPlanTargetSchema,
   drillPlanTargetSchema,
+  stackPlanTargetSchema,
 ]);
 
 export const fingerprintSchema = z.object({
@@ -141,14 +154,27 @@ export const drillFingerprintSchema = z.object({
 export type DrillFingerprint = z.infer<typeof drillFingerprintSchema>;
 
 /**
- * A plan's fingerprint: VM-shaped, the workload fingerprint, the mount fingerprint or the drill
- * fingerprint.
+ * The fingerprint of a `host.patch` plan (spec 063): a hash of the pending set in scope, and how
+ * many packages it holds. Drift means the set changed between plan and apply.
+ */
+export const hostPatchFingerprintSchema = z.object({
+  pendingHash: z.string(),
+  pending: z.number(),
+  targetCounter: z.number(),
+});
+export type HostPatchFingerprint = z.infer<typeof hostPatchFingerprintSchema>;
+
+/**
+ * A plan's fingerprint: VM-shaped, the workload fingerprint, the mount fingerprint, the drill
+ * fingerprint, the host-patch fingerprint or the stack fingerprint.
  */
 export const planFingerprintSchema = z.union([
   fingerprintSchema,
   workloadFingerprintSchema,
   mountFingerprintSchema,
   drillFingerprintSchema,
+  hostPatchFingerprintSchema,
+  stackFingerprintSchema,
 ]);
 
 /** A plan as `planJson` serves it: every timestamp an ISO string. */
@@ -175,6 +201,8 @@ export const planSchema = z.object({
   outcomeMessage: z.string().nullable(),
   /** What the plan touches, computed when it was made (spec 055); absent on older plans. */
   blastRadius: blastRadiusSchema.optional(),
+  /** What a stack plan shows before approval (spec 058): each preview the runner offers. */
+  previews: z.array(deployPreviewSchema).optional(),
 });
 export type PlanView = z.infer<typeof planSchema>;
 
@@ -247,15 +275,22 @@ export const DRILL_PLAN_ACTIONS = ["drill.run", "drill.cleanup"] as const;
 export const isDrillPlanAction = (action: string): boolean =>
   (DRILL_PLAN_ACTIONS as readonly string[]).includes(action);
 
+/** The host action (spec 063): `host.patch` names a VM by `vmid`, or a host entity by `host`. */
+export const HOST_PLAN_ACTIONS = ["host.patch"] as const;
+export const isHostPlanAction = (action: string): boolean =>
+  (HOST_PLAN_ACTIONS as readonly string[]).includes(action);
+
 /**
  * The shape of a plan request: VM actions name a `vmid`, the two workload actions (spec 044,
- * D4/D14) name a runtime `host` and a `workloadId`. Kept unrefined so a surface can extend it.
+ * D4/D14) name a runtime `host` and a `workloadId`, the two stack actions (spec 058) a `host` and
+ * a `stack`. Kept unrefined so a surface can extend it.
  */
 export const planChangeShape = z.object({
   action: planActionSchema,
   vmid: vmidSchema.optional(),
   host: z.string().min(1).optional(),
   workloadId: z.string().min(1).optional(),
+  stack: z.string().min(1).optional(),
   params: params.nullish(),
 });
 
@@ -266,11 +301,48 @@ export const refinePlanChange = (
     vmid?: number | undefined;
     host?: string | undefined;
     workloadId?: string | undefined;
+    stack?: string | undefined;
     params?: Readonly<Record<string, unknown>> | null | undefined;
   },
   ctx: z.core.$RefinementCtx,
 ): void => {
-  if (isStoragePlanAction(v.action)) {
+  if (v.action !== "stack.deploy" && v.action !== "stack.rollback" && v.stack !== undefined) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["stack"],
+      message: "stack is only for stack actions",
+    });
+  }
+  if (isStackPlanAction(v.action)) {
+    for (const k of ["host", "stack"] as const) {
+      if (v[k] === undefined)
+        ctx.addIssue({ code: "custom", path: [k], message: `${k} is required for ${v.action}` });
+    }
+    for (const k of ["vmid", "workloadId"] as const) {
+      if (v[k] !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: [k],
+          message: `${v.action} takes host and stack, not ${k}`,
+        });
+      }
+    }
+    const revision = v.params?.revision;
+    if (revision !== undefined && (typeof revision !== "string" || revision.length === 0)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["params", "revision"],
+        message: "params.revision must be a revision id",
+      });
+    }
+    if (v.action === "stack.rollback" && revision === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["params", "revision"],
+        message: "stack.rollback takes params.revision: the revision to return to",
+      });
+    }
+  } else if (isStoragePlanAction(v.action)) {
     // A remount names its mount in `params` ({ host, mountPoint, share }), not at the top level.
     for (const k of ["vmid", "host", "workloadId"] as const) {
       if (v[k] !== undefined)
@@ -297,6 +369,38 @@ export const refinePlanChange = (
           message: `drill.cleanup takes params.targetId, not ${k}`,
         });
       }
+    }
+  } else if (isHostPlanAction(v.action)) {
+    // One target: a VM by `vmid`, or a host entity (`vm:<vmid>`, `node:<name>`) by `host`. A node
+    // passes here and is refused by the gate, which says why.
+    if ((v.vmid === undefined) === (v.host === undefined)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["vmid"],
+        message: `${v.action} takes either vmid or host (vm:<vmid> or node:<name>)`,
+      });
+    }
+    if (v.host !== undefined && !HOST_ENTITY_PATTERN.test(v.host)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["host"],
+        message: "host must be vm:<vmid> or node:<name>",
+      });
+    }
+    if (v.workloadId !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["workloadId"],
+        message: `${v.action} takes vmid or host, not workloadId`,
+      });
+    }
+    const scope = v.params?.scope;
+    if (typeof scope !== "string" || !(HOST_PATCH_SCOPES as readonly string[]).includes(scope)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["params", "scope"],
+        message: `${v.action} takes params.scope: ${HOST_PATCH_SCOPES.join(" or ")}`,
+      });
     }
   } else if (isWorkloadPlanAction(v.action)) {
     for (const k of ["host", "workloadId"] as const) {

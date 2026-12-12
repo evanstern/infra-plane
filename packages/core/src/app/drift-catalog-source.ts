@@ -10,6 +10,8 @@ import type {
   DesiredStateList,
   DesiredStatePort,
   DesiredStateRole,
+  StackFile,
+  StackRevision,
 } from "../ports/desired-state.js";
 import { PortError } from "../ports/errors.js";
 import type { CatalogService } from "./catalog.js";
@@ -61,6 +63,12 @@ export const createCatalogDesiredState = (opts: CatalogDesiredStateOptions): Des
         stack: null,
       }));
       return { stacks: [...byKey.values()], issues };
+    },
+    async revision(): Promise<StackRevision> {
+      throw new PortError("Unsupported", "the service catalog holds no stack files");
+    },
+    async files(): Promise<readonly StackFile[]> {
+      throw new PortError("Unsupported", "the service catalog holds no stack files");
     },
   };
 };

@@ -12,6 +12,7 @@ import type {
   CatalogService,
   CoverageService,
   DependencyService,
+  DeployService,
   DetectorService,
   DriftService,
   DrillService,
@@ -24,6 +25,7 @@ import type {
   InboxService,
   InventoryService,
   KeepRule,
+  LogService,
   Qa,
   QaConfirmations,
   QaReview,
@@ -61,6 +63,8 @@ export interface ApiServices {
   readonly runtime?: RuntimeInventoryService;
   /** The health service; absent when no health source and no runtime is configured (spec 045). */
   readonly health?: HealthService;
+  /** The log service; absent when no log store is configured (spec 061). */
+  readonly logs?: LogService;
   /** The storage service; absent when no storage is configured (spec 060). */
   readonly storage?: StorageService;
   /** The alert service; absent when alerts are not configured: every alert route is 404 (spec 059). */
@@ -81,6 +85,8 @@ export interface ApiServices {
   readonly drift?: DriftService;
   /** The secret inventory; absent when no secret source is configured (spec 057). */
   readonly secrets?: SecretsService;
+  /** Deploy records and the runner per stack; absent when no deploy runner is configured (spec 058). */
+  readonly deploys?: DeployService;
   /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
   readonly dependencies?: DependencyService;
   readonly inbox: InboxService;

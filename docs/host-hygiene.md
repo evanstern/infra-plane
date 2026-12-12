@@ -2,9 +2,10 @@
 
 infra-plane shows, for each VM or node it can log in to, which updates are pending (and how many
 are security updates), whether a reboot is needed, which accounts can log in and which SSH keys
-are authorized. It only reads. It has no operation that changes a host, and patching is a later,
-separate card that goes through a gated plan. The decision is ADR-0029; the design is
-`specs/048-host-hygiene/`.
+are authorized. Collection only reads: the host-facts port has no operation that changes a host.
+Patching is a separate, gated plan with its own account and its own fixed script (section 5). The
+decisions are ADR-0029 (reading) and ADR-0042 (patching); the designs are `specs/048-host-hygiene/`
+and `specs/063-vm-patching/`.
 
 ## A real host needs the operator's go-ahead
 
@@ -205,6 +206,7 @@ and `@revoked` lines are ignored.
 | `identityEnv`    | yes      | Name of the environment variable that holds the private key, or the path of a file that holds it. |
 | `knownHostsPath` | yes      | Path of the known-hosts file (section 3).                                                         |
 | `sudo`           | no       | `true` to run the installed collector under `sudo -n` (section 2). Default `false`.               |
+| `patch`          | no       | `{"user", "identityEnv"}`: the patch account (section 5). Absent: the host cannot be patched.     |
 
 The private key never appears in the file. An unset `identityEnv` variable stops start-up and names
 the variable, never its value. Unknown keys in the file are errors. Unset `IP_HYGIENE_HOSTS_FILE`
@@ -213,6 +215,200 @@ and the run summary names it.
 
 `IP_HYGIENE=fake` configures the demo: fake facts on the fake hypervisor's VMs. It is refused with
 `NODE_ENV=production`, and together with `IP_HYGIENE_HOSTS_FILE`.
+
+## 5. Patching
+
+infra-plane can patch a **VM** through a gated plan, `host.patch`. Reading and writing are separate:
+the read-only account of sections 1 to 4 stays read-only, and patching uses a second account and a
+second key that exist only for this. The decision is ADR-0042.
+
+How a patch goes:
+
+1. The operator (or an agent, who can only propose) plans "security updates" or "all updates" for
+   a VM. The plan collects fresh facts, lists the packages in scope with their versions, and is
+   refused when none are pending, when the host has no `patch` entry, and for a node.
+2. The operator approves the plan on its page. The gate puts a safety snapshot of the VM first
+   (ADR-0041), then runs the patch script, then collects the host's facts again.
+3. If the packages need a reboot, the plan's result says so and the plan page offers "Plan a
+   reboot", a normal `vm.reboot` plan that the operator approves separately. A patch never reboots.
+4. A new update that lands between plan and apply is drift: the apply is refused and the operator
+   plans again. A package manager that fails partway fails the plan with its output; the safety
+   snapshot stays for rollback, and nothing is retried.
+
+There are no patch windows: a patch runs when the operator approves and applies it.
+
+Nodes are not patched from infra-plane: a node has no hypervisor snapshot to protect it, so the
+plan is refused. Patch a node by hand.
+
+### The patch account
+
+On each VM to patch, as the operator, create an account like the read-only one, with its own key:
+
+```sh
+useradd --create-home --shell /bin/sh --comment "infra-plane patch" svc-patch
+passwd --lock svc-patch
+install -d -m 700 -o svc-patch -g svc-patch /home/svc-patch/.ssh
+# paste the PUBLIC key of the patch key pair; the private key lives in Vaultwarden
+echo "ssh-ed25519 AAAA...example patch@example.internal" > /home/svc-patch/.ssh/authorized_keys
+chown svc-patch:svc-patch /home/svc-patch/.ssh/authorized_keys
+chmod 600 /home/svc-patch/.ssh/authorized_keys
+```
+
+Give the account no group that grants more than it has by default. The adapter logs in as this
+account (with the key in the variable `patch.identityEnv` names), checks the host key strictly
+against the same known-hosts file (section 3), and runs one command: `sudo -n
+/usr/local/libexec/infra-plane-patch <all|security>`. It has no other code path to a command line,
+and a test proves it.
+
+### The script and the sudoers line
+
+The script is the text below, installed root-owned at a fixed path. A test keeps this block
+identical to the one the adapter embeds, so copy it as it is:
+
+<!-- patch-script:begin -->
+```sh
+#!/bin/sh
+# infra-plane patch script, format 1. One argument: all or security. It upgrades packages
+# non-interactively, prints a parseable result, never reboots and never removes a package.
+main() {
+  scope="$1"
+  echo "@@patch 1"
+  if [ "$scope" != all ] && [ "$scope" != security ]; then
+    echo "@@scope invalid"
+    echo "@@rc 64"
+    echo "@@end"
+    return 0
+  fi
+  echo "@@scope $scope"
+  tmp=$(mktemp -d) || { echo "@@rc 70"; echo "@@end"; return 0; }
+  trap 'rm -rf "$tmp"' EXIT
+  : > "$tmp/log"
+  rc=0
+  reboot=no
+  if [ -x /usr/bin/apt-get ]; then
+    echo "@@pm apt"
+    export DEBIAN_FRONTEND=noninteractive
+    dpkg-query -W -f '${Package} ${Version}\n' | sort > "$tmp/before"
+    apt-get -y -q update > "$tmp/log" 2>&1
+    rc=$?
+    if [ "$rc" -eq 0 ] && [ "$scope" = all ]; then
+      apt-get -y -q --with-new-pkgs -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade >> "$tmp/log" 2>&1
+      rc=$?
+    elif [ "$rc" -eq 0 ]; then
+      apt list --upgradable 2> /dev/null | awk -F/ 'NF - 1 { split($2, o, " "); if (o[1] ~ /security/) print $1 }' > "$tmp/security"
+      if [ -s "$tmp/security" ]; then
+        xargs apt-get -y -q --only-upgrade -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold install < "$tmp/security" >> "$tmp/log" 2>&1
+        rc=$?
+      fi
+    fi
+    dpkg-query -W -f '${Package} ${Version}\n' | sort > "$tmp/after"
+    if [ -e /var/run/reboot-required ]; then
+      reboot=yes
+    fi
+  elif [ -x /usr/bin/dnf ]; then
+    echo "@@pm dnf"
+    rpm -qa --qf '%{NAME} %{VERSION}-%{RELEASE}\n' | sort > "$tmp/before"
+    if [ "$scope" = security ]; then
+      dnf -y upgrade --security > "$tmp/log" 2>&1
+    else
+      dnf -y upgrade > "$tmp/log" 2>&1
+    fi
+    rc=$?
+    rpm -qa --qf '%{NAME} %{VERSION}-%{RELEASE}\n' | sort > "$tmp/after"
+    dnf -C -q needs-restarting -r > /dev/null 2>&1
+    if [ $? -eq 1 ]; then
+      reboot=yes
+    fi
+  else
+    echo "@@pm none"
+    echo "@@rc 69"
+    echo "@@end"
+    return 0
+  fi
+  echo "@@rc $rc"
+  echo "@@changed"
+  awk 'NR == FNR { seen[$0] = 1; old[$1] = $2; next } !($0 in seen) { print "P " $1 " " (($1 in old) ? old[$1] : "-") " " $2 }' "$tmp/before" "$tmp/after"
+  echo "@@log"
+  tail -n 40 "$tmp/log" | sed 's/^/L /'
+  echo "@@reboot $reboot"
+  echo "@@end"
+}
+main "$@"
+```
+<!-- patch-script:end -->
+
+Install it, root-owned and not writable by anyone else:
+
+```sh
+install -d -m 755 -o root -g root /usr/local/libexec
+install -m 755 -o root -g root infra-plane-patch /usr/local/libexec/infra-plane-patch
+```
+
+Then allow the account to run it, with `visudo -f /etc/sudoers.d/infra-plane-patch`:
+
+```
+svc-patch ALL=(root) NOPASSWD: /usr/local/libexec/infra-plane-patch all, /usr/local/libexec/infra-plane-patch security
+```
+
+The two arguments are listed, so the rule allows exactly those two commands: no other argument
+reaches the script. The script itself also refuses anything but `all` or `security`.
+
+### What the script runs
+
+Both package managers run non-interactively, keep a configuration file as the host has it when the
+package ships a newer one, never reboot, and never remove a package on purpose. The changed packages
+are found by comparing the package database before and after, so the result does not depend on the
+package manager's wording.
+
+| Host | `all`                                                    | `security`                                                                                                                   |
+| ---- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| apt  | `apt-get update`, then `apt-get --with-new-pkgs upgrade` | `apt-get update`, then `apt-get --only-upgrade install` of exactly the upgradable packages whose origin is a security pocket |
+| dnf  | `dnf -y upgrade`                                         | `dnf -y upgrade --security`                                                                                                  |
+
+- On apt, "security" is chosen by the rule the collector uses to count security updates (the
+  package's origin names a security pocket), so the plan's list and the patch agree. No
+  `unattended-upgrades` package is needed. Installing a package may pull in new dependencies; it
+  does not remove anything on purpose.
+- On apt, `all` uses `--with-new-pkgs`, so a new kernel package that an upgrade depends on is
+  installed. It is not `dist-upgrade`, so it never removes a package.
+- Because the script refreshes the package lists (`apt-get update`), the plan's pending list is as
+  fresh as the host's cache and the apply re-checks it: a different set is drift.
+- On dnf, the reboot flag comes from `dnf needs-restarting -r`; on apt, from
+  `/var/run/reboot-required`.
+
+The script prints a versioned result: `@@patch 1`, the scope and package manager, `@@rc <exit
+status>`, the changed packages (`P <name> <from> <to>`, `-` for a package that is new), the last 40
+lines of the package manager's own output (each prefixed `L `, so a line of output cannot forge a
+header), `@@reboot yes|no` and `@@end`. A different format number, or output with no `@@end`, is
+`unsupported`. A package manager that exits non-zero is a **failed result**, not an error: the plan
+shows the changed packages and the output.
+
+### Patch configuration
+
+A target in the hosts file gains an optional `patch` entry:
+
+```json
+{
+  "entity": "vm:9001",
+  "address": "host-a.example.internal",
+  "user": "svc-hygiene",
+  "identityEnv": "IP_HYGIENE_KEY_HOST_A",
+  "knownHostsPath": "/etc/infra-plane/hygiene-known-hosts",
+  "patch": { "user": "svc-patch", "identityEnv": "IP_PATCH_KEY_HOST_A" }
+}
+```
+
+`patch.identityEnv` is named the way `identityEnv` is: the variable holds the key, or the path of a
+file that holds it, and the key never appears in the file. A variable that is not set stops start-up
+and names the variable. A target without `patch` cannot be patched; the UI says so and points here.
+`IP_HYGIENE=fake` also gives fake patching: in the demo, `vm:9001` patches cleanly, `vm:9002` then
+needs a reboot, `vm:9003`'s package manager fails, and `vm:9004` is unreachable.
+
+A patch fails with one of the same five words as a collection (`unreachable`, `unauthorized`,
+`host-key-mismatch`, `timeout`, `unsupported`). A refusal before the script ran (`unauthorized`,
+`host-key-mismatch`, `unsupported`) fails the step. A lost connection or a timeout leaves it
+unknown, because the host may be partly patched: check it before planning again. A host key
+mismatch is never auto-accepted.
 
 ## Why a collection failed
 

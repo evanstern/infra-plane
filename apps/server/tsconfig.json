@@ -16,6 +16,12 @@
       "path": "../../packages/catalog-akashic"
     },
     {
+      "path": "../../packages/deploy-exec"
+    },
+    {
+      "path": "../../packages/deploy-fake"
+    },
+    {
       "path": "../../packages/desired-fake"
     },
     {
@@ -116,6 +122,18 @@
     },
     {
       "path": "../../packages/source-health"
+    },
+    {
+      "path": "../../packages/logs-fake"
+    },
+    {
+      "path": "../../packages/logs-loki"
+    },
+    {
+      "path": "../../packages/logs-victoria"
+    },
+    {
+      "path": "../../packages/source-logs"
     },
     {
       "path": "../../packages/storage-fake"

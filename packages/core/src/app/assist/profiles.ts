@@ -61,6 +61,7 @@ const VM_PLAN_KINDS: readonly PlanAction[] = [
   "snapshot.rollback",
   "snapshot.delete",
   "vm.backup",
+  "host.patch",
 ];
 
 export const ASSIST_PROFILES: readonly AssistProfile[] = [
