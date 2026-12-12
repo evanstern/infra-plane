@@ -23,7 +23,7 @@ Tests first. No push. No real MCP server is contacted.
 
 ## Phase 4: Web, e2e, docs
 
-- [ ] T010 Settings → MCP servers; key form upstreams field; Audit "Gateway" filter; web tests
+- [x] T010 Settings → MCP servers; key form upstreams field; Audit "Gateway" filter; web tests
 - [ ] T011 `e2e/mcp-gateway.spec.ts` (user stories 1 to 3)
 - [ ] T012 `docs/mcp-gateway.md`, `docs/deploy.md` rows, README env line
 - [ ] T013 Hard-coded counts, `pnpm check --continue`, full e2e on the native demo stack, screenshots, denylist
