@@ -5,6 +5,7 @@ import {
   type AgentKeyView,
   type AgentReportList,
   type AgentReportView,
+  type AgentRuntimeCheck,
   type AgentRuntimeList,
   type AgentRuntimeView,
   type AlertGroupView,
@@ -15,6 +16,7 @@ import {
   agentKeyListSchema,
   agentReportListSchema,
   agentReportSchema,
+  agentRuntimeCheckSchema,
   agentRuntimeListSchema,
   alertGroupViewSchema,
   auditPageSchema,
@@ -65,7 +67,9 @@ import {
   driftReportSchema,
   drillsResponseSchema,
   type EngineDetail,
+  type EngineFetchResult,
   type EngineList,
+  type EngineSearchResult,
   type EngineSummary,
   type EntityHealthView,
   type ErrorCode,
@@ -76,7 +80,9 @@ import {
   type ExpiryWindowsPatch,
   type ExpiryWindowsView,
   engineDetailSchema,
+  engineFetchResultSchema,
   engineListSchema,
+  engineSearchResultSchema,
   entityHealthSchema,
   errorEnvelopeSchema,
   evalRunListSchema,
@@ -788,6 +794,7 @@ export function listTimeline(filter: TimelineFilter): Promise<TimelinePage> {
 export type AgentRuntime = AgentRuntimeView;
 export type {
   AddAgentRuntimeRequest,
+  AgentRuntimeCheck,
   AgentRuntimeList,
   CreatedAgentRuntime,
   RunList,
@@ -814,6 +821,16 @@ export async function revokeAgentRuntime(id: string, csrf: string | null): Promi
     { method: "POST" },
   );
   return body.runtime;
+}
+
+/** Settings → Check (spec 079 D4): a cheap read on the runtime; the answer never holds a secret. */
+export function checkAgentRuntime(id: string, csrf: string | null): Promise<AgentRuntimeCheck> {
+  return request(
+    `/api/agents/runtimes/${encodeURIComponent(id)}/check`,
+    csrf,
+    agentRuntimeCheckSchema,
+    { method: "POST" },
+  );
 }
 
 export function listRuns(cursor?: string | null): Promise<RunList> {
@@ -1273,6 +1290,34 @@ export function getEngine(name: string): Promise<EngineDetail | null> {
   return orAbsent(
     () => request(`/api/engines/${encodeURIComponent(name)}`, null, engineDetailSchema),
     null,
+  );
+}
+
+/** Try a search (spec 083): one query against one engine. A failing engine is an outcome, not an error. */
+export function trySearchEngine(
+  name: string,
+  query: string,
+  csrf: string | null,
+): Promise<EngineSearchResult> {
+  return request(
+    `/api/engines/${encodeURIComponent(name)}/search`,
+    csrf,
+    engineSearchResultSchema,
+    jsonPost({ query }),
+  );
+}
+
+/** Fetch one item of one engine (spec 083). */
+export function tryFetchEngineItem(
+  name: string,
+  id: string,
+  csrf: string | null,
+): Promise<EngineFetchResult> {
+  return request(
+    `/api/engines/${encodeURIComponent(name)}/fetch`,
+    csrf,
+    engineFetchResultSchema,
+    jsonPost({ id }),
   );
 }
 

@@ -5,12 +5,25 @@
 // GET /api/engines          → EngineList    (engines.list)
 // GET /api/engines/:engine  → EngineDetail  (engines.get); 404 for a name no engine has
 //
+// POST /api/engines/:engine/search { query } → EngineSearchResult (engines.search)
+// POST /api/engines/:engine/fetch   { id }    → EngineFetchResult  (engines.fetch)
+//   Try a search (spec 083): one call to one engine under its own deadline. A read, audited as
+//   one (Q16): the entry names the engine and the query (or id) and the result's outcome, count
+//   and time. No answer, conversation, handle or citation record is written. An engine that
+//   fails or times out is a 200 with that outcome; only an unknown engine is a 404.
+//
 // No URL, token, header or secret value is in any response: the service never holds one.
-import type { EngineDetail, EngineList } from "@infra-plane/contracts";
+import {
+  type EngineDetail,
+  type EngineList,
+  engineFetchRequestSchema,
+  engineSearchRequestSchema,
+} from "@infra-plane/contracts";
 import { GateError } from "@infra-plane/core";
 import { Hono } from "hono";
 import type { ApiEnv } from "../env.js";
 import { audited } from "./audited.js";
+import { asRecord, parseInput, readBody } from "./input.js";
 
 export const enginesRoutes = (): Hono<ApiEnv> => {
   const r = new Hono<ApiEnv>();
@@ -30,6 +43,56 @@ export const enginesRoutes = (): Hono<ApiEnv> => {
       if (!detail) throw new GateError("not-found", `No context engine is named ${name}.`);
       return c.json(detail);
     });
+  });
+
+  r.post("/:engine/search", async (c) => {
+    const name = c.req.param("engine");
+    const raw = await readBody(c);
+    return audited(
+      c,
+      "engines.search",
+      {
+        target: { entity: `engine:${name}` },
+        args: { engine: name, query: asRecord(raw).query ?? null },
+      },
+      async (_actor, produced) => {
+        const { query } = parseInput(engineSearchRequestSchema, raw);
+        const result = await c.get("services").engines?.trySearch(name, query);
+        if (!result) throw new GateError("not-found", `No context engine is named ${name}.`);
+        produced.target = {
+          entity: `engine:${name}`,
+          hits: result.hits.length,
+          outcome: result.outcome,
+          ms: result.ms,
+        };
+        return c.json(result);
+      },
+    );
+  });
+
+  r.post("/:engine/fetch", async (c) => {
+    const name = c.req.param("engine");
+    const raw = await readBody(c);
+    return audited(
+      c,
+      "engines.fetch",
+      {
+        target: { entity: `engine:${name}` },
+        args: { engine: name, id: asRecord(raw).id ?? null },
+      },
+      async (_actor, produced) => {
+        const { id } = parseInput(engineFetchRequestSchema, raw);
+        const result = await c.get("services").engines?.tryFetch(name, id);
+        if (!result) throw new GateError("not-found", `No context engine is named ${name}.`);
+        produced.target = {
+          entity: `engine:${name}`,
+          found: result.item !== null,
+          outcome: result.outcome,
+          ms: result.ms,
+        };
+        return c.json(result);
+      },
+    );
   });
 
   return r;

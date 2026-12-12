@@ -9,6 +9,7 @@ import { getBlastRadius, getDependencies } from "./dependencies.js";
 import { listDeploys } from "./deploys.js";
 import { getDrift, listDriftChecks } from "./drift.js";
 import { listDrills } from "./drills.js";
+import { fetchEngineItem, searchEngine } from "./engines.js";
 import { expirySetWindows, listExpiry } from "./expiry.js";
 import {
   gatewayUpstreamDisable,
@@ -179,6 +180,8 @@ export const operationRegistry = createRegistry([
   getAnswerFreshness,
   listConversations,
   getConversation,
+  searchEngine,
+  fetchEngineItem,
   listServices,
   getService,
   getCoverage,

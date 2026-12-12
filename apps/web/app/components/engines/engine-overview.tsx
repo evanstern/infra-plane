@@ -1,6 +1,5 @@
-// The engine page's Overview (spec 082 D11, SPEC 7.4), in SPEC order and only the sections this
-// card can fill: the Engine facts, At a glance and What this engine reports. Try a search is
-// TASK-137. A section that needs a capability the adapter does not report is not drawn.
+// The engine page's Overview (spec 082 D11, SPEC 7.4), in SPEC order and only the sections built so
+// far: Try a search (spec 083), the Engine facts, At a glance and What this engine reports. A section that needs a capability the adapter does not report is not drawn.
 import type { EngineDetail } from "@infra-plane/contracts";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
@@ -16,6 +15,7 @@ import { formatTime } from "@infra-plane/ui/lib/format";
 import { latencyText, outcomeText, versionsText } from "~/lib/engines";
 import { ENTITY_TABS } from "~/lib/entity-tabs";
 import { AdapterTag, PersonalTag } from "./adapter-tag";
+import { TryASearch } from "./try-a-search";
 
 const CAPABILITY_LABELS: Record<string, string> = {
   search: "Search",
@@ -68,6 +68,8 @@ export function EngineOverview({ detail }: { detail: EngineDetail }) {
   const otherTabs = ENTITY_TABS.engine.filter((t) => t.id !== "overview");
   return (
     <div className="space-y-6">
+      <TryASearch detail={detail} />
+
       <Card data-slot="engine-facts">
         <CardHeader>
           <CardTitle>

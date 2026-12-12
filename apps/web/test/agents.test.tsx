@@ -69,6 +69,7 @@ interface RuntimeRow {
   keyPrefix: string;
   createdAt: string;
   revokedAt: string | null;
+  capabilities?: { stream: boolean; cancel: boolean; resume: boolean } | null;
 }
 
 const RUNTIME: RuntimeRow = {
@@ -90,6 +91,8 @@ interface Api {
   runs: RunView[];
   runtimes: RuntimeRow[];
   calls: { method: string; path: string; body: unknown }[];
+  /** What POST .../check answers. */
+  check?: { ok: boolean; status: string; detail: string };
 }
 
 function fakeApi(over: Partial<Api> = {}): Api & { fetch: typeof fetch } {
@@ -141,6 +144,9 @@ function fakeApi(over: Partial<Api> = {}): Api & { fetch: typeof fetch } {
         },
         201,
       );
+    }
+    if (/^\/api\/agents\/runtimes\/[^/]+\/check$/.test(path) && method === "POST") {
+      return json(api.check ?? { ok: true, status: "Reachable", detail: "the runtime answered" });
     }
     const revoke = /^\/api\/agents\/runtimes\/([^/]+)\/revoke$/.exec(path);
     if (revoke) {
@@ -464,6 +470,115 @@ describe("Settings > Agent runtimes", () => {
     expect(screen.getByLabelText("Base URL")).toBeTruthy();
     await user.selectOptions(screen.getByLabelText("Kind"), "fake");
     expect(screen.queryByLabelText("Base URL")).toBeNull();
+  });
+});
+
+describe("Settings > Agent runtimes: capabilities and Check (spec 079 D4)", () => {
+  const PAPERCLIP: RuntimeRow = {
+    ...RUNTIME,
+    id: "rt-pc",
+    name: "paperclip",
+    kind: "paperclip",
+    baseUrl: "https://paperclip.example.internal",
+    apiKeyEnv: "IP_PAPERCLIP_API_KEY",
+    capabilities: { stream: false, cancel: true, resume: true },
+  };
+  const OPENCLAW: RuntimeRow = {
+    ...RUNTIME,
+    id: "rt-oc",
+    name: "openclaw",
+    kind: "openclaw",
+    baseUrl: "https://openclaw.example.internal",
+    apiKeyEnv: "IP_OPENCLAW_TOKEN",
+    capabilities: { stream: true, cancel: true, resume: false },
+  };
+
+  function mountSettings(api: ReturnType<typeof fakeApi>) {
+    vi.stubGlobal("fetch", api.fetch);
+    const router = createMemoryRouter(
+      [
+        {
+          id: "root",
+          path: "/",
+          loader: () => ({ csrf: "tok-1" }),
+          element: <AgentRuntimesSettings />,
+        },
+      ],
+      { initialEntries: ["/"] },
+    );
+    render(<RouterProvider router={router} />);
+  }
+
+  it("shows each runtime's capabilities as words", async () => {
+    mountSettings(fakeApi({ runtimes: [PAPERCLIP, OPENCLAW] }));
+    const table = await screen.findByRole("table", { name: "Agent runtimes" });
+    const caps = [...table.querySelectorAll("[data-slot=runtime-capabilities]")].map(
+      (c) => c.textContent,
+    );
+    expect(caps).toEqual(["polls events, cancel, resume", "streams events, cancel"]);
+  });
+
+  it("Check shows the runtime answered", async () => {
+    const user = userEvent.setup();
+    const api = fakeApi({ runtimes: [PAPERCLIP] });
+    mountSettings(api);
+    await user.click(await screen.findByRole("button", { name: "Check paperclip" }));
+    const out = await screen.findByLabelText("Check result for paperclip");
+    expect(out.textContent).toBe("Reachable");
+    expect(api.calls.find((c) => c.path === "/api/agents/runtimes/rt-pc/check")?.method).toBe(
+      "POST",
+    );
+  });
+
+  it("an unreachable runtime shows Unreachable and nothing of its key", async () => {
+    const user = userEvent.setup();
+    const api = fakeApi({
+      runtimes: [OPENCLAW],
+      check: { ok: false, status: "Unreachable", detail: "the agent runtime could not be reached" },
+    });
+    mountSettings(api);
+    await user.click(await screen.findByRole("button", { name: "Check openclaw" }));
+    const out = await screen.findByLabelText("Check result for openclaw");
+    expect(out.textContent).toBe("Unreachable: the agent runtime could not be reached");
+    expect(document.body.textContent).not.toContain("oc-secret");
+  });
+});
+
+describe("run page: runtime and the Paperclip issue (spec 079 D6)", () => {
+  const PAPERCLIP_RUN: RunView = {
+    ...RUN,
+    runtimeId: "rt-pc",
+    runtimeName: "paperclip",
+    externalRef: "issue-7",
+    state: "completed",
+    waitingOnPlanId: null,
+  };
+  const PAPERCLIP_RT: RuntimeRow = {
+    ...RUNTIME,
+    id: "rt-pc",
+    name: "paperclip",
+    kind: "paperclip",
+    baseUrl: "https://paperclip.example.internal/",
+  };
+
+  it("shows the runtime name and kind, and the issue URL as text only", async () => {
+    mount("/agents/runs/run-1", fakeApi({ runs: [PAPERCLIP_RUN], runtimes: [PAPERCLIP_RT] }));
+    const issue = await screen.findByText("https://paperclip.example.internal/issues/issue-7");
+    expect(issue.closest("a")).toBeNull();
+    expect(document.querySelector("[data-slot=run-runtime]")?.textContent).toBe(
+      "Runtime: paperclip (paperclip)",
+    );
+  });
+
+  it("shows no issue URL for another kind of runtime", async () => {
+    mount("/agents/runs/run-1", fakeApi());
+    await screen.findByText(/Runtime: demo-agent/);
+    await waitFor(() =>
+      expect(document.querySelector("[data-slot=run-runtime]")?.textContent).toBe(
+        "Runtime: demo-agent (fake)",
+      ),
+    );
+    expect(document.querySelector("[data-slot=run-issue-url]")).toBeNull();
   });
 });
 

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { observeSource } from "../src/app/engines/observe.js";
 import { createEngineCallLog, ENGINE_CALL_RING } from "../src/app/engines/records.js";
 import { createContextEngineService } from "../src/app/engines/service.js";
+import { CHUNK_SIZE } from "../src/domain/chunk.js";
 import { PortError } from "../src/ports/errors.js";
 import { createMiniStore } from "./support/mini-store.js";
 import { ask, makeQa, readAnswer } from "./support/qa-harness.js";
@@ -368,5 +369,62 @@ describe("citations in 7 days", () => {
     expect(list.engines.find((e) => e.name === "notes")?.citations.count).toBe(0);
     // the same answer also produced engine calls for docs
     expect(docsRow?.lastSearch?.outcome).toBe("ok");
+  });
+});
+
+describe("try a search (spec 083)", () => {
+  it("calls only the named engine, once, and records it as an ordinary engine call", async () => {
+    const { service, docs, notes, store } = setup();
+    const result = await service.trySearch("docs", "backup nightly");
+    expect(result).toMatchObject({ outcome: "ok", error: null });
+    expect(result?.hits[0]).toMatchObject({ rank: 1, id: "runbook", title: "Backup runbook" });
+    expect(docs.calls.search).toBe(1);
+    expect(notes.calls.search).toBe(0);
+    await flush();
+    const calls = await createEngineCallLog(store).recent("docs", new Date(0));
+    expect(calls.filter((c) => c.op === "search")).toHaveLength(1);
+    expect((await createEngineCallLog(store).recent("notes", new Date(0))).length).toBe(0);
+  });
+
+  it("returns null for an unknown engine and calls nothing", async () => {
+    const { service, docs, notes } = setup();
+    expect(await service.trySearch("nope", "x")).toBeNull();
+    expect(await service.tryFetch("nope", "x")).toBeNull();
+    expect(docs.calls.search + notes.calls.search + docs.calls.fetch).toBe(0);
+  });
+
+  it("a search past the engine's deadline is a timed-out outcome, not a throw", async () => {
+    const { service, docs } = setup({ deadlineMs: 20 });
+    docs.delayMs = 200;
+    const result = await service.trySearch("docs", "backup");
+    expect(result).toMatchObject({ outcome: "timed-out", error: "deadline", hits: [] });
+  });
+
+  it("a refused connection is a failed outcome with the short code, never the message", async () => {
+    const { service, docs } = setup();
+    docs.down = true;
+    const result = await service.trySearch("docs", "backup");
+    expect(result).toMatchObject({ outcome: "failed", error: "unreachable", hits: [] });
+    expect(JSON.stringify(result)).not.toContain("down");
+  });
+
+  it("fetch returns the item cut to the answer chunk length, and gone as null", async () => {
+    const { service, docs } = setup();
+    const long = "x".repeat(CHUNK_SIZE + 50);
+    const big = createStubSource({ name: "docs", items: [{ id: "big", content: long }] });
+    const bigService = createContextEngineService({
+      store: createMiniStore(),
+      clock: () => new Date(NOW),
+      engines: [{ name: "docs", adapter: "akashic", port: big }],
+      searchDeadlineMs: 200,
+    });
+    const fetched = await bigService.tryFetch("docs", "big");
+    expect(fetched?.item?.content).toHaveLength(CHUNK_SIZE);
+    expect(fetched?.item?.truncated).toBe(true);
+    const short = await service.tryFetch("docs", "runbook");
+    expect(short?.item).toMatchObject({ id: "runbook", truncated: false });
+    expect(docs.calls.fetch).toBe(1);
+    const gone = await service.tryFetch("docs", "missing");
+    expect(gone).toMatchObject({ item: null, outcome: "ok" });
   });
 });

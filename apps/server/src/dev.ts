@@ -33,6 +33,7 @@ import {
   buildAgentServices,
   buildRunFollower,
   ensureConfiguredAgentRuntime,
+  startPaperclipFixture,
 } from "./agent-runtime-wiring.js";
 import { buildDomainServices, createApp } from "./app.js";
 import { loadConfig } from "./config.js";
@@ -153,6 +154,7 @@ const main = async (): Promise<void> => {
     gate,
     agentKeys: createAgentKeyService(store, clock),
   });
+  await startPaperclipFixture(config);
   await ensureConfiguredAgentRuntime(config, agent);
   const follower = buildRunFollower(config, agent);
   // Health (spec 045) is built with the domain services (with the storage check source and the

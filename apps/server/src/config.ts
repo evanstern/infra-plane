@@ -567,7 +567,7 @@ export interface Config {
    * runtime at start-up; null offers only the real adapter kinds. Real runtimes are added in
    * Settings, not here.
    */
-  readonly agentRuntime: { readonly kind: "fake" } | null;
+  readonly agentRuntime: AgentRuntimeConfig | null;
   /** How often the follower reads runs that are not final. */
   readonly agentPollSeconds: number;
   /** Text that marks a document as a runbook when in its title or path (spec 053 D5). */
@@ -638,6 +638,30 @@ export interface Config {
   };
 }
 
+/**
+ * The runtime IP_AGENT_RUNTIME selects (specs 052, 079). Hermes is not here: it is added in
+ * Settings. `paperclip` and `openclaw` carry their own secrets from the environment only; nothing
+ * logs them and a config error names the variable, never a value.
+ */
+export type AgentRuntimeConfig =
+  | { readonly kind: "fake" }
+  | {
+      readonly kind: "paperclip";
+      readonly url: string;
+      readonly apiKey: string;
+      readonly company: string;
+      readonly project: string | undefined;
+      readonly agent: string;
+      /** Demo only: the loopback port the built-in fixture Paperclip listens on, when set. */
+      readonly fixturePort: number | null;
+    }
+  | {
+      readonly kind: "openclaw";
+      readonly url: string;
+      readonly token: string;
+      readonly agent: string | undefined;
+    };
+
 export type Env = Readonly<Record<string, string | undefined>>;
 export type ReadSecretFile = (path: string) => string;
 
@@ -650,6 +674,8 @@ const SECRET_VARS = [
   "IP_LLM_API_KEY",
   "IP_AKASHIC_TOKEN",
   "IP_GITHUB_TOKEN",
+  "IP_PAPERCLIP_API_KEY",
+  "IP_OPENCLAW_TOKEN",
 ] as const;
 
 export class ConfigError extends Error {
@@ -660,6 +686,15 @@ export class ConfigError extends Error {
 }
 
 const optional = z.string().trim().min(1).optional();
+const urlWith = (protocols: readonly string[]) => (v: string) => {
+  try {
+    return protocols.includes(new URL(v).protocol);
+  } catch {
+    return false;
+  }
+};
+const isHttpUrl = urlWith(["http:", "https:"]);
+const isGatewayUrl = urlWith(["ws:", "wss:", "http:", "https:"]);
 const bool = z
   .enum(["true", "false", "1", "0", "yes", "no"], {
     error: "must be true or false",
@@ -796,7 +831,25 @@ const schema = z.object({
     .default(256),
   IP_RUNTIME: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_RUNTIME_HOSTS_FILE: optional,
-  IP_AGENT_RUNTIME: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_AGENT_RUNTIME: z
+    .enum(["fake", "paperclip", "openclaw"], { error: "must be fake, paperclip or openclaw" })
+    .optional(),
+  // Paperclip (spec 079 D2): a REST server of issues assigned to agents in a company.
+  IP_PAPERCLIP_URL: optional,
+  IP_PAPERCLIP_API_KEY: optional,
+  IP_PAPERCLIP_COMPANY: optional,
+  IP_PAPERCLIP_PROJECT: optional,
+  IP_PAPERCLIP_AGENT: optional,
+  IP_PAPERCLIP_FIXTURE_PORT: z.coerce
+    .number({ error: "must be a port number" })
+    .int({ error: "must be a port number" })
+    .min(1, { error: "must be a port number" })
+    .max(65535, { error: "must be a port number" })
+    .optional(),
+  // OpenClaw (spec 079 D3): a gateway that speaks a WebSocket protocol.
+  IP_OPENCLAW_URL: optional,
+  IP_OPENCLAW_TOKEN: optional,
+  IP_OPENCLAW_AGENT: optional,
   IP_AGENT_POLL_SECONDS: z.coerce
     .number({ error: "must be a whole number from 1 to 60" })
     .int({ error: "must be a whole number from 1 to 60" })
@@ -3831,6 +3884,59 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   if (e.IP_AGENT_RUNTIME === "fake" && e.NODE_ENV === "production") {
     problems.push("IP_AGENT_RUNTIME: fake is not allowed when NODE_ENV=production");
   }
+  let agentRuntime: AgentRuntimeConfig | null =
+    e.IP_AGENT_RUNTIME === "fake" ? { kind: "fake" } : null;
+  if (e.IP_AGENT_RUNTIME === "paperclip") {
+    const missing = (
+      [
+        "IP_PAPERCLIP_URL",
+        "IP_PAPERCLIP_API_KEY",
+        "IP_PAPERCLIP_COMPANY",
+        "IP_PAPERCLIP_AGENT",
+      ] as const
+    ).filter((k) => e[k] === undefined);
+    for (const k of missing) problems.push(`${k}: is required when IP_AGENT_RUNTIME=paperclip`);
+    if (e.IP_PAPERCLIP_URL !== undefined && !isHttpUrl(e.IP_PAPERCLIP_URL)) {
+      problems.push("IP_PAPERCLIP_URL: must be an http(s) URL");
+    }
+    if (e.IP_PAPERCLIP_FIXTURE_PORT !== undefined && e.NODE_ENV === "production") {
+      problems.push("IP_PAPERCLIP_FIXTURE_PORT: not allowed when NODE_ENV=production");
+    }
+    if (missing.length === 0 && e.IP_PAPERCLIP_URL !== undefined && isHttpUrl(e.IP_PAPERCLIP_URL)) {
+      agentRuntime = {
+        kind: "paperclip",
+        url: e.IP_PAPERCLIP_URL.replace(/\/+$/, ""),
+        apiKey: e.IP_PAPERCLIP_API_KEY as string,
+        company: e.IP_PAPERCLIP_COMPANY as string,
+        project: e.IP_PAPERCLIP_PROJECT,
+        agent: e.IP_PAPERCLIP_AGENT as string,
+        fixturePort: e.IP_PAPERCLIP_FIXTURE_PORT ?? null,
+      };
+    }
+  } else if (e.IP_PAPERCLIP_FIXTURE_PORT !== undefined) {
+    problems.push("IP_PAPERCLIP_FIXTURE_PORT: only allowed with IP_AGENT_RUNTIME=paperclip");
+  }
+  if (e.IP_AGENT_RUNTIME === "openclaw") {
+    const missing = (["IP_OPENCLAW_URL", "IP_OPENCLAW_TOKEN"] as const).filter(
+      (k) => e[k] === undefined,
+    );
+    for (const k of missing) problems.push(`${k}: is required when IP_AGENT_RUNTIME=openclaw`);
+    if (e.IP_OPENCLAW_URL !== undefined && !isGatewayUrl(e.IP_OPENCLAW_URL)) {
+      problems.push("IP_OPENCLAW_URL: must be a ws, wss, http or https URL");
+    }
+    if (
+      missing.length === 0 &&
+      e.IP_OPENCLAW_URL !== undefined &&
+      isGatewayUrl(e.IP_OPENCLAW_URL)
+    ) {
+      agentRuntime = {
+        kind: "openclaw",
+        url: e.IP_OPENCLAW_URL.replace(/\/+$/, ""),
+        token: e.IP_OPENCLAW_TOKEN as string,
+        agent: e.IP_OPENCLAW_AGENT,
+      };
+    }
+  }
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -3861,7 +3967,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     mcpSources,
     evalSets,
     runtime,
-    agentRuntime: e.IP_AGENT_RUNTIME === "fake" ? { kind: "fake" } : null,
+    agentRuntime,
     agentPollSeconds: e.IP_AGENT_POLL_SECONDS,
     runbookMatch: e.IP_RUNBOOK_MATCH,
     health,

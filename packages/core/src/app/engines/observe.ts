@@ -22,7 +22,7 @@ export interface ObserveOptions {
 const DEADLINE_WORDS = /deadline|timed out|timeout/i;
 
 /** A short code for a failure: never the error's message, which an adapter may have worded freely. */
-const errorCode = (err: unknown): { timedOut: boolean; code: string } => {
+export const errorCode = (err: unknown): { timedOut: boolean; code: string } => {
   if (err instanceof DeadlineMissed) return { timedOut: true, code: "deadline" };
   if (err instanceof PortError) {
     if (DEADLINE_WORDS.test(err.message)) return { timedOut: true, code: "deadline" };

@@ -1,9 +1,9 @@
 // Spec 082: the tree group, the list (table and stacked rows), the Overview and the words the
 // context engine screens use.
 import type { EngineDetail, EngineSummary } from "@infra-plane/contracts";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { EngineList } from "../app/components/engines/engine-list";
 import { EngineOverview } from "../app/components/engines/engine-overview";
 import { buildAssistContext } from "../app/lib/assist";
@@ -13,6 +13,9 @@ import {
   latencyText,
   listLede,
   needsYouText,
+  searchStatusText,
+  tryFailureText,
+  unreachableText,
   versionsText,
 } from "../app/lib/engines";
 import { ENTITY_TABS, visibleTabs } from "../app/lib/entity-tabs";
@@ -209,13 +212,25 @@ const detail = (over: Partial<EngineDetail> = {}): EngineDetail => ({
     { id: "versions", state: "in-part", sentence: "Versions lag the index." },
   ],
   latency: { medianMs: 120, p95Ms: 480, searches: 9 },
+  lastAnsweredAt: null,
   runsOn: null,
   ...over,
 });
 
+// The Overview holds the Try a search card, which reads the CSRF token from the root loader, so
+// it renders inside a data router.
+const renderOverview = (d: EngineDetail) =>
+  render(
+    <RouterProvider
+      router={createMemoryRouter([
+        { id: "root", path: "/", element: <EngineOverview detail={d} /> },
+      ])}
+    />,
+  );
+
 describe("the Overview", () => {
   it("shows the facts, the glance and the capabilities table, one row per capability", () => {
-    const { container } = render(<EngineOverview detail={detail()} />);
+    const { container } = renderOverview(detail());
     const facts = container.querySelector("[data-slot=engine-facts]") as HTMLElement;
     expect(within(facts).getByText("A label only: every question searches it.")).toBeTruthy();
     expect(within(facts).getByText("Reports versions: as indexed")).toBeTruthy();
@@ -240,18 +255,15 @@ describe("the Overview", () => {
   });
 
   it("says no search yet before one, and draws no section for what is not built", () => {
-    const { container } = render(
-      <EngineOverview
-        detail={detail({
-          engine: engine({ lastSearch: null, state: "not-searched" }),
-          latency: { medianMs: null, p95Ms: null, searches: 0 },
-        })}
-      />,
+    const { container } = renderOverview(
+      detail({
+        engine: engine({ lastSearch: null, state: "not-searched" }),
+        latency: { medianMs: null, p95Ms: null, searches: 0 },
+      }),
     );
     expect(screen.getByText("no search yet")).toBeTruthy();
     expect(screen.getByText("no answered search in 7 days")).toBeTruthy();
-    // Try a search is TASK-137 and the unreachable banner is TASK-139.
-    expect(container.textContent).not.toMatch(/Try a search/i);
+    // The unreachable banner is TASK-139.
     expect(container.textContent).not.toMatch(/https?:/);
   });
 });
@@ -324,5 +336,160 @@ describe("the list page", () => {
       screen.getByText("3 engines, 2 adapters. Every question searches all of them."),
     ).toBeTruthy();
     expect(container.querySelectorAll("[data-view=table] [data-slot=engine-row]")).toHaveLength(3);
+  });
+});
+
+describe("Try a search", () => {
+  const search = {
+    hits: [
+      {
+        rank: 1,
+        id: "runbook/restore",
+        title: "Restore runbook",
+        snippet: "Restores take ten minutes.",
+      },
+      { rank: 2, id: "runbook/backup", title: "Backup runbook", snippet: null },
+    ],
+    ms: 87,
+    outcome: "ok",
+    error: null,
+  };
+  const item = {
+    item: {
+      id: "runbook/restore",
+      title: "Restore runbook",
+      version: "v7",
+      updatedAt: "2026-12-01T10:00:00.000Z",
+      url: "https://wiki.example.internal/restore",
+      content: "<b>Restore</b> steps\n1. Stop the VM.",
+      truncated: true,
+    },
+    ms: 31,
+    outcome: "ok",
+    error: null,
+  };
+  const respond = (...bodies: unknown[]) => {
+    const fetchMock = vi.fn();
+    for (const b of bodies) {
+      fetchMock.mockResolvedValueOnce(
+        new Response(JSON.stringify(b), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    }
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is the first section of the Overview, above the engine facts", () => {
+    const { container } = renderOverview(detail());
+    const slots = [...container.querySelectorAll("[data-slot]")].map((n) =>
+      n.getAttribute("data-slot"),
+    );
+    expect(slots.indexOf("try-a-search")).toBe(0);
+    expect(slots.indexOf("engine-facts")).toBeGreaterThan(0);
+  });
+
+  it("posts the query, lists hits with rank, id and version on fetch, and a status line", async () => {
+    const fetchMock = respond(search);
+    const { container } = renderOverview(detail());
+    const field = screen.getByLabelText("Search notes");
+    fireEvent.change(field, { target: { value: "  restore  " } });
+    fireEvent.submit(field.closest("form") as HTMLFormElement);
+    await waitFor(() => expect(container.querySelectorAll("[data-slot=hit-row]").length).toBe(2));
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/engines/notes/search");
+    expect(JSON.parse(init.body as string)).toEqual({ query: "restore" });
+    const rows = container.querySelectorAll("[data-slot=hit-row]");
+    expect(rows[0]?.textContent).toContain("Restore runbook");
+    expect(rows[0]?.textContent).toContain("runbook/restore");
+    expect(rows[0]?.textContent).toContain("on fetch");
+    expect(screen.getByRole("status").textContent).toBe(
+      "2 hits in 87 ms. In an answer these hits are fused with the other engines' results.",
+    );
+  });
+
+  it("fetches a hit, shows its version and the text as plain quoted text, and a link", async () => {
+    respond(search, item);
+    const { container } = renderOverview(detail());
+    const field = screen.getByLabelText("Search notes");
+    fireEvent.change(field, { target: { value: "restore" } });
+    fireEvent.submit(field.closest("form") as HTMLFormElement);
+    await screen.findByLabelText("Fetch Restore runbook");
+    fireEvent.click(screen.getByLabelText("Fetch Restore runbook"));
+    const panel = await waitFor(() => {
+      const el = container.querySelector("[data-slot=fetched-item]");
+      if (!el) throw new Error("not yet");
+      return el as HTMLElement;
+    });
+    // the text is text: no element was made from the markup in it
+    expect(panel.querySelector("blockquote pre")?.textContent).toContain("<b>Restore</b> steps");
+    expect(panel.querySelector("blockquote b")).toBeNull();
+    expect(within(panel).getByText("Cut to the length an answer quotes.")).toBeTruthy();
+    expect(
+      within(panel).getByRole("link", { name: "Open the original" }).getAttribute("href"),
+    ).toBe("https://wiki.example.internal/restore");
+    const row = container.querySelector("[data-hit='runbook/restore']") as HTMLElement;
+    expect(row.textContent).toContain("v7");
+  });
+
+  it("reads gone for a null item", async () => {
+    respond(search, { item: null, ms: 5, outcome: "ok", error: null });
+    renderOverview(detail());
+    const field = screen.getByLabelText("Search notes");
+    fireEvent.change(field, { target: { value: "restore" } });
+    fireEvent.submit(field.closest("form") as HTMLFormElement);
+    fireEvent.click(await screen.findByLabelText("Fetch Restore runbook"));
+    expect(await screen.findByText("Gone: the engine no longer has this item.")).toBeTruthy();
+  });
+
+  it("says a timeout and a failure in the card's words", async () => {
+    respond({ hits: [], ms: 3000, outcome: "timed-out", error: "deadline" });
+    renderOverview(detail());
+    const field = screen.getByLabelText("Search notes");
+    fireEvent.change(field, { target: { value: "x" } });
+    fireEvent.submit(field.closest("form") as HTMLFormElement);
+    expect(await screen.findByText("Did not answer in time (3000 ms)")).toBeTruthy();
+    cleanup();
+    respond({ hits: [], ms: 12, outcome: "failed", error: "unreachable" });
+    renderOverview(detail());
+    const f2 = screen.getByLabelText("Search notes");
+    fireEvent.change(f2, { target: { value: "x" } });
+    fireEvent.submit(f2.closest("form") as HTMLFormElement);
+    expect(await screen.findByText("Failed after 12 ms: unreachable")).toBeTruthy();
+  });
+
+  it("disables the field and says when an unreachable engine last answered", () => {
+    renderOverview(
+      detail({
+        engine: { ...notes, state: "unreachable" },
+        lastAnsweredAt: "2026-12-12T10:00:00.000Z",
+      }),
+    );
+    expect((screen.getByLabelText("Search notes") as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Search" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    expect(
+      screen.getByText(/^This engine is unreachable\. It last answered .* ago\.$/),
+    ).toBeTruthy();
+  });
+
+  it("says it has not answered when no ok search is recorded", () => {
+    renderOverview(detail({ engine: { ...notes, state: "unreachable" }, lastAnsweredAt: null }));
+    expect(
+      screen.getByText(
+        "This engine is unreachable. It has not answered since infra-plane started recording.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("words: counts, failure and unreachable", () => {
+    expect(searchStatusText(0, 4)).toMatch(/^No hits in 4 ms\./);
+    expect(searchStatusText(1, 4)).toMatch(/^1 hit in 4 ms\./);
+    expect(tryFailureText("failed", 9, null)).toBe("Failed after 9 ms: error");
+    expect(unreachableText(null, 0)).toContain("has not answered");
   });
 });

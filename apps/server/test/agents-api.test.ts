@@ -2,6 +2,7 @@
 // proposes a plan through the real gate as its own key, and waits. Every call is audited once; the
 // key's secret reaches the operator once and the audit log never.
 import {
+  agentRuntimeCheckSchema,
   agentRuntimeListSchema,
   createdAgentRuntimeSchema,
   runListSchema,
@@ -64,6 +65,31 @@ describe("runtimes", () => {
     const body = agentRuntimeListSchema.parse(await res.json());
     expect(body.kinds).toEqual(["hermes", "fake"]);
     expect(body.runtimes.map((r) => r.name)).toEqual(["demo-agent"]);
+    // Each runtime shows what its adapter can do (spec 079 D4).
+    expect(body.runtimes[0]?.capabilities).toEqual({ stream: false, cancel: true, resume: true });
+  });
+
+  it("checks a runtime with a cheap read, audited once", async () => {
+    const op = await signInOperator();
+    const [rt] = agentRuntimeListSchema.parse(
+      await (await call(op, "GET", "/api/agents/runtimes")).json(),
+    ).runtimes;
+    const entries = await auditedBy(async () => {
+      const res = await call(op, "POST", `/api/agents/runtimes/${enc(rt?.id ?? "")}/check`);
+      expect(res.status).toBe(200);
+      expect(agentRuntimeCheckSchema.parse(await res.json())).toMatchObject({
+        ok: true,
+        status: "Reachable",
+      });
+    }, "agent.runtime.check");
+    expect(entries).toHaveLength(1);
+    expect((await call(op, "POST", `/api/agents/runtimes/${enc("missing")}/check`)).status).toBe(
+      404,
+    );
+    expect(
+      (await call(op, "POST", `/api/agents/runtimes/${enc(rt?.id ?? "")}/check`, undefined, false))
+        .status,
+    ).toBe(403);
   });
 
   it("adds a runtime, showing the agent key once and never auditing it", async () => {
