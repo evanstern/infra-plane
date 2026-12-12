@@ -298,6 +298,12 @@ importers:
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@infra-plane/desired-fake':
+        specifier: workspace:*
+        version: link:../../packages/desired-fake
+      '@infra-plane/desired-iac-dir':
+        specifier: workspace:*
+        version: link:../../packages/desired-iac-dir
       '@infra-plane/health-fake':
         specifier: workspace:*
         version: link:../../packages/health-fake

@@ -3,7 +3,8 @@
 // Error messages name the variable and the rule, never the value.
 import { readFileSync } from "node:fs";
 import { type HealthSourceConfig, healthSourceConfigSchema } from "@infra-plane/contracts";
-import type { SubjectsConfig } from "@infra-plane/core";
+import type { DesiredStateRole, SubjectsConfig } from "@infra-plane/core";
+import { compilePattern } from "@infra-plane/desired-iac-dir";
 import { z } from "zod";
 
 /** One host of the runtime hosts file (spec 044, research R7). */
@@ -48,6 +49,30 @@ export type CatalogConfig =
   | { readonly source: "akashic" }
   | { readonly source: "file"; readonly file: string }
   | { readonly source: "fake" };
+
+/** One entry of the desired-state sources file (spec 056, docs/desired-state.md). */
+export interface DesiredStateSourceEntry {
+  readonly id: string;
+  readonly adapter: "iac-dir" | "catalog" | "fake";
+  readonly role: DesiredStateRole;
+  /** iac-dir: the directory the patterns are relative to. */
+  readonly root?: string;
+  /** iac-dir: path patterns such as `services/{host}/{stack}/compose.yaml`. */
+  readonly patterns?: readonly string[];
+  /** iac-dir: repository host name to runtime host name. */
+  readonly hosts?: Readonly<Record<string, string>>;
+  /** iac-dir: the host of every stack, for patterns with no `{host}`. */
+  readonly host?: string;
+}
+
+/** Desired-state sources (spec 056): none, the demo's fake source, or a sources file. */
+export type DesiredStateConfig =
+  | { readonly source: "fake" }
+  | {
+      readonly source: "file";
+      readonly file: string;
+      readonly sources: readonly DesiredStateSourceEntry[];
+    };
 
 export interface Config {
   readonly port: number;
@@ -106,6 +131,8 @@ export interface Config {
   readonly health: HealthConfig | null;
   /** The service catalog (spec 046). Null when neither IP_CATALOG nor IP_CATALOG_FILE is set. */
   readonly catalog: CatalogConfig | null;
+  /** Desired-state sources (spec 056). Null when neither IP_DESIRED_STATE nor IP_DESIRED_STATE_FILE is set. */
+  readonly desiredState: DesiredStateConfig | null;
   /** Backup visibility (spec 030). */
   readonly backup: {
     /** Path of the declared list; null when none is configured. */
@@ -251,6 +278,8 @@ const schema = z.object({
     .enum(["akashic", "file", "fake"], { error: 'must be "akashic", "file" or "fake"' })
     .optional(),
   IP_CATALOG_FILE: optional,
+  IP_DESIRED_STATE: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_DESIRED_STATE_FILE: optional,
   IP_BACKUP_SUBJECTS_FILE: optional,
   IP_BACKUP_ARCHIVE_DIR: optional,
   IP_BACKUP_REFRESH_SEC: z.coerce
@@ -338,6 +367,41 @@ const runtimeHostsFileSchema = z
       .strict(),
   )
   .min(1, "must list at least one host");
+
+/**
+ * The desired-state sources file (spec 056). Strict, so a misspelled key is an error, not a silent
+ * default. Adapter-specific rules (required keys, keys an adapter does not use) are checked after.
+ */
+const desiredStateFileSchema = z
+  .object({
+    sources: z
+      .array(
+        z
+          .object({
+            id: z
+              .string()
+              .regex(
+                /^[A-Za-z0-9][A-Za-z0-9_.-]*$/,
+                "must start with a letter or digit and use only letters, digits, _ . -",
+              ),
+            adapter: z.enum(["iac-dir", "catalog", "fake"], {
+              error: 'must be "iac-dir", "catalog" or "fake"',
+            }),
+            role: z
+              .enum(["declared", "on-host"], { error: 'must be "declared" or "on-host"' })
+              .optional(),
+            root: z.string().min(1).optional(),
+            patterns: z.array(z.string()).optional(),
+            hosts: z.record(z.string().min(1), z.string().min(1)).optional(),
+            host: hostName.optional(),
+          })
+          .strict(),
+      )
+      .min(1, "must list at least one source"),
+  })
+  .strict();
+
+const DESIRED_STATE_DOC = "docs/desired-state.md";
 
 /** True when the URL path ends in `/chat/completions` (a trailing slash is tolerated). */
 const endsInChatCompletions = (url: string): boolean => {
@@ -500,6 +564,100 @@ const readHealthSources = (
     }
   });
   return problems.length > start ? null : sources;
+};
+
+/**
+ * Parses and checks the desired-state sources file; problems name the file, the source and the key,
+ * and point at docs/desired-state.md, never at a value that could hold a secret.
+ */
+const readDesiredStateSources = (
+  file: string,
+  read: ReadSecretFile,
+  env: Readonly<Record<string, string | undefined>>,
+  hasCatalog: boolean,
+  problems: string[],
+): DesiredStateSourceEntry[] | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_DESIRED_STATE_FILE: ${file}: ${where}${msg} (see ${DESIRED_STATE_DOC})`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add("", `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = desiredStateFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    const list =
+      raw && typeof raw === "object" && Array.isArray((raw as { sources?: unknown }).sources)
+        ? ((raw as { sources: unknown[] }).sources as unknown[])
+        : [];
+    for (const issue of parsed.error.issues) {
+      const [top, i] = issue.path;
+      if (top === "sources" && typeof i === "number") {
+        const entry = list[i];
+        const id =
+          entry && typeof entry === "object" && typeof (entry as { id?: unknown }).id === "string"
+            ? ` "${(entry as { id: string }).id}"`
+            : "";
+        const rest = issue.path.slice(2).join(".");
+        add(`sources[${i}]${id}: ${rest}${rest ? ": " : ""}`, issue.message);
+      } else {
+        const where = issue.path.join(".");
+        add(where ? `${where}: ` : "", issue.message);
+      }
+    }
+    return null;
+  }
+  const seen = new Set<string>();
+  const out: DesiredStateSourceEntry[] = [];
+  parsed.data.sources.forEach((s, i) => {
+    const at = `sources[${i}] "${s.id}": `;
+    if (seen.has(s.id)) add(at, "duplicate source id");
+    seen.add(s.id);
+    const role = s.role ?? "declared";
+    const unused = (keys: readonly ("root" | "patterns" | "hosts" | "host")[]) => {
+      for (const k of keys) {
+        if (s[k] !== undefined) add(at, `${k} is not used by adapter ${s.adapter}`);
+      }
+    };
+    if (s.adapter === "iac-dir") {
+      if (s.root === undefined) add(at, "root is required");
+      if (s.patterns === undefined || s.patterns.length === 0) {
+        add(at, "patterns must list at least one pattern");
+      } else {
+        for (const p of s.patterns) {
+          try {
+            compilePattern(p, s.host !== undefined);
+          } catch (err) {
+            add(at, err instanceof Error ? err.message : `pattern "${p}" is not valid`);
+          }
+        }
+      }
+    } else if (s.adapter === "catalog") {
+      unused(["root", "patterns", "hosts", "host"]);
+      if (!hasCatalog) {
+        add(at, "adapter catalog needs the service catalog; set IP_CATALOG or IP_CATALOG_FILE");
+      }
+    } else {
+      unused(["root", "patterns", "hosts", "host"]);
+      if (role !== "declared") add(at, "role on-host is not used by adapter fake");
+      if (env.NODE_ENV === "production") {
+        add(at, "adapter fake is not allowed when NODE_ENV=production");
+      }
+    }
+    out.push({
+      id: s.id,
+      adapter: s.adapter,
+      role,
+      ...(s.root !== undefined ? { root: s.root } : {}),
+      ...(s.patterns !== undefined ? { patterns: s.patterns } : {}),
+      ...(s.hosts !== undefined ? { hosts: s.hosts } : {}),
+      ...(s.host !== undefined ? { host: s.host } : {}),
+    });
+  });
+  return problems.length > start ? null : out;
 };
 
 export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaultRead): Config => {
@@ -704,6 +862,21 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       catalog = { source: "akashic" };
     }
   }
+  let desiredState: DesiredStateConfig | null = null;
+  const desiredFile = e.IP_DESIRED_STATE_FILE;
+  if (e.IP_DESIRED_STATE !== undefined && desiredFile !== undefined) {
+    problems.push(
+      `IP_DESIRED_STATE: not allowed together with IP_DESIRED_STATE_FILE; choose one (see ${DESIRED_STATE_DOC})`,
+    );
+  } else if (e.IP_DESIRED_STATE === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_DESIRED_STATE: fake is not allowed when NODE_ENV=production");
+    }
+    desiredState = { source: "fake" };
+  } else if (desiredFile !== undefined) {
+    const sources = readDesiredStateSources(desiredFile, read, values, catalog !== null, problems);
+    if (sources) desiredState = { source: "file", file: desiredFile, sources };
+  }
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -728,6 +901,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     runtime,
     health,
     catalog,
+    desiredState,
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
     qaMaxTurns: e.IP_QA_MAX_TURNS,
     qaJudgeMaxTokens: e.IP_QA_JUDGE_MAX_TOKENS,

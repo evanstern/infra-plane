@@ -8,6 +8,7 @@ import type {
   BackupService,
   CatalogService,
   CoverageService,
+  DriftService,
   Gate,
   HealthService,
   HypervisorPort,
@@ -51,6 +52,8 @@ export interface ApiServices {
   readonly catalog?: CatalogService;
   /** The coverage matrix; absent when no catalog is configured (spec 046). */
   readonly coverage?: CoverageService;
+  /** The drift service; absent when no desired-state source is configured (spec 056). */
+  readonly drift?: DriftService;
   readonly inbox: InboxService;
   /** Confirm, cancel and undo of a record write the assistant asked for (spec 040). */
   readonly qaConfirmations: QaConfirmations;

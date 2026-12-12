@@ -41,6 +41,7 @@ import { createMcpHandler, type McpServices } from "@infra-plane/mcp";
 import { Hono } from "hono";
 import { buildBackupService } from "./backups-wiring.js";
 import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
+import { buildDrift } from "./drift-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { buildHealth } from "./health-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
@@ -191,6 +192,17 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       inventory: domain.inventory,
       clock: deps.clock,
     });
+  // Desired vs actual (spec 056): the catalog source reads the catalog service, which is built
+  // below (it reads the Inbox, which reads drift), so it is reached through a reference.
+  let catalogRef: CatalogService | undefined;
+  const drift =
+    deps.drift ??
+    buildDrift(deps.config, {
+      clock: deps.clock,
+      ...(runtime ? { runtime } : {}),
+      catalog: () => catalogRef,
+    }) ??
+    undefined;
   const inbox =
     deps.inbox ??
     createInboxService({
@@ -199,6 +211,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       backups,
       inventory: domain.inventory,
       ...(health ? { health } : {}),
+      ...(drift ? { drift } : {}),
     });
   // Service catalog (spec 046): the configured one, and the coverage matrix over it. Both read the
   // services above; a catalog handed in without coverage gets the default coverage service.
@@ -212,6 +225,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         ...(health ? { health } : {}),
       });
   const catalog: CatalogService | undefined = deps.catalog ?? builtCatalog?.catalog;
+  catalogRef = catalog;
   const coverage: CoverageService | undefined =
     deps.coverage ??
     builtCatalog?.coverage ??
@@ -249,6 +263,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(health ? { health } : {}),
     ...(catalog ? { catalog } : {}),
     ...(coverage ? { coverage } : {}),
+    ...(drift ? { drift } : {}),
     qa: qaPorts,
     qaReview: createQaReview(deps.store),
     inbox,

@@ -12,6 +12,8 @@
     "@infra-plane/catalog-file": "workspace:*",
     "@infra-plane/contracts": "workspace:*",
     "@infra-plane/core": "workspace:*",
+    "@infra-plane/desired-fake": "workspace:*",
+    "@infra-plane/desired-iac-dir": "workspace:*",
     "@infra-plane/health-fake": "workspace:*",
     "@infra-plane/health-gatus": "workspace:*",
     "@infra-plane/hypervisor-fake": "workspace:*",

@@ -13,20 +13,20 @@
 
 ## Phase 1: Contracts and port
 
-- [ ] T001 packages/contracts/src/drift.ts (data model) and error codes; runtime workload `unit`; tests
-- [ ] T002 Port `desired-state` and its contract suite (list, describe, unreadable file reported, roles)
+- [x] T001 packages/contracts/src/drift.ts (data model) and error codes; runtime workload `unit`; tests
+- [x] T002 Port `desired-state` and its contract suite (list, describe, unreadable file reported, roles)
 
 ## Phase 2: Adapters
 
-- [ ] T003 [P] packages/desired-fake (demo per quickstart) and runtime-fake `unit` values
-- [ ] T004 packages/desired-iac-dir (layout manifest, host map, `yaml` parser with file and line errors) against fixture directories
-- [ ] T005 [P] catalog desired-state adapter (placement only) in core or its own package; runtime-docker fills `unit` from the compose service label
+- [x] T003 [P] packages/desired-fake (demo per quickstart) and runtime-fake `unit` values
+- [x] T004 packages/desired-iac-dir (layout manifest, host map, `yaml` parser with file and line errors) against fixture directories
+- [x] T005 [P] catalog desired-state adapter (placement only) in core or its own package; runtime-docker fills `unit` from the compose service label
 
 ## Phase 3: Core, server, API
 
-- [ ] T006 Drift service per FR-004 and research R3, R4 (findings, states, sources status); fact disagreements; tests
-- [ ] T007 Operation `get_drift`; inbox kind `drift.detected`; golden tool lists; tests
-- [ ] T008 Config `IP_DESIRED_STATE_FILE`, `IP_DESIRED_STATE=fake`; wiring; routes; demo compose; tests
+- [x] T006 Drift service per FR-004 and research R3, R4 (findings, states, sources status); fact disagreements; tests
+- [x] T007 Operation `get_drift`; inbox kind `drift.detected`; golden tool lists; tests
+- [x] T008 Config `IP_DESIRED_STATE_FILE`, `IP_DESIRED_STATE=fake`; wiring; routes; demo compose; tests
 
 ## Phase 4: Web
 

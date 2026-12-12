@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import {
+  type CatalogService,
   checkRecordOwnership,
   createAgentKeyService,
   createAuditEventSource,
@@ -31,8 +32,10 @@ import {
 import { type FakeSourceControl, startFakeSourceControl } from "@infra-plane/source-fake";
 import { createPostgresStore, migrate } from "@infra-plane/store-postgres";
 import { buildDomainServices, buildQaService, createApp } from "./app.js";
+import { buildCatalog } from "./catalog-wiring.js";
 import { type Config, loadConfig } from "./config.js";
 import { drain } from "./drain.js";
+import { buildDrift } from "./drift-wiring.js";
 import { buildHealth } from "./health-wiring.js";
 import { buildQaPorts } from "./qa-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
@@ -153,13 +156,31 @@ const main = async (): Promise<void> => {
 
   // One Q&A service: the app serves turns with it and shutdown waits on its background judges.
   // One Inbox service: the API routes and the inbox operations read and write through it.
+  // Desired vs actual (spec 056): the catalog source reaches the catalog service through a
+  // reference, because the catalog is built after the Inbox, which reads drift.
+  let catalogRef: CatalogService | undefined;
+  const drift =
+    buildDrift(config, {
+      clock,
+      ...(runtime ? { runtime } : {}),
+      catalog: () => catalogRef,
+    }) ?? undefined;
   const inbox = createInboxService({
     store,
     clock,
     backups,
     inventory,
     ...(health ? { health } : {}),
+    ...(drift ? { drift } : {}),
   });
+  const builtCatalog = buildCatalog(config, {
+    clock,
+    backups,
+    inbox,
+    ...(runtime ? { runtime } : {}),
+    ...(health ? { health } : {}),
+  });
+  catalogRef = builtCatalog?.catalog;
   const qaService: Qa = buildQaService({ store, clock }, qaPorts, () => ({
     store,
     hypervisor,
@@ -175,6 +196,7 @@ const main = async (): Promise<void> => {
     qaService,
     qaReview: createQaReview(store),
     inbox,
+    ...(drift ? { drift } : {}),
   }));
   const app = createApp({
     config,
@@ -188,6 +210,8 @@ const main = async (): Promise<void> => {
     backups,
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
+    ...(builtCatalog ? { catalog: builtCatalog.catalog, coverage: builtCatalog.coverage } : {}),
+    ...(drift ? { drift } : {}),
     qa: qaPorts,
     qaService,
     inbox,
