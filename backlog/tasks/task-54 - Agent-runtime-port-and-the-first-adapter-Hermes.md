@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T23:49:32Z'
+updated_date: '2026-12-12T00:01:15Z'
 labels:
   - placeholder
   - roadmap
@@ -58,4 +58,7 @@ Spec specs/052-agent-runtime (spec, plan, tasks). Phase 1 port, fake, run servic
 Assistant design: start after TASK-90, so runtimes are provisioned with tool sets from the registry. (Proposed 2026-12-11, docs/design/assistant/capabilities.md.)
 
 Product design (TASK-96): Lives on the Agents page (runs list) and the run page; a run waiting for input is an inbox item under This week; runtimes are listed in Settings (docs/design/product/SPEC.md sections 6.2, 10, 14.4). Carries the Run family (docs/design/design-system/additions-proposal.md section 1.2).
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 1 (T001-T006) done: 7de175c..43b9f7e. pnpm check green except store-postgres (Docker). Port, scripted fake runtime (packages/agent-runtime-fake), runtimes and run services, follower (plan decisions polled via gate.getPlan), inbox kind run.waiting, /api/agents/* routes, IP_AGENT_RUNTIME=fake in the demo stack. New error code agent.run_finished (409). Extra route POST /api/agents/runtimes/:id/revoke for US3.
 <!-- SECTION:NOTES:END -->
