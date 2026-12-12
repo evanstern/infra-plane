@@ -1,12 +1,16 @@
 // Browser-side client for the agent-key endpoints. Response shapes follow the server contract.
 import {
   type ActorView,
+  type AddAgentRuntimeRequest,
   type AgentKeyView,
+  type AgentRuntimeList,
+  type AgentRuntimeView,
   type ApprovalVia,
   type ApprovalView,
   type AuditEntryView,
   type AuditPage,
   agentKeyListSchema,
+  agentRuntimeListSchema,
   auditPageSchema,
   type BackupCapabilitiesView,
   type BackupStateView,
@@ -18,11 +22,13 @@ import {
   type ConfirmationView,
   type Coverage,
   type CreatedAgentKey,
+  type CreatedAgentRuntime,
   catalogEntrySchema,
   catalogListSchema,
   confirmationViewSchema,
   coverageSchema,
   createdAgentKeySchema,
+  createdAgentRuntimeSchema,
   type EntityHealthView,
   type ErrorCode,
   entityHealthSchema,
@@ -58,9 +64,14 @@ import {
   planSchema,
   type RecordProofRequest,
   type RestoreProofView,
+  type RunList,
   type RuntimeHostState,
+  type RunView,
   restoreProofSchema,
   revokedAgentKeySchema,
+  revokedAgentRuntimeSchema,
+  runListSchema,
+  runSchema,
   runtimeHostListSchema,
   type ScheduleCreateRequest,
   type ScheduleJobKindView,
@@ -73,6 +84,7 @@ import {
   type SnapshotListView,
   type SnapshotView,
   type StackDetail,
+  type StartRunRequest,
   type SubjectDetailView,
   scheduleDeleteResponseSchema,
   scheduleListSchema,
@@ -556,6 +568,60 @@ export function listTimeline(filter: TimelineFilter): Promise<TimelinePage> {
   for (const kind of filter.kind ?? []) q.append("kind", kind);
   return request(`/api/timeline?${q.toString()}`, null, timelinePageSchema);
 }
+
+// ---- Agent runtimes and runs (spec 052) ----
+
+export type AgentRuntime = AgentRuntimeView;
+export type {
+  AddAgentRuntimeRequest,
+  AgentRuntimeList,
+  CreatedAgentRuntime,
+  RunList,
+  RunView,
+  StartRunRequest,
+};
+
+export function listAgentRuntimes(): Promise<AgentRuntimeList> {
+  return request("/api/agents/runtimes", null, agentRuntimeListSchema);
+}
+
+export function addAgentRuntime(
+  input: AddAgentRuntimeRequest,
+  csrf: string | null,
+): Promise<CreatedAgentRuntime> {
+  return request("/api/agents/runtimes", csrf, createdAgentRuntimeSchema, jsonPost(input));
+}
+
+export async function revokeAgentRuntime(id: string, csrf: string | null): Promise<AgentRuntime> {
+  const body = await request(
+    `/api/agents/runtimes/${encodeURIComponent(id)}/revoke`,
+    csrf,
+    revokedAgentRuntimeSchema,
+    { method: "POST" },
+  );
+  return body.runtime;
+}
+
+export function listRuns(cursor?: string | null): Promise<RunList> {
+  const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+  return request(`/api/agents/runs${q}`, null, runListSchema);
+}
+
+export function getRun(id: string): Promise<RunView> {
+  return request(`/api/agents/runs/${encodeURIComponent(id)}`, null, runSchema);
+}
+
+export function startRun(input: StartRunRequest, csrf: string | null): Promise<RunView> {
+  return request("/api/agents/runs", csrf, runSchema, jsonPost(input));
+}
+
+export function cancelRun(id: string, csrf: string | null): Promise<RunView> {
+  return request(`/api/agents/runs/${encodeURIComponent(id)}/cancel`, csrf, runSchema, {
+    method: "POST",
+  });
+}
+
+export const runPath = (id: string): string => `/agents/runs/${encodeURIComponent(id)}`;
 
 // ---- Unified health (spec 045) ----
 

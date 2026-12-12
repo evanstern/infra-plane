@@ -65,14 +65,22 @@ const rowOf = async (title: string) =>
 const writes = (fake: FakeSchedules) => fake.calls.filter((c) => c.method !== "GET");
 
 describe("Agents page", () => {
-  it("shows only Schedules and one muted line that runs arrive with the agent runtime", async () => {
+  it("shows Runs first, then Schedules, as two sections of one page", async () => {
     mount(createFakeSchedules());
     expect(await screen.findByRole("heading", { level: 1, name: "Agents" })).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 2, name: "Schedules" })).toBeTruthy();
-    expect(screen.getByText(/Agent runs arrive with the agent runtime/)).toBeTruthy();
+    const runs = screen.getByRole("heading", { level: 2, name: "Runs" });
+    const schedules = screen.getByRole("heading", { level: 2, name: "Schedules" });
+    expect(runs.compareDocumentPosition(schedules) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText(/arrive with the agent runtime/)).toBeNull();
   });
 
-  it("names the Schedules view for the assistant panel", () => {
+  it("keeps Schedules when the runs API fails", async () => {
+    mount(createFakeSchedules());
+    expect(await screen.findByText(/Runs could not be loaded/)).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Schedules" })).toBeTruthy();
+  });
+
+  it("names the Agents view for the assistant panel", () => {
     const view = viewFromMatches(
       [{ pathname: "/agents", params: {}, data: {}, handle: AgentsRoute.handle }],
       "/agents",

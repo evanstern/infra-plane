@@ -4,6 +4,8 @@
 // environment. The server's AppServices and Config satisfy these structurally.
 import type {
   AgentKeyService,
+  AgentRunService,
+  AgentRuntimeService,
   AuditService,
   BackupService,
   CatalogService,
@@ -57,6 +59,9 @@ export interface ApiServices {
   readonly coverage?: CoverageService;
   readonly inbox: InboxService;
   readonly scheduler: SchedulerService;
+  /** Configured agent runtimes and the runs started on them (spec 052). */
+  readonly agentRuntimes: AgentRuntimeService;
+  readonly agentRuns: AgentRunService;
   /** Confirm, cancel and undo of a record write the assistant asked for (spec 040). */
   readonly qaConfirmations: QaConfirmations;
   readonly timeline: TimelineService;

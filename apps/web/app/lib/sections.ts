@@ -18,7 +18,7 @@ export const SECTIONS: readonly Section[] = [
   { id: "estate", label: "Estate", to: "/estate", available: true },
   { id: "plans", label: "Plans", to: "/plans", available: true },
   { id: "timeline", label: "Timeline", to: "/timeline", available: true },
-  { id: "agents", label: "Agents", to: "/agents", available: true },
+  { id: "agents", label: "Agents", to: "/agents", available: true }, // TASK-54
 ];
 
 export function availableSections(): Section[] {

@@ -14,6 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { getRequestListener } from "@hono/node-server";
 import {
   checkRecordOwnership,
+  createAgentKeyService,
   createAuditService,
   type RecordRouting,
   type RecordStorePort,
@@ -24,6 +25,11 @@ import { createFakeHypervisor } from "@infra-plane/hypervisor-fake";
 import { createOidcIdentity } from "@infra-plane/identity-oidc";
 import { createMemoryStore } from "@infra-plane/store-memory";
 import { createPostgresStore, migrate } from "@infra-plane/store-postgres";
+import {
+  buildAgentServices,
+  buildRunFollower,
+  ensureConfiguredAgentRuntime,
+} from "./agent-runtime-wiring.js";
 import { buildDomainServices, createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { buildHealth } from "./health-wiring.js";
@@ -112,6 +118,15 @@ const main = async (): Promise<void> => {
     ...(runtime ? { runtime } : {}),
   });
   await gate.recover();
+  const agent = buildAgentServices({
+    config,
+    store,
+    clock,
+    gate,
+    agentKeys: createAgentKeyService(store, clock),
+  });
+  await ensureConfiguredAgentRuntime(config, agent);
+  const follower = buildRunFollower(config, agent);
   // Health (spec 045): IP_HEALTH=fake gives the demo's fake sources.
   const health = buildHealth(config, {
     clock,
@@ -128,12 +143,14 @@ const main = async (): Promise<void> => {
     inventory,
     gate,
     backups,
+    ...agent,
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
     web: { loadHandler: async () => web },
   });
   backups.start();
   runtime?.start();
+  follower.start();
   health?.start();
   const hono = getRequestListener(app.fetch);
 
@@ -160,6 +177,7 @@ const main = async (): Promise<void> => {
   const shutdown = () => {
     backups.stop();
     runtime?.stop();
+    follower.stop();
     health?.stop();
     server.close(() => {
       void Promise.allSettled([vite.close(), store.close()]).finally(() => process.exit(0));

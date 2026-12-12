@@ -105,6 +105,12 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That service entry is not valid.",
   },
+  // Agent runs (spec 052).
+  "agent.run_finished": {
+    status: 409,
+    retryable: false,
+    message: "The run has already finished.",
+  },
   // Host hygiene (spec 048).
   "hygiene.bad_entity": {
     status: 400,

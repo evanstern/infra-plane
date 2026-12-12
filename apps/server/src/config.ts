@@ -130,6 +130,14 @@ export interface Config {
   readonly qaJudgeMaxTokens: number;
   /** Workload-runtime hosts (spec 044). Null when neither IP_RUNTIME nor IP_RUNTIME_HOSTS_FILE is set. */
   readonly runtime: RuntimeConfig | null;
+  /**
+   * Agent runtimes (spec 052). `fake` is the demo's scripted runtime, added as a configured
+   * runtime at start-up; null offers only the real adapter kinds. Real runtimes are added in
+   * Settings, not here.
+   */
+  readonly agentRuntime: { readonly kind: "fake" } | null;
+  /** How often the follower reads runs that are not final. */
+  readonly agentPollSeconds: number;
   /** Health sources (spec 045). Null when neither IP_HEALTH nor IP_HEALTH_SOURCES_FILE is set. */
   readonly health: HealthConfig | null;
   /** Host hygiene (spec 048). Null when neither IP_HYGIENE nor IP_HYGIENE_HOSTS_FILE is set. */
@@ -264,6 +272,13 @@ const schema = z.object({
     .default(256),
   IP_RUNTIME: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_RUNTIME_HOSTS_FILE: optional,
+  IP_AGENT_RUNTIME: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_AGENT_POLL_SECONDS: z.coerce
+    .number({ error: "must be a whole number from 1 to 60" })
+    .int({ error: "must be a whole number from 1 to 60" })
+    .min(1, { error: "must be a whole number from 1 to 60" })
+    .max(60, { error: "must be a whole number from 1 to 60" })
+    .default(2),
   IP_RUNTIME_POLL_SECONDS: z.coerce
     .number({ error: "must be a whole number from 5 to 3600" })
     .int({ error: "must be a whole number from 5 to 3600" })
@@ -824,6 +839,9 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       catalog = { source: "akashic" };
     }
   }
+  if (e.IP_AGENT_RUNTIME === "fake" && e.NODE_ENV === "production") {
+    problems.push("IP_AGENT_RUNTIME: fake is not allowed when NODE_ENV=production");
+  }
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -847,6 +865,8 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     akashic,
     fakeSource,
     runtime,
+    agentRuntime: e.IP_AGENT_RUNTIME === "fake" ? { kind: "fake" } : null,
+    agentPollSeconds: e.IP_AGENT_POLL_SECONDS,
     health,
     hygiene,
     catalog,

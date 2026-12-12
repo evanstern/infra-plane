@@ -4,6 +4,7 @@ import type { HealthReportView, HygieneReportView } from "@infra-plane/contracts
 import type { InboxGroup, InboxItem } from "../../domain/inbox.js";
 import type { PlanRecord } from "../../domain/plan.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
+import type { AgentRunRecord } from "../agent-runs/runs.js";
 import type { BackupState } from "../backups.js";
 import type { InventorySnapshot } from "../inventory.js";
 
@@ -14,6 +15,8 @@ export interface CollectContext {
   readonly pendingPlans: readonly PlanRecord[];
   readonly backups: BackupState;
   readonly inventory: InventorySnapshot;
+  /** Agent runs held in input-required (spec 052); absent when no run service is wired. */
+  readonly waitingRuns?: readonly AgentRunRecord[];
   /** The health report (spec 045); absent when no health service exists. */
   readonly health?: HealthReportView;
   /** The host hygiene report (spec 048); absent when no hygiene source is configured. */

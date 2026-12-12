@@ -17,6 +17,7 @@ import {
   CircleX,
   Clock,
   FileX,
+  Hand,
   History,
   Hourglass,
   LoaderCircle,
@@ -25,6 +26,7 @@ import {
   Circle as LucideCircle,
   type LucideProps,
   RotateCcw,
+  Send,
   ShieldAlert,
   ShieldQuestion,
   ShieldX,
@@ -138,6 +140,8 @@ const ICONS: Record<IconKey, React.ComponentType<LucideProps>> = {
   ArrowUpCircle,
   ShieldAlert,
   RotateCcw,
+  Send,
+  Hand,
 };
 
 /** Draws the icon for a state-table key. The icon is decorative: the label carries the meaning. */

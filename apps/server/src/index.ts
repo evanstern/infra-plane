@@ -32,6 +32,11 @@ import {
 } from "@infra-plane/runtime-fake";
 import { type FakeSourceControl, startFakeSourceControl } from "@infra-plane/source-fake";
 import { createPostgresStore, migrate } from "@infra-plane/store-postgres";
+import {
+  buildAgentServices,
+  buildRunFollower,
+  ensureConfiguredAgentRuntime,
+} from "./agent-runtime-wiring.js";
 import { buildDomainServices, buildQaService, createApp } from "./app.js";
 import { type Config, loadConfig } from "./config.js";
 import { drain } from "./drain.js";
@@ -157,6 +162,15 @@ const main = async (): Promise<void> => {
 
   // One Q&A service: the app serves turns with it and shutdown waits on its background judges.
   // One Inbox service: the API routes and the inbox operations read and write through it.
+  const agent = buildAgentServices({
+    config,
+    store,
+    clock,
+    gate,
+    agentKeys: createAgentKeyService(store, clock),
+  });
+  await ensureConfiguredAgentRuntime(config, agent);
+  const follower = buildRunFollower(config, agent);
   // Host hygiene (spec 048): the facts port named by the configuration, its service and job kind.
   const hygieneBuilt = buildHygiene(config, { clock, store, inventory });
   const hygiene = hygieneBuilt?.service;
@@ -165,6 +179,7 @@ const main = async (): Promise<void> => {
     clock,
     backups,
     inventory,
+    runs: agent.agentRuns,
     ...(health ? { health } : {}),
     ...(hygiene ? { hygiene } : {}),
   });
@@ -213,6 +228,7 @@ const main = async (): Promise<void> => {
     inventory,
     gate,
     backups,
+    ...agent,
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
     ...(hygiene ? { hygiene } : {}),
@@ -227,6 +243,7 @@ const main = async (): Promise<void> => {
     onError: () => console.error("scheduler tick failed"),
   });
   runtime?.start();
+  follower.start();
   health?.start();
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
     console.log(`infra-plane listening on :${info.port}`);
@@ -241,6 +258,7 @@ const main = async (): Promise<void> => {
     inventory.stop();
     backups.stop();
     runtime?.stop();
+    follower.stop();
     health?.stop();
     void runtimeControl?.close();
     void fakeControl?.close();
