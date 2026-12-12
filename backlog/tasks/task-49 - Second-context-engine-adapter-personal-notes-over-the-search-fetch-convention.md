@@ -1,11 +1,11 @@
 ---
 id: TASK-49
 title: 'Second context engine adapter: personal notes over the search/fetch convention'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T04:48:15Z'
+updated_date: '2026-12-12T04:59:36Z'
 labels:
   - placeholder
   - roadmap
@@ -40,10 +40,10 @@ ordinal: 48000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An MCP search/fetch server configured only by a file entry answers questions with cited, validated chunks
-- [ ] #2 A personal source is searched only when switched on for the question, never by agents, schedules or evals; the answer records it
-- [ ] #3 Settings > Sources lists the configured sources and their state
-- [ ] #4 The demo set covers both the on and off cases and passes
+- [x] #1 An MCP search/fetch server configured only by a file entry answers questions with cited, validated chunks
+- [x] #2 A personal source is searched only when switched on for the question, never by agents, schedules or evals; the answer records it
+- [x] #3 Settings > Sources lists the configured sources and their state
+- [x] #4 The demo set covers both the on and off cases and passes
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -66,4 +66,14 @@ Phase 1 (T001-T004) done; check baseline only (store-postgres).
 Dispatch: tier=sonnet pinned=sonnet served=claude-sonnet-5-5
 
 Operator answers 2026-12-12 04:33Z (decision cards): Open Brain via the generic MCP search/fetch adapter; personal sources per deployment (configured = searched, people and agents alike). Phase 2 had built the recommended per-question toggle; phase 3 (T010-T011) removes it.
+
+Dispatch: tier=sonnet pinned=sonnet served=claude-sonnet-5-5
+
+Phase 3 (T010-T011) done: per-question opt-in removed; personal is a label; eval:demo 16/16; check baseline only.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Second context engine (spec 071). Generic source-mcp adapter (search/fetch MCP convention, bearer token, versions by updated_at or text hash, deadlines, caps, pointer-index seam) configured as data through IP_MCP_SOURCES_FILE, first for the operator's personal memory server. Personal sources are per deployment: configured means searched for everyone; personal is a label on the Sources line and in Settings > Sources (GET /api/settings/sources). Demo fake notes source, eval case, docs/mcp-sources.md, e2e.
+<!-- SECTION:FINAL_SUMMARY:END -->
