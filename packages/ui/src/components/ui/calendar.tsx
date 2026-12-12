@@ -9,6 +9,14 @@ import { cn } from "../../lib/utils";
 
 type CalendarProps = React.ComponentProps<typeof DayPicker>;
 
+function Chevron({ orientation }: { orientation?: "up" | "down" | "left" | "right" }) {
+  return orientation === "left" ? (
+    <ChevronLeft aria-hidden="true" className="size-4" />
+  ) : (
+    <ChevronRight aria-hidden="true" className="size-4" />
+  );
+}
+
 function Calendar({ className, classNames, showOutsideDays = true, ...props }: CalendarProps) {
   return (
     <DayPicker
@@ -38,14 +46,7 @@ function Calendar({ className, classNames, showOutsideDays = true, ...props }: C
         hidden: "invisible",
         ...classNames,
       }}
-      components={{
-        Chevron: ({ orientation }) =>
-          orientation === "left" ? (
-            <ChevronLeft aria-hidden="true" className="size-4" />
-          ) : (
-            <ChevronRight aria-hidden="true" className="size-4" />
-          ),
-      }}
+      components={{ Chevron }}
       {...props}
     />
   );
