@@ -15,6 +15,7 @@ export * from "./host-facts.js";
 export * from "./hypervisor.js";
 export * from "./iac-runner.js";
 export * from "./identity.js";
+export * from "./image-updates.js";
 export * from "./knowledge-store.js";
 export * from "./llm-provider.js";
 export * from "./log-query.js";

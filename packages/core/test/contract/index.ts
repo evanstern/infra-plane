@@ -45,6 +45,10 @@ export {
   identityContract,
   type SignInResult,
 } from "./identity.contract.js";
+export {
+  type ImageUpdateSourceHarness,
+  imageUpdateSourceContract,
+} from "./image-updates.contract.js";
 export { llmProviderContract } from "./llm-provider.contract.js";
 export {
   type LogFixtures,
