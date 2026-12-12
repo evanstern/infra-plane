@@ -62,9 +62,18 @@ import {
   factDisagreementSchema,
   forecastDetailSchema,
   type HealthReportView,
+  type HostAccessFields,
+  type HostAccessList,
+  type HostAccessResetResult,
+  type HostAccessTestResult,
+  type HostAccessView,
   type HygieneEntityView,
   type HygieneReportView,
   healthReportSchema,
+  hostAccessListSchema,
+  hostAccessResetResultSchema,
+  hostAccessTestResultSchema,
+  hostAccessViewSchema,
   hygieneEntityViewSchema,
   hygieneReportSchema,
   type InboxItemResponseView,
@@ -78,12 +87,24 @@ import {
   inboxListSchema,
   inboxQuietSchema,
   inventorySchema,
+  type LogCountInput,
+  type LogCounts,
+  type LogDraftInput,
+  type LogNativeInput,
   type LogPage,
+  type LogQueryInput,
+  type LogQueryPage,
+  type LogStoreView,
+  logCountsSchema,
   logPageSchema,
+  logQueryPageSchema,
+  logStoreViewSchema,
   type MountProbeStatusView,
   mountProbeStatusSchema,
+  type NewSinceQuery,
   type NotificationSettingsView,
   notificationSettingsViewSchema,
+  type PatternReport,
   type PlanAction,
   type PlanDetailView,
   type PlanOutcome,
@@ -91,9 +112,12 @@ import {
   type PlanStatus,
   type PlanStepView,
   type PlanView,
+  patternReportSchema,
   planDetailSchema,
   planPageSchema,
   planSchema,
+  type QueryDraft,
+  queryDraftSchema,
   type RecordProofRequest,
   type RestoreProofView,
   type RunList,
@@ -850,6 +874,42 @@ export function conflictCurrent(error: unknown): CatalogEntry | null {
   return parsed.success ? parsed.data : null;
 }
 
+// ---- Central log store (spec 061) ----
+
+export type LogStore = LogStoreView;
+export type { LogCounts, LogQueryPage, PatternReport, QueryDraft };
+
+/** GET /api/logs/store. 404 (no store configured) and any failure give null: the feature is absent. */
+export function getLogStore(): Promise<LogStore | null> {
+  return request("/api/logs/store", null, logStoreViewSchema).catch((e: unknown) => {
+    if (e instanceof ApiError && e.status === 401) throw e;
+    return null;
+  });
+}
+
+export function queryLogs(input: LogQueryInput, csrf: string | null): Promise<LogQueryPage> {
+  return request("/api/logs/query", csrf, logQueryPageSchema, jsonPost(input));
+}
+
+export function queryLogsNative(input: LogNativeInput, csrf: string | null): Promise<LogQueryPage> {
+  return request("/api/logs/native", csrf, logQueryPageSchema, jsonPost(input));
+}
+
+export function countLogs(input: LogCountInput, csrf: string | null): Promise<LogCounts> {
+  return request("/api/logs/count", csrf, logCountsSchema, jsonPost(input));
+}
+
+export function draftLogQuery(input: LogDraftInput, csrf: string | null): Promise<QueryDraft> {
+  return request("/api/logs/draft", csrf, queryDraftSchema, jsonPost(input));
+}
+
+export function getNewSince(query: NewSinceQuery = {}): Promise<PatternReport> {
+  const p = new URLSearchParams();
+  if (query.entity) p.set("entity", query.entity);
+  if (query.hours) p.set("hours", String(query.hours));
+  const qs = p.toString();
+  return request(`/api/logs/new-since${qs ? `?${qs}` : ""}`, null, patternReportSchema);
+}
 // ---- Storage health (spec 060) ----
 
 export type { ForecastDetail, MountProbeStatusView, ShareDetail, ShareView, StorageInstanceView };
@@ -1003,6 +1063,86 @@ export function createHostPatchPlan(
 /** "Plan a reboot": the existing `vm.reboot` plan, which an operator approves on its own. */
 export function createRebootPlan(vmid: number, csrf: string | null): Promise<Plan> {
   return createPlan("vm.reboot", vmid, {}, csrf);
+}
+
+// ---- Host access (spec 064) ----
+
+export type { HostAccessFields, HostAccessList, HostAccessTestResult, HostAccessView };
+
+const hostAccessPath = (entity: string) => `/api/host-access/${encodeURIComponent(entity)}`;
+
+/** GET /api/host-access: the effective hosts, each field with its source, and `mode`/`readOnly`. */
+export function getHostAccess(): Promise<HostAccessList> {
+  return request("/api/host-access", null, hostAccessListSchema);
+}
+
+/**
+ * PUT /api/host-access/:entity. `expectedVersion` is the version the editor saw (null creates). A
+ * stale version answers 409 `host_access.conflict` with the stored host in `details.current`.
+ */
+export function putHostAccess(
+  entity: string,
+  fields: HostAccessFields,
+  expectedVersion: number | null,
+  csrf: string | null,
+): Promise<HostAccessView> {
+  return request(
+    hostAccessPath(entity),
+    csrf,
+    hostAccessViewSchema,
+    jsonPost({ ...fields, expectedVersion }),
+  );
+}
+
+const hostAccessToggle = (
+  entity: string,
+  verb: "disable" | "enable",
+  expectedVersion: number | null,
+  csrf: string | null,
+) =>
+  request(
+    `${hostAccessPath(entity)}/${verb}`,
+    csrf,
+    hostAccessViewSchema,
+    jsonPost({ expectedVersion }),
+  );
+
+/** POST /api/host-access/:entity/disable. */
+export function disableHostAccess(entity: string, version: number | null, csrf: string | null) {
+  return hostAccessToggle(entity, "disable", version, csrf);
+}
+
+/** POST /api/host-access/:entity/enable. */
+export function enableHostAccess(entity: string, version: number | null, csrf: string | null) {
+  return hostAccessToggle(entity, "enable", version, csrf);
+}
+
+/** DELETE /api/host-access/:entity: drops the app record. `host` is null when the host is gone. */
+export function resetHostAccess(
+  entity: string,
+  version: number | null,
+  csrf: string | null,
+): Promise<HostAccessResetResult> {
+  return request(hostAccessPath(entity), csrf, hostAccessResetResultSchema, {
+    ...jsonPost({ expectedVersion: version }),
+    method: "DELETE",
+  });
+}
+
+/** POST /api/host-access/:entity/test: one read-only collection; nothing is stored. */
+export function testHostAccess(entity: string, csrf: string | null): Promise<HostAccessTestResult> {
+  return request(`${hostAccessPath(entity)}/test`, csrf, hostAccessTestResultSchema, {
+    method: "POST",
+  });
+}
+
+/** The stored host a 409 `host_access.conflict` carries, or null. */
+export function hostAccessConflictCurrent(error: unknown): HostAccessView | null {
+  if (!(error instanceof ApiError) || error.code !== "host_access.conflict") return null;
+  const details = error.details;
+  if (typeof details !== "object" || details === null) return null;
+  const parsed = hostAccessViewSchema.safeParse((details as { current?: unknown }).current);
+  return parsed.success ? parsed.data : null;
 }
 
 // ---- Secret inventory (spec 057): names, sources, ages and states; never a value ----

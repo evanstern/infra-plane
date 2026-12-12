@@ -26,7 +26,8 @@ export type RecordType =
   | "agent-report"
   | "eval-run"
   | "host-facts"
-  | "deploy";
+  | "deploy"
+  | "host-access";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {

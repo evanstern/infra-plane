@@ -41,13 +41,13 @@ export interface RuntimeLogs {
   ): AsyncIterable<RuntimeLogLine>;
 }
 
-const clean = (l: RuntimeLogLine): RuntimeLogLine => {
-  const text = redactSecrets(l.text);
-  return {
-    ...l,
-    text: text.length > MAX_LOG_LINE_CHARS ? text.slice(0, MAX_LOG_LINE_CHARS) + CUT_MARKER : text,
-  };
+/** One line of text as every surface serves it: secrets redacted, then cut at 4 KB. */
+export const redactAndCutLine = (raw: string): string => {
+  const text = redactSecrets(raw);
+  return text.length > MAX_LOG_LINE_CHARS ? text.slice(0, MAX_LOG_LINE_CHARS) + CUT_MARKER : text;
 };
+
+const clean = (l: RuntimeLogLine): RuntimeLogLine => ({ ...l, text: redactAndCutLine(l.text) });
 
 /** A port failure as the registry refusal every surface reports. */
 export const runtimeRefusal = (err: unknown): unknown => {

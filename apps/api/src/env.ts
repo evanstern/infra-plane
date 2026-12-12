@@ -19,12 +19,14 @@ import type {
   EvalService,
   Gate,
   HealthService,
+  HostAccessService,
   HygieneService,
   HypervisorPort,
   IdentityPort,
   InboxService,
   InventoryService,
   KeepRule,
+  LogService,
   Qa,
   QaConfirmations,
   QaReview,
@@ -62,6 +64,8 @@ export interface ApiServices {
   readonly runtime?: RuntimeInventoryService;
   /** The health service; absent when no health source and no runtime is configured (spec 045). */
   readonly health?: HealthService;
+  /** The log service; absent when no log store is configured (spec 061). */
+  readonly logs?: LogService;
   /** The storage service; absent when no storage is configured (spec 060). */
   readonly storage?: StorageService;
   /** The alert service; absent when alerts are not configured: every alert route is 404 (spec 059). */
@@ -70,6 +74,8 @@ export interface ApiServices {
   readonly detectors?: DetectorService;
   /** The host hygiene service; absent when no hygiene source is configured (spec 048). */
   readonly hygiene?: HygieneService;
+  /** Host access settings (spec 064); absent when hygiene is not configured. */
+  readonly hostAccess?: HostAccessService;
   /** The restore-drill service; absent when drills are not configured (spec 049). */
   readonly drills?: DrillService;
   /** The keep rule of safety snapshots (spec 050 D5); the defaults when absent. */

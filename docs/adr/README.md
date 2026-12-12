@@ -42,10 +42,12 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0027](0027-health-source-ports.md)                    | Health-source ports, runtime-neutral, with Gatus and Beszel first         | Accepted           |
 | [0028](0028-service-catalog-port.md)                   | Service-catalog port, with Akashic as the first adapter                   | Accepted           |
 | [0029](0029-host-facts-port.md)                        | Host-facts port, agentless over SSH, with a fixed read-only collector     | Accepted           |
+| [0033](0033-log-query-port.md)                         | Log-query port, read-only, with Loki as the first adapter                 | Accepted           |
 | [0030](0030-alert-intake-and-notifier-ports.md)        | Alert-intake and notifier ports, runtime-neutral, with Gotify first       | Accepted           |
 | [0032](0032-storage-and-mount-probe-ports.md)          | Storage and mount-probe ports, several adapters and several instances     | Accepted           |
 | [0040](0040-restore-drill-target-port.md)              | Restore-drill target port                                                 | Accepted           |
 | [0041](0041-risky-action-snapshot-guard.md)            | Risky-action snapshot guard and propose-only retention                    | Accepted           |
 | [0042](0042-host-actions-port.md)                      | Host-actions port, a separate patch account and a fixed patch script      | Accepted           |
+| [0043](0043-configuration-layering.md)                 | Configuration layering: file baseline, app overlay, secrets by reference  | Accepted           |
 | [0050](0050-sentence-provenance.md)                    | Sentence provenance and source disagreement                               | Accepted           |
 | [0060](0060-deploy-runner-port.md)                     | Deploy-runner port and the stack action family                            | Accepted           |

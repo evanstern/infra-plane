@@ -35,9 +35,11 @@ import type { DriftService } from "../drift.js";
 import type { DrillService } from "../drills/service.js";
 import type { Gate } from "../gate.js";
 import type { HealthService } from "../health.js";
+import type { HostAccessService } from "../hygiene/host-access.js";
 import type { HygieneService } from "../hygiene/service.js";
 import type { InboxService } from "../inbox/service.js";
 import type { InventoryService } from "../inventory.js";
+import type { LogService } from "../logs/service.js";
 import type { Qa } from "../qa.js";
 import type { QaReview } from "../qa-review.js";
 import type { RuntimeInventoryService } from "../runtime-inventory.js";
@@ -64,6 +66,8 @@ export interface OperationServices {
   readonly health?: HealthService;
   /** The host hygiene service; present when a hygiene source is configured (spec 048). */
   readonly hygiene?: HygieneService;
+  /** Host access settings (spec 064); present with host hygiene, read-only under the demo. */
+  readonly hostAccess?: HostAccessService;
   /** The restore-drill service; present when drills are configured (spec 049). */
   readonly drills?: DrillService;
   /** The deploy records; present when deploy runners are configured (spec 058). */
@@ -72,6 +76,8 @@ export interface OperationServices {
   readonly safetyKeepRule?: KeepRule;
   /** The service catalog; present when one is configured (spec 046). */
   readonly catalog?: CatalogService;
+  /** The log service; present when a log store is configured (spec 061). */
+  readonly logs?: LogService;
   /** The coverage matrix over the catalog and the other services (spec 046). */
   readonly coverage?: CoverageService;
   /** The storage service; present when storage is configured (spec 060). */

@@ -32,6 +32,11 @@ export interface HostFactsPort {
   /** The hosts this port can reach. */
   targets(): readonly HostTarget[];
   /**
+   * Re-reads the targets from a live source (the host access settings, spec 064) so the next
+   * `targets()` and `collect` see a change without a restart. Absent for a fixed list.
+   */
+  refresh?(): Promise<void>;
+  /**
    * Collects the facts of one target. A `deadline` already past throws `timeout`.
    * Throws HostFactsError for every failure.
    */

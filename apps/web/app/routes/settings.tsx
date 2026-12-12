@@ -4,7 +4,9 @@ import { useState } from "react";
 import { useRouteLoaderData } from "react-router";
 import { AgentRuntimesSettings } from "~/components/agents/agent-runtimes";
 import { useOptionalAssistant } from "~/components/assistant/assistant-provider";
+import { LogsSettings } from "~/components/logs/logs-settings";
 import { AnswerQualitySection } from "~/components/settings/answer-quality-section";
+import { HostAccessSection } from "~/components/settings/host-access-section";
 import { NotificationsSection } from "~/components/settings/notifications-section";
 import { StorageSettings } from "~/components/storage/storage-settings";
 import { type AssistantMode, applyAssistantMode } from "~/lib/assistant-mode";
@@ -109,8 +111,10 @@ export default function SettingsPage() {
           <AssistantModeSetting initial={root?.assistantMode ?? "docked"} />
         </CardContent>
       </Card>
+      <HostAccessSection csrf={root?.csrf ?? null} />
       <NotificationsSection csrf={root?.csrf ?? null} />
       <AgentRuntimesSettings />
+      <LogsSettings />
       <StorageSettings />
       <AnswerQualitySection />
     </section>

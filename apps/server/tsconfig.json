@@ -124,6 +124,18 @@
       "path": "../../packages/source-health"
     },
     {
+      "path": "../../packages/logs-fake"
+    },
+    {
+      "path": "../../packages/logs-loki"
+    },
+    {
+      "path": "../../packages/logs-victoria"
+    },
+    {
+      "path": "../../packages/source-logs"
+    },
+    {
       "path": "../../packages/storage-fake"
     },
     {

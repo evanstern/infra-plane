@@ -30,6 +30,10 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_runtime_hosts",
     "get_stack",
     "get_workload_logs",
+    "query_logs",
+    "count_logs",
+    "log_patterns",
+    "draft_log_query",
     "get_health_report",
     "get_entity_health",
     "list_storage",
@@ -40,6 +44,7 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_secrets",
     "get_host_hygiene",
     "list_host_hygiene",
+    "host_access_list",
     "list_drills",
     "list_deploys",
     "query_audit",
@@ -101,6 +106,11 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "inbox_undo",
   // The service catalog write (spec 046): an operator edits an entry through the web form.
   "update_service",
+  // Host access (spec 064): an operator edits how infra-plane logs in to hosts.
+  "host_access_set",
+  "host_access_disable",
+  "host_access_enable",
+  "host_access_reset",
   // Starts an agent run (spec 053 D3): an operator's decision, confirmed in chat or pressed on an
   // inbox item. No agent key starts a run, the investigator's included.
   "start_investigation",
@@ -110,6 +120,9 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "schedule_resume",
   "schedule_delete",
   "schedule_run_now",
+  // A native query (the store's own language) is harder to bound than a neutral one (spec 061 R7):
+  // the operator runs it through the web app; no agent key is offered it.
+  "query_logs_native",
 ];
 
 /**
@@ -161,10 +174,12 @@ export const portFeatures = (
         | "storage"
         | "dependencies"
         | "hygiene"
+        | "hostAccess"
         | "alerts"
         | "detectors"
         | "drills"
         | "drift"
+        | "logs"
         | "secrets"
         | "deploys"
       >
@@ -195,6 +210,20 @@ export const portFeatures = (
   ...(services.detectors ? { detectors: { list: true } } : {}),
   // The hygiene service exists when a host-facts source is configured (spec 048).
   ...(services.hygiene ? { hygiene: { hosts: true } } : {}),
+  // Host access exists with hygiene; `write` is false under the demo (spec 064).
+  ...(services.hostAccess
+    ? { hostAccess: { configured: true, write: !services.hostAccess.readOnly } }
+    : {}),
+  // The log service exists when a log store is configured; `native` and `draft` say what it can do (spec 061).
+  ...(services.logs
+    ? {
+        logs: {
+          configured: true,
+          native: services.logs.view().nativeQuery,
+          draft: services.logs.draftAvailable,
+        },
+      }
+    : {}),
   // The deploy service exists when deploy runners are configured (spec 058).
   ...(services.deploys ? { deploys: { configured: true } } : {}),
   // The drill service exists when restore drills are configured (spec 049).
