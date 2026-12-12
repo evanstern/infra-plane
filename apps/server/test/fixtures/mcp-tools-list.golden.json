@@ -69,7 +69,7 @@
   },
   {
     "name": "plan_change",
-    "description": "Plans a change to a VM or a workload. Nothing changes until an operator approves the plan in the UI and apply_change runs it. VM actions (with vmid): vm.start, vm.shutdown ({timeoutSec?}), vm.reboot ({timeoutSec?}), snapshot.create ({name, description?, includeMemory?}), snapshot.rollback ({name}; takes a safety snapshot first), vm.backup ({storage?, mode?: \"snapshot\"}; backs up a running VM to the named or default storage). Workload actions (with host and workloadId from get_stack): workload.restart ({timeoutSec?}), workload.stop ({timeoutSec?}; refused unless the workload is running). Plans expire.",
+    "description": "Plans a change to a VM, a workload or a client mount. Nothing changes until an operator approves the plan in the UI and apply_change runs it. VM actions (with vmid): vm.start, vm.shutdown ({timeoutSec?}), vm.reboot ({timeoutSec?}), snapshot.create ({name, description?, includeMemory?}), snapshot.rollback ({name}; takes a safety snapshot first), vm.backup ({storage?, mode?: \"snapshot\"}; backs up a running VM to the named or default storage). Workload actions (with host and workloadId from get_stack): workload.restart ({timeoutSec?}), workload.stop ({timeoutSec?}; refused unless the workload is running). Mount action: storage.remount (params {host, mountPoint, share} of a declared client mount; propose_remount is the shorter way). Plans expire.",
     "inputSchema": {
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -84,7 +84,8 @@
             "snapshot.rollback",
             "vm.backup",
             "workload.restart",
-            "workload.stop"
+            "workload.stop",
+            "storage.remount"
           ],
           "description": "The change to plan."
         },

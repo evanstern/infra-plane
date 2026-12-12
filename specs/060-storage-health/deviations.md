@@ -209,3 +209,10 @@ that would bend the forecast. VM disk samples need the VM's disk size and a metr
 `vmMetrics` is a function option so the composition root can read the health report after the
 health service exists (the health service takes the storage check source, so it cannot be built
 first).
+
+## D26. The two server `tools/list` goldens change by the `plan_change` tool (T011)
+
+`plan_change`'s `action` enum is the plan-action list, so adding `storage.remount` changes its
+input schema in every deployment, storage or not, and its description names the mount action. The
+two goldens (`mcp-tools-list.golden.json`, `mcp-tools-list.catalog.golden.json`) were regenerated
+with `UPDATE_GOLDEN=1`; nothing else in them moved.
