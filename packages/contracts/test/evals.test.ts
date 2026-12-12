@@ -41,6 +41,21 @@ describe("golden set", () => {
     expect(c).toMatchObject({ mustCite: [], mustContain: [], tags: [] });
   });
 
+  it("accepts expectProvenance and refuses an unknown provenance value", () => {
+    const c = goldenCaseSchema.parse({
+      ...answerCase,
+      expectProvenance: { "at 02:00": "documented", "running now": "observed" },
+    });
+    expect(c.expectProvenance).toEqual({ "at 02:00": "documented", "running now": "observed" });
+    expect(goldenCaseSchema.parse(answerCase).expectProvenance).toBeUndefined();
+    expect(
+      goldenCaseSchema.safeParse({ ...answerCase, expectProvenance: { x: "guessed" } }).success,
+    ).toBe(false);
+    expect(
+      goldenCaseSchema.safeParse({ ...answerCase, expectProvenance: { "": "inferred" } }).success,
+    ).toBe(false);
+  });
+
   it("accepts a set of answer and abstain cases", () => {
     const set = goldenSetSchema.safeParse({
       schema: 1,

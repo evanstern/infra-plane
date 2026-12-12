@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
 import { errorCodeSchema } from "./errors.js";
-import { level3ReasonSchema } from "./qa.js";
+import { level3ReasonSchema, provenanceSchema } from "./qa.js";
 
 export const GOLDEN_SET_SCHEMA_VERSION = 1 as const;
 export const EVAL_RUN_SCHEMA_VERSION = 1 as const;
@@ -38,6 +38,8 @@ export const goldenCaseSchema = z
     /** Phrases the answer text must contain, case-insensitive. */
     mustContain: z.array(z.string().min(1).max(200)).default([]),
     tags: z.array(z.string().min(1).max(64)).default([]),
+    /** Phrase in the answer sentence, to the provenance that sentence must carry (spec 069). */
+    expectProvenance: z.record(z.string().min(1).max(200), provenanceSchema).optional(),
   })
   .superRefine((c, ctx) => {
     if (c.expect === "abstain" && (c.mustCite.length > 0 || c.mustContain.length > 0)) {
