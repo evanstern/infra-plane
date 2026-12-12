@@ -158,6 +158,16 @@ describe("alert routes with alerts configured", () => {
     expect((await lastAudit("alerts.settings"))?.outcome).toBe("succeeded");
   });
 
+  it("lists the group in the Inbox under Cannot wait", async () => {
+    const res = await h.app.request("/api/inbox", { headers: session(op) });
+    const list = (await res.json()) as {
+      groups: { group: string; items: { id: string; kind: string; pill: unknown }[] }[];
+    };
+    const cannotWait = list.groups.find((g) => g.group === "cannot-wait");
+    const item = cannotWait?.items.find((i) => i.kind === "alert.group");
+    expect(item?.pill).toEqual({ family: "Check", state: "down" });
+  });
+
   it("needs a session for the reads and the test send", async () => {
     expect((await h.app.request("/api/alerts/settings")).status).toBe(401);
     expect(
