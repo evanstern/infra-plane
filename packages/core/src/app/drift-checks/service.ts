@@ -125,6 +125,28 @@ export const cappedDiff = (text: string): string => {
   return `${bytes.subarray(0, DRIFT_CHECK_DIFF_MAX_BYTES).toString("utf8").replace(/�$/, "")}${TRUNCATION_NOTE}`;
 };
 
+/**
+ * The drift report with the latest check's pointer and workspaces (spec 073 FR-010). The pointer
+ * is the latest run of any outcome, so a failed run shows; the workspaces are those of the latest
+ * run that succeeded. A service that cannot be read leaves the report as it was.
+ */
+export const withDriftChecks = async (
+  report: DriftReport,
+  checks: Pick<DriftCheckService, "latest" | "latestSucceeded"> | undefined,
+): Promise<DriftReport> => {
+  if (!checks) return report;
+  try {
+    const [latest, good] = await Promise.all([checks.latest(), checks.latestSucceeded()]);
+    return {
+      ...report,
+      lastCheck: latest ? lastCheckOf(latest) : null,
+      workspaces: good ? good.workspaces : [],
+    };
+  } catch {
+    return report;
+  }
+};
+
 export const createDriftCheckService = (opts: DriftCheckServiceOptions): DriftCheckService => {
   const checks: DriftCheckStore = createDriftCheckStore(opts.store);
   const stepMs = opts.stepTimeoutMs ?? DEFAULT_STEP_MS;

@@ -32,6 +32,7 @@ import type { DeployService } from "../deploys.js";
 import type { DetectorService } from "../detectors/service.js";
 import type { DocumentService } from "../documents.js";
 import type { DriftService } from "../drift.js";
+import type { DriftCheckService } from "../drift-checks/service.js";
 import type { DrillService } from "../drills/service.js";
 import type { Gate } from "../gate.js";
 import type { HealthService } from "../health.js";
@@ -78,6 +79,8 @@ export interface OperationServices {
   readonly storage?: StorageService;
   /** The drift service; present when a desired-state source is configured (spec 056). */
   readonly drift?: DriftService;
+  /** The scheduled drift checks; present when a desired-state source or an IaC workspace is configured (spec 073). */
+  readonly driftChecks?: DriftCheckService;
   /** The secret inventory; present when a secret source is configured (spec 057). */
   readonly secrets?: SecretsService;
   /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */

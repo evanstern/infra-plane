@@ -94,8 +94,9 @@ describe("default agent tool set", () => {
             !INVESTIGATOR_ONLY_OPERATIONS.includes(id),
         ),
     );
-    // 41 before the four storage operations (spec 060); they need a storage service.
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(47);
+    // 41 before the four storage operations (spec 060); they need a storage service. 48 with
+    // list_drift_checks (spec 073).
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(48);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 
