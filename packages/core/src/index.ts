@@ -39,6 +39,7 @@ export * from "./app/runtime-views.js";
 export * from "./app/startup-checks.js";
 export * from "./app/surface-views.js";
 export * from "./app/timeline.js";
+export * from "./app/timeline-alerts.js";
 export * from "./app/timeline-audit.js";
 export * from "./app/timeline-backups.js";
 export * from "./app/tool-results.js";

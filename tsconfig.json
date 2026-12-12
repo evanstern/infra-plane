@@ -68,6 +68,9 @@
       "path": "packages/source-health"
     },
     {
+      "path": "packages/source-alerts"
+    },
+    {
       "path": "packages/source-fake"
     },
     {

@@ -71,3 +71,57 @@ an open group with the same key of any age". The second clause contains the firs
 never changes an outcome. Implemented as written (join the open group with the key). `groupWindow`
 is still read from configuration and held in the service defaults for a later rule (for example
 re-joining a group closed within the window); it is not applied today.
+
+## D9. Timeline actor for alert events (T014)
+
+The contract says `alert.fired` has actor `sender:<name>` or `system:detectors`. The wire `Actor`
+schema (ADR-0021) has only operator, agent, anonymous and system, and the Timeline's actor filter
+reads those. Events carry `actor: { kind: "system" }` and the summary names the sender ("... from
+sender <name>") or the detector check. Group-opening detector checks have no alert record, so the
+source reads `alert.fired` and `alert.resolved` for them from the `alert-group` record (see D7).
+
+## D10. How a detector becomes a check (T011, T012)
+
+- The check id is `detectors:<detector name>` (the `SourceCheck.id` is the name; the health service
+  prefixes the source), which is what grouping keys on.
+- A `silent` evaluation appends no result, so the health service ages the check to `silent` itself
+  and the reason is served by `list_detectors` and the settings view. `up` and `down` append a
+  result (`down` carries the reason as its failed condition, so the check's `last.message` has it).
+- `detectorHealthSource(service, detectors)` returns the `CheckSourceConfig` the composition root
+  adds to the health service: `downAfter: 1` (a detector encodes its own window; SC-002 wants one
+  evaluation), placement overrides from each detector's `entity`, and `null` when there are no
+  detectors, so a deployment without any is unchanged.
+- Evaluation is driven by the health poll (each `listChecks` read), at the poll's interval. The
+  `evaluateEvery` default is the alert service's loop, not the detectors'. Activity detectors take
+  one sample per read; each read adds an unreported (`null`) sample when the source fails, so
+  silence is reported rather than stale data.
+- Activity subjects: a container (`<host>/<name>`), a host (`host:<name>` or `host`), or an entity
+  `workload:<host>/<id>`. Any other entity (a VM, a stack) is silent with a reason.
+
+## D11. Delivery details beyond R5 (T009)
+
+Only an Unreachable answer is retried; Forbidden and Invalid will not change with time and are
+recorded once. The queue is memory: a restart drops retries still waiting (the group is already
+marked pushed). "Send a test" makes one unretried attempt and records it with reason `test` and
+group id `test`.
+
+## D12. Contract for the Inbox kind and web (T017, T018 will read this)
+
+- Inbox item id is `alert.group:<groupId>`; the push links to `/inbox/<encoded item id>` and the
+  "Snooze 1 h" button to the same path with `?snooze=1h` (the web page may honour it or not; the
+  buttons exist only for notifiers with `actions`).
+- Routing respects a snooze or dismissal by reading the `inbox-disposition` record with that item
+  id. A dismissal holds only while its `fingerprint` equals `alertGroupFingerprint(group)` (exported
+  from core, hash of group id and severity). The `alert.group` kind must use that function as its
+  item fingerprint.
+
+## D13. Placement accepts `host:` keys (T007)
+
+R3 validates the payload's entity against `ENTITY_KEY_RE`, which has no `host:` form, but the health
+placement does (a runtime host that is not on a VM). A hint is accepted when it matches either, so
+an alert can name `host:<name>` and group with that host's checks.
+
+## D14. Intake answer carries the sender's own fingerprint (T010)
+
+`accepted[].fingerprint` is the fingerprint the format produced (what the sender knows), not the
+stored `<sender>:<fingerprint>`. `groupId` is empty for a `resolved` payload that matched nothing.
