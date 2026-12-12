@@ -5,7 +5,7 @@ Commit each task as `TASK-64 T0xx: <summary>`. Tests first where behaviour chang
 
 ## Phase 1: Port, gate, guard, job, operations
 
-- [ ] T001 Tests: port contract for delete (fake and Proxmox fixtures), precheck refusals; `snapshot.delete` plan (multi-name, destructive, drift on a missing name, not approvable in chat or by key); `RISKY_ACTIONS` guard (rollback steps unchanged, a test-only risky kind gets the step, no other kind does, refusal without snapshot create); safety fields and keep rule; `snapshots.propose-cleanup` job; config
+- [x] T001 Tests: port contract for delete (fake and Proxmox fixtures), precheck refusals; `snapshot.delete` plan (multi-name, destructive, drift on a missing name, not approvable in chat or by key); `RISKY_ACTIONS` guard (rollback steps unchanged, a test-only risky kind gets the step, no other kind does, refusal without snapshot create); safety fields and keep rule; `snapshots.propose-cleanup` job; config
 - [ ] T002 Build: port, adapters, contracts, `domain/risk.ts`, guard in `planChange`, VM family delete, safety fields, keep rule, job kind, config, server wiring, goldens, ADR, docs
 
 ## Phase 2: Web
