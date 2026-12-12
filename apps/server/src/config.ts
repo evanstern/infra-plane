@@ -2653,8 +2653,6 @@ const readNetworkFile = (
   }
   const data: NetworkFile = parsed.data;
   const production = env.NODE_ENV === "production";
-  const hostEntities =
-    hygiene?.source === "file" ? new Set(hygiene.targets.map((t) => t.entity)) : new Set<string>();
   const proxies: NetworkProxyEntry[] = [];
   const seenProxy = new Set<string>();
   data.proxies.forEach((p, i) => {
@@ -2670,12 +2668,6 @@ const readNetworkFile = (
       if (p.transport === "ssh") {
         if (p.host === undefined) {
           add(PROXY_DOC, at, "host is required for transport ssh (a host-access entity)");
-        } else if (!hostEntities.has(p.host)) {
-          add(
-            PROXY_DOC,
-            at,
-            `host ${p.host} is not a target of the host hygiene file (IP_HYGIENE_HOSTS_FILE)`,
-          );
         }
       } else if (p.host !== undefined) {
         add(PROXY_DOC, at, "host is only used by transport ssh");
