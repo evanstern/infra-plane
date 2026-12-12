@@ -8,6 +8,7 @@
 // Every timestamp except createdAt is an ISO string: record stores revive only createdAt as a
 // Date, so a Date field would compare as a string on one store and a Date on another.
 import {
+  type BlastRadiusView,
   type ErrorCode,
   PLAN_ACTIONS,
   type PlanAction,
@@ -76,6 +77,8 @@ export interface PlanRecord {
   readonly approvalId: string | null;
   readonly outcome: PlanOutcome | null;
   readonly outcomeMessage: string | null;
+  /** What the plan touches, computed once when it was made (spec 055); absent on older plans. */
+  readonly blastRadius?: BlastRadiusView;
   readonly [field: string]: unknown;
 }
 

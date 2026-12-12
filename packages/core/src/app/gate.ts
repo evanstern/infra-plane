@@ -10,7 +10,7 @@
 // audits only the apply lifecycle (intent, outcome, recovery), so nothing is audited twice.
 // Audit is never written inside a transaction (ADR-0011: audit may move to another store).
 import { randomBytes } from "node:crypto";
-import type { ApprovalVia } from "@infra-plane/contracts";
+import type { ApprovalVia, BlastRadiusView } from "@infra-plane/contracts";
 import type { Actor } from "../domain/audit.js";
 import { captureFingerprint, driftFields, type Fingerprint } from "../domain/fingerprint.js";
 import { newId } from "../domain/ids.js";
@@ -127,6 +127,12 @@ export interface GateOptions {
     string,
     { readonly port: WorkloadRuntimePort; readonly vmid: number | null }
   >;
+  /**
+   * Computes the blast radius of a plan's target (spec 055, research R3): `entity` is `vm:<vmid>` or
+   * `workload:<host>/<id>`. Called once, when the plan is made; a throw is swallowed and the plan
+   * carries none. Evidence for the approver, never a precondition.
+   */
+  readonly blastRadius?: (entity: string, action: PlanAction) => Promise<BlastRadiusView>;
   /** Called after every apply ends (for example to refresh the inventory). */
   readonly onApplied?: (plan: PlanRecord) => void;
 }
@@ -895,6 +901,22 @@ export const createGate = (opts: GateOptions): Gate => {
   const familyFor = (action: PlanAction): ActionFamily =>
     families.find((f) => f.owns(action)) ?? vmFamily;
 
+  /** The blast radius of a planned target; null when none is wired or the computation failed. */
+  const radiusOf = async (
+    action: PlanAction,
+    target: PlanRecord["target"],
+  ): Promise<BlastRadiusView | null> => {
+    if (!opts.blastRadius) return null;
+    const entity = isWorkloadTarget(target)
+      ? `workload:${target.host}/${target.workloadId}`
+      : `vm:${target.vmid}`;
+    try {
+      return await opts.blastRadius(entity, action);
+    } catch {
+      return null;
+    }
+  };
+
   const gate: Gate = {
     async planChange(caller, input) {
       if (!(PLAN_ACTIONS as readonly string[]).includes(input.action)) {
@@ -904,6 +926,7 @@ export const createGate = (opts: GateOptions): Gate => {
       const id = newId("plan");
       const planned = await familyFor(action).plan({ ...input, action }, id);
       const now = clock();
+      const blastRadius = await radiusOf(action, planned.target);
       const plan: PlanRecord = {
         id,
         version: 1,
@@ -923,6 +946,7 @@ export const createGate = (opts: GateOptions): Gate => {
         approvalId: null,
         outcome: null,
         outcomeMessage: null,
+        ...(blastRadius ? { blastRadius } : {}),
       };
       await store.put("plan", plan as PlanRecord & StoredRecord);
       return plan;
