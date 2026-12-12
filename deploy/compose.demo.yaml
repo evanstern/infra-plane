@@ -150,6 +150,10 @@ services:
       # (placeholder resource names). Nothing runs and no repository is read. Reconcile is switched
       # per stack in the app (quickstart 3).
       IP_IAC: fake
+      # Available image updates (spec 075): a fake source with one major, one minor (with an
+      # existing pull request) and one patch update, summarised by the demo model. "Open bump PR"
+      # opens a draft pull request on the fake forge. Nothing contacts a registry or a forge.
+      IP_IMAGE_UPDATES: fake
       # Cited Q&A without a real model or knowledge source: the scripted demo model, and a
       # scripted document source with a placeholder corpus, next to the live hypervisor source.
       IP_LLM_KIND: fake

@@ -12,6 +12,8 @@ import {
   type HealthSourceConfig,
   HOST_ENTITY_PATTERN,
   healthSourceConfigSchema,
+  type ImageSourceConfig,
+  imageUpdatesFileSchema,
   type LogsConfig,
   logsConfigSchema,
   type NetworkFile,
@@ -266,6 +268,19 @@ export type NetworkConfig =
       readonly dns: readonly NetworkDnsEntry[];
     };
 
+/**
+ * Image updates (spec 075): none, the demo's fake source, or an image-updates file. A file's
+ * sources are kept as the schema parsed them; a registry names the environment variables its
+ * credentials live in, never a value.
+ */
+export type ImageUpdatesConfig =
+  | { readonly source: "fake" }
+  | {
+      readonly source: "file";
+      readonly file: string;
+      readonly sources: readonly ImageSourceConfig[];
+    };
+
 /** One runner of the deploy file (spec 058, docs/deploy-runners.md). */
 export interface DeployRunnerSettings {
   readonly id: string;
@@ -462,6 +477,8 @@ export interface Config {
   readonly iac: IacConfig | null;
   /** Proxy routes and DNS records (spec 074). Null when neither IP_NETWORK nor IP_NETWORK_FILE is set. */
   readonly network: NetworkConfig | null;
+  /** Available image updates (spec 075). Null when neither IP_IMAGE_UPDATES nor IP_IMAGE_UPDATES_FILE is set. */
+  readonly imageUpdates: ImageUpdatesConfig | null;
   /**
    * Dependency sources switched on (spec 055, FR-014). Null when IP_DEPENDENCY_SOURCES is unset:
    * every source whose port is configured.
@@ -670,6 +687,8 @@ const schema = z.object({
   IP_IAC_FILE: optional,
   IP_NETWORK: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_NETWORK_FILE: optional,
+  IP_IMAGE_UPDATES: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_IMAGE_UPDATES_FILE: optional,
   IP_DEPENDENCY_SOURCES: optional,
   IP_BACKUP_SUBJECTS_FILE: optional,
   IP_BACKUP_ARCHIVE_DIR: optional,
@@ -1828,6 +1847,7 @@ const readSecretsFile = (
 };
 
 const PROXY_DOC = "docs/proxy-routes.md";
+const IMAGE_UPDATES_DOC = "docs/image-updates.md";
 const DNS_DOC = "docs/dns-records.md";
 
 /**
@@ -1954,6 +1974,113 @@ const readNetworkFile = (
   }
   if (problems.length > start) return null;
   return { source: "file", file, declarations: data.declarations, proxies, dns };
+};
+
+/** What the image-updates file is checked against: the rest of the configuration. */
+interface ImageUpdatesContext {
+  /** Ids of the desired-state sources; null when none is configured. */
+  readonly desiredIds: ReadonlySet<string> | null;
+  readonly history: Config["history"];
+  readonly change: Config["change"];
+  readonly demo: boolean;
+}
+
+/** The id of the demo desired-state source (`createDemoDesiredState`). */
+const DEMO_DESIRED_STATE_ID = "demo-repo";
+/** The repository the demo forge's change side holds (forge-fake `DEMO_FORGE_REPO`). */
+const DEMO_CHANGE_REPO = "example/infra";
+
+/**
+ * Parses and checks the image-updates file (spec 075); problems name the file, the source and the
+ * key, and point at docs/image-updates.md. Nothing here is a value: a registry's credentials are
+ * named by `usernameEnv` and `passwordEnv`, read when the source is built.
+ */
+const readImageUpdatesFile = (
+  file: string,
+  read: ReadSecretFile,
+  env: Readonly<Record<string, string | undefined>>,
+  ctx: ImageUpdatesContext,
+  problems: string[],
+): Extract<ImageUpdatesConfig, { source: "file" }> | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_IMAGE_UPDATES_FILE: ${file}: ${where}${msg} (see ${IMAGE_UPDATES_DOC})`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add("", `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = imageUpdatesFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const [top, i] = issue.path;
+      if (top === "sources" && typeof i === "number") {
+        const rest = issue.path.slice(2).join(".");
+        add(`sources[${i}]: ${rest}${rest ? ": " : ""}`, issue.message);
+      } else {
+        const where = issue.path.join(".");
+        add(where ? `${where}: ` : "", issue.message);
+      }
+    }
+    return null;
+  }
+  const production = env.NODE_ENV === "production";
+  const changeRepos = ctx.change?.repos ?? (ctx.demo ? [DEMO_CHANGE_REPO] : []);
+  const sources = parsed.data.sources;
+  if (sources.length === 0) add("", "list at least one source");
+  sources.forEach((s, i) => {
+    const at = `sources[${i}] "${s.id}": `;
+    if (s.adapter === "fake") {
+      if (production) add(at, "adapter fake is not allowed when NODE_ENV=production");
+    } else if (ctx.desiredIds === null) {
+      add(
+        at,
+        `desiredState ${s.desiredState} needs a desired-state source; set IP_DESIRED_STATE_FILE (docs/desired-state.md)`,
+      );
+    } else if (!ctx.desiredIds.has(s.desiredState)) {
+      add(
+        at,
+        `desiredState ${s.desiredState} is not a source of the desired-state configuration (${[...ctx.desiredIds].join(", ")})`,
+      );
+    }
+    if (s.adapter === "renovate-pr" && ctx.history === null && !ctx.demo) {
+      add(
+        at,
+        "adapter renovate-pr reads pull requests through the history forge; set IP_HISTORY_REPOS and IP_GITHUB_TOKEN",
+      );
+    }
+    if (s.adapter === "registry") {
+      s.registries.forEach((r, j) => {
+        const rat = `${at}registries[${j}] "${r.host}": `;
+        if ((r.usernameEnv === undefined) !== (r.passwordEnv === undefined)) {
+          add(rat, "usernameEnv and passwordEnv go together");
+          return;
+        }
+        for (const k of ["usernameEnv", "passwordEnv"] as const) {
+          const name = r[k];
+          if (name !== undefined && (env[name] ?? "") === "") add(rat, `${k} ${name} is not set`);
+        }
+      });
+    }
+    if (s.bump !== undefined) {
+      if (s.adapter === "fake" && ctx.desiredIds === null) {
+        add(
+          at,
+          "bump needs a desired-state source to read the declared files; set IP_DESIRED_STATE_FILE",
+        );
+      }
+      if (!changeRepos.includes(s.bump.repo)) {
+        add(
+          at,
+          `bump.repo ${s.bump.repo} is not in IP_CHANGE_REPOS (the repositories a change may target)`,
+        );
+      }
+    }
+  });
+  if (problems.length > start) return null;
+  return { source: "file", file, sources };
 };
 
 /**
@@ -2701,6 +2828,36 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   } else if (networkFile !== undefined) {
     network = readNetworkFile(networkFile, read, values, hygiene, problems);
   }
+  let imageUpdates: ImageUpdatesConfig | null = null;
+  const imageUpdatesFile = e.IP_IMAGE_UPDATES_FILE;
+  if (e.IP_IMAGE_UPDATES !== undefined && imageUpdatesFile !== undefined) {
+    problems.push(
+      `IP_IMAGE_UPDATES: not allowed together with IP_IMAGE_UPDATES_FILE; choose one (see ${IMAGE_UPDATES_DOC})`,
+    );
+  } else if (e.IP_IMAGE_UPDATES === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_IMAGE_UPDATES: fake is not allowed when NODE_ENV=production");
+    }
+    imageUpdates = { source: "fake" };
+  } else if (imageUpdatesFile !== undefined) {
+    imageUpdates = readImageUpdatesFile(
+      imageUpdatesFile,
+      read,
+      values,
+      {
+        desiredIds:
+          desiredState === null
+            ? null
+            : desiredState.source === "fake"
+              ? new Set([DEMO_DESIRED_STATE_ID])
+              : new Set(desiredState.sources.map((x) => x.id)),
+        history,
+        change,
+        demo: fakeSource !== null,
+      },
+      problems,
+    );
+  }
   let dependencySources: Config["dependencySources"] = null;
   const depList = e.IP_DEPENDENCY_SOURCES;
   if (depList !== undefined) {
@@ -2771,6 +2928,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     deploy,
     iac,
     network,
+    imageUpdates,
     dependencySources,
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
     qaMaxTurns: e.IP_QA_MAX_TURNS,

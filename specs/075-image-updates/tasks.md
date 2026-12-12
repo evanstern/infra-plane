@@ -35,7 +35,7 @@
 
 ## Phase 4: Server and API
 
-- [ ] T011 Config `IP_IMAGE_UPDATES_FILE`, `IP_IMAGE_UPDATES=fake`; wiring; routes; demo compose; tests
+- [x] T011 Config `IP_IMAGE_UPDATES_FILE`, `IP_IMAGE_UPDATES=fake`; wiring; routes; demo compose; tests
 
 ## Phase 5: Web
 

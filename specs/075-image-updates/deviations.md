@@ -1,6 +1,6 @@
 # Deviations (spec 075)
 
-Phases 1 to 3 (T001 to T010). Each entry is a judgment call the spec did not settle, with the reason.
+Phases 1 to 3 (T001 to T010) are D1 to D12; phases 4 to 6 (T011 to T014) follow from D13. Each entry is a judgment call the spec did not settle, with the reason.
 
 - **D1 (T007): where `ignore`, `ignoreStacks` and `majors` apply.** The adapters list every update
   they find; the service applies each source's filter (`applyFilter` in core) so the three settings
@@ -57,6 +57,46 @@ Phases 1 to 3 (T001 to T010). Each entry is a judgment call the spec did not set
 - **D12 (T004): a core re-export.** Adapters import only `@infra-plane/core`, so the neutral nouns
   a finding is built from (`ImageUpdateType`, `ImageUse`, `ImageNotes`, `ImageProposal`,
   `ImageNotChecked`) are re-exported as types from `ports/image-updates.ts`.
+
+- **D13 (T011): the confirm card has no conversation to sit on, so one is made.** A `record`
+  operation's confirm card lives on a conversation answer (spec 040), and the Updates page has no
+  conversation. `createImageBumpProposer` (core, `image-updates/propose.ts`) makes a one-turn
+  conversation owned by the operator who pressed "Open bump PR", with one answered answer that holds
+  the pending confirmation (the operation's own preview: summary, diff, note). The page then settles
+  it through the existing confirm, cancel and settled-link endpoints, so there is no second confirm
+  path. `POST /api/image-updates/:id/bump` (audited `image_updates.propose_bump`, operator only,
+  CSRF) returns `{ answerId, confirmation }`. The conversation shows in Ask history as "Open a bump
+  pull request for <image> <current> to <candidate>", which is a true record of the action.
+- **D14 (T011): the demo model summarises through the existing fake LLM.** `IP_LLM_KIND=fake` is
+  already in the demo compose, so no stored summary seed is needed. `createDemoLlm` (llm-fake) now
+  recognises the summarizer's system prompt and answers with the bullets of the notes in the
+  untrusted envelope, breaking changes first, then security fixes, at most five lines. The notes
+  are only quoted; an instruction in them is never followed. The model name shown is `fake`
+  (`modelLabel`, as the weekly digest). With no `IP_LLM_KIND` the raw notes are shown cut.
+- **D15 (T011): the demo forge holds the declared files.** "Open bump PR" in the demo shows a diff
+  against the base branch on the forge (D8), so `createDemoForgeChange` in the demo wiring now also
+  holds `DEMO_DECLARED_FILES` (new export of desired-fake: the demo shop and proxy compose files at
+  their current revision) on `example/infra` `main`. The demo source's `bump` is
+  `{ repo: example/infra, base: main, pathPrefix: "" }` and its desired-state source is the first
+  one configured (`IP_DESIRED_STATE=fake`). Without a desired-state source the demo source cannot
+  bump and says "Review the update".
+- **D16 (T011): checks the file makes at start-up.** Beyond the schema: a `desiredState` names a
+  source of the desired-state configuration (`demo-repo` under `IP_DESIRED_STATE=fake`);
+  `renovate-pr` needs the history forge (`IP_HISTORY_REPOS` and a token) or the demo; `usernameEnv`
+  and `passwordEnv` go together and name set variables; `bump.repo` is in `IP_CHANGE_REPOS` (the
+  list every change may target, D8), so a wrong repository stops start-up and does not wait for the
+  first press; a `fake` adapter is refused in production. A `fake` adapter in a file takes the first
+  desired-state source for its bump.
+- **D17 (T011): createApp builds the Q&A ports before the Inbox.** The summarizer needs the model,
+  which `buildQaPorts` builds; the Inbox is built next and reads the image-updates service. Moving
+  the `qaBase` line earlier changes nothing else (it reads only services built above it).
+- **D18 (T011): MCP goldens are unchanged.** No golden test configures an image-update source, as
+  none configures a proxy or DNS instance (`list_routes` is in none), so `list_image_updates` is in
+  no golden. `UPDATE_GOLDEN=1` twice and `biome format` left every fixture as committed. The tool
+  set gating is covered by `tool-sets.test.ts` (T009) and the API test below.
+- **D19 (T011): `image_open_bump_pr` is not in the chat's tool set.** The assistant cannot propose
+  it in a turn (it is operator-only and not in `CHAT_BASE_TOOL_SET`, T009); the Updates page is the
+  way to open one, through D13.
 
 ## What phase 4 must wire
 
