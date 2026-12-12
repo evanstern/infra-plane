@@ -367,6 +367,12 @@ importers:
       '@infra-plane/runtime-fake':
         specifier: workspace:*
         version: link:../../packages/runtime-fake
+      '@infra-plane/secrets-fake':
+        specifier: workspace:*
+        version: link:../../packages/secrets-fake
+      '@infra-plane/secrets-vaultwarden':
+        specifier: workspace:*
+        version: link:../../packages/secrets-vaultwarden
       '@infra-plane/source-akashic':
         specifier: workspace:*
         version: link:../../packages/source-akashic

@@ -22,6 +22,7 @@ import { planRoutes } from "./api/plans.js";
 import { qaRoutes } from "./api/qa.js";
 import { runtimeRoutes } from "./api/runtime.js";
 import { scheduleRoutes } from "./api/schedules.js";
+import { secretsRoutes } from "./api/secrets.js";
 import { vmRoutes } from "./api/snapshots.js";
 import { timelineRoutes } from "./api/timeline.js";
 import { authRoutes } from "./auth/routes.js";
@@ -68,6 +69,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/backups", backupRoutes());
   app.route("/coverage", coverageRoutes());
   app.route("/drift", driftRoutes());
+  app.route("/secrets", secretsRoutes());
   app.route("/", dependencyRoutes());
   app.route("/drills", drillRoutes());
   app.route("/health", healthRoutes());

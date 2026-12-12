@@ -142,6 +142,35 @@ export type DesiredStateConfig =
       readonly sources: readonly DesiredStateSourceEntry[];
     };
 
+/** One source of the secrets file (spec 057, docs/secrets.md). */
+export interface SecretSourceEntry {
+  readonly id: string;
+  readonly adapter: "stack-refs" | "vaultwarden" | "fake";
+  /** vaultwarden: the origin of `bw serve`. */
+  readonly url?: string;
+  /** vaultwarden: the name of the environment variable that holds an optional bearer token. */
+  readonly tokenEnv?: string;
+  /** stack-refs: environment key globs. */
+  readonly keyPatterns?: readonly string[];
+  /** stack-refs: path prefixes whose mounts count as secret references. */
+  readonly secretPaths?: readonly string[];
+}
+
+/** Secret inventory configuration (spec 057): none, the demo's fake source, or a secrets file. */
+export type SecretsConfig =
+  | { readonly source: "fake" }
+  | {
+      readonly source: "file";
+      readonly file: string;
+      readonly sources: readonly SecretSourceEntry[];
+      readonly mappings: readonly { readonly ref: string; readonly entry: string }[];
+      readonly rotation: readonly {
+        readonly match: string;
+        readonly rotateEveryDays: number;
+        readonly runbook: string | null;
+      }[];
+    };
+
 export interface Config {
   readonly port: number;
   /** Origin and base path the browser uses, without a trailing slash. */
@@ -221,6 +250,8 @@ export interface Config {
   readonly catalog: CatalogConfig | null;
   /** Desired-state sources (spec 056). Null when neither IP_DESIRED_STATE nor IP_DESIRED_STATE_FILE is set. */
   readonly desiredState: DesiredStateConfig | null;
+  /** Secret inventory (spec 057). Null when neither IP_SECRETS nor IP_SECRETS_FILE is set. */
+  readonly secrets: SecretsConfig | null;
   /**
    * Dependency sources switched on (spec 055, FR-014). Null when IP_DEPENDENCY_SOURCES is unset:
    * every source whose port is configured.
@@ -392,6 +423,8 @@ const schema = z.object({
   IP_CATALOG_FILE: optional,
   IP_DESIRED_STATE: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_DESIRED_STATE_FILE: optional,
+  IP_SECRETS: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_SECRETS_FILE: optional,
   IP_DEPENDENCY_SOURCES: optional,
   IP_BACKUP_SUBJECTS_FILE: optional,
   IP_BACKUP_ARCHIVE_DIR: optional,
@@ -527,6 +560,58 @@ const desiredStateFileSchema = z
   .strict();
 
 const DESIRED_STATE_DOC = "docs/desired-state.md";
+
+/**
+ * The secrets file (spec 057). Strict, so a misspelled key is an error. No key holds a value: a
+ * bearer token is named by `tokenEnv`, never written here.
+ */
+const secretsFileSchema = z
+  .object({
+    sources: z
+      .array(
+        z
+          .object({
+            id: z
+              .string()
+              .regex(
+                /^[A-Za-z0-9][A-Za-z0-9_.-]*$/,
+                "must start with a letter or digit and use only letters, digits, _ . -",
+              ),
+            adapter: z.enum(["stack-refs", "vaultwarden", "fake"], {
+              error: 'must be "stack-refs", "vaultwarden" or "fake"',
+            }),
+            url: z.string().min(1).optional(),
+            tokenEnv: z
+              .string()
+              .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be an environment variable name")
+              .optional(),
+            keyPatterns: z.array(z.string().min(1)).min(1).optional(),
+            secretPaths: z.array(z.string().min(1)).min(1).optional(),
+          })
+          .strict(),
+      )
+      .min(1, "must list at least one source"),
+    mappings: z
+      .array(z.object({ ref: z.string().min(1), entry: z.string().min(1) }).strict())
+      .default([]),
+    rotation: z
+      .array(
+        z
+          .object({
+            match: z.string().min(1),
+            rotateEveryDays: z
+              .number({ error: "must be a whole number of days, 1 or more" })
+              .int({ error: "must be a whole number of days, 1 or more" })
+              .positive({ error: "must be a whole number of days, 1 or more" }),
+            runbook: z.string().min(1).optional(),
+          })
+          .strict(),
+      )
+      .default([]),
+  })
+  .strict();
+
+const SECRETS_DOC = "docs/secrets.md";
 
 /**
  * The hygiene hosts file (spec 048). Strict. The private key never appears here: `identityEnv`
@@ -955,6 +1040,96 @@ const readDesiredStateSources = (
   return problems.length > start ? null : out;
 };
 
+/**
+ * Parses and checks the secrets file (spec 057); problems name the file, the source and the key,
+ * and point at docs/secrets.md. Nothing here is a value: a token is named by `tokenEnv`.
+ */
+const readSecretsFile = (
+  file: string,
+  read: ReadSecretFile,
+  env: Readonly<Record<string, string | undefined>>,
+  hasDesiredState: boolean,
+  problems: string[],
+): Extract<SecretsConfig, { source: "file" }> | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_SECRETS_FILE: ${file}: ${where}${msg} (see ${SECRETS_DOC})`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add("", `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = secretsFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const [top, i] = issue.path;
+      if (top === "sources" && typeof i === "number") {
+        const rest = issue.path.slice(2).join(".");
+        add(`sources[${i}]: ${rest}${rest ? ": " : ""}`, issue.message);
+      } else {
+        const where = issue.path.join(".");
+        add(where ? `${where}: ` : "", issue.message);
+      }
+    }
+    return null;
+  }
+  const seen = new Set<string>();
+  const sources: SecretSourceEntry[] = [];
+  parsed.data.sources.forEach((s, i) => {
+    const at = `sources[${i}] "${s.id}": `;
+    if (seen.has(s.id)) add(at, "duplicate source id");
+    seen.add(s.id);
+    const unused = (keys: readonly ("url" | "tokenEnv" | "keyPatterns" | "secretPaths")[]) => {
+      for (const k of keys) {
+        if (s[k] !== undefined) add(at, `${k} is not used by adapter ${s.adapter}`);
+      }
+    };
+    if (s.adapter === "vaultwarden") {
+      unused(["keyPatterns", "secretPaths"]);
+      if (s.url === undefined) add(at, "url is required (the origin of bw serve)");
+      else if (!httpUrl.safeParse(s.url).success) add(at, "url must be an http(s) URL");
+      if (s.tokenEnv !== undefined && (env[s.tokenEnv] ?? "") === "") {
+        add(at, `tokenEnv ${s.tokenEnv} is not set`);
+      }
+    } else if (s.adapter === "stack-refs") {
+      unused(["url", "tokenEnv"]);
+      if (!hasDesiredState) {
+        add(
+          at,
+          "adapter stack-refs reads the desired-state sources; set IP_DESIRED_STATE_FILE (docs/desired-state.md)",
+        );
+      }
+    } else {
+      unused(["url", "tokenEnv", "keyPatterns", "secretPaths"]);
+      if (env.NODE_ENV === "production") {
+        add(at, "adapter fake is not allowed when NODE_ENV=production");
+      }
+    }
+    sources.push({
+      id: s.id,
+      adapter: s.adapter,
+      ...(s.url !== undefined ? { url: s.url } : {}),
+      ...(s.tokenEnv !== undefined ? { tokenEnv: s.tokenEnv } : {}),
+      ...(s.keyPatterns !== undefined ? { keyPatterns: s.keyPatterns } : {}),
+      ...(s.secretPaths !== undefined ? { secretPaths: s.secretPaths } : {}),
+    });
+  });
+  if (problems.length > start) return null;
+  return {
+    source: "file",
+    file,
+    sources,
+    mappings: parsed.data.mappings.map((m) => ({ ref: m.ref, entry: m.entry })),
+    rotation: parsed.data.rotation.map((r) => ({
+      match: r.match,
+      rotateEveryDays: r.rotateEveryDays,
+      runbook: r.runbook ?? null,
+    })),
+  };
+};
+
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /**
@@ -1303,6 +1478,20 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     const sources = readDesiredStateSources(desiredFile, read, values, catalog !== null, problems);
     if (sources) desiredState = { source: "file", file: desiredFile, sources };
   }
+  let secrets: SecretsConfig | null = null;
+  const secretsFile = e.IP_SECRETS_FILE;
+  if (e.IP_SECRETS !== undefined && secretsFile !== undefined) {
+    problems.push(
+      `IP_SECRETS: not allowed together with IP_SECRETS_FILE; choose one (see ${SECRETS_DOC})`,
+    );
+  } else if (e.IP_SECRETS === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_SECRETS: fake is not allowed when NODE_ENV=production");
+    }
+    secrets = { source: "fake" };
+  } else if (secretsFile !== undefined) {
+    secrets = readSecretsFile(secretsFile, read, values, desiredState !== null, problems);
+  }
   let dependencySources: Config["dependencySources"] = null;
   const depList = e.IP_DEPENDENCY_SOURCES;
   if (depList !== undefined) {
@@ -1362,6 +1551,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     },
     catalog,
     desiredState,
+    secrets,
     dependencySources,
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
     qaMaxTurns: e.IP_QA_MAX_TURNS,

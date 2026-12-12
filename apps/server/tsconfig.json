@@ -22,6 +22,12 @@
       "path": "../../packages/desired-iac-dir"
     },
     {
+      "path": "../../packages/secrets-fake"
+    },
+    {
+      "path": "../../packages/secrets-vaultwarden"
+    },
+    {
       "path": "../../packages/core"
     },
     {

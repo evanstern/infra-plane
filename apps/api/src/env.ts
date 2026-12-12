@@ -30,6 +30,7 @@ import type {
   ReportService,
   RuntimeInventoryService,
   SchedulerService,
+  SecretsService,
   TimelineService,
 } from "@infra-plane/core";
 import type { SessionManager, SessionRecord } from "./auth/session.js";
@@ -74,6 +75,8 @@ export interface ApiServices {
   readonly coverage?: CoverageService;
   /** The drift service; absent when no desired-state source is configured (spec 056). */
   readonly drift?: DriftService;
+  /** The secret inventory; absent when no secret source is configured (spec 057). */
+  readonly secrets?: SecretsService;
   /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
   readonly dependencies?: DependencyService;
   readonly inbox: InboxService;

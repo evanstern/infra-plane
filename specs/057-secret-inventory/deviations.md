@@ -28,3 +28,40 @@
 - **D9. Boundaries and workspace.** The two adapter packages are added to the root tsconfig
   references, both forbidden-adapter lists in `scripts/check-boundaries.mjs`, and the per-package
   table (core import only, vitest in tests). `pnpm-lock.yaml` gained the two importers.
+
+## Phase 2 to 3 (T005 to T008)
+
+- **D10. Names-only extraction lists every environment key.** `DeclaredUnit` gained an optional
+  `secretRefs` (name, via, inlineValue, host-side path for a bind mount). The iac-dir adapter lists
+  every environment key with a boolean for "a literal is written here", and the `stack-refs` source
+  (in core, over any desired-state port) applies the configured key patterns and secret paths. The
+  adapter therefore needs no secrets configuration, and no value crosses the port. Only bind mounts
+  (a host-path source) are listed; named volumes are not.
+- **D11. `inlineValue` on a ref means a literal after pattern filtering.** `stack-refs` sets it only
+  for `env` references that matched a key pattern.
+- **D12. Mapping and rotation matching.** Mapping rules match `<stack>/<NAME>` by glob; the entry
+  template fills `{host}`, `{stack}`, `{unit}`, `{name}` and `{kebab}` (lower case, `_` as `-`). A
+  rotation rule matches `<folder>/<name>` or the bare name; first match wins. `*` in a glob matches
+  any run of characters including `/`. A rotation rule's age is revision time, else creation time.
+- **D13. Row keys and unmanaged rows.** A row is one managed entry (`entry:<folder>/<name>`) or one
+  unmapped reference per host, stack and name (`ref:<host>/<stack>/<NAME>`). With no manager source
+  configured references are `unmanaged`; when a manager source cannot be read they are `unknown`.
+  An entry with no times and a rule is `unknown`; an entry with no rule is `no-rule`.
+- **D14. Entity filter.** `forEntity` takes `host/stack`, or a catalog service name resolved through
+  its placement; anything else is `secrets.bad_entity`. A service whose placement is not a stack has
+  no rows.
+- **D15. Inbox item.** `secret.rotation-overdue` is keyed by row key, group When you can, pill family
+  `Secret` (the web state family is T009). The action opens the rule's runbook when it is an http(s)
+  URL, else the Secrets page; the page is the secondary action when a runbook exists.
+- **D16. Config shape.** `IP_SECRETS_FILE` is `{ sources, mappings, rotation }`; `mappings` and
+  `rotation` default to empty. A `stack-refs` source needs desired-state sources configured and reads
+  them all (it builds its own ports from the same configuration). `tokenEnv` must name a set variable.
+- **D17. Demo.** The fake demo source gained `legacy-token` (blog, no times) so `unknown` shows;
+  `IP_SECRETS=fake` carries the demo mapping and rotation rules in the wiring. The demo has five
+  states from data; `due` and `no-rule` come from the rules, and `unknown` from the entry without times.
+- **D18. Golden.** A new `mcp-tools-list.secrets.golden.json` pins the default list plus
+  `list_secrets`; no existing golden changed, since none configures a secret source.
+- **D19. Value-request refusal.** There is no value-reading operation to refuse with, so the hold is
+  a structural test: no registered operation id names a value read, and `list_secrets` is read only
+  and states it never returns a value. The model-side refusal state is covered by the web assist
+  profile in T009.

@@ -127,6 +127,8 @@ export const demoSecretSource = (opts: { now?: () => Date } = {}): FakeSecretSou
         createdAt: daysAgo(now, 100),
         revisedAt: daysAgo(now, 10),
       },
+      // No times: the one demo secret whose age cannot be known, so its state is `unknown`.
+      { name: "legacy-token", folder: "blog", createdAt: null, revisedAt: null },
       {
         name: "backup-token",
         folder: "shared",
