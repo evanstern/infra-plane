@@ -86,7 +86,8 @@
             "workload.restart",
             "workload.stop",
             "drill.run",
-            "drill.cleanup"
+            "drill.cleanup",
+            "vm.disk.grow"
           ],
           "description": "The change to plan."
         },
