@@ -7,7 +7,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T00:56:03Z'
+updated_date: '2026-12-12T01:09:12Z'
 labels:
   - placeholder
   - roadmap
@@ -67,6 +67,9 @@ Phase 2 (T007-T011) done: 297b480..c116a55. Full check 134/135 (store-postgres n
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Merge of main (TASK-38) resolved in d5ae22d; investigator golden gains schedule_list and schedule_runs (26 tools), default golden equals main.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Merge of main (TASK-42) resolved in d647d2f; full check 142/143 (store-postgres); gallery 71 states; investigator golden unchanged (26).
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
