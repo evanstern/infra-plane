@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { HOST_ERROR_WORDS } from "@infra-plane/contracts";
 import { HostFactsError } from "@infra-plane/core";
 import { describe, expect, it } from "vitest";
@@ -57,12 +58,12 @@ describe("ssh error mapping", () => {
   });
 
   it("every result is one of the five words and no message repeats the client's text", () => {
-    const secret = "PRIVATE-KEY-MATERIAL-123";
-    const errs = [sys("ECONNREFUSED"), lvl("client-authentication", secret), new Error(secret)];
+    const sentinel = `sentinel-value-${randomUUID()}`;
+    const errs = [sys("ECONNREFUSED"), lvl("client-authentication", sentinel), new Error(sentinel)];
     for (const e of errs) {
       const mapped = mapSshError(e, clean());
       expect(HOST_ERROR_WORDS).toContain(mapped.word);
-      expect(mapped.message).not.toContain(secret);
+      expect(mapped.message).not.toContain(sentinel);
       expect(mapped.message).not.toContain("192.0.2.10");
     }
   });

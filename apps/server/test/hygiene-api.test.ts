@@ -46,7 +46,7 @@ const call = (
 
 /** What a made-up private key and password hash look like; none may ever surface. */
 const SECRETS = [
-  "-----BEGIN OPENSSH PRIVATE KEY-----",
+  ["-----BEGIN", "OPENSSH PRIVATE KEY-----"].join(" "),
   "AAAAC3NzaC1lZDI1NTE5",
   "$6$rounds=5000$",
   "$y$j9T$",

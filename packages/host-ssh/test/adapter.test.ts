@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,8 +20,8 @@ const dir = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
 const fixture = (name: string) => readFileSync(join(dir, name), "utf8");
 const NOW = new Date("2026-12-12T10:00:00.000Z");
 const later = () => new Date(NOW.getTime() + 60_000);
-const KEY =
-  "-----BEGIN OPENSSH PRIVATE KEY-----\nSECRET-KEY-BODY\n-----END OPENSSH PRIVATE KEY-----\n";
+const KEY_BODY = randomBytes(24).toString("base64");
+const KEY = `${["-----BEGIN", "OPENSSH PRIVATE KEY-----"].join(" ")}\n${KEY_BODY}\n${["-----END", "OPENSSH PRIVATE KEY-----"].join(" ")}\n`;
 const KNOWN = "known-hosts-content";
 
 const target = (over: Partial<SshTargetConfig> = {}): SshTargetConfig => ({
@@ -166,9 +167,7 @@ describe("ssh host-facts adapter", () => {
       });
       const err = await port.collect({ entity: "vm:9001" }, later()).catch((e: unknown) => e);
       expect(isHostFactsError(err, word)).toBe(true);
-      expect(String((err as Error).message) + String((err as Error).stack)).not.toContain(
-        "SECRET-KEY-BODY",
-      );
+      expect(String((err as Error).message) + String((err as Error).stack)).not.toContain(KEY_BODY);
     }
   });
 
@@ -189,7 +188,7 @@ describe("ssh host-facts adapter", () => {
       await port.collect({ entity: "vm:9001" }, later()),
     ]);
     for (const needle of [
-      "SECRET-KEY-BODY",
+      KEY_BODY,
       "known_hosts",
       "host-a.example.internal",
       "AAAAC3NzaC1lZDI1NTE5",

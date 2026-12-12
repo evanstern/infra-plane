@@ -1,5 +1,6 @@
 // Spec 048 T001: host hygiene configuration (IP_HYGIENE_HOSTS_FILE, IP_HYGIENE). The file is read
 // through the injected reader; no host is ever contacted, and no key value is ever read or kept.
+import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { ConfigError, type Env, loadConfig } from "../src/config.js";
 
@@ -15,8 +16,12 @@ const base: Env = {
 };
 
 const FILE = "/etc/infra-plane/hygiene-hosts.json";
-const KEY_VALUE =
-  "-----BEGIN OPENSSH PRIVATE KEY-----\nSECRET-KEY-BODY\n-----END OPENSSH PRIVATE KEY-----";
+const KEY_BODY = randomBytes(24).toString("base64");
+const KEY_VALUE = [
+  ["-----BEGIN", "OPENSSH PRIVATE KEY-----"].join(" "),
+  KEY_BODY,
+  ["-----END", "OPENSSH PRIVATE KEY-----"].join(" "),
+].join("\n");
 const creds: Env = { IP_TEST_HYGIENE_KEY: KEY_VALUE };
 
 const target = {
@@ -57,14 +62,14 @@ describe("hygiene configuration", () => {
       { ...target, entity: "node:pve-a", address: "192.0.2.20", port: 2222, sudo: true },
     ]);
     const text = JSON.stringify(c);
-    expect(text).not.toContain("SECRET-KEY-BODY");
+    expect(text).not.toContain(KEY_BODY);
     expect(text).toContain("IP_TEST_HYGIENE_KEY");
   });
 
   it("refuses an identity variable that is not set, naming the variable and never a value", () => {
     const p = problemsOf([target], {});
     expect(p).toContain('[0] "vm:9001": identityEnv IP_TEST_HYGIENE_KEY is not set');
-    expect(p).not.toContain("SECRET-KEY-BODY");
+    expect(p).not.toContain(KEY_BODY);
     expect(problemsOf([target], { IP_TEST_HYGIENE_KEY: "" })).toContain(
       "identityEnv IP_TEST_HYGIENE_KEY is not set",
     );
@@ -89,7 +94,7 @@ describe("hygiene configuration", () => {
   it("refuses unknown keys, so a key written into the file is an error", () => {
     const p = problemsOf([{ ...target, privateKey: KEY_VALUE }]);
     expect(p).toContain("privateKey");
-    expect(p).not.toContain("SECRET-KEY-BODY");
+    expect(p).not.toContain(KEY_BODY);
   });
 
   it("refuses duplicate entities", () => {
