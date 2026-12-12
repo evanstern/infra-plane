@@ -230,31 +230,34 @@ export function BackupSkipCard({
               );
             }}
           >
-            <label className="grid gap-1 text-sm">
-              VMID
+            <div className="grid gap-1 text-sm">
+              <label htmlFor="skip-vmid">VMID</label>
               <Input
+                id="skip-vmid"
                 value={draft.vmid}
                 disabled={draft.editing !== null}
                 inputMode="numeric"
                 onChange={(ev) => setDraft({ ...draft, vmid: ev.target.value })}
               />
-            </label>
-            <label className="grid gap-1 text-sm">
-              Disk (for example scsi1)
+            </div>
+            <div className="grid gap-1 text-sm">
+              <label htmlFor="skip-disk">Disk (for example scsi1)</label>
               <Input
+                id="skip-disk"
                 value={draft.disk}
                 disabled={draft.editing !== null}
                 onChange={(ev) => setDraft({ ...draft, disk: ev.target.value })}
               />
-            </label>
-            <label className="grid gap-1 text-sm">
-              Reason
+            </div>
+            <div className="grid gap-1 text-sm">
+              <label htmlFor="skip-reason">Reason</label>
               <Input
+                id="skip-reason"
                 value={draft.reason}
                 maxLength={200}
                 onChange={(ev) => setDraft({ ...draft, reason: ev.target.value })}
               />
-            </label>
+            </div>
             <div className="flex gap-2">
               <Button
                 type="submit"
