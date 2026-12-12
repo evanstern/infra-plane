@@ -25,12 +25,12 @@ import { createFakeHypervisor } from "@infra-plane/hypervisor-fake";
 import { createOidcIdentity } from "@infra-plane/identity-oidc";
 import { createMemoryStore } from "@infra-plane/store-memory";
 import { createPostgresStore, migrate } from "@infra-plane/store-postgres";
-import { buildMonitoring } from "./alerts-wiring.js";
 import {
   buildAgentServices,
   buildRunFollower,
   ensureConfiguredAgentRuntime,
 } from "./agent-runtime-wiring.js";
+import { buildMonitoring } from "./alerts-wiring.js";
 import { buildDomainServices, createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { RECORD_TYPES } from "./record-types.js";

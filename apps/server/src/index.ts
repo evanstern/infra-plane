@@ -28,13 +28,13 @@ import {
 } from "@infra-plane/runtime-fake";
 import { type FakeSourceControl, startFakeSourceControl } from "@infra-plane/source-fake";
 import { createPostgresStore, migrate } from "@infra-plane/store-postgres";
-import { startAlertsControl } from "./alerts-control.js";
-import { buildMonitoring, timelineFor } from "./alerts-wiring.js";
 import {
   buildAgentServices,
   buildRunFollower,
   ensureConfiguredAgentRuntime,
 } from "./agent-runtime-wiring.js";
+import { startAlertsControl } from "./alerts-control.js";
+import { buildMonitoring, timelineFor } from "./alerts-wiring.js";
 import { buildDomainServices, buildQaService, createApp } from "./app.js";
 import { type Config, loadConfig } from "./config.js";
 import { drain } from "./drain.js";

@@ -5,8 +5,8 @@
 //   /api   operator session cookie only; any Authorization header → 401, audited.
 import { Hono } from "hono";
 import { agentKeyRoutes } from "./api/agent-keys.js";
-import { alertsMachineRoutes, alertsRoutes } from "./api/alerts.js";
 import { agentRoutes } from "./api/agents.js";
+import { alertsMachineRoutes, alertsRoutes } from "./api/alerts.js";
 import { assistRoutes } from "./api/assist.js";
 import { auditRoutes } from "./api/audit.js";
 import { backupRoutes } from "./api/backups.js";

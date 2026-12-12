@@ -4,14 +4,14 @@
 // environment. The server's AppServices and Config satisfy these structurally.
 import type {
   AgentKeyService,
+  AgentRunService,
+  AgentRuntimeService,
   AlertService,
   AuditService,
   BackupService,
-  DetectorService,
-  AgentRunService,
-  AgentRuntimeService,
   CatalogService,
   CoverageService,
+  DetectorService,
   Gate,
   HealthService,
   HypervisorPort,

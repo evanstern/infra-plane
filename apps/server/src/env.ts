@@ -5,14 +5,14 @@
 import type { SessionManager, SessionRecord } from "@infra-plane/api";
 import type {
   AgentKeyService,
+  AgentRunService,
+  AgentRuntimeService,
   AlertService,
   AuditService,
   BackupService,
-  DetectorService,
-  AgentRunService,
-  AgentRuntimeService,
   CatalogService,
   CoverageService,
+  DetectorService,
   Gate,
   HealthService,
   HypervisorPort,
