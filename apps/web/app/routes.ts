@@ -33,6 +33,9 @@ export default [
   route("backups", "routes/redirect.backups.tsx"),
   route("backups/:key", "routes/redirect.backups.$key.tsx"),
 
+  route("agents", "routes/agents.tsx"),
+  route("agents/runs/:id", "routes/agents.runs.$id.tsx"),
+
   route("settings", "routes/settings.tsx"),
 
   route("plans", "routes/plans.tsx"),

@@ -48,6 +48,7 @@ describe("Header", () => {
       "/estate",
       "/plans",
       "/timeline",
+      "/agents",
     ]);
     expect(within(nav).getByRole("link", { name: "Estate" }).getAttribute("aria-current")).toBe(
       "page",
@@ -188,7 +189,7 @@ describe("Header", () => {
       within(bottom)
         .getAllByRole("link")
         .map((l) => l.getAttribute("href")),
-    ).toEqual(["/inbox", "/estate", "/plans", "/timeline"]);
+    ).toEqual(["/inbox", "/estate", "/plans", "/timeline", "/agents"]);
     expect(within(bottom).getByRole("link", { name: "Estate" }).getAttribute("aria-current")).toBe(
       "page",
     );
