@@ -3,11 +3,11 @@ id: TASK-136
 title: >-
   Context engines in the Estate: tree group, list, and the engine page with its
   Overview
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-12T10:44:29Z'
-updated_date: '2026-12-12T11:41:47Z'
+updated_date: '2026-12-12T11:42:27Z'
 labels:
   - roadmap
   - context-engines
@@ -45,4 +45,14 @@ Spec 082 (specs/082-context-engines-estate). Q12 answered: external engines only
 
 <!-- SECTION:NOTES:BEGIN -->
 Implemented spec 082 on task-136-wip (commits T001, T002-T005, T006-T014, lint fix). Engine registry and observing decorator in packages/core/src/app/engines (engine-call ring of 500 per engine, 8-day read window, state derived on read: not-searched / unreachable after 3 failed / slow over half the deadline). GET /api/engines and /api/engines/:engine; Settings > Sources retired (API, contract, wiring removed), Settings shows one link line; tree group, list (table + stacked rows below 700 px), engine Overview, Sources-line links and 'Not searched' reasons, assist profiles estate.engines / estate.engine. Citation engine is known from HandleEntry.source, so no record change. Deviations in specs/082-context-engines-estate/deviations.md. Proof: turbo run lint lint:root boundaries tokens build typecheck test eval:demo green (316 tasks; core 2491, web 1056, server 886, contracts 482, ui 393 tests); e2e on the prod stack with local Postgres: engines, mcp-sources, qa, gallery, history, provenance, evals, assistant-panel specs pass; no-URL/token asserted in apps/server/test/engines-api.test.ts.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
+served= is the implementer's own report: the subagent transcript is not readable from this cloud container.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Context engines in the Estate (spec 082): engine registry + observed engine-call ring in core, /api/engines, tree group, /estate/engines list, engine page with Overview (facts, at a glance, capabilities), Sources-line links and Not searched reasons, Settings > Sources retired to a link, Engine/Capability pill families, read-only assist profiles. Q12: external engines only.
+<!-- SECTION:FINAL_SUMMARY:END -->
