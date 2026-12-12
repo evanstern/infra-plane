@@ -8,7 +8,8 @@
 // walk changes the demo (a bump pull request is opened), so it runs once per fresh stack.
 import { expect, type Page, test } from "@playwright/test";
 
-const TITLE = "E2E image updates";
+// Unique per run: a retry or a second run against the same server must not find two rows.
+const TITLE = `E2E image updates ${Date.now().toString(36)}`;
 const MAJOR_ID = "registry.example.internal/shop/web@5.0.0";
 const MINOR_ID = "registry.example.internal/mirror/caddy@2.8";
 const PATCH_ID = "registry.example.internal/shop/worker@4.2.1";
@@ -106,10 +107,12 @@ test.describe
       await expect(card.getByRole("link", { name: "Review pull request" })).toBeVisible({
         timeout: 30_000,
       });
-      await expect(card.getByRole("link", { name: "Review pull request" })).toHaveAttribute(
-        "href",
-        "https://forge.example.internal/example/infra/pull/1",
-      );
+      // The demo forge is shared with other specs, so the number is whatever it hands out next.
+      const prHref = await card
+        .getByRole("link", { name: "Review pull request" })
+        .getAttribute("href");
+      expect(prHref).toMatch(/^https:\/\/forge\.example\.internal\/example\/infra\/pull\/\d+$/);
+      const prNumber = (prHref ?? "").split("/").pop();
       await expect(card.getByRole("button", { name: "Open bump PR" })).toHaveCount(0);
 
       // The item's next action is now Review pull request, and the Timeline records the pull request.
@@ -119,10 +122,12 @@ test.describe
           .getByRole("article", { name: /shop\/web 4\.2\.0 → 5\.0\.0/ })
           .getByRole("link", { name: "Review pull request" })
           .first(),
-      ).toHaveAttribute("href", "https://forge.example.internal/example/infra/pull/1");
+      ).toHaveAttribute("href", prHref ?? "");
       await page.goto("/timeline");
       await expect(
-        page.getByText(/Bump pull request #1 opened for .*shop\/web 5\.0\.0/),
+        page.getByText(
+          new RegExp(`Bump pull request #${prNumber} opened for .*shop/web 5\\.0\\.0`),
+        ),
       ).toBeVisible();
     });
 
