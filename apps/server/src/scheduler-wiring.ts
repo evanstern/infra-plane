@@ -1,0 +1,65 @@
+// The scheduler's wiring (spec 047): the sources `sources.check` probes, and the service over the
+// job registry. Names are words only ("hypervisor", "backups", "knowledge", "records"), never a
+// URL, so a run's detail rows hold nothing site-specific.
+import {
+  type BackupService,
+  createJobRegistry,
+  createSchedulerService,
+  type HypervisorPort,
+  type RecordStorePort,
+  type SchedulerService,
+  type SourceProbe,
+} from "@infra-plane/core";
+import type { QaProbes } from "./qa-wiring.js";
+
+export interface SchedulerWiringDeps {
+  readonly store: RecordStorePort;
+  readonly hypervisor: HypervisorPort;
+  readonly backups: Pick<BackupService, "refreshNow" | "state">;
+  readonly probes: QaProbes;
+  readonly clock: () => Date;
+  readonly timeZone: string;
+}
+
+/** The probes of the sources this deployment has, reusing the readiness and quiet-panel checks. */
+export const buildSourceProbes = (
+  d: Pick<SchedulerWiringDeps, "store" | "hypervisor" | "backups" | "probes">,
+): SourceProbe[] => [
+  {
+    name: "hypervisor",
+    probe: async () => {
+      await d.hypervisor.listNodes();
+    },
+  },
+  {
+    name: "backups",
+    probe: async () => {
+      await d.backups.refreshNow();
+      if (d.backups.state().sources.some((s) => s.error !== null)) {
+        throw new Error("a backup source did not answer");
+      }
+    },
+  },
+  ...(d.probes.akashic
+    ? [
+        {
+          name: "knowledge",
+          probe: (deadline: Date) => d.probes.akashic?.(deadline) as Promise<unknown>,
+        },
+      ]
+    : []),
+  {
+    name: "records",
+    probe: async () => {
+      if (!(await d.store.ping())) throw new Error("the record store did not answer");
+    },
+  },
+];
+
+export const buildScheduler = (d: SchedulerWiringDeps): SchedulerService =>
+  createSchedulerService({
+    store: d.store,
+    clock: d.clock,
+    timeZone: d.timeZone,
+    jobs: createJobRegistry({ sources: buildSourceProbes(d) }),
+  });

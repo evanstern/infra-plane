@@ -14,6 +14,8 @@ export type RecordType =
   | "answer"
   | "restore-proof"
   | "inbox-disposition"
+  | "schedule"
+  | "schedule-run"
   | "agent-runtime"
   | "agent-run";
 

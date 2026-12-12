@@ -16,6 +16,7 @@ import { inventoryRoutes } from "./api/inventory.js";
 import { planRoutes } from "./api/plans.js";
 import { qaRoutes } from "./api/qa.js";
 import { runtimeRoutes } from "./api/runtime.js";
+import { scheduleRoutes } from "./api/schedules.js";
 import { vmRoutes } from "./api/snapshots.js";
 import { timelineRoutes } from "./api/timeline.js";
 import { authRoutes } from "./auth/routes.js";
@@ -61,6 +62,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/inventory", inventoryRoutes());
   app.route("/plans", planRoutes());
   app.route("/qa", qaRoutes());
+  app.route("/schedules", scheduleRoutes());
   app.route("/runtime", runtimeRoutes());
   app.route("/services", catalogRoutes());
   app.route("/vms", vmRoutes());

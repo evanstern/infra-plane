@@ -13,6 +13,8 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "answer",
   "restore-proof",
   "inbox-disposition",
+  "schedule",
+  "schedule-run",
   "agent-runtime",
   "agent-run",
 ];

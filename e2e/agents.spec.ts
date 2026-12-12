@@ -51,7 +51,7 @@ test.describe("agent runs", () => {
       .getByRole("link", { name: /^Agents/ })
       .click();
     await expect(page).toHaveURL(/\/agents$/);
-    const table = page.getByRole("table", { name: "Runs" });
+    const table = page.getByRole("table", { name: "Runs", exact: true });
     const row = table.getByRole("row").nth(1);
     await expect(row).toContainText("Check VM demo-web");
     await expect(row.locator("[data-slot=status-badge]")).toHaveText("input required");

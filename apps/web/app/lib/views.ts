@@ -26,6 +26,7 @@ export type ViewKind =
   | "plans"
   | "plan"
   | "timeline"
+  | "schedules"
   | "audit"
   | "settings"
   | "other";
@@ -238,6 +239,11 @@ export const timelineView: ViewHandle = () => {
   return { key: "timeline", name: "Timeline", icon: "view", kind: "timeline" };
 };
 
+/** The Agents page: its Runs list and Schedules section (spec 047 D10, spec 052). The view kind stays "schedules", the one that carries the page's assistant context. */
+export const agentsView: ViewHandle = () => {
+  return { key: "agents:schedules", name: "Agents · Schedules", icon: "view", kind: "schedules" };
+};
+
 export const auditView: ViewHandle = () => {
   return { key: "audit", name: "Audit log", icon: "audit", kind: "audit" };
 };
@@ -362,6 +368,8 @@ export function suggestionsFor(view: ViewInfo): string[] {
       return ["What would this plan change?", "Why does this plan need approval?"];
     case "timeline":
       return ["What changed in the last 24 hours?", "Which changes were made recently?"];
+    case "schedules":
+      return ["Which schedules failed recently?", "When does each schedule run next?"];
     case "audit":
       return ["What does the audit log record?", "How is the audit log kept intact?"];
     case "settings":

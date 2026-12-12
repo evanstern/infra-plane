@@ -3,7 +3,7 @@
 // Error messages name the variable and the rule, never the value.
 import { readFileSync } from "node:fs";
 import { type HealthSourceConfig, healthSourceConfigSchema } from "@infra-plane/contracts";
-import type { SubjectsConfig } from "@infra-plane/core";
+import { isValidTimeZone, type SubjectsConfig } from "@infra-plane/core";
 import { z } from "zod";
 
 /** One host of the runtime hosts file (spec 044, research R7). */
@@ -65,6 +65,8 @@ export interface Config {
     readonly allowInsecureHttp: boolean;
   };
   readonly planTtlMinutes: number;
+  /** IANA zone the scheduler reads times of day in (IP_TIMEZONE, spec 047); UTC when unset. */
+  readonly timeZone: string;
   readonly hypervisor:
     | { readonly kind: "fake" }
     | {
@@ -199,6 +201,7 @@ const schema = z.object({
     .min(1, { error: "must be a whole number from 1 to 120" })
     .max(120, { error: "must be a whole number from 1 to 120" })
     .default(15),
+  IP_TIMEZONE: z.string().trim().min(1).default("UTC"),
   IP_HYPERVISOR: z.enum(["proxmox", "fake"], { error: 'must be "proxmox" or "fake"' }),
   IP_PVE_URL: optional,
   IP_PVE_TOKEN_ID: optional,
@@ -540,6 +543,9 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   if (e.IP_OIDC_ALLOW_INSECURE_HTTP && e.NODE_ENV === "production") {
     problems.push("IP_OIDC_ALLOW_INSECURE_HTTP: not allowed when NODE_ENV=production");
   }
+  if (!isValidTimeZone(e.IP_TIMEZONE)) {
+    problems.push("IP_TIMEZONE: must be an IANA time zone name such as UTC or Europe/Berlin");
+  }
   let hypervisor: Config["hypervisor"] = { kind: "fake" };
   if (e.IP_HYPERVISOR === "proxmox") {
     const missing = (["IP_PVE_URL", "IP_PVE_TOKEN_ID", "IP_PVE_TOKEN_SECRET"] as const).filter(
@@ -739,6 +745,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       allowInsecureHttp: e.IP_OIDC_ALLOW_INSECURE_HTTP,
     },
     planTtlMinutes: e.IP_PLAN_TTL_MINUTES,
+    timeZone: e.IP_TIMEZONE,
     hypervisor,
     llm,
     akashic,

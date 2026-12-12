@@ -13,6 +13,18 @@ const operator: Actor = {
   issuer: "idp.example.internal",
 };
 const agent: Actor = { kind: "agent", keyId: "key-example-01" };
+const SCHEDULE_TOOLS = [
+  "schedule.create",
+  "schedule.update",
+  "schedule.pause",
+  "schedule.resume",
+  "schedule.delete",
+  "schedule_create",
+  "schedule_update",
+  "schedule_pause",
+  "schedule_resume",
+  "schedule_delete",
+];
 const target = { adapter: "stub", node: "node-a", vmid: 101, name: "vm-example-01" };
 
 const setup = () => {
@@ -327,6 +339,7 @@ describe("audit event source", () => {
         "backups.record_proof",
         "plan_change",
         "reject",
+        ...SCHEDULE_TOOLS,
       ].sort(),
     );
     await list({ kinds: ["plan.approved", "plan.rejected"] });
@@ -344,5 +357,31 @@ describe("audit event source", () => {
     const [e] = await list();
     expect(e?.summary.length).toBeLessThanOrEqual(160);
     expect(e?.summary).not.toContain("\n");
+  });
+
+  it("maps each schedule write, from the API and the operation layer, to one schedule.change event", async () => {
+    const { add, list } = setup();
+    const sid = { scheduleId: "schedule:abc" };
+    await add({ tool: "schedule.create", target: sid, args: { title: "Check sources" } }, 1);
+    await add({ tool: "schedule_update", target: sid, args: { title: "Renamed" } }, 2);
+    await add({ tool: "schedule.pause", target: sid }, 3);
+    await add({ tool: "schedule_resume", target: sid }, 4);
+    await add({ tool: "schedule.delete", target: sid }, 5);
+    // The operation layer also writes an "allowed" entry before the write: not a second event.
+    await add({ tool: "schedule_pause", target: sid, outcome: "allowed" }, 6);
+    // A refused write and run_now are not schedule changes.
+    await add({ tool: "schedule.pause", target: sid, outcome: "refused" }, 7);
+    await add({ tool: "schedule.run_now", target: sid }, 8);
+    await add({ tool: "schedule_run_now", target: sid }, 9);
+
+    const events = await list();
+    expect(events.map((e) => [e.kind, e.summary, e.link])).toEqual([
+      ["schedule.change", "Deleted a schedule", null],
+      ["schedule.change", "Resumed a schedule", "/agents#schedule-schedule:abc"],
+      ["schedule.change", "Paused a schedule", "/agents#schedule-schedule:abc"],
+      ["schedule.change", "Changed schedule Renamed", "/agents#schedule-schedule:abc"],
+      ["schedule.change", "Created schedule Check sources", "/agents#schedule-schedule:abc"],
+    ]);
+    expect(events.every((e) => e.entity === null && e.source === "audit")).toBe(true);
   });
 });
