@@ -2,13 +2,13 @@
 
 ## Phase 1: Model, parser, derivation, prompt
 
-- [ ] T001 Contracts: provenance values, sentence view fields, `expectProvenance`; tests
-- [ ] T002 Domain: sentence entry fields with defaults; parser for `[inferred]` and
+- [x] T001 Contracts: provenance values, sentence view fields, `expectProvenance`; tests
+- [x] T002 Domain: sentence entry fields with defaults; parser for `[inferred]` and
       `[Sa differs Sb]`, stripped from display; tests including near-miss bracket forms
-- [ ] T003 Domain: `deriveProvenance` per D2; table tests for every rule
-- [ ] T004 App: prompt rules; level 1 for disagreement handles; set on release, recompute after
+- [x] T003 Domain: `deriveProvenance` per D2; table tests for every rule
+- [x] T004 App: prompt rules; level 1 for disagreement handles; set on release, recompute after
       level 3; view mapping; tests with the fake LLM
-- [ ] T005 ADR-0050 and the ADR index
+- [x] T005 ADR-0050 and the ADR index
 
 ## Phase 2: Marks, web, evals
 
