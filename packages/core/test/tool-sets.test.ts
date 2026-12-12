@@ -88,6 +88,7 @@ describe("default agent tool set", () => {
       "knowledge_undo_capture",
       "forge_open_runbook_change",
       "inbox_open_research",
+      "vm_propose",
       "query_logs_native",
     ]);
     for (const id of OPERATOR_ONLY_OPERATIONS) expect(operationRegistry.get(id)).toBeDefined();
@@ -104,8 +105,8 @@ describe("default agent tool set", () => {
             !INVESTIGATOR_ONLY_OPERATIONS.includes(id),
         ),
     );
-    // 41 before the four storage operations (spec 060), 45 before the four log operations (spec 061), 51 with list_secrets (spec 057) and list_deploys (spec 058), 52 with host_access_list (spec 064), 53 with list_drift_checks (spec 073), 55 with list_routes and list_dns_records (spec 074), 59 with the four resource, transcode, console and grow operations (spec 062).
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(59);
+    // 41 before the four storage operations (spec 060), 45 before the four log operations (spec 061), 51 with list_secrets (spec 057) and list_deploys (spec 058), 52 with host_access_list (spec 064), 53 with list_drift_checks (spec 073), 55 with list_routes and list_dns_records (spec 074), 59 with the four resource, transcode, console and grow operations (spec 062), 61 with vm_preview and list_vm_proposals (spec 076; vm_propose is operator-only).
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(61);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 

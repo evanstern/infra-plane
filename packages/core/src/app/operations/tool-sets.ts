@@ -54,6 +54,8 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_deploys",
     "list_routes",
     "list_dns_records",
+    "vm_preview",
+    "list_vm_proposals",
     "query_audit",
     "verify_audit",
     "ask_question",
@@ -134,6 +136,8 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "knowledge_undo_capture",
   "forge_open_runbook_change",
   "inbox_open_research",
+  // Opens the draft pull request of a new VM (spec 076): the operator confirms the diff and the plan.
+  "vm_propose",
   // A native query (the store's own language) is harder to bound than a neutral one (spec 061 R7):
   // the operator runs it through the web app; no agent key is offered it.
   "query_logs_native",
@@ -198,6 +202,7 @@ export const portFeatures = (
         | "secrets"
         | "deploys"
         | "network"
+        | "provisioning"
       >
     >,
 ): PortFeatures => ({
@@ -246,6 +251,8 @@ export const portFeatures = (
   ...(services.deploys ? { deploys: { configured: true } } : {}),
   // The network service exists when a proxy or DNS instance is configured (spec 074).
   ...(services.network ? { network: { configured: true } } : {}),
+  // The provisioning service exists when a profile is configured (spec 076).
+  ...(services.provisioning ? { provisioning: { configured: true } } : {}),
   // The drill service exists when restore drills are configured (spec 049).
   ...(services.drills ? { drill: { configured: true } } : {}),
   // The catalog service exists when a catalog is configured; `write` says its adapter can write (spec 046).

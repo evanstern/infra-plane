@@ -30,6 +30,7 @@ import {
 import { countLogs, draftLogQuery, logPatterns, queryLogs, queryLogsNative } from "./logs.js";
 import { listDnsRecords, listRoutes } from "./network.js";
 import { applyChange, getPlan, getTaskLog, listPlans, planChange } from "./plans.js";
+import { listVmProposals, vmPreview, vmPropose } from "./provisioning.js";
 import {
   askQuestion,
   getAnswer,
@@ -120,6 +121,8 @@ export const operationRegistry = createRegistry([
   listDeploys,
   listRoutes,
   listDnsRecords,
+  vmPreview,
+  listVmProposals,
   queryAudit,
   verifyAudit,
   askQuestion,
@@ -160,5 +163,6 @@ export const operationRegistry = createRegistry([
   knowledgeUndoCapture,
   forgeOpenRunbookChange,
   inboxOpenResearch,
+  vmPropose,
   ...uiOperations,
 ]);
