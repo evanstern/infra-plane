@@ -635,6 +635,7 @@ describe("loadConfig", () => {
           vmStorage: undefined,
           skipFile: null,
           skipEntries: [],
+          warnSizeBytes: 200e9,
           stepDeadlineMs: 240 * 60_000,
         });
       });
@@ -667,6 +668,9 @@ describe("loadConfig", () => {
           ["IP_BACKUP_STEP_DEADLINE_MIN", "1441"],
           ["IP_BACKUP_PROOF_MAX_AGE_DAYS", "0"],
           ["IP_BACKUP_VERIFY_BYTES", "x"],
+          ["IP_BACKUP_WARN_SIZE_GB", "-1"],
+          ["IP_BACKUP_WARN_SIZE_GB", "x"],
+          ["IP_BACKUP_WARN_SIZE_GB", "100001"],
         ] as const) {
           expect(failure({ ...base, [k]: v }).message).toContain(k);
         }
@@ -712,6 +716,15 @@ describe("loadConfig", () => {
           expect(err.problems.join("\n")).toContain("IP_BACKUP_SUBJECTS_FILE");
           expect(err.problems.join("\n")).toContain("/etc/subjects.json");
         }
+      });
+
+      it("reads the size warning limit in units of 10^9 bytes, and 0 turns it off (spec 081 D8)", () => {
+        expect(loadConfig({ ...base, IP_BACKUP_WARN_SIZE_GB: "50" }).backup.warnSizeBytes).toBe(
+          50e9,
+        );
+        expect(
+          loadConfig({ ...base, IP_BACKUP_WARN_SIZE_GB: "0" }).backup.warnSizeBytes,
+        ).toBeNull();
       });
 
       describe("the skip file (spec 081)", () => {

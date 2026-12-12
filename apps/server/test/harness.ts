@@ -284,6 +284,12 @@ export const startHarness = async (
     clock,
     adapter: "fake",
     backupSkip,
+    ...(config.backup.vmStorage !== undefined
+      ? { backupDefaultStorage: config.backup.vmStorage }
+      : {}),
+    ...(config.backup.warnSizeBytes !== null
+      ? { backupWarnBytes: config.backup.warnSizeBytes }
+      : {}),
     ...(opts.deploy && deployService
       ? {
           stack: {

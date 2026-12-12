@@ -8,8 +8,8 @@
 
 ## Phase 2: Size warning
 
-- [ ] T004 Estimate and limit (D7, D8, SC3)
-- [ ] T005 Plan warnings and the approval override in the gate (D9 to D11, SC4, SC5)
+- [x] T004 Estimate and limit (D7, D8, SC3)
+- [x] T005 Plan warnings and the approval override in the gate (D9 to D11, SC4, SC5)
 
 ## Phase 3: Gentler backups
 

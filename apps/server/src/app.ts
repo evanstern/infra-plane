@@ -305,6 +305,9 @@ export const buildDomainServices = (
       ? { backupDefaultStorage: deps.config.backup.vmStorage }
       : {}),
     backupStepDeadlineMs: deps.config.backup.stepDeadlineMs,
+    ...(deps.config.backup.warnSizeBytes !== null
+      ? { backupWarnBytes: deps.config.backup.warnSizeBytes }
+      : {}),
     ...(runtime ? { runtimes: runtime.runtimes() } : {}),
     ...(storage ? { storage } : {}),
     // Each plan stores the blast radius it was made with (spec 055).

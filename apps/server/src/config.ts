@@ -572,6 +572,11 @@ export interface Config {
     readonly skipFile: string | null;
     /** The skip file's entries: the baseline the app's records overlay. Empty without a file. */
     readonly skipEntries: readonly BackupSkipEntry[];
+    /**
+     * A `vm.backup` plan estimated above this many bytes carries a warning the operator must
+     * override (spec 081 D8, IP_BACKUP_WARN_SIZE_GB in units of 10^9 bytes); null: off.
+     */
+    readonly warnSizeBytes: number | null;
     readonly stepDeadlineMs: number;
   };
 }
@@ -815,6 +820,11 @@ const schema = z.object({
     .default(30),
   IP_BACKUP_VM_STORAGE: optional,
   IP_BACKUP_SKIP_FILE: optional,
+  IP_BACKUP_WARN_SIZE_GB: z.coerce
+    .number({ error: "must be a number from 0 to 100000 (0 turns the warning off)" })
+    .min(0, { error: "must be a number from 0 to 100000 (0 turns the warning off)" })
+    .max(100000, { error: "must be a number from 0 to 100000 (0 turns the warning off)" })
+    .default(200),
   IP_BACKUP_STEP_DEADLINE_MIN: z.coerce
     .number({ error: "must be a whole number from 15 to 1440" })
     .int({ error: "must be a whole number from 15 to 1440" })
@@ -3377,6 +3387,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       vmStorage: e.IP_BACKUP_VM_STORAGE,
       skipFile: skipFile ?? null,
       skipEntries,
+      warnSizeBytes: e.IP_BACKUP_WARN_SIZE_GB === 0 ? null : e.IP_BACKUP_WARN_SIZE_GB * 1e9,
       stepDeadlineMs: e.IP_BACKUP_STEP_DEADLINE_MIN * 60_000,
     },
   };
