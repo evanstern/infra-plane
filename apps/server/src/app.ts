@@ -664,7 +664,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
           clock: deps.clock,
           uiBaseUrl: deps.config.publicUrl,
         }),
-    { store: deps.store, clock: deps.clock },
+    { store: deps.store, clock: deps.clock, timeZone: deps.config.timeZone },
   );
   const timeline = buildTimeline(
     deps.store,
@@ -819,6 +819,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   // The scripted agent's tool calls run on these services (spec 053).
   agent.operations?.bind(() => services);
   // An engine's Inbox items read through the Inbox by entity (spec 082 D7).
+  qaPorts.engineService?.bindEvals(services.evals);
   qaPorts.engineService?.bindInbox(async () => (await inbox.list()).groups.flatMap((g) => g.items));
   const storeUp = storeProbe(deps.store, deps.clock);
   // The hypervisor port has no ping; a node listing is the cheapest real read.

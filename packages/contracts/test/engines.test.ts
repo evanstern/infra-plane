@@ -9,6 +9,7 @@ import {
   ENGINE_STATES,
   engineDetailSchema,
   engineListSchema,
+  engineRetrievalSchema,
   engineSummarySchema,
   RESERVED_ENGINE_NAMES,
 } from "../src/index.js";
@@ -83,5 +84,63 @@ describe("engine contracts", () => {
     expect(
       assistContextSchemas["estate.engine"].safeParse({ engine: "notes", url: "x" }).success,
     ).toBe(false);
+  });
+});
+
+describe("retrieval contract (spec 084)", () => {
+  const base = {
+    engine: "notes",
+    timeZone: "UTC",
+    stats: {
+      answers: 10,
+      answersCiting: 4,
+      citations: 6,
+      stale: 1,
+      gone: 0,
+      timeouts: 2,
+      latency: { medianMs: 120, p95Ms: 300, searches: 9 },
+    },
+    countingFrom: null,
+    perDay: [{ day: "2026-12-10", citations: 3 }],
+    mostCited: [
+      {
+        itemId: "n1",
+        title: "Spare disk",
+        version: "v1",
+        citations: 3,
+        check: null,
+        answerId: "answer:1",
+        conversationId: "conversation:1",
+      },
+    ],
+    evaluation: null,
+    didNotHelp: [
+      {
+        answerId: "answer:2",
+        conversationId: "conversation:2",
+        question: "Where?",
+        at: "2026-12-10T10:00:00.000Z",
+        reason: "no-hit",
+      },
+    ],
+  };
+
+  it("parses a read, and refuses a bad reason or day", () => {
+    expect(engineRetrievalSchema.parse(base).stats.timeouts).toBe(2);
+    expect(
+      engineRetrievalSchema.safeParse({
+        ...base,
+        didNotHelp: [{ ...base.didNotHelp[0], reason: "slow" }],
+      }).success,
+    ).toBe(false);
+    expect(
+      engineRetrievalSchema.safeParse({ ...base, perDay: [{ day: "10 Dec", citations: 1 }] })
+        .success,
+    ).toBe(false);
+  });
+
+  it("has no field that could hold a URL, token or header", () => {
+    const keys = JSON.stringify(Object.keys(engineRetrievalSchema.shape));
+    expect(keys).not.toMatch(/url|token|header|secret/i);
   });
 });

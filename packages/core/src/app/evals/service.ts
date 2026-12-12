@@ -29,6 +29,8 @@ export type { EvalRunRecord };
 export interface EvalService {
   /** The sets on offer, by name. */
   sets(): EvalSetSummary[];
+  /** The sets on offer with their cases, for reads that need to know what a case expects. */
+  goldenSets(): readonly GoldenSet[];
   /**
    * Starts a run of the named set and returns its record (state `running`) without waiting.
    * Operator only (not-operator); GateError not-found for an unknown set, precheck-failed while
@@ -188,6 +190,7 @@ export const createEvalService = (opts: EvalServiceOptions): EvalService => {
 
   return {
     sets: () => [...byName.values()].map(evalSetSummary),
+    goldenSets: () => [...byName.values()],
 
     async start(actor, setName) {
       requireOperator(actor, "start an eval run");

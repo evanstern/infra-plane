@@ -65,7 +65,7 @@ import {
 } from "./operations/index.js";
 import type { DisplayRequest, DisplaySource } from "./operations/types.js";
 import { buildPlanDisplays, type CreatedPlan } from "./plan-display.js";
-import { answerFreshness, type FreshnessEntry } from "./qa-freshness.js";
+import { answerFreshness, type FreshnessEntry, storeFreshness } from "./qa-freshness.js";
 import { JUDGE_CONCURRENCY, JUDGE_DEADLINE_MS, judgeAnswer } from "./qa-judge.js";
 import {
   buildAnswerMessages,
@@ -989,10 +989,13 @@ export const createQa = (opts: QaOptions): Qa => {
     const answer = await getAnswerRecord(store, answerId);
     if (!answer) throw new QaError("not-found", "no such answer");
     assertMayRead(actor, answer.actorKey, "answer");
-    return answerFreshness(
+    const entries = await answerFreshness(
       { sources: opts.sources, deadlineMs: opts.sourceDeadlineMs, clock },
       answer,
     );
+    // The newest result per citation is kept on the record for the engine Retrieval tab (spec 084).
+    await storeFreshness(store, answerId, entries, clock());
+    return entries;
   };
 
   return {

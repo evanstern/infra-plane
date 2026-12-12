@@ -161,6 +161,20 @@ export const confirmationRecordSchema = z.object({
 });
 export type ConfirmationRecord = z.infer<typeof confirmationRecordSchema>;
 
+/**
+ * The newest freshness check of one cited handle (spec 084 D1). Stored when a check runs (the
+ * answer's citations are checked as an operator opens them), so the Retrieval tab can count stale
+ * and gone citations; absent until a check has run. `reason` is why the current version was not
+ * known (`gone` is a citation of an item the source no longer has), null when it was.
+ */
+export const citationCheckSchema = z.object({
+  handle: handleSchema,
+  state: z.enum(["fresh", "stale", "unknown", "as-of"]),
+  reason: z.enum(["unsupported", "gone", "unreachable"]).nullable(),
+  checkedAt: iso,
+});
+export type CitationCheck = z.infer<typeof citationCheckSchema>;
+
 export const answerRecordSchema = z.object({
   id: z.string(),
   version: z.number().int().min(1),
@@ -209,6 +223,8 @@ export const answerRecordSchema = z.object({
   profileId: assistProfileIdSchema.optional(),
   /** The ids the view sent, as validated; absent on records from before it. */
   context: z.record(z.string(), z.unknown()).optional(),
+  /** The newest freshness check of each cited handle (spec 084); absent until one ran. */
+  freshness: z.array(citationCheckSchema).optional(),
 });
 export type AnswerRecord = z.infer<typeof answerRecordSchema>;
 
