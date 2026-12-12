@@ -1,5 +1,6 @@
 // The Inbox kind registry's types (spec 034 D1). A kind turns facts the core already holds into
 // inbox items; the Inbox service walks the registered kinds and knows none of them by name.
+import type { HealthReportView } from "@infra-plane/contracts";
 import type { InboxGroup, InboxItem } from "../../domain/inbox.js";
 import type { PlanRecord } from "../../domain/plan.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
@@ -16,6 +17,8 @@ export interface CollectContext {
   readonly inventory: InventorySnapshot;
   /** Agent runs held in input-required (spec 052); absent when no run service is wired. */
   readonly waitingRuns?: readonly AgentRunRecord[];
+  /** The health report (spec 045); absent when no health service exists. */
+  readonly health?: HealthReportView;
   /** For a kind that needs more than the above (later slices). */
   readonly store?: RecordStorePort;
 }

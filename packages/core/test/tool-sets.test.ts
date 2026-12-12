@@ -66,7 +66,12 @@ describe("resolveToolSet", () => {
 describe("default agent tool set", () => {
   it("lists every registered operation except the operator-only ones, in registry order", () => {
     expect(DEFAULT_AGENT_TOOL_SET.id).toBe("agent.default");
-    expect(OPERATOR_ONLY_OPERATIONS).toEqual(["inbox_snooze", "inbox_dismiss", "inbox_undo"]);
+    expect(OPERATOR_ONLY_OPERATIONS).toEqual([
+      "inbox_snooze",
+      "inbox_dismiss",
+      "inbox_undo",
+      "update_service",
+    ]);
     for (const id of OPERATOR_ONLY_OPERATIONS) expect(operationRegistry.get(id)).toBeDefined();
     // `show` is registered for the chat set only; no agent key sees it (spec 039). The `ui`
     // operations are the assist profiles' intents (spec 042); no agent key sees them either.
@@ -77,22 +82,54 @@ describe("default agent tool set", () => {
           (id) => id !== "show" && !id.startsWith("ui.") && !OPERATOR_ONLY_OPERATIONS.includes(id),
         ),
     );
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(25);
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(30);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 
-  it("offers all 25 when the hypervisor has every feature and a runtime is configured, and drops get_task_log without taskLog", () => {
+  it("offers all 30 when the hypervisor has every feature and a runtime, health and catalog service exist, and drops get_task_log without taskLog", () => {
     const full = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
       runtime: {} as never,
+      health: {} as never,
+      catalog: { writable: () => true } as never,
     });
-    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(25);
+    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(30);
     const off = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: false }) } as never,
     });
     const ids = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, off).map((o) => o.id);
     expect(ids).toHaveLength(21);
     expect(ids).not.toContain("get_task_log");
+  });
+
+  it("leaves the three catalog operations out when no catalog is configured, and never offers update_service to an agent", () => {
+    const hv = { capabilities: () => ({ taskLog: true }) } as never;
+    const withCatalog = portFeatures({
+      hypervisor: hv,
+      runtime: {} as never,
+      health: {} as never,
+      catalog: { writable: () => true } as never,
+    });
+    const without = portFeatures({ hypervisor: hv, runtime: {} as never, health: {} as never });
+    const ids = (f: typeof without) =>
+      resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, f).map((o) => o.id);
+    expect(ids(without)).toHaveLength(27);
+    for (const id of ["list_services", "get_service", "get_coverage"]) {
+      expect(ids(without)).not.toContain(id);
+      expect(ids(withCatalog)).toContain(id);
+    }
+    expect(ids(withCatalog)).not.toContain("update_service");
+  });
+
+  it("leaves the two health operations out when no health service exists", () => {
+    const none = portFeatures({
+      hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
+      runtime: {} as never,
+    });
+    const ids = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, none).map((o) => o.id);
+    expect(ids).toHaveLength(25);
+    expect(ids).not.toContain("get_health_report");
+    expect(ids).not.toContain("get_entity_health");
   });
 
   it("leaves the three runtime operations out when no runtime is configured (ADR-0022 point 4)", () => {

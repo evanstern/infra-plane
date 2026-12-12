@@ -2,6 +2,8 @@
 
 import { queryAudit, verifyAudit } from "./audit.js";
 import { getBackupSubject, listBackups } from "./backups.js";
+import { getCoverage, getService, listServices, updateService } from "./catalog.js";
+import { getEntityHealth, getHealthReport } from "./health.js";
 import { inboxDismiss, inboxItem, inboxList, inboxSnooze, inboxUndo } from "./inbox.js";
 import { getVm, listNodes, listVms } from "./inventory.js";
 import { applyChange, getPlan, getTaskLog, listPlans, planChange } from "./plans.js";
@@ -47,6 +49,8 @@ export const operationRegistry = createRegistry([
   listRuntimeHosts,
   getStack,
   getWorkloadLogs,
+  getHealthReport,
+  getEntityHealth,
   queryAudit,
   verifyAudit,
   askQuestion,
@@ -54,6 +58,10 @@ export const operationRegistry = createRegistry([
   getAnswerFreshness,
   listConversations,
   getConversation,
+  listServices,
+  getService,
+  getCoverage,
+  updateService,
   listTimeline,
   show,
   inboxList,

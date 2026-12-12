@@ -111,7 +111,12 @@ describe("tool set per turn (AC #1)", () => {
 describe("record operations (sanctioned move, operator answer 2)", () => {
   it("appear only in the inbox and inbox.item profiles, never in an agent or chat.base set", () => {
     const records = operationRegistry.list.filter((o) => o.effect === "record").map((o) => o.id);
-    expect(records.sort()).toEqual(["inbox_dismiss", "inbox_snooze", "inbox_undo"]);
+    expect(records.sort()).toEqual([
+      "inbox_dismiss",
+      "inbox_snooze",
+      "inbox_undo",
+      "update_service",
+    ]);
     for (const op of records) expect(OPERATOR_ONLY_OPERATIONS).toContain(op);
     for (const p of ASSIST_PROFILES) {
       const has = ids(p.id).filter((i) => records.includes(i));

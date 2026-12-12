@@ -11,6 +11,7 @@ import {
   CircleCheck,
   CircleDashed,
   CircleHelp,
+  CircleMinus,
   CirclePause,
   CircleX,
   Clock,
@@ -27,6 +28,7 @@ import {
   ShieldQuestion,
   ShieldX,
   SkipForward,
+  SquareX,
   TrendingDown,
   TriangleAlert,
 } from "lucide-react";
@@ -130,6 +132,8 @@ const ICONS: Record<IconKey, React.ComponentType<LucideProps>> = {
   TrendingDown,
   Activity,
   BellOff,
+  SquareX,
+  CircleMinus,
   Send,
   Hand,
 };

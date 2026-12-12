@@ -24,6 +24,7 @@ runtimeContract("runtime-docker over the Engine fixture", async () => {
       running: { id: IDS.web, stack: "shop" },
       ungrouped: { id: IDS.loose },
       missingId: "no-such-container",
+      logCap: { id: IDS.web, expected: { maxBytes: 10_000_000 } },
       logs: {
         id: IDS.web,
         texts: WEB_LOG_TEXTS,

@@ -23,6 +23,21 @@
       "path": "packages/agent-runtime-hermes"
     },
     {
+      "path": "packages/catalog-file"
+    },
+    {
+      "path": "packages/catalog-akashic"
+    },
+    {
+      "path": "packages/metrics-beszel"
+    },
+    {
+      "path": "packages/health-gatus"
+    },
+    {
+      "path": "packages/health-fake"
+    },
+    {
       "path": "packages/runtime-docker"
     },
     {
@@ -60,6 +75,9 @@
     },
     {
       "path": "packages/source-runtime"
+    },
+    {
+      "path": "packages/source-health"
     },
     {
       "path": "packages/source-fake"

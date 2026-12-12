@@ -1,5 +1,6 @@
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Link, Outlet } from "react-router";
+import { ExplainButton } from "~/components/explain-button";
 import { nodePath } from "~/components/node-vms";
 import { EntityFrame } from "~/components/shell/entity-frame";
 import { TreeButton } from "~/components/shell/tree-drawer";
@@ -14,6 +15,7 @@ import {
   listAgentRuntimes,
   loadSignedIn,
 } from "~/lib/api";
+import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
 import { stackFlagPill } from "~/lib/runtime";
 import { vmView } from "~/lib/views";
 import type { VmLayoutData, VmStackRow } from "~/lib/vm-layout";
@@ -29,7 +31,7 @@ export function meta({ params }: Route.MetaArgs) {
 // shows only when the VM has something to show on it, so the loader reports the tab ids.
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return loadSignedIn(async () => {
-    const [inventory, canBackUp, subjects, hosts, hasAgentRuntime] = await Promise.all([
+    const [inventory, canBackUp, subjects, hosts, hasAgentRuntime, health] = await Promise.all([
       getInventory(),
       getBackupCapabilities().then(
         (c) => c.backupsCreate,
@@ -47,12 +49,15 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
         (l) => l.runtimes.some((r) => r.revokedAt === null),
         () => false,
       ),
+      // The Health tab shows only when something reports on the VM (SPEC 7.2); a failed read hides it.
+      loadEntityHealthOrNull(`vm:${params.vmid}`),
     ]);
     const vm = inventory.vms.find((v) => String(v.vmid) === params.vmid) ?? null;
     const tabs = vm
       ? [
           "overview",
           "snapshots",
+          ...(hasHealthContent(health) ? ["health"] : []),
           "changes",
           ...(subjects.includes(`vm:${vm.vmid}`) ? ["backups"] : []),
         ]
@@ -137,7 +142,12 @@ export default function VmLayout({ loaderData }: Route.ComponentProps) {
             )}
           </>
         }
-        actions={<VmActions vm={vm} stale={stale} showDetails={false} canBackUp={canBackUp} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <ExplainButton kind="VM" name={vm.name} />
+            <VmActions vm={vm} stale={stale} showDetails={false} canBackUp={canBackUp} />
+          </div>
+        }
       >
         {stale ? (
           <p

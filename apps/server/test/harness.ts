@@ -8,6 +8,8 @@ import {
   type AuditEntry,
   type BackupService,
   type BackupSourcePort,
+  type CatalogService,
+  type CoverageService,
   createAgentKeyService,
   createAuditService,
   createBackupService,
@@ -16,6 +18,7 @@ import {
   createQaConfirmations,
   type Gate,
   GateError,
+  type HealthService,
   type IdentityPort,
   type InventoryService,
   type OperationRegistry,
@@ -58,6 +61,8 @@ export interface Harness {
   readonly runtime: RuntimeInventoryService | null;
   /** The agent runtime and run services the app serves; `agentRuns.poll()` is one follower tick. */
   readonly agent: { agentRuntimes: AgentRuntimeService; agentRuns: AgentRunService };
+  /** The health service the app serves: the one given, or the one createApp built over the runtime. */
+  readonly health: HealthService | null;
   /** Moves the app clock (sessions, keys, probe cache) forward. */
   advance(ms: number): void;
   setStoreUp(up: boolean): void;
@@ -78,6 +83,11 @@ export const startHarness = async (
     subjects?: SubjectsConfig;
     /** Workload-runtime hosts (spec 044); absent means the feature is off. */
     runtime?: RuntimeInventoryService;
+    /** The health service (spec 045); absent means createApp builds one when a runtime is given. */
+    health?: HealthService;
+    /** The service catalog and its coverage matrix (spec 046); absent means no catalog. */
+    catalog?: CatalogService;
+    coverage?: CoverageService;
     /** A registry holding record operations: the confirmations service settles over it. */
     recordRegistry?: OperationRegistry;
     /** IP_AGENT_RUNTIME=fake: the scripted agent runtime is offered and configured (spec 052). */
@@ -183,6 +193,9 @@ export const startHarness = async (
     audit,
     clock,
     ...(opts.runtime ? { runtime: opts.runtime } : {}),
+    ...(opts.health ? { health: opts.health } : {}),
+    ...(opts.catalog ? { catalog: opts.catalog } : {}),
+    ...(opts.coverage ? { coverage: opts.coverage } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),
     ...(opts.recordRegistry
       ? {
@@ -223,6 +236,7 @@ export const startHarness = async (
     backups,
     runtime: opts.runtime ?? null,
     agent,
+    health: opts.health ?? null,
     advance: (ms) => {
       offset += ms;
     },
@@ -248,6 +262,7 @@ export const startHarness = async (
       backups.stop();
       inventory.stop();
       opts.runtime?.stop();
+      opts.health?.stop();
       await issuer.close();
     },
   };

@@ -62,7 +62,33 @@ interface EngineInspect {
     Health?: { Status?: string } | null;
   } | null;
   Config?: { Image?: string; Labels?: Record<string, string> | null; Tty?: boolean } | null;
+  HostConfig?: {
+    LogConfig?: { Type?: string; Config?: Record<string, string> | null } | null;
+  } | null;
 }
+
+const SIZE_UNITS: Record<string, number> = { "": 1, k: 1e3, m: 1e6, g: 1e9, t: 1e12 };
+/** The `local` driver rotates at 20 MB when no max-size is given. */
+const LOCAL_DEFAULT_MAX_BYTES = 20_000_000;
+
+/** Docker's log `max-size` ("10m", "500k", "1g", "1048576"): decimal units, as go-units parses it. */
+const parseMaxSize = (raw: string | undefined): number | null => {
+  if (!raw) return null;
+  const m = /^\s*(\d+(?:\.\d+)?)\s*([kmgt]?)b?\s*$/i.exec(raw);
+  if (!m) return null;
+  const bytes = Math.round(Number(m[1]) * (SIZE_UNITS[(m[2] ?? "").toLowerCase()] ?? 1));
+  return bytes > 0 ? bytes : null;
+};
+
+/** Null when the driver is not json-file or local, or the inspect carries no log config. */
+const logCapOf = (c: EngineInspect): { maxBytes: number | null } | null => {
+  const lc = c.HostConfig?.LogConfig;
+  if (!lc) return null;
+  const size = parseMaxSize(lc.Config?.["max-size"]);
+  if (lc.Type === "json-file") return { maxBytes: size };
+  if (lc.Type === "local") return { maxBytes: size ?? LOCAL_DEFAULT_MAX_BYTES };
+  return null;
+};
 
 const STATES: Record<string, WorkloadState> = {
   running: "running",
@@ -146,6 +172,7 @@ export const createDockerRuntime = (opts: DockerRuntimeOptions): DockerRuntime =
           : null,
       startedAt: startedAt && !Number.isNaN(startedAt.getTime()) ? startedAt : null,
       restartCount: typeof c.RestartCount === "number" ? c.RestartCount : null,
+      logCap: logCapOf(c),
       observedAt,
     };
   };

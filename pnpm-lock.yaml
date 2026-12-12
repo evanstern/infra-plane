@@ -292,12 +292,24 @@ importers:
       '@infra-plane/backup-hypervisor':
         specifier: workspace:*
         version: link:../../packages/backup-hypervisor
+      '@infra-plane/catalog-akashic':
+        specifier: workspace:*
+        version: link:../../packages/catalog-akashic
+      '@infra-plane/catalog-file':
+        specifier: workspace:*
+        version: link:../../packages/catalog-file
       '@infra-plane/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@infra-plane/health-fake':
+        specifier: workspace:*
+        version: link:../../packages/health-fake
+      '@infra-plane/health-gatus':
+        specifier: workspace:*
+        version: link:../../packages/health-gatus
       '@infra-plane/hypervisor-fake':
         specifier: workspace:*
         version: link:../../packages/hypervisor-fake
@@ -319,6 +331,9 @@ importers:
       '@infra-plane/mcp':
         specifier: workspace:*
         version: link:../mcp
+      '@infra-plane/metrics-beszel':
+        specifier: workspace:*
+        version: link:../../packages/metrics-beszel
       '@infra-plane/runtime-docker':
         specifier: workspace:*
         version: link:../../packages/runtime-docker
@@ -334,6 +349,9 @@ importers:
       '@infra-plane/source-fake':
         specifier: workspace:*
         version: link:../../packages/source-fake
+      '@infra-plane/source-health':
+        specifier: workspace:*
+        version: link:../../packages/source-health
       '@infra-plane/source-hypervisor':
         specifier: workspace:*
         version: link:../../packages/source-hypervisor
@@ -473,6 +491,38 @@ importers:
         specifier: workspace:*
         version: link:../hypervisor-fake
 
+  packages/catalog-akashic:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+      '@infra-plane/source-akashic':
+        specifier: workspace:*
+        version: link:../source-akashic
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@modelcontextprotocol/client':
+        specifier: 2.5.0
+        version: 2.5.0
+      '@modelcontextprotocol/server':
+        specifier: 2.5.0
+        version: 2.5.0
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
+  packages/catalog-file:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/config: {}
 
   packages/contracts:
@@ -493,6 +543,26 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/health-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/health-gatus:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
     devDependencies:
       '@infra-plane/config':
         specifier: workspace:*
@@ -567,6 +637,16 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/metrics-beszel:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/runtime-docker:
     dependencies:
       '@infra-plane/core':
@@ -625,6 +705,22 @@ importers:
       '@infra-plane/config':
         specifier: workspace:*
         version: link:../config
+
+  packages/source-health:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@infra-plane/health-fake':
+        specifier: workspace:*
+        version: link:../health-fake
+      '@infra-plane/runtime-fake':
+        specifier: workspace:*
+        version: link:../runtime-fake
 
   packages/source-hypervisor:
     dependencies:

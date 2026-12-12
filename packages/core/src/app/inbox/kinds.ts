@@ -4,6 +4,8 @@ import { backupNoBackup } from "./kinds/backup-no-backup.js";
 import { backupRestoreFailed } from "./kinds/backup-restore-failed.js";
 import { backupUnproven } from "./kinds/backup-unproven.js";
 import { backupVerificationFailed } from "./kinds/backup-verification-failed.js";
+import { checkDown } from "./kinds/check-down.js";
+import { checkSilent } from "./kinds/check-silent.js";
 import { planPending } from "./kinds/plan-pending.js";
 import { runWaiting } from "./kinds/run-waiting.js";
 import type { InboxKind } from "./types.js";
@@ -17,5 +19,7 @@ export const INBOX_KINDS: readonly InboxKind[] = [
   backupNoBackup,
   backupBehind,
   backupUnproven,
+  checkDown,
+  checkSilent,
   runWaiting,
 ];

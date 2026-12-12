@@ -27,6 +27,7 @@ import { isPortError } from "../../ports/errors.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import type { AgentRunService } from "../agent-runs/runs.js";
 import type { BackupService } from "../backups.js";
+import type { HealthService } from "../health.js";
 import type { InventoryService } from "../inventory.js";
 import { INBOX_KINDS } from "./kinds.js";
 import type { CollectContext, InboxKind } from "./types.js";
@@ -113,6 +114,8 @@ export interface InboxServiceOptions {
   readonly inventory: Pick<InventoryService, "snapshot">;
   /** The agent runs held in input-required, for `run.waiting` (spec 052). Absent: none. */
   readonly runs?: Pick<AgentRunService, "waiting">;
+  /** The health service (spec 045); without it the check kinds collect nothing. */
+  readonly health?: Pick<HealthService, "report">;
   /** Defaults to the built kinds; a slice (or a test) passes its own list. */
   readonly kinds?: readonly InboxKind[];
 }
@@ -120,7 +123,7 @@ export interface InboxServiceOptions {
 const REPORT_BACKUPS = "/estate/reports/backups";
 
 export const createInboxService = (opts: InboxServiceOptions): InboxService => {
-  const { store, clock, backups, inventory } = opts;
+  const { store, clock, backups, inventory, health } = opts;
   const kinds = opts.kinds ?? INBOX_KINDS;
 
   const pendingPlans = async (now: Date): Promise<PlanRecord[]> => {
@@ -165,6 +168,7 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
       backups: backups.state(),
       inventory: inventory.snapshot(),
       ...(opts.runs ? { waitingRuns: await opts.runs.waiting() } : {}),
+      ...(health ? { health: health.report() } : {}),
       store,
     };
     const collected = await Promise.all(kinds.map((k) => k.collect(ctx)));

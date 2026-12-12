@@ -7,7 +7,7 @@ infra-plane puts one operator-facing UI, API and MCP server over the systems you
 It covers hypervisors and VMs, container deployments, logs and monitoring, and a knowledge
 layer that answers questions with citations back to the original sources.
 
-**Status:** slice 1 (VM inventory and lifecycle actions), slice 2 (cited Q&A) slice 3 (backup proof) and the workload runtime (spec 044) are built. Decisions live in
+**Status:** slice 1 (VM inventory and lifecycle actions), slice 2 (cited Q&A) slice 3 (backup proof) the workload runtime (spec 044), unified health (spec 045) and service pages with the coverage matrix (spec 046) are built. Decisions live in
 [`docs/adr/`](docs/adr/); work is tracked on a [Backlog.md](https://github.com/MrLesk/Backlog.md)
 board in `backlog/`.
 
@@ -67,6 +67,42 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   [`docs/runtime-relay.md`](docs/runtime-relay.md); the decision is
   [ADR-0026](docs/adr/0026-workload-runtime-port.md). The walk-through is
   [`specs/044-workload-runtime/quickstart.md`](specs/044-workload-runtime/quickstart.md).
+
+## What unified health does
+
+- **One view.** The Health report (`/estate/reports/health`) lists every check by entity, worst
+  first, with the Check states up, down, flapping and silent. Each node, VM and stack page has a
+  Health tab with that entity's checks, its host's CPU, memory and disk, and its findings.
+- **Checks that need attention.** Checks that never run (silent), never fail or cannot be placed
+  on an entity are listed with the reason in one sentence. A host over 80% or 90% disk use and a
+  workload with no log size cap are findings too.
+- **Down and silent reach the Inbox.** A down check is an item under "Cannot wait", a silent one
+  under "This week".
+- **Read-only, runtime-neutral.** Gatus (checks) and Beszel (metrics) are the first adapters of
+  two ports; infra-plane never writes to a monitor. The sources file and thresholds are in
+  [`docs/health-sources.md`](docs/health-sources.md); the decision is
+  [ADR-0027](docs/adr/0027-health-source-ports.md). The walk-through is
+  [`specs/045-unified-health/quickstart.md`](specs/045-unified-health/quickstart.md).
+
+## What service pages and coverage do
+
+- **Every service has a page.** At `/estate/services/<name>`: purpose, where it runs, the backup
+  row, the checks that cover it, its documents and recent changes. Tabs show only when they have
+  content: Backups, Health, Changes, Logs and Docs. Services sit under their stack in the estate
+  tree.
+- **A matrix of what is not covered.** Estate lists every service against Needs you, Monitored,
+  Backed up, Restore-tested, Documented, Image-pinned and Log-capped. Each cell is one icon with
+  its label in the tooltip and links to the tab that explains it. On a narrow screen it is a list
+  of each service's gaps.
+- **Edit the facts.** "Edit facts" and "Add a service" write the catalog: an audited record write
+  that an operator makes with the version it saw. A stale save is refused and shows the stored
+  entry. There is no delete.
+- **Explain this.** A service, stack or VM page offers "Explain <name>", which asks the assistant
+  with that entity as context.
+- **Where the facts live.** Behind a catalog port: Akashic (read and write) or a file. Setup and
+  the Akashic entry format are in [`docs/service-catalog.md`](docs/service-catalog.md); the
+  decision is [ADR-0028](docs/adr/0028-service-catalog-port.md). The walk-through is
+  [`specs/046-entity-pages-coverage/quickstart.md`](specs/046-entity-pages-coverage/quickstart.md).
 
 ## Change timeline
 
@@ -158,6 +194,7 @@ export IP_OIDC_ISSUER=http://127.0.0.1:9000 IP_OIDC_CLIENT_ID=dev IP_OIDC_CLIENT
 export IP_OIDC_OPERATOR_GROUP=infra-plane-operators IP_OIDC_ALLOW_INSECURE_HTTP=true
 export IP_HYPERVISOR=fake
 export IP_RUNTIME=fake   # optional: demo workload-runtime hosts (stacks, logs, restart plans)
+export IP_HEALTH=fake    # optional: demo check and metrics sources (the Health report)
 IP_DEV_STORE=memory pnpm dev
 ```
 

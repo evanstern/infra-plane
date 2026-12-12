@@ -10,6 +10,12 @@
       "path": "../../packages/contracts"
     },
     {
+      "path": "../../packages/catalog-file"
+    },
+    {
+      "path": "../../packages/catalog-akashic"
+    },
+    {
       "path": "../../packages/core"
     },
     {
@@ -74,6 +80,18 @@
     },
     {
       "path": "../../packages/source-runtime"
+    },
+    {
+      "path": "../../packages/health-fake"
+    },
+    {
+      "path": "../../packages/health-gatus"
+    },
+    {
+      "path": "../../packages/metrics-beszel"
+    },
+    {
+      "path": "../../packages/source-health"
     }
   ]
 }

@@ -36,6 +36,12 @@ export interface Workload {
   readonly health: WorkloadHealth | null;
   readonly startedAt: Date | null;
   readonly restartCount: number | null;
+  /**
+   * The log size limit the runtime applies (spec 045): `maxBytes` null means logs grow without a
+   * cap; the field itself null or absent means the runtime does not say. Optional so adapters
+   * without log configuration need no change.
+   */
+  readonly logCap?: { readonly maxBytes: number | null } | null;
   readonly observedAt: Date;
 }
 

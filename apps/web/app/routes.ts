@@ -12,21 +12,35 @@ export default [
   route("estate", "routes/estate.tsx"),
   route("estate/nodes/:node", "routes/estate.nodes.$node.tsx", [
     index("routes/estate.nodes.$node._index.tsx"),
+    route("health", "routes/estate.nodes.$node.health.tsx"),
     route("changes", "routes/estate.nodes.$node.changes.tsx"),
   ]),
   route("estate/vms/:vmid", "routes/estate.vms.$vmid.tsx", [
     index("routes/estate.vms.$vmid._index.tsx"),
     route("backups", "routes/estate.vms.$vmid.backups.tsx"),
     route("snapshots", "routes/estate.vms.$vmid.snapshots.tsx"),
+    route("health", "routes/estate.vms.$vmid.health.tsx"),
     route("changes", "routes/estate.vms.$vmid.changes.tsx"),
   ]),
   route("estate/stacks/:stack", "routes/estate.stacks.$stack.tsx", [
     index("routes/estate.stacks.$stack._index.tsx"),
+    route("health", "routes/estate.stacks.$stack.health.tsx"),
     route("changes", "routes/estate.stacks.$stack.changes.tsx"),
     route("logs", "routes/estate.stacks.$stack.logs.tsx"),
   ]),
+  // Services (spec 046): "new" is a static segment, so it ranks above `:service`.
+  route("estate/services/new", "routes/estate.services.new.tsx"),
+  route("estate/services/:service", "routes/estate.services.$service.tsx", [
+    index("routes/estate.services.$service._index.tsx"),
+    route("backups", "routes/estate.services.$service.backups.tsx"),
+    route("health", "routes/estate.services.$service.health.tsx"),
+    route("changes", "routes/estate.services.$service.changes.tsx"),
+    route("logs", "routes/estate.services.$service.logs.tsx"),
+    route("docs", "routes/estate.services.$service.docs.tsx"),
+  ]),
   route("estate/reports/backups", "routes/estate.reports.backups.tsx"),
   route("estate/reports/backups/:key", "routes/estate.reports.backups.$key.tsx"),
+  route("estate/reports/health", "routes/estate.reports.health.tsx"),
 
   // Old addresses redirect (301), keeping the query string (spec 032 D3).
   route("vms/:vmid", "routes/redirect.vms.$vmid.tsx"),

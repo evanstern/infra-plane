@@ -25,6 +25,7 @@ export const createDemoRuntimes = (opts: { clock?: () => Date } = {}): DemoRunti
             health: "healthy",
             uptimeMinutes: 4300,
             restartCount: 1,
+            logCap: { maxBytes: 10_000_000 },
           },
           {
             id: "demo-shop-worker",
@@ -35,6 +36,7 @@ export const createDemoRuntimes = (opts: { clock?: () => Date } = {}): DemoRunti
             },
             state: "exited",
             restartCount: 3,
+            logCap: { maxBytes: null },
           },
           {
             id: "demo-shop-cache",
@@ -54,6 +56,7 @@ export const createDemoRuntimes = (opts: { clock?: () => Date } = {}): DemoRunti
             image: { ref: "registry.example.internal/mirror/caddy:2", digest: "sha256:3333cccc" },
             health: "healthy",
             uptimeMinutes: 20000,
+            logCap: { maxBytes: 10_000_000 },
           },
         ],
       },

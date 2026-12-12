@@ -10,6 +10,12 @@ export {
   type BackupSourceHarness,
   backupSourceContract,
 } from "./backup-source.contract.js";
+export {
+  type CheckFixture,
+  type CheckSourceFixtures,
+  type CheckSourceHarness,
+  checkSourceContract,
+} from "./check-source.contract.js";
 export { contextSourceContract } from "./context-source.contract.js";
 export { hypervisorContract } from "./hypervisor.contract.js";
 export {
@@ -19,9 +25,18 @@ export {
   type SignInResult,
 } from "./identity.contract.js";
 export { llmProviderContract } from "./llm-provider.contract.js";
+export {
+  type MetricsSourceFixtures,
+  type MetricsSourceHarness,
+  metricsSourceContract,
+} from "./metrics-source.contract.js";
 export { recordStoreContract } from "./record-store.contract.js";
 export {
   type RuntimeContractFixtures,
   type RuntimeContractHarness,
   runtimeContract,
 } from "./runtime.contract.js";
+export {
+  type ServiceCatalogHarness,
+  serviceCatalogContract,
+} from "./service-catalog.contract.js";

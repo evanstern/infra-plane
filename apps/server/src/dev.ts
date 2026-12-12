@@ -32,6 +32,7 @@ import {
 } from "./agent-runtime-wiring.js";
 import { buildDomainServices, createApp } from "./app.js";
 import { loadConfig } from "./config.js";
+import { buildHealth } from "./health-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
 import { buildRuntime } from "./runtime-wiring.js";
 
@@ -126,6 +127,12 @@ const main = async (): Promise<void> => {
   });
   await ensureConfiguredAgentRuntime(config, agent);
   const follower = buildRunFollower(config, agent);
+  // Health (spec 045): IP_HEALTH=fake gives the demo's fake sources.
+  const health = buildHealth(config, {
+    clock,
+    vms: inventory,
+    ...(runtime ? { runtime } : {}),
+  })?.service;
   const app = createApp({
     config,
     store,
@@ -138,11 +145,13 @@ const main = async (): Promise<void> => {
     backups,
     ...agent,
     ...(runtime ? { runtime } : {}),
+    ...(health ? { health } : {}),
     web: { loadHandler: async () => web },
   });
   backups.start();
   runtime?.start();
   follower.start();
+  health?.start();
   const hono = getRequestListener(app.fetch);
 
   const server = createServer((req, res) => {
@@ -169,6 +178,7 @@ const main = async (): Promise<void> => {
     backups.stop();
     runtime?.stop();
     follower.stop();
+    health?.stop();
     server.close(() => {
       void Promise.allSettled([vite.close(), store.close()]).finally(() => process.exit(0));
     });

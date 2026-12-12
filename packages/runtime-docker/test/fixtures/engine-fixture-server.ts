@@ -28,6 +28,8 @@ interface FxContainer {
   startedAt: string;
   restartCount: number;
   tty: boolean;
+  /** HostConfig.LogConfig as the engine reports it; absent leaves HostConfig out entirely. */
+  logConfig?: { Type: string; Config: Record<string, string> };
   mounts: { Type: string; Name?: string; Source: string; Destination: string }[];
   networks: Record<string, string>;
   lines: FxLine[];
@@ -48,6 +50,7 @@ const seedContainers = (): FxContainer[] => [
     startedAt: "2026-12-10T08:00:00.123456789Z",
     restartCount: 1,
     tty: false,
+    logConfig: { Type: "json-file", Config: { "max-size": "10m", "max-file": "3" } },
     mounts: [
       {
         Type: "volume",
@@ -75,6 +78,7 @@ const seedContainers = (): FxContainer[] => [
     startedAt: "0001-01-01T00:00:00Z",
     restartCount: 0,
     tty: false,
+    logConfig: { Type: "json-file", Config: {} },
     mounts: [],
     networks: { shop_default: "net-shop-0001" },
     lines: [{ at: new Date(T0), stream: 1, text: "worker started" }],
@@ -90,6 +94,7 @@ const seedContainers = (): FxContainer[] => [
     startedAt: "2026-12-11T08:55:00Z",
     restartCount: 0,
     tty: false,
+    logConfig: { Type: "syslog", Config: { "syslog-address": "udp://logs.example.internal:514" } },
     mounts: [],
     networks: { bridge: "net-bridge-0001" },
     lines: [],
@@ -196,6 +201,7 @@ export const startEngineFixture = async (
       ...(c.health ? { Health: { Status: c.health, FailingStreak: 0, Log: [] } } : {}),
     },
     Config: { Image: c.image, Labels: c.labels, Tty: c.tty },
+    ...(c.logConfig ? { HostConfig: { LogConfig: c.logConfig } } : {}),
     Mounts: c.mounts,
     NetworkSettings: {
       Networks: Object.fromEntries(

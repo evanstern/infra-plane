@@ -1,4 +1,5 @@
 import { Link, Outlet } from "react-router";
+import { ExplainButton } from "~/components/explain-button";
 import { nodePath, vmPath } from "~/components/node-vms";
 import { Pill } from "~/components/pill";
 import { EntityFrame } from "~/components/shell/entity-frame";
@@ -12,6 +13,7 @@ import {
   isSignedOut,
   loadSignedIn,
 } from "~/lib/api";
+import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
 import { parseStackKey, stackAddress, stackFlagPill } from "~/lib/runtime";
 import type { StackLayoutData } from "~/lib/stack-layout";
 import { stackView } from "~/lib/views";
@@ -30,10 +32,12 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
     const key = params.stack;
     const parsed = parseStackKey(key);
     if (!parsed) return { key, host: null, detail: null, vm: null, tabs: [] as string[] };
-    const [hosts, detail, inventory] = await Promise.all([
+    const [hosts, detail, inventory, health] = await Promise.all([
       getRuntimeHosts(),
       getStackDetail(parsed.host, parsed.stack),
       getInventory().catch(() => null),
+      // The Health tab shows only when something reports on the stack (SPEC 7.2).
+      loadEntityHealthOrNull(`stack:${key}`),
     ]);
     const host = hosts.find((h) => h.name === parsed.host) ?? null;
     const vm = inventory?.vms.find((v) => v.vmid === host?.vmid) ?? null;
@@ -43,7 +47,14 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       host,
       detail,
       vm: vm ? { vmid: vm.vmid, name: vm.name, node: vm.node } : null,
-      tabs: known ? ["overview", "changes", ...(host.capabilities.logs ? ["logs"] : [])] : [],
+      tabs: known
+        ? [
+            "overview",
+            ...(hasHealthContent(health) ? ["health"] : []),
+            "changes",
+            ...(host.capabilities.logs ? ["logs"] : []),
+          ]
+        : [],
     };
   });
 }
@@ -106,7 +117,12 @@ export default function StackLayout({ loaderData }: Route.ComponentProps) {
             {flag ? <Pill spec={flag} /> : null}
           </>
         }
-        actions={only ? <WorkloadActions host={host} workload={only} /> : undefined}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <ExplainButton kind="stack" name={detail.name} />
+            {only ? <WorkloadActions host={host} workload={only} /> : null}
+          </div>
+        }
       />
       <Outlet context={context} />
     </div>

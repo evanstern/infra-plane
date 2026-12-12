@@ -168,9 +168,9 @@ describe("workload plans on the wire", () => {
     expect(planSchema.safeParse({ ...plan, vmid: "x" }).success).toBe(false);
   });
 
-  it("add four registry codes at the end of the registry", () => {
+  it("add four registry codes after the existing ones (specs 045 and 046 append after them)", () => {
     const keys = Object.keys(ERROR_CODES);
-    expect(keys.slice(-5, -1)).toEqual([
+    expect(keys.slice(-10, -6)).toEqual([
       "runtime.host_not_found",
       "runtime.workload_not_found",
       "runtime.unsupported",

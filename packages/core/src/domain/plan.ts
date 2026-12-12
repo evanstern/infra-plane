@@ -109,6 +109,11 @@ export type GateErrorCode = Extract<
   | "runtime.workload_not_found"
   | "runtime.unsupported"
   | "runtime.unreachable"
+  | "health.bad_entity"
+  | "catalog.conflict"
+  | "catalog.not_found"
+  | "catalog.read_only"
+  | "catalog.invalid"
   | "agent.run_finished"
 >;
 
@@ -117,6 +122,8 @@ export class GateError extends Error {
   constructor(
     readonly code: GateErrorCode,
     message: string,
+    /** Optional structured detail a surface may send in the error envelope (never a secret). */
+    readonly details?: unknown,
   ) {
     super(message);
     this.name = "GateError";

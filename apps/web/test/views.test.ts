@@ -6,9 +6,12 @@ import {
   backupSubjectView,
   backupsReportView,
   estateView,
+  healthReportView,
   nodeView,
   plansView,
   planView,
+  serviceTabView,
+  serviceView,
   stackTabView,
   stackView,
   suggestionsFor,
@@ -123,6 +126,17 @@ describe("viewFromMatches", () => {
       key: "estate:backups",
       name: "Backups",
       kind: "backups",
+    });
+    expect(healthReportView(undefined, { params: {}, ancestors: [] })).toMatchObject({
+      key: "estate:health",
+      name: "Health",
+      kind: "health",
+    });
+    expect(
+      vmTabView("health")(undefined, { params: { vmid: "9001" }, ancestors: [] }),
+    ).toMatchObject({
+      key: "vm:9001:health",
+      name: "VM 9001 · Health tab",
     });
     expect(
       backupSubjectView(undefined, { params: { key: "vm:9001" }, ancestors: [] }),
@@ -313,5 +327,33 @@ describe("stack views (spec 044)", () => {
     const logs = stackTabView("logs")(undefined, { params: { stack: layout.key }, ancestors: [] });
     expect(logs?.name).toBe("demo-shop · Logs tab");
     expect(suggestionsFor(logs as ViewInfo)[0]).toContain("logs");
+  });
+});
+
+describe("service views (spec 046)", () => {
+  it("names the service and gives it prompts", () => {
+    const view = serviceView(
+      { entry: { name: "shop" } },
+      { params: { service: "shop" }, ancestors: [] },
+    );
+    expect(view).toMatchObject({ key: "service:shop", kind: "service", subject: "shop" });
+    expect(suggestionsFor(view as ViewInfo).join(" ")).toContain("shop");
+  });
+
+  it("names a service tab from the layout above it", () => {
+    const view = serviceTabView("docs")(undefined, {
+      params: { service: "shop" },
+      ancestors: [{ entry: { name: "shop" } }],
+    });
+    expect(view).toMatchObject({
+      key: "service:shop:docs",
+      name: "shop · Docs tab",
+      kind: "service-tab",
+      tab: "docs",
+    });
+    for (const tab of ["changes", "backups", "logs", "health"]) {
+      const v = serviceTabView(tab)(undefined, { params: { service: "shop" }, ancestors: [] });
+      expect(suggestionsFor(v as ViewInfo).length).toBeGreaterThan(0);
+    }
   });
 });

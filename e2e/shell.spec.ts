@@ -237,6 +237,7 @@ test.describe("entity tabs", () => {
       "Overview",
       "Backups",
       "Snapshots",
+      "Health",
       "Changes",
     ]);
 
