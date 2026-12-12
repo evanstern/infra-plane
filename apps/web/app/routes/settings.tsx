@@ -6,6 +6,7 @@ import { AgentRuntimesSettings } from "~/components/agents/agent-runtimes";
 import { useOptionalAssistant } from "~/components/assistant/assistant-provider";
 import { LogsSettings } from "~/components/logs/logs-settings";
 import { AnswerQualitySection } from "~/components/settings/answer-quality-section";
+import { BackupSkipSection } from "~/components/settings/backup-skip-section";
 import { EnginesLinkSection } from "~/components/settings/engines-link-section";
 import { ExpiryWindowsSection } from "~/components/settings/expiry-windows-section";
 import { HostAccessSection } from "~/components/settings/host-access-section";
@@ -115,6 +116,7 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
       <HostAccessSection csrf={root?.csrf ?? null} />
+      <BackupSkipSection csrf={root?.csrf ?? null} />
       <McpServersSection csrf={root?.csrf ?? null} />
       <NotificationsSection csrf={root?.csrf ?? null} />
       <ExpiryWindowsSection csrf={root?.csrf ?? null} />

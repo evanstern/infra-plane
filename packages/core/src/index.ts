@@ -9,6 +9,8 @@ export * from "./app/alerts/service.js";
 export * from "./app/alerts/types.js";
 export * from "./app/assist/index.js";
 export * from "./app/audit-service.js";
+export * from "./app/backups/skip-check.js";
+export * from "./app/backups/skip-list.js";
 export * from "./app/backups.js";
 export * from "./app/catalog.js";
 export * from "./app/catalog-record.js";

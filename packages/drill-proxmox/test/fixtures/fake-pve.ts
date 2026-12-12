@@ -33,6 +33,23 @@ export interface FakePve extends PveClient {
   restoredAgent: boolean;
   /** Task exit status for the next restore, "OK" by default. */
   restoreExit: string;
+  /**
+   * Permissions of the token, by access path ("/vms/9900", "/pool/drills"), each a list of rights.
+   * Null (the default) turns the check off. When set, a call on a VM needs a grant on the VM's path
+   * or on the path of its pool, and a restore needs one on the new VM's path or the named pool's.
+   * Destroying a VM removes the grants on its own path, as Proxmox does; a pool's stay.
+   */
+  grants: Record<string, string[]> | null;
+  /** The pool of each VM id. */
+  readonly poolOf: Map<number, string>;
+  /** Polls of the next restore task that read "running" before it ends. */
+  restorePolls: number;
+  /**
+   * When set, a config POST answers with a task and applies the change only when the task ends,
+   * after this many polls. A string other than "OK" makes the task fail and the change is dropped.
+   */
+  configPolls: number | null;
+  configExit: string;
   /** Polls of status/current that read "stopped" after a start before "running". */
   bootPolls: number;
 }
@@ -44,6 +61,8 @@ export const createFakePve = (seed: FxVm[] = []): FakePve => {
   const calls: Call[] = [];
   const vms = new Map(seed.map((v) => [v.vmid, v]));
   const tasks = new Map<string, string>();
+  const running = new Map<string, number>();
+  const pending = new Map<string, () => void>();
   let bootLeft = 0;
   let macSeq = 0;
 
@@ -53,10 +72,20 @@ export const createFakePve = (seed: FxVm[] = []): FakePve => {
     if (!vm) throw new PortError("NotFound", `Configuration file does not exist`);
     return vm;
   };
-  const newTask = (type: string, vmid: number, exit = "OK"): string => {
+  const newTask = (type: string, vmid: number, exit = "OK", polls = 0): string => {
     const id = upid(type, vmid);
     tasks.set(id, exit);
+    running.set(id, polls);
     return id;
+  };
+  const denied = (path: string): PortError =>
+    new PortError("Forbidden", `hypervisor error 403: Permission check failed (${path})`);
+  /** Checks the grants for a call on a VM path. */
+  const authorize = (vmid: number): void => {
+    if (fx.grants === null) return;
+    const pool = fx.poolOf.get(vmid);
+    const paths = [`/vms/${vmid}`, ...(pool === undefined ? [] : [`/pool/${pool}`])];
+    if (!paths.some((p) => (fx.grants?.[p]?.length ?? 0) > 0)) throw denied(`/vms/${vmid}`);
   };
 
   const fx: FakePve = {
@@ -71,6 +100,11 @@ export const createFakePve = (seed: FxVm[] = []): FakePve => {
     restoredFiles: { "/etc/app/app.conf": "demo content" },
     restoredAgent: true,
     restoreExit: "OK",
+    grants: null,
+    poolOf: new Map(),
+    restorePolls: 0,
+    configPolls: null,
+    configExit: "OK",
     bootPolls: 0,
 
     async get(path, query) {
@@ -87,12 +121,21 @@ export const createFakePve = (seed: FxVm[] = []): FakePve => {
       }
       const task = /\/tasks\/([^/]+)\/status$/.exec(path);
       if (task) {
+        const id = decodeURIComponent(task[1] ?? "");
+        const left = running.get(id) ?? 0;
+        if (left > 0) {
+          running.set(id, left - 1);
+          return { status: "running" };
+        }
+        if ((tasks.get(id) ?? "OK") === "OK") pending.get(id)?.();
+        pending.delete(id);
         return {
           status: "stopped",
           exitstatus: tasks.get(decodeURIComponent(task[1] ?? "")) ?? "OK",
         };
       }
       const vm = vmFrom(path);
+      authorize(vm.vmid);
       if (path.endsWith("/config")) return { ...vm.config, digest: "d1" };
       if (path.endsWith("/status/current")) {
         if (vm.status === "running" && bootLeft > 0) {
@@ -117,6 +160,12 @@ export const createFakePve = (seed: FxVm[] = []): FakePve => {
       if (path === `/nodes/${NODE}/qemu`) {
         const vmid = Number(form?.vmid);
         if (vms.has(vmid)) throw new PortError("Invalid", "VM already exists");
+        if (fx.grants !== null) {
+          const pool = form?.pool === undefined ? undefined : String(form.pool);
+          const path = pool === undefined ? `/vms/${vmid}` : `/pool/${pool}`;
+          if ((fx.grants[path]?.length ?? 0) === 0) throw denied(path);
+          if (pool !== undefined) fx.poolOf.set(vmid, pool);
+        }
         const config: Record<string, string> = {};
         for (const [k, v] of Object.entries(fx.restoredConfig)) {
           // unique=1 gives every device a fresh MAC address.
@@ -137,12 +186,22 @@ export const createFakePve = (seed: FxVm[] = []): FakePve => {
           files: { ...fx.restoredFiles },
           agent: fx.restoredAgent,
         });
-        return newTask("qmrestore", vmid, fx.restoreExit);
+        const polls = fx.restorePolls;
+        return newTask("qmrestore", vmid, fx.restoreExit, polls);
       }
       const vm = vmFrom(path);
+      authorize(vm.vmid);
       if (path.endsWith("/config")) {
-        for (const [k, v] of Object.entries(form ?? {})) vm.config[k] = String(v);
-        return null;
+        const apply = (): void => {
+          for (const [k, v] of Object.entries(form ?? {})) vm.config[k] = String(v);
+        };
+        if (fx.configPolls === null) {
+          apply();
+          return null;
+        }
+        const id = newTask("qmconfig", vm.vmid, fx.configExit, fx.configPolls);
+        pending.set(id, apply);
+        return id;
       }
       if (path.endsWith("/status/start")) {
         vm.status = "running";
@@ -171,8 +230,11 @@ export const createFakePve = (seed: FxVm[] = []): FakePve => {
     async delete(path, query) {
       calls.push({ method: "DELETE", path, params: query });
       const vm = vmFrom(path);
+      authorize(vm.vmid);
       if (vm.status === "running") throw new PortError("Conflict", "VM is running");
       vms.delete(vm.vmid);
+      fx.poolOf.delete(vm.vmid);
+      if (fx.grants !== null) delete fx.grants[`/vms/${vm.vmid}`];
       return newTask("qmdestroy", vm.vmid);
     },
   };

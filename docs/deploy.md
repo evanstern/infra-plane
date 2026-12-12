@@ -80,6 +80,9 @@ that contains the value. A trailing newline in the file is ignored. Never set bo
 | `IP_DRILL_VMID_RANGE`                                  | with `proxmox`          | The VM ids the drill adapter may use and touch, such as `9900-9949` (first-last, both included, from 100, at most 1000 ids). No other VM may sit in it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `IP_DRILL_NODE`                                        | with `proxmox`          | The hypervisor node the throwaway VMs are restored on.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `IP_DRILL_STORAGE`                                     | with `proxmox`          | The storage the restored disks go to.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `IP_DRILL_POOL`                                        | no                      | The resource pool the throwaway VM joins, so the drill rights sit on the pool and survive tear-down (spec 080). Letters, digits, dot, underscore, hyphen. You create the pool; the app grants no right. Only with `IP_DRILL=proxmox`.                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `IP_DRILL_MEMORY_MIB`                                  | no                      | Memory limit of the throwaway VM in MiB, a whole number from 512 to 1048576. A bigger VM is cut to it and its balloon is turned off. Only with `IP_DRILL=proxmox`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `IP_DRILL_RESTORE_TIMEOUT_MIN`                         | no                      | Minutes the restore task may take, a whole number from 5 to 1440. Default 120. Only with `IP_DRILL=proxmox`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `IP_DRILLS_FILE`                                       | no                      | Path of a JSON file that declares the checks of each VM's drill: `[{ "subject": "vm:<vmid>", "bootTimeoutSec": 300, "files": [{ "path": "...", "sha256": "..." }] }]`. A VM without an entry gets the boot and guest-agent checks only. Format in `docs/restore-drills.md`. Only with `IP_DRILL`.                                                                                                                                                                                                                                                                                                                                                |
 | `IP_SAFETY_SNAPSHOT_KEEP`                              | no                      | How many safety snapshots of one VM are kept (spec 050). Whole number from 1 to 50. Default 3. Older ones are proposed for deletion by the clean-up job.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `IP_SAFETY_SNAPSHOT_MAX_AGE_DAYS`                      | no                      | How old a safety snapshot may get before the clean-up job proposes it for deletion. Whole number from 1 to 3650. Default 30. The newest safety snapshot of a VM is never proposed.                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -124,6 +127,9 @@ that contains the value. A trailing newline in the file is ignored. Never set bo
 | `IP_BACKUP_PROOF_MAX_AGE_DAYS`                         | no                      | Days after which a restore proof counts as stale, 1 to 3650. Default `180`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `IP_BACKUP_VM_STORAGE`                                 | no                      | Storage that "Back up now" targets when a plan names none.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `IP_BACKUP_STEP_DEADLINE_MIN`                          | no                      | Minutes a `vm.backup` step may run, 15 to 1440. Default `240`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `IP_BACKUP_SKIP_FILE`                                  | no                      | Path of the skip list (JSON array of `{vmid, disk, reason}`). Unset: no disk is skipped. See "Skipped disks".                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `IP_BACKUP_WARN_SIZE_GB`                               | no                      | A `vm.backup` plan estimated above this size carries a warning that the approval must override. Units of 10^9 bytes, 0 to 100000. Default `200`. `0` turns the warning off.                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `IP_BACKUP_FLEECING_STORAGE`                           | no                      | A local Proxmox storage for fleecing. Set: each backup the app starts uses it. Unset: no fleecing option is sent.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `IP_KNOWLEDGE_STORE`                                   | no                      | `akashic` or `fake`. Where captured lessons and decisions are written (spec 072, `docs/knowledge-capture.md`). `akashic` reuses `IP_AKASHIC_URL` and `IP_AKASHIC_TOKEN`; start-up is refused without `IP_AKASHIC_URL`. `fake` is demo only and is refused when `NODE_ENV=production`. Unset: the Lesson and Decision capture kinds are off.                                                                                                                                                                                                                                                                                                      |
 | `IP_CHANGE_REPOS`                                      | no                      | Comma-separated `owner/name` pairs a runbook change may open a draft pull request against (spec 072). Needs `IP_GITHUB_TOKEN` with Contents and Pull requests write. Unset: the Runbook change kind is off. A malformed or repeated entry refuses start-up.                                                                                                                                                                                                                                                                                                                                                                                      |
 
@@ -219,8 +225,64 @@ Add these to the role in "Proxmox access".
 | `Sys.Audit`                               | `/nodes/<node>`                        | See failed backup tasks that the token did not start. |
 | `VM.Backup` and `Datastore.AllocateSpace` | `/vms/<vmid>` and `/storage/<storage>` | Start a backup with "Back up now".                    |
 
-Without `Sys.Audit`, the failed-run list shows only the tasks that the token started. Without
-`VM.Backup` and `Datastore.AllocateSpace`, Proxmox refuses the backup, and the plan ends failed.
+Without `Sys.Audit`, the failed-run list shows only the tasks that the token started.
+
+The app checks a backup plan before it asks for approval. It refuses the plan with a reason in these cases:
+
+- **Missing right.** The token lacks `VM.Backup` on `/vms/<vmid>` or `Datastore.AllocateSpace` on `/storage/<storage>`. The reason names each missing privilege and path. An administrator must grant it in Proxmox. The app never grants a right.
+- **Physical disk.** The VM has a disk on a device path, such as `/dev/disk/by-id/...`. The reason names the disk key. Set the option `backup=0` on that disk in Proxmox to exclude it, or remove the disk.
+- **Not enough space.** The disks need up to more than the storage has free, less a reserve. The reserve is the smaller of 5% of the storage and 10 GiB. Free space on the storage, or choose another storage.
+
+The app skips the space check when Proxmox reports no free space, when a disk has no readable size,
+and for a Proxmox Backup Server storage. Disks with `media=cdrom`, `backup=0` or no volume do not count.
+
+### Skipped disks
+
+Proxmox refuses nothing about a disk on a device path, but the app does: a backup plan is refused
+while a disk on a device path has no `backup=0` mark. The skip list names the disks you leave out
+on purpose, and the reason.
+
+- **File.** `IP_BACKUP_SKIP_FILE` names a JSON file. The root is an array. Each entry holds `vmid`, `disk` and `reason`. `disk` is a disk key such as `scsi1`. `reason` has 1 to 200 characters. Do not write a device path in it.
+- **App.** Settings, "Skipped disks", adds an entry, changes a reason, disables a file entry or removes an app entry. The app cannot delete a file entry. Each entry shows its source, `file` or `app`.
+- **Agents.** The tool `backup_skip_list` reads the list. Only an operator changes it.
+
+A backup plan is refused when a listed disk exists on the VM and has no `backup=0` mark. The
+reason shows the command to run as root on the Proxmox host. The token cannot set the mark.
+
+```text
+qm set <vmid> --<disk> "$(qm config <vmid> | sed -n 's/^<disk>: //p'),backup=0"
+```
+
+If the disk has a `backup` option that is true, the reason says to change that option and shows no
+command. A listed disk that the VM lacks shows "not found" on the settings page and does not
+refuse the plan. The plan page lists each included disk with its size and each skipped disk with
+its reason. A disk marked in Proxmox and not on the list shows "marked in Proxmox, not on the list".
+
+### Size warning
+
+The plan page shows the estimated size of the backup and where the figure comes from.
+
+- **Upper bound.** The sum of the sizes of the included disks.
+- **Newest backup.** With a known size for the last successful backup, the estimate is the smaller of the two.
+- **Neither known.** The plan shows no estimate and no warning.
+
+An estimate above `IP_BACKUP_WARN_SIZE_GB` puts the warning `backup.too-big` on the plan. An
+estimate equal to the limit raises none. The approval must name the warning. Check the box on the
+plan page, then approve. Chat and the API refuse an approval that does not name it, with
+`plan.warning-not-overridden`. A rejection needs no override. The approval record and the audit
+entry hold the overridden code.
+
+### Fleecing and bandwidth
+
+With `IP_BACKUP_FLEECING_STORAGE` set, each backup the app starts sends
+`fleecing=enabled=1,storage=<storage>` to Proxmox. Guest writes made during the backup go to that
+storage first. The plan check also tests that the storage is active on the node and that the token
+holds `Datastore.AllocateSpace` on `/storage/<storage>`. Grant that right in Proxmox.
+
+The app never sends `bwlimit`. Proxmox accepts it only from a token with `Sys.Modify` on `/`.
+Set `bwlimit` in `/etc/vzdump.conf` on the Proxmox host to cap backup bandwidth. A slow backup
+storage can stall a running VM, because the VM must wait for old blocks to reach it. Fleecing
+takes that wait off the VM when the fleecing storage is fast. A bandwidth limit does not remove it.
 
 ## Service catalog
 

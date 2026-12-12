@@ -66,6 +66,9 @@ export const buildDrills = (config: Config, options: DrillWiringOptions): BuiltD
       node: dc.node,
       storage: dc.storage,
       range: { from: dc.vmidRange.from, to: dc.vmidRange.to },
+      ...(dc.pool !== null ? { pool: dc.pool } : {}),
+      ...(dc.memoryMib !== null ? { memoryMib: dc.memoryMib } : {}),
+      restoreTimeoutMs: dc.restoreTimeoutMin * 60_000,
     });
     port = adapter;
     poolConflicts = () => adapter.findPoolConflicts();
