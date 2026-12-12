@@ -16,7 +16,7 @@
 
 ## Phase 1: Contracts, port, comparison
 
-- [ ] T001 contracts image-updates.ts (finding, views, API, config); error codes `image.*`; tests
+- [x] T001 contracts image-updates.ts (finding, views, API, config); error codes `image.*`; tests
 - [ ] T002 Port `image-updates` with contract suite; ADR-0063
 - [ ] T003 Tag parsing and comparison (R3) in core; table tests incl. the edge cases
 

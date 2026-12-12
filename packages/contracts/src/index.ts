@@ -24,6 +24,7 @@ export * from "./host-access.js";
 export * from "./host-hygiene.js";
 export * from "./hygiene.js";
 export * from "./iac-findings.js";
+export * from "./image-updates.js";
 export * from "./inbox.js";
 export * from "./inventory.js";
 export * from "./logs.js";
