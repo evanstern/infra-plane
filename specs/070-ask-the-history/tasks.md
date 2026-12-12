@@ -12,6 +12,6 @@
 
 - [x] T006 Server config and wiring; startup validation; fake under `IP_FAKE_SOURCE`
 - [x] T007 Changes-tab suggestion chip and routing
-- [ ] T008 Demo golden case; `pnpm eval:demo`
+- [x] T008 Demo golden case; `pnpm eval:demo`
 - [ ] T009 Docs: sources and deploy variables, token scopes
 - [ ] T010 e2e history spec; Biome, `pnpm check`, token check, deny-list

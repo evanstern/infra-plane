@@ -30,7 +30,44 @@ export interface FakeForge extends ForgeHistoryPort {
   };
 }
 
-const wordsOf = (s: string): string[] => s.toLowerCase().match(/[\p{L}\p{N}-]+/gu) ?? [];
+// Small words match almost any commit message, so a question about something else (the demo walk
+// asks about a coffee machine) would find history. Like a real forge's search, ignore them.
+const STOP = new Set([
+  "the",
+  "and",
+  "are",
+  "was",
+  "for",
+  "has",
+  "with",
+  "that",
+  "its",
+  "why",
+  "how",
+  "what",
+  "who",
+  "when",
+  "where",
+  "this",
+  "these",
+  "those",
+  "like",
+  "from",
+  "does",
+  "did",
+  "say",
+  "says",
+  "which",
+  "there",
+  "their",
+  "them",
+  "you",
+  "your",
+  "can",
+  "will",
+]);
+const wordsOf = (s: string): string[] =>
+  (s.toLowerCase().match(/[\p{L}\p{N}-]+/gu) ?? []).filter((w) => w.length >= 3 && !STOP.has(w));
 
 const rank = <T>(items: readonly T[], query: string, text: (t: T) => string): T[] => {
   const q = new Set(wordsOf(query));
