@@ -19,9 +19,14 @@ import {
   alertGroupViewSchema,
   auditPageSchema,
   type BackupCapabilitiesView,
+  type BackupSkipFields,
+  type BackupSkipList,
+  type BackupSkipWriteResult,
   type BackupStateView,
   type BlastRadiusView,
   backupCapabilitiesSchema,
+  backupSkipListSchema,
+  backupSkipWriteResultSchema,
   backupStateSchema,
   blastRadiusSchema,
   type CaptureDraft,
@@ -1611,4 +1616,42 @@ export function proposeImageBump(id: string, csrf: string | null): Promise<Captu
     captureSubmitResponseSchema,
     { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
   );
+}
+
+// ---- Skipped disks (spec 081) ----
+
+const backupSkipPath = (vmid: number, disk: string) =>
+  `/api/backup-skip/${vmid}/${encodeURIComponent(disk)}`;
+
+/** GET /api/backup-skip: the effective skip list, each entry with its source and its state. */
+export function getBackupSkip(): Promise<BackupSkipList> {
+  return request("/api/backup-skip", null, backupSkipListSchema);
+}
+
+/** PUT /api/backup-skip/:vmid/:disk: writes the app record as given; an empty record drops it. */
+export function putBackupSkip(
+  vmid: number,
+  disk: string,
+  fields: BackupSkipFields,
+  expectedVersion: number | null,
+  csrf: string | null,
+): Promise<BackupSkipWriteResult> {
+  return request(backupSkipPath(vmid, disk), csrf, backupSkipWriteResultSchema, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ...fields, expectedVersion }),
+  });
+}
+
+/** DELETE /api/backup-skip/:vmid/:disk: removes an app entry, or disables a file entry. */
+export function removeBackupSkip(
+  vmid: number,
+  disk: string,
+  version: number | null,
+  csrf: string | null,
+): Promise<BackupSkipWriteResult> {
+  return request(backupSkipPath(vmid, disk), csrf, backupSkipWriteResultSchema, {
+    ...jsonPost({ expectedVersion: version }),
+    method: "DELETE",
+  });
 }

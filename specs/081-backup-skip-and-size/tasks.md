@@ -18,6 +18,6 @@
 ## Phase 4: Web, docs and gates
 
 - [x] T007 Plan page: included disks, skipped disks and warning check boxes (D6, D11)
-- [ ] T008 Settings, "Skipped disks" (D2, D4, D5)
+- [x] T008 Settings, "Skipped disks" (D2, D4, D5)
 - [ ] T009 Docs: skip list, root-only step, limit, fleecing and `bwlimit` (D14)
 - [ ] T010 `pnpm check` and the deny-list check pass
