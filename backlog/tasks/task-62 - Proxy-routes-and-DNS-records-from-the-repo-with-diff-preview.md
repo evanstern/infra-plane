@@ -1,10 +1,11 @@
 ---
 id: TASK-62
 title: Proxy routes and DNS records from the repo, with diff preview
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:52:58Z'
+updated_date: '2026-12-12T05:48:07Z'
 labels:
   - placeholder
   - roadmap
@@ -18,23 +19,24 @@ ordinal: 61000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-**Outcome.** Routing and DNS are versioned in git and pushed through the gate with a diff preview, instead of edited by hand on hosts.
-
-**Scope (from the design research feature map):**
-- Reverse-proxy routes served from the repo (D4).
-- DNS records synced from the repo (D5).
-
-**Builds on:** the runner (TASK-59) and the write gate.
-
-**New ports or adapters:** a reverse-proxy adapter and a DNS adapter.
-
-**Open questions for the spec:**
-- Push model (render files) or pull model (proxy's HTTP provider).
-
-**Readiness:** needs a new component first.
-
-**Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
+Proxy routes and DNS records from the repo, with a diff preview (spec specs/074-routes-and-dns). A network-declarations file in the repo declares routes and records. New ports proxy-routes (traefik-file adapter: renders Traefik dynamic-config files into a managed directory, local or ssh transport; fake) and dns-records (pihole v6 API adapter; fake). A network gate family (route.sync, dns.sync) previews the diff, is fingerprinted on live state and only the operator applies. Routes and DNS records tabs on the mapped service pages. Operator answer 2026-12-12: Traefik files + Pi-hole.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Phase 1: contracts, ports and contract suites, declarations reader
+- [ ] #2 Phase 2: fakes, traefik-file (local and ssh), pihole adapters
+- [ ] #3 Phase 3: network service, gate family, records, Inbox kind, job, operations, redaction
+- [ ] #4 Phase 4: config IP_NETWORK_FILE/IP_NETWORK, wiring, routes, demo
+- [ ] #5 Phase 5: Routes and DNS tabs, Plan sync, diff previews
+- [ ] #6 Phase 6: e2e and docs per adapter; CI check, e2e, gitleaks and deny-list green
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 074 phases 1-6, dispatched to sonnet implementers.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
