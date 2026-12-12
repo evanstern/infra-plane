@@ -32,6 +32,7 @@ export * from "./app/drills/index.js";
 export * from "./app/evals/runner.js";
 export * from "./app/evals/score.js";
 export * from "./app/evals/service.js";
+export * from "./app/expiry/index.js";
 export * from "./app/gate.js";
 export * from "./app/gate-drill.js";
 export * from "./app/gate-host.js";

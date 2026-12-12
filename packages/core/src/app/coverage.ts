@@ -12,11 +12,14 @@ import type {
   CoverageCell,
   CoverageColumn,
   CoverageRow,
+  ExpiryItemView,
+  ExpiryState,
 } from "@infra-plane/contracts";
 import type { CatalogEntry } from "../ports/service-catalog.js";
 import type { Workload } from "../ports/workload-runtime.js";
 import type { BackupState } from "./backups.js";
 import type { CatalogService } from "./catalog.js";
+import type { ExpiryService } from "./expiry/service.js";
 import type { HealthService } from "./health.js";
 import type { InboxService } from "./inbox/service.js";
 import type { RuntimeInventoryService } from "./runtime-inventory.js";
@@ -33,6 +36,8 @@ export interface CoverageServiceOptions {
   };
   /** Present: the Needs you column. A failed read leaves the column out. */
   readonly inbox?: Pick<InboxService, "list">;
+  /** Present: the Expiry column (spec 065). A failed read, or no source, leaves the column out. */
+  readonly expiry?: Pick<ExpiryService, "report">;
   /** Present: the Image-pinned and Log-capped columns. */
   readonly runtime?: Pick<RuntimeInventoryService, "stack" | "hosts">;
   /**
@@ -132,6 +137,34 @@ export const isPinnedImage = (ref: string): boolean => {
 };
 
 const INBOX_HREF = "/inbox";
+
+const EXPIRY_LABEL: Record<ExpiryState, string> = {
+  valid: "Valid",
+  expiring: "Expiring",
+  expired: "Expired",
+};
+
+/** The Expiry cell: the nearest item's state, or not applicable when none sits on the service. */
+const EXPIRY_HREF = "/estate/reports/expiry";
+const expiryCell = (name: string, nearest: ExpiryItemView | undefined): CoverageCell =>
+  nearest
+    ? {
+        column: "expiry",
+        family: "expiry",
+        state: nearest.state,
+        label: EXPIRY_LABEL[nearest.state],
+        href: EXPIRY_HREF,
+        reason: null,
+      }
+    : {
+        ...notApplicable(
+          "expiry",
+          name,
+          "health",
+          "Nothing that expires is placed on this service.",
+        ),
+        href: EXPIRY_HREF,
+      };
 
 /** `<kind>:<id>` of an Inbox item's entity; a service item's id already carries its prefix. */
 const itemKey = (entity: { kind: string; id: string }): string =>
@@ -329,10 +362,28 @@ export const createCoverageService = (opts: CoverageServiceOptions): CoverageSer
     }
   };
 
+  /** Expiry items by entity key, nearest first; null when there is no source or it cannot be read. */
+  const expiryByEntity = async (): Promise<Map<string, ExpiryItemView[]> | null> => {
+    if (!opts.expiry) return null;
+    try {
+      const report = await opts.expiry.report();
+      if (!report.configured) return null;
+      const by = new Map<string, ExpiryItemView[]>();
+      for (const i of report.items) {
+        if (i.entity === null) continue;
+        by.set(i.entity, [...(by.get(i.entity) ?? []), i]);
+      }
+      return by;
+    } catch {
+      return null;
+    }
+  };
+
   return {
     async get() {
       const snap = await catalog.list();
       const inboxByEntity = await inboxCounts();
+      const expiryBy = await expiryByEntity();
       if (backups && backups.state().readAt === null)
         await backups.refreshNow?.().catch(() => undefined);
       const worst = health ? health.worstByEntity() : new Map<string, CheckState>();
@@ -342,6 +393,7 @@ export const createCoverageService = (opts: CoverageServiceOptions): CoverageSer
         ...(inboxByEntity ? (["needs-you"] as const) : []),
         ...(health ? (["monitored"] as const) : []),
         ...(backups ? (["backed-up", "restore-tested"] as const) : []),
+        ...(expiryBy ? (["expiry"] as const) : []),
         "documented",
         ...(runtime ? (["image-pinned", "log-capped"] as const) : []),
       ];
@@ -360,6 +412,14 @@ export const createCoverageService = (opts: CoverageServiceOptions): CoverageSer
         }
         if (health) byColumn.set("monitored", monitored(e, worst));
         if (backupState) for (const c of backupCells(e, backupState)) byColumn.set(c.column, c);
+        if (expiryBy) {
+          const keys = new Set([`service:${e.name}`]);
+          const place = placementEntity(e);
+          if (place) keys.add(place);
+          const mine = [...keys].flatMap((k) => expiryBy.get(k) ?? []);
+          mine.sort((a, b) => Date.parse(a.notAfter) - Date.parse(b.notAfter));
+          byColumn.set("expiry", expiryCell(e.name, mine[0]));
+        }
         byColumn.set("documented", documented(e));
         const ws = workloadsOf(e);
         if (ws !== null) {

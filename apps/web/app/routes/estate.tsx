@@ -12,6 +12,7 @@ import {
   type Coverage,
   getBackupCapabilities,
   getCoverage,
+  getExpiryReport,
   getInventory,
   getServices,
   isSignedOut,
@@ -33,7 +34,7 @@ export function meta(_: Route.MetaArgs) {
 // stream opens in an effect, so the server render never touches EventSource or window.
 export async function clientLoader() {
   return loadSignedIn(async () => {
-    const [inventory, canBackUp, catalog, coverage] = await Promise.all([
+    const [inventory, canBackUp, catalog, coverage, expiry] = await Promise.all([
       getInventory(),
       // Without the capability the button stays hidden; a failed read must not break the page.
       getBackupCapabilities().then(
@@ -43,8 +44,13 @@ export async function clientLoader() {
       // A failed catalog read must not break the page: the node and VM list stays.
       getServices().catch((): CatalogList => ({ entries: [], unreadable: [] })),
       getCoverage().catch((): Coverage => ({ columns: [], rows: [], sources: [] })),
+      // The Expiry report link shows only when a source is configured; a failed read hides it.
+      getExpiryReport().then(
+        (r) => r.configured,
+        () => false,
+      ),
     ]);
-    return { ...inventory, canBackUp, catalog, coverage };
+    return { ...inventory, canBackUp, catalog, coverage, expiry };
   });
 }
 clientLoader.hydrate = true as const;
@@ -69,7 +75,7 @@ function EstateView({
 }: {
   loaderData: Exclude<Route.ComponentProps["loaderData"], SignedOut>;
 }) {
-  const { canBackUp, catalog, coverage, ...initial } = loaderData;
+  const { canBackUp, catalog, coverage, expiry, ...initial } = loaderData;
   const inventory = useLiveInventory(initial);
   const nowMs = useNowMs();
 
@@ -80,7 +86,7 @@ function EstateView({
     <section className="space-y-6">
       <TreeButton />
       <h1 className="text-2xl font-semibold">Estate</h1>
-      <EstateReportsNav />
+      <EstateReportsNav expiry={expiry} />
 
       {stale ? (
         <p

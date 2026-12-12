@@ -33,6 +33,8 @@ export type RecordType =
   | "host-access"
   | "network-sync"
   | "dns-managed"
+  | "expiry-reading"
+  | "expiry-windows"
   | "mcp-upstream";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */

@@ -23,6 +23,7 @@ export type ViewKind =
   | "share"
   | "share-tab"
   | "storage"
+  | "expiry"
   | "backups"
   | "backup-subject"
   | "health"
@@ -164,6 +165,10 @@ export function shareTabView(tab: string): ViewHandle {
 
 export const storageReportView: ViewHandle = () => {
   return { key: "estate:storage", name: "Storage", icon: "view", kind: "storage" };
+};
+
+export const expiryReportView: ViewHandle = () => {
+  return { key: "estate:expiry", name: "Expiry", icon: "view", kind: "expiry" };
 };
 
 const TAB_LABELS: Record<string, string> = {
@@ -434,6 +439,8 @@ export function suggestionsFor(view: ViewInfo): string[] {
       return [`When will ${s} fill?`, `Which hosts mount ${s}?`];
     case "storage":
       return ["Which storage will fill soonest?", "Are any mounts stale?"];
+    case "expiry":
+      return ["What expires next?", "Which tunnels are down?"];
     case "backups":
       return ["Which backups failed recently?", "How are backups scheduled?"];
     case "backup-subject":

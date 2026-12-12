@@ -63,11 +63,16 @@ import {
   type EvalRunList,
   type EvalRunView,
   type EvalSetList,
+  type ExpiryReportView,
+  type ExpiryWindowsPatch,
+  type ExpiryWindowsView,
   entityHealthSchema,
   errorEnvelopeSchema,
   evalRunListSchema,
   evalRunViewSchema,
   evalSetListSchema,
+  expiryReportViewSchema,
+  expiryWindowsViewSchema,
   type FactDisagreement,
   type ForecastDetail,
   factDisagreementSchema,
@@ -1160,6 +1165,35 @@ export function createHostPatchPlan(
 /** "Plan a reboot": the existing `vm.reboot` plan, which an operator approves on its own. */
 export function createRebootPlan(vmid: number, csrf: string | null): Promise<Plan> {
   return createPlan("vm.reboot", vmid, {}, csrf);
+}
+
+// ---- Expiry watch (spec 065) ----
+
+export type { ExpiryReportView, ExpiryWindowsPatch, ExpiryWindowsView };
+
+/** GET /api/expiry: items soonest first, tunnels, each source's status and the windows in force. */
+export function getExpiryReport(): Promise<ExpiryReportView> {
+  return request("/api/expiry", null, expiryReportViewSchema);
+}
+
+/** GET /api/expiry/windows: the effective windows, the file's baseline and the app's overrides. */
+export function getExpiryWindows(): Promise<ExpiryWindowsView> {
+  return request("/api/expiry/windows", null, expiryWindowsViewSchema);
+}
+
+/**
+ * PUT /api/expiry/windows. `expectedVersion` is the version the editor saw (null: no override
+ * yet); `windows: {}` clears the overrides. A stale version answers 409 `expiry.conflict`.
+ */
+export function putExpiryWindows(
+  windows: ExpiryWindowsPatch,
+  expectedVersion: number | null,
+  csrf: string | null,
+): Promise<ExpiryWindowsView> {
+  return request("/api/expiry/windows", csrf, expiryWindowsViewSchema, {
+    ...jsonPost({ expectedVersion, windows }),
+    method: "PUT",
+  });
 }
 
 // ---- Host access (spec 064) ----

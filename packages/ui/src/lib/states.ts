@@ -20,6 +20,7 @@ export type Family =
   | "Check"
   | "Coverage"
   | "Drift"
+  | "Expiry"
   | "Hygiene"
   | "Run"
   | "Capacity"
@@ -211,6 +212,12 @@ export const STATES: readonly StateEntry[] = [
   entry("Drift", "drifted", "CircleAlert", "action", "solid"),
   entry("Drift", "missing", "CircleDashed", "action", "solid"),
   entry("Drift", "unknown", "CircleHelp", "unknown", "pale", { dashed: true }),
+
+  // Expiry (additions-proposal §1.2, spec 065): a certificate, domain or VPN key against its notice
+  // window. `expired` takes the danger hue (§1.6); `expiring` is action solid, no amber.
+  entry("Expiry", "valid", "Circle:filled", "ok", "mid"),
+  entry("Expiry", "expiring", "Hourglass", "action", "solid"),
+  entry("Expiry", "expired", "CircleX:filled", "danger", "solid"),
 
   // Hygiene (additions-proposal §5, spec 048 D5): a host's worst state; no danger hue.
   entry("Hygiene", "current", "CircleCheck:ring", "ok", "mid", { label: "up to date" }),

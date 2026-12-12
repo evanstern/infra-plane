@@ -8,6 +8,7 @@ import { getBlastRadius, getDependencies } from "./dependencies.js";
 import { listDeploys } from "./deploys.js";
 import { getDrift, listDriftChecks } from "./drift.js";
 import { listDrills } from "./drills.js";
+import { expirySetWindows, listExpiry } from "./expiry.js";
 import {
   gatewayUpstreamDisable,
   gatewayUpstreamEnable,
@@ -123,6 +124,8 @@ export const operationRegistry = createRegistry([
   hostAccessDisable,
   hostAccessEnable,
   hostAccessReset,
+  listExpiry,
+  expirySetWindows,
   gatewayUpstreamsList,
   gatewayUpstreamSet,
   gatewayUpstreamDisable,

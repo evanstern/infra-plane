@@ -36,6 +36,7 @@ import type { DocumentService } from "../documents.js";
 import type { DriftService } from "../drift.js";
 import type { DriftCheckService } from "../drift-checks/service.js";
 import type { DrillService } from "../drills/service.js";
+import type { ExpiryService } from "../expiry/service.js";
 import type { Gate } from "../gate.js";
 import type { GatewayService } from "../gateway/relay.js";
 import type { HealthService } from "../health.js";
@@ -70,6 +71,8 @@ export interface OperationServices {
   readonly runtime?: RuntimeInventoryService;
   /** The health service; present when a health source or a runtime host is configured (spec 045). */
   readonly health?: HealthService;
+  /** The expiry service; present when an expiry source is configured (spec 065). */
+  readonly expiry?: ExpiryService;
   /** The host hygiene service; present when a hygiene source is configured (spec 048). */
   readonly hygiene?: HygieneService;
   /** Host access settings (spec 064); present with host hygiene, read-only under the demo. */

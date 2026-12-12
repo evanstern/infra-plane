@@ -429,3 +429,78 @@ describe("needs you", () => {
     expect(cov.columns).not.toContain("needs-you");
   });
 });
+
+describe("expiry (spec 065 D10)", () => {
+  const item = (id: string, entity: string | null, state: string, daysLeft: number, soon = 0) => ({
+    id,
+    kind: "certificate",
+    subject: id,
+    entity,
+    notAfter: new Date(NOW.getTime() + (daysLeft + soon) * 86_400_000).toISOString(),
+    detail: "",
+    source: "demo",
+    state,
+    daysLeft,
+    stale: false,
+    error: null,
+    readAt: NOW.toISOString(),
+  });
+  const expiryOf = (items: ReturnType<typeof item>[], configured = true) =>
+    ({
+      report: async () => ({
+        configured,
+        readAt: NOW.toISOString(),
+        items,
+        tunnels: [],
+        sources: [],
+      }),
+    }) as never;
+
+  it("is absent without an expiry service or without a configured source", async () => {
+    expect((await make([entry("shop")]).get()).columns).not.toContain("expiry");
+    const cov = await make([entry("shop")], { expiry: expiryOf([], false) }).get();
+    expect(cov.columns).not.toContain("expiry");
+  });
+
+  it("sits after Restore-tested and shows the nearest item's state", async () => {
+    const cov = await make([entry("shop", { placement: { vmid: 101 } }), entry("wiki")], {
+      backups: backupsOf([subject("service:shop"), subject("service:wiki")]),
+      expiry: expiryOf([
+        item("far", "vm:101", "valid", 200),
+        item("near", "vm:101", "expiring", 5),
+        item("other", "service:wiki", "expired", -2),
+      ]),
+    }).get();
+    const i = cov.columns.indexOf("expiry");
+    expect(cov.columns[i - 1]).toBe("restore-tested");
+    expect(cell(cov, "shop", "expiry")).toMatchObject({
+      family: "expiry",
+      state: "expiring",
+      label: "Expiring",
+      href: "/estate/reports/expiry",
+    });
+    expect(cell(cov, "wiki", "expiry")).toMatchObject({ family: "expiry", state: "expired" });
+  });
+
+  it("is not applicable when no item sits on the service", async () => {
+    const cov = await make([entry("shop")], {
+      expiry: expiryOf([item("x", "vm:999", "expiring", 3)]),
+    }).get();
+    expect(cell(cov, "shop", "expiry")).toMatchObject({
+      family: "coverage",
+      state: "not-applicable",
+      label: "Not applicable",
+    });
+  });
+
+  it("drops the column when the report cannot be read", async () => {
+    const cov = await make([entry("shop")], {
+      expiry: {
+        report: async () => {
+          throw new Error("down");
+        },
+      } as never,
+    }).get();
+    expect(cov.columns).not.toContain("expiry");
+  });
+});

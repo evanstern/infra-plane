@@ -93,6 +93,7 @@ describe("catalog wire schemas", () => {
       "monitored",
       "backed-up",
       "restore-tested",
+      "expiry",
       "documented",
       "image-pinned",
       "log-capped",
