@@ -1,11 +1,11 @@
 ---
 id: TASK-70
 title: Incidents and postmortem drafts
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T09:01:52Z'
+updated_date: '2026-12-12T09:24:14Z'
 labels:
   - placeholder
   - roadmap
@@ -38,10 +38,10 @@ ordinal: 69000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An operator declares an incident from an alert group or any Inbox item; a critical alert group open over 15 minutes suggests it; agents cannot create or change incidents
-- [ ] #2 The incident page shows evidence, events as a Timeline group, notes, linked plans and the resolution; open incidents are one Cannot wait Inbox item that carries their alerts
-- [ ] #3 On resolve a cited postmortem draft is created; the operator edits it and files it to the knowledge store, and the page shows its URN
-- [ ] #4 Every incident change is versioned and audited, with preview and inverse
+- [x] #1 An operator declares an incident from an alert group or any Inbox item; a critical alert group open over 15 minutes suggests it; agents cannot create or change incidents
+- [x] #2 The incident page shows evidence, events as a Timeline group, notes, linked plans and the resolution; open incidents are one Cannot wait Inbox item that carries their alerts
+- [x] #3 On resolve a cited postmortem draft is created; the operator edits it and files it to the knowledge store, and the page shows its URN
+- [x] #4 Every incident change is versioned and audited, with preview and inverse
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -70,3 +70,9 @@ Phase 2 (T003-T006, web, e2e, screens): check 280/280, e2e 190 passed. Judgment 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Fix pass: read-only audit entries left out of postmortem sources (effect class via injected operation registry; 50a98630).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Incidents (spec 066, ADR-0045): an operator declares an incident from an alert group or any Inbox item (agents cannot); a critical group open past IP_INCIDENT_SUGGEST_AFTER_MINUTES suggests it; alerts on the same entities join while open and their group items fold into one incident.open item under Cannot wait. The /incidents/:id page shows evidence, members, events as a Timeline group, notes, linked plans and the resolution. On resolve the assistant drafts a cited postmortem (template fallback), the operator edits it and files it through the KnowledgeStorePort (Akashic adapter; IP_INCIDENT_KNOWLEDGE_STORE) to urn:infra-plane:postmortem:<id>. Every change is an operator-only operation with preview and inverse, versioned and audited. Check 304/304, e2e 198/198 on real Postgres.
+<!-- SECTION:FINAL_SUMMARY:END -->
