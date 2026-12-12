@@ -66,3 +66,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0072](0072-more-agent-runtimes.md)                    | More agent runtimes behind an unchanged port: Paperclip polled, OpenClaw streamed    | Accepted           |
 | [0073](0073-agent-fix-pull-requests.md)                | Agent fix pull requests: draft only, the forge's review is the gate                  | Accepted           |
 | [0074](0074-executable-runbooks.md)                    | Executable runbooks, Markdown cells that run infra-plane's own tools                 | Accepted           |
+| [0075](0075-runbook-host-commands.md)                  | Runbook host commands, an operator-only exception to the no-arbitrary-command rule   | Accepted           |
