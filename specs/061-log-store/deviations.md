@@ -111,3 +111,17 @@ groups are simply summed and may double count. `compile()` shows the first group
 Evaluation points sit on epoch multiples of the step and count the step before them, so a bucket
 starts at point minus step. The first and last buckets can include lines up to one step outside
 `from` and `to`. Chart and gap filling use the same epoch grid.
+
+## D10. Pattern templates and scan paging (T008)
+
+- R4 says "IPv4/IPv6 with port"; US3 scenario 1 expects `connection refused to <ip>:<n>`. The
+  build masks the address to `<ip>` and leaves the port to the number rule, which gives the
+  scenario's text. Hex needs at least one letter a to f (a run of digits is a number). A number
+  directly after a letter or underscore is kept (`http2`).
+- A store may cap one answer below the scan limit (Loki's default cap is 5,000 entries), so the
+  service pages: it reads newest first, then asks again with `to` one millisecond before the oldest
+  line returned, until the scan limit or the end of the window. A line sharing that millisecond may
+  be skipped at a page boundary. `sampled` is true when either window stopped at the scan limit
+  with older lines left; a pattern then called "new" may only be unsampled in the earlier window.
+- The example line is the pattern's newest sampled line, redacted and cut; `firstSeen` is the
+  oldest sampled line. A rising factor is rounded to one decimal.

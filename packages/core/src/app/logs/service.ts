@@ -11,6 +11,8 @@ import type {
   LogQueryPage,
   LogStoreView,
   LogWindow,
+  NewSinceQuery,
+  PatternReport,
   StoreLogLineView,
 } from "@infra-plane/contracts";
 import { GateError } from "../../domain/plan.js";
@@ -30,6 +32,7 @@ import {
   type LogWorld,
   placeEntities,
 } from "./mapping.js";
+import { computePatterns } from "./patterns.js";
 
 export const DEFAULT_UI_LINES = 500;
 export const DEFAULT_API_LINES = 5000;
@@ -61,6 +64,8 @@ export interface LogService {
   query(input: LogQueryInput, surface?: LogSurface): Promise<LogQueryPage>;
   native(input: LogNativeInput, surface?: LogSurface): Promise<LogQueryPage>;
   count(input: LogCountInput): Promise<LogCounts>;
+  /** Patterns new in the last `hours` (default 24) against the `hours` before, or rising 10x. */
+  newSince(input: NewSinceQuery): Promise<PatternReport>;
   /** The store as Settings shows it. */
   view(): LogStoreView;
 }
@@ -199,7 +204,77 @@ export const createLogService = (opts: LogServiceOptions): LogService => {
     retentionDays: store.capabilities().retentionDays,
   });
 
+  /**
+   * Reads a window newest first, a page at a time, up to `max` lines (a store may cap one answer
+   * below the scan limit). `sampled`: lines older than the ones returned exist. A line that shares
+   * the millisecond of a page's oldest line may be skipped at the boundary.
+   */
+  const scan = async (
+    base: LogQuery,
+    max: number,
+  ): Promise<{ lines: StoreLogLine[]; sampled: boolean }> => {
+    const lines: StoreLogLine[] = [];
+    let to = base.to;
+    let more = false;
+    while (lines.length < max) {
+      const r = await guarded(false, () =>
+        store.query(
+          { ...base, to, limit: Math.min(limits.apiLines, max - lines.length) },
+          deadline(),
+        ),
+      );
+      lines.push(...r.lines);
+      more = r.more;
+      const oldest = r.lines.at(-1);
+      if (!r.more || !oldest) {
+        more = false;
+        break;
+      }
+      to = new Date(oldest.at.getTime() - 1);
+      if (to.getTime() <= base.from.getTime()) {
+        more = false;
+        break;
+      }
+    }
+    return { lines, sampled: more && lines.length >= max };
+  };
+
   return {
+    async newSince(input) {
+      const hours = input.hours ?? 24;
+      const world = await opts.world();
+      const now = opts.clock();
+      const span = hours * 3_600_000;
+      const split = new Date(now.getTime() - span);
+      const placed = placeEntities(world, labels, input.entity ? [input.entity] : []);
+      if (placed.unplaced.length > 0)
+        throw new GateError(
+          "logs.unplaced_entity",
+          `Cannot place on the log store: ${placed.unplaced.join(", ")}.`,
+          { unplaced: placed.unplaced },
+        );
+      const q = (from: Date, to: Date): LogQuery => ({
+        selectors: placed.groups,
+        terms: [],
+        excludeTerms: [],
+        level: null,
+        from,
+        to,
+        limit: limits.apiLines,
+      });
+      const current = await scan(q(split, now), limits.patternScan);
+      const previous = await scan(q(new Date(split.getTime() - span), split), limits.patternScan);
+      return {
+        patterns: computePatterns(current.lines, previous.lines, (l) =>
+          entityOfLine(world, labels, l.labels),
+        ),
+        scanned: current.lines.length,
+        sampled: current.sampled || previous.sampled,
+        hours,
+        readAt: now.toISOString(),
+      };
+    },
+
     async query(input, surface = "api") {
       const world = await opts.world();
       const q = toQuery(input, world, surface);
