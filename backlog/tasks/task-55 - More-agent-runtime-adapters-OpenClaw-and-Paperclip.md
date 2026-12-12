@@ -1,10 +1,10 @@
 ---
 id: TASK-55
 title: 'More agent-runtime adapters: OpenClaw and Paperclip'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:52:57Z'
+updated_date: '2026-12-12T10:08:34Z'
 labels:
   - placeholder
   - roadmap
@@ -40,4 +40,6 @@ ordinal: 54000
 
 <!-- SECTION:NOTES:BEGIN -->
 Product design (TASK-96): No new screen. Each runtime is a row in Settings under agent runtimes; runs look the same on any runtime (docs/design/product/SPEC.md sections 10, 14.4). No design-system additions.
+
+Spec 079 (specs/079-more-agent-runtimes). Evan 2026-12-12 09:53Z: Paperclip first, then OpenClaw (both in this card per its scope). ADR-0072.
 <!-- SECTION:NOTES:END -->
