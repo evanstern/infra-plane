@@ -14,8 +14,15 @@ import {
   createAgentRuntimeService,
   createRunFollower,
   type Gate,
+  invokeOperation,
+  type OperationServices,
+  operationRegistry,
+  portFeatures,
   type RecordStorePort,
   type RunFollower,
+  resolveKeyToolSet,
+  roleOf,
+  toolSetForRole,
 } from "@infra-plane/core";
 import type { Config, Env } from "./config.js";
 
@@ -29,12 +36,25 @@ export interface AgentWiringDeps {
   readonly env?: Env;
 }
 
+/**
+ * The services operations run on, for the demo agent's tool calls. The app builds them after the
+ * agent services, so createApp binds them once they exist; the scripted agent reads them only when
+ * a run is polled, long after that.
+ */
+export interface OperationsBinding {
+  bind(services: () => OperationServices): void;
+}
+
 export interface AgentServices {
   readonly agentRuntimes: AgentRuntimeService;
   readonly agentRuns: AgentRunService;
+  readonly operations: OperationsBinding;
 }
 
-const factoriesFor = (deps: AgentWiringDeps): Record<string, AgentRuntimeFactory> => {
+const factoriesFor = (
+  deps: AgentWiringDeps,
+  operations: () => OperationServices,
+): Record<string, AgentRuntimeFactory> => {
   const factories: Record<string, AgentRuntimeFactory> = {
     // The record holds the base URL; the service has already read the key by its configured name.
     hermes: ({ record, apiKey }) => {
@@ -49,6 +69,34 @@ const factoriesFor = (deps: AgentWiringDeps): Record<string, AgentRuntimeFactory
         // The demo's agent proposes a plan the way a real one does: through the gate, as the
         // runtime's own agent key. It can propose; only an operator can approve (ADR-0009).
         defaultScript: "plan",
+        // The scripted agent's tool calls go through the same operations an MCP client reaches,
+        // as the runtime's own key and with its tool set, so they are audited and bounded alike.
+        ...{
+          callTool: async ({
+            name,
+            arguments: args,
+          }: {
+            name: string;
+            arguments: Record<string, unknown>;
+          }) => {
+            const services = operations();
+            const { registry } = resolveKeyToolSet(
+              operationRegistry,
+              toolSetForRole(roleOf(record)),
+              portFeatures(services),
+            );
+            const out = await invokeOperation(registry, name, args, {
+              services,
+              actor: { kind: "agent", keyId: record.keyId },
+              surface: "mcp",
+              caller: { keyId: record.keyId, keyName: `runtime: ${record.name}` },
+            });
+            if (out.kind === "ok") return out.value;
+            if (out.kind === "refused") throw new Error(out.detail);
+            if (out.kind === "failed") throw new Error(out.reason);
+            throw new Error(out.kind);
+          },
+        },
         proposePlan: async ({ arguments: args }) => {
           const { action, vmid, params } = args as {
             action: string;
@@ -68,10 +116,19 @@ const factoriesFor = (deps: AgentWiringDeps): Record<string, AgentRuntimeFactory
 
 export const buildAgentServices = (deps: AgentWiringDeps): AgentServices => {
   const env = deps.env ?? process.env;
+  let bound: (() => OperationServices) | null = null;
+  const operations: OperationsBinding = {
+    bind: (services) => {
+      bound = services;
+    },
+  };
   const agentRuntimes = createAgentRuntimeService({
     store: deps.store,
     agentKeys: deps.agentKeys,
-    factories: factoriesFor(deps),
+    factories: factoriesFor(deps, () => {
+      if (!bound) throw new Error("the operation services are not ready");
+      return bound();
+    }),
     env: (name) => env[name],
     clock: deps.clock,
   });
@@ -81,7 +138,7 @@ export const buildAgentServices = (deps: AgentWiringDeps): AgentServices => {
     plans: deps.gate,
     clock: deps.clock,
   });
-  return { agentRuntimes, agentRuns };
+  return { agentRuntimes, agentRuns, operations };
 };
 
 /** The configured runtime of the demo (IP_AGENT_RUNTIME=fake), added once. No-op otherwise. */
@@ -91,6 +148,12 @@ export const ensureConfiguredAgentRuntime = async (
 ): Promise<void> => {
   if (config.agentRuntime?.kind === "fake") {
     await services.agentRuntimes.ensure("system", { name: "demo-agent", kind: "fake" });
+    // The investigator's key carries the investigator tool set (spec 053 D1).
+    await services.agentRuntimes.ensure("system", {
+      name: "demo-investigator",
+      kind: "fake",
+      role: "investigator",
+    });
   }
 };
 

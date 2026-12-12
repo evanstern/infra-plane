@@ -36,3 +36,26 @@ the inbox item-kind registry and the context-source port.
 
 `pnpm check` (baseline store-postgres only), deny-list, both golden files, token check, no
 live runtime run.
+
+## Phase 1 decisions
+
+- **start_investigation representation (Q1 open).** ADR-0022's four effect classes stay closed.
+  The operation is `effect: "record"` with a new optional `mark: "run"` on the Operation type.
+  `record` is what makes chat hold the call for confirmation with a preview (spec 040); `mark`
+  is what the confirmation and the tool row show as "starts a run" (the UI `EffectMark` already
+  has `run`). It is in `OPERATOR_ONLY_OPERATIONS` and in no tool set. If Q1 resolves to a fifth
+  effect class, only this one field changes.
+- **report_hypothesis is a `record` operation** the investigator's key performs on its own open
+  run. It is in `INVESTIGATOR_ONLY_OPERATIONS`, not in the default set or any chat set.
+- **Envelope.** `{ untrusted: true, source, content }` wraps the whole former result as
+  `content`. tools/list carries input schemas only, so no golden changes. The `get_task_log`
+  display projector unwraps it.
+- **Runbook match.** A document is a runbook when `IP_RUNBOOK_MATCH` (default `runbook`,
+  case-insensitive) is in its title, locator or id. Only `document` sources are searched. A
+  document id is `<source>:<item id>`.
+- **Runbook loaded.** `get_document` of a runbook is noted on the caller runtime's only open
+  investigation (none or several: not noted), bounded at 10.
+- **Subject.** An inbox item id (known kind prefix) resolves to its title and evidence ids
+  (`<item id>#<n>`); anything else is an entity reference passed as context.
+- **Demo.** `IP_AGENT_RUNTIME=fake` also configures `demo-investigator`; the scripted agent's tool
+  calls run through the operation registry as that runtime's own key.

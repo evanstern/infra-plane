@@ -7,11 +7,11 @@
 - [x] T002 Core: `agent.investigator` tool set; runtime role on add issues the key with it
 - [x] T003 Core: untrusted envelope on get_workload_logs, get_task_log and the new document
       tools (agent and chat surfaces); tests on every listed tool
-- [ ] T004 Core: `find_runbook`, `get_document` over the context-source port;
+- [x] T004 Core: `find_runbook`, `get_document` over the context-source port;
       `report_hypothesis` scoped to the caller runtime's own open run; bounds
-- [ ] T005 Core: `startInvestigation` (template, subject, one open per subject, needs an
+- [x] T005 Core: `startInvestigation` (template, subject, one open per subject, needs an
       investigator runtime); `start_investigation` operation for chat with confirmation
-- [ ] T006 MCP investigator golden file; default golden unchanged; fake `investigate` script;
+- [x] T006 MCP investigator golden file; default golden unchanged; fake `investigate` script;
       API routes; tests for SC2
 
 ## Phase 2: Web and UI
