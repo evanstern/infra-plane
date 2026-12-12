@@ -43,7 +43,10 @@ test.describe("dependency map and blast radius", () => {
       .getByRole("link", { name: "Dependencies" })
       .click();
     const needs = page.getByRole("table", { name: "Needs" });
-    const row = needs.getByRole("row").filter({ hasText: "Stack proxy" });
+    const row = needs
+      .getByRole("row")
+      .filter({ hasText: "Stack proxy" })
+      .filter({ hasText: "mounts volume shared_assets" });
     await expect(row).toContainText("mounts volume shared_assets");
     await expect(row).toContainText("Discovered");
     await expect(page.getByRole("table", { name: "Needed by" })).toBeVisible();
