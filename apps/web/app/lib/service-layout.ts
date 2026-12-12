@@ -5,11 +5,13 @@ import type { CoverageRow, TimelineEventView } from "@infra-plane/contracts";
 import {
   type CatalogEntry,
   type EntityHealth,
+  type FactDisagreement,
   getBackupSubject,
   getCoverage,
   getInventory,
   getRuntimeHosts,
   getService,
+  getServiceDisagreements,
   getStackDetail,
   listTimeline,
 } from "~/lib/api";
@@ -40,6 +42,8 @@ export interface ServiceLayoutData {
   health: EntityHealth | null;
   /** The backup subject the Backups tab shows; null when there is none. */
   backupKey: string | null;
+  /** Catalog facts that live state contradicts (spec 056); empty when none, or when it could not be read. */
+  disagreements: FactDisagreement[];
   /** The last few changes on the service (or its stack), newest first, for the Overview. */
   recent: TimelineEventView[];
 }
@@ -57,6 +61,7 @@ const EMPTY = (name: string): ServiceLayoutData => ({
   row: null,
   health: null,
   backupKey: null,
+  disagreements: [],
   recent: [],
 });
 
@@ -67,7 +72,7 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
   const placement = entry.placement;
   const placeKey = placementEntityKey(placement);
   const subject = backupSubjectKey(entry);
-  const [coverage, inventory, hosts, ownHealth, placedHealth, backupKnown, recent] =
+  const [coverage, inventory, hosts, ownHealth, placedHealth, backupKnown, recent, disagreements] =
     await Promise.all([
       getCoverage().catch(() => null),
       getInventory().catch(() => null),
@@ -84,6 +89,7 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
         (page) => page.events,
         () => [],
       ),
+      getServiceDisagreements(name).catch((): FactDisagreement[] => []),
     ]);
 
   let stack: StackLayoutData | null = null;
@@ -129,7 +135,7 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
       backups: backupKey !== null,
       health: health !== null,
       logs: stack?.host.capabilities.logs === true,
-      docs: entry.docs.length > 0,
+      docs: entry.docs.length > 0 || disagreements.length > 0,
     }),
     stack,
     placementMissing,
@@ -137,6 +143,7 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
     row: coverage?.rows.find((r) => r.service === name) ?? null,
     health,
     backupKey,
+    disagreements,
     recent,
   };
 }

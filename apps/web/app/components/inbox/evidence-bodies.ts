@@ -4,6 +4,7 @@
 import type { ComponentType } from "react";
 import type { InboxItem } from "~/lib/api";
 import { CheckHistoryBody } from "./check-history-body";
+import { DriftBody } from "./drift-body";
 
 export type EvidenceBody = ComponentType<{ item: InboxItem }>;
 
@@ -22,3 +23,6 @@ export function evidenceBodyFor(kind: string): EvidenceBody | null {
 // The check kinds of spec 045 show the check's recent results.
 registerEvidenceBody("check.down", CheckHistoryBody);
 registerEvidenceBody("check.silent", CheckHistoryBody);
+
+// The drift kind of spec 056 shows the stack's declared and running images side by side.
+registerEvidenceBody("drift.detected", DriftBody);
