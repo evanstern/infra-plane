@@ -178,6 +178,13 @@ export const notificationSettingsViewSchema = z.object({
 });
 export type NotificationSettingsView = z.infer<typeof notificationSettingsViewSchema>;
 
+/** The answer of "Send a test": the push is recorded either way; `error` is a port error code. */
+export const testSendResultSchema = z.object({
+  outcome: notificationOutcomeSchema,
+  error: z.string().nullable(),
+});
+export type TestSendResult = z.infer<typeof testSendResultSchema>;
+
 // --- Deployment file (`IP_ALERTS_FILE`) ------------------------------------------------------
 
 const name = z.string().min(1).max(64);

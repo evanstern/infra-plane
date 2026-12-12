@@ -61,7 +61,7 @@ export const demoAlertsConfig = (): AlertsConfig =>
         kind: "activity",
         entity: "workload:docker-example-01/demo-shop-web",
         floorPct: 1,
-        window: "30m",
+        window: "2m",
       },
       {
         name: "demo-backup-fresh",
