@@ -1,11 +1,11 @@
 ---
 id: TASK-43
 title: 'Storage health: network share reachability, stale mounts, capacity forecast'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T01:52:11Z'
+updated_date: '2026-12-12T02:41:00Z'
 labels:
   - placeholder
   - roadmap
@@ -39,10 +39,10 @@ ordinal: 42000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Storage port takes several adapters and instances; shares are entities grouped by instance in the tree; Settings lists instances
-- [ ] #2 Declared client mounts are probed; stale, missing, read-only and unreachable mounts show as checks on share and VM Health tabs and the Health report
-- [ ] #3 Remount is a gated plan (preview, approval, audit, Timeline event), built and tested against fakes only
-- [ ] #4 Capacity forecast for shares, volumes and VM disks with chart and fill date; storage.will-fill Inbox kind; Storage report
+- [x] #1 Storage port takes several adapters and instances; shares are entities grouped by instance in the tree; Settings lists instances
+- [x] #2 Declared client mounts are probed; stale, missing, read-only and unreachable mounts show as checks on share and VM Health tabs and the Health report
+- [x] #3 Remount is a gated plan (preview, approval, audit, Timeline event), built and tested against fakes only
+- [x] #4 Capacity forecast for shares, volumes and VM disks with chart and fill date; storage.will-fill Inbox kind; Storage report
 - [x] #5 First real storage adapter is the operator's pick, plus fakes; no adapter writes to the NAS
 - [x] #6 Open questions Q-A, Q-B, Q-C answered by the operator
 <!-- AC:END -->
@@ -72,4 +72,13 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (review fix: time-scaled capacity chart, legend, status wording; served= from the implementer's report)
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(main merge after TASK-42, 68, 40, 56, reports; served= from the implementer's report)
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Storage health on two new ports (ADR-0032): a multi-instance Storage port (Synology DSM read-only, the operator's pick, plus a fake) and a Mount-probe port (SSH, read-only probe; remount through the gate as a plan, the operator's pick, plus a fake). Shares are entities (share:<instance>/<share>) with a Share page, an estate-tree Shares group per instance, and a Storage report. Mount and volume checks join the Health report as the storage check source. Capacity samples are infra-plane records; a linear 30-day fit with a 90-day horizon (the operator's pick) forecasts fill dates for shares, volumes and VM disks, shown on a time-scaled chart and as the storage.will-fill Inbox kind with the new Capacity family. Settings lists instances and probes. Deviations D1-D37 in specs/060-storage-health/deviations.md (DSM field names unverified live; no retention pruning since the store has no delete). Nothing touches a real NAS or host; a live probe or remount needs the operator's go-ahead.
+<!-- SECTION:FINAL_SUMMARY:END -->
