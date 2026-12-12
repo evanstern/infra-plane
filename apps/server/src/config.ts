@@ -159,6 +159,11 @@ export interface HygieneTargetEntry {
    * base folder. Absent: the host cannot be an archive drill host. The key is never in the file.
    */
   readonly drill?: HygienePatchEntry;
+  /**
+   * The runbook account (spec 119, ADR-0075): the user a runbook's host command runs as. Absent:
+   * the host cannot run a command. The key is never in the file.
+   */
+  readonly runbook?: HygienePatchEntry;
 }
 
 /** The patch account of a hygiene target: its user, and the variable that holds its private key. */
@@ -548,6 +553,8 @@ export interface Config {
   } | null;
   /** Pull requests one agent key may open per rolling 24 hours; 0 is no cap (IP_AGENT_PR_DAILY_MAX). */
   readonly agentPrDailyMax: number;
+  /** The credential broker (spec 115, ADR-0101). Every default keeps today's behaviour. */
+  readonly broker: BrokerConfig;
   /**
    * MCP search/fetch servers configured as context sources (spec 071), from IP_MCP_SOURCES_FILE.
    * Empty when unset. Each token comes from the variable its entry names (or that variable's
@@ -601,6 +608,11 @@ export interface Config {
   readonly alerts: AlertsSettings | null;
   /** Host hygiene (spec 048). Null when neither IP_HYGIENE nor IP_HYGIENE_HOSTS_FILE is set. */
   readonly hygiene: HygieneConfig | null;
+  /**
+   * Runbook host commands (spec 119, ADR-0075): `ssh` (the hosts' runbook accounts), `fake` (the
+   * demo) or null (off: a command cell cannot run).
+   */
+  readonly runbookCommands: "ssh" | "fake" | null;
   /** Restore drills (spec 049). Null when IP_DRILL is unset: the feature is absent. */
   readonly drill: DrillConfig | null;
   /** Archive drills (spec 082). Null when IP_DRILL_ARCHIVE is unset. */
@@ -676,6 +688,32 @@ export type AgentRuntimeConfig =
       readonly token: string;
       readonly agent: string | undefined;
     };
+
+/** Where a broker reads its root secret: the variables the deployment holds, or an item in the vault. */
+export type BrokerRootConfig =
+  | { readonly source: "env" }
+  | { readonly source: "vaultwarden"; readonly item: string };
+
+/** The credential broker's configuration (spec 115). */
+export interface BrokerConfig {
+  readonly proxmox: {
+    /** `static`: today's token. `mint`: a token per action. `fake`: the demo's. */
+    readonly mode: "static" | "mint" | "fake";
+    readonly role: string | undefined;
+    readonly root: BrokerRootConfig;
+  };
+  readonly github: {
+    /** `static`: today's token. `app`: an installation token per change. `fake`: the demo's. */
+    readonly mode: "static" | "app" | "fake";
+    readonly appId: string | undefined;
+    /** A file holding the App's private key; read for one issue and dropped. */
+    readonly keyFile: string | undefined;
+    readonly installationId: string | undefined;
+    readonly root: BrokerRootConfig;
+  };
+  /** The operator's `bw serve` endpoint; null when unset. */
+  readonly vaultwardenServeUrl: string | null;
+}
 
 export type Env = Readonly<Record<string, string | undefined>>;
 export type ReadSecretFile = (path: string) => string;
@@ -825,6 +863,20 @@ const schema = z.object({
     .default(10),
   IP_GITHUB_TOKEN: optional,
   IP_GITHUB_API_URL: optional,
+  // The credential broker (spec 115, ADR-0101). Unset keeps today's long-lived credentials.
+  IP_BROKER_PROXMOX: z
+    .enum(["static", "mint", "fake"], { error: 'must be "static" or "mint"' })
+    .default("static"),
+  IP_BROKER_PVE_ROLE: optional,
+  IP_BROKER_GITHUB: z
+    .enum(["static", "app", "fake"], { error: 'must be "static" or "app"' })
+    .default("static"),
+  IP_BROKER_GITHUB_APP_ID: optional,
+  IP_BROKER_GITHUB_APP_KEY_FILE: optional,
+  IP_BROKER_GITHUB_INSTALLATION_ID: optional,
+  IP_VAULTWARDEN_SERVE_URL: optional,
+  IP_BROKER_ROOT_PROXMOX: optional,
+  IP_BROKER_ROOT_GITHUB: optional,
   // Golden sets of a deployment (spec 068): comma-separated `name=path` pairs. Each path is a
   // golden set JSON file outside the repo; the name must equal the file's own `name`. Checked at
   // start-up; changing a file takes a restart. Example: IP_EVAL_SETS=site=/etc/ip/evals/site.json
@@ -919,6 +971,7 @@ const schema = z.object({
   IP_ALERTS_FILE: optional,
   IP_HYGIENE: z.enum(["fake", "ssh"], { error: 'must be "fake" or "ssh"' }).optional(),
   IP_HYGIENE_HOSTS_FILE: optional,
+  IP_RUNBOOK_COMMANDS: z.enum(["fake", "ssh"], { error: 'must be "fake" or "ssh"' }).optional(),
   IP_DRILL: z.enum(["fake", "proxmox"], { error: 'must be "fake" or "proxmox"' }).optional(),
   IP_DRILL_VMID_RANGE: optional,
   IP_DRILL_NODE: optional,
@@ -1365,6 +1418,15 @@ const hygieneHostsFileSchema = z
           .strict()
           .optional(),
         drill: z
+          .object({
+            user: z.string().min(1, "must not be empty"),
+            identityEnv: z
+              .string()
+              .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be an environment variable name"),
+          })
+          .strict()
+          .optional(),
+        runbook: z
           .object({
             user: z.string().min(1, "must not be empty"),
             identityEnv: z
@@ -2166,15 +2228,21 @@ const readHygieneTargets = (
     if (t.drill && (env[t.drill.identityEnv] ?? "") === "") {
       add(at, `drill.identityEnv ${t.drill.identityEnv} is not set`);
     }
+    if (t.runbook && (env[t.runbook.identityEnv] ?? "") === "") {
+      add(at, `runbook.identityEnv ${t.runbook.identityEnv} is not set`);
+    }
   });
   if (problems.length > start) return null;
   // `patch` is left out, not undefined, for a target that has none.
-  return parsed.data.map(({ patch, drill, ...t }) => ({
+  return parsed.data.map(({ patch, drill, runbook, ...t }) => ({
     ...t,
     ...(patch ? { patch: { ...patch } } : {}),
     ...(drill ? { drill: { ...drill } } : {}),
+    ...(runbook ? { runbook: { ...runbook } } : {}),
   }));
 };
+
+const HEALTH_HYPERVISOR_DOCS = 'see docs/health-sources.md, "Hypervisor"';
 
 /**
  * Parses and checks the health sources file; problems name the file, the source and the rule,
@@ -2242,6 +2310,23 @@ const readHealthSources = (
     seen.add(s.name);
     if (s.kind === "fake") {
       add(at, "kind fake is only for the demo (IP_HEALTH=fake)");
+      return;
+    }
+    if (s.kind === "hypervisor") {
+      // Spec 106 (ADR-0090): reads through the hypervisor already configured (IP_HYPERVISOR).
+      for (const k of [
+        "url",
+        "tokenEnv",
+        "usernameEnv",
+        "identityEnv",
+        "passwordEnv",
+        "placement",
+        "overrides",
+      ] as const) {
+        if (s[k] !== undefined) {
+          add(at, `${k} is not used by kind hypervisor; ${HEALTH_HYPERVISOR_DOCS}`);
+        }
+      }
       return;
     }
     if (s.url === undefined) add(at, "url is required");
@@ -2629,8 +2714,6 @@ const readNetworkFile = (
   }
   const data: NetworkFile = parsed.data;
   const production = env.NODE_ENV === "production";
-  const hostEntities =
-    hygiene?.source === "file" ? new Set(hygiene.targets.map((t) => t.entity)) : new Set<string>();
   const proxies: NetworkProxyEntry[] = [];
   const seenProxy = new Set<string>();
   data.proxies.forEach((p, i) => {
@@ -2646,12 +2729,6 @@ const readNetworkFile = (
       if (p.transport === "ssh") {
         if (p.host === undefined) {
           add(PROXY_DOC, at, "host is required for transport ssh (a host-access entity)");
-        } else if (!hostEntities.has(p.host)) {
-          add(
-            PROXY_DOC,
-            at,
-            `host ${p.host} is not a target of the host hygiene file (IP_HYGIENE_HOSTS_FILE)`,
-          );
         }
       } else if (p.host !== undefined) {
         add(PROXY_DOC, at, "host is only used by transport ssh");
@@ -3273,6 +3350,114 @@ const readAlertsFile = (
   return problems.length > start ? null : c;
 };
 
+/** A Proxmox role name, spliced into an ACL call, so it is held strict. */
+const BROKER_ROLE = /^[A-Za-z0-9._-]{1,64}$/;
+
+/**
+ * Reads the credential broker's variables (spec 115). Problems name the variable and the rule,
+ * never a value. Static is the default for both kinds and needs nothing else.
+ */
+const readBroker = (
+  e: {
+    readonly NODE_ENV?: string | undefined;
+    readonly IP_BROKER_PROXMOX: "static" | "mint" | "fake";
+    readonly IP_BROKER_PVE_ROLE?: string | undefined;
+    readonly IP_BROKER_GITHUB: "static" | "app" | "fake";
+    readonly IP_BROKER_GITHUB_APP_ID?: string | undefined;
+    readonly IP_BROKER_GITHUB_APP_KEY_FILE?: string | undefined;
+    readonly IP_BROKER_GITHUB_INSTALLATION_ID?: string | undefined;
+    readonly IP_VAULTWARDEN_SERVE_URL?: string | undefined;
+    readonly IP_BROKER_ROOT_PROXMOX?: string | undefined;
+    readonly IP_BROKER_ROOT_GITHUB?: string | undefined;
+    readonly IP_CHANGE_REPOS?: string | undefined;
+    readonly IP_AGENT_PR_REPOS?: string | undefined;
+  },
+  hypervisor: Config["hypervisor"],
+  problems: string[],
+): BrokerConfig => {
+  const serve = e.IP_VAULTWARDEN_SERVE_URL;
+  if (serve !== undefined && !httpUrl.safeParse(serve).success) {
+    problems.push("IP_VAULTWARDEN_SERVE_URL: must be an http(s) URL");
+  }
+  const rootOf = (name: "IP_BROKER_ROOT_PROXMOX" | "IP_BROKER_ROOT_GITHUB"): BrokerRootConfig => {
+    const item = e[name];
+    if (item === undefined) return { source: "env" };
+    if (serve === undefined) {
+      problems.push(`${name}: needs IP_VAULTWARDEN_SERVE_URL (the vault the item is read from)`);
+    }
+    return { source: "vaultwarden", item };
+  };
+  const demoOnly = (name: string) => {
+    if (e.NODE_ENV === "production") {
+      problems.push(`${name}: fake is not allowed when NODE_ENV=production`);
+    }
+  };
+
+  const pveMode = e.IP_BROKER_PROXMOX;
+  if (pveMode === "mint") {
+    if (hypervisor.kind !== "proxmox") {
+      problems.push("IP_BROKER_PROXMOX: mint needs IP_HYPERVISOR=proxmox");
+    }
+    if (e.IP_BROKER_PVE_ROLE === undefined) {
+      problems.push("IP_BROKER_PVE_ROLE: is required when IP_BROKER_PROXMOX=mint");
+    } else if (!BROKER_ROLE.test(e.IP_BROKER_PVE_ROLE)) {
+      problems.push("IP_BROKER_PVE_ROLE: must be a Proxmox role name (letters, digits, . - _)");
+    }
+  } else {
+    if (e.IP_BROKER_PVE_ROLE !== undefined) {
+      problems.push("IP_BROKER_PVE_ROLE: is only used with IP_BROKER_PROXMOX=mint");
+    }
+    if (e.IP_BROKER_ROOT_PROXMOX !== undefined) {
+      problems.push("IP_BROKER_ROOT_PROXMOX: is only used with IP_BROKER_PROXMOX=mint");
+    }
+    if (pveMode === "fake") demoOnly("IP_BROKER_PROXMOX");
+  }
+
+  const ghMode = e.IP_BROKER_GITHUB;
+  const appVars = [
+    "IP_BROKER_GITHUB_APP_ID",
+    "IP_BROKER_GITHUB_APP_KEY_FILE",
+    "IP_BROKER_GITHUB_INSTALLATION_ID",
+    "IP_BROKER_ROOT_GITHUB",
+  ] as const;
+  if (ghMode === "app") {
+    if (e.IP_BROKER_GITHUB_APP_ID === undefined) {
+      problems.push("IP_BROKER_GITHUB_APP_ID: is required when IP_BROKER_GITHUB=app");
+    }
+    if (e.IP_BROKER_GITHUB_APP_KEY_FILE === undefined && e.IP_BROKER_ROOT_GITHUB === undefined) {
+      problems.push(
+        "IP_BROKER_GITHUB_APP_KEY_FILE: is required when IP_BROKER_GITHUB=app (or name the key's vault item in IP_BROKER_ROOT_GITHUB)",
+      );
+    }
+    if (e.IP_CHANGE_REPOS === undefined && e.IP_AGENT_PR_REPOS === undefined) {
+      problems.push(
+        "IP_BROKER_GITHUB: app needs IP_CHANGE_REPOS or IP_AGENT_PR_REPOS (the repositories it issues for)",
+      );
+    }
+  } else {
+    for (const v of appVars) {
+      if (e[v] !== undefined) problems.push(`${v}: is only used with IP_BROKER_GITHUB=app`);
+    }
+    if (ghMode === "fake") demoOnly("IP_BROKER_GITHUB");
+  }
+
+  return {
+    proxmox: {
+      mode: pveMode,
+      role: e.IP_BROKER_PVE_ROLE,
+      root: pveMode === "mint" ? rootOf("IP_BROKER_ROOT_PROXMOX") : { source: "env" },
+    },
+    github: {
+      mode: ghMode,
+      appId: e.IP_BROKER_GITHUB_APP_ID,
+      keyFile: e.IP_BROKER_GITHUB_APP_KEY_FILE,
+      installationId: e.IP_BROKER_GITHUB_INSTALLATION_ID,
+      root: ghMode === "app" ? rootOf("IP_BROKER_ROOT_GITHUB") : { source: "env" },
+    },
+    vaultwardenServeUrl: serve !== undefined ? serve.replace(/\/+$/, "") : null,
+  };
+};
+
 export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaultRead): Config => {
   const { values, problems } = resolveFiles(env, read);
   // Empty strings count as unset, so `X=` in a compose file means "use the default".
@@ -3605,6 +3790,20 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     if (targets) hygiene = { source: "file", file: hygieneFile, targets };
   } else if (e.IP_HYGIENE === "ssh") {
     hygiene = { source: "ssh" };
+  }
+  let runbookCommands: "ssh" | "fake" | null = null;
+  if (e.IP_RUNBOOK_COMMANDS === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_RUNBOOK_COMMANDS: fake is not allowed when NODE_ENV=production");
+    }
+    runbookCommands = "fake";
+  } else if (e.IP_RUNBOOK_COMMANDS === "ssh") {
+    if (hygiene === null || hygiene.source === "fake") {
+      problems.push(
+        "IP_RUNBOOK_COMMANDS: ssh needs IP_HYGIENE=ssh or IP_HYGIENE_HOSTS_FILE (a command runs as the host's runbook account); docs/runbooks.md",
+      );
+    }
+    runbookCommands = "ssh";
   }
   let drill: DrillConfig | null = null;
   let drillArchive: DrillArchiveConfig | null = null;
@@ -3982,6 +4181,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       };
     }
   }
+  const broker = readBroker(e, hypervisor, problems);
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -4011,6 +4211,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     change,
     agentPr,
     agentPrDailyMax: e.IP_AGENT_PR_DAILY_MAX,
+    broker,
     mcpSources,
     evalSets,
     runtime,
@@ -4024,6 +4225,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     expiry,
     alerts,
     hygiene,
+    runbookCommands,
     drill,
     drillArchive,
     safetySnapshots: {

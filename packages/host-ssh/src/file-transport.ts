@@ -26,9 +26,11 @@ export interface SshFileTargetConfig {
   readonly address: string;
   readonly port: number;
   readonly user: string;
-  /** The key text, resolved by the caller from the host-access entry; never logged. */
-  readonly privateKey: string;
-  readonly knownHostsPath: string;
+  /** The key text, or a function that reads it at the moment of use; never logged. */
+  readonly privateKey: string | (() => string);
+  /** Public known-hosts lines held by the app; used before `knownHostsPath`. */
+  readonly knownHosts?: readonly string[];
+  readonly knownHostsPath?: string;
 }
 
 /** The file operations the transport uses, on one open SFTP session. */
@@ -158,7 +160,8 @@ export const ssh2Sftp: OpenSftp = (req) =>
   });
 
 export interface SshManagedDirOptions {
-  readonly target: SshFileTargetConfig;
+  /** One host, or a provider awaited at the start of every session. */
+  readonly target: SshFileTargetConfig | (() => Promise<SshFileTargetConfig>);
   /** The one directory, absolute. */
   readonly dir: string;
   readonly prefix: string;
@@ -192,19 +195,29 @@ export const createSshManagedDir = (opts: SshManagedDirOptions): ManagedDirTrans
     if (deadline.getTime() <= clock().getTime()) {
       throw new NetworkError("timeout", MESSAGES.timeout);
     }
+    const t = typeof opts.target === "function" ? await opts.target() : opts.target;
     let known: ReturnType<typeof parseKnownHosts>;
     try {
-      known = parseKnownHosts(readText(opts.target.knownHostsPath));
+      if (t.knownHosts && t.knownHosts.length > 0) known = parseKnownHosts(t.knownHosts.join("\n"));
+      else if (t.knownHostsPath) known = parseKnownHosts(readText(t.knownHostsPath));
+      else throw new Error("no known-hosts source");
     } catch {
       throw new NetworkError("refused", "the known-hosts file cannot be read");
     }
+    let privateKey: string;
+    try {
+      privateKey = typeof t.privateKey === "function" ? t.privateKey() : t.privateKey;
+    } catch (e) {
+      if (e instanceof NetworkError) throw e;
+      throw new NetworkError("refused", "the key is not available");
+    }
     return open({
-      address: opts.target.address,
-      port: opts.target.port,
-      user: opts.target.user,
-      privateKey: opts.target.privateKey,
+      address: t.address,
+      port: t.port,
+      user: t.user,
+      privateKey,
       deadline,
-      checkHostKey: (key) => checkHostKey(known, opts.target.address, opts.target.port, key),
+      checkHostKey: (key) => checkHostKey(known, t.address, t.port, key),
     });
   };
 

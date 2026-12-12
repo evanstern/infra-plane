@@ -14,6 +14,7 @@ import {
 } from "@infra-plane/ui/components/ui/table";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
+import { UseOverTime } from "~/components/use-over-time";
 import { useCsrf } from "~/components/vm-actions";
 import { createPlan, formatTime, planPath } from "~/lib/api";
 import {
@@ -108,7 +109,7 @@ export function VmResources({
         />
       ) : null}
 
-      <UseOverTime vmid={vm.vmid} initial={data.metrics} />
+      <UseOverTime initial={data.metrics} read={(tf) => getVmMetrics(vm.vmid, tf)} />
 
       {data.hints && !data.hints.supported ? null : hints ? (
         <HintsCard
@@ -263,85 +264,6 @@ function Allocation({
           A disk can only be grown. The guest's filesystem is not grown; do that inside the VM. Read{" "}
           {when(resources.readAt)}.
         </p>
-      </CardContent>
-    </Card>
-  );
-}
-
-function UseOverTime({ vmid, initial }: { vmid: number; initial: MetricSeriesRead | null }) {
-  const [timeframe, setTimeframe] = useState<MetricTimeframe>("day");
-  const [series, setSeries] = useState<MetricSeriesRead | null>(initial);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(
-    async (next: MetricTimeframe) => {
-      setTimeframe(next);
-      setError(null);
-      try {
-        setSeries(await getVmMetrics(vmid, next));
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Unexpected error");
-      }
-    },
-    [vmid],
-  );
-  useEffect(() => setSeries(initial), [initial]);
-
-  const unsupported = series && !series.supported ? series.reason : null;
-  const metrics: MetricSeries | null = series?.supported === true ? series : null;
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex flex-wrap items-center justify-between gap-3">
-          <h2>Use over time</h2>
-          {unsupported === null ? (
-            <fieldset className="flex gap-1">
-              <legend className="sr-only">Timeframe</legend>
-              {TIMEFRAMES.map((t) => (
-                <Button
-                  key={t.id}
-                  type="button"
-                  size="sm"
-                  variant={timeframe === t.id ? "default" : "outline"}
-                  aria-pressed={timeframe === t.id}
-                  onClick={() => void load(t.id)}
-                >
-                  {t.label}
-                </Button>
-              ))}
-            </fieldset>
-          ) : null}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {unsupported !== null ? (
-          <p className="text-sm text-muted-foreground">
-            History is not available from this hypervisor. {unsupported}.
-          </p>
-        ) : null}
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            Could not read the history. {error}
-          </p>
-        ) : null}
-        {metrics ? (
-          <>
-            <div className="grid gap-4 min-[900px]:grid-cols-2">
-              {metricCharts(metrics).map((c) => (
-                <section key={c.id} aria-labelledby={`chart-${c.id}`} className="min-w-0">
-                  <h3 id={`chart-${c.id}`} className="text-sm font-medium">
-                    {c.title}
-                  </h3>
-                  <ChartBlock payload={c.payload} axis={timeframe === "week" ? "date" : "time"} />
-                </section>
-              ))}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {TIMEFRAMES.find((t) => t.id === metrics.timeframe)?.label}, times in UTC. Read{" "}
-              {when(metrics.readAt)}.
-            </p>
-          </>
-        ) : null}
       </CardContent>
     </Card>
   );

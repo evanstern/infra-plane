@@ -91,6 +91,57 @@ describe("Agents page", () => {
   it("makes the Agents link available in the top bar and command bar sources", () => {
     expect(availableSections().map((s) => s.to)).toContain("/agents");
   });
+
+  it("describes the Agents top bar item as runs, schedules and reports (spec 100 D2)", () => {
+    const agents = availableSections().find((s) => s.id === "agents");
+    expect(agents?.label).toBe("Agents");
+    expect(agents?.description).toBe("Agent runs, schedules and reports");
+  });
+});
+
+describe("Agents page sections (spec 100 D2, D3)", () => {
+  it("says what lives on the page and links Runs, Schedules and Reports by anchor", async () => {
+    mount(createFakeSchedules());
+    await screen.findByRole("heading", { level: 1, name: "Agents" });
+    expect(screen.getByText("Agent runs, schedules and reports")).toBeTruthy();
+    const nav = screen.getByRole("navigation", { name: "Agents sections" });
+    const links = within(nav).getAllByRole("link");
+    expect(links.map((l) => l.textContent)).toEqual(["Runs", "Schedules", "Reports"]);
+    expect(links.map((l) => l.getAttribute("href"))).toEqual([
+      "/agents#runs",
+      "/agents#schedules",
+      "/agents#reports",
+    ]);
+    for (const id of ["runs", "schedules", "reports"]) {
+      expect(document.getElementById(id)).toBeTruthy();
+    }
+  });
+
+  it("opens the schedule form for ?new=schedule", async () => {
+    mount(createFakeSchedules(), "/agents?new=schedule");
+    expect(await screen.findByRole("form", { name: "New schedule" })).toBeTruthy();
+  });
+
+  it("does not open the form without the parameter", async () => {
+    mount(createFakeSchedules());
+    await screen.findByRole("heading", { level: 2, name: "Schedules" });
+    expect(screen.queryByRole("form", { name: "New schedule" })).toBeNull();
+  });
+
+  it("focuses the section heading for #schedules and #reports after load", async () => {
+    mount(createFakeSchedules(), "/agents#schedules");
+    const schedules = await screen.findByRole("heading", { level: 2, name: "Schedules" });
+    await waitFor(() => expect(document.activeElement).toBe(schedules));
+  });
+
+  it("moves focus when the section nav is used", async () => {
+    mount(createFakeSchedules());
+    await screen.findByRole("heading", { level: 1, name: "Agents" });
+    const nav = screen.getByRole("navigation", { name: "Agents sections" });
+    await userEvent.click(within(nav).getByRole("link", { name: "Reports" }));
+    const reports = screen.getByRole("heading", { level: 2, name: "Reports" });
+    await waitFor(() => expect(document.activeElement).toBe(reports));
+  });
 });
 
 describe("Schedule rows", () => {

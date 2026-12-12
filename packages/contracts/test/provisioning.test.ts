@@ -119,8 +119,8 @@ describe("summarizeIacChanges", () => {
 const z0 = () => ({ add: 0, change: 0, destroy: 0, replace: 0 });
 
 describe("iac.apply on the wire", () => {
-  it("is appended before ext.call and takes a proposal, or a workspace and revision, in params", () => {
-    expect(PLAN_ACTIONS.at(-2)).toBe("iac.apply");
+  it("is appended before ext.call and host.command and takes a proposal, or a workspace and revision, in params", () => {
+    expect(PLAN_ACTIONS.at(-3)).toBe("iac.apply");
     expect(isIacPlanAction("iac.apply")).toBe(true);
     const ok = (v: unknown) => planChangeRequestSchema.safeParse(v).success;
     expect(ok({ action: "iac.apply", params: { proposal: "p1" } })).toBe(true);
@@ -154,7 +154,9 @@ describe("iac.apply on the wire", () => {
 
 describe("registries", () => {
   it("appends the error codes and the Timeline kinds", () => {
-    expect(Object.keys(ERROR_CODES).slice(-7)).toEqual([
+    const codes = Object.keys(ERROR_CODES);
+    const first = codes.indexOf("vm.name_taken");
+    expect(codes.slice(first, first + 7)).toEqual([
       "vm.name_taken",
       "vm.field_invalid",
       "vm.template_missing",

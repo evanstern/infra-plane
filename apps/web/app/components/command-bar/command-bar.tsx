@@ -23,6 +23,7 @@ import {
 } from "react";
 import { useLocation, useMatches, useNavigate } from "react-router";
 import { useOptionalAssistant } from "~/components/assistant/assistant-provider";
+import { listReports } from "~/lib/api";
 import { type GoTarget, search } from "~/lib/command-search";
 import {
   conversationTargets,
@@ -133,6 +134,7 @@ export function CommandBar() {
   const [active, setActive] = useState(0);
   const [scopeOff, setScopeOff] = useState(false);
   const [conversations, setConversations] = useState<ReturnType<typeof conversationTargets>>([]);
+  const [latestReport, setLatestReport] = useState<string | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
   const skipRestore = useRef(false);
@@ -184,6 +186,21 @@ export function CommandBar() {
     };
   }, [open]);
 
+  // The newest weekly digest, read when the bar opens (GET): "Weekly digest" opens it.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    listReports().then(
+      (page) => {
+        if (!cancelled) setLatestReport(page.reports[0]?.id ?? null);
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
+
   const result = useMemo(
     () =>
       search(
@@ -192,14 +209,14 @@ export function CommandBar() {
           entities: entityTargets(tree, pageScope?.tabs ?? null).map((t) =>
             scope ? t : { ...t, inScope: false },
           ),
-          pages: pageTargets(),
+          pages: pageTargets(latestReport),
           reports: reportTargets(),
           conversations,
           run: runItemsFor(scope?.entity ?? null),
         },
         scope !== null,
       ),
-    [query, tree, pageScope, scope, conversations],
+    [query, tree, pageScope, scope, conversations, latestReport],
   );
 
   const options = useMemo<Option[]>(() => {

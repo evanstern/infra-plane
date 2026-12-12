@@ -9,6 +9,8 @@ export interface Section {
   id: SectionId;
   label: string;
   to: string;
+  /** What the section holds, as a tooltip and the accessible description. */
+  description?: string;
   /** True once the section's route exists in `routes.ts`. */
   available: boolean;
 }
@@ -18,7 +20,13 @@ export const SECTIONS: readonly Section[] = [
   { id: "estate", label: "Estate", to: "/estate", available: true },
   { id: "plans", label: "Plans", to: "/plans", available: true },
   { id: "timeline", label: "Timeline", to: "/timeline", available: true },
-  { id: "agents", label: "Agents", to: "/agents", available: true }, // TASK-54
+  {
+    id: "agents",
+    label: "Agents",
+    to: "/agents",
+    description: "Agent runs, schedules and reports",
+    available: true,
+  }, // TASK-54
 ];
 
 export function availableSections(): Section[] {

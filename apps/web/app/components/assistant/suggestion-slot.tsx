@@ -36,7 +36,7 @@ export function SuggestionSlot({
       {state === "prompts" ? (
         <div
           data-slot="suggestion-strip"
-          className="flex h-full min-w-0 flex-1 items-center gap-1.5 overflow-x-auto px-3.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="relative flex h-full min-w-0 flex-1 items-center gap-1.5 overflow-x-auto px-3.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {suggestions.map((s) => (
             <SuggestionChip key={s.text} text={s.text} effect={s.effect} onPick={onPick} pill />
