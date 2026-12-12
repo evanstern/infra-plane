@@ -67,7 +67,12 @@ import {
 import type { AnyOperation, DisplayRequest, DisplaySource } from "./operations/types.js";
 import { buildPlanDisplays, type CreatedPlan } from "./plan-display.js";
 import { answerFreshness, type FreshnessEntry, storeFreshness } from "./qa-freshness.js";
-import { JUDGE_CONCURRENCY, JUDGE_DEADLINE_MS, judgeAnswer } from "./qa-judge.js";
+import {
+  JUDGE_CONCURRENCY,
+  JUDGE_DEADLINE_MS,
+  type JudgeUnparsedEvent,
+  judgeAnswer,
+} from "./qa-judge.js";
 import {
   buildAnswerMessages,
   NO_SUPPORTED_ANSWER,
@@ -199,6 +204,11 @@ export interface QaOptions {
    * ignored.
    */
   readonly onJudgeError?: (e: { answerId: string; code: string }) => void;
+  /**
+   * Called for each judge reply that could not be parsed: at most the first 300 characters of the
+   * reply. A throwing hook is ignored.
+   */
+  readonly onJudgeUnparsed?: (e: JudgeUnparsedEvent) => void;
 }
 
 export interface TurnClaim {
@@ -973,6 +983,7 @@ export const createQa = (opts: QaOptions): Qa => {
           deadlineMs: judgeDeadlineMs,
           concurrency: opts.judgeConcurrency ?? JUDGE_CONCURRENCY,
           ...(opts.judgeMaxTokens === undefined ? {} : { maxTokens: opts.judgeMaxTokens }),
+          ...(opts.onJudgeUnparsed === undefined ? {} : { onUnparsed: opts.onJudgeUnparsed }),
         },
         answered,
         (v) => send({ type: "verdict", data: v }),
