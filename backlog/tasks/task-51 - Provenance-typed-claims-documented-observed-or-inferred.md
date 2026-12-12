@@ -1,10 +1,11 @@
 ---
 id: TASK-51
 title: 'Provenance-typed claims: documented, observed or inferred'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:52:56Z'
+updated_date: '2026-12-12T03:39:04Z'
 labels:
   - placeholder
   - roadmap
@@ -32,6 +33,20 @@ ordinal: 50000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Each claim sentence in Ask and the assistant panel shows documented, observed or inferred, settled after level 3
+- [ ] #2 A disagreement between a document and live state shows both sources side by side, live first and labelled followed
+- [ ] #3 An uncited sentence without [inferred] is still flagged uncited
+- [ ] #4 ADR-0050 Accepted; Provenance family passes the token check; eval runs report provenance accuracy
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/069-sentence-provenance. Phase 1 (T001-T005) model, parser, derivation, prompt, ADR-0050; phase 2 (T006-T010) marks, web, evals, e2e, screens. Built on recommended answers to two decision cards (extend ADR-0010; model marks inferences).
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
