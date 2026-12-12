@@ -15,7 +15,8 @@ export const queryAudit = defineOperation({
   description:
     "Queries the audit log, newest first, 50 per page. Filters: from/to (ISO-8601), actor " +
     "(actorKey: operator:<issuer>|<subject>, agent:<keyId>, system, anonymous), vmid, " +
-    `outcome (${AUDIT_OUTCOMES.join(", ")}), planId, surface (${AUDIT_SURFACES.join(", ")}; "gateway" is the MCP gateway). Pass nextCursor back as cursor.`,
+    `outcome (${AUDIT_OUTCOMES.join(", ")}), planId, surface (${AUDIT_SURFACES.join(", ")}; "gateway" is the MCP gateway), ` +
+    `kind (${AUDIT_KINDS.join(", ")}; entries written before kind existed carry neither). Pass nextCursor back as cursor.`,
   input: z.object({
     from: z.string().optional(),
     to: z.string().optional(),

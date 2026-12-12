@@ -196,6 +196,7 @@ export const requireSession: MiddlewareHandler<ApiEnv> = async (c, next) => {
   const session = await lookupSession(c);
   if (!session) {
     await c.get("services").audit.record({
+      kind: "change",
       actor: { kind: "anonymous" },
       surface: "ui",
       tool: `${c.req.method} ${c.req.path}`,
@@ -234,6 +235,7 @@ export const requireCsrf =
     else if (!safeEqual(presented, session.csrfToken)) reason = "CSRF token does not match";
     if (reason !== null) {
       await audit.record({
+        kind: "change",
         actor: operatorActor(session),
         surface: "ui",
         tool: `${c.req.method} ${c.req.path}`,

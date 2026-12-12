@@ -124,6 +124,11 @@ export const startHarness = async (
   opts: {
     web?: WebOptions | false;
     hypervisor?: FakeHypervisor;
+    /**
+     * Seconds a repeated successful read is not audited again (spec 101). Defaults to 0 here so
+     * the many tests that assert on each read's row keep seeing one; production defaults to 600.
+     */
+    auditReadWindowSec?: number;
     qa?: QaPorts;
     /** An archive root to add as a second backup source. */
     archiveDir?: string;
@@ -234,7 +239,9 @@ export const startHarness = async (
 
   let offset = 0;
   const clock = () => new Date(Date.now() + offset);
-  const audit = createAuditService(store, clock);
+  const audit = createAuditService(store, clock, {
+    readWindowSec: opts.auditReadWindowSec ?? 0,
+  });
 
   const hypervisor = opts.hypervisor ?? createFakeHypervisor();
   const inventory = createInventoryService(hypervisor, { clock });
