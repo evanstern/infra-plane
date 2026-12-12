@@ -97,3 +97,17 @@
 - **D27. The deploy.failed body.** It reads `GET /api/deploys` for the stack and shows the latest
   record's revision pair, runner, last events and the last revision that deployed successfully, with
   a link to the Changes tab; it adds no endpoint.
+
+## Phase 6 (T012, T013)
+
+- **D28. Demo revision ids.** The demo declared revisions are `shop-rev-N` and `proxy-rev-N`
+  (were `demo-shop-rev-N`); the 12-character short form of the old ids collided between revisions.
+- **D29. E2E run.** No Docker daemon here, so `e2e/deploy.spec.ts` ran against the dev server
+  (`IP_DEV_STORE=memory`, demo fakes including `IP_DEPLOY=fake`) on an alternate port with a fake
+  OIDC issuer. The walk is serial and needs a fresh server (the failing deploy and the rollback
+  leave records). Alongside it, 75 other specs passed; five failed for reasons outside this task:
+  the gallery specs on a dev-server HMR websocket error, the runtime logs spec on a control-URL
+  fetch, and the timeline filter spec on the `window` address parameter under dev hydration.
+- **D30. Docs.** `docs/deploy-runners.md` documents `ansible`, `compose`, `script` and `fake`;
+  `docs/deploy.md` gains the two env rows and a section; the README gains a section and the
+  `IP_DEPLOY=fake` export.

@@ -40,5 +40,5 @@
 
 ## Phase 6: E2E and docs
 
-- [ ] T012 e2e/deploy.spec.ts (quickstart 1 to 5)
-- [ ] T013 docs/deploy-runners.md per FR-010; README; deploy.md
+- [x] T012 e2e/deploy.spec.ts (quickstart 1 to 5)
+- [x] T013 docs/deploy-runners.md per FR-010; README; deploy.md
