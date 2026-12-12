@@ -9,6 +9,7 @@ export * from "./host-facts.js";
 export * from "./hypervisor.js";
 export * from "./identity.js";
 export * from "./llm-provider.js";
+export * from "./media-server.js";
 export * from "./metrics-source.js";
 export * from "./notifier.js";
 export * from "./record-store.js";

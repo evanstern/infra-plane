@@ -108,6 +108,8 @@ const PURE_ADAPTERS = [
   { dir: "packages/health-fake", testOnly: new Set(["vitest"]) },
   { dir: "packages/health-gatus", testOnly: new Set(["vitest"]) },
   { dir: "packages/metrics-beszel", testOnly: new Set(["vitest"]) },
+  // Spec 062 (ADR-0034): the media-server adapters import the core port and nothing else.
+  { dir: "packages/media-fake", testOnly: new Set(["vitest"]) },
 ];
 const isAllowedForPureAdapter = (spec) => spec === "@infra-plane/core";
 for (const { dir: adapter, testOnly } of PURE_ADAPTERS) {

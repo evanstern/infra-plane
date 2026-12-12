@@ -38,6 +38,9 @@
       "path": "packages/health-fake"
     },
     {
+      "path": "packages/media-fake"
+    },
+    {
       "path": "packages/runtime-docker"
     },
     {

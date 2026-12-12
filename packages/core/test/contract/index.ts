@@ -33,6 +33,11 @@ export {
 } from "./identity.contract.js";
 export { llmProviderContract } from "./llm-provider.contract.js";
 export {
+  type MediaServerFixtures,
+  type MediaServerHarness,
+  mediaServerContract,
+} from "./media-server.contract.js";
+export {
   type MetricsSourceFixtures,
   type MetricsSourceHarness,
   metricsSourceContract,

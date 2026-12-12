@@ -732,6 +732,16 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/media-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/metrics-beszel:
     dependencies:
       '@infra-plane/core':
