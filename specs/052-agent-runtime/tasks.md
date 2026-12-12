@@ -27,4 +27,4 @@
 - [x] T011 e2e: start, follow, plan pause, approve, complete with the fake runtime; inbox item
 - [x] T012 Screens: Agents page, run page waiting and completed, Settings runtimes; 1440 and
       390; light and dark
-- [ ] T013 Biome, `pnpm check`, token check, deny-list
+- [x] T013 Biome, `pnpm check`, token check, deny-list
