@@ -42,31 +42,30 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       canProvision,
       housekeeping,
       caps,
-    ] =
-      await Promise.all([
-        getInventory(),
-        getBackupCapabilities().then(
-          (c) => c.backupsCreate,
-          () => false,
-        ),
-        // The Health tab shows only when something reports on the node (SPEC 7.2); a failed read hides it.
-        loadEntityHealthOrNull(`node:${params.node}`),
-        // Collected host hygiene also fills the tab (spec 048); a failed read leaves it to health.
-        loadHygieneOrNull(`node:${params.node}`),
-        // The Logs tab shows only when a log store exists (spec 061).
-        getLogStore(),
-        // Templates and the "New VM" action (spec 076); a failed read leaves them out.
-        getHypervisorTemplates().catch(() => null),
-        getProvisioningProfiles().then(
-          (r) => r.profiles.length > 0,
-          () => false,
-        ),
-        // The Housekeeping panel on the Overview (spec 110); a failed read leaves it out.
-        getNodeHousekeeping(params.node).catch(() => null),
-        // The Resources tab shows only when the adapter reports node history (spec 106); a failed
-        // read hides it.
-        getVmCapabilities().catch(() => null),
-      ]);
+    ] = await Promise.all([
+      getInventory(),
+      getBackupCapabilities().then(
+        (c) => c.backupsCreate,
+        () => false,
+      ),
+      // The Health tab shows only when something reports on the node (SPEC 7.2); a failed read hides it.
+      loadEntityHealthOrNull(`node:${params.node}`),
+      // Collected host hygiene also fills the tab (spec 048); a failed read leaves it to health.
+      loadHygieneOrNull(`node:${params.node}`),
+      // The Logs tab shows only when a log store exists (spec 061).
+      getLogStore(),
+      // Templates and the "New VM" action (spec 076); a failed read leaves them out.
+      getHypervisorTemplates().catch(() => null),
+      getProvisioningProfiles().then(
+        (r) => r.profiles.length > 0,
+        () => false,
+      ),
+      // The Housekeeping panel on the Overview (spec 110); a failed read leaves it out.
+      getNodeHousekeeping(params.node).catch(() => null),
+      // The Resources tab shows only when the adapter reports node history (spec 106); a failed
+      // read hides it.
+      getVmCapabilities().catch(() => null),
+    ]);
     const node = inventory.nodes.find((n) => n.name === params.node) ?? null;
     return {
       node,
