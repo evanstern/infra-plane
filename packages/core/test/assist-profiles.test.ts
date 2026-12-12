@@ -163,6 +163,10 @@ describe("record operations (sanctioned move, operator answer 2)", () => {
       [
         "expiry_windows_set",
         "forge_open_runbook_change",
+        "gateway_upstream_disable",
+        "gateway_upstream_enable",
+        "gateway_upstream_reset",
+        "gateway_upstream_set",
         "host_access_disable",
         "host_access_enable",
         "host_access_reset",

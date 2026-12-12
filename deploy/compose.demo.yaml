@@ -93,6 +93,9 @@ services:
       # Out-of-band control of the fake expiry source (spec 065: advance time, renew an item, set a
       # tunnel; see packages/expiry-fake).
       - "127.0.0.1:9507:9507"
+      # Out-of-band control of the demo MCP upstream behind the gateway (spec 077: make it slow or
+      # down, list what reached it; see packages/mcp-upstream-fake).
+      - "127.0.0.1:9508:9508"
     environment:
       # The image sets NODE_ENV=production, which forbids plain-HTTP OIDC. The demo needs it.
       NODE_ENV: development
@@ -122,6 +125,10 @@ services:
       # scripted demo model drafts queries from questions.
       IP_LOGS: fake
       IP_LOGS_CONTROL_PORT: "9506"
+      # MCP auth gateway (spec 077): an in-process demo upstream ("demo", three tools and a
+      # resource) behind /mcp/gateway/demo; no network is used.
+      IP_MCP_UPSTREAMS: fake
+      IP_MCP_UPSTREAMS_CONTROL_PORT: "9508"
       # Alerts and detectors (spec 059): a fake notifier, a sender "demo" with the public demo
       # token "demo-token", a default route and one detector of each kind on demo entities.
       IP_ALERTS: fake

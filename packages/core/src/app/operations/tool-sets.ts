@@ -51,6 +51,7 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_host_hygiene",
     "host_access_list",
     "list_expiry",
+    "gateway_upstreams_list",
     "list_drills",
     "list_deploys",
     "list_routes",
@@ -121,6 +122,11 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "host_access_reset",
   // Expiry windows (spec 065): an operator tunes when an item is noticed and when a push goes out.
   "expiry_windows_set",
+  // MCP gateway (spec 077): an operator edits which servers sit behind the gateway.
+  "gateway_upstream_set",
+  "gateway_upstream_disable",
+  "gateway_upstream_enable",
+  "gateway_upstream_reset",
   // Starts an agent run (spec 053 D3): an operator's decision, confirmed in chat or pressed on an
   // inbox item. No agent key starts a run, the investigator's included.
   "start_investigation",
@@ -193,6 +199,7 @@ export const portFeatures = (
         | "hygiene"
         | "hostAccess"
         | "expiry"
+        | "gateway"
         | "alerts"
         | "detectors"
         | "drills"
@@ -250,6 +257,8 @@ export const portFeatures = (
     : {}),
   // The deploy service exists when deploy runners are configured (spec 058).
   ...(services.deploys ? { deploys: { configured: true } } : {}),
+  // The gateway exists on the server; writes are always open (the demo's server is editable too).
+  ...(services.gateway ? { gateway: { configured: true, write: true } } : {}),
   // The network service exists when a proxy or DNS instance is configured (spec 074).
   ...(services.network ? { network: { configured: true } } : {}),
   // The drill service exists when restore drills are configured (spec 049).

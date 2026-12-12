@@ -22,6 +22,7 @@ import type {
   EvalService,
   ExpiryService,
   Gate,
+  GatewayService,
   HealthService,
   HostAccessService,
   HygieneService,
@@ -89,6 +90,8 @@ export interface ApiServices {
   readonly hygiene?: HygieneService;
   /** Host access settings (spec 064); absent when hygiene is not configured. */
   readonly hostAccess?: HostAccessService;
+  /** The MCP auth gateway (spec 077); its upstream settings are served at /api/mcp-upstreams. */
+  readonly gateway?: GatewayService;
   /** The restore-drill service; absent when drills are not configured (spec 049). */
   readonly drills?: DrillService;
   /** The keep rule of safety snapshots (spec 050 D5); the defaults when absent. */

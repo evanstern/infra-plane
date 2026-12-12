@@ -34,7 +34,8 @@ export type RecordType =
   | "network-sync"
   | "dns-managed"
   | "expiry-reading"
-  | "expiry-windows";
+  | "expiry-windows"
+  | "mcp-upstream";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {

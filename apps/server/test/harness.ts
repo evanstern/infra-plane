@@ -176,6 +176,8 @@ export const startHarness = async (
     agentRuntime?: "fake";
     /** Extra config variables, such as IP_FAKE_SOURCE and IP_LLM_KIND for the demo eval set. */
     configEnv?: Record<string, string>;
+    /** The demo MCP upstream (spec 077) the gateway talks to under IP_MCP_UPSTREAMS=fake. */
+    mcpUpstreamFake?: import("@infra-plane/mcp-upstream-fake").FakeMcpUpstream;
     /** Cap on stored task-log lines per step (spec 051 reaches the truncated frame with it). */
     taskLogMaxLines?: number;
   } = {},
@@ -367,6 +369,7 @@ export const startHarness = async (
     ...agent,
     consoleSessions,
     ...(opts.media ? { transcodes: createVmTranscodes({ placements: opts.media, clock }) } : {}),
+    ...(opts.mcpUpstreamFake ? { mcpUpstreamFake: opts.mcpUpstreamFake } : {}),
     config,
     store,
     identity,

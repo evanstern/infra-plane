@@ -50,7 +50,7 @@ import {
   type RuntimeInventoryService,
   type StorageService,
 } from "@infra-plane/core";
-import { createMcpHandler, type McpServices } from "@infra-plane/mcp";
+import { createGatewayHandler, createMcpHandler, type McpServices } from "@infra-plane/mcp";
 import { Hono } from "hono";
 import { buildAgentServices } from "./agent-runtime-wiring.js";
 import { type BuiltMonitoring, buildMonitoring } from "./alerts-wiring.js";
@@ -64,6 +64,7 @@ import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { buildEvals } from "./evals-wiring.js";
 import { type BuiltExpiry, buildExpiry } from "./expiry-wiring.js";
+import { buildGateway } from "./gateway-wiring.js";
 import { type BuiltHostPorts, buildHostPorts } from "./host-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { buildDriftChecks } from "./iac-wiring.js";
@@ -483,6 +484,15 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       });
   const hygiene: HygieneService | undefined = deps.hygiene ?? builtHygiene?.service;
   const hostAccess = deps.hostAccess ?? domain.hostPorts?.hostAccess;
+  const gateway =
+    deps.gateway ??
+    buildGateway(deps.config, {
+      clock: deps.clock,
+      store: deps.store,
+      audit: deps.audit,
+      agentKeys,
+      ...(deps.mcpUpstreamFake ? { fake: deps.mcpUpstreamFake } : {}),
+    });
   const inbox =
     deps.inbox ??
     createInboxService({
@@ -620,6 +630,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),
     ...(hostAccess ? { hostAccess } : {}),
+    gateway,
     ...(logs ? { logs } : {}),
     ...(drills ? { drills } : {}),
     ...(catalog ? { catalog } : {}),
@@ -730,6 +741,11 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   app.route("/auth", createAuthApp(services));
 
   app.all("/mcp", createMcpHandler(services, { sessionCookieName: SESSION_COOKIE }));
+  // The MCP auth gateway (spec 077): a separate route, so proxied tools never mix with /mcp's own.
+  app.all(
+    "/mcp/gateway/:upstream",
+    createGatewayHandler(services, { sessionCookieName: SESSION_COOKIE }),
+  );
 
   // Everything else is the UI (assets, then React Router pages). Mounted last.
   if (deps.web !== false) mountWeb(app, deps.web ?? {});

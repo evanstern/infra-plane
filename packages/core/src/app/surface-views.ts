@@ -21,9 +21,12 @@ import type {
 } from "@infra-plane/contracts";
 import {
   AUDIT_OUTCOMES,
+  AUDIT_SURFACES,
   type AuditEntry,
   type AuditOutcome,
+  type AuditSurface,
   isAuditOutcome,
+  isAuditSurface,
 } from "../domain/audit.js";
 import type { Backup, ProofSummary, Subject, SubjectState } from "../domain/backups.js";
 import { GateError, type PlanRecord } from "../domain/plan.js";
@@ -76,6 +79,7 @@ export interface RawAuditQuery {
   readonly vmid?: unknown;
   readonly outcome?: unknown;
   readonly planId?: unknown;
+  readonly surface?: unknown;
   readonly cursor?: unknown;
 }
 
@@ -103,6 +107,7 @@ export const parseAuditQuery = (raw: RawAuditQuery): AuditQuery => {
     vmid?: number;
     outcome?: AuditOutcome;
     planId?: string;
+    surface?: AuditSurface;
   } = {};
   if (present(raw.from)) filter.from = time("from", raw.from);
   if (present(raw.to)) filter.to = time("to", raw.to);
@@ -121,6 +126,12 @@ export const parseAuditQuery = (raw: RawAuditQuery): AuditQuery => {
     filter.outcome = raw.outcome;
   }
   if (present(raw.planId)) filter.planId = text("planId", raw.planId);
+  if (present(raw.surface)) {
+    if (!isAuditSurface(raw.surface)) {
+      throw new GateError("bad-input", `surface must be one of ${AUDIT_SURFACES.join(", ")}`);
+    }
+    filter.surface = raw.surface;
+  }
   return present(raw.cursor) ? { filter, cursor: text("cursor", raw.cursor) } : { filter };
 };
 
