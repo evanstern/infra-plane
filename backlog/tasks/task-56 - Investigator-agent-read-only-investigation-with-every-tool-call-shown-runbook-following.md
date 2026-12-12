@@ -3,11 +3,11 @@ id: TASK-56
 title: >-
   Investigator agent: read-only investigation with every tool call shown,
   runbook-following
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T00:43:29Z'
+updated_date: '2026-12-12T00:52:23Z'
 labels:
   - placeholder
   - roadmap
@@ -40,10 +40,10 @@ ordinal: 55000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Investigate on an alert inbox item starts an investigation run on an investigator runtime, showing hypotheses and every tool call
-- [ ] #2 The investigator key can propose plans and report hypotheses on its own run, and nothing else writes
-- [ ] #3 A matching runbook is found, loaded and shown on the run page
-- [ ] #4 Logs and documents reach the agent in an untrusted envelope, proven on every listed tool
+- [x] #1 Investigate on an alert inbox item starts an investigation run on an investigator runtime, showing hypotheses and every tool call
+- [x] #2 The investigator key can propose plans and report hypotheses on its own run, and nothing else writes
+- [x] #3 A matching runbook is found, loaded and shown on the run page
+- [x] #4 Logs and documents reach the agent in an untrusted envelope, proven on every listed tool
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -61,4 +61,13 @@ Product design (TASK-96): Lives on the run page: hypotheses, every tool call as 
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 1 (T001-T006) done: 4640425..baa904b. Full check 134/135 (store-postgres needs Docker). agent.investigator set (24 tools, own golden; default golden unchanged); runtime role; runs kind and subject; report_hypothesis, find_runbook, get_document; untrusted envelope on logs and documents; start_investigation is effect record with mark run (Q1 open), operator-only; POST /api/agents/investigations; demo-investigator runtime. Runbook fetched is attributed to the caller runtime's only open investigation (get_document has no run id).
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 2 (T007-T011) done: 297b480..c116a55. Full check 134/135 (store-postgres needs Docker). New Hypothesis state family (gallery 66). start_investigation offered in the inbox.item and estate.vm profiles. Fix: chooseRuntime prefers the general runtime when no role is asked. Screens reviewed. e2e/investigator.spec.ts proven by CI.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Investigator agent: an agent.investigator tool set enforced by the runtime's key (read tools, plan_change, report_hypothesis, find_runbook, get_document; no apply), runtimes with a role, investigation runs with a subject, one open per subject. Investigate on alert inbox items and a confirmed start_investigation in chat, both marked 'starts a run'. Run page shows hypotheses, runbooks loaded and tool rows; logs and documents reach the agent in an untrusted envelope. Default MCP tools/list unchanged; investigator set pinned by its own golden file.
+<!-- SECTION:FINAL_SUMMARY:END -->
