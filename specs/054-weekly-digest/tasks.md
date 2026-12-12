@@ -17,4 +17,4 @@
       suggested weekly schedule, Write now, Timeline row
 - [x] T007 e2e: Write now, open from Reports and from the Timeline
 - [x] T008 Screens: Reports section and report page; 1440 and 390; light and dark
-- [ ] T009 Biome, `pnpm check`, token check, deny-list
+- [x] T009 Biome, `pnpm check`, token check, deny-list
