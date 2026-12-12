@@ -116,6 +116,12 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That entity is not in the dependency graph.",
   },
+  // Agent runs (spec 052).
+  "agent.run_finished": {
+    status: 409,
+    retryable: false,
+    message: "The run has already finished.",
+  },
 } as const satisfies Record<
   string,
   { readonly status: number; readonly retryable: boolean; readonly message: string }

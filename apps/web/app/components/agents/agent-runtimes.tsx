@@ -1,0 +1,285 @@
+import type { AgentRuntimeKind } from "@infra-plane/contracts";
+import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
+import { Button } from "@infra-plane/ui/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
+import { Input } from "@infra-plane/ui/components/ui/input";
+import { Label } from "@infra-plane/ui/components/ui/label";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@infra-plane/ui/components/ui/table";
+import { useCallback, useEffect, useState } from "react";
+import { useCsrf } from "~/components/vm-actions";
+import {
+  type AgentRuntime,
+  addAgentRuntime,
+  formatTime,
+  listAgentRuntimes,
+  revokeAgentRuntime,
+} from "~/lib/api";
+
+const messageOf = (e: unknown): string => (e instanceof Error ? e.message : "Unexpected error");
+
+/** What a kind needs: Hermes calls a remote runtime, the fake runs inside the server. */
+const needsBaseUrl = (kind: AgentRuntimeKind): boolean => kind !== "fake";
+
+/**
+ * Settings > Agent runtimes (spec 052). Each runtime gets an infra-plane agent key, shown once
+ * with the MCP address to register in the runtime. The runtime's own API key is never typed here:
+ * the form takes the NAME of the environment variable that holds it.
+ */
+export function AgentRuntimesSettings() {
+  const csrf = useCsrf();
+  const [runtimes, setRuntimes] = useState<AgentRuntime[] | null>(null);
+  const [kinds, setKinds] = useState<AgentRuntimeKind[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState<AgentRuntimeKind | "">("");
+  const [baseUrl, setBaseUrl] = useState("");
+  const [apiKeyEnv, setApiKeyEnv] = useState("");
+  const [created, setCreated] = useState<{ name: string; secret: string; mcpUrl: string } | null>(
+    null,
+  );
+  const [copied, setCopied] = useState(false);
+
+  const refresh = useCallback(async () => {
+    try {
+      const list = await listAgentRuntimes();
+      setRuntimes(list.runtimes);
+      setKinds(list.kinds);
+      setKind((k) => k || (list.kinds[0] ?? ""));
+    } catch (e) {
+      setError(messageOf(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  async function onAdd(event: React.FormEvent) {
+    event.preventDefault();
+    if (kind === "" || name.trim() === "") return;
+    setBusy(true);
+    setError(null);
+    try {
+      const added = await addAgentRuntime(
+        {
+          name: name.trim(),
+          kind,
+          ...(needsBaseUrl(kind) && baseUrl.trim() ? { baseUrl: baseUrl.trim() } : {}),
+          ...(apiKeyEnv.trim() ? { apiKeyEnv: apiKeyEnv.trim() } : {}),
+        },
+        csrf,
+      );
+      setCreated({ name: added.runtime.name, secret: added.secret, mcpUrl: added.mcpUrl });
+      setCopied(false);
+      setName("");
+      setBaseUrl("");
+      setApiKeyEnv("");
+      await refresh();
+    } catch (e) {
+      setError(messageOf(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onRevoke(id: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      await revokeAgentRuntime(id, csrf);
+      await refresh();
+    } catch (e) {
+      setError(messageOf(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onCopy() {
+    if (!created) return;
+    try {
+      await navigator.clipboard.writeText(created.secret);
+      setCopied(true);
+    } catch (e) {
+      setError(`Copy failed: ${messageOf(e)}`);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h2>Agent runtimes</h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <p className="max-w-prose text-sm text-fg-muted">
+          A runtime is an agent platform that runs tasks for you. It reaches infra-plane through the
+          MCP address with its own agent key, so it can read and propose plans, and only you approve
+          them.
+        </p>
+
+        {error ? (
+          <p
+            role="alert"
+            className="rounded-md border border-destructive p-3 text-sm text-destructive"
+          >
+            {error}
+          </p>
+        ) : null}
+
+        {created ? (
+          <div
+            role="status"
+            data-slot="runtime-created"
+            className="space-y-2 rounded-md border p-3"
+          >
+            <p className="text-sm font-medium">Runtime added: {created.name}</p>
+            <p className="text-sm text-fg-muted">
+              Copy this agent key now. It will not be shown again. Register the MCP address and the
+              key in the runtime.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm">Agent key:</span>
+              <code
+                data-slot="agent-key-secret"
+                className="flex-1 overflow-x-auto rounded-md bg-muted p-2 font-mono text-sm"
+              >
+                {created.secret}
+              </code>
+              <Button type="button" variant="outline" size="sm" onClick={() => void onCopy()}>
+                {copied ? "Copied" : "Copy"}
+              </Button>
+            </div>
+            <p className="text-sm">
+              MCP address: <code className="mono [overflow-wrap:anywhere]">{created.mcpUrl}</code>
+            </p>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setCreated(null)}>
+              Dismiss
+            </Button>
+          </div>
+        ) : null}
+
+        <form onSubmit={onAdd} aria-label="Add a runtime" className="grid max-w-xl gap-3">
+          <div className="grid gap-1.5">
+            <Label htmlFor="runtime-name">Name</Label>
+            <Input
+              id="runtime-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="hermes-example"
+              required
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="runtime-kind">Kind</Label>
+            <select
+              id="runtime-kind"
+              className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+              value={kind}
+              onChange={(e) => setKind(e.target.value as AgentRuntimeKind)}
+            >
+              {kinds.map((k) => (
+                <option key={k} value={k}>
+                  {k}
+                </option>
+              ))}
+            </select>
+          </div>
+          {kind !== "" && needsBaseUrl(kind) ? (
+            <div className="grid gap-1.5">
+              <Label htmlFor="runtime-url">Base URL</Label>
+              <Input
+                id="runtime-url"
+                type="url"
+                value={baseUrl}
+                onChange={(e) => setBaseUrl(e.target.value)}
+                placeholder="https://hermes.example.internal"
+                required
+              />
+            </div>
+          ) : null}
+          <div className="grid gap-1.5">
+            <Label htmlFor="runtime-key-env">API key variable name</Label>
+            <Input
+              id="runtime-key-env"
+              value={apiKeyEnv}
+              onChange={(e) => setApiKeyEnv(e.target.value)}
+              placeholder="HERMES_API_KEY"
+              autoComplete="off"
+              spellCheck={false}
+              className="mono"
+            />
+            <p className="text-xs text-fg-muted">
+              The name of the environment variable that holds the runtime's own API key. Never the
+              key itself: it stays in the server's environment.
+            </p>
+          </div>
+          <div>
+            <Button type="submit" disabled={busy || kind === "" || name.trim() === ""}>
+              Add runtime
+            </Button>
+          </div>
+        </form>
+
+        {runtimes === null ? (
+          <p className="text-sm text-muted-foreground">Loading...</p>
+        ) : runtimes.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No runtimes yet.</p>
+        ) : (
+          <Table aria-label="Agent runtimes">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Kind</TableHead>
+                <TableHead>Base URL</TableHead>
+                <TableHead>Key variable</TableHead>
+                <TableHead>Agent key</TableHead>
+                <TableHead>Added</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {runtimes.map((r) => (
+                <TableRow key={r.id}>
+                  <TableCell className="font-medium">{r.name}</TableCell>
+                  <TableCell className="mono">{r.kind}</TableCell>
+                  <TableCell className="mono">{r.baseUrl ?? "-"}</TableCell>
+                  <TableCell className="mono">{r.apiKeyEnv ?? "-"}</TableCell>
+                  <TableCell className="mono">{r.keyPrefix}</TableCell>
+                  <TableCell>{formatTime(r.createdAt)}</TableCell>
+                  <TableCell>
+                    <StatusBadge family="Agent key" state={r.revokedAt ? "revoked" : "active"} />
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {r.revokedAt ? null : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={busy}
+                        aria-label={`Revoke ${r.name}`}
+                        onClick={() => void onRevoke(r.id)}
+                      >
+                        Revoke
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

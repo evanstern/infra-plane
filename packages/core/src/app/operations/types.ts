@@ -32,6 +32,7 @@ import type { InventoryService } from "../inventory.js";
 import type { Qa } from "../qa.js";
 import type { QaReview } from "../qa-review.js";
 import type { RuntimeInventoryService } from "../runtime-inventory.js";
+import type { SchedulerService } from "../scheduler/service.js";
 import type { TimelineService } from "../timeline.js";
 
 /** The services operations read, as the core's own interface (was McpServices in apps/mcp). */
@@ -57,6 +58,7 @@ export interface OperationServices {
   /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
   readonly dependencies?: DependencyService;
   readonly inbox: InboxService;
+  readonly scheduler: SchedulerService;
   readonly timeline: TimelineService;
 }
 

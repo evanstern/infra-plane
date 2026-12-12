@@ -14,6 +14,10 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   answer: ["transactions", "conditionalWrite"],
   "restore-proof": ["appendOnly"],
   "inbox-disposition": ["conditionalWrite"],
+  schedule: ["conditionalWrite"],
+  "schedule-run": ["conditionalWrite"],
+  "agent-runtime": ["conditionalWrite"],
+  "agent-run": ["conditionalWrite"],
 };
 
 /** Refuses a routing table that splits plan/approval/target-counter or lacks capabilities. */

@@ -4,6 +4,8 @@
 // environment. The server's AppServices and Config satisfy these structurally.
 import type {
   AgentKeyService,
+  AgentRunService,
+  AgentRuntimeService,
   AuditService,
   BackupService,
   CatalogService,
@@ -20,6 +22,7 @@ import type {
   QaReview,
   RecordStorePort,
   RuntimeInventoryService,
+  SchedulerService,
   TimelineService,
 } from "@infra-plane/core";
 import type { SessionManager, SessionRecord } from "./auth/session.js";
@@ -55,6 +58,10 @@ export interface ApiServices {
   /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
   readonly dependencies?: DependencyService;
   readonly inbox: InboxService;
+  readonly scheduler: SchedulerService;
+  /** Configured agent runtimes and the runs started on them (spec 052). */
+  readonly agentRuntimes: AgentRuntimeService;
+  readonly agentRuns: AgentRunService;
   /** Confirm, cancel and undo of a record write the assistant asked for (spec 040). */
   readonly qaConfirmations: QaConfirmations;
   readonly timeline: TimelineService;

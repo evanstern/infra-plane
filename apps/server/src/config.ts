@@ -7,7 +7,7 @@ import {
   type HealthSourceConfig,
   healthSourceConfigSchema,
 } from "@infra-plane/contracts";
-import type { SubjectsConfig } from "@infra-plane/core";
+import { isValidTimeZone, type SubjectsConfig } from "@infra-plane/core";
 import { z } from "zod";
 
 /** One host of the runtime hosts file (spec 044, research R7). */
@@ -69,6 +69,8 @@ export interface Config {
     readonly allowInsecureHttp: boolean;
   };
   readonly planTtlMinutes: number;
+  /** IANA zone the scheduler reads times of day in (IP_TIMEZONE, spec 047); UTC when unset. */
+  readonly timeZone: string;
   readonly hypervisor:
     | { readonly kind: "fake" }
     | {
@@ -106,6 +108,14 @@ export interface Config {
   readonly qaJudgeMaxTokens: number;
   /** Workload-runtime hosts (spec 044). Null when neither IP_RUNTIME nor IP_RUNTIME_HOSTS_FILE is set. */
   readonly runtime: RuntimeConfig | null;
+  /**
+   * Agent runtimes (spec 052). `fake` is the demo's scripted runtime, added as a configured
+   * runtime at start-up; null offers only the real adapter kinds. Real runtimes are added in
+   * Settings, not here.
+   */
+  readonly agentRuntime: { readonly kind: "fake" } | null;
+  /** How often the follower reads runs that are not final. */
+  readonly agentPollSeconds: number;
   /** Health sources (spec 045). Null when neither IP_HEALTH nor IP_HEALTH_SOURCES_FILE is set. */
   readonly health: HealthConfig | null;
   /** The service catalog (spec 046). Null when neither IP_CATALOG nor IP_CATALOG_FILE is set. */
@@ -200,6 +210,7 @@ const schema = z.object({
     .min(1, { error: "must be a whole number from 1 to 120" })
     .max(120, { error: "must be a whole number from 1 to 120" })
     .default(15),
+  IP_TIMEZONE: z.string().trim().min(1).default("UTC"),
   IP_HYPERVISOR: z.enum(["proxmox", "fake"], { error: 'must be "proxmox" or "fake"' }),
   IP_PVE_URL: optional,
   IP_PVE_TOKEN_ID: optional,
@@ -242,6 +253,13 @@ const schema = z.object({
     .default(256),
   IP_RUNTIME: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_RUNTIME_HOSTS_FILE: optional,
+  IP_AGENT_RUNTIME: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_AGENT_POLL_SECONDS: z.coerce
+    .number({ error: "must be a whole number from 1 to 60" })
+    .int({ error: "must be a whole number from 1 to 60" })
+    .min(1, { error: "must be a whole number from 1 to 60" })
+    .max(60, { error: "must be a whole number from 1 to 60" })
+    .default(2),
   IP_RUNTIME_POLL_SECONDS: z.coerce
     .number({ error: "must be a whole number from 5 to 3600" })
     .int({ error: "must be a whole number from 5 to 3600" })
@@ -535,6 +553,9 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   if (e.IP_OIDC_ALLOW_INSECURE_HTTP && e.NODE_ENV === "production") {
     problems.push("IP_OIDC_ALLOW_INSECURE_HTTP: not allowed when NODE_ENV=production");
   }
+  if (!isValidTimeZone(e.IP_TIMEZONE)) {
+    problems.push("IP_TIMEZONE: must be an IANA time zone name such as UTC or Europe/Berlin");
+  }
   let hypervisor: Config["hypervisor"] = { kind: "fake" };
   if (e.IP_HYPERVISOR === "proxmox") {
     const missing = (["IP_PVE_URL", "IP_PVE_TOKEN_ID", "IP_PVE_TOKEN_SECRET"] as const).filter(
@@ -734,6 +755,9 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       dependencySources = names as unknown as NonNullable<Config["dependencySources"]>;
     }
   }
+  if (e.IP_AGENT_RUNTIME === "fake" && e.NODE_ENV === "production") {
+    problems.push("IP_AGENT_RUNTIME: fake is not allowed when NODE_ENV=production");
+  }
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -751,11 +775,14 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       allowInsecureHttp: e.IP_OIDC_ALLOW_INSECURE_HTTP,
     },
     planTtlMinutes: e.IP_PLAN_TTL_MINUTES,
+    timeZone: e.IP_TIMEZONE,
     hypervisor,
     llm,
     akashic,
     fakeSource,
     runtime,
+    agentRuntime: e.IP_AGENT_RUNTIME === "fake" ? { kind: "fake" } : null,
+    agentPollSeconds: e.IP_AGENT_POLL_SECONDS,
     health,
     catalog,
     dependencySources,

@@ -25,6 +25,7 @@ import { LogStream } from "@infra-plane/ui/components/ds/log-stream";
 import { PlanBlock, PlanBlockCompact, PlanRow } from "@infra-plane/ui/components/ds/plan-block";
 import { PlanCard } from "@infra-plane/ui/components/ds/plan-card";
 import { ProofForm } from "@infra-plane/ui/components/ds/proof-form";
+import { RunToolRow } from "@infra-plane/ui/components/ds/run-tool-row";
 import { SizeTrend } from "@infra-plane/ui/components/ds/size-trend";
 import { StaleMarker } from "@infra-plane/ui/components/ds/stale-marker";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
@@ -491,6 +492,39 @@ function AssistChipsDemo() {
       <div className="flex flex-wrap gap-2">
         <ContextChip label="item: Disk pressure on vm-example-03" onRemove={() => {}} />
         <ContextChip fallback label="whole realm, not this view" onRestore={() => {}} />
+      </div>
+    </div>
+  );
+}
+
+function RunPillsDemo() {
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        {STATES.filter((s) => s.family === "Run").map((s) => (
+          <StatusBadge key={s.state} family="Run" state={s.state} />
+        ))}
+      </div>
+      <div className="grid max-w-2xl gap-1 rounded-md border border-border bg-bg-sunken py-1">
+        <RunToolRow
+          n={1}
+          call={{
+            name: "get_vm",
+            arguments: { vmid: 9001 },
+            summary: "vm-example-01 is running",
+            at: "2026-12-11T10:00:05Z",
+            raw: '{"vm":{"vmid":9001,"name":"vm-example-01","status":"running"}}',
+          }}
+        />
+        <RunToolRow
+          n={2}
+          call={{
+            name: "list_backups",
+            arguments: { vmid: 9001 },
+            summary: null,
+            at: "2026-12-11T10:00:07Z",
+          }}
+        />
       </div>
     </div>
   );
@@ -1069,6 +1103,14 @@ export default function DesignPage() {
           lede="The steps line under an answer: folded to one line, then open into tool rows with number, capability id, arguments, time, state and result summary. Read calls carry no effect mark."
         >
           <ToolStepsDemo />
+        </Section>
+
+        <Section
+          id="run-family"
+          title="Run pills and run tool rows"
+          lede="The Run family follows the A2A task states: a run is submitted, working, waiting for input, then completed, failed or canceled. A run's tool calls use the same tool row, with a clock time instead of a duration."
+        >
+          <RunPillsDemo />
         </Section>
 
         <Section

@@ -16,4 +16,6 @@ export interface VmLayoutData {
   confirmedAt: Inventory["confirmedAt"];
   canBackUp: boolean;
   stacks: VmStackRow[];
+  /** An agent runtime is configured, so "Check this VM" can start a run (spec 052). */
+  hasAgentRuntime: boolean;
 }

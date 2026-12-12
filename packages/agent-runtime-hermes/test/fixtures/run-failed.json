@@ -1,0 +1,10 @@
+{
+  "object": "run",
+  "run_id": "run_example_1",
+  "status": "failed",
+  "session_id": "sess_example_1",
+  "model": "example-model",
+  "output": null,
+  "usage": { "input_tokens": 10, "output_tokens": 5 },
+  "runtime": { "owner": "example" }
+}

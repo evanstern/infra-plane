@@ -1,6 +1,7 @@
 import type { ToolStepView } from "@infra-plane/contracts";
 import { ChevronRight } from "lucide-react";
 import { useId, useState } from "react";
+import { formatClock, useTimeFormat } from "../../lib/format";
 import { cn } from "../../lib/utils";
 import { StatusBadge } from "./status-badge";
 
@@ -37,15 +38,19 @@ export function ToolRow({
   n,
   step,
   rawOpen = false,
+  at,
   className,
 }: {
   n: number;
   step: ToolStep;
+  /** When the call happened (ISO), shown as a clock time; a run's calls carry no duration. */
+  at?: string;
   /** Opens the "Raw result" disclosure at first render; it shows only when the step carries one. */
   rawOpen?: boolean;
   className?: string;
 }) {
   const args = argumentsText(step.arguments);
+  const timeFormat = useTimeFormat();
   const [raw, setRaw] = useState(rawOpen);
   const rawId = useId();
   return (
@@ -58,6 +63,11 @@ export function ToolRow({
         <span className="text-fg-muted tabular-nums">{n}</span>
         <span className="mono font-medium">{step.operation}</span>
         <StatusBadge family={pillFamily(step.state)} state={step.state} />
+        {at ? (
+          <time dateTime={at} className="mono text-fg-muted tabular-nums">
+            {formatClock(at, timeFormat)}
+          </time>
+        ) : null}
         {step.durationMs !== null ? (
           <span className="mono text-fg-muted tabular-nums">
             {formatToolDuration(step.durationMs)}

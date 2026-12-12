@@ -1,0 +1,140 @@
+// Agent runtimes and runs (spec 052). Operator session only; mounted under /api, so requireSession
+// and requireCsrf already ran. Every call is audited once by `audited`; the runtime's agent key
+// secret reaches the operator in the add response and never the audit log. Nothing here approves
+// a plan: approval stays on the plan page (R5).
+//
+// GET  /api/agents/runtimes               → { runtimes, kinds }
+// POST /api/agents/runtimes { name, kind, baseUrl?, apiKeyEnv? } → 201 { runtime, secret, mcpUrl }
+// POST /api/agents/runtimes/:id/revoke    → { runtime }
+// GET  /api/agents/runs ?state&cursor     → { runs, nextCursor }
+// POST /api/agents/runs { task, runtimeId?, contextIds?, idempotencyKey? } → 201 RunView
+// GET  /api/agents/runs/:id               → RunView
+// POST /api/agents/runs/:id/cancel        → RunView
+import {
+  type AgentRuntimeList,
+  addAgentRuntimeRequestSchema,
+  agentRuntimeIdParamSchema,
+  type CreatedAgentRuntime,
+  type DeepReadonly,
+  type RevokedAgentRuntime,
+  type RunList,
+  type RunView,
+  runIdParamSchema,
+  runListQuerySchema,
+  startRunRequestSchema,
+} from "@infra-plane/contracts";
+import { agentRuntimeView, GateError, runSummaryView, runView } from "@infra-plane/core";
+import { Hono } from "hono";
+import type { ApiEnv } from "../env.js";
+import { audited } from "./audited.js";
+import { asRecord, parseInput, readBody } from "./input.js";
+
+export const agentRoutes = (): Hono<ApiEnv> => {
+  const r = new Hono<ApiEnv>();
+
+  r.get("/runtimes", (c) =>
+    audited(c, "agent.runtime.list", {}, async () => {
+      const { agentRuntimes } = c.get("services");
+      const runtimes = await agentRuntimes.list();
+      return c.json({
+        runtimes: runtimes.map(agentRuntimeView),
+        kinds: agentRuntimes.kinds(),
+      } as DeepReadonly<AgentRuntimeList>);
+    }),
+  );
+
+  r.post("/runtimes", async (c) => {
+    const raw = await readBody(c);
+    const b = asRecord(raw);
+    return audited(
+      c,
+      "agent.runtime.add",
+      // The key's secret is not an argument; only the name of the variable that holds the
+      // runtime's own key is recorded.
+      { args: { name: b.name, kind: b.kind, baseUrl: b.baseUrl, apiKeyEnv: b.apiKeyEnv } },
+      async (_actor, produced) => {
+        const input = parseInput(addAgentRuntimeRequestSchema, raw);
+        const { agentRuntimes, config } = c.get("services");
+        const { runtime, secret } = await agentRuntimes.add(c.get("session").subject, input);
+        produced.target = { agentRuntimeId: runtime.id, agentKeyId: runtime.keyId };
+        return c.json(
+          {
+            runtime: agentRuntimeView(runtime),
+            secret,
+            mcpUrl: `${config.publicUrl}/mcp`,
+          } as DeepReadonly<CreatedAgentRuntime>,
+          201,
+        );
+      },
+    );
+  });
+
+  r.post("/runtimes/:id/revoke", (c) => {
+    const id = c.req.param("id");
+    return audited(c, "agent.runtime.revoke", { target: { agentRuntimeId: id } }, async () => {
+      parseInput(agentRuntimeIdParamSchema, c.req.param());
+      const runtime = await c.get("services").agentRuntimes.revoke(id);
+      if (!runtime) throw new GateError("not-found", "no such agent runtime");
+      return c.json({ runtime: agentRuntimeView(runtime) } as DeepReadonly<RevokedAgentRuntime>);
+    });
+  });
+
+  r.get("/runs", (c) => {
+    const q = c.req.query();
+    return audited(c, "agent.run.list", { args: q }, async () => {
+      const query = parseInput(runListQuerySchema, q);
+      const page = await c.get("services").agentRuns.list({
+        ...(query.state ? { state: query.state } : {}),
+        ...(query.cursor ? { cursor: query.cursor } : {}),
+      });
+      return c.json({
+        runs: page.items.map(runSummaryView),
+        nextCursor: page.nextCursor,
+      } as DeepReadonly<RunList>);
+    });
+  });
+
+  r.post("/runs", async (c) => {
+    const raw = await readBody(c);
+    const b = asRecord(raw);
+    return audited(
+      c,
+      "agent.run.start",
+      {
+        args: {
+          runtimeId: b.runtimeId,
+          task: b.task,
+          contextIds: b.contextIds,
+          idempotencyKey: b.idempotencyKey,
+        },
+      },
+      async (actor, produced) => {
+        const input = parseInput(startRunRequestSchema, raw);
+        const run = await c.get("services").agentRuns.start(actor, input);
+        produced.target = { agentRunId: run.id, agentRuntimeId: run.runtimeId };
+        return c.json(runView(run) satisfies DeepReadonly<RunView>, 201);
+      },
+    );
+  });
+
+  r.get("/runs/:id", (c) => {
+    const id = c.req.param("id");
+    return audited(c, "agent.run.get", { target: { agentRunId: id } }, async () => {
+      parseInput(runIdParamSchema, c.req.param());
+      return c.json(
+        runView(await c.get("services").agentRuns.get(id)) satisfies DeepReadonly<RunView>,
+      );
+    });
+  });
+
+  r.post("/runs/:id/cancel", (c) => {
+    const id = c.req.param("id");
+    return audited(c, "agent.run.cancel", { target: { agentRunId: id } }, async (actor) => {
+      parseInput(runIdParamSchema, c.req.param());
+      const run = await c.get("services").agentRuns.cancel(actor, id);
+      return c.json(runView(run) satisfies DeepReadonly<RunView>);
+    });
+  });
+
+  return r;
+};

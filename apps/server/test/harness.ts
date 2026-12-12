@@ -3,11 +3,14 @@
 import { createArchiveBackupSource } from "@infra-plane/backup-archive";
 import { createHypervisorBackupSource } from "@infra-plane/backup-hypervisor";
 import {
+  type AgentRunService,
+  type AgentRuntimeService,
   type AuditEntry,
   type BackupService,
   type BackupSourcePort,
   type CatalogService,
   type CoverageService,
+  createAgentKeyService,
   createAuditService,
   createBackupService,
   createGate,
@@ -22,18 +25,22 @@ import {
   type OperationServices,
   type RecordStorePort,
   type RuntimeInventoryService,
+  type SchedulerService,
   type SubjectsConfig,
+  startTicker,
 } from "@infra-plane/core";
 import { createFakeHypervisor, type FakeHypervisor } from "@infra-plane/hypervisor-fake";
 import { FAKE_OPERATOR_GROUP, type FakeIssuer, startFakeIssuer } from "@infra-plane/identity-fake";
 import { createOidcIdentity } from "@infra-plane/identity-oidc";
 import { createMemoryStore } from "@infra-plane/store-memory";
 import type { Hono } from "hono";
+import { buildAgentServices } from "../src/agent-runtime-wiring.js";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { buildDependencies } from "../src/dependencies-wiring.js";
 import type { AppEnv } from "../src/env.js";
 import type { QaPorts } from "../src/qa-wiring.js";
+import { buildScheduler } from "../src/scheduler-wiring.js";
 import type { WebOptions } from "../src/web.js";
 import { buildWebLoadContext } from "../src/web-context.js";
 
@@ -54,8 +61,12 @@ export interface Harness {
   readonly gate: Gate;
   /** The backup service over the fake hypervisor (and the archive, when one was given). */
   readonly backups: BackupService;
+  /** The scheduler service the app serves; its ticker runs only when `ticker` was asked for. */
+  readonly scheduler: SchedulerService;
   /** The workload-runtime inventory, when the harness was started with one. */
   readonly runtime: RuntimeInventoryService | null;
+  /** The agent runtime and run services the app serves; `agentRuns.poll()` is one follower tick. */
+  readonly agent: { agentRuntimes: AgentRuntimeService; agentRuns: AgentRunService };
   /** The health service the app serves: the one given, or the one createApp built over the runtime. */
   readonly health: HealthService | null;
   /** Moves the app clock (sessions, keys, probe cache) forward. */
@@ -85,6 +96,12 @@ export const startHarness = async (
     coverage?: CoverageService;
     /** A registry holding record operations: the confirmations service settles over it. */
     recordRegistry?: OperationRegistry;
+    /** Start the scheduler's ticker (off by default so no test sees a run it did not ask for). */
+    ticker?: boolean;
+    /** IP_TIMEZONE for the harness config. */
+    timeZone?: string;
+    /** IP_AGENT_RUNTIME=fake: the scripted agent runtime is offered and configured (spec 052). */
+    agentRuntime?: "fake";
   } = {},
 ): Promise<Harness> => {
   const issuer = await startFakeIssuer({
@@ -107,6 +124,8 @@ export const startHarness = async (
     IP_OIDC_OPERATOR_GROUP: FAKE_OPERATOR_GROUP,
     IP_OIDC_ALLOW_INSECURE_HTTP: "true",
     IP_HYPERVISOR: "fake",
+    ...(opts.timeZone ? { IP_TIMEZONE: opts.timeZone } : {}),
+    ...(opts.agentRuntime ? { IP_AGENT_RUNTIME: opts.agentRuntime } : {}),
   });
   const identity = await createOidcIdentity({
     issuerUrl: config.oidc.issuer,
@@ -173,7 +192,24 @@ export const startHarness = async (
     },
   });
   await backups.refreshNow();
+  const scheduler = buildScheduler({
+    store,
+    hypervisor,
+    backups,
+    probes: opts.qa?.probes ?? {},
+    clock,
+    timeZone: config.timeZone,
+  });
+  const stopTicker = opts.ticker ? startTicker({ service: scheduler }) : () => undefined;
+  const agent = buildAgentServices({
+    config,
+    store,
+    clock,
+    gate,
+    agentKeys: createAgentKeyService(store, clock),
+  });
   const app = createApp({
+    ...agent,
     config,
     store,
     identity,
@@ -182,6 +218,7 @@ export const startHarness = async (
     gate,
     backups,
     dependencyWiring,
+    scheduler,
     audit,
     clock,
     ...(opts.runtime ? { runtime: opts.runtime } : {}),
@@ -226,7 +263,9 @@ export const startHarness = async (
     inventory,
     gate,
     backups,
+    scheduler,
     runtime: opts.runtime ?? null,
+    agent,
     health: opts.health ?? null,
     advance: (ms) => {
       offset += ms;
@@ -249,6 +288,7 @@ export const startHarness = async (
     },
     verifyAudit: () => audit.verify(),
     close: async () => {
+      stopTicker();
       await gate.idle();
       backups.stop();
       inventory.stop();

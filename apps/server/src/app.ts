@@ -28,6 +28,7 @@ import {
   createQa,
   createQaConfirmations,
   createQaReview,
+  createScheduleEventSource,
   createTimelineService,
   type Gate,
   type HealthService,
@@ -39,6 +40,7 @@ import {
 } from "@infra-plane/core";
 import { createMcpHandler, type McpServices } from "@infra-plane/mcp";
 import { Hono } from "hono";
+import { buildAgentServices } from "./agent-runtime-wiring.js";
 import { buildBackupService } from "./backups-wiring.js";
 import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
 import { buildDependencies, type DependencyWiring } from "./dependencies-wiring.js";
@@ -48,6 +50,7 @@ import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
 import { readiness } from "./readiness.js";
 import { buildRuntime } from "./runtime-wiring.js";
+import { buildScheduler } from "./scheduler-wiring.js";
 import { mountWeb } from "./web.js";
 
 export type { AppDeps, AppEnv, AppServices } from "./env.js";
@@ -222,6 +225,17 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       inventory: domain.inventory,
       clock: deps.clock,
     });
+  const agentKeys = createAgentKeyService(deps.store, deps.clock);
+  const agent =
+    deps.agentRuntimes && deps.agentRuns
+      ? { agentRuntimes: deps.agentRuntimes, agentRuns: deps.agentRuns }
+      : buildAgentServices({
+          config: deps.config,
+          store: deps.store,
+          clock: deps.clock,
+          gate: deps.gate ?? domain.gate,
+          agentKeys,
+        });
   const inbox =
     deps.inbox ??
     createInboxService({
@@ -229,6 +243,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       clock: deps.clock,
       backups,
       inventory: domain.inventory,
+      runs: agent.agentRuns,
       ...(health ? { health } : {}),
     });
   // Service catalog (spec 046): the configured one, and the coverage matrix over it. Both read the
@@ -273,7 +288,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       clock: deps.clock,
       publicUrl: deps.config.publicUrl,
     }),
-    agentKeys: createAgentKeyService(deps.store, deps.clock),
+    agentKeys,
+    ...agent,
     inventory: domain.inventory,
     gate: deps.gate ?? domain.gate,
     backups,
@@ -293,8 +309,22 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         services: () => services,
         clock: deps.clock,
       }),
+    scheduler:
+      deps.scheduler ??
+      buildScheduler({
+        store: deps.store,
+        hypervisor: deps.hypervisor,
+        backups,
+        probes: qaPorts.probes,
+        clock: deps.clock,
+        timeZone: deps.config.timeZone,
+      }),
     timeline: createTimelineService({
-      sources: [createAuditEventSource(deps.store), createBackupEventSource(backups)],
+      sources: [
+        createAuditEventSource(deps.store),
+        createBackupEventSource(backups),
+        createScheduleEventSource(deps.store),
+      ],
     }),
     qaService: deps.qaService ?? buildQaService(deps, qaPorts, () => services),
   };

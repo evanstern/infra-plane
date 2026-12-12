@@ -637,5 +637,50 @@
       "destructiveHint": false,
       "idempotentHint": true
     }
+  },
+  {
+    "name": "schedule_list",
+    "description": "Lists the schedules infra-plane runs: title, job kind, cadence in words, next run, whether it is paused, and its newest run. Also lists the job kinds a schedule can run.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "schedule_runs",
+    "description": "Lists the runs of one schedule, newest first: state, start time, lateness, summary and the detail rows the job recorded. Pass nextCursor back as cursor for the next page.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "scheduleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The schedule id, as schedule_list shows it."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "cursor": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["scheduleId"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
   }
 ]
