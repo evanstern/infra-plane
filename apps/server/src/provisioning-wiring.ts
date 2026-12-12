@@ -136,7 +136,9 @@ const applyToHypervisor =
       add.call(hypervisor, {
         name,
         node,
-        status: "running",
+        // Stopped, so a VM the e2e walk adds to the shared demo hypervisor never changes what other
+        // walks see as running (the Q&A walks ask which VMs run on a node).
+        status: "stopped",
         cpuCount: cores,
         memoryMax: memory * MIB,
         diskMax: 20 * 1024 * MIB,

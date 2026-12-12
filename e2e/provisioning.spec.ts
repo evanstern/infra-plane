@@ -39,14 +39,15 @@ test.describe
       page,
     }) => {
       test.setTimeout(120_000);
-      await signIn(page, "/estate/nodes/node-a");
+      // node-b: the Q&A walks ask about node-a, so the walk keeps its VM off that node.
+      await signIn(page, "/estate/nodes/node-b");
       await page.getByRole("link", { name: "New VM", exact: true }).first().click();
       await expect(page).toHaveURL(/\/provision/);
 
       const form = page.getByRole("form", { name: "New VM" });
       await expect(form).toBeVisible();
       await form.getByLabel("Name", { exact: true }).fill(NAME);
-      await form.getByLabel("Node", { exact: true }).selectOption("node-a");
+      await form.getByLabel("Node", { exact: true }).selectOption("node-b");
       await form.getByLabel("Template", { exact: true }).selectOption("demo-template");
       await form.getByLabel("Cores", { exact: true }).fill("2");
       await form.getByLabel("Memory (MiB)", { exact: true }).fill("2048");

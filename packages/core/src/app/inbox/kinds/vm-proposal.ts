@@ -32,7 +32,8 @@ export const vmProposal: InboxKind = {
           id: `vm.proposal:${v.id}`,
           kind: "vm.proposal",
           group: "this-week",
-          pill: { family: "VM", state: open ? "proposed" : "merged" },
+          // The Plan family: an open pull request waits for review (pending); a merged one waits for its apply.
+          pill: { family: "Plan", state: open ? "pending" : "approved" },
           title: open
             ? `VM ${v.name} proposed: pull request waiting for review`
             : `VM ${v.name} merged: apply not planned yet`,
