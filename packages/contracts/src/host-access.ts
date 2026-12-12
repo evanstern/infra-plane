@@ -89,6 +89,11 @@ export const hostAccessFieldsSchema = z
       .object({ user: userSchema.optional(), keyRef: hostKeyRefSchema.optional() })
       .strict()
       .optional(),
+    /** The runbook account (spec 119): the user a runbook's host command runs as. */
+    runbook: z
+      .object({ user: userSchema.optional(), keyRef: hostKeyRefSchema.optional() })
+      .strict()
+      .optional(),
     knownHosts: z.array(knownHostsLineSchema).max(MAX_KNOWN_HOSTS_LINES).optional(),
     enabled: z.boolean().optional(),
   })
@@ -123,6 +128,8 @@ export const hostAccessSourcesSchema = z
     patchKey: hostAccessSourceSchema.nullable(),
     drillUser: hostAccessSourceSchema.nullable(),
     drillKey: hostAccessSourceSchema.nullable(),
+    runbookUser: hostAccessSourceSchema.nullable(),
+    runbookKey: hostAccessSourceSchema.nullable(),
     knownHosts: hostAccessSourceSchema.nullable(),
     enabled: hostAccessSourceSchema.nullable(),
   })
@@ -158,6 +165,11 @@ export const hostAccessViewSchema = z
       .nullable(),
     /** The drill account (spec 082); null means "no archive drills on this host". */
     drill: z
+      .object({ user: z.string().nullable(), keyRef: hostKeyRefViewSchema.nullable() })
+      .strict()
+      .nullable(),
+    /** The runbook account (spec 119); null means "no host commands on this host". */
+    runbook: z
       .object({ user: z.string().nullable(), keyRef: hostKeyRefViewSchema.nullable() })
       .strict()
       .nullable(),

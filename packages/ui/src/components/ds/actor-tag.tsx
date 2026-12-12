@@ -13,7 +13,11 @@ export interface ActorTagProps {
 interface ApiActor {
   kind: string;
   subject?: string;
+  /** An operator's display name, when the record has one (spec 099 D5). */
+  name?: string;
   keyId?: string;
+  /** An agent key's label, when known. */
+  label?: string;
 }
 
 /**
@@ -23,8 +27,8 @@ interface ApiActor {
 export function toActorTag(
   actor: ApiActor | null | undefined,
 ): Pick<ActorTagProps, "kind" | "name"> {
-  if (actor?.kind === "operator") return { kind: "operator", name: actor.subject };
-  if (actor?.kind === "agent") return { kind: "agent", name: actor.keyId };
+  if (actor?.kind === "operator") return { kind: "operator", name: actor.name || actor.subject };
+  if (actor?.kind === "agent") return { kind: "agent", name: actor.label || actor.keyId };
   if (actor && actor.kind !== "anonymous") return { kind: "anonymous", name: actor.kind };
   return { kind: "anonymous", name: undefined };
 }

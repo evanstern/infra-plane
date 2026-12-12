@@ -1,10 +1,10 @@
 // Spec 043 phase 4: the timeline list. api is mocked; the address carries the filters.
 import type { TimelineEventView, TimelinePage } from "@infra-plane/contracts";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { TimelineList } from "../app/components/timeline-list";
+import { SEARCH_DEBOUNCE_MS, TimelineList } from "../app/components/timeline-list";
 
 const listTimeline = vi.fn();
 vi.mock("../app/lib/api", async (orig) => ({
@@ -190,5 +190,58 @@ describe("TimelineList", () => {
   it("names the bad filter from a 400 error", () => {
     mount({ initial: null, error: "Request failed (400): kind: unknown kind 'x'" });
     expect(screen.getByRole("alert").textContent).toContain("kind: unknown kind 'x'");
+  });
+
+  describe("search (spec 099 D6)", () => {
+    it("reads q from the address into the search field", () => {
+      mount({ url: "/timeline?q=pre-upgrade" });
+      expect((screen.getByLabelText("Search") as HTMLInputElement).value).toBe("pre-upgrade");
+      expect(screen.getByRole("button", { name: "Clear" })).toBeTruthy();
+    });
+
+    it("writes q to the address after the debounce, not before", async () => {
+      vi.useFakeTimers({ now: new Date("2026-12-12T10:00:00Z"), shouldAdvanceTime: false });
+      try {
+        mount();
+        fireEvent.change(screen.getByLabelText("Search"), { target: { value: "pre-upgrade" } });
+        act(() => vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 50));
+        expect(screen.getByTestId("loc").textContent).toBe("");
+        act(() => vi.advanceTimersByTime(100));
+        expect(new URLSearchParams(screen.getByTestId("loc").textContent ?? "").get("q")).toBe(
+          "pre-upgrade",
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("searches at once on Enter", async () => {
+      const user = userEvent.setup();
+      mount();
+      await user.type(screen.getByLabelText("Search"), "snap{Enter}");
+      expect(screen.getByTestId("loc").textContent).toContain("q=snap");
+    });
+
+    it("says how far back the search looked and offers Search further", async () => {
+      const user = userEvent.setup();
+      listTimeline.mockResolvedValue(
+        page([ev("c")], { nextCursor: null, searchedTo: "2026-11-01T08:30:00Z" }),
+      );
+      mount({
+        initial: page([], { nextCursor: "cur1", searchedTo: "2026-12-01T08:30:00Z" }),
+        url: "/timeline?q=pre-upgrade",
+      });
+      expect(screen.getByText(/Searched back to/).textContent).toContain("2026");
+      expect(screen.queryByRole("button", { name: "Load older" })).toBeNull();
+      await user.click(screen.getByRole("button", { name: "Search further" }));
+      await waitFor(() => expect(screen.getByText("Summary c")).toBeTruthy());
+      expect(listTimeline.mock.calls[0]?.[0]).toMatchObject({ q: "pre-upgrade", cursor: "cur1" });
+      expect(screen.queryByText(/Searched back to/)).toBeNull();
+    });
+
+    it("names the search in the empty state", () => {
+      mount({ initial: page([]), url: "/timeline?q=nothing" });
+      expect(screen.getByText('No changes match "nothing" in this window.')).toBeTruthy();
+    });
   });
 });
