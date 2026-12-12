@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-12T01:31:24Z'
-updated_date: '2026-12-12T10:20:04Z'
+updated_date: '2026-12-12T10:53:40Z'
 labels:
   - roadmap
   - slice
@@ -38,3 +38,10 @@ ordinal: 104000
 <!-- SECTION:PLAN:BEGIN -->
 Spec 082 (specs/082-archive-drills; lane A's 063-067 block is used up). Operator answers 2026-12-12 10:18Z: archive folder first; scratch folder on a drill host over SSH. ADR-0047. Phase 1 back end, phase 2 web/e2e, each dispatched to sonnet.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 1 judgment calls: new unpack check kind runs first (content problems fail the proof; space, unreachable or copy failures throw, no proof); service drills are drill.run with params.subject and no vmid; fingerprint pins archive size and sha256; scratch folder drill-<plan uuid>; new core port DrillArchiveStore over the archive folder; host-ssh stdin accepts an async iterable (streamed copy); drill.cleanup takes pool archive.
+<!-- SECTION:NOTES:END -->
