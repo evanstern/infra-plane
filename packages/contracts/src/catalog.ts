@@ -7,6 +7,8 @@ export const CATALOG_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
 export const CATALOG_PURPOSE_MAX = 500;
 export const CATALOG_NOTES_MAX = 2000;
 export const CATALOG_DOCS_MAX = 20;
+export const CATALOG_DEPENDS_ON_MAX = 20;
+export const CATALOG_DEPENDS_ON_LABEL_MAX = 40;
 
 export const catalogNameSchema = z.string().regex(CATALOG_NAME_PATTERN);
 
@@ -34,6 +36,14 @@ export const backupExpectationSchema = z
   .nullable();
 export type BackupExpectation = z.infer<typeof backupExpectationSchema>;
 
+export const dependsOnSchema = z.strictObject({
+  /** The service this one needs; may name a service not (yet) in the catalog. */
+  service: z.string().regex(CATALOG_NAME_PATTERN),
+  /** What the link is: "reads", "routes to", "calls". */
+  label: z.string().min(1).max(CATALOG_DEPENDS_ON_LABEL_MAX),
+});
+export type DependsOn = z.infer<typeof dependsOnSchema>;
+
 /** The fields an operator edits. */
 export const catalogFieldsSchema = z.object({
   displayName: z.string().min(1).nullable(),
@@ -42,6 +52,8 @@ export const catalogFieldsSchema = z.object({
   docs: z.array(catalogDocSchema).max(CATALOG_DOCS_MAX),
   backup: backupExpectationSchema,
   notes: z.string().max(CATALOG_NOTES_MAX),
+  /** Declared service links (spec 055); entries from before it read as empty. */
+  dependsOn: z.array(dependsOnSchema).max(CATALOG_DEPENDS_ON_MAX).default([]),
 });
 export type CatalogFields = z.infer<typeof catalogFieldsSchema>;
 

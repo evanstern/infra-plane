@@ -5,6 +5,7 @@
 // Entity keys: `vm:<vmid>`, `node:<name>`, `host:<runtime host>` (a runtime host that is not
 // placed on a VM; one that is, is its VM), `stack:<host>/<stack>`, `workload:<host>/<id>`.
 // `service:` keys do not exist until TASK-46, so a `service` name rule places nothing.
+import type { Vm } from "../ports/hypervisor.js";
 
 export type ParsedEntity =
   | { readonly kind: "vm"; readonly vmid: number }
@@ -160,4 +161,50 @@ export const isWithin = (world: PlacementWorld, entity: string, ancestor: string
     at = parentOf(world, at);
   }
   return false;
+};
+
+/**
+ * The placement world as it is read now: runtime hosts, stacks and workloads from the runtime
+ * inventory, VMs from the hypervisor snapshot. Either may be absent. Shared by the health service
+ * and the alert service (spec 059, research R3), so both place a name on the same entity.
+ */
+export const placementWorldOf = (
+  runtime:
+    | {
+        hosts(): readonly {
+          readonly name: string;
+          readonly vmid: number | null;
+          readonly stacks: readonly { readonly name: string }[];
+        }[];
+        stack(
+          host: string,
+          stack: string,
+        ): {
+          readonly workloads: readonly {
+            readonly id: string;
+            readonly name: string;
+            readonly stack: string;
+          }[];
+        } | null;
+      }
+    | undefined,
+  vms: { snapshot(): { readonly vms: readonly Vm[] } } | undefined,
+): PlacementWorld => {
+  const hosts = runtime?.hosts() ?? [];
+  const stacks: { host: string; name: string }[] = [];
+  const workloads: { host: string; id: string; name: string; stack: string }[] = [];
+  for (const h of hosts) {
+    for (const s of h.stacks) {
+      stacks.push({ host: h.name, name: s.name });
+      for (const w of runtime?.stack(h.name, s.name)?.workloads ?? []) {
+        workloads.push({ host: h.name, id: w.id, name: w.name, stack: w.stack });
+      }
+    }
+  }
+  return {
+    vms: (vms?.snapshot().vms ?? []).map((v) => ({ vmid: v.ref.vmid, name: v.name })),
+    hosts: hosts.map((h) => ({ name: h.name, vmid: h.vmid })),
+    stacks,
+    workloads,
+  };
 };

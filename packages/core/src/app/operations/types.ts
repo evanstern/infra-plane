@@ -17,13 +17,21 @@ import type {
 } from "@infra-plane/contracts";
 import type { z } from "zod";
 import type { Actor } from "../../domain/audit.js";
+import type { KeepRule } from "../../domain/safety-snapshots.js";
 import type { HypervisorPort } from "../../ports/hypervisor.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import type { AgentKeyService } from "../agent-keys.js";
+import type { AgentRunService } from "../agent-runs/runs.js";
+import type { AlertService } from "../alerts/service.js";
 import type { AuditService } from "../audit-service.js";
 import type { BackupService } from "../backups.js";
 import type { CatalogService } from "../catalog.js";
 import type { CoverageService } from "../coverage.js";
+import type { DependencyService } from "../dependencies/service.js";
+import type { DetectorService } from "../detectors/service.js";
+import type { DocumentService } from "../documents.js";
+import type { DriftService } from "../drift.js";
+import type { DrillService } from "../drills/service.js";
 import type { Gate } from "../gate.js";
 import type { HealthService } from "../health.js";
 import type { HygieneService } from "../hygiene/service.js";
@@ -53,17 +61,40 @@ export interface OperationServices {
   readonly health?: HealthService;
   /** The host hygiene service; present when a hygiene source is configured (spec 048). */
   readonly hygiene?: HygieneService;
+  /** The restore-drill service; present when drills are configured (spec 049). */
+  readonly drills?: DrillService;
+  /** The keep rule of safety snapshots (spec 050 D5); the defaults when absent. */
+  readonly safetyKeepRule?: KeepRule;
   /** The service catalog; present when one is configured (spec 046). */
   readonly catalog?: CatalogService;
   /** The coverage matrix over the catalog and the other services (spec 046). */
   readonly coverage?: CoverageService;
+  /** The drift service; present when a desired-state source is configured (spec 056). */
+  readonly drift?: DriftService;
+  /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
+  readonly dependencies?: DependencyService;
   readonly inbox: InboxService;
   readonly scheduler: SchedulerService;
   readonly timeline: TimelineService;
+  /** The alert service; present when `IP_ALERTS_FILE` or the demo configures alerts (spec 059). */
+  readonly alerts?: AlertService;
+  /** The detector service; present when alerts are configured, even with no detectors (spec 059). */
+  readonly detectors?: DetectorService;
+  /** Agent runs (spec 052); the investigation operations need it. */
+  readonly agentRuns?: AgentRunService;
+  /** Runbook search and document reads over the document sources (spec 053 D5). */
+  readonly documents?: DocumentService;
 }
 
 /** What an operation touches (ADR-0022 decision 5). */
 export type EffectClass = "read" | "ui" | "record" | "change";
+
+/**
+ * What an operation does beyond its effect class, for the mark a surface shows (spec 053 D3).
+ * ADR-0022's four effect classes stay closed; `run` rides on a `record` operation, so chat asks
+ * for confirmation like a record write, and the confirmation is marked "starts a run".
+ */
+export type OperationMark = "run";
 
 /** Behaviour hints a surface may translate (MCP maps them to tool annotations). */
 export interface OperationHints {
@@ -259,6 +290,8 @@ export interface Operation<I = unknown, O = Record<string, unknown>> {
   readonly input: z.ZodType<I>;
   readonly output?: z.ZodType<O>;
   readonly effect: EffectClass;
+  /** `record` operations that start an agent run say so (spec 053 D3); absent for the rest. */
+  readonly mark?: OperationMark;
   /** Port features this operation needs; all must hold for it to be offered (see resolveToolSet). */
   readonly requires?: Requirement | readonly Requirement[];
   /** How the output becomes a display block by handle (spec 039); unset: cannot be shown. */

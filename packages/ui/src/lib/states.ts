@@ -19,8 +19,10 @@ export type Family =
   | "Restore proof"
   | "Check"
   | "Coverage"
+  | "Drift"
   | "Hygiene"
-  | "Run";
+  | "Run"
+  | "Hypothesis";
 
 export type Hue =
   | "ok"
@@ -190,6 +192,12 @@ export const STATES: readonly StateEntry[] = [
     label: "not applicable",
   }),
 
+  // Drift (additions-proposal §1.2, spec 056): a stack's declared, on-host and running columns.
+  entry("Drift", "in-sync", "CircleCheck:ring", "ok", "mid", { label: "in sync" }),
+  entry("Drift", "drifted", "CircleAlert", "action", "solid"),
+  entry("Drift", "missing", "CircleDashed", "action", "solid"),
+  entry("Drift", "unknown", "CircleHelp", "unknown", "pale", { dashed: true }),
+
   // Hygiene (additions-proposal §5, spec 048 D5): a host's worst state; no danger hue.
   entry("Hygiene", "current", "CircleCheck:ring", "ok", "mid", { label: "up to date" }),
   entry("Hygiene", "updates", "ArrowUpCircle", "info", "mid", { label: "updates pending" }),
@@ -207,6 +215,11 @@ export const STATES: readonly StateEntry[] = [
   entry("Run", "completed", "CircleCheck:filled", "ok", "mid"),
   entry("Run", "failed", "CircleX:filled", "danger", "solid"),
   entry("Run", "canceled", "Ban", "neutral", "pale"),
+
+  // Hypothesis (spec 053 D4): what an investigator believes about its subject, newest state wins.
+  entry("Hypothesis", "open", "CircleHelp", "action", "solid"),
+  entry("Hypothesis", "supported", "CircleCheck:ring", "ok", "mid"),
+  entry("Hypothesis", "ruled-out", "CircleMinus", "neutral", "pale", { label: "ruled out" }),
 ];
 
 /**

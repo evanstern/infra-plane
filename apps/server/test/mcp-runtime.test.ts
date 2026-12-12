@@ -83,7 +83,7 @@ describe("runtime tools with hosts configured", () => {
     // The health service exists whenever a runtime does (spec 045, D16): two more read tools.
     expect(n).toContain("get_health_report");
     expect(n).toContain("get_entity_health");
-    expect(n).toHaveLength(29);
+    expect(n).toHaveLength(31);
     for (const t of tools.filter((x) =>
       ["list_runtime_hosts", "get_stack", "get_workload_logs"].includes(x.name),
     )) {
@@ -123,9 +123,12 @@ describe("runtime tools with hosts configured", () => {
       q: "slow",
     });
     expect(page.isError).toBe(false);
-    expect((page.data.lines as { text: string }[]).map((l) => l.text)).toEqual([
-      "WARN slow query (812 ms)",
-    ]);
+    expect(page.data).toMatchObject({
+      untrusted: true,
+      source: `workload logs ${HOST}/demo-shop-web`,
+    });
+    const content = page.data.content as { lines: { text: string }[] };
+    expect(content.lines.map((l) => l.text)).toEqual(["WARN slow query (812 ms)"]);
     const bad = await call(h, secret, "get_workload_logs", {
       host: HOST,
       workloadId: "x",
@@ -171,7 +174,7 @@ describe("runtime tools without hosts", () => {
 
   it("leaves the runtime tools out of tools/list and makes a call to them unknown", async () => {
     const n = (await names(h, secret)).map((t) => t.name);
-    expect(n).toHaveLength(24);
+    expect(n).toHaveLength(26);
     for (const t of ["list_runtime_hosts", "get_stack", "get_workload_logs"])
       expect(n).not.toContain(t);
     const before = (await h.audits()).length;

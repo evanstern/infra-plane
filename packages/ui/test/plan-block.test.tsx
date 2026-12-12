@@ -6,7 +6,13 @@ import { describe, expect, it, vi } from "vitest";
 import { DisplayBlock } from "../src/components/ds/display-blocks";
 import { PlanBlock, PlanBlockCompact, PlanRow } from "../src/components/ds/plan-block";
 import { PlanCard } from "../src/components/ds/plan-card";
-import { chatPlanCompact, chatPlanFull, chatPlanRow, planReboot } from "../src/lib/fixtures";
+import {
+  blastRadiusSix,
+  chatPlanCompact,
+  chatPlanFull,
+  chatPlanRow,
+  planReboot,
+} from "../src/lib/fixtures";
 
 const NOW = Date.parse("2026-12-09T12:05:00Z");
 const noop = () => undefined;
@@ -178,5 +184,27 @@ describe("PlanCard raw change", () => {
       </MemoryRouter>,
     );
     expect(screen.getByText(/approved in chat/)).toBeTruthy();
+  });
+});
+
+describe("PlanBlock blast radius", () => {
+  it("collapses the list after five rows", async () => {
+    render(
+      <PlanBlock
+        plan={{ ...chatPlanFull, blastRadius: blastRadiusSix }}
+        nowMs={NOW}
+        onApprove={noop}
+        onReject={noop}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "Blast radius: 6" })).toBeTruthy();
+    expect(screen.queryByText("Proxy")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Show all 6" }));
+    expect(screen.getByText("Proxy")).toBeTruthy();
+  });
+
+  it("shows no section when the payload has none", () => {
+    render(<PlanBlock plan={chatPlanFull} nowMs={NOW} onApprove={noop} onReject={noop} />);
+    expect(screen.queryByText(/Blast radius/)).toBeNull();
   });
 });

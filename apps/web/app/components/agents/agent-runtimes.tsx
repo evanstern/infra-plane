@@ -1,4 +1,4 @@
-import type { AgentRuntimeKind } from "@infra-plane/contracts";
+import type { AgentRuntimeKind, RuntimeRole } from "@infra-plane/contracts";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Button } from "@infra-plane/ui/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@infra-plane/ui/components/ui/card";
@@ -25,6 +25,18 @@ import {
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : "Unexpected error");
 
 /** What a kind needs: Hermes calls a remote runtime, the fake runs inside the server. */
+/** The roles a runtime can be added with (spec 053 D1): the role picks the key's tool set. */
+const ROLES: readonly { value: RuntimeRole; label: string; hint: string }[] = [
+  { value: "general", label: "General", hint: "Reads and proposes plans for tasks you start." },
+  {
+    value: "investigator",
+    label: "Investigator",
+    hint: "Investigates alerts: reads, follows runbooks, records hypotheses and proposes plans. Never applies a change.",
+  },
+];
+
+const roleLabel = (role: RuntimeRole): string => ROLES.find((r) => r.value === role)?.label ?? role;
+
 const needsBaseUrl = (kind: AgentRuntimeKind): boolean => kind !== "fake";
 
 /**
@@ -40,6 +52,7 @@ export function AgentRuntimesSettings() {
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState("");
   const [kind, setKind] = useState<AgentRuntimeKind | "">("");
+  const [role, setRole] = useState<RuntimeRole>("general");
   const [baseUrl, setBaseUrl] = useState("");
   const [apiKeyEnv, setApiKeyEnv] = useState("");
   const [created, setCreated] = useState<{ name: string; secret: string; mcpUrl: string } | null>(
@@ -72,6 +85,7 @@ export function AgentRuntimesSettings() {
         {
           name: name.trim(),
           kind,
+          role,
           ...(needsBaseUrl(kind) && baseUrl.trim() ? { baseUrl: baseUrl.trim() } : {}),
           ...(apiKeyEnv.trim() ? { apiKeyEnv: apiKeyEnv.trim() } : {}),
         },
@@ -194,6 +208,22 @@ export function AgentRuntimesSettings() {
               ))}
             </select>
           </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="runtime-role">Role</Label>
+            <select
+              id="runtime-role"
+              className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+              value={role}
+              onChange={(e) => setRole(e.target.value as RuntimeRole)}
+            >
+              {ROLES.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-fg-muted">{ROLES.find((r) => r.value === role)?.hint}</p>
+          </div>
           {kind !== "" && needsBaseUrl(kind) ? (
             <div className="grid gap-1.5">
               <Label htmlFor="runtime-url">Base URL</Label>
@@ -240,6 +270,7 @@ export function AgentRuntimesSettings() {
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Kind</TableHead>
+                <TableHead>Role</TableHead>
                 <TableHead>Base URL</TableHead>
                 <TableHead>Key variable</TableHead>
                 <TableHead>Agent key</TableHead>
@@ -253,6 +284,7 @@ export function AgentRuntimesSettings() {
                 <TableRow key={r.id}>
                   <TableCell className="font-medium">{r.name}</TableCell>
                   <TableCell className="mono">{r.kind}</TableCell>
+                  <TableCell data-slot="runtime-role">{roleLabel(r.role)}</TableCell>
                   <TableCell className="mono">{r.baseUrl ?? "-"}</TableCell>
                   <TableCell className="mono">{r.apiKeyEnv ?? "-"}</TableCell>
                   <TableCell className="mono">{r.keyPrefix}</TableCell>

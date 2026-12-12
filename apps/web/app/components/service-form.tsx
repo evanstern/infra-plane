@@ -53,8 +53,11 @@ export function ServiceForm({
   initial,
   onSaved,
   onCancel,
+  knownServices,
 }: {
   initial: CatalogEntry | null;
+  /** Catalog service names offered while writing a dependency; any name is still accepted. */
+  knownServices?: readonly string[] | null;
   onSaved: (entry: CatalogEntry) => void;
   onCancel: () => void;
 }) {
@@ -253,6 +256,74 @@ export function ServiceForm({
           Add a document
         </Button>
         {errors.docs ? <p className="text-sm text-destructive">{errors.docs}</p> : null}
+      </fieldset>
+
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium">Depends on</legend>
+        {form.dependsOn.map((d, i) => (
+          // The rows have no identity of their own; index keys are right for an editable list.
+          // biome-ignore lint/suspicious/noArrayIndexKey: see above
+          <div key={i} className="flex flex-wrap items-center gap-2">
+            <Input
+              aria-label={`Depends on service ${i + 1}`}
+              value={d.service}
+              list={knownServices ? id("services") : undefined}
+              onChange={(e) =>
+                set(
+                  "dependsOn",
+                  form.dependsOn.map((x, j) => (j === i ? { ...x, service: e.target.value } : x)),
+                )
+              }
+              placeholder="Service name"
+              className="mono w-48"
+            />
+            <Input
+              aria-label={`Depends on label ${i + 1}`}
+              value={d.label}
+              onChange={(e) =>
+                set(
+                  "dependsOn",
+                  form.dependsOn.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)),
+                )
+              }
+              placeholder="reads, routes to, calls"
+              className="min-w-48 flex-1"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label={`Remove dependency ${i + 1}`}
+              onClick={() =>
+                set(
+                  "dependsOn",
+                  form.dependsOn.filter((_, j) => j !== i),
+                )
+              }
+            >
+              Remove
+            </Button>
+          </div>
+        ))}
+        {knownServices ? (
+          <datalist id={id("services")}>
+            {knownServices.map((n) => (
+              <option key={n} value={n} />
+            ))}
+          </datalist>
+        ) : null}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => set("dependsOn", [...form.dependsOn, { service: "", label: "" }])}
+        >
+          Add a dependency
+        </Button>
+        <p className="text-xs text-muted-foreground">
+          A service that is not in the catalog yet is kept and shown as an unknown service.
+        </p>
+        {errors.dependsOn ? <p className="text-sm text-destructive">{errors.dependsOn}</p> : null}
       </fieldset>
 
       <Field id={id("backup")} label="Backups" error={errors.backup}>

@@ -59,6 +59,7 @@ const VM_PLAN_KINDS: readonly PlanAction[] = [
   "vm.reboot",
   "snapshot.create",
   "snapshot.rollback",
+  "snapshot.delete",
   "vm.backup",
 ];
 
@@ -98,32 +99,75 @@ export const ASSIST_PROFILES: readonly AssistProfile[] = [
     id: "inbox.item",
     name: "Inbox item",
     tools: ["inbox_item", "list_timeline"],
-    writes: { records: ["inbox_snooze", "inbox_dismiss"], planKinds: ["vm.backup"] },
+    writes: {
+      records: ["inbox_snooze", "inbox_dismiss", "start_investigation"],
+      planKinds: ["vm.backup"],
+    },
     intents: ["select", "navigate"],
     suggestions: [
       { prompt: "Why is this item ranked here?", effect: "read" },
       { prompt: "What changed before this started?", effect: "read" },
       { prompt: "Snooze this item until Monday", effect: "record" },
+      { prompt: "Investigate why this happened", effect: "run" },
       { prompt: "Draft a plan to fix this", effect: "change" },
     ],
     preamble:
       "The operator is looking at one inbox item with its evidence. Explain why it is ranked " +
-      "where it is and what the evidence shows, citing the item's own rows.",
+      "where it is and what the evidence shows, citing the item's own rows. When they ask why " +
+      "something is down or broken, offer start_investigation with this item's id; the operator " +
+      "confirms before an agent run starts.",
   }),
   profile({
     id: "estate.vm",
     name: "VM",
     tools: ["get_vm", "list_snapshots", "list_backups", "get_task_log"],
-    writes: { records: [], planKinds: VM_PLAN_KINDS },
+    writes: { records: ["start_investigation"], planKinds: VM_PLAN_KINDS },
     intents: ["navigate"],
     suggestions: [
       { prompt: "Explain this VM", effect: "read" },
       { prompt: "Show its snapshots", effect: "read" },
+      { prompt: "Investigate why this VM is down", effect: "run" },
       { prompt: "Take a snapshot before the change", effect: "change" },
     ],
     preamble:
       "The operator is on one VM's page. Read the VM, its snapshots, backups and task logs. A " +
-      "power, snapshot or backup change is proposed as a plan the operator approves.",
+      "power, snapshot or backup change is proposed as a plan the operator approves. To find out " +
+      "why the VM is down or unhealthy, offer start_investigation with subject vm:<vmid>; the " +
+      "operator confirms before an agent run starts.",
+  }),
+  profile({
+    id: "estate.map",
+    name: "Dependency map",
+    tools: ["get_dependencies", "get_blast_radius"],
+    writes: none,
+    intents: ["select", "navigate"],
+    suggestions: [
+      { prompt: "What breaks if this goes away?", effect: "read" },
+      { prompt: "What does this need?", effect: "read" },
+    ],
+    preamble:
+      "The operator is looking at the dependency map. Read what the selected entity needs and " +
+      "what its blast radius is, and cite the sources the answer was read from. A source that " +
+      "was missing means the list may be incomplete; say so.",
+    limit: "On the map the assistant only reads; a change is planned from the entity's own page.",
+  }),
+  profile({
+    id: "estate.drift",
+    name: "Drift report",
+    tools: ["get_drift"],
+    writes: none,
+    intents: ["navigate"],
+    suggestions: [
+      { prompt: "Is anything drifted?", effect: "read" },
+      { prompt: "Which stacks run an image the repository does not declare?", effect: "read" },
+      { prompt: "Which source could not be read?", effect: "read" },
+    ],
+    preamble:
+      "The drift report compares what the declared sources say each stack should be with what " +
+      "runs, per stack and per unit. Read it, explain each finding with the source and file it " +
+      "names, and say which sources could not be read. Fixing a drift is the operator's change " +
+      "in the repository or on the host; nothing here changes either.",
+    limit: "The assistant reads the drift report; it never edits the repository or a host.",
   }),
   profile({
     id: "estate.report.backups",

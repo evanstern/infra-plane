@@ -4,6 +4,7 @@
 // GET /api/services          → { entries, unreadable, readAt, unreachable }  (catalog.list)
 // GET /api/services/:name    → CatalogEntry                                  (catalog.get)
 // PUT /api/services/:name    → CatalogEntry   record write, CSRF as other writes (catalog.put)
+// GET /api/services/:name/disagreements → FactDisagreement[]            (catalog.disagreements, spec 056)
 // GET /api/coverage          → Coverage                                      (coverage.get)
 //
 // With no catalog configured: the list is empty, a read of one service is 404 `catalog.not_found`,
@@ -42,6 +43,17 @@ export const catalogRoutes = (): Hono<ApiEnv> => {
       const entry = await c.get("services").catalog?.get(name);
       if (!entry) throw new GateError("catalog.not_found", "That service is not in the catalog.");
       return c.json(toCatalogRecord(entry));
+    });
+  });
+
+  r.get("/:name/disagreements", (c) => {
+    const raw = c.req.param("name");
+    return audited(c, "catalog.disagreements", { target: { name: raw } }, async () => {
+      const name = nameOf(raw);
+      const { catalog, drift } = c.get("services");
+      const entry = await catalog?.get(name);
+      if (!entry) throw new GateError("catalog.not_found", "That service is not in the catalog.");
+      return c.json((await drift?.disagreements(name)) ?? []);
     });
   });
 

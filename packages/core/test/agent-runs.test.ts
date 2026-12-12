@@ -221,6 +221,27 @@ describe("following a run", () => {
     expect(next.nextCursor).toBeNull();
     await refused(t.svc.list({ cursor: "x" }), "bad-input");
   });
+
+  it("filters by the time a run finished", async () => {
+    const t = await setup();
+    const a = await t.start({ idempotencyKey: "a" });
+    const b = await t.start({ idempotencyKey: "b" });
+    const c = await t.start({ idempotencyKey: "c" });
+    for (const [run, finishedAt] of [
+      [a, "2026-12-01T00:00:00.000Z"],
+      [b, "2026-12-05T00:00:00.000Z"],
+      [c, null],
+    ] as const) {
+      const cur = await t.store.get("agent-run", run.id);
+      t.store.seed("agent-run", { ...cur, finishedAt, state: "failed" } as never);
+    }
+    const hit = await t.svc.list({
+      state: "failed",
+      finishedFrom: new Date("2026-12-04T00:00:00Z"),
+      finishedTo: new Date("2026-12-06T00:00:00Z"),
+    });
+    expect(hit.items.map((r) => r.id)).toEqual([b.id]);
+  });
 });
 
 describe("plan pause", () => {

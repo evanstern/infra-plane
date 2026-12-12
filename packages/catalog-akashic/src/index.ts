@@ -281,6 +281,7 @@ export const createAkashicCatalog = (options: AkashicCatalogOptions): ServiceCat
       }
       const base = {
         ...input,
+        dependsOn: input.dependsOn ?? [],
         version: (current?.parsed.ok ? current.parsed.entry.version : 0) + 1,
         updatedAt: new Date(clock()),
         updatedBy: actor,

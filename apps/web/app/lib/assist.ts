@@ -27,6 +27,8 @@ export const PROFILE_NAMES: Record<AssistProfileId, string> = {
   inbox: "Inbox",
   "inbox.item": "Inbox item",
   "estate.vm": "VM",
+  "estate.drift": "Drift report",
+  "estate.map": "Dependency map",
   "estate.report.backups": "Backups report",
   "plans.plan": "Plan",
   timeline: "Timeline",
@@ -73,6 +75,11 @@ export function buildAssistContext(input: ContextInput): {
     case "estate.vm":
       raw = { vmid: Number(params.vmid) };
       break;
+    case "estate.map": {
+      const entity = new URLSearchParams(search).get("entity");
+      if (entity) raw = { entity };
+      break;
+    }
     case "estate.report.backups":
       if (params.key) raw = { key: params.key };
       break;
@@ -96,7 +103,11 @@ export function buildAssistContext(input: ContextInput): {
   const checked = assistContextSchemas[profileId].safeParse(raw);
   if (checked.success) return { profileId, context: checked.data as Record<string, unknown> };
   // An entity or kind the server would refuse is dropped first; then the view itself.
-  if (profileId === "timeline" || profileId === "estate.report.backups") {
+  if (
+    profileId === "timeline" ||
+    profileId === "estate.report.backups" ||
+    profileId === "estate.map"
+  ) {
     const bare = assistContextSchemas[profileId].safeParse({});
     if (bare.success) return { profileId, context: {} };
   }

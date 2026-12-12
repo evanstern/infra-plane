@@ -19,12 +19,13 @@ import { GateError } from "../domain/plan.js";
 import { redactSecrets } from "../domain/redact.js";
 import {
   asDate,
+  buildDrillProof,
   buildRestoreProof,
   type RecordProofInput,
   type RestoreProof,
   validateProofInput,
 } from "../domain/restore-proof.js";
-import type { BackupSourcePort } from "../ports/backup-source.js";
+import type { BackupSourcePort, SubjectKey } from "../ports/backup-source.js";
 import { isPortError } from "../ports/errors.js";
 import type { RecordStorePort } from "../ports/record-store.js";
 import type { InventoryService } from "./inventory.js";
@@ -89,6 +90,12 @@ export interface BackupService {
    * subject (bad-input); a source that cannot be read gives unreachable. Appends one record.
    */
   recordProof(actor: Actor, key: string, input: RecordProofInput): Promise<RestoreProof>;
+  /**
+   * Records the proof a restore drill wrote (spec 049): author `{kind: "drill", planId}`. Not an
+   * operator call: the operator approved the drill's plan. The same checks apply (the backup must
+   * exist now at the source and be a successful one).
+   */
+  recordDrillProof(planId: string, key: string, input: RecordProofInput): Promise<RestoreProof>;
 }
 
 export interface BackupServiceOptions {
@@ -326,6 +333,63 @@ export const createBackupService = (opts: BackupServiceOptions): BackupService =
       )
       .map(served);
 
+  /** The checks and the append every proof shares: the backup must exist now and have succeeded. */
+  const write = async (
+    key: string,
+    input: RecordProofInput,
+    build: (
+      valid: ReturnType<typeof validateProofInput>,
+      subjectKey: SubjectKey,
+      found: Awaited<ReturnType<BackupSourcePort["listBackups"]>>[number],
+    ) => RestoreProof,
+  ): Promise<RestoreProof> => {
+    const subjectKey = requireKey(key);
+    const valid = validateProofInput(input, clock());
+    const runtime = runtimes.find((r) => r.source.name === valid.backupSourceName);
+    if (!runtime) {
+      throw new GateError("bad-input", `no such backup source: ${valid.backupSourceName}`);
+    }
+    let listed: Awaited<ReturnType<BackupSourcePort["listBackups"]>>;
+    try {
+      listed = await runtime.source.listBackups(deadline());
+    } catch (e) {
+      if (isPortError(e)) {
+        throw new GateError(
+          "unreachable",
+          `backup source ${runtime.source.name} cannot be read; try again`,
+        );
+      }
+      throw e;
+    }
+    // The read doubles as a refresh of this source's cache.
+    runtime.backups = listed.map((b) => toBackup(runtime, b));
+    runtime.reachable = true;
+    runtime.lastReadAt = clock();
+    runtime.error = null;
+    const found = listed.find((b) => b.id === valid.backupId && b.subject === subjectKey);
+    if (!found) {
+      throw new GateError(
+        "bad-input",
+        `source ${runtime.source.name} holds no backup ${valid.backupId} for ${subjectKey}`,
+      );
+    }
+    if (found.outcome !== "ok") {
+      throw new GateError("bad-input", "only a completed, successful backup can be proven");
+    }
+    const record = build(valid, subjectKey, found);
+    try {
+      await store.append<RestoreProof>("restore-proof", () => record);
+    } catch (e) {
+      if (isPortError(e, "Unreachable")) {
+        throw new GateError("unreachable", "record store unreachable; try again");
+      }
+      throw e;
+    }
+    proofs.set(subjectKey, [...(proofs.get(subjectKey) ?? []), record]);
+    emitIfChanged();
+    return record;
+  };
+
   return {
     start() {
       if (running) return;
@@ -389,57 +453,27 @@ export const createBackupService = (opts: BackupServiceOptions): BackupService =
       if (actor.kind !== "operator") {
         throw new GateError("not-operator", "only an operator can record a restore proof");
       }
-      const subjectKey = requireKey(key);
-      const valid = validateProofInput(input, clock());
-      const runtime = runtimes.find((r) => r.source.name === valid.backupSourceName);
-      if (!runtime) {
-        throw new GateError("bad-input", `no such backup source: ${valid.backupSourceName}`);
-      }
-      let listed: Awaited<ReturnType<BackupSourcePort["listBackups"]>>;
-      try {
-        listed = await runtime.source.listBackups(deadline());
-      } catch (e) {
-        if (isPortError(e)) {
-          throw new GateError(
-            "unreachable",
-            `backup source ${runtime.source.name} cannot be read; try again`,
-          );
-        }
-        throw e;
-      }
-      // The read doubles as a refresh of this source's cache.
-      runtime.backups = listed.map((b) => toBackup(runtime, b));
-      runtime.reachable = true;
-      runtime.lastReadAt = clock();
-      runtime.error = null;
-      const found = listed.find((b) => b.id === valid.backupId && b.subject === subjectKey);
-      if (!found) {
-        throw new GateError(
-          "bad-input",
-          `source ${runtime.source.name} holds no backup ${valid.backupId} for ${subjectKey}`,
-        );
-      }
-      if (found.outcome !== "ok") {
-        throw new GateError("bad-input", "only a completed, successful backup can be proven");
-      }
-      const record = buildRestoreProof({
-        actor,
-        subject: subjectKey,
-        input: valid,
-        backupAt: found.at,
-        now: clock(),
-      });
-      try {
-        await store.append<RestoreProof>("restore-proof", () => record);
-      } catch (e) {
-        if (isPortError(e, "Unreachable")) {
-          throw new GateError("unreachable", "record store unreachable; try again");
-        }
-        throw e;
-      }
-      proofs.set(subjectKey, [...(proofs.get(subjectKey) ?? []), record]);
-      emitIfChanged();
-      return record;
+      return write(key, input, (valid, subjectKey, found) =>
+        buildRestoreProof({
+          actor,
+          subject: subjectKey,
+          input: valid,
+          backupAt: found.at,
+          now: clock(),
+        }),
+      );
+    },
+
+    recordDrillProof(planId, key, input) {
+      return write(key, input, (valid, subjectKey, found) =>
+        buildDrillProof({
+          planId,
+          subject: subjectKey,
+          input: valid,
+          backupAt: found.at,
+          now: clock(),
+        }),
+      );
     },
   };
 };

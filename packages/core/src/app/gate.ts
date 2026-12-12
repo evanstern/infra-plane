@@ -10,7 +10,12 @@
 // audits only the apply lifecycle (intent, outcome, recovery), so nothing is audited twice.
 // Audit is never written inside a transaction (ADR-0011: audit may move to another store).
 import { randomBytes } from "node:crypto";
-import type { ApprovalVia } from "@infra-plane/contracts";
+import {
+  type ApprovalVia,
+  type BlastRadiusView,
+  isDrillPlanAction,
+  isWorkloadPlanAction,
+} from "@infra-plane/contracts";
 import type { Actor } from "../domain/audit.js";
 import { captureFingerprint, driftFields, type Fingerprint } from "../domain/fingerprint.js";
 import { newId } from "../domain/ids.js";
@@ -18,6 +23,7 @@ import {
   applyRefusal,
   effectiveStatus,
   GateError,
+  isDrillTarget,
   isLive,
   isWorkloadTarget,
   newStep,
@@ -29,6 +35,8 @@ import {
   type PlanStep,
 } from "../domain/plan.js";
 import { redactSecrets } from "../domain/redact.js";
+import { RISKY_ACTIONS } from "../domain/risk.js";
+import { SAFETY_SNAPSHOT_PREFIX, safetySnapshotDescription } from "../domain/safety-snapshots.js";
 import {
   type ServedTaskLogPage,
   TASK_LOG_MAX_LINES,
@@ -40,6 +48,7 @@ import type { HypervisorAction, HypervisorPort, TaskRef, Vm, VmRef } from "../po
 import type { RecordStorePort, StoredRecord } from "../ports/record-store.js";
 import type { WorkloadRuntimePort } from "../ports/workload-runtime.js";
 import type { AuditService } from "./audit-service.js";
+import { createDrillFamily, type DrillGateOptions } from "./gate-drill.js";
 import type {
   ActionFamily,
   GateKit,
@@ -81,7 +90,8 @@ interface TargetCounterRecord extends StoredRecord {
 
 export interface GateCaller {
   readonly actor: Actor;
-  readonly surface: "ui" | "mcp";
+  /** `system` is the scheduler proposing a plan (spec 049); it can plan but never approve. */
+  readonly surface: "ui" | "mcp" | "system";
 }
 
 export interface PlanChangeInput {
@@ -127,6 +137,19 @@ export interface GateOptions {
     string,
     { readonly port: WorkloadRuntimePort; readonly vmid: number | null }
   >;
+  /**
+   * Computes the blast radius of a plan's target (spec 055, research R3): `entity` is `vm:<vmid>` or
+   * `workload:<host>/<id>`. Called once, when the plan is made; a throw is swallowed and the plan
+   * carries none. Evidence for the approver, never a precondition.
+   */
+  readonly blastRadius?: (entity: string, action: PlanAction) => Promise<BlastRadiusView>;
+  /** Restore drills (spec 049); absent: `drill.run` and `drill.cleanup` are refused as unsupported. */
+  readonly drill?: DrillGateOptions;
+  /**
+   * Which plan actions are risky and get a safety snapshot step first (spec 050 D3). Defaults to
+   * RISKY_ACTIONS; tests inject a table to prove the guard gives a risky kind its step.
+   */
+  readonly risk?: Readonly<Record<PlanAction, boolean>>;
   /** Called after every apply ends (for example to refresh the inventory). */
   readonly onApplied?: (plan: PlanRecord) => void;
 }
@@ -164,6 +187,8 @@ const SNAPSHOT_NAME = /^[a-z][a-z0-9_-]+$/i;
 /** A hypervisor storage id: letters, digits, dot, dash and underscore. */
 const STORAGE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const MAX_DESCRIPTION = 1000;
+/** Most snapshot names in one `snapshot.delete` plan (spec 050 D2). */
+const MAX_DELETE_NAMES = 20;
 /** Safety bound on page reads in one task-log capture call. */
 const TASK_LOG_MAX_PAGES_PER_CALL = 100;
 const DEFAULT_WAIT_SEC = 20;
@@ -335,6 +360,8 @@ export const createGate = (opts: GateOptions): Gate => {
     readonly steps: { kind: PlanAction; params: Record<string, unknown> }[];
     readonly checks: HypervisorAction[];
     readonly snapshotName: string | null;
+    /** `snapshot.delete`: the names to delete; every one must exist (spec 050 D2). */
+    readonly snapshotNames: readonly string[] | null;
   }
 
   /** The workload actions belong to the workload family; the VM family never sees them. */
@@ -345,6 +372,8 @@ export const createGate = (opts: GateOptions): Gate => {
     switch (action) {
       case "workload.restart":
       case "workload.stop":
+      case "drill.run":
+      case "drill.cleanup":
         throw workloadNotYet(action);
       case "vm.start":
         return {
@@ -352,6 +381,7 @@ export const createGate = (opts: GateOptions): Gate => {
           steps: [{ kind: action, params: {} }],
           checks: [{ kind: action }],
           snapshotName: null,
+          snapshotNames: null,
         };
       case "vm.shutdown":
       case "vm.reboot": {
@@ -361,6 +391,7 @@ export const createGate = (opts: GateOptions): Gate => {
           steps: [{ kind: action, params: p }],
           checks: [{ kind: action, ...p }],
           snapshotName: null,
+          snapshotNames: null,
         };
       }
       case "snapshot.create": {
@@ -382,26 +413,38 @@ export const createGate = (opts: GateOptions): Gate => {
           steps: [{ kind: action, params: p }],
           checks: [{ kind: action, ...p }],
           snapshotName: null,
+          snapshotNames: null,
         };
       }
       case "snapshot.rollback": {
+        // The safety step in front of it is the guard's, added by planChange (spec 050 D3).
         const name = snapshotName(raw.name);
-        const safety = {
-          name: `ip-safety-${randomBytes(4).toString("hex")}`,
-          description: "",
-          includeMemory: false,
-        };
         return {
           params: { name },
-          steps: [
-            { kind: "snapshot.create", params: safety },
-            { kind: "snapshot.rollback", params: { name } },
-          ],
-          checks: [
-            { kind: "snapshot.create", ...safety },
-            { kind: "snapshot.rollback", name },
-          ],
+          steps: [{ kind: "snapshot.rollback", params: { name } }],
+          checks: [{ kind: "snapshot.rollback", name }],
           snapshotName: name,
+          snapshotNames: null,
+        };
+      }
+      case "snapshot.delete": {
+        const names = raw.names;
+        if (!Array.isArray(names) || names.length < 1 || names.length > MAX_DELETE_NAMES) {
+          throw new GateError(
+            "bad-input",
+            `names must be a list of 1 to ${MAX_DELETE_NAMES} snapshot names`,
+          );
+        }
+        const checked = names.map((n, i) => snapshotName(n, `names[${i}]`));
+        if (new Set(checked).size !== checked.length) {
+          throw new GateError("bad-input", "names must not repeat a snapshot name");
+        }
+        return {
+          params: { names: checked },
+          steps: checked.map((name) => ({ kind: "snapshot.delete" as const, params: { name } })),
+          checks: checked.map((name) => ({ kind: "snapshot.delete" as const, name })),
+          snapshotName: null,
+          snapshotNames: checked,
         };
       }
       case "vm.backup": {
@@ -413,7 +456,7 @@ export const createGate = (opts: GateOptions): Gate => {
         }
         const storage = backupStorageParam(raw.storage);
         const p = storage === undefined ? { mode } : { storage, mode };
-        return { params: p, steps: [], checks: [], snapshotName: null };
+        return { params: p, steps: [], checks: [], snapshotName: null, snapshotNames: null };
       }
     }
   };
@@ -460,6 +503,7 @@ export const createGate = (opts: GateOptions): Gate => {
         steps: [{ kind: "vm.backup", params: p }],
         checks: [{ kind: "vm.backup", ...p }],
         snapshotName: null,
+        snapshotNames: null,
       },
       lastSizeBytes: newest?.sizeBytes ?? null,
       hasPrevious: newest !== null,
@@ -471,6 +515,8 @@ export const createGate = (opts: GateOptions): Gate => {
     switch (action) {
       case "workload.restart":
       case "workload.stop":
+      case "drill.run":
+      case "drill.cleanup":
         return false;
       case "vm.start":
         return caps.power.start;
@@ -482,6 +528,8 @@ export const createGate = (opts: GateOptions): Gate => {
         return caps.snapshots.create;
       case "snapshot.rollback":
         return caps.snapshots.rollback && caps.snapshots.create;
+      case "snapshot.delete":
+        return caps.snapshots.delete;
       case "vm.backup":
         return caps.backups.create;
     }
@@ -491,7 +539,7 @@ export const createGate = (opts: GateOptions): Gate => {
 
   /** A VM plan's target, fingerprint and VM id; the VM family never holds a workload plan. */
   const vmOf = (plan: PlanRecord) => {
-    if (isWorkloadTarget(plan.target) || plan.vmid === null) {
+    if (isWorkloadTarget(plan.target) || isDrillTarget(plan.target) || plan.vmid === null) {
       throw new Error(`plan ${plan.id} is not a VM plan`);
     }
     return { target: plan.target, fingerprint: plan.fingerprint as Fingerprint, vmid: plan.vmid };
@@ -502,7 +550,14 @@ export const createGate = (opts: GateOptions): Gate => {
     switch (step.kind) {
       case "workload.restart":
       case "workload.stop":
-        throw workloadNotYet(step.kind);
+      case "drill.run":
+      case "drill.cleanup":
+      case "drill.restore":
+      case "drill.start":
+      case "drill.check":
+      case "drill.record":
+      case "drill.teardown":
+        throw workloadNotYet(step.kind as PlanAction);
       case "vm.start":
         return hypervisor.start(ref);
       case "vm.shutdown":
@@ -523,6 +578,8 @@ export const createGate = (opts: GateOptions): Gate => {
         });
       case "snapshot.rollback":
         return hypervisor.rollback(ref, { name: p.name as string });
+      case "snapshot.delete":
+        return hypervisor.deleteSnapshot(ref, { name: p.name as string });
       case "vm.backup":
         return hypervisor.backup(ref, { storage: p.storage as string, mode: "snapshot" });
     }
@@ -681,9 +738,15 @@ export const createGate = (opts: GateOptions): Gate => {
 
   const runPlan = async (caller: GateCaller, plan: PlanRecord): Promise<void> => {
     try {
+      const family = familyFor(plan.action);
+      const always = family.alwaysRun ?? [];
+      let halted = false;
       for (const step of plan.steps) {
-        const status = await familyFor(plan.action).runStep(plan, step);
-        if (status !== "succeeded") break; // later steps stay pending → skipped
+        // After a step does not succeed, later steps stay pending → skipped, except the family's
+        // always-run steps (spec 049), which still run.
+        if (halted && !always.includes(step.kind)) continue;
+        const status = await family.runStep(plan, step);
+        if (status !== "succeeded") halted = true;
       }
       await finish(caller, plan.id, null);
     } catch (e) {
@@ -764,9 +827,9 @@ export const createGate = (opts: GateOptions): Gate => {
 
   const vmFamily: ActionFamily = {
     noun: "VM",
-    owns: (action) => !action.startsWith("workload."),
+    owns: (action) => !action.startsWith("workload.") && !action.startsWith("drill."),
 
-    async plan(input: PlanInput, id: string): Promise<PlannedChange> {
+    async plan(input: PlanInput): Promise<PlannedChange> {
       const action = input.action;
       const vmid = input.vmid;
       if (vmid === undefined || !Number.isInteger(vmid) || vmid < 1) {
@@ -791,6 +854,11 @@ export const createGate = (opts: GateOptions): Gate => {
           `no snapshot named ${prepared.snapshotName} on this VM`,
         );
       }
+      for (const name of prepared.snapshotNames ?? []) {
+        if (!(await snapshotExists(vm.ref, name))) {
+          throw new GateError("precheck-failed", `no snapshot named ${name} on this VM`);
+        }
+      }
       if (
         action === "snapshot.create" &&
         (await snapshotExists(vm.ref, prepared.params.name as string))
@@ -808,6 +876,8 @@ export const createGate = (opts: GateOptions): Gate => {
       switch (action) {
         case "workload.restart":
         case "workload.stop":
+        case "drill.run":
+        case "drill.cleanup":
           throw workloadNotYet(action);
         case "vm.start":
           expectedResult = "The VM will be running.";
@@ -831,30 +901,28 @@ export const createGate = (opts: GateOptions): Gate => {
             : `The VM returns to ${prepared.snapshotName} and will be stopped; start it afterwards. Its current state is lost except for the safety snapshot.`;
           break;
         }
+        case "snapshot.delete": {
+          const names = prepared.snapshotNames ?? [];
+          expectedResult = `${names.length === 1 ? `Snapshot ${names[0]} is` : `Snapshots ${names.join(", ")} are`} deleted from the VM. What they hold is lost: a deleted snapshot cannot be restored.`;
+          break;
+        }
         case "vm.backup":
           expectedResult = `VM ${vm.name} (${vm.ref.vmid}) will be backed up to storage ${prepared.params.storage as string} in snapshot mode; the VM keeps running. ${lastBackupText(backupTarget)}`;
           break;
       }
       const counter = await ensureCounter(vmCounter(vmid));
-      const steps = prepared.steps.map((s, i) =>
-        newStep(
-          i,
-          s.kind,
-          s.kind === "snapshot.create" && action === "snapshot.rollback"
-            ? {
-                ...s.params,
-                description: `infra-plane ${id}: before rollback to ${prepared.snapshotName}`,
-              }
-            : s.params,
-        ),
-      );
+      const steps = prepared.steps.map((s, i) => newStep(i, s.kind, s.params));
       return {
         target: { adapter, node: vm.ref.node, vmid: vm.ref.vmid, name: vm.name },
         vmid: vm.ref.vmid,
         params: prepared.params,
         steps,
-        fingerprint: captureFingerprint(vm, counter, prepared.snapshotName === null ? null : true),
-        destructive: action === "snapshot.rollback",
+        fingerprint: captureFingerprint(
+          vm,
+          counter,
+          prepared.snapshotName === null && prepared.snapshotNames === null ? null : true,
+        ),
+        destructive: action === "snapshot.rollback" || action === "snapshot.delete",
         expectedResult,
       };
     },
@@ -866,10 +934,16 @@ export const createGate = (opts: GateOptions): Gate => {
       const ref: VmRef = { node: target.node, vmid: target.vmid };
       const vm = await hv(() => hypervisor.getVm(ref));
       if (!vm) return null;
-      const snap =
-        fingerprint.snapshotPresent === null
-          ? null
-          : await snapshotExists(ref, plan.params.name as string);
+      // Rollback: its snapshot exists. Delete: every name still exists, so one that has gone is drift.
+      let snap: boolean | null = null;
+      if (fingerprint.snapshotPresent !== null) {
+        const names =
+          plan.action === "snapshot.delete"
+            ? ((plan.params.names as string[] | undefined) ?? [])
+            : [plan.params.name as string];
+        const present = new Set((await hv(() => hypervisor.listSnapshots(ref))).map((x) => x.name));
+        snap = names.every((n) => present.has(n));
+      }
       return captureFingerprint(vm, await readCounter(vmCounter(vmid)), snap);
     },
 
@@ -890,10 +964,78 @@ export const createGate = (opts: GateOptions): Gate => {
   };
   const families: ActionFamily[] = [
     createWorkloadFamily(kit, opts.runtimes ?? new Map()),
+    ...(opts.drill ? [createDrillFamily(kit, { ...opts.drill, hypervisor, adapter })] : []),
     vmFamily,
   ];
-  const familyFor = (action: PlanAction): ActionFamily =>
-    families.find((f) => f.owns(action)) ?? vmFamily;
+  const familyFor = (action: PlanAction): ActionFamily => {
+    const found = families.find((f) => f.owns(action));
+    if (found) return found;
+    if (action.startsWith("drill.")) {
+      throw new GateError("unsupported", "restore drills are not configured");
+    }
+    return vmFamily;
+  };
+
+  /** The blast radius of a planned target; null when none is wired or the computation failed. */
+  const radiusOf = async (
+    action: PlanAction,
+    target: PlanRecord["target"],
+  ): Promise<BlastRadiusView | null> => {
+    // A drill target is a disposable restore VM, not an entity of the map: no radius (D20).
+    if (!opts.blastRadius || isDrillTarget(target)) return null;
+    const entity = isWorkloadTarget(target)
+      ? `workload:${target.host}/${target.workloadId}`
+      : `vm:${target.vmid}`;
+    try {
+      return await opts.blastRadius(entity, action);
+    } catch {
+      return null;
+    }
+  };
+
+  // ---- the risky-action guard (spec 050 D3) ------------------------------------------------------
+
+  const risk = opts.risk ?? RISKY_ACTIONS;
+  const NO_SAFETY_SNAPSHOT =
+    "this change needs a safety snapshot, and the hypervisor cannot take one";
+
+  /** Refuses a risky action that cannot be guarded, before anything is planned. */
+  const guardable = (action: PlanAction): void => {
+    // Only a VM can take a snapshot today; a risky workload or drill action is refused until one can.
+    if (
+      isWorkloadPlanAction(action) ||
+      isDrillPlanAction(action) ||
+      !hypervisor.capabilities().snapshots.create
+    ) {
+      throw new GateError("unsupported", NO_SAFETY_SNAPSHOT);
+    }
+  };
+
+  /** Puts the safety snapshot step in front of a risky plan's steps, prechecked like any step. */
+  const withSafetyStep = async (planned: PlannedChange, planId: string): Promise<PlannedChange> => {
+    const t = planned.target;
+    if (isWorkloadTarget(t) || isDrillTarget(t))
+      throw new GateError("unsupported", NO_SAFETY_SNAPSHOT);
+    const safety = {
+      name: `${SAFETY_SNAPSHOT_PREFIX}${randomBytes(4).toString("hex")}`,
+      description: safetySnapshotDescription(planId),
+      includeMemory: false,
+    };
+    const r = await hv(() =>
+      hypervisor.precheck({ node: t.node, vmid: t.vmid }, { kind: "snapshot.create", ...safety }),
+    );
+    if (!r.ok) throw new GateError("precheck-failed", redactSecrets(r.reason));
+    return {
+      ...planned,
+      steps: [
+        newStep(0, "snapshot.create", safety),
+        ...planned.steps.map((s) => ({ ...s, index: s.index + 1 })),
+      ],
+      expectedResult: /safety snapshot/.test(planned.expectedResult)
+        ? planned.expectedResult
+        : `${planned.expectedResult} A safety snapshot (${safety.name}) is taken first.`,
+    };
+  };
 
   const gate: Gate = {
     async planChange(caller, input) {
@@ -902,8 +1044,12 @@ export const createGate = (opts: GateOptions): Gate => {
       }
       const action = input.action as PlanAction;
       const id = newId("plan");
-      const planned = await familyFor(action).plan({ ...input, action }, id);
+      const risky = risk[action] === true;
+      if (risky) guardable(action);
+      const built = await familyFor(action).plan({ ...input, action }, id);
+      const planned = risky ? await withSafetyStep(built, id) : built;
       const now = clock();
+      const blastRadius = await radiusOf(action, planned.target);
       const plan: PlanRecord = {
         id,
         version: 1,
@@ -923,6 +1069,7 @@ export const createGate = (opts: GateOptions): Gate => {
         approvalId: null,
         outcome: null,
         outcomeMessage: null,
+        ...(blastRadius ? { blastRadius } : {}),
       };
       await store.put("plan", plan as PlanRecord & StoredRecord);
       return plan;
@@ -1126,16 +1273,21 @@ export const createGate = (opts: GateOptions): Gate => {
           { limit: 100, ...(cursor ? { cursor } : {}) },
         );
         for (const p of page.items) {
+          // A family's always-run steps (spec 049) are not closed here: they run again below. They
+          // are idempotent by contract (a target already gone is not an error), so this is safe.
+          const always = familyFor(p.action).alwaysRun ?? [];
           const done = await update(p.id, (cur) =>
             cur.status !== "applying"
               ? null
               : {
                   steps: cur.steps.map((s) =>
-                    s.status === "running"
-                      ? { ...s, status: "unknown" as const }
-                      : s.status === "pending"
-                        ? { ...s, status: "skipped" as const }
-                        : s,
+                    always.includes(s.kind) && (s.status === "running" || s.status === "pending")
+                      ? { ...s, status: "pending" as const }
+                      : s.status === "running"
+                        ? { ...s, status: "unknown" as const }
+                        : s.status === "pending"
+                          ? { ...s, status: "skipped" as const }
+                          : s,
                   ),
                   status: "applied",
                   outcome: "unknown",
@@ -1144,6 +1296,17 @@ export const createGate = (opts: GateOptions): Gate => {
           );
           if (done.status === "applied" && done.outcome === "unknown") {
             count++;
+            const family = familyFor(done.action);
+            for (const step of done.steps) {
+              if (step.status !== "pending" || !always.includes(step.kind)) continue;
+              try {
+                await family.runStep(done, step);
+              } catch {
+                await setStep(done.id, step.index, { status: "unknown", endedAt: iso() }).catch(
+                  () => undefined,
+                );
+              }
+            }
             await audit.record({
               actor: { kind: "system" },
               surface: "system",

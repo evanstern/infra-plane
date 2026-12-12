@@ -3,6 +3,7 @@
 // request that carries them, and the panel's view of a profile. Zod only (ADR-0021).
 import { z } from "zod";
 import { subjectKeySchema } from "./backups.js";
+import { dependencyEntityKeySchema } from "./dependencies.js";
 import { inboxItemIdSchema } from "./inbox.js";
 import { planActionSchema, planIdSchema, vmidSchema } from "./plans.js";
 import { entityKeySchema, timelineKindSchema } from "./timeline.js";
@@ -13,6 +14,8 @@ export const ASSIST_PROFILE_IDS = [
   "inbox",
   "inbox.item",
   "estate.vm",
+  "estate.drift",
+  "estate.map",
   "estate.report.backups",
   "plans.plan",
   "timeline",
@@ -32,6 +35,8 @@ export const assistContextSchemas = {
   inbox: z.object({ itemId: inboxItemIdSchema.optional() }).strict(),
   "inbox.item": z.object({ itemId: inboxItemIdSchema }).strict(),
   "estate.vm": z.object({ vmid: vmidSchema }).strict(),
+  "estate.drift": z.object({}).strict(),
+  "estate.map": z.object({ entity: dependencyEntityKeySchema.optional() }).strict(),
   "estate.report.backups": z.object({ key: subjectKeySchema.optional() }).strict(),
   "plans.plan": z.object({ planId: planIdSchema }).strict(),
   timeline: z
@@ -128,7 +133,7 @@ export type UiIntentPart = z.infer<typeof uiIntentPartSchema>;
 
 // ---- The panel's view of a profile: GET /api/assist/profiles/:id ----
 
-export const assistEffectSchema = z.enum(["read", "ui", "record", "change"]);
+export const assistEffectSchema = z.enum(["read", "ui", "record", "change", "run"]);
 export type AssistEffect = z.infer<typeof assistEffectSchema>;
 
 export const assistProfileViewSchema = z.object({
@@ -140,6 +145,8 @@ export const assistProfileViewSchema = z.object({
       id: z.string(),
       title: z.string(),
       effect: assistEffectSchema,
+      /** "run" for a tool that starts an agent run: the panel shows the "starts a run" mark. */
+      mark: z.literal("run").optional(),
       /** False for a tool the 15-tool limit leaves out of a turn. */
       inTurn: z.boolean(),
     }),

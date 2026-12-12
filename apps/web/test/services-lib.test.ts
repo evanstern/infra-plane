@@ -34,6 +34,7 @@ const entry = (over: Partial<CatalogEntryView> = {}): CatalogEntryView => ({
   docs: [{ title: "Runbook", ref: "https://wiki.example.internal/shop" }],
   backup: { expected: "subject", subject: "service:shop" },
   notes: "",
+  dependsOn: [],
   version: 3,
   updatedAt: "2026-12-11T10:00:00.000Z",
   updatedBy: null,
@@ -129,6 +130,10 @@ describe("the edit form", () => {
     expect(form.placementValue).toBe("docker-example-01/shop");
     expect(form.backupKind).toBe("subject");
     expect(form.backupValue).toBe("service:shop");
+    const withLinks = formFromEntry(entry({ dependsOn: [{ service: "proxy", label: "reads" }] }));
+    expect(entryFromForm(withLinks, 3).ok && entryFromForm(withLinks, 3)).toMatchObject({
+      request: { dependsOn: [{ service: "proxy", label: "reads" }] },
+    });
     const out = entryFromForm(form, 3);
     expect(out).toEqual({
       ok: true,
@@ -140,6 +145,7 @@ describe("the edit form", () => {
         docs: [{ title: "Runbook", ref: "https://wiki.example.internal/shop" }],
         backup: { expected: "subject", subject: "service:shop" },
         notes: "",
+        dependsOn: [],
         expectedVersion: 3,
       },
     });

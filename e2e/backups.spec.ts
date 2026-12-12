@@ -69,6 +69,9 @@ test.describe("backup proof walk", () => {
   });
 
   test("an unreachable source is named and recovers", async ({ page }) => {
+    // Two demo refreshes (30 s each) can pass before the alert shows and clears: the default
+    // 60 s budget was already at 55 s on green runs.
+    test.setTimeout(120_000);
     await signIn(page);
     await openBackups(page);
     const res = await fetch(`${CONTROL}/backups/unreachable`, { method: "POST" });

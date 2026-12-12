@@ -17,6 +17,12 @@
       "path": "packages/runtime-fake"
     },
     {
+      "path": "packages/desired-fake"
+    },
+    {
+      "path": "packages/desired-iac-dir"
+    },
+    {
       "path": "packages/agent-runtime-fake"
     },
     {
@@ -45,6 +51,12 @@
     },
     {
       "path": "packages/runtime-docker"
+    },
+    {
+      "path": "packages/drill-fake"
+    },
+    {
+      "path": "packages/drill-proxmox"
     },
     {
       "path": "packages/host-fake"
@@ -92,6 +104,9 @@
       "path": "packages/source-health"
     },
     {
+      "path": "packages/source-alerts"
+    },
+    {
       "path": "packages/source-fake"
     },
     {
@@ -102,6 +117,15 @@
     },
     {
       "path": "apps/server"
+    },
+    {
+      "path": "packages/alerts-intake"
+    },
+    {
+      "path": "packages/notifier-fake"
+    },
+    {
+      "path": "packages/notifier-gotify"
     }
   ]
 }

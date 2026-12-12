@@ -108,6 +108,8 @@ const PURE_ADAPTERS = [
   { dir: "packages/health-fake", testOnly: new Set(["vitest"]) },
   { dir: "packages/health-gatus", testOnly: new Set(["vitest"]) },
   { dir: "packages/metrics-beszel", testOnly: new Set(["vitest"]) },
+  // Spec 056: the fake desired-state source imports the core port and nothing else.
+  { dir: "packages/desired-fake", testOnly: new Set(["vitest"]) },
   // Spec 057: the secret-source adapters import the core port and nothing else.
   { dir: "packages/secrets-fake", testOnly: new Set(["vitest"]) },
   { dir: "packages/secrets-vaultwarden", testOnly: new Set(["vitest"]) },

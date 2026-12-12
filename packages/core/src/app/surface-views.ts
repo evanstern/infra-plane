@@ -29,6 +29,13 @@ import type { Backup, ProofSummary, Subject, SubjectState } from "../domain/back
 import { GateError, type PlanRecord } from "../domain/plan.js";
 import { asDate, type RestoreProof } from "../domain/restore-proof.js";
 import {
+  DEFAULT_KEEP_RULE,
+  isSafetySnapshotName,
+  type KeepRule,
+  safetyPastKeepRule,
+  safetyPlanId,
+} from "../domain/safety-snapshots.js";
+import {
   type HypervisorPort,
   isPortError,
   type RecordStorePort,
@@ -183,14 +190,19 @@ export const planJson = (p: PlanRecord) =>
 
 export type SnapshotsJson = DeepReadonly<SnapshotListView>;
 
-const snapshotJson = (s: Snapshot) =>
-  ({
+const snapshotJson = (s: Snapshot, pastRule: ReadonlySet<string>) => {
+  const safety = isSafetySnapshotName(s.name);
+  return {
     name: s.name,
     takenAt: s.takenAt.toISOString(),
     description: s.description,
     includesMemory: s.includesMemory,
     parent: s.parent,
-  }) satisfies DeepReadonly<SnapshotView>;
+    safety,
+    planId: safety ? safetyPlanId(s.description) : null,
+    pastKeepRule: pastRule.has(s.name),
+  } satisfies DeepReadonly<SnapshotView>;
+};
 
 /** Lists a VM's snapshots, newest first. Throws GateError not-found | unreachable | bad-input. */
 export const listVmSnapshots = async (
@@ -198,6 +210,8 @@ export const listVmSnapshots = async (
     readonly inventory: InventoryService;
     readonly clock: () => Date;
     readonly hypervisor: HypervisorPort;
+    /** The keep rule of safety snapshots (spec 050 D5); the defaults when absent. */
+    readonly safetyKeepRule?: KeepRule;
   },
   vmid: number,
 ): Promise<SnapshotsJson> => {
@@ -223,13 +237,18 @@ export const listVmSnapshots = async (
     if (isPortError(err, "NotFound")) throw new GateError("not-found", `no such VM: ${vmid}`);
     throw err;
   }
+  const pastRule = safetyPastKeepRule(
+    snapshots,
+    services.safetyKeepRule ?? DEFAULT_KEEP_RULE,
+    services.clock(),
+  );
   return {
     vm: { vmid: vm.ref.vmid, node: vm.ref.node, name: vm.name },
     // Reversed first so equal timestamps keep the hypervisor's later-is-newer order.
     snapshots: [...snapshots]
       .reverse()
       .sort((a, b) => b.takenAt.getTime() - a.takenAt.getTime())
-      .map(snapshotJson),
+      .map((s) => snapshotJson(s, pastRule)),
   };
 };
 
@@ -259,7 +278,10 @@ export const restoreProofJson = (p: RestoreProof | ServedProof) =>
     checks: p.checks,
     outcome: p.outcome,
     evidence: p.evidence,
-    author: { kind: p.author.kind, actor: p.author.actor },
+    author:
+      p.author.kind === "drill"
+        ? { kind: "drill" as const, planId: p.author.planId }
+        : { kind: "operator" as const, actor: p.author.actor },
     ...((p as Partial<ServedProof>).backupGone === undefined
       ? {}
       : { backupGone: (p as ServedProof).backupGone }),
