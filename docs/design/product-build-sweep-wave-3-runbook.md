@@ -133,8 +133,8 @@ The parked cards (78, 81, 82, 83, 85, 87) stay parked.
 | A    | TASK-125 | 064  | done        | sonnet x2  | 77  | f8f8791 | Added 2026-12-12 on Evan's word; ADR-0043. Was TASK-113 (id clash with main)                      |
 | A    | TASK-41  | 065  | done        | sonnet x3  | 86  | b799efa | ADR-0044. Tailscale read only first; warn only (renewal TASK-133); Inbox 30 days, push 7          |
 | A    | TASK-70  | 066  | done        | sonnet x3  | 90  | 91822fa | ADR-0045. You declare, alerts suggest; filed to Akashic via the knowledge store; assistant drafts |
-| A    | TASK-105 | 067  | PR open     | sonnet x2  |     |         | ADR-0046. Local user login first, secret refs opt-in                                              |
-| A    | TASK-106 |      | not started |            |     |         |                                                                                                   |
+| A    | TASK-105 | 067  | done        | sonnet x2  | 97  | d54de4a | ADR-0046. Local user login first, secret refs opt-in                                              |
+| A    | TASK-106 | 082  | PR open     | sonnet x2  |     |         | ADR-0047. Archive folder first; scratch folder on a drill host over SSH                           |
 | B    | TASK-52  |      | not started |            |     |         |                                                                                                   |
 | B    | TASK-51  |      | not started |            |     |         |                                                                                                   |
 | B    | TASK-50  |      | not started |            |     |         |                                                                                                   |

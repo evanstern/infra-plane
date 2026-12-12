@@ -1,11 +1,11 @@
 ---
 id: TASK-106
 title: Restore drills for service subjects and archive backups
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-12T01:31:24Z'
-updated_date: '2026-12-12T11:16:28Z'
+updated_date: '2026-12-12T12:10:01Z'
 labels:
   - roadmap
   - slice
@@ -26,11 +26,11 @@ ordinal: 104000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Service subjects with archive backups can be drilled: the newest verified archive is copied to a scratch folder on a configured drill host, hash-checked, unpacked and checked with file and command checks, then removed
-- [ ] #2 Unpacking refuses absolute or .. entries; tear-down only removes marked folders under the configured base
-- [ ] #3 The drill host account is configurable in the hosts file and in Settings host access
-- [ ] #4 The service Backups view, Inbox action, leftover item and propose job cover service drills
-- [ ] #5 Docs give the drill host setup, every key, a copy-paste example and how to verify
+- [x] #1 Service subjects with archive backups can be drilled: the newest verified archive is copied to a scratch folder on a configured drill host, hash-checked, unpacked and checked with file and command checks, then removed
+- [x] #2 Unpacking refuses absolute or .. entries; tear-down only removes marked folders under the configured base
+- [x] #3 The drill host account is configurable in the hosts file and in Settings host access
+- [x] #4 The service Backups view, Inbox action, leftover item and propose job cover service drills
+- [x] #5 Docs give the drill host setup, every key, a copy-paste example and how to verify
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -48,3 +48,9 @@ Phase 1 judgment calls: new unpack check kind runs first (content problems fail 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 2 judgment calls: demo drill moved to service:db (the wiki archive fails verification on purpose for the backups walk); Drills section also on the backups report page for subjects that are not catalog services; drillsResponseOf returns configured:false for a subject kind with no adapter; Settings drill account key by env var only (contract has only env refs).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Service and archive restore drills (spec 082, ADR-0047): drills now cover service subjects whose backups are files in the archive folder infra-plane already reads. The drill-archive-ssh adapter copies the newest verified archive to a marked scratch folder on a configured drill host over SSH (the new drill account in host access, editable in Settings), checks its SHA-256 on arrival, checks free space first, and unpacks it with format drivers (tar, tar.gz, tar.zst, tar.xz, zip) that refuse absolute and .. entries. File and command checks run inside the unpacked root; nothing is started. Tear-down only removes marked folders directly under the base. Adapters are chosen per source kind (IP_DRILL for VMs, IP_DRILL_ARCHIVE for archives), with a fake for the demo. The service Backups view, Inbox action, leftover item and propose job cover service drills. Check 324/324, e2e 206/206.
+<!-- SECTION:FINAL_SUMMARY:END -->
