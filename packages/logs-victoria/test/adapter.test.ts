@@ -27,7 +27,7 @@ const make = (over: Partial<Parameters<typeof createVictoriaLogsSource>[0]> = {}
     ...over,
   });
 const q = (over: Partial<LogQuery> = {}): LogQuery => ({
-  selectors: [{ label: "container_name", value: "shop-web-1" }],
+  selectors: [[{ label: "container_name", value: "shop-web-1" }]],
   terms: [],
   excludeTerms: [],
   level: null,
@@ -79,7 +79,7 @@ describe("mapping", () => {
         name: "l",
         baseUrl: own.url,
         levelField: "severity",
-      }).query(q({ selectors: [{ label: "host", value: "h" }], level: "warn" }), deadline());
+      }).query(q({ selectors: [[{ label: "host", value: "h" }]], level: "warn" }), deadline());
       expect(lines).toHaveLength(1);
       expect(lines[0]?.level).toBe("warn");
     } finally {

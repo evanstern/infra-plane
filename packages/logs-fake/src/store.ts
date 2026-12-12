@@ -1,6 +1,7 @@
 // In-memory log store (ADR-0033): serves the contract suite, the tests of the layers above and the
 // demo stack. Its native language is a tiny one, and `compile` writes it:
-//   {label="value" or label="value"} "term" -"excluded" level:error
+//   {label="v", label="v" or label="v"}  (a comma ANDs inside a group, "or" separates groups)
+//   "term" -"excluded" level:error
 // Control methods change the store out of band, like a collector or an incident would.
 import {
   type LabelSelector,
@@ -53,8 +54,13 @@ const quote = (s: string): string => `"${s.replace(/\\/g, "\\\\").replace(/"/g, 
 
 export const compileFake = (q: LogQuery): string => {
   const parts: string[] = [];
-  if (q.selectors.length > 0)
-    parts.push(`{${q.selectors.map((s) => `${s.label}=${quote(s.value)}`).join(" or ")}}`);
+  const groups = q.selectors.filter((g) => g.length > 0);
+  if (groups.length > 0)
+    parts.push(
+      `{${groups
+        .map((g) => g.map((s) => `${s.label}=${quote(s.value)}`).join(", "))
+        .join(" or ")}}`,
+    );
   for (const t of q.terms) parts.push(quote(t));
   for (const t of q.excludeTerms) parts.push(`-${quote(t)}`);
   if (q.level) parts.push(`level:${q.level}`);
@@ -62,7 +68,7 @@ export const compileFake = (q: LogQuery): string => {
 };
 
 interface Parsed {
-  selectors: readonly LabelSelector[];
+  selectors: readonly (readonly LabelSelector[])[];
   terms: readonly string[];
   excludeTerms: readonly string[];
   level: LogLevel | null;
@@ -90,7 +96,7 @@ const readQuoted = (s: string, i: number): [string, number] => {
 
 export const parseFake = (text: string): Parsed => {
   const out = {
-    selectors: [] as LabelSelector[],
+    selectors: [] as LabelSelector[][],
     terms: [] as string[],
     excludeTerms: [] as string[],
     level: null as LogLevel | null,
@@ -104,6 +110,7 @@ export const parseFake = (text: string): Parsed => {
   skip();
   if (s[i] === "{") {
     i++;
+    let group: LabelSelector[] = [];
     for (;;) {
       skip();
       const m = /^([A-Za-z_][\w.-]*)=/.exec(s.slice(i));
@@ -111,15 +118,20 @@ export const parseFake = (text: string): Parsed => {
       i += m[0].length;
       if (s[i] !== '"') throw invalid("expected a quoted value");
       const [value, next] = readQuoted(s, i);
-      out.selectors.push({ label: m[1], value });
+      group.push({ label: m[1], value });
       i = next;
       skip();
       if (s[i] === "}") {
         i++;
+        out.selectors.push(group);
         break;
       }
-      if (s.slice(i, i + 3) === "or ") i += 3;
-      else throw invalid("expected } or 'or'");
+      if (s[i] === ",") i++;
+      else if (s.slice(i, i + 3) === "or ") {
+        i += 3;
+        out.selectors.push(group);
+        group = [];
+      } else throw invalid("expected }, ',' or 'or'");
     }
   }
   for (;;) {
@@ -191,7 +203,8 @@ export const createFakeLogStore = (seed: FakeLogStoreSeed): FakeLogStore => {
       .filter((l) => {
         const t = l.at.getTime();
         if (t < from.getTime() || t > to.getTime()) return false;
-        if (p.selectors.length > 0 && !p.selectors.some((s) => l.labels[s.label] === s.value))
+        const groups = p.selectors.filter((g) => g.length > 0);
+        if (groups.length > 0 && !groups.some((g) => g.every((s) => l.labels[s.label] === s.value)))
           return false;
         const lower = l.text.toLowerCase();
         if (!p.terms.every((t2) => lower.includes(t2.toLowerCase()))) return false;

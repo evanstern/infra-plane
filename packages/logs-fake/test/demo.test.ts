@@ -74,7 +74,7 @@ describe("demo log store", () => {
   it("answers a 24 hour query on the shop stack with the term error", async () => {
     const r = await store.query(
       q(new Date(T.getTime() - DAY), T, {
-        selectors: [{ label: "compose_project", value: "shop" }],
+        selectors: [[{ label: "compose_project", value: "shop" }]],
         terms: ["error"],
       }),
       far,

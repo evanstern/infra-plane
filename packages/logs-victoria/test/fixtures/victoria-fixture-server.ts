@@ -1,6 +1,6 @@
 // A fixture VictoriaLogs, written from research R2 and recalled endpoint and field names; see
 // specs/061-log-store/deviations.md for every assumption. It understands only the LogsQL subset
-// the adapter compiles: field filters, quoted phrases, negation, `or` in parentheses, then the
+// the adapter compiles: field filters, quoted phrases, negation, nested parentheses with `or`, then the
 // pipes `sort by (_time desc)` and `limit N`. No real store data: hosts, names and the token are
 // invented. Listens on 127.0.0.1 on an ephemeral port.
 import { createServer, type Server } from "node:http";
@@ -25,8 +25,20 @@ export interface FxRequest {
 
 class QueryError extends Error {}
 
+type Expr =
+  | { kind: "field"; name: string; value: string }
+  | { kind: "and"; items: Expr[] }
+  | { kind: "or"; items: Expr[] };
+
+const holds = (e: Expr, labels: Record<string, string>): boolean =>
+  e.kind === "field"
+    ? labels[e.name] === e.value
+    : e.kind === "and"
+      ? e.items.every((x) => holds(x, labels))
+      : e.items.some((x) => holds(x, labels));
+
 interface Filters {
-  fields: { name: string; value: string }[][]; // AND of OR-groups
+  fields: Expr[]; // AND of expressions
   terms: string[];
   not: string[];
   limit: number | null;
@@ -81,13 +93,15 @@ const parseFilter = (query: string): Filters => {
     return { name, value };
   };
   if (s === "*" || s === "") return f;
-  for (;;) {
+  // sequence := atom* ; group := sequence ("or" sequence)* inside parentheses.
+  const atom = (): Expr | null => {
     skip();
-    if (i >= s.length) break;
+    if (i >= s.length || s[i] === ")") return null;
     if (s[i] === "(") {
       i++;
-      const group = [readField()];
+      const alts: Expr[] = [];
       for (;;) {
+        alts.push({ kind: "and", items: sequence() });
         skip();
         if (s[i] === ")") {
           i++;
@@ -95,20 +109,37 @@ const parseFilter = (query: string): Filters => {
         }
         if (s.slice(i, i + 3) !== "or ") throw new QueryError(`expected or or ) at ${i}`);
         i += 3;
-        skip();
-        group.push(readField());
       }
-      f.fields.push(group);
-    } else if (s[i] === '"' && !s.slice(i).match(/^"(?:[^"\\]|\\.)*":=/)) {
+      return alts.length === 1 ? (alts[0] as Expr) : { kind: "or", items: alts };
+    }
+    if (s[i] === '"' && !s.slice(i).match(/^"(?:[^"\\]|\\.)*":=/)) {
       let t: string;
       [t, i] = readQuoted(s, i);
       f.terms.push(t);
-    } else if (s[i] === "-" && s[i + 1] === '"') {
+      return atom();
+    }
+    if (s[i] === "-" && s[i + 1] === '"') {
       let t: string;
       [t, i] = readQuoted(s, i + 1);
       f.not.push(t);
-    } else f.fields.push([readField()]);
-  }
+      return atom();
+    }
+    return { kind: "field", ...readField() };
+  };
+  const sequence = (): Expr[] => {
+    const items: Expr[] = [];
+    for (;;) {
+      skip();
+      if (s.slice(i, i + 3) === "or ") break;
+      const a = atom();
+      if (a === null) break;
+      items.push(a);
+    }
+    return items;
+  };
+  f.fields = sequence();
+  skip();
+  if (i < s.length) throw new QueryError(`cannot parse query at ${i}`);
   return f;
 };
 
@@ -142,8 +173,7 @@ export const startVictoriaFixture = (
         .filter((l) => {
           const t = l.at.getTime();
           if (t < start || t > end) return false;
-          for (const group of f.fields)
-            if (!group.some((c) => l.fields[c.name] === c.value)) return false;
+          for (const e of f.fields) if (!holds(e, l.fields)) return false;
           const lower = l.msg.toLowerCase();
           if (!f.terms.every((t2) => lower.includes(t2.toLowerCase()))) return false;
           return !f.not.some((t2) => lower.includes(t2.toLowerCase()));

@@ -41,7 +41,7 @@ describe("fake log store", () => {
     const s = make();
     const text = s.compile(
       q({
-        selectors: [{ label: "host", value: "a" }],
+        selectors: [[{ label: "host", value: "a" }]],
         terms: ['say "hi"'],
         excludeTerms: ["x"],
         level: "error",
@@ -50,6 +50,31 @@ describe("fake log store", () => {
     expect(text).toBe('{host="a"} "say \\"hi\\"" -"x" level:error');
     const r = await s.queryNative('{host="a"} level:error', W.from, W.to, 10, D);
     expect(r.lines.map((l) => l.text)).toEqual(["Boom happened"]);
+  });
+
+  it("compiles grouped selectors: AND inside a group, OR between groups", async () => {
+    const s = make();
+    const text = s.compile(
+      q({
+        selectors: [
+          [
+            { label: "host", value: "a" },
+            { label: "container_name", value: "b" },
+          ],
+          [{ label: "host", value: "c" }],
+        ],
+      }),
+    );
+    expect(text).toBe('{host="a", container_name="b" or host="c"}');
+    // The native text parses back to the same groups: the first group matches no seeded line.
+    const r = await s.queryNative('{host="a", container_name="zzz"}', W.from, W.to, 10, D);
+    expect(r.lines).toEqual([]);
+  });
+
+  it("drops empty groups and treats only-empty groups as no filter", () => {
+    const s = make();
+    expect(s.compile(q({ selectors: [[], []] }))).toBe("*");
+    expect(s.compile(q({ selectors: [[], [{ label: "host", value: "a" }]] }))).toBe('{host="a"}');
   });
 
   it("rejects a native query it cannot parse as Invalid", async () => {

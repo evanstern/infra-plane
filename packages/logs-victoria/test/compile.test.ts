@@ -18,27 +18,54 @@ describe("LogsQL compile", () => {
     expect(compileLogsQL(q())).toBe("*");
   });
 
-  it("compiles one selector to a field filter and several to a parenthesised or", () => {
-    expect(compileLogsQL(q({ selectors: [{ label: "host", value: "docker-example-01" }] }))).toBe(
+  it("compiles one selector to a field filter and several groups to a parenthesised or", () => {
+    expect(compileLogsQL(q({ selectors: [[{ label: "host", value: "docker-example-01" }]] }))).toBe(
       'host:="docker-example-01"',
     );
     expect(
       compileLogsQL(
         q({
-          selectors: [
-            { label: "host", value: "a" },
-            { label: "container_name", value: "b" },
-          ],
+          selectors: [[{ label: "host", value: "a" }], [{ label: "container_name", value: "b" }]],
         }),
       ),
     ).toBe('(host:="a" or container_name:="b")');
+    expect(compileLogsQL(q({ selectors: [[], []] }))).toBe("*");
+  });
+
+  it("ANDs the selectors of one group and parenthesises each multi-selector group", () => {
+    expect(
+      compileLogsQL(
+        q({
+          selectors: [
+            [
+              { label: "host", value: "a" },
+              { label: "container_name", value: "b" },
+            ],
+          ],
+        }),
+      ),
+    ).toBe('(host:="a" container_name:="b")');
+    expect(
+      compileLogsQL(
+        q({
+          selectors: [
+            [
+              { label: "host", value: "a" },
+              { label: "container_name", value: "b" },
+            ],
+            [{ label: "host", value: "c" }],
+          ],
+          terms: ["x"],
+        }),
+      ),
+    ).toBe('((host:="a" container_name:="b") or host:="c") "x"');
   });
 
   it("compiles terms to phrases, excluded terms to negations and the level to a field filter", () => {
     expect(
       compileLogsQL(
         q({
-          selectors: [{ label: "compose_project", value: "shop" }],
+          selectors: [[{ label: "compose_project", value: "shop" }]],
           terms: ["error", "timed out"],
           excludeTerms: ["healthcheck"],
           level: "warn",
@@ -51,7 +78,7 @@ describe("LogsQL compile", () => {
     expect(compileLogsQL(q({ terms: ["or", 'say "hi"', "a\\b", "x\ny"] }))).toBe(
       '"or" "say \\"hi\\"" "a\\\\b" "x\\ny"',
     );
-    expect(compileLogsQL(q({ selectors: [{ label: "a b", value: 'v"1' }] }))).toBe(
+    expect(compileLogsQL(q({ selectors: [[{ label: "a b", value: 'v"1' }]] }))).toBe(
       '"a b":="v\\"1"',
     );
   });

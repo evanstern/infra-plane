@@ -19,6 +19,8 @@ export interface LogFixtures {
   readonly selectorLines: number;
   /** Selects at least one line, none shared with `selector`. */
   readonly otherSelector?: LabelSelector;
+  /** A label every `selector` line carries (so AND-ing it with `selector` changes nothing). */
+  readonly sharedSelector?: LabelSelector;
   /** Among the `selector` lines: `termLines` contain `term` (at least one, fewer than all). */
   readonly term?: string;
   readonly termLines?: number;
@@ -61,7 +63,7 @@ export const logQueryContract = (name: string, setup: () => Promise<LogQueryHarn
     });
 
     const base = (over: Partial<LogQuery> = {}): LogQuery => ({
-      selectors: [h.fixtures.selector],
+      selectors: [[h.fixtures.selector]],
       terms: [],
       excludeTerms: [],
       level: null,
@@ -144,17 +146,50 @@ export const logQueryContract = (name: string, setup: () => Promise<LogQueryHarn
       for (const l of lines) expect(l.level).toBe(level);
     });
 
-    it("7. ORs several selectors", async (ctx) => {
+    it("7. ORs several selector groups", async (ctx) => {
       const other = h.fixtures.otherSelector;
       if (!other) return ctx.skip();
       const a = await h.source.query(base(), future(5000));
-      const b = await h.source.query(base({ selectors: [other] }), future(5000));
+      const b = await h.source.query(base({ selectors: [[other]] }), future(5000));
       expect(b.lines.length).toBeGreaterThan(0);
       const both = await h.source.query(
-        base({ selectors: [h.fixtures.selector, other] }),
+        base({ selectors: [[h.fixtures.selector], [other]] }),
         future(5000),
       );
       expect(both.lines).toHaveLength(a.lines.length + b.lines.length);
+      for (let i = 1; i < both.lines.length; i++) {
+        expect(both.lines[i - 1]?.at.getTime()).toBeGreaterThanOrEqual(
+          both.lines[i]?.at.getTime() ?? 0,
+        );
+      }
+    });
+
+    it("7b. ANDs the selectors inside one group", async (ctx) => {
+      const other = h.fixtures.otherSelector;
+      const shared = h.fixtures.sharedSelector;
+      if (!other || !shared) return ctx.skip();
+      const none = await h.source.query(
+        base({ selectors: [[h.fixtures.selector, other]] }),
+        future(5000),
+      );
+      expect(none.lines).toEqual([]);
+      const same = await h.source.query(
+        base({ selectors: [[h.fixtures.selector, shared]] }),
+        future(5000),
+      );
+      expect(same.lines).toHaveLength(h.fixtures.selectorLines);
+      const mixed = await h.source.query(
+        base({ selectors: [[h.fixtures.selector, shared], [other]] }),
+        future(5000),
+      );
+      const b = await h.source.query(base({ selectors: [[other]] }), future(5000));
+      expect(mixed.lines).toHaveLength(h.fixtures.selectorLines + b.lines.length);
+    });
+
+    it("7c. an empty selector list means every stream", async () => {
+      const all = await h.source.query(base({ selectors: [] }), future(5000));
+      const one = await h.source.query(base(), future(5000));
+      expect(all.lines.length).toBeGreaterThanOrEqual(one.lines.length);
     });
 
     it("8. counts over time in ascending buckets that sum to the matching lines", async () => {

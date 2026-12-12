@@ -1,7 +1,7 @@
 // Log-query port (ADR-0033, spec 061): searches a central log store in neutral terms. The port
-// speaks labels, not entities; the core maps entity keys to label selectors (research R3), several
-// selectors for one entity being OR-ed. VictoriaLogs is the first adapter; Loki and others are
-// later ones. Read-only. Adapters throw only PortError with codes Unreachable | Forbidden |
+// speaks labels, not entities; the core maps entity keys to label selectors (research R3). Selectors
+// are grouped: labels inside a group are AND-ed (host and container for a workload), groups are
+// OR-ed (several entities). Loki is the first adapter, VictoriaLogs the second. Read-only. Adapters throw only PortError with codes Unreachable | Forbidden |
 // Invalid | Unsupported, put the store's message through redaction, and never put a credential in
 // a message.
 
@@ -13,8 +13,11 @@ export interface LabelSelector {
 }
 
 export interface LogQuery {
-  /** OR-ed with each other; empty means every stream. */
-  readonly selectors: readonly LabelSelector[];
+  /**
+   * Groups OR-ed with each other; the selectors inside a group are AND-ed. Empty groups are
+   * ignored; no non-empty group means every stream.
+   */
+  readonly selectors: readonly (readonly LabelSelector[])[];
   /** Every term must match. */
   readonly terms: readonly string[];
   /** No excluded term may match. */

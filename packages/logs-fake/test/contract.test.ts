@@ -46,6 +46,7 @@ logQueryContract("logs-fake", async () => {
       selector: { label: "container_name", value: "shop-web-1" },
       selectorLines: 6,
       otherSelector: { label: "container_name", value: "shop-cache-1" },
+      sharedSelector: { label: "host", value: "docker-example-01" },
       term: "error",
       termLines: 2,
       level: "error",

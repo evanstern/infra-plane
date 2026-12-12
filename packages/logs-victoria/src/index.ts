@@ -47,9 +47,15 @@ const fieldName = (n: string): string => (/^[A-Za-z_][\w.-]*$/.test(n) ? n : quo
 /** The filter part of a query; the time range travels as start and end, never in the text. */
 export const compileLogsQL = (q: LogQuery, opts: CompileOptions = {}): string => {
   const parts: string[] = [];
-  const filters = q.selectors.map((s) => `${fieldName(s.label)}:=${quote(s.value)}`);
-  if (filters.length === 1) parts.push(filters[0] ?? "");
-  else if (filters.length > 1) parts.push(`(${filters.join(" or ")})`);
+  // AND inside a group (adjacent filters), OR between groups.
+  const groups = q.selectors
+    .filter((g) => g.length > 0)
+    .map((g) => {
+      const text = g.map((s) => `${fieldName(s.label)}:=${quote(s.value)}`).join(" ");
+      return g.length > 1 ? `(${text})` : text;
+    });
+  if (groups.length === 1) parts.push(groups[0] ?? "");
+  else if (groups.length > 1) parts.push(`(${groups.join(" or ")})`);
   for (const t of q.terms) if (t !== "") parts.push(quote(t));
   for (const t of q.excludeTerms) if (t !== "") parts.push(`-${quote(t)}`);
   if (q.level) parts.push(`${fieldName(opts.levelField ?? "level")}:=${quote(q.level)}`);
