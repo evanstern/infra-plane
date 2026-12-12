@@ -32,7 +32,9 @@ export type RecordType =
   | "reconcile-setting"
   | "host-access"
   | "network-sync"
-  | "dns-managed";
+  | "dns-managed"
+  | "image-update-check"
+  | "image-update";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {

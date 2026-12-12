@@ -74,6 +74,10 @@ export type ImageSummary = z.infer<typeof imageSummarySchema>;
 export const imageUpdateViewSchema = imageUpdateFindingSchema.extend({
   summary: imageSummarySchema.nullable(),
   stale: z.boolean(),
+  /** A source's `majors: separate` ranks this major in its own group with "needs care" wording. */
+  needsCare: z.boolean(),
+  /** A pending `stack.deploy` plan already carries the bump: the update is evidence on its item. */
+  absorbedBy: z.object({ planId: z.string(), stack: z.string() }).strict().nullable(),
 });
 export type ImageUpdateView = z.infer<typeof imageUpdateViewSchema>;
 

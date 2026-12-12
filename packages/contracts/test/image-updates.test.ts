@@ -67,6 +67,8 @@ describe("view and response", () => {
         at: "2026-12-12T10:01:00.000Z",
       },
       stale: false,
+      needsCare: false,
+      absorbedBy: null,
     });
     expect(view.summary?.model).toBe("model-example");
     const res = imageUpdatesResponseSchema.parse({
