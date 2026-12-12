@@ -27,6 +27,7 @@ const routing = (over: Record<string, { ownerId: string; store: RecordStorePort 
     "inbox-disposition": s,
     schedule: s,
     "schedule-run": s,
+    "host-facts": s,
     ...over,
   } as Parameters<typeof checkRecordOwnership>[0];
 };
@@ -90,6 +91,13 @@ describe("checkRecordOwnership", () => {
     );
     expect(() => checkRecordOwnership(routing({ "schedule-run": weak }))).toThrow(
       /schedule-run lacks required capabilities: conditionalWrite/,
+    );
+  });
+
+  it("requires conditional writes for host-facts (spec 048)", () => {
+    const weak = { ownerId: "weak", store: storeWith({ conditionalWrite: false }) };
+    expect(() => checkRecordOwnership(routing({ "host-facts": weak }))).toThrow(
+      /host-facts lacks required capabilities: conditionalWrite/,
     );
   });
 });
