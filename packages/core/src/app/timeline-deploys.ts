@@ -22,7 +22,7 @@ export const createDeployEventSource = (deploys: Pick<DeployService, "all">): Ev
 
   async list(q: SourceQuery): Promise<SourceResult> {
     if (q.actor !== undefined && q.actor !== "system") return { events: [] };
-    let records;
+    let records: Awaited<ReturnType<typeof deploys.all>>;
     try {
       records = await deploys.all();
     } catch {

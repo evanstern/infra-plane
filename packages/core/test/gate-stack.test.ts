@@ -98,7 +98,9 @@ describe("stack deploy plan", () => {
     });
     expect(p.steps).toHaveLength(1);
     expect(p.steps[0]).toMatchObject({ kind: "stack.deploy", status: "pending" });
-    expect((p.steps[0]?.params as { command: string }).command).toBe(`stub-deploy ${H} ${S} rev2`);
+    expect((p.steps[0] as unknown as { params: { command: string } }).params.command).toBe(
+      `stub-deploy ${H} ${S} rev2`,
+    );
     expect(p.destructive).toBe(false);
     expect(runner.deploys).toEqual([]);
   });

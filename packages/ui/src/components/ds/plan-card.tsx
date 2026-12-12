@@ -99,15 +99,22 @@ export function backupSummary(plan: PlanDetail): string {
 
 // Workload targets (spec 044) have no node or required VMID; phase 5 gives them their own card.
 // A drill clean-up's target (spec 049) is a throwaway target by its label.
+// A stack target (spec 058) goes by its stack name.
 const targetName = (plan: PlanDetail): string =>
-  plan.target.kind === "workload" ? plan.target.workloadName : plan.target.name;
+  plan.target.kind === "workload"
+    ? plan.target.workloadName
+    : plan.target.kind === "stack"
+      ? plan.target.stack
+      : plan.target.name;
 
 const targetLabel = (plan: PlanDetail) =>
   plan.target.kind === "workload"
     ? `${plan.target.workloadName} (on ${plan.target.host})`
-    : plan.target.kind === "drill"
-      ? `${plan.target.name} (drill target ${plan.target.targetId})`
-      : `${plan.target.name} (VMID ${plan.target.vmid})`;
+    : plan.target.kind === "stack"
+      ? `${plan.target.stack} (on ${plan.target.host})`
+      : plan.target.kind === "drill"
+        ? `${plan.target.name} (drill target ${plan.target.targetId})`
+        : `${plan.target.name} (VMID ${plan.target.vmid})`;
 
 /**
  * The amber band of a destructive plan. The one place the hue is drawn, so the plan page and the
@@ -320,6 +327,10 @@ export function PlanCard({
             <span className="font-medium">{targetName(plan)}</span>{" "}
             {plan.target.kind === "workload" ? (
               <>on host {plan.target.host}</>
+            ) : plan.target.kind === "stack" ? (
+              <>
+                on host {plan.target.host}, revision {plan.target.revision}
+              </>
             ) : plan.target.kind === "drill" ? (
               <>drill target {plan.target.targetId}</>
             ) : (
@@ -413,6 +424,13 @@ export function PlanCard({
                 <dd className="font-mono">{plan.fingerprint.imageRef ?? "none"}</dd>
                 <dt className="text-fg-muted">Image digest</dt>
                 <dd className="font-mono">{plan.fingerprint.imageDigest ?? "none"}</dd>
+              </>
+            ) : "images" in plan.fingerprint ? (
+              <>
+                <dt className="text-fg-muted">Declared revision</dt>
+                <dd className="font-mono">{plan.fingerprint.revision}</dd>
+                <dt className="text-fg-muted">Running images</dt>
+                <dd className="font-mono">{plan.fingerprint.images.join(", ") || "none"}</dd>
               </>
             ) : "backupExists" in plan.fingerprint ? (
               <>

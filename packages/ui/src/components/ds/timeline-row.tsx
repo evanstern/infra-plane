@@ -12,6 +12,7 @@ import {
   FileX,
   KeyRound,
   type LucideIcon,
+  Rocket,
   ShieldCheck,
   Wrench,
 } from "lucide-react";
@@ -36,6 +37,9 @@ const KIND_ICONS: Record<TimelineKind, { icon: LucideIcon; label: string }> = {
   "schedule.run": { icon: CalendarClock, label: "Schedule run" },
   "schedule.change": { icon: CalendarCog, label: "Schedule changed" },
   "report.written": { icon: FileText, label: "Report written" },
+  "deploy.started": { icon: Rocket, label: "Deploy started" },
+  "deploy.succeeded": { icon: Rocket, label: "Deploy succeeded" },
+  "deploy.failed": { icon: Rocket, label: "Deploy failed" },
 };
 
 /** The human label of a kind, for filters and the icon's accessible name. */

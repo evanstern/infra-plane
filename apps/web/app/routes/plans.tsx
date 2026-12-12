@@ -29,8 +29,10 @@ import { plansView } from "~/lib/views";
 import type { Route } from "./+types/plans";
 
 // Workload targets (spec 044) carry workloadName; phase 5 gives them their own row.
-const planTargetName = (target: { name: string } | { workloadName: string }): string =>
-  "workloadName" in target ? target.workloadName : target.name;
+const planTargetName = (
+  target: { name: string } | { workloadName: string } | { stack: string },
+): string =>
+  "workloadName" in target ? target.workloadName : "stack" in target ? target.stack : target.name;
 
 /** A workload plan shows its host and stack; a VM plan its VMID. A host not on a VM has none. */
 const planTargetPlace = (
