@@ -131,7 +131,7 @@ export function DependencyMap({ graph }: { graph: DependencyGraphView }) {
                 />
               ))}
             </svg>
-            <fieldset className="m-0 min-w-0 border-0 p-0">
+            <fieldset className="absolute inset-0 m-0 min-w-0 border-0 p-0">
               <legend className="sr-only">Dependency map</legend>
               {layout.columns.map((c, col) =>
                 c.entities.map((x, row) => {

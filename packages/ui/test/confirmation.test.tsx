@@ -1,6 +1,7 @@
 import type { ConfirmationView } from "@infra-plane/contracts";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { Confirmation } from "../src/components/ds/confirmation";
 import { confirmationPending } from "../src/lib/fixtures";
@@ -27,6 +28,56 @@ const renderIt = (
       {...over}
     />,
   );
+
+describe("Confirmation of a write that starts a run (spec 053)", () => {
+  const run = (over: Partial<ConfirmationView> = {}) =>
+    view({
+      operation: "start_investigation",
+      summary: "Start an investigation of Check down on vm-example-01?",
+      reasonRequired: false,
+      mark: "run",
+      records: [
+        {
+          kind: "agent-run",
+          id: "check.down:vm-example-01",
+          label: "vm-example-01",
+          state: "starts a run",
+        },
+      ],
+      ...over,
+    });
+
+  it("shows the 'starts a run' mark instead of 'asks first'", () => {
+    const { container } = renderIt(run());
+    expect(
+      container.querySelector("[data-slot=effect-mark][data-effect=run]")?.textContent,
+    ).toContain("starts a run");
+    expect(screen.queryByText(/asks first/)).toBeNull();
+    expect(screen.getByText(/Starts an agent run/)).toBeTruthy();
+  });
+
+  it("links the new run once confirmed", () => {
+    render(
+      <MemoryRouter>
+        <Confirmation
+          confirmation={run({
+            state: "confirmed",
+            settledAt: "2026-12-09T12:04:00Z",
+            link: { href: "/agents/runs/run-1", label: "Open the run" },
+          })}
+          actor={actor}
+          nowMs={NOW}
+          onConfirm={noop}
+          onCancel={noop}
+          onUndo={noop}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Open the run" }).getAttribute("href")).toBe(
+      "/agents/runs/run-1",
+    );
+  });
+});
 
 describe("Confirmation", () => {
   it("is inline: no border, no fill, no band", () => {

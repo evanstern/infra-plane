@@ -24,6 +24,7 @@ import {
   type DisplayProjection,
   type OperationDisplay,
 } from "./types.js";
+import { unwrapUntrusted } from "./untrusted.js";
 
 type Obj = Record<string, unknown>;
 
@@ -308,7 +309,10 @@ export const getPlanDisplay = withExtraKinds(getPlanEntity, { diagram: planFlowD
 export const getTaskLogDisplay: OperationDisplay<{ planId: string }, Obj> = {
   defaultKind: "log",
   kinds: ["log"],
-  project: (r) => {
+  project: (stored) => {
+    // The stored result is an untrusted envelope; the lines are in its content.
+    const raw = unwrapUntrusted(stored);
+    const r: Obj = isObj(raw) ? raw : {};
     const all = Array.isArray(r.lines) ? r.lines : [];
     const lines = all.slice(0, LOG_MAX_LINES).flatMap((l) => {
       if (!isObj(l) || typeof l.text !== "string") return [];

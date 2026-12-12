@@ -67,12 +67,21 @@ describe("agent runtime wiring", () => {
     expect(await s.agentRuntimes.list()).toEqual([]);
   });
 
+  it("reads IP_RUNBOOK_MATCH, default runbook", () => {
+    expect(loadConfig(base).runbookMatch).toBe("runbook");
+    expect(loadConfig({ ...base, IP_RUNBOOK_MATCH: " playbook " }).runbookMatch).toBe("playbook");
+  });
+
   it("offers fake and configures the demo runtime once", async () => {
     const s = services({ IP_AGENT_RUNTIME: "fake" });
     const config = loadConfig({ ...base, IP_AGENT_RUNTIME: "fake" });
     expect(s.agentRuntimes.kinds()).toEqual(["hermes", "fake"]);
     await ensureConfiguredAgentRuntime(config, s);
     await ensureConfiguredAgentRuntime(config, s);
-    expect((await s.agentRuntimes.list()).map((r) => r.name)).toEqual(["demo-agent"]);
+    const runtimes = await s.agentRuntimes.list();
+    expect(runtimes.map((r) => [r.name, r.role]).sort()).toEqual([
+      ["demo-agent", "general"],
+      ["demo-investigator", "investigator"],
+    ]);
   });
 });

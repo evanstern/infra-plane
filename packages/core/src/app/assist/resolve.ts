@@ -63,6 +63,7 @@ export const assistProfileView = (
       id: o.id,
       title: o.title ?? o.id,
       effect: o.effect,
+      ...(o.mark === undefined ? {} : { mark: o.mark }),
       inTurn: inTurn.has(o.id),
     })),
     planKinds,

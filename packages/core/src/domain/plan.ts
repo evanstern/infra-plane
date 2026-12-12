@@ -121,6 +121,7 @@ export type GateErrorCode = Extract<
   | "dependencies.bad_entity"
   | "dependencies.not_found"
   | "agent.run_finished"
+  | "forbidden"
 >;
 
 /** A refusal by the write gate. Surfaces map it to their own refusal (and audit it). */

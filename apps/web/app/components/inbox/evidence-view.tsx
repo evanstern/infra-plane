@@ -13,10 +13,12 @@ import { formatAgo, formatTime } from "@infra-plane/ui/lib/format";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useAssistant } from "~/components/assistant/assistant-provider";
+import { canInvestigate } from "~/lib/agents";
 import type { InboxItemResponse } from "~/lib/api";
 import { sinceText } from "~/lib/inbox";
 import { type Disposition, DispositionForm } from "./disposition-form";
 import { evidenceBodyFor } from "./evidence-bodies";
+import { InvestigateAction } from "./investigate-action";
 import "./register-bodies";
 
 /**
@@ -30,12 +32,15 @@ export function EvidenceView({
   item,
   disposition,
   nowMs,
+  hasInvestigator = false,
   onDispose,
   onUndo,
 }: {
   item: InboxItemResponse["item"];
   disposition: InboxItemResponse["disposition"];
   nowMs: number;
+  /** An active runtime with the investigator role exists (spec 053 R2). */
+  hasInvestigator?: boolean;
   /** Resolves when the write is done; a rejection's message shows in the form. */
   onDispose: (disposition: Disposition) => Promise<void>;
   onUndo: () => Promise<void>;
@@ -115,6 +120,10 @@ export function EvidenceView({
           </Link>
         ) : null}
       </div>
+
+      {canInvestigate(item.kind) ? (
+        <InvestigateAction subject={item.id} hasRuntime={hasInvestigator} />
+      ) : null}
 
       <section className="grid gap-2">
         <Table aria-label="Evidence">

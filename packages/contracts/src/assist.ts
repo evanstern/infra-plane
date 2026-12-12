@@ -131,7 +131,7 @@ export type UiIntentPart = z.infer<typeof uiIntentPartSchema>;
 
 // ---- The panel's view of a profile: GET /api/assist/profiles/:id ----
 
-export const assistEffectSchema = z.enum(["read", "ui", "record", "change"]);
+export const assistEffectSchema = z.enum(["read", "ui", "record", "change", "run"]);
 export type AssistEffect = z.infer<typeof assistEffectSchema>;
 
 export const assistProfileViewSchema = z.object({
@@ -143,6 +143,8 @@ export const assistProfileViewSchema = z.object({
       id: z.string(),
       title: z.string(),
       effect: assistEffectSchema,
+      /** "run" for a tool that starts an agent run: the panel shows the "starts a run" mark. */
+      mark: z.literal("run").optional(),
       /** False for a tool the 15-tool limit leaves out of a turn. */
       inTurn: z.boolean(),
     }),

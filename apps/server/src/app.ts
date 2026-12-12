@@ -22,6 +22,7 @@ import {
   createAgentKeyService,
   createAuditEventSource,
   createBackupEventSource,
+  createDocumentService,
   createGate,
   createInboxService,
   createInventoryService,
@@ -230,7 +231,11 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   const agentKeys = createAgentKeyService(deps.store, deps.clock);
   const agent =
     deps.agentRuntimes && deps.agentRuns
-      ? { agentRuntimes: deps.agentRuntimes, agentRuns: deps.agentRuns }
+      ? {
+          agentRuntimes: deps.agentRuntimes,
+          agentRuns: deps.agentRuns,
+          ...(deps.operations ? { operations: deps.operations } : {}),
+        }
       : buildAgentServices({
           config: deps.config,
           store: deps.store,
@@ -322,6 +327,12 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         services: () => services,
         clock: deps.clock,
       }),
+    documents: createDocumentService({
+      sources: qaPorts.sources,
+      deadlineMs: qaPorts.sourceDeadlineMs,
+      clock: deps.clock,
+      runbookMatch: deps.config.runbookMatch,
+    }),
     scheduler:
       deps.scheduler ??
       buildScheduler({
@@ -342,6 +353,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     }),
     qaService: deps.qaService ?? buildQaService(deps, qaPorts, () => services),
   };
+  // The scripted agent's tool calls run on these services (spec 053).
+  agent.operations?.bind(() => services);
   const storeUp = storeProbe(deps.store, deps.clock);
   // The hypervisor port has no ping; a node listing is the cheapest real read.
   const hypervisorUp = cachedProbe(async () => {

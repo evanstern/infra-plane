@@ -123,9 +123,12 @@ describe("runtime tools with hosts configured", () => {
       q: "slow",
     });
     expect(page.isError).toBe(false);
-    expect((page.data.lines as { text: string }[]).map((l) => l.text)).toEqual([
-      "WARN slow query (812 ms)",
-    ]);
+    expect(page.data).toMatchObject({
+      untrusted: true,
+      source: `workload logs ${HOST}/demo-shop-web`,
+    });
+    const content = page.data.content as { lines: { text: string }[] };
+    expect(content.lines.map((l) => l.text)).toEqual(["WARN slow query (812 ms)"]);
     const bad = await call(h, secret, "get_workload_logs", {
       host: HOST,
       workloadId: "x",

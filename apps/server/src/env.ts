@@ -12,6 +12,7 @@ import type {
   CatalogService,
   CoverageService,
   DependencyService,
+  DocumentService,
   Gate,
   HealthService,
   HygieneService,
@@ -54,6 +55,8 @@ export interface AppDeps {
   /** Agent runtimes and runs (spec 052); createApp builds them when omitted (start-up builds them to run the follower). */
   readonly agentRuntimes?: AgentRuntimeService;
   readonly agentRuns?: AgentRunService;
+  /** Where the agent services get the operation services for the demo agent's tool calls. */
+  readonly operations?: import("./agent-runtime-wiring.js").OperationsBinding;
   /** Health service; absent when no health source and no runtime is configured (spec 045). Start-up builds and starts it. */
   readonly health?: HealthService;
   /** Host hygiene service (spec 048); createApp builds it from the configuration when omitted. */
@@ -100,6 +103,8 @@ export interface AppServices extends AppDeps {
   readonly timeline: TimelineService;
   /** The dependency map and blast radius (spec 055); wired whenever the hypervisor is. */
   readonly dependencies?: DependencyService;
+  /** Runbook search and document reads over the document sources (spec 053). */
+  readonly documents: DocumentService;
 }
 
 export interface AppEnv {

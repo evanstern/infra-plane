@@ -98,32 +98,41 @@ export const ASSIST_PROFILES: readonly AssistProfile[] = [
     id: "inbox.item",
     name: "Inbox item",
     tools: ["inbox_item", "list_timeline"],
-    writes: { records: ["inbox_snooze", "inbox_dismiss"], planKinds: ["vm.backup"] },
+    writes: {
+      records: ["inbox_snooze", "inbox_dismiss", "start_investigation"],
+      planKinds: ["vm.backup"],
+    },
     intents: ["select", "navigate"],
     suggestions: [
       { prompt: "Why is this item ranked here?", effect: "read" },
       { prompt: "What changed before this started?", effect: "read" },
       { prompt: "Snooze this item until Monday", effect: "record" },
+      { prompt: "Investigate why this happened", effect: "run" },
       { prompt: "Draft a plan to fix this", effect: "change" },
     ],
     preamble:
       "The operator is looking at one inbox item with its evidence. Explain why it is ranked " +
-      "where it is and what the evidence shows, citing the item's own rows.",
+      "where it is and what the evidence shows, citing the item's own rows. When they ask why " +
+      "something is down or broken, offer start_investigation with this item's id; the operator " +
+      "confirms before an agent run starts.",
   }),
   profile({
     id: "estate.vm",
     name: "VM",
     tools: ["get_vm", "list_snapshots", "list_backups", "get_task_log"],
-    writes: { records: [], planKinds: VM_PLAN_KINDS },
+    writes: { records: ["start_investigation"], planKinds: VM_PLAN_KINDS },
     intents: ["navigate"],
     suggestions: [
       { prompt: "Explain this VM", effect: "read" },
       { prompt: "Show its snapshots", effect: "read" },
+      { prompt: "Investigate why this VM is down", effect: "run" },
       { prompt: "Take a snapshot before the change", effect: "change" },
     ],
     preamble:
       "The operator is on one VM's page. Read the VM, its snapshots, backups and task logs. A " +
-      "power, snapshot or backup change is proposed as a plan the operator approves.",
+      "power, snapshot or backup change is proposed as a plan the operator approves. To find out " +
+      "why the VM is down or unhealthy, offer start_investigation with subject vm:<vmid>; the " +
+      "operator confirms before an agent run starts.",
   }),
   profile({
     id: "estate.map",
