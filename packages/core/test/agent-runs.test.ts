@@ -441,3 +441,53 @@ describe("the follower", () => {
     expect(cleared).toEqual([1]);
   });
 });
+
+describe("recordPlan (spec 060)", () => {
+  it("holds the only open run on the plan its runtime's key made, then resumes after approval", async () => {
+    const t = await setup();
+    const run = await t.start();
+    t.stub.state = "completed"; // the runtime sends no plan event
+    t.plans.set("plan-1", { status: "pending", expiresAt: "2026-12-11T10:15:00Z" });
+    expect(await t.svc.recordPlan(t.runtime.keyId, "plan-1")).toBe(run.id);
+    expect(await t.svc.get(run.id)).toMatchObject({
+      state: "input-required",
+      waitingOnPlanId: "plan-1",
+      planIds: ["plan-1"],
+    });
+    await t.svc.poll();
+    expect((await t.svc.get(run.id)).state).toBe("input-required");
+    expect(t.stub.resumes).toEqual([]);
+    t.plans.set("plan-1", { status: "approved", expiresAt: "2026-12-11T10:15:00Z" });
+    await t.svc.poll();
+    expect(t.stub.resumes).toHaveLength(1);
+    expect(await t.svc.get(run.id)).toMatchObject({ state: "working", waitingOnPlanId: null });
+  });
+
+  it("attaches nothing with zero or several open runs, or for an unknown key", async () => {
+    const t = await setup();
+    expect(await t.svc.recordPlan(t.runtime.keyId, "plan-1")).toBeNull();
+    await t.start({ idempotencyKey: "a" });
+    await t.start({ task: "Another task", idempotencyKey: "b" });
+    expect(await t.svc.recordPlan(t.runtime.keyId, "plan-1")).toBeNull();
+    expect(await t.svc.recordPlan("no-such-key", "plan-1")).toBeNull();
+  });
+
+  it("does not hold again for a plan already on the run, and a decided plan event does not re-hold (SC2)", async () => {
+    const t = await setup();
+    const run = await t.start();
+    t.stub.state = "completed";
+    t.plans.set("plan-1", { status: "pending", expiresAt: "2026-12-11T10:15:00Z" });
+    await t.svc.recordPlan(t.runtime.keyId, "plan-1");
+    t.plans.set("plan-1", { status: "approved", expiresAt: "2026-12-11T10:15:00Z" });
+    await t.svc.poll();
+    expect((await t.svc.get(run.id)).state).toBe("working");
+    // A late stream event for the decided plan arrives.
+    t.stub.push(planProposed("plan-1"));
+    await t.svc.poll();
+    expect(await t.svc.get(run.id)).toMatchObject({
+      state: "working",
+      waitingOnPlanId: null,
+      planIds: ["plan-1"],
+    });
+  });
+});
