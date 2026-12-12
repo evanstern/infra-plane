@@ -9,6 +9,7 @@ export * from "./drill-target.js";
 export * from "./errors.js";
 export * from "./host-facts.js";
 export * from "./hypervisor.js";
+export * from "./iac-runner.js";
 export * from "./identity.js";
 export * from "./llm-provider.js";
 export * from "./metrics-source.js";
