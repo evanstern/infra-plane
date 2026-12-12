@@ -46,7 +46,7 @@ describe("assertNoValues", () => {
 
 secretSourceContract("in-memory example", async () => ({
   source: {
-    describe: () => ({ id: "mem", kind: "memory", roles: ["manager"] }),
+    describe: () => ({ id: "s", kind: "memory", roles: ["manager"] }),
     list: async (deadline: Date) => {
       if (deadline.getTime() < Date.now()) {
         const { PortError } = await import("../src/index.js");
