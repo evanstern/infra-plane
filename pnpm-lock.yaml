@@ -705,6 +705,26 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/secrets-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/secrets-vaultwarden:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/source-akashic:
     dependencies:
       '@infra-plane/core':
