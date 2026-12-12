@@ -47,7 +47,7 @@ export function DiffView({
       {hunks.length === 0 ? (
         <p className="m-0 px-3 py-2 text-[var(--fg-muted)]">No changes</p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <div className="min-w-max">
             {hunks.map((hunk, h) => (
               // The change is static once rendered: hunks have no id, and order is their identity.

@@ -96,7 +96,7 @@ export function StorageSettings() {
             <h3 className="text-sm font-medium">Instances</h3>
             <RescanButton instance={null} onDone={changed} />
           </div>
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <Table aria-label="Storage instances">
               <TableHeader>
                 <TableRow>
@@ -158,7 +158,7 @@ export function StorageSettings() {
               No mount probe is configured, so client mounts are not checked.
             </p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <Table aria-label="Mount probes">
                 <TableHeader>
                   <TableRow>
