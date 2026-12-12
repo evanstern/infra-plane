@@ -42,6 +42,8 @@ export interface FxVm {
   memory: number;
   /** Disk keys to volume and size in GiB (fractions allowed, written as M). */
   disks: Record<string, { volume: string; sizeGiB: number }>;
+  /** Bytes the guest agent reports as used; absent: PVE reports 0 (spec 106). */
+  diskUsed?: number;
 }
 
 interface FxTask {
@@ -73,6 +75,7 @@ const seedVms = (): FxVm[] => {
   });
   return [
     vm(101, "running-vm", {
+      diskUsed: 4 * GIB,
       cores: 4,
       memory: 4096,
       disks: {
@@ -336,9 +339,36 @@ export const startPveFixture = async (): Promise<PveFixture> => {
       );
     }
     if (method === "GET" && path === "/cluster/resources") {
-      return reply(
-        res,
-        vms.map((v) => ({
+      const nodeRows =
+        query.get("type") === "vm"
+          ? []
+          : [
+              {
+                id: "node/pve-a",
+                type: "node",
+                node: "pve-a",
+                status: "online",
+                cpu: 0.25,
+                maxcpu: 8,
+                mem: 8 * GIB,
+                maxmem: 32 * GIB,
+                disk: 20 * GIB,
+                maxdisk: 100 * GIB,
+                uptime: 86_400,
+              },
+              {
+                id: "node/pve-b",
+                type: "node",
+                node: "pve-b",
+                status: "offline",
+                maxcpu: 8,
+                maxmem: 32 * GIB,
+                maxdisk: 100 * GIB,
+              },
+            ];
+      return reply(res, [
+        ...nodeRows,
+        ...vms.map((v) => ({
           id: `${v.type}/${v.vmid}`,
           type: v.type,
           vmid: v.vmid,
@@ -350,11 +380,50 @@ export const startPveFixture = async (): Promise<PveFixture> => {
           maxcpu: 2,
           mem: v.status === "running" ? GIB : 0,
           maxmem: 2 * GIB,
-          disk: 0,
+          disk: v.diskUsed ?? 0,
           maxdisk: 10 * GIB,
           uptime: v.status === "running" ? 3600 : 0,
           ...(v.lock ? { lock: v.lock } : {}),
         })),
+      ]);
+    }
+
+    const nodeRoute = /^\/nodes\/([^/]+)\/(status|rrddata)$/.exec(path);
+    if (method === "GET" && nodeRoute) {
+      const [, node = "", what = ""] = nodeRoute;
+      if (node !== "pve-a" && node !== "pve-b") {
+        return fail(res, 500, `hostname lookup '${node}' failed - node does not exist`);
+      }
+      if (what === "status") {
+        return reply(res, {
+          cpuinfo: { cpus: 8, sockets: 1, cores: 8 },
+          memory: { total: 32 * GIB, used: 8 * GIB, free: 24 * GIB },
+          rootfs: { total: 100 * GIB, used: 20 * GIB, avail: 80 * GIB },
+          uptime: 86_400,
+        });
+      }
+      const frame = query.get("timeframe") ?? "";
+      const count = { hour: 60, day: 48, week: 56 }[frame];
+      if (count === undefined || query.get("cf") !== "AVERAGE") {
+        return fail(res, 400, "Parameter verification failed. - timeframe: invalid");
+      }
+      const step = { hour: 60, day: 1800, week: 10800 }[frame] ?? 60;
+      const end = Math.floor(1_700_100_000 / step) * step;
+      return reply(
+        res,
+        Array.from({ length: count }, (_, i) => {
+          const time = end - (count - 1 - i) * step;
+          if (i === 0) return { time };
+          return {
+            time,
+            cpu: 0.2 + 0.001 * i,
+            maxcpu: 8,
+            memused: 8 * GIB,
+            memtotal: 32 * GIB,
+            netin: 500 + i,
+            netout: 600 + i,
+          };
+        }),
       );
     }
 
