@@ -1,9 +1,8 @@
 # Feature Specification: Investigator agent
 
 **Feature branch:** `claude/project-thread-k8jklu` · **Card:** TASK-56 · **Spec:** 053
-**Status:** Draft. The trigger question (W2-OC-1) is on a decision card to the operator; this
-draft follows the recommended answer (inbox items and the assistant) and is revised if the
-operator picks otherwise.
+**Status:** Final. Operator answer, 2026-12-12 (decision card): inbox items and the assistant
+can start an investigation (W2-OC-1).
 
 ## Context
 

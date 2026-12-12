@@ -508,6 +508,7 @@ describe("Inbox UI intents (spec 042)", () => {
   it("filters by group, says so, and Clear filter restores the list", async () => {
     mount("/inbox", createFakeInbox());
     await screen.findByRole("heading", { level: 1, name: "Inbox" });
+    await act(async () => {}); // flush the passive effect that registers the page's intent handlers
     const all = linkCount();
     act(() =>
       applyUiIntent("t1", {
@@ -516,7 +517,7 @@ describe("Inbox UI intents (spec 042)", () => {
         input: { field: "group", value: "cannot-wait" },
       }),
     );
-    expect(linkCount()).toBeLessThan(all);
+    await waitFor(() => expect(linkCount()).toBeLessThan(all));
     expect(screen.queryByRole("heading", { name: /This week/ })).toBeNull();
     expect(document.querySelector("[data-slot=assist-line]")?.textContent).toContain("cannot-wait");
     fireEvent.click(screen.getByRole("button", { name: "Clear filter" }));
@@ -526,20 +527,22 @@ describe("Inbox UI intents (spec 042)", () => {
   it("selects an item without opening it, marks it, and clears on Clear selection", async () => {
     const { router } = mount("/inbox", createFakeInbox());
     await screen.findByRole("heading", { level: 1, name: "Inbox" });
+    await act(async () => {}); // flush the passive effect that registers the page's intent handlers
     act(() =>
       applyUiIntent("t2", { callId: "c", intent: "select", input: { ids: [FAILED_ITEM.id] } }),
     );
-    expect(document.querySelectorAll("[data-picked]")).toHaveLength(1);
+    await waitFor(() => expect(document.querySelectorAll("[data-picked]")).toHaveLength(1));
     expect(router.state.location.pathname).toBe("/inbox");
-    expect(probe.api.selection?.label).toBe(`item: ${FAILED_ITEM.title}`);
+    await waitFor(() => expect(probe.api.selection?.label).toBe(`item: ${FAILED_ITEM.title}`));
     fireEvent.click(screen.getByRole("button", { name: "Clear selection" }));
-    expect(document.querySelectorAll("[data-picked]")).toHaveLength(0);
+    await waitFor(() => expect(document.querySelectorAll("[data-picked]")).toHaveLength(0));
     expect(probe.api.selection).toBeNull();
   });
 
   it("refuses an item that is not in the list", async () => {
     mount("/inbox", createFakeInbox());
     await screen.findByRole("heading", { level: 1, name: "Inbox" });
+    await act(async () => {}); // flush the passive effect that registers the page's intent handlers
     act(() =>
       applyUiIntent("t3", { callId: "c", intent: "select", input: { ids: ["nope:nope"] } }),
     );
