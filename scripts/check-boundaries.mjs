@@ -93,6 +93,7 @@ const PURE_ADAPTERS = [
   { dir: "packages/source-backups", testOnly: new Set(["vitest"]) },
   // Spec 052: the agent-runtime adapters follow the same rule (the core port only).
   { dir: "packages/agent-runtime-fake", testOnly: new Set(["vitest"]) },
+  { dir: "packages/agent-runtime-hermes", testOnly: new Set(["vitest"]) },
   {
     dir: "packages/source-runtime",
     testOnly: new Set(["vitest", "@infra-plane/runtime-fake"]),

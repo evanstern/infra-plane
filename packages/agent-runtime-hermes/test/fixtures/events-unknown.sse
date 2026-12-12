@@ -1,0 +1,17 @@
+event: subagent.start
+data: {"name": "helper"}
+
+event: some.future.event
+data: {"x": 1}
+
+data: {"type": "message.interim", "text": "Working on it."}
+
+event: message.delta
+data: not json at all
+
+event: tool.completed
+data: {}
+
+event: run.interrupted
+data: {}
+

@@ -1,9 +1,10 @@
 // Agent-runtime wiring (spec 052): builds the runtimes and run services over the adapters this
 // deployment offers, by configured kind. The core sees only AgentRuntimePort. Real adapters are
-// added here as they land (Hermes: phase 2); `fake` is offered only when IP_AGENT_RUNTIME=fake,
+// added here as they land (Hermes: registered below, always offered); `fake` is offered only when IP_AGENT_RUNTIME=fake,
 // and is then also configured at start-up so the demo has a runtime without a Settings step.
 // A runtime's own API key is read by the name its record holds; nothing here logs it.
 import { createFakeAgentRuntime } from "@infra-plane/agent-runtime-fake";
+import { createHermesAgentRuntime } from "@infra-plane/agent-runtime-hermes";
 import {
   type AgentKeyService,
   type AgentRunService,
@@ -34,7 +35,13 @@ export interface AgentServices {
 }
 
 const factoriesFor = (deps: AgentWiringDeps): Record<string, AgentRuntimeFactory> => {
-  const factories: Record<string, AgentRuntimeFactory> = {};
+  const factories: Record<string, AgentRuntimeFactory> = {
+    // The record holds the base URL; the service has already read the key by its configured name.
+    hermes: ({ record, apiKey }) => {
+      if (!record.baseUrl) throw new Error("a hermes runtime needs a base URL");
+      return createHermesAgentRuntime({ baseUrl: record.baseUrl, apiKey });
+    },
+  };
   if (deps.config.agentRuntime?.kind === "fake") {
     factories.fake = ({ record }) =>
       createFakeAgentRuntime({

@@ -60,9 +60,9 @@ describe("agent runtime wiring", () => {
     });
   };
 
-  it("offers no adapter kind unless one is configured, so nothing can be added", async () => {
+  it("offers hermes always and no configured runtime unless one is set", async () => {
     const s = services({});
-    expect(s.agentRuntimes.kinds()).toEqual([]);
+    expect(s.agentRuntimes.kinds()).toEqual(["hermes"]);
     await ensureConfiguredAgentRuntime(loadConfig(base), s);
     expect(await s.agentRuntimes.list()).toEqual([]);
   });
@@ -70,7 +70,7 @@ describe("agent runtime wiring", () => {
   it("offers fake and configures the demo runtime once", async () => {
     const s = services({ IP_AGENT_RUNTIME: "fake" });
     const config = loadConfig({ ...base, IP_AGENT_RUNTIME: "fake" });
-    expect(s.agentRuntimes.kinds()).toEqual(["fake"]);
+    expect(s.agentRuntimes.kinds()).toEqual(["hermes", "fake"]);
     await ensureConfiguredAgentRuntime(config, s);
     await ensureConfiguredAgentRuntime(config, s);
     expect((await s.agentRuntimes.list()).map((r) => r.name)).toEqual(["demo-agent"]);

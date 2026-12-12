@@ -6,6 +6,7 @@
   "dependencies": {
     "@hono/node-server": "2.1.11",
     "@infra-plane/agent-runtime-fake": "workspace:*",
+    "@infra-plane/agent-runtime-hermes": "workspace:*",
     "@infra-plane/api": "workspace:*",
     "@infra-plane/backup-archive": "workspace:*",
     "@infra-plane/backup-hypervisor": "workspace:*",

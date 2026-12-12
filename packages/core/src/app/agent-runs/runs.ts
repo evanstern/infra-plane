@@ -327,8 +327,11 @@ export const createAgentRunService = (opts: AgentRunServiceOptions): AgentRunSer
     const planId = run.waitingOnPlanId as string;
     const outcome = await decisionOf(planId);
     if (outcome === "pending") return;
+    // An adapter may continue a finished run as a new one and answer with the ref that covers both
+    // (the cursor carries over); keep that ref.
+    let ref = run.externalRef as string;
     try {
-      await port.resume(run.externalRef as string, decisionMessage(planId, outcome));
+      ref = (await port.resume(ref, decisionMessage(planId, outcome))).ref;
     } catch (err) {
       // The runtime was not paused (it moved on by itself): nothing to resume.
       if (!isPortError(err, "Conflict")) throw err;
@@ -336,7 +339,7 @@ export const createAgentRunService = (opts: AgentRunServiceOptions): AgentRunSer
     await update(run.id, (r) =>
       isRunFinal(r.state) || r.waitingOnPlanId !== planId
         ? null
-        : { ...r, waitingOnPlanId: null, state: "working", failures: 0 },
+        : { ...r, externalRef: ref, waitingOnPlanId: null, state: "working", failures: 0 },
     );
   };
 

@@ -280,6 +280,9 @@ importers:
       '@infra-plane/agent-runtime-fake':
         specifier: workspace:*
         version: link:../../packages/agent-runtime-fake
+      '@infra-plane/agent-runtime-hermes':
+        specifier: workspace:*
+        version: link:../../packages/agent-runtime-hermes
       '@infra-plane/api':
         specifier: workspace:*
         version: link:../api
@@ -428,6 +431,16 @@ importers:
         version: 8.4.1(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)
 
   packages/agent-runtime-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/agent-runtime-hermes:
     dependencies:
       '@infra-plane/core':
         specifier: workspace:*

@@ -62,7 +62,7 @@ describe("runtimes", () => {
     const res = await call(op, "GET", "/api/agents/runtimes");
     expect(res.status).toBe(200);
     const body = agentRuntimeListSchema.parse(await res.json());
-    expect(body.kinds).toEqual(["fake"]);
+    expect(body.kinds).toEqual(["hermes", "fake"]);
     expect(body.runtimes.map((r) => r.name)).toEqual(["demo-agent"]);
   });
 
@@ -86,15 +86,8 @@ describe("runtimes", () => {
     expect(list).not.toContain(secret);
   });
 
-  it("refuses a kind that is not on offer, bad input and a duplicate name", async () => {
+  it("refuses bad input and a duplicate name", async () => {
     const op = await signInOperator();
-    const hermes = await call(op, "POST", "/api/agents/runtimes", {
-      name: "h",
-      kind: "hermes",
-      baseUrl: "https://hermes.example.internal",
-    });
-    expect(hermes.status).toBe(422);
-    expect(((await hermes.json()) as { error: { code: string } }).error.code).toBe("unsupported");
     expect(
       (await call(op, "POST", "/api/agents/runtimes", { name: "", kind: "fake" })).status,
     ).toBe(400);
@@ -106,7 +99,7 @@ describe("runtimes", () => {
     const refused = (await h.audits()).filter(
       (e) => e.tool === "agent.runtime.add" && e.outcome === "refused",
     );
-    expect(refused.length).toBeGreaterThanOrEqual(3);
+    expect(refused.length).toBeGreaterThanOrEqual(2);
   });
 
   it("revokes the runtime and its key", async () => {

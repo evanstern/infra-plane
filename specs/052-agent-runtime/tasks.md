@@ -14,7 +14,7 @@
 
 ## Phase 2: Hermes adapter
 
-- [ ] T007 `packages/agent-runtime-hermes`: submit with Idempotency-Key, get, SSE events,
+- [x] T007 `packages/agent-runtime-hermes`: submit with Idempotency-Key, get, SSE events,
       stop, capabilities, resume via previous_response_id; status and event mapping; fixture
       tests only
 
