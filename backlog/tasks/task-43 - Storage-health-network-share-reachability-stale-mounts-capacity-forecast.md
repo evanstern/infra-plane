@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T01:06:44Z'
+updated_date: '2026-12-12T01:30:19Z'
 labels:
   - placeholder
   - roadmap
@@ -43,8 +43,8 @@ ordinal: 42000
 - [ ] #2 Declared client mounts are probed; stale, missing, read-only and unreachable mounts show as checks on share and VM Health tabs and the Health report
 - [ ] #3 Remount is a gated plan (preview, approval, audit, Timeline event), built and tested against fakes only
 - [ ] #4 Capacity forecast for shares, volumes and VM disks with chart and fill date; storage.will-fill Inbox kind; Storage report
-- [ ] #5 First real storage adapter is the operator's pick, plus fakes; no adapter writes to the NAS
-- [ ] #6 Open questions Q-A, Q-B, Q-C answered by the operator
+- [x] #5 First real storage adapter is the operator's pick, plus fakes; no adapter writes to the NAS
+- [x] #6 Open questions Q-A, Q-B, Q-C answered by the operator
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -62,4 +62,8 @@ Product design (TASK-96): Lives on the Share page (Overview, Health, Dependencie
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (phases 1+2, T001-T007; served= from the implementer's report)
+
+Operator answers 2026-12-12: Q-A Synology DSM read-only; Q-B SSH probe, remount by plan; Q-C linear trend, 90-day horizon. All match the build.
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(phase 3, T008-T012; served= from the implementer's report)
 <!-- SECTION:NOTES:END -->
