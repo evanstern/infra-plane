@@ -3,7 +3,13 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { PlanCard } from "../src/components/ds/plan-card";
-import { planApplied, planBackup, planReboot, planRollback } from "../src/lib/fixtures";
+import {
+  blastRadiusSix,
+  planApplied,
+  planBackup,
+  planReboot,
+  planRollback,
+} from "../src/lib/fixtures";
 
 const NOW = Date.parse("2026-12-09T12:05:00Z");
 const renderCard = (props: Partial<React.ComponentProps<typeof PlanCard>> & { plan: never }) =>
@@ -70,5 +76,17 @@ describe("PlanCard", () => {
     // Playwright matches this text on the span's full text content; the e2e walk relies on it.
     expect(document.body.textContent).toContain("outcome: succeeded");
     expect(screen.queryByRole("button", { name: /^Approve/ })).toBeNull();
+  });
+});
+
+describe("PlanCard blast radius", () => {
+  it("shows the blast radius when the plan carries one", () => {
+    renderCard({ plan: { ...planReboot, blastRadius: blastRadiusSix } as never });
+    expect(screen.getByRole("heading", { name: "Blast radius: 6" })).toBeTruthy();
+  });
+
+  it("shows no section for a plan made before the feature", () => {
+    renderCard({ plan: planReboot as never });
+    expect(screen.queryByText(/Blast radius/)).toBeNull();
   });
 });

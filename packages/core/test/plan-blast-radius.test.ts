@@ -2,6 +2,7 @@
 // rules do not change: the radius is evidence for the approver, never a precondition.
 import type { BlastRadiusView } from "@infra-plane/contracts";
 import { describe, expect, it } from "vitest";
+import { planPayload } from "../src/app/plan-display.js";
 import { planJson } from "../src/app/surface-views.js";
 import { makeHarness, opCaller, operator } from "./support/harness.js";
 import { createStubRuntime, workload } from "./support/stub-runtime.js";
@@ -86,5 +87,15 @@ describe("plan blast radius", () => {
     const p = await h.gate.planChange(opCaller, { action: "vm.reboot", vmid: 101 });
     expect(p.status).toBe("pending");
     expect("blastRadius" in p).toBe(false);
+  });
+
+  it("carries the radius into the chat plan block's full payload", async () => {
+    const h = makeHarness({ blastRadius: spy().fn });
+    const p = await h.gate.planChange(opCaller, { action: "vm.reboot", vmid: 101 });
+    const full = planPayload(p, "full");
+    expect(full.variant === "full" && full.blastRadius).toEqual(p.blastRadius);
+    const none = makeHarness();
+    const q = await none.gate.planChange(opCaller, { action: "vm.reboot", vmid: 101 });
+    expect("blastRadius" in planPayload(q, "full")).toBe(false);
   });
 });

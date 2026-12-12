@@ -11,6 +11,7 @@ import { ActorTag } from "@infra-plane/ui/components/ds/actor-tag";
 import { AuditRow, IntegrityBanner } from "@infra-plane/ui/components/ds/audit-row";
 import { BackupFlagBadge, VerificationBadge } from "@infra-plane/ui/components/ds/backup-badges";
 import { BackupRow } from "@infra-plane/ui/components/ds/backup-row";
+import { BlastRadiusList } from "@infra-plane/ui/components/ds/blast-radius-list";
 import { CitationChip, type CitationState } from "@infra-plane/ui/components/ds/citation-chip";
 import { Confirmation } from "@infra-plane/ui/components/ds/confirmation";
 import { ContextChip } from "@infra-plane/ui/components/ds/context-chip";
@@ -43,6 +44,9 @@ import {
   auditEntries,
   backupRecent,
   backupSubjects,
+  blastRadiusIncomplete,
+  blastRadiusNone,
+  blastRadiusSix,
   chatAnswered,
   chatPlanCompact,
   chatPlanFull,
@@ -690,6 +694,17 @@ function PlanInChatDemo() {
   );
 }
 
+function BlastRadiusDemo() {
+  return (
+    <div className="grid max-w-xl gap-4">
+      <BlastRadiusList radius={blastRadiusSix} />
+      <BlastRadiusList radius={blastRadiusSix} collapseAfter={5} />
+      <BlastRadiusList radius={blastRadiusIncomplete} />
+      <BlastRadiusList radius={blastRadiusNone} />
+    </div>
+  );
+}
+
 function ConfirmationDemo() {
   const noop = () => undefined;
   const props = { actor: GALLERY_ACTOR, nowMs: NOW, onConfirm: noop, onCancel: noop, onUndo: noop };
@@ -1086,6 +1101,14 @@ export default function DesignPage() {
           lede="A record write the assistant asked for. Inline, with no border, no fill and no band, so it never reads as a plan. Pending, then the one settled line: confirmed with Undo, undone, or cancelled."
         >
           <ConfirmationDemo />
+        </Section>
+
+        <Section
+          id="blast-radius"
+          title="Blast radius list"
+          lede="What a plan takes down with its target: a count, a row per entity with its relation and one sentence, and what is not touched. Collapsed after five rows in chat; a missing source is named."
+        >
+          <BlastRadiusDemo />
         </Section>
 
         <Section

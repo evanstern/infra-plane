@@ -4,6 +4,7 @@ import { formatTime, useTimeFormat } from "../../lib/format";
 import { cn } from "../../lib/utils";
 import { ActorTag, toActorTag } from "./actor-tag";
 import { ApproveGuard } from "./approve-guard";
+import { BlastRadiusList } from "./blast-radius-list";
 import { BlockFrame } from "./block-frame";
 import { formatRemaining, PlanBand, RawChangeSection } from "./plan-card";
 import { StatusBadge } from "./status-badge";
@@ -152,6 +153,7 @@ export function PlanBlock({
             ))}
           </ol>
         </section>
+        {plan.blastRadius ? <BlastRadiusList radius={plan.blastRadius} collapseAfter={5} /> : null}
         <RawChangeSection raw={raw} mode="collapsed" onOpened={() => setOpened(true)} />
         {status === "pending" ? (
           <>
