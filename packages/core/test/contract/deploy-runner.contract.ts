@@ -92,6 +92,15 @@ export const deployRunnerContract = (
       for (const k of d.previews) expect(DEPLOY_PREVIEW_KINDS).toContain(k);
     });
 
+    it("describes the command a deploy would run, in one line without secrets", () => {
+      const line = h.runner.commandLine(h.request);
+      expect(line.length).toBeGreaterThan(0);
+      expect(line).not.toContain("\n");
+      for (const s of h.neverContains ?? []) {
+        if (s.length > 0) expect(line.includes(s)).toBe(false);
+      }
+    });
+
     it("streams ordered events and ends a good deploy as succeeded", async () => {
       const { events, result } = await run(h.runner, h.request);
       expect(result.outcome).toBe("succeeded");

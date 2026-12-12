@@ -23,6 +23,7 @@ import type {
   RunnerEventView,
 } from "@infra-plane/contracts";
 
+export { DEPLOY_PREVIEW_MAX_BYTES } from "@infra-plane/contracts";
 export type { DeployKind, DeployPreview, DeployPreviewKind };
 export type RunnerEvent = RunnerEventView;
 
@@ -62,6 +63,12 @@ export type RunnerEventSink = (event: RunnerEvent) => void | Promise<void>;
 
 export interface DeployRunnerPort {
   describe(): DeployRunnerDescription;
+  /**
+   * The command a deploy of `req` would run, as one line the operator can read on the plan page
+   * (the plan's raw change). For reading only: it is never run as a shell string. Secrets are
+   * elided (`***`). A runner with no command (the fake) describes what it would do.
+   */
+  commandLine(req: DeployRequest): string;
   /**
    * Makes one preview (`check-diff` or `dry-run`); the kind must be one `describe` lists. Throws
    * `Unsupported` for `compose-diff` and for a kind the runner does not offer. A past `deadline`

@@ -99,6 +99,9 @@ export const createFakeDeployRunner = (seed: FakeDeployRunnerSeed): FakeDeployRu
     describe(): DeployRunnerDescription {
       return { id: seed.id, kind: "fake", previews: [...previews] };
     },
+    commandLine(req) {
+      return redact(`${seed.id} ${req.kind} ${req.host}/${req.stack} at ${req.revision}`);
+    },
     setScript(next) {
       script = next;
     },
