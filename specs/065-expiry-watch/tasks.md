@@ -13,4 +13,4 @@ Commit as `TASK-41 T0xx: <summary>`. Tests first.
 - [x] T003 Web tests, then build: Expiry report, Health tab Expiry section, matrix column, Settings → Expiry windows, Reports nav link, state pills
 - [x] T004 e2e: report order, Inbox groups after advancing the fake clock via the control port, windows edit
 - [x] T005 Screenshots into `specs/065-expiry-watch/screens/` (report light and dark, Settings section)
-- [ ] T006 `pnpm check` and record totals
+- [x] T006 `pnpm check` and record totals: `pnpm check --continue` green, 252 turbo tasks successful, 60 test packages, 5942 tests passed (web 897, server 716, contracts 374, core 2034 passed and 5 skipped); `node scripts/check-tokens.mjs` PASS (92 state entries); e2e full suite on a fresh stack 174 passed (4 in e2e/expiry.spec.ts)
