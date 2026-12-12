@@ -72,6 +72,10 @@ describe("default agent tool set", () => {
       "inbox_dismiss",
       "inbox_undo",
       "update_service",
+      "host_access_set",
+      "host_access_disable",
+      "host_access_enable",
+      "host_access_reset",
       "start_investigation",
       "schedule_create",
       "schedule_update",
@@ -94,7 +98,7 @@ describe("default agent tool set", () => {
             !INVESTIGATOR_ONLY_OPERATIONS.includes(id),
         ),
     );
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(41);
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(42);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 

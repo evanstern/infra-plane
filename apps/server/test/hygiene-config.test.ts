@@ -169,7 +169,7 @@ describe("hygiene configuration", () => {
     expect(() =>
       loadConfig({ ...base, IP_HYGIENE: "fake", IP_HYGIENE_HOSTS_FILE: FILE }, () => "[]"),
     ).toThrow(/IP_HYGIENE: not allowed together with IP_HYGIENE_HOSTS_FILE; choose one/);
-    expect(() => loadConfig({ ...base, IP_HYGIENE: "ssh" })).toThrow(/must be "fake"/);
+    expect(() => loadConfig({ ...base, IP_HYGIENE: "telnet" })).toThrow(/must be "fake" or "ssh"/);
   });
 
   it("the hosts file is allowed in production", () => {

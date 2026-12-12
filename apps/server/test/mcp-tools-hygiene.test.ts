@@ -60,12 +60,12 @@ afterAll(async () => {
 });
 
 describe("tools/list golden with host hygiene", () => {
-  it("adds exactly get_host_hygiene and list_host_hygiene to the base list, both read only", async () => {
+  it("adds exactly get_host_hygiene, host_access_list and list_host_hygiene to the base list, all read only", async () => {
     const out = await rpc("tools/list", {});
     const tools = (out.result as { tools: Tool[] }).tools;
     const base = JSON.parse(readFileSync(BASE, "utf8")) as Tool[];
     const added = tools.map((t) => t.name).filter((n) => !base.some((b) => b.name === n));
-    expect(added.sort()).toEqual(["get_host_hygiene", "list_host_hygiene"]);
+    expect(added.sort()).toEqual(["get_host_hygiene", "host_access_list", "list_host_hygiene"]);
     for (const t of tools.filter((x) => added.includes(x.name))) {
       expect(t.annotations?.readOnlyHint).toBe(true);
     }
