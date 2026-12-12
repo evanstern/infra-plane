@@ -7,7 +7,8 @@ import type { Context } from "hono";
 import type { AppEnv } from "./env.js";
 
 /** identity() and csrfToken() share one session lookup, memoised for the request. */
-export const buildWebLoadContext = (c: Context<AppEnv>): WebLoadContext => ({
+export const buildWebLoadContext = (c: Context<AppEnv>, timeZone?: string): WebLoadContext => ({
+  ...(timeZone ? { timeZone } : {}),
   identity: async () => {
     const s = await lookupSession(c);
     return s ? operatorView(s) : null;

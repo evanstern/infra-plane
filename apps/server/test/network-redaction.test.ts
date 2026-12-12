@@ -230,4 +230,75 @@ describe("credentials never leave the adapters (FR-009)", () => {
     for (const part of KEY.split("\n")) expect(everything).not.toContain(part);
     expect(everything).toMatch(/unreachable|auth|refused|timeout|unparseable/);
   });
+
+  it("spec 105: a key read through host access appears nowhere, even when ssh2 rejects it", async () => {
+    const { createHostAccessService } = await import("@infra-plane/core");
+    const { buildNetworkWiring } = await import("../src/network-wiring.js");
+    const { loadConfig } = await import("../src/config.js");
+    const store = createMemoryStore();
+    const hostAccess = createHostAccessService({
+      store,
+      clock: () => new Date(),
+      readEnv: (n) => (n === "IP_KEY_PROXY" ? KEY : undefined),
+    });
+    await hostAccess.set(
+      { kind: "operator", subject: "op-1", issuer: "https://idp.test" },
+      "node:proxy1",
+      {
+        address: "127.0.0.1",
+        port: 9,
+        hygiene: { user: "deploy", keyRef: { kind: "env", name: "IP_KEY_PROXY" }, sudo: false },
+        knownHosts: [`[127.0.0.1]:9 ssh-ed25519 ${"A".repeat(60)}`],
+      },
+      null,
+    );
+    const files: Record<string, string> = {
+      "/n.json": JSON.stringify({
+        declarations: "/d.yml",
+        proxies: [
+          {
+            id: "edge",
+            adapter: "traefik-file",
+            transport: "ssh",
+            host: "node:proxy1",
+            dir: "/etc/traefik/dynamic",
+          },
+        ],
+      }),
+      "/d.yml": ROUTES,
+    };
+    const readFile = (p: string) => files[p] ?? "";
+    const wiring = buildNetworkWiring(
+      loadConfig(
+        {
+          IP_PUBLIC_URL: "http://localhost:8080",
+          IP_DATABASE_URL: "postgres://ip:ip-db-pass@db.example.internal/ip",
+          IP_SESSION_SECRET: "s3cr3t-value-that-is-long-enough-123456",
+          IP_OIDC_ISSUER: "https://id.example.internal",
+          IP_OIDC_CLIENT_ID: "infra-plane",
+          IP_OIDC_CLIENT_SECRET: "client-secret-value",
+          IP_OIDC_OPERATOR_GROUP: "ops",
+          IP_HYPERVISOR: "fake",
+          IP_HYGIENE: "ssh",
+          IP_NETWORK_FILE: "/n.json",
+        },
+        readFile,
+      ),
+      { store, clock: () => new Date(), catalog: () => undefined, readFile, hostAccess },
+    );
+    const net = wiring?.service;
+    if (!net) throw new Error("expected the wiring");
+    const seen: string[] = [asText(await net.routes("edge"))];
+    seen.push(
+      await net.routeBasis("edge").then(
+        () => "no error",
+        (e: unknown) => `${(e as Error).name}: ${(e as Error).message} ${asText(e)}`,
+      ),
+    );
+    seen.push(await dump(store));
+    seen.push(asText((await store.export("host-access", null)).items));
+    const everything = [...seen, ...sinks].join("\n");
+    for (const part of KEY.split("\n")) expect(everything).not.toContain(part);
+    expect(everything).toMatch(/unreachable|auth|refused|timeout|unparseable|cannot be read/);
+  });
 });
