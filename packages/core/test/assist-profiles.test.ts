@@ -60,6 +60,25 @@ describe("estate.map profile (spec 055)", () => {
   });
 });
 
+describe("estate.changes profile (spec 070 D7)", () => {
+  it("offers the why-question chip with the entity's name left to the panel, and only reads", () => {
+    const p = profileOrBase("estate.changes" as never);
+    expect(p.suggestions[0]).toEqual({
+      prompt: "Why is {subject} configured like this?",
+      effect: "read",
+    });
+    expect(p.writes).toEqual({ records: [], planKinds: [] });
+    expect(p.preamble).toContain("history source");
+  });
+
+  it("takes one entity key and nothing else", () => {
+    const p = profileOrBase("estate.changes" as never);
+    expect(p.context.safeParse({ entity: "vm:9001" }).success).toBe(true);
+    expect(p.context.safeParse({}).success).toBe(false);
+    expect(p.context.safeParse({ entity: "vm:9001", extra: 1 }).success).toBe(false);
+  });
+});
+
 describe("tool set per turn (AC #1)", () => {
   it("differs between the Inbox and a VM page, view tools first then base then writes", () => {
     expect(ids("inbox")).toEqual([

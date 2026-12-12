@@ -3,7 +3,12 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { assistIdFromMatches, buildAssistContext, resetAssistProfiles } from "../app/lib/assist";
+import {
+  assistIdFromMatches,
+  buildAssistContext,
+  resetAssistProfiles,
+  suggestionsForProfile,
+} from "../app/lib/assist";
 import { setAssistSelection } from "../app/lib/assist-selection";
 import { resetSession } from "../app/lib/qa-session";
 import { setupProfiles, stubAssistFetch } from "./assist-profile-harness";
@@ -36,6 +41,29 @@ describe("profile ids and context", () => {
         selectedItemId: null,
       }),
     ).toEqual({ profileId: "estate.drift", context: {} });
+  });
+
+  it("sends the entity's key from a Changes tab, and names the entity in the why-chip (spec 070)", () => {
+    const at = (params: Record<string, string>) =>
+      buildAssistContext({
+        profileId: "estate.changes",
+        params,
+        search: "",
+        selectedItemId: null,
+      });
+    expect(at({ vmid: "9001" })).toEqual({
+      profileId: "estate.changes",
+      context: { entity: "vm:9001" },
+    });
+    expect(at({ node: "node-a" }).context).toEqual({ entity: "node:node-a" });
+    expect(at({})).toEqual({ profileId: "base", context: {} });
+    const view = {
+      id: "estate.changes",
+      suggestions: [{ prompt: "Why is {subject} configured like this?", effect: "read" }],
+    } as never;
+    expect(suggestionsForProfile("estate.changes", view, [], "demo-web")).toEqual([
+      { text: "Why is demo-web configured like this?", effect: "read" },
+    ]);
   });
 
   it("takes the deepest match that declares a profile, base when none does", () => {

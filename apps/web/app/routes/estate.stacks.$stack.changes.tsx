@@ -5,7 +5,7 @@ import { loadStackChanges, type StackChangesLoad } from "~/lib/stack-changes";
 import { stackTabView } from "~/lib/views";
 import type { Route } from "./+types/estate.stacks.$stack.changes";
 
-export const handle = { view: stackTabView("changes") };
+export const handle = { view: stackTabView("changes"), assist: "estate.changes" as const };
 
 export function meta({ params }: Route.MetaArgs) {
   return [{ title: `Stack ${params.stack} changes - infra-plane` }];
