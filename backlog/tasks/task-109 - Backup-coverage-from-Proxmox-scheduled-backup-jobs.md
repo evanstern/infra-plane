@@ -1,9 +1,11 @@
 ---
 id: TASK-109
 title: Backup coverage from Proxmox scheduled backup jobs
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T02:53:13Z'
+updated_date: '2026-12-12T21:13:01Z'
 labels:
   - proxmox
   - roadmap
@@ -28,3 +30,9 @@ ordinal: 107000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/109-backup-jobs, ADR-0092 (operator pick: backup-source port, jobs capability): jobs + uncovered on the backup-source port, served by the hypervisor source via a hypervisor capability, Proxmox /cluster/backup + not-backed-up, flag unscheduled, schedule shown on backups report and VM Backups tab, fake, docs.
+<!-- SECTION:PLAN:END -->
