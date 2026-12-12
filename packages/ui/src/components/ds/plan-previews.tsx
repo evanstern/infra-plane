@@ -19,6 +19,7 @@ export const PREVIEW_TITLE: Record<DeployPreviewKind, string> = {
   "record-table": "DNS records",
   "iac-plan": "IaC plan",
   "ext-call": "Tool call",
+  "host-command": "Host command",
 };
 
 /** One line on where each preview comes from, so the operator knows what it can and cannot prove. */
@@ -33,6 +34,8 @@ export const PREVIEW_NOTE: Record<DeployPreviewKind, string> = {
     "The saved plan the IaC tool made for the workspace. Applying runs exactly this plan; nothing has been changed yet.",
   "ext-call":
     "The server, the tool and the arguments the gateway will send. Nothing has been sent. infra-plane cannot undo what that server then does.",
+  "host-command":
+    "The host, the runbook account, the timeout and the exact text the host's shell will run. Nothing has run. infra-plane cannot undo what the command then does.",
 };
 
 export interface ParsedDiff {

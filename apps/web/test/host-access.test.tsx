@@ -51,6 +51,8 @@ const allSources = (s: "file" | "app" | null) => ({
   drillUser: null,
   drillKey: null,
   patchKey: null,
+  runbookUser: null,
+  runbookKey: null,
   knownHosts: s,
   enabled: s,
 });
@@ -64,6 +66,7 @@ const fileHost: HostAccessView = {
   hygiene: { user: "ip-hygiene", keyRef: { kind: "env", name: "IP_KEY_HYGIENE" }, sudo: false },
   patch: null,
   drill: null,
+  runbook: null,
   knownHosts: [],
   knownHostsPath: "/etc/ip/known_hosts",
   enabled: true,
@@ -80,6 +83,7 @@ const appHost: HostAccessView = {
   hygiene: { user: "ip-hygiene", keyRef: { kind: "env", name: "IP_KEY_HYGIENE" }, sudo: true },
   patch: { user: "ip-patch", keyRef: { kind: "env", name: "IP_KEY_PATCH" } },
   drill: { user: "ip-drill", keyRef: { kind: "env", name: "IP_KEY_DRILL" } },
+  runbook: null,
   knownHosts: [LINE],
   knownHostsPath: null,
   enabled: true,
@@ -245,7 +249,7 @@ describe("the form", () => {
     await show(list());
     await user.click(screen.getByRole("button", { name: /Add host/ }));
     const form = await screen.findByRole("form", { name: "Host access" });
-    expect(within(form).getAllByLabelText("Key variable name").length).toBe(3);
+    expect(within(form).getAllByLabelText("Key variable name").length).toBe(4);
     expect(form.textContent).toContain(
       "The name of the environment variable that holds the private key. The key itself stays in your deployment config (from Vaultwarden); never paste a key here.",
     );
@@ -402,6 +406,38 @@ describe("fieldsFromForm", () => {
 
   it("names the drill account among what a reset drops", () => {
     expect(overrideNames(appHost.overrides)).toContain("the drill account");
+  });
+
+  it("sends the runbook account when both fields are filled, drops it when both are empty", () => {
+    const filled = {
+      ...formFromHost(fileHost),
+      runbookUser: "ip-runbook",
+      runbookKey: "IP_KEY_RB",
+    };
+    const r = fieldsFromForm(filled, fileHost);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.fields.runbook).toEqual({
+        user: "ip-runbook",
+        keyRef: { kind: "env", name: "IP_KEY_RB" },
+      });
+    }
+    const cleared = fieldsFromForm(formFromHost(fileHost), fileHost);
+    if (cleared.ok) expect(cleared.fields.runbook).toBeUndefined();
+  });
+
+  it("wants both runbook fields or neither", () => {
+    const r = fieldsFromForm({ ...formFromHost(fileHost), runbookKey: "IP_KEY_RB" }, fileHost);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.runbookUser).toMatch(/both a user and a key variable name/);
+  });
+
+  it("names the runbook account among what a reset drops", () => {
+    const host = {
+      ...appHost.overrides,
+      runbook: { user: "ip-runbook", keyRef: { kind: "env" as const, name: "IP_KEY_RB" } },
+    };
+    expect(overrideNames(host)).toContain("the runbook account");
   });
 
   it("wants both patch fields or neither", () => {
