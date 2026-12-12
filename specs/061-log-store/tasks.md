@@ -34,8 +34,8 @@
 
 ## Phase 3: Server, API, web, e2e, docs
 
-- [ ] T011 Config `IP_LOGS_FILE`, `IP_LOGS=fake`; wiring; demo compose
-- [ ] T012 Routes per contract; tests
-- [ ] T013 Logs report with question box, fields, native query, count chart, LogStream; New since yesterday tab; tests; screenshots 1440/390 light/dark
-- [ ] T014 Logs tabs (node, VM; store mode on stack and service with the runtime toggle); log block "Open full size"; Settings row; tests
-- [ ] T015 e2e/logs.spec.ts (quickstart); docs/logs.md (file format, sample collector setup for Loki, Loki and VictoriaLogs notes) and README
+- [x] T011 Config `IP_LOGS_FILE`, `IP_LOGS=fake`; wiring; demo compose
+- [x] T012 Routes per contract; tests
+- [x] T013 Logs report with question box, fields, native query, count chart, LogStream; New since yesterday tab; tests; screenshots 1440/390 light/dark
+- [x] T014 Logs tabs (node, VM; store mode on stack and service with the runtime toggle); log block "Open full size"; Settings row; tests
+- [x] T015 e2e/logs.spec.ts (quickstart); docs/logs.md (file format, sample collector setup for Loki, Loki and VictoriaLogs notes) and README

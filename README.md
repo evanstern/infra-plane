@@ -84,6 +84,20 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   [ADR-0027](docs/adr/0027-health-source-ports.md). The walk-through is
   [`specs/045-unified-health/quickstart.md`](specs/045-unified-health/quickstart.md).
 
+## What the log store adds
+
+- **One place to search.** The Logs report (`/estate/reports/logs`) queries a central log store
+  that the operator deploys (Loki first, VictoriaLogs second): entity, terms, level and window,
+  a count chart, the lines, and the store's native query shown beside the fields. The query is in
+  the address, so the assistant's log block opens the same query.
+- **Questions in words, shown before they run.** A question drafts the fields; nothing is read
+  from the store until you press Run.
+- **New since yesterday.** Patterns that appeared in the last 24 hours, and patterns that rose
+  tenfold, each with an example line and a link that queries it.
+- **Read-only.** infra-plane reads the store and never writes to it. The deployment file, label
+  mapping and a sample collector setup are in [`docs/logs.md`](docs/logs.md); the decision is
+  [ADR-0033](docs/adr/0033-log-query-port.md).
+
 ## What service pages and coverage do
 
 - **Every service has a page.** At `/estate/services/<name>`: purpose, where it runs, the backup
@@ -195,6 +209,7 @@ export IP_OIDC_OPERATOR_GROUP=infra-plane-operators IP_OIDC_ALLOW_INSECURE_HTTP=
 export IP_HYPERVISOR=fake
 export IP_RUNTIME=fake   # optional: demo workload-runtime hosts (stacks, logs, restart plans)
 export IP_HEALTH=fake    # optional: demo check and metrics sources (the Health report)
+export IP_LOGS=fake      # optional: demo log store (the Logs report); needs IP_LLM_KIND=fake to draft
 IP_DEV_STORE=memory pnpm dev
 ```
 

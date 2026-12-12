@@ -232,7 +232,7 @@ describe("Logs report", () => {
     await user.click(screen.getByRole("button", { name: "Run" }));
     await screen.findByText(/payment gateway timeout 3/);
     const native = calls.find((c) => c.path === "/api/logs/native");
-    expect((native?.body as { text: string }).text).toContain('|= "error"');
+    expect((native?.body as { text: string } | undefined)?.text).toContain('|= "error"');
   });
 
   it("offers no native editing when the store has none", async () => {

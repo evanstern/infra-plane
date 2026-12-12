@@ -6,6 +6,7 @@ import {
   ENTITY_MAX_FACTS,
   type EntityPayload,
   LOG_MAX_LINES,
+  type LogCountInput,
   type LogQueryInput,
   logReportPath,
   type Scalar,
@@ -356,7 +357,7 @@ export const queryLogsDisplay: OperationDisplay<LogQueryInput, Obj> = {
 };
 
 /** count_logs (spec 061): the buckets as a chart; the data is the table behind it. */
-export const countLogsDisplay: OperationDisplay<LogQueryInput, Obj> = {
+export const countLogsDisplay: OperationDisplay<LogCountInput, Obj> = {
   defaultKind: "chart",
   kinds: ["chart"],
   project: (result) => {

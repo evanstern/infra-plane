@@ -175,3 +175,44 @@ starts at point minus step. The first and last buckets can include lines up to o
 - `LogService.view()` tracks the last good read and the last failure in memory only, so
   `reachable` is true until a read fails and `lastRead` is null until one succeeds; there is no
   background probe.
+
+## D13. Wiring details (T011)
+
+- `IP_LOGS_FILE` is validated by `logsConfigSchema` plus rules the schema cannot hold: `url`
+  required and `http(s)`, kind `fake` refused in a file, `usernameEnv` and `passwordEnv` together,
+  not with `tokenEnv`, and every named variable set. `IP_LOGS=fake` is refused with the file and
+  under `NODE_ENV=production`.
+- The log service is built where the catalog exists. `createApp` builds it (and adds the live
+  source to the Q&A ports it builds); start-up, which builds its Q&A ports before `createApp`,
+  now also builds the catalog and the log service itself (`catalog` and `coverage` are handed to
+  `createApp`) and adds the source with `withLogsSource`. `AppDeps` gained `logs` and
+  `logsFakeStore` (the demo store shared by the control port and the app).
+- The scripted demo model (`createDemoLlm`) gained a draft mode: a prompt that starts with the
+  drafting prompt's opening words gets one JSON object read off the question by simple rules
+  (entities named in it, a kind word after a name picks between a service and a stack of one name,
+  `error`, a window, a CPU/memory/disk pointer). With `IP_LOGS=fake` and no configured model, the
+  demo model is used for drafting. A real model, when configured, is used for drafting in the demo.
+- `IP_LOGS_CONTROL_PORT` (demo only, with `IP_LOGS=fake`) starts the logs-fake control port;
+  the demo compose publishes 9503.
+- A store that cannot be reached answers 503 `unreachable` (the existing code, naming the store),
+  not 502; 502 is `logs.store_refused` and `logs.draft_failed`.
+- The HTTP routes read through the `api` surface (limit up to 5,000); the web client always sends
+  `limit: 500`.
+
+## D14. Web details (T013, T014)
+
+- The report's address codec (`logReportPath`, `logQueryFromSearch`) lives in
+  `packages/contracts/src/logs-url.ts` so the core (display "Open full size") and the web app share
+  one encoding: repeated `entity`, `term` and `exclude`; `level`; `window` or `from` and `to`;
+  `view=new` selects the second tab.
+- `query_logs` has a log block (oldest first, so it ends on the newest line) and `count_logs` a
+  chart; both open the report with the block's query. The block's lines are the redacted text only.
+- The entity Logs tabs poll every 5 s while Follow is on. A stack or service tab appears when the
+  host reads logs or a store exists; a service with no stack has the store view only.
+- The report is not added to `REPORTS` (the command bar's list) or the Estate page's links, which
+  would show it with no store; it is reached from the Logs tabs, "Open full size", links and the
+  address.
+- The report always runs the query in its address on arrival (no address means the last hour of
+  everything). The native query box runs over the chosen relative window.
+- `docs/adr/README.md` and ADR-0033's title still say VictoriaLogs is the first adapter; Q-A was
+  answered Loki afterwards. Not changed here (an accepted ADR is superseded, not rewritten).
