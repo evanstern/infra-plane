@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T01:48:14Z'
+updated_date: '2026-12-12T01:58:31Z'
 labels:
   - placeholder
   - roadmap
@@ -71,6 +71,9 @@ CI e2e fix (cf2f339): the timeline no-repeat check first ran once digest rows pu
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Correction: the backdating script broke e2e/backups.spec.ts (wiki's newest archive changed), so 7a518a6 reverts ci.yml to main's uniform touch, deletes the script, and keys the timeline Load-older no-repeat check on a new data-event-id row attribute instead of time and text.
+
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+Merge of main (TASK-40) resolved; stray compiled .js files the merge commit picked up in drill packages removed by the orchestrator (git rm, no code change).
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
