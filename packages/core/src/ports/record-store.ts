@@ -23,6 +23,7 @@ export type RecordType =
   | "agent-runtime"
   | "agent-run"
   | "agent-report"
+  | "eval-run"
   | "host-facts";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */

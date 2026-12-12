@@ -125,6 +125,8 @@ export const evalCaseScoreSchema = z.object({
   expect: evalExpectationSchema,
   /** The answer record, when the turn got that far. */
   answerId: z.string().nullable(),
+  /** The eval conversation holding that answer; `/ask/<id>` opens it. Absent in older records. */
+  conversationId: z.string().nullable().default(null),
   /** What the turn did. `error` when no answer was produced; then `errorCode` says why. */
   outcome: z.enum(["answered", "abstained", "error"]),
   errorCode: errorCodeSchema.nullable(),
@@ -218,3 +220,29 @@ export const evalSetSummarySchema = z.object({
   caseCount: nonNegInt,
 });
 export type EvalSetSummary = z.infer<typeof evalSetSummarySchema>;
+
+/** Query of GET /api/evals/runs; values are strings. `set` narrows the list to one set's runs. */
+export const EVAL_RUNS_LIMIT_DEFAULT = 50;
+export const EVAL_RUNS_LIMIT_MAX = 100;
+export const evalRunListQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(EVAL_RUNS_LIMIT_MAX).optional(),
+  cursor: z.string().min(1).optional(),
+  set: evalIdSchema.optional(),
+});
+
+export const evalRunIdParamSchema = z.object({ id: z.string().min(1).max(200) });
+
+/** Body of POST /api/evals/runs: the named set to run. */
+export const startEvalRunRequestSchema = z.object({ set: evalIdSchema }).strict();
+export type StartEvalRunRequest = z.infer<typeof startEvalRunRequestSchema>;
+
+/** GET /api/evals/sets. */
+export const evalSetListSchema = z.object({ sets: z.array(evalSetSummarySchema) });
+export type EvalSetList = z.infer<typeof evalSetListSchema>;
+
+/** GET /api/evals/runs; newest first. */
+export const evalRunListSchema = z.object({
+  runs: z.array(evalRunSummarySchema),
+  nextCursor: z.string().nullable(),
+});
+export type EvalRunList = z.infer<typeof evalRunListSchema>;

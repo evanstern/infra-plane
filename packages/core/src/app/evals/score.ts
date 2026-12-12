@@ -95,6 +95,7 @@ export const scoreCase = (
     caseId: c.id,
     expect: c.expect,
     answerId: obs.answerId ?? answer?.id ?? null,
+    conversationId: answer?.conversationId ?? null,
     answerMs: obs.answerMs ?? null,
     judgeMs: obs.judgeMs ?? null,
   };

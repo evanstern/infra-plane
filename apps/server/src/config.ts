@@ -6,6 +6,9 @@ import {
   type AlertsConfig,
   alertsConfigSchema,
   DEPENDENCY_SOURCES,
+  evalIdSchema,
+  type GoldenSet,
+  goldenSetSchema,
   type HealthSourceConfig,
   HOST_ENTITY_PATTERN,
   healthSourceConfigSchema,
@@ -165,6 +168,11 @@ export interface Config {
    * set. `controlPort` is the port of its out-of-band control server, or null for none.
    */
   readonly fakeSource: { readonly controlPort: number | null } | null;
+  /**
+   * Golden sets for answer-quality runs (spec 068), loaded at start-up from IP_EVAL_SETS. Empty
+   * when unset. The repo's demo set is not here: it is offered whenever `fakeSource` is set.
+   */
+  readonly evalSets: readonly GoldenSet[];
   /** Per-source deadline for search and fetch. */
   readonly sourceDeadlineMs: number;
   /** Turn limit per conversation. */
@@ -301,6 +309,10 @@ const schema = z.object({
   IP_AKASHIC_URL: optional,
   IP_AKASHIC_TOKEN: optional,
   IP_FAKE_SOURCE: bool,
+  // Golden sets of a deployment (spec 068): comma-separated `name=path` pairs. Each path is a
+  // golden set JSON file outside the repo; the name must equal the file's own `name`. Checked at
+  // start-up; changing a file takes a restart. Example: IP_EVAL_SETS=site=/etc/ip/evals/site.json
+  IP_EVAL_SETS: optional,
   IP_FAKE_SOURCE_CONTROL_PORT: z.coerce
     .number({ error: "must be a port number" })
     .int({ error: "must be a port number" })
@@ -595,6 +607,63 @@ const endsInChatCompletions = (url: string): boolean => {
 };
 
 const defaultRead: ReadSecretFile = (path) => readFileSync(path, "utf8");
+
+/** The name that the repo's demo golden set goes by; a deployment's set may not take it. */
+export const DEMO_EVAL_SET_NAME = "demo";
+
+/**
+ * Reads IP_EVAL_SETS: `name=path` pairs, comma-separated. Problems name the variable, the set name
+ * and the rule, never a question or a path's content.
+ */
+const readEvalSets = (
+  list: string,
+  read: ReadSecretFile,
+  demoOffered: boolean,
+  problems: string[],
+): GoldenSet[] => {
+  const out: GoldenSet[] = [];
+  const seen = new Set<string>();
+  const add = (msg: string) => problems.push(`IP_EVAL_SETS: ${msg}`);
+  for (const entry of list
+    .split(",")
+    .map((x) => x.trim())
+    .filter((x) => x !== "")) {
+    const eq = entry.indexOf("=");
+    const name = eq > 0 ? entry.slice(0, eq).trim() : "";
+    const path = eq > 0 ? entry.slice(eq + 1).trim() : "";
+    if (!evalIdSchema.safeParse(name).success || path === "") {
+      add(`each entry is name=path with a lower-case name (a-z, 0-9, . _ -); got "${entry}"`);
+      continue;
+    }
+    if (seen.has(name) || (demoOffered && name === DEMO_EVAL_SET_NAME)) {
+      add(`set "${name}" is listed twice or is the reserved demo set name`);
+      continue;
+    }
+    seen.add(name);
+    let raw: unknown;
+    try {
+      raw = JSON.parse(read(path));
+    } catch (err) {
+      add(
+        `set "${name}": the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`,
+      );
+      continue;
+    }
+    const parsed = goldenSetSchema.safeParse(raw);
+    if (!parsed.success) {
+      for (const i of parsed.error.issues.slice(0, 5)) {
+        add(`set "${name}": ${i.path.join(".") || "(root)"}: ${i.message}`);
+      }
+      continue;
+    }
+    if (parsed.data.name !== name) {
+      add(`set "${name}": the file's name must be "${name}"`);
+      continue;
+    }
+    out.push(parsed.data);
+  }
+  return out;
+};
 
 /** Resolves `X_FILE` into `X`. Problems name variables only. */
 const resolveFiles = (
@@ -959,6 +1028,10 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   } else if (e.IP_FAKE_SOURCE_CONTROL_PORT !== undefined) {
     problems.push("IP_FAKE_SOURCE_CONTROL_PORT: is only allowed with IP_FAKE_SOURCE=true");
   }
+  const evalSets =
+    e.IP_EVAL_SETS === undefined
+      ? []
+      : readEvalSets(e.IP_EVAL_SETS, read, fakeSource !== null, problems);
   let subjectsConfig: SubjectsConfig = {
     defaults: { intervalHours: 24, graceRatio: 0.5 },
     services: [],
@@ -1175,6 +1248,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     llm,
     akashic,
     fakeSource,
+    evalSets,
     runtime,
     agentRuntime: e.IP_AGENT_RUNTIME === "fake" ? { kind: "fake" } : null,
     agentPollSeconds: e.IP_AGENT_POLL_SECONDS,
