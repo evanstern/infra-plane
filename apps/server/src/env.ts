@@ -14,9 +14,11 @@ import type {
   CatalogService,
   CoverageService,
   DependencyService,
+  DeployRunners,
   DeployService,
   DetectorService,
   DocumentService,
+  DriftCheckService,
   DriftService,
   DrillService,
   EvalService,
@@ -34,6 +36,7 @@ import type {
   Qa,
   QaConfirmations,
   QaReview,
+  Reconciler,
   RecordStorePort,
   ReportService,
   RuntimeInventoryService,
@@ -103,6 +106,14 @@ export interface AppDeps {
   readonly secrets?: SecretsService;
   /** Deploy records and runners (spec 058); createApp builds them from the configuration when omitted. */
   readonly deploys?: DeployService;
+  /** Scheduled drift checks (spec 073); createApp builds them from the configuration when omitted. */
+  readonly driftChecks?: DriftCheckService;
+  /** The opt-in reconcile setting and hook (spec 073); built with the drift checks. */
+  readonly reconciler?: Reconciler;
+  /** The `drift.check` job kind (spec 073); built with the drift checks and given to the scheduler. */
+  readonly driftCheckJob?: JobKind;
+  /** The deploy runners, for each stack's check mode in a drift check (spec 073); omitted: built with the gate. */
+  readonly deployRunners?: DeployRunners;
   /** Cited Q&A ports; createApp builds them from the configuration when omitted. */
   readonly qa?: QaPorts;
   /** The Q&A service; createApp builds one when omitted (start-up builds it to drain it on shutdown). */
