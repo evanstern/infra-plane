@@ -212,9 +212,10 @@ describe("applying host.command (SC4)", () => {
     const token = `ghp_${"a1B2c3D4e5".repeat(4)}`;
     const bearer = `Bearer ${"Zz9".repeat(10)}`;
     const pw = ["hun", "ter22"].join("");
+    const keyBody = Buffer.from("not-a-real-key").toString("base64");
     const pem = [
       ["-----BEGIN", "RSA PRIVATE KEY-----"].join(" "),
-      "bm90LWEtcmVhbC1rZXk=",
+      keyBody,
       ["-----END", "RSA PRIVATE KEY-----"].join(" "),
     ].join("\n");
     s.port.answer = () => ({
@@ -224,7 +225,7 @@ describe("applying host.command (SC4)", () => {
     });
     const done = await approveAndApply(s, await plan(s));
     const rec = await resultOf(s, done.id);
-    for (const leaked of [token, "bm90LWEtcmVhbC1rZXk=", bearer, pw, "PVEAPIToken=user"]) {
+    for (const leaked of [token, keyBody, bearer, pw, "PVEAPIToken=user"]) {
       expect(`${rec?.stdout}${rec?.stderr}`).not.toContain(leaked);
     }
     expect(rec?.stdout).toContain("[redacted]");
