@@ -1,6 +1,11 @@
 // In-test BackupSourcePort. Core tests cannot import the backup adapter packages.
 
-import type { BackupSourcePort, SourceBackup, SubjectKey } from "../../src/ports/backup-source.js";
+import type {
+  BackupJobsReport,
+  BackupSourcePort,
+  SourceBackup,
+  SubjectKey,
+} from "../../src/ports/backup-source.js";
 import { PortError } from "../../src/ports/errors.js";
 
 export interface StubBackupSource extends BackupSourcePort {
@@ -8,6 +13,10 @@ export interface StubBackupSource extends BackupSourcePort {
   /** While true, listBackups throws Unreachable. */
   down: boolean;
   reads: number;
+  /** Spec 109. Set to give the source the jobs capability. */
+  jobs: BackupJobsReport | null;
+  /** While true, listJobs throws Unreachable. */
+  jobsDown: boolean;
 }
 
 export const sourceBackup = (
@@ -35,7 +44,19 @@ export const createStubBackupSource = (
     backups: [],
     down: false,
     reads: 0,
-    capabilities: () => ({ verification: "none", reportsFailedRuns: false }),
+    jobs: null,
+    jobsDown: false,
+    capabilities: () => ({
+      verification: "none",
+      reportsFailedRuns: false,
+      ...(src.jobs === null ? {} : { jobs: true }),
+    }),
+    listJobs: async () => {
+      if (src.jobsDown || src.jobs === null) {
+        throw new PortError("Unreachable", `${name} jobs cannot be read`);
+      }
+      return src.jobs;
+    },
     listBackups: async () => {
       src.reads++;
       if (src.down) throw new PortError("Unreachable", `${name} cannot be read`);

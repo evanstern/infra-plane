@@ -51,6 +51,7 @@ const state = (
     recent: [b],
     sizeTrend: [b.sizeBytes ?? 0],
     proof: { newestPassed: null, newest: null, ageDays: null },
+    jobs: [],
     flags: [],
     stale: false,
     ...over,

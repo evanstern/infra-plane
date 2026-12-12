@@ -468,6 +468,15 @@ export type IacConfig =
       readonly terraform: IacTerraformSettings;
     };
 
+/** Hypervisor host housekeeping (spec 110): where the reads come from and the check thresholds. */
+export interface HousekeepingConfig {
+  readonly source: "proxmox" | "fake";
+  /** A disk at or above this percent of rated life used is degraded. */
+  readonly wearoutPct: number;
+  /** A security update pending longer than this many days degrades the updates check. */
+  readonly securityGraceDays: number;
+}
+
 export interface Config {
   readonly port: number;
   /** Origin and base path the browser uses, without a trailing slash. */
@@ -610,6 +619,8 @@ export interface Config {
   readonly mcpUpstreams: McpUpstreamsConfig | null;
   /** Storage health (spec 060). Null when neither IP_STORAGE nor IP_STORAGE_FILE is set. */
   readonly storage: StorageConfig | null;
+  /** Hypervisor host housekeeping (spec 110). Null when IP_HOUSEKEEPING is unset. */
+  readonly housekeeping: HousekeepingConfig | null;
   /** Expiry watch (spec 065). Null when neither IP_EXPIRY nor IP_EXPIRY_FILE is set. */
   readonly expiry: ExpiryConfig | null;
   /** Alerts and detectors (spec 059). Null when neither IP_ALERTS nor IP_ALERTS_FILE is set. */
@@ -663,6 +674,8 @@ export interface Config {
     readonly proofMaxAgeDays: number;
     /** Default target storage for `vm.backup`. */
     readonly vmStorage: string | undefined;
+    /** Default compression of a `vm.backup` plan (spec 107). */
+    readonly compress: "zstd" | "gzip" | "lzo" | "none";
     /** Path of the skip list file (spec 081); null when none is configured. */
     readonly skipFile: string | null;
     /** The skip file's entries: the baseline the app's records overlay. Empty without a file. */
@@ -938,6 +951,19 @@ const schema = z.object({
   IP_MCP_UPSTREAMS_FILE: optional,
   IP_STORAGE: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_STORAGE_FILE: optional,
+  IP_HOUSEKEEPING: z.enum(["proxmox", "fake"], { error: 'must be "proxmox" or "fake"' }).optional(),
+  IP_HOUSEKEEPING_WEAROUT_PCT: z.coerce
+    .number({ error: "must be a whole percent from 1 to 100" })
+    .int({ error: "must be a whole percent from 1 to 100" })
+    .min(1, { error: "must be a whole percent from 1 to 100" })
+    .max(100, { error: "must be a whole percent from 1 to 100" })
+    .default(80),
+  IP_HOUSEKEEPING_SECURITY_GRACE_DAYS: z.coerce
+    .number({ error: "must be a whole number of days from 0 to 365" })
+    .int({ error: "must be a whole number of days from 0 to 365" })
+    .min(0, { error: "must be a whole number of days from 0 to 365" })
+    .max(365, { error: "must be a whole number of days from 0 to 365" })
+    .default(7),
   IP_EXPIRY: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_EXPIRY_FILE: optional,
   IP_ALERTS: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
@@ -1018,6 +1044,11 @@ const schema = z.object({
       error: "must be a storage id: letters, digits, . - _, at most 100 characters",
     })
     .optional(),
+  IP_BACKUP_COMPRESS: z
+    .enum(["zstd", "gzip", "lzo", "none"], {
+      error: "must be one of zstd, gzip, lzo, none (see docs/backups.md)",
+    })
+    .default("zstd"),
   IP_BACKUP_WARN_SIZE_GB: z.coerce
     .number({ error: "must be a number from 0 to 100000 (0 turns the warning off)" })
     .min(0, { error: "must be a number from 0 to 100000 (0 turns the warning off)" })
@@ -2217,6 +2248,8 @@ const readHygieneTargets = (
   }));
 };
 
+const HEALTH_HYPERVISOR_DOCS = 'see docs/health-sources.md, "Hypervisor"';
+
 /**
  * Parses and checks the health sources file; problems name the file, the source and the rule,
  * never a credential. Each credential is named by an environment variable that must be set.
@@ -2283,6 +2316,23 @@ const readHealthSources = (
     seen.add(s.name);
     if (s.kind === "fake") {
       add(at, "kind fake is only for the demo (IP_HEALTH=fake)");
+      return;
+    }
+    if (s.kind === "hypervisor") {
+      // Spec 106 (ADR-0090): reads through the hypervisor already configured (IP_HYPERVISOR).
+      for (const k of [
+        "url",
+        "tokenEnv",
+        "usernameEnv",
+        "identityEnv",
+        "passwordEnv",
+        "placement",
+        "overrides",
+      ] as const) {
+        if (s[k] !== undefined) {
+          add(at, `${k} is not used by kind hypervisor; ${HEALTH_HYPERVISOR_DOCS}`);
+        }
+      }
       return;
     }
     if (s.url === undefined) add(at, "url is required");
@@ -3129,6 +3179,7 @@ const readStorageFile = (
   read: ReadSecretFile,
   env: Readonly<Record<string, string | undefined>>,
   problems: string[],
+  proxmoxHypervisor: boolean,
 ): StorageConfigFile | null => {
   const start = problems.length;
   const add = (where: string, msg: string) =>
@@ -3161,6 +3212,20 @@ const readStorageFile = (
     });
     if (i.kind === "fake") {
       add(at, "kind fake is only for the demo (IP_STORAGE=fake)");
+      return;
+    }
+    if (i.kind === "proxmox") {
+      // Spec 108 R4: it reads through the configured Proxmox connection and names nothing else.
+      if (!proxmoxHypervisor) {
+        add(at, "kind proxmox needs IP_HYPERVISOR=proxmox (see docs/storage.md)");
+      }
+      for (const k of ["url", "userEnv", "passwordEnv", "caFile"] as const) {
+        if (i[k] !== undefined)
+          add(at, `${k} is not allowed for kind proxmox (see docs/storage.md)`);
+      }
+      if (i.shares.length > 0) {
+        add(at, "shares is not allowed for kind proxmox (see docs/storage.md)");
+      }
       return;
     }
     if (i.url === undefined) add(at, "url is required");
@@ -3557,6 +3622,28 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       };
     }
   }
+  let housekeeping: HousekeepingConfig | null = null;
+  if (e.IP_HOUSEKEEPING === "proxmox") {
+    if (e.IP_HYPERVISOR !== "proxmox") {
+      problems.push(
+        "IP_HOUSEKEEPING: proxmox needs IP_HYPERVISOR=proxmox (it reuses its connection); see docs/host-housekeeping.md",
+      );
+    }
+    housekeeping = {
+      source: "proxmox",
+      wearoutPct: e.IP_HOUSEKEEPING_WEAROUT_PCT,
+      securityGraceDays: e.IP_HOUSEKEEPING_SECURITY_GRACE_DAYS,
+    };
+  } else if (e.IP_HOUSEKEEPING === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_HOUSEKEEPING: fake is not allowed when NODE_ENV=production");
+    }
+    housekeeping = {
+      source: "fake",
+      wearoutPct: e.IP_HOUSEKEEPING_WEAROUT_PCT,
+      securityGraceDays: e.IP_HOUSEKEEPING_SECURITY_GRACE_DAYS,
+    };
+  }
   let media: MediaConfig | null = null;
   const mediaFile = e.IP_MEDIA_FILE;
   if (e.IP_MEDIA !== undefined && mediaFile !== undefined) {
@@ -3626,7 +3713,13 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     }
     storage = { source: "fake" };
   } else if (storageFile !== undefined) {
-    const settings = readStorageFile(storageFile, read, values, problems);
+    const settings = readStorageFile(
+      storageFile,
+      read,
+      values,
+      problems,
+      hypervisor.kind === "proxmox",
+    );
     if (settings) storage = { source: "file", file: storageFile, settings };
   }
   let expiry: ExpiryConfig | null = null;
@@ -4114,6 +4207,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     timeZone: e.IP_TIMEZONE,
     hypervisor,
     diskCeilingGiB: e.IP_DISK_CEILING_GIB ?? null,
+    housekeeping,
     media,
     llm,
     akashic,
@@ -4172,6 +4266,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       skipEntries,
       warnSizeBytes: e.IP_BACKUP_WARN_SIZE_GB === 0 ? null : e.IP_BACKUP_WARN_SIZE_GB * 1e9,
       fleecingStorage: e.IP_BACKUP_FLEECING_STORAGE,
+      compress: e.IP_BACKUP_COMPRESS,
       stepDeadlineMs: e.IP_BACKUP_STEP_DEADLINE_MIN * 60_000,
     },
   };

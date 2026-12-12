@@ -13,6 +13,7 @@ import {
   isIacTarget,
   isMountTarget,
   isNetworkTarget,
+  isNodeTarget,
   isStackTarget,
   isWorkloadTarget,
   newStep,
@@ -61,6 +62,7 @@ export const createDiskFamily = (kit: GateKit, deps: DiskFamilyDeps): ActionFami
       isIacTarget(plan.target) ||
       isExtTarget(plan.target) ||
       isHostCommandTarget(plan.target) ||
+      isNodeTarget(plan.target) ||
       isCertRenewalTarget(plan.target) ||
       plan.vmid === null
     ) {

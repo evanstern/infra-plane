@@ -133,10 +133,41 @@ export const JUDGE_SYSTEM_PROMPT = [
   "Example 2. Claim: The cache holds ten items. Excerpt: The cache is cleared at midnight. Reply: UNSUPPORTED",
 ].join("\n");
 
-export const buildJudgeMessages = (claim: string, chunkText: string): ChatMessage[] => [
-  { role: "system", content: JUDGE_SYSTEM_PROMPT },
-  { role: "user", content: `Claim:\n${claim}\n\nExcerpt:\n${chunkText}` },
-];
+/** Judge prompt for a sentence that cites several excerpts together (spec 090 D1). */
+export const JUDGE_SHARED_SYSTEM_PROMPT = [
+  "You check whether a source excerpt supports part of a claim.",
+  "The claim cites several excerpts together. You see only one of them, so it need not support the whole claim.",
+  "Reply with exactly one word and nothing else: SUPPORTED or UNSUPPORTED.",
+  "SUPPORTED: the excerpt supports at least one part of the claim and contradicts no part of it.",
+  "UNSUPPORTED: the excerpt supports no part of the claim, or contradicts part of it.",
+  "Example 1. Claim: Backups run nightly and are kept for 30 days. Excerpt: Backups run every night at 02:00. Reply: SUPPORTED",
+  "Example 2. Claim: Backups run nightly and are kept for 30 days. Excerpt: The cache is cleared at midnight. Reply: UNSUPPORTED",
+].join("\n");
+
+export interface JudgeMessageOptions {
+  /** Distinct citations in the claim's sentence. Two or more select the shared-claim prompt. */
+  readonly citations?: number;
+}
+
+export const buildJudgeMessages = (
+  claim: string,
+  chunkText: string,
+  opts: JudgeMessageOptions = {},
+): ChatMessage[] => {
+  const n = opts.citations ?? 1;
+  if (n >= 2)
+    return [
+      { role: "system", content: JUDGE_SHARED_SYSTEM_PROMPT },
+      {
+        role: "user",
+        content: `This claim cites ${n} excerpts together; you see one.\n\nClaim:\n${claim}\n\nExcerpt:\n${chunkText}`,
+      },
+    ];
+  return [
+    { role: "system", content: JUDGE_SYSTEM_PROMPT },
+    { role: "user", content: `Claim:\n${claim}\n\nExcerpt:\n${chunkText}` },
+  ];
+};
 
 export type JudgeVerdict = "supported" | "unsupported" | "not-verified";
 
@@ -146,17 +177,20 @@ const LEADING = /^[\s\u201c\u201d\u2018\u2019"'`*_#>\-\u2013\u2014([{<.:;]*/;
 /** An optional label before the word: `Verdict:`, `"verdict":`, `**Answer** -`. */
 const LABEL = /^(?:verdict|answer|label|result|reply)[\s"'`*_]*[:=\-\u2013\u2014][\s"'`*_#>]*/i;
 
-const fromWord = (text: string): JudgeVerdict => {
+const fromWord = (text: string, shared: boolean): JudgeVerdict => {
   const lead = text.replace(LEADING, "");
   const body = lead.replace(LABEL, "");
   const m = VERDICT_WORD.exec(body);
   if (!m) return "not-verified";
-  // PARTIAL means the excerpt does not carry the whole claim: the citation is not supported.
-  return (m[1] as string).toLowerCase() === "supported" ? "supported" : "unsupported";
+  const word = (m[1] as string).toLowerCase();
+  // PARTIAL means the excerpt does not carry the whole claim: not supported, unless the claim is
+  // shared among several citations, where supporting a part is the question asked (spec 090 D1).
+  if (word === "partial") return shared ? "supported" : "unsupported";
+  return word === "supported" ? "supported" : "unsupported";
 };
 
 /** The word inside a JSON object reply, `{"verdict": "supported"}`, or null. */
-const fromJson = (text: string): JudgeVerdict | null => {
+const fromJson = (text: string, shared: boolean): JudgeVerdict | null => {
   const fenced = /^`{3}(?:json)?\s*([\s\S]*?)\s*`{3}\s*$/i.exec(text.trim());
   const candidate = (fenced?.[1] ?? text).trim();
   if (!candidate.startsWith("{")) return null;
@@ -165,7 +199,7 @@ const fromJson = (text: string): JudgeVerdict | null => {
     if (typeof obj !== "object" || obj === null) return null;
     for (const key of ["verdict", "answer", "label", "result"]) {
       const v = (obj as Record<string, unknown>)[key];
-      if (typeof v === "string") return fromWord(v);
+      if (typeof v === "string") return fromWord(v, shared);
     }
   } catch {
     // Not JSON (a reply cut off at the token limit, say): read it as text.
@@ -177,8 +211,14 @@ const fromJson = (text: string): JudgeVerdict | null => {
  * Reads the judge's reply (R7, spec 011, spec 068 D6). The first word decides, in any case, after
  * optional whitespace, quotes, emphasis marks or brackets and an optional `Verdict:` label, and
  * followed by end of text or a non-letter, so a trailing explanation is ignored. A JSON object
- * with a `verdict` field is read too. `PARTIAL` counts as unsupported. Anything else counts as
+ * with a `verdict` field is read too. `PARTIAL` counts as unsupported, or as supported with `shared` (a sentence with several
+ * citations). Anything else counts as
  * not verified; the judge records that as reason `parse`.
  */
-export const parseJudgeVerdict = (reply: string): JudgeVerdict =>
-  fromJson(reply) ?? fromWord(reply);
+export const parseJudgeVerdict = (
+  reply: string,
+  opts: { readonly shared?: boolean } = {},
+): JudgeVerdict => {
+  const shared = opts.shared === true;
+  return fromJson(reply, shared) ?? fromWord(reply, shared);
+};

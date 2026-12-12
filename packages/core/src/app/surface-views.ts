@@ -338,6 +338,15 @@ const subjectStateJson = (s: SubjectState<ServedProof>) =>
     recent: s.recent.map(backupJson),
     sizeTrend: [...s.sizeTrend],
     proof: proofSummaryJson(s.proof),
+    jobs: s.jobs.map((j) => ({
+      id: j.id,
+      sourceName: j.sourceName,
+      enabled: j.enabled,
+      schedule: j.schedule,
+      storage: j.storage,
+      retention: j.retention,
+      selection: j.selection,
+    })),
     flags: [...s.flags],
     stale: s.stale,
   }) satisfies DeepReadonly<SubjectStateView>;
@@ -351,6 +360,7 @@ export const backupStateJson = (state: BackupState) =>
           name: s.name,
           kind: s.kind,
           reachable: s.reachable,
+          schedules: s.schedules ?? false,
           lastReadAt: isoOrNull(s.lastReadAt),
           error: s.error,
         }) satisfies DeepReadonly<SourceStateView>,

@@ -252,14 +252,21 @@ const stepMessageOf = (plan: PlanDetail, step: PlanDetail["steps"][number]): str
 };
 
 /**
- * The summary line of a `vm.backup` plan (FR-021): the VM, the storage, the mode and what the
+ * The summary line of a `vm.backup` plan (FR-021): the VM, the storage, the mode, the compression and what the
  * newest backup weighed. The size comes from the plan's expected result, which the gate writes.
  */
 export function backupSummary(plan: PlanDetail): string {
   const storage =
     typeof plan.params.storage === "string" ? plan.params.storage : "the default storage";
   const mode = typeof plan.params.mode === "string" ? plan.params.mode : "snapshot";
-  return `Back up ${targetLabel(plan)} to ${storage}, ${mode} mode`;
+  const compress = plan.params.compress;
+  const compression =
+    compress === "none"
+      ? ", uncompressed"
+      : typeof compress === "string"
+        ? `, compressed with ${compress}`
+        : "";
+  return `Back up ${targetLabel(plan)} to ${storage}, ${mode} mode${compression}`;
 }
 
 // Workload targets (spec 044) have no node or required VMID; phase 5 gives them their own card.
@@ -280,7 +287,7 @@ const targetLabel = (plan: PlanDetail) =>
     ? `${plan.target.workloadName} (on ${plan.target.host})`
     : plan.target.kind === "stack"
       ? `${plan.target.stack} (on ${plan.target.host})`
-      : plan.target.kind === "mount" || plan.target.kind === "ext"
+      : plan.target.kind === "mount" || plan.target.kind === "ext" || plan.target.kind === "node"
         ? plan.target.name
         : plan.target.kind === "drill"
           ? `${plan.target.name} (drill target ${plan.target.targetId})`
@@ -592,6 +599,10 @@ export function PlanCard({
                     )
                   </>
                 ) : null}
+              </span>
+            ) : plan.target.kind === "node" ? (
+              <span data-slot="node-target">
+                hypervisor node <span className="font-mono">{plan.target.node}</span>
               </span>
             ) : plan.target.kind === "drill" ? (
               <>drill target {plan.target.targetId}</>

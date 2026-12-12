@@ -18,7 +18,7 @@ import {
 const params = { command: "uptime", timeoutSec: 30, runId: "urn:r", stepIndex: 3 };
 
 describe("host.command on the wire", () => {
-  it("is the last plan action but cert.renew, and the only host-command one", () => {
+  it("is the last plan action but node.updates.refresh and cert.renew, and the only host-command one", () => {
     expect(PLAN_ACTIONS.at(-2)).toBe("host.command");
     expect(isHostCommandPlanAction("host.command")).toBe(true);
     expect(isHostCommandPlanAction("host.patch")).toBe(false);

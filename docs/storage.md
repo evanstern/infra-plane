@@ -74,31 +74,31 @@ file, the entry and the rule, never a credential. Every field except `instances`
 }
 ```
 
-| Field                                | Meaning                                                                                                                                                  |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sampling.every`                     | How often a capacity sample is written for each share, volume and VM disk. `<n>` with `ms`, `s`, `m`, `h` or `d`. Default `1h`.                          |
-| `sampling.keepDays`                  | Retention advisory. The record store has no delete yet, so nothing is pruned (spec 060, deviation D9). Default 400.                                      |
-| `forecast.windowDays`                | Days of samples the line is fitted to. Default 30.                                                                                                       |
-| `forecast.horizonDays`               | A fill date within this many days makes the state `filling`. Default 90.                                                                                 |
-| `forecast.minDays`                   | Days between the first and last sample before a line is fitted; with fewer the state is `unknown`. Default 7.                                            |
-| `forecast.fullPct`                   | Percent used at or above which the state is `full`, whatever the trend. Default 95.                                                                      |
-| `instances[].name`                   | Unique name, no `/`. It is part of the share key `share:<instance>/<share>`.                                                                             |
-| `instances[].kind`                   | `synology`. `fake` is refused here; it exists only through `IP_STORAGE=fake`. A second Synology is another entry; a new product is a new adapter.        |
-| `instances[].url`                    | Origin of the NAS's web API, `http(s)`.                                                                                                                  |
-| `instances[].userEnv`, `passwordEnv` | Names of the environment variables that hold the read-only account. An unset variable refuses start-up, by name.                                         |
-| `instances[].caFile`                 | PEM file of the private CA that signed the NAS certificate.                                                                                              |
-| `instances[].shares`                 | Shares you expect on the instance, `{name, note?}`, whether or not the read account can see them (see "Declared shares"). Names are unique per instance. |
-| `probes[].name`                      | Unique name; a mount names it in `probe`.                                                                                                                |
-| `probes[].kind`                      | `ssh`. `fake` is demo only.                                                                                                                              |
-| `probes[].user`, `knownHostsFile`    | The remote account and the known-hosts file the host key is checked against.                                                                             |
-| `probes[].keyFileEnv`                | Name of the environment variable that holds the **path** of the private key file (never the key).                                                        |
-| `probes[].every`, `timeout`          | Probe interval (the shortest one sets the poll interval of the whole service) and the bound on one `stat`. Defaults `60s` and `5s`.                      |
-| `mounts[].host`                      | A plain host name the probe connects to.                                                                                                                 |
-| `mounts[].vm`                        | The VM the host runs on, when it has one: the mount's check also shows on that VM.                                                                       |
-| `mounts[].mountPoint`                | Absolute path, matching `^/[A-Za-z0-9._/-]+$`, no `..` segment.                                                                                          |
-| `mounts[].share`                     | `<instance>/<share>`; the instance must be listed.                                                                                                       |
-| `mounts[].mode`                      | `rw` (default) or `ro`. A mount declared `rw` but mounted read-only is `read-only`.                                                                      |
-| `mounts[].probe`                     | The name of a listed probe.                                                                                                                              |
+| Field                                | Meaning                                                                                                                                                                                      |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sampling.every`                     | How often a capacity sample is written for each share, volume and VM disk. `<n>` with `ms`, `s`, `m`, `h` or `d`. Default `1h`.                                                              |
+| `sampling.keepDays`                  | Retention advisory. The record store has no delete yet, so nothing is pruned (spec 060, deviation D9). Default 400.                                                                          |
+| `forecast.windowDays`                | Days of samples the line is fitted to. Default 30.                                                                                                                                           |
+| `forecast.horizonDays`               | A fill date within this many days makes the state `filling`. Default 90.                                                                                                                     |
+| `forecast.minDays`                   | Days between the first and last sample before a line is fitted; with fewer the state is `unknown`. Default 7.                                                                                |
+| `forecast.fullPct`                   | Percent used at or above which the state is `full`, whatever the trend. Default 95.                                                                                                          |
+| `instances[].name`                   | Unique name, no `/`. It is part of the share key `share:<instance>/<share>`.                                                                                                                 |
+| `instances[].kind`                   | `synology` or `proxmox` (see "Proxmox storage pools"). `fake` is refused here; it exists only through `IP_STORAGE=fake`. A second Synology is another entry; a new product is a new adapter. |
+| `instances[].url`                    | Origin of the NAS's web API, `http(s)`.                                                                                                                                                      |
+| `instances[].userEnv`, `passwordEnv` | Names of the environment variables that hold the read-only account. An unset variable refuses start-up, by name.                                                                             |
+| `instances[].caFile`                 | PEM file of the private CA that signed the NAS certificate.                                                                                                                                  |
+| `instances[].shares`                 | Shares you expect on the instance, `{name, note?}`, whether or not the read account can see them (see "Declared shares"). Names are unique per instance.                                     |
+| `probes[].name`                      | Unique name; a mount names it in `probe`.                                                                                                                                                    |
+| `probes[].kind`                      | `ssh`. `fake` is demo only.                                                                                                                                                                  |
+| `probes[].user`, `knownHostsFile`    | The remote account and the known-hosts file the host key is checked against.                                                                                                                 |
+| `probes[].keyFileEnv`                | Name of the environment variable that holds the **path** of the private key file (never the key).                                                                                            |
+| `probes[].every`, `timeout`          | Probe interval (the shortest one sets the poll interval of the whole service) and the bound on one `stat`. Defaults `60s` and `5s`.                                                          |
+| `mounts[].host`                      | A plain host name the probe connects to.                                                                                                                                                     |
+| `mounts[].vm`                        | The VM the host runs on, when it has one: the mount's check also shows on that VM.                                                                                                           |
+| `mounts[].mountPoint`                | Absolute path, matching `^/[A-Za-z0-9._/-]+$`, no `..` segment.                                                                                                                              |
+| `mounts[].share`                     | `<instance>/<share>`; the instance must be listed.                                                                                                                                           |
+| `mounts[].mode`                      | `rw` (default) or `ro`. A mount declared `rw` but mounted read-only is `read-only`.                                                                                                          |
+| `mounts[].probe`                     | The name of a listed probe.                                                                                                                                                                  |
 
 The credentials stay in Vaultwarden. The server reads each named variable once at start-up; they
 are never written to the file, logged or put in an error.
@@ -107,6 +107,46 @@ Other variables: `IP_STORAGE=fake` (demo only: two fake instances, five shares, 
 days of seeded history; not allowed with `IP_STORAGE_FILE` or in production), and, with it,
 `IP_STORAGE_CONTROL_PORT` and `IP_MOUNT_CONTROL_PORT`, which open the demo control ports (storage:
 volume status and use; mounts: a stale mount, a host that does not answer, a remount outcome).
+
+## Proxmox storage pools
+
+An instance of kind `proxmox` lists the storage pools of the Proxmox VE hypervisor as volumes, with
+total, used and free, the health checks and the capacity forecast, as a Synology volume has. It
+has no shares. It reads through the Proxmox connection the server already has
+(`IP_HYPERVISOR=proxmox` with the `IP_PVE_*` settings), so the entry names no URL, credential or
+CA file; `url`, `userEnv`, `passwordEnv`, `caFile` and `shares` are refused on this kind, and the
+kind is refused at start-up when the hypervisor is not Proxmox.
+
+```json
+{
+  "instances": [{ "name": "pve-pools", "kind": "proxmox" }]
+}
+```
+
+**Rights.** `Datastore.Audit` on `/storage` and `Sys.Audit` on `/nodes` are enough; the adapter
+only reads (`GET /nodes`, `GET /nodes/{node}/storage` and the pool's `rrddata`). The API token the
+hypervisor already uses usually holds both.
+
+**How pools map to volumes.**
+
+- Each enabled pool of each online node is a volume. A disabled pool is left out; an offline node
+  is skipped.
+- A shared pool (one every node sees) is listed once, under its storage name, from the first node
+  that reports it active. A local pool is listed per node as `<node>/<storage>`.
+- `total` and `used` come from Proxmox. A pool that is not active is `unknown`, with no sizes;
+  an active one is `normal`.
+- A pool that is also an appliance volume (an NFS export from the NAS) shows twice, once for each
+  source.
+
+**Forecast from day one.** When a pool has fewer local samples than the forecast needs, the
+forecast is fitted over the hypervisor's own history of the pool (up to 30 days) merged with the
+local samples; a local sample wins at an equal time. The history is read on demand and stored
+nowhere.
+
+**Verify.** Start the server with the entry above and open the storage page: each pool appears as
+a volume with its size and use. A start-up message naming this page means the hypervisor is not
+set to Proxmox or the entry names a field this kind does not take. A pool missing from the list is
+disabled in Proxmox, on an offline node, or hidden from the token by missing `Datastore.Audit`.
 
 ## The Synology account (read-only)
 
@@ -279,7 +319,9 @@ would bend the line.
 The forecast is a least-squares line through the used bytes of the last `forecast.windowDays`. It
 needs at least `forecast.minDays` days between the first and last sample and 24 samples; with less
 it says "Not enough history yet (n days)" and the state is `unknown`. A line that does not rise
-gives no fill date. Otherwise the fill date is where the line reaches the total.
+gives no fill date. Otherwise the fill date is where the line reaches the total. A volume whose
+instance serves its own history (a `proxmox` instance does) borrows it while it has fewer than 24
+local samples, so its forecast does not wait a week.
 
 | State     | Meaning                                                               |
 | --------- | --------------------------------------------------------------------- |

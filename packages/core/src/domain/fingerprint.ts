@@ -2,6 +2,7 @@
 // immediately before the claim; apply is refused unless every field matches.
 // Both captures MUST come from HypervisorPort.getVm: list reads may omit fields (for example a
 // null configDigest), and mixing the two reads would make every plan look drifted.
+import type { NodeRefreshFingerprint } from "@infra-plane/contracts";
 import type { Vm, VmStatus } from "../ports/hypervisor.js";
 import type { MountState, ProbedMount } from "../ports/mount-probe.js";
 import type { Workload } from "../ports/workload-runtime.js";
@@ -290,6 +291,7 @@ export type PlanFingerprint =
   | IacFingerprint
   | ExtFingerprint
   | HostCommandFingerprint
+  | NodeRefreshFingerprint
   | CertRenewalFingerprint;
 
 export const HOST_PATCH_DRIFT_FIELDS = [
@@ -364,4 +366,21 @@ export const workloadDriftFields = (
 ): string[] => {
   if (current === null) return ["missing"];
   return WORKLOAD_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
+};
+
+export type { NodeRefreshFingerprint };
+
+export const NODE_REFRESH_DRIFT_FIELDS = [
+  "pendingHash",
+  "pending",
+  "targetCounter",
+] as const satisfies readonly (keyof NodeRefreshFingerprint)[];
+
+/** Names of the drift fields that differ; a node that cannot be read (null) is ["missing"]. */
+export const nodeRefreshDriftFields = (
+  planned: NodeRefreshFingerprint,
+  current: NodeRefreshFingerprint | null,
+): string[] => {
+  if (current === null) return ["missing"];
+  return NODE_REFRESH_DRIFT_FIELDS.filter((f) => planned[f] !== current[f]);
 };

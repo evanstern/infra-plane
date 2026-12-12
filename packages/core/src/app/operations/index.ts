@@ -28,6 +28,7 @@ import {
   hostAccessReset,
   hostAccessSet,
 } from "./host-access.js";
+import { getHostHousekeeping } from "./housekeeping.js";
 import { getHostHygiene, listHostHygiene } from "./hygiene.js";
 import { imageOpenBumpPr, listImageUpdates } from "./image-updates.js";
 import { inboxDismiss, inboxItem, inboxList, inboxSnooze, inboxUndo } from "./inbox.js";
@@ -58,6 +59,7 @@ import {
 } from "./knowledge.js";
 import { countLogs, draftLogQuery, logPatterns, queryLogs, queryLogsNative } from "./logs.js";
 import { listDnsRecords, listRoutes } from "./network.js";
+import { nodeResourceOperations } from "./node-resources.js";
 import { applyChange, getPlan, getTaskLog, listPlans, planChange } from "./plans.js";
 import { listVmProposals, vmPreview, vmPropose } from "./provisioning.js";
 import {
@@ -128,6 +130,7 @@ export const operationRegistry = createRegistry([
   getVm,
   planChange,
   ...vmResourceOperations,
+  ...nodeResourceOperations,
   getPlan,
   applyChange,
   getTaskLog,
@@ -154,6 +157,7 @@ export const operationRegistry = createRegistry([
   listDriftChecks,
   listSecrets,
   getHostHygiene,
+  getHostHousekeeping,
   listHostHygiene,
   hostAccessList,
   hostAccessSet,

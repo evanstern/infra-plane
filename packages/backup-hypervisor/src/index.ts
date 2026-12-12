@@ -1,6 +1,8 @@
 // Backup source over any HypervisorPort (spec 030, research R3). It imports the core only.
 // The hypervisor owns verification: ok -> verified, failed -> failed, absent -> unverified.
 import {
+  type BackupJob,
+  type BackupJobsReport,
   type BackupSourceCapabilities,
   type BackupSourcePort,
   type HypervisorBackup,
@@ -8,6 +10,7 @@ import {
   isPortError,
   PortError,
   type SourceBackup,
+  type SubjectKey,
 } from "@infra-plane/core";
 
 export interface HypervisorBackupSourceOptions {
@@ -20,6 +23,7 @@ const CAPABILITIES: BackupSourceCapabilities = {
   verification: "native",
   reportsFailedRuns: true,
 };
+const CAPABILITIES_WITH_JOBS: BackupSourceCapabilities = { ...CAPABILITIES, jobs: true };
 
 /** Rejects with `Unreachable` when the deadline passes first. */
 const within = <T>(work: Promise<T>, deadline: Date, now: () => Date): Promise<T> =>
@@ -78,10 +82,51 @@ export const createHypervisorBackupSource = (
     return { ...base, outcome: "ok", verification };
   };
 
+  const readJobs =
+    hypervisor.capabilities().backupJobs === true && hypervisor.listBackupJobs !== undefined
+      ? hypervisor.listBackupJobs.bind(hypervisor)
+      : null;
+  const vmKey = (vmid: number): SubjectKey => `vm:${vmid}`;
+
+  const jobsMethods: Pick<BackupSourcePort, "listJobs"> =
+    readJobs === null
+      ? {}
+      : {
+          async listJobs(deadline): Promise<BackupJobsReport> {
+            try {
+              const res = await within(readJobs(), deadline, clock);
+              return {
+                jobs: res.jobs.map(
+                  (j): BackupJob => ({
+                    id: j.id,
+                    enabled: j.enabled,
+                    schedule: j.schedule,
+                    storage: j.storage,
+                    retention: j.retention,
+                    subjects: j.vmids.map(vmKey),
+                    selection: j.selection,
+                  }),
+                ),
+                uncovered: res.uncovered.map(vmKey),
+              };
+            } catch (err) {
+              if (
+                isPortError(err, "Unreachable") ||
+                isPortError(err, "Forbidden") ||
+                isPortError(err, "Invalid")
+              ) {
+                throw err;
+              }
+              throw new PortError("Unreachable", "hypervisor backup job listing failed");
+            }
+          },
+        };
+
   return {
     name: opts.name,
     kind: "hypervisor",
-    capabilities: () => CAPABILITIES,
+    capabilities: () => (readJobs === null ? CAPABILITIES : CAPABILITIES_WITH_JOBS),
+    ...jobsMethods,
     async listBackups(deadline) {
       try {
         const rows = await within(hypervisor.listBackups(), deadline, clock);

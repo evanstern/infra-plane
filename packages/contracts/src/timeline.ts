@@ -58,6 +58,9 @@ export type EntityKey = z.infer<typeof entityKeySchema>;
 export const TIMELINE_LIMIT_DEFAULT = 50;
 export const TIMELINE_LIMIT_MAX = 200;
 export const TIMELINE_SUMMARY_MAX = 160;
+/** The most events a text search reads before it returns what it has (spec 099 D3). */
+export const TIMELINE_SEARCH_SCAN_MAX = 2000;
+export const TIMELINE_QUERY_MAX = 200;
 
 export const timelineEventSchema = z.object({
   id: z.string(),
@@ -70,6 +73,11 @@ export const timelineEventSchema = z.object({
   outcome: timelineOutcomeSchema.nullable(),
   link: z.string().nullable(),
   source: z.string(),
+  /**
+   * The plan's or operation's parameters as flat strings, redacted as audit args are, so a text
+   * search can match them (spec 099 D2). The view does not render them.
+   */
+  params: z.record(z.string(), z.string()).optional(),
   /** The incident this event belongs to, when it is a member's or the incident's own (spec 066 D8). */
   incident: z.object({ id: z.string(), title: z.string(), link: z.string() }).optional(),
 });
@@ -83,6 +91,8 @@ export const timelineQuerySchema = z.object({
   /** Repeatable, or comma-separated. */
   kind: z.union([z.string(), z.array(z.string())]).optional(),
   actor: z.string().optional(),
+  /** Case-insensitive text search over summary, entity and parameters (spec 099 D3). */
+  q: z.string().optional(),
   limit: z.string().optional(),
   cursor: z.string().optional(),
 });
@@ -93,5 +103,10 @@ export const timelinePageSchema = z.object({
   nextCursor: z.string().nullable(),
   /** Names of sources that could not be read for this page. */
   unreachable: z.array(z.string()),
+  /**
+   * With a text search: the time of the oldest event scanned, so the view can say how far back the
+   * search looked (spec 099 D3). Absent without a search.
+   */
+  searchedTo: z.string().nullable().optional(),
 });
 export type TimelinePage = z.infer<typeof timelinePageSchema>;

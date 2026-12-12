@@ -19,6 +19,7 @@ import {
   isDrillPlanAction,
   isExtPlanAction,
   isHostCommandPlanAction,
+  isHousekeepingPlanAction,
   isIacPlanAction,
   isNetworkPlanAction,
   isStackPlanAction,
@@ -41,6 +42,7 @@ import {
   isLive,
   isMountTarget,
   isNetworkTarget,
+  isNodeTarget,
   isStackTarget,
   isWorkloadTarget,
   newStep,
@@ -61,7 +63,14 @@ import {
   taskLogId,
 } from "../domain/task-log.js";
 import { isPortError } from "../ports/errors.js";
-import type { HypervisorAction, HypervisorPort, TaskRef, Vm, VmRef } from "../ports/hypervisor.js";
+import type {
+  BackupCompress,
+  HypervisorAction,
+  HypervisorPort,
+  TaskRef,
+  Vm,
+  VmRef,
+} from "../ports/hypervisor.js";
 import type { RecordStorePort, StoredRecord } from "../ports/record-store.js";
 import type { WorkloadRuntimePort } from "../ports/workload-runtime.js";
 import type { AuditService } from "./audit-service.js";
@@ -81,6 +90,7 @@ import type {
 import { timeoutParam } from "./gate-family.js";
 import { createHostFamily, type HostGateOptions } from "./gate-host.js";
 import { createHostCommandFamily, type HostCommandGateOptions } from "./gate-host-command.js";
+import { createHousekeepingFamily, type HousekeepingGateOptions } from "./gate-housekeeping.js";
 import { createIacFamily, type IacGateOptions } from "./gate-iac.js";
 import { createNetworkFamily, type NetworkGateOptions } from "./gate-network.js";
 import { createStackFamily, type StackGateOptions } from "./gate-stack.js";
@@ -166,6 +176,8 @@ export interface GateOptions {
   readonly backupStepDeadlineMs?: number;
   /** Target storage of a `vm.backup` plan that names none (IP_BACKUP_VM_STORAGE). */
   readonly backupDefaultStorage?: string;
+  /** Default compression of a `vm.backup` plan that names none (IP_BACKUP_COMPRESS, spec 107). */
+  readonly backupCompress?: BackupCompress;
   /**
    * The skip list (spec 081): a `vm.backup` plan is refused when a listed disk of the VM has no
    * false `backup` option. Absent: no entries.
@@ -209,6 +221,8 @@ export interface GateOptions {
   readonly ext?: ExtGateOptions;
   /** Runbook host commands (spec 119); absent: `host.command` is refused as unsupported. */
   readonly hostCommand?: HostCommandGateOptions;
+  /** Hypervisor host housekeeping (spec 110); absent: `node.updates.refresh` is refused as unsupported. */
+  readonly housekeeping?: HousekeepingGateOptions;
   /** Certificate renewal (spec 111); absent: `cert.renew` is refused as unsupported. */
   readonly cert?: CertGateOptions;
   /**
@@ -300,6 +314,10 @@ const lastBackupText = (target: { hasPrevious: boolean; lastSizeBytes: number | 
     ? "The size of the newest backup is not known."
     : `The newest backup is ${formatSize(target.lastSizeBytes)}.`;
 };
+
+/** The compression phrase of a backup plan's expected result (spec 107). */
+const compressText = (c: BackupCompress): string =>
+  c === "none" ? "uncompressed" : `compressed with ${c}`;
 
 /** The warning code of a backup estimated above the limit (spec 081 D9). */
 export const BACKUP_TOO_BIG = "backup.too-big";
@@ -480,6 +498,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "iac.apply":
       case "ext.call":
       case "host.command":
+      case "node.updates.refresh":
       case "cert.renew":
         throw workloadNotYet(action);
       case "vm.start":
@@ -562,7 +581,12 @@ export const createGate = (opts: GateOptions): Gate => {
           throw new GateError("bad-input", "mode must be snapshot");
         }
         const storage = backupStorageParam(raw.storage);
-        const p = storage === undefined ? { mode } : { storage, mode };
+        const compress = backupCompressParam(raw.compress);
+        const p = {
+          ...(storage === undefined ? {} : { storage }),
+          mode,
+          ...(compress === undefined ? {} : { compress }),
+        };
         return { params: p, steps: [], checks: [], snapshotName: null, snapshotNames: null };
       }
     }
@@ -575,6 +599,14 @@ export const createGate = (opts: GateOptions): Gate => {
         "bad-input",
         "storage must be a storage id: letters, digits, . - _, at most 100 characters",
       );
+    }
+    return v;
+  };
+
+  const backupCompressParam = (v: unknown): BackupCompress | undefined => {
+    if (v === undefined) return undefined;
+    if (v !== "zstd" && v !== "gzip" && v !== "lzo" && v !== "none") {
+      throw new GateError("bad-input", "compress must be one of zstd, gzip, lzo, none");
     }
     return v;
   };
@@ -603,7 +635,9 @@ export const createGate = (opts: GateOptions): Gate => {
         "no backup storage is known for this VM: name one in the plan or set a default storage",
       );
     }
-    const p = { storage, mode: "snapshot" as const };
+    const compress =
+      (prepared.params.compress as BackupCompress | undefined) ?? opts.backupCompress ?? "zstd";
+    const p = { storage, mode: "snapshot" as const, compress };
     return {
       prepared: {
         params: p,
@@ -634,6 +668,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "iac.apply":
       case "ext.call":
       case "host.command":
+      case "node.updates.refresh":
       case "cert.renew":
         return false;
       case "vm.start":
@@ -666,6 +701,7 @@ export const createGate = (opts: GateOptions): Gate => {
       isIacTarget(plan.target) ||
       isExtTarget(plan.target) ||
       isHostCommandTarget(plan.target) ||
+      isNodeTarget(plan.target) ||
       isCertRenewalTarget(plan.target) ||
       plan.vmid === null
     ) {
@@ -692,6 +728,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "iac.apply":
       case "ext.call":
       case "host.command":
+      case "node.updates.refresh":
       case "cert.renew":
       case "drill.restore":
       case "drill.start":
@@ -722,7 +759,11 @@ export const createGate = (opts: GateOptions): Gate => {
       case "snapshot.delete":
         return hypervisor.deleteSnapshot(ref, { name: p.name as string });
       case "vm.backup":
-        return hypervisor.backup(ref, { storage: p.storage as string, mode: "snapshot" });
+        return hypervisor.backup(ref, {
+          storage: p.storage as string,
+          mode: "snapshot",
+          compress: p.compress as BackupCompress,
+        });
     }
   };
 
@@ -1008,6 +1049,7 @@ export const createGate = (opts: GateOptions): Gate => {
       !action.startsWith("iac.") &&
       !action.startsWith("dns.") &&
       !action.startsWith("ext.") &&
+      !action.startsWith("node.") &&
       !action.startsWith("cert."),
 
     async plan(input: PlanInput): Promise<PlannedChange> {
@@ -1094,6 +1136,7 @@ export const createGate = (opts: GateOptions): Gate => {
         case "iac.apply":
         case "ext.call":
         case "host.command":
+        case "node.updates.refresh":
         case "cert.renew":
           throw workloadNotYet(action);
         case "vm.start":
@@ -1124,7 +1167,7 @@ export const createGate = (opts: GateOptions): Gate => {
           break;
         }
         case "vm.backup":
-          expectedResult = `VM ${vm.name} (${vm.ref.vmid}) will be backed up to storage ${prepared.params.storage as string} in snapshot mode; the VM keeps running. ${lastBackupText(backupTarget)} ${estimateText(backupEstimate)}`;
+          expectedResult = `VM ${vm.name} (${vm.ref.vmid}) will be backed up to storage ${prepared.params.storage as string} in snapshot mode, ${compressText(prepared.params.compress as BackupCompress)}; the VM keeps running. ${lastBackupText(backupTarget)} ${estimateText(backupEstimate)}`;
           break;
       }
       const counter = await ensureCounter(vmCounter(vmid));
@@ -1213,6 +1256,9 @@ export const createGate = (opts: GateOptions): Gate => {
     ...(opts.iac ? [createIacFamily(kit, opts.iac)] : []),
     ...(opts.ext ? [createExtFamily(kit, opts.ext)] : []),
     ...(opts.hostCommand ? [createHostCommandFamily(kit, opts.hostCommand)] : []),
+    ...(opts.housekeeping
+      ? [createHousekeepingFamily(kit, { ...opts.housekeeping, adapter })]
+      : []),
     ...(opts.cert ? [createCertFamily(kit, opts.cert)] : []),
     vmFamily,
   ];
@@ -1245,6 +1291,12 @@ export const createGate = (opts: GateOptions): Gate => {
     }
     if (action.startsWith("iac.")) {
       throw new GateError("unsupported", "applying IaC changes is not configured");
+    }
+    if (action.startsWith("node.")) {
+      throw new GateError(
+        "unsupported",
+        "host housekeeping is not configured (set IP_HOUSEKEEPING)",
+      );
     }
     if (action.startsWith("ext.")) {
       throw new GateError("unsupported", "pass-through tools are not configured");
@@ -1284,6 +1336,7 @@ export const createGate = (opts: GateOptions): Gate => {
       isMountTarget(target) ||
       isExtTarget(target) ||
       isHostCommandTarget(target) ||
+      isNodeTarget(target) ||
       isCertRenewalTarget(target)
     ) {
       return null;
@@ -1318,6 +1371,7 @@ export const createGate = (opts: GateOptions): Gate => {
       isIacPlanAction(action) ||
       isExtPlanAction(action) ||
       isHostCommandPlanAction(action) ||
+      isHousekeepingPlanAction(action) ||
       isCertRenewPlanAction(action) ||
       !hypervisor.capabilities().snapshots.create
     ) {
@@ -1337,6 +1391,7 @@ export const createGate = (opts: GateOptions): Gate => {
       isIacTarget(t) ||
       isExtTarget(t) ||
       isHostCommandTarget(t) ||
+      isNodeTarget(t) ||
       isCertRenewalTarget(t)
     )
       throw new GateError("unsupported", NO_SAFETY_SNAPSHOT);

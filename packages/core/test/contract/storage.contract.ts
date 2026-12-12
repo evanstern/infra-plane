@@ -18,6 +18,8 @@ export interface StorageFixtures {
     readonly name: string;
     readonly status: VolumeStatus;
   };
+  /** A volume with history, when the port declares `history`; defaults to `volume`. */
+  readonly historyVolumeId?: string;
   /** A share the appliance serves. */
   readonly share: {
     readonly name: string;
@@ -182,6 +184,39 @@ export const storageContract = (name: string, setup: () => Promise<StorageHarnes
       const caps = bad.capabilities();
       if (caps.volumes) await expectPortError(bad.listVolumes(future(3000)), "Forbidden");
       if (caps.shares) await expectPortError(bad.listShares(future(3000)), "Forbidden");
+    });
+
+    it("14. serves volume history when it declares the capability", async (ctx) => {
+      const caps = h.port.capabilities();
+      if (!caps.history) return ctx.skip();
+      expect(typeof h.port.volumeHistory).toBe("function");
+      const id = h.fixtures.historyVolumeId ?? h.fixtures.volume.id;
+      const points = (await h.port.volumeHistory?.(id, 30, future(5000))) ?? [];
+      expect(points.length).toBeGreaterThan(0);
+      let last = Number.NEGATIVE_INFINITY;
+      for (const p of points) {
+        expect(p.at).toBeInstanceOf(Date);
+        expect(p.at.getTime()).toBeGreaterThanOrEqual(last);
+        last = p.at.getTime();
+        bytes(p.usedBytes);
+        bytes(p.totalBytes);
+      }
+    });
+
+    it("15. refuses a history read past its deadline, and none without the capability", async () => {
+      const caps = h.port.capabilities();
+      const id = h.fixtures.historyVolumeId ?? h.fixtures.volume.id;
+      if (caps.history) {
+        const past = new Date(Date.now() - 1000);
+        await expectPortError(
+          h.port.volumeHistory?.(id, 30, past) as Promise<unknown>,
+          "Unreachable",
+        );
+        return;
+      }
+      if (h.port.volumeHistory) {
+        await expectPortError(h.port.volumeHistory(id, 30, future(5000)), "Unsupported");
+      }
     });
   });
 };

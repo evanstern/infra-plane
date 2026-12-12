@@ -162,7 +162,9 @@ import {
   mountProbeStatusSchema,
   type NetworkSource,
   type NewSinceQuery,
+  type NodeHousekeepingView,
   type NotificationSettingsView,
+  nodeHousekeepingSchema,
   notificationSettingsViewSchema,
   type PatternReport,
   type PlanAction,
@@ -443,9 +445,21 @@ export function recordRestoreProof(
   );
 }
 
-/** "Back up now": a `vm.backup` plan with the server's default storage and snapshot mode. */
-export function createBackupPlan(vmid: number, csrf: string | null): Promise<Plan> {
-  return createPlan("vm.backup", vmid, { mode: "snapshot" }, csrf);
+/**
+ * "Back up now": a `vm.backup` plan with the server's default storage and snapshot mode. It names
+ * a compression mode only when given one; otherwise the server's default (zstd) applies.
+ */
+export function createBackupPlan(
+  vmid: number,
+  csrf: string | null,
+  compress?: "zstd" | "gzip" | "lzo" | "none",
+): Promise<Plan> {
+  return createPlan(
+    "vm.backup",
+    vmid,
+    { mode: "snapshot", ...(compress ? { compress } : {}) },
+    csrf,
+  );
 }
 
 // ---- Inbox (spec 034) ----
@@ -782,6 +796,7 @@ export interface TimelineFilter {
   entity?: string;
   kind?: string[];
   actor?: string;
+  q?: string;
   limit?: number;
   cursor?: string | null;
 }
@@ -1964,4 +1979,32 @@ export function unfilePostmortem(id: string, csrf: string | null): Promise<Postm
   return request(`${incidentPath(id)}/postmortem/file`, csrf, postmortemViewSchema, {
     method: "DELETE",
   });
+}
+
+// ---- Host housekeeping (spec 110) ----
+
+export type { NodeHousekeepingView };
+
+/** GET /api/nodes/:node/housekeeping; null when housekeeping is not configured or does not know the node. */
+export async function getNodeHousekeeping(node: string): Promise<NodeHousekeepingView | null> {
+  try {
+    return await request(
+      `/api/nodes/${encodeURIComponent(node)}/housekeeping`,
+      null,
+      nodeHousekeepingSchema,
+    );
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** "Refresh update list": a `node.updates.refresh` plan; nothing runs until an operator approves it. */
+export function createNodeRefreshPlan(node: string, csrf: string | null): Promise<Plan> {
+  return request(
+    "/api/plans",
+    csrf,
+    planSchema,
+    jsonPost({ action: "node.updates.refresh", params: { node } }),
+  );
 }
