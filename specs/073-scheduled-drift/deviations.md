@@ -115,3 +115,42 @@ applied; its stack-drift finding (the cache the declaration omits) is a property
 declared source and stays. The failing proxy runner shares the diff, so the demo has two stacks
 with config drift (shop and proxy), not one as SC-001 says; the proxy's never clears because its
 deploys fail.
+
+## D15 - The link to a run opens the schedule on Agents (T010)
+
+The app has no page for one schedule run, so "Last checked" links to the schedule that ran the
+check (`/agents#schedule-<id>`), found by matching the check's `scheduleRunId` with a schedule's
+latest run, and to `/agents#schedules-heading` when that run is no longer the latest or the check
+was started another way. The Drift report's loader therefore also reads the latest check in full
+(`GET /api/drift-checks/:id`) and the schedule list; a failed read leaves the link and the Config
+column out, never the report. The Config column is a Drift-family pill (not-checked and failed show
+as "unknown" with the word); no new state family was added, so the gallery count stays 89.
+
+## D16 - The reconcile switch sits on the stack's Overview, and shows for every signed-in session (T010)
+
+The Reconcile card is on the stack Overview next to the deploy hint. `/api` accepts operator
+sessions only, so the web has no role to read; the switch is shown wherever drift checks run, and
+the server's `not-operator` refusal (the reconciler) is the gate, shown in place if it ever fires.
+
+## D17 - The plan page names the requester word (T011)
+
+Quickstart 3 says the plan is "requested by drift.check". The gate records the system actor as
+`requestedBy` and the word rides in `params.requester` (D5), which the plan page did not show.
+`PlanCard` (packages/ui) now shows "via <requester>" after the requester when `params.requester` is
+a string, with a test; the raw change shows it as before.
+
+## D18 - E2E: dev server, scoped locator, leftover plan (T011)
+
+- No image could be built here (the base image's package install is unreachable), so the walk ran
+  against the dev server (`IP_DEV_STORE=memory`, demo fakes including `IP_IAC=fake`, fake issuer,
+  Chromium 1243 by a temporary config), as in spec 058 D29: `deploy.spec.ts` then
+  `drift-checks.spec.ts` (9 tests) passed on a fresh server, then `drift.spec.ts`, `inbox.spec.ts`,
+  `health.spec.ts` and `secrets.spec.ts` passed. `runtime.spec.ts` quickstart 4 (Logs, Follow) failed
+  on the dev server, for the control-URL reason spec 058 D29 records, not from this change.
+- `drift.spec.ts` quickstart 1 takes `.first()` drifted pill of a row: with a check on file the
+  proxy's row also shows a Drift pill in the new Config column (the demo's failing runner shares
+  the shop's scripted diff), so the locator matched two elements.
+- The deploy walk leaves a pending operator deploy plan for the shop. An open plan stands in the way
+  of a reconcile plan (by design), so step 3 first rejects pending shop plans through the plan
+  page, then checks that exactly one plan exists and carries `requester: "drift.check"`. Step 4
+  switches reconcile off before the last check, as D14 explains, and deletes its schedule.
