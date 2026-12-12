@@ -80,6 +80,9 @@
       "path": "packages/source-akashic"
     },
     {
+      "path": "packages/source-mcp"
+    },
+    {
       "path": "packages/source-hypervisor"
     },
     {
