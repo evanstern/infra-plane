@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T00:52:03Z'
+updated_date: '2026-12-12T00:55:35Z'
 labels:
   - placeholder
   - roadmap
@@ -73,10 +73,12 @@ Follow-up card TASK-103 (patch a VM through a gated plan), per the operator's re
 CI gitleaks fix: fake key and secret test values built at runtime (2955b5a). Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
 
 CI gitleaks fix 2: commit-pinned fingerprints for the two removed fake values in branch history (bbf1b4a), per the TASK-9 precedent. Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+
+Follow-up card renumbered: the patching card is TASK-104, not TASK-103 (lane D's PR 59 took TASK-103 first).
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Host hygiene (spec 048), report only, collected agentless over SSH (operator answers). HostFactsPort (ADR-0029) with host-fake and host-ssh (ssh2, strict known-hosts, one fixed read-only collector, optional sudo rule for the collector only; key bodies and hashes never kept). IP_HYGIENE_HOSTS_FILE (secrets named by env vars) and IP_HYGIENE=fake. hygiene.collect scheduler job (record; 4 parallel; partial failure tolerated; 30-slot ring per target). Hygiene state family (5 states), Health-tab hygiene section on VM and node pages, /estate/reports/hygiene with hosts and a cross-host SSH key table, inbox kind hygiene.attention, read operations get_host_hygiene and list_host_hygiene. pnpm check 142/143 (store-postgres no-Docker baseline); e2e/hygiene.spec.ts proven in CI. Patching is TASK-103.
+Host hygiene (spec 048), report only, collected agentless over SSH (operator answers). HostFactsPort (ADR-0029) with host-fake and host-ssh (ssh2, strict known-hosts, one fixed read-only collector, optional sudo rule for the collector only; key bodies and hashes never kept). IP_HYGIENE_HOSTS_FILE (secrets named by env vars) and IP_HYGIENE=fake. hygiene.collect scheduler job (record; 4 parallel; partial failure tolerated; 30-slot ring per target). Hygiene state family (5 states), Health-tab hygiene section on VM and node pages, /estate/reports/hygiene with hosts and a cross-host SSH key table, inbox kind hygiene.attention, read operations get_host_hygiene and list_host_hygiene. pnpm check 142/143 (store-postgres no-Docker baseline); e2e/hygiene.spec.ts proven in CI. Patching is TASK-104.
 <!-- SECTION:FINAL_SUMMARY:END -->

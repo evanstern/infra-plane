@@ -1,9 +1,9 @@
 ---
-id: TASK-103
+id: TASK-104
 title: Patch a VM through a gated plan
 status: To Do
 assignee: []
-created_date: '2026-12-12T00:47:31Z'
+created_date: '2026-12-12T00:55:28Z'
 labels:
   - roadmap
   - slice
