@@ -37,6 +37,7 @@ import {
   operationRegistry,
   type Qa,
   type RuntimeInventoryService,
+  type StorageService,
 } from "@infra-plane/core";
 import { createMcpHandler, type McpServices } from "@infra-plane/mcp";
 import { Hono } from "hono";
@@ -50,6 +51,7 @@ import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
 import { readiness } from "./readiness.js";
 import { buildRuntime } from "./runtime-wiring.js";
 import { buildScheduler } from "./scheduler-wiring.js";
+import { type BuiltStorage, buildStorage } from "./storage-wiring.js";
 import { mountWeb } from "./web.js";
 
 export type { AppDeps, AppEnv, AppServices } from "./env.js";
@@ -84,7 +86,15 @@ const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T> =>
 export const buildDomainServices = (
   deps: Pick<
     AppDeps,
-    "config" | "store" | "hypervisor" | "audit" | "clock" | "inventory" | "runtime" | "health"
+    | "config"
+    | "store"
+    | "hypervisor"
+    | "audit"
+    | "clock"
+    | "inventory"
+    | "runtime"
+    | "health"
+    | "storage"
   >,
 ): {
   inventory: InventoryService;
@@ -94,19 +104,37 @@ export const buildDomainServices = (
   runtime: RuntimeInventoryService | null;
   /** Null when no health source and no runtime is configured. Start-up starts and stops it. */
   health: HealthService | null;
+  /** Null when no storage is configured. Start-up starts and stops it. */
+  storage: StorageService | null;
+  /** The storage adapters built here, for the demo control ports; absent when `deps.storage` was given. */
+  builtStorage: BuiltStorage | null;
 } => {
   const runtime =
     deps.runtime ?? buildRuntime(deps.config, { clock: deps.clock })?.inventory ?? null;
   const inventory =
     deps.inventory ?? createInventoryService(deps.hypervisor, { clock: deps.clock });
+  // Storage reads the health report's host metrics (VM disk use) and is a check source of the
+  // health service, so each is handed to the other late (the metrics getter below).
+  let healthRef: HealthService | null = null;
+  const builtStorage = deps.storage
+    ? null
+    : buildStorage(deps.config, {
+        clock: deps.clock,
+        store: deps.store,
+        vms: inventory,
+        vmMetrics: () => healthRef?.report().metrics ?? [],
+      });
+  const storage = deps.storage ?? builtStorage?.service ?? null;
   const health =
     deps.health ??
     buildHealth(deps.config, {
       clock: deps.clock,
       vms: inventory,
       ...(runtime ? { runtime } : {}),
+      ...(storage ? { storage } : {}),
     })?.service ??
     null;
+  healthRef = health;
   const backups = buildBackupService({
     config: deps.config,
     store: deps.store,
@@ -126,13 +154,14 @@ export const buildDomainServices = (
       : {}),
     backupStepDeadlineMs: deps.config.backup.stepDeadlineMs,
     ...(runtime ? { runtimes: runtime.runtimes() } : {}),
+    ...(storage ? { storage } : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
       void backups.refreshNow().catch(() => undefined);
       void runtime?.refreshNow().catch(() => undefined);
     },
   });
-  return { inventory, gate, backups, runtime, health };
+  return { inventory, gate, backups, runtime, health, storage, builtStorage };
 };
 
 /**
@@ -170,11 +199,13 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     backups?: BackupService;
     runtime?: RuntimeInventoryService | null;
     health?: HealthService | null;
+    storage?: StorageService | null;
   } =
     deps.inventory && deps.gate
       ? { inventory: deps.inventory, gate: deps.gate }
       : buildDomainServices(deps);
   const runtime = deps.runtime ?? domain.runtime ?? null;
+  const storage = deps.storage ?? domain.storage ?? null;
   const health =
     deps.health ??
     domain.health ??
@@ -182,6 +213,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       clock: deps.clock,
       vms: domain.inventory,
       ...(runtime ? { runtime } : {}),
+      ...(storage ? { storage } : {}),
     })?.service ??
     null;
   const backups =
@@ -214,6 +246,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       inventory: domain.inventory,
       runs: agent.agentRuns,
       ...(health ? { health } : {}),
+      ...(storage ? { storage } : {}),
     });
   // Service catalog (spec 046): the configured one, and the coverage matrix over it. Both read the
   // services above; a catalog handed in without coverage gets the default coverage service.
@@ -248,6 +281,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       backups,
       runtime ?? undefined,
       health ?? undefined,
+      storage ?? undefined,
     );
   const services: AppServices = {
     ...deps,
@@ -263,6 +297,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     backups,
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
+    ...(storage ? { storage } : {}),
     ...(catalog ? { catalog } : {}),
     ...(coverage ? { coverage } : {}),
     qa: qaPorts,

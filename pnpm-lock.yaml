@@ -334,6 +334,12 @@ importers:
       '@infra-plane/metrics-beszel':
         specifier: workspace:*
         version: link:../../packages/metrics-beszel
+      '@infra-plane/mount-fake':
+        specifier: workspace:*
+        version: link:../../packages/mount-fake
+      '@infra-plane/mount-ssh':
+        specifier: workspace:*
+        version: link:../../packages/mount-ssh
       '@infra-plane/runtime-docker':
         specifier: workspace:*
         version: link:../../packages/runtime-docker
@@ -358,6 +364,15 @@ importers:
       '@infra-plane/source-runtime':
         specifier: workspace:*
         version: link:../../packages/source-runtime
+      '@infra-plane/source-storage':
+        specifier: workspace:*
+        version: link:../../packages/source-storage
+      '@infra-plane/storage-fake':
+        specifier: workspace:*
+        version: link:../../packages/storage-fake
+      '@infra-plane/storage-synology':
+        specifier: workspace:*
+        version: link:../../packages/storage-synology
       '@infra-plane/store-memory':
         specifier: workspace:*
         version: link:../../packages/store-memory

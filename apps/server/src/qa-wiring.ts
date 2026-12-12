@@ -13,6 +13,7 @@ import type {
   HypervisorPort,
   LlmProviderPort,
   RuntimeInventoryService,
+  StorageService,
 } from "@infra-plane/core";
 import { createDemoLlm } from "@infra-plane/llm-fake";
 import { createOpenAiLlm } from "@infra-plane/llm-openai";
@@ -27,6 +28,7 @@ import {
 import { createHealthSource } from "@infra-plane/source-health";
 import { createHypervisorSource } from "@infra-plane/source-hypervisor";
 import { createRuntimeSource } from "@infra-plane/source-runtime";
+import { createStorageSource } from "@infra-plane/source-storage";
 import type { Config } from "./config.js";
 
 export type OpenAiLlmConfig = Extract<NonNullable<Config["llm"]>, { kind: "openai" }>;
@@ -54,6 +56,10 @@ export interface QaAdapterFactories {
     options: { readonly uiBaseUrl: string },
   ) => SourceAdapter;
   sourceHealth: (health: HealthService, options: { readonly uiBaseUrl: string }) => SourceAdapter;
+  sourceStorage: (
+    storage: StorageService,
+    options: { readonly uiBaseUrl: string },
+  ) => SourceAdapter;
 }
 
 /** The real adapters, selected by configuration. */
@@ -76,6 +82,8 @@ export const realQaFactories: QaAdapterFactories = {
     createRuntimeSource(runtime, { name: RUNTIME_SOURCE_NAME, uiBaseUrl: o.uiBaseUrl }),
   sourceHealth: (health, o) =>
     createHealthSource(health, { name: HEALTH_SOURCE_NAME, uiBaseUrl: o.uiBaseUrl }),
+  sourceStorage: (storage, o) =>
+    createStorageSource(storage, { name: STORAGE_SOURCE_NAME, uiBaseUrl: o.uiBaseUrl }),
 };
 
 /** Readiness probes of the real adapters in use; a key is absent when that dependency is not real. */
@@ -104,6 +112,7 @@ export const LIVE_SOURCE_NAME = "hypervisor";
 export const BACKUPS_SOURCE_NAME = "backups";
 export const RUNTIME_SOURCE_NAME = "runtime";
 export const HEALTH_SOURCE_NAME = "health";
+export const STORAGE_SOURCE_NAME = "storage";
 
 export const buildQaPorts = (
   config: Config,
@@ -115,6 +124,8 @@ export const buildQaPorts = (
   runtime?: RuntimeInventoryService,
   /** The health service; when absent (no source and no runtime) no health source is registered. */
   health?: HealthService,
+  /** The storage service; when absent (no storage configured) no storage source is registered. */
+  storage?: StorageService,
 ): QaPorts => {
   let llm: LlmProviderPort | null = null;
   let gateway: Probe | undefined;
@@ -146,6 +157,9 @@ export const buildQaPorts = (
 
   // Health is live too (spec 045); the source exists only when the service does.
   if (health) sources.push(factories.sourceHealth(health, { uiBaseUrl: config.publicUrl }));
+
+  // Storage is live too (spec 060); the source exists only when the service does.
+  if (storage) sources.push(factories.sourceStorage(storage, { uiBaseUrl: config.publicUrl }));
 
   return {
     llm,

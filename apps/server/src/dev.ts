@@ -32,9 +32,9 @@ import {
 } from "./agent-runtime-wiring.js";
 import { buildDomainServices, createApp } from "./app.js";
 import { loadConfig } from "./config.js";
-import { buildHealth } from "./health-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
 import { buildRuntime } from "./runtime-wiring.js";
+import { seedDemoCapacityHistory } from "./storage-wiring.js";
 
 const HMR_PORT = 24678;
 const DEV_RESERVED = ["/api", "/auth", "/mcp", "/healthz", "/readyz"] as const;
@@ -109,7 +109,7 @@ const main = async (): Promise<void> => {
 
   // Workload-runtime hosts (spec 044): IP_RUNTIME=fake gives the demo's fake hosts.
   const runtime = buildRuntime(config, { clock })?.inventory;
-  const { inventory, gate, backups } = buildDomainServices({
+  const { inventory, gate, backups, health, storage, builtStorage } = buildDomainServices({
     config,
     store,
     hypervisor,
@@ -127,12 +127,11 @@ const main = async (): Promise<void> => {
   });
   await ensureConfiguredAgentRuntime(config, agent);
   const follower = buildRunFollower(config, agent);
-  // Health (spec 045): IP_HEALTH=fake gives the demo's fake sources.
-  const health = buildHealth(config, {
-    clock,
-    vms: inventory,
-    ...(runtime ? { runtime } : {}),
-  })?.service;
+  // Health (spec 045) is built with the domain services; IP_STORAGE=fake (spec 060) gives the
+  // demo's fake instances and mounts and seeds their capacity history.
+  if (builtStorage && config.storage?.source === "fake") {
+    await seedDemoCapacityHistory(store, clock());
+  }
   const app = createApp({
     config,
     store,
@@ -146,12 +145,14 @@ const main = async (): Promise<void> => {
     ...agent,
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
+    ...(storage ? { storage } : {}),
     web: { loadHandler: async () => web },
   });
   backups.start();
   runtime?.start();
   follower.start();
   health?.start();
+  storage?.start();
   const hono = getRequestListener(app.fetch);
 
   const server = createServer((req, res) => {
@@ -179,6 +180,7 @@ const main = async (): Promise<void> => {
     runtime?.stop();
     follower.stop();
     health?.stop();
+    storage?.stop();
     server.close(() => {
       void Promise.allSettled([vite.close(), store.close()]).finally(() => process.exit(0));
     });

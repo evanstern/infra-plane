@@ -23,6 +23,7 @@ import type {
   RecordStorePort,
   RuntimeInventoryService,
   SchedulerService,
+  StorageService,
   TimelineService,
 } from "@infra-plane/core";
 import type { Config } from "./config.js";
@@ -48,6 +49,8 @@ export interface AppDeps {
   readonly agentRuns?: AgentRunService;
   /** Health service; absent when no health source and no runtime is configured (spec 045). Start-up builds and starts it. */
   readonly health?: HealthService;
+  /** Storage service; absent when no storage is configured (spec 060). Start-up builds and starts it. */
+  readonly storage?: StorageService;
   /** Service catalog (spec 046); createApp builds it from the configuration when omitted. */
   readonly catalog?: CatalogService;
   /** Coverage matrix over the catalog; createApp builds it when a catalog exists and this is omitted. */

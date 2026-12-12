@@ -9,6 +9,7 @@ import {
   mountFingerprintSchema,
   mountPlanTargetSchema,
   mountProbeConfigSchema,
+  mountProbeStatusSchema,
   PLAN_ACTIONS,
   planChangeRequestSchema,
   planFingerprintSchema,
@@ -282,5 +283,21 @@ describe("storage.remount on the plan wire", () => {
     }
     // The other families still refuse a mount action's shape.
     expect(planChangeRequestSchema.safeParse({ action: "vm.start", vmid: 101 }).success).toBe(true);
+  });
+});
+
+describe("mountProbeStatusSchema", () => {
+  it("accepts a probe status and refuses a negative mount count", () => {
+    const ok = {
+      name: "ssh",
+      kind: "ssh",
+      remount: true,
+      mounts: 3,
+      reachable: true,
+      lastReadAt: "2026-12-01T00:00:00.000Z",
+      error: null,
+    };
+    expect(mountProbeStatusSchema.safeParse(ok).success).toBe(true);
+    expect(mountProbeStatusSchema.safeParse({ ...ok, mounts: -1 }).success).toBe(false);
   });
 });

@@ -22,6 +22,7 @@ import type {
   RecordStorePort,
   RuntimeInventoryService,
   SchedulerService,
+  StorageService,
   TimelineService,
 } from "@infra-plane/core";
 import type { SessionManager, SessionRecord } from "./auth/session.js";
@@ -50,6 +51,8 @@ export interface ApiServices {
   readonly runtime?: RuntimeInventoryService;
   /** The health service; absent when no health source and no runtime is configured (spec 045). */
   readonly health?: HealthService;
+  /** The storage service; absent when no storage is configured (spec 060). */
+  readonly storage?: StorageService;
   /** The service catalog; absent when none is configured (spec 046). */
   readonly catalog?: CatalogService;
   /** The coverage matrix; absent when no catalog is configured (spec 046). */

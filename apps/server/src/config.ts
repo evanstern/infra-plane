@@ -2,7 +2,12 @@
 // Every secret may come from `X_FILE` instead of `X`; setting both is an error.
 // Error messages name the variable and the rule, never the value.
 import { readFileSync } from "node:fs";
-import { type HealthSourceConfig, healthSourceConfigSchema } from "@infra-plane/contracts";
+import {
+  type HealthSourceConfig,
+  healthSourceConfigSchema,
+  type StorageConfigFile,
+  storageConfigFileSchema,
+} from "@infra-plane/contracts";
 import { isValidTimeZone, type SubjectsConfig } from "@infra-plane/core";
 import { z } from "zod";
 
@@ -39,6 +44,11 @@ export type HealthConfig =
       readonly sources: readonly HealthSourceConfig[];
       readonly pollSeconds: number;
     };
+
+/** Storage health (spec 060): none, the demo's fake instances and mounts, or a deployment file. */
+export type StorageConfig =
+  | { readonly source: "fake" }
+  | { readonly source: "file"; readonly file: string; readonly settings: StorageConfigFile };
 
 /**
  * The service catalog (spec 046, ADR-0028): Akashic entries, a YAML file, or the demo's in-memory
@@ -114,6 +124,8 @@ export interface Config {
   readonly agentPollSeconds: number;
   /** Health sources (spec 045). Null when neither IP_HEALTH nor IP_HEALTH_SOURCES_FILE is set. */
   readonly health: HealthConfig | null;
+  /** Storage health (spec 060). Null when neither IP_STORAGE nor IP_STORAGE_FILE is set. */
+  readonly storage: StorageConfig | null;
   /** The service catalog (spec 046). Null when neither IP_CATALOG nor IP_CATALOG_FILE is set. */
   readonly catalog: CatalogConfig | null;
   /** Backup visibility (spec 030). */
@@ -265,6 +277,8 @@ const schema = z.object({
     .min(5, { error: "must be a whole number from 5 to 3600" })
     .max(3600, { error: "must be a whole number from 5 to 3600" })
     .default(60),
+  IP_STORAGE: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_STORAGE_FILE: optional,
   IP_CATALOG: z
     .enum(["akashic", "file", "fake"], { error: 'must be "akashic", "file" or "fake"' })
     .optional(),
@@ -520,6 +534,82 @@ const readHealthSources = (
   return problems.length > start ? null : sources;
 };
 
+const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/**
+ * Parses and checks the storage deployment file (spec 060, FR-003). The file is JSON, which is
+ * YAML 1.2 (no YAML parser is a dependency of this repository; see deviations D27). Problems name
+ * the file, the entry and the rule, never a credential. Each credential is named by an environment
+ * variable that must be set; the SSH key is named by a variable that holds its path.
+ */
+const readStorageFile = (
+  file: string,
+  read: ReadSecretFile,
+  env: Readonly<Record<string, string | undefined>>,
+  problems: string[],
+): StorageConfigFile | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_STORAGE_FILE: ${file}: ${where}${msg}`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add("", `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = storageConfigFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      add(issue.path.length > 0 ? `${issue.path.join(".")}: ` : "", issue.message);
+    }
+    return null;
+  }
+  const f = parsed.data;
+  if (f.instances.length === 0) add("", "must list at least one instance");
+  const instances = new Set<string>();
+  f.instances.forEach((i, n) => {
+    const at = `instances[${n}] "${i.name}": `;
+    if (instances.has(i.name)) add(at, "duplicate instance name");
+    instances.add(i.name);
+    if (i.kind === "fake") {
+      add(at, "kind fake is only for the demo (IP_STORAGE=fake)");
+      return;
+    }
+    if (i.url === undefined) add(at, "url is required");
+    else if (!httpUrl.safeParse(i.url).success) add(at, "url must be an http(s) URL");
+    for (const k of ["userEnv", "passwordEnv"] as const) {
+      const name = i[k];
+      if (name === undefined) add(at, `${k} is required`);
+      else if (!ENV_NAME.test(name)) add(at, `${k} must be an environment variable name`);
+      else if ((env[name] ?? "") === "") add(at, `${k} ${name} is not set`);
+    }
+  });
+  const probes = new Set<string>();
+  f.probes.forEach((p, n) => {
+    const at = `probes[${n}] "${p.name}": `;
+    if (probes.has(p.name)) add(at, "duplicate probe name");
+    probes.add(p.name);
+    if (p.kind === "fake") {
+      add(at, "kind fake is only for the demo (IP_STORAGE=fake)");
+      return;
+    }
+    if (!ENV_NAME.test(p.keyFileEnv)) add(at, "keyFileEnv must be an environment variable name");
+    else if ((env[p.keyFileEnv] ?? "") === "") add(at, `keyFileEnv ${p.keyFileEnv} is not set`);
+  });
+  const seen = new Set<string>();
+  f.mounts.forEach((m, n) => {
+    const at = `mounts[${n}] ${m.host}:${m.mountPoint}: `;
+    const id = `${m.host}\u0000${m.mountPoint}`;
+    if (seen.has(id)) add(at, "duplicate mount (host and mount point)");
+    seen.add(id);
+    if (!probes.has(m.probe)) add(at, `probe "${m.probe}" is not a listed probe`);
+    const instance = m.share.slice(0, m.share.indexOf("/"));
+    if (!instances.has(instance)) add(at, `share "${m.share}" names no listed instance`);
+  });
+  return problems.length > start ? null : f;
+};
+
 export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaultRead): Config => {
   const { values, problems } = resolveFiles(env, read);
   // Empty strings count as unset, so `X=` in a compose file means "use the default".
@@ -695,6 +785,19 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       };
     }
   }
+  let storage: StorageConfig | null = null;
+  const storageFile = e.IP_STORAGE_FILE;
+  if (e.IP_STORAGE !== undefined && storageFile !== undefined) {
+    problems.push("IP_STORAGE: not allowed together with IP_STORAGE_FILE; choose one");
+  } else if (e.IP_STORAGE === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_STORAGE: fake is not allowed when NODE_ENV=production");
+    }
+    storage = { source: "fake" };
+  } else if (storageFile !== undefined) {
+    const settings = readStorageFile(storageFile, read, values, problems);
+    if (settings) storage = { source: "file", file: storageFile, settings };
+  }
   let catalog: CatalogConfig | null = null;
   const catalogFile = e.IP_CATALOG_FILE;
   const catalogKind = e.IP_CATALOG ?? (catalogFile !== undefined ? "file" : undefined);
@@ -754,6 +857,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     agentRuntime: e.IP_AGENT_RUNTIME === "fake" ? { kind: "fake" } : null,
     agentPollSeconds: e.IP_AGENT_POLL_SECONDS,
     health,
+    storage,
     catalog,
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
     qaMaxTurns: e.IP_QA_MAX_TURNS,

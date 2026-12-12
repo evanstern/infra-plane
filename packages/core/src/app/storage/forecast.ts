@@ -15,6 +15,9 @@ export interface ForecastOptions {
   readonly fullPct: number;
 }
 
+/** The latest instant a Date can hold. */
+const MAX_DATE_MS = 8.64e15;
+
 export const DEFAULT_FORECAST: ForecastOptions = {
   windowDays: 30,
   horizonDays: 90,
@@ -99,6 +102,10 @@ export const forecastOf = (
   const intercept = my - slope * mx;
   const reaches = (last.totalBytes - intercept) / slope; // days since the first sample
   const fillMs = Math.max(first.at.getTime() + reaches * DAY_MS, last.at.getTime());
+  // A near-flat slope puts the crossing past the last representable date: no fill date then.
+  if (!Number.isFinite(fillMs) || fillMs > MAX_DATE_MS) {
+    return { ...common, slopeBytesPerDay: slope, fillDate: null, state: full ? "full" : "ok" };
+  }
   const fillDate = new Date(fillMs);
   const filling = fillMs <= nowMs + options.horizonDays * DAY_MS;
   return {

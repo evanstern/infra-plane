@@ -98,6 +98,16 @@ describe("forecastOf", () => {
     expect(f.samples).toBe(30 * 24 + 1);
   });
 
+  it("gives no fill date when a near-flat slope crosses past the last representable date", () => {
+    const pts = linear(30, 100 * GB, 0, 200 * GB).map((p, i) => ({
+      ...p,
+      usedBytes: p.usedBytes + i * 1e-3,
+    }));
+    const f = forecastOf("share:nas-a/media", pts, NOW);
+    expect(f.fillDate).toBeNull();
+    expect(f.state).toBe("ok");
+  });
+
   it("honours custom options", () => {
     const f = forecastOf("share:a/b", linear(10, 10 * GB, 1 * GB, 100 * GB), NOW, {
       ...DEFAULT_FORECAST,

@@ -79,6 +79,11 @@ services:
       # Out-of-band control of the fake runtime hosts (stop, start, emit a log line, change an
       # image, go unreachable; see apps/server/src/index.ts and packages/runtime-fake).
       - "127.0.0.1:9502:9502"
+      # Out-of-band control of the fake storage instances and the fake mount probe (spec 060:
+      # volume status and use, a stale mount, a remount outcome; see packages/storage-fake and
+      # packages/mount-fake).
+      - "127.0.0.1:9503:9503"
+      - "127.0.0.1:9504:9504"
     environment:
       # The image sets NODE_ENV=production, which forbids plain-HTTP OIDC. The demo needs it.
       NODE_ENV: development
@@ -101,6 +106,11 @@ services:
       # Unified health (spec 045): fake check and metrics sources placed on the fake VMs and the
       # fake runtime hosts' stacks.
       IP_HEALTH: fake
+      # Storage health (spec 060): two fake storage instances (five shares), a fake mount probe
+      # with three client mounts on the fake VMs, and 60 days of seeded capacity history.
+      IP_STORAGE: fake
+      IP_STORAGE_CONTROL_PORT: "9503"
+      IP_MOUNT_CONTROL_PORT: "9504"
       # Service catalog (spec 046): the demo's in-memory catalog, placed on the fake runtime's stacks.
       IP_CATALOG: fake
       # Cited Q&A without a real model or knowledge source: the scripted demo model, and a

@@ -41,6 +41,20 @@ export const storageInstanceViewSchema = z.object({
 });
 export type StorageInstanceView = z.infer<typeof storageInstanceViewSchema>;
 
+/** One mount probe for Settings: capability, declared mounts on it and its last read. */
+export const mountProbeStatusSchema = z.object({
+  name: z.string(),
+  kind: z.string(),
+  remount: z.boolean(),
+  /** Declared mounts that use this probe. */
+  mounts: z.number().int().nonnegative(),
+  reachable: z.boolean(),
+  lastReadAt: z.string().nullable(),
+  /** A port error code or null. */
+  error: z.string().nullable(),
+});
+export type MountProbeStatusView = z.infer<typeof mountProbeStatusSchema>;
+
 export const clientMountViewSchema = z.object({
   host: z.string(),
   /** The VM the host is placed on, or null. */
