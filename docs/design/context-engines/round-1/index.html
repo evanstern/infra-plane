@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>infra-plane · context engines · design round 1</title>
+<meta name="description" content="Comparison of three options for showing context engines in the Estate of a homelab control plane, with links to every screen of each mock-up. Placeholder data only.">
+<script>document.documentElement.dataset.theme = "light";</script>
+<style>
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --row-h: 32px;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* Chart tokens (additions §3.1): aliases of existing values, no new colour. A theme block stays
+     hex-only, so the aliases live here; scripts/check-tokens.mjs resolves them (the "aliases" map
+     in contrast-pairs.json must match these lines) and checks their graphic pairs in both themes. */
+  --chart-1: var(--ic-accent);
+  --chart-2: var(--fg);
+  --chart-threshold: var(--ic-neutral);
+}
+
+:root:not([data-theme]),
+[data-theme="light"] {
+  --bg: #f4f5f8;
+  --bg-panel: #ffffff;
+  --bg-sidebar: #f1f2f6;
+  --bg-sunken: #f5f6f9;
+  --bg-chip: #eef0f4;
+  --bg-hover: #f0f2f7;
+  --bg-focus: #e8edfd;
+  --bg-selected: #e4e7f0;
+  --bg-broken: #fde4e1;
+  --bg-warn-soft: #fff4e8;
+  --bg-input: #ffffff;
+  --bg-button: #ffffff;
+  --bg-primary: #2f55d4;
+  --bg-danger: #c42b1c;
+  --bg-disabled: #eceef2;
+  --bg-kbd: #e9ecf2;
+  --bg-banner-ok: #dcf5e5;
+  --bg-banner-bad: #c42b1c;
+  --fg: #171a21;
+  --fg-muted: #555b68;
+  --fg-accent: #2547b8;
+  --fg-on-primary: #ffffff;
+  --fg-on-danger: #ffffff;
+  --fg-danger: #a3221a;
+  --fg-ok: #11613a;
+  --fg-warn: #8a4304;
+  --fg-disabled: #5d6270;
+  --fg-code-str: #2547b8;
+  --border: #e1e4ea;
+  --border-strong: #c6cbd5;
+  --ring: #2f55d4;
+  --ic-neutral: #6f7584;
+  --ic-accent: #2f55d4;
+  --ic-ok: #1a8a4e;
+  --ic-warn: #b45309;
+  --ic-danger: #c42b1c;
+  --ic-actor: #171a21;
+  --avatar-bg: #2b2f3a;
+  --avatar-fg: #ffffff;
+  --brand-1: #2f55d4;
+  --brand-2: #b45309;
+  --pill-border: #737b8c;
+  --pill-neutral-bg: #e9ebf0;
+  --pill-neutral-fg: #3c414d;
+  --pill-ok-bg: #d6f3e1;
+  --pill-ok-fg: #0f5c37;
+  --pill-info-bg: #dde7fd;
+  --pill-info-fg: #1c47ad;
+  --pill-violet-bg: #ebe4fd;
+  --pill-violet-fg: #5530b0;
+  --pill-stale-bg: #e2e9f1;
+  --pill-stale-fg: #304b69;
+  --pill-dangerpale-bg: #fde2de;
+  --pill-dangerpale-fg: #9e2018;
+  --pill-action-bg: #2f55d4;
+  --pill-action-fg: #ffffff;
+  --pill-danger-bg: #c42b1c;
+  --pill-danger-fg: #ffffff;
+  --pill-warn-bg: #b45309;
+  --pill-warn-fg: #ffffff;
+  --pill-neutral-mid-bg: #999eaa;
+  --pill-neutral-mid-fg: #181c28;
+  --pill-ok-mid-bg: #66ac7d;
+  --pill-ok-mid-fg: #01220e;
+  --pill-info-mid-bg: #749afc;
+  --pill-info-mid-fg: #05036d;
+  --pill-violet-mid-bg: #a090f3;
+  --pill-violet-mid-fg: #25015d;
+}
+
+[data-theme="dark"] {
+  --bg: #0d0f14;
+  --bg-panel: #14171d;
+  --bg-sidebar: #101318;
+  --bg-sunken: #0f1217;
+  --bg-chip: #1d2129;
+  --bg-hover: #1a1e26;
+  --bg-focus: #182447;
+  --bg-selected: #232833;
+  --bg-broken: #3a1512;
+  --bg-warn-soft: #2a1a0c;
+  --bg-input: #0f1217;
+  --bg-button: #1d2129;
+  --bg-primary: #3a5fe0;
+  --bg-danger: #c3301f;
+  --bg-disabled: #1d2129;
+  --bg-kbd: #262b35;
+  --bg-banner-ok: #0f2e1f;
+  --bg-banner-bad: #c3301f;
+  --fg: #e7e9ee;
+  --fg-muted: #9aa1b0;
+  --fg-accent: #9dbdff;
+  --fg-on-primary: #ffffff;
+  --fg-on-danger: #ffffff;
+  --fg-danger: #ffa497;
+  --fg-ok: #7ee0a6;
+  --fg-warn: #f5b25c;
+  --fg-disabled: #8e95a3;
+  --fg-code-str: #9dbdff;
+  --border: #252a33;
+  --border-strong: #39404c;
+  --ring: #6f8ff5;
+  --ic-neutral: #8e95a3;
+  --ic-accent: #6f8ff5;
+  --ic-ok: #3fbf78;
+  --ic-warn: #e8913a;
+  --ic-danger: #f2604c;
+  --ic-actor: #e7e9ee;
+  --avatar-bg: #dfe2e9;
+  --avatar-fg: #14171d;
+  --brand-1: #6f8ff5;
+  --brand-2: #e8913a;
+  --pill-border: #6b7385;
+  --pill-neutral-bg: #262a33;
+  --pill-neutral-fg: #cdd1da;
+  --pill-ok-bg: #0f2e1f;
+  --pill-ok-fg: #7ee0a6;
+  --pill-info-bg: #14254a;
+  --pill-info-fg: #a6c2ff;
+  --pill-violet-bg: #261a48;
+  --pill-violet-fg: #c6b4ff;
+  --pill-stale-bg: #1b2836;
+  --pill-stale-fg: #adc4de;
+  --pill-dangerpale-bg: #3a1512;
+  --pill-dangerpale-fg: #ffa497;
+  --pill-action-bg: #4066e8;
+  --pill-action-fg: #ffffff;
+  --pill-danger-bg: #ce3c2a;
+  --pill-danger-fg: #ffffff;
+  --pill-warn-bg: #b3571a;
+  --pill-warn-fg: #ffffff;
+  --pill-neutral-mid-bg: #444954;
+  --pill-neutral-mid-fg: #cbcfd6;
+  --pill-ok-mid-bg: #07542c;
+  --pill-ok-mid-fg: #afd8bb;
+  --pill-info-mid-bg: #2340a1;
+  --pill-info-mid-fg: #bacffe;
+  --pill-violet-mid-bg: #4e3798;
+  --pill-violet-mid-fg: #cec9fe;
+}
+
+/* The comparison page. Signal tokens only. */
+* {
+  box-sizing: border-box;
+}
+html {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.55;
+}
+body {
+  margin: 0;
+}
+a {
+  color: var(--fg-accent);
+  text-underline-offset: 2px;
+}
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.mono,
+code {
+  font-family: var(--font-mono);
+  font-size: 0.93em;
+}
+.muted {
+  color: var(--fg-muted);
+}
+.wrap {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 28px 24px 72px;
+}
+header.top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+.eyebrow {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+h1 {
+  margin: 0;
+  font-size: 26px;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.lede {
+  margin: 10px 0 0;
+  max-width: 68ch;
+  color: var(--fg-muted);
+}
+h2 {
+  margin: 36px 0 12px;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+.theme-btn {
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-button);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+.opt {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+}
+.opt-head {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.opt-letter {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-primary);
+  color: var(--fg-on-primary);
+  font-weight: 600;
+  font-size: 13px;
+}
+.opt h3 {
+  display: inline;
+  margin: 0;
+  font-size: 15px;
+}
+.opt-head p {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+.opt ul {
+  list-style: none;
+  margin: 0;
+  padding: 8px 0;
+  flex: 1;
+}
+.opt li a {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 16px;
+  text-decoration: none;
+  color: var(--fg);
+  font-size: 13px;
+}
+.opt li a:hover {
+  background: var(--bg-hover);
+}
+.opt li a span:last-child {
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.opt li.grp {
+  padding: 10px 16px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+.opt-foot {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+}
+.open {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-primary);
+  color: var(--fg-on-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+.cmp-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+}
+table.cmp {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.cmp th,
+.cmp td {
+  padding: 10px 14px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+.cmp thead th {
+  font-size: 12px;
+  color: var(--fg-muted);
+  font-weight: 600;
+  background: var(--bg-sunken);
+}
+.cmp tbody th {
+  width: 190px;
+  font-weight: 600;
+}
+.cmp tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.notes {
+  max-width: 76ch;
+  padding-left: 18px;
+}
+.notes li {
+  margin: 6px 0;
+}
+@media (max-width: 900px) {
+  .options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><div><p class="eyebrow">TASK-135 · design round 1</p><h1>Context engines in the Estate</h1><p class="lede">Where engines such as Akashic and Open Brain live in the Estate, and what an engine's management page holds. Three options on the confirmed frame. Each draws four engines: a rich one (<span class="mono">akashic</span>), a second instance (<span class="mono">akashic-lab</span>), a thin one (<span class="mono">open-brain</span> over <span class="mono">source-mcp</span>) and one that is unreachable (<span class="mono">team-wiki</span>). Placeholder data only.</p></div><button type="button" class="theme-btn" id="theme">Dark</button></header>
+<div class="options">
+<section class="opt" aria-labelledby="opt-a"><div class="opt-head"><span class="opt-letter" aria-hidden="true">A</span><h3 id="opt-a">Engines as an Estate group</h3><p>A tree group under the realm, a list at /estate/engines, and an entity page with six tabs for every engine.</p></div><ul><li class="grp">Where engines appear</li><li><a href="option-a.html#engines"><span>The list and the tree group</span><span>#engines</span></a></li><li><a href="option-a.html#coverage"><span>Coverage: the Documented card</span><span>#coverage</span></a></li><li><a href="option-a.html#service-akashic"><span>The stack that runs Akashic</span><span>#service-akashic</span></a></li><li class="grp">Akashic, the rich page</li><li><a href="option-a.html#akashic"><span>Overview</span><span>#akashic</span></a></li><li><a href="option-a.html#akashic-corpus"><span>Corpus</span><span>#akashic-corpus</span></a></li><li><a href="option-a.html#akashic-retrieval"><span>Retrieval</span><span>#akashic-retrieval</span></a></li><li><a href="option-a.html#akashic-health"><span>Health</span><span>#akashic-health</span></a></li><li><a href="option-a.html#akashic-changes"><span>Changes and capture</span><span>#akashic-changes</span></a></li><li><a href="option-a.html#akashic-settings"><span>Settings</span><span>#akashic-settings</span></a></li><li class="grp">Open Brain, the thin page</li><li><a href="option-a.html#open-brain"><span>Overview</span><span>#open-brain</span></a></li><li><a href="option-a.html#open-brain-corpus"><span>Corpus: not reported</span><span>#open-brain-corpus</span></a></li><li><a href="option-a.html#open-brain-settings"><span>Settings</span><span>#open-brain-settings</span></a></li><li class="grp">Unreachable</li><li><a href="option-a.html#team-wiki"><span>Overview</span><span>#team-wiki</span></a></li><li><a href="option-a.html#team-wiki-health"><span>Health</span><span>#team-wiki-health</span></a></li><li class="grp">Writes and answers</li><li><a href="option-a.html#add"><span>Add engine, in full</span><span>#add</span></a></li><li><a href="option-a.html#plan"><span>The plan a write opens</span><span>#plan</span></a></li><li><a href="option-a.html#ask"><span>An answer's Sources line</span><span>#ask</span></a></li></ul><div class="opt-foot"><a class="open" href="option-a.html">Open option A</a></div></section>
+<section class="opt" aria-labelledby="opt-b"><div class="opt-head"><span class="opt-letter" aria-hidden="true">B</span><h3 id="opt-b">Engines as a knowledge lens of the Estate</h3><p>No tree entry. A Knowledge view beside Coverage, and one full-width report page per engine with Try a search at the top.</p></div><ul><li class="grp">Where engines appear</li><li><a href="option-b.html#knowledge"><span>Knowledge: the lens</span><span>#knowledge</span></a></li><li><a href="option-b.html#documented-by"><span>Documented by, per engine</span><span>#documented-by</span></a></li><li><a href="option-b.html#coverage"><span>Coverage, with the view switch</span><span>#coverage</span></a></li><li class="grp">Akashic, the rich page</li><li><a href="option-b.html#akashic"><span>Report page, from the top</span><span>#akashic</span></a></li><li><a href="option-b.html#akashic-corpus"><span>Corpus</span><span>#akashic-corpus</span></a></li><li><a href="option-b.html#akashic-retrieval"><span>Retrieval</span><span>#akashic-retrieval</span></a></li><li><a href="option-b.html#akashic-capture"><span>Captured</span><span>#akashic-capture</span></a></li><li><a href="option-b.html#akashic-settings"><span>Settings</span><span>#akashic-settings</span></a></li><li class="grp">Open Brain, the thin page</li><li><a href="option-b.html#open-brain"><span>Report page, from the top</span><span>#open-brain</span></a></li><li><a href="option-b.html#open-brain-corpus"><span>Corpus: not reported</span><span>#open-brain-corpus</span></a></li><li><a href="option-b.html#open-brain-settings"><span>Settings</span><span>#open-brain-settings</span></a></li><li class="grp">Unreachable</li><li><a href="option-b.html#team-wiki"><span>Report page</span><span>#team-wiki</span></a></li><li class="grp">Writes and answers</li><li><a href="option-b.html#add"><span>Add engine (as A)</span><span>#add</span></a></li><li><a href="option-b.html#plan"><span>The plan a write opens</span><span>#plan</span></a></li><li><a href="option-b.html#ask"><span>An answer's Sources line</span><span>#ask</span></a></li></ul><div class="opt-foot"><a class="open" href="option-b.html">Open option B</a></div></section>
+<section class="opt" aria-labelledby="opt-c"><div class="opt-head"><span class="opt-letter" aria-hidden="true">C</span><h3 id="opt-c">Engines on the workload, knowledge on the service</h3><p>The engine is a tab of the service that runs it. Engines with no workload here sit in an External engines group.</p></div><ul><li class="grp">Where engines appear</li><li><a href="option-c.html#coverage"><span>Coverage, tree mark, Documented card</span><span>#coverage</span></a></li><li><a href="option-c.html#external"><span>External engines</span><span>#external</span></a></li><li class="grp">Akashic, on its service</li><li><a href="option-c.html#akashic"><span>Service overview</span><span>#akashic</span></a></li><li><a href="option-c.html#akashic-engine"><span>Engine tab: corpus</span><span>#akashic-engine</span></a></li><li><a href="option-c.html#akashic-engine-retrieval"><span>Engine tab: retrieval</span><span>#akashic-engine-retrieval</span></a></li><li><a href="option-c.html#akashic-engine-settings"><span>Engine tab: settings</span><span>#akashic-engine-settings</span></a></li><li><a href="option-c.html#akashic-health"><span>Health: workload and engine</span><span>#akashic-health</span></a></li><li class="grp">Open Brain, the thin page</li><li><a href="option-c.html#open-brain"><span>Overview</span><span>#open-brain</span></a></li><li><a href="option-c.html#open-brain-corpus"><span>Corpus: not reported</span><span>#open-brain-corpus</span></a></li><li><a href="option-c.html#open-brain-settings"><span>Settings</span><span>#open-brain-settings</span></a></li><li class="grp">Unreachable</li><li><a href="option-c.html#team-wiki"><span>Overview</span><span>#team-wiki</span></a></li><li><a href="option-c.html#team-wiki-health"><span>Health</span><span>#team-wiki-health</span></a></li><li class="grp">Writes and answers</li><li><a href="option-c.html#add"><span>Add engine (as A)</span><span>#add</span></a></li><li><a href="option-c.html#plan"><span>The plan a write opens</span><span>#plan</span></a></li><li><a href="option-c.html#ask"><span>An answer's Sources line</span><span>#ask</span></a></li></ul><div class="opt-foot"><a class="open" href="option-c.html">Open option C</a></div></section>
+</div>
+<h2>Side by side</h2>
+<div class="cmp-wrap"><table class="cmp"><thead><tr><th scope="col">Question</th><th scope="col">A. Estate group</th><th scope="col">B. Knowledge lens</th><th scope="col">C. On the workload</th></tr></thead><tbody><tr><th scope="row">Where engines live</th><td>A <b>Context engines</b> group in the tree, under the realm beside the shares. One row per engine with its top flag.</td><td>Nowhere in the tree. A <b>Knowledge</b> view of the Estate page, beside Coverage.</td><td>On the service that runs it, with an engine mark in the tree. The rest in an <b>External engines</b> group.</td></tr><tr><th scope="row">The list of all engines</th><td>One table at /estate/engines.</td><td>The lens: engines against seven things they can report.</td><td>None. External engines have a list; the estate's are found by their mark.</td></tr><tr><th scope="row">The management page</th><td>Entity page, six tabs: Overview, Corpus, Retrieval, Health, Changes, Settings.</td><td>One full-width report page with sections and a sticky section bar. Try a search first.</td><td>Two shapes: an Engine tab on a service (Corpus, Retrieval, Settings), and an entity page for an external engine.</td></tr><tr><th scope="row">A thin engine</th><td>Same tabs; Corpus says it is not reported and offers a sample search.</td><td>Same sections; the lens shows the gaps as cells before the page is opened.</td><td>Always an external engine page, five tabs.</td></tr><tr><th scope="row">1. Matrix: Documented</th><td>The cell stays one pill. Hover or focus opens a card naming each engine with its count.</td><td>The column heading and its cells open <b>Documented by</b>: services against engines.</td><td>The same card as A; engine names open an Engine tab or an external page. Full list on the service's Docs tab.</td></tr><tr><th scope="row">2. Assistant: Here I can</th><td>Profile <code>estate.engine</code> on every engine tab.</td><td>Same profile on the report page; Try a search is on the page, so the search chip matters less.</td><td>The service's profile gains the engine chips; an external engine has <code>estate.engine</code>.</td></tr><tr><th scope="row">3. Sources line</th><td>Engine name links to /estate/engines/&lt;name&gt;.</td><td>Links to the report page.</td><td>Links to the Engine tab or the external page, by where it runs.</td></tr><tr><th scope="row">4. Add engine</th><td>Button on the list. Drawn in full: adapter, form, test search, plan.</td><td>Button on the lens. Same flow.</td><td>Button on External engines. Same flow; where the new engine lands depends on linking it to a workload.</td></tr><tr><th scope="row">5. Capture (TASK-53)</th><td>Approval in the Inbox. A count on Overview, the queue on Changes.</td><td>Approval in the Inbox. A Captured section on the report page.</td><td>Approval in the Inbox. A line on the service Overview, the queue on the Engine tab.</td></tr></tbody></table></div>
+<h2>The same in all three</h2>
+<ul class="notes">
+<li><b>Capabilities drive the page.</b> A section is drawn only when the adapter reports it. The Overview lists what each engine reports and marks which capabilities are proposed by this round.</li>
+<li><b>Retrieval comes from infra-plane's own records</b> of the answers it gave, so it is the same for a rich engine, a thin one and one that is unreachable.</li>
+<li><b>Every write is a plan.</b> Reload, resync, a setting, a secret reference, add, remove and a captured item each carry the "makes a plan" mark and open the plan page.</li>
+<li><b>Settings show where each value comes from</b> (file, environment, in app, default). A token is only ever a secret reference name.</li>
+<li>In each mock-up, the controls above the frame switch theme and width and open the assistant panel, whose "Here I can" set follows the screen.</li>
+</ul>
+<p class="muted">The report with strengths, risks, port capabilities and cards is <span class="mono">REPORT.md</span> beside this page.</p>
+</div>
+<script>
+(() => {
+  const b = document.getElementById("theme");
+  b.addEventListener("click", () => {
+    const r = document.documentElement;
+    r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark";
+    b.textContent = r.dataset.theme === "dark" ? "Light" : "Dark";
+  });
+})();
+</script>
+</body>
+</html>
