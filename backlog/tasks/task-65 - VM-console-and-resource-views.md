@@ -4,7 +4,7 @@ title: VM console and resource views
 status: To Do
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:52:59Z'
+updated_date: '2026-12-12T02:53:24Z'
 labels:
   - placeholder
   - roadmap
@@ -42,4 +42,6 @@ ordinal: 64000
 Assistant design: add metrics, storage and task-history reads to the hypervisor port; they feed the chart and log displays. (Proposed 2026-12-11, docs/design/assistant/capabilities.md.)
 
 Product design (TASK-96): Lives on the VM page: a Resources tab, the console as a header action at full size, and disk expansion as an action that makes a plan (docs/design/product/SPEC.md sections 7.2, 14.3). Uses the chart block and chart tokens from TASK-95 (docs/design/design-system/additions-proposal.md section 3.1).
+
+2026-12-12 Proxmox API review: resource history can come from the new Proxmox metrics adapter (TASK-107, rrddata). Console research: `vncproxy`/`termproxy` plus `vncwebsocket`; check whether an API token (not a ticket) may open them.
 <!-- SECTION:NOTES:END -->
