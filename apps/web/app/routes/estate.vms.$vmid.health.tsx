@@ -19,6 +19,6 @@ export function HydrateFallback() {
   return <p className="text-sm text-muted-foreground">Loading...</p>;
 }
 
-export default function VmHealthTab({ loaderData }: Route.ComponentProps) {
-  return <EntityHealthTab loaderData={loaderData} />;
+export default function VmHealthTab({ loaderData, params }: Route.ComponentProps) {
+  return <EntityHealthTab loaderData={loaderData} hygieneEntity={`vm:${params.vmid}`} />;
 }

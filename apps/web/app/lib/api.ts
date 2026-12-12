@@ -28,7 +28,11 @@ import {
   entityHealthSchema,
   errorEnvelopeSchema,
   type HealthReportView,
+  type HygieneEntityView,
+  type HygieneReportView,
   healthReportSchema,
+  hygieneEntityViewSchema,
+  hygieneReportSchema,
   type InboxItemResponseView,
   type InboxItemView,
   type InboxListView,
@@ -566,6 +570,21 @@ export function getHealthReport(): Promise<HealthReport> {
 /** GET /api/health/entities/:key: the entity's checks, metrics and findings, with its children's. */
 export function getEntityHealth(key: string): Promise<EntityHealth> {
   return request(`/api/health/entities/${encodeURIComponent(key)}`, null, entityHealthSchema);
+}
+
+// ---- Host hygiene (spec 048) ----
+
+export type HygieneEntity = HygieneEntityView;
+export type HygieneReport = HygieneReportView;
+
+/** GET /api/hygiene/:entity. A deployment with no hygiene source answers `configured: false`. */
+export function getHygieneEntity(key: string): Promise<HygieneEntity> {
+  return request(`/api/hygiene/${encodeURIComponent(key)}`, null, hygieneEntityViewSchema);
+}
+
+/** GET /api/hygiene: a row per host and the key table across hosts. */
+export function getHygieneReport(): Promise<HygieneReport> {
+  return request("/api/hygiene", null, hygieneReportSchema);
 }
 
 // ---- Service catalog and coverage (spec 046) ----
