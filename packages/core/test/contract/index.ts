@@ -36,6 +36,11 @@ export {
 } from "./dns-records.contract.js";
 export { type DrillTargetHarness, drillTargetContract } from "./drill-target.contract.js";
 export {
+  type ExpiryFixtures,
+  type ExpiryHarness,
+  expiryContract,
+} from "./expiry.contract.js";
+export {
   type GatewayCallerAuthHarness,
   gatewayCallerAuthContract,
 } from "./gateway-caller-auth.contract.js";

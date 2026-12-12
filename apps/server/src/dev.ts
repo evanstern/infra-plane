@@ -130,6 +130,7 @@ const main = async (): Promise<void> => {
     monitoring,
     storage,
     builtStorage,
+    expiry,
   } = buildDomainServices({
     catalogHolder,
     gatewayHolder,
@@ -178,6 +179,7 @@ const main = async (): Promise<void> => {
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
     ...(storage ? { storage } : {}),
+    ...(expiry ? { expiry } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(drills ? { drills: drills.service } : {}),

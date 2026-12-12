@@ -10,6 +10,7 @@ import {
   type CoverageService,
   createCatalogService,
   createCoverageService,
+  type ExpiryService,
   type HealthService,
   type InboxService,
   type RuntimeInventoryService,
@@ -28,6 +29,8 @@ export interface CatalogWiringOptions {
   readonly inbox?: InboxService;
   /** Backup state for the Backed up and Restore-tested columns. */
   readonly backups?: BackupService;
+  /** Expiry readings for the Expiry column (spec 065). Absent: the column is left out. */
+  readonly expiry?: ExpiryService;
   /** Test seam: the shared Akashic connection instead of one opened from the configuration. */
   readonly akashicClient?: AkashicClient;
 }
@@ -68,6 +71,7 @@ const withAkashicDocs = (
     ...(options.backups ? { backups: options.backups } : {}),
     ...(options.runtime ? { runtime: options.runtime } : {}),
     ...(options.inbox ? { inbox: options.inbox } : {}),
+    ...(options.expiry ? { expiry: options.expiry } : {}),
     docResolves: (ref) => {
       const m = AKASHIC_REF.exec(ref);
       if (m) return known.get(m[1] as string) === true;
@@ -147,4 +151,5 @@ export const buildCoverage = (
     ...(options.backups ? { backups: options.backups } : {}),
     ...(options.runtime ? { runtime: options.runtime } : {}),
     ...(options.inbox ? { inbox: options.inbox } : {}),
+    ...(options.expiry ? { expiry: options.expiry } : {}),
   });

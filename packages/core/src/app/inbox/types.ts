@@ -4,6 +4,7 @@ import type {
   DeployRecordView,
   DriftCheckView,
   DriftReport,
+  ExpiryReportView,
   ForecastDetail,
   HealthReportView,
   HygieneReportView,
@@ -51,6 +52,8 @@ export interface CollectContext {
   readonly secrets?: SecretInventory;
   /** The host hygiene report (spec 048); absent when no hygiene source is configured. */
   readonly hygiene?: HygieneReportView;
+  /** The expiry report (spec 065); absent when no expiry source is configured. */
+  readonly expiry?: ExpiryReportView;
   /** Throwaway drill targets left behind (spec 049); absent when drills are not configured. */
   readonly drillLeftovers?: readonly DrillLeftover[];
   /** Restore drills are configured (spec 049): the unproven item then offers "Plan a drill". */

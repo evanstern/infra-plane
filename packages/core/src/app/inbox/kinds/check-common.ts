@@ -63,6 +63,14 @@ export interface CheckItemParts {
   readonly action: (page: EntityPage | null, check: HealthCheckView) => InboxLink;
 }
 
+/**
+ * A detector the expiry service declares for one threshold of one item or tunnel (spec 065 D9).
+ * It exists only to push through alert routes; the Inbox shows the expiry.* item of the subject
+ * instead, so the check kinds and the alert group item leave it out (D8).
+ */
+export const isExpiryDetectorCheck = (c: Pick<HealthCheckView, "source" | "name">): boolean =>
+  c.source === "detectors" && c.name.startsWith("expiry:");
+
 const sourceStatus = (ctx: CollectContext, name: string): HealthSourceStatus | undefined =>
   ctx.health?.sources.find((s) => s.name === name);
 
@@ -72,7 +80,7 @@ export const checkItems = (
   parts: Omit<CheckItemParts, "check">,
 ): InboxItem[] =>
   (ctx.health?.checks ?? [])
-    .filter((c) => c.state === parts.state)
+    .filter((c) => c.state === parts.state && !isExpiryDetectorCheck(c))
     .map((check) => {
       const page = pageOf(check.entity, ctx);
       const status = sourceStatus(ctx, check.source);

@@ -154,6 +154,22 @@ export const ERROR_CODES = {
     retryable: false,
     message: "Those host access settings are not valid.",
   },
+  // Expiry watch (spec 065).
+  "expiry.conflict": {
+    status: 409,
+    retryable: false,
+    message: "The expiry windows changed; reload and try again.",
+  },
+  "expiry.invalid": {
+    status: 400,
+    retryable: false,
+    message: "Those expiry windows are not valid.",
+  },
+  "expiry.not_configured": {
+    status: 409,
+    retryable: false,
+    message: "No expiry source is configured.",
+  },
   // MCP auth gateway (spec 077). The `gateway.*` codes travel in the gateway route's refusals and
   // as the `data` of a JSON-RPC error; `mcp_upstream.*` belong to the Settings API.
   "gateway.unknown_upstream": {

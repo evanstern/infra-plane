@@ -56,6 +56,7 @@ export default [
     route("changes", "routes/estate.shares.$instance.$share.changes.tsx"),
   ]),
   route("estate/reports/storage", "routes/estate.reports.storage.tsx"),
+  route("estate/reports/expiry", "routes/estate.reports.expiry.tsx"),
   route("estate/map", "routes/estate.map.tsx"),
   route("estate/reports/backups", "routes/estate.reports.backups.tsx"),
   route("estate/reports/backups/:key", "routes/estate.reports.backups.$key.tsx"),
