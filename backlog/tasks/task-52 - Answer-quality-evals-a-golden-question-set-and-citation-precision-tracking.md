@@ -1,11 +1,11 @@
 ---
 id: TASK-52
 title: 'Answer-quality evals: a golden question set and citation-precision tracking'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T03:24:51Z'
+updated_date: '2026-12-12T03:34:21Z'
 labels:
   - placeholder
   - roadmap
@@ -37,10 +37,10 @@ ordinal: 51000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A demo golden set runs in CI against fakes and fails below its thresholds, naming the case
-- [ ] #2 Citation precision and recall, abstention accuracy, judge-verified rate and latency are scored per case and per run
-- [ ] #3 The operator runs a site set from Settings and sees metrics and a trend across runs, with no site data in the repo
-- [ ] #4 Judge replies in common non-canonical shapes parse; parse is recorded only for unreadable replies
+- [x] #1 A demo golden set runs in CI against fakes and fails below its thresholds, naming the case
+- [x] #2 Citation precision and recall, abstention accuracy, judge-verified rate and latency are scored per case and per run
+- [x] #3 The operator runs a site set from Settings and sees metrics and a trend across runs, with no site data in the repo
+- [x] #4 Judge replies in common non-canonical shapes parse; parse is recorded only for unreadable replies
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -59,4 +59,13 @@ Product design (TASK-96): No operator screen beyond a results page under Setting
 Operator answers 2026-12-12 (decision cards): full metric set; real-gateway runs inside the deployment.
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 1 (T001-T005) done: 155a0ce..6bfab24. Full check 167/168 (store-postgres). Demo set 10/10 cases, all rates 1.0, no parse reasons. Eval tag on ConversationRecord hides eval turns from history. Judge words SUPPORTED/PARTIAL/UNSUPPORTED, PARTIAL maps to unsupported (no wire or ADR-0010 change); tolerant parse with replay tests. pnpm eval:demo is a server CLI run in check.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 2 (T006-T010) done: 602ddd0..e76e277. Full check 167/168 (store-postgres). eval-run records, IP_EVAL_SETS (name=path pairs, validated at startup), demo set offered with IP_FAKE_SOURCE, /api/evals routes (operator-only), Settings > Answer quality with runs, sparkline trend and case table. Screens reviewed.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Answer-quality evals: golden sets (zod schema; demo set over fake sources in the repo, site sets via IP_EVAL_SETS outside it), a runner that asks through the real Qa service with eval turns hidden from history, and the full metric set (citation precision and recall, abstention accuracy, judge-verified rate with reasons, latency). pnpm eval:demo runs in check against thresholds. Settings > Answer quality starts runs, stores eval-run records and shows a trend. The judge prompt asks for one of three words and its parse tolerates common shapes; ADR-0010 unchanged.
+<!-- SECTION:FINAL_SUMMARY:END -->
