@@ -6,6 +6,7 @@
 import type {
   LogCountInput,
   LogCounts,
+  LogDraftInput,
   LogNativeInput,
   LogQueryInput,
   LogQueryPage,
@@ -13,11 +14,13 @@ import type {
   LogWindow,
   NewSinceQuery,
   PatternReport,
+  QueryDraft,
   StoreLogLineView,
 } from "@infra-plane/contracts";
 import { GateError } from "../../domain/plan.js";
 import { redactSecrets } from "../../domain/redact.js";
 import { isPortError } from "../../ports/errors.js";
+import type { LlmProviderPort } from "../../ports/llm-provider.js";
 import type {
   LogLinesResult,
   LogQuery,
@@ -25,6 +28,7 @@ import type {
   StoreLogLine,
 } from "../../ports/log-query.js";
 import { redactAndCutLine } from "../runtime-logs.js";
+import { draftQuery } from "./draft.js";
 import {
   DEFAULT_LOG_LABELS,
   entityOfLine,
@@ -58,6 +62,10 @@ export interface LogServiceOptions {
   readonly limits?: Partial<LogLimits>;
   /** Time one store call may take. Default 10 000 ms. */
   readonly timeoutMs?: number;
+  /** The model that drafts queries from questions; without one, `draft` says it is unavailable. */
+  readonly llm?: LlmProviderPort;
+  /** The operator's IANA zone (IP_TIMEZONE), told to the drafter. Default UTC. */
+  readonly timezone?: string;
 }
 
 export interface LogService {
@@ -66,6 +74,10 @@ export interface LogService {
   count(input: LogCountInput): Promise<LogCounts>;
   /** Patterns new in the last `hours` (default 24) against the `hours` before, or rising 10x. */
   newSince(input: NewSinceQuery): Promise<PatternReport>;
+  /** True when a model is configured to draft queries. */
+  readonly draftAvailable: boolean;
+  /** A draft of a query from a question; never calls the store. */
+  draft(input: LogDraftInput): Promise<QueryDraft>;
   /** The store as Settings shows it. */
   view(): LogStoreView;
 }
@@ -240,6 +252,25 @@ export const createLogService = (opts: LogServiceOptions): LogService => {
   };
 
   return {
+    draftAvailable: opts.llm !== undefined,
+
+    async draft(input) {
+      if (!opts.llm)
+        throw new GateError("logs.draft_failed", "The language model is not configured.");
+      const world = await opts.world();
+      return draftQuery(
+        {
+          llm: opts.llm,
+          world,
+          labels,
+          now: opts.clock(),
+          timezone: opts.timezone ?? "UTC",
+          timeoutMs,
+        },
+        input.question,
+      );
+    },
+
     async newSince(input) {
       const hours = input.hours ?? 24;
       const world = await opts.world();

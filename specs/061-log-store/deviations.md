@@ -125,3 +125,22 @@ starts at point minus step. The first and last buckets can include lines up to o
   with older lines left; a pattern then called "new" may only be unsampled in the earlier window.
 - The example line is the pattern's newest sampled line, redacted and cut; `firstSeen` is the
   oldest sampled line. A rising factor is rounded to one decimal.
+
+## D11. Drafting details (T009)
+
+- The drafter calls `LlmProviderPort.complete` with purpose `answer` (one reply, not a stream), at
+  most 700 tokens, and asks for one JSON object with `kind`, `reading`, `entities`, `terms`,
+  `exclude`, `level`, `window`, `from`, `to` and `metric`. Times are normalised to UTC `Z` strings
+  (the wire schema takes no offsets). A reply with `from` ignores `window`.
+- The prompt names at most 200 entity keys (services, stacks, VMs, hosts, nodes, then workloads, in
+  that order); VM and workload keys carry their names in parentheses so a question can find them.
+- A model that cannot be reached, or is not configured, is `logs.draft_failed` with a message that
+  says so ("The language model could not be reached."); invalid output after the one retry is
+  `logs.draft_failed` with "Could not read that question." The question box (T013) keeps its
+  fields as they were in both cases.
+- An entity the model names that cannot be placed stays in `query.entities` and is listed in
+  `unplaced`; so is a metric draft's entity. The draft never reads the store; `compile` is not
+  called either.
+- SC-002's ten questions run through `createFakeLlm` with scripted replies, in
+  `packages/llm-fake/test/log-drafts.test.ts` (core tests cannot import the fake package); the
+  core tests use the in-test stub LLM, whose `complete` is the judge path.
