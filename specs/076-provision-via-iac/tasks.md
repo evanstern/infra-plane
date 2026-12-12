@@ -17,7 +17,7 @@
 ## Phase 1: Contracts, ports, rendering
 
 - [x] T001 contracts provisioning.ts; plans.ts `iac` target and `iac.apply`; error codes; tests
-- [ ] T002 IaC runner port optional methods and hypervisor port additions, capability flags, contract suites; ADR-0064 (supersedes ADR-0061's read-only decision; ADR-0061 status updated)
+- [x] T002 IaC runner port optional methods and hypervisor port additions, capability flags, contract suites; ADR-0064 (supersedes ADR-0061's read-only decision; ADR-0061 status updated)
 - [ ] T003 Rendering and escaping (R4), cloud-init preview, profile validation; tests
 
 ## Phase 2: Adapters
