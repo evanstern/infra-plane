@@ -129,7 +129,7 @@ describe("runGoldenSet", () => {
     const started: string[] = [];
     const qa: Qa = {
       ...h.qa,
-      run: (c, emit, o) => {
+      run: (c) => {
         started.push(c.answer.question);
         return new Promise(() => undefined);
       },
@@ -172,7 +172,10 @@ describe("runGoldenSet", () => {
   it("times turns with the injected clock", async () => {
     const h = makeQa({ answer: answers });
     let t = Date.parse("2026-12-12T10:00:00Z");
-    const clock = () => new Date((t += 7));
+    const clock = () => {
+      t += 7;
+      return new Date(t);
+    };
     const r = await runGoldenSet(deps(h, { clock }), set(backups), { concurrency: 1 });
     expect(r.cases[0]).toMatchObject({ answerMs: 7, judgeMs: 7 });
     expect(r.startedAt < r.finishedAt).toBe(true);

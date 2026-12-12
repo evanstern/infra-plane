@@ -7,7 +7,7 @@
 - [x] T003 Core: runner through the Qa service (eval tag hidden from history, concurrency,
       deadlines, cancel); tests with fakes
 - [x] T004 Core: judge prompt and tolerant parse; replay tests of reply shapes
-- [ ] T005 Demo golden set and thresholds over fake sources; `pnpm eval:demo` in `pnpm check`;
+- [x] T005 Demo golden set and thresholds over fake sources; `pnpm eval:demo` in `pnpm check`;
       a test proving it fails when a required citation is dropped
 
 ## Phase 2: Records, API, web

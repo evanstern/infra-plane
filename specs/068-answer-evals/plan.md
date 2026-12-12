@@ -18,7 +18,7 @@ parser tolerance change.
 - Contracts: golden set and case schemas, thresholds, eval-run record and views.
 - Core: `app/evals/{golden,score,runner,service}.ts`; Qa tag for eval turns excluded from
   history; judge prompt and parser in `qa-judge.ts`.
-- CI: `scripts/eval-demo.mjs` (or a vitest project) run by `pnpm eval:demo` inside `pnpm check`.
+- CI: `apps/server/src/eval-demo{,-cli}.ts`, run by `pnpm eval:demo` (a turbo task) inside `pnpm check`.
 - API: `GET /api/evals/sets`, `POST /api/evals/runs`, `GET /api/evals/runs`, `GET
   /api/evals/runs/:id`; audit `eval.*`; operator-only.
 - Web: Settings > Answer quality (sets, start a run, runs with metrics, trend, case table linking
