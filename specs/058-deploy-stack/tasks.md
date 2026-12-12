@@ -21,7 +21,7 @@
 
 - [x] T003 [P] packages/deploy-fake (scripted events, previews, failures; demo)
 - [x] T004 packages/deploy-exec: ansible, compose, script over one argument-vector exec core with deadline, env allowlist and redaction (R3), tested with fake executables
-- [ ] T005 iac-dir git revisions and old files (R2) against a fixture git repo; desired-fake two shop revisions
+- [x] T005 iac-dir git revisions and old files (R2) against a fixture git repo; desired-fake two shop revisions
 
 ## Phase 3: Core
 

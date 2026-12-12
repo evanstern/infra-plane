@@ -47,3 +47,16 @@ describe("createDemoDesiredState", () => {
     ]);
   });
 });
+
+describe("demo shop revisions (spec 058)", () => {
+  it("serves two revisions of the shop, the second current", async () => {
+    const { createDemoDesiredState, DEMO_SHOP_REVISIONS } = await import("../src/index.js");
+    const d = createDemoDesiredState();
+    const ref = { host: "docker-example-01", stack: "shop" };
+    expect((await d.revision(ref)).revision).toBe(DEMO_SHOP_REVISIONS.second);
+    const old = await d.files(ref, DEMO_SHOP_REVISIONS.first);
+    expect(old[0]?.content).toContain("web:4.1.0");
+    const now = await d.files(ref, DEMO_SHOP_REVISIONS.second);
+    expect(now[0]?.content).toContain("web:4.2.0");
+  });
+});
