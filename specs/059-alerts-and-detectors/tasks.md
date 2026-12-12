@@ -32,7 +32,7 @@
 - [x] T007 Placement (R3) tests then implementation
 - [x] T008 Dedupe and grouping (R4), including down-check folding, tests then implementation
 - [x] T009 Routing (R5) and the delivery queue with backoff and `notification` records, tests then implementation
-- [ ] T010 Alert service: intake, stale resolution, evaluation loop, group views; tests
+- [x] T010 Alert service: intake, stale resolution, evaluation loop, group views; tests
 
 ## Phase 4: Core detectors, operations, timeline, Q&A
 
