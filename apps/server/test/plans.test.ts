@@ -1,11 +1,12 @@
 // US2 over both surfaces (T066, T067; the surface half of SC-004): plan → approve → apply through
 // the UI API and through MCP tools, every refusal case refused AND audited, no approve tool.
-import type { AuditEntry } from "@infra-plane/core";
+
 import {
   planLogEndFrameSchema,
   planLogLineFrameSchema,
   planLogTruncatedFrameSchema,
 } from "@infra-plane/contracts";
+import type { AuditEntry } from "@infra-plane/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Harness, ORIGIN, signIn, startHarness } from "./harness.js";
 
