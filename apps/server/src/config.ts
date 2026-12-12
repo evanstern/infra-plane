@@ -196,6 +196,12 @@ export type DrillConfig = {
       readonly vmidRange: DrillVmidRange;
       readonly node: string;
       readonly storage: string;
+      /** The resource pool the restored VM joins (spec 080 D1); null: none. */
+      readonly pool: string | null;
+      /** The memory limit of a restored VM in MiB (spec 080 D2); null: none. */
+      readonly memoryMib: number | null;
+      /** The budget of the restore task in minutes (spec 080 D4). */
+      readonly restoreTimeoutMin: number;
     }
 );
 
@@ -739,6 +745,9 @@ const schema = z.object({
   IP_DRILL_VMID_RANGE: optional,
   IP_DRILL_NODE: optional,
   IP_DRILL_STORAGE: optional,
+  IP_DRILL_POOL: optional,
+  IP_DRILL_MEMORY_MIB: optional,
+  IP_DRILL_RESTORE_TIMEOUT_MIN: optional,
   IP_DRILLS_FILE: optional,
   IP_CATALOG: z
     .enum(["akashic", "file", "fake"], {
@@ -1169,6 +1178,19 @@ const drillsFileSchema = z.array(
     })
     .strict(),
 );
+
+/** Parses an optional whole number within bounds, or returns the rule it breaks. */
+const parseWholeNumber = (
+  text: string | undefined,
+  min: number,
+  max: number,
+): number | null | string => {
+  if (text === undefined) return null;
+  if (!/^\d+$/.test(text.trim())) return `must be a whole number from ${min} to ${max}`;
+  const n = Number(text.trim());
+  if (n < min || n > max) return `must be a whole number from ${min} to ${max}`;
+  return n;
+};
 
 /** Parses "a-b" into an inclusive range, or returns the rule it breaks. */
 const parseVmidRange = (text: string): DrillVmidRange | string => {
@@ -2991,6 +3013,9 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       "IP_DRILL_VMID_RANGE",
       "IP_DRILL_NODE",
       "IP_DRILL_STORAGE",
+      "IP_DRILL_POOL",
+      "IP_DRILL_MEMORY_MIB",
+      "IP_DRILL_RESTORE_TIMEOUT_MIN",
       "IP_DRILLS_FILE",
     ] as const) {
       if (e[k] !== undefined) problems.push(`${k}: is only used with IP_DRILL`);
@@ -3008,7 +3033,14 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       declarations,
     };
     if (e.IP_DRILL === "fake") {
-      for (const k of ["IP_DRILL_VMID_RANGE", "IP_DRILL_NODE", "IP_DRILL_STORAGE"] as const) {
+      for (const k of [
+        "IP_DRILL_VMID_RANGE",
+        "IP_DRILL_NODE",
+        "IP_DRILL_STORAGE",
+        "IP_DRILL_POOL",
+        "IP_DRILL_MEMORY_MIB",
+        "IP_DRILL_RESTORE_TIMEOUT_MIN",
+      ] as const) {
         if (e[k] !== undefined) problems.push(`${k}: is only used with IP_DRILL=proxmox`);
       }
       drill = { source: "fake", ...declared };
@@ -3022,12 +3054,36 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       const range =
         e.IP_DRILL_VMID_RANGE === undefined ? null : parseVmidRange(e.IP_DRILL_VMID_RANGE);
       if (typeof range === "string") problems.push(`IP_DRILL_VMID_RANGE: ${range}`);
-      if (range && typeof range !== "string" && e.IP_DRILL_NODE && e.IP_DRILL_STORAGE) {
+      const pool = e.IP_DRILL_POOL ?? null;
+      if (pool !== null && !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(pool)) {
+        problems.push(
+          "IP_DRILL_POOL: must start with a letter or digit and hold only letters, digits, dot, underscore and hyphen",
+        );
+      }
+      const memoryMib = parseWholeNumber(e.IP_DRILL_MEMORY_MIB, 512, 1_048_576);
+      if (typeof memoryMib === "string") {
+        problems.push(`IP_DRILL_MEMORY_MIB: ${memoryMib}`);
+      }
+      const restoreMin = parseWholeNumber(e.IP_DRILL_RESTORE_TIMEOUT_MIN, 5, 1440);
+      if (typeof restoreMin === "string") {
+        problems.push(`IP_DRILL_RESTORE_TIMEOUT_MIN: ${restoreMin}`);
+      }
+      if (
+        range &&
+        typeof range !== "string" &&
+        e.IP_DRILL_NODE &&
+        e.IP_DRILL_STORAGE &&
+        typeof memoryMib !== "string" &&
+        typeof restoreMin !== "string"
+      ) {
         drill = {
           source: "proxmox",
           vmidRange: range,
           node: e.IP_DRILL_NODE,
           storage: e.IP_DRILL_STORAGE,
+          pool: pool !== null && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(pool) ? pool : null,
+          memoryMib,
+          restoreTimeoutMin: restoreMin ?? 120,
           ...declared,
         };
       }
