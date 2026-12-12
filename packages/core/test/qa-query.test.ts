@@ -233,6 +233,27 @@ describe("runQuery with entity names (spec 091)", () => {
     expect(out.chunks.map((c) => c.itemId)).toEqual(["both"]);
   });
 
+  it("does not count an entity search that finds nothing new twice", async () => {
+    const a = createStubSource({
+      name: "history",
+      items: [{ id: "h1", content: "x" }],
+      hitIds: ["h1"],
+    });
+    const b = createStubSource({
+      name: "docs",
+      items: [{ id: "d1", content: "restart zebra-vm" }],
+      hitIds: ["d1"],
+    });
+    // Both sources rank at 1; history would double its score if its repeat counted.
+    const out = await runQuery(
+      { ...opts([b, a]), entityNames: ["zebra-vm"] },
+      "how do I restart zebra-vm",
+    );
+    expect(out.chunks.map((c) => c.itemId)).toEqual(["d1", "h1"]);
+    const out2 = await runQuery(opts([b, a]), "how do I restart zebra-vm");
+    expect(out2.chunks.map((c) => c.itemId)).toEqual(out.chunks.map((c) => c.itemId));
+  });
+
   it("counts a failed or slow entity search against its source", async () => {
     const down = createStubSource({ name: "docs", items: [{ id: "a", content: "zebra-vm" }] });
     const search = down.search.bind(down);

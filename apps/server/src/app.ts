@@ -71,6 +71,7 @@ import { buildDeployWiring } from "./deploy-wiring.js";
 import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
 import { withEngines } from "./engines-wiring.js";
+import { buildEntityNames } from "./entity-names.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { buildEvals } from "./evals-wiring.js";
 import { type BuiltExpiry, buildExpiry } from "./expiry-wiring.js";
@@ -365,8 +366,11 @@ export const buildQaService = (
    * Qa. Absent: no tool phase. Even when given, a model without `toolCalling` never uses it.
    */
   services?: () => OperationServices,
+  /** Names the estate knows, for entity-aware retrieval (spec 091). */
+  entityNames?: () => Promise<readonly string[]>,
 ): Qa =>
   createQa({
+    ...(entityNames ? { entityNames } : {}),
     ...(services
       ? { tools: { registry: operationRegistry, services, toolSet: CHAT_BASE_TOOL_SET } }
       : {}),
@@ -745,7 +749,14 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     });
   // A scheduler built at start-up (before this app) runs `digest.weekly` through its binding.
   deps.reportBinding?.bind(reports);
-  const qaService: Qa = deps.qaService ?? buildQaService(deps, qaPorts, () => services);
+  const qaService: Qa =
+    deps.qaService ??
+    buildQaService(
+      deps,
+      qaPorts,
+      () => services,
+      buildEntityNames({ inventory: domain.inventory, ...(catalog ? { catalog } : {}) }),
+    );
   const documents = createDocumentService({
     sources: qaPorts.sources,
     deadlineMs: qaPorts.sourceDeadlineMs,

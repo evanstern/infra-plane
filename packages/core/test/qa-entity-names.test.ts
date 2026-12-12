@@ -64,3 +64,10 @@ describe("entityNames in the Q&A path", () => {
     expect(reads).toBe(2);
   });
 });
+
+describe("the no-further-notes rule", () => {
+  it("is in the system prompt as rule 9", async () => {
+    const { SYSTEM_PROMPT } = await import("../src/app/qa-prompts.js");
+    expect(SYSTEM_PROMPT).toMatch(/^9\. Never state that no other or no further notes/m);
+  });
+});
