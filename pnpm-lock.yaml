@@ -679,6 +679,26 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/dns-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/dns-pihole:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/drill-fake:
     dependencies:
       '@infra-plane/core':
@@ -894,6 +914,26 @@ importers:
         version: link:../config
 
   packages/notifier-gotify:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/proxy-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/proxy-traefik-file:
     dependencies:
       '@infra-plane/core':
         specifier: workspace:*
