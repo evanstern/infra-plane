@@ -915,7 +915,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   );
 
   // Everything else is the UI (assets, then React Router pages). Mounted last.
-  if (deps.web !== false) mountWeb(app, deps.web ?? {});
+  if (deps.web !== false) mountWeb(app, { timeZone: deps.config.timeZone, ...(deps.web ?? {}) });
 
   return app;
 };
