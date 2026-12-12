@@ -29,7 +29,7 @@
 ## Phase 3: Core
 
 - [x] T007 Image-updates service: merge across sources, records `image-update-check` and `image-update`, stale handling, deploy-plan absorption (R4)
-- [ ] T008 Summaries (R5) with untrusted wrapping; tests with the fake LLM
+- [x] T008 Summaries (R5) with untrusted wrapping; tests with the fake LLM
 - [ ] T009 Inbox kind `image.update`; job kind `image-updates.read`; operations `list_image_updates` and `image_open_bump_pr` (R6, confirm card, operator-only); golden tool lists; Timeline event; tests
 - [ ] T010 Redaction test (FR-010)
 
