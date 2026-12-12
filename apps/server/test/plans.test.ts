@@ -1,6 +1,11 @@
 // US2 over both surfaces (T066, T067; the surface half of SC-004): plan → approve → apply through
 // the UI API and through MCP tools, every refusal case refused AND audited, no approve tool.
 import type { AuditEntry } from "@infra-plane/core";
+import {
+  planLogEndFrameSchema,
+  planLogLineFrameSchema,
+  planLogTruncatedFrameSchema,
+} from "@infra-plane/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Harness, ORIGIN, signIn, startHarness } from "./harness.js";
 
@@ -49,6 +54,27 @@ const api = (op: Operator, method: string, path: string, body?: unknown) =>
   });
 
 const enc = encodeURIComponent;
+
+/** The `event:` and `data:` of each block of a server-sent event body. */
+const sseFrames = (body: string): { event: string; data: string }[] =>
+  body
+    .split("\n\n")
+    .map((block) => {
+      const lines = block.split("\n");
+      return {
+        event:
+          lines
+            .find((l) => l.startsWith("event:"))
+            ?.slice(6)
+            .trim() ?? "",
+        data:
+          lines
+            .find((l) => l.startsWith("data:"))
+            ?.slice(5)
+            .trim() ?? "",
+      };
+    })
+    .filter((f) => f.event !== "");
 
 const plan = async (op: Operator, action: string, vmid: number, params: object = {}) => {
   const res = await api(op, "POST", "/api/plans", { action, vmid, params });
@@ -140,6 +166,68 @@ describe("UI: plan → approve → apply", () => {
     const text = await res.text();
     expect(text).toContain("event: line");
     expect(text).toContain("event: end");
+  });
+
+  it("every frame of the task log stream parses against its contract schema", async () => {
+    const op = await signInOperator();
+    const p = await plan(op, "vm.reboot", 9002);
+    await approve(op, p.body);
+    await apply(op, p.body.id);
+    const res = await api(op, "GET", `/api/plans/${enc(p.body.id)}/log`);
+    const frames = sseFrames(await res.text());
+    const kinds = new Set(frames.map((f) => f.event));
+    expect(kinds).toEqual(new Set(["line", "end"]));
+    for (const f of frames) {
+      const schema = f.event === "line" ? planLogLineFrameSchema : planLogEndFrameSchema;
+      expect(schema.safeParse(JSON.parse(f.data)).success, f.data).toBe(true);
+    }
+    expect(JSON.parse(frames.at(-1)?.data ?? "{}")).toEqual({
+      status: "applied",
+      outcome: "succeeded",
+    });
+  });
+
+  it("a cut task log sends a truncated frame that parses against its schema", async () => {
+    const small = await startHarness({ taskLogMaxLines: 1 });
+    try {
+      const r = await signIn(small, "operator@example.internal");
+      const ctx = await small.app.request("/__test/web-context", {
+        headers: { cookie: `ip_session=${r.cookie}` },
+      });
+      const op = {
+        cookie: r.cookie ?? "",
+        csrf: ((await ctx.json()) as { csrfToken: string }).csrfToken,
+      };
+      const call = (method: string, path: string, body?: unknown) =>
+        small.app.request(path, {
+          method,
+          headers: {
+            cookie: `ip_session=${op.cookie}`,
+            origin: ORIGIN,
+            "x-csrf-token": op.csrf,
+            "content-type": "application/json",
+          },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        });
+      const made = (await (
+        await call("POST", "/api/plans", { action: "vm.reboot", vmid: 9002, params: {} })
+      ).json()) as PlanBody;
+      await call("POST", `/api/plans/${enc(made.id)}/approve`, { planVersion: made.version });
+      await call("POST", `/api/plans/${enc(made.id)}/apply`, {});
+      const frames = sseFrames(await (await call("GET", `/api/plans/${enc(made.id)}/log`)).text());
+      const truncated = frames.filter((f) => f.event === "truncated");
+      expect(truncated.length).toBeGreaterThan(0);
+      for (const f of truncated) {
+        expect(planLogTruncatedFrameSchema.safeParse(JSON.parse(f.data)).success, f.data).toBe(
+          true,
+        );
+      }
+      for (const f of frames.filter((x) => x.event === "line")) {
+        expect(planLogLineFrameSchema.safeParse(JSON.parse(f.data)).success, f.data).toBe(true);
+      }
+    } finally {
+      await small.close();
+    }
   });
 
   it("carries receive times on line events, identical on replay", async () => {
