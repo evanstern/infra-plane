@@ -1,9 +1,8 @@
 # Feature Specification: Weekly ops digest
 
 **Feature branch:** `claude/project-thread-k8jklu` · **Card:** TASK-58 · **Spec:** 054
-**Status:** Draft. Who writes the digest (W2-OC-1) is on a decision card to the operator; this
-draft follows the recommended answer (infra-plane's own scheduled job) and is revised if the
-operator picks a scheduled agent run.
+**Status:** Final. Operator answer, 2026-12-12 (decision card): infra-plane's own scheduled
+job writes the digest (W2-OC-1); Q1 stays open.
 
 ## Context
 

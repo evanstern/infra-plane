@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T01:06:44Z'
+updated_date: '2026-12-12T01:20:42Z'
 labels:
   - placeholder
   - roadmap
@@ -58,4 +58,8 @@ Product design (TASK-96): Lives on the Agents page under Reports, with a Timelin
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 1 (T001-T005) done: 63d8eaa..0a92ffb. Full check 134/135 (store-postgres needs Docker). agent-report record (written once with put), digest.weekly job (effect record) with late-bound report service, five sections through existing services, LLM overviews with citations checked per section, /api/agents/reports, timeline kind report.written. Coverage keeps no history, so Drifted lists gaps open now.
+
+Operator answer 2026-12-12 (decision card): infra-plane's own scheduled job writes the digest.
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 2 (T006-T009) done: 5ec708f..f7dabf2. Full check 134/135 (store-postgres). Reports section, report page with citation chips, suggested weekly schedule, e2e/reports.spec.ts (CI proves).
 <!-- SECTION:NOTES:END -->
