@@ -212,7 +212,7 @@ export function ShareEntriesTable({
     );
   }
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <Table aria-label={`Shares of ${instance}`}>
         <TableHeader>
           <TableRow>

@@ -253,3 +253,40 @@ test.describe("header overlap with the panel open", () => {
     });
   }
 });
+
+test.describe("suggestion strip does not widen the page", () => {
+  for (const width of [1440, 390]) {
+    test(`more chips than fit leave the page without a sideways scroll at ${width} px`, async ({
+      page,
+    }) => {
+      await signIn(page);
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/estate/vms/9001");
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await page.getByRole("button", { name: "Assistant" }).click();
+      await expect(panel(page)).toBeVisible();
+      await askInPanel(page, Q1, 0);
+
+      const strip = panel(page).locator("[data-slot=suggestion-strip]");
+      await expect(strip).toBeVisible();
+      // Make sure the strip holds more chips than fit, so chips lie outside its visible area.
+      await strip.evaluate((el) => {
+        const first = el.querySelector("[data-slot=suggestion-chip]");
+        if (!first) return;
+        while (el.scrollWidth <= el.clientWidth) {
+          el.appendChild(first.cloneNode(true));
+        }
+      });
+      const overflowing = await strip.evaluate((el) => el.scrollWidth > el.clientWidth);
+      expect(overflowing).toBe(true);
+
+      const result = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+        scrollX: window.scrollX,
+      }));
+      expect(result.scrollWidth).toBeLessThanOrEqual(result.clientWidth);
+      expect(result.scrollX).toBe(0);
+    });
+  }
+});

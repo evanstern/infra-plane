@@ -167,6 +167,24 @@ describe("health service", () => {
     expect(typeof m[0]?.at).toBe("string");
   });
 
+  it("places a sample that names its entity there, with no placement rules (spec 106)", async () => {
+    const hv = createStubMetricsSource("hypervisor-example", [
+      { ...host({ name: "pve-example", diskPct: 30 }, new Date(T0)), entity: "node:pve-example" },
+      { ...host({ name: "unmatched-name", diskPct: 40 }, new Date(T0)), entity: "vm:9002" },
+    ]);
+    const svc = createHealthService(
+      { metricsSources: [{ port: hv, placement: { group: "ignore", name: "ignore" } }] },
+      { clock: () => new Date(T0), vms: { snapshot: () => ({ vms: [vm(9002, "demo-db")] }) } },
+    );
+    await svc.refreshNow();
+    const m = svc.report().metrics;
+    expect(m.find((x) => x.name === "pve-example")).toMatchObject({
+      entity: "node:pve-example",
+      source: "hypervisor-example",
+    });
+    expect(m.find((x) => x.name === "unmatched-name")?.entity).toBe("vm:9002");
+  });
+
   it("works with a runtime and no sources, and with sources and no runtime", async () => {
     const { svc } = await setup({ withRuntime: false });
     const r = svc.report();

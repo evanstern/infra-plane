@@ -1,9 +1,10 @@
 ---
 id: TASK-131
 title: 'Drill adapter: wait for the two config tasks before the restore step ends'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-12T06:17:00Z'
+updated_date: '2026-12-12T20:02:56Z'
 labels:
   - proxmox
   - bug
@@ -20,7 +21,19 @@ Found 2026-12-12 while preparing live test 9, by reading packages/drill-proxmox/
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 prepare() waits for both config tasks, and a failed config task fails the restore step
-- [ ] #2 A test with a stand-in that finishes the config tasks late shows the start step still passes
-- [ ] #3 The network change is confirmed complete before the tag is written
+- [x] #1 prepare() waits for both config tasks, and a failed config task fails the restore step
+- [x] #2 A test with a stand-in that finishes the config tasks late shows the start step still passes
+- [x] #3 The network change is confirmed complete before the tag is written
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Already done by TASK-112 (commit c8610dc6, PR on main): setConfig in packages/drill-proxmox/src/adapter.ts waits for each config task with waitTask, prepare() awaits the network change before it writes the tag, and a failed config task fails the step and destroys the VM. Tests in packages/drill-proxmox/test/adapter.test.ts: 'waits for the config tasks, so the memory is applied before any start' (the fake applies a config change only when its task ends, after configPolls polls, and start passes) and 'removes the VM when a config task fails'. Checked 2026-12-12 for the wave-4 runbook (lane C).
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+No code change: TASK-112 (c8610dc6) already made prepare() wait for both config tasks in order, with tests for late and failed config tasks.
+<!-- SECTION:FINAL_SUMMARY:END -->

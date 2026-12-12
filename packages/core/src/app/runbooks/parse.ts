@@ -2,7 +2,15 @@
 // block whose info string starts with `infra-plane`, reads the optional `infra-plane-params`
 // block, and reports a block that does not parse as an invalid cell with a reason, never as a
 // failure of the whole document. Substitution of `{{name}}` is string-only.
-import { RUNBOOK_CELL_LANG, RUNBOOK_PARAMS_LANG } from "@infra-plane/contracts";
+import {
+  HOST_COMMAND_MAX_CHARS,
+  HOST_COMMAND_TIMEOUT_DEFAULT_SEC,
+  HOST_COMMAND_TIMEOUT_MAX_SEC,
+  HOST_ENTITY_PATTERN,
+  RUNBOOK_CELL_LANG,
+  RUNBOOK_COMMAND_LANG,
+  RUNBOOK_PARAMS_LANG,
+} from "@infra-plane/contracts";
 import { parse as parseYaml } from "yaml";
 
 export interface ParamDecl {
@@ -14,9 +22,18 @@ export interface ParamDecl {
 export interface ParsedCell {
   /** 0-based among the document's cells, valid or not. */
   readonly index: number;
+  /** `tool` for an `infra-plane` block, `command` for an `infra-plane-sh` block (spec 119). */
+  readonly kind: "tool" | "command";
   readonly title: string | null;
+  /** Null for a command cell. */
   readonly tool: string | null;
-  /** The input as written; null when the block did not parse. */
+  /** A command cell's host as written (an entity key or one `{{name}}`), and its timeout. */
+  readonly host: string | null;
+  readonly timeoutSec: number | null;
+  /**
+   * The input as written; null when the block did not parse. A command cell's input is
+   * `{ host, command, timeoutSec }`, so placeholders are found and checked the same way.
+   */
   readonly input: Record<string, unknown> | null;
   readonly reason: string | null;
   /** 1-based line of the opening fence. */
@@ -162,6 +179,11 @@ export const parseRunbook = (
       const cell = parseCell(cells.length, i + 1, info, body, closed, toolReason);
       cells.push(cell);
       segments.push({ kind: "cell", cell });
+    } else if (word === RUNBOOK_COMMAND_LANG) {
+      flush();
+      const cell = parseCommandCell(cells.length, i + 1, info, body, closed);
+      cells.push(cell);
+      segments.push({ kind: "cell", cell });
     } else {
       prose.push(...lines.slice(i, closed ? end + 1 : end));
     }
@@ -202,8 +224,11 @@ const parseCell = (
   const title = attrs.get("title") ?? null;
   const invalid = (reason: string, input: Record<string, unknown> | null = null): ParsedCell => ({
     index,
+    kind: "tool",
     title,
     tool,
+    host: null,
+    timeoutSec: null,
     input,
     reason,
     line,
@@ -220,7 +245,110 @@ const parseCell = (
   }
   const input = doc === null || doc === undefined ? {} : doc;
   if (!isRecord(input)) return invalid("the input must be a map of field to value");
-  return { index, title, tool, input, reason: null, line };
+  return {
+    index,
+    kind: "tool",
+    title,
+    tool,
+    host: null,
+    timeoutSec: null,
+    input,
+    reason: null,
+    line,
+  };
+};
+
+/** The one placeholder a command cell's `host=` may be. */
+const HOST_PLACEHOLDER = WHOLE_PLACEHOLDER;
+
+/**
+ * A command cell (spec 119 D1): `infra-plane-sh host=<entity> title="..." timeout=<seconds>`, the
+ * body being the command text. A block that cannot run says why; the rest of the document still runs.
+ */
+const parseCommandCell = (
+  index: number,
+  line: number,
+  info: string,
+  body: string,
+  closed: boolean,
+): ParsedCell => {
+  const attrs = parseInfo(info.slice(RUNBOOK_COMMAND_LANG.length));
+  const title = attrs.get("title") ?? null;
+  const host = attrs.get("host") ?? null;
+  const timeoutText = attrs.get("timeout");
+  const timeoutSec =
+    timeoutText === undefined ? HOST_COMMAND_TIMEOUT_DEFAULT_SEC : Number(timeoutText);
+  const command = body.replace(/\s+$/, "");
+  const base = { index, kind: "command" as const, title, tool: null, host, line };
+  const invalid = (reason: string): ParsedCell => ({
+    ...base,
+    timeoutSec: Number.isInteger(timeoutSec) ? timeoutSec : null,
+    input: null,
+    reason,
+  });
+  if (!closed) return invalid("the block is never closed");
+  if (host === null || host === "") {
+    return invalid("the block names no host (host=vm:<id>, host=node:<name> or host={{entity}})");
+  }
+  if (!HOST_ENTITY_PATTERN.test(host) && !HOST_PLACEHOLDER.test(host)) {
+    return invalid("host must be vm:<vmid>, node:<name> or one {{parameter}}");
+  }
+  if (
+    !/^[0-9]+$/.test(timeoutText ?? "0") ||
+    !Number.isInteger(timeoutSec) ||
+    timeoutSec < 1 ||
+    timeoutSec > HOST_COMMAND_TIMEOUT_MAX_SEC
+  ) {
+    return invalid(
+      `timeout must be a whole number of seconds from 1 to ${HOST_COMMAND_TIMEOUT_MAX_SEC}`,
+    );
+  }
+  if (command.trim() === "") return invalid("the command is empty");
+  if (command.includes("\0")) return invalid("the command holds a NUL character");
+  if (command.length > HOST_COMMAND_MAX_CHARS) {
+    return invalid(`the command is longer than ${HOST_COMMAND_MAX_CHARS} characters`);
+  }
+  return { ...base, timeoutSec, input: { host, command, timeoutSec }, reason: null };
+};
+
+/** Single-quotes a value for a POSIX shell: one word, whatever it holds. */
+export const shellQuote = (value: string): string => `'${value.replace(/'/g, `'\\''`)}'`;
+
+/** A command cell's resolved input: the host and the command with every value quoted (D2). */
+export interface ResolvedCommand {
+  readonly host: string;
+  readonly command: string;
+  readonly timeoutSec: number;
+}
+
+/**
+ * Fills a command cell. `host` is replaced as plain text and must then be an entity key. In the
+ * command, every `{{name}}` becomes the value single-quoted, so a value is always one shell word
+ * and cannot add syntax; do not put a placeholder inside quotes of your own. Throws Error naming
+ * the problem.
+ */
+export const resolveCommand = (
+  input: Record<string, unknown>,
+  values: Readonly<Record<string, string>>,
+): ResolvedCommand => {
+  const get = (name: string): string => {
+    const v = values[name];
+    if (v === undefined || v === "") throw new Error(`no value for {{${name}}}`);
+    if (v.includes("\0")) throw new Error(`the value of {{${name}}} holds a NUL character`);
+    return v;
+  };
+  const rawHost = String(input.host ?? "");
+  const host = rawHost.replace(PLACEHOLDER, (_m, n: string) => get(n)).trim();
+  if (!HOST_ENTITY_PATTERN.test(host))
+    throw new Error("the host must resolve to vm:<vmid> or node:<name>");
+  const command = String(input.command ?? "").replace(PLACEHOLDER, (_m, n: string) =>
+    shellQuote(get(n)),
+  );
+  if (command.length > HOST_COMMAND_MAX_CHARS) {
+    throw new Error(`the command is longer than ${HOST_COMMAND_MAX_CHARS} characters once filled`);
+  }
+  const timeoutSec = Number(input.timeoutSec ?? HOST_COMMAND_TIMEOUT_DEFAULT_SEC);
+  return { host, command, timeoutSec };
 };
 
 /** The derived values of a run: `vmid` from an `entity` of the form `vm:<n>`. */

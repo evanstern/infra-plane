@@ -90,7 +90,7 @@ export function NotificationsView({
           {settings.notifiers.length === 0 ? (
             <p className="text-sm text-muted-foreground">No notifier is configured.</p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -155,7 +155,7 @@ export function NotificationsView({
               No route is configured, so nothing is pushed.
             </p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -189,7 +189,7 @@ export function NotificationsView({
           {settings.senders.length === 0 ? (
             <p className="text-sm text-muted-foreground">No sender is configured.</p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -221,7 +221,7 @@ export function NotificationsView({
           {settings.detectors.length === 0 ? (
             <p className="text-sm text-muted-foreground">No detector is configured.</p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>

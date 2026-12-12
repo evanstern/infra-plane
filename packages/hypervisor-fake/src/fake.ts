@@ -12,8 +12,11 @@ import {
   type HypervisorBackup,
   type HypervisorCapabilities,
   type HypervisorPort,
+  type LoadSample,
   type MetricPoint,
   type MetricTimeframe,
+  type NodeMetrics,
+  type NodeResources,
   type NodeStatus,
   PortError,
   type PrecheckResult,
@@ -75,7 +78,15 @@ export interface FakeBackupSeed {
 }
 
 export interface FakeSeed {
-  nodes: { name: string; status?: NodeStatus }[];
+  nodes: {
+    name: string;
+    status?: NodeStatus;
+    /** Spec 106: allocation and typical use of the node; defaults are a mid-size host. */
+    cores?: number;
+    memoryMiB?: number;
+    diskGiB?: number;
+    usage?: { cpuPct: number; memPct: number; diskPct: number };
+  }[];
   vms: FakeVmSeed[];
   /** Spec 076: absent, each node offers `local-example` (images) and `backups`. */
   storages?: { node: string; id: string; content: string[] }[];
@@ -121,6 +132,9 @@ export interface FakeHypervisor extends HypervisorPort {
   addVm(seed: Omit<FakeVmSeed, "vmid"> & { vmid?: number }): VmRef;
   vmResources(ref: VmRef): Promise<VmResources>;
   vmMetrics(ref: VmRef, timeframe: MetricTimeframe): Promise<VmMetrics>;
+  currentLoad(deadline: Date): Promise<LoadSample[]>;
+  nodeResources(node: string): Promise<NodeResources>;
+  nodeMetrics(node: string, timeframe: MetricTimeframe): Promise<NodeMetrics>;
   resizeDisk(ref: VmRef, disk: string, newSizeGiB: number): Promise<TaskRef>;
   openConsole(ref: VmRef): Promise<ConsoleHandle>;
   /** Frames the client side sent over consoles of this VM, oldest first. */
@@ -329,6 +343,8 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
     templates: true,
     storages: true,
     bridges: true,
+    load: true,
+    nodeMetrics: true,
   };
 
   // ---- consoles (spec 062): an in-process duplex speaking a minimal RFB greeting ------------
@@ -457,6 +473,14 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
     const v = base + amp * Math.sin(slot / 7 + phase) + (amp / 3) * Math.sin(slot / 2.3 + phase);
     return Math.min(100, Math.max(0, Math.round(v * 10) / 10));
   };
+
+  const findNode = (name: string): (typeof seed.nodes)[number] => {
+    const n = seed.nodes.find((x) => x.name === name);
+    if (!n) throw new PortError("NotFound", `node '${name}' not found`);
+    return n;
+  };
+  const nodeUsage = (n: (typeof seed.nodes)[number]) =>
+    n.usage ?? { cpuPct: 15, memPct: 40, diskPct: 30 };
 
   const find = (ref: VmRef): FakeVm => {
     const vm = vms.get(ref.vmid);
@@ -773,6 +797,76 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
         });
       }
       return { ref: { ...ref }, timeframe, points, readAt: now };
+    },
+    currentLoad: async (deadline): Promise<LoadSample[]> => {
+      const now = clock();
+      if (deadline.getTime() <= now.getTime()) {
+        throw new PortError("Unreachable", "hypervisor load read past its deadline");
+      }
+      const out: LoadSample[] = seed.nodes.map((n) => {
+        const online = (n.status ?? "online") === "online";
+        const u = nodeUsage(n);
+        return {
+          entity: `node:${n.name}`,
+          name: n.name,
+          status: online ? "up" : "down",
+          cpuPct: online ? u.cpuPct : null,
+          memPct: online ? u.memPct : null,
+          diskPct: online ? u.diskPct : null,
+          at: now,
+        };
+      });
+      for (const vm of vms.values()) {
+        if (vm.hidden) continue;
+        const running = vm.status === "running";
+        out.push({
+          entity: `vm:${vm.seed.vmid}`,
+          name: vm.seed.name,
+          status: running ? "up" : "down",
+          cpuPct: running ? vm.usage.cpuPct : 0,
+          memPct: running ? vm.usage.memPct : 0,
+          diskPct: running ? 20 + (vm.seed.vmid % 40) : 0,
+          at: now,
+        });
+      }
+      return out;
+    },
+    nodeResources: async (node): Promise<NodeResources> => {
+      const n = findNode(node);
+      const u = nodeUsage(n);
+      const total = (n.diskGiB ?? 100) * GiB;
+      return {
+        node,
+        cores: n.cores ?? 16,
+        sockets: 1,
+        memoryMiB: n.memoryMiB ?? 64 * 1024,
+        diskTotalBytes: total,
+        diskUsedBytes: Math.round((total * u.diskPct) / 100),
+        uptimeSec: Math.max(0, Math.floor((clock().getTime() - created.getTime()) / 1000)) + 86_400,
+        readAt: clock(),
+      };
+    },
+    nodeMetrics: async (node, timeframe): Promise<NodeMetrics> => {
+      const n = findNode(node);
+      const u = nodeUsage(n);
+      const now = clock();
+      const { step, count } = SLOT_MS[timeframe];
+      const lastSlot = Math.floor(now.getTime() / step);
+      const phase = seed.nodes.indexOf(n) + 3;
+      const points: MetricPoint[] = [];
+      for (let i = count - 1; i >= 0; i--) {
+        const slot = lastSlot - i;
+        points.push({
+          at: new Date(slot * step),
+          cpuPct: wave(u.cpuPct, slot, 4, phase),
+          memPct: wave(u.memPct, slot, 3, phase + 1),
+          diskReadBps: null,
+          diskWriteBps: null,
+          netInBps: Math.round(wave(60, slot, 30, phase + 3) * 1024),
+          netOutBps: Math.round(wave(35, slot, 20, phase + 4) * 1024),
+        });
+      }
+      return { node, timeframe, points, readAt: now };
     },
     resizeDisk: async (ref, disk, newSizeGiB): Promise<TaskRef> => {
       const vm = find(ref);

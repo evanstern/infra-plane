@@ -18,7 +18,7 @@ export function PlanTable({
   }
   const flagged = new Set(outside.map((c) => `${c.action}\u0000${c.addr}`));
   return (
-    <div className="overflow-x-auto rounded-md border border-border">
+    <div className="relative overflow-x-auto rounded-md border border-border">
       <table data-slot="plan-table" className="w-full border-collapse text-left text-sm">
         <thead className="bg-bg-sunken text-fg-muted">
           <tr>
