@@ -14,7 +14,7 @@
 
 ## Phase 1: Contracts and ports
 
-- [ ] T001 packages/contracts/src/deploys.ts; stack target and actions in plans.ts; error codes; tests
+- [x] T001 packages/contracts/src/deploys.ts; stack target and actions in plans.ts; error codes; tests
 - [ ] T002 Port `deploy-runner` and its contract suite; desired-state port gains `revision` and `files` (contract suite cases)
 
 ## Phase 2: Adapters

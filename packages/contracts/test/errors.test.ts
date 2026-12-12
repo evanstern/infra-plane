@@ -59,6 +59,9 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "agent.run_finished": [409, false],
   "drift.not_found": [404, false],
   "secrets.bad_entity": [400, false],
+  "deploy.no_runner": [409, false],
+  "deploy.up_to_date": [409, false],
+  "deploy.bad_entity": [400, false],
 };
 
 describe("error registry", () => {

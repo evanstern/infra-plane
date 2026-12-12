@@ -3,6 +3,12 @@ import { z } from "zod";
 import { actorSchema } from "./actor.js";
 import { auditEntrySchema } from "./audit.js";
 import { blastRadiusSchema } from "./dependencies.js";
+import {
+  deployPreviewSchema,
+  isStackPlanAction,
+  stackFingerprintSchema,
+  stackPlanTargetSchema,
+} from "./deploys.js";
 import { workloadFingerprintSchema, workloadPlanTargetSchema } from "./runtime.js";
 
 export const PLAN_STATUSES = [
@@ -26,6 +32,8 @@ export const PLAN_ACTIONS = [
   "workload.stop",
   "drill.run",
   "drill.cleanup",
+  "stack.deploy",
+  "stack.rollback",
 ] as const;
 /**
  * The steps of the drill family (spec 049). They are step kinds only: a plan is never requested
@@ -106,11 +114,15 @@ export const drillPlanTargetSchema = z.object({
 });
 export type DrillPlanTarget = z.infer<typeof drillPlanTargetSchema>;
 
-/** A plan's target: a VM or, since spec 044, a workload (research R4); a drill target since spec 049. */
+/**
+ * A plan's target: a VM or, since spec 044, a workload (research R4); a drill target since spec
+ * 049; a stack since spec 058.
+ */
 export const planTargetSchema = z.union([
   vmPlanTargetSchema,
   workloadPlanTargetSchema,
   drillPlanTargetSchema,
+  stackPlanTargetSchema,
 ]);
 
 export const fingerprintSchema = z.object({
@@ -134,11 +146,12 @@ export const drillFingerprintSchema = z.object({
 });
 export type DrillFingerprint = z.infer<typeof drillFingerprintSchema>;
 
-/** A plan's fingerprint: VM-shaped, the workload fingerprint, or the drill fingerprint. */
+/** A plan's fingerprint: VM-shaped, the workload, the drill or the stack fingerprint. */
 export const planFingerprintSchema = z.union([
   fingerprintSchema,
   workloadFingerprintSchema,
   drillFingerprintSchema,
+  stackFingerprintSchema,
 ]);
 
 /** A plan as `planJson` serves it: every timestamp an ISO string. */
@@ -165,6 +178,8 @@ export const planSchema = z.object({
   outcomeMessage: z.string().nullable(),
   /** What the plan touches, computed when it was made (spec 055); absent on older plans. */
   blastRadius: blastRadiusSchema.optional(),
+  /** What a stack plan shows before approval (spec 058): each preview the runner offers. */
+  previews: z.array(deployPreviewSchema).optional(),
 });
 export type PlanView = z.infer<typeof planSchema>;
 
@@ -235,13 +250,15 @@ export const isDrillPlanAction = (action: string): boolean =>
 
 /**
  * The shape of a plan request: VM actions name a `vmid`, the two workload actions (spec 044,
- * D4/D14) name a runtime `host` and a `workloadId`. Kept unrefined so a surface can extend it.
+ * D4/D14) name a runtime `host` and a `workloadId`, the two stack actions (spec 058) a `host` and
+ * a `stack`. Kept unrefined so a surface can extend it.
  */
 export const planChangeShape = z.object({
   action: planActionSchema,
   vmid: vmidSchema.optional(),
   host: z.string().min(1).optional(),
   workloadId: z.string().min(1).optional(),
+  stack: z.string().min(1).optional(),
   params: params.nullish(),
 });
 
@@ -252,11 +269,48 @@ export const refinePlanChange = (
     vmid?: number | undefined;
     host?: string | undefined;
     workloadId?: string | undefined;
+    stack?: string | undefined;
     params?: Readonly<Record<string, unknown>> | null | undefined;
   },
   ctx: z.core.$RefinementCtx,
 ): void => {
-  if (v.action === "drill.cleanup") {
+  if (v.action !== "stack.deploy" && v.action !== "stack.rollback" && v.stack !== undefined) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["stack"],
+      message: "stack is only for stack actions",
+    });
+  }
+  if (isStackPlanAction(v.action)) {
+    for (const k of ["host", "stack"] as const) {
+      if (v[k] === undefined)
+        ctx.addIssue({ code: "custom", path: [k], message: `${k} is required for ${v.action}` });
+    }
+    for (const k of ["vmid", "workloadId"] as const) {
+      if (v[k] !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: [k],
+          message: `${v.action} takes host and stack, not ${k}`,
+        });
+      }
+    }
+    const revision = v.params?.revision;
+    if (revision !== undefined && (typeof revision !== "string" || revision.length === 0)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["params", "revision"],
+        message: "params.revision must be a revision id",
+      });
+    }
+    if (v.action === "stack.rollback" && revision === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["params", "revision"],
+        message: "stack.rollback takes params.revision: the revision to return to",
+      });
+    }
+  } else if (v.action === "drill.cleanup") {
     // A clean-up names its target in params.targetId; no VM, host or workload.
     for (const k of ["vmid", "host", "workloadId"] as const) {
       if (v[k] !== undefined) {
