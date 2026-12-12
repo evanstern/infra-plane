@@ -273,6 +273,10 @@ export const secretsView: ViewHandle = () => {
   return { key: "secrets", name: "Secrets", icon: "view", kind: "secrets" };
 };
 
+export const updatesView: ViewHandle = () => {
+  return { key: "updates", name: "Updates", icon: "view", kind: "other" };
+};
+
 export const backupSubjectView: ViewHandle = (_data, { params }) => {
   const key = params.key ?? "";
   return {

@@ -11,6 +11,7 @@ import { formatDuration, formatTime } from "@infra-plane/ui/lib/format";
 import { useOutletContext } from "react-router";
 import { DeployHint } from "~/components/deploy/deploy-hint";
 import { ReconcileSwitch } from "~/components/drift/reconcile-switch";
+import { StackUpdatesSection } from "~/components/image-updates/stack-updates-section";
 import { Pill } from "~/components/pill";
 import { WorkloadActions } from "~/components/workload-actions";
 import { uptimeSec, workloadHealthPill, workloadStatePill } from "~/lib/runtime";
@@ -22,7 +23,13 @@ export function meta() {
 }
 
 export default function StackOverview() {
-  const { host, detail, deploys, reconcile = null } = useOutletContext<StackLayoutData>();
+  const {
+    host,
+    detail,
+    deploys,
+    reconcile = null,
+    updates = null,
+  } = useOutletContext<StackLayoutData>();
   const names = new Map(detail.workloads.map((w) => [w.id, w.name]));
   const nameOf = (id: string) => names.get(id) ?? id;
   // A single-workload stack's actions sit in the page header only (spec 044, US3; D40), so the
@@ -49,6 +56,8 @@ export default function StackOverview() {
         stack={detail.name}
         initial={reconcile}
       />
+
+      {updates ? <StackUpdatesSection updates={updates} /> : null}
 
       <Card>
         <CardHeader>

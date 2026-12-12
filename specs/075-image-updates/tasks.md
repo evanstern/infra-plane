@@ -39,7 +39,7 @@
 
 ## Phase 5: Web
 
-- [ ] T012 `/updates` page, evidence body, stack page section, Open bump PR confirm card; tests
+- [x] T012 `/updates` page, evidence body, stack page section, Open bump PR confirm card; tests
 
 ## Phase 6: E2E and docs
 

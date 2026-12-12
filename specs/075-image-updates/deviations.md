@@ -98,6 +98,25 @@ Phases 1 to 3 (T001 to T010) are D1 to D12; phases 4 to 6 (T011 to T014) follow 
   it in a turn (it is operator-only and not in `CHAT_BASE_TOOL_SET`, T009); the Updates page is the
   way to open one, through D13.
 
+- **D20 (T012): `/updates` is a route, not a top bar section.** SPEC 3.1 does not grow the top
+  bar. The page is reached from the Inbox item (its action and the evidence body's "Open on the
+  Updates page" link, `/updates?update=<id>` marks the card) and from the stack page's Updates
+  section, like `/secrets`. It is not in the user menu either. It declares a view but no assist
+  profile (a profile needs a context contract of its own; the assistant already reads
+  `list_image_updates`).
+- **D21 (T012): the stack's Updates section is a card on the Overview tab.** The data is one read of
+  all findings filtered to the stack by the layout loader (`updates` in `StackLayoutData`), so it
+  adds no tab and no request per tab. It is left out (null) where no source is configured, and says
+  "No image update is pending for this stack." where a source is and nothing is pending.
+- **D22 (T012): states without a new pill family (D6 still holds).** A source's state is the existing
+  `Node` online/offline badge with the one-word detail (`failed: unreachable (last result kept)`);
+  the update type is an outline badge with the word. No design token, contrast pair or gallery
+  count changed.
+- **D23 (T012): an update used by two stacks shows under each.** The page groups by stack as the
+  spec asks; the same card (and its "Open bump PR") then appears in both groups, and either opens
+  the one pull request for the update. After a confirm the page reads again, so every copy shows
+  "Review pull request".
+
 ## What phase 4 must wire
 
 - `IP_IMAGE_UPDATES_FILE` (`imageUpdatesFileSchema` in contracts) and `IP_IMAGE_UPDATES=fake`
