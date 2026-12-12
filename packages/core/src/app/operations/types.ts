@@ -20,10 +20,12 @@ import type { Actor } from "../../domain/audit.js";
 import type { HypervisorPort } from "../../ports/hypervisor.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import type { AgentKeyService } from "../agent-keys.js";
+import type { AgentRunService } from "../agent-runs/runs.js";
 import type { AuditService } from "../audit-service.js";
 import type { BackupService } from "../backups.js";
 import type { CatalogService } from "../catalog.js";
 import type { CoverageService } from "../coverage.js";
+import type { DocumentService } from "../documents.js";
 import type { Gate } from "../gate.js";
 import type { HealthService } from "../health.js";
 import type { HygieneService } from "../hygiene/service.js";
@@ -60,10 +62,21 @@ export interface OperationServices {
   readonly inbox: InboxService;
   readonly scheduler: SchedulerService;
   readonly timeline: TimelineService;
+  /** Agent runs (spec 052); the investigation operations need it. */
+  readonly agentRuns?: AgentRunService;
+  /** Runbook search and document reads over the document sources (spec 053 D5). */
+  readonly documents?: DocumentService;
 }
 
 /** What an operation touches (ADR-0022 decision 5). */
 export type EffectClass = "read" | "ui" | "record" | "change";
+
+/**
+ * What an operation does beyond its effect class, for the mark a surface shows (spec 053 D3).
+ * ADR-0022's four effect classes stay closed; `run` rides on a `record` operation, so chat asks
+ * for confirmation like a record write, and the confirmation is marked "starts a run".
+ */
+export type OperationMark = "run";
 
 /** Behaviour hints a surface may translate (MCP maps them to tool annotations). */
 export interface OperationHints {
@@ -259,6 +272,8 @@ export interface Operation<I = unknown, O = Record<string, unknown>> {
   readonly input: z.ZodType<I>;
   readonly output?: z.ZodType<O>;
   readonly effect: EffectClass;
+  /** `record` operations that start an agent run say so (spec 053 D3); absent for the rest. */
+  readonly mark?: OperationMark;
   /** Port features this operation needs; all must hold for it to be offered (see resolveToolSet). */
   readonly requires?: Requirement | readonly Requirement[];
   /** How the output becomes a display block by handle (spec 039); unset: cannot be shown. */

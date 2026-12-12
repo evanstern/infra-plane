@@ -17,4 +17,6 @@ export const confirmationView = (c: ConfirmationRecord): ConfirmationView => ({
   canUndo: c.state === "confirmed" && c.undo !== undefined,
   settledAt: c.settledAt,
   ...(c.message === undefined ? {} : { message: c.message }),
+  ...(c.mark === undefined ? {} : { mark: c.mark }),
+  ...(c.link === undefined ? {} : { link: c.link }),
 });

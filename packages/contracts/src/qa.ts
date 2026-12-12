@@ -156,6 +156,10 @@ export const confirmationViewSchema = z.object({
   settledAt: z.string().nullable(),
   /** Why a `failed` confirmation failed. */
   message: z.string().optional(),
+  /** Set when the write starts an agent run (spec 053): the card shows the "starts a run" mark. */
+  mark: z.literal("run").optional(),
+  /** Where the write's result lives, once confirmed (spec 053: the new run's page). */
+  link: z.object({ href: z.string(), label: z.string() }).optional(),
 });
 export type ConfirmationView = z.infer<typeof confirmationViewSchema>;
 

@@ -4,7 +4,7 @@
 // Applying writes nothing on the server. Every applied intent has an undo, shown on the view
 // action line in the conversation, and the page shows its own ("Clear").
 import type { UiIntent, UiIntentPart } from "@infra-plane/contracts";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
 type InputOf<K extends UiIntent> = Extract<UiIntentPart, { intent: K }>["input"];
 
@@ -111,7 +111,9 @@ export function useUiIntentHandlers(handlers: IntentHandlers, enabled = true): v
   const latest = useRef(handlers);
   latest.current = handlers;
   const names = (Object.keys(handlers) as UiIntent[]).sort().join(",");
-  useEffect(() => {
+  // A layout effect, so the handlers are registered in the same commit that puts the page on
+  // screen: an intent arriving after first paint is never dropped for want of a passive effect.
+  useLayoutEffect(() => {
     if (!enabled) return;
     const wrapped: Record<string, unknown> = {};
     for (const name of names.split(",").filter(Boolean)) {
