@@ -1,10 +1,11 @@
 ---
 id: TASK-113
 title: 'Citation judge: a sentence with several citations gets wrong level-3 verdicts'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T03:41:00Z'
-updated_date: '2026-12-12T03:42:00Z'
+updated_date: '2026-12-12T20:02:16Z'
 labels:
   - bug
   - cited-qa
@@ -27,8 +28,16 @@ Found 2026-12-12 in the first live test of assistant tool calling in production.
 - [ ] #4 A judge reply that cannot be parsed is logged, and the cause of the five parse verdicts is recorded on this card
 <!-- AC:END -->
 
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 090 (specs/090-judge-multi-citation): shared-claim judging for sentences with 2+ citations (PARTIAL counts as supported there), one retry with a larger budget on an empty reply, unparsed replies logged via onJudgeUnparsed -> console.warn. One sonnet dispatch.
+<!-- SECTION:PLAN:END -->
+
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-12, live test 2: two more cases on the production record. A sentence with two citations, where each citation supports one half of the sentence, got unsupported on both. A sentence that compares readings (the most recent reading is the one above) got unsupported against its one citation.
+
+Probable cause of the five parse verdicts (AC #4): the replies were not kept, so it cannot be proven from the record. The OpenAI-compatible adapter maps a reply with null content (token budget used up, as a reasoning model does when it thinks past JUDGE_MAX_TOKENS=256) to an empty string, and parseJudgeVerdict('') is not-verified/parse. The excerpts were raw JSON tool results and the claim spanned six VMs, which invites long reasoning. The new warn log line (answer id, handle, empty or reply prefix) confirms or rules this out on the next production run. Follow-up not in scope: a sentence comparing one reading with an earlier one ('the most recent reading is the one above') cites one excerpt that cannot carry the comparison; that is a prompt rule for the answering model.
 <!-- SECTION:NOTES:END -->
