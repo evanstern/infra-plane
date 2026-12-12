@@ -56,3 +56,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0061](0061-iac-runner-port.md)                        | IaC-runner port, read only                                                           | Accepted           |
 | [0062](0062-proxy-routes-and-dns-ports.md)             | Proxy-routes and dns-records ports and the network gate family                       | Accepted           |
 | [0070](0070-mcp-auth-gateway.md)                       | MCP auth gateway, closed by default, hash-only audit                                 | Accepted           |
+| [0071](0071-pass-through-tools.md)                     | Pass-through tools: ext namespace, change by plan, untrusted results                 | Accepted           |
