@@ -64,4 +64,16 @@ describe("ActorTag", () => {
     expect(toActorTag({ kind: "system" })).toEqual({ kind: "anonymous", name: "system" });
     expect(toActorTag(null)).toEqual({ kind: "anonymous", name: undefined });
   });
+
+  it("shows an operator's display name and an agent key's label when known (spec 099 D5)", () => {
+    expect(toActorTag({ kind: "operator", subject: "sub-1", name: "Ada Example" })).toEqual({
+      kind: "operator",
+      name: "Ada Example",
+    });
+    expect(toActorTag({ kind: "operator", subject: "sub-1", name: "" }).name).toBe("sub-1");
+    expect(toActorTag({ kind: "agent", keyId: "k1", label: "ci-bot" })).toEqual({
+      kind: "agent",
+      name: "ci-bot",
+    });
+  });
 });
