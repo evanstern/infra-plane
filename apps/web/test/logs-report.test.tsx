@@ -152,6 +152,34 @@ describe("Logs report", () => {
     expect(router.state.location.search).toContain("term=error");
   });
 
+  it("says the lines are from the previous query after a Draft, until Run", async () => {
+    const user = userEvent.setup();
+    stub({
+      "/api/logs/query": ok(page()),
+      "/api/logs/count": ok(counts),
+      "/api/logs/draft": ok({
+        question: "q",
+        kind: "logs",
+        query: { terms: ["error"], window: "1h" },
+        unplaced: [],
+        reading: "Lines with error in the last hour.",
+        metric: null,
+      }),
+    });
+    renderReport("?window=24h");
+    await screen.findByText(/payment gateway timeout 2/);
+    expect(screen.queryByTestId("stale-results")).toBeNull();
+    await user.type(screen.getByLabelText("Ask in words"), "errors");
+    await user.click(screen.getByRole("button", { name: "Draft" }));
+    expect((await screen.findByTestId("stale-results")).textContent).toMatch(/previous query/);
+    expect((screen.getByLabelText("Time window") as HTMLSelectElement).value).toBe("1h");
+    const before = queryCalls().length;
+    await user.click(screen.getByRole("button", { name: "Run" }));
+    await waitFor(() => expect(queryCalls().length).toBe(before + 1));
+    expect(queryCalls().at(-1)?.body).toMatchObject({ window: "1h" });
+    expect(screen.queryByTestId("stale-results")).toBeNull();
+  });
+
   it("flags an entity it cannot place and keeps Run off until it is fixed", async () => {
     const user = userEvent.setup();
     stub({

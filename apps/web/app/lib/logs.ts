@@ -80,7 +80,7 @@ export function countChart(counts: LogCounts): ChartPayload {
     series: [{ label: "Lines", points }],
     threshold: null,
     unit: "lines",
-    lastValueText: last ? `${last.v} lines` : "no lines",
+    lastValueText: last ? `${last.v} ${last.v === 1 ? "line" : "lines"}` : "no lines",
     table: {
       columns: [
         { key: "t", label: "Time", type: "time" },

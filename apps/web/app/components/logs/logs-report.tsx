@@ -149,6 +149,8 @@ function QueryView({
   const [drafting, setDrafting] = useState(false);
   const [draft, setDraft] = useState<QueryDraft | null>(null);
   const [draftError, setDraftError] = useState<string | null>(null);
+  // True from a Draft until Run: the fields hold the draft, the results below are the last run.
+  const [staleDraft, setStaleDraft] = useState(false);
 
   const [page, setPage] = useState<LogQueryPage | null>(null);
   const [counts, setCounts] = useState<LogCounts | null>(null);
@@ -229,6 +231,7 @@ function QueryView({
       const d = await draftLogQuery({ question: text }, csrf);
       setDraft(d);
       if (d.kind === "logs") {
+        setStaleDraft(true);
         setEntities((d.query.entities ?? []).join(", "));
         setTerms((d.query.terms ?? []).join(", "));
         setExclude((d.query.exclude ?? []).join(", "));
@@ -315,6 +318,7 @@ function QueryView({
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
+          setStaleDraft(false);
           if (nativeMode) void runNative();
           else onRun(fields());
         }}
@@ -441,15 +445,22 @@ function QueryView({
       ) : null}
       {retentionNote ? <p className="text-sm text-muted-foreground">{retentionNote}</p> : null}
 
+      {staleDraft && (page || counts) ? (
+        <p role="status" className="text-sm font-medium" data-testid="stale-results">
+          The chart and lines below are from the previous query, not the draft. Press Run to run the
+          draft.
+        </p>
+      ) : null}
+
       {counts ? (
         <section aria-label="Lines over time" className="rounded-md border">
-          <ChartBlock payload={countChart(counts)} />
+          <ChartBlock payload={countChart(counts)} variant="counts" />
         </section>
       ) : null}
 
       {page ? (
         <p className="text-sm text-muted-foreground">
-          {page.lines.length} line{page.lines.length === 1 ? "" : "s"}, newest at the bottom
+          {page.lines.length === 1 ? "1 line" : `${page.lines.length} lines`}, newest at the bottom
           {page.more ? ". More lines exist than are shown; narrow the query." : "."}
         </p>
       ) : null}

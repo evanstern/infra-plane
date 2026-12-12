@@ -3,7 +3,12 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CHART_SERIES, CHART_THRESHOLD_STROKE } from "../src/components/ds/chart-block";
+import {
+  CHART_SERIES,
+  CHART_THRESHOLD_STROKE,
+  ChartBlock,
+  fmtSpanTick,
+} from "../src/components/ds/chart-block";
 import {
   DIAGRAM_NARROW_PX,
   DiagramBlock,
@@ -235,5 +240,38 @@ describe("diagram block", () => {
     const canvas = container.querySelector("[data-slot=diagram-canvas]");
     expect(canvas?.className).toContain("overflow-auto");
     expect(canvas?.className).toContain("max-w-full");
+  });
+});
+
+describe("chart block, counts variant", () => {
+  const countPayload = (v: number) => ({
+    series: [{ label: "Lines", points: [{ t: "2026-12-12T00:00:00.000Z", v }] }],
+    threshold: null,
+    unit: "lines",
+    lastValueText: `${v} lines`,
+    table: { columns: [{ key: "t", label: "Time", type: "time" as const }], rows: [] },
+  });
+
+  it("reads naturally and pluralises", () => {
+    const one = render(<ChartBlock payload={countPayload(1)} variant="counts" />);
+    expect(one.container.querySelector("[data-slot=chart-last]")?.textContent).toBe(
+      "1 line in the latest bucket",
+    );
+    one.unmount();
+    const many = render(<ChartBlock payload={countPayload(7)} variant="counts" />);
+    expect(many.container.querySelector("[data-slot=chart-last]")?.textContent).toBe(
+      "7 lines in the latest bucket",
+    );
+  });
+
+  it("leaves the default caption unchanged", () => {
+    const { container } = render(<ChartBlock payload={countPayload(1)} />);
+    expect(container.querySelector("[data-slot=chart-last]")?.textContent).toContain("Latest");
+  });
+
+  it("labels x ticks by span: HH:mm up to two days, MM-DD beyond", () => {
+    const DAY = 86_400_000;
+    expect(fmtSpanTick("2026-12-11T03:10:00.000Z", 2 * DAY)).toBe("03:10");
+    expect(fmtSpanTick("2026-12-11T03:10:00.000Z", 2 * DAY + 1)).toBe("12-11");
   });
 });

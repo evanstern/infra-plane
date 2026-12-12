@@ -214,5 +214,18 @@ starts at point minus step. The first and last buckets can include lines up to o
   address.
 - The report always runs the query in its address on arrival (no address means the last hour of
   everything). The native query box runs over the chosen relative window.
-- `docs/adr/README.md` and ADR-0033's title still say VictoriaLogs is the first adapter; Q-A was
-  answered Loki afterwards. Not changed here (an accepted ADR is superseded, not rewritten).
+- Resolved: ADR-0033 and its README row now say Loki is the first adapter (the operator's pick,
+  2026-12-12) and VictoriaLogs a second, with grouped selectors; the ADR is new on this branch, so
+  it was edited in place.
+
+## D15. Count chart variant and stale-result notice (review fixes)
+
+- `ChartBlock` gained an optional `variant="counts"` prop (default unchanged, so the storage
+  capacity chart and the assistant's charts look as before). Counts draw a step line (`stepAfter`,
+  no smoothing), whole-number y ticks from 0, x tick labels by span (UTC `HH:mm` up to two days,
+  `MM-DD` beyond), and the caption "n lines in the latest bucket". The chart contract payload is
+  unchanged.
+- Cause of the "Last hour" over two-day results seen in the draft screenshot: the report was opened
+  on `window=24h`; Draft only fills the fields (window `1h`) and must not run, so the chart and
+  lines were the earlier 24-hour run. Run did apply the window (tested). After a Draft the report
+  now says the chart and lines are from the previous query until Run is pressed.

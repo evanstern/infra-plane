@@ -1,13 +1,13 @@
 ---
 
 number: 0033
-title: Log-query port, runtime-neutral, read-only, with VictoriaLogs as the first adapter
+title: Log-query port, runtime-neutral, read-only, with Loki as the first adapter
 date: 2026-12-12
 status: Accepted
-tags: [architecture, ports, logs, victorialogs, loki]
+tags: [architecture, ports, logs, loki, victorialogs]
 ---
 
-# ADR-0033: Log-query port, runtime-neutral, read-only, with VictoriaLogs as the first adapter
+# ADR-0033: Log-query port, runtime-neutral, read-only, with Loki as the first adapter
 
 ## Context
 
@@ -19,7 +19,7 @@ view of what is new since yesterday (spec 061, TASK-67).
 ADR-0005 requires a port for every external system and ADR-0026 recorded the rule that the product
 never assumes one tool. ADR-0007 reads live sources in place; ADR-0002 keeps site data out of the
 repository. Two questions were left open and are decided by default until the operator answers:
-which store first (Q-A), and whether infra-plane deploys the store (Q-B).
+which store first (Q-A, since answered: Loki) and whether infra-plane deploys the store (Q-B).
 
 ## Decision
 
@@ -28,8 +28,9 @@ which store first (Q-A), and whether infra-plane deploys the store (Q-B).
    `retentionDays`, `labels`).
 2. **The port speaks labels, not entities.** A neutral `LogQuery` carries label selectors, text
    terms, excluded terms, a level, a window and a limit. The core maps entity keys to selectors
-   through the label mapping from deployment configuration (`IP_LOGS_FILE`); several selectors for
-   one entity are OR-ed. No adapter knows what a stack or a VM is.
+   through the label mapping from deployment configuration (`IP_LOGS_FILE`); selectors are grouped
+   (an OR of AND-groups: labels inside a group must all match, any one group may match), so an
+   entity can map to "host and container" as one group. No adapter knows what a stack or a VM is.
 3. **Each adapter compiles the neutral query to its own language.** The compiled text is shown
    read-only beside the editable neutral fields. Where `nativeQuery` is declared, the operator may
    run a native query directly; it is operator-only and audited with its text.
@@ -39,9 +40,10 @@ which store first (Q-A), and whether infra-plane deploys the store (Q-B).
    `Unsupported`); a credential never appears in a message.
 5. **Retention is the store's.** infra-plane stores no log lines (ADR-0007). It shows the
    retention the adapter can read or the configuration states, else none.
-6. **VictoriaLogs is the first adapter** (Q-A, `logs-victoria`, LogsQL), tested against a local
-   fixture server. A fake (`logs-fake`) serves tests and the demo. Loki is a later adapter package
-   plus the composition root, with no core change.
+6. **Loki is the first adapter** (Q-A, the operator's pick, 2026-12-12; `logs-loki`, LogQL),
+   tested against a local fixture server. VictoriaLogs (`logs-victoria`, LogsQL) is a second
+   adapter, built to the same contract suite. A fake (`logs-fake`) serves tests and the demo.
+   Another store is a new adapter package plus the composition root, with no core change.
 7. **Redaction, cut and untrusted marking are core work.** Every line is redacted and cut at 4 KB
    with the same code as runtime logs, whatever the adapter returns; lines are cited as live state
    and are untrusted data.
@@ -50,7 +52,7 @@ which store first (Q-A), and whether infra-plane deploys the store (Q-B).
 
 ## Consequences
 
-- Adding Loki or another store is a new adapter package passing the shared contract suite.
+- Adding another store is a new adapter package passing the shared contract suite.
 - Adapters depend on vendor endpoints and field names the repository cannot verify offline; each
   assumption is recorded in the feature's deviations and checked against a live store before
   release.
