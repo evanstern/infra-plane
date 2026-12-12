@@ -3,9 +3,11 @@ id: TASK-117
 title: >-
   Assistant panel: a hidden label in a suggestion chip makes the whole page
   scroll sideways
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T04:46:00Z'
+updated_date: '2026-12-12T20:01:26Z'
 labels:
   - bug
   - web
@@ -26,3 +28,9 @@ Found 2026-12-12 in live test 4, on a VM page with the assistant docked. The pag
 - [ ] #2 The spoken label of each effect mark stays available to a screen reader
 - [ ] #3 A browser test covers a strip with more chips than fit and checks the page width
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/097-panel-chip-overflow: make the suggestion strip a containing block; audit other scrolling strips; e2e page-width check.
+<!-- SECTION:PLAN:END -->
