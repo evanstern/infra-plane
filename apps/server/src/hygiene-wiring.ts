@@ -6,6 +6,7 @@
 import {
   createHygieneCollectJob,
   createHygieneService,
+  type HostActionsPort,
   type HostFactsPort,
   type HygieneService,
   type InventoryService,
@@ -33,6 +34,8 @@ export interface HygieneWiringOptions {
    * shares (host-wiring.ts), or a test's.
    */
   readonly port?: HostFactsPort;
+  /** The host-actions port the write gate shares: its targets are the hosts that can be patched. */
+  readonly actions?: Pick<HostActionsPort, "targets">;
 }
 
 /** The hygiene service and job for the configuration, or null when hygiene is not configured. */
@@ -53,6 +56,7 @@ export const buildHygiene = (
     port,
     inventory: options.inventory,
     clock: options.clock,
+    ...(options.actions ? { actions: options.actions } : {}),
   });
   const job = createHygieneCollectJob({
     port,

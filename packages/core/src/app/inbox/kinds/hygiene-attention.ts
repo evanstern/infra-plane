@@ -71,7 +71,13 @@ const itemOf = (row: HygieneRow, now: Date): InboxItem => {
       row.reboot?.required ?? null,
     ]),
     action: { label: "Open the Health tab", href: `${entity.href}/health` },
-    secondary: null,
+    secondary:
+      row.patchable && entity.kind === "vm" && (row.updates?.security ?? 0) > 0
+        ? {
+            label: "Plan security updates",
+            href: `${entity.href}/health?plan=host.patch&scope=security`,
+          }
+        : null,
     evidence,
     report: HYGIENE_REPORT,
     note: null,

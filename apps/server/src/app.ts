@@ -313,7 +313,9 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         store: deps.store,
         inventory: domain.inventory,
         // The facts port the write gate shares, so a patch and the hygiene view see one host state.
-        ...(domain.hostPorts ? { port: domain.hostPorts.facts } : {}),
+        ...(domain.hostPorts
+          ? { port: domain.hostPorts.facts, actions: domain.hostPorts.actions }
+          : {}),
       });
   const hygiene: HygieneService | undefined = deps.hygiene ?? builtHygiene?.service;
   const inbox =

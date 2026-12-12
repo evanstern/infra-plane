@@ -173,3 +173,30 @@ describe("hygiene service report()", () => {
     expect(text).not.toMatch(/BEGIN [A-Z ]*PRIVATE KEY|ssh-ed25519 AAAA|\$6\$|\$y\$|passwordHash/);
   });
 });
+
+describe("hygiene service patchable (spec 063)", () => {
+  const withActions = (patchEntities: string[]) => {
+    const store = createMiniStore();
+    return createHygieneService({
+      store,
+      port: createStubHosts(["vm:9001", "vm:9002"], () => NOW),
+      inventory: stubInventory(),
+      clock: () => NOW,
+      actions: { targets: () => patchEntities.map((entity) => ({ entity })) },
+    });
+  };
+
+  it("marks the hosts the actions port can patch, in the view and in the report rows", async () => {
+    const service = withActions(["vm:9002"]);
+    expect((await service.entity("vm:9002")).patchable).toBe(true);
+    expect((await service.entity("vm:9001")).patchable).toBe(false);
+    const rows = (await service.report()).rows;
+    expect(rows.find((r) => r.entity === "vm:9002")?.patchable).toBe(true);
+    expect(rows.find((r) => r.entity === "vm:9001")?.patchable).toBe(false);
+  });
+
+  it("leaves the field out when there is no actions port", async () => {
+    const { service } = setup();
+    expect("patchable" in (await service.entity("vm:9001"))).toBe(false);
+  });
+});
