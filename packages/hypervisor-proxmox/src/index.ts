@@ -18,7 +18,12 @@ import * as resources from "./resources.js";
 import * as snapshots from "./snapshots.js";
 import * as tasks from "./tasks.js";
 
-export { createPveClient, type PveClient, type PveClientOptions } from "./client.js";
+export {
+  createPveClient,
+  type PveClient,
+  type PveClientOptions,
+  type PveFormValue,
+} from "./client.js";
 export type { ConsoleCredential } from "./console.js";
 export { taskStatus as pveTaskStatus } from "./tasks.js";
 

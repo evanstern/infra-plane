@@ -25,7 +25,14 @@ import {
   type StorageConfigFile,
   storageConfigFileSchema,
 } from "@infra-plane/contracts";
-import { type DesiredStateRole, isValidTimeZone, type SubjectsConfig } from "@infra-plane/core";
+import {
+  DATABASE_ENGINES,
+  type DesiredStateRole,
+  type DrillExecCheck,
+  isValidTimeZone,
+  LOCAL_HTTP_HOSTS,
+  type SubjectsConfig,
+} from "@infra-plane/core";
 import { compilePattern } from "@infra-plane/desired-iac-dir";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
@@ -172,6 +179,8 @@ export interface DrillSubjectEntry {
     readonly path: string;
     readonly sha256?: string;
   }[];
+  /** In-guest checks (spec 067): command, http and database, in declared order. */
+  readonly checks: readonly DrillExecCheck[];
 }
 
 /** The inclusive VM id range the drill adapter may use and touch. */
@@ -1136,6 +1145,144 @@ const hygieneHostsFileSchema = z
  * The drill declarations file (spec 049 D3). Strict, so a misspelled key is an error. Checks are
  * data only; nothing here is a credential.
  */
+const DRILL_DOCS = "docs/restore-drills.md";
+const docsFor = (kind: string): string =>
+  `see ${DRILL_DOCS}, "${kind === "command" ? "Command" : kind === "http" ? "HTTP" : kind === "database" ? "Database" : "In-guest"} checks"`;
+
+// biome-ignore lint/suspicious/noControlCharactersInRegex: refusing control characters is the point
+const NO_CONTROL = /^[^\u0000-\u001f]+$/;
+const regexText = z
+  .string()
+  .min(1, "must not be empty")
+  .max(200, "must be at most 200 characters")
+  .refine((v) => {
+    try {
+      new RegExp(v);
+      return true;
+    } catch {
+      return false;
+    }
+  }, "must be a valid regular expression");
+const secondsField = (lo: number, hi: number) =>
+  z
+    .number()
+    .int()
+    .min(lo, `must be a whole number from ${lo} to ${hi}`)
+    .max(hi, `must be a whole number from ${lo} to ${hi}`);
+const userName = z.string().regex(/^[a-z_][a-z0-9_-]{0,31}$/, "must be a local user name");
+const execCommon = {
+  required: z.boolean().optional(),
+  retrySec: secondsField(0, 3600).optional(),
+  timeoutSec: secondsField(1, 600).optional(),
+};
+const secretRef = z
+  .object({
+    env: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be an environment variable name"),
+  })
+  .strict();
+const drillHttpUrl = z.string().superRefine((v, ctx) => {
+  let u: URL;
+  try {
+    u = new URL(v);
+  } catch {
+    ctx.addIssue({ code: "custom", message: "must be a URL such as http://localhost:8080/health" });
+    return;
+  }
+  if (u.protocol !== "http:" && u.protocol !== "https:") {
+    ctx.addIssue({ code: "custom", message: "must start with http:// or https://" });
+  } else if (!LOCAL_HTTP_HOSTS.includes(u.hostname === "::1" ? "[::1]" : u.hostname)) {
+    ctx.addIssue({
+      code: "custom",
+      message: "must name the guest itself: localhost, 127.0.0.1 or [::1]",
+    });
+  } else if (u.username !== "" || u.password !== "") {
+    ctx.addIssue({ code: "custom", message: "must not hold a user name or password" });
+  }
+});
+
+const commandCheck = z
+  .object({
+    kind: z.literal("command"),
+    ...execCommon,
+    argv: z
+      .array(
+        z
+          .string()
+          .min(1, "an argument must not be empty")
+          .max(2048)
+          // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing NUL is the point
+          .regex(/^[^\u0000]+$/, "must not contain NUL"),
+      )
+      .min(1, "must list the program and its arguments")
+      .max(64, "must list at most 64 arguments"),
+    runAs: userName.optional(),
+    exitCode: secondsField(0, 255).optional(),
+    stdoutMatches: regexText.optional(),
+  })
+  .strict();
+const httpCheck = z
+  .object({
+    kind: z.literal("http"),
+    ...execCommon,
+    url: drillHttpUrl,
+    status: z.number().int().min(100).max(599).optional(),
+    bodyMatches: regexText.optional(),
+  })
+  .strict();
+const databaseCheck = z
+  .object({
+    kind: z.literal("database"),
+    ...execCommon,
+    engine: z.string().refine((v) => DATABASE_ENGINES.includes(v), {
+      error: `must be one of: ${DATABASE_ENGINES.join(", ")}`,
+    }),
+    database: z
+      .string()
+      .min(1)
+      .max(1024)
+      .regex(NO_CONTROL, "must not contain control characters")
+      .optional(),
+    user: z
+      .string()
+      .min(1)
+      .max(63)
+      .regex(/^[A-Za-z0-9_.@-]+$/, "must be a login name")
+      .optional(),
+    query: z.string().min(1, "must not be empty").max(4000, "must be at most 4000 characters"),
+    runAs: userName.optional(),
+    secret: secretRef.optional(),
+    rowsAtLeast: z.number().int().min(0).max(1_000_000).optional(),
+    valueMatches: regexText.optional(),
+  })
+  .strict()
+  .superRefine((c, ctx) => {
+    if (c.engine === "sqlite" && c.database === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["database"],
+        message: "sqlite needs the database file path",
+      });
+    }
+    if (c.engine === "sqlite" && c.secret !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["secret"],
+        message: "sqlite has no password; remove the secret",
+      });
+    }
+    if (c.rowsAtLeast !== undefined && c.valueMatches !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["valueMatches"],
+        message: "choose rowsAtLeast or valueMatches, not both",
+      });
+    }
+  });
+
+const drillCheckSchema = z.discriminatedUnion("kind", [commandCheck, httpCheck, databaseCheck], {
+  error: 'kind must be "command", "http" or "database"',
+});
+
 const drillsFileSchema = z.array(
   z
     .object({
@@ -1154,8 +1301,7 @@ const drillsFileSchema = z.array(
                 .string()
                 .min(1, "must not be empty")
                 .max(1024, "must be at most 1024 characters")
-                // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing control characters is the point
-                .regex(/^[^\u0000-\u001f]+$/, "must not contain control characters"),
+                .regex(NO_CONTROL, "must not contain control characters"),
               sha256: z
                 .string()
                 .regex(/^[0-9a-fA-F]{64}$/, "must be 64 hexadecimal characters")
@@ -1166,8 +1312,20 @@ const drillsFileSchema = z.array(
         )
         .max(50, "must list at most 50 files")
         .default([]),
+      checks: z.array(drillCheckSchema).max(30, "must list at most 30 checks").default([]),
     })
-    .strict(),
+    .strict()
+    .superRefine((d, ctx) => {
+      d.checks.forEach((c, i) => {
+        if (c.retrySec !== undefined && c.retrySec > d.bootTimeoutSec) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["checks", i, "retrySec"],
+            message: `must not be above the subject's bootTimeoutSec (${d.bootTimeoutSec})`,
+          });
+        }
+      });
+    }),
 );
 
 /** Parses "a-b" into an inclusive range, or returns the rule it breaks. */
@@ -1209,6 +1367,24 @@ const readDrillDeclarations = (
         typeof (entry as { subject?: unknown }).subject === "string"
           ? ` "${(entry as { subject: string }).subject}"`
           : "";
+      if (
+        typeof i === "number" &&
+        issue.path[1] === "checks" &&
+        typeof issue.path[2] === "number"
+      ) {
+        // A check problem names the subject, the check index and kind, and the docs section.
+        const checks = (entry as { checks?: unknown } | undefined)?.checks;
+        const one = Array.isArray(checks)
+          ? (checks[issue.path[2]] as { kind?: unknown } | undefined)
+          : undefined;
+        const kind = typeof one?.kind === "string" ? one.kind : "";
+        const field = issue.path.slice(3).join(".");
+        add(
+          `[${i}]${nm}: checks[${issue.path[2]}]${kind ? ` (${kind})` : ""}: `,
+          `${field ? `${field}: ` : ""}${issue.message}; ${docsFor(kind)}`,
+        );
+        continue;
+      }
       const where =
         typeof i === "number"
           ? `[${i}]${nm}: ${issue.path.slice(1).join(".")}${issue.path.length > 1 ? ": " : ""}`
@@ -1231,6 +1407,7 @@ const readDrillDeclarations = (
           path: f.path,
           ...(f.sha256 ? { sha256: f.sha256 } : {}),
         })),
+        checks: d.checks as readonly DrillExecCheck[],
       }));
 };
 
@@ -1394,6 +1571,24 @@ const readMcpSources = (
         entry && typeof entry === "object" && typeof (entry as { name?: unknown }).name === "string"
           ? ` "${(entry as { name: string }).name}"`
           : "";
+      if (
+        typeof i === "number" &&
+        issue.path[1] === "checks" &&
+        typeof issue.path[2] === "number"
+      ) {
+        // A check problem names the subject, the check index and kind, and the docs section.
+        const checks = (entry as { checks?: unknown } | undefined)?.checks;
+        const one = Array.isArray(checks)
+          ? (checks[issue.path[2]] as { kind?: unknown } | undefined)
+          : undefined;
+        const kind = typeof one?.kind === "string" ? one.kind : "";
+        const field = issue.path.slice(3).join(".");
+        add(
+          `[${i}]${nm}: checks[${issue.path[2]}]${kind ? ` (${kind})` : ""}: `,
+          `${field ? `${field}: ` : ""}${issue.message}; ${docsFor(kind)}`,
+        );
+        continue;
+      }
       const where =
         typeof i === "number"
           ? `[${i}]${nm}: ${issue.path.slice(1).join(".")}${issue.path.length > 1 ? ": " : ""}`
@@ -1651,6 +1846,24 @@ const readHygieneTargets = (
         typeof (entry as { entity?: unknown }).entity === "string"
           ? ` "${(entry as { entity: string }).entity}"`
           : "";
+      if (
+        typeof i === "number" &&
+        issue.path[1] === "checks" &&
+        typeof issue.path[2] === "number"
+      ) {
+        // A check problem names the subject, the check index and kind, and the docs section.
+        const checks = (entry as { checks?: unknown } | undefined)?.checks;
+        const one = Array.isArray(checks)
+          ? (checks[issue.path[2]] as { kind?: unknown } | undefined)
+          : undefined;
+        const kind = typeof one?.kind === "string" ? one.kind : "";
+        const field = issue.path.slice(3).join(".");
+        add(
+          `[${i}]${nm}: checks[${issue.path[2]}]${kind ? ` (${kind})` : ""}: `,
+          `${field ? `${field}: ` : ""}${issue.message}; ${docsFor(kind)}`,
+        );
+        continue;
+      }
       const where =
         typeof i === "number"
           ? `[${i}]${nm}: ${issue.path.slice(1).join(".")}${issue.path.length > 1 ? ": " : ""}`
@@ -1709,6 +1922,24 @@ const readHealthSources = (
         entry && typeof entry === "object" && typeof (entry as { name?: unknown }).name === "string"
           ? ` "${(entry as { name: string }).name}"`
           : "";
+      if (
+        typeof i === "number" &&
+        issue.path[1] === "checks" &&
+        typeof issue.path[2] === "number"
+      ) {
+        // A check problem names the subject, the check index and kind, and the docs section.
+        const checks = (entry as { checks?: unknown } | undefined)?.checks;
+        const one = Array.isArray(checks)
+          ? (checks[issue.path[2]] as { kind?: unknown } | undefined)
+          : undefined;
+        const kind = typeof one?.kind === "string" ? one.kind : "";
+        const field = issue.path.slice(3).join(".");
+        add(
+          `[${i}]${nm}: checks[${issue.path[2]}]${kind ? ` (${kind})` : ""}: `,
+          `${field ? `${field}: ` : ""}${issue.message}; ${docsFor(kind)}`,
+        );
+        continue;
+      }
       const where =
         typeof i === "number"
           ? `[${i}]${nm}: ${issue.path.slice(1).join(".")}${issue.path.length > 1 ? ": " : ""}`
@@ -1843,6 +2074,24 @@ const readMcpUpstreamsFile = (
       const i = issue.path[0];
       const entry = typeof i === "number" ? items[i] : undefined;
       const nm = isObj(entry) && typeof entry.name === "string" ? ` "${entry.name}"` : "";
+      if (
+        typeof i === "number" &&
+        issue.path[1] === "checks" &&
+        typeof issue.path[2] === "number"
+      ) {
+        // A check problem names the subject, the check index and kind, and the docs section.
+        const checks = (entry as { checks?: unknown } | undefined)?.checks;
+        const one = Array.isArray(checks)
+          ? (checks[issue.path[2]] as { kind?: unknown } | undefined)
+          : undefined;
+        const kind = typeof one?.kind === "string" ? one.kind : "";
+        const field = issue.path.slice(3).join(".");
+        add(
+          `[${i}]${nm}: checks[${issue.path[2]}]${kind ? ` (${kind})` : ""}: `,
+          `${field ? `${field}: ` : ""}${issue.message}; ${docsFor(kind)}`,
+        );
+        continue;
+      }
       const where =
         typeof i === "number"
           ? `[${i}]${nm}: ${issue.path.slice(1).join(".")}${issue.path.length > 1 ? ": " : ""}`

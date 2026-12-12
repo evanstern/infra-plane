@@ -17,7 +17,17 @@ export const drillSchema = z.object({
   proof: z
     .object({ id: z.string(), outcome: z.enum(["passed", "failed"]), performedAt: z.string() })
     .nullable(),
-  /** The checks that did not pass, by name ("boot", "agent", "file <path>"). */
+  /** Every check's result in order (spec 067); empty when the checks never ran. */
+  checks: z.array(
+    z.object({
+      name: z.string(),
+      kind: z.string(),
+      status: z.enum(["passed", "failed", "not-run"]),
+      required: z.boolean(),
+      detail: z.string(),
+    }),
+  ),
+  /** The checks that did not pass, by name ("boot", "agent", "file <path>", "command ..."). */
   failedChecks: z.array(z.string()),
   /** The plan's teardown step failed or is unknown: a target may be left behind. */
   teardownFailed: z.boolean(),
@@ -32,6 +42,16 @@ export const drillDeclarationSchema = z.object({
   subject: z.string(),
   bootTimeoutSec: z.number(),
   files: z.array(z.object({ path: z.string(), sha256: z.string().optional() })),
+  /** The in-guest checks (spec 067): command, http and database. */
+  checks: z.array(
+    z.object({
+      kind: z.enum(["command", "http", "database"]),
+      summary: z.string(),
+      /** How it logs in: "as local user postgres", "with secret VAR"; null for http. */
+      login: z.string().nullable(),
+      required: z.boolean(),
+    }),
+  ),
 });
 export type DrillDeclarationView = z.infer<typeof drillDeclarationSchema>;
 

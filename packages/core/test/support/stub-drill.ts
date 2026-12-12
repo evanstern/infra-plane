@@ -11,6 +11,7 @@ import {
 import type {
   DrillCheck,
   DrillCheckResult,
+  DrillSecrets,
   DrillTarget,
   DrillTargetPort,
 } from "../../src/ports/drill-target.js";
@@ -27,6 +28,10 @@ export interface StubDrill extends DrillTargetPort {
   /** Per-check status by check kind (`file` by path), default passed. */
   checkStatus: Record<string, DrillCheckResult["status"]>;
   failTeardown: boolean;
+  /** Whether `capabilities().exec` is true. Default true. */
+  exec: boolean;
+  /** The secrets each probe was handed (spec 067). */
+  readonly secretsSeen: DrillSecrets[];
   /** Called at the start of every port call; lets a test act mid-apply. */
   onCall?: (name: string) => void;
 }
@@ -42,7 +47,13 @@ export const createStubDrill = (): StubDrill => {
     failStart: false,
     checkStatus: {},
     failTeardown: false,
-    capabilities: () => ({ sources: ["hypervisor-vm"], checks: ["boot", "agent", "file"] }),
+    exec: true,
+    secretsSeen: [],
+    capabilities: () => ({
+      sources: ["hypervisor-vm"],
+      checks: ["boot", "agent", "file"],
+      exec: stub.exec,
+    }),
     hasFreeId: async () => stub.live.size < stub.poolSize,
     async prepare(backup) {
       stub.calls.push(`prepare ${backup.id}`);
@@ -58,7 +69,8 @@ export const createStubDrill = (): StubDrill => {
       stub.onCall?.("start");
       if (stub.failStart) throw new PortError("Invalid", "start failed (stub)");
     },
-    async probe(t, checks: readonly DrillCheck[]) {
+    async probe(t, checks: readonly DrillCheck[], _deadline, secrets) {
+      stub.secretsSeen.push({ ...(secrets ?? {}) });
       stub.calls.push(`probe ${t.id}`);
       stub.onCall?.("probe");
       return checks.map((check): DrillCheckResult => {

@@ -95,6 +95,17 @@ export function DrillsSection({
           {latest.failedChecks.length > 0 ? (
             <p className="text-muted-foreground">Failed: {latest.failedChecks.join(", ")}</p>
           ) : null}
+          {latest.checks.length > 0 ? (
+            <ul aria-label="Latest drill checks">
+              {latest.checks.map((c) => (
+                <li key={c.name}>
+                  <span className="mono">{c.name}</span>: {c.status}
+                  {c.required ? "" : " (advisory)"}
+                  {c.detail ? <span className="text-muted-foreground">, {c.detail}</span> : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {latest.teardownFailed ? (
             <p className="text-muted-foreground">The tear-down did not finish.</p>
           ) : null}
@@ -103,13 +114,23 @@ export function DrillsSection({
 
       <div className="space-y-1 text-sm">
         <h3 className="font-semibold">Checks</h3>
-        {declared && declared.files.length > 0 ? (
+        {declared && (declared.files.length > 0 || declared.checks.length > 0) ? (
           <ul aria-label="Declared checks">
             <li>Boot and guest agent</li>
             {declared.files.map((f) => (
               <li key={f.path}>
                 File <span className="mono">{f.path}</span>
                 {f.sha256 ? " with its checksum" : ""}
+              </li>
+            ))}
+            {declared.checks.map((c, i) => (
+              // Declared order is the order they run in; a summary can repeat, so the index keys.
+              // biome-ignore lint/suspicious/noArrayIndexKey: a fixed, ordered list
+              <li key={`${c.kind}-${i}`}>
+                <span className="font-medium">{c.kind}</span>{" "}
+                <span className="mono">{c.summary}</span>
+                {c.login ? <span className="text-muted-foreground">, {c.login}</span> : null}
+                {c.required ? null : <span className="text-muted-foreground"> (advisory)</span>}
               </li>
             ))}
           </ul>
