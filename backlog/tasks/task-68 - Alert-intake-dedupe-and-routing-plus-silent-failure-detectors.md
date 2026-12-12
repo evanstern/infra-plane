@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T01:49:22Z'
+updated_date: '2026-12-12T02:05:59Z'
 labels:
   - placeholder
   - roadmap
@@ -76,6 +76,9 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (main merge after TASK-56; served= from the implementer's report)
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(main merge after TASK-40; served= from the implementer's report)
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
