@@ -95,7 +95,8 @@
             "host.patch",
             "route.sync",
             "dns.sync",
-            "iac.apply"
+            "iac.apply",
+            "ext.call"
           ],
           "description": "The change to plan."
         },
@@ -830,7 +831,8 @@
             "host.patch",
             "route.sync",
             "dns.sync",
-            "iac.apply"
+            "iac.apply",
+            "ext.call"
           ]
         }
       },

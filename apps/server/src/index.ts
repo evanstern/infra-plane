@@ -11,6 +11,7 @@ import {
   createConsoleSessions,
   createInboxService,
   createQaReview,
+  type GatewayService,
   type HypervisorPort,
   type Qa,
   type RecordRouting,
@@ -92,6 +93,7 @@ const main = async (): Promise<void> => {
   const config = loadConfig();
   // The catalog is built after the gate; the network service resolves targets through this.
   const catalogHolder: { current: CatalogService | undefined } = { current: undefined };
+  const gatewayHolder: { current: GatewayService | undefined } = { current: undefined };
   const clock = () => new Date();
 
   // Fail on the hypervisor setting before touching the database.
@@ -174,6 +176,7 @@ const main = async (): Promise<void> => {
     hostPorts,
   } = buildDomainServices({
     catalogHolder,
+    gatewayHolder,
     config,
     store,
     hypervisor,
@@ -484,6 +487,8 @@ const main = async (): Promise<void> => {
     ),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
+    // The gateway is built inside createApp; the holder is read when a turn starts (spec 078).
+    ...(gatewayHolder.current ? { gateway: gatewayHolder.current } : {}),
     qaService,
     qaReview: createQaReview(store),
     inbox,
@@ -539,6 +544,7 @@ const main = async (): Promise<void> => {
     ...(imageUpdates ? { imageUpdates } : {}),
     ...(imageUpdatesWiring ? { imageUpdatesJob: imageUpdatesWiring.job } : {}),
     catalogHolder,
+    gatewayHolder,
     ...(deployRunners ? { deployRunners } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),

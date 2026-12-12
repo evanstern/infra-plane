@@ -32,6 +32,7 @@ import {
   type ExpirySourcePort,
   type Gate,
   GateError,
+  type GatewayService,
   type HealthService,
   type HostFactsPort,
   type IdentityPort,
@@ -312,7 +313,10 @@ export const startHarness = async (
   // Provision a VM through IaC (spec 076): built from the config (IP_IAC), with the gate's apply family.
   const provisioning = buildProvisioningWiring(config, { store, clock, hypervisor });
   const backupSkip = buildBackupSkip({ config, store, hypervisor, clock });
+  // The gateway the gate's ext family calls, reached late (spec 078); createApp sets it.
+  const gatewayHolder: { current: GatewayService | undefined } = { current: undefined };
   const gate = createGate({
+    ext: { gateway: () => gatewayHolder.current },
     store,
     hypervisor,
     audit,
@@ -422,6 +426,7 @@ export const startHarness = async (
   });
   const consoleSessions = createConsoleSessions({ hypervisor, audit, clock });
   const app = createApp({
+    gatewayHolder,
     ...agent,
     consoleSessions,
     ...(opts.media ? { transcodes: createVmTranscodes({ placements: opts.media, clock }) } : {}),

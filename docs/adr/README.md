@@ -62,3 +62,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0063](0063-image-updates-port.md)                     | Image-updates port, with Renovate pull requests and a registry check                 | Accepted           |
 | [0064](0064-iac-plan-and-apply.md)                     | IaC runner plans and applies behind the gate; provisioning by draft PR and plan      | Accepted           |
 | [0070](0070-mcp-auth-gateway.md)                       | MCP auth gateway, closed by default, hash-only audit                                 | Accepted           |
+| [0071](0071-pass-through-tools.md)                     | Pass-through tools: ext namespace, change by plan, untrusted results                 | Accepted           |

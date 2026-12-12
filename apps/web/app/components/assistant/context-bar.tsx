@@ -105,7 +105,15 @@ export function ContextBar({
   }, [view.key]);
 
   const profile = profileState.profile;
-  const viewTools = profile ? profile.tools.filter((t) => !BASE_TOOL_IDS.includes(t.id)) : [];
+  const viewTools = profile
+    ? profile.tools.filter((t) => !BASE_TOOL_IDS.includes(t.id) && t.server === undefined)
+    : [];
+  // Pass-through tools (spec 078 D8), grouped under the name of their server.
+  const serverGroups = profile
+    ? [...new Set(profile.tools.flatMap((t) => (t.server === undefined ? [] : [t.server])))].map(
+        (server) => ({ server, tools: profile.tools.filter((t) => t.server === server) }),
+      )
+    : [];
   const baseTools = profile ? profile.tools.filter((t) => BASE_TOOL_IDS.includes(t.id)) : [];
   const contextText = Object.keys(context).length === 0 ? "none" : JSON.stringify(context);
 
@@ -157,6 +165,20 @@ export function ContextBar({
               <h4 className="m-0 mb-1 text-[11px] font-medium">Base set</h4>
               <ToolRows tools={baseTools} planKinds={profile.planKinds} />
             </section>
+            {serverGroups.map((g) => (
+              <section
+                key={g.server}
+                aria-label={`MCP server ${g.server}`}
+                data-slot="server-tools"
+                className="mt-2"
+              >
+                <h4 className="m-0 mb-1 text-[11px] font-medium">
+                  MCP server <span className="mono text-fg">{g.server}</span> (pass-through; output
+                  is untrusted)
+                </h4>
+                <ToolRows tools={g.tools} planKinds={profile.planKinds} />
+              </section>
+            ))}
             {profile.limitSentence ? (
               <p data-slot="profile-limit" className="mt-2 text-fg">
                 {profile.limitSentence}

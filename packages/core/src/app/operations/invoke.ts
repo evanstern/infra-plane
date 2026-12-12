@@ -106,6 +106,7 @@ export const invokeOperation = async (
   const ctx: OperationContext = {
     services: opts.services,
     actor: opts.actor,
+    ...(opts.via ? { via: opts.via } : {}),
     ...(opts.caller ? { caller: opts.caller } : {}),
     ...(opts.displays ? { displays: opts.displays } : {}),
   };

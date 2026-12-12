@@ -33,4 +33,7 @@ export const RISKY_ACTIONS: Readonly<Record<PlanAction, boolean>> = {
   "dns.sync": false,
   // Destroy or replace is made risky by a typed reason on the plan, not a VM snapshot (ADR-0064).
   "iac.apply": false,
+  // A pass-through call has no snapshot and no inverse: infra-plane cannot undo what another
+  // server did (ADR-0071). It is unguarded, and the plan says so.
+  "ext.call": false,
 };

@@ -17,7 +17,11 @@ import {
   MCP_UPSTREAM_NAME_PATTERN,
   type RevokedAgentKey,
 } from "@infra-plane/contracts";
-import { AgentKeyNameError, type AgentKeyView as CoreAgentKeyView } from "@infra-plane/core";
+import {
+  AgentKeyNameError,
+  type AgentKeyView as CoreAgentKeyView,
+  toolSetIdWithExt,
+} from "@infra-plane/core";
 import { Hono } from "hono";
 import { operatorActor } from "../auth/session.js";
 import type { ApiEnv } from "../env.js";
@@ -35,6 +39,7 @@ export const agentKeyJson = (k: CoreAgentKeyView) =>
     lastUsedAt: k.lastUsedAt,
     revokedAt: k.revokedAt,
     upstreams: [...(k.upstreams ?? [])],
+    toolSet: k.toolSet,
   }) satisfies AgentKeyJson;
 
 export const agentKeyRoutes = (): Hono<ApiEnv> => {
@@ -70,7 +75,9 @@ export const agentKeyRoutes = (): Hono<ApiEnv> => {
         actor,
         surface: "ui",
         tool: "agent_key.create",
-        args: input ? { name: input.name, upstreams: input.upstreams ?? [] } : {},
+        args: input
+          ? { name: input.name, upstreams: input.upstreams ?? [], extTools: input.extTools ?? [] }
+          : {},
         outcome: "refused",
         reason,
       });
@@ -87,13 +94,18 @@ export const agentKeyRoutes = (): Hono<ApiEnv> => {
       return refuse(`upstreams must be lower-case names (a-z, 0-9, -) or "*": ${badUpstream}`);
     }
     try {
-      const { key, secret } = await agentKeys.create(input.name, session.subject, null, upstreams);
+      const { key, secret } = await agentKeys.create(
+        input.name,
+        session.subject,
+        toolSetIdWithExt(input.extTools ?? []),
+        upstreams,
+      );
       await audit.record({
         actor,
         surface: "ui",
         tool: "agent_key.create",
         target: { agentKeyId: key.id },
-        args: { name: key.name, upstreams: key.upstreams ?? [] },
+        args: { name: key.name, upstreams: key.upstreams ?? [], toolSet: key.toolSet },
         outcome: "succeeded",
       });
       return c.json(

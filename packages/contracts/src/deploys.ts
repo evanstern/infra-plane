@@ -13,6 +13,8 @@ export const DEPLOY_PREVIEW_KINDS = [
   "record-table",
   // The iac family (spec 076): one planned change per line, `<action>\t<address>`.
   "iac-plan",
+  // The ext family (spec 078): the server, the tool and the arguments a pass-through call would send.
+  "ext-call",
 ] as const;
 export const deployPreviewKindSchema = z.enum(DEPLOY_PREVIEW_KINDS);
 export type DeployPreviewKind = z.infer<typeof deployPreviewKindSchema>;

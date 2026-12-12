@@ -305,6 +305,22 @@ export const ERROR_CODES = {
     retryable: false,
     message: "Those MCP server settings are not valid.",
   },
+  // Pass-through tools (spec 078, ADR-0071). Gateway codes of a call pass through unchanged.
+  "ext.not_offered": {
+    status: 404,
+    retryable: false,
+    message: "That tool is not offered. Turn it on in Settings, under MCP servers.",
+  },
+  "ext.schema_invalid": {
+    status: 422,
+    retryable: false,
+    message: "The server's description of that tool's input is not usable, so it is not offered.",
+  },
+  "ext.arguments_invalid": {
+    status: 400,
+    retryable: false,
+    message: "The arguments do not match the tool's input schema.",
+  },
   // Dependency map and blast radius (spec 055).
   "dependencies.bad_entity": {
     status: 400,
