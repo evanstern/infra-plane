@@ -14,6 +14,7 @@ import type {
   DependencyService,
   Gate,
   HealthService,
+  HygieneService,
   HypervisorPort,
   IdentityPort,
   InboxService,
@@ -55,6 +56,8 @@ export interface AppDeps {
   readonly agentRuns?: AgentRunService;
   /** Health service; absent when no health source and no runtime is configured (spec 045). Start-up builds and starts it. */
   readonly health?: HealthService;
+  /** Host hygiene service (spec 048); createApp builds it from the configuration when omitted. */
+  readonly hygiene?: HygieneService;
   /** Service catalog (spec 046); createApp builds it from the configuration when omitted. */
   readonly catalog?: CatalogService;
   /** Coverage matrix over the catalog; createApp builds it when a catalog exists and this is omitted. */

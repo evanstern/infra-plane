@@ -16,6 +16,7 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "inbox-disposition": ["conditionalWrite"],
   schedule: ["conditionalWrite"],
   "schedule-run": ["conditionalWrite"],
+  "host-facts": ["conditionalWrite"],
   "agent-runtime": ["conditionalWrite"],
   "agent-run": ["conditionalWrite"],
 };

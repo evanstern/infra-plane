@@ -113,6 +113,7 @@ export type GateErrorCode = Extract<
   | "runtime.unsupported"
   | "runtime.unreachable"
   | "health.bad_entity"
+  | "hygiene.bad_entity"
   | "catalog.conflict"
   | "catalog.not_found"
   | "catalog.read_only"

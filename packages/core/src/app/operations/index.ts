@@ -5,6 +5,7 @@ import { getBackupSubject, listBackups } from "./backups.js";
 import { getCoverage, getService, listServices, updateService } from "./catalog.js";
 import { getBlastRadius, getDependencies } from "./dependencies.js";
 import { getEntityHealth, getHealthReport } from "./health.js";
+import { getHostHygiene, listHostHygiene } from "./hygiene.js";
 import { inboxDismiss, inboxItem, inboxList, inboxSnooze, inboxUndo } from "./inbox.js";
 import { getVm, listNodes, listVms } from "./inventory.js";
 import { applyChange, getPlan, getTaskLog, listPlans, planChange } from "./plans.js";
@@ -62,6 +63,8 @@ export const operationRegistry = createRegistry([
   getWorkloadLogs,
   getHealthReport,
   getEntityHealth,
+  getHostHygiene,
+  listHostHygiene,
   queryAudit,
   verifyAudit,
   askQuestion,

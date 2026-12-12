@@ -1,0 +1,41 @@
+@@collector 1
+@@uid 0
+@@os
+ID="rhel"
+VERSION_ID="9.3"
+PRETTY_NAME="Red Hat Enterprise Linux 9.3 (Plow)"
+@@pm dnf
+@@updates
+
+kernel.x86_64                     5.14.0-362.24.1.el9_3        baseos
+openssl-libs.x86_64               1:3.0.7-27.el9               baseos
+bash.x86_64                       5.1.8-9.el9                  baseos
+tzdata.noarch                     2024a-1.el9                  appstream
+
+Obsoleting Packages
+foo.x86_64                        2.0-1.el9                    appstream
+    foo-legacy.x86_64             1.0-1.el9                    @appstream
+@@updates-rc 100
+@@updates-security
+kernel.x86_64                     5.14.0-362.24.1.el9_3        baseos
+openssl-libs.x86_64               1:3.0.7-27.el9               baseos
+@@updates-security-rc 100
+@@reboot-info
+Core libraries or services have been updated since boot-up:
+  * kernel
+
+Reboot is required to fully utilize these updates.
+More information: https://access.redhat.com/solutions/27943
+@@reboot-rc 1
+@@passwd
+root:x:0:0:root:/root:/bin/bash
+opsuser:x:1000:1000:Ops User:/home/opsuser:/bin/bash
+@@shadow ok
+root:set
+opsuser:set
+@@keys root
+K ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINIaQhl2wHxUf125T0prY9xDqGeGyQ6plZhCQWBxkaCe admin@example.internal
+@@keys opsuser
+K ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINIaQhl2wHxUf125T0prY9xDqGeGyQ6plZhCQWBxkaCe admin@example.internal
+K ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHleEZ1DFKugPd+/MKL67gyGVsBX7KYb5zbB8oRIDXqs deploy@example.internal
+@@end

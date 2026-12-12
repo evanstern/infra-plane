@@ -12,6 +12,8 @@ export * from "./dependencies.js";
 export * from "./display.js";
 export * from "./errors.js";
 export * from "./health.js";
+export * from "./host-hygiene.js";
+export * from "./hygiene.js";
 export * from "./inbox.js";
 export * from "./inventory.js";
 export * from "./plans.js";

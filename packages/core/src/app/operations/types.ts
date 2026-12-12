@@ -27,6 +27,7 @@ import type { CoverageService } from "../coverage.js";
 import type { DependencyService } from "../dependencies/service.js";
 import type { Gate } from "../gate.js";
 import type { HealthService } from "../health.js";
+import type { HygieneService } from "../hygiene/service.js";
 import type { InboxService } from "../inbox/service.js";
 import type { InventoryService } from "../inventory.js";
 import type { Qa } from "../qa.js";
@@ -51,6 +52,8 @@ export interface OperationServices {
   readonly runtime?: RuntimeInventoryService;
   /** The health service; present when a health source or a runtime host is configured (spec 045). */
   readonly health?: HealthService;
+  /** The host hygiene service; present when a hygiene source is configured (spec 048). */
+  readonly hygiene?: HygieneService;
   /** The service catalog; present when one is configured (spec 046). */
   readonly catalog?: CatalogService;
   /** The coverage matrix over the catalog and the other services (spec 046). */
