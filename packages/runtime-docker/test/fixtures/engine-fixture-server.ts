@@ -131,6 +131,8 @@ export interface EngineFixture {
   readonly requests: { method: string; path: string; auth: string | undefined }[];
   /** Appends a line to a container's log and sends it to followers. */
   emitLine(id: string, text: string, stream?: 1 | 2): void;
+  /** How many follow connections are open for a container right now. */
+  followerCount(id: string): number;
   /** Add a raw line (may be long or multi-line) as one frame. */
   addRawLog(id: string, text: string): void;
   /** Routes that answer 403, like a relay that does not allow them (match by path prefix). */
@@ -329,6 +331,11 @@ export const startEngineFixture = async (
       const line: FxLine = { at: new Date(), stream, text: textLine };
       c.lines.push(line);
       for (const f of followers) if (f.id === c.id) f.write(line);
+    },
+    followerCount(id) {
+      const c = find(id);
+      if (!c) throw new Error(`no container ${id}`);
+      return followers.filter((f) => f.id === c.id).length;
     },
     addRawLog(id, textLine) {
       const c = find(id);

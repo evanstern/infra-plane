@@ -7,13 +7,14 @@ export const COVERAGE_COLUMNS = [
   "monitored",
   "backed-up",
   "restore-tested",
+  "expiry",
   "documented",
   "image-pinned",
   "log-capped",
 ] as const;
 export const COVERAGE_STATES = ["covered", "gap", "not-applicable"] as const;
 /**
- * Which family's pill a cell uses: Coverage, Check, Backup flag, Verification, Restore proof; or
+ * Which family's pill a cell uses: Coverage, Check, Backup flag, Verification, Restore proof, Expiry; or
  * `count`, a number shown as text (the Needs you column; `state` is the count).
  */
 export const COVERAGE_FAMILIES = [
@@ -23,6 +24,7 @@ export const COVERAGE_FAMILIES = [
   "backup-flag",
   "verification",
   "restore-proof",
+  "expiry",
 ] as const;
 
 export const coverageColumnSchema = z.enum(COVERAGE_COLUMNS);

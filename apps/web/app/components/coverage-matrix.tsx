@@ -25,6 +25,7 @@ const FAMILY_NAMES: Readonly<Record<string, string>> = {
   "backup-flag": "Backup flag",
   verification: "Verification",
   "restore-proof": "Restore proof",
+  expiry: "Expiry",
 };
 
 function MatrixCell({ cell }: { cell: CoverageCellView }) {

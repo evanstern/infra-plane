@@ -63,11 +63,16 @@ import {
   type EvalRunList,
   type EvalRunView,
   type EvalSetList,
+  type ExpiryReportView,
+  type ExpiryWindowsPatch,
+  type ExpiryWindowsView,
   entityHealthSchema,
   errorEnvelopeSchema,
   evalRunListSchema,
   evalRunViewSchema,
   evalSetListSchema,
+  expiryReportViewSchema,
+  expiryWindowsViewSchema,
   type FactDisagreement,
   type ForecastDetail,
   factDisagreementSchema,
@@ -114,7 +119,16 @@ import {
   logPageSchema,
   logQueryPageSchema,
   logStoreViewSchema,
+  type McpUpstreamCheckResult,
+  type McpUpstreamFields,
+  type McpUpstreamList,
+  type McpUpstreamResetResult,
+  type McpUpstreamView,
   type MountProbeStatusView,
+  mcpUpstreamCheckResultSchema,
+  mcpUpstreamListSchema,
+  mcpUpstreamResetResultSchema,
+  mcpUpstreamViewSchema,
   mountProbeStatusSchema,
   type NetworkSource,
   type NewSinceQuery,
@@ -319,11 +333,16 @@ export async function listAgentKeys(): Promise<AgentKey[]> {
   return body.keys;
 }
 
-export function createAgentKey(name: string, csrf: string | null): Promise<CreatedAgentKey> {
+/** `upstreams`: gateway upstream names or `*` the key may reach (spec 077); none by default. */
+export function createAgentKey(
+  name: string,
+  csrf: string | null,
+  upstreams: readonly string[] = [],
+): Promise<CreatedAgentKey> {
   return request("/api/agent-keys", csrf, createdAgentKeySchema, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ name }),
+    body: JSON.stringify({ name, ...(upstreams.length > 0 ? { upstreams } : {}) }),
   });
 }
 
@@ -626,6 +645,8 @@ export interface AuditFilter {
   actor?: string;
   vmid?: string;
   outcome?: string;
+  /** `gateway` shows the MCP gateway's entries only (spec 077). */
+  surface?: string;
   cursor?: string | null;
 }
 
@@ -1153,6 +1174,35 @@ export function createRebootPlan(vmid: number, csrf: string | null): Promise<Pla
   return createPlan("vm.reboot", vmid, {}, csrf);
 }
 
+// ---- Expiry watch (spec 065) ----
+
+export type { ExpiryReportView, ExpiryWindowsPatch, ExpiryWindowsView };
+
+/** GET /api/expiry: items soonest first, tunnels, each source's status and the windows in force. */
+export function getExpiryReport(): Promise<ExpiryReportView> {
+  return request("/api/expiry", null, expiryReportViewSchema);
+}
+
+/** GET /api/expiry/windows: the effective windows, the file's baseline and the app's overrides. */
+export function getExpiryWindows(): Promise<ExpiryWindowsView> {
+  return request("/api/expiry/windows", null, expiryWindowsViewSchema);
+}
+
+/**
+ * PUT /api/expiry/windows. `expectedVersion` is the version the editor saw (null: no override
+ * yet); `windows: {}` clears the overrides. A stale version answers 409 `expiry.conflict`.
+ */
+export function putExpiryWindows(
+  windows: ExpiryWindowsPatch,
+  expectedVersion: number | null,
+  csrf: string | null,
+): Promise<ExpiryWindowsView> {
+  return request("/api/expiry/windows", csrf, expiryWindowsViewSchema, {
+    ...jsonPost({ expectedVersion, windows }),
+    method: "PUT",
+  });
+}
+
 // ---- Host access (spec 064) ----
 
 export type { HostAccessFields, HostAccessList, HostAccessTestResult, HostAccessView };
@@ -1230,6 +1280,88 @@ export function hostAccessConflictCurrent(error: unknown): HostAccessView | null
   const details = error.details;
   if (typeof details !== "object" || details === null) return null;
   const parsed = hostAccessViewSchema.safeParse((details as { current?: unknown }).current);
+  return parsed.success ? parsed.data : null;
+}
+
+// ---- MCP servers behind the gateway (spec 077) ----
+
+export type {
+  McpUpstreamCheckResult,
+  McpUpstreamFields,
+  McpUpstreamList,
+  McpUpstreamResetResult,
+  McpUpstreamView,
+};
+
+const mcpUpstreamPath = (name: string) => `/api/mcp-upstreams/${encodeURIComponent(name)}`;
+
+/** GET /api/mcp-upstreams: the effective servers, each field with its source. */
+export function getMcpUpstreams(): Promise<McpUpstreamList> {
+  return request("/api/mcp-upstreams", null, mcpUpstreamListSchema);
+}
+
+/** PUT /api/mcp-upstreams/:name. A stale version answers 409 `mcp_upstream.conflict`. */
+export function putMcpUpstream(
+  name: string,
+  fields: McpUpstreamFields,
+  expectedVersion: number | null,
+  csrf: string | null,
+): Promise<McpUpstreamView> {
+  return request(mcpUpstreamPath(name), csrf, mcpUpstreamViewSchema, {
+    ...jsonPost({ ...fields, expectedVersion }),
+    method: "PUT",
+  });
+}
+
+const mcpUpstreamToggle = (
+  name: string,
+  verb: "disable" | "enable",
+  expectedVersion: number | null,
+  csrf: string | null,
+) =>
+  request(
+    `${mcpUpstreamPath(name)}/${verb}`,
+    csrf,
+    mcpUpstreamViewSchema,
+    jsonPost({ expectedVersion }),
+  );
+
+export function disableMcpUpstream(name: string, version: number | null, csrf: string | null) {
+  return mcpUpstreamToggle(name, "disable", version, csrf);
+}
+
+export function enableMcpUpstream(name: string, version: number | null, csrf: string | null) {
+  return mcpUpstreamToggle(name, "enable", version, csrf);
+}
+
+/** DELETE /api/mcp-upstreams/:name: drops the app record; `upstream` is null when it is gone. */
+export function resetMcpUpstream(
+  name: string,
+  version: number | null,
+  csrf: string | null,
+): Promise<McpUpstreamResetResult> {
+  return request(mcpUpstreamPath(name), csrf, mcpUpstreamResetResultSchema, {
+    ...jsonPost({ expectedVersion: version }),
+    method: "DELETE",
+  });
+}
+
+/** POST /api/mcp-upstreams/:name/check: initialize and tools/list; nothing is stored. */
+export function checkMcpUpstream(
+  name: string,
+  csrf: string | null,
+): Promise<McpUpstreamCheckResult> {
+  return request(`${mcpUpstreamPath(name)}/check`, csrf, mcpUpstreamCheckResultSchema, {
+    method: "POST",
+  });
+}
+
+/** The stored server a 409 `mcp_upstream.conflict` carries, or null. */
+export function mcpUpstreamConflictCurrent(error: unknown): McpUpstreamView | null {
+  if (!(error instanceof ApiError) || error.code !== "mcp_upstream.conflict") return null;
+  const details = error.details;
+  if (typeof details !== "object" || details === null) return null;
+  const parsed = mcpUpstreamViewSchema.safeParse((details as { current?: unknown }).current);
   return parsed.success ? parsed.data : null;
 }
 

@@ -50,9 +50,11 @@ interface Filters {
   actor: string;
   vmid: string;
   outcome: string;
+  surface: string;
 }
 const AUDIT_OUTCOMES = ["allowed", "refused", "succeeded", "failed", "unknown"] as const;
-const EMPTY: Filters = { from: "", to: "", actor: "", vmid: "", outcome: "" };
+const AUDIT_SURFACES = ["ui", "mcp", "gateway", "system"] as const;
+const EMPTY: Filters = { from: "", to: "", actor: "", vmid: "", outcome: "", surface: "" };
 
 const toIso = (local: string): string => (local ? new Date(local).toISOString() : "");
 
@@ -176,6 +178,22 @@ function AuditView({
             {AUDIT_OUTCOMES.map((o) => (
               <option key={o} value={o}>
                 {o}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="audit-surface">Surface</Label>
+          <select
+            id="audit-surface"
+            className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+            value={form.surface}
+            onChange={(e) => setForm((f) => ({ ...f, surface: e.target.value }))}
+          >
+            <option value="">All</option>
+            {AUDIT_SURFACES.map((o) => (
+              <option key={o} value={o}>
+                {o === "gateway" ? "Gateway" : o}
               </option>
             ))}
           </select>

@@ -205,6 +205,84 @@ export const ERROR_CODES = {
     retryable: false,
     message: "A postmortem is already filed; confirm to replace it.",
   },
+  // Expiry watch (spec 065).
+  "expiry.conflict": {
+    status: 409,
+    retryable: false,
+    message: "The expiry windows changed; reload and try again.",
+  },
+  "expiry.invalid": {
+    status: 400,
+    retryable: false,
+    message: "Those expiry windows are not valid.",
+  },
+  "expiry.not_configured": {
+    status: 409,
+    retryable: false,
+    message: "No expiry source is configured.",
+  },
+  // MCP auth gateway (spec 077). The `gateway.*` codes travel in the gateway route's refusals and
+  // as the `data` of a JSON-RPC error; `mcp_upstream.*` belong to the Settings API.
+  "gateway.unknown_upstream": {
+    status: 404,
+    retryable: false,
+    message: "That MCP server is not known to the gateway.",
+  },
+  "gateway.upstream_disabled": {
+    status: 404,
+    retryable: false,
+    message: "That MCP server is disabled.",
+  },
+  "gateway.not_allowed": {
+    status: 403,
+    retryable: false,
+    message: "This key may not reach that MCP server.",
+  },
+  "gateway.tool_not_allowed": {
+    status: 403,
+    retryable: false,
+    message: "The gateway policy does not allow that tool.",
+  },
+  "gateway.method_not_allowed": {
+    status: 405,
+    retryable: false,
+    message: "The gateway does not relay that method.",
+  },
+  "gateway.upstream_unreachable": {
+    status: 502,
+    retryable: true,
+    message: "The MCP server could not be reached.",
+  },
+  "gateway.upstream_timeout": {
+    status: 504,
+    retryable: true,
+    message: "The MCP server did not answer in time.",
+  },
+  "gateway.upstream_error": {
+    status: 502,
+    retryable: false,
+    message: "The MCP server answered with an error.",
+  },
+  "mcp_upstream.conflict": {
+    status: 409,
+    retryable: false,
+    message: "The MCP server settings changed; reload and try again.",
+  },
+  "mcp_upstream.not_found": {
+    status: 404,
+    retryable: false,
+    message: "That MCP server is not set up.",
+  },
+  "mcp_upstream.read_only": {
+    status: 409,
+    retryable: false,
+    message: "MCP servers cannot be changed in this mode.",
+  },
+  "mcp_upstream.invalid": {
+    status: 400,
+    retryable: false,
+    message: "Those MCP server settings are not valid.",
+  },
   // Dependency map and blast radius (spec 055).
   "dependencies.bad_entity": {
     status: 400,

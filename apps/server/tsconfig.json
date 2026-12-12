@@ -157,6 +157,18 @@
       "path": "../../packages/source-logs"
     },
     {
+      "path": "../../packages/expiry-fake"
+    },
+    {
+      "path": "../../packages/expiry-tls"
+    },
+    {
+      "path": "../../packages/expiry-rdap"
+    },
+    {
+      "path": "../../packages/expiry-tailscale"
+    },
+    {
       "path": "../../packages/storage-fake"
     },
     {
@@ -182,6 +194,12 @@
     },
     {
       "path": "../../packages/source-alerts"
+    },
+    {
+      "path": "../../packages/mcp-upstream-fake"
+    },
+    {
+      "path": "../../packages/mcp-upstream-http"
     },
     {
       "path": "../../packages/media-emby"

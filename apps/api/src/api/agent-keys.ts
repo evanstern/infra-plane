@@ -2,7 +2,8 @@
 // requireCsrf already ran. Every call is audited; the raw key never reaches the audit log.
 //
 // GET  /api/agent-keys             → 200 { keys: AgentKeyJson[] }
-// POST /api/agent-keys { name }    → 201 { key: AgentKeyJson, secret }
+// POST /api/agent-keys { name, upstreams? } → 201 { key: AgentKeyJson, secret }
+//                                   `upstreams`: gateway upstream names or `*` (spec 077 D4)
 // POST /api/agent-keys/:id/revoke  → 200 { key: AgentKeyJson } | 404 not-found
 import {
   type AgentKeyList,
@@ -12,6 +13,8 @@ import {
   type CreatedAgentKey,
   createAgentKeyRequestSchema,
   type DeepReadonly,
+  GATEWAY_ALL_UPSTREAMS,
+  MCP_UPSTREAM_NAME_PATTERN,
   type RevokedAgentKey,
 } from "@infra-plane/contracts";
 import { AgentKeyNameError, type AgentKeyView as CoreAgentKeyView } from "@infra-plane/core";
@@ -31,6 +34,7 @@ export const agentKeyJson = (k: CoreAgentKeyView) =>
     createdAt: new Date(k.createdAt).toISOString(),
     lastUsedAt: k.lastUsedAt,
     revokedAt: k.revokedAt,
+    upstreams: [...(k.upstreams ?? [])],
   }) satisfies AgentKeyJson;
 
 export const agentKeyRoutes = (): Hono<ApiEnv> => {
@@ -66,21 +70,30 @@ export const agentKeyRoutes = (): Hono<ApiEnv> => {
         actor,
         surface: "ui",
         tool: "agent_key.create",
-        args: input ? { name: input.name } : {},
+        args: input ? { name: input.name, upstreams: input.upstreams ?? [] } : {},
         outcome: "refused",
         reason,
       });
       return sendError(c, "bad-input", reason, details);
     };
     if (!input) return refuse("body must be JSON { name: string }", inputError?.details);
+    const upstreams = [...new Set((input.upstreams ?? []).map((u) => u.trim()))].filter(
+      (u) => u !== "",
+    );
+    const badUpstream = upstreams.find(
+      (u) => u !== GATEWAY_ALL_UPSTREAMS && !MCP_UPSTREAM_NAME_PATTERN.test(u),
+    );
+    if (badUpstream !== undefined) {
+      return refuse(`upstreams must be lower-case names (a-z, 0-9, -) or "*": ${badUpstream}`);
+    }
     try {
-      const { key, secret } = await agentKeys.create(input.name, session.subject);
+      const { key, secret } = await agentKeys.create(input.name, session.subject, null, upstreams);
       await audit.record({
         actor,
         surface: "ui",
         tool: "agent_key.create",
         target: { agentKeyId: key.id },
-        args: { name: key.name },
+        args: { name: key.name, upstreams: key.upstreams ?? [] },
         outcome: "succeeded",
       });
       return c.json(

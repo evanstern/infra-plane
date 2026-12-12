@@ -44,6 +44,7 @@ export interface AuditFilter {
   readonly vmid?: number;
   readonly outcome?: AuditOutcome;
   readonly planId?: string;
+  readonly surface?: AuditSurface;
 }
 
 /** One page of audit entries, newest first. */
@@ -57,6 +58,7 @@ export const queryAudit = (
   if (filter.vmid !== undefined) where.vmid = filter.vmid;
   if (filter.outcome !== undefined) where.outcome = filter.outcome;
   if (filter.planId !== undefined) where.planId = filter.planId;
+  if (filter.surface !== undefined) where.surface = filter.surface;
   return store.query<AuditEntry>(
     "audit",
     {

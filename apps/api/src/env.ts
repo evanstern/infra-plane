@@ -20,7 +20,9 @@ import type {
   DriftService,
   DrillService,
   EvalService,
+  ExpiryService,
   Gate,
+  GatewayService,
   HealthService,
   HostAccessService,
   HygieneService,
@@ -83,10 +85,14 @@ export interface ApiServices {
   readonly alerts?: AlertService;
   /** The detector service; present with the alert service. */
   readonly detectors?: DetectorService;
+  /** The expiry service (spec 065); absent when no expiry source is configured. */
+  readonly expiry?: ExpiryService;
   /** The host hygiene service; absent when no hygiene source is configured (spec 048). */
   readonly hygiene?: HygieneService;
   /** Host access settings (spec 064); absent when hygiene is not configured. */
   readonly hostAccess?: HostAccessService;
+  /** The MCP auth gateway (spec 077); its upstream settings are served at /api/mcp-upstreams. */
+  readonly gateway?: GatewayService;
   /** The restore-drill service; absent when drills are not configured (spec 049). */
   readonly drills?: DrillService;
   /** The keep rule of safety snapshots (spec 050 D5); the defaults when absent. */

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { actorSchema } from "./actor.js";
 
 export const AUDIT_OUTCOMES = ["allowed", "refused", "succeeded", "failed", "unknown"] as const;
-export const AUDIT_SURFACES = ["ui", "mcp", "system"] as const;
+export const AUDIT_SURFACES = ["ui", "mcp", "system", "gateway"] as const;
 /** What a call acted on behalf of; "assistant" is the chat tool loop (ADR-0023). */
 export const AUDIT_VIA = ["assistant"] as const;
 export const auditViaSchema = z.enum(AUDIT_VIA);
@@ -61,6 +61,8 @@ export const auditQuerySchema = z.object({
   vmid: z.string().optional(),
   outcome: z.string().optional(),
   planId: z.string().optional(),
+  /** Exact match on the entry's surface (ui, mcp, system, gateway). */
+  surface: z.string().optional(),
   cursor: z.string().optional(),
 });
 export type AuditQueryRequest = z.infer<typeof auditQuerySchema>;
