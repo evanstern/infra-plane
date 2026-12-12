@@ -121,3 +121,44 @@ export const hostFactsSchema = z
   })
   .strict();
 export type HostFacts = z.infer<typeof hostFactsSchema>;
+
+// ---- Patching (spec 063, ADR-0042) ------------------------------------------------------------
+
+/** What a patch upgrades: every pending package, or the ones from a security origin. */
+export const HOST_PATCH_SCOPES = ["all", "security"] as const;
+export const hostPatchScopeSchema = z.enum(HOST_PATCH_SCOPES);
+export type HostPatchScope = z.infer<typeof hostPatchScopeSchema>;
+
+/** At most this many output lines of a patch run are kept, each cut to `MAX_PATCH_LINE_LENGTH`. */
+export const MAX_PATCH_OUTPUT_LINES = 40;
+export const MAX_PATCH_LINE_LENGTH = 300;
+
+/** One package a patch changed. `from` is null for a package the patch newly installed. */
+export const hostPatchedPackageSchema = z
+  .object({
+    name: z.string(),
+    from: z.string().nullable(),
+    to: z.string(),
+  })
+  .strict();
+export type HostPatchedPackage = z.infer<typeof hostPatchedPackageSchema>;
+
+/**
+ * What a patch run answers. `outcome` is "failed" when the package manager failed (its exit status
+ * is not 0), which can still have changed some packages. At most `MAX_HOST_UPDATES` changed packages
+ * are listed; `changedCount` is the whole count.
+ */
+export const hostPatchResultSchema = z
+  .object({
+    outcome: z.enum(["succeeded", "failed"]),
+    scope: hostPatchScopeSchema,
+    packageManager: hostPackageManagerSchema,
+    exitStatus: z.number().int(),
+    changed: z.array(hostPatchedPackageSchema).max(MAX_HOST_UPDATES),
+    changedCount: z.number().int().nonnegative(),
+    rebootRequired: z.boolean(),
+    /** The last lines of the package manager's own output, bounded and redacted. */
+    output: z.array(z.string().max(MAX_PATCH_LINE_LENGTH)).max(MAX_PATCH_OUTPUT_LINES),
+  })
+  .strict();
+export type HostPatchResult = z.infer<typeof hostPatchResultSchema>;

@@ -9,10 +9,12 @@ import {
   getBackupSubject,
   getCoverage,
   getInventory,
+  getLogStore,
   getRuntimeHosts,
   getService,
   getServiceDisagreements,
   getStackDetail,
+  type LogStore,
   listTimeline,
 } from "~/lib/api";
 import { hasDependencyEdges, loadDependenciesOrNull } from "~/lib/dependencies";
@@ -48,6 +50,8 @@ export interface ServiceLayoutData {
   disagreements: FactDisagreement[];
   /** The last few changes on the service (or its stack), newest first, for the Overview. */
   recent: TimelineEventView[];
+  /** The log store (spec 061); null when none is configured. */
+  logStore?: LogStore | null;
 }
 
 /** How many changes the Overview lists. */
@@ -65,6 +69,7 @@ const EMPTY = (name: string): ServiceLayoutData => ({
   backupKey: null,
   disagreements: [],
   recent: [],
+  logStore: null,
 });
 
 /** Loads the service layout. A failed side read leaves its part out; only the entry is required. */
@@ -84,6 +89,7 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
     recent,
     deps,
     disagreements,
+    logStore,
     secrets,
   ] = await Promise.all([
     getCoverage().catch(() => null),
@@ -103,6 +109,7 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
     ),
     loadDependenciesOrNull(`service:${name}`),
     getServiceDisagreements(name).catch((): FactDisagreement[] => []),
+    getLogStore(),
     loadSecretsOrNull(name),
   ]);
 
@@ -148,7 +155,7 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
     tabs: serviceTabs({
       backups: backupKey !== null,
       health: health !== null,
-      logs: stack?.host.capabilities.logs === true,
+      logs: stack?.host.capabilities.logs === true || logStore !== null,
       docs: entry.docs.length > 0 || disagreements.length > 0,
       dependencies: hasDependencyEdges(deps),
       secrets: hasSecretRows(secrets),
@@ -161,5 +168,6 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
     backupKey,
     disagreements,
     recent,
+    logStore,
   };
 }

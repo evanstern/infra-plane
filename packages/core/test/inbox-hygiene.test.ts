@@ -101,6 +101,33 @@ describe("hygiene.attention", () => {
     expect(items[0]?.action.href).toBe("/estate/nodes/pve-example/health");
   });
 
+  it("offers Plan security updates for a VM with patch config and security updates pending", async () => {
+    const [item] = await collect([row({ patchable: true })]);
+    expect(item?.secondary).toEqual({
+      label: "Plan security updates",
+      href: "/estate/vms/9002/health?plan=host.patch&scope=security",
+    });
+    expect(item?.action.href).toBe("/estate/vms/9002/health");
+  });
+
+  it("offers no secondary action without patch config, for a node, or with no security updates", async () => {
+    const [none] = await collect([row()]);
+    expect(none?.secondary).toBeNull();
+    const [off] = await collect([row({ patchable: false })]);
+    expect(off?.secondary).toBeNull();
+    const [node] = await collect([row({ entity: "node:pve-example", patchable: true })]);
+    expect(node?.secondary).toBeNull();
+    const [reboot] = await collect([
+      row({
+        patchable: true,
+        state: "reboot",
+        updates: { pending: 2, security: 0 },
+        reboot: { required: true, reason: "new kernel" },
+      }),
+    ]);
+    expect(reboot?.secondary).toBeNull();
+  });
+
   it("changes its fingerprint when the facts change", async () => {
     const [a] = await collect([row()]);
     const [b] = await collect([row({ updates: { pending: 13, security: 4 } })]);

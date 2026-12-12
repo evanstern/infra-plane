@@ -1,5 +1,6 @@
 import type {
   DeploysResponse,
+  LogStoreView,
   ReconcileView,
   RuntimeHostState,
   StackDetail,
@@ -13,6 +14,8 @@ export interface StackLayoutData {
   vm: { vmid: number; name: string; node: string } | null;
   /** `<host>/<stack>`. */
   key: string;
+  /** The log store (spec 061); absent or null when none is configured, and the tab reads the runtime. */
+  logStore?: LogStoreView | null;
   /** The stack's deploys and the runner that serves it (spec 058); null when the read failed. */
   deploys?: DeploysResponse | null;
   /** The stack's reconcile switch (spec 073); null when drift checks are not configured. */

@@ -20,10 +20,10 @@ const codeOf = async (p: Promise<unknown>): Promise<string> => {
 const SAFETY_NAME = /^ip-safety-[0-9a-f]{8}$/;
 
 describe("RISKY_ACTIONS", () => {
-  it("declares every plan action, and only snapshot.rollback is risky", () => {
+  it("declares every plan action, and only snapshot.rollback and host.patch are risky", () => {
     expect(Object.keys(RISKY_ACTIONS).sort()).toEqual([...PLAN_ACTIONS].sort());
     const risky = (Object.keys(RISKY_ACTIONS) as PlanAction[]).filter((a) => RISKY_ACTIONS[a]);
-    expect(risky).toEqual(["snapshot.rollback"]);
+    expect(risky.sort()).toEqual(["host.patch", "snapshot.rollback"]);
   });
 });
 

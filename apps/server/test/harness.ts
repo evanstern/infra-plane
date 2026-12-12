@@ -28,6 +28,7 @@ import {
   type HostFactsPort,
   type IdentityPort,
   type InventoryService,
+  type LogService,
   type OperationRegistry,
   type OperationServices,
   type RecordStorePort,
@@ -108,6 +109,8 @@ export const startHarness = async (
     runtime?: RuntimeInventoryService;
     /** The health service (spec 045); absent means createApp builds one when a runtime is given. */
     health?: HealthService;
+    /** The log service (spec 061); absent means the feature is off. */
+    logs?: LogService;
     /** The storage service (spec 060); absent means the feature is off (routes answer 404). */
     storage?: StorageService;
     /**
@@ -120,6 +123,8 @@ export const startHarness = async (
     };
     /** A host-facts port (spec 048); absent means host hygiene is off. */
     hygienePort?: HostFactsPort;
+    /** A host-actions port (spec 063); with `hygienePort` it turns on `host.patch` plans. */
+    hostActionsPort?: import("@infra-plane/core").HostActionsPort;
     /** A drill-target port (spec 049); absent means restore drills are off. */
     drillPort?: import("@infra-plane/core").DrillTargetPort;
     /** The service catalog and its coverage matrix (spec 046); absent means no catalog. */
@@ -259,6 +264,9 @@ export const startHarness = async (
       : {}),
     ...(opts.runtime ? { runtimes: opts.runtime.runtimes() } : {}),
     ...(opts.storage ? { storage: opts.storage } : {}),
+    ...(opts.hygienePort && opts.hostActionsPort
+      ? { hostPatch: { actions: opts.hostActionsPort, facts: opts.hygienePort } }
+      : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
       void backups.refreshNow().catch(() => undefined);
@@ -268,7 +276,13 @@ export const startHarness = async (
   const alertServices = opts.alerts?.({ store, clock, backups });
   const reportBinding = createReportBinding();
   const hygiene = opts.hygienePort
-    ? buildHygiene(config, { clock, store, inventory, port: opts.hygienePort })
+    ? buildHygiene(config, {
+        clock,
+        store,
+        inventory,
+        port: opts.hygienePort,
+        ...(opts.hostActionsPort ? { actions: opts.hostActionsPort } : {}),
+      })
     : null;
   // Scheduled drift checks (spec 073): built from the config (IP_IAC), the drift service and deploys.
   const driftChecks = buildDriftChecks(config, {
@@ -317,6 +331,7 @@ export const startHarness = async (
     clock,
     ...(opts.runtime ? { runtime: opts.runtime } : {}),
     ...(opts.health ? { health: opts.health } : {}),
+    ...(opts.logs ? { logs: opts.logs } : {}),
     ...(opts.storage ? { storage: opts.storage } : {}),
     ...(alertServices ? { alerts: alertServices.alerts } : {}),
     ...(alertServices?.detectors ? { detectors: alertServices.detectors } : {}),

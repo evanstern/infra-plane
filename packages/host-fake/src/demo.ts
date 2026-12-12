@@ -5,6 +5,7 @@
 //   vm:9004 demo-off  unreachable
 // Keys are shared across hosts so the key table has something to show.
 import type { HostFacts } from "@infra-plane/core";
+import { createFakeHostActions, type FakeHostActions } from "./actions.js";
 import {
   createFakeHostFacts,
   demoFingerprint,
@@ -140,6 +141,24 @@ const demoHosts: FakeHostSeed[] = [
 export const createDemoHostFacts = (opts: { clock?: () => Date } = {}): FakeHostFacts => {
   const fake = createFakeHostFacts({
     hosts: demoHosts,
+    ...(opts.clock ? { clock: opts.clock } : {}),
+  });
+  fake.setError("vm:9004", "unreachable");
+  return fake;
+};
+
+/**
+ * The demo patching (ADR-0042) over the same fake hosts: `vm:9001` patches cleanly, `vm:9002` then
+ * needs a reboot, `vm:9003`'s package manager fails, and `vm:9004` is unreachable. A successful patch
+ * changes what the facts report, so the hygiene view shows "up to date" after a re-collect.
+ */
+export const createDemoHostActions = (opts: {
+  readonly facts: FakeHostFacts;
+  readonly clock?: () => Date;
+}): FakeHostActions => {
+  const fake = createFakeHostActions({
+    facts: opts.facts,
+    behaviours: { "vm:9001": "clean", "vm:9002": "reboot", "vm:9003": "fails" },
     ...(opts.clock ? { clock: opts.clock } : {}),
   });
   fake.setError("vm:9004", "unreachable");

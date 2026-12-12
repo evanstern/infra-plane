@@ -121,6 +121,9 @@ export const UNTRUSTED_TOOLS: readonly string[] = [
   "get_task_log",
   "get_document",
   "find_runbook",
+  "query_logs",
+  "log_patterns",
+  "query_logs_native",
 ];
 
 export const isUntrustedTool = (name: string): boolean => UNTRUSTED_TOOLS.includes(name);

@@ -361,6 +361,15 @@ importers:
       '@infra-plane/llm-openai':
         specifier: workspace:*
         version: link:../../packages/llm-openai
+      '@infra-plane/logs-fake':
+        specifier: workspace:*
+        version: link:../../packages/logs-fake
+      '@infra-plane/logs-loki':
+        specifier: workspace:*
+        version: link:../../packages/logs-loki
+      '@infra-plane/logs-victoria':
+        specifier: workspace:*
+        version: link:../../packages/logs-victoria
       '@infra-plane/mcp':
         specifier: workspace:*
         version: link:../mcp
@@ -409,6 +418,9 @@ importers:
       '@infra-plane/source-hypervisor':
         specifier: workspace:*
         version: link:../../packages/source-hypervisor
+      '@infra-plane/source-logs':
+        specifier: workspace:*
+        version: link:../../packages/source-logs
       '@infra-plane/source-runtime':
         specifier: workspace:*
         version: link:../../packages/source-runtime
@@ -837,6 +849,36 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/logs-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/logs-loki:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/logs-victoria:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/metrics-beszel:
     dependencies:
       '@infra-plane/core':
@@ -1013,6 +1055,19 @@ importers:
       '@infra-plane/hypervisor-fake':
         specifier: workspace:*
         version: link:../hypervisor-fake
+
+  packages/source-logs:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@infra-plane/logs-fake':
+        specifier: workspace:*
+        version: link:../logs-fake
 
   packages/source-runtime:
     dependencies:

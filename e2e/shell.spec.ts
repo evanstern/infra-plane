@@ -239,6 +239,7 @@ test.describe("entity tabs", () => {
       "Snapshots",
       "Health",
       "Changes",
+      "Logs",
     ]);
 
     await tabs.getByRole("link", { name: "Snapshots" }).click();
@@ -265,7 +266,7 @@ test.describe("entity tabs", () => {
     await page.keyboard.press("ArrowRight");
     await expect(tabs.getByRole("link", { name: "Backups" })).toBeFocused();
     await page.keyboard.press("End");
-    await expect(tabs.getByRole("link", { name: "Changes" })).toBeFocused();
+    await expect(tabs.getByRole("link", { name: "Logs", exact: true })).toBeFocused();
     await page.keyboard.press("Home");
     await expect(tabs.getByRole("link", { name: "Overview" })).toBeFocused();
   });

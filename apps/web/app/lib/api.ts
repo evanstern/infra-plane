@@ -82,12 +82,24 @@ import {
   inboxListSchema,
   inboxQuietSchema,
   inventorySchema,
+  type LogCountInput,
+  type LogCounts,
+  type LogDraftInput,
+  type LogNativeInput,
   type LogPage,
+  type LogQueryInput,
+  type LogQueryPage,
+  type LogStoreView,
+  logCountsSchema,
   logPageSchema,
+  logQueryPageSchema,
+  logStoreViewSchema,
   type MountProbeStatusView,
   mountProbeStatusSchema,
+  type NewSinceQuery,
   type NotificationSettingsView,
   notificationSettingsViewSchema,
+  type PatternReport,
   type PlanAction,
   type PlanDetailView,
   type PlanOutcome,
@@ -95,9 +107,12 @@ import {
   type PlanStatus,
   type PlanStepView,
   type PlanView,
+  patternReportSchema,
   planDetailSchema,
   planPageSchema,
   planSchema,
+  type QueryDraft,
+  queryDraftSchema,
   type ReconcileView,
   type RecordProofRequest,
   type RestoreProofView,
@@ -856,6 +871,42 @@ export function conflictCurrent(error: unknown): CatalogEntry | null {
   return parsed.success ? parsed.data : null;
 }
 
+// ---- Central log store (spec 061) ----
+
+export type LogStore = LogStoreView;
+export type { LogCounts, LogQueryPage, PatternReport, QueryDraft };
+
+/** GET /api/logs/store. 404 (no store configured) and any failure give null: the feature is absent. */
+export function getLogStore(): Promise<LogStore | null> {
+  return request("/api/logs/store", null, logStoreViewSchema).catch((e: unknown) => {
+    if (e instanceof ApiError && e.status === 401) throw e;
+    return null;
+  });
+}
+
+export function queryLogs(input: LogQueryInput, csrf: string | null): Promise<LogQueryPage> {
+  return request("/api/logs/query", csrf, logQueryPageSchema, jsonPost(input));
+}
+
+export function queryLogsNative(input: LogNativeInput, csrf: string | null): Promise<LogQueryPage> {
+  return request("/api/logs/native", csrf, logQueryPageSchema, jsonPost(input));
+}
+
+export function countLogs(input: LogCountInput, csrf: string | null): Promise<LogCounts> {
+  return request("/api/logs/count", csrf, logCountsSchema, jsonPost(input));
+}
+
+export function draftLogQuery(input: LogDraftInput, csrf: string | null): Promise<QueryDraft> {
+  return request("/api/logs/draft", csrf, queryDraftSchema, jsonPost(input));
+}
+
+export function getNewSince(query: NewSinceQuery = {}): Promise<PatternReport> {
+  const p = new URLSearchParams();
+  if (query.entity) p.set("entity", query.entity);
+  if (query.hours) p.set("hours", String(query.hours));
+  const qs = p.toString();
+  return request(`/api/logs/new-since${qs ? `?${qs}` : ""}`, null, patternReportSchema);
+}
 // ---- Storage health (spec 060) ----
 
 export type { ForecastDetail, MountProbeStatusView, ShareDetail, ShareView, StorageInstanceView };
@@ -993,6 +1044,22 @@ export function createDrillCleanupPlan(targetId: string, csrf: string | null): P
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ action: "drill.cleanup", params: { targetId } }),
   });
+}
+
+// ---- Patching (spec 063) ----
+
+/** "Plan security updates" / "Plan all updates": a `host.patch` plan for a VM; nothing runs until approved. */
+export function createHostPatchPlan(
+  vmid: number,
+  scope: "all" | "security",
+  csrf: string | null,
+): Promise<Plan> {
+  return createPlan("host.patch", vmid, { scope }, csrf);
+}
+
+/** "Plan a reboot": the existing `vm.reboot` plan, which an operator approves on its own. */
+export function createRebootPlan(vmid: number, csrf: string | null): Promise<Plan> {
+  return createPlan("vm.reboot", vmid, {}, csrf);
 }
 
 // ---- Secret inventory (spec 057): names, sources, ages and states; never a value ----
