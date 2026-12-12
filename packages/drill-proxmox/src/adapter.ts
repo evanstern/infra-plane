@@ -314,6 +314,12 @@ export const createProxmoxDrillTarget = (opts: ProxmoxDrillTargetOptions): Proxm
       await destroy(vmid);
     },
 
+    async hasFreeId() {
+      const used = new Set((await resources()).map((r) => r.vmid));
+      for (let id = range.from; id <= range.to; id++) if (!used.has(id)) return true;
+      return false;
+    },
+
     async listLeftovers() {
       return (await resources())
         .filter(inRange)

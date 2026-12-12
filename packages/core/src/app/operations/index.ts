@@ -3,6 +3,7 @@
 import { queryAudit, verifyAudit } from "./audit.js";
 import { getBackupSubject, listBackups } from "./backups.js";
 import { getCoverage, getService, listServices, updateService } from "./catalog.js";
+import { listDrills } from "./drills.js";
 import { getEntityHealth, getHealthReport } from "./health.js";
 import { getHostHygiene, listHostHygiene } from "./hygiene.js";
 import { inboxDismiss, inboxItem, inboxList, inboxSnooze, inboxUndo } from "./inbox.js";
@@ -64,6 +65,7 @@ export const operationRegistry = createRegistry([
   getEntityHealth,
   getHostHygiene,
   listHostHygiene,
+  listDrills,
   queryAudit,
   verifyAudit,
   askQuestion,

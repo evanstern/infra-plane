@@ -33,9 +33,14 @@ const planTargetName = (target: { name: string } | { workloadName: string }): st
 
 /** A workload plan shows its host and stack; a VM plan its VMID. A host not on a VM has none. */
 const planTargetPlace = (
-  target: { vmid: number } | { host: string; stack: string },
+  target: { vmid: number | null } | { host: string; stack: string } | { targetId: string },
   vmid: number | null,
-): string => ("host" in target ? `${target.host} / ${target.stack}` : String(vmid));
+): string =>
+  "host" in target
+    ? `${target.host} / ${target.stack}`
+    : "targetId" in target
+      ? `drill target ${target.targetId}`
+      : String(vmid);
 
 export const handle = { view: plansView };
 

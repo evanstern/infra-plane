@@ -69,7 +69,7 @@ export const createWorkloadFamily = (kit: GateKit, runtimes: Runtimes): ActionFa
     return plan.target;
   };
 
-  const verb = (action: PlanRecord["action"]): "restart" | "stop" =>
+  const verb = (action: PlanStep["kind"]): "restart" | "stop" =>
     action === "workload.stop" ? "stop" : "restart";
 
   return {

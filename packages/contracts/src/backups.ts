@@ -56,8 +56,12 @@ export const subjectSchema = z.object({
 });
 export type SubjectView = z.infer<typeof subjectSchema>;
 
-/** Author of a restore proof. TASK-40 adds a `drill` kind; the object keeps that change additive. */
-export const proofAuthorSchema = z.object({ kind: z.literal("operator"), actor: z.string() });
+/** Author of a restore proof: an operator, or (spec 049) a restore drill and the plan that ran it. */
+export const proofAuthorSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("operator"), actor: z.string() }),
+  z.object({ kind: z.literal("drill"), planId: z.string() }),
+]);
+export type ProofAuthorView = z.infer<typeof proofAuthorSchema>;
 
 export const restoreProofSchema = z.object({
   id: z.string(),

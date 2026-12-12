@@ -77,6 +77,11 @@ export interface DrillTargetPort {
   teardown(target: DrillTarget): Promise<void>;
   /** The throwaway targets the adapter finds in its pool that carry the drill marker. */
   listLeftovers(): Promise<DrillTarget[]>;
+  /**
+   * True when the pool has a free id, so `prepare` would not refuse with `Conflict`. A read: it
+   * changes nothing. The write gate asks it at plan time (spec 049: "no free drill VM id").
+   */
+  hasFreeId(): Promise<boolean>;
 }
 
 /** The tag every throwaway target carries; the marker's machine-readable half. */

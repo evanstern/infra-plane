@@ -226,7 +226,7 @@ export function BackupSubjectView({
                     </TableCell>
                     <TableCell>{p.restoredTo}</TableCell>
                     <TableCell className="whitespace-pre-wrap">{p.checks}</TableCell>
-                    <TableCell>{p.author.actor}</TableCell>
+                    <TableCell>{p.author.kind === "drill" ? "by drill" : p.author.actor}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

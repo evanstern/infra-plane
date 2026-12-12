@@ -56,6 +56,13 @@ const CAPABILITIES: DrillCapabilities = {
 export interface FakeDrillTargetOptions {
   /** Target ids the adapter may use. Default `FAKE_DRILL_POOL`. */
   readonly pool?: readonly string[];
+  /**
+   * The demo's seeding (spec 049): a backup id the fixtures do not know is restored with the
+   * scenario named for its VM here, else with `fallback`. Without either, an unknown backup is
+   * `NotFound`, as the contract says.
+   */
+  readonly byVmid?: Readonly<Record<number, keyof typeof FAKE_DRILL_BACKUPS>>;
+  readonly fallback?: keyof typeof FAKE_DRILL_BACKUPS;
   /** Pool ids that hold a target without the drill marker, as a stand-in for someone else's VM. */
   readonly foreign?: readonly string[];
 }
@@ -88,7 +95,10 @@ export const createFakeDrillTarget = (opts: FakeDrillTargetOptions = {}): DrillT
       if (backup.kind !== "hypervisor-vm") {
         throw new PortError("Invalid", `cannot restore a ${String(backup.kind)} backup`);
       }
-      const scenario = SCENARIOS[backup.id];
+      const named = opts.byVmid?.[backup.vmid] ?? opts.fallback;
+      const scenario =
+        SCENARIOS[backup.id] ??
+        (named === undefined ? undefined : SCENARIOS[FAKE_DRILL_BACKUPS[named]]);
       if (!scenario) throw new PortError("NotFound", "the backup does not exist");
       const free = pool.find((id) => !live.has(id) && !foreign.has(id));
       if (free === undefined) throw new PortError("Conflict", "no free drill VM id");
@@ -130,6 +140,10 @@ export const createFakeDrillTarget = (opts: FakeDrillTargetOptions = {}): DrillT
 
     async listLeftovers() {
       return [...live.keys()].map(label);
+    },
+
+    async hasFreeId() {
+      return pool.some((id) => !live.has(id) && !foreign.has(id));
     },
   };
 };
