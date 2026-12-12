@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-12T10:11:59Z'
-updated_date: '2026-12-12T10:12:52Z'
+updated_date: '2026-12-12T10:29:34Z'
 labels:
   - design
   - roadmap
@@ -37,4 +37,8 @@ pdlc design rounds. Round 1 brief docs/design/context-engines/round-1/BRIEF.md: 
 
 <!-- SECTION:NOTES:BEGIN -->
 Operator checkpoint: mock-up work dispatched to model fable (claude-fable-5-2) on the operator's standing ask that Fable does design rounds (recorded on TASK-96, 2026-12-11).
+
+Dispatch: tier=fable pinned=fable served=claude-fable-5-2
+
+Round 1 built (a424ed5a): docs/design/context-engines/round-1/ (option-a/b/c.html, index.html, REPORT.md, shots/). Designer recommends A (Estate group) plus B's Try a search on Overview and Documented-by drill-down. Open calls for the operator: endpoint URL shown on engine Settings (spec 071 D8 hides it); Add engine picks a secret reference, no token field; Remove = switch off in the in-app layer; unreachable engine opens an inbox item and flags the tree.
 <!-- SECTION:NOTES:END -->
