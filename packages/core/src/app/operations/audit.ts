@@ -2,7 +2,7 @@
 // GET /api/audit and POST /api/audit/verify. `outcome` is a plain string so a bad value reaches
 // the shared validator and is refused AND audited (a schema enum would reject it unaudited).
 import { z } from "zod";
-import { AUDIT_OUTCOMES, AUDIT_SURFACES } from "../../domain/audit.js";
+import { AUDIT_KINDS, AUDIT_OUTCOMES, AUDIT_SURFACES } from "../../domain/audit.js";
 import { isGateError } from "../../domain/plan.js";
 import { parseAuditQuery, runAuditQuery } from "../surface-views.js";
 import { defineOperation } from "./registry.js";
@@ -24,6 +24,7 @@ export const queryAudit = defineOperation({
     outcome: z.string().optional(),
     planId: z.string().optional(),
     surface: z.string().optional(),
+    kind: z.string().optional(),
     cursor: z.string().optional(),
   }),
   effect: "read",

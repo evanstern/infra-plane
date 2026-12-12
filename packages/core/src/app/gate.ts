@@ -851,6 +851,7 @@ export const createGate = (opts: GateOptions): Gate => {
     });
     await audit
       .record({
+        kind: "change",
         actor: caller.actor,
         surface: caller.surface,
         tool: "apply_change.outcome",
@@ -1490,6 +1491,7 @@ export const createGate = (opts: GateOptions): Gate => {
       // Intent entry before any hypervisor call; without it, no change is made.
       try {
         await audit.record({
+          kind: "change",
           actor: caller.actor,
           surface: caller.surface,
           tool: "apply_change.intent",
@@ -1620,6 +1622,7 @@ export const createGate = (opts: GateOptions): Gate => {
             }
             await family.recovered?.(done);
             await audit.record({
+              kind: "change",
               actor: { kind: "system" },
               surface: "system",
               tool: "gate.recover",

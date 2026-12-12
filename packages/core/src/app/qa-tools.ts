@@ -361,6 +361,7 @@ export const runToolPhase = async (input: ToolPhaseInput): Promise<ToolPhaseResu
           : null;
       try {
         await input.services.audit.record({
+          kind: "change",
           actor: input.actor,
           surface: input.surface,
           tool: call.name,
