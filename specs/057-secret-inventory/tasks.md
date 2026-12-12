@@ -14,13 +14,13 @@
 
 ## Phase 1: Contracts and port
 
-- [ ] T001 packages/contracts/src/secrets.ts (strict, no value fields) and error codes; tests
-- [ ] T002 Port `secret-source` and its contract suite (strict no-value assertion on every object)
+- [x] T001 packages/contracts/src/secrets.ts (strict, no value fields) and error codes; tests
+- [x] T002 Port `secret-source` and its contract suite (strict no-value assertion on every object)
 
 ## Phase 2: Adapters
 
-- [ ] T003 [P] packages/secrets-fake (demo per quickstart)
-- [ ] T004 [P] packages/secrets-vaultwarden against a fake `bw serve` server (R1; items carry passwords, notes, fields, TOTP that must never pass the adapter)
+- [x] T003 [P] packages/secrets-fake (demo per quickstart)
+- [x] T004 [P] packages/secrets-vaultwarden against a fake `bw serve` server (R1; items carry passwords, notes, fields, TOTP that must never pass the adapter)
 - [ ] T005 iac-dir names-only secret refs (R2, R3) and the `stack-refs` adapter over desired-state sources
 
 ## Phase 3: Core, server, API
