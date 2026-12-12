@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T02:47:18Z'
+updated_date: '2026-12-12T02:48:38Z'
 labels:
   - placeholder
   - roadmap
@@ -37,10 +37,28 @@ ordinal: 64000
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Resources tab shows allocation and CPU, memory, disk IO and network history with right-sizing hints
+- [ ] #2 In-app console: operator-only, audited open and close, proxied so no hypervisor credential or address reaches the browser
+- [ ] #3 Disk expansion is a gated plan that refuses shrink; built and tested against fakes only
+- [ ] #4 GPU passthrough status from the VM config and transcode load from the operator's media-server pick
+- [ ] #5 New hypervisor reads and actions are capability-gated; an adapter without them still passes the contract suite
+- [ ] #6 Open questions Q-A (console sign-in) and Q-B (transcode source) answered by the operator
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 062 (specs/062-vm-console-resources). Phases: 1 ADR-0034, contracts, port additions, fakes, media port; 2 Proxmox additions + Emby; 3 core (views, right-sizing, disk-grow gate, console sessions, ops); 4 server/API incl. websocket proxy; 5 web, e2e, docs. sonnet-implementer per phase (1+2 grouped, 4+5 grouped: recorded call).
+<!-- SECTION:PLAN:END -->
+
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Assistant design: add metrics, storage and task-history reads to the hypervisor port; they feed the chart and log displays. (Proposed 2026-12-11, docs/design/assistant/capabilities.md.)
 
 Product design (TASK-96): Lives on the VM page: a Resources tab, the console as a header action at full size, and disk expansion as an action that makes a plan (docs/design/product/SPEC.md sections 7.2, 14.3). Uses the chart block and chart tokens from TASK-95 (docs/design/design-system/additions-proposal.md section 3.1).
+
+Operator answer 2026-12-12: Q-A = console-only Proxmox user with ticket login (password in Vaultwarden). Evidence: Proxmox forum threads report vncwebsocket 401 with API tokens (research R1).
 <!-- SECTION:NOTES:END -->
