@@ -1,0 +1,33 @@
+---
+id: TASK-138
+title: 'Retrieval tab: how answers use an engine, from infra-plane''s own records'
+status: To Do
+assignee: []
+created_date: '2026-12-12T10:44:31Z'
+labels:
+  - roadmap
+  - context-engines
+milestone: m-2
+dependencies:
+  - TASK-136
+ordinal: 129000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+**Outcome.** Each engine page gains a Retrieval tab that says whether the engine earns its place: the share of answers that cite it, citations per day, stale and gone citations, timeouts, latency, the most cited documents, the evaluation results for golden cases that expect it, and the questions it did not help with. Every number is counted from the per-answer records, so the tab is the same for Akashic, a thin MCP engine and an engine that is unreachable. No port change.
+
+**Depends on.** CE-1, TASK-52 (answer-quality evals; done).
+
+From TASK-135 (design round, decision record docs/decisions/task-135-context-engines.md, SPEC.md §7.4). Card CE-3 in docs/design/context-engines/CARDS.md. Write the Spec Kit spec when its turn comes.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The spec first checks that the per-answer record holds the engine of each citation and of each search that timed out or was skipped; anything missing is added to the record from this card on, and the tab says from when its figures count.
+- [ ] #2 The stat row, the 14-day chart (with a text equivalent) and the most cited table match a count made directly on the store in a test with fixed answers.
+- [ ] #3 "Where it did not help" lists questions with the reason (no hit, not in time, not searched) and links to the answer.
+- [ ] #4 Evaluation shows TASK-52's results filtered to cases that expect this engine, or an empty state when there is none.
+- [ ] #5 The tab renders for an engine that is unreachable, with no call made to the engine.
+<!-- AC:END -->
