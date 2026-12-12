@@ -39,5 +39,5 @@
 
 ## Phase 6: E2E and docs
 
-- [ ] T011 e2e/drift-checks.spec.ts (quickstart 1 to 4)
-- [ ] T012 docs/iac-runners.md and docs/drift-checks.md per FR-011; README; deploy.md
+- [x] T011 e2e/drift-checks.spec.ts (quickstart 1 to 4)
+- [x] T012 docs/iac-runners.md and docs/drift-checks.md per FR-011; README; deploy.md
