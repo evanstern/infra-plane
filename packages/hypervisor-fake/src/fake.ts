@@ -10,6 +10,8 @@ import {
   type HvTemplate,
   type HypervisorAction,
   type HypervisorBackup,
+  type HypervisorBackupJob,
+  type HypervisorBackupJobs,
   type HypervisorCapabilities,
   type HypervisorPort,
   type MetricPoint,
@@ -74,6 +76,16 @@ export interface FakeBackupSeed {
   verification?: "ok" | "failed" | null;
 }
 
+/** A scheduled backup job of the fake (spec 109). It covers the listed VMs. */
+export interface FakeBackupJobSeed {
+  id: string;
+  enabled?: boolean;
+  schedule: string;
+  storage?: string | null;
+  retention?: string | null;
+  vmids: number[];
+}
+
 export interface FakeSeed {
   nodes: { name: string; status?: NodeStatus }[];
   vms: FakeVmSeed[];
@@ -83,6 +95,11 @@ export interface FakeSeed {
   bridges?: { node: string; name: string }[];
   /** Absent: no backups are seeded. */
   backups?: FakeBackupSeed[];
+  /**
+   * Spec 109. Absent: the fake does not report jobs (`backupJobs` capability false). Present: the
+   * jobs, and every listed VM no enabled job covers is reported uncovered.
+   */
+  backupJobs?: FakeBackupJobSeed[];
 }
 
 export type FakeOp =
@@ -203,6 +220,23 @@ export const defaultSeed = (): FakeSeed => ({
     { vmid: 9003, ageHours: 3, sizeBytes: null, outcome: "failed", verification: null },
     // A backup of a VM that is not in the inventory.
     { vmid: 9999, ageHours: 48, sizeBytes: GiB, verification: null },
+  ],
+  // Two jobs; demo-off (9004) is in neither, so the demo shows the "Not scheduled" flag.
+  backupJobs: [
+    {
+      id: "demo-nightly",
+      schedule: "02:00",
+      storage: "backups",
+      retention: "keep-daily=7, keep-weekly=4",
+      vmids: [9001, 9002],
+    },
+    {
+      id: "demo-weekly",
+      schedule: "sun 03:00",
+      storage: "backups",
+      retention: "keep-last=3",
+      vmids: [9003],
+    },
   ],
 });
 
@@ -329,6 +363,7 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
     templates: true,
     storages: true,
     bridges: true,
+    backupJobs: seed.backupJobs !== undefined,
   };
 
   // ---- consoles (spec 062): an in-process duplex speaking a minimal RFB greeting ------------
@@ -718,6 +753,29 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
         lines: t.log.slice(from).map((text, i) => ({ n: from + i, text })),
         nextLine: Math.max(from, t.log.length),
       };
+    },
+    listBackupJobs: async (): Promise<HypervisorBackupJobs> => {
+      if (seed.backupJobs === undefined) {
+        throw new PortError("Invalid", "this hypervisor does not report backup jobs");
+      }
+      if (backupsUnreachable) throw new PortError("Unreachable", "backup storage is unreachable");
+      const jobs = seed.backupJobs.map(
+        (j): HypervisorBackupJob => ({
+          id: j.id,
+          enabled: j.enabled ?? true,
+          schedule: j.schedule,
+          storage: j.storage ?? null,
+          retention: j.retention ?? null,
+          vmids: [...j.vmids],
+          selection: "list",
+        }),
+      );
+      const covered = new Set(jobs.filter((j) => j.enabled).flatMap((j) => j.vmids));
+      const uncovered = [...vms.values()]
+        .filter((v) => !v.hidden && !covered.has(v.seed.vmid))
+        .map((v) => v.seed.vmid)
+        .sort((a, b) => a - b);
+      return { jobs, uncovered };
     },
     backupDisks: async (ref): Promise<readonly VmBackupDisk[]> => {
       const vm = find(ref);

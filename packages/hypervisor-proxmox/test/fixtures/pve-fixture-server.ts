@@ -163,6 +163,40 @@ const NETWORKS: Record<string, { iface: string; type: string; active: 0 | 1 }[]>
   "pve-b": [{ iface: "vmbr0", type: "bridge", active: 1 }],
 };
 
+/** `GET /cluster/backup` rows (spec 109): all-minus-exclude, list, pool, node-limited, disabled. */
+const BACKUP_JOBS: Record<string, unknown>[] = [
+  {
+    id: "job-all",
+    type: "vzdump",
+    enabled: 1,
+    schedule: "sat 02:00",
+    storage: "backups",
+    all: 1,
+    exclude: "103,104",
+    "prune-backups": "keep-daily=7,keep-weekly=4",
+  },
+  { id: "job-list", type: "vzdump", enabled: 1, schedule: "daily", vmid: "103,999" },
+  {
+    id: "job-pool",
+    type: "vzdump",
+    enabled: 1,
+    schedule: "sun 03:30",
+    storage: "backups",
+    pool: "tier-one",
+    maxfiles: 3,
+  },
+  { id: "job-node", type: "vzdump", enabled: 1, schedule: "mon 01:00", all: 1, node: "pve-b" },
+  { id: "job-off", type: "vzdump", enabled: 0, schedule: "daily", vmid: "104" },
+];
+
+/** Pool members by pool id: a guest of each kind. */
+const POOLS: Record<string, { type: string; vmid: number }[]> = {
+  "tier-one": [
+    { type: "qemu", vmid: 106 },
+    { type: "lxc", vmid: 108 },
+  ],
+};
+
 const seedBackups = (): FxBackup[] => [
   {
     volid: "backups:backup/vzdump-qemu-101-a.vma.zst",
@@ -340,6 +374,23 @@ export const startPveFixture = async (): Promise<PveFixture> => {
           ...(v.lock ? { lock: v.lock } : {}),
         })),
       );
+    }
+
+    // Scheduled backup jobs (spec 109). Shapes follow GET /cluster/backup of the PVE API viewer.
+    if (method === "GET" && path === "/cluster/backup") {
+      return reply(res, BACKUP_JOBS);
+    }
+    if (method === "GET" && path === "/cluster/backup-info/not-backed-up") {
+      return reply(res, [
+        { vmid: 104, type: "qemu", name: "no-snapshot-storage" },
+        { vmid: 108, type: "lxc", name: "a-container" },
+      ]);
+    }
+    const pool = /^\/pools\/([^/]+)$/.exec(path);
+    if (method === "GET" && pool) {
+      const members = POOLS[decodeURIComponent(pool[1] ?? "")];
+      if (!members) return fail(res, 500, "pool does not exist");
+      return reply(res, { poolid: decodeURIComponent(pool[1] ?? ""), members });
     }
 
     if (method === "GET" && path === "/access/permissions") {
