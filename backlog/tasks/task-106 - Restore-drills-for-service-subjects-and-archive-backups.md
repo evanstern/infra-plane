@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-12T01:31:24Z'
-updated_date: '2026-12-12T10:53:40Z'
+updated_date: '2026-12-12T11:16:28Z'
 labels:
   - roadmap
   - slice
@@ -44,4 +44,7 @@ Spec 082 (specs/082-archive-drills; lane A's 063-067 block is used up). Operator
 <!-- SECTION:NOTES:BEGIN -->
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 1 judgment calls: new unpack check kind runs first (content problems fail the proof; space, unreachable or copy failures throw, no proof); service drills are drill.run with params.subject and no vmid; fingerprint pins archive size and sha256; scratch folder drill-<plan uuid>; new core port DrillArchiveStore over the archive folder; host-ssh stdin accepts an async iterable (streamed copy); drill.cleanup takes pool archive.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 2 judgment calls: demo drill moved to service:db (the wiki archive fails verification on purpose for the backups walk); Drills section also on the backups report page for subjects that are not catalog services; drillsResponseOf returns configured:false for a subject kind with no adapter; Settings drill account key by env var only (contract has only env refs).
 <!-- SECTION:NOTES:END -->
