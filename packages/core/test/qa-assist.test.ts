@@ -175,3 +175,46 @@ describe("AC #4: a ui intent writes nothing", () => {
     expect(out.events.some((e) => e.type === "ui-intent")).toBe(false);
   });
 });
+
+describe("spec 095: navigate only to pages that exist", () => {
+  const navTurn = async (args: unknown) => {
+    const t = setupToolTurn({ script: [callsOf({ name: "ui_navigate", arguments: args })] });
+    const out = await turn(t, { question: "jump to vm 101", profileId: "timeline", context: {} });
+    const intents = out.events.filter(
+      (e): e is Extract<QaEvent, { type: "ui-intent" }> => e.type === "ui-intent",
+    );
+    const rec = await readAnswer(t.h, out.claim.answer.id);
+    return { t, intents, rec };
+  };
+
+  it("refuses a misspelled entity path, sends nothing to the browser and tells the model", async () => {
+    const { t, intents, rec } = await navTurn({ to: "/estate/vm/101" });
+    expect(intents).toEqual([]);
+    expect(rec.toolCalls?.map((s) => [s.operation, s.state, s.summary])).toEqual([
+      ["ui.navigate", "refused", "page not found"],
+    ]);
+    const fed = t.h.llm.toolRequests[1]?.rounds[0]?.results[0]?.content ?? "";
+    expect(fed).toContain("no page serves /estate/vm/101");
+    expect(fed).toContain("entity");
+    expect(fed).toContain("/inbox");
+    expect(fed).toContain("page was not found");
+  });
+
+  it("resolves an entity key to its page path", async () => {
+    const { intents } = await navTurn({ entity: { kind: "vm", key: "101" } });
+    expect(intents.map((p) => p.data)).toEqual<UiIntentPart[]>([
+      { callId: "call-1-ui_navigate", intent: "navigate", input: { to: "/estate/vms/101" } },
+    ]);
+  });
+
+  it("refuses an entity whose tab no page serves", async () => {
+    const { intents, rec } = await navTurn({ entity: { kind: "plan", key: "p1", tab: "health" } });
+    expect(intents).toEqual([]);
+    expect(rec.toolCalls?.[0]?.state).toBe("refused");
+  });
+
+  it("still sends a real page path", async () => {
+    const { intents } = await navTurn({ to: "/estate/vms/101/backups" });
+    expect(intents.map((p) => p.data.input)).toEqual([{ to: "/estate/vms/101/backups" }]);
+  });
+});

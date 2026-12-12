@@ -178,3 +178,22 @@ describe("Run registry (D1, D2)", () => {
     expect(runPrompt("nope", "x")).toBeNull();
   });
 });
+
+describe("spec 095: jump to a VM by id", () => {
+  const names = (q: string) => search(q, sources(), false).goTo.map((t) => t.name);
+  it.each([
+    "Jump to vm-9001",
+    "go to 9001",
+    "VM 9001",
+    "vm-9001",
+    "open vm 9001",
+    "show VM-9001",
+    "9001",
+  ])("lists the VM for %s", (q) => {
+    expect(names(q)[0]).toBe("demo-web");
+  });
+  it("leaves a query that names no VM as before", () => {
+    expect(names("jump to vm-4242")).toEqual([]);
+    expect(search("jump to vm-4242", sources(), false).ask?.text).toBe("jump to vm-4242");
+  });
+});
