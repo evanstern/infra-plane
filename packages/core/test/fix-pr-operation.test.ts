@@ -49,9 +49,7 @@ const setup = async (over: { configured?: boolean; dailyMax?: number; repos?: st
   return { call, forge, key, store, services };
 };
 
-const refused = (
-  r: Awaited<ReturnType<ReturnType<typeof setup>>["call"]> extends never ? never : unknown,
-) => r as { kind: string; code?: string; message?: string };
+const refused = (r: unknown) => r as { kind: string; code?: string; message?: string };
 
 describe("registration", () => {
   it("is a record operation with a preview, not operator-only", () => {
