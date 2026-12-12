@@ -545,11 +545,17 @@ export function decidePlan(
   csrf: string | null,
   /** Where the operator decided; the plan page sends nothing, the chat block sends "chat". */
   via?: ApprovalVia,
+  /** The plan warnings the operator accepted (spec 081 D10); only the plan page sends them. */
+  overrideWarnings?: string[],
 ): Promise<Plan> {
   return request(`/api/plans/${encodeURIComponent(id)}/${decision}`, csrf, planSchema, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(via ? { planVersion, via } : { planVersion }),
+    body: JSON.stringify({
+      planVersion,
+      ...(via ? { via } : {}),
+      ...(overrideWarnings && overrideWarnings.length > 0 ? { overrideWarnings } : {}),
+    }),
   });
 }
 

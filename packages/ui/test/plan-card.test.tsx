@@ -148,3 +148,45 @@ describe("PlanCard, requester word (spec 073)", () => {
     expect(document.querySelector("[data-slot=requester]")).toBeNull();
   });
 });
+
+describe("PlanCard, backup warnings and disks (spec 081)", () => {
+  const warned = {
+    ...planBackup,
+    warnings: [{ code: "backup.too-big", message: "The backup is estimated at 250.0 GB." }],
+    backupEstimate: { bytes: 250e9, basis: "disk-sizes" },
+    backupDisks: {
+      included: [{ key: "scsi0", sizeBytes: 250e9, skipped: null }],
+      skipped: [{ key: "scsi1", sizeBytes: null, skipped: "marked in Proxmox, not on the list" }],
+    },
+  };
+
+  it("shows included and skipped disks and the estimate basis, and no device path", () => {
+    renderCard({ plan: warned as never });
+    expect(screen.getByLabelText("Included disks").textContent).toContain("scsi0: included");
+    expect(screen.getByLabelText("Skipped disks").textContent).toContain("not on the list");
+    expect(
+      screen.getByText(/Estimated size: 250\.0 GB, from the sizes of the included disks/),
+    ).toBeTruthy();
+    expect(document.body.textContent).not.toContain("/dev/");
+  });
+
+  it("keeps Approve disabled until the warning box is checked, then sends the code", async () => {
+    const onApprove = vi.fn();
+    renderCard({ plan: warned as never, onApprove });
+    const box = screen.getByRole("checkbox") as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    const approve = screen.getByRole("button", { name: /^Approve/ }) as HTMLButtonElement;
+    expect(approve.disabled).toBe(true);
+    await userEvent.click(box);
+    expect(approve.disabled).toBe(false);
+    await userEvent.click(approve);
+    expect(onApprove).toHaveBeenCalledWith(warned.version, ["backup.too-big"]);
+  });
+
+  it("a plan without warnings approves as before, with no override", async () => {
+    const onApprove = vi.fn();
+    renderCard({ plan: planBackup as never, onApprove });
+    await userEvent.click(screen.getByRole("button", { name: /^Approve/ }));
+    expect(onApprove).toHaveBeenCalledExactlyOnceWith(planBackup.version);
+  });
+});
