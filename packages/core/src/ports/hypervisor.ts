@@ -87,6 +87,24 @@ export interface VmBackupDisk {
   readonly physical: boolean;
 }
 
+/** A scheduled backup job in hypervisor terms (spec 109). Guests are vmids. */
+export interface HypervisorBackupJob {
+  readonly id: string;
+  readonly enabled: boolean;
+  readonly schedule: string;
+  readonly storage: string | null;
+  readonly retention: string | null;
+  /** The vmids the job covers, resolved from its selection. */
+  readonly vmids: readonly number[];
+  readonly selection: "all" | "list" | "pool" | "other";
+}
+
+export interface HypervisorBackupJobs {
+  readonly jobs: readonly HypervisorBackupJob[];
+  /** Guests no job covers, as the hypervisor reports them. */
+  readonly uncovered: readonly number[];
+}
+
 export interface HypervisorCapabilities {
   readonly power: { readonly start: boolean; readonly shutdown: boolean; readonly reboot: boolean };
   readonly snapshots: {
@@ -114,6 +132,8 @@ export interface HypervisorCapabilities {
   readonly templates?: boolean;
   readonly storages?: boolean;
   readonly bridges?: boolean;
+  /** Spec 109 (ADR-0092). Absent reads as false; gates `listBackupJobs`. */
+  readonly backupJobs?: boolean;
 }
 
 /** A VM template (spec 076 C7): a VM the hypervisor marks as a template, with its clones if known. */
@@ -267,6 +287,8 @@ export interface HypervisorPort {
    * adapter cannot say, and the gate then skips the skip-list check.
    */
   backupDisks?(ref: VmRef): Promise<readonly VmBackupDisk[]>;
+  /** Spec 109. Present when capabilities().backupJobs; read only. Throws Invalid when it is false. */
+  listBackupJobs?(): Promise<HypervisorBackupJobs>;
   /** Present when capabilities().resources. Throws NotFound for a missing VM. */
   vmResources?(ref: VmRef): Promise<VmResources>;
   /** Present when capabilities().metrics. Throws NotFound for a missing VM. */

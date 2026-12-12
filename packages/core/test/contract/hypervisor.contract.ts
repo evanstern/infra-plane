@@ -374,6 +374,28 @@ export const hypervisorContract = (
         for (const b of bridges) expect(b.name.length).toBeGreaterThan(0);
       });
 
+      it("backup jobs are well formed when the capability is true", async (ctx) => {
+        if (h.hv.capabilities().backupJobs !== true) ctx.skip();
+        const res = await h.hv.listBackupJobs?.();
+        expect(res).toBeDefined();
+        if (!res) return;
+        const ids = res.jobs.map((j) => j.id);
+        expect(new Set(ids).size).toBe(ids.length);
+        for (const j of res.jobs) {
+          expect(j.id.length).toBeGreaterThan(0);
+          expect(typeof j.enabled).toBe("boolean");
+          expect(j.schedule.length).toBeGreaterThan(0);
+          expect(["all", "list", "pool", "other"]).toContain(j.selection);
+          for (const v of j.vmids) expect(Number.isInteger(v)).toBe(true);
+        }
+        for (const v of res.uncovered) expect(Number.isInteger(v)).toBe(true);
+      });
+
+      it("listBackupJobs with the capability false is absent or throws Invalid", async () => {
+        if (h.hv.capabilities().backupJobs === true || h.hv.listBackupJobs === undefined) return;
+        await expectPortError(h.hv.listBackupJobs(), "Invalid");
+      });
+
       it("a method whose capability is false is absent or throws Invalid", async () => {
         const caps = h.hv.capabilities();
         const calls: [
