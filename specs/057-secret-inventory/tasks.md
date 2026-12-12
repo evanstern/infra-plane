@@ -31,7 +31,7 @@
 
 ## Phase 4: Web
 
-- [ ] T009 Secret family pills; `/secrets` in the user menu with sources line; `handle.view`; assist profile `secrets`; tests
+- [x] T009 Secret family pills; `/secrets` in the user menu with sources line; `handle.view`; assist profile `secrets`; tests
 - [ ] T010 Secrets tab on stack and service; Inbox evidence body; tests
 
 ## Phase 5: E2E and docs

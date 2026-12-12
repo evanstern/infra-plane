@@ -358,6 +358,18 @@ describe("service views (spec 046)", () => {
   });
 });
 
+describe("secretsView (spec 057)", () => {
+  it("names the Secrets page", async () => {
+    const { secretsView } = await import("../app/lib/views");
+    expect(secretsView(undefined, { params: {}, ancestors: [] })).toEqual({
+      key: "secrets",
+      name: "Secrets",
+      icon: "view",
+      kind: "secrets",
+    });
+  });
+});
+
 describe("driftReportView (spec 056)", () => {
   it("names the Drift report", async () => {
     const { driftReportView } = await import("../app/lib/views");
