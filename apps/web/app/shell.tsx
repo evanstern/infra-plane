@@ -7,7 +7,12 @@ import { Header } from "~/components/shell/header";
 import { TreeDrawer, TreeDrawerContext } from "~/components/shell/tree-drawer";
 import type { AssistantMode } from "~/lib/assistant-mode";
 import { sectionFor } from "~/lib/sections";
-import { useEstateTree, useInboxCount, usePendingPlanCount } from "~/lib/shell-data";
+import {
+  useEstateTree,
+  useInboxCount,
+  usePendingPlanCount,
+  useProvisioningOffered,
+} from "~/lib/shell-data";
 import type { ThemeChoice } from "~/lib/theme";
 
 export { ThemeToggle } from "~/components/shell/theme-toggle";
@@ -58,6 +63,7 @@ function ShellFrame({
     pathname === "/ask" || pathname.startsWith("/ask/") || sectionFor(pathname) === "inbox";
   const estate = sectionFor(pathname) === "estate";
   const tree = useEstateTree(estate, pathname);
+  const newVm = useProvisioningOffered(estate);
   const planCount = usePendingPlanCount(pathname);
   const inboxCount = useInboxCount(pathname);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -83,7 +89,7 @@ function ShellFrame({
             >
               <div className="sticky top-14 max-h-[calc(100dvh-3.5rem)] overflow-y-auto">
                 {tree ? (
-                  <EstateTree tree={tree} />
+                  <EstateTree tree={tree} newVm={newVm} />
                 ) : (
                   <p className="p-3 text-sm text-muted-foreground">Loading...</p>
                 )}
@@ -102,7 +108,9 @@ function ShellFrame({
           <AssistantPanel />
         </div>
       </div>
-      {estate ? <TreeDrawer tree={tree} open={drawerOpen} onOpenChange={setDrawerOpen} /> : null}
+      {estate ? (
+        <TreeDrawer tree={tree} open={drawerOpen} onOpenChange={setDrawerOpen} newVm={newVm} />
+      ) : null}
     </TreeDrawerContext.Provider>
   );
 }

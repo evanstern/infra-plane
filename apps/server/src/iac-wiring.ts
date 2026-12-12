@@ -50,7 +50,12 @@ export const buildIacRunners = (
           ...(w.varFiles !== undefined ? { varFiles: w.varFiles } : {}),
           ...(w.env !== undefined ? { env: w.env } : {}),
           ...(w.timeoutSec !== undefined ? { timeoutSec: w.timeoutSec } : {}),
+          ...(w.applyTimeoutSec !== undefined ? { applyTimeoutSec: w.applyTimeoutSec } : {}),
+          ...(w.copyExclude !== undefined ? { copyExclude: w.copyExclude } : {}),
         })),
+        ...(ic.terraform.apply ? { apply: true } : {}),
+        ...(ic.terraform.planTtlSec !== undefined ? { planTtlSec: ic.terraform.planTtlSec } : {}),
+        ...(ic.terraform.planDir !== undefined ? { planDir: ic.terraform.planDir } : {}),
         ...(options.env !== undefined ? { envSource: options.env } : {}),
       }),
     );
@@ -73,6 +78,8 @@ export interface DriftChecksWiringOptions extends IacWiringOptions {
   readonly deployRunners?: DeployRunners;
   /** The gate reconcile proposes its plans through. */
   readonly gate: Pick<Gate, "planChange" | "listPlans">;
+  /** Runners built elsewhere (spec 076: provisioning shares them); omitted: built here. */
+  readonly runners?: readonly IacRunnerPort[];
 }
 
 export interface DriftChecksWiring {
@@ -87,7 +94,7 @@ export const buildDriftChecks = (
   config: Config,
   options: DriftChecksWiringOptions,
 ): DriftChecksWiring | null => {
-  const iac = buildIacRunners(config, options);
+  const iac = options.runners ?? buildIacRunners(config, options);
   if (!options.drift && iac.length === 0) return null;
   const reconciler = createReconciler({
     gate: options.gate,
