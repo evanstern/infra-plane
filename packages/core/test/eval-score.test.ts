@@ -25,7 +25,7 @@ const answer = (cites: readonly Cite[], over: Partial<AnswerRecord> = {}): Answe
   actor: operator,
   question: "q",
   state: "answered",
-  sources: { routed: ["docs"], timedOut: [], failed: [] },
+  sources: { routed: ["docs"], timedOut: [], failed: [], optedIn: [] },
   handles: cites.map((c) => ({
     handle: c.handle,
     source: c.source ?? "docs",

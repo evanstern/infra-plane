@@ -60,7 +60,7 @@ const answer = (handles: HandleEntry[], cited = handles.map((h) => h.handle)): A
   actor: operator,
   question: "q",
   state: "answered",
-  sources: { routed: ["docs"], timedOut: [], failed: [] },
+  sources: { routed: ["docs"], timedOut: [], failed: [], optedIn: [] },
   handles,
   sentences: [
     {

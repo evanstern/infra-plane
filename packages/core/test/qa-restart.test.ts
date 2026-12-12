@@ -22,7 +22,7 @@ const answerSeed = (over: Partial<AnswerRecord>): AnswerRecord => ({
   actor: operator,
   question: "q",
   state: "answered",
-  sources: { routed: [], timedOut: [], failed: [] },
+  sources: { routed: [], timedOut: [], failed: [], optedIn: [] },
   handles: [],
   sentences: [
     {

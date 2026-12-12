@@ -72,10 +72,8 @@ export const qaRoutes = (): Hono<ApiEnv> => {
         },
       },
       async (actor, produced) => {
-        const { question, conversationId, profileId, context, leftOut, personalSources } = parseInput(
-          turnRequestSchema,
-          raw,
-        );
+        const { question, conversationId, profileId, context, leftOut, personalSources } =
+          parseInput(turnRequestSchema, raw);
         // A turn that names no view is asked on `base` (spec 042 AC #3).
         const claim = await qaService.claim(actor, {
           question,

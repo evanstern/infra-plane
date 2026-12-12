@@ -24,6 +24,7 @@ describe("partial source failure", () => {
       routed: ["docs", "hypervisor"],
       timedOut: ["hypervisor"],
       failed: [],
+      optedIn: [],
     });
     const cited = stored.sentences.flatMap((s) => s.citations.map((c) => c.handle));
     expect(cited).toEqual(["S1"]);
@@ -44,6 +45,7 @@ describe("partial source failure", () => {
       routed: ["docs", "hypervisor"],
       timedOut: [],
       failed: ["hypervisor"],
+      optedIn: [],
     });
     expect(stored.sentences[0]?.citations[0]?.handle).toBe("S1");
   });
