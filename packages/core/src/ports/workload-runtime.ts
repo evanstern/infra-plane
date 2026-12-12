@@ -31,6 +31,12 @@ export interface Workload {
   readonly stack: string;
   readonly id: string;
   readonly name: string;
+  /**
+   * The runtime-neutral name of the workload's definition (a Compose service name, a unit name),
+   * so a running workload can be matched to a declared one (spec 056). Optional: null or absent
+   * when the adapter cannot say.
+   */
+  readonly unit?: string | null;
   readonly image: { readonly ref: string; readonly digest: string | null } | null;
   readonly state: WorkloadState;
   readonly health: WorkloadHealth | null;

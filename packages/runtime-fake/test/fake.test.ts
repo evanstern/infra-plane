@@ -76,6 +76,22 @@ describe("demo runtimes", () => {
     for (const d of demo) expect(d.runtime.name).toMatch(/^docker-example-0\d$/);
   });
 
+  it("names the unit of every grouped workload, as a Compose service name would", async () => {
+    const by: Record<string, string | null | undefined> = {};
+    for (const d of createDemoRuntimes()) {
+      for (const w of await d.runtime.listWorkloads())
+        by[`${w.host}/${w.stack}/${w.name}`] = w.unit;
+    }
+    expect(by).toEqual({
+      "docker-example-01/shop/shop-web-1": "web",
+      "docker-example-01/shop/shop-worker-1": "worker",
+      "docker-example-01/shop/shop-cache-1": "cache",
+      "docker-example-01/proxy/proxy-edge-1": "edge",
+      "docker-example-01/ungrouped/scratch-tool": null,
+      "docker-example-02/metrics/metrics-prom-1": "prom",
+    });
+  });
+
   it("has two stacks on the first host that share one volume and one network (spec 055)", async () => {
     const first = createDemoRuntimes()[0]?.runtime;
     if (!first) throw new Error("no demo host");

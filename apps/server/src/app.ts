@@ -47,6 +47,7 @@ import { buildMonitoring } from "./alerts-wiring.js";
 import { buildBackupService } from "./backups-wiring.js";
 import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
 import { buildDependencies, type DependencyWiring } from "./dependencies-wiring.js";
+import { buildDrift } from "./drift-wiring.js";
 import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { type BuiltHostPorts, buildHostPorts } from "./host-wiring.js";
@@ -274,6 +275,17 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       inventory: domain.inventory,
       clock: deps.clock,
     });
+  // Desired vs actual (spec 056): the catalog source reads the catalog service, which is built
+  // below (it reads the Inbox, which reads drift), so it is reached through a reference.
+  let catalogRef: CatalogService | undefined;
+  const drift =
+    deps.drift ??
+    buildDrift(deps.config, {
+      clock: deps.clock,
+      ...(runtime ? { runtime } : {}),
+      catalog: () => catalogRef,
+    }) ??
+    undefined;
   const known = deps.health ?? domain.health;
   const monitoring =
     known !== undefined || domain.health === null
@@ -327,6 +339,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       inventory: domain.inventory,
       runs: agent.agentRuns,
       ...(health ? { health } : {}),
+      ...(drift ? { drift } : {}),
       ...(hygiene ? { hygiene } : {}),
       ...(drills ? { drills } : {}),
     });
@@ -342,6 +355,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         ...(health ? { health } : {}),
       });
   const catalog: CatalogService | undefined = deps.catalog ?? builtCatalog?.catalog;
+  catalogRef = catalog;
   const coverage: CoverageService | undefined =
     deps.coverage ??
     builtCatalog?.coverage ??
@@ -404,6 +418,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(drills ? { drills } : {}),
     ...(catalog ? { catalog } : {}),
     ...(coverage ? { coverage } : {}),
+    ...(drift ? { drift } : {}),
     dependencies: dependencyWiring.service,
     qa: qaPorts,
     qaReview: createQaReview(deps.store),

@@ -17,11 +17,14 @@ import VmOverview from "../app/routes/estate.vms.$vmid._index";
 import VmChangesTab, {
   clientLoader as vmChangesLoader,
 } from "../app/routes/estate.vms.$vmid.changes";
+import { IMAGE_DRIFT } from "./drift-fixtures";
 
 const listTimeline = vi.fn();
+const getStackDrift = vi.fn();
 vi.mock("../app/lib/api", async (orig) => ({
   ...(await orig<typeof import("../app/lib/api")>()),
   listTimeline: (...args: unknown[]) => listTimeline(...args),
+  getStackDrift: (...args: unknown[]) => getStackDrift(...args),
 }));
 
 type Loose = (props: { loaderData: unknown }) => React.ReactNode;
@@ -31,7 +34,11 @@ const Node = NodeLayout as unknown as Loose;
 const VmChanges = VmChangesTab as unknown as LooseTab;
 const NodeChanges = NodeChangesTab as unknown as LooseTab;
 
-beforeEach(() => listTimeline.mockReset());
+beforeEach(() => {
+  listTimeline.mockReset();
+  getStackDrift.mockReset();
+  getStackDrift.mockResolvedValue(null);
+});
 afterEach(cleanup);
 
 const op = { kind: "operator" as const, subject: "ada", issuer: "https://idp.example.internal" };
@@ -216,5 +223,89 @@ describe("Changes tab", () => {
     renderVm("/estate/vms/9001/changes", { page: page([]), error: null });
     await screen.findByText("No changes in this window.");
     expect(screen.getByRole("button", { name: "Show all time" })).toBeTruthy();
+  });
+
+  describe("stack: Declared vs running (spec 056 US2)", () => {
+    const key = "docker-example-01/demo-shop";
+    const renderStack = async () => {
+      const data = await stackChangesLoader({
+        request: request(`/estate/stacks/${encodeURIComponent(key)}/changes`),
+        params: { stack: key },
+      } as never);
+      const Stack = StackChangesTab as unknown as LooseTab;
+      render(
+        <RouterProvider
+          router={createMemoryRouter(
+            [
+              {
+                path: "/estate/stacks/:stack/changes",
+                element: <Stack loaderData={data} params={{ stack: key }} />,
+              },
+            ],
+            { initialEntries: [`/estate/stacks/${encodeURIComponent(key)}/changes`] },
+          )}
+        />,
+      );
+    };
+
+    it("reads the stack's drift by host and stack name", async () => {
+      listTimeline.mockResolvedValue(page([]));
+      await renderStack();
+      expect(getStackDrift).toHaveBeenCalledWith("docker-example-01", "demo-shop");
+    });
+
+    it("shows declared and running image per unit, and the findings", async () => {
+      listTimeline.mockResolvedValue(page([ev("s", `stack:${key}`)]));
+      getStackDrift.mockResolvedValue(IMAGE_DRIFT);
+      await renderStack();
+      const section = await screen.findByRole("region", { name: "Declared vs running" });
+      const table = within(section).getByRole("table", { name: "Units" });
+      expect(
+        within(table)
+          .getAllByRole("columnheader")
+          .map((h) => h.textContent),
+      ).toEqual(["Unit", "Declared", "Running"]);
+      const web = within(table).getByRole("row", { name: /web/ });
+      expect(web.textContent).toContain("registry.example.internal/web:1.4");
+      expect(web.textContent).toContain("registry.example.internal/web:1.5");
+      expect(
+        within(section).getByText(
+          "web: declared registry.example.internal/web:1.4, running registry.example.internal/web:1.5",
+        ),
+      ).toBeTruthy();
+      // The changes list is still there.
+      await screen.findByText("Summary s");
+    });
+
+    it("adds an On host column when an on-host source reports", async () => {
+      listTimeline.mockResolvedValue(page([]));
+      getStackDrift.mockResolvedValue({
+        ...IMAGE_DRIFT,
+        onHost: "drifted",
+        units: IMAGE_DRIFT.units.map((u) => ({
+          ...u,
+          onHost: "registry.example.internal/web:1.3",
+        })),
+      });
+      await renderStack();
+      const table = await screen.findByRole("table", { name: "Units" });
+      expect(
+        within(table)
+          .getAllByRole("columnheader")
+          .map((h) => h.textContent),
+      ).toEqual(["Unit", "Declared", "On host", "Running"]);
+    });
+
+    it("is left out when no source or runtime knows the stack, or the read fails", async () => {
+      listTimeline.mockResolvedValue(page([ev("s", `stack:${key}`)]));
+      await renderStack();
+      await screen.findByText("Summary s");
+      expect(screen.queryByRole("region", { name: "Declared vs running" })).toBeNull();
+      cleanup();
+      getStackDrift.mockImplementation(() => Promise.reject(new Error("boom")));
+      await renderStack();
+      await screen.findByText("Summary s");
+      expect(screen.queryByRole("region", { name: "Declared vs running" })).toBeNull();
+    });
   });
 });

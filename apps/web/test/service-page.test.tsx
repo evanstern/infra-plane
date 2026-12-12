@@ -7,6 +7,7 @@ import { StackLogs } from "../app/components/stack-logs";
 import ServiceDocsTab from "../app/routes/estate.services.$service.docs";
 import ServiceLogsTab from "../app/routes/estate.services.$service.logs";
 import { shopEntry } from "./coverage-fixtures";
+import { DISAGREEMENTS } from "./drift-fixtures";
 import { BASE, renderService, serviceLayout } from "./service-fixtures";
 
 describe("Service page header and tabs", () => {
@@ -183,6 +184,28 @@ describe("Docs tab", () => {
     );
     const list = await screen.findByRole("list", { name: "Document references" });
     expect(within(list).getAllByText("not found")).toHaveLength(2);
+  });
+});
+
+describe("Docs tab: Disagrees with live state (spec 056 US4)", () => {
+  const docsRoute = [{ path: "docs", element: <ServiceDocsTab /> }];
+
+  it("lists each fact live state contradicts, stated and live", async () => {
+    renderService(`${BASE}/docs`, serviceLayout({ disagreements: DISAGREEMENTS }), docsRoute);
+    const section = await screen.findByRole("region", { name: "Disagrees with live state" });
+    const rows = within(section).getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.textContent).toContain("Placement");
+    expect(rows[0]?.textContent).toContain("stack docker-example-01/demo-shop");
+    expect(rows[0]?.textContent).toContain("not running");
+    expect(rows[1]?.textContent).toContain("Image");
+    expect(rows[1]?.textContent).toContain("registry.example.internal/web:1.5");
+  });
+
+  it("is left out when nothing disagrees", async () => {
+    renderService(`${BASE}/docs`, serviceLayout(), docsRoute);
+    await screen.findByRole("list", { name: "Document references" });
+    expect(screen.queryByRole("region", { name: "Disagrees with live state" })).toBeNull();
   });
 });
 

@@ -153,6 +153,24 @@ export const ASSIST_PROFILES: readonly AssistProfile[] = [
     limit: "On the map the assistant only reads; a change is planned from the entity's own page.",
   }),
   profile({
+    id: "estate.drift",
+    name: "Drift report",
+    tools: ["get_drift"],
+    writes: none,
+    intents: ["navigate"],
+    suggestions: [
+      { prompt: "Is anything drifted?", effect: "read" },
+      { prompt: "Which stacks run an image the repository does not declare?", effect: "read" },
+      { prompt: "Which source could not be read?", effect: "read" },
+    ],
+    preamble:
+      "The drift report compares what the declared sources say each stack should be with what " +
+      "runs, per stack and per unit. Read it, explain each finding with the source and file it " +
+      "names, and say which sources could not be read. Fixing a drift is the operator's change " +
+      "in the repository or on the host; nothing here changes either.",
+    limit: "The assistant reads the drift report; it never edits the repository or a host.",
+  }),
+  profile({
     id: "estate.report.backups",
     name: "Backups report",
     tools: ["list_backups", "get_backup_subject"],

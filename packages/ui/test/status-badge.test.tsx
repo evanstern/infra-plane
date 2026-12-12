@@ -17,6 +17,14 @@ describe("StatusBadge", () => {
     },
   );
 
+  it("has the Drift family of spec 056, each state with an icon and a label", () => {
+    const drift = STATES.filter((s) => s.family === "Drift");
+    expect(drift.map((s) => s.state)).toEqual(["in-sync", "drifted", "missing", "unknown"]);
+    expect(drift.map((s) => s.label)).toEqual(["in sync", "drifted", "missing", "unknown"]);
+    expect(new Set(drift.map((s) => s.icon)).size).toBe(4);
+    expect(drift.find((s) => s.state === "unknown")?.dashed).toBe(true);
+  });
+
   it("draws unknown states with a dashed outline", () => {
     const { container } = render(<StatusBadge family="VM" state="unknown" />);
     expect(container.querySelector("[data-slot=status-badge]")?.className).toContain(

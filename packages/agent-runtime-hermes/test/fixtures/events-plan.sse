@@ -1,9 +1,9 @@
-event: tool.started
-data: {"tool": "mcp_infra_plan_change", "arguments": {"action": "vm.reboot", "vmid": 101}, "tool_call_id": "c1"}
+id: 0
+data: {"event": "tool.started", "run_id": "run_example_1", "seq": 0, "tool": "mcp_infra_plan_change", "preview": "{\"action\": \"vm.reboot\", \"vmid\": 101}", "tool_call_id": "c1"}
 
-event: tool.completed
-data: {"tool": "mcp_infra_plan_change", "tool_call_id": "c1", "result": "{\"id\":\"urn:infra-plane:plan:01EXAMPLE\",\"status\":\"pending\"}"}
+id: 1
+data: {"event": "tool.completed", "run_id": "run_example_1", "seq": 1, "tool": "mcp_infra_plan_change", "duration": 0.4, "error": false, "preview": "{\"id\":\"urn:infra-plane:plan:01EXAMPLE\",\"status\":\"pending\"}", "tool_call_id": "c1"}
 
-event: approval.request
-data: {"command": "example"}
+id: 2
+data: {"event": "approval.request", "run_id": "run_example_1", "seq": 2, "command": "example"}
 

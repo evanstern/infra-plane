@@ -12,6 +12,7 @@ const build = () =>
           {
             id: "wl-web-1",
             name: "web-1",
+            unit: "web",
             image: { ref: "example.internal/web:1.0", digest: "sha256:aaa" },
             health: "healthy",
           },
@@ -43,6 +44,7 @@ const harness = (rt: ReturnType<typeof build>) => async () => {
     fixtures: {
       running: { id: "wl-web-1", stack: "web" },
       ungrouped: { id: "wl-loose" },
+      unit: { id: "wl-web-1", unit: "web" },
       missingId: "nope",
       logCap: { id: "wl-loose", expected: { maxBytes: null } },
       logs: {

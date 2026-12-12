@@ -69,6 +69,8 @@ that contains the value. A trailing newline in the file is ignored. Never set bo
 | `IP_CATALOG`                                           | no             | `akashic`, `file` or `fake`. The service catalog behind the service pages and the coverage matrix. `akashic` keeps one curated entry per service in Akashic and needs `IP_AKASHIC_URL` (and `IP_AKASHIC_TOKEN` when the endpoint needs one); start-up is refused without them. `file` reads and writes `IP_CATALOG_FILE`. `fake` is demo only (a seeded in-memory catalog; not allowed when `NODE_ENV=production`). Unset with no `IP_CATALOG_FILE`: no catalog; the service pages show the plain list and the matrix is empty. |
 | `IP_CATALOG_FILE`                                      | no             | Path of the catalog file (JSON, `{ "services": [...] }`; written atomically; a missing file is an empty catalog). Setting it alone selects `IP_CATALOG=file`. Not allowed with `IP_CATALOG=akashic` or `fake`.                                                                                                                                                                                                                                                                                                                  |
 | `IP_DEPENDENCY_SOURCES`                                | no             | Comma list of `hypervisor`, `runtime` and `catalog`: the sources the dependency map and every plan's blast radius read. Default (unset): every source whose port is configured. An unknown name refuses start-up and the message names `docs/dependencies.md`, which has one section per source. A source switched off is not read; one switched on that fails is listed as missing.                                                                                                                                            |
+| `IP_DESIRED_STATE_FILE`                                | no             | Path of a JSON file that lists desired-state sources (adapters `iac-dir`, `catalog`, `fake`); format, every key and a verification step per adapter in `docs/desired-state.md`. A file that is not valid refuses start-up, naming the key. Unset: no Drift report data; `GET /api/drift` answers an empty report.                                                                                                                                                                                                               |
+| `IP_DESIRED_STATE`                                     | no             | Demo only: `fake` configures one fake declared source for the demo runtime's stacks (the Drift report shows three seeded drifts). Not allowed together with `IP_DESIRED_STATE_FILE`, or when `NODE_ENV=production`.                                                                                                                                                                                                                                                                                                             |
 | `IP_LLM_KIND`                                          | no             | `openai` or `fake`. Unset: the Ask page answers "model unavailable". `fake` is demo only.                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `IP_LLM_URL`                                           | with `openai`  | API base of the OpenAI-compatible gateway, for example `https://llm.example.internal/v1`. The adapter appends `/chat/completions`. Refused if it already ends in `/chat/completions`.                                                                                                                                                                                                                                                                                                                                           |
 | `IP_LLM_API_KEY` / `IP_LLM_API_KEY_FILE`               | no             | Gateway credential. Secret.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -183,6 +185,14 @@ Without `Sys.Audit`, the failed-run list shows only the tasks that the token sta
 The Akashic entry format, the file format, who can write and how each column is decided are in
 [`service-catalog.md`](service-catalog.md).
 
+## Desired vs actual
+
+`IP_DESIRED_STATE_FILE` and `IP_DESIRED_STATE` (table above) turn on the Drift report. To read a
+repository checkout with the `iac-dir` adapter, bind-mount the checkout read-only into the
+container (for example `/srv/iac:/srv/iac:ro`) and give its container path as `root` in the sources
+file. The format, every key per adapter, examples and verification are in
+[`desired-state.md`](desired-state.md).
+
 ## Change timeline
 
 The Timeline page and each VM or node Changes tab read the audit log and the backup state. They
@@ -257,6 +267,20 @@ The server migrates its database at start-up. The migration has no downgrade.
 2. Verify the backup. See "Back up and restore".
 3. If the server fails to start after a migration, restore the backup.
 4. Do not roll back to an older image. An older image may not read the migrated database.
+
+### Keep a host on `main` with a pull timer
+
+A host can follow `main` with a scheduled job. The job runs on a timer.
+
+1. The job compares the running image digest with the registry's `main` digest.
+2. If the digests differ, the job backs up the database.
+3. The job pulls the new image.
+4. The job recreates the app together with any container that shares its network namespace.
+5. The job waits until both containers are healthy.
+
+Every merge that publishes an image therefore reaches that host without a manual step.
+Merging to `main` is deploying to that host.
+A new feature that needs an `IP_*` setting stays absent on that host until you add the setting there.
 
 ### Check an anonymous pull
 

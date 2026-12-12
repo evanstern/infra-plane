@@ -177,6 +177,31 @@ describe("record operations (sanctioned move, operator answer 2)", () => {
   });
 });
 
+describe("estate.drift (spec 056)", () => {
+  const withDrift = { ...features, drift: { sources: true } };
+
+  it("reads get_drift first, then the base set", () => {
+    expect(ids("estate.drift", withDrift)).toEqual([
+      "get_drift",
+      "list_timeline",
+      "get_vm",
+      "show",
+      "ui.navigate",
+    ]);
+  });
+
+  it("drops get_drift when no desired-state source is configured", () => {
+    expect(ids("estate.drift")).not.toContain("get_drift");
+  });
+
+  it("writes nothing and takes no ids", () => {
+    const p = profileOrBase("estate.drift" as never);
+    expect(p.writes).toEqual({ records: [], planKinds: [] });
+    expect(p.context.safeParse({}).success).toBe(true);
+    expect(p.context.safeParse({ host: "x" }).success).toBe(false);
+  });
+});
+
 describe("panel view", () => {
   it("carries names, titles, effects, plan kinds, count, limit, suggestions and intents", () => {
     const v = assistProfileView(operationRegistry, profileOrBase("estate.vm" as never), features);
