@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createAuditService } from "@infra-plane/core";
 import { createMemoryStore } from "@infra-plane/store-memory";
 import { describe, expect, it } from "vitest";
@@ -109,5 +112,26 @@ describe("authorization start-up", () => {
     const second = await built.start();
     expect(second.seededBindings).toBe(0);
     expect(second.seededOwners).toBe(0);
+  });
+});
+
+describe("the demo", () => {
+  const demo = join(
+    dirname(fileURLToPath(import.meta.url)),
+    "../../../deploy/demo/authz-bindings.json",
+  );
+  it("seeds a viewer on all and an operator on one stack", () => {
+    const c = loadConfig({ ...base, IP_AUTHZ: "cedar", IP_AUTHZ_BINDINGS_FILE: demo }, (p) =>
+      readFileSync(p, "utf8"),
+    );
+    expect(c.authz.bindings.map((b) => [b.principal.id, b.role])).toEqual([
+      ["fake-viewer", "viewer"],
+      ["fake-media", "operator"],
+    ]);
+    expect(c.authz.bindings[1]?.scope).toEqual(["stack:docker-example-01/shop"]);
+  });
+
+  it("is not on by default: prod config stays legacy", () => {
+    expect(loadConfig(base, read).authz.engine).toBe("legacy");
   });
 });
