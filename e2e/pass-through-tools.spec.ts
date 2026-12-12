@@ -8,7 +8,6 @@ import { expect, type Page, test } from "@playwright/test";
 
 const CONTROL = "http://127.0.0.1:9508";
 const BASE = "http://localhost:8080";
-const MODIFIER = process.platform === "darwin" ? "Meta" : "Control";
 
 async function signIn(page: Page, returnTo = "/"): Promise<void> {
   await page.goto(`/auth/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
@@ -149,9 +148,10 @@ test.describe("pass-through MCP tools", () => {
 
     const plans = await pendingExtPlans(page);
     expect(plans.length).toBe(before + 1);
-    const plan = plans[plans.length - 1] as PendingPlan;
+    const plan = plans.find((p) => JSON.stringify(p.params).includes("widget-7")) as PendingPlan;
+    expect(plan).toBeDefined();
     await page.goto(`/plans/${encodeURIComponent(plan.id)}`);
-    await expect(page.getByText("cannot be undone", { exact: false }).first()).toBeVisible();
+    await expect(page.getByText("cannot undo", { exact: false }).first()).toBeVisible();
     expect(await toolCalls("restart_thing")).toBe(0);
 
     await approveAndApply(page);
@@ -210,6 +210,5 @@ test.describe("pass-through MCP tools", () => {
     await expect(row.getByLabel("Effect of restart_thing")).toHaveValue("change");
     await expect(row.getByLabel("Effect of stats")).toHaveValue("read");
     await expect(row.getByTestId("read-warning-stats")).toBeVisible();
-    void MODIFIER;
   });
 });

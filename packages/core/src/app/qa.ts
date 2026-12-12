@@ -64,7 +64,7 @@ import {
   resolveToolSet,
   type ToolSet,
 } from "./operations/index.js";
-import type { DisplayRequest, DisplaySource } from "./operations/types.js";
+import type { AnyOperation, DisplayRequest, DisplaySource } from "./operations/types.js";
 import { buildPlanDisplays, type CreatedPlan } from "./plan-display.js";
 import { answerFreshness, type FreshnessEntry } from "./qa-freshness.js";
 import { JUDGE_CONCURRENCY, JUDGE_DEADLINE_MS, judgeAnswer } from "./qa-judge.js";
@@ -594,6 +594,7 @@ export const createQa = (opts: QaOptions): Qa => {
       let toolChunks: readonly ToolChunk[] = [];
       let toolPhaseStart: Date | null = null;
       let displayRequests: readonly DisplayRequest[] = [];
+      let turnExt: readonly AnyOperation[] = [];
       let priorSources: DisplaySource[] = [];
       // The view's ids, read again now through the services (spec 042 decision 5). They become
       // live chunks after the tool results, so the tool phase's handle numbering holds.
@@ -614,6 +615,7 @@ export const createQa = (opts: QaOptions): Qa => {
         // Pass-through tools (spec 078): the offered ones, read once now, so the set is fixed for
         // the turn. Nothing a tool returns can change it.
         const ext = await buildExtOperations(services, { servers: "*" });
+        turnExt = ext;
         const operations = c.profile
           ? [
               ...resolveProfileToolSet(
@@ -637,6 +639,7 @@ export const createQa = (opts: QaOptions): Qa => {
           priorSources = displaySourcesOf(
             opts.tools.registry,
             earlier.flatMap((a) => a.toolCalls ?? []),
+            turnExt,
           );
           const phase = await runToolPhase({
             llm: opts.llm,
@@ -744,7 +747,7 @@ export const createQa = (opts: QaOptions): Qa => {
         displayRequests.length > 0 && opts.tools
           ? buildDisplays(displayRequests, [
               ...priorSources,
-              ...displaySourcesOf(opts.tools.registry, toolRecords()),
+              ...displaySourcesOf(opts.tools.registry, toolRecords(), turnExt),
             ])
           : [];
       // Created plans show themselves; all blocks follow the order of the calls that made them.

@@ -415,6 +415,8 @@ const main = async (): Promise<void> => {
     timeline: buildTimeline(store, backups, alerts !== undefined, deploys ?? undefined, network),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
+    // The gateway is built inside createApp; the holder is read when a turn starts (spec 078).
+    ...(gatewayHolder.current ? { gateway: gatewayHolder.current } : {}),
     qaService,
     qaReview: createQaReview(store),
     inbox,

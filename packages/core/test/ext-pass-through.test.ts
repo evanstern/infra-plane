@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import type { McpUpstreamFileEntry } from "@infra-plane/contracts";
 import { describe, expect, it } from "vitest";
+import { buildDisplays, displaySourcesOf } from "../src/app/displays.js";
 import {
   type AnyOperation,
   buildExtOperations,
@@ -558,6 +559,29 @@ describe("in the chat tool loop", () => {
     expect(out.chunks[0]?.text).toContain('"untrusted":true');
     const defs = llm.toolRequests[0]?.tools.map((t) => t.name);
     expect(defs).toEqual(["ext_demo_stats", "ext_demo_echo", "ext_demo_restart_thing"]);
+  });
+
+  it("builds the table block from the turn's own ext operations, which the static registry lacks", async () => {
+    const r = await makeRig({ tools: TOOLS });
+    const operations = await r.ops();
+    const { out } = await phase(r, (n) =>
+      n === 0 ? { kind: "calls", calls: [call("ext_demo_stats", {})] } : { kind: "done" },
+    );
+    const step = out.steps[0];
+    const stored = out.stored.get(step?.callId ?? "");
+    expect(stored).toBeDefined();
+    const record = {
+      ...step,
+      handle: "S1",
+      asOf: new Date().toISOString(),
+      result: stored?.result,
+      arguments: {},
+    } as unknown as Parameters<typeof displaySourcesOf>[1][number];
+    expect(displaySourcesOf(operationRegistry, [record])).toHaveLength(0);
+    const sources = displaySourcesOf(operationRegistry, [record], operations);
+    expect(buildDisplays([{ callId: record.callId, handle: "S1" }], sources)[0]?.kind).toBe(
+      "table",
+    );
   });
 
   it("turns a change call into a plan the operator approves, not a call", async () => {
