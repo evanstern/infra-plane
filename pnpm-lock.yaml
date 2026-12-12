@@ -1372,6 +1372,16 @@ importers:
         specifier: workspace:*
         version: link:../store-memory
 
+  packages/source-app-docs:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/source-backups:
     dependencies:
       '@infra-plane/core':

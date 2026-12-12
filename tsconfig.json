@@ -176,6 +176,9 @@
       "path": "packages/source-storage"
     },
     {
+      "path": "packages/source-app-docs"
+    },
+    {
       "path": "packages/source-alerts"
     },
     {
