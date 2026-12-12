@@ -1,0 +1,28 @@
+---
+id: TASK-118
+title: >-
+  Assistant: a note about what the app can do wins over the tools the assistant
+  holds
+status: To Do
+assignee: []
+created_date: '2026-12-12T04:46:00Z'
+labels:
+  - cited-qa
+  - assistant
+dependencies: []
+priority: medium
+ordinal: 114000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Found 2026-12-12 in live tests 3 and 4 of assistant tool calling in production. Two answers stated that the app has no snapshot delete action and advised removal by hand on the hypervisor. The claim came from older notes in the knowledge source, written before snapshot delete merged. The notes were correct when written. The view where test 4 ran offers snapshot.delete as a plan kind, so the assistant held the means to check. The citation judge marked the claim supported, because the note says it. The operator was told to work outside the app for a task the app can do.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A claim about what the app can do rests on the operations and plan kinds offered in the turn, not on a note
+- [ ] #2 When a note contradicts the offered operations, the answer says the note is out of date
+- [ ] #3 A test or eval case reproduces the live case: a note that denies an action the view offers
+<!-- AC:END -->
