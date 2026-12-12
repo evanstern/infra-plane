@@ -105,7 +105,7 @@ function RecordTable({ text }: { text: string }) {
     );
   }
   return (
-    <div className="overflow-x-auto rounded-md border border-border">
+    <div className="relative overflow-x-auto rounded-md border border-border">
       <table data-slot="record-table" className="w-full border-collapse text-left text-sm">
         <thead className="bg-bg-sunken text-fg-muted">
           <tr>
@@ -171,7 +171,7 @@ function IacTable({ text }: { text: string }) {
           This plan destroys or replaces resources; applying needs a typed reason.
         </p>
       ) : null}
-      <div className="overflow-x-auto rounded-md border border-border">
+      <div className="relative overflow-x-auto rounded-md border border-border">
         <table data-slot="iac-plan-table" className="w-full border-collapse text-left text-sm">
           <thead className="bg-bg-sunken text-fg-muted">
             <tr>

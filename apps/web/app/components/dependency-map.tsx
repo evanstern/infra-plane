@@ -96,7 +96,7 @@ export function DependencyMap({ graph }: { graph: DependencyGraphView }) {
           {m.reason}
         </p>
       ))}
-      <div className="hidden overflow-x-auto min-[700px]:block">
+      <div className="relative hidden overflow-x-auto min-[700px]:block">
         <div style={{ width: layout.width }} className="space-y-2">
           <div className="relative h-5">
             {layout.columns.map((c, i) => (
