@@ -1,6 +1,6 @@
 # Feature Specification: Skipped disks, size warning and gentler backups
 
-**Feature branch:** `task-135-backup-skip-list` · **Card:** TASK-135 · **Spec:** 081
+**Feature branch:** `task-135-backup-skip-list` · **Card:** TASK-145 · **Spec:** 081
 **Status:** Final. Builds on spec 079 (backup plan checks). Merge TASK-134 first.
 
 ## Context
