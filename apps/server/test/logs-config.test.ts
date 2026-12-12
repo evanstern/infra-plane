@@ -18,6 +18,8 @@ const base: Env = {
   IP_OIDC_CLIENT_SECRET: "client-secret-value",
   IP_OIDC_OPERATOR_GROUP: "ops",
   IP_HYPERVISOR: "fake",
+  // The app-docs source is on by default (spec 096); these cases count the sources.
+  IP_APP_DOCS: "off",
 };
 
 const FILE = "/etc/infra-plane/logs.json";
