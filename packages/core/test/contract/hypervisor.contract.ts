@@ -293,6 +293,148 @@ export const hypervisorContract = (
       });
     });
 
+    // Resource, metrics, resize and console cases skip when the adapter reports the capability
+    // false (spec 062); the cases that write or open a session also skip on a read-only run.
+    describe("11. resources, metrics, resize and console", () => {
+      type Cap = "resources" | "metrics" | "resizeDisk" | "console";
+      const gated = (title: string, needs: Cap, writes: boolean, fn: () => Promise<void>): void => {
+        it(title, async (ctx) => {
+          if (writes && opts.readOnly) ctx.skip();
+          if (h.hv.capabilities()[needs] !== true) ctx.skip();
+          await fn();
+        });
+      };
+      const decode = (data: Uint8Array): string => new TextDecoder().decode(data);
+
+      gated("vmResources reports well-formed allocation", "resources", false, async () => {
+        const res = await h.hv.vmResources?.(h.fixtures.running);
+        expect(res).toBeDefined();
+        if (!res) return;
+        expect(res.ref).toEqual(h.fixtures.running);
+        expect(res.cores).toBeGreaterThan(0);
+        expect(res.sockets).toBeGreaterThan(0);
+        expect(res.memoryMiB).toBeGreaterThan(0);
+        if (res.balloonMiB !== null) expect(res.balloonMiB).toBeGreaterThanOrEqual(0);
+        expect(res.readAt).toBeInstanceOf(Date);
+        const ids = res.disks.map((d) => d.id);
+        expect(new Set(ids).size).toBe(ids.length);
+        for (const d of res.disks) {
+          expect(d.id.length).toBeGreaterThan(0);
+          expect(d.sizeGiB).toBeGreaterThan(0);
+          expect(d.bus.length).toBeGreaterThan(0);
+        }
+        for (const dev of res.devices) {
+          expect(["gpu", "usb", "other"]).toContain(dev.kind);
+          expect(dev.name.length).toBeGreaterThan(0);
+        }
+      });
+
+      gated("vmResources on a missing VM throws NotFound", "resources", false, async () => {
+        await expectPortError((async () => h.hv.vmResources?.(h.fixtures.missing))(), "NotFound");
+      });
+
+      gated(
+        "vmMetrics returns ordered points in range per timeframe",
+        "metrics",
+        false,
+        async () => {
+          for (const timeframe of ["hour", "day", "week"] as const) {
+            const m = await h.hv.vmMetrics?.(h.fixtures.running, timeframe);
+            expect(m?.timeframe).toBe(timeframe);
+            expect(m?.readAt).toBeInstanceOf(Date);
+            const points = m?.points ?? [];
+            for (let i = 1; i < points.length; i++) {
+              expect(points[i]?.at.getTime()).toBeGreaterThanOrEqual(
+                points[i - 1]?.at.getTime() ?? 0,
+              );
+            }
+            for (const p of points) {
+              for (const pct of [p.cpuPct, p.memPct]) {
+                if (pct !== null) {
+                  expect(pct).toBeGreaterThanOrEqual(0);
+                  expect(pct).toBeLessThanOrEqual(100);
+                }
+              }
+              for (const bps of [p.diskReadBps, p.diskWriteBps, p.netInBps, p.netOutBps]) {
+                if (bps !== null) expect(bps).toBeGreaterThanOrEqual(0);
+              }
+            }
+          }
+        },
+      );
+
+      gated("vmMetrics on a missing VM throws NotFound", "metrics", false, async () => {
+        await expectPortError(
+          (async () => h.hv.vmMetrics?.(h.fixtures.missing, "day"))(),
+          "NotFound",
+        );
+      });
+
+      gated(
+        "resizeDisk grows to an absolute size and refuses a shrink",
+        "resizeDisk",
+        true,
+        async () => {
+          const ref = h.fixtures.running;
+          const before = (await h.hv.vmResources?.(ref))?.disks[0];
+          expect(before).toBeDefined();
+          if (!before) return;
+          const target = before.sizeGiB + 2;
+          await runOk((await h.hv.resizeDisk?.(ref, before.id, target)) ?? "");
+          const after = (await h.hv.vmResources?.(ref))?.disks.find((d) => d.id === before.id);
+          expect(after?.sizeGiB).toBe(target);
+          await expectPortError(
+            (async () => h.hv.resizeDisk?.(ref, before.id, before.sizeGiB))(),
+            "Invalid",
+          );
+          await expectPortError(
+            (async () => h.hv.resizeDisk?.(ref, "no-such-disk", target + 1))(),
+            "NotFound",
+          );
+          await expectPortError(
+            (async () => h.hv.resizeDisk?.(h.fixtures.missing, before.id, target + 1))(),
+            "NotFound",
+          );
+        },
+      );
+
+      gated(
+        "openConsole yields a stream that greets with RFB and closes",
+        "console",
+        true,
+        async () => {
+          const handle = await h.hv.openConsole?.(h.fixtures.running);
+          expect(handle).toBeDefined();
+          if (!handle) return;
+          try {
+            const stream = await handle.connect();
+            const first = await new Promise<string>((resolve, reject) => {
+              const timer = setTimeout(() => reject(new Error("no greeting")), 5_000);
+              stream.onMessage((data) => {
+                clearTimeout(timer);
+                resolve(decode(data));
+              });
+              stream.onClose(() => {
+                clearTimeout(timer);
+                reject(new Error("closed before the greeting"));
+              });
+            });
+            expect(first.startsWith("RFB ")).toBe(true);
+            const closed = new Promise<void>((resolve) => stream.onClose(() => resolve()));
+            stream.close();
+            await closed;
+          } finally {
+            await handle.close();
+            await handle.close();
+          }
+        },
+      );
+
+      gated("openConsole on a missing VM throws NotFound", "console", true, async () => {
+        await expectPortError((async () => h.hv.openConsole?.(h.fixtures.missing))(), "NotFound");
+      });
+    });
+
     describe("9. failures surface as typed errors", () => {
       it("getVm on a missing VM is null, but reads of it throw NotFound", async () => {
         expect(await h.hv.getVm(h.fixtures.missing)).toBeNull();

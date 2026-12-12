@@ -126,3 +126,90 @@ describe("fake backups (spec 030)", () => {
     }
   });
 });
+
+describe("fake hypervisor: resources, metrics, resize and console (spec 062)", () => {
+  const web = { node: "node-a", vmid: 9001 };
+  const db = { node: "node-a", vmid: 9002 };
+  const ci = { node: "node-b", vmid: 9003 };
+  const off = { node: "node-b", vmid: 9004 };
+  const p95 = (xs: number[]): number => {
+    const sorted = [...xs].sort((a, b) => a - b);
+    return sorted[Math.ceil(sorted.length * 0.95) - 1] ?? 0;
+  };
+
+  it("declares all four capabilities", () => {
+    const caps = createFakeHypervisor().capabilities();
+    expect([caps.resources, caps.metrics, caps.resizeDisk, caps.console]).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+  });
+
+  it("reports allocation derived from the seed, with a passthrough GPU on demo-ci", async () => {
+    const hv = createFakeHypervisor();
+    const res = await hv.vmResources?.(db);
+    expect(res?.cores).toBe(4);
+    expect(res?.memoryMiB).toBe(8192);
+    expect(res?.disks).toEqual([
+      { id: "scsi0", sizeGiB: 100, storage: "local-example", bus: "scsi" },
+    ]);
+    const gpu = (await hv.vmResources?.(ci))?.devices.find((d) => d.kind === "gpu");
+    expect(gpu?.id).toBe("hostpci0");
+  });
+
+  it("serves a week of 30-minute history: db over-allocated on CPU, ci starved of memory", async () => {
+    const hv = createFakeHypervisor();
+    const dbWeek = await hv.vmMetrics?.(db, "week");
+    expect(dbWeek?.points.length).toBe(336);
+    const cpu = (dbWeek?.points ?? []).map((p) => p.cpuPct ?? 0);
+    expect(p95(cpu)).toBeLessThan(25);
+    const ciMem = ((await hv.vmMetrics?.(ci, "week"))?.points ?? []).map((p) => p.memPct ?? 0);
+    expect(p95(ciMem)).toBeGreaterThan(90);
+    const webMem = ((await hv.vmMetrics?.(web, "week"))?.points ?? []).map((p) => p.memPct ?? 0);
+    expect(p95(webMem)).toBeLessThan(90);
+    expect((await hv.vmMetrics?.(web, "hour"))?.points.length).toBe(60);
+    expect((await hv.vmMetrics?.(web, "day"))?.points.length).toBe(48);
+  });
+
+  it("grows a disk, refuses a shrink and records the digest change", async () => {
+    const hv = createFakeHypervisor({ taskDelayMs: 2 });
+    const d0 = (await hv.getVm(web))?.configDigest;
+    await done(hv, (await hv.resizeDisk?.(web, "scsi0", 24)) ?? "");
+    expect((await hv.vmResources?.(web))?.disks[0]?.sizeGiB).toBe(24);
+    expect((await hv.getVm(web))?.disk.max).toBe(24 * 1024 ** 3);
+    expect((await hv.getVm(web))?.configDigest).not.toBe(d0);
+    await expect(hv.resizeDisk?.(web, "scsi0", 24)).rejects.toMatchObject({ code: "Invalid" });
+    await expect(hv.resizeDisk?.(web, "scsi9", 30)).rejects.toMatchObject({ code: "NotFound" });
+    hv.failNext("resizeDisk", "no space");
+    const failed = await done(hv, (await hv.resizeDisk?.(web, "scsi0", 30)) ?? "");
+    expect(failed.status).toBe("failed");
+  });
+
+  it("serves an RFB greeting over an in-process duplex and records client frames", async () => {
+    const hv = createFakeHypervisor();
+    const handle = await hv.openConsole?.(web);
+    const stream = await handle?.connect();
+    const frames: string[] = [];
+    stream?.onMessage((d) => frames.push(new TextDecoder().decode(d)));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(frames[0]).toBe("RFB 003.008\n");
+    stream?.send(new TextEncoder().encode("RFB 003.008\n"));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(hv.consoleFrames(9001).length).toBe(1);
+    expect(hv.openConsoles()).toBe(1);
+    await handle?.close();
+    expect(hv.openConsoles()).toBe(0);
+  });
+
+  it("refuses a console on a stopped VM and closes one when the VM stops", async () => {
+    const hv = createFakeHypervisor();
+    await expect(hv.openConsole?.(off)).rejects.toMatchObject({ code: "Conflict" });
+    const handle = await hv.openConsole?.(web);
+    const stream = await handle?.connect();
+    const reason = new Promise<string | null>((r) => stream?.onClose(r));
+    hv.setStatus(9001, "stopped");
+    expect(await reason).toBe("vm-stopped");
+  });
+});
