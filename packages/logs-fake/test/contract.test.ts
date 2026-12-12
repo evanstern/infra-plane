@@ -33,13 +33,24 @@ const seeds = (): FakeLogSeed[] => [
   },
 ];
 
-const make = (over: { retentionDays?: number } = {}) =>
-  createFakeLogStore({ name: "logs-example", lines: seeds(), ...over });
+// Seeds are stamped at absolute instants fixed by `at`, never resolved against the live clock per
+// read: the contract's window and its `limit` comparisons must see the same timestamps every query.
+const make = (at: Date, over: { retentionDays?: number } = {}) => {
+  const store = createFakeLogStore({ name: "logs-example", lines: [], ...over });
+  for (const l of seeds())
+    store.add({
+      labels: { ...l.labels },
+      level: l.level,
+      text: l.text,
+      at: new Date(at.getTime() - l.ageSec * 1000),
+    });
+  return store;
+};
 
 logQueryContract("logs-fake", async () => {
   const to = new Date();
   return {
-    source: make({ retentionDays: 30 }),
+    source: make(to, { retentionDays: 30 }),
     fixtures: {
       from: new Date(to.getTime() - 3 * 3600_000),
       to,
@@ -54,12 +65,12 @@ logQueryContract("logs-fake", async () => {
       nativeBad: '{container_name="shop-web-1"',
     },
     unreachable: () => {
-      const s = make();
+      const s = make(to);
       s.setUnreachable(true);
       return s;
     },
     forbidden: () => {
-      const s = make();
+      const s = make(to);
       s.setForbidden(true);
       return s;
     },
@@ -69,7 +80,7 @@ logQueryContract("logs-fake", async () => {
 
 logQueryContract("logs-fake without native queries", async () => {
   const to = new Date();
-  const source = make();
+  const source = make(to);
   source.dropCapability("nativeQuery");
   return {
     source,
