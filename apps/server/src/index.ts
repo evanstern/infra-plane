@@ -26,6 +26,11 @@ import {
 import { createProxmoxHypervisor } from "@infra-plane/hypervisor-proxmox";
 import { createOidcIdentity } from "@infra-plane/identity-oidc";
 import { createDemoLogs, type LogsControl, startLogsControl } from "@infra-plane/logs-fake";
+import {
+  createFakeMcpUpstream,
+  type McpUpstreamControl,
+  startMcpUpstreamControl,
+} from "@infra-plane/mcp-upstream-fake";
 import { type MountControl, startMountControl } from "@infra-plane/mount-fake";
 import {
   type FakeControl as RuntimeFakeControl,
@@ -346,6 +351,22 @@ const main = async (): Promise<void> => {
     logsControl = await startLogsControl([logsFakeStore], port);
     console.log(`fake log store control listening on :${logsControl.port}`);
   }
+  // The demo MCP upstream (spec 077) and its control port, so e2e can make it slow or down.
+  const mcpUpstreamFake =
+    config.mcpUpstreams?.source === "fake" ? createFakeMcpUpstream() : undefined;
+  let mcpUpstreamControl: McpUpstreamControl | null = null;
+  const mcpUpstreamControlPort = process.env.IP_MCP_UPSTREAMS_CONTROL_PORT;
+  if (mcpUpstreamControlPort) {
+    if (!mcpUpstreamFake) {
+      throw new Error("IP_MCP_UPSTREAMS_CONTROL_PORT is only allowed with IP_MCP_UPSTREAMS=fake");
+    }
+    const port = Number(mcpUpstreamControlPort);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new Error("IP_MCP_UPSTREAMS_CONTROL_PORT must be a port number");
+    }
+    mcpUpstreamControl = await startMcpUpstreamControl(mcpUpstreamFake, port);
+    console.log(`fake MCP upstream control listening on :${mcpUpstreamControl.port}`);
+  }
   const builtLogs = buildLogs(config, {
     clock,
     inventory,
@@ -409,6 +430,7 @@ const main = async (): Promise<void> => {
   // the one-per-VM-per-operator rule holds across both.
   const consoleSessions = createConsoleSessions({ hypervisor, audit, clock });
   const app = createApp({
+    ...(mcpUpstreamFake ? { mcpUpstreamFake } : {}),
     config,
     store,
     identity,
@@ -491,6 +513,7 @@ const main = async (): Promise<void> => {
     void fakeControl?.close();
     void sourceControl?.close();
     void logsControl?.close();
+    void mcpUpstreamControl?.close();
     server.close(() => {
       void drain([gate.idle(), qaService.idle()], SHUTDOWN_GRACE_MS)
         .then(() => store.close())

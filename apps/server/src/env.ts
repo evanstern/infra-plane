@@ -25,6 +25,7 @@ import type {
   EvalService,
   ForgeChangeConfig,
   Gate,
+  GatewayService,
   HealthService,
   HostAccessService,
   HygieneService,
@@ -53,6 +54,7 @@ import type {
   VmTranscodesService,
 } from "@infra-plane/core";
 import type { FakeLogStore } from "@infra-plane/logs-fake";
+import type { FakeMcpUpstream } from "@infra-plane/mcp-upstream-fake";
 import type { Config } from "./config.js";
 import type { DependencyWiring } from "./dependencies-wiring.js";
 import type { QaPorts } from "./qa-wiring.js";
@@ -95,6 +97,10 @@ export interface AppDeps {
   readonly hygiene?: HygieneService;
   /** Host access settings (spec 064); createApp takes the host ports' service when omitted. */
   readonly hostAccess?: HostAccessService;
+  /** The MCP auth gateway (spec 077); createApp builds it from the configuration when omitted. */
+  readonly gateway?: GatewayService;
+  /** The demo's in-process MCP upstream, built at start-up so its control port and the app share it. */
+  readonly mcpUpstreamFake?: FakeMcpUpstream;
   /** Restore drills (spec 049); absent when IP_DRILL is unset. Start-up builds it for the gate; createApp builds it from the configuration when omitted. */
   readonly drills?: DrillService;
   /** The `drill.propose` job kind (spec 049); built with the drill service and given to the scheduler. */

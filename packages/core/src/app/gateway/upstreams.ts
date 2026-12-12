@@ -1,0 +1,471 @@
+// The upstream registry (ADR-0070, ADR-0043, spec 077 D3): the MCP servers behind the gateway. It
+// layers the app's `mcp-upstream` records over the baseline file (a file entry can be overridden
+// per field or disabled, never deleted), tracks the source of every field, and writes records with
+// compare-and-set. The store has no delete, so a reset writes a tombstone.
+//
+// A header value is only ever NAMED: `buildTarget` (client.ts) reads it at the moment of a call.
+// No view, error or audit entry built here holds one.
+import {
+  DEFAULT_TOOL_POLICY,
+  DEFAULT_UPSTREAM_TIMEOUT_MS,
+  DEFAULT_UPSTREAM_TRANSPORT,
+  MCP_UPSTREAM_NAME_PATTERN,
+  type McpUpstreamCheckResult,
+  type McpUpstreamFields,
+  type McpUpstreamFileEntry,
+  type McpUpstreamList,
+  type McpUpstreamSources,
+  type McpUpstreamView,
+  mcpUpstreamFieldsSchema,
+} from "@infra-plane/contracts";
+import { type Actor, actorKeyOf } from "../../domain/audit.js";
+import { GateError } from "../../domain/plan.js";
+import { isPortError } from "../../ports/errors.js";
+import {
+  isMcpUpstreamError,
+  type JsonRpcMessage,
+  type McpUpstreamPort,
+} from "../../ports/mcp-upstream.js";
+import type { RecordStorePort, StoredRecord } from "../../ports/record-store.js";
+import {
+  adapterFor,
+  buildTarget,
+  type EffectiveUpstream,
+  listAllTools,
+  type UpstreamEnvReader,
+} from "./client.js";
+import { toolDecision } from "./policy.js";
+
+/** The stored form of an app override. `removed` marks a reset (the store cannot delete). */
+export interface McpUpstreamRecord extends StoredRecord {
+  readonly name: string;
+  readonly fields: McpUpstreamFields;
+  readonly removed: boolean;
+  readonly updatedAt: string;
+  readonly updatedBy: string;
+}
+
+export interface GatewayUpstreamService {
+  /** `fake` is the demo's in-process upstream; `http` is Streamable HTTP. */
+  readonly mode: "http" | "fake";
+  list(): Promise<McpUpstreamList>;
+  get(name: string): Promise<McpUpstreamView | null>;
+  /** The effective settings (disabled ones included), for the relay. Null when unknown. */
+  resolve(name: string): Promise<EffectiveUpstream | null>;
+  /** Operator only. `expectedVersion` null creates; a number must match the stored version. */
+  set(
+    actor: Actor,
+    name: string,
+    fields: McpUpstreamFields,
+    expectedVersion: number | null,
+  ): Promise<McpUpstreamView>;
+  disable(actor: Actor, name: string, expectedVersion?: number | null): Promise<McpUpstreamView>;
+  enable(actor: Actor, name: string, expectedVersion?: number | null): Promise<McpUpstreamView>;
+  reset(
+    actor: Actor,
+    name: string,
+    expectedVersion?: number | null,
+  ): Promise<{ removed: McpUpstreamFields; upstream: McpUpstreamView | null }>;
+  /** `initialize` then `tools/list`, shown with the policy's verdict on each tool. Stores nothing. */
+  check(name: string): Promise<McpUpstreamCheckResult>;
+  /** Remembers how many tools the upstream last listed (a relayed `tools/list` or a Check). */
+  noteToolCount(name: string, count: number): void;
+}
+
+type Src = "file" | "app" | null;
+
+interface Merged {
+  readonly view: McpUpstreamView;
+  readonly effective: EffectiveUpstream | null;
+}
+
+const EMPTY_SOURCES: McpUpstreamSources = {
+  url: null,
+  transport: null,
+  enabled: null,
+  description: null,
+  headers: null,
+  timeoutMs: null,
+  policy: null,
+  allowTools: null,
+};
+
+const present = (f: McpUpstreamFields): boolean => Object.keys(f).length > 0;
+
+interface Memory {
+  toolCount: number | null;
+  lastCheck: McpUpstreamView["lastCheck"];
+}
+
+/** Merges one upstream. Pure: header status and memory are added by the caller. */
+export const mergeUpstream = (
+  name: string,
+  file: McpUpstreamFileEntry | undefined,
+  record: McpUpstreamRecord | undefined,
+  readEnv: UpstreamEnvReader,
+  memory: Memory = { toolCount: null, lastCheck: null },
+): Merged | null => {
+  const live = record && !record.removed ? record : undefined;
+  if (!file && !live) return null;
+  const app: McpUpstreamFields = live?.fields ?? {};
+  const pick = <T>(a: T | undefined, f: T | undefined, d: T): { v: T; s: Src } =>
+    a !== undefined
+      ? { v: a, s: "app" }
+      : f !== undefined
+        ? { v: f, s: "file" }
+        : { v: d, s: null };
+  const url = pick<string | null>(app.url, file?.url, null);
+  const transport = pick(app.transport, file?.transport, DEFAULT_UPSTREAM_TRANSPORT);
+  const enabled = pick(app.enabled, file?.enabled, true);
+  const description = pick(app.description, file?.description, "");
+  const headers = pick(app.headers, file?.headers, []);
+  const timeoutMs = pick(app.timeoutMs, file?.timeoutMs, DEFAULT_UPSTREAM_TIMEOUT_MS);
+  const policy = pick(app.policy, file?.policy, DEFAULT_TOOL_POLICY);
+  const allowTools = pick(app.allowTools, file?.allowTools, []);
+
+  const headerViews = headers.v.map((h) => {
+    const value = h.valueRef.kind === "env" ? readEnv(h.valueRef.name) : undefined;
+    return {
+      name: h.name,
+      valueRef: { kind: h.valueRef.kind, name: h.valueRef.name },
+      status: value !== undefined && value !== "" ? ("set" as const) : ("missing" as const),
+    };
+  });
+  const missing = headerViews.find((h) => h.status === "missing");
+  const status = !enabled.v
+    ? "disabled"
+    : missing
+      ? `header-missing:${missing.valueRef.name}`
+      : "ok";
+
+  const view: McpUpstreamView = {
+    name,
+    origin: file ? "file" : "app",
+    version: live ? live.version : null,
+    url: url.v,
+    transport: transport.v,
+    enabled: enabled.v,
+    description: description.v,
+    headers: headerViews,
+    timeoutMs: timeoutMs.v,
+    policy: policy.v,
+    allowTools: [...allowTools.v],
+    sources: {
+      ...EMPTY_SOURCES,
+      url: url.s,
+      transport: transport.s,
+      enabled: enabled.s ?? (file ? "file" : "app"),
+      description: description.s,
+      headers: headers.s,
+      timeoutMs: timeoutMs.s,
+      policy: policy.s,
+      allowTools: allowTools.s,
+    },
+    status,
+    toolCount: memory.toolCount,
+    lastCheck: memory.lastCheck,
+    overrides: app,
+  };
+  const effective: EffectiveUpstream | null =
+    url.v === null
+      ? null
+      : {
+          name,
+          url: url.v,
+          transport: transport.v,
+          enabled: enabled.v,
+          description: description.v,
+          headers: headers.v,
+          timeoutMs: timeoutMs.v,
+          policy: policy.v,
+          allowTools: allowTools.v,
+        };
+  return { view, effective };
+};
+
+export interface GatewayUpstreamServiceOptions {
+  readonly store: RecordStorePort;
+  readonly clock: () => Date;
+  /** `fake` marks the demo (shown in the list); default `http`. */
+  readonly mode?: "http" | "fake";
+  /** The file's entries (the baseline); empty with no file. */
+  readonly fileEntries?: readonly McpUpstreamFileEntry[];
+  /** Adapters by transport. */
+  readonly adapters: Readonly<Record<string, McpUpstreamPort>>;
+  /** Reads a header's variable by name. Default: process.env. */
+  readonly readEnv?: UpstreamEnvReader;
+  /** Called when an upstream's settings change, so the relay drops what it cached for it. */
+  readonly onChanged?: (name: string) => void;
+}
+
+const idOf = (name: string): string => `mcp-upstream:${name}`;
+const PAGE = 100;
+
+const invalid = (paths: string[]): GateError =>
+  new GateError("mcp_upstream.invalid", `invalid MCP server settings: ${paths.join(", ")}`);
+
+const SAFE_DETAIL_MAX = 200;
+
+export const createGatewayUpstreams = (
+  opts: GatewayUpstreamServiceOptions,
+): GatewayUpstreamService => {
+  const files = new Map((opts.fileEntries ?? []).map((e) => [e.name, e]));
+  const readEnv: UpstreamEnvReader = opts.readEnv ?? ((n) => process.env[n]);
+  const memory = new Map<string, Memory>();
+  const mem = (name: string): Memory => memory.get(name) ?? { toolCount: null, lastCheck: null };
+
+  const loadRecords = async (): Promise<Map<string, McpUpstreamRecord>> => {
+    const out = new Map<string, McpUpstreamRecord>();
+    let cursor: string | undefined;
+    for (let i = 0; i < 50; i++) {
+      const res = await opts.store.query<McpUpstreamRecord>(
+        "mcp-upstream",
+        {},
+        { limit: PAGE, ...(cursor ? { cursor } : {}) },
+      );
+      for (const r of res.items) out.set(r.name, r);
+      if (!res.nextCursor) break;
+      cursor = res.nextCursor;
+    }
+    return out;
+  };
+
+  const mergeOne = (name: string, record: McpUpstreamRecord | undefined): Merged | null =>
+    mergeUpstream(name, files.get(name), record, readEnv, mem(name));
+
+  const one = async (
+    name: string,
+  ): Promise<{ merged: Merged | null; record?: McpUpstreamRecord }> => {
+    const record = await opts.store.get<McpUpstreamRecord>("mcp-upstream", idOf(name));
+    return { merged: mergeOne(name, record ?? undefined), ...(record ? { record } : {}) };
+  };
+
+  const guard = (actor: Actor, name: string): void => {
+    if (actor.kind !== "operator") {
+      throw new GateError("not-operator", "only an operator can change MCP servers");
+    }
+    if (!MCP_UPSTREAM_NAME_PATTERN.test(name)) {
+      throw new GateError("mcp_upstream.invalid", "invalid MCP server settings: name");
+    }
+  };
+
+  const conflict = (): GateError =>
+    new GateError(
+      "mcp_upstream.conflict",
+      "The MCP server settings changed; reload and try again.",
+    );
+
+  const notFound = (): GateError =>
+    new GateError("mcp_upstream.not_found", "That MCP server is not set up.");
+
+  const write = async (
+    actor: Actor,
+    name: string,
+    fields: McpUpstreamFields,
+    existing: McpUpstreamRecord | undefined,
+    checkVersion: number | null | undefined,
+  ): Promise<McpUpstreamView | null> => {
+    const live = existing && !existing.removed ? existing : undefined;
+    if (checkVersion !== undefined && (live?.version ?? null) !== checkVersion) throw conflict();
+    const now = opts.clock();
+    const removed = !present(fields);
+    if (removed && !existing) return (await one(name)).merged?.view ?? null;
+    const next: McpUpstreamRecord = {
+      id: idOf(name),
+      version: existing ? existing.version + 1 : 1,
+      createdAt: existing?.createdAt ?? now,
+      name,
+      fields,
+      removed,
+      updatedAt: now.toISOString(),
+      updatedBy: actorKeyOf(actor),
+    };
+    try {
+      if (existing) await opts.store.compareAndSet("mcp-upstream", next.id, existing.version, next);
+      else await opts.store.put("mcp-upstream", next);
+    } catch (err) {
+      if (isPortError(err, "Exists") || isPortError(err, "VersionConflict")) throw conflict();
+      throw err;
+    }
+    opts.onChanged?.(name);
+    return (await one(name)).merged?.view ?? null;
+  };
+
+  const requireOne = async (name: string) => {
+    const got = await one(name);
+    if (!got.merged) throw notFound();
+    return got as { merged: Merged; record?: McpUpstreamRecord };
+  };
+
+  const setEnabled = async (
+    actor: Actor,
+    name: string,
+    on: boolean,
+    expectedVersion: number | null | undefined,
+  ): Promise<McpUpstreamView> => {
+    guard(actor, name);
+    const { record } = await requireOne(name);
+    const live = record && !record.removed ? record : undefined;
+    const base: McpUpstreamFields = { ...(live?.fields ?? {}) };
+    if (on) delete base.enabled;
+    else base.enabled = false;
+    const view = await write(actor, name, base, record, expectedVersion);
+    if (!view) throw notFound();
+    return view;
+  };
+
+  const detailOf = (err: unknown): string =>
+    (isMcpUpstreamError(err) ? err.message : "the call failed").slice(0, SAFE_DETAIL_MAX);
+
+  return {
+    mode: opts.mode ?? "http",
+
+    async list() {
+      const records = await loadRecords();
+      const names = new Set([...files.keys(), ...records.keys()]);
+      const upstreams: McpUpstreamView[] = [];
+      for (const n of [...names].sort()) {
+        const m = mergeOne(n, records.get(n));
+        if (m) upstreams.push(m.view);
+      }
+      return {
+        mode: opts.mode ?? "http",
+        readOnly: false,
+        note:
+          opts.mode === "fake"
+            ? "Demo mode: servers at demo.example.internal reach the built-in demo server; any other address is unreachable."
+            : null,
+        upstreams,
+      };
+    },
+
+    async get(name) {
+      if (!MCP_UPSTREAM_NAME_PATTERN.test(name)) return null;
+      return (await one(name)).merged?.view ?? null;
+    },
+
+    async resolve(name) {
+      if (!MCP_UPSTREAM_NAME_PATTERN.test(name)) return null;
+      return (await one(name)).merged?.effective ?? null;
+    },
+
+    async set(actor, name, fields, expectedVersion) {
+      guard(actor, name);
+      const parsed = mcpUpstreamFieldsSchema.safeParse(fields);
+      if (!parsed.success) {
+        throw invalid([
+          ...new Set(parsed.error.issues.map((i) => i.path.map(String).join(".") || "(fields)")),
+        ]);
+      }
+      const next: McpUpstreamFields = Object.fromEntries(
+        Object.entries(parsed.data).filter(([, v]) => v !== undefined),
+      );
+      const { record } = await one(name);
+      const live = record && !record.removed ? record : undefined;
+      if (next.enabled === undefined && live?.fields.enabled !== undefined) {
+        next.enabled = live.fields.enabled;
+      }
+      // The result must have a URL, and an adapter for its transport must exist.
+      const trial = mergeUpstream(
+        name,
+        files.get(name),
+        {
+          ...(record ?? { id: idOf(name), version: 1, createdAt: opts.clock() }),
+          name,
+          fields: next,
+          removed: false,
+          updatedAt: "",
+          updatedBy: "",
+        } as McpUpstreamRecord,
+        () => "x",
+      );
+      const bad: string[] = [];
+      if (trial?.view.url == null) bad.push("url");
+      if (trial && opts.adapters[trial.view.transport] === undefined) bad.push("transport");
+      if (bad.length > 0) throw invalid(bad);
+      const view = await write(actor, name, next, record, expectedVersion);
+      if (!view) throw notFound();
+      return view;
+    },
+
+    disable: (actor, name, expectedVersion) => setEnabled(actor, name, false, expectedVersion),
+    enable: (actor, name, expectedVersion) => setEnabled(actor, name, true, expectedVersion),
+
+    async reset(actor, name, expectedVersion) {
+      guard(actor, name);
+      const { record } = await requireOne(name);
+      const live = record && !record.removed ? record : undefined;
+      const removed = live?.fields ?? {};
+      const view = await write(actor, name, {}, record, expectedVersion);
+      return { removed, upstream: view };
+    },
+
+    noteToolCount(name, count) {
+      memory.set(name, { ...mem(name), toolCount: count });
+    },
+
+    async check(name) {
+      const at = opts.clock().toISOString();
+      const got = await one(name);
+      const up = got.merged?.effective;
+      if (!got.merged) throw notFound();
+      const finish = (
+        result: McpUpstreamCheckResult["result"],
+        detail: string | null,
+        extra: Partial<McpUpstreamCheckResult> = {},
+      ): McpUpstreamCheckResult => {
+        const toolCount = extra.tools ? extra.tools.length : mem(name).toolCount;
+        memory.set(name, { toolCount, lastCheck: { result, at, detail } });
+        return { name, result, detail, at, missingHeaders: [], tools: [], ...extra };
+      };
+      if (!up) return finish("error", "The server has no URL.");
+      if (!up.enabled) return finish("disabled", null);
+      const built = buildTarget(up, readEnv);
+      if (!built.ok) {
+        return finish("header-missing", `header variable not set: ${built.missing.join(", ")}`, {
+          missingHeaders: [...built.missing],
+        });
+      }
+      try {
+        const port = adapterFor(opts.adapters, up.transport);
+        const init: JsonRpcMessage = {
+          jsonrpc: "2.0",
+          id: "gateway-check-init",
+          method: "initialize",
+          params: {
+            protocolVersion: "2025-06-18",
+            capabilities: {},
+            clientInfo: { name: "infra-plane-gateway-check", version: "0.0.0" },
+          },
+        };
+        const res = await port.send(built.target, init);
+        if (res.kind !== "response" || res.message.error) {
+          return finish("error", "The server refused initialize.");
+        }
+        const session = res.sessionId ? { sessionId: res.sessionId } : {};
+        await port.send(
+          built.target,
+          { jsonrpc: "2.0", method: "notifications/initialized" },
+          session,
+        );
+        const tools = await listAllTools(port, built.target, session);
+        return finish("ok", null, {
+          tools: tools.map((t) => {
+            const d = toolDecision(up.policy, up.allowTools, t.name, t);
+            return {
+              name: t.name,
+              description: t.description,
+              readOnlyHint: t.readOnlyHint,
+              annotations: { ...t.annotations },
+              allowed: d.allowed,
+              reason: d.reason,
+            };
+          }),
+        });
+      } catch (err) {
+        const code = isMcpUpstreamError(err) ? err.code : "error";
+        return finish(code, detailOf(err));
+      }
+    },
+  };
+};

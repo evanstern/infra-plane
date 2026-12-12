@@ -32,7 +32,8 @@ export type RecordType =
   | "reconcile-setting"
   | "host-access"
   | "network-sync"
-  | "dns-managed";
+  | "dns-managed"
+  | "mcp-upstream";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {
