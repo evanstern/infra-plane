@@ -15,12 +15,12 @@
 
 ## Phase 1: Contracts
 
-- [ ] T001 packages/contracts/src/dependencies.ts (relation, edge, graph, blast radius) with registry error codes `dependencies.bad_entity`, `dependencies.not_found`; tests
-- [ ] T002 [P] `dependsOn` on catalog fields (R6) and optional `blastRadius` on the plan schemas; catalog contract suite gains a `dependsOn` round-trip case; tests
+- [x] T001 packages/contracts/src/dependencies.ts (relation, edge, graph, blast radius) with registry error codes `dependencies.bad_entity`, `dependencies.not_found`; tests
+- [x] T002 [P] `dependsOn` on catalog fields (R6) and optional `blastRadius` on the plan schemas; catalog contract suite gains a `dependsOn` round-trip case; tests
 
 ## Phase 2: Core
 
-- [ ] T003 Dependency sources (hypervisor, runtime, catalog) and the graph builder per R2, with `missing` on a failed source; fixture-graph tests (shared volume, shared network, declared cycle, no runtime)
+- [x] T003 Dependency sources (hypervisor, runtime, catalog) and the graph builder per R2, with `missing` on a failed source; fixture-graph tests (shared volume, shared network, declared cycle, no runtime)
 - [ ] T004 Blast radius per FR-003, FR-004 and R4 (effects table, 200 cap, untouched count); tests
 - [ ] T005 `plan_change` stores `blastRadius` for VM and workload plans (R3); old plans unaffected; tests
 - [ ] T006 Operations `get_dependencies`, `get_blast_radius` (read; offered with the hypervisor); golden tool lists and tool-set counts; tests
