@@ -23,6 +23,7 @@ export const workloadJson = (w: Workload): WorkloadView => ({
   stack: w.stack,
   id: w.id,
   name: w.name,
+  ...(w.unit !== undefined ? { unit: w.unit } : {}),
   image: w.image ? { ref: w.image.ref, digest: w.image.digest } : null,
   state: w.state,
   health: w.health,

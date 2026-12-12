@@ -27,6 +27,17 @@ const openPanel = async () => {
 const bar = () => panel().querySelector("[data-slot=context-bar]") as HTMLElement;
 
 describe("profile ids and context", () => {
+  it("sends no ids from the Drift report (spec 056)", () => {
+    expect(
+      buildAssistContext({
+        profileId: "estate.drift",
+        params: {},
+        search: "?x=1",
+        selectedItemId: null,
+      }),
+    ).toEqual({ profileId: "estate.drift", context: {} });
+  });
+
   it("takes the deepest match that declares a profile, base when none does", () => {
     expect(
       assistIdFromMatches([{ handle: { assist: "estate.vm" } }, { handle: { view: 1 } }]),

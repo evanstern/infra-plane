@@ -13,6 +13,7 @@ import type {
   CoverageService,
   DependencyService,
   DetectorService,
+  DriftService,
   DrillService,
   EvalService,
   Gate,
@@ -72,6 +73,8 @@ export interface ApiServices {
   readonly catalog?: CatalogService;
   /** The coverage matrix; absent when no catalog is configured (spec 046). */
   readonly coverage?: CoverageService;
+  /** The drift service; absent when no desired-state source is configured (spec 056). */
+  readonly drift?: DriftService;
   /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
   readonly dependencies?: DependencyService;
   readonly inbox: InboxService;

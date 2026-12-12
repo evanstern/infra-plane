@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import {
+  type CatalogService,
   checkRecordOwnership,
   createAgentKeyService,
   createAuditService,
@@ -36,8 +37,10 @@ import {
 import { startAlertsControl } from "./alerts-control.js";
 import { buildMonitoring } from "./alerts-wiring.js";
 import { buildDomainServices, buildQaService, createApp } from "./app.js";
+import { buildCatalog } from "./catalog-wiring.js";
 import { type Config, loadConfig } from "./config.js";
 import { drain } from "./drain.js";
+import { buildDrift } from "./drift-wiring.js";
 import { assertNoPoolConflicts } from "./drill-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { buildQaPorts } from "./qa-wiring.js";
@@ -201,6 +204,15 @@ const main = async (): Promise<void> => {
 
   // One Q&A service: the app serves turns with it and shutdown waits on its background judges.
   // One Inbox service: the API routes and the inbox operations read and write through it.
+  // Desired vs actual (spec 056): the catalog source reaches the catalog service through a
+  // reference, because the catalog is built after the Inbox, which reads drift.
+  let catalogRef: CatalogService | undefined;
+  const drift =
+    buildDrift(config, {
+      clock,
+      ...(runtime ? { runtime } : {}),
+      catalog: () => catalogRef,
+    }) ?? undefined;
   const agent = buildAgentServices({
     config,
     store,
@@ -222,7 +234,16 @@ const main = async (): Promise<void> => {
     ...(health ? { health } : {}),
     ...(hygiene ? { hygiene } : {}),
     ...(drills ? { drills: drills.service } : {}),
+    ...(drift ? { drift } : {}),
   });
+  const builtCatalog = buildCatalog(config, {
+    clock,
+    backups,
+    inbox,
+    ...(runtime ? { runtime } : {}),
+    ...(health ? { health } : {}),
+  });
+  catalogRef = builtCatalog?.catalog;
   // One scheduler service: the API routes and the schedule operations read and write through it,
   // and the ticker runs what is due. Runs left running by a stopped process close as interrupted.
   const reportBinding = createReportBinding();
@@ -257,6 +278,7 @@ const main = async (): Promise<void> => {
     qaService,
     qaReview: createQaReview(store),
     inbox,
+    ...(drift ? { drift } : {}),
     scheduler,
   }));
   const app = createApp({
@@ -273,6 +295,8 @@ const main = async (): Promise<void> => {
     ...agent,
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
+    ...(builtCatalog ? { catalog: builtCatalog.catalog, coverage: builtCatalog.coverage } : {}),
+    ...(drift ? { drift } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),

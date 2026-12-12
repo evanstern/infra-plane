@@ -57,6 +57,7 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "dependencies.bad_entity": [400, false],
   "dependencies.not_found": [404, false],
   "agent.run_finished": [409, false],
+  "drift.not_found": [404, false],
 };
 
 describe("error registry", () => {

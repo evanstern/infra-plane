@@ -30,6 +30,7 @@ import type { CoverageService } from "../coverage.js";
 import type { DependencyService } from "../dependencies/service.js";
 import type { DetectorService } from "../detectors/service.js";
 import type { DocumentService } from "../documents.js";
+import type { DriftService } from "../drift.js";
 import type { DrillService } from "../drills/service.js";
 import type { Gate } from "../gate.js";
 import type { HealthService } from "../health.js";
@@ -68,6 +69,8 @@ export interface OperationServices {
   readonly catalog?: CatalogService;
   /** The coverage matrix over the catalog and the other services (spec 046). */
   readonly coverage?: CoverageService;
+  /** The drift service; present when a desired-state source is configured (spec 056). */
+  readonly drift?: DriftService;
   /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
   readonly dependencies?: DependencyService;
   readonly inbox: InboxService;

@@ -20,6 +20,7 @@ export const createDemoRuntimes = (opts: { clock?: () => Date } = {}): DemoRunti
         workloads: [
           {
             id: "demo-shop-web",
+            unit: "web",
             name: "shop-web-1",
             image: { ref: "registry.example.internal/shop/web:4.2.0", digest: "sha256:1111aaaa" },
             health: "healthy",
@@ -29,6 +30,7 @@ export const createDemoRuntimes = (opts: { clock?: () => Date } = {}): DemoRunti
           },
           {
             id: "demo-shop-worker",
+            unit: "worker",
             name: "shop-worker-1",
             image: {
               ref: "registry.example.internal/shop/worker:4.2.0",
@@ -40,6 +42,7 @@ export const createDemoRuntimes = (opts: { clock?: () => Date } = {}): DemoRunti
           },
           {
             id: "demo-shop-cache",
+            unit: "cache",
             name: "shop-cache-1",
             image: { ref: "registry.example.internal/mirror/redis:7", digest: null },
             health: "unhealthy",
@@ -52,6 +55,7 @@ export const createDemoRuntimes = (opts: { clock?: () => Date } = {}): DemoRunti
         workloads: [
           {
             id: "demo-proxy-edge",
+            unit: "edge",
             name: "proxy-edge-1",
             image: { ref: "registry.example.internal/mirror/caddy:2", digest: "sha256:3333cccc" },
             health: "healthy",
@@ -127,6 +131,7 @@ export const createDemoRuntimes = (opts: { clock?: () => Date } = {}): DemoRunti
         workloads: [
           {
             id: "demo-metrics-prom",
+            unit: "prom",
             name: "metrics-prom-1",
             image: {
               ref: "registry.example.internal/mirror/prometheus:2",

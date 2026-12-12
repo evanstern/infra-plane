@@ -1,6 +1,6 @@
 // The Inbox kind registry's types (spec 034 D1). A kind turns facts the core already holds into
 // inbox items; the Inbox service walks the registered kinds and knows none of them by name.
-import type { HealthReportView, HygieneReportView } from "@infra-plane/contracts";
+import type { DriftReport, HealthReportView, HygieneReportView } from "@infra-plane/contracts";
 import type { InboxGroup, InboxItem } from "../../domain/inbox.js";
 import type { PlanRecord } from "../../domain/plan.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
@@ -20,6 +20,8 @@ export interface CollectContext {
   readonly waitingRuns?: readonly AgentRunRecord[];
   /** The health report (spec 045); absent when no health service exists. */
   readonly health?: HealthReportView;
+  /** The drift report (spec 056); absent when no desired-state source is configured. */
+  readonly drift?: DriftReport;
   /** The host hygiene report (spec 048); absent when no hygiene source is configured. */
   readonly hygiene?: HygieneReportView;
   /** Throwaway drill targets left behind (spec 049); absent when drills are not configured. */

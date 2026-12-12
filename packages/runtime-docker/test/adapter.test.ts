@@ -45,6 +45,17 @@ describe("mapping", () => {
     });
   });
 
+  it("names the unit from the compose service label, and null when the label is absent", async () => {
+    const all = await rt.listWorkloads();
+    const by = Object.fromEntries(all.map((w) => [w.name, w.unit]));
+    expect(by).toEqual({
+      "shop-web-1": "web",
+      "shop-worker-1": "worker",
+      "scratch-tool": null,
+      "shell-1": null,
+    });
+  });
+
   it("maps state, health, image, start time and restart count", async () => {
     const web = await rt.getWorkload(IDS.web);
     expect(web).toMatchObject({
