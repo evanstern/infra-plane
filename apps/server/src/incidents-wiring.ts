@@ -11,6 +11,7 @@ import {
   type JobKind,
   type KnowledgeStorePort,
   type LlmProviderPort,
+  operationRegistry,
   type RecordStorePort,
 } from "@infra-plane/core";
 import { createAkashicKnowledgeStore } from "@infra-plane/knowledge-akashic";
@@ -73,6 +74,7 @@ export const buildIncidents = (config: Config, d: IncidentWiringDeps): BuiltInci
   const choice = chooseIncidentStore(config, d.knowledgeStore);
   const service = createIncidentService({
     store: d.store,
+    operations: operationRegistry,
     clock: d.clock,
     audit: d.audit,
     inbox: d.inbox,

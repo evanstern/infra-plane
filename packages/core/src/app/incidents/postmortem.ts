@@ -13,6 +13,7 @@ import { checkSentence } from "../../domain/citation-checks.js";
 import { redactSecrets } from "../../domain/redact.js";
 import { parseMarkers, splitSentences } from "../../domain/sentences.js";
 import type { AlertRecord } from "../alerts/types.js";
+import type { OperationRegistry } from "../operations/registry.js";
 import type { IncidentRecord, PostmortemSectionRecord } from "./types.js";
 
 /** The opening words of the system prompt; the scripted demo model recognises it. */
@@ -29,6 +30,20 @@ export interface IncidentAuditFact {
   readonly outcome: string;
   readonly actor: Actor;
 }
+
+/**
+ * True when an audit entry records a change or an event: its tool is an operation (the API
+ * routes audit `incident.note_add`, the MCP surface `incident_note_add`) whose effect class is
+ * not `read`. A tool that resolves to no operation, such as the page reads `incident.get` and
+ * `postmortem.get`, is left out: only what the registry knows to change something counts.
+ */
+export const isChangeAuditTool = (
+  operations: Pick<OperationRegistry, "get">,
+  tool: string,
+): boolean => {
+  const op = operations.get(tool.replace(".", "_"));
+  return op !== undefined && op.effect !== "read";
+};
 
 const oneLine = (s: string, max = 200): string => {
   const flat = redactSecrets(s).replace(/\s+/g, " ").trim();

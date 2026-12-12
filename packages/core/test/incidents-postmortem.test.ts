@@ -137,6 +137,42 @@ describe("the draft job (D9)", () => {
     }
   });
 
+  it("leaves read-only audit entries out of the sources and the template timeline", async () => {
+    const s = setupIncidents({ llm: null });
+    const { view } = await declareFromDisk(s);
+    const at = s.now();
+    const entry = (n: number, tool: string) =>
+      s.store.put("audit", {
+        id: `a${n}`,
+        version: 1,
+        createdAt: at,
+        seq: n,
+        at,
+        actor: operator,
+        surface: "ui",
+        tool,
+        target: { id: view.id },
+        args: null,
+        planId: null,
+        outcome: "succeeded",
+        reason: null,
+        prevHash: "0",
+        hash: `h${n}`,
+      });
+    await entry(1, "incident.get");
+    await entry(2, "postmortem.get");
+    await entry(3, "get_incident");
+    await entry(4, "incident.note_add");
+    await s.incidents.resolve(operator, view.id, { resolution: "Rotated the log" });
+    await s.incidents.idle();
+    const p = await s.incidents.postmortem(view.id);
+    const labels = (p?.sources ?? []).filter((x) => x.kind === "audit").map((x) => x.label);
+    expect(labels).toEqual([expect.stringContaining("incident.note_add")]);
+    const timeline = p?.sections.find((x) => x.id === "timeline")?.body ?? "";
+    expect(timeline).not.toMatch(/incident\.get|postmortem\.get|get_incident/);
+    for (const l of p?.sources.map((x) => x.label) ?? []) expect(l).not.toMatch(/\.get |get_/);
+  });
+
   it("falls back to the template with no model, and says so", async () => {
     const s = setupIncidents({ llm: null });
     const id = await resolved(s);

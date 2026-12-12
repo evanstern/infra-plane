@@ -6,6 +6,7 @@ import {
   createIncidentService,
   type IncidentServiceOptions,
 } from "../../src/app/incidents/service.js";
+import { operationRegistry } from "../../src/app/operations/index.js";
 import type { Actor } from "../../src/domain/audit.js";
 import { GateError } from "../../src/domain/plan.js";
 import type { KnowledgeStorePort } from "../../src/ports/knowledge-store.js";
@@ -48,6 +49,7 @@ export const setupIncidents = (over: IncidentSetupOptions = {}) => {
   });
   const incidents = createIncidentService({
     store,
+    operations: operationRegistry,
     clock,
     audit: {
       record: async (input) => {

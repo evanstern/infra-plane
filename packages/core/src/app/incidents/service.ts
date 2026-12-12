@@ -36,6 +36,7 @@ import type { AlertGroupRecord, AlertRecord } from "../alerts/types.js";
 import { alertGroupItemId } from "../alerts/types.js";
 import type { AuditService } from "../audit-service.js";
 import type { InboxService } from "../inbox/service.js";
+import type { OperationRegistry } from "../operations/registry.js";
 import { alertEvents } from "../timeline-alerts.js";
 import {
   buildPostmortemSources,
@@ -45,6 +46,7 @@ import {
   INCIDENT_DRAFT_SYSTEM_PROMPT,
   type IncidentAuditFact,
   incidentDraftUserPrompt,
+  isChangeAuditTool,
   postmortemSectionViews,
   postmortemTemplate,
   readDraftReply,
@@ -74,6 +76,8 @@ export interface OpenedGroup {
 
 export interface IncidentServiceOptions {
   readonly store: RecordStorePort;
+  /** The operation registry; its effect classes tell a change from a read in the audit trail. */
+  readonly operations: Pick<OperationRegistry, "get">;
   readonly clock: () => Date;
   /** Writes the audit entry of an automatic join; absent: none is written. */
   readonly audit?: Pick<AuditService, "record">;
@@ -285,7 +289,7 @@ const conflict = (): GateError =>
   new GateError("incident.conflict", "The incident changed; reload and try again.");
 
 export const createIncidentService = (opts: IncidentServiceOptions): IncidentService => {
-  const { store, clock } = opts;
+  const { store, clock, operations } = opts;
   const suggestAfterMs = opts.suggestAfterMs ?? DEFAULT_INCIDENT_SUGGEST_AFTER_MINUTES * 60_000;
   const newId = opts.newId ?? ((): string => uuidv7(clock()));
 
@@ -556,6 +560,7 @@ export const createIncidentService = (opts: IncidentServiceOptions): IncidentSer
         (e) =>
           e.outcome === "succeeded" &&
           /^(incident|postmortem)[._]/.test(e.tool) &&
+          isChangeAuditTool(operations, e.tool) &&
           e.target?.id === i.id,
       )
       .map((e) => ({
