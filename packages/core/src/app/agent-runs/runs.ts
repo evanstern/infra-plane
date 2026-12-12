@@ -116,7 +116,15 @@ export interface AgentRunService {
   /** Throws GateError not-found. */
   get(id: string): Promise<AgentRunRecord>;
   /** Newest first. The cursor is opaque. */
-  list(q?: { state?: RunState; limit?: number; cursor?: string }): Promise<RunListPage>;
+  list(q?: {
+    state?: RunState;
+    /** Only runs that finished at or after this time (a run still going has not finished). */
+    finishedFrom?: Date;
+    /** Only runs that finished before this time. */
+    finishedTo?: Date;
+    limit?: number;
+    cursor?: string;
+  }): Promise<RunListPage>;
   /**
    * Starts a run of kind investigation on an investigator runtime (spec 053 D2). One open
    * investigation per subject: a second start returns the open one. Throws GateError
@@ -671,14 +679,28 @@ export const createAgentRunService = (opts: AgentRunServiceOptions): AgentRunSer
         if (page.nextCursor === null) break;
         cursor = page.nextCursor;
       }
-      all.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1));
+      const finished = (r: AgentRunRecord): number | null =>
+        r.finishedAt === null ? null : Date.parse(r.finishedAt);
+      const kept =
+        q.finishedFrom === undefined && q.finishedTo === undefined
+          ? all
+          : all.filter((r) => {
+              const t = finished(r);
+              if (t === null) return false;
+              if (q.finishedFrom !== undefined && t < q.finishedFrom.getTime()) return false;
+              return q.finishedTo === undefined || t < q.finishedTo.getTime();
+            });
+      const sorted = [...kept];
+      sorted.sort(
+        (a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1),
+      );
       const limit = Math.min(Math.max(1, q.limit ?? LIST_LIMIT), LIST_PAGE);
       const offset = q.cursor === undefined ? 0 : Number.parseInt(q.cursor, 10);
       if (!Number.isInteger(offset) || offset < 0) {
         throw new GateError("bad-input", "the cursor is not valid");
       }
-      const items = all.slice(offset, offset + limit);
-      return { items, nextCursor: offset + limit < all.length ? String(offset + limit) : null };
+      const items = sorted.slice(offset, offset + limit);
+      return { items, nextCursor: offset + limit < sorted.length ? String(offset + limit) : null };
     },
 
     async waiting() {

@@ -15,6 +15,7 @@ export const TIMELINE_KINDS = [
   "agent-key.revoked",
   "schedule.run",
   "schedule.change",
+  "report.written",
 ] as const;
 export const timelineKindSchema = z.enum(TIMELINE_KINDS);
 export type TimelineKind = z.infer<typeof timelineKindSchema>;
