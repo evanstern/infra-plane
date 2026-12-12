@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T00:43:03Z'
+updated_date: '2026-12-12T01:21:30Z'
 labels:
   - placeholder
   - roadmap
@@ -64,4 +64,6 @@ Phases 1-3 (T001-T008, 3fc4761..ebdaf4a), deviations D1-D11. Rulings: D4 accepte
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 T008a, T009-T014 (7b8db3a..3a45c03), deviations D12-D19. Rulings: D13 accepted (map linked from Estate, no top-bar section); D15 follow-up (service form knownServices); AC 6 e2e proof rides CI.
+
+2026-12-12 01:13Z Evan answered the W2-OC-1 card: 'Yes, all four' (config-first recommendations; for TASK-47: discover infrastructure links, declare service links, sources toggled in config).
 <!-- SECTION:NOTES:END -->
