@@ -59,6 +59,7 @@ const VM_PLAN_KINDS: readonly PlanAction[] = [
   "vm.reboot",
   "snapshot.create",
   "snapshot.rollback",
+  "snapshot.delete",
   "vm.backup",
 ];
 

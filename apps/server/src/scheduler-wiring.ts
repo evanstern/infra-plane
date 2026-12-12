@@ -5,9 +5,12 @@ import {
   type BackupService,
   createJobRegistry,
   createSchedulerService,
+  createSnapshotsProposeCleanupJob,
+  type Gate,
   type HypervisorPort,
   JOB_KINDS,
   type JobKind,
+  type KeepRule,
   type RecordStorePort,
   type SchedulerService,
   type SourceProbe,
@@ -17,6 +20,10 @@ import type { QaProbes } from "./qa-wiring.js";
 export interface SchedulerWiringDeps {
   readonly store: RecordStorePort;
   readonly hypervisor: HypervisorPort;
+  /** The gate `snapshots.propose-cleanup` proposes its plans through (spec 050). */
+  readonly gate: Pick<Gate, "planChange" | "listPlans">;
+  /** The keep rule of safety snapshots (IP_SAFETY_SNAPSHOT_KEEP, IP_SAFETY_SNAPSHOT_MAX_AGE_DAYS). */
+  readonly safetyRule: KeepRule;
   readonly backups: Pick<BackupService, "refreshNow" | "state">;
   readonly probes: QaProbes;
   readonly clock: () => Date;
@@ -70,6 +77,12 @@ export const buildScheduler = (d: SchedulerWiringDeps): SchedulerService =>
     jobs: createJobRegistry({
       kinds: [
         ...JOB_KINDS,
+        // Always offered: a hypervisor is always configured (spec 050 D5).
+        createSnapshotsProposeCleanupJob({
+          gate: d.gate,
+          hypervisor: d.hypervisor,
+          rule: d.safetyRule,
+        }),
         ...(d.hygieneJob ? [d.hygieneJob] : []),
         ...(d.drillJob ? [d.drillJob] : []),
       ],

@@ -4,8 +4,15 @@ import { PLAN_ACTIONS, planChangeRequestSchema } from "@infra-plane/contracts";
 import { describe, expect, it } from "vitest";
 import { planPayload, planTitle, planVariant } from "../src/app/plan-display.js";
 import { isGateError } from "../src/domain/plan.js";
-import { type Harness, makeHarness, opCaller, operator, planApproved } from "./support/harness.js";
-import { agent, agentCaller } from "./support/harness.js";
+import {
+  agent,
+  agentCaller,
+  type Harness,
+  makeHarness,
+  opCaller,
+  operator,
+  planApproved,
+} from "./support/harness.js";
 
 const codeOf = async (p: Promise<unknown>): Promise<string> => {
   try {
@@ -210,9 +217,9 @@ describe("snapshot.delete plan", () => {
       { action: "snapshot.delete", vmid: 101, params: { names: ["snap-a"] } },
     );
     expect(p.status).toBe("pending");
-    expect(
-      await codeOf(h.gate.approve({ kind: "system" }, "System", p.id, p.version)),
-    ).toBe("not-operator");
+    expect(await codeOf(h.gate.approve({ kind: "system" }, "System", p.id, p.version))).toBe(
+      "not-operator",
+    );
   });
 
   it("shows in chat as a compact destructive plan with a loss line", async () => {

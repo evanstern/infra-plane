@@ -67,7 +67,7 @@ describe("the guard on rollback", () => {
     expect(seen).toContainEqual({
       kind: "snapshot.create",
       name: safety.name,
-      description: "",
+      description: `infra-plane safety snapshot before plan ${p.id}`,
       includeMemory: false,
     });
     expect(seen).toContainEqual({ kind: "snapshot.rollback", name: "snap1" });
@@ -86,7 +86,10 @@ describe("the guard on rollback", () => {
         vmid: 101,
         params: { name: "snap1" },
       }),
-    ).rejects.toMatchObject({ code: "precheck-failed", message: expect.stringContaining("storage") });
+    ).rejects.toMatchObject({
+      code: "precheck-failed",
+      message: expect.stringContaining("storage"),
+    });
   });
 
   it("applies the safety step first whoever proposed the plan", async () => {
@@ -102,7 +105,7 @@ describe("the guard on rollback", () => {
     const done = await h.gate.applyChange(opCaller, approved.id);
     expect(done.outcome).toBe("succeeded");
     expect(h.hv.calls.map((c) => c.action)).toEqual(["createSnapshot", "rollback"]);
-    expect((h.hv.calls[0]?.args as { description: string }).description).toBe(
+    expect((h.hv.calls[0]?.args as { description?: string } | undefined)?.description).toBe(
       `infra-plane safety snapshot before plan ${approved.id}`,
     );
   });
@@ -119,9 +122,7 @@ describe("the guard on a test-only risky kind", () => {
       [1, "vm.reboot"],
     ]);
     expect(String(p.steps[0]?.params.name)).toMatch(SAFETY_NAME);
-    expect(p.steps[0]?.params.description).toBe(
-      `infra-plane safety snapshot before plan ${p.id}`,
-    );
+    expect(p.steps[0]?.params.description).toBe(`infra-plane safety snapshot before plan ${p.id}`);
     expect(p.destructive).toBe(false);
     const approved = await h.gate.approve(
       { kind: "operator", subject: "op-1", issuer: "https://idp.test" },
@@ -148,7 +149,9 @@ describe("the guard on a test-only risky kind", () => {
   it("is refused at plan time when the hypervisor cannot take a snapshot", async () => {
     const h = makeHarness({ risk });
     h.hv.caps = { ...h.hv.caps, snapshots: { ...h.hv.caps.snapshots, create: false } };
-    await expect(h.gate.planChange(opCaller, { action: "vm.reboot", vmid: 101 })).rejects.toMatchObject({
+    await expect(
+      h.gate.planChange(opCaller, { action: "vm.reboot", vmid: 101 }),
+    ).rejects.toMatchObject({
       code: "unsupported",
       message: "this change needs a safety snapshot, and the hypervisor cannot take one",
     });

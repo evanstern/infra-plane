@@ -213,6 +213,8 @@ export const startHarness = async (
   const scheduler = buildScheduler({
     store,
     hypervisor,
+    gate,
+    safetyRule: config.safetySnapshots,
     backups,
     probes: opts.qa?.probes ?? {},
     clock,

@@ -176,7 +176,11 @@ export const hypervisorContract = (
       if (!hv.capabilities().snapshots.delete) return;
       for (const name of ["del-a", "del-b"]) {
         await runOk(
-          await hv.createSnapshot(fixtures.stopped, { name, description: "", includeMemory: false }),
+          await hv.createSnapshot(fixtures.stopped, {
+            name,
+            description: "",
+            includeMemory: false,
+          }),
         );
       }
       await runOk(await hv.deleteSnapshot(fixtures.stopped, { name: "del-a" }));

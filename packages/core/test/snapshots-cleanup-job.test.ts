@@ -2,11 +2,11 @@
 // snapshot.delete plan, as the system actor, holding that VM's safety snapshots past the keep rule;
 // it skips a VM with an open snapshot.delete plan; it never approves and never applies.
 import { describe, expect, it } from "vitest";
+import { createJobRegistry, JOB_KINDS, type JobContext } from "../src/app/scheduler/jobs.js";
 import {
   createSnapshotsProposeCleanupJob,
   SNAPSHOTS_PROPOSE_CLEANUP_JOB_ID,
 } from "../src/app/snapshots-cleanup-job.js";
-import { createJobRegistry, JOB_KINDS, type JobContext } from "../src/app/scheduler/jobs.js";
 import { type Harness, makeHarness, opCaller, operator } from "./support/harness.js";
 
 const NOW = new Date("2026-12-12T12:00:00.000Z");
@@ -60,7 +60,7 @@ describe("snapshots.propose-cleanup job kind", () => {
       destructive: true,
       requestedBy: { kind: "system" },
     });
-    expect([...(open[0]?.params.names as string[])].sort()).toEqual([
+    expect([...((open[0]?.params.names ?? []) as string[])].sort()).toEqual([
       "ip-safety-00000004",
       "ip-safety-00000005",
     ]);

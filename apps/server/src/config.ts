@@ -179,6 +179,8 @@ export interface Config {
   readonly hygiene: HygieneConfig | null;
   /** Restore drills (spec 049). Null when IP_DRILL is unset: the feature is absent. */
   readonly drill: DrillConfig | null;
+  /** The keep rule of safety snapshots (spec 050 D5): how many per VM, and how old at most. */
+  readonly safetySnapshots: { readonly keep: number; readonly maxAgeDays: number };
   /** The service catalog (spec 046). Null when neither IP_CATALOG nor IP_CATALOG_FILE is set. */
   readonly catalog: CatalogConfig | null;
   /** Backup visibility (spec 030). */
@@ -362,6 +364,18 @@ const schema = z.object({
     .min(1, { error: "must be a whole number from 1 to 3650" })
     .max(3650, { error: "must be a whole number from 1 to 3650" })
     .default(180),
+  IP_SAFETY_SNAPSHOT_KEEP: z.coerce
+    .number({ error: "must be a whole number from 1 to 50" })
+    .int({ error: "must be a whole number from 1 to 50" })
+    .min(1, { error: "must be a whole number from 1 to 50" })
+    .max(50, { error: "must be a whole number from 1 to 50" })
+    .default(3),
+  IP_SAFETY_SNAPSHOT_MAX_AGE_DAYS: z.coerce
+    .number({ error: "must be a whole number from 1 to 3650" })
+    .int({ error: "must be a whole number from 1 to 3650" })
+    .min(1, { error: "must be a whole number from 1 to 3650" })
+    .max(3650, { error: "must be a whole number from 1 to 3650" })
+    .default(30),
   IP_BACKUP_VM_STORAGE: optional,
   IP_BACKUP_STEP_DEADLINE_MIN: z.coerce
     .number({ error: "must be a whole number from 15 to 1440" })
@@ -1059,6 +1073,10 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     health,
     hygiene,
     drill,
+    safetySnapshots: {
+      keep: e.IP_SAFETY_SNAPSHOT_KEEP,
+      maxAgeDays: e.IP_SAFETY_SNAPSHOT_MAX_AGE_DAYS,
+    },
     catalog,
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
     qaMaxTurns: e.IP_QA_MAX_TURNS,

@@ -14,6 +14,7 @@ export const ACTION_TEXT: Record<string, string> = {
   "vm.reboot": "Reboot the VM",
   "snapshot.create": "Take a snapshot of the VM",
   "snapshot.rollback": "Roll the VM back to a snapshot",
+  "snapshot.delete": "Delete snapshots of the VM",
   "vm.backup": "Back up the VM to a backup storage",
 };
 
@@ -39,6 +40,8 @@ export function expectedResult(plan: PlanDetail): string {
       return `A snapshot named ${snap} exists on the VM.`;
     case "snapshot.rollback":
       return `The VM is at the state of snapshot ${snap}. A safety snapshot of the current state exists.`;
+    case "snapshot.delete":
+      return "The snapshots named in the plan are deleted. They cannot be restored.";
     case "vm.backup":
       return "A new backup of the VM exists on the backup storage. The VM keeps running.";
     default:
@@ -55,6 +58,16 @@ export function lossOf(plan: PlanDetail): { summary: string; items: string[] } {
       items: [
         `The VM's current state is replaced by snapshot ${snap}.`,
         "Everything since that snapshot is lost, except the safety snapshot taken first (step 1).",
+      ],
+    };
+  }
+  if (plan.action === "snapshot.delete") {
+    const names = Array.isArray(plan.params.names) ? plan.params.names.map(String) : [];
+    return {
+      summary: names.length === 1 ? `snapshot ${names[0]}` : `${names.length} snapshots`,
+      items: [
+        `${names.join(", ")} will be deleted from the VM.`,
+        "A deleted snapshot cannot be restored, and nothing can be rolled back to it.",
       ],
     };
   }

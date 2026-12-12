@@ -84,9 +84,10 @@ describe("safetyPastKeepRule", () => {
 
   it("keep 1 keeps only the newest", () => {
     const snaps = [1, 2, 3].map((d) => snap(`ip-safety-0000000${d}`, d));
-    expect(
-      [...safetyPastKeepRule(snaps, { keep: 1, maxAgeDays: 30 }, NOW)].sort(),
-    ).toEqual(["ip-safety-00000002", "ip-safety-00000003"]);
+    expect([...safetyPastKeepRule(snaps, { keep: 1, maxAgeDays: 30 }, NOW)].sort()).toEqual([
+      "ip-safety-00000002",
+      "ip-safety-00000003",
+    ]);
   });
 
   it("equal timestamps: the later one in the list counts as newer", () => {
@@ -126,15 +127,28 @@ describe("listVmSnapshots serves the safety fields", () => {
       "ip-safety-00000004",
       "before-upgrade",
     ]);
-    expect(by.get("before-upgrade")).toMatchObject({ safety: false, planId: null, pastKeepRule: false });
-    expect(by.get("ip-safety-00000001")).toMatchObject({ safety: true, planId: PLAN, pastKeepRule: false });
-    expect(by.get("ip-safety-00000002")).toMatchObject({ safety: true, planId: null, pastKeepRule: false });
+    expect(by.get("before-upgrade")).toMatchObject({
+      safety: false,
+      planId: null,
+      pastKeepRule: false,
+    });
+    expect(by.get("ip-safety-00000001")).toMatchObject({
+      safety: true,
+      planId: PLAN,
+      pastKeepRule: false,
+    });
+    expect(by.get("ip-safety-00000002")).toMatchObject({
+      safety: true,
+      planId: null,
+      pastKeepRule: false,
+    });
     expect(by.get("ip-safety-00000004")).toMatchObject({ safety: true, pastKeepRule: true });
   });
 
   it("uses the configured rule", async () => {
     const h = makeHarness();
-    for (const d of [1, 2, 3]) h.hv.addSnapshot(101, `ip-safety-0000000${d}`, false, { takenAt: daysAgo(d) });
+    for (const d of [1, 2, 3])
+      h.hv.addSnapshot(101, `ip-safety-0000000${d}`, false, { takenAt: daysAgo(d) });
     const out = await listVmSnapshots(services(h, { keep: 1, maxAgeDays: 30 }), 101);
     expect(out.snapshots.filter((s) => s.pastKeepRule).map((s) => s.name)).toEqual([
       "ip-safety-00000002",

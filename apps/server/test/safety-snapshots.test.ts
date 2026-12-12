@@ -47,8 +47,11 @@ describe("safety snapshot configuration", () => {
         .safetySnapshots,
     ).toEqual({ keep: 1, maxAgeDays: 1 });
     expect(
-      loadConfig({ ...base, IP_SAFETY_SNAPSHOT_KEEP: "50", IP_SAFETY_SNAPSHOT_MAX_AGE_DAYS: "3650" })
-        .safetySnapshots,
+      loadConfig({
+        ...base,
+        IP_SAFETY_SNAPSHOT_KEEP: "50",
+        IP_SAFETY_SNAPSHOT_MAX_AGE_DAYS: "3650",
+      }).safetySnapshots,
     ).toEqual({ keep: 50, maxAgeDays: 3650 });
   });
 
@@ -92,7 +95,9 @@ interface PlanBody {
 
 const settle = async (id: string): Promise<PlanBody> => {
   for (let i = 0; i < 400; i++) {
-    const body = (await (await api("GET", `/api/plans/${encodeURIComponent(id)}`)).json()) as PlanBody;
+    const body = (await (
+      await api("GET", `/api/plans/${encodeURIComponent(id)}`)
+    ).json()) as PlanBody;
     if (body.status === "applied") return body;
     await new Promise((r) => setTimeout(r, 10));
   }
@@ -166,7 +171,7 @@ describe("snapshot delete over the app (SC-001)", () => {
       vmid: 9002,
       params: { names: ["never-taken"] },
     });
-    expect(res.status).toBe(409);
+    expect(res.status).toBe(422);
   });
 
   it("refuses a request with no names before the gate", async () => {
@@ -196,8 +201,16 @@ describe("GET /api/vms/:vmid/snapshots serves the safety fields", () => {
       snapshots: { name: string; safety: boolean; planId: string | null; pastKeepRule: boolean }[];
     };
     const by = new Map(body.snapshots.map((s) => [s.name, s]));
-    expect(by.get("operators-own")).toMatchObject({ safety: false, planId: null, pastKeepRule: false });
-    expect(by.get("ip-safety-00000004")).toMatchObject({ safety: true, planId: plan, pastKeepRule: false });
+    expect(by.get("operators-own")).toMatchObject({
+      safety: false,
+      planId: null,
+      pastKeepRule: false,
+    });
+    expect(by.get("ip-safety-00000004")).toMatchObject({
+      safety: true,
+      planId: plan,
+      pastKeepRule: false,
+    });
     // Keep 3 by default: the oldest safety snapshot is past the rule.
     expect(by.get("ip-safety-00000001")).toMatchObject({ safety: true, pastKeepRule: true });
     expect(by.get("ip-safety-00000002")?.pastKeepRule).toBe(false);

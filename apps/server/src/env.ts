@@ -21,6 +21,7 @@ import type {
   InboxService,
   InventoryService,
   JobKind,
+  KeepRule,
   Qa,
   QaConfirmations,
   QaReview,
@@ -84,6 +85,8 @@ export interface AppServices extends AppDeps {
   readonly agentKeys: AgentKeyService;
   readonly inventory: InventoryService;
   readonly gate: Gate;
+  /** The keep rule of safety snapshots (spec 050 D5), from the configuration. */
+  readonly safetyKeepRule: KeepRule;
   readonly backups: BackupService;
   readonly agentRuntimes: AgentRuntimeService;
   readonly agentRuns: AgentRunService;

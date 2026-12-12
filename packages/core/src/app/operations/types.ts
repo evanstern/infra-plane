@@ -17,6 +17,7 @@ import type {
 } from "@infra-plane/contracts";
 import type { z } from "zod";
 import type { Actor } from "../../domain/audit.js";
+import type { KeepRule } from "../../domain/safety-snapshots.js";
 import type { HypervisorPort } from "../../ports/hypervisor.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import type { AgentKeyService } from "../agent-keys.js";
@@ -58,6 +59,8 @@ export interface OperationServices {
   readonly hygiene?: HygieneService;
   /** The restore-drill service; present when drills are configured (spec 049). */
   readonly drills?: DrillService;
+  /** The keep rule of safety snapshots (spec 050 D5); the defaults when absent. */
+  readonly safetyKeepRule?: KeepRule;
   /** The service catalog; present when one is configured (spec 046). */
   readonly catalog?: CatalogService;
   /** The coverage matrix over the catalog and the other services (spec 046). */

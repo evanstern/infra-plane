@@ -148,10 +148,15 @@ describe("fake snapshot delete (spec 050)", () => {
   it("refuses an unknown name, the current state and a locked VM; failNext fails the task once", async () => {
     const hv = createFakeHypervisor({ taskDelayMs: 2 });
     const ref = { node: "node-a", vmid: 9001 };
-    await done(hv, await hv.createSnapshot(ref, { name: "keep1", description: "", includeMemory: false }));
+    await done(
+      hv,
+      await hv.createSnapshot(ref, { name: "keep1", description: "", includeMemory: false }),
+    );
     expect((await hv.precheck(ref, { kind: "snapshot.delete", name: "nope" })).ok).toBe(false);
     expect((await hv.precheck(ref, { kind: "snapshot.delete", name: "current" })).ok).toBe(false);
-    await expect(hv.deleteSnapshot(ref, { name: "nope" })).rejects.toMatchObject({ code: "NotFound" });
+    await expect(hv.deleteSnapshot(ref, { name: "nope" })).rejects.toMatchObject({
+      code: "NotFound",
+    });
     hv.setLock(9001, "backup");
     expect((await hv.precheck(ref, { kind: "snapshot.delete", name: "keep1" })).ok).toBe(false);
     hv.setLock(9001, null);
