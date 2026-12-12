@@ -5,6 +5,7 @@ import {
   CalendarCog,
   ClipboardCheck,
   FilePlus,
+  FileText,
   FileX,
   KeyRound,
   type LucideIcon,
@@ -28,6 +29,7 @@ const KIND_ICONS: Record<TimelineKind, { icon: LucideIcon; label: string }> = {
   "agent-key.revoked": { icon: KeyRound, label: "Agent key revoked" },
   "schedule.run": { icon: CalendarClock, label: "Schedule run" },
   "schedule.change": { icon: CalendarCog, label: "Schedule changed" },
+  "report.written": { icon: FileText, label: "Report written" },
 };
 
 /** The human label of a kind, for filters and the icon's accessible name. */

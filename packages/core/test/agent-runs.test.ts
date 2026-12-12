@@ -232,7 +232,7 @@ describe("following a run", () => {
       [b, "2026-12-05T00:00:00.000Z"],
       [c, null],
     ] as const) {
-      const cur = await t.store.get<{ version: number }>("agent-run", run.id);
+      const cur = await t.store.get("agent-run", run.id);
       t.store.seed("agent-run", { ...cur, finishedAt, state: "failed" } as never);
     }
     const hit = await t.svc.list({

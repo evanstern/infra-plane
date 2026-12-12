@@ -66,7 +66,16 @@ describe("summarizeSections", () => {
       omitted: 0,
       moreLink: null,
       overview: [],
-      facts: [{ handle: "S1", sourceId: "x", text: "Snapshot of vm-example-01", at: null, entity: null, link: null }],
+      facts: [
+        {
+          handle: "S1",
+          sourceId: "x",
+          text: "Snapshot of vm-example-01",
+          at: null,
+          entity: null,
+          link: null,
+        },
+      ],
     } as never;
     const r = keepCitedSentences(
       'It said "a snapshot of the whole fleet" today. [S1] A snapshot happened. [S1]',

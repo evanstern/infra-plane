@@ -5,9 +5,9 @@
 - [x] T001 Contracts: agent-report schema, report views; record type `agent-report`; tests
 - [x] T002 Core: gather the five sections through existing services, with source refs, dedup
       and bounds; tests with fakes
-- [ ] T003 Core: summarize through the LLM port with citations, drop uncited sentences, no-model
+- [x] T003 Core: summarize through the LLM port with citations, drop uncited sentences, no-model
       path; tests
-- [ ] T004 Core: report service and `digest.weekly` job kind (effect record) in JOB_KINDS;
+- [x] T004 Core: report service and `digest.weekly` job kind (effect record) in JOB_KINDS;
       timeline source for reports
 - [ ] T005 API routes and audit; server wiring
 

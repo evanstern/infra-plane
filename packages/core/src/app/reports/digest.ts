@@ -3,8 +3,8 @@
 // cite it. Facts are deduplicated by source id inside a section (R2), ordered newest first and
 // capped at DIGEST_FACTS_MAX with the rest counted (R3). Nothing here writes.
 import {
-  DIGEST_FACTS_MAX,
   DIGEST_FACT_TEXT_MAX,
+  DIGEST_FACTS_MAX,
   DIGEST_SECTION_IDS,
   DIGEST_SECTION_TITLES,
   type DigestSectionId,
@@ -13,12 +13,12 @@ import {
   type ReportSection,
 } from "@infra-plane/contracts";
 import { redactSecrets } from "../../domain/redact.js";
+import type { AgentRunService } from "../agent-runs/runs.js";
 import type { BackupService } from "../backups.js";
 import type { CoverageService } from "../coverage.js";
 import type { Gate } from "../gate.js";
 import type { HealthService } from "../health.js";
 import type { TimelineService } from "../timeline.js";
-import type { AgentRunService } from "../agent-runs/runs.js";
 import { inPeriod } from "./period.js";
 
 /** What a digest reads; every member is an existing service. */
