@@ -8,6 +8,7 @@ import type {
   BackupService,
   CatalogService,
   CoverageService,
+  DependencyService,
   Gate,
   HealthService,
   HypervisorPort,
@@ -51,6 +52,8 @@ export interface ApiServices {
   readonly catalog?: CatalogService;
   /** The coverage matrix; absent when no catalog is configured (spec 046). */
   readonly coverage?: CoverageService;
+  /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
+  readonly dependencies?: DependencyService;
   readonly inbox: InboxService;
   /** Confirm, cancel and undo of a record write the assistant asked for (spec 040). */
   readonly qaConfirmations: QaConfirmations;

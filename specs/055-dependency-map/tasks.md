@@ -28,7 +28,7 @@
 ## Phase 3: Adapters, server, API
 
 - [x] T007 catalog-file and catalog-akashic store `dependsOn`; demo catalog declares one link; runtime-fake demo has two stacks sharing a volume and a network (keep existing e2e counts true or update them); tests
-- [ ] T008 Server wiring; routes per contract; tests
+- [x] T008 Server wiring; routes per contract; tests
 
 ## Phase 4: Web, plans and tabs
 

@@ -9,6 +9,7 @@ import type {
   BackupService,
   CatalogService,
   CoverageService,
+  DependencyService,
   Gate,
   HealthService,
   HypervisorPort,
@@ -23,6 +24,7 @@ import type {
   TimelineService,
 } from "@infra-plane/core";
 import type { Config } from "./config.js";
+import type { DependencyWiring } from "./dependencies-wiring.js";
 import type { QaPorts } from "./qa-wiring.js";
 
 export interface AppDeps {
@@ -36,6 +38,11 @@ export interface AppDeps {
   readonly inventory?: InventoryService;
   /** Write gate; createApp builds one when omitted (start-up builds it to run recovery first). */
   readonly gate?: Gate;
+  /**
+   * Dependency map wiring (spec 055); createApp builds one when omitted. Start-up builds it first so
+   * the write gate can store each plan's blast radius, and createApp binds the catalog to it.
+   */
+  readonly dependencyWiring?: DependencyWiring;
   /** Backup state service; createApp builds one when omitted (start-up builds it to start and stop it). */
   readonly backups?: BackupService;
   /** Workload-runtime inventory; absent when no runtime is configured (spec 044). Start-up builds and starts it. */
@@ -76,6 +83,8 @@ export interface AppServices extends AppDeps {
   readonly qaConfirmations: QaConfirmations;
   /** The unified change timeline over the audit and backup event sources. */
   readonly timeline: TimelineService;
+  /** The dependency map and blast radius (spec 055); wired whenever the hypervisor is. */
+  readonly dependencies?: DependencyService;
 }
 
 export interface AppEnv {

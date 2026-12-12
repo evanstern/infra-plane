@@ -31,6 +31,7 @@ import { createMemoryStore } from "@infra-plane/store-memory";
 import type { Hono } from "hono";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
+import { buildDependencies } from "../src/dependencies-wiring.js";
 import type { AppEnv } from "../src/env.js";
 import type { QaPorts } from "../src/qa-wiring.js";
 import type { WebOptions } from "../src/web.js";
@@ -151,6 +152,7 @@ export const startHarness = async (
       return realBackups.recordProof(actor, key, input);
     },
   };
+  const dependencyWiring = buildDependencies({ inventory, runtime: opts.runtime ?? null, clock });
   const gate = createGate({
     store,
     hypervisor,
@@ -158,6 +160,7 @@ export const startHarness = async (
     clock,
     adapter: "fake",
     pollMs: 10,
+    blastRadius: dependencyWiring.blastRadiusForPlan,
     ...(opts.runtime ? { runtimes: opts.runtime.runtimes() } : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
@@ -173,6 +176,7 @@ export const startHarness = async (
     inventory,
     gate,
     backups,
+    dependencyWiring,
     audit,
     clock,
     ...(opts.runtime ? { runtime: opts.runtime } : {}),

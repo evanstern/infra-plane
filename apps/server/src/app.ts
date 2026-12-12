@@ -41,6 +41,7 @@ import { createMcpHandler, type McpServices } from "@infra-plane/mcp";
 import { Hono } from "hono";
 import { buildBackupService } from "./backups-wiring.js";
 import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
+import { buildDependencies, type DependencyWiring } from "./dependencies-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { buildHealth } from "./health-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
@@ -81,7 +82,15 @@ const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T> =>
 export const buildDomainServices = (
   deps: Pick<
     AppDeps,
-    "config" | "store" | "hypervisor" | "audit" | "clock" | "inventory" | "runtime" | "health"
+    | "config"
+    | "store"
+    | "hypervisor"
+    | "audit"
+    | "clock"
+    | "inventory"
+    | "runtime"
+    | "health"
+    | "dependencyWiring"
   >,
 ): {
   inventory: InventoryService;
@@ -91,11 +100,15 @@ export const buildDomainServices = (
   runtime: RuntimeInventoryService | null;
   /** Null when no health source and no runtime is configured. Start-up starts and stops it. */
   health: HealthService | null;
+  /** The dependency map (spec 055); hand it to createApp so the catalog is bound to it. */
+  dependencyWiring: DependencyWiring;
 } => {
   const runtime =
     deps.runtime ?? buildRuntime(deps.config, { clock: deps.clock })?.inventory ?? null;
   const inventory =
     deps.inventory ?? createInventoryService(deps.hypervisor, { clock: deps.clock });
+  const dependencyWiring =
+    deps.dependencyWiring ?? buildDependencies({ inventory, runtime, clock: deps.clock });
   const health =
     deps.health ??
     buildHealth(deps.config, {
@@ -123,13 +136,15 @@ export const buildDomainServices = (
       : {}),
     backupStepDeadlineMs: deps.config.backup.stepDeadlineMs,
     ...(runtime ? { runtimes: runtime.runtimes() } : {}),
+    // Each plan stores the blast radius it was made with (spec 055).
+    blastRadius: dependencyWiring.blastRadiusForPlan,
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
       void backups.refreshNow().catch(() => undefined);
       void runtime?.refreshNow().catch(() => undefined);
     },
   });
-  return { inventory, gate, backups, runtime, health };
+  return { inventory, gate, backups, runtime, health, dependencyWiring };
 };
 
 /**
@@ -167,11 +182,16 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     backups?: BackupService;
     runtime?: RuntimeInventoryService | null;
     health?: HealthService | null;
+    dependencyWiring?: DependencyWiring;
   } =
     deps.inventory && deps.gate
       ? { inventory: deps.inventory, gate: deps.gate }
       : buildDomainServices(deps);
   const runtime = deps.runtime ?? domain.runtime ?? null;
+  const dependencyWiring =
+    deps.dependencyWiring ??
+    domain.dependencyWiring ??
+    buildDependencies({ inventory: domain.inventory, runtime, clock: deps.clock });
   const health =
     deps.health ??
     domain.health ??
@@ -224,6 +244,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
           ...(health ? { health } : {}),
         })
       : undefined);
+  dependencyWiring.bindCatalog(catalog);
   const qaPorts =
     deps.qa ??
     buildQaPorts(
@@ -249,6 +270,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(health ? { health } : {}),
     ...(catalog ? { catalog } : {}),
     ...(coverage ? { coverage } : {}),
+    dependencies: dependencyWiring.service,
     qa: qaPorts,
     qaReview: createQaReview(deps.store),
     inbox,

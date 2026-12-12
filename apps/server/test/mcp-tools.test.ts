@@ -96,7 +96,7 @@ describe("tools/list golden (T001)", () => {
   it("matches the pinned names, titles, descriptions, schemas and annotations", async () => {
     const out = await rpc(secret, "tools/list", {});
     const tools = (out.result as { tools: unknown[] }).tools;
-    expect(tools).toHaveLength(22);
+    expect(tools).toHaveLength(24);
     const text = `${JSON.stringify(tools, null, 2)}\n`;
     if (process.env.UPDATE_GOLDEN === "1") writeFileSync(GOLDEN, text);
     expect(JSON.parse(text)).toEqual(JSON.parse(readFileSync(GOLDEN, "utf8")));
@@ -113,6 +113,7 @@ const auditedBy = async (run: () => Promise<unknown>, tool: string): Promise<Aud
 const PLAN_KEYS = [
   "action",
   "approvalId",
+  "blastRadius",
   "createdAt",
   "destructive",
   "expectedResult",
