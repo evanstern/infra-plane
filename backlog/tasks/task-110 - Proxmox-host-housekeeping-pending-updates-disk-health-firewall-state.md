@@ -1,9 +1,11 @@
 ---
 id: TASK-110
 title: 'Proxmox host housekeeping: pending updates, disk health, firewall state'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T02:53:14Z'
+updated_date: '2026-12-12T21:32:47Z'
 labels:
   - proxmox
   - roadmap
@@ -31,3 +33,9 @@ ordinal: 108000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/110-host-housekeeping, ADR-0093 (operator pick: read via API, refresh by plan): host-housekeeping port (updates, disks/SMART/wearout, firewall, refreshUpdates), Proxmox + fake, check source into health/alerts, gate family housekeeping with node.updates.refresh (operator-only), node Overview panel, get_host_housekeeping, docs. Live refresh needs Evan's go-ahead (W4-OC-3).
+<!-- SECTION:PLAN:END -->
