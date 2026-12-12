@@ -45,3 +45,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0030](0030-alert-intake-and-notifier-ports.md)        | Alert-intake and notifier ports, runtime-neutral, with Gotify first       | Accepted           |
 | [0040](0040-restore-drill-target-port.md)              | Restore-drill target port                                                 | Accepted           |
 | [0041](0041-risky-action-snapshot-guard.md)            | Risky-action snapshot guard and propose-only retention                    | Accepted           |
+| [0060](0060-deploy-runner-port.md)                     | Deploy-runner port and the stack action family                            | Accepted           |
