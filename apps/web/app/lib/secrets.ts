@@ -68,3 +68,6 @@ export async function loadSecretsOrNull(entity: string): Promise<SecretInventory
     return null;
   }
 }
+
+/** The tab's own read: the entity's rows and the sources. Fixed to its entity by the route. */
+export const loadSecretsTab = (entity: string): Promise<SecretInventory> => getSecrets(entity);

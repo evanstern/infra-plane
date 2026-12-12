@@ -27,6 +27,7 @@ export default [
     route("health", "routes/estate.stacks.$stack.health.tsx"),
     route("changes", "routes/estate.stacks.$stack.changes.tsx"),
     route("dependencies", "routes/estate.stacks.$stack.dependencies.tsx"),
+    route("secrets", "routes/estate.stacks.$stack.secrets.tsx"),
     route("logs", "routes/estate.stacks.$stack.logs.tsx"),
   ]),
   // Services (spec 046): "new" is a static segment, so it ranks above `:service`.
@@ -37,6 +38,7 @@ export default [
     route("health", "routes/estate.services.$service.health.tsx"),
     route("changes", "routes/estate.services.$service.changes.tsx"),
     route("dependencies", "routes/estate.services.$service.dependencies.tsx"),
+    route("secrets", "routes/estate.services.$service.secrets.tsx"),
     route("logs", "routes/estate.services.$service.logs.tsx"),
     route("docs", "routes/estate.services.$service.docs.tsx"),
   ]),
