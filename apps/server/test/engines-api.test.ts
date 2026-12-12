@@ -6,6 +6,7 @@ import {
   engineDetailSchema,
   engineFetchResultSchema,
   engineListSchema,
+  engineRetrievalSchema,
   engineSearchResultSchema,
 } from "@infra-plane/contracts";
 import type { EngineRegistration } from "@infra-plane/core";
@@ -331,5 +332,47 @@ describe("POST /api/engines/:engine/search and /fetch (spec 083)", () => {
     ).text();
     expect(ok).not.toContain(TOKEN);
     expect(ok).not.toContain(URL_HOST);
+  });
+});
+
+describe("GET /api/engines/:engine/retrieval (spec 084)", () => {
+  it("refuses a missing session and 404s an unknown engine, audited", async () => {
+    expect((await demo.app.request("/api/engines/docs/retrieval")).status).toBe(401);
+    const op = await signInOperator(demo);
+    const before = (await demo.audits()).length;
+    expect((await call(demo, op, "GET", "/api/engines/nope/retrieval")).status).toBe(404);
+    const refused = (await demo.audits())
+      .slice(before)
+      .filter((e) => e.tool === "engines.retrieval" && e.outcome === "refused");
+    expect(refused).toHaveLength(1);
+  });
+
+  it("counts a question's citations and audits one read", async () => {
+    const op = await signInOperator(demo);
+    await ask(demo, op, "Where is my spare disk kept?");
+    const before = (await demo.audits()).length;
+    const res = await call(demo, op, "GET", "/api/engines/notes/retrieval");
+    expect(res.status).toBe(200);
+    const body = engineRetrievalSchema.parse(await res.json());
+    expect(body.engine).toBe("notes");
+    expect(body.perDay).toHaveLength(14);
+    expect(body.stats.citations).toBeGreaterThanOrEqual(1);
+    expect(body.mostCited.length).toBeGreaterThanOrEqual(1);
+    // the demo golden set has a case that expects this engine; it has not been run
+    expect(body.evaluation).toMatchObject({ cases: 0, lastRunAt: null, sets: ["demo"] });
+    const reads = (await demo.audits())
+      .slice(before)
+      .filter((e) => e.tool === "engines.retrieval" && e.outcome === "succeeded");
+    expect(reads).toHaveLength(1);
+  });
+
+  it("carries no URL, token or header, even for an engine that failed", async () => {
+    const op = await signInOperator(wired);
+    await ask(wired, op, "How long do restores take?");
+    for (const name of ["docs", "kb", "kb-down"]) {
+      const text = await (await call(wired, op, "GET", `/api/engines/${name}/retrieval`)).text();
+      expect(text).not.toContain(TOKEN);
+      expect(text).not.toContain(URL_HOST);
+    }
   });
 });

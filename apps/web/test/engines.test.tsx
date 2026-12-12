@@ -241,6 +241,11 @@ describe("the Overview", () => {
 
     const glance = container.querySelector("[data-slot=engine-glance]") as HTMLElement;
     expect(within(glance).getByText("This engine does not report its corpus.")).toBeTruthy();
+    // 4 of 10 answers cite it: the line links to the tab (spec 084 D8)
+    expect(within(glance).getByText(/cited in 40% of answers this week/)).toBeTruthy();
+    expect(within(glance).getByRole("link", { name: "Retrieval" }).getAttribute("href")).toBe(
+      "/estate/engines/notes/retrieval",
+    );
 
     const rows = container.querySelectorAll("[data-slot=capability-row]");
     expect([...rows].map((r) => r.getAttribute("data-capability"))).toEqual([
@@ -268,9 +273,15 @@ describe("the Overview", () => {
 });
 
 describe("the page frame", () => {
-  it("has only the Overview tab in this card", () => {
-    expect(ENTITY_TABS.engine.map((t) => t.id)).toEqual(["overview"]);
-    expect(visibleTabs("engine", ["overview", "retrieval"]).map((t) => t.id)).toEqual(["overview"]);
+  it("has the Overview and Retrieval tabs, Retrieval after Overview", () => {
+    expect(ENTITY_TABS.engine.map((t) => [t.id, t.path])).toEqual([
+      ["overview", ""],
+      ["retrieval", "retrieval"],
+    ]);
+    expect(visibleTabs("engine", ["overview", "retrieval"]).map((t) => t.id)).toEqual([
+      "overview",
+      "retrieval",
+    ]);
   });
 
   it("names the views and sends the engine's name to its assist profile", () => {
