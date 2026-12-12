@@ -9,6 +9,7 @@ import {
   createAuditEventSource,
   createBackupEventSource,
   createDeployEventSource,
+  createImageUpdatesEventSource,
   createNetworkEventSource,
   createProvisioningEventSource,
   createReportEventSource,
@@ -18,6 +19,7 @@ import {
   type DeployService,
   type Gate,
   type HealthService,
+  type ImageUpdatesService,
   type JobServices,
   type LlmProviderPort,
   type NetworkService,
@@ -36,6 +38,7 @@ export const buildTimeline = (
   deploys?: Pick<DeployService, "all">,
   network?: Pick<NetworkService, "history" | "serviceOf">,
   provisioning?: Pick<ProvisioningService, "list" | "listApplies">,
+  imageUpdates?: Pick<ImageUpdatesService, "bumps">,
 ): TimelineService =>
   createTimelineService({
     sources: [
@@ -47,6 +50,7 @@ export const buildTimeline = (
       ...(deploys ? [createDeployEventSource(deploys)] : []),
       ...(network ? [createNetworkEventSource(network)] : []),
       ...(provisioning ? [createProvisioningEventSource(provisioning)] : []),
+      ...(imageUpdates ? [createImageUpdatesEventSource(imageUpdates)] : []),
     ],
   });
 

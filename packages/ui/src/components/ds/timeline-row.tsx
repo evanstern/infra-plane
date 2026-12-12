@@ -10,6 +10,7 @@ import {
   FilePlus,
   FileText,
   FileX,
+  GitPullRequest,
   HardDrive,
   KeyRound,
   type LucideIcon,
@@ -49,6 +50,7 @@ const KIND_ICONS: Record<TimelineKind, { icon: LucideIcon; label: string }> = {
   "vm.proposed": { icon: Server, label: "VM proposed" },
   "iac.applied": { icon: Server, label: "IaC changes applied" },
   "iac.apply-failed": { icon: Server, label: "IaC apply failed" },
+  "image.bump-opened": { icon: GitPullRequest, label: "Image bump pull request opened" },
 };
 
 /** The human label of a kind, for filters and the icon's accessible name. */

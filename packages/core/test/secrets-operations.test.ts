@@ -167,9 +167,13 @@ describe("secret.rotation-overdue", () => {
   const collect = async (i?: SecretInventory) =>
     [...(await (kind?.collect(ctxOf(i ? { secrets: i } : {})) ?? []))] as InboxItem[];
 
-  it("is registered in When you can, after the earlier kinds (vm.proposal of spec 076 follows it)", () => {
+  it("is registered in When you can, last of the kinds before the expiry kinds", () => {
     expect(kind?.group).toBe("when-you-can");
-    expect(INBOX_KINDS.at(-2)?.id).toBe("secret.rotation-overdue");
+    // The expiry kinds of spec 065 and vm.proposal of spec 076 come after it.
+    const own = INBOX_KINDS.filter(
+      (k) => !k.id.startsWith("expiry.") && k.id !== "tunnel.down" && k.id !== "vm.proposal",
+    );
+    expect(own.at(-1)?.id).toBe("secret.rotation-overdue");
   });
 
   it("collects nothing without an inventory, and only for overdue rows", async () => {

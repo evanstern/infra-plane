@@ -33,10 +33,14 @@ export interface SchedulerWiringDeps {
   readonly jobServices?: JobServices;
   /** The `hygiene.collect` job kind; present only when host hygiene is configured (spec 048). */
   readonly hygieneJob?: JobKind;
+  /** The `expiry.collect` job kind; present only when an expiry source is configured (spec 065). */
+  readonly expiryJob?: JobKind;
   /** The `drill.propose` job kind; present only when restore drills are configured (spec 049). */
   readonly drillJob?: JobKind;
   /** The `network.read` job kind; present only when a proxy or DNS instance is configured (spec 074). */
   readonly networkJob?: JobKind;
+  /** The `image-updates.read` job kind; present when an image-update source is configured (spec 075). */
+  readonly imageUpdatesJob?: JobKind;
   /** The `drift.check` job kind; present when a desired-state source or an IaC workspace is configured (spec 073). */
   readonly driftCheckJob?: JobKind;
   /** The `vm-proposals.read` job kind; present when a provisioning profile is configured (spec 076). */
@@ -93,10 +97,12 @@ export const buildScheduler = (d: SchedulerWiringDeps): SchedulerService =>
           rule: d.safetyRule,
         }),
         ...(d.hygieneJob ? [d.hygieneJob] : []),
+        ...(d.expiryJob ? [d.expiryJob] : []),
         ...(d.drillJob ? [d.drillJob] : []),
         ...(d.networkJob ? [d.networkJob] : []),
         ...(d.driftCheckJob ? [d.driftCheckJob] : []),
         ...(d.provisioningJob ? [d.provisioningJob] : []),
+        ...(d.imageUpdatesJob ? [d.imageUpdatesJob] : []),
       ],
       sources: buildSourceProbes(d),
       ...(d.jobServices ? { services: d.jobServices } : {}),

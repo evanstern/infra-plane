@@ -24,6 +24,7 @@ import {
   type DetectorService,
   detectorHealthSource,
   type EventSource,
+  type ExpiryService,
   type HealthService,
   type HeartbeatRecord,
   type NotifierRuntime,
@@ -41,14 +42,36 @@ import { type BuiltHealth, buildHealth, type HealthWiringOptions } from "./healt
 export const DEMO_SENDER_TOKEN = "demo-token";
 export const DEMO_SENDER = "demo";
 export const DEMO_NOTIFIER = "demo-push";
+/** The demo's second fake notifier: takes the expiry detectors' pushes (spec 065 D9), so the shared `demo-push` count stays the alerts walk's own. */
+export const DEMO_EXPIRY_NOTIFIER = "demo-expiry-push";
 export const DEMO_HEARTBEAT = "demo-heartbeat";
 
 /** The demo's configuration: a fake notifier, one sender, one route and one detector of each kind. */
 export const demoAlertsConfig = (): AlertsConfig =>
   alertsConfigSchema.parse({
     senders: [{ name: DEMO_SENDER, format: "generic", tokenEnv: "IP_DEMO_UNUSED" }],
-    notifiers: [{ name: DEMO_NOTIFIER, kind: "fake" }],
-    routes: [{ name: "default", match: {}, notifiers: [DEMO_NOTIFIER], sendResolved: true }],
+    notifiers: [
+      { name: DEMO_NOTIFIER, kind: "fake" },
+      { name: DEMO_EXPIRY_NOTIFIER, kind: "fake" },
+    ],
+    // First match wins. A route cannot match a detector's kind, but the expiry detectors are the
+    // only detectors left unplaced (no entity), so: placed alerts take `default`, an unplaced
+    // `detectors` alert (an expiry one) takes `demo-expiry`, and anything else falls through.
+    routes: [
+      {
+        name: "default",
+        match: { entityPrefix: ["vm:", "node:", "service:", "stack:", "workload:", "share:"] },
+        notifiers: [DEMO_NOTIFIER],
+        sendResolved: true,
+      },
+      {
+        name: "demo-expiry",
+        match: { sender: ["detectors"] },
+        notifiers: [DEMO_EXPIRY_NOTIFIER],
+        sendResolved: true,
+      },
+      { name: "demo-fallback", match: {}, notifiers: [DEMO_NOTIFIER], sendResolved: true },
+    ],
     detectors: [
       {
         name: DEMO_HEARTBEAT,
@@ -78,6 +101,8 @@ export interface AlertsWiringOptions extends HealthWiringOptions {
   readonly store: RecordStorePort;
   /** The backup service, for the Timeline the freshness detectors read. */
   readonly backups: BackupService;
+  /** The expiry service (spec 065): its items and tunnels get `expiry` detectors of their own. */
+  readonly expiry?: Pick<ExpiryService, "report">;
 }
 
 export interface BuiltMonitoring {
@@ -187,19 +212,20 @@ export const buildMonitoring = (config: Config, options: AlertsWiringOptions): B
   const health =
     buildHealth(config, {
       ...options,
-      ...(parts && declared.length > 0
+      ...(parts && (declared.length > 0 || options.expiry)
         ? {
             extraCheckSource: (metrics) => {
               detectors = createDetectorService({
                 store: options.store,
                 clock: options.clock,
                 detectors: declared,
+                ...(options.expiry ? { expiry: options.expiry } : {}),
                 metrics,
                 ...(options.runtime ? { runtime: options.runtime } : {}),
                 timeline: timelineFor(options.store, options.backups, true),
                 intervalSec: hc?.pollSeconds ?? 60,
               });
-              return detectorHealthSource(detectors, declared);
+              return detectorHealthSource(detectors, declared, options.expiry !== undefined);
             },
           }
         : {}),
@@ -214,6 +240,7 @@ export const buildMonitoring = (config: Config, options: AlertsWiringOptions): B
       store: options.store,
       clock: options.clock,
       detectors: [],
+      ...(options.expiry ? { expiry: options.expiry } : {}),
     });
   const d = parts.config.defaults;
   const alerts = createAlertService({

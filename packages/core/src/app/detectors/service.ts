@@ -15,6 +15,7 @@ import type { MetricsSourcePort } from "../../ports/metrics-source.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import { AlertsError } from "../alerts/errors.js";
 import type { HeartbeatRecord } from "../alerts/types.js";
+import type { ExpiryService } from "../expiry/service.js";
 import type { CheckSourceConfig } from "../health.js";
 import type { PlacementRules } from "../health-placement.js";
 import type { RuntimeInventoryService } from "../runtime-inventory.js";
@@ -39,6 +40,14 @@ export interface DetectorServiceOptions {
   readonly runtime?: Pick<RuntimeInventoryService, "hosts" | "stack">;
   /** The newest event of a kind, for freshness detectors. */
   readonly timeline?: Pick<TimelineService, "list">;
+  /**
+   * The expiry service (spec 065 D9). With it, one `expiry` detector is declared for every item
+   * (a `soon` and an `expired` one) and every tunnel (a `down` one) of the newest reading, so a
+   * push goes out once per threshold. They are left unplaced on purpose: an unplaced detector
+   * check opens a group of its own, so the soon and the expired threshold each push, where two
+   * checks on one entity would share a group and push once.
+   */
+  readonly expiry?: Pick<ExpiryService, "report">;
   /** The interval the health poll reads at, which each check reports. Default 60. */
   readonly intervalSec?: number;
   /** Time one metrics read may take. Default 10 000 ms. */
@@ -75,17 +84,49 @@ export const createDetectorService = (opts: DetectorServiceOptions): DetectorSer
   const intervalSec = opts.intervalSec ?? 60;
   const readTimeoutMs = opts.readTimeoutMs ?? 10_000;
   const startedAt = clock();
-  const configs = opts.detectors;
+  const declared = opts.detectors;
+  // The declared detectors, then the expiry ones the newest reading adds (spec 065 D9).
+  let generated: readonly DetectorConfig[] = [];
+  const all = (): readonly DetectorConfig[] =>
+    generated.length > 0 ? [...declared, ...generated] : declared;
+  const refreshGenerated = async (): Promise<void> => {
+    if (!opts.expiry) return;
+    const report = await opts.expiry.report().catch(() => null);
+    if (!report?.configured) {
+      generated = [];
+      return;
+    }
+    const out: DetectorConfig[] = [];
+    for (const i of report.items) {
+      for (const threshold of ["soon", "expired"] as const) {
+        out.push({
+          name: `expiry:${i.id}:${threshold}`,
+          kind: "expiry",
+          subject: i.id,
+          threshold,
+        });
+      }
+    }
+    for (const t of report.tunnels) {
+      out.push({
+        name: `expiry:${t.id}:down`,
+        kind: "expiry",
+        subject: t.id,
+        threshold: "down",
+      });
+    }
+    generated = out;
+  };
 
   const evaluated = new Map<string, Evaluated>();
-  const history = new Map<string, CheckResult[]>(configs.map((c) => [c.name, []]));
+  const history = new Map<string, CheckResult[]>(declared.map((c) => [c.name, []]));
   const rings = new Map<string, CpuSample[]>();
 
   // --- sampling ------------------------------------------------------------------------------
 
   const subjects = (): { subject: ActivitySubject; windowMs: number }[] => {
     const seen = new Map<string, { subject: ActivitySubject; windowMs: number }>();
-    for (const c of configs) {
+    for (const c of declared) {
       if (c.kind !== "activity") continue;
       const subject = activitySubjectOf(c);
       if (!subject) continue;
@@ -160,13 +201,18 @@ export const createDetectorService = (opts: DetectorServiceOptions): DetectorSer
     },
     samples: (key) => rings.get(key) ?? [],
     workloadState(key) {
-      const subject = [...configs]
+      const subject = [...declared]
         .map((c) => (c.kind === "activity" ? activitySubjectOf(c) : null))
         .find((s) => s?.key === key);
       if (!subject) return "unknown";
       const w = workloadOf(subject);
       if (!w) return "unknown";
       return w.state === "running" ? "running" : "not-running";
+    },
+    async expiry() {
+      if (!opts.expiry) return null;
+      const report = await opts.expiry.report().catch(() => null);
+      return report?.configured ? report : null;
     },
     async newestEvent(kind, entity) {
       if (!opts.timeline) return { at: null, unreachable: true };
@@ -185,9 +231,10 @@ export const createDetectorService = (opts: DetectorServiceOptions): DetectorSer
 
   const evaluateAll = async (): Promise<void> => {
     const now = clock();
+    await refreshGenerated();
     await sample(now);
     const deps = depsAt(now);
-    for (const config of configs) {
+    for (const config of all()) {
       let result: DetectorResult;
       try {
         result = await detectorKindOf(config).evaluate(config as never, deps);
@@ -223,7 +270,7 @@ export const createDetectorService = (opts: DetectorServiceOptions): DetectorSer
   // --- the service ---------------------------------------------------------------------------
 
   const heartbeatConfig = (name: string) =>
-    configs.find((c) => c.name === name && c.kind === "heartbeat") as
+    declared.find((c) => c.name === name && c.kind === "heartbeat") as
       | Extract<DetectorConfig, { kind: "heartbeat" }>
       | undefined;
 
@@ -239,7 +286,7 @@ export const createDetectorService = (opts: DetectorServiceOptions): DetectorSer
         throw new PortError("Unreachable", "the deadline has passed");
       }
       await evaluateNow();
-      return configs.map(
+      return all().map(
         (c): SourceCheck => ({
           id: c.name,
           group: null,
@@ -254,7 +301,7 @@ export const createDetectorService = (opts: DetectorServiceOptions): DetectorSer
     evaluateNow,
 
     views() {
-      return configs.map((c): DetectorView => {
+      return all().map((c): DetectorView => {
         const e = evaluated.get(c.name);
         return {
           name: c.name,
@@ -305,8 +352,10 @@ export const createDetectorService = (opts: DetectorServiceOptions): DetectorSer
 export const detectorHealthSource = (
   service: DetectorService,
   detectors: readonly DetectorConfig[],
+  /** Spec 065: true when the service declares expiry detectors of its own, so the source is wanted with none declared. */
+  withExpiry = false,
 ): CheckSourceConfig | null => {
-  if (detectors.length === 0) return null;
+  if (detectors.length === 0 && !withExpiry) return null;
   const overrides: Record<string, string> = {};
   for (const d of detectors) if (d.entity !== undefined) overrides[d.name] = d.entity;
   const placement: PlacementRules = { group: "ignore", name: "ignore", overrides };

@@ -15,8 +15,10 @@ import {
   type Qa,
   type RecordRouting,
   recoverQa,
+  seedExpirySchedule,
   startTicker,
 } from "@infra-plane/core";
+import { type ExpiryControl, startExpiryControl } from "@infra-plane/expiry-fake";
 import {
   createFakeHypervisor,
   type FakeControl,
@@ -26,6 +28,11 @@ import {
 import { createProxmoxHypervisor } from "@infra-plane/hypervisor-proxmox";
 import { createOidcIdentity } from "@infra-plane/identity-oidc";
 import { createDemoLogs, type LogsControl, startLogsControl } from "@infra-plane/logs-fake";
+import {
+  createFakeMcpUpstream,
+  type McpUpstreamControl,
+  startMcpUpstreamControl,
+} from "@infra-plane/mcp-upstream-fake";
 import { type MountControl, startMountControl } from "@infra-plane/mount-fake";
 import {
   type FakeControl as RuntimeFakeControl,
@@ -49,6 +56,7 @@ import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { assertNoPoolConflicts } from "./drill-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { buildDriftChecks } from "./iac-wiring.js";
+import { buildImageUpdatesWiring } from "./image-updates-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { startConfiguredProvisioningControl } from "./provisioning-control.js";
 import { buildQaPorts } from "./qa-wiring.js";
@@ -154,6 +162,8 @@ const main = async (): Promise<void> => {
     monitoring,
     storage,
     builtStorage,
+    expiry,
+    builtExpiry,
     hostPorts,
   } = buildDomainServices({
     catalogHolder,
@@ -194,6 +204,21 @@ const main = async (): Promise<void> => {
     throw new Error(
       "IP_STORAGE_CONTROL_PORT and IP_MOUNT_CONTROL_PORT are only allowed with IP_STORAGE=fake",
     );
+  }
+  // Demo only: the fake expiry source has a control port that moves its dates and tunnels, so a
+  // demo or an e2e run can make time pass (spec 065 quickstart).
+  let expiryControl: ExpiryControl | null = null;
+  const expiryControlPort = process.env.IP_EXPIRY_CONTROL_PORT;
+  if (expiryControlPort) {
+    if (!builtExpiry || builtExpiry.fakes.length === 0) {
+      throw new Error("IP_EXPIRY_CONTROL_PORT is only allowed with IP_EXPIRY=fake");
+    }
+    const port = Number(expiryControlPort);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new Error("IP_EXPIRY_CONTROL_PORT must be a port number");
+    }
+    expiryControl = await startExpiryControl(builtExpiry.fakes, port, clock);
+    console.log(`fake expiry control listening on :${expiryControl.port}`);
   }
   // Health (spec 045) is built with the domain services (buildMonitoring): sources joined with the
   // runtime inventory, the hypervisor's VMs, the detectors and the storage check source (spec 060).
@@ -293,6 +318,15 @@ const main = async (): Promise<void> => {
       catalog: () => catalogRef,
     }) ?? undefined;
   const network = networkWiring?.service;
+  // Available image updates (spec 075): sources from the file, summaries by the configured model.
+  const imageUpdatesWiring = buildImageUpdatesWiring(config, {
+    store,
+    clock,
+    llm: qaPortsBase.llm,
+    desired: buildDesiredPorts(config, { catalog: () => catalogRef }),
+    gate,
+  });
+  const imageUpdates = imageUpdatesWiring?.service;
   const agent = buildAgentServices({
     config,
     store,
@@ -321,6 +355,7 @@ const main = async (): Promise<void> => {
     ...(health ? { health } : {}),
     ...(storage ? { storage } : {}),
     ...(hygiene ? { hygiene } : {}),
+    ...(expiry ? { expiry } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(drift ? { drift } : {}),
     ...(driftChecks ? { driftChecks } : {}),
@@ -328,6 +363,7 @@ const main = async (): Promise<void> => {
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
     ...(provisioningWiring ? { provisioning: provisioningWiring.service } : {}),
+    ...(imageUpdates ? { imageUpdates } : {}),
   });
   // The service catalog (spec 046) and the central log store (spec 061), which places lines on
   // the catalog's services. The demo store is built here so its control port and the app share it.
@@ -337,6 +373,7 @@ const main = async (): Promise<void> => {
     inbox,
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
+    ...(expiry ? { expiry } : {}),
   });
   const logsFakeStore = config.logs?.source === "fake" ? createDemoLogs({ clock }) : undefined;
   let logsControl: LogsControl | null = null;
@@ -349,6 +386,22 @@ const main = async (): Promise<void> => {
     }
     logsControl = await startLogsControl([logsFakeStore], port);
     console.log(`fake log store control listening on :${logsControl.port}`);
+  }
+  // The demo MCP upstream (spec 077) and its control port, so e2e can make it slow or down.
+  const mcpUpstreamFake =
+    config.mcpUpstreams?.source === "fake" ? createFakeMcpUpstream() : undefined;
+  let mcpUpstreamControl: McpUpstreamControl | null = null;
+  const mcpUpstreamControlPort = process.env.IP_MCP_UPSTREAMS_CONTROL_PORT;
+  if (mcpUpstreamControlPort) {
+    if (!mcpUpstreamFake) {
+      throw new Error("IP_MCP_UPSTREAMS_CONTROL_PORT is only allowed with IP_MCP_UPSTREAMS=fake");
+    }
+    const port = Number(mcpUpstreamControlPort);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new Error("IP_MCP_UPSTREAMS_CONTROL_PORT must be a port number");
+    }
+    mcpUpstreamControl = await startMcpUpstreamControl(mcpUpstreamFake, port);
+    console.log(`fake MCP upstream control listening on :${mcpUpstreamControl.port}`);
   }
   const builtLogs = buildLogs(config, {
     clock,
@@ -376,11 +429,17 @@ const main = async (): Promise<void> => {
     timeZone: config.timeZone,
     jobServices: reportBinding.services,
     ...(hygieneBuilt ? { hygieneJob: hygieneBuilt.job } : {}),
+    ...(builtExpiry ? { expiryJob: builtExpiry.job } : {}),
     ...(drillJob ? { drillJob } : {}),
     ...(networkWiring ? { networkJob: networkWiring.job } : {}),
     ...(driftChecksBuilt ? { driftCheckJob: driftChecksBuilt.job } : {}),
     ...(provisioningWiring ? { provisioningJob: provisioningWiring.job } : {}),
+    ...(imageUpdatesWiring ? { imageUpdatesJob: imageUpdatesWiring.job } : {}),
   });
+  // Expiry watch (spec 065): the collect schedule exists from the first start (never re-created).
+  if (builtExpiry && (await seedExpirySchedule(scheduler, store, builtExpiry.collectEvery))) {
+    console.log("seeded the expiry.collect schedule");
+  }
   const interrupted = await scheduler.recover();
   if (interrupted > 0)
     console.log(`recovered ${interrupted} schedule run(s) interrupted by a restart`);
@@ -400,6 +459,7 @@ const main = async (): Promise<void> => {
       deploys ?? undefined,
       network,
       provisioningWiring?.service,
+      imageUpdates,
     ),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
@@ -412,6 +472,7 @@ const main = async (): Promise<void> => {
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
     ...(provisioningWiring ? { provisioning: provisioningWiring.service } : {}),
+    ...(imageUpdates ? { imageUpdates } : {}),
     scheduler,
     ...(logs ? { logs } : {}),
     ...(runtime ? { runtime } : {}),
@@ -422,6 +483,7 @@ const main = async (): Promise<void> => {
   // the one-per-VM-per-operator rule holds across both.
   const consoleSessions = createConsoleSessions({ hypervisor, audit, clock });
   const app = createApp({
+    ...(mcpUpstreamFake ? { mcpUpstreamFake } : {}),
     config,
     store,
     identity,
@@ -452,11 +514,15 @@ const main = async (): Promise<void> => {
           iacRunners: provisioningWiring.runners,
         }
       : {}),
+    ...(imageUpdates ? { imageUpdates } : {}),
+    ...(imageUpdatesWiring ? { imageUpdatesJob: imageUpdatesWiring.job } : {}),
     catalogHolder,
     ...(deployRunners ? { deployRunners } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),
+    ...(expiry ? { expiry } : {}),
+    ...(builtExpiry ? { expiryJob: builtExpiry.job } : {}),
     ...(hostPorts ? { hostAccess: hostPorts.hostAccess } : {}),
     ...(logs ? { logs } : {}),
     ...(drills ? { drills: drills.service } : {}),
@@ -506,6 +572,7 @@ const main = async (): Promise<void> => {
     health?.stop();
     storage?.stop();
     void storageControl?.close();
+    void expiryControl?.close();
     void mountControl?.close();
     alerts?.stop();
     void alertsControl?.close();
@@ -514,6 +581,7 @@ const main = async (): Promise<void> => {
     void sourceControl?.close();
     void provisioningControl?.close();
     void logsControl?.close();
+    void mcpUpstreamControl?.close();
     server.close(() => {
       void drain([gate.idle(), qaService.idle()], SHUTDOWN_GRACE_MS)
         .then(() => store.close())

@@ -8,6 +8,8 @@ export const agentKeySchema = z.object({
   createdAt: z.string(),
   lastUsedAt: z.string().nullable(),
   revokedAt: z.string().nullable(),
+  /** Gateway upstream names the key may reach, or `*`; empty means none (spec 077 D4). */
+  upstreams: z.array(z.string()).default([]),
 });
 export type AgentKeyView = z.infer<typeof agentKeySchema>;
 
@@ -22,7 +24,11 @@ export const revokedAgentKeySchema = z.object({ key: agentKeySchema });
 export type RevokedAgentKey = z.infer<typeof revokedAgentKeySchema>;
 
 /** POST /api/agent-keys. The key's name rules (length, characters) stay with the service. */
-export const createAgentKeyRequestSchema = z.object({ name: z.string().max(100) });
+export const createAgentKeyRequestSchema = z.object({
+  name: z.string().max(100),
+  /** Upstream names or `*` (spec 077 D4). Omitted means none. */
+  upstreams: z.array(z.string().min(1).max(64)).max(50).optional(),
+});
 export type CreateAgentKeyRequest = z.infer<typeof createAgentKeyRequestSchema>;
 
 /** `:id` of POST /api/agent-keys/:id/revoke. */

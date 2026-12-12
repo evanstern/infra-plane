@@ -50,12 +50,15 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_host_hygiene",
     "list_host_hygiene",
     "host_access_list",
+    "list_expiry",
+    "gateway_upstreams_list",
     "list_drills",
     "list_deploys",
     "list_routes",
     "list_dns_records",
     "vm_preview",
     "list_vm_proposals",
+    "list_image_updates",
     "query_audit",
     "verify_audit",
     "ask_question",
@@ -120,6 +123,13 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "host_access_disable",
   "host_access_enable",
   "host_access_reset",
+  // Expiry windows (spec 065): an operator tunes when an item is noticed and when a push goes out.
+  "expiry_windows_set",
+  // MCP gateway (spec 077): an operator edits which servers sit behind the gateway.
+  "gateway_upstream_set",
+  "gateway_upstream_disable",
+  "gateway_upstream_enable",
+  "gateway_upstream_reset",
   // Starts an agent run (spec 053 D3): an operator's decision, confirmed in chat or pressed on an
   // inbox item. No agent key starts a run, the investigator's included.
   "start_investigation",
@@ -138,6 +148,8 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "inbox_open_research",
   // Opens the draft pull request of a new VM (spec 076): the operator confirms the diff and the plan.
   "vm_propose",
+  // A bump pull request (spec 075): the operator confirms the diff; the forge's review is the gate.
+  "image_open_bump_pr",
   // A native query (the store's own language) is harder to bound than a neutral one (spec 061 R7):
   // the operator runs it through the web app; no agent key is offered it.
   "query_logs_native",
@@ -193,6 +205,8 @@ export const portFeatures = (
         | "dependencies"
         | "hygiene"
         | "hostAccess"
+        | "expiry"
+        | "gateway"
         | "alerts"
         | "detectors"
         | "drills"
@@ -203,6 +217,7 @@ export const portFeatures = (
         | "deploys"
         | "network"
         | "provisioning"
+        | "imageUpdates"
       >
     >,
 ): PortFeatures => ({
@@ -237,6 +252,8 @@ export const portFeatures = (
   ...(services.hostAccess
     ? { hostAccess: { configured: true, write: !services.hostAccess.readOnly } }
     : {}),
+  // The expiry service exists when an expiry source is configured (spec 065).
+  ...(services.expiry ? { expiry: { configured: true } } : {}),
   // The log service exists when a log store is configured; `native` and `draft` say what it can do (spec 061).
   ...(services.logs
     ? {
@@ -249,10 +266,14 @@ export const portFeatures = (
     : {}),
   // The deploy service exists when deploy runners are configured (spec 058).
   ...(services.deploys ? { deploys: { configured: true } } : {}),
+  // The gateway exists on the server; writes are always open (the demo's server is editable too).
+  ...(services.gateway ? { gateway: { configured: true, write: true } } : {}),
   // The network service exists when a proxy or DNS instance is configured (spec 074).
   ...(services.network ? { network: { configured: true } } : {}),
   // The provisioning service exists when a profile is configured (spec 076).
   ...(services.provisioning ? { provisioning: { configured: true } } : {}),
+  // The image-updates service exists when an image-update source is configured (spec 075).
+  ...(services.imageUpdates ? { imageUpdates: { configured: true } } : {}),
   // The drill service exists when restore drills are configured (spec 049).
   ...(services.drills ? { drill: { configured: true } } : {}),
   // The catalog service exists when a catalog is configured; `write` says its adapter can write (spec 046).

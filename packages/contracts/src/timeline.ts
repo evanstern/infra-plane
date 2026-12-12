@@ -25,6 +25,7 @@ export const TIMELINE_KINDS = [
   "deploy.failed",
   "network.synced",
   "network.sync-failed",
+  "image.bump-opened",
   "vm.proposed",
   "iac.applied",
   "iac.apply-failed",

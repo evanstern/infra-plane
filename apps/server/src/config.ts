@@ -6,14 +6,20 @@ import {
   type AlertsConfig,
   alertsConfigSchema,
   DEPENDENCY_SOURCES,
+  type ExpiryConfigFile,
   evalIdSchema,
+  expiryConfigFileSchema,
   type GoldenSet,
   goldenSetSchema,
   type HealthSourceConfig,
   HOST_ENTITY_PATTERN,
   healthSourceConfigSchema,
+  type ImageSourceConfig,
+  imageUpdatesFileSchema,
   type LogsConfig,
   logsConfigSchema,
+  type McpUpstreamFileEntry,
+  mcpUpstreamFileEntrySchema,
   type NetworkFile,
   networkFileSchema,
   type ProvisioningProfile,
@@ -84,6 +90,17 @@ export type HealthConfig =
 export type LogsStoreConfig =
   | { readonly source: "fake" }
   | { readonly source: "file"; readonly file: string; readonly config: LogsConfig };
+/**
+ * The MCP gateway's baseline upstreams (spec 077): none (only app records), the demo's in-process
+ * upstream, or a deployment file (YAML or JSON). App records layer over the file (ADR-0043).
+ */
+export type McpUpstreamsConfig =
+  | { readonly source: "fake" }
+  | {
+      readonly source: "file";
+      readonly file: string;
+      readonly entries: readonly McpUpstreamFileEntry[];
+    };
 /** Storage health (spec 060): none, the demo's fake instances and mounts, or a deployment file. */
 export type StorageConfig =
   | { readonly source: "fake" }
@@ -91,6 +108,14 @@ export type StorageConfig =
       readonly source: "file";
       readonly file: string;
       readonly settings: StorageConfigFile;
+    };
+/** Expiry watch (spec 065): none, the demo's fake source, or a deployment file. */
+export type ExpiryConfig =
+  | { readonly source: "fake" }
+  | {
+      readonly source: "file";
+      readonly file: string;
+      readonly settings: ExpiryConfigFile;
     };
 /** Alerts and detectors (spec 059): none, the demo's fake notifier and senders, or a file. */
 export type AlertsSettings =
@@ -288,6 +313,19 @@ export type NetworkConfig =
       readonly dns: readonly NetworkDnsEntry[];
     };
 
+/**
+ * Image updates (spec 075): none, the demo's fake source, or an image-updates file. A file's
+ * sources are kept as the schema parsed them; a registry names the environment variables its
+ * credentials live in, never a value.
+ */
+export type ImageUpdatesConfig =
+  | { readonly source: "fake" }
+  | {
+      readonly source: "file";
+      readonly file: string;
+      readonly sources: readonly ImageSourceConfig[];
+    };
+
 /** One runner of the deploy file (spec 058, docs/deploy-runners.md). */
 export interface DeployRunnerSettings {
   readonly id: string;
@@ -483,8 +521,12 @@ export interface Config {
   readonly health: HealthConfig | null;
   /** The central log store (spec 061). Null when neither IP_LOGS nor IP_LOGS_FILE is set. */
   readonly logs: LogsStoreConfig | null;
+  /** The MCP gateway's baseline upstreams (spec 077). Null when neither variable is set. */
+  readonly mcpUpstreams: McpUpstreamsConfig | null;
   /** Storage health (spec 060). Null when neither IP_STORAGE nor IP_STORAGE_FILE is set. */
   readonly storage: StorageConfig | null;
+  /** Expiry watch (spec 065). Null when neither IP_EXPIRY nor IP_EXPIRY_FILE is set. */
+  readonly expiry: ExpiryConfig | null;
   /** Alerts and detectors (spec 059). Null when neither IP_ALERTS nor IP_ALERTS_FILE is set. */
   readonly alerts: AlertsSettings | null;
   /** Host hygiene (spec 048). Null when neither IP_HYGIENE nor IP_HYGIENE_HOSTS_FILE is set. */
@@ -505,6 +547,8 @@ export interface Config {
   readonly iac: IacConfig | null;
   /** Proxy routes and DNS records (spec 074). Null when neither IP_NETWORK nor IP_NETWORK_FILE is set. */
   readonly network: NetworkConfig | null;
+  /** Available image updates (spec 075). Null when neither IP_IMAGE_UPDATES nor IP_IMAGE_UPDATES_FILE is set. */
+  readonly imageUpdates: ImageUpdatesConfig | null;
   /**
    * Dependency sources switched on (spec 055, FR-014). Null when IP_DEPENDENCY_SOURCES is unset:
    * every source whose port is configured.
@@ -698,8 +742,12 @@ const schema = z.object({
     .default(60),
   IP_LOGS: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_LOGS_FILE: optional,
+  IP_MCP_UPSTREAMS: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_MCP_UPSTREAMS_FILE: optional,
   IP_STORAGE: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_STORAGE_FILE: optional,
+  IP_EXPIRY: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_EXPIRY_FILE: optional,
   IP_ALERTS: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_ALERTS_FILE: optional,
   IP_HYGIENE: z.enum(["fake", "ssh"], { error: 'must be "fake" or "ssh"' }).optional(),
@@ -725,6 +773,8 @@ const schema = z.object({
   IP_IAC_FILE: optional,
   IP_NETWORK: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_NETWORK_FILE: optional,
+  IP_IMAGE_UPDATES: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_IMAGE_UPDATES_FILE: optional,
   IP_DEPENDENCY_SOURCES: optional,
   IP_BACKUP_SUBJECTS_FILE: optional,
   IP_BACKUP_ARCHIVE_DIR: optional,
@@ -1803,6 +1853,67 @@ const readLogsFile = (
 };
 
 /**
+ * Parses and checks the MCP upstreams file (spec 077): YAML or JSON, a bare list or
+ * `{ upstreams: [...] }`. Problems name the file, the entry and the rule, never a value. A header's
+ * variable need not be set at start-up: Settings shows it as missing and Check says so.
+ */
+const readMcpUpstreamsFile = (
+  file: string,
+  read: ReadSecretFile,
+  problems: string[],
+): McpUpstreamFileEntry[] | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_MCP_UPSTREAMS_FILE: ${file}: ${where}${msg}`);
+  let raw: unknown;
+  try {
+    raw = parseYaml(read(file)) ?? [];
+  } catch (err) {
+    add(
+      "",
+      `the file ${err instanceof Error && err.name.startsWith("YAML") ? "is not valid YAML or JSON" : "cannot be read"}`,
+    );
+    return null;
+  }
+  const isObj = (v: unknown): v is Record<string, unknown> =>
+    v !== null && typeof v === "object" && !Array.isArray(v);
+  let items: unknown = raw;
+  if (isObj(raw)) {
+    const extra = Object.keys(raw).filter((k) => k !== "upstreams");
+    if (extra.length > 0) add("", `unknown key ${extra.join(", ")}`);
+    items = raw.upstreams;
+  }
+  if (!Array.isArray(items)) {
+    add("", "must be a list of servers, or an object with an `upstreams` list");
+    return null;
+  }
+  const parsed = mcpUpstreamFileEntrySchema.array().safeParse(items);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const i = issue.path[0];
+      const entry = typeof i === "number" ? items[i] : undefined;
+      const nm = isObj(entry) && typeof entry.name === "string" ? ` "${entry.name}"` : "";
+      const where =
+        typeof i === "number"
+          ? `[${i}]${nm}: ${issue.path.slice(1).join(".")}${issue.path.length > 1 ? ": " : ""}`
+          : "";
+      add(where, issue.message);
+    }
+    return null;
+  }
+  const entries = parsed.data;
+  const seen = new Set<string>();
+  entries.forEach((e, i) => {
+    if (seen.has(e.name)) add(`[${i}] "${e.name}": `, "duplicate name");
+    seen.add(e.name);
+    if (e.transport !== undefined && e.transport !== "http") {
+      add(`[${i}] "${e.name}": `, 'transport must be "http"');
+    }
+  });
+  return problems.length > start ? null : entries;
+};
+
+/**
  * Parses and checks the desired-state sources file; problems name the file, the source and the key,
  * and point at docs/desired-state.md, never at a value that could hold a secret.
  */
@@ -1987,6 +2098,7 @@ const readSecretsFile = (
 };
 
 const PROXY_DOC = "docs/proxy-routes.md";
+const IMAGE_UPDATES_DOC = "docs/image-updates.md";
 const DNS_DOC = "docs/dns-records.md";
 
 /**
@@ -2113,6 +2225,113 @@ const readNetworkFile = (
   }
   if (problems.length > start) return null;
   return { source: "file", file, declarations: data.declarations, proxies, dns };
+};
+
+/** What the image-updates file is checked against: the rest of the configuration. */
+interface ImageUpdatesContext {
+  /** Ids of the desired-state sources; null when none is configured. */
+  readonly desiredIds: ReadonlySet<string> | null;
+  readonly history: Config["history"];
+  readonly change: Config["change"];
+  readonly demo: boolean;
+}
+
+/** The id of the demo desired-state source (`createDemoDesiredState`). */
+const DEMO_DESIRED_STATE_ID = "demo-repo";
+/** The repository the demo forge's change side holds (forge-fake `DEMO_FORGE_REPO`). */
+const DEMO_CHANGE_REPO = "example/infra";
+
+/**
+ * Parses and checks the image-updates file (spec 075); problems name the file, the source and the
+ * key, and point at docs/image-updates.md. Nothing here is a value: a registry's credentials are
+ * named by `usernameEnv` and `passwordEnv`, read when the source is built.
+ */
+const readImageUpdatesFile = (
+  file: string,
+  read: ReadSecretFile,
+  env: Readonly<Record<string, string | undefined>>,
+  ctx: ImageUpdatesContext,
+  problems: string[],
+): Extract<ImageUpdatesConfig, { source: "file" }> | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_IMAGE_UPDATES_FILE: ${file}: ${where}${msg} (see ${IMAGE_UPDATES_DOC})`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add("", `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = imageUpdatesFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const [top, i] = issue.path;
+      if (top === "sources" && typeof i === "number") {
+        const rest = issue.path.slice(2).join(".");
+        add(`sources[${i}]: ${rest}${rest ? ": " : ""}`, issue.message);
+      } else {
+        const where = issue.path.join(".");
+        add(where ? `${where}: ` : "", issue.message);
+      }
+    }
+    return null;
+  }
+  const production = env.NODE_ENV === "production";
+  const changeRepos = ctx.change?.repos ?? (ctx.demo ? [DEMO_CHANGE_REPO] : []);
+  const sources = parsed.data.sources;
+  if (sources.length === 0) add("", "list at least one source");
+  sources.forEach((s, i) => {
+    const at = `sources[${i}] "${s.id}": `;
+    if (s.adapter === "fake") {
+      if (production) add(at, "adapter fake is not allowed when NODE_ENV=production");
+    } else if (ctx.desiredIds === null) {
+      add(
+        at,
+        `desiredState ${s.desiredState} needs a desired-state source; set IP_DESIRED_STATE_FILE (docs/desired-state.md)`,
+      );
+    } else if (!ctx.desiredIds.has(s.desiredState)) {
+      add(
+        at,
+        `desiredState ${s.desiredState} is not a source of the desired-state configuration (${[...ctx.desiredIds].join(", ")})`,
+      );
+    }
+    if (s.adapter === "renovate-pr" && ctx.history === null && !ctx.demo) {
+      add(
+        at,
+        "adapter renovate-pr reads pull requests through the history forge; set IP_HISTORY_REPOS and IP_GITHUB_TOKEN",
+      );
+    }
+    if (s.adapter === "registry") {
+      s.registries.forEach((r, j) => {
+        const rat = `${at}registries[${j}] "${r.host}": `;
+        if ((r.usernameEnv === undefined) !== (r.passwordEnv === undefined)) {
+          add(rat, "usernameEnv and passwordEnv go together");
+          return;
+        }
+        for (const k of ["usernameEnv", "passwordEnv"] as const) {
+          const name = r[k];
+          if (name !== undefined && (env[name] ?? "") === "") add(rat, `${k} ${name} is not set`);
+        }
+      });
+    }
+    if (s.bump !== undefined) {
+      if (s.adapter === "fake" && ctx.desiredIds === null) {
+        add(
+          at,
+          "bump needs a desired-state source to read the declared files; set IP_DESIRED_STATE_FILE",
+        );
+      }
+      if (!changeRepos.includes(s.bump.repo)) {
+        add(
+          at,
+          `bump.repo ${s.bump.repo} is not in IP_CHANGE_REPOS (the repositories a change may target)`,
+        );
+      }
+    }
+  });
+  if (problems.length > start) return null;
+  return { source: "file", file, sources };
 };
 
 /**
@@ -2456,6 +2675,60 @@ const readStorageFile = (
 };
 
 /**
+ * Parses and checks the expiry watch file (spec 065 D12). JSON. Problems name the file, the entry
+ * and the rule, and point at docs/expiry.md; never a credential. A Tailscale API key is named by
+ * an environment variable that must be set.
+ */
+const readExpiryFile = (
+  file: string,
+  read: ReadSecretFile,
+  env: Readonly<Record<string, string | undefined>>,
+  problems: string[],
+): ExpiryConfigFile | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_EXPIRY_FILE: ${file}: ${where}${msg} (see docs/expiry.md)`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add("", `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = expiryConfigFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      add(issue.path.length > 0 ? `${issue.path.join(".")}: ` : "", issue.message);
+    }
+    return null;
+  }
+  const f = parsed.data;
+  if (f.sources.length === 0) add("", "must list at least one source");
+  const names = new Set<string>();
+  f.sources.forEach((src, n) => {
+    const at = `sources[${n}] "${src.name}": `;
+    if (names.has(src.name)) add(at, "duplicate source name");
+    names.add(src.name);
+    if (src.adapter === "tls") {
+      if (src.discover.length > 0) add(at, "discover is not available yet; list the targets");
+      if (src.targets.length === 0) add(at, "must list at least one target");
+    } else if (src.adapter === "rdap") {
+      if (src.domains.length === 0) add(at, "must list at least one domain");
+    } else {
+      if (!ENV_NAME.test(src.apiKeyEnv)) add(at, "apiKeyEnv must be an environment variable name");
+      else if ((env[src.apiKeyEnv] ?? "") === "") add(at, `apiKeyEnv ${src.apiKeyEnv} is not set`);
+    }
+  });
+  for (const kind of ["certificate", "domain", "vpn-key"] as const) {
+    const w = f.windows[kind];
+    const notice = w?.noticeDays ?? 30;
+    const soon = w?.soonDays ?? 7;
+    if (soon > notice) add(`windows.${kind}: `, "soonDays must not be more than noticeDays");
+  }
+  return problems.length > start ? null : f;
+};
+
+/**
  * Parses and checks the alerts file (YAML or JSON); problems name the file, the entry and the
  * rule, never a credential. Each token is named by an environment variable that must be set; the
  * value is read later, once, by the wiring.
@@ -2746,6 +3019,19 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     const cfg = readLogsFile(logsFile, read, values, problems);
     if (cfg) logs = { source: "file", file: logsFile, config: cfg };
   }
+  let mcpUpstreams: McpUpstreamsConfig | null = null;
+  const mcpUpstreamsFile = e.IP_MCP_UPSTREAMS_FILE;
+  if (e.IP_MCP_UPSTREAMS !== undefined && mcpUpstreamsFile !== undefined) {
+    problems.push("IP_MCP_UPSTREAMS: not allowed together with IP_MCP_UPSTREAMS_FILE; choose one");
+  } else if (e.IP_MCP_UPSTREAMS === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_MCP_UPSTREAMS: fake is not allowed when NODE_ENV=production");
+    }
+    mcpUpstreams = { source: "fake" };
+  } else if (mcpUpstreamsFile !== undefined) {
+    const entries = readMcpUpstreamsFile(mcpUpstreamsFile, read, problems);
+    if (entries) mcpUpstreams = { source: "file", file: mcpUpstreamsFile, entries };
+  }
   let storage: StorageConfig | null = null;
   const storageFile = e.IP_STORAGE_FILE;
   if (e.IP_STORAGE !== undefined && storageFile !== undefined) {
@@ -2758,6 +3044,19 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   } else if (storageFile !== undefined) {
     const settings = readStorageFile(storageFile, read, values, problems);
     if (settings) storage = { source: "file", file: storageFile, settings };
+  }
+  let expiry: ExpiryConfig | null = null;
+  const expiryFile = e.IP_EXPIRY_FILE;
+  if (e.IP_EXPIRY !== undefined && expiryFile !== undefined) {
+    problems.push("IP_EXPIRY: not allowed together with IP_EXPIRY_FILE; choose one");
+  } else if (e.IP_EXPIRY === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_EXPIRY: fake is not allowed when NODE_ENV=production");
+    }
+    expiry = { source: "fake" };
+  } else if (expiryFile !== undefined) {
+    const settings = readExpiryFile(expiryFile, read, values, problems);
+    if (settings) expiry = { source: "file", file: expiryFile, settings };
   }
   let alerts: AlertsSettings | null = null;
   const alertsFile = e.IP_ALERTS_FILE;
@@ -2934,6 +3233,36 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   } else if (networkFile !== undefined) {
     network = readNetworkFile(networkFile, read, values, hygiene, problems);
   }
+  let imageUpdates: ImageUpdatesConfig | null = null;
+  const imageUpdatesFile = e.IP_IMAGE_UPDATES_FILE;
+  if (e.IP_IMAGE_UPDATES !== undefined && imageUpdatesFile !== undefined) {
+    problems.push(
+      `IP_IMAGE_UPDATES: not allowed together with IP_IMAGE_UPDATES_FILE; choose one (see ${IMAGE_UPDATES_DOC})`,
+    );
+  } else if (e.IP_IMAGE_UPDATES === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_IMAGE_UPDATES: fake is not allowed when NODE_ENV=production");
+    }
+    imageUpdates = { source: "fake" };
+  } else if (imageUpdatesFile !== undefined) {
+    imageUpdates = readImageUpdatesFile(
+      imageUpdatesFile,
+      read,
+      values,
+      {
+        desiredIds:
+          desiredState === null
+            ? null
+            : desiredState.source === "fake"
+              ? new Set([DEMO_DESIRED_STATE_ID])
+              : new Set(desiredState.sources.map((x) => x.id)),
+        history,
+        change,
+        demo: fakeSource !== null,
+      },
+      problems,
+    );
+  }
   let dependencySources: Config["dependencySources"] = null;
   const depList = e.IP_DEPENDENCY_SOURCES;
   if (depList !== undefined) {
@@ -2992,7 +3321,9 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     runbookMatch: e.IP_RUNBOOK_MATCH,
     health,
     logs,
+    mcpUpstreams,
     storage,
+    expiry,
     alerts,
     hygiene,
     drill,
@@ -3006,6 +3337,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     deploy,
     iac,
     network,
+    imageUpdates,
     dependencySources,
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
     qaMaxTurns: e.IP_QA_MAX_TURNS,

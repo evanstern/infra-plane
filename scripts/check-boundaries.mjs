@@ -16,7 +16,7 @@ const FORBIDDEN = [
   /^hono$/,
   /^@hono\//,
   /^@modelcontextprotocol\//, // includes @modelcontextprotocol/client (ADR-0015: source-akashic only)
-  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|source-storage|health-fake|health-gatus|metrics-beszel|storage-fake|storage-synology|mount-fake|mount-ssh|host-fake|host-ssh|logs-fake|media-fake|media-emby|logs-loki|logs-victoria|source-logs|secrets-fake|secrets-vaultwarden|agent-runtime-fake|agent-runtime-hermes|deploy-fake|deploy-exec|iac-fake|iac-terraform|proxy-fake|proxy-traefik-file|dns-fake|dns-pihole)$/, // new adapters, named explicitly
+  /^@infra-plane\/(llm-openai|llm-fake|source-akashic|source-hypervisor|source-fake|backup-hypervisor|backup-archive|source-backups|source-runtime|source-health|source-storage|health-fake|health-gatus|metrics-beszel|storage-fake|storage-synology|mount-fake|mount-ssh|host-fake|host-ssh|logs-fake|media-fake|media-emby|logs-loki|logs-victoria|source-logs|mcp-upstream-fake|mcp-upstream-http|secrets-fake|secrets-vaultwarden|agent-runtime-fake|agent-runtime-hermes|deploy-fake|deploy-exec|iac-fake|iac-terraform|proxy-fake|proxy-traefik-file|dns-fake|dns-pihole|expiry-fake|expiry-tls|expiry-rdap|expiry-tailscale|image-updates-fake|image-updates-renovate|image-updates-registry)$/, // new adapters, named explicitly
   /^react/,
   /^@react-router\//,
   /^undici$/,
@@ -126,6 +126,11 @@ const PURE_ADAPTERS = [
   { dir: "packages/source-logs", testOnly: new Set(["vitest", "@infra-plane/logs-fake"]) },
   { dir: "packages/logs-loki", testOnly: new Set(["vitest"]) },
   { dir: "packages/logs-victoria", testOnly: new Set(["vitest"]) },
+  // Spec 065 (ADR-0044): the expiry source adapters import the core port and nothing else.
+  { dir: "packages/expiry-fake", testOnly: new Set(["vitest"]) },
+  { dir: "packages/expiry-tls", testOnly: new Set(["vitest"]) },
+  { dir: "packages/expiry-rdap", testOnly: new Set(["vitest"]) },
+  { dir: "packages/expiry-tailscale", testOnly: new Set(["vitest"]) },
   // Spec 060 (ADR-0032): the storage and mount-probe adapters import the core port and nothing else.
   { dir: "packages/storage-fake", testOnly: new Set(["vitest"]) },
   { dir: "packages/mount-fake", testOnly: new Set(["vitest"]) },
@@ -139,6 +144,9 @@ const PURE_ADAPTERS = [
   // Spec 058: the deploy-runner adapters import the core port and nothing else.
   { dir: "packages/deploy-fake", testOnly: new Set(["vitest"]) },
   { dir: "packages/deploy-exec", testOnly: new Set(["vitest"]) },
+  // Spec 077 (ADR-0070): the MCP upstream adapters import the core port and nothing else.
+  { dir: "packages/mcp-upstream-fake", testOnly: new Set(["vitest"]) },
+  { dir: "packages/mcp-upstream-http", testOnly: new Set(["vitest"]) },
   // Spec 073 (ADR-0061): the IaC-runner adapters import the core port and nothing else, except that
   // the terraform adapter reuses the spec 058 exec core (spec 073 D1), the one named extra below.
   { dir: "packages/iac-fake", testOnly: new Set(["vitest"]) },
@@ -152,6 +160,17 @@ const PURE_ADAPTERS = [
   { dir: "packages/proxy-traefik-file", testOnly: new Set(["vitest"]) },
   { dir: "packages/dns-fake", testOnly: new Set(["vitest"]) },
   { dir: "packages/dns-pihole", testOnly: new Set(["vitest"]) },
+  // Spec 075 (ADR-0063): the image-updates adapters import the core port and nothing else. The
+  // renovate adapter's tests use the forge and desired-state fakes.
+  { dir: "packages/image-updates-fake", testOnly: new Set(["vitest"]) },
+  {
+    dir: "packages/image-updates-renovate",
+    testOnly: new Set(["vitest", "@infra-plane/forge-fake", "@infra-plane/desired-fake"]),
+  },
+  {
+    dir: "packages/image-updates-registry",
+    testOnly: new Set(["vitest", "@infra-plane/desired-fake"]),
+  },
 ];
 const isAllowedForPureAdapter = (spec, extra) =>
   spec === "@infra-plane/core" || (extra?.has(spec) ?? false);

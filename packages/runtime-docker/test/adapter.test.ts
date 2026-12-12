@@ -146,7 +146,11 @@ describe("logs", () => {
       }
       return null;
     })();
-    await new Promise((r) => setTimeout(r, 50));
+    // Emit only once the follow request is connected; a line sent before is lost.
+    const deadline = Date.now() + 4000;
+    while (fx.followerCount(IDS.tty) === 0 && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
     fx.emitLine(IDS.tty, "live tty");
     expect(await got).toBe("live tty");
   });

@@ -60,12 +60,15 @@ export default [
     route("changes", "routes/estate.shares.$instance.$share.changes.tsx"),
   ]),
   route("estate/reports/storage", "routes/estate.reports.storage.tsx"),
+  route("estate/reports/expiry", "routes/estate.reports.expiry.tsx"),
   route("estate/map", "routes/estate.map.tsx"),
   route("estate/reports/backups", "routes/estate.reports.backups.tsx"),
   route("estate/reports/backups/:key", "routes/estate.reports.backups.$key.tsx"),
   route("estate/reports/health", "routes/estate.reports.health.tsx"),
   route("estate/reports/drift", "routes/estate.reports.drift.tsx"),
   route("secrets", "routes/secrets.tsx"),
+  // Available image updates (spec 075): reached from an Inbox item and the stack page.
+  route("updates", "routes/updates.tsx"),
   route("estate/reports/hygiene", "routes/estate.reports.hygiene.tsx"),
   route("estate/reports/logs", "routes/estate.reports.logs.tsx"),
 

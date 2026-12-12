@@ -17,5 +17,11 @@ export function HydrateFallback() {
 }
 
 export default function NodeHealthTab({ loaderData, params }: Route.ComponentProps) {
-  return <EntityHealthTab loaderData={loaderData} hygieneEntity={`node:${params.node}`} />;
+  return (
+    <EntityHealthTab
+      loaderData={loaderData}
+      hygieneEntity={`node:${params.node}`}
+      expiryEntity={`node:${params.node}`}
+    />
+  );
 }

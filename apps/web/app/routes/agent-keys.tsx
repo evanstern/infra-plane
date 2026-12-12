@@ -20,6 +20,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { useRouteLoaderData } from "react-router";
 import { type AgentKey, createAgentKey, listAgentKeys, revokeAgentKey } from "~/lib/api";
+import { parseKeyUpstreams } from "~/lib/mcp-upstreams";
 import type { loader as rootLoader } from "../root";
 import type { Route } from "./+types/agent-keys";
 
@@ -42,6 +43,7 @@ export default function AgentKeysPage() {
   const [keys, setKeys] = useState<AgentKey[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
+  const [upstreamsText, setUpstreamsText] = useState("");
   const [busy, setBusy] = useState(false);
   const [secret, setSecret] = useState<{ name: string; value: string } | null>(null);
   const [copied, setCopied] = useState(false);
@@ -62,13 +64,19 @@ export default function AgentKeysPage() {
     event.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return;
+    const parsed = parseKeyUpstreams(upstreamsText);
+    if (parsed.error) {
+      setError(parsed.error);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      const created = await createAgentKey(trimmed, csrf);
+      const created = await createAgentKey(trimmed, csrf, parsed.upstreams);
       setSecret({ name: created.key.name, value: created.secret });
       setCopied(false);
       setName("");
+      setUpstreamsText("");
       await refresh();
     } catch (e) {
       setError(messageOf(e));
@@ -150,6 +158,19 @@ export default function AgentKeysPage() {
                 required
               />
             </div>
+            <div className="grid flex-1 gap-2">
+              <Label htmlFor="key-upstreams">MCP servers (optional)</Label>
+              <Input
+                id="key-upstreams"
+                value={upstreamsText}
+                onChange={(e) => setUpstreamsText(e.target.value)}
+                placeholder="wiki, notes (or * for all)"
+                aria-describedby="key-upstreams-hint"
+              />
+              <p id="key-upstreams-hint" className="text-xs text-muted-foreground">
+                The gateway servers this key may reach, by name. Empty means none.
+              </p>
+            </div>
             <Button type="submit" disabled={busy || name.trim() === ""}>
               Create key
             </Button>
@@ -173,6 +194,7 @@ export default function AgentKeysPage() {
                   <TableHead>Name</TableHead>
                   <TableHead>Prefix</TableHead>
                   <TableHead>Created</TableHead>
+                  <TableHead>MCP servers</TableHead>
                   <TableHead>Last used</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead />
@@ -184,6 +206,9 @@ export default function AgentKeysPage() {
                     <TableCell>{key.name}</TableCell>
                     <TableCell className="font-mono">{key.prefix}</TableCell>
                     <TableCell>{formatTime(key.createdAt)}</TableCell>
+                    <TableCell className="mono text-sm">
+                      {key.upstreams.length > 0 ? key.upstreams.join(", ") : "none"}
+                    </TableCell>
                     <TableCell>{formatTime(key.lastUsedAt)}</TableCell>
                     <TableCell>
                       <StatusBadge

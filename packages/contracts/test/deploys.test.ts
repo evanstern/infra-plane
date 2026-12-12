@@ -147,7 +147,7 @@ describe("plan requests for stacks", () => {
 describe("deploy error codes", () => {
   it("are appended last as 409 and 400", () => {
     const keys = Object.keys(ERROR_CODES);
-    expect(keys.slice(-13, -10)).toEqual([
+    expect(keys.slice(-17, -14)).toEqual([
       "deploy.no_runner",
       "deploy.up_to_date",
       "deploy.bad_entity",

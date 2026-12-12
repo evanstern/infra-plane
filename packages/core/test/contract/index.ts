@@ -35,6 +35,15 @@ export {
   dnsRecordsContract,
 } from "./dns-records.contract.js";
 export { type DrillTargetHarness, drillTargetContract } from "./drill-target.contract.js";
+export {
+  type ExpiryFixtures,
+  type ExpiryHarness,
+  expiryContract,
+} from "./expiry.contract.js";
+export {
+  type GatewayCallerAuthHarness,
+  gatewayCallerAuthContract,
+} from "./gateway-caller-auth.contract.js";
 export { type HostActionsHarness, hostActionsContract } from "./host-actions.contract.js";
 export { type HostFactsHarness, hostFactsContract } from "./host-facts.contract.js";
 export { hypervisorContract } from "./hypervisor.contract.js";
@@ -45,12 +54,17 @@ export {
   identityContract,
   type SignInResult,
 } from "./identity.contract.js";
+export {
+  type ImageUpdateSourceHarness,
+  imageUpdateSourceContract,
+} from "./image-updates.contract.js";
 export { llmProviderContract } from "./llm-provider.contract.js";
 export {
   type LogFixtures,
   type LogQueryHarness,
   logQueryContract,
 } from "./log-query.contract.js";
+export { type McpUpstreamHarness, mcpUpstreamContract } from "./mcp-upstream.contract.js";
 export {
   type MediaServerFixtures,
   type MediaServerHarness,

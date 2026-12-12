@@ -8,6 +8,14 @@ import { getBlastRadius, getDependencies } from "./dependencies.js";
 import { listDeploys } from "./deploys.js";
 import { getDrift, listDriftChecks } from "./drift.js";
 import { listDrills } from "./drills.js";
+import { expirySetWindows, listExpiry } from "./expiry.js";
+import {
+  gatewayUpstreamDisable,
+  gatewayUpstreamEnable,
+  gatewayUpstreamReset,
+  gatewayUpstreamSet,
+  gatewayUpstreamsList,
+} from "./gateway.js";
 import { getEntityHealth, getHealthReport } from "./health.js";
 import {
   hostAccessDisable,
@@ -17,6 +25,7 @@ import {
   hostAccessSet,
 } from "./host-access.js";
 import { getHostHygiene, listHostHygiene } from "./hygiene.js";
+import { imageOpenBumpPr, listImageUpdates } from "./image-updates.js";
 import { inboxDismiss, inboxItem, inboxList, inboxSnooze, inboxUndo } from "./inbox.js";
 import { getVm, listNodes, listVms } from "./inventory.js";
 import { findRunbook, getDocument, reportHypothesis, startInvestigation } from "./investigation.js";
@@ -61,6 +70,10 @@ import { whoami } from "./whoami.js";
 
 export * from "./display-kinds.js";
 export * from "./displays.js";
+export {
+  LIST_IMAGE_UPDATES_OPERATION_ID,
+  OPEN_BUMP_PR_OPERATION_ID,
+} from "./image-updates.js";
 export { START_INVESTIGATION_OPERATION_ID } from "./investigation.js";
 export * from "./invoke.js";
 export {
@@ -117,12 +130,20 @@ export const operationRegistry = createRegistry([
   hostAccessDisable,
   hostAccessEnable,
   hostAccessReset,
+  listExpiry,
+  expirySetWindows,
+  gatewayUpstreamsList,
+  gatewayUpstreamSet,
+  gatewayUpstreamDisable,
+  gatewayUpstreamEnable,
+  gatewayUpstreamReset,
   listDrills,
   listDeploys,
   listRoutes,
   listDnsRecords,
   vmPreview,
   listVmProposals,
+  listImageUpdates,
   queryAudit,
   verifyAudit,
   askQuestion,
@@ -164,5 +185,6 @@ export const operationRegistry = createRegistry([
   forgeOpenRunbookChange,
   inboxOpenResearch,
   vmPropose,
+  imageOpenBumpPr,
   ...uiOperations,
 ]);
