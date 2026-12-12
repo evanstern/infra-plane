@@ -5,6 +5,8 @@
 import type { SessionManager, SessionRecord } from "@infra-plane/api";
 import type {
   AgentKeyService,
+  AgentRunService,
+  AgentRuntimeService,
   AuditService,
   BackupService,
   Gate,
@@ -37,6 +39,9 @@ export interface AppDeps {
   readonly backups?: BackupService;
   /** Workload-runtime inventory; absent when no runtime is configured (spec 044). Start-up builds and starts it. */
   readonly runtime?: RuntimeInventoryService;
+  /** Agent runtimes and runs (spec 052); createApp builds them when omitted (start-up builds them to run the follower). */
+  readonly agentRuntimes?: AgentRuntimeService;
+  readonly agentRuns?: AgentRunService;
   /** Cited Q&A ports; createApp builds them from the configuration when omitted. */
   readonly qa?: QaPorts;
   /** The Q&A service; createApp builds one when omitted (start-up builds it to drain it on shutdown). */
@@ -56,6 +61,8 @@ export interface AppServices extends AppDeps {
   readonly inventory: InventoryService;
   readonly gate: Gate;
   readonly backups: BackupService;
+  readonly agentRuntimes: AgentRuntimeService;
+  readonly agentRuns: AgentRunService;
   readonly qa: QaPorts;
   /** The cited Q&A operation over `qa`: owns the fetch cache and the background judge. */
   readonly qaService: Qa;

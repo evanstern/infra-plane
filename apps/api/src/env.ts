@@ -4,6 +4,8 @@
 // environment. The server's AppServices and Config satisfy these structurally.
 import type {
   AgentKeyService,
+  AgentRunService,
+  AgentRuntimeService,
   AuditService,
   BackupService,
   Gate,
@@ -43,6 +45,9 @@ export interface ApiServices {
   /** The workload-runtime inventory; absent when no runtime host is configured (spec 044). */
   readonly runtime?: RuntimeInventoryService;
   readonly inbox: InboxService;
+  /** Configured agent runtimes and the runs started on them (spec 052). */
+  readonly agentRuntimes: AgentRuntimeService;
+  readonly agentRuns: AgentRunService;
   /** Confirm, cancel and undo of a record write the assistant asked for (spec 040). */
   readonly qaConfirmations: QaConfirmations;
   readonly timeline: TimelineService;

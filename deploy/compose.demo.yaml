@@ -95,6 +95,9 @@ services:
       # Workload runtime (spec 044): two fake hosts placed on the fake hypervisor's VMs.
       IP_RUNTIME: fake
       IP_RUNTIME_CONTROL_PORT: "9502"
+      # Agent runs (spec 052): a scripted agent runtime, configured at start-up. It proposes a
+      # plan through the gate and pauses until an operator decides; no real agent is involved.
+      IP_AGENT_RUNTIME: fake
       # Cited Q&A without a real model or knowledge source: the scripted demo model, and a
       # scripted document source with a placeholder corpus, next to the live hypervisor source.
       IP_LLM_KIND: fake
