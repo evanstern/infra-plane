@@ -74,8 +74,8 @@ const seedVms = (): FxVm[] => {
       cores: 4,
       memory: 4096,
       disks: {
-        scsi0: { volume: "local-lvm:vm-101-disk-0", sizeGiB: 10 },
-        virtio1: { volume: "local-lvm:vm-101-disk-1", sizeGiB: 0.5 },
+        scsi0: { volume: "local-lvm:vm-disk-a", sizeGiB: 10 },
+        virtio1: { volume: "local-lvm:vm-disk-b", sizeGiB: 0.5 },
       },
       extraConfig: {
         balloon: "1024",
