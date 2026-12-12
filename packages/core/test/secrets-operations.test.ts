@@ -167,9 +167,9 @@ describe("secret.rotation-overdue", () => {
   const collect = async (i?: SecretInventory) =>
     [...(await (kind?.collect(ctxOf(i ? { secrets: i } : {})) ?? []))] as InboxItem[];
 
-  it("is registered in When you can, last", () => {
+  it("is registered in When you can, after the earlier kinds (vm.proposal of spec 076 follows it)", () => {
     expect(kind?.group).toBe("when-you-can");
-    expect(INBOX_KINDS.at(-1)?.id).toBe("secret.rotation-overdue");
+    expect(INBOX_KINDS.at(-2)?.id).toBe("secret.rotation-overdue");
   });
 
   it("collects nothing without an inventory, and only for overdue rows", async () => {

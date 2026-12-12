@@ -9,6 +9,7 @@ import type {
   HygieneReportView,
   SecretInventory,
   StorageSubject,
+  VmProposalView,
 } from "@infra-plane/contracts";
 import type { InboxGroup, InboxItem } from "../../domain/inbox.js";
 import type { PlanRecord } from "../../domain/plan.js";
@@ -59,6 +60,8 @@ export interface CollectContext {
   readonly failedDeploys?: readonly DeployRecordView[];
   /** Proxy and DNS instances out of sync with the repository (spec 074); absent without a network service. */
   readonly networkDrift?: readonly InstanceDrift[];
+  /** VM proposals (spec 076); absent without a provisioning service. */
+  readonly vmProposals?: readonly VmProposalView[];
   /** For a kind that needs more than the above (later slices). */
   readonly store?: RecordStorePort;
 }

@@ -53,19 +53,26 @@ export const planPending: InboxKind = {
                         name,
                         href: `/plans/${encodeURIComponent(p.id)}`,
                       }
-                    : p.target.kind === "drill"
+                    : p.target.kind === "iac"
                       ? {
-                          kind: "drill-target",
-                          id: p.target.targetId,
+                          kind: "iac-workspace",
+                          id: p.target.workspace,
                           name,
                           href: `/plans/${encodeURIComponent(p.id)}`,
                         }
-                      : {
-                          kind: "vm",
-                          id: String(p.target.vmid),
-                          name,
-                          href: `/estate/vms/${p.target.vmid}`,
-                        },
+                      : p.target.kind === "drill"
+                        ? {
+                            kind: "drill-target",
+                            id: p.target.targetId,
+                            name,
+                            href: `/plans/${encodeURIComponent(p.id)}`,
+                          }
+                        : {
+                            kind: "vm",
+                            id: String(p.target.vmid),
+                            name,
+                            href: `/estate/vms/${p.target.vmid}`,
+                          },
           since: created,
           sinceWord: "waiting",
           deadline: new Date(p.expiresAt),
