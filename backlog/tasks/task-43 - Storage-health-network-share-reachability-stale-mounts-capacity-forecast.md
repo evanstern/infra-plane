@@ -1,10 +1,11 @@
 ---
 id: TASK-43
 title: 'Storage health: network share reachability, stale mounts, capacity forecast'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:52:54Z'
+updated_date: '2026-12-12T00:52:27Z'
 labels:
   - placeholder
   - roadmap
