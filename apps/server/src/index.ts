@@ -421,7 +421,7 @@ const main = async (): Promise<void> => {
   const logs = builtLogs?.service;
   const qaPorts = withEngines(
     withLogsSource(qaPortsBase, builtLogs, { clock, uiBaseUrl: config.publicUrl }),
-    { store, clock, timeZone: config.timeZone },
+    { store, clock, timeZone: config.timeZone, limits: config.engineLimits },
   );
   catalogRef = builtCatalog?.catalog;
   catalogHolder.current = catalogRef;
@@ -470,6 +470,7 @@ const main = async (): Promise<void> => {
       network,
       provisioningWiring?.service,
       imageUpdates,
+      qaPorts.engineService,
     ),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),

@@ -7,10 +7,12 @@ import type {
   EngineCapabilityRow,
   EngineDetail,
   EngineFetchResult,
+  EngineHealth,
   EngineList,
   EngineRetrieval,
   EngineSearchResult,
   EngineSummary,
+  EngineUnreachable,
   EngineVersions,
 } from "@infra-plane/contracts";
 import { type AnswerRecord, parseAnswerRecord } from "../../domain/answer.js";
@@ -18,6 +20,7 @@ import { CHUNK_SIZE } from "../../domain/chunk.js";
 import type { ContextSourcePort, SourceCapabilities } from "../../ports/context-source.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import type { EvalService } from "../evals/service.js";
+import { buildHealth, type EngineTransition, engineTransitions, streakOf } from "./health.js";
 import { errorCode, observeSource } from "./observe.js";
 import {
   createEngineCallLog,
@@ -70,6 +73,12 @@ export interface ContextEngineService {
   /** Null when no engine has the name. */
   get(name: string): Promise<EngineDetail | null>;
   bindInbox(reader: EngineInboxReader): void;
+  /** The Health tab (spec 085 D5), from the engine-call records only. Null for an unknown name. */
+  health(name: string, now?: Date): Promise<EngineHealth | null>;
+  /** Every engine whose state is `unreachable`, with its streak facts (the Inbox kind reads this). */
+  unreachable(): Promise<readonly (EngineUnreachable & { readonly name: string })[]>;
+  /** State changes of every engine (or one), derived from the recorded searches (spec 085 D6). */
+  stateChanges(name?: string): Promise<EngineTransition[]>;
   /** Binds the evals the Retrieval tab's Evaluation card reads; without them it reads as none. */
   bindEvals(evals: EngineEvalReader): void;
   /**
@@ -281,13 +290,46 @@ export const createContextEngineService = (opts: EngineServiceOptions): ContextE
         (c) => c.op === "search" && new Date(c.at).getTime() >= windowStart,
       );
       const timed = searches.filter((c) => c.outcome === "ok").map((c) => c.ms);
+      const summary = summarise(engine, calls, citations, needs);
       return {
-        engine: summarise(engine, calls, citations, needs),
+        engine: summary,
         capabilities: capabilityRows(engine.port.capabilities()),
         latency: { ...latencyOf(timed), searches: searches.length },
         lastAnsweredAt: calls.find((c) => c.op === "search" && c.outcome === "ok")?.at ?? null,
         runsOn: null,
+        unreachable: summary.state === "unreachable" ? streakOf(calls, rules) : null,
       };
+    },
+    async health(name, at) {
+      const engine = byName.get(name);
+      if (!engine) return null;
+      return buildHealth({
+        engine: name,
+        calls: await callsOf(engine),
+        now: at ?? clock(),
+        deadlineMs: deadlineOf(engine),
+        rules,
+        currentVersion: engine.port.capabilities().currentVersion,
+      });
+    },
+    async unreachable() {
+      const out: (EngineUnreachable & { name: string })[] = [];
+      for (const e of opts.engines) {
+        const calls = await callsOf(e);
+        const searches = calls.filter((c) => c.op === "search");
+        if (deriveEngineState(searches, deadlineOf(e), rules) !== "unreachable") continue;
+        const facts = streakOf(calls, rules);
+        if (facts) out.push({ name: e.name, ...facts });
+      }
+      return out;
+    },
+    async stateChanges(name) {
+      const out: EngineTransition[] = [];
+      for (const e of opts.engines) {
+        if (name !== undefined && e.name !== name) continue;
+        out.push(...engineTransitions(e.name, await callsOf(e), deadlineOf(e), rules));
+      }
+      return out;
     },
     bindInbox(reader) {
       inbox = reader;

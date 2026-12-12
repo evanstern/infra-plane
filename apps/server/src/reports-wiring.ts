@@ -4,11 +4,13 @@
 import {
   type AgentRunService,
   type BackupService,
+  type ContextEngineService,
   type CoverageService,
   createAlertEventSource,
   createAuditEventSource,
   createBackupEventSource,
   createDeployEventSource,
+  createEngineEventSource,
   createImageUpdatesEventSource,
   createNetworkEventSource,
   createProvisioningEventSource,
@@ -39,6 +41,7 @@ export const buildTimeline = (
   network?: Pick<NetworkService, "history" | "serviceOf">,
   provisioning?: Pick<ProvisioningService, "list" | "listApplies">,
   imageUpdates?: Pick<ImageUpdatesService, "bumps">,
+  engines?: Pick<ContextEngineService, "stateChanges">,
 ): TimelineService =>
   createTimelineService({
     sources: [
@@ -51,6 +54,7 @@ export const buildTimeline = (
       ...(network ? [createNetworkEventSource(network)] : []),
       ...(provisioning ? [createProvisioningEventSource(provisioning)] : []),
       ...(imageUpdates ? [createImageUpdatesEventSource(imageUpdates)] : []),
+      ...(engines ? [createEngineEventSource(engines)] : []),
     ],
   });
 

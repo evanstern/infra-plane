@@ -26,6 +26,8 @@ export const ENGINE_VERSIONS = ["exact", "as-indexed", "unknown"] as const;
 export const engineVersionsSchema = z.enum(ENGINE_VERSIONS);
 export type EngineVersions = z.infer<typeof engineVersionsSchema>;
 
+const count = z.number().int().min(0);
+
 /** The Capability state family (additions proposal 5a.2). */
 export const CAPABILITY_STATES = ["reported", "in-part", "not-reported", "unknown"] as const;
 export const capabilityStateSchema = z.enum(CAPABILITY_STATES);
@@ -94,6 +96,19 @@ export const engineCapabilityRowSchema = z.object({
 });
 export type EngineCapabilityRow = z.infer<typeof engineCapabilityRowSchema>;
 
+/**
+ * The facts of an unreachable engine (spec 085 D2, D7): the first failed search of the current
+ * streak, the length of the streak, the newest error code (a short code, never a message, URL,
+ * token or header) and the last time a search answered. Null in the detail when not unreachable.
+ */
+export const engineUnreachableSchema = z.object({
+  since: z.iso.datetime({ offset: true }),
+  failuresInRow: z.number().int().min(1),
+  error: z.string(),
+  lastAnsweredAt: z.iso.datetime({ offset: true }).nullable(),
+});
+export type EngineUnreachable = z.infer<typeof engineUnreachableSchema>;
+
 /** GET /api/engines/:engine: the row plus the Overview's facts. */
 export const engineDetailSchema = z.object({
   engine: engineSummarySchema,
@@ -111,6 +126,8 @@ export const engineDetailSchema = z.object({
   lastAnsweredAt: z.iso.datetime({ offset: true }).nullable(),
   /** Where the engine runs; null until the Settings tab can say (TASK-141). */
   runsOn: z.string().nullable(),
+  /** Spec 085 D7: the streak facts while the engine's state is `unreachable`; else null. */
+  unreachable: engineUnreachableSchema.nullable(),
 });
 export type EngineDetail = z.infer<typeof engineDetailSchema>;
 
@@ -190,8 +207,6 @@ export type RetrievalReason = z.infer<typeof retrievalReasonSchema>;
 export const RETRIEVAL_CHECKS = ["fresh", "stale", "gone", "unknown", "as-of"] as const;
 export const retrievalCheckSchema = z.enum(RETRIEVAL_CHECKS);
 export type RetrievalCheck = z.infer<typeof retrievalCheckSchema>;
-
-const count = z.number().int().min(0);
 
 /** One day of the 14-day chart; `day` is a calendar date in the deployment's time zone. */
 export const retrievalDaySchema = z.object({
@@ -275,3 +290,51 @@ export const engineRetrievalSchema = z.object({
   didNotHelp: z.array(retrievalMissSchema),
 });
 export type EngineRetrieval = z.infer<typeof engineRetrievalSchema>;
+
+// ---- Health tab (spec 085) ----
+
+/** One half-hour of the reachability strip (spec 085 D5), classified from the recorded searches. */
+export const HEALTH_CELL_STATES = ["answered", "slow", "failed", "no-calls"] as const;
+export const healthCellStateSchema = z.enum(HEALTH_CELL_STATES);
+export type HealthCellState = z.infer<typeof healthCellStateSchema>;
+
+export const healthCellSchema = z.object({
+  /** The start of the half-hour. */
+  start: z.iso.datetime({ offset: true }),
+  state: healthCellStateSchema,
+  /** Searches recorded in the half-hour, and how many of them failed or timed out. */
+  searches: count,
+  failures: count,
+});
+export type HealthCell = z.infer<typeof healthCellSchema>;
+
+/** One row per call type: the newest outcome and the calls and failures of the last 24 hours. */
+export const healthRowSchema = z.object({
+  op: engineOpSchema,
+  newest: z
+    .object({ outcome: engineOutcomeSchema, at: z.iso.datetime({ offset: true }) })
+    .nullable(),
+  calls: count,
+  failures: count,
+});
+export type HealthRow = z.infer<typeof healthRowSchema>;
+
+/** GET /api/engines/:engine/health. Built only from the engine-call records; no engine is called. */
+export const engineHealthSchema = z.object({
+  engine: z.string(),
+  state: engineStateSchema,
+  /** The 24 hours the strip covers: 48 half-hours, oldest first, the last holding `windowEnd`. */
+  windowStart: z.iso.datetime({ offset: true }),
+  windowEnd: z.iso.datetime({ offset: true }),
+  /**
+   * Set when the call ring is full and its oldest call is newer than `windowStart`: the strip
+   * counts from then, and earlier cells read as no calls. Null otherwise.
+   */
+  countingFrom: z.iso.datetime({ offset: true }).nullable(),
+  cells: z.array(healthCellSchema).length(48),
+  /** The slow limit in milliseconds (the search deadline times the slow fraction). */
+  slowLimitMs: count,
+  rows: z.array(healthRowSchema),
+  unreachable: engineUnreachableSchema.nullable(),
+});
+export type EngineHealth = z.infer<typeof engineHealthSchema>;
