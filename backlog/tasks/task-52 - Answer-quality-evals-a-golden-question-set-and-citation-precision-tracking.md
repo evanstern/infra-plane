@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T03:13:16Z'
+updated_date: '2026-12-12T03:24:51Z'
 labels:
   - placeholder
   - roadmap
@@ -55,4 +55,8 @@ Spec specs/068-answer-evals. Phase 1 scoring, runner, judge parse, demo set and 
 Assistant design: add a tool-choice set: per assist profile, the right tool is called for a golden question. (Proposed 2026-12-11, docs/design/assistant/capabilities.md.)
 
 Product design (TASK-96): No operator screen beyond a results page under Settings; the tool-choice set runs per assist profile (docs/design/product/SPEC.md sections 11.6, 14.5). No design-system additions.
+
+Operator answers 2026-12-12 (decision cards): full metric set; real-gateway runs inside the deployment.
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 1 (T001-T005) done: 155a0ce..6bfab24. Full check 167/168 (store-postgres). Demo set 10/10 cases, all rates 1.0, no parse reasons. Eval tag on ConversationRecord hides eval turns from history. Judge words SUPPORTED/PARTIAL/UNSUPPORTED, PARTIAL maps to unsupported (no wire or ADR-0010 change); tolerant parse with replay tests. pnpm eval:demo is a server CLI run in check.
 <!-- SECTION:NOTES:END -->

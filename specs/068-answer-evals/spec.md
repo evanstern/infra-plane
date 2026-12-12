@@ -1,9 +1,8 @@
 # Feature Specification: Answer-quality evals
 
 **Feature branch:** `claude/project-thread-k8jklu` · **Card:** TASK-52 · **Spec:** 068
-**Status:** Draft. The metric set and where real-gateway runs live (W3-OC-1) are on decision
-cards to the operator; this draft follows the recommended answers (full metric set; runs inside
-the deployment) and is revised if the operator picks otherwise.
+**Status:** Final. Operator answers, 2026-12-12 (decision cards): the full metric set, and
+real-gateway runs inside the deployment (W3-OC-1).
 
 ## Context
 
