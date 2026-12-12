@@ -11,6 +11,6 @@ Commit each task as `TASK-106 T0xx: <summary>`. Tests first where behaviour chan
 ## Phase 2: Web and proof
 
 - [x] T003 Web tests, then build: Drills section on the service Backups view, "Plan a drill" on `backup.unproven` for services, Settings host access drill account
-- [ ] T004 e2e: a service drill in the demo
+- [x] T004 e2e: a service drill in the demo
 - [ ] T005 Screenshots into `specs/082-archive-drills/screens/`
 - [ ] T006 `pnpm check` and record totals

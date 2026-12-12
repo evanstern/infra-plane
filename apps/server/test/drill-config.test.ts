@@ -362,6 +362,6 @@ describe("drill declarations: in-guest checks (spec 067)", () => {
       },
       () => text,
     );
-    expect(cfg.drillArchive?.declarations.map((d) => d.subject)).toEqual(["service:wiki"]);
+    expect(cfg.drillArchive?.declarations.map((d) => d.subject)).toEqual(["service:db"]);
   });
 });

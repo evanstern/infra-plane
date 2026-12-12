@@ -27,7 +27,7 @@
     ]
   },
   {
-    "subject": "service:wiki",
+    "subject": "service:db",
     "bootTimeoutSec": 60,
     "files": [
       {
