@@ -94,7 +94,7 @@ describe("default agent tool set", () => {
             !INVESTIGATOR_ONLY_OPERATIONS.includes(id),
         ),
     );
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(37);
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(38);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 

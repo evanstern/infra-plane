@@ -74,7 +74,12 @@ export const planRoutes = (): Hono<ApiEnv> => {
               params: b.params ?? {},
             },
           }
-        : { target: { vmid }, args: { action: b.action, vmid, params: b.params ?? {} } },
+        : b.action === "drill.cleanup"
+          ? {
+              target: { drillTarget: asRecord(b.params).targetId ?? null },
+              args: { action: b.action, params: b.params ?? {} },
+            }
+          : { target: { vmid }, args: { action: b.action, vmid, params: b.params ?? {} } },
       async (actor, produced) => {
         const input = parseInput(planChangeRequestSchema, raw);
         const plan = await c.get("services").gate.planChange(

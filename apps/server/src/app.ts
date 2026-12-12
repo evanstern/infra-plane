@@ -30,11 +30,15 @@ import {
   createQa,
   createQaConfirmations,
   createQaReview,
+  createScheduleEventSource,
+  createTimelineService,
   type DetectorService,
+  type DrillService,
   type Gate,
   type HealthService,
   type HygieneService,
   type InventoryService,
+  type JobKind,
   type OperationServices,
   operationRegistry,
   type Qa,
@@ -46,6 +50,7 @@ import { buildAgentServices } from "./agent-runtime-wiring.js";
 import { buildMonitoring, timelineFor } from "./alerts-wiring.js";
 import { buildBackupService } from "./backups-wiring.js";
 import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
+import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
@@ -97,7 +102,7 @@ export const buildDomainServices = (
     | "health"
     | "alerts"
     | "detectors"
-  >,
+  > & { readonly drillPort?: BuiltDrills["port"] },
 ): {
   inventory: InventoryService;
   gate: Gate;
@@ -109,6 +114,10 @@ export const buildDomainServices = (
   /** Null when alerts are not configured. Start-up starts and stops it. */
   alerts: AlertService | null;
   detectors: DetectorService | null;
+  /** Null when restore drills are not configured (spec 049). Start-up checks its pool. */
+  drills: BuiltDrills | null;
+  /** The `drill.propose` job kind; null when drills are not configured. */
+  drillJob: JobKind | null;
 } => {
   const runtime =
     deps.runtime ?? buildRuntime(deps.config, { clock: deps.clock })?.inventory ?? null;
@@ -134,6 +143,11 @@ export const buildDomainServices = (
   const health = deps.health ?? monitoring?.health?.service ?? null;
   const alerts = deps.alerts ?? monitoring?.alerts ?? null;
   const detectors = deps.detectors ?? monitoring?.detectors ?? null;
+  const drills = buildDrills(deps.config, {
+    store: deps.store,
+    clock: deps.clock,
+    ...(deps.drillPort ? { port: deps.drillPort } : {}),
+  });
   const gate = createGate({
     store: deps.store,
     hypervisor: deps.hypervisor,
@@ -146,13 +160,32 @@ export const buildDomainServices = (
       : {}),
     backupStepDeadlineMs: deps.config.backup.stepDeadlineMs,
     ...(runtime ? { runtimes: runtime.runtimes() } : {}),
+    ...(drills
+      ? {
+          drill: {
+            port: drills.port,
+            checksFor: (subject: string) => drills.service.checksFor(subject),
+            backups,
+          },
+        }
+      : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
       void backups.refreshNow().catch(() => undefined);
       void runtime?.refreshNow().catch(() => undefined);
     },
   });
-  return { inventory, gate, backups, runtime, health, alerts, detectors };
+  return {
+    inventory,
+    gate,
+    backups,
+    runtime,
+    health,
+    alerts,
+    detectors,
+    drills,
+    drillJob: drills ? drills.job({ gate, backups }) : null,
+  };
 };
 
 /**
@@ -192,6 +225,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     health?: HealthService | null;
     alerts?: AlertService | null;
     detectors?: DetectorService | null;
+    drills?: BuiltDrills | null;
+    drillJob?: JobKind | null;
   } =
     deps.inventory && deps.gate
       ? { inventory: deps.inventory, gate: deps.gate }
@@ -221,6 +256,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   const health = deps.health ?? domain.health ?? monitoring?.health?.service ?? null;
   const alerts = deps.alerts ?? domain.alerts ?? monitoring?.alerts ?? null;
   const detectors = deps.detectors ?? domain.detectors ?? monitoring?.detectors ?? null;
+  const drills: DrillService | undefined = deps.drills ?? domain.drills?.service;
+  const drillJob: JobKind | undefined = deps.drillJob ?? domain.drillJob ?? undefined;
   const agentKeys = createAgentKeyService(deps.store, deps.clock);
   const agent =
     deps.agentRuntimes && deps.agentRuns
@@ -255,6 +292,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       runs: agent.agentRuns,
       ...(health ? { health } : {}),
       ...(hygiene ? { hygiene } : {}),
+      ...(drills ? { drills } : {}),
     });
   // Service catalog (spec 046): the configured one, and the coverage matrix over it. Both read the
   // services above; a catalog handed in without coverage gets the default coverage service.
@@ -308,6 +346,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),
+    ...(drills ? { drills } : {}),
     ...(catalog ? { catalog } : {}),
     ...(coverage ? { coverage } : {}),
     qa: qaPorts,
@@ -337,6 +376,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         clock: deps.clock,
         timeZone: deps.config.timeZone,
         ...(builtHygiene ? { hygieneJob: builtHygiene.job } : {}),
+        ...(drillJob ? { drillJob } : {}),
       }),
     timeline: timelineFor(deps.store, backups, alerts !== null),
     qaService: deps.qaService ?? buildQaService(deps, qaPorts, () => services),

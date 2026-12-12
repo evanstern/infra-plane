@@ -41,6 +41,12 @@
       "path": "packages/runtime-docker"
     },
     {
+      "path": "packages/drill-fake"
+    },
+    {
+      "path": "packages/drill-proxmox"
+    },
+    {
       "path": "packages/host-fake"
     },
     {

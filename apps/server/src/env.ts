@@ -14,6 +14,7 @@ import type {
   CoverageService,
   DetectorService,
   DocumentService,
+  DrillService,
   Gate,
   HealthService,
   HygieneService,
@@ -21,6 +22,7 @@ import type {
   IdentityPort,
   InboxService,
   InventoryService,
+  JobKind,
   Qa,
   QaConfirmations,
   QaReview,
@@ -60,6 +62,10 @@ export interface AppDeps {
   readonly detectors?: DetectorService;
   /** Host hygiene service (spec 048); createApp builds it from the configuration when omitted. */
   readonly hygiene?: HygieneService;
+  /** Restore drills (spec 049); absent when IP_DRILL is unset. Start-up builds it for the gate; createApp builds it from the configuration when omitted. */
+  readonly drills?: DrillService;
+  /** The `drill.propose` job kind (spec 049); built with the drill service and given to the scheduler. */
+  readonly drillJob?: JobKind;
   /** Service catalog (spec 046); createApp builds it from the configuration when omitted. */
   readonly catalog?: CatalogService;
   /** Coverage matrix over the catalog; createApp builds it when a catalog exists and this is omitted. */

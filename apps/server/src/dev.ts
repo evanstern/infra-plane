@@ -109,7 +109,7 @@ const main = async (): Promise<void> => {
 
   // Workload-runtime hosts (spec 044): IP_RUNTIME=fake gives the demo's fake hosts.
   const runtime = buildRuntime(config, { clock })?.inventory;
-  const { inventory, gate, backups } = buildDomainServices({
+  const { inventory, gate, backups, drills, drillJob } = buildDomainServices({
     config,
     store,
     hypervisor,
@@ -153,6 +153,8 @@ const main = async (): Promise<void> => {
     ...(health ? { health } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
+    ...(drills ? { drills: drills.service } : {}),
+    ...(drillJob ? { drillJob } : {}),
     web: { loadHandler: async () => web },
   });
   backups.start();

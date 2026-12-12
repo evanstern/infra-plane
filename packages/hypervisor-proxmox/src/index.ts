@@ -16,6 +16,7 @@ import * as snapshots from "./snapshots.js";
 import * as tasks from "./tasks.js";
 
 export { createPveClient, type PveClient, type PveClientOptions } from "./client.js";
+export { taskStatus as pveTaskStatus } from "./tasks.js";
 
 export interface ProxmoxHypervisorOptions extends PveClientOptions {
   readonly clock?: () => Date;

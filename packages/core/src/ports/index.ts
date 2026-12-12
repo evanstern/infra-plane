@@ -3,6 +3,7 @@ export * from "./alert-intake.js";
 export * from "./backup-source.js";
 export * from "./check-source.js";
 export * from "./context-source.js";
+export * from "./drill-target.js";
 export * from "./errors.js";
 export * from "./host-facts.js";
 export * from "./hypervisor.js";

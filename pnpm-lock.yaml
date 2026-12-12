@@ -307,6 +307,12 @@ importers:
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@infra-plane/drill-fake':
+        specifier: workspace:*
+        version: link:../../packages/drill-fake
+      '@infra-plane/drill-proxmox':
+        specifier: workspace:*
+        version: link:../../packages/drill-proxmox
       '@infra-plane/health-fake':
         specifier: workspace:*
         version: link:../../packages/health-fake
@@ -577,6 +583,29 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/drill-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/drill-proxmox:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+      '@infra-plane/hypervisor-proxmox':
+        specifier: workspace:*
+        version: link:../hypervisor-proxmox
     devDependencies:
       '@infra-plane/config':
         specifier: workspace:*
