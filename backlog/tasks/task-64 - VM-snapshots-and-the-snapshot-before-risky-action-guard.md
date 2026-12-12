@@ -1,10 +1,11 @@
 ---
 id: TASK-64
 title: Snapshot delete and the risky-action snapshot guard
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:52:58Z'
+updated_date: '2026-12-12T01:55:30Z'
 labels:
   - placeholder
   - roadmap
@@ -43,6 +44,22 @@ ordinal: 63000
 
 **Placeholder.** Rescoped 2026-12-11 after TASK-39 merged and the assistant capability cards landed. Write the spec with Spec Kit when its turn comes. Dependencies are proposed, not operator decisions.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 snapshot.delete is a destructive gated plan (one or more names of one VM), approved only on the plan page, with drift when a name is gone
+- [ ] #2 The hypervisor port, Proxmox adapter, fake and contract suite support snapshot delete behind a capability flag
+- [ ] #3 Risky actions are declared in one table and the gate adds the safety snapshot step to every risky plan; rollback's steps are unchanged
+- [ ] #4 A snapshots.propose-cleanup schedule proposes delete plans for safety snapshots past the keep rule and never applies one
+- [ ] #5 The Snapshots tab shows safety snapshots apart, with plan links, the keep-rule marker, Delete and Plan clean-up
+- [ ] #6 No live hypervisor write happens in this card; the Proxmox delete is proven against fixtures
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 050 (specs/050-snapshot-guard): snapshot.delete through the gate (destructive, multi-name), RISKY_ACTIONS guard applied by the gate (rollback first user, unchanged), safety snapshot fields and keep rule, snapshots.propose-cleanup job (propose only), Snapshots tab with safety group. Two phases dispatched to sonnet.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
