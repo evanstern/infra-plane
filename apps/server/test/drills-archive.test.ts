@@ -110,6 +110,17 @@ describe("a service drill in the app", () => {
     ]);
   });
 
+  it("reads a VM subject as not configured when only the archive adapter is", async () => {
+    const vm = (await (await api("GET", "/api/drills?subject=vm:9001")).json()) as {
+      configured: boolean;
+    };
+    expect(vm.configured).toBe(false);
+    const svc = (await (await api("GET", "/api/drills?subject=service:photos")).json()) as {
+      configured: boolean;
+    };
+    expect(svc.configured).toBe(true);
+  });
+
   it("refuses a vm drill: only the archive adapter is configured", async () => {
     const res = await api("POST", "/api/plans", { action: "drill.run", vmid: 9001 });
     expect(res.status).toBeGreaterThanOrEqual(400);

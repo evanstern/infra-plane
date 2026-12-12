@@ -5,7 +5,7 @@ import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { PlanCard } from "../src/components/ds/plan-card";
-import { drillCheckRowsOf } from "../src/lib/drill-checks";
+import { drillCheckRowsOf, UNPACK_SUMMARY } from "../src/lib/drill-checks";
 import { planPatch } from "../src/lib/fixtures";
 
 const NOW = Date.parse("2026-12-09T12:05:00Z");
@@ -52,6 +52,45 @@ const drillPlan = (): PlanDetailView =>
 describe("drillCheckRowsOf", () => {
   it("is empty for a plan with no drill.check step", () => {
     expect(drillCheckRowsOf(planPatch.steps)).toEqual([]);
+  });
+});
+
+describe("a service drill's unpack check (spec 082)", () => {
+  const steps = [
+    {
+      kind: "drill.check",
+      params: {
+        checks: [{ kind: "unpack" }, { kind: "file", path: "data/db.sqlite" }],
+      },
+    },
+  ];
+
+  it("reads as unpacking the archive into the scratch folder, with no login", () => {
+    const rows = drillCheckRowsOf(steps);
+    expect(rows[0]).toEqual({
+      kind: "unpack",
+      summary: UNPACK_SUMMARY,
+      login: null,
+      advisory: false,
+    });
+    expect(UNPACK_SUMMARY).toBe("the archive into the scratch folder");
+  });
+
+  it("is listed first on the plan card, before the file check", () => {
+    const plan = drillPlan();
+    plan.steps = [
+      { ...(plan.steps[0] as PlanDetailView["steps"][number]), params: steps[0]?.params },
+    ];
+    render(
+      <MemoryRouter>
+        <PlanCard plan={plan} nowMs={NOW} />
+      </MemoryRouter>,
+    );
+    const items = within(screen.getByRole("list", { name: "Drill checks" })).getAllByRole(
+      "listitem",
+    );
+    expect(items[0]?.textContent).toBe("unpack the archive into the scratch folder");
+    expect(items[1]?.textContent).toContain("file data/db.sqlite");
   });
 });
 
