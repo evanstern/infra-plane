@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T02:48:38Z'
+updated_date: '2026-12-12T03:07:49Z'
 labels:
   - placeholder
   - roadmap
@@ -44,7 +44,7 @@ ordinal: 64000
 - [ ] #3 Disk expansion is a gated plan that refuses shrink; built and tested against fakes only
 - [ ] #4 GPU passthrough status from the VM config and transcode load from the operator's media-server pick
 - [ ] #5 New hypervisor reads and actions are capability-gated; an adapter without them still passes the contract suite
-- [ ] #6 Open questions Q-A (console sign-in) and Q-B (transcode source) answered by the operator
+- [x] #6 Open questions Q-A (console sign-in) and Q-B (transcode source) answered by the operator
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -61,4 +61,8 @@ Assistant design: add metrics, storage and task-history reads to the hypervisor 
 Product design (TASK-96): Lives on the VM page: a Resources tab, the console as a header action at full size, and disk expansion as an action that makes a plan (docs/design/product/SPEC.md sections 7.2, 14.3). Uses the chart block and chart tokens from TASK-95 (docs/design/design-system/additions-proposal.md section 3.1).
 
 Operator answer 2026-12-12: Q-A = console-only Proxmox user with ticket login (password in Vaultwarden). Evidence: Proxmox forum threads report vncwebsocket 401 with API tokens (research R1).
+
+Operator answer 2026-12-12: Q-B = media-server port, Emby first; GPU passthrough from the VM's hypervisor config.
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(phases 1+2, T001-T006; served= from the implementer's report)
 <!-- SECTION:NOTES:END -->

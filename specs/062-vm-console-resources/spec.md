@@ -28,7 +28,7 @@ assumed to work with the existing token. Asked of the operator:
 - **Q-A. Console sign-in.** Answered by the operator 2026-12-12: a separate console-only Proxmox user (VM.Console on the
   VMs) whose password lives in Vaultwarden; the server logs in for a ticket per session and
   proxies the websocket, behind a hypervisor capability.
-- **Q-B. Transcode load.** Recommended: a media-server port with an Emby adapter (the reference
+- **Q-B. Transcode load.** Answered by the operator 2026-12-12: a media-server port with an Emby adapter (the reference
   deployment's media server); GPU passthrough status from the VM's hypervisor config. Until
   answered the build ships that.
 
