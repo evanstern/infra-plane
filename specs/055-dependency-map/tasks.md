@@ -32,7 +32,7 @@
 
 ## Phase 3b: Config (operator amendment 2026-12-12)
 
-- [ ] T008a `IP_DEPENDENCY_SOURCES` per FR-014 (config schema, startup error naming the doc, wiring filters sources); tests
+- [x] T008a `IP_DEPENDENCY_SOURCES` per FR-014 (config schema, startup error naming the doc, wiring filters sources); tests
 
 ## Phase 4: Web, plans and tabs
 

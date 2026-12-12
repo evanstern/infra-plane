@@ -108,7 +108,12 @@ export const buildDomainServices = (
   const inventory =
     deps.inventory ?? createInventoryService(deps.hypervisor, { clock: deps.clock });
   const dependencyWiring =
-    deps.dependencyWiring ?? buildDependencies({ inventory, runtime, clock: deps.clock });
+    deps.dependencyWiring ?? buildDependencies({
+        inventory,
+        runtime,
+        clock: deps.clock,
+        sources: deps.config.dependencySources,
+      });
   const health =
     deps.health ??
     buildHealth(deps.config, {
@@ -191,7 +196,12 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   const dependencyWiring =
     deps.dependencyWiring ??
     domain.dependencyWiring ??
-    buildDependencies({ inventory: domain.inventory, runtime, clock: deps.clock });
+    buildDependencies({
+      inventory: domain.inventory,
+      runtime,
+      clock: deps.clock,
+      sources: deps.config.dependencySources,
+    });
   const health =
     deps.health ??
     domain.health ??

@@ -152,7 +152,12 @@ export const startHarness = async (
       return realBackups.recordProof(actor, key, input);
     },
   };
-  const dependencyWiring = buildDependencies({ inventory, runtime: opts.runtime ?? null, clock });
+  const dependencyWiring = buildDependencies({
+    inventory,
+    runtime: opts.runtime ?? null,
+    clock,
+    sources: config.dependencySources,
+  });
   const gate = createGate({
     store,
     hypervisor,

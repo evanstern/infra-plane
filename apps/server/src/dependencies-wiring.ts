@@ -4,7 +4,7 @@
 // first, to run recovery), and the gate needs the blast radius, so the catalog is bound late:
 // until then the catalog source is empty and reports nothing missing.
 
-import type { BlastRadiusView, PlanAction } from "@infra-plane/contracts";
+import type { BlastRadiusView, DependencySourceName, PlanAction } from "@infra-plane/contracts";
 import {
   type CatalogService,
   type CatalogSnapshot,
@@ -26,6 +26,8 @@ export interface DependencyWiringOptions {
   readonly inventory: InventoryService;
   readonly runtime?: RuntimeInventoryService | null;
   readonly clock: () => Date;
+  /** IP_DEPENDENCY_SOURCES; null or absent means every source whose port is configured. */
+  readonly sources?: readonly DependencySourceName[] | null;
 }
 
 const NO_CATALOG: CatalogSnapshot = {
@@ -42,6 +44,7 @@ export const buildDependencies = (opts: DependencyWiringOptions): DependencyWiri
     ...(opts.runtime ? { runtime: opts.runtime } : {}),
     catalog: { list: async () => (catalog ? catalog.list() : NO_CATALOG) },
     clock: opts.clock,
+    ...(opts.sources ? { enabled: opts.sources } : {}),
   });
   return {
     service,

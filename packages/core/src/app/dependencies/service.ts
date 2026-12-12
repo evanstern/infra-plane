@@ -5,6 +5,7 @@ import {
   DEPENDENCY_ENTITY_KEY_RE,
   type DependenciesResponse,
   type DependencyGraphView,
+  type DependencySourceName,
   type PlanAction,
 } from "@infra-plane/contracts";
 import { GateError } from "../../domain/plan.js";
@@ -17,6 +18,7 @@ import {
   type DependencySource,
   hypervisorSource,
   runtimeSource,
+  SourceFailure,
 } from "./sources.js";
 
 export interface DependencyService {
@@ -41,17 +43,34 @@ export interface DependencyService {
 
 export interface DependencyServiceOptions extends DependencyInputs {
   readonly clock: () => Date;
+  /**
+   * The built-in sources switched on (FR-014). Absent: every source whose port is given. A source
+   * named here whose port is absent is reported as missing; one left out is not read at all.
+   */
+  readonly enabled?: readonly DependencySourceName[];
   /** Extra sources (shares, IaC) appended after the built-in three. */
   readonly sources?: readonly DependencySource[];
 }
 
+const absentCatalogSource: DependencySource = {
+  name: "catalog",
+  async read() {
+    throw new SourceFailure("The service catalog is not configured.");
+  },
+};
+
 export const createDependencyService = (opts: DependencyServiceOptions): DependencyService => {
   const sources = (): DependencySource[] => {
+    const on = (n: DependencySourceName): boolean => !opts.enabled || opts.enabled.includes(n);
+    // Without an explicit list the runtime source is always built (it reports a missing runtime),
+    // and the catalog source exists only when a catalog is given.
     const cat = catalogSource(opts);
+    const named = opts.enabled?.includes("catalog") && !cat;
     return [
-      hypervisorSource(opts),
-      runtimeSource(opts),
-      ...(cat ? [cat] : []),
+      ...(on("hypervisor") ? [hypervisorSource(opts)] : []),
+      ...(on("runtime") ? [runtimeSource(opts)] : []),
+      ...(on("catalog") && cat ? [cat] : []),
+      ...(named ? [absentCatalogSource] : []),
       ...(opts.sources ?? []),
     ];
   };

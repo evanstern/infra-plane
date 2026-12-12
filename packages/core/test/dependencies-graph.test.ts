@@ -318,3 +318,24 @@ describe("blast radius through the service", () => {
     expect(r.missing.map((m) => m.source)).toEqual(["runtime"]);
   });
 });
+
+describe("enabled sources (FR-014)", () => {
+  it("reads only the sources named; a source left out is not read and not reported", async () => {
+    const g = await make({ enabled: ["hypervisor", "catalog"] }).graph();
+    expect(g.edges.some((e) => e.relation === "runs-on" && e.from.startsWith("stack:"))).toBe(
+      false,
+    );
+    expect(g.edges.some((e) => e.relation === "depends-on")).toBe(true);
+    expect(g.missing).toEqual([]);
+  });
+
+  it("a named source whose port is absent is reported as missing", async () => {
+    const g = await make({ enabled: ["runtime"], runtime: undefined }).graph();
+    expect(g.missing.map((m) => m.source)).toEqual(["runtime"]);
+  });
+
+  it("an empty list reads nothing", async () => {
+    const g = await make({ enabled: [] }).graph();
+    expect(g.edges).toEqual([]);
+  });
+});
