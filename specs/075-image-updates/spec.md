@@ -10,9 +10,7 @@
 and the operator can open a bump pull request from it." Scope: image update inbox (D7). Builds on
 the forge adapter (TASK-53, spec 072) and the LLM port for summaries. New port: an image-update
 source. Open question: "if a realm already runs an update bot, read its PRs rather than open new
-ones". The source question was put once on the W3-OC-1/OC-2 card on 2026-12-12; this spec is
-written against the recommended answer ("Renovate PRs + registry check": one port, two real
-adapters chosen in config) and is amended if the operator picks otherwise. Writes are built against
+ones". The source question was put once on the W3-OC-1/OC-2 card; the operator chose "Renovate PRs + registry check" on 2026-12-12 (one port, two real adapters chosen in config). Writes are built against
 fakes; a live run needs the operator's go-ahead (W3-OC-3).
 
 ## Context
