@@ -66,3 +66,48 @@ depends on it. Both adapters would change in one place each (`compileLogsQL`, `c
 
 `countOverTime` returns the buckets the store reports, ascending. Neither adapter fills empty
 buckets; the core fills gaps for the chart.
+
+## D6. Grouped selectors resolve D4 (T005a)
+
+On the operator's amendment the port takes `selectors: LabelSelector[][]` (AND inside a group, OR
+between groups; research R1). Empty groups are ignored and no non-empty group means every stream.
+`logs-fake` writes `{a="x", b="y" or c="z"}` (comma ANDs, `or` separates groups); `logs-victoria`
+writes adjacent field filters for an AND, parenthesised when a group has several selectors, and
+`( ... or ... )` between groups. The contract suite gained cases 7 (OR of groups), 7b (AND inside a
+group) and 7c (empty list).
+
+## D7. Loki endpoints and shapes are unverified (T005b)
+
+`logs-loki` was written from research R2b and recalled documentation, against a local fixture
+server only; no live Loki was contacted. To check against a live instance before production:
+
+- `GET /loki/api/v1/query_range` with `query`, `start`, `end` (nanosecond epoch strings), `limit`,
+  `direction=backward`; the answer `{status:"success", data:{resultType:"streams", result:[{stream,
+  values:[[ns, line]]}]}}`. The fixture treats `start` as inclusive and `end` as exclusive.
+- Counts: `sum(count_over_time(<log query>[<n>s]))` with `step=<n>s`, answering
+  `resultType:"matrix"` with `values:[[unixSeconds, "count"]]`. A step with no lines is assumed to
+  be absent, not zero; the core fills gaps (D5).
+- `X-Scope-OrgID`, bearer and basic headers; an empty selector list as `{host=~".+"}` (the host
+  label name is configurable, default `host`).
+- Level as a label filter `| level="error"` (works for a stream label or structured metadata; a
+  store that keeps the level inside the line needs a different compile). Terms use `|=`, which is
+  case-sensitive, unlike the fake and the LogsQL adapter's fixture.
+- Loki's own limits (max entries, max series, query time range, max concurrent queries) surface as
+  a 4xx and become `Invalid` with the redacted message; a 429 becomes `Unreachable`.
+- A native query must be a log query (the adapter refuses text starting with a metric function
+  such as `sum(` or `rate(`, and a non-streams answer).
+
+## D8. Loki groups run as parallel queries (T005b)
+
+Each group is one LogQL query (at most 10, else `Invalid`, which the service maps to
+`logs.bad_query`), each asked for `limit + 1` lines, merged newest first by nanosecond time and cut
+to `limit`; `more` is true when the merge holds more than `limit`. A line that two overlapping
+groups both match is returned once (equal time, stream labels and text); counts of overlapping
+groups are simply summed and may double count. `compile()` shows the first group's query with
+" (+n more streams)".
+
+## D9. Loki count buckets are epoch-aligned steps (T005b)
+
+Evaluation points sit on epoch multiples of the step and count the step before them, so a bucket
+starts at point minus step. The first and last buckets can include lines up to one step outside
+`from` and `to`. Chart and gap filling use the same epoch grid.

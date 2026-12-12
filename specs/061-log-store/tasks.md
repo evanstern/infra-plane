@@ -22,7 +22,7 @@
 - [x] T005 packages/logs-victoria: compile tests, fixture-server tests, adapter (R2)
 
 - [x] T005a Grouped selectors (`LabelSelector[][]`, research R1 as amended): port type, contract suite, logs-fake and logs-victoria compile
-- [ ] T005b packages/logs-loki: LogQL compile tests, fixture-server tests, adapter (R2b)
+- [x] T005b packages/logs-loki: LogQL compile tests, fixture-server tests, adapter (R2b)
 
 ## Phase 2: Core
 

@@ -685,6 +685,16 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/logs-loki:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/logs-victoria:
     dependencies:
       '@infra-plane/core':
