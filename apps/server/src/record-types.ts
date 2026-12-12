@@ -42,4 +42,5 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "postmortem",
   "expiry-reading",
   "expiry-windows",
+  "engine-call",
 ];

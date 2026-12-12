@@ -65,6 +65,9 @@ import {
   driftChecksResponseSchema,
   driftReportSchema,
   drillsResponseSchema,
+  type EngineDetail,
+  type EngineList,
+  type EngineSummary,
   type EntityHealthView,
   type ErrorCode,
   type EvalRunList,
@@ -73,6 +76,8 @@ import {
   type ExpiryReportView,
   type ExpiryWindowsPatch,
   type ExpiryWindowsView,
+  engineDetailSchema,
+  engineListSchema,
   entityHealthSchema,
   errorEnvelopeSchema,
   evalRunListSchema,
@@ -200,7 +205,6 @@ import {
   type ShareView,
   type SnapshotListView,
   type SnapshotView,
-  type SourceSettingsList,
   type StackDetail,
   type StackDrift,
   type StartInvestigationRequest,
@@ -217,7 +221,6 @@ import {
   shareDetailSchema,
   shareViewSchema,
   snapshotListSchema,
-  sourceSettingsListSchema,
   stackDetailSchema,
   stackDriftSchema,
   storageInstanceViewSchema,
@@ -1204,12 +1207,21 @@ export function createDrillCleanupPlan(targetId: string, csrf: string | null): P
   });
 }
 
-// ---- Settings > Sources (spec 071) ----
+// ---- Context engines (spec 082) ----
 
-export type { SourceSettingsList };
+export type { EngineDetail, EngineList, EngineSummary };
 
-export function getSourceSettings(): Promise<SourceSettingsList> {
-  return request("/api/settings/sources", null, sourceSettingsListSchema);
+/** The engine list. A failed read rejects; none configured is an empty list. */
+export function getEngines(): Promise<EngineList> {
+  return request("/api/engines", null, engineListSchema);
+}
+
+/** One engine's Overview facts; null when no engine has the name. */
+export function getEngine(name: string): Promise<EngineDetail | null> {
+  return orAbsent(
+    () => request(`/api/engines/${encodeURIComponent(name)}`, null, engineDetailSchema),
+    null,
+  );
 }
 
 // ---- Patching (spec 063) ----

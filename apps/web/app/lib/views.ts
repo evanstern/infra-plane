@@ -22,6 +22,8 @@ export type ViewKind =
   | "service-tab"
   | "share"
   | "share-tab"
+  | "engines"
+  | "engine"
   | "storage"
   | "expiry"
   | "backups"
@@ -162,6 +164,16 @@ export function shareTabView(tab: string): ViewHandle {
     };
   };
 }
+
+export const enginesView: ViewHandle = () => {
+  return { key: "estate:engines", name: "Context engines", icon: "view", kind: "engines" };
+};
+
+export const engineView: ViewHandle = (data, { params }) => {
+  const engine = params.engine ?? "";
+  const name = nameOf(record(record(data)?.detail)?.engine) ?? engine;
+  return { key: `engine:${engine}`, name, icon: "view", kind: "engine", subject: name };
+};
 
 export const storageReportView: ViewHandle = () => {
   return { key: "estate:storage", name: "Storage", icon: "view", kind: "storage" };
@@ -468,6 +480,10 @@ export function suggestionsFor(view: ViewInfo): string[] {
         return [`What changed on ${s} recently?`, `When was ${s} last remounted?`];
       }
       return [`When will ${s} fill?`, `Which hosts mount ${s}?`];
+    case "engines":
+      return ["Which engine answered most questions last week?", "Is any engine slow?"];
+    case "engine":
+      return [`Why might ${s} be slow?`, `What does ${s} report about itself?`];
     case "storage":
       return ["Which storage will fill soonest?", "Are any mounts stale?"];
     case "expiry":

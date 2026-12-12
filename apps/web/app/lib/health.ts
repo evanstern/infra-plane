@@ -8,6 +8,7 @@ import type {
   MetricsSampleView,
 } from "@infra-plane/contracts";
 import { type EntityHealth, getEntityHealth } from "~/lib/api";
+import { engineAddress } from "~/lib/engines";
 import { parseStackKey, stackAddress } from "~/lib/runtime";
 import { serviceAddress } from "~/lib/services";
 import { shareKeyAddress } from "~/lib/storage";
@@ -41,6 +42,8 @@ export function entityLabel(key: string | null): string {
       return `Service ${rest}`;
     case "share":
       return `Share ${rest}`;
+    case "engine":
+      return `Engine ${rest}`;
     case "stack":
     case "workload": {
       const parsed = parseStackKey(rest);
@@ -62,6 +65,7 @@ export function entityHref(key: string | null): string | null {
   if (kind === "node") return nodeAddress(rest);
   if (kind === "service") return serviceAddress(rest);
   if (kind === "share") return shareKeyAddress(key);
+  if (kind === "engine") return engineAddress(rest);
   if (kind === "stack") {
     const parsed = parseStackKey(rest);
     return parsed ? stackAddress(parsed.host, parsed.stack) : null;

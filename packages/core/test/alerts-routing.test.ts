@@ -314,7 +314,7 @@ describe("delivery queue", () => {
   });
 
   it("retries an unreachable notifier with 5 s, 30 s, 2 min backoff, then stops after 4 attempts", async () => {
-    const port = fakeNotifier(() => new PortError("Unreachable", "down token=abc"));
+    const port = fakeNotifier(() => new PortError("Unreachable", "down token=SECRET_tok_zq"));
     const { queue, records, timers, fire } = setup(port);
     queue.enqueue(job());
     await queue.idle();
@@ -332,7 +332,7 @@ describe("delivery queue", () => {
       [4, "failed", "Unreachable"],
     ]);
     expect(queue.waiting()).toBe(0);
-    expect(JSON.stringify(recs)).not.toContain("abc");
+    expect(JSON.stringify(recs)).not.toContain("SECRET_tok_zq");
   });
 
   it("succeeds on a later attempt and stops retrying", async () => {

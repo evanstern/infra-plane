@@ -67,7 +67,7 @@ const stubFetch = (routes: Record<string, (call: Call) => Response>) => {
         body: init?.body ? JSON.parse(String(init.body)) : undefined,
       };
       // The Sources line reads the configured sources (spec 071); not a call these tests are about.
-      if (!url.endsWith("/api/settings/sources")) calls.push(call);
+      if (!url.endsWith("/api/engines")) calls.push(call);
       const handler = routes[`${call.method} ${url}`];
       return handler ? handler(call) : json({ error: { code: "not-found", message: "no" } }, 404);
     }),

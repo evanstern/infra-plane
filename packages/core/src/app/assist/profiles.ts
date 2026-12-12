@@ -137,6 +137,42 @@ export const ASSIST_PROFILES: readonly AssistProfile[] = [
       "operator confirms before an agent run starts.",
   }),
   profile({
+    id: "estate.engines",
+    name: "Context engines",
+    tools: [],
+    writes: none,
+    intents: ["navigate"],
+    suggestions: [
+      { prompt: "Which engine answered most of last week's questions?", effect: "read" },
+      { prompt: "Which engine is slowest right now?", effect: "read" },
+    ],
+    preamble:
+      "The operator is looking at the list of context engines: the external systems every " +
+      "question is searched against. Each row shows its adapter, its state from infra-plane's own " +
+      "search calls, its last search latency and its citations over 7 days. Answer from the " +
+      "history and the cited sources; say when you cannot tell. A write to an engine is not " +
+      "offered from here.",
+    limit: "On the engine list the assistant only reads; nothing here changes an engine.",
+  }),
+  profile({
+    id: "estate.engine",
+    name: "Context engine",
+    tools: [],
+    writes: none,
+    intents: ["navigate"],
+    suggestions: [
+      { prompt: "Why might {subject} be slow?", effect: "read" },
+      { prompt: "What does {subject} report about itself?", effect: "read" },
+    ],
+    preamble:
+      "The operator is on one context engine's page. The context names the engine; its adapter, " +
+      "its state (reachable, slow, unreachable or not searched yet, derived from infra-plane's own " +
+      "search calls) and what its adapter reports through capabilities() are on the page. Explain " +
+      "from the history and cited sources, and say when you cannot tell. Never ask for or show a " +
+      "URL, a token or a header of an engine: none is known here.",
+    limit: "On an engine's page the assistant only reads; nothing here changes an engine.",
+  }),
+  profile({
     id: "estate.changes",
     name: "Changes",
     tools: ["list_timeline"],

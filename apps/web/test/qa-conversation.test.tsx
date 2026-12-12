@@ -564,7 +564,8 @@ describe("QaConversation", () => {
       "fetch",
       vi.fn(async (input: unknown, init?: RequestInit) => {
         if (isHistory(input, init)) return emptyHistory();
-        if (String(input).endsWith("/api/settings/sources")) return Response.json({ sources: [] });
+        if (String(input).endsWith("/api/engines"))
+          return Response.json({ engines: [], adapters: 0 });
         // The Capture menu reads what the deployment captures (spec 072); not the turn's request.
         if (String(input).endsWith("/api/qa/capture"))
           return Response.json({ kinds: [], repos: [] });
