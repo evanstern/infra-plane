@@ -46,3 +46,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0040](0040-restore-drill-target-port.md)              | Restore-drill target port                                                 | Accepted           |
 | [0041](0041-risky-action-snapshot-guard.md)            | Risky-action snapshot guard and propose-only retention                    | Accepted           |
 | [0042](0042-host-actions-port.md)                      | Host-actions port, a separate patch account and a fixed patch script      | Accepted           |
+| [0050](0050-sentence-provenance.md)                    | Sentence provenance and source disagreement                               | Accepted           |

@@ -36,7 +36,12 @@ export const LEVEL3_REASONS = [
   "interrupted",
 ] as const;
 
+/** Where a claim sentence stands on its sources (spec 069, ADR-0050). */
+export const PROVENANCE_VALUES = ["documented", "observed", "inferred"] as const;
+
 export const answerStateSchema = z.enum(ANSWER_STATES);
+export const provenanceSchema = z.enum(PROVENANCE_VALUES);
+export type Provenance = z.infer<typeof provenanceSchema>;
 export const abstainReasonSchema = z.enum(ABSTAIN_REASONS);
 export const level3StateSchema = z.enum(LEVEL3_STATES);
 export const level3VerdictSchema = z.enum(LEVEL3_VERDICTS);
@@ -71,6 +76,14 @@ export const citationViewSchema = z.object({
 });
 export type CitationView = z.infer<typeof citationViewSchema>;
 
+/** Two supplied sources the model marked as disagreeing; `live` is the live side, if any (spec 069). */
+export const disagreementSchema = z.object({
+  a: z.string(),
+  b: z.string(),
+  live: z.string().nullable(),
+});
+export type Disagreement = z.infer<typeof disagreementSchema>;
+
 export const sentenceViewSchema = z.object({
   index: z.number(),
   text: z.string(),
@@ -78,6 +91,10 @@ export const sentenceViewSchema = z.object({
   uncited: z.boolean(),
   /** True for a section label; it makes no claim and carries no citations (spec 016). */
   heading: z.boolean(),
+  /** Null for a heading, an uncited sentence, or one whose citations are all unsupported (spec 069). */
+  provenance: provenanceSchema.nullable(),
+  /** Set when the model marked two sources as disagreeing (spec 069). */
+  disagreement: disagreementSchema.optional(),
 });
 export type SentenceView = z.infer<typeof sentenceViewSchema>;
 

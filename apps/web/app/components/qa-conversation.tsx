@@ -13,6 +13,11 @@ import { type ChipFreshness, CitationChip } from "@infra-plane/ui/components/ds/
 import { Confirmation } from "@infra-plane/ui/components/ds/confirmation";
 import { DisplayBlock, type PlanHooks } from "@infra-plane/ui/components/ds/display-blocks";
 import { PlanBlock } from "@infra-plane/ui/components/ds/plan-block";
+import {
+  type DisagreementSide,
+  ProvenanceMark,
+  SourcesDisagreeMark,
+} from "@infra-plane/ui/components/ds/provenance";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { StepsLine } from "@infra-plane/ui/components/ds/tool-steps";
 import { ViewActionLine } from "@infra-plane/ui/components/ds/view-action-line";
@@ -120,6 +125,18 @@ function useFreshness(answerId: string | null): {
   return { onOpen, of };
 }
 
+/** One side of a sentence's disagreement, from the citation that carries its excerpt. */
+function sideOf(c: SentenceView["citations"][number]): DisagreementSide {
+  return {
+    handle: c.handle,
+    source: `${c.source}: ${c.title}`,
+    version: c.ref.version,
+    updatedAt: c.updatedAt,
+    kind: c.kind,
+    snippet: c.snippet,
+  };
+}
+
 /** A sentence with each `[Sn]` marker replaced by its chip. Cited chunks never marked in the text follow. */
 export function SentenceText({
   sentence,
@@ -159,6 +176,12 @@ export function SentenceText({
       />
     );
   };
+  const sideA = sentence.disagreement ? byHandle.get(sentence.disagreement.a) : undefined;
+  const sideB = sentence.disagreement ? byHandle.get(sentence.disagreement.b) : undefined;
+  const disagreement =
+    sentence.disagreement && sideA && sideB
+      ? { a: sideOf(sideA), b: sideOf(sideB), live: sentence.disagreement.live }
+      : null;
   const content = (
     <>
       {parts.map((part, i) => {
@@ -167,6 +190,13 @@ export function SentenceText({
         return <Fragment key={i}>{m?.[1] ? chip(m[1]) : renderInline(part)}</Fragment>;
       })}
       {sentence.citations.filter((c) => !used.has(c.handle)).map((c) => chip(c.handle))}
+      {!sentence.heading && sentence.provenance ? (
+        <>
+          {" "}
+          <ProvenanceMark value={sentence.provenance} />
+        </>
+      ) : null}
+      {disagreement ? <SourcesDisagreeMark {...disagreement} /> : null}
       {sentence.uncited && !sentence.heading ? (
         <>
           {" "}

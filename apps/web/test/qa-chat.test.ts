@@ -24,6 +24,7 @@ const sentence = (index: number, handles: string[] = ["S1"]) => ({
   text: `Claim ${index} ${handles.map((h) => `[${h}]`).join("")}.`,
   citations: handles.map((h) => cite(h)),
   uncited: false,
+  provenance: null,
   heading: false,
 });
 
