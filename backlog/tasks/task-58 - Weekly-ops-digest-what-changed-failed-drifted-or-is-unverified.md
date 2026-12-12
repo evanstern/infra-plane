@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T01:30:01Z'
+updated_date: '2026-12-12T01:40:43Z'
 labels:
   - placeholder
   - roadmap
@@ -65,6 +65,9 @@ Phase 2 (T006-T009) done: 5ec708f..f7dabf2. Full check 134/135 (store-postgres).
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Merge of main (TASK-56, TASK-42) resolved in d476292; full check 142/143 (store-postgres); MCP goldens equal main.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+CI e2e fix (cf2f339): the timeline no-repeat check first ran once digest rows pushed the demo timeline past one page, and found two demo backup fixtures with the same CI-set mtime rendering identical rows. CI now backdates each fixture to its file-name date (scripts/backdate-demo-backups.sh); server tests prove no id repeats.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
