@@ -19,6 +19,11 @@ export function HydrateFallback() {
   return <p className="text-sm text-muted-foreground">Loading...</p>;
 }
 
-export default function ShareHealthTab({ loaderData }: Route.ComponentProps) {
-  return <EntityHealthTab loaderData={loaderData} />;
+export default function ShareHealthTab({ loaderData, params }: Route.ComponentProps) {
+  return (
+    <EntityHealthTab
+      loaderData={loaderData}
+      expiryEntity={`share:${params.instance}/${params.share}`}
+    />
+  );
 }

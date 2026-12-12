@@ -10,7 +10,7 @@ Commit as `TASK-41 T0xx: <summary>`. Tests first.
 
 ## Phase 2: Web
 
-- [ ] T003 Web tests, then build: Expiry report, Health tab Expiry section, matrix column, Settings → Expiry windows, Reports nav link, state pills
+- [x] T003 Web tests, then build: Expiry report, Health tab Expiry section, matrix column, Settings → Expiry windows, Reports nav link, state pills
 - [ ] T004 e2e: report order, Inbox groups after advancing the fake clock via the control port, windows edit
 - [ ] T005 Screenshots into `specs/065-expiry-watch/screens/` (report light and dark, Settings section)
 - [ ] T006 `pnpm check` and record totals

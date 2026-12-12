@@ -440,6 +440,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         inbox,
         ...(runtime ? { runtime } : {}),
         ...(health ? { health } : {}),
+        ...(expiry ? { expiry } : {}),
       });
   const catalog: CatalogService | undefined = deps.catalog ?? builtCatalog?.catalog;
   catalogRef = catalog;
@@ -453,6 +454,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
           inbox,
           ...(runtime ? { runtime } : {}),
           ...(health ? { health } : {}),
+          ...(expiry ? { expiry } : {}),
         })
       : undefined);
   dependencyWiring.bindCatalog(catalog);

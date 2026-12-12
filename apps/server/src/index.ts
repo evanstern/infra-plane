@@ -329,6 +329,7 @@ const main = async (): Promise<void> => {
     inbox,
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
+    ...(expiry ? { expiry } : {}),
   });
   const logsFakeStore = config.logs?.source === "fake" ? createDemoLogs({ clock }) : undefined;
   let logsControl: LogsControl | null = null;

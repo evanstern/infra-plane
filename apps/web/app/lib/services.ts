@@ -28,6 +28,7 @@ export const COLUMN_LABELS: Readonly<Record<CoverageColumn, string>> = {
   monitored: "Monitored",
   "backed-up": "Backed up",
   "restore-tested": "Restore-tested",
+  expiry: "Expiry",
   documented: "Documented",
   "image-pinned": "Image-pinned",
   "log-capped": "Log-capped",
@@ -37,6 +38,7 @@ export const COLUMN_LABELS: Readonly<Record<CoverageColumn, string>> = {
 export function columnHeadingHref(column: CoverageColumn): string | null {
   if (column === "monitored") return "/estate/reports/health";
   if (column === "backed-up" || column === "restore-tested") return "/estate/reports/backups";
+  if (column === "expiry") return "/estate/reports/expiry";
   return null;
 }
 
@@ -46,6 +48,7 @@ const FINE: Readonly<Record<string, ReadonlySet<string>>> = {
   check: new Set(["up"]),
   verification: new Set(["verified"]),
   "restore-proof": new Set(["passed"]),
+  expiry: new Set(["valid"]),
 };
 
 /** True for a cell that is a gap: a coverage gap, a backup flag, or a check or proof that is not fine. */

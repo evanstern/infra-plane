@@ -19,6 +19,6 @@ export function HydrateFallback() {
   return <p className="text-sm text-muted-foreground">Loading...</p>;
 }
 
-export default function StackHealthTab({ loaderData }: Route.ComponentProps) {
-  return <EntityHealthTab loaderData={loaderData} />;
+export default function StackHealthTab({ loaderData, params }: Route.ComponentProps) {
+  return <EntityHealthTab loaderData={loaderData} expiryEntity={`stack:${params.stack}`} />;
 }
