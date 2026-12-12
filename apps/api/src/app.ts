@@ -5,6 +5,7 @@
 //   /api   operator session cookie only; any Authorization header → 401, audited.
 import { Hono } from "hono";
 import { agentKeyRoutes } from "./api/agent-keys.js";
+import { alertsMachineRoutes, alertsRoutes } from "./api/alerts.js";
 import { assistRoutes } from "./api/assist.js";
 import { auditRoutes } from "./api/audit.js";
 import { backupRoutes } from "./api/backups.js";
@@ -30,6 +31,10 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
     await next();
   });
 
+  // Machine endpoints carry the sender's own bearer token, so they sit before the session and
+  // Authorization checks below (spec 059).
+  app.route("/alerts", alertsMachineRoutes());
+
   app.use("*", async (c, next) => {
     if (c.req.header("authorization") !== undefined) {
       await services.audit.record({
@@ -50,6 +55,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.use("*", requireSession, requireCsrf());
 
   app.route("/agent-keys", agentKeyRoutes());
+  app.route("/alerts", alertsRoutes());
   app.route("/assist", assistRoutes());
   app.route("/backups", backupRoutes());
   app.route("/health", healthRoutes());

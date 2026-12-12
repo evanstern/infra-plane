@@ -3,6 +3,7 @@
 import { createArchiveBackupSource } from "@infra-plane/backup-archive";
 import { createHypervisorBackupSource } from "@infra-plane/backup-hypervisor";
 import {
+  type AlertService,
   type AuditEntry,
   type BackupService,
   type BackupSourcePort,
@@ -11,6 +12,7 @@ import {
   createGate,
   createInventoryService,
   createQaConfirmations,
+  type DetectorService,
   type Gate,
   GateError,
   type HealthService,
@@ -77,6 +79,14 @@ export const startHarness = async (
     runtime?: RuntimeInventoryService;
     /** The health service (spec 045); absent means createApp builds one when a runtime is given. */
     health?: HealthService;
+    /**
+     * The alert and detector services (spec 059), built over the harness's store and clock;
+     * absent means the feature is off and every alert route answers 404.
+     */
+    alerts?: (ctx: { store: RecordStorePort; clock: () => Date; backups: BackupService }) => {
+      alerts: AlertService;
+      detectors?: DetectorService;
+    };
     /** A registry holding record operations: the confirmations service settles over it. */
     recordRegistry?: OperationRegistry;
   } = {},
@@ -160,6 +170,7 @@ export const startHarness = async (
     },
   });
   await backups.refreshNow();
+  const alertServices = opts.alerts?.({ store, clock, backups });
   const app = createApp({
     config,
     store,
@@ -172,6 +183,8 @@ export const startHarness = async (
     clock,
     ...(opts.runtime ? { runtime: opts.runtime } : {}),
     ...(opts.health ? { health: opts.health } : {}),
+    ...(alertServices ? { alerts: alertServices.alerts } : {}),
+    ...(alertServices?.detectors ? { detectors: alertServices.detectors } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),
     ...(opts.recordRegistry
       ? {

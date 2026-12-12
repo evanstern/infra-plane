@@ -44,7 +44,7 @@
 ## Phase 5: Server and API
 
 - [x] T015 Config `IP_ALERTS_FILE` (validated; secrets from named env vars), `IP_ALERTS=fake` demo; wiring; demo compose
-- [ ] T016 Routes per contract (intake and heartbeat with token, size limit, rate limit; reads; test-send operator-only); tests
+- [x] T016 Routes per contract (intake and heartbeat with token, size limit, rate limit; reads; test-send operator-only); tests
 
 ## Phase 6: Web, Inbox, e2e, docs
 
