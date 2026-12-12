@@ -14,6 +14,7 @@ export default [
     index("routes/estate.nodes.$node._index.tsx"),
     route("health", "routes/estate.nodes.$node.health.tsx"),
     route("changes", "routes/estate.nodes.$node.changes.tsx"),
+    route("logs", "routes/estate.nodes.$node.logs.tsx"),
   ]),
   route("estate/vms/:vmid", "routes/estate.vms.$vmid.tsx", [
     index("routes/estate.vms.$vmid._index.tsx"),
@@ -21,6 +22,7 @@ export default [
     route("snapshots", "routes/estate.vms.$vmid.snapshots.tsx"),
     route("health", "routes/estate.vms.$vmid.health.tsx"),
     route("changes", "routes/estate.vms.$vmid.changes.tsx"),
+    route("logs", "routes/estate.vms.$vmid.logs.tsx"),
   ]),
   route("estate/stacks/:stack", "routes/estate.stacks.$stack.tsx", [
     index("routes/estate.stacks.$stack._index.tsx"),

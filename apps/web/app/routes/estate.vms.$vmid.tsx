@@ -10,6 +10,7 @@ import {
   getBackupCapabilities,
   getBackups,
   getInventory,
+  getLogStore,
   getRuntimeHosts,
   isSignedOut,
   listAgentRuntimes,
@@ -32,7 +33,7 @@ export function meta({ params }: Route.MetaArgs) {
 // shows only when the VM has something to show on it, so the loader reports the tab ids.
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return loadSignedIn(async () => {
-    const [inventory, canBackUp, subjects, hosts, hasAgentRuntime, health, hygiene] =
+    const [inventory, canBackUp, subjects, hosts, hasAgentRuntime, health, hygiene, logStore] =
       await Promise.all([
         getInventory(),
         getBackupCapabilities().then(
@@ -55,6 +56,8 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
         loadEntityHealthOrNull(`vm:${params.vmid}`),
         // Collected host hygiene also fills the tab (spec 048); a failed read leaves it to health.
         loadHygieneOrNull(`vm:${params.vmid}`),
+        // The Logs tab shows only when a log store exists (spec 061).
+        getLogStore(),
       ]);
     const vm = inventory.vms.find((v) => String(v.vmid) === params.vmid) ?? null;
     const tabs = vm
@@ -63,6 +66,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
           "snapshots",
           ...(hasHealthContent(health) || hasHygieneContent(hygiene) ? ["health"] : []),
           "changes",
+          ...(logStore ? ["logs"] : []),
           ...(subjects.includes(`vm:${vm.vmid}`) ? ["backups"] : []),
         ]
       : [];

@@ -2,9 +2,12 @@
 // redacted result into a display payload. A payload holds only values copied from the result; the
 // column labels, the entity kind and the cap line are the only words the code adds.
 import {
+  type ChartPayload,
   ENTITY_MAX_FACTS,
   type EntityPayload,
   LOG_MAX_LINES,
+  type LogQueryInput,
+  logReportPath,
   type Scalar,
   TABLE_MAX_ROWS,
   type TableColumn,
@@ -325,6 +328,68 @@ export const getTaskLogDisplay: OperationDisplay<{ planId: string }, Obj> = {
     };
   },
   openFullSize: (input) => `/plans/${encode(input.planId)}`,
+};
+
+/** query_logs (spec 061): the store's lines as a log block, oldest first so the block ends on the newest. */
+export const queryLogsDisplay: OperationDisplay<LogQueryInput, Obj> = {
+  defaultKind: "log",
+  kinds: ["log"],
+  project: (stored) => {
+    const raw = unwrapUntrusted(stored);
+    const r: Obj = isObj(raw) ? raw : {};
+    const all = Array.isArray(r.lines) ? r.lines : [];
+    // The result is newest first; the cap keeps the newest lines.
+    const lines = all
+      .slice(0, LOG_MAX_LINES)
+      .flatMap((l) => {
+        if (!isObj(l) || typeof l.text !== "string") return [];
+        return [{ at: typeof l.at === "string" ? l.at : null, text: l.text }];
+      })
+      .reverse();
+    return {
+      payload: { lines },
+      cap: all.length > LOG_MAX_LINES ? { shown: lines.length, total: all.length } : null,
+      fallbackText: lines.map((l) => (l.at === null ? l.text : `${l.at} ${l.text}`)).join("\n"),
+    };
+  },
+  openFullSize: (input) => logReportPath(input),
+};
+
+/** count_logs (spec 061): the buckets as a chart; the data is the table behind it. */
+export const countLogsDisplay: OperationDisplay<LogQueryInput, Obj> = {
+  defaultKind: "chart",
+  kinds: ["chart"],
+  project: (result) => {
+    const points = (Array.isArray(result.buckets) ? result.buckets : []).flatMap((b) =>
+      isObj(b) && typeof b.at === "string" && typeof b.count === "number"
+        ? [{ t: b.at, v: b.count }]
+        : [],
+    );
+    const last = points[points.length - 1];
+    const lastValueText = last ? `${last.v} lines` : "no lines";
+    const payload: ChartPayload = {
+      series: [{ label: "Lines", points }],
+      threshold: null,
+      unit: "lines",
+      lastValueText,
+      table: {
+        columns: [
+          { key: "t", label: "Time", type: "time" },
+          { key: "v", label: "Lines", type: "number" },
+        ],
+        rows: points.map((p) => ({ t: p.t, v: p.v })),
+      },
+    };
+    return {
+      payload,
+      cap: null,
+      fallbackText: [
+        `Log lines over time, newest ${lastValueText}`,
+        ...points.map((p) => `${p.t} | ${p.v}`),
+      ].join("\n"),
+    };
+  },
+  openFullSize: (input) => logReportPath(input),
 };
 
 /** Checks that a request's options fit the kind: columns and filter are for tables only. */

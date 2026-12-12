@@ -8,9 +8,11 @@ import {
   getBackupSubject,
   getCoverage,
   getInventory,
+  getLogStore,
   getRuntimeHosts,
   getService,
   getStackDetail,
+  type LogStore,
   listTimeline,
 } from "~/lib/api";
 import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
@@ -42,6 +44,8 @@ export interface ServiceLayoutData {
   backupKey: string | null;
   /** The last few changes on the service (or its stack), newest first, for the Overview. */
   recent: TimelineEventView[];
+  /** The log store (spec 061); null when none is configured. */
+  logStore?: LogStore | null;
 }
 
 /** How many changes the Overview lists. */
@@ -58,6 +62,7 @@ const EMPTY = (name: string): ServiceLayoutData => ({
   health: null,
   backupKey: null,
   recent: [],
+  logStore: null,
 });
 
 /** Loads the service layout. A failed side read leaves its part out; only the entry is required. */
@@ -67,7 +72,7 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
   const placement = entry.placement;
   const placeKey = placementEntityKey(placement);
   const subject = backupSubjectKey(entry);
-  const [coverage, inventory, hosts, ownHealth, placedHealth, backupKnown, recent] =
+  const [coverage, inventory, hosts, ownHealth, placedHealth, backupKnown, recent, logStore] =
     await Promise.all([
       getCoverage().catch(() => null),
       getInventory().catch(() => null),
@@ -84,6 +89,7 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
         (page) => page.events,
         () => [],
       ),
+      getLogStore(),
     ]);
 
   let stack: StackLayoutData | null = null;
@@ -128,7 +134,7 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
     tabs: serviceTabs({
       backups: backupKey !== null,
       health: health !== null,
-      logs: stack?.host.capabilities.logs === true,
+      logs: stack?.host.capabilities.logs === true || logStore !== null,
       docs: entry.docs.length > 0,
     }),
     stack,
@@ -138,5 +144,6 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
     health,
     backupKey,
     recent,
+    logStore,
   };
 }

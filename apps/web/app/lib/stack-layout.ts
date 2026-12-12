@@ -1,4 +1,4 @@
-import type { RuntimeHostState, StackDetail } from "@infra-plane/contracts";
+import type { LogStoreView, RuntimeHostState, StackDetail } from "@infra-plane/contracts";
 
 /** What the stack layout route hands its tab routes through the outlet context. */
 export interface StackLayoutData {
@@ -8,4 +8,6 @@ export interface StackLayoutData {
   vm: { vmid: number; name: string; node: string } | null;
   /** `<host>/<stack>`. */
   key: string;
+  /** The log store (spec 061); absent or null when none is configured, and the tab reads the runtime. */
+  logStore?: LogStoreView | null;
 }

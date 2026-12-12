@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouteLoaderData } from "react-router";
 import { AgentRuntimesSettings } from "~/components/agents/agent-runtimes";
 import { useOptionalAssistant } from "~/components/assistant/assistant-provider";
+import { LogsSettings } from "~/components/logs/logs-settings";
 import { type AssistantMode, applyAssistantMode } from "~/lib/assistant-mode";
 import { applyThemeChoice, type ThemeChoice } from "~/lib/theme";
 import { settingsView } from "~/lib/views";
@@ -107,6 +108,7 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
       <AgentRuntimesSettings />
+      <LogsSettings />
     </section>
   );
 }
