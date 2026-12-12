@@ -25,7 +25,8 @@ export type RecordType =
   | "capacity-sample"
   | "agent-report"
   | "eval-run"
-  | "host-facts";
+  | "host-facts"
+  | "research-item";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {

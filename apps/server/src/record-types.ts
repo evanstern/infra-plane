@@ -25,4 +25,5 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "capacity-sample",
   "agent-report",
   "eval-run",
+  "research-item",
 ];
