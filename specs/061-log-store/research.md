@@ -5,7 +5,7 @@
 ```ts
 // packages/core/src/ports/log-query.ts
 type LogLevel = "error" | "warn" | "info" | "debug";
-interface LogQuery { selectors: LabelSelector[]; terms: string[]; excludeTerms: string[];
+interface LogQuery { selectors: LabelSelector[][];  // OR of AND-groups (decided after D4) terms: string[]; excludeTerms: string[];
   level: LogLevel | null; from: Date; to: Date; limit: number }
 interface LabelSelector { label: string; value: string }   // the core maps entities to these
 interface StoreLogLine { at: Date; labels: Record<string, string>; level: LogLevel | null; text: string }
@@ -21,7 +21,8 @@ interface LogQueryPort { readonly name: string; readonly kind: string;
 ```
 
 The port speaks labels, not entities; the core maps entity keys to label selectors through the
-configured label mapping (an entity may map to several selectors, OR-ed). Adapters throw only
+configured label mapping. `selectors` is a list of groups: labels within a group are AND-ed (host
+and container for a workload), groups are OR-ed (several entities). Empty list = no label filter. Adapters throw only
 PortError (Unreachable, Forbidden, Invalid with the store's message redacted, Unsupported).
 
 ## R2. VictoriaLogs adapter (Q-A)
@@ -35,6 +36,21 @@ with `or`; terms → quoted phrase filters `"term"`; exclude → `-"term"`; leve
 `/flags`? Not exposed reliably: `retentionDays` from config (`retentionDays` option), else null.
 Auth: optional bearer or basic from env. Field names and endpoints must be checked against a live
 instance before production (deviation).
+
+## R2b. Loki adapter (Q-A, the operator's pick)
+
+HTTP API: `GET /loki/api/v1/query_range?query=<LogQL>&start=<ns>&end=<ns>&limit=<n>&direction=backward`
+answers `data.result[]` streams (`stream` labels, `values[[ns, line]]`). Counts: the same endpoint
+with a metric query `sum(count_over_time(<selector + filters>[<step>s]))` and `step`, answering a
+matrix. Compile: each AND-group → a stream selector `{host="a",container_name="b"}`; LogQL has no
+OR across stream selectors, so several groups run as parallel queries (at most 10, else
+`logs.bad_query`) merged newest first and cut to `limit`; terms → `|= "term"`; exclude →
+`!= "term"`; level → `| level="error"` when the level is a label, else `| json | level="error"`
+is not assumed: use a label filter only (config `labels.level`). An empty selector list is not
+allowed by Loki: the adapter uses `{<hostLabel>=~".+"}`. Multi-tenant header `X-Scope-OrgID`
+from config when set. Auth: optional bearer or basic from env. Retention: config
+`retentionDays`. `compile` returns the LogQL of the first group, with " (+n more streams)" when
+there are several. Endpoint shapes must be checked against a live Loki before production.
 
 ## R3. Entity mapping
 

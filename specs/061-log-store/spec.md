@@ -23,10 +23,11 @@ SPEC.md` §7.2 (Logs tab), §7.3 (Logs report), §11.6, §11.11 (log block, "Ope
 
 **Open questions, asked once by decision card when this spec was written:**
 
-- **Q-A. First log-store adapter.** Recommended: VictoriaLogs (LogsQL). Until answered the build
-  ships it; the fake ships either way.
-- **Q-B. Deploy or read.** Recommended: infra-plane only reads a store the operator deploys, with
-  its collector, in their deployment repository. Until answered the build ships read-only. The
+- **Q-A. First log-store adapter.** Answered by the operator 2026-12-12: **Loki** (LogQL). The
+  VictoriaLogs adapter, built before the answer, stays as a second adapter; the fake ships either
+  way.
+- **Q-B. Deploy or read.** Answered by the operator 2026-12-12: **only read**. infra-plane reads a
+  store the operator deploys, with its collector, in their deployment repository. The
   collector is then a deployment concern: this card documents one sample collector setup and
   assumes nothing about which one runs.
 
@@ -141,7 +142,7 @@ state with their read time and are untrusted data (SPEC §11.15). Settings lists
   `queryNative(text, window, limit, deadline)` when `capabilities().nativeQuery`, and
   `capabilities()` (`nativeQuery`, `language`, `retention`, `labels`). Shared contract suite.
 - **FR-002**: Adapters: `logs-fake` (with control and demo lines on the demo entities) and the
-  operator's first pick (Q-A; VictoriaLogs until answered) against a fixture server.
+  operator's first pick, `logs-loki` (Q-A), and `logs-victoria`, each against a fixture server.
 - **FR-003**: The store, its label mapping to entities (for example `host`, `container`,
   `compose_project` → entity keys, with overrides) and limits come from `IP_LOGS_FILE` (or
   `IP_LOGS=fake`). Credentials come from env variables the file names. No site value committed.
@@ -168,7 +169,7 @@ state with their read time and are untrusted data (SPEC §11.15). Settings lists
 - **SC-001**: A query over 24 h of the demo's lines answers within 2 seconds.
 - **SC-002**: Ten sample questions in the test suite draft the expected fields with the fake LLM;
   none of them causes a store request before Run.
-- **SC-003**: Adding Loki changes no file outside a new adapter package and the composition root.
+- **SC-003**: Adding another store (Elasticsearch, OpenObserve) changes no file outside a new adapter package and the composition root.
 
 ## Assumptions
 

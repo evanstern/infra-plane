@@ -21,6 +21,9 @@
 - [x] T004 [P] packages/logs-fake with control and demo lines on demo entities (some patterns new today, one rising)
 - [x] T005 packages/logs-victoria: compile tests, fixture-server tests, adapter (R2)
 
+- [ ] T005a Grouped selectors (`LabelSelector[][]`, research R1 as amended): port type, contract suite, logs-fake and logs-victoria compile
+- [ ] T005b packages/logs-loki: LogQL compile tests, fixture-server tests, adapter (R2b)
+
 ## Phase 2: Core
 
 - [ ] T006 Entity mapping (R3) tests then implementation
@@ -35,4 +38,4 @@
 - [ ] T012 Routes per contract; tests
 - [ ] T013 Logs report with question box, fields, native query, count chart, LogStream; New since yesterday tab; tests; screenshots 1440/390 light/dark
 - [ ] T014 Logs tabs (node, VM; store mode on stack and service with the runtime toggle); log block "Open full size"; Settings row; tests
-- [ ] T015 e2e/logs.spec.ts (quickstart); docs/logs.md (file format, sample collector setup, VictoriaLogs notes) and README
+- [ ] T015 e2e/logs.spec.ts (quickstart); docs/logs.md (file format, sample collector setup for Loki, Loki and VictoriaLogs notes) and README

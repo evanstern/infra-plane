@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T01:53:55Z'
+updated_date: '2026-12-12T02:09:05Z'
 labels:
   - placeholder
   - roadmap
@@ -46,7 +46,7 @@ ordinal: 66000
 - [ ] #3 New since yesterday lists new and rising patterns
 - [ ] #4 Natural-language questions draft an editable query shown with its native text; nothing runs until Run
 - [ ] #5 Read operations serve agents and the assistant; log lines are cited and untrusted
-- [ ] #6 Open questions Q-A and Q-B answered by the operator
+- [x] #6 Open questions Q-A and Q-B answered by the operator
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -61,4 +61,8 @@ Spec 061 (specs/061-log-store). Phases: 1 ADR-0033, contracts, port, logs-fake, 
 Assistant design: the Log-query port is the source for the log display and the count-over-time chart. (Proposed 2026-12-11, docs/design/assistant/capabilities.md.)
 
 Product design (TASK-96): Lives on the Logs tab of node, VM, stack and service pages, and as the Logs report for a query across the estate; the log block's 'Open full size' lands there with the same filter (docs/design/product/SPEC.md sections 7.2, 7.3, 11.11). Uses the built LogStream; no new family.
+
+Operator answers 2026-12-12: Q-A = Loki (first adapter; VictoriaLogs, built before the answer, stays as a second adapter); Q-B = only read. Spec amended; D4 settled as grouped selectors (OR of AND-groups).
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+(phase 1, T001-T005; served= from the implementer's report)
 <!-- SECTION:NOTES:END -->
