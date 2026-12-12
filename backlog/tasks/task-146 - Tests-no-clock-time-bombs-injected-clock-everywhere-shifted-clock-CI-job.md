@@ -1,9 +1,11 @@
 ---
 id: TASK-146
 title: 'Tests: no clock time bombs (injected clock everywhere, shifted-clock CI job)'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T12:25:44Z'
+updated_date: '2026-12-12T21:48:21Z'
 labels:
   - testing
   - ci
@@ -25,3 +27,9 @@ Two tests went red on main on 2026-12-12 once real time passed their pinned cloc
 - [ ] #3 A CI job runs the unit tests with the shifted clock, so a new time bomb fails at PR time
 - [ ] #4 docs (testing notes) say how to pin a clock without creating a bomb
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/104-no-clock-time-bombs: clock-shift shim, injected clock in stores and fakes, fix remaining red files, CI clock-shift job (+2 h, +3 days), docs/testing.md.
+<!-- SECTION:PLAN:END -->
