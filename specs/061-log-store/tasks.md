@@ -19,7 +19,7 @@
 - [x] T002 packages/contracts/src/logs.ts (wire, config, codes); tests
 - [x] T003 Port log-query.ts (R1); contract suite
 - [x] T004 [P] packages/logs-fake with control and demo lines on demo entities (some patterns new today, one rising)
-- [ ] T005 packages/logs-victoria: compile tests, fixture-server tests, adapter (R2)
+- [x] T005 packages/logs-victoria: compile tests, fixture-server tests, adapter (R2)
 
 ## Phase 2: Core
 
