@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-12T10:44:29Z'
-updated_date: '2026-12-12T11:02:08Z'
+updated_date: '2026-12-12T11:41:47Z'
 labels:
   - roadmap
   - context-engines
@@ -28,11 +28,11 @@ From TASK-135 (design round, decision record docs/decisions/task-135-context-eng
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 With Akashic and two `source-mcp` engines configured, the tree group and the list show three rows; two instances of one adapter show as two rows. With no engine configured the group is absent and the list says so.
-- [ ] #2 The engine page's Overview shows the capabilities table with one row per capability the port defines today (search, fetch, versions), each from `capabilities()`, and no section that needs a capability the adapter does not report.
-- [ ] #3 An engine name on an answer's Sources line opens `/estate/engines/:engine`; an engine that timed out or was not searched is named on the line with its reason.
-- [ ] #4 The Settings page no longer lists sources and links to `/estate/engines`; no token and no secret value appears on any engine screen or in any response behind it.
-- [ ] #5 At 390 px the list is stacked rows with labels and the page's tabs are the menu button.
+- [x] #1 With Akashic and two `source-mcp` engines configured, the tree group and the list show three rows; two instances of one adapter show as two rows. With no engine configured the group is absent and the list says so.
+- [x] #2 The engine page's Overview shows the capabilities table with one row per capability the port defines today (search, fetch, versions), each from `capabilities()`, and no section that needs a capability the adapter does not report.
+- [x] #3 An engine name on an answer's Sources line opens `/estate/engines/:engine`; an engine that timed out or was not searched is named on the line with its reason.
+- [x] #4 The Settings page no longer lists sources and links to `/estate/engines`; no token and no secret value appears on any engine screen or in any response behind it.
+- [x] #5 At 390 px the list is stacked rows with labels and the page's tabs are the menu button.
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -40,3 +40,9 @@ From TASK-135 (design round, decision record docs/decisions/task-135-context-eng
 <!-- SECTION:PLAN:BEGIN -->
 Spec 082 (specs/082-context-engines-estate). Q12 answered: external engines only. Implementation dispatched to sonnet-implementer per AGENTS.md tiers.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Implemented spec 082 on task-136-wip (commits T001, T002-T005, T006-T014, lint fix). Engine registry and observing decorator in packages/core/src/app/engines (engine-call ring of 500 per engine, 8-day read window, state derived on read: not-searched / unreachable after 3 failed / slow over half the deadline). GET /api/engines and /api/engines/:engine; Settings > Sources retired (API, contract, wiring removed), Settings shows one link line; tree group, list (table + stacked rows below 700 px), engine Overview, Sources-line links and 'Not searched' reasons, assist profiles estate.engines / estate.engine. Citation engine is known from HandleEntry.source, so no record change. Deviations in specs/082-context-engines-estate/deviations.md. Proof: turbo run lint lint:root boundaries tokens build typecheck test eval:demo green (316 tasks; core 2491, web 1056, server 886, contracts 482, ui 393 tests); e2e on the prod stack with local Postgres: engines, mcp-sources, qa, gallery, history, provenance, evals, assistant-panel specs pass; no-URL/token asserted in apps/server/test/engines-api.test.ts.
+<!-- SECTION:NOTES:END -->
