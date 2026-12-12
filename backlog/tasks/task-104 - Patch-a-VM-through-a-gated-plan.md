@@ -1,9 +1,11 @@
 ---
 id: TASK-104
 title: Patch a VM through a gated plan
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T00:55:28Z'
+updated_date: '2026-12-12T03:12:46Z'
 labels:
   - roadmap
   - slice
@@ -23,3 +25,19 @@ ordinal: 102000
 
 **Open questions for the spec:** whether the host-facts port grows a write operation or a separate host-actions port carries it; patch windows; what the sudo rule allows.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 HostActionsPort with fake and SSH adapters; the SSH adapter runs only the fixed patch script as the patch account
+- [ ] #2 host.patch is a gated plan: pending packages in scope listed at plan time, drift on a changed pending set, facts re-collected afterwards
+- [ ] #3 host.patch is risky: the guard takes a VM safety snapshot first; nodes cannot be patched from infra-plane
+- [ ] #4 A reboot-required outcome offers a separate vm.reboot plan
+- [ ] #5 The hygiene section and the hygiene inbox item offer patch plans; the plan card lists the packages
+- [ ] #6 No live SSH write in this card; the patch adapter is proven against recorded outputs
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 063 (specs/063-vm-patching): HostActionsPort (patch only) with fake and SSH adapters (separate patch account, fixed sudo script), host.patch plan kind (risky: safety snapshot first; drift on pending set; re-collect after), reboot as a separate vm.reboot plan, hygiene section and inbox actions. Two phases dispatched to sonnet.
+<!-- SECTION:PLAN:END -->
