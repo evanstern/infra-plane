@@ -1,10 +1,11 @@
 ---
 id: TASK-41
 title: 'Expiry watch: TLS certificates, domains, VPN node keys and tunnels'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:52:54Z'
+updated_date: '2026-12-12T05:24:47Z'
 labels:
   - placeholder
   - roadmap
@@ -42,4 +43,8 @@ ordinal: 40000
 
 <!-- SECTION:NOTES:BEGIN -->
 Product design (TASK-96): Lives in the matrix's Expiry column, the Expiry report, the Health tab of the entity, and as the inbox item kinds 'expiring' (This week) and 'expired' (Cannot wait) (docs/design/product/SPEC.md sections 6.2, 7.1, 7.3). Carries the Expiry family; 'expired' on the danger hue needs the rule change in TASK-101 (docs/design/design-system/additions-proposal.md sections 1.2, 1.6). Possible wrong dependency, not changed: an expiry item in the Inbox does not need alert routing (TASK-68); only push notification does.
+
+Operator answer 2026-12-12 05:24Z (decision card): first VPN source is the Tailscale API, read only (node key expiry, last seen); Headscale and WireGuard later as more adapters behind the same port.
+
+Operator answer 2026-12-12 05:24Z (decision card): warn only; certificate renewal becomes a later card (renew by approved plan).
 <!-- SECTION:NOTES:END -->
