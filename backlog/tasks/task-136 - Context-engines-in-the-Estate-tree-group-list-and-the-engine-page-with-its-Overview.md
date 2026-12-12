@@ -3,9 +3,11 @@ id: TASK-136
 title: >-
   Context engines in the Estate: tree group, list, and the engine page with its
   Overview
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T10:44:29Z'
+updated_date: '2026-12-12T11:02:08Z'
 labels:
   - roadmap
   - context-engines
@@ -32,3 +34,9 @@ From TASK-135 (design round, decision record docs/decisions/task-135-context-eng
 - [ ] #4 The Settings page no longer lists sources and links to `/estate/engines`; no token and no secret value appears on any engine screen or in any response behind it.
 - [ ] #5 At 390 px the list is stacked rows with labels and the page's tabs are the menu button.
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 082 (specs/082-context-engines-estate). Q12 answered: external engines only. Implementation dispatched to sonnet-implementer per AGENTS.md tiers.
+<!-- SECTION:PLAN:END -->
