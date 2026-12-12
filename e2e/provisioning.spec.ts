@@ -80,10 +80,14 @@ test.describe
       const row = page.locator(`a[href^="/inbox/vm.proposal"]`).filter({ hasText: NAME });
       await expect(row).toBeVisible();
       await row.click();
-      await expect(page.getByRole("link", { name: /Review pull request/ })).toHaveAttribute(
-        "href",
-        /.+/,
-      );
+      // Other items (image updates) also offer "Review pull request", so find this proposal's own
+      // link by its pull request's address.
+      await expect(
+        page
+          .getByRole("link", { name: /Review pull request/ })
+          .and(page.locator(`a[href="${proposal?.pr.url ?? ""}"]`))
+          .first(),
+      ).toBeVisible();
 
       const res = await page.request.get("/api/timeline");
       const events = ((await res.json()) as { events: { kind: string }[] }).events;
