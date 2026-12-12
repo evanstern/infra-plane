@@ -2,8 +2,8 @@
 // the shell already loads. Entities from the estate tree, pages from the section and user-menu
 // registries, reports from `REPORTS`, conversations from the built conversations list.
 import type { ConversationSummary } from "@infra-plane/contracts";
-import type { GoTarget } from "~/lib/command-search";
 import { reportPath } from "~/lib/api";
+import type { GoTarget } from "~/lib/command-search";
 import { ENTITY_TABS } from "~/lib/entity-tabs";
 import { availableSections } from "~/lib/sections";
 import type { TreeNode } from "~/lib/tree";

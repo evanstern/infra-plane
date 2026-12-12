@@ -23,6 +23,7 @@ import {
 } from "react";
 import { useLocation, useMatches, useNavigate } from "react-router";
 import { useOptionalAssistant } from "~/components/assistant/assistant-provider";
+import { listReports } from "~/lib/api";
 import { type GoTarget, search } from "~/lib/command-search";
 import {
   conversationTargets,
@@ -32,7 +33,6 @@ import {
   type ScopeTabs,
 } from "~/lib/command-sources";
 import { type RunEntity, type RunItem, runItemsFor } from "~/lib/commands";
-import { listReports } from "~/lib/api";
 import { listConversations } from "~/lib/qa-review";
 import { useEstateTree } from "~/lib/shell-data";
 import { vmAddress } from "~/lib/tree";
