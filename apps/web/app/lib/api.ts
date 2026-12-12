@@ -64,7 +64,9 @@ import {
   driftReportSchema,
   drillsResponseSchema,
   type EngineDetail,
+  type EngineFetchResult,
   type EngineList,
+  type EngineSearchResult,
   type EngineSummary,
   type EntityHealthView,
   type ErrorCode,
@@ -75,7 +77,9 @@ import {
   type ExpiryWindowsPatch,
   type ExpiryWindowsView,
   engineDetailSchema,
+  engineFetchResultSchema,
   engineListSchema,
+  engineSearchResultSchema,
   entityHealthSchema,
   errorEnvelopeSchema,
   evalRunListSchema,
@@ -1187,6 +1191,34 @@ export function getEngine(name: string): Promise<EngineDetail | null> {
   return orAbsent(
     () => request(`/api/engines/${encodeURIComponent(name)}`, null, engineDetailSchema),
     null,
+  );
+}
+
+/** Try a search (spec 083): one query against one engine. A failing engine is an outcome, not an error. */
+export function trySearchEngine(
+  name: string,
+  query: string,
+  csrf: string | null,
+): Promise<EngineSearchResult> {
+  return request(
+    `/api/engines/${encodeURIComponent(name)}/search`,
+    csrf,
+    engineSearchResultSchema,
+    jsonPost({ query }),
+  );
+}
+
+/** Fetch one item of one engine (spec 083). */
+export function tryFetchEngineItem(
+  name: string,
+  id: string,
+  csrf: string | null,
+): Promise<EngineFetchResult> {
+  return request(
+    `/api/engines/${encodeURIComponent(name)}/fetch`,
+    csrf,
+    engineFetchResultSchema,
+    jsonPost({ id }),
   );
 }
 

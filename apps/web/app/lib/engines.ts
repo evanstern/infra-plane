@@ -1,6 +1,7 @@
 // Context engine screens (spec 082): the words the list and the Overview use, kept apart from the
 // components so they can be tested without a DOM.
 import type { EngineLastSearch, EngineSummary, EngineVersions } from "@infra-plane/contracts";
+import { formatAgo } from "@infra-plane/ui/lib/format";
 
 export { ENGINES_ADDRESS, engineAddress } from "~/lib/tree";
 
@@ -49,3 +50,28 @@ export function outcomeText(last: EngineLastSearch): string {
       ? "did not answer in time"
       : "failed";
 }
+
+// ---- Try a search (spec 083) ----
+
+/** The status line under the hits (D2): the count, the time, and how an answer would use them. */
+export function searchStatusText(hits: number, ms: number): string {
+  const found = hits === 0 ? "No hits" : hits === 1 ? "1 hit" : `${hits} hits`;
+  return `${found} in ${ms} ms. In an answer these hits are fused with the other engines' results.`;
+}
+
+/** A call that did not answer (D4): the time taken and, for a failure, the short code. */
+export function tryFailureText(outcome: "failed" | "timed-out", ms: number, code: string | null) {
+  return outcome === "timed-out"
+    ? `Did not answer in time (${ms} ms)`
+    : `Failed after ${ms} ms: ${code ?? "error"}`;
+}
+
+/** The card's line for an unreachable engine (D4). */
+export function unreachableText(lastAnsweredAt: string | null, nowMs: number): string {
+  return lastAnsweredAt === null
+    ? "This engine is unreachable. It has not answered since infra-plane started recording."
+    : `This engine is unreachable. It last answered ${formatAgo(lastAnsweredAt, nowMs)}.`;
+}
+
+/** What a fetch that found nothing says (D3). */
+export const GONE_TEXT = "Gone: the engine no longer has this item.";
