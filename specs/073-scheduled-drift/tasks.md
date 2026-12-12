@@ -14,7 +14,7 @@
 
 ## Phase 1: Contracts and port
 
-- [ ] T001 contracts drift-checks.ts (records, views, IaC findings, error words); drift.ts evidence kinds; tests
+- [x] T001 contracts drift-checks.ts (records, views, IaC findings, error words); drift.ts evidence kinds; tests
 - [ ] T002 Port `iac-runner` (`describe`, `checkDrift(workspace, deadline)`) and its contract suite
 
 ## Phase 2: Adapters
