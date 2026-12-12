@@ -6,8 +6,19 @@ export const actorKindSchema = z.enum(ACTOR_KINDS);
 export type ActorKind = z.infer<typeof actorKindSchema>;
 
 export const actorSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("operator"), subject: z.string(), issuer: z.string() }),
-  z.object({ kind: z.literal("agent"), keyId: z.string() }),
+  z.object({
+    kind: z.literal("operator"),
+    subject: z.string(),
+    issuer: z.string(),
+    /** The operator's display name from the identity claims; set on new audit entries only (spec 099 D5). */
+    name: z.string().optional(),
+  }),
+  z.object({
+    kind: z.literal("agent"),
+    keyId: z.string(),
+    /** The agent key's label, read when the timeline is served; never stored (spec 099 D5). */
+    label: z.string().optional(),
+  }),
   z.object({ kind: z.literal("anonymous") }),
   z.object({ kind: z.literal("system") }),
 ]);

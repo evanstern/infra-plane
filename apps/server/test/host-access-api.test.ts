@@ -211,3 +211,48 @@ describe("/api/host-access: the drill account (spec 082)", () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe("/api/host-access: the runbook account (spec 119 SC6)", () => {
+  it("stores and serves a runbook account like the others, naming its missing key", async () => {
+    const runbook = { user: "ip-runbook", keyRef: { kind: "env", name: "IP_KEY_RUNBOOK" } };
+    const res = await call(
+      h,
+      "PUT",
+      "/api/host-access/vm:9008",
+      hostBody(null, { patch: undefined, runbook }),
+    );
+    expect(res.status).toBe(200);
+    const view = (await res.json()) as {
+      runbook: unknown;
+      patch: unknown;
+      drill: unknown;
+      status: string;
+      sources: { runbookUser: string; runbookKey: string };
+    };
+    expect(view.runbook).toEqual(runbook);
+    expect(view.patch).toBeNull();
+    expect(view.drill).toBeNull();
+    expect(view.sources).toMatchObject({ runbookUser: "app", runbookKey: "app" });
+    expect(view.status).toBe("key-not-available:IP_KEY_RUNBOOK");
+    const list = hostAccessListSchema.parse(
+      await (await call(h, "GET", "/api/host-access")).json(),
+    );
+    expect(list.hosts.find((x) => x.entity === "vm:9008")?.runbook).toEqual(runbook);
+  });
+
+  it("refuses a half runbook account as 400, and a stray field", async () => {
+    for (const runbook of [
+      { user: "ip-runbook" },
+      { user: "u", keyRef: { kind: "env", name: "IP_K" }, x: 1 },
+    ]) {
+      const res = await call(h, "PUT", "/api/host-access/vm:9008", hostBody(1, { runbook }));
+      expect(res.status).toBe(400);
+    }
+  });
+
+  it("removing the account (a PUT without it) drops it from the host", async () => {
+    const res = await call(h, "PUT", "/api/host-access/vm:9008", hostBody(1, { patch: undefined }));
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { runbook: unknown }).runbook).toBeNull();
+  });
+});

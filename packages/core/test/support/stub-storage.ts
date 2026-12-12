@@ -10,6 +10,7 @@ import type {
 } from "../../src/ports/mount-probe.js";
 import type {
   StorageCapabilities,
+  StorageHistoryPoint,
   StoragePort,
   StorageShare,
   StorageVolume,
@@ -21,6 +22,9 @@ export interface StubStorage extends StoragePort {
   failWith: PortErrorCode | null;
   caps: StorageCapabilities;
   reads: number;
+  /** What `volumeHistory` answers (when `caps.history`), and how often it was asked. */
+  history: StorageHistoryPoint[];
+  historyReads: number;
 }
 
 export const createStubStorage = (
@@ -35,11 +39,18 @@ export const createStubStorage = (
     failWith: null,
     caps: { volumes: true, shares: true, quotas: true },
     reads: 0,
+    history: [],
+    historyReads: 0,
     capabilities: () => s.caps,
     listVolumes: async () => {
       s.reads += 1;
       if (s.failWith) throw new PortError(s.failWith, "stub failure password=hunter2");
       return s.volumes.map((v) => ({ ...v }));
+    },
+    volumeHistory: async () => {
+      s.historyReads += 1;
+      if (!s.caps.history) throw new PortError("Unsupported", "stub has no history");
+      return s.history.map((p) => ({ ...p }));
     },
     listShares: async () => {
       if (s.failWith) throw new PortError(s.failWith, "stub failure password=hunter2");

@@ -302,7 +302,8 @@ export const createHealthService = (
         error: s.error,
       });
       for (const h of s.data ?? []) {
-        const entity = placeHost(world, s.rules, h.name);
+        // A source that names the entity (the hypervisor, ADR-0090) skips the placement rules.
+        const entity = h.entity ?? placeHost(world, s.rules, h.name);
         metrics.push({
           entity,
           name: h.name,

@@ -134,6 +134,12 @@ export interface HypervisorCapabilities {
   readonly bridges?: boolean;
   /** Spec 109 (ADR-0092). Absent reads as false; gates `listBackupJobs`. */
   readonly backupJobs?: boolean;
+  /**
+   * Spec 106 (ADR-0090). Absent reads as false. `load` gates `currentLoad`; `nodeMetrics` gates
+   * `nodeResources` and `nodeMetrics`. A call whose capability is false throws `Invalid`.
+   */
+  readonly load?: boolean;
+  readonly nodeMetrics?: boolean;
 }
 
 /** A VM template (spec 076 C7): a VM the hypervisor marks as a template, with its clones if known. */
@@ -205,6 +211,41 @@ export interface MetricPoint {
 /** History of one VM, oldest point first. */
 export interface VmMetrics {
   readonly ref: VmRef;
+  readonly timeframe: MetricTimeframe;
+  readonly points: readonly MetricPoint[];
+  readonly readAt: Date;
+}
+
+export type LoadStatus = "up" | "down" | "paused" | "unknown";
+
+/** Current load of one node or VM (spec 106). Percentages are 0 to 100, or null when unknown. */
+export interface LoadSample {
+  /** `node:<name>` or `vm:<id>`. */
+  readonly entity: string;
+  readonly name: string;
+  readonly status: LoadStatus;
+  readonly cpuPct: number | null;
+  readonly memPct: number | null;
+  readonly diskPct: number | null;
+  readonly at: Date;
+}
+
+/** A node's allocation (spec 106). */
+export interface NodeResources {
+  readonly node: string;
+  readonly cores: number;
+  readonly sockets: number;
+  readonly memoryMiB: number;
+  /** Root disk, bytes. `used` is null when the hypervisor does not say. */
+  readonly diskTotalBytes: number | null;
+  readonly diskUsedBytes: number | null;
+  readonly uptimeSec: number;
+  readonly readAt: Date;
+}
+
+/** History of one node, oldest point first. */
+export interface NodeMetrics {
+  readonly node: string;
   readonly timeframe: MetricTimeframe;
   readonly points: readonly MetricPoint[];
   readonly readAt: Date;
@@ -304,6 +345,12 @@ export interface HypervisorPort {
    * ticket and credential inside the adapter.
    */
   openConsole?(ref: VmRef): Promise<ConsoleHandle>;
+  /** Present when capabilities().load. One sample per node and per VM. A past deadline throws Unreachable. */
+  currentLoad?(deadline: Date): Promise<LoadSample[]>;
+  /** Present when capabilities().nodeMetrics. Throws NotFound for an unknown node. */
+  nodeResources?(node: string): Promise<NodeResources>;
+  /** Present when capabilities().nodeMetrics. Throws NotFound for an unknown node. */
+  nodeMetrics?(node: string, timeframe: MetricTimeframe): Promise<NodeMetrics>;
   /** Present when capabilities().templates. VM templates only; read only. */
   listTemplates?(): Promise<HvTemplate[]>;
   /** Present when capabilities().storages. Read only. */

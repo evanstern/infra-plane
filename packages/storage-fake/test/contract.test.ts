@@ -78,3 +78,21 @@ storageContract("storage-fake shares only", async () => {
     async cleanup() {},
   };
 });
+
+storageContract("storage-fake without history", async () => {
+  const port = createFakeStorage({
+    instance: "nas-example",
+    history: false,
+    volumes: [{ id: "volume_1", name: "Volume 1", totalBytes: 100 * GB, usedBytes: 40 * GB }],
+    shares: [],
+  });
+  port.dropCapability("shares");
+  return {
+    port,
+    fixtures: {
+      volume: { id: "volume_1", name: "Volume 1", status: "normal" },
+      share: { name: "media", volumeId: "volume_1" },
+    },
+    async cleanup() {},
+  };
+});

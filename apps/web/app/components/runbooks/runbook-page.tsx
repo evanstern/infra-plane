@@ -180,6 +180,7 @@ export function RunbookPage({
             <StepRow
               key={`c-${seg.cell.index}`}
               cell={seg.cell}
+              hostCommands={runbook.hostCommands}
               run={run}
               step={run?.steps.find((s) => s.index === seg.cell.index) ?? null}
               preview={preview?.step === seg.cell.index ? preview.value : null}
@@ -290,6 +291,7 @@ function RunBanner({
 
 function StepRow({
   cell,
+  hostCommands,
   run,
   step,
   preview,
@@ -304,6 +306,7 @@ function StepRow({
   onSkip,
 }: {
   cell: RunbookCellView;
+  hostCommands: "on" | "off";
   run: RunbookRunView | null;
   step: RunbookStepView | null;
   preview: RunbookStepPreview | null;
@@ -317,7 +320,16 @@ function StepRow({
   onSkipCancel: () => void;
   onSkip: () => void;
 }) {
-  const label = cell.title ?? cell.tool ?? `Step ${cell.index + 1}`;
+  const isCommand = cell.kind === "command";
+  const label =
+    cell.title ??
+    cell.tool ??
+    (isCommand ? `Run a command on ${cell.host ?? "a host"}` : `Step ${cell.index + 1}`);
+  const commandText =
+    typeof (step?.input ?? cell.input)?.command === "string"
+      ? String((step?.input ?? cell.input)?.command)
+      : "";
+  const host = step?.host ?? cell.host;
   const state = step ? pillStateOf(step) : null;
   const isNext = run?.state === "open" && run.nextStep === cell.index;
   const canSkip =
@@ -334,7 +346,11 @@ function StepRow({
         {state ? <StatusBadge family="Step" state={state} /> : null}
         {cell.effect && cell.effect !== "read" ? (
           <span className="rounded-sm border px-1.5 text-xs text-fg-muted">
-            {cell.effect === "change" ? "proposes a plan" : "writes a record"}
+            {isCommand
+              ? "runs a command, after a plan"
+              : cell.effect === "change"
+                ? "proposes a plan"
+                : "writes a record"}
           </span>
         ) : null}
       </div>
@@ -343,6 +359,54 @@ function StepRow({
         <p data-slot="invalid-step" className="text-sm text-destructive">
           This step cannot run: {cell.reason}
         </p>
+      ) : isCommand ? (
+        <div className="space-y-2">
+          <p className="m-0 text-sm text-fg-muted">
+            on{" "}
+            <span data-slot="command-host" className="mono">
+              {host}
+            </span>
+            {step?.account ? (
+              <>
+                {" "}
+                as <span className="mono">{step.account}</span>
+              </>
+            ) : null}
+            {cell.timeoutSec !== null ? <> · timeout {cell.timeoutSec} s</> : null}
+          </p>
+          <pre
+            data-slot="command-text"
+            className="mono m-0 overflow-x-auto whitespace-pre-wrap rounded-md border bg-bg-sunken p-2 text-xs"
+          >
+            {commandText}
+          </pre>
+          {hostCommands === "off" && !step ? (
+            <p data-slot="host-commands-off" role="status" className="text-sm text-fg-muted">
+              Host commands are off, so this step cannot run (set IP_RUNBOOK_COMMANDS).
+            </p>
+          ) : null}
+          {step?.blocked ? (
+            <p data-slot="command-blocked" role="status" className="text-sm text-destructive">
+              {step.blocked.includes("Settings") ? (
+                <>
+                  No runbook account on this host, set it up in{" "}
+                  <Link to="/settings" className="underline underline-offset-2">
+                    Settings › Host access
+                  </Link>
+                  .
+                </>
+              ) : (
+                step.blocked
+              )}
+            </p>
+          ) : null}
+          {step && step.state === "failed" && step.exitCode === null ? (
+            <p data-slot="command-error" role="alert" className="text-sm text-destructive">
+              {step.errorMessage ?? step.errorCode}
+            </p>
+          ) : null}
+          {step && step.exitCode !== null ? <CommandOutput step={step} /> : null}
+        </div>
       ) : step && step.state !== "pending" && step.state !== "skipped" ? (
         <div className="rounded-md border">
           <ToolRow
@@ -382,6 +446,30 @@ function StepRow({
           className="space-y-2 rounded-md border bg-bg-sunken p-3 text-sm"
         >
           <p className="font-medium">{preview.summary}</p>
+          {preview.command ? (
+            <dl data-slot="command-preview" className="m-0 space-y-1">
+              <div>
+                <dt className="inline text-fg-muted">Host: </dt>
+                <dd className="mono inline">{preview.command.host}</dd>
+              </div>
+              <div>
+                <dt className="inline text-fg-muted">Account: </dt>
+                <dd className="mono inline">{preview.command.account}</dd>
+              </div>
+              <div>
+                <dt className="inline text-fg-muted">Timeout: </dt>
+                <dd className="inline">{preview.command.timeoutSec} s</dd>
+              </div>
+              <div>
+                <dt className="text-fg-muted">Exact command:</dt>
+                <dd>
+                  <pre className="mono m-0 overflow-x-auto whitespace-pre-wrap rounded-md border bg-bg p-2 text-xs">
+                    {preview.command.text}
+                  </pre>
+                </dd>
+              </div>
+            </dl>
+          ) : null}
           <div className="flex gap-2">
             <Button type="button" size="sm" disabled={busy} onClick={onConfirm}>
               {preview.effect === "change" ? "Confirm and propose the plan" : "Confirm"}
@@ -434,6 +522,38 @@ function StepRow({
           ) : null}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** A command step's recorded result: the exit code, the time it took, and each stream (spec 119 D7). */
+function CommandOutput({ step }: { step: RunbookStepView }) {
+  return (
+    <div data-slot="command-output" className="space-y-2 text-sm">
+      <p className="m-0">
+        <span data-slot="exit-code" className="mono">
+          exit code {step.exitCode}
+        </span>
+        {step.durationMs !== null ? (
+          <span className="text-fg-muted"> · {step.durationMs} ms</span>
+        ) : null}
+        {step.outputTruncated ? (
+          <span className="text-fg-muted"> · output cut at 50,000 characters</span>
+        ) : null}
+      </p>
+      <OutputPanel label="Standard output" slot="stdout" text={step.stdout} />
+      <OutputPanel label="Standard error" slot="stderr" text={step.stderr} />
+    </div>
+  );
+}
+
+function OutputPanel({ label, slot, text }: { label: string; slot: string; text: string | null }) {
+  return (
+    <div data-slot={`output-${slot}`}>
+      <p className="m-0 text-xs text-fg-muted">{label}</p>
+      <pre className="mono m-0 max-h-72 overflow-auto whitespace-pre-wrap rounded-md border bg-bg-sunken p-2 text-xs">
+        {text && text !== "" ? text : "(empty)"}
+      </pre>
     </div>
   );
 }

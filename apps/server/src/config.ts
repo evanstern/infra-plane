@@ -159,6 +159,11 @@ export interface HygieneTargetEntry {
    * base folder. Absent: the host cannot be an archive drill host. The key is never in the file.
    */
   readonly drill?: HygienePatchEntry;
+  /**
+   * The runbook account (spec 119, ADR-0075): the user a runbook's host command runs as. Absent:
+   * the host cannot run a command. The key is never in the file.
+   */
+  readonly runbook?: HygienePatchEntry;
 }
 
 /** The patch account of a hygiene target: its user, and the variable that holds its private key. */
@@ -601,6 +606,11 @@ export interface Config {
   readonly alerts: AlertsSettings | null;
   /** Host hygiene (spec 048). Null when neither IP_HYGIENE nor IP_HYGIENE_HOSTS_FILE is set. */
   readonly hygiene: HygieneConfig | null;
+  /**
+   * Runbook host commands (spec 119, ADR-0075): `ssh` (the hosts' runbook accounts), `fake` (the
+   * demo) or null (off: a command cell cannot run).
+   */
+  readonly runbookCommands: "ssh" | "fake" | null;
   /** Restore drills (spec 049). Null when IP_DRILL is unset: the feature is absent. */
   readonly drill: DrillConfig | null;
   /** Archive drills (spec 082). Null when IP_DRILL_ARCHIVE is unset. */
@@ -919,6 +929,7 @@ const schema = z.object({
   IP_ALERTS_FILE: optional,
   IP_HYGIENE: z.enum(["fake", "ssh"], { error: 'must be "fake" or "ssh"' }).optional(),
   IP_HYGIENE_HOSTS_FILE: optional,
+  IP_RUNBOOK_COMMANDS: z.enum(["fake", "ssh"], { error: 'must be "fake" or "ssh"' }).optional(),
   IP_DRILL: z.enum(["fake", "proxmox"], { error: 'must be "fake" or "proxmox"' }).optional(),
   IP_DRILL_VMID_RANGE: optional,
   IP_DRILL_NODE: optional,
@@ -1365,6 +1376,15 @@ const hygieneHostsFileSchema = z
           .strict()
           .optional(),
         drill: z
+          .object({
+            user: z.string().min(1, "must not be empty"),
+            identityEnv: z
+              .string()
+              .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be an environment variable name"),
+          })
+          .strict()
+          .optional(),
+        runbook: z
           .object({
             user: z.string().min(1, "must not be empty"),
             identityEnv: z
@@ -2166,15 +2186,21 @@ const readHygieneTargets = (
     if (t.drill && (env[t.drill.identityEnv] ?? "") === "") {
       add(at, `drill.identityEnv ${t.drill.identityEnv} is not set`);
     }
+    if (t.runbook && (env[t.runbook.identityEnv] ?? "") === "") {
+      add(at, `runbook.identityEnv ${t.runbook.identityEnv} is not set`);
+    }
   });
   if (problems.length > start) return null;
   // `patch` is left out, not undefined, for a target that has none.
-  return parsed.data.map(({ patch, drill, ...t }) => ({
+  return parsed.data.map(({ patch, drill, runbook, ...t }) => ({
     ...t,
     ...(patch ? { patch: { ...patch } } : {}),
     ...(drill ? { drill: { ...drill } } : {}),
+    ...(runbook ? { runbook: { ...runbook } } : {}),
   }));
 };
+
+const HEALTH_HYPERVISOR_DOCS = 'see docs/health-sources.md, "Hypervisor"';
 
 /**
  * Parses and checks the health sources file; problems name the file, the source and the rule,
@@ -2242,6 +2268,23 @@ const readHealthSources = (
     seen.add(s.name);
     if (s.kind === "fake") {
       add(at, "kind fake is only for the demo (IP_HEALTH=fake)");
+      return;
+    }
+    if (s.kind === "hypervisor") {
+      // Spec 106 (ADR-0090): reads through the hypervisor already configured (IP_HYPERVISOR).
+      for (const k of [
+        "url",
+        "tokenEnv",
+        "usernameEnv",
+        "identityEnv",
+        "passwordEnv",
+        "placement",
+        "overrides",
+      ] as const) {
+        if (s[k] !== undefined) {
+          add(at, `${k} is not used by kind hypervisor; ${HEALTH_HYPERVISOR_DOCS}`);
+        }
+      }
       return;
     }
     if (s.url === undefined) add(at, "url is required");
@@ -3088,6 +3131,7 @@ const readStorageFile = (
   read: ReadSecretFile,
   env: Readonly<Record<string, string | undefined>>,
   problems: string[],
+  proxmoxHypervisor: boolean,
 ): StorageConfigFile | null => {
   const start = problems.length;
   const add = (where: string, msg: string) =>
@@ -3120,6 +3164,20 @@ const readStorageFile = (
     });
     if (i.kind === "fake") {
       add(at, "kind fake is only for the demo (IP_STORAGE=fake)");
+      return;
+    }
+    if (i.kind === "proxmox") {
+      // Spec 108 R4: it reads through the configured Proxmox connection and names nothing else.
+      if (!proxmoxHypervisor) {
+        add(at, "kind proxmox needs IP_HYPERVISOR=proxmox (see docs/storage.md)");
+      }
+      for (const k of ["url", "userEnv", "passwordEnv", "caFile"] as const) {
+        if (i[k] !== undefined)
+          add(at, `${k} is not allowed for kind proxmox (see docs/storage.md)`);
+      }
+      if (i.shares.length > 0) {
+        add(at, "shares is not allowed for kind proxmox (see docs/storage.md)");
+      }
       return;
     }
     if (i.url === undefined) add(at, "url is required");
@@ -3554,7 +3612,13 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     }
     storage = { source: "fake" };
   } else if (storageFile !== undefined) {
-    const settings = readStorageFile(storageFile, read, values, problems);
+    const settings = readStorageFile(
+      storageFile,
+      read,
+      values,
+      problems,
+      hypervisor.kind === "proxmox",
+    );
     if (settings) storage = { source: "file", file: storageFile, settings };
   }
   let expiry: ExpiryConfig | null = null;
@@ -3597,6 +3661,20 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     if (targets) hygiene = { source: "file", file: hygieneFile, targets };
   } else if (e.IP_HYGIENE === "ssh") {
     hygiene = { source: "ssh" };
+  }
+  let runbookCommands: "ssh" | "fake" | null = null;
+  if (e.IP_RUNBOOK_COMMANDS === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_RUNBOOK_COMMANDS: fake is not allowed when NODE_ENV=production");
+    }
+    runbookCommands = "fake";
+  } else if (e.IP_RUNBOOK_COMMANDS === "ssh") {
+    if (hygiene === null || hygiene.source === "fake") {
+      problems.push(
+        "IP_RUNBOOK_COMMANDS: ssh needs IP_HYGIENE=ssh or IP_HYGIENE_HOSTS_FILE (a command runs as the host's runbook account); docs/runbooks.md",
+      );
+    }
+    runbookCommands = "ssh";
   }
   let drill: DrillConfig | null = null;
   let drillArchive: DrillArchiveConfig | null = null;
@@ -4016,6 +4094,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     expiry,
     alerts,
     hygiene,
+    runbookCommands,
     drill,
     drillArchive,
     safetySnapshots: {

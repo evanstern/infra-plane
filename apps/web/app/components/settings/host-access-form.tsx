@@ -193,6 +193,22 @@ export function HostAccessForm({
         >
           <Input {...text("drillKey")} placeholder="IP_KEY_DRILL" autoComplete="off" />
         </Field>
+        <Field
+          id={id("runbookUser")}
+          label="Runbook user (optional)"
+          error={errors.runbookUser}
+          hint="For host commands in a runbook: the account a command runs as. Keep it unprivileged; each command is an approved plan."
+        >
+          <Input {...text("runbookUser")} placeholder="ip-runbook" />
+        </Field>
+        <Field
+          id={id("runbookKey")}
+          label="Key variable name"
+          error={errors.runbookKey}
+          hint={<KeyHelp />}
+        >
+          <Input {...text("runbookKey")} placeholder="IP_KEY_RUNBOOK" autoComplete="off" />
+        </Field>
       </div>
       <Field
         id={id("knownHosts")}
