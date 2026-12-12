@@ -1,10 +1,17 @@
 // Turns the SSE frames of one or more chained Hermes runs into port events. A pure function of the
 // frames read so far: the same stream prefix always yields the same events with the same seq, so
 // a cursor stays valid across polls although every poll re-reads the stream from its start.
+// Seq comes from the Hermes payload `seq` (spec 060 D5), not from a count, so it also holds after
+// the runtime drops the head of a stream:
+//   chainIndex * 10_000_000 + (frameSeq + 1) * 10 + k
+// k is the event's position among those emitted for that frame. The run-start status takes the
+// chain's base + 1; the end status of a run that ended takes base + 9_999_990.
 // Rules that keep it so: message deltas are coalesced and held back until a boundary event (or the
 // run's turn ending) closes them; terminal statuses come from the run's status, appended last.
 import type { AgentRunEvent, AgentRunState } from "@infra-plane/core";
 import {
+  alreadyStreamed,
+  argumentsOf,
   asArguments,
   asDate,
   EVENT,
@@ -45,8 +52,9 @@ export const planIdIn = (result: unknown): string | null => {
 
 export interface EventBuilder {
   /** A new Hermes run of the chain begins (its first event is working). */
-  startRun(at: Date): void;
-  frame(f: SseFrame): void;
+  startRun(at: Date, chainIndex: number): void;
+  /** `position` is the frame's place in its stream, used when the payload has no `seq`. */
+  frame(f: SseFrame, position: number): void;
   /**
    * The run's stream has been read. `state` is its status; `closed` is true for every run but the
    * tail of the chain, whose open deltas stay held while it is still working.
@@ -57,12 +65,12 @@ export interface EventBuilder {
   events(): AgentRunEvent[];
 }
 
-const FINAL_OR_WAITING: readonly AgentRunState[] = [
-  "completed",
-  "failed",
-  "canceled",
-  "input-required",
-];
+const FINAL: readonly AgentRunState[] = ["completed", "failed", "canceled"];
+
+const CHAIN_SPAN = 10_000_000;
+const END_OFFSET = 9_999_990;
+const FLUSH_OFFSET = 9_999_980;
+const NOTE_GAP = 1;
 
 export const createEventBuilder = (clock: () => Date): EventBuilder => {
   const out: AgentRunEvent[] = [];
@@ -73,16 +81,34 @@ export const createEventBuilder = (clock: () => Date): EventBuilder => {
   let open: OpenTool[] = [];
   let awaiting = false;
 
-  const emit = (e: Draft, at: Date): void => {
-    out.push({ ...e, seq: out.length + 1, at } as AgentRunEvent);
+  let base = 0;
+  let frameBase = 0;
+  let k = 0;
+  let lastSeq = 0;
+
+  /** Seq never repeats or falls, whatever the stream sends. */
+  const emitAt = (seq: number, e: Draft, at: Date): void => {
+    const s = Math.max(seq, lastSeq + 1);
+    lastSeq = s;
+    out.push({ ...e, seq: s, at } as AgentRunEvent);
   };
-  const status = (state: AgentRunState, at: Date): void => {
+  /** An event of the frame being read. */
+  const emit = (e: Draft, at: Date): void => {
+    emitAt(frameBase + Math.min(k, 9), e, at);
+    k += 1;
+  };
+  const status = (state: AgentRunState, at: Date, seq?: number): void => {
     if (lastStatus === state) return;
     lastStatus = state;
-    emit({ type: "status", state }, at);
+    if (seq === undefined) emit({ type: "status", state }, at);
+    else emitAt(seq, { type: "status", state }, at);
   };
-  const flush = (): void => {
-    if (buf.trim() !== "") emit({ type: "message", text: buf }, bufAt ?? clock());
+  const flush = (seq?: number): void => {
+    if (buf.trim() !== "") {
+      const e: Draft = { type: "message", text: buf };
+      if (seq === undefined) emit(e, bufAt ?? clock());
+      else emitAt(seq, e, bufAt ?? clock());
+    }
     buf = "";
     bufAt = null;
   };
@@ -95,17 +121,26 @@ export const createEventBuilder = (clock: () => Date): EventBuilder => {
   };
 
   return {
-    startRun(at) {
+    startRun(at, chainIndex) {
+      base = chainIndex * CHAIN_SPAN;
       buf = "";
       bufAt = null;
       sawText = false;
       open = [];
       awaiting = false;
-      status("working", at);
+      status("working", at, base + 1);
     },
 
-    frame(f) {
+    frame(f, position) {
       const data = parseData(f.data);
+      const given = pick(data, FIELD.seq);
+      const idSeq = f.id !== null && /^\d+$/.test(f.id) ? Number(f.id) : null;
+      const frameSeq =
+        typeof given === "number" && Number.isInteger(given) && given >= 0
+          ? given
+          : (idSeq ?? position);
+      frameBase = base + (frameSeq + 1) * 10;
+      k = 0;
       const type = f.event ?? pickString(data, FIELD.type);
       const at = asDate(pick(data, FIELD.timestamp), clock());
       switch (type) {
@@ -122,6 +157,8 @@ export const createEventBuilder = (clock: () => Date): EventBuilder => {
         case EVENT.interim: {
           resumed(at);
           flush();
+          // Already sent as deltas: the text is there; this only closes it (spec 060 D7).
+          if (alreadyStreamed(data)) return;
           const t = pickString(data, FIELD.text);
           if (t?.trim()) {
             emit({ type: "message", text: t }, at);
@@ -133,7 +170,7 @@ export const createEventBuilder = (clock: () => Date): EventBuilder => {
           resumed(at);
           flush();
           const name = pickString(data, FIELD.toolName) ?? "tool";
-          const args = asArguments(pick(data, FIELD.toolArgs));
+          const args = argumentsOf(data);
           open.push({ name, id: pickString(data, FIELD.toolCallId), args });
           emit({ type: "tool.started", name, arguments: args }, at);
           return;
@@ -146,10 +183,19 @@ export const createEventBuilder = (clock: () => Date): EventBuilder => {
           let idx = id ? open.findIndex((o) => o.id === id) : -1;
           if (idx === -1) idx = open.findIndex((o) => o.name === name);
           const started = idx === -1 ? undefined : open.splice(idx, 1)[0];
-          const given = pick(data, FIELD.toolArgs);
-          const args = given === undefined ? (started?.args ?? {}) : asArguments(given);
+          const own = asArguments(pick(data, FIELD.toolArgs));
+          const args = Object.keys(own).length === 0 ? (started?.args ?? {}) : own;
           const result = pick(data, FIELD.toolResult);
-          emit({ type: "tool.completed", name, arguments: args, summary: summarize(result) }, at);
+          const summary = summarize(result);
+          emit(
+            {
+              type: "tool.completed",
+              name,
+              arguments: args,
+              summary: data.error === true ? `failed: ${summary}` : summary,
+            },
+            at,
+          );
           if (PLAN_TOOL.test(name)) {
             const planId = planIdIn(result);
             if (planId) emit({ type: "plan.proposed", planId }, at);
@@ -175,12 +221,15 @@ export const createEventBuilder = (clock: () => Date): EventBuilder => {
     },
 
     endRun(state, closed, at) {
-      if (closed || FINAL_OR_WAITING.includes(state)) flush();
-      if (FINAL_OR_WAITING.includes(state)) status(state, at);
+      if (closed || FINAL.includes(state) || state === "input-required") {
+        flush(base + FLUSH_OFFSET);
+      }
+      // A run in Hermes' own approval keeps the status its approval.request frame gave (D6).
+      if (FINAL.includes(state)) status(state, at, base + END_OFFSET);
     },
 
     note(text, at) {
-      emit({ type: "message", text }, at);
+      emitAt(lastSeq + NOTE_GAP, { type: "message", text }, at);
     },
 
     events: () => out,

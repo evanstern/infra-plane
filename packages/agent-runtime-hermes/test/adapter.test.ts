@@ -145,19 +145,20 @@ describe("events", () => {
   it("coalesces deltas and maps tools, keepalives skipped", async () => {
     const { rt } = setup(stream("events-report.sse", "completed"));
     const { events, cursor } = await rt.events("r");
+    // Seq: chainIndex * 10M + (payload seq + 1) * 10 + k; a held text takes its closing frame's seq.
     expect(events.map((e) => [e.seq, e.type])).toEqual([
       [1, "status"],
-      [2, "message"],
-      [3, "tool.started"],
-      [4, "tool.completed"],
-      [5, "message"],
-      [6, "status"],
+      [30, "message"], // closed by tool.started (payload seq 2 -> 30; the text is k=0)
+      [31, "tool.started"],
+      [40, "tool.completed"],
+      [60, "message"], // closed by run.completed (payload seq 5)
+      [9_999_990, "status"],
     ]);
     expect(events[1]).toMatchObject({ text: "Reading the state." });
     expect(events[2]).toMatchObject({ name: "get_vm", arguments: { vmid: 101 } });
     expect(events[3]).toMatchObject({ summary: "state read", arguments: { vmid: 101 } });
     expect(events[5]).toMatchObject({ state: "completed" });
-    expect(cursor).toBe(6);
+    expect(cursor).toBe(9_999_990);
   });
 
   it("holds an open delta back while the run is working, with a stable cursor", async () => {
@@ -175,10 +176,11 @@ describe("events", () => {
     );
     const next = await rt.events("r", first.cursor);
     expect(next.events.map((e) => [e.seq, e.type])).toEqual([
-      [2, "message"],
-      [3, "tool.started"],
+      [30, "message"], // frames without a payload seq use their stream position
+      [31, "tool.started"],
     ]);
     expect(next.events[0]).toMatchObject({ text: "Partial" });
+    expect(next.cursor).toBe(31);
   });
 
   it("emits plan.proposed from a plan_change result and then input-required", async () => {
@@ -245,6 +247,102 @@ describe("events", () => {
   });
 });
 
+describe("true wire shape (spec 060)", () => {
+  const sa =
+    (state = "completed"): Handler =>
+    (c) =>
+      c.path.endsWith("/events")
+        ? { chunks: [fixture("events-session-authority.sse")] }
+        : { body: fixture(`run-${state}.json`) };
+
+  it("shows previews: JSON as arguments, text as { preview }, failed errors, empty results", async () => {
+    const { events } = await setup(sa()).rt.events("r");
+    const tools = events.filter((e) => e.type === "tool.started" || e.type === "tool.completed");
+    expect(tools[0]).toMatchObject({
+      type: "tool.started",
+      arguments: { preview: "plan a reboot" },
+    });
+    expect(tools[1]).toMatchObject({
+      type: "tool.completed",
+      summary: "",
+      arguments: { preview: "plan a reboot" },
+    });
+    expect(tools[3]).toMatchObject({ type: "tool.completed", summary: "failed: not found" });
+    const report = await setup((c) =>
+      c.path.endsWith("/events")
+        ? { chunks: [fixture("events-report.sse")] }
+        : { body: fixture("run-completed.json") },
+    ).rt.events("r");
+    expect(report.events[2]).toMatchObject({ arguments: { vmid: 101 } });
+    expect(report.events[3]).toMatchObject({ summary: "state read" });
+  });
+
+  it("an already_streamed interim adds no message; replay.truncated is ignored", async () => {
+    const { events } = await setup(sa()).rt.events("r");
+    const messages = events
+      .filter((e) => e.type === "message")
+      .map((e) => (e as { text: string }).text);
+    expect(messages).toEqual(["Done.", "Checking."]);
+  });
+
+  it("an empty preview in session-authority mode yields no plan event", async () => {
+    const { events } = await setup(sa()).rt.events("r");
+    expect(events.some((e) => e.type === "plan.proposed")).toBe(false);
+  });
+
+  it("keeps Hermes' own approval status and adds no end status for it", async () => {
+    const { events } = await setup((c) =>
+      c.path.endsWith("/events")
+        ? { chunks: [fixture("events-plan.sse")] }
+        : { body: fixture("run-waiting.json") },
+    ).rt.events("r");
+    const states = events
+      .filter((e) => e.type === "status")
+      .map((e) => (e as { state: string }).state);
+    expect(states).toEqual(["working", "input-required"]);
+  });
+
+  it("derives seq from the payload, so a dropped stream head keeps the later seq", async () => {
+    const tail = 'id: 7\ndata: {"event":"tool.started","seq":7,"tool":"t","preview":"p"}\n\n';
+    const { rt } = setup((c) =>
+      c.path.endsWith("/events")
+        ? { chunks: ['data: {"event":"replay.truncated"}\n\n', tail] }
+        : { body: fixture("run-running.json") },
+    );
+    const { events, cursor } = await rt.events("r");
+    expect(events.map((e) => [e.seq, e.type])).toEqual([
+      [1, "status"],
+      [80, "tool.started"],
+    ]);
+    expect(cursor).toBe(80);
+  });
+});
+
+describe("default mode capture (Hermes v1.0.2)", () => {
+  it("empty previews give empty arguments and an empty summary", async () => {
+    const { events } = await setup((c) =>
+      c.path.endsWith("/events")
+        ? { chunks: [fixture("events-default-mode.sse")] }
+        : { body: fixture("run-completed.json") },
+    ).rt.events("r");
+    expect(events.map((e) => [e.seq, e.type])).toEqual([
+      [1, "status"],
+      [20, "message"],
+      [21, "tool.started"],
+      [30, "tool.completed"],
+      [50, "message"],
+      [9_999_990, "status"],
+    ]);
+    expect(events[2]).toMatchObject({ name: "mcp__infra_plane__plan_change", arguments: {} });
+    expect(events[3]).toMatchObject({ summary: "", arguments: {} });
+  });
+
+  it("maps a queued run to working", async () => {
+    const { rt } = setup(() => ({ body: '{"run_id":"r","status":"queued"}' }));
+    expect((await rt.get("r")).state).toBe("working");
+  });
+});
+
 describe("resume chain", () => {
   const backend = (): { handler: Handler; posts: Call[] } => {
     const posts: Call[] = [];
@@ -281,11 +379,8 @@ describe("resume chain", () => {
     const { rt } = setup(handler);
     const s = await rt.resume("run_1", "plan approved");
     expect(s).toMatchObject({ ref: "run_1~run_2", state: "working" });
-    expect(posts[0]?.body).toMatchObject({
-      input: "plan approved",
-      previous_response_id: "run_1",
-      session_id: "sess_1",
-    });
+    // By session, never by previous_response_id (spec 060 D4).
+    expect(posts[0]?.body).toEqual({ input: "plan approved", session_id: "sess_1" });
     // The same resume retried carries the same idempotency key.
     await rt.resume("run_1", "plan approved");
     expect(posts[1]?.headers["idempotency-key"]).toBe(posts[0]?.headers["idempotency-key"]);
@@ -294,7 +389,10 @@ describe("resume chain", () => {
   it("reads events across the chain with one running seq", async () => {
     const { rt } = setup(backend().handler);
     const { events, cursor } = await rt.events("run_1~run_2");
-    expect(events.map((e) => e.seq)).toEqual(events.map((_, i) => i + 1));
+    const seqs = events.map((e) => e.seq);
+    expect([...seqs].sort((a, b) => a - b)).toEqual(seqs);
+    expect(new Set(seqs).size).toBe(seqs.length);
+    expect(seqs[seqs.length - 1]).toBe(10_000_001); // run_2's start status
     expect(events.map((e) => e.type)).toEqual([
       "status", // run_1 working
       "tool.started",
@@ -305,11 +403,49 @@ describe("resume chain", () => {
       "status", // run_2 working
     ]);
     expect(events.filter((e) => e.type === "plan.proposed")).toHaveLength(1);
-    expect(cursor).toBe(events.length);
+    expect(cursor).toBe(10_000_001);
     // Reading the old ref gives the same prefix, so a stored cursor carries over.
     const old = await rt.events("run_1");
     expect(events.slice(0, old.events.length)).toEqual(old.events);
     expect((await rt.get("run_1~run_2")).state).toBe("working");
+  });
+
+  it("falls back to the first run id of the chain when the status has no session id", async () => {
+    const posts: Call[] = [];
+    const { rt } = setup((c) => {
+      if (c.method === "POST") {
+        posts.push(c);
+        return { body: '{"run_id":"run_3","status":"started"}' };
+      }
+      const id = c.path.split("/")[3] ?? "";
+      return {
+        body: JSON.stringify({ run_id: id, status: id === "run_3" ? "running" : "completed" }),
+      };
+    });
+    await rt.resume("run_1~run_2", "go on");
+    expect(posts[0]?.body).toEqual({ input: "go on", session_id: "run_1" });
+  });
+
+  it("keeps the events of a resumed run after the first stream is gone (late resume)", async () => {
+    // run_1's stream was dropped by Hermes (404); its cursor was already past its own events.
+    const { rt } = setup((c) => {
+      const id = c.path.split("/")[3] ?? "";
+      if (c.path.endsWith("/events")) {
+        return id === "run_1"
+          ? { status: 404 }
+          : { chunks: ['id: 0\ndata: {"event":"message.delta","seq":0,"delta":"Applied."}\n\n'] };
+      }
+      return {
+        body: JSON.stringify({ run_id: id, status: id === "run_1" ? "completed" : "completed" }),
+      };
+    });
+    const before = await rt.events("run_1");
+    const after = await rt.events("run_1~run_2", before.cursor);
+    expect(after.events.map((e) => e.type)).toEqual(["status", "message", "status"]);
+    expect(after.events.every((e) => e.seq > before.cursor)).toBe(true);
+    expect(after.cursor).toBeGreaterThan(before.cursor);
+    // A cursor ahead of everything is never lowered.
+    expect((await rt.events("run_1~run_2", 99_999_999)).cursor).toBe(99_999_999);
   });
 
   it("refuses to resume a run that is not finished", async () => {

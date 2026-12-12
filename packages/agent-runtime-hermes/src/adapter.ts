@@ -2,8 +2,9 @@
 // API server over an injected fetch; no timers or network of its own beyond that.
 //
 // Ref: the chain of Hermes run ids behind one infra-plane run, "<id>" or "<id>~<id>~...", each id
-// percent-encoded. Stateless: `resume` continues a finished run as a new Hermes run and returns the
-// extended ref (the core stores it); event seq runs across the whole chain, so a cursor survives.
+// percent-encoded. Stateless: `resume` continues a finished run as a new Hermes run (in the same
+// session, spec 060 D4) and returns the extended ref (the core stores it); event seq is derived
+// from the Hermes payload seq and the run's place in the chain, so a cursor survives.
 //
 // SSE to polls: every `events` call re-reads each run's /events stream from its start, bounded by
 // a read window (readWindowMs), a byte cap, and the stream's own end; only whole frames count.
@@ -234,8 +235,8 @@ export const createHermesAgentRuntime = (opts: HermesAgentRuntimeOptions): Herme
       for (const [i, id] of ids.entries()) {
         const run = await getRun(id);
         const frames = await readFrames(id);
-        builder.startRun(clock());
-        for (const f of frames) builder.frame(f);
+        builder.startRun(clock(), i);
+        for (const [pos, f] of frames.entries()) builder.frame(f, pos);
         builder.endRun(run.state, i < ids.length - 1, clock());
         lastState = run.state;
         lastRaw = run.rawStatus;
@@ -247,7 +248,9 @@ export const createHermesAgentRuntime = (opts: HermesAgentRuntimeOptions): Herme
         );
       }
       const all = builder.events();
-      return { events: all.filter((e) => e.seq > after), cursor: all.length };
+      // The cursor is the highest seq seen, and never falls below the one the caller holds.
+      const cursor = all.reduce((m, e) => Math.max(m, e.seq), after);
+      return { events: all.filter((e) => e.seq > after), cursor };
     },
 
     async cancel(ref) {
@@ -266,8 +269,13 @@ export const createHermesAgentRuntime = (opts: HermesAgentRuntimeOptions): Herme
       if (now.state !== "completed") {
         throw new PortError("Conflict", "the run is not waiting for input");
       }
-      const body: Record<string, unknown> = { input: message, previous_response_id: id };
-      if (now.sessionId) body.session_id = now.sessionId;
+      // Resume by session (spec 060 D4): `previous_response_id` is looked up in the responses
+      // store, which holds no runs, and a miss there also stops the session history load. Hermes
+      // uses the run id as the session id by default, so the chain's first id stands in.
+      const body: Record<string, unknown> = {
+        input: message,
+        session_id: now.sessionId ?? (ids[0] as string),
+      };
       // Keyed on the run being continued and the message: a retried resume finds the same run.
       const key = `resume-${createHash("sha256").update(`${id}\n${message}`).digest("hex").slice(0, 32)}`;
       const next = await startRun(body, key);

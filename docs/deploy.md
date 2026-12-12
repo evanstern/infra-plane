@@ -258,6 +258,20 @@ The server migrates its database at start-up. The migration has no downgrade.
 3. If the server fails to start after a migration, restore the backup.
 4. Do not roll back to an older image. An older image may not read the migrated database.
 
+### Keep a host on `main` with a pull timer
+
+A host can follow `main` with a scheduled job. The job runs on a timer.
+
+1. The job compares the running image digest with the registry's `main` digest.
+2. If the digests differ, the job backs up the database.
+3. The job pulls the new image.
+4. The job recreates the app together with any container that shares its network namespace.
+5. The job waits until both containers are healthy.
+
+Every merge that publishes an image therefore reaches that host without a manual step.
+Merging to `main` is deploying to that host.
+A new feature that needs an `IP_*` setting stays absent on that host until you add the setting there.
+
 ### Check an anonymous pull
 
 1. Run `docker logout ghcr.io`.
