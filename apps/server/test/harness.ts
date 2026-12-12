@@ -30,6 +30,7 @@ import {
   type RecordStorePort,
   type RuntimeInventoryService,
   type SchedulerService,
+  type StorageService,
   type SubjectsConfig,
   startTicker,
 } from "@infra-plane/core";
@@ -102,6 +103,8 @@ export const startHarness = async (
     runtime?: RuntimeInventoryService;
     /** The health service (spec 045); absent means createApp builds one when a runtime is given. */
     health?: HealthService;
+    /** The storage service (spec 060); absent means the feature is off (routes answer 404). */
+    storage?: StorageService;
     /**
      * The alert and detector services (spec 059), built over the harness's store and clock;
      * absent means the feature is off and every alert route answers 404.
@@ -231,6 +234,7 @@ export const startHarness = async (
         }
       : {}),
     ...(opts.runtime ? { runtimes: opts.runtime.runtimes() } : {}),
+    ...(opts.storage ? { storage: opts.storage } : {}),
     ...(opts.hygienePort && opts.hostActionsPort
       ? { hostPatch: { actions: opts.hostActionsPort, facts: opts.hygienePort } }
       : {}),
@@ -288,6 +292,7 @@ export const startHarness = async (
     clock,
     ...(opts.runtime ? { runtime: opts.runtime } : {}),
     ...(opts.health ? { health: opts.health } : {}),
+    ...(opts.storage ? { storage: opts.storage } : {}),
     ...(alertServices ? { alerts: alertServices.alerts } : {}),
     ...(alertServices?.detectors ? { detectors: alertServices.detectors } : {}),
     ...(hygiene ? { hygiene: hygiene.service } : {}),
@@ -366,6 +371,7 @@ export const startHarness = async (
       inventory.stop();
       opts.runtime?.stop();
       opts.health?.stop();
+      opts.storage?.stop();
       await issuer.close();
     },
   };

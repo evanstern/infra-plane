@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Container,
   Globe,
+  HardDrive,
   Layers,
   Monitor,
   Server,
@@ -22,6 +23,7 @@ const KIND_ICONS: Record<TreeKind, typeof Server> = {
   vm: Monitor,
   stack: Container,
   service: Boxes,
+  share: HardDrive,
 };
 
 interface Row {

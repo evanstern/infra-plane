@@ -22,6 +22,7 @@ export type Family =
   | "Drift"
   | "Hygiene"
   | "Run"
+  | "Capacity"
   | "Hypothesis"
   | "Provenance";
 
@@ -79,6 +80,8 @@ export type IconKey =
   | "RotateCcw"
   | "Send"
   | "Hand"
+  | "TrendingUp"
+  | "HardDrive"
   | "FileText"
   | "Lightbulb"
   | "GitCompareArrows";
@@ -225,6 +228,12 @@ export const STATES: readonly StateEntry[] = [
   entry("Run", "failed", "CircleX:filled", "danger", "solid"),
   entry("Run", "canceled", "Ban", "neutral", "pale"),
 
+  // Capacity (spec 060): "will storage fill". `full` is warn, not danger: danger is reserved for
+  // failure and refusal, and a full disk is a state to act on before it fails.
+  entry("Capacity", "ok", "Circle:filled", "ok", "mid"),
+  entry("Capacity", "filling", "TrendingUp", "info", "mid"),
+  entry("Capacity", "full", "HardDrive", "warn", "solid"),
+  entry("Capacity", "unknown", "CircleHelp", "unknown", "pale", { dashed: true }),
   // Hypothesis (spec 053 D4): what an investigator believes about its subject, newest state wins.
   entry("Hypothesis", "open", "CircleHelp", "action", "solid"),
   entry("Hypothesis", "supported", "CircleCheck:ring", "ok", "mid"),

@@ -23,11 +23,13 @@ import {
 } from "@infra-plane/hypervisor-fake";
 import { createProxmoxHypervisor } from "@infra-plane/hypervisor-proxmox";
 import { createOidcIdentity } from "@infra-plane/identity-oidc";
+import { type MountControl, startMountControl } from "@infra-plane/mount-fake";
 import {
   type FakeControl as RuntimeFakeControl,
   startRuntimeControl,
 } from "@infra-plane/runtime-fake";
 import { type FakeSourceControl, startFakeSourceControl } from "@infra-plane/source-fake";
+import { type StorageControl, startStorageControl } from "@infra-plane/storage-fake";
 import { createPostgresStore, migrate } from "@infra-plane/store-postgres";
 import {
   buildAgentServices,
@@ -35,7 +37,6 @@ import {
   ensureConfiguredAgentRuntime,
 } from "./agent-runtime-wiring.js";
 import { startAlertsControl } from "./alerts-control.js";
-import { buildMonitoring } from "./alerts-wiring.js";
 import { buildDomainServices, buildQaService, createApp } from "./app.js";
 import { buildCatalog } from "./catalog-wiring.js";
 import { type Config, loadConfig } from "./config.js";
@@ -48,6 +49,7 @@ import { RECORD_TYPES } from "./record-types.js";
 import { buildTimeline, createReportBinding } from "./reports-wiring.js";
 import { buildRuntime } from "./runtime-wiring.js";
 import { buildScheduler } from "./scheduler-wiring.js";
+import { seedDemoCapacityHistory } from "./storage-wiring.js";
 
 const createHypervisor = (config: Config): HypervisorPort => {
   if (config.hypervisor.kind === "fake") return createFakeHypervisor() as FakeHypervisor;
@@ -126,34 +128,68 @@ const main = async (): Promise<void> => {
   }
 
   // Plans left applying by a previous process are closed as unknown, never retried (FR-014).
-  const { inventory, gate, backups, dependencyWiring, drills, drillJob, hostPorts } =
-    buildDomainServices({
-      config,
-      store,
-      hypervisor,
-      audit,
-      clock,
-      ...(runtime ? { runtime } : {}),
-    });
-
-  // Health (spec 045): sources, joined with the runtime inventory and the hypervisor's VMs. The
-  // service exists when a health source or a runtime host is configured (D16). Credentials are read
-  // from the variables each source names; nothing here logs them.
-  const monitoring = buildMonitoring(config, {
-    clock,
-    store,
+  const {
+    inventory,
+    gate,
     backups,
-    vms: inventory,
+    dependencyWiring,
+    drills,
+    drillJob,
+    monitoring,
+    storage,
+    builtStorage,
+    hostPorts,
+  } = buildDomainServices({
+    config,
+    store,
+    hypervisor,
+    audit,
+    clock,
     ...(runtime ? { runtime } : {}),
   });
-  const health = monitoring.health?.service;
-  const alerts = monitoring.alerts ?? undefined;
-  const detectors = monitoring.detectors ?? undefined;
+
+  // Demo only: the fake storage instances and the fake mount probe have control ports, and the
+  // demo history is seeded as capacity samples (quickstart step 1).
+  let storageControl: StorageControl | null = null;
+  let mountControl: MountControl | null = null;
+  if (builtStorage && config.storage?.source === "fake") {
+    const seeded = await seedDemoCapacityHistory(store, clock());
+    console.log(`seeded ${seeded} demo capacity sample(s)`);
+    const portOf = (name: string): number | null => {
+      const v = process.env[name];
+      if (!v) return null;
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < 1 || n > 65535)
+        throw new Error(`${name} must be a port number`);
+      return n;
+    };
+    const sp = portOf("IP_STORAGE_CONTROL_PORT");
+    if (sp !== null) {
+      storageControl = await startStorageControl(builtStorage.fakes.storage, sp);
+      console.log(`fake storage control listening on :${storageControl.port}`);
+    }
+    const mp = portOf("IP_MOUNT_CONTROL_PORT");
+    if (mp !== null) {
+      mountControl = await startMountControl(builtStorage.fakes.probes, mp);
+      console.log(`fake mount control listening on :${mountControl.port}`);
+    }
+  } else if (process.env.IP_STORAGE_CONTROL_PORT || process.env.IP_MOUNT_CONTROL_PORT) {
+    throw new Error(
+      "IP_STORAGE_CONTROL_PORT and IP_MOUNT_CONTROL_PORT are only allowed with IP_STORAGE=fake",
+    );
+  }
+  // Health (spec 045) is built with the domain services (buildMonitoring): sources joined with the
+  // runtime inventory, the hypervisor's VMs, the detectors and the storage check source (spec 060).
+  // The service exists when a health source, a runtime host or storage is configured (D16).
+  // Credentials are read from the variables each source names; nothing here logs them.
+  const health = monitoring?.health?.service;
+  const alerts = monitoring?.alerts ?? undefined;
+  const detectors = monitoring?.detectors ?? undefined;
   // Demo only: an HTTP port that lapses the demo heartbeat "out of band" (quickstart step 5).
   const alertsControlPort = process.env.IP_ALERTS_CONTROL_PORT;
   let alertsControl: Awaited<ReturnType<typeof startAlertsControl>> | null = null;
   if (alertsControlPort) {
-    if (!monitoring.lapseHeartbeat) {
+    if (!monitoring?.lapseHeartbeat) {
       throw new Error("IP_ALERTS_CONTROL_PORT is only allowed with IP_ALERTS=fake");
     }
     const port = Number(alertsControlPort);
@@ -195,6 +231,7 @@ const main = async (): Promise<void> => {
     backups,
     runtime,
     health,
+    storage ?? undefined,
     alerts ? { service: alerts, ...(detectors ? { detectors } : {}) } : undefined,
   );
   let sourceControl: FakeSourceControl | null = null;
@@ -238,6 +275,7 @@ const main = async (): Promise<void> => {
     inventory,
     runs: agent.agentRuns,
     ...(health ? { health } : {}),
+    ...(storage ? { storage } : {}),
     ...(hygiene ? { hygiene } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(drift ? { drift } : {}),
@@ -286,6 +324,9 @@ const main = async (): Promise<void> => {
     inbox,
     ...(drift ? { drift } : {}),
     scheduler,
+    ...(runtime ? { runtime } : {}),
+    ...(health ? { health } : {}),
+    ...(storage ? { storage } : {}),
   }));
   const app = createApp({
     config,
@@ -301,6 +342,7 @@ const main = async (): Promise<void> => {
     ...agent,
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
+    ...(storage ? { storage } : {}),
     ...(builtCatalog ? { catalog: builtCatalog.catalog, coverage: builtCatalog.coverage } : {}),
     ...(drift ? { drift } : {}),
     ...(alerts ? { alerts } : {}),
@@ -322,6 +364,7 @@ const main = async (): Promise<void> => {
   runtime?.start();
   follower.start();
   health?.start();
+  storage?.start();
   alerts?.start();
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
     console.log(`infra-plane listening on :${info.port}`);
@@ -338,6 +381,9 @@ const main = async (): Promise<void> => {
     runtime?.stop();
     follower.stop();
     health?.stop();
+    storage?.stop();
+    void storageControl?.close();
+    void mountControl?.close();
     alerts?.stop();
     void alertsControl?.close();
     void runtimeControl?.close();

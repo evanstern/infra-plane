@@ -36,6 +36,7 @@ export const inboxItemJson = (i: InboxItem): InboxItemView => ({
   })),
   report: { ...i.report },
   note: i.note,
+  ...(i.body ? { body: i.body } : {}),
 });
 
 const dispositionJson = (d: ActiveDisposition): ActiveDispositionView => ({
