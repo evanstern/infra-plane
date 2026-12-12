@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T05:00:31Z'
+updated_date: '2026-12-12T05:13:33Z'
 labels:
   - placeholder
   - roadmap
@@ -56,4 +56,8 @@ Spec specs/072-knowledge-capture. Phase 1 (T001-T005) knowledge-store and forge-
 
 <!-- SECTION:NOTES:BEGIN -->
 Product design (TASK-96): Lives as a 'Capture' action on a conversation in Ask and the assistant panel; a lesson or decision is a record write that asks first; 'no source' offers 'open a research task' (docs/design/product/SPEC.md sections 11.8, 14.5). Uses the Confirmation from TASK-93 (docs/design/design-system/additions-proposal.md section 4.11).
+
+Dispatch: tier=sonnet pinned=sonnet served=claude-sonnet-5-5
+
+Operator answers 2026-12-12 05:03Z (decision cards): confirm card with Undo; research items in the inbox. Phase 1 (T001-T005) done; check baseline only.
 <!-- SECTION:NOTES:END -->

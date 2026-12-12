@@ -1,10 +1,9 @@
 # Feature Specification: Knowledge capture
 
 **Feature branch:** `claude/project-thread-k8jklu` · **Card:** TASK-53 · **Spec:** 072
-**Status:** Draft. Open questions asked by decision card (W3-OC-1): how a captured lesson or
-decision is approved (recommended: one confirmation card with Undo; a new ADR-0051 supersedes
-ADR-0011 §8's plan-gate rule for knowledge writes); where "open a research task" goes on
-abstain (recommended: an inbox item). Built on the recommended answers.
+**Status:** Final. Operator answers, 2026-12-12 (decision cards, W3-OC-1): one confirmation card
+with Undo for lessons and decisions (ADR-0051 amends ADR-0011 §8 for knowledge writes only), and
+research items go to the inbox.
 
 ## Context
 
