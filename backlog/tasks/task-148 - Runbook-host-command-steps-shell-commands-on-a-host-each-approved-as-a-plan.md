@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-12T20:00:07Z'
-updated_date: '2026-12-12T20:00:59Z'
+updated_date: '2026-12-12T20:33:19Z'
 labels:
   - roadmap
   - slice
@@ -24,4 +24,6 @@ Evan's pick 2026-12-12 on the TASK-77 card (What may a runbook cell run?): Tools
 
 <!-- SECTION:NOTES:BEGIN -->
 Spec 119, ADR-0075. ADR-0073 and 0074 flipped to Accepted on Evan's card picks 2026-12-12 19:58Z (own repo list per agent key; Markdown fenced cells; tools plus host commands).
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
