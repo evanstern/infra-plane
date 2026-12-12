@@ -188,3 +188,5 @@ export type NodeMetricSeriesView = z.infer<typeof nodeMetricSeriesSchema>;
 
 export const nodeResourcesReadSchema = readOf(nodeResourcesSchema.shape);
 export const nodeMetricSeriesReadSchema = readOf(nodeMetricSeriesSchema.shape);
+export type NodeResourcesRead = z.infer<typeof nodeResourcesReadSchema>;
+export type NodeMetricSeriesRead = z.infer<typeof nodeMetricSeriesReadSchema>;

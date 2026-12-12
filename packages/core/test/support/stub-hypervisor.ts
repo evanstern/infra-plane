@@ -13,6 +13,8 @@ import type {
   HypervisorPort,
   MetricPoint,
   MetricTimeframe,
+  NodeMetrics,
+  NodeResources,
   PrecheckResult,
   Snapshot,
   TaskLogPage,
