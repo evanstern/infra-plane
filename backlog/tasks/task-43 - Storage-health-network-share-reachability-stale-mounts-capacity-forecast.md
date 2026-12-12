@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T03:19:17Z'
+updated_date: '2026-12-12T04:03:37Z'
 labels:
   - placeholder
   - roadmap
@@ -79,6 +79,8 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 2026-12-12 Proxmox API review: Proxmox pool capacity and history are carded as TASK-108; node and VM disk history as TASK-107.
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (main merge after TASK-64 and PR 61; served= from the implementer's report)
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
