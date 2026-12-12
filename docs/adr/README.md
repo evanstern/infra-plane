@@ -21,7 +21,7 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0006](0006-llm-provider-port.md)                      | LLM access through a provider port, with no vendor lock-in                           | Accepted           |
 | [0007](0007-query-sources-in-place.md)                 | The knowledge layer queries sources in place                                         | Superseded by 0015 |
 | [0008](0008-agent-runtime-port.md)                     | Agent-runtime port in A2A vocabulary                                                 | Accepted           |
-| [0009](0009-gate-writes-at-the-tool.md)                | Gate every write action at infra-plane's tools                                       | Accepted           |
+| [0009](0009-gate-writes-at-the-tool.md)                | Gate every write action at infra-plane's tools (amended by 0085)                     | Accepted           |
 | [0010](0010-citation-strategy.md)                      | App-owned citations with three-level validation                                      | Accepted           |
 | [0011](0011-record-ownership.md)                       | One owning store per record type, transferable by handover                           | Accepted           |
 | [0012](0012-typescript-stack.md)                       | TypeScript end to end, one process, one database                                     | Accepted           |
@@ -66,3 +66,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0072](0072-more-agent-runtimes.md)                    | More agent runtimes behind an unchanged port: Paperclip polled, OpenClaw streamed    | Accepted           |
 | [0073](0073-agent-fix-pull-requests.md)                | Agent fix pull requests: draft only, the forge's review is the gate                  | Proposed           |
 | [0074](0074-executable-runbooks.md)                    | Executable runbooks, Markdown cells that run infra-plane's own tools                 | Proposed           |
+| [0085](0085-audit-repeated-reads-once-per-window.md)   | Audit repeated reads once per window                                                 | Accepted           |

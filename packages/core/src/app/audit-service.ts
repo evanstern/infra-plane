@@ -108,9 +108,10 @@ export const createAuditService = (
     { readonly atMs: number; readonly entry: Promise<AuditEntry> }
   >();
 
-  const write = (input: AuditInput): Promise<AuditEntry> =>
+  const write = (input: AuditInput, readAt?: Date): Promise<AuditEntry> =>
     store.append<AuditEntry>("audit", (prev) => {
-      const at = clock();
+      // A read already took the clock once to check the window; reuse that instant.
+      const at = readAt ?? clock();
       const base: AuditBody = {
         id: newId("audit"),
         version: 1,
@@ -149,10 +150,11 @@ export const createAuditService = (
         input.target ?? null,
         redact(input.args ?? {}),
       ]);
-      const nowMs = clock().getTime();
+      const now = clock();
+      const nowMs = now.getTime();
       const seen = lastRead.get(key);
       if (seen !== undefined && nowMs - seen.atMs < windowMs) return seen.entry;
-      const entry = write(input);
+      const entry = write(input, now);
       lastRead.delete(key);
       lastRead.set(key, { atMs: nowMs, entry });
       if (lastRead.size > AUDIT_READ_KEY_LIMIT) {
