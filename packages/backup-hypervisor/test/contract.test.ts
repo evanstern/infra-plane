@@ -48,3 +48,44 @@ describe("backup-hypervisor mapping", () => {
     });
   });
 });
+
+describe("backup-hypervisor jobs", () => {
+  const later = () => new Date(Date.now() + 5000);
+
+  it("reports the jobs capability and maps vmids to vm subjects", async () => {
+    const source = createHypervisorBackupSource(createFakeHypervisor(), { name: "hv" });
+    expect(source.capabilities().jobs).toBe(true);
+    const report = await source.listJobs?.(later());
+    expect(report?.jobs.map((j) => j.id)).toEqual(["demo-nightly", "demo-weekly"]);
+    expect(report?.jobs[0]).toMatchObject({
+      enabled: true,
+      schedule: "02:00",
+      storage: "backups",
+      retention: "keep-daily=7, keep-weekly=4",
+      subjects: ["vm:9001", "vm:9002"],
+      selection: "list",
+    });
+    expect(report?.uncovered).toEqual(["vm:9004"]);
+  });
+
+  it("has no jobs capability and no listJobs when the hypervisor cannot report jobs", () => {
+    const fake = createFakeHypervisor({ seed: { nodes: [], vms: [] } });
+    const source = createHypervisorBackupSource(fake, { name: "hv" });
+    expect(source.capabilities().jobs).toBeFalsy();
+    expect(source.listJobs).toBeUndefined();
+  });
+
+  it("throws Unreachable when the deadline has already passed", async () => {
+    const source = createHypervisorBackupSource(createFakeHypervisor(), { name: "hv" });
+    await expect(source.listJobs?.(new Date(Date.now() - 1))).rejects.toMatchObject({
+      code: "Unreachable",
+    });
+  });
+
+  it("passes a port error from the hypervisor through", async () => {
+    const dead = createFakeHypervisor();
+    dead.setBackupsUnreachable(true);
+    const source = createHypervisorBackupSource(dead, { name: "hv" });
+    await expect(source.listJobs?.(later())).rejects.toMatchObject({ code: "Unreachable" });
+  });
+});

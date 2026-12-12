@@ -13,6 +13,7 @@ export * from "./forge-change.js";
 export * from "./forge-history.js";
 export * from "./gateway-caller-auth.js";
 export * from "./host-actions.js";
+export * from "./host-command.js";
 export * from "./host-facts.js";
 export * from "./host-housekeeping.js";
 export * from "./hypervisor.js";

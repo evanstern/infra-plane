@@ -52,12 +52,41 @@ number becomes that number, so `vmid: "{{vmid}}"` fills an integer field.
 
 Only infra-plane's own operations in the default tool set (the same read tools an agent key sees,
 and `plan_change`). Not allowed: `apply_change` (a plan is applied on its plan page), operations
-that only shape a display, operations outside the default set, and any shell or host command.
+that only shape a display, operations outside the default set, and any shell or host command (a host command is a separate cell kind, see "Host command cells").
 
 - A read operation runs when you press Run step.
 - A step that writes first shows what it will do. Nothing happens until you confirm. A step that
   proposes a plan then waits (`waiting-plan`) until the plan is applied, rejected or expired; you
   approve and apply it on its plan page.
+
+## Host command cells
+
+A step can run a shell command on a host (spec 119, ADR-0075, which amends ADR-0042 for this one
+path). The info string is `infra-plane-sh`, then `host=` and the entity (`vm:<vmid>`,
+`node:<name>`, or `{{entity}}`), then an optional `title="..."` and `timeout=<seconds>` (1 to 600,
+default 60). The body is the command, run by `/bin/sh -c`, at most 4,000 characters.
+
+````markdown
+```infra-plane-sh host={{entity}} title="Check uptime" timeout=30
+uptime
+```
+````
+
+- **Quoting.** A `{{name}}` in the body is inserted single-quoted, so it is always one word to the
+  shell and cannot add syntax. Do not put a placeholder inside quotes of your own.
+- **Every command is a plan.** Run step previews the host, account, timeout and exact text.
+  Confirming proposes a plan; you approve and apply it on its plan page. The command runs once when
+  applied; it is not retried, and a retry of the step makes a new plan. A command is not marked
+  risky and takes no snapshot.
+- **The account.** The command runs as the host's `runbook` account (Settings, Host access, or a
+  `runbook` entry in the hosts file; `docs/host-hygiene.md`). A host without one refuses the step.
+- **Output.** The exit code and both streams show on the step. Secrets are redacted and each
+  stream is cut at 50,000 characters, marked when cut. Output is kept on a separate record, not on
+  the plan or the audit entry.
+- **The switch.** `IP_RUNBOOK_COMMANDS` is `ssh`, `fake` (demo only) or unset (`docs/deploy.md`).
+  Unset, command cells show as off and cannot run.
+- **Operators only.** An agent key cannot propose or apply one: `plan_change` and `POST /api/plans`
+  refuse `host.command`.
 
 ## Runs
 
@@ -79,4 +108,4 @@ An operator starts, runs and skips. Agent keys can read runbooks and runs (`runb
 
 ## Later cell kinds
 
-Host command and agent step cells are named in the ADR and not built.
+An agent step cell is named in ADR-0074 and not built.

@@ -3,6 +3,8 @@
 import {
   TIMELINE_LIMIT_DEFAULT,
   TIMELINE_LIMIT_MAX,
+  TIMELINE_QUERY_MAX,
+  TIMELINE_SEARCH_SCAN_MAX,
   type TimelinePage,
 } from "@infra-plane/contracts";
 import {
@@ -53,6 +55,8 @@ export interface TimelineQueryInput {
   /** Repeated, or comma-separated. */
   readonly kind?: string | readonly string[] | undefined;
   readonly actor?: string | undefined;
+  /** Case-insensitive text search over summary, entity and parameters (spec 099 D3). */
+  readonly q?: string | undefined;
   readonly limit?: string | number | undefined;
   readonly cursor?: string | undefined;
 }
@@ -66,7 +70,15 @@ export interface TimelineServiceOptions {
   readonly sources: readonly EventSource[];
   /** Adds the incident an event belongs to (spec 066 D8); applied to the page served. */
   readonly decorate?: (events: readonly TimelineEvent[]) => Promise<TimelineEvent[]>;
+  /** The labels of agent keys by key id (spec 099 D5); a key it does not know keeps its id. */
+  readonly agentLabels?: () => Promise<ReadonlyMap<string, string>>;
 }
+
+/** True when the event's summary, entity or any parameter value contains `needle` (lower case). */
+export const matchesText = (e: TimelineEvent, needle: string): boolean =>
+  e.summary.toLowerCase().includes(needle) ||
+  (e.entity?.toLowerCase().includes(needle) ?? false) ||
+  Object.values(e.params ?? {}).some((v) => v.toLowerCase().includes(needle));
 
 const invalid = (param: string, why: string): TimelineError =>
   new TimelineError("timeline.invalid_filter", `${param}: ${why}`);
@@ -123,6 +135,10 @@ export const createTimelineService = (opts: TimelineServiceOptions): TimelineSer
     if (input.actor !== undefined && input.actor.trim() === "") {
       throw invalid("actor", "must not be empty");
     }
+    const q = input.q?.trim() ?? "";
+    if (q.length > TIMELINE_QUERY_MAX) {
+      throw invalid("q", `must be at most ${TIMELINE_QUERY_MAX} characters`);
+    }
     const limit = parseLimit(input.limit);
     let before: TimelinePosition | undefined;
     if (input.cursor !== undefined) {
@@ -131,15 +147,12 @@ export const createTimelineService = (opts: TimelineServiceOptions): TimelineSer
       before = pos;
     }
 
-    const query: SourceQuery = {
-      // One more than a page, so the service can tell a last page from a full one.
-      limit: limit + 1,
+    const base = {
       ...(from ? { from } : {}),
       ...(to ? { to } : {}),
       ...(entity ? { entity } : {}),
       ...(kinds ? { kinds } : {}),
       ...(input.actor !== undefined ? { actor: input.actor } : {}),
-      ...(before ? { before } : {}),
     };
     const asked = opts.sources.filter(
       (s) => kinds === undefined || s.kinds.some((k) => kinds.includes(k)),
@@ -148,27 +161,89 @@ export const createTimelineService = (opts: TimelineServiceOptions): TimelineSer
     const note = (name: string): void => {
       if (!unreachable.includes(name)) unreachable.push(name);
     };
-    const lists = await Promise.all(
-      asked.map(async (s): Promise<readonly TimelineEvent[]> => {
-        try {
-          const res = await s.list(query);
-          for (const name of res.unreachable ?? []) note(name);
-          return res.events;
-        } catch {
-          note(s.name);
-          return [];
-        }
-      }),
-    );
-
-    const merged = mergeNewestFirst(lists, limit + 1);
-    const page = merged.slice(0, limit);
-    const events = opts.decorate ? await opts.decorate(page).catch(() => page) : page;
-    const last = page[page.length - 1];
-    return {
-      events,
-      nextCursor: merged.length > limit && last ? encodeCursor(last) : null,
-      unreachable,
+    /** The newest `size` events older than `after`, merged across sources. */
+    const readPage = async (
+      after: TimelinePosition | undefined,
+      size: number,
+    ): Promise<TimelineEvent[]> => {
+      const query: SourceQuery = { ...base, limit: size, ...(after ? { before: after } : {}) };
+      const lists = await Promise.all(
+        asked.map(async (s): Promise<readonly TimelineEvent[]> => {
+          try {
+            const res = await s.list(query);
+            for (const name of res.unreachable ?? []) note(name);
+            return res.events;
+          } catch {
+            note(s.name);
+            return [];
+          }
+        }),
+      );
+      return mergeNewestFirst(lists, size);
     };
+    const finish = async (
+      page: readonly TimelineEvent[],
+      nextCursor: string | null,
+      searchedTo?: string | null,
+    ): Promise<TimelinePage> => {
+      let events = opts.decorate ? await opts.decorate(page).catch(() => [...page]) : [...page];
+      if (opts.agentLabels) {
+        const labels = await opts.agentLabels().catch(() => null);
+        if (labels) {
+          events = events.map((e) => {
+            const label = e.actor.kind === "agent" ? labels.get(e.actor.keyId) : undefined;
+            return label === undefined || e.actor.kind !== "agent"
+              ? e
+              : { ...e, actor: { ...e.actor, label } };
+          });
+        }
+      }
+      return {
+        events,
+        nextCursor,
+        unreachable,
+        ...(searchedTo !== undefined ? { searchedTo } : {}),
+      };
+    };
+
+    if (q === "") {
+      // One more than a page, so the service can tell a last page from a full one.
+      const merged = await readPage(before, limit + 1);
+      const page = merged.slice(0, limit);
+      const last = page[page.length - 1];
+      return finish(page, merged.length > limit && last ? encodeCursor(last) : null);
+    }
+
+    // Text search (spec 099 D3): sources cannot match text, so read older pages until `limit`
+    // matches are found or the scan cap is spent, then return what there is with a cursor.
+    const needle = q.toLowerCase();
+    const size = TIMELINE_LIMIT_MAX;
+    const matches: TimelineEvent[] = [];
+    let scanned = 0;
+    let position = before;
+    let oldest: TimelineEvent | undefined;
+    let exhausted = false;
+    while (matches.length <= limit && scanned < TIMELINE_SEARCH_SCAN_MAX) {
+      const room = Math.min(size, TIMELINE_SEARCH_SCAN_MAX - scanned);
+      const merged = await readPage(position, room);
+      for (const e of merged) if (matchesText(e, needle)) matches.push(e);
+      scanned += merged.length;
+      const last = merged[merged.length - 1];
+      if (last) {
+        oldest = last;
+        position = last;
+      }
+      if (merged.length < room) {
+        exhausted = true;
+        break;
+      }
+    }
+    const page = matches.slice(0, limit);
+    if (matches.length > limit) {
+      const last = page[page.length - 1];
+      return finish(page, last ? encodeCursor(last) : null, last?.at ?? null);
+    }
+    if (exhausted || !oldest) return finish(page, null, oldest?.at ?? null);
+    return finish(page, encodeCursor(oldest), oldest.at);
   },
 });

@@ -60,6 +60,7 @@ describe("deploy wire schemas", () => {
       "record-table",
       "iac-plan",
       "ext-call",
+      "host-command",
     ]);
   });
 

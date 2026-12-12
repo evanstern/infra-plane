@@ -22,6 +22,8 @@ export const ENTITY_TABS: Record<EntityKind, readonly EntityTab[]> = {
   node: [
     { id: "overview", label: "Overview", path: "" },
     { id: "health", label: "Health", path: "health" },
+    // Spec 106: shown only when the hypervisor adapter reports node history.
+    { id: "resources", label: "Resources", path: "resources" },
     { id: "changes", label: "Changes", path: "changes" },
     // Spec 061: only when a log store is configured.
     { id: "logs", label: "Logs", path: "logs" },

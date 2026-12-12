@@ -58,6 +58,7 @@ import {
 } from "./knowledge.js";
 import { countLogs, draftLogQuery, logPatterns, queryLogs, queryLogsNative } from "./logs.js";
 import { listDnsRecords, listRoutes } from "./network.js";
+import { nodeResourceOperations } from "./node-resources.js";
 import { applyChange, getPlan, getTaskLog, listPlans, planChange } from "./plans.js";
 import { listVmProposals, vmPreview, vmPropose } from "./provisioning.js";
 import {
@@ -128,6 +129,7 @@ export const operationRegistry = createRegistry([
   getVm,
   planChange,
   ...vmResourceOperations,
+  ...nodeResourceOperations,
   getPlan,
   applyChange,
   getTaskLog,

@@ -42,6 +42,8 @@ export interface FxVm {
   memory: number;
   /** Disk keys to volume and size in GiB (fractions allowed, written as M). */
   disks: Record<string, { volume: string; sizeGiB: number }>;
+  /** Bytes the guest agent reports as used; absent: PVE reports 0 (spec 106). */
+  diskUsed?: number;
 }
 
 interface FxTask {
@@ -73,6 +75,7 @@ const seedVms = (): FxVm[] => {
   });
   return [
     vm(101, "running-vm", {
+      diskUsed: 4 * GIB,
       cores: 4,
       memory: 4096,
       disks: {
@@ -126,6 +129,8 @@ export interface FxStorage {
   type: string;
   total?: number;
   avail?: number;
+  /** A pool every node sees (spec 108): the same pool is listed on each node. */
+  shared?: 0 | 1;
 }
 
 /** Backup storages per node. "off" is disabled and must not be listed. */
@@ -139,18 +144,23 @@ const seedStorages = (): Record<string, FxStorage[]> => {
     avail: 500 * GIB,
   });
   return {
-    "pve-a": [dir("backups", 1), dir("off", 0)],
-    "pve-b": [dir("backups", 1)],
+    "pve-a": [{ ...dir("backups", 1), shared: 1 }, dir("off", 0)],
+    "pve-b": [{ ...dir("backups", 1), shared: 1 }],
   };
 };
 
 /** Storages that hold VM images (spec 076); a `content=backup` listing never includes them. */
-const IMAGE_STORAGES: Record<string, { name: string; content: string; active: 0 | 1 }[]> = {
+const IMAGE_STORAGES: Record<
+  string,
+  { name: string; content: string; active: 0 | 1; total?: number; used?: number }[]
+> = {
   "pve-a": [
-    { name: "local-lvm", content: "images,rootdir", active: 1 },
+    { name: "local-lvm", content: "images,rootdir", active: 1, total: 200 * GIB, used: 50 * GIB },
     { name: "cold", content: "images", active: 0 },
   ],
-  "pve-b": [{ name: "local-lvm", content: "images,rootdir", active: 1 }],
+  "pve-b": [
+    { name: "local-lvm", content: "images,rootdir", active: 1, total: 100 * GIB, used: 90 * GIB },
+  ],
 };
 
 /** Network devices per node (spec 076): bridges (Linux and Open vSwitch) and a plain NIC. */
@@ -161,6 +171,40 @@ const NETWORKS: Record<string, { iface: string; type: string; active: 0 | 1 }[]>
     { iface: "vmbr1", type: "OVSBridge", active: 1 },
   ],
   "pve-b": [{ iface: "vmbr0", type: "bridge", active: 1 }],
+};
+
+/** `GET /cluster/backup` rows (spec 109): all-minus-exclude, list, pool, node-limited, disabled. */
+const BACKUP_JOBS: Record<string, unknown>[] = [
+  {
+    id: "job-all",
+    type: "vzdump",
+    enabled: 1,
+    schedule: "sat 02:00",
+    storage: "backups",
+    all: 1,
+    exclude: "103,104",
+    "prune-backups": "keep-daily=7,keep-weekly=4",
+  },
+  { id: "job-list", type: "vzdump", enabled: 1, schedule: "daily", vmid: "103,999" },
+  {
+    id: "job-pool",
+    type: "vzdump",
+    enabled: 1,
+    schedule: "sun 03:30",
+    storage: "backups",
+    pool: "tier-one",
+    maxfiles: 3,
+  },
+  { id: "job-node", type: "vzdump", enabled: 1, schedule: "mon 01:00", all: 1, node: "pve-b" },
+  { id: "job-off", type: "vzdump", enabled: 0, schedule: "daily", vmid: "104" },
+];
+
+/** Pool members by pool id: a guest of each kind. */
+const POOLS: Record<string, { type: string; vmid: number }[]> = {
+  "tier-one": [
+    { type: "qemu", vmid: 106 },
+    { type: "lxc", vmid: 108 },
+  ],
 };
 
 const seedBackups = (): FxBackup[] => [
@@ -203,6 +247,8 @@ export interface PveFixture {
    * privilege the backup checks need. `null` makes the read fail with 403. Spec 079.
    */
   readonly permissions: Map<string, Record<string, number> | null>;
+  /** Nodes reported offline by `GET /nodes` (spec 108); tests add and remove names. */
+  readonly offlineNodes: Set<string>;
   /** The VMs, so a test can change a configuration (restore it after). */
   readonly vms: FxVm[];
   /** Host housekeeping answers (spec 110); tests may change them (restore after). */
@@ -231,6 +277,7 @@ export const startPveFixture = async (): Promise<PveFixture> => {
   const backups = seedBackups();
   const BACKUP_STORAGES = seedStorages();
   const permissions: PveFixture["permissions"] = new Map();
+  const offlineNodes = new Set<string>();
   const failedTasks = [
     {
       upid: "UPID:pve-a:0001:0002:6A000001:vzdump:103:root@pam:",
@@ -401,15 +448,48 @@ export const startPveFixture = async (): Promise<PveFixture> => {
     res: ServerResponse,
   ): boolean => {
     if (method === "GET" && path === "/nodes") {
-      return reply(res, [
-        { node: "pve-a", status: "online", type: "node", maxcpu: 8, maxmem: 32 * GIB },
-        { node: "pve-b", status: "online", type: "node", maxcpu: 8, maxmem: 32 * GIB },
-      ]);
-    }
-    if (method === "GET" && path === "/cluster/resources") {
       return reply(
         res,
-        vms.map((v) => ({
+        ["pve-a", "pve-b"].map((node) => ({
+          node,
+          status: offlineNodes.has(node) ? "offline" : "online",
+          type: "node",
+          maxcpu: 8,
+          maxmem: 32 * GIB,
+        })),
+      );
+    }
+    if (method === "GET" && path === "/cluster/resources") {
+      const nodeRows =
+        query.get("type") === "vm"
+          ? []
+          : [
+              {
+                id: "node/pve-a",
+                type: "node",
+                node: "pve-a",
+                status: "online",
+                cpu: 0.25,
+                maxcpu: 8,
+                mem: 8 * GIB,
+                maxmem: 32 * GIB,
+                disk: 20 * GIB,
+                maxdisk: 100 * GIB,
+                uptime: 86_400,
+              },
+              {
+                id: "node/pve-b",
+                type: "node",
+                node: "pve-b",
+                status: "offline",
+                maxcpu: 8,
+                maxmem: 32 * GIB,
+                maxdisk: 100 * GIB,
+              },
+            ];
+      return reply(res, [
+        ...nodeRows,
+        ...vms.map((v) => ({
           id: `${v.type}/${v.vmid}`,
           type: v.type,
           vmid: v.vmid,
@@ -421,11 +501,50 @@ export const startPveFixture = async (): Promise<PveFixture> => {
           maxcpu: 2,
           mem: v.status === "running" ? GIB : 0,
           maxmem: 2 * GIB,
-          disk: 0,
+          disk: v.diskUsed ?? 0,
           maxdisk: 10 * GIB,
           uptime: v.status === "running" ? 3600 : 0,
           ...(v.lock ? { lock: v.lock } : {}),
         })),
+      ]);
+    }
+
+    const nodeRoute = /^\/nodes\/([^/]+)\/(status|rrddata)$/.exec(path);
+    if (method === "GET" && nodeRoute) {
+      const [, node = "", what = ""] = nodeRoute;
+      if (node !== "pve-a" && node !== "pve-b") {
+        return fail(res, 500, `hostname lookup '${node}' failed - node does not exist`);
+      }
+      if (what === "status") {
+        return reply(res, {
+          cpuinfo: { cpus: 8, sockets: 1, cores: 8 },
+          memory: { total: 32 * GIB, used: 8 * GIB, free: 24 * GIB },
+          rootfs: { total: 100 * GIB, used: 20 * GIB, avail: 80 * GIB },
+          uptime: 86_400,
+        });
+      }
+      const frame = query.get("timeframe") ?? "";
+      const count = { hour: 60, day: 48, week: 56 }[frame];
+      if (count === undefined || query.get("cf") !== "AVERAGE") {
+        return fail(res, 400, "Parameter verification failed. - timeframe: invalid");
+      }
+      const step = { hour: 60, day: 1800, week: 10800 }[frame] ?? 60;
+      const end = Math.floor(1_700_100_000 / step) * step;
+      return reply(
+        res,
+        Array.from({ length: count }, (_, i) => {
+          const time = end - (count - 1 - i) * step;
+          if (i === 0) return { time };
+          return {
+            time,
+            cpu: 0.2 + 0.001 * i,
+            maxcpu: 8,
+            memused: 8 * GIB,
+            memtotal: 32 * GIB,
+            netin: 500 + i,
+            netout: 600 + i,
+          };
+        }),
       );
     }
 
@@ -462,6 +581,23 @@ export const startPveFixture = async (): Promise<PveFixture> => {
       if (what === "firewall/options" && method === "GET") {
         return reply(res, { enable: housekeeping.nodeFirewall[node] ?? 1 });
       }
+    }
+
+    // Scheduled backup jobs (spec 109). Shapes follow GET /cluster/backup of the PVE API viewer.
+    if (method === "GET" && path === "/cluster/backup") {
+      return reply(res, BACKUP_JOBS);
+    }
+    if (method === "GET" && path === "/cluster/backup-info/not-backed-up") {
+      return reply(res, [
+        { vmid: 104, type: "qemu", name: "no-snapshot-storage" },
+        { vmid: 108, type: "lxc", name: "a-container" },
+      ]);
+    }
+    const pool = /^\/pools\/([^/]+)$/.exec(path);
+    if (method === "GET" && pool) {
+      const members = POOLS[decodeURIComponent(pool[1] ?? "")];
+      if (!members) return fail(res, 500, "pool does not exist");
+      return reply(res, { poolid: decodeURIComponent(pool[1] ?? ""), members });
     }
 
     if (method === "GET" && path === "/access/permissions") {
@@ -544,6 +680,7 @@ export const startPveFixture = async (): Promise<PveFixture> => {
               type: x.type,
               enabled: x.enabled,
               active: x.active,
+              ...(x.shared === 1 ? { shared: 1 } : {}),
               ...(x.total !== undefined ? { total: x.total } : {}),
               ...(x.avail !== undefined ? { avail: x.avail, used: (x.total ?? 0) - x.avail } : {}),
               content: wantBackup || x.enabled ? "backup,iso" : "iso",
@@ -554,6 +691,9 @@ export const startPveFixture = async (): Promise<PveFixture> => {
             enabled: 1,
             active: x.active,
             content: x.content,
+            ...(x.total !== undefined
+              ? { total: x.total, used: x.used, avail: x.total - (x.used ?? 0) }
+              : {}),
           })),
         ]);
       }
@@ -566,6 +706,30 @@ export const startPveFixture = async (): Promise<PveFixture> => {
           all
             .filter((n) => !bridgesOnly || n.type === "bridge" || n.type === "OVSBridge")
             .map((n) => ({ iface: n.iface, type: n.type, active: n.active, method: "manual" })),
+        );
+      }
+      const rrd = /^\/nodes\/([^/]+)\/storage\/([^/]+)\/rrddata$/.exec(path);
+      if (rrd) {
+        if (query.get("timeframe") !== "month" || query.get("cf") !== "AVERAGE") {
+          return fail(res, 400, "Parameter verification failed. - timeframe: invalid");
+        }
+        const node = rrd[1] ?? "";
+        const name = decodeURIComponent(rrd[2] ?? "");
+        const row: { total?: number; used?: number; avail?: number } | undefined =
+          (BACKUP_STORAGES[node] ?? []).find((x) => x.name === name && x.total !== undefined) ??
+          (IMAGE_STORAGES[node] ?? []).find((x) => x.name === name && x.total !== undefined);
+        if (!row || row.total === undefined) return reply(res, []);
+        const total = row.total;
+        const nowUsed = row.used ?? total - (row.avail ?? 0);
+        // One point a day over a month ending today, growing 1 GiB a day; the oldest has no data yet.
+        const end = Math.floor(Date.now() / 86_400_000) * 86_400;
+        return reply(
+          res,
+          Array.from({ length: 30 }, (_, i) => {
+            const time = end - (29 - i) * 86_400;
+            if (i === 0) return { time };
+            return { time, total, used: nowUsed - (29 - i) * GIB };
+          }),
         );
       }
       const content = /^\/nodes\/([^/]+)\/storage\/([^/]+)\/content$/.exec(path);
@@ -892,6 +1056,7 @@ export const startPveFixture = async (): Promise<PveFixture> => {
     baseUrl: `http://127.0.0.1:${address.port}`,
     storages: BACKUP_STORAGES,
     permissions,
+    offlineNodes,
     vms,
     housekeeping,
     requests,

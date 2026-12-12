@@ -20,6 +20,7 @@ import { hasHygieneContent, loadHygieneOrNull } from "~/lib/hygiene";
 import type { NodeLayoutData } from "~/lib/node-layout";
 import { provisionPath } from "~/lib/provisioning";
 import { nodeView } from "~/lib/views";
+import { getVmCapabilities } from "~/lib/vm-resources";
 import type { Route } from "./+types/estate.nodes.$node";
 
 export const handle = { view: nodeView };
@@ -31,7 +32,17 @@ export function meta({ params }: Route.MetaArgs) {
 // The node's frame: its header and tab list; each tab is a child route (lib/entity-tabs.ts).
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return loadSignedIn(async () => {
-    const [inventory, canBackUp, health, hygiene, logStore, templates, canProvision, housekeeping] =
+    const [
+      inventory,
+      canBackUp,
+      health,
+      hygiene,
+      logStore,
+      templates,
+      canProvision,
+      housekeeping,
+      caps,
+    ] =
       await Promise.all([
         getInventory(),
         getBackupCapabilities().then(
@@ -52,6 +63,9 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
         ),
         // The Housekeeping panel on the Overview (spec 110); a failed read leaves it out.
         getNodeHousekeeping(params.node).catch(() => null),
+        // The Resources tab shows only when the adapter reports node history (spec 106); a failed
+        // read hides it.
+        getVmCapabilities().catch(() => null),
       ]);
     const node = inventory.nodes.find((n) => n.name === params.node) ?? null;
     return {
@@ -66,6 +80,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
         ? [
             "overview",
             ...(hasHealthContent(health) || hasHygieneContent(hygiene) ? ["health"] : []),
+            ...(caps?.nodeMetrics === true ? ["resources"] : []),
             "changes",
             ...(logStore ? ["logs"] : []),
           ]

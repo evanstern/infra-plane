@@ -14,6 +14,11 @@ export interface HostSample {
   /** The monitor's own id for the host. */
   readonly id: string;
   readonly name: string;
+  /**
+   * Spec 106 (ADR-0090): the entity the sample belongs to (`node:<name>`, `vm:<id>`) when the
+   * source knows it. The health service then places the sample there and skips the placement rules.
+   */
+  readonly entity?: string;
   readonly status: HostStatus;
   /** Percentages are 0 to 100, or null when the monitor does not report them. */
   readonly cpuPct: number | null;
@@ -34,7 +39,7 @@ export interface ContainerSample {
 export interface MetricsSourcePort {
   /** The source name from configuration. */
   readonly name: string;
-  /** "beszel" | "fake" | later others. */
+  /** "beszel" | "hypervisor" | "fake" | later others. */
   readonly kind: string;
   capabilities(): MetricsSourceCapabilities;
   /** A `deadline` already past throws Unreachable. */

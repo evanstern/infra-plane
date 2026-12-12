@@ -15,14 +15,21 @@ import {
   type EffectiveHostAccess,
   type HostAccessService,
   type HostActionsPort,
+  type HostCommandPort,
   type HostFactsPort,
   type RecordStorePort,
 } from "@infra-plane/core";
-import { createDemoHostActions, createDemoHostFacts } from "@infra-plane/host-fake";
+import {
+  createDemoHostActions,
+  createDemoHostCommand,
+  createDemoHostFacts,
+} from "@infra-plane/host-fake";
 import {
   createSshHostActions,
+  createSshHostCommand,
   createSshHostFacts,
   resolveIdentity,
+  type SshCommandTargetConfig,
   type SshPatchTargetConfig,
   type SshTargetConfig,
 } from "@infra-plane/host-ssh";
@@ -109,4 +116,39 @@ export const buildHostPorts = (
     actions: createSshHostActions({ targets: patchers, clock: options.clock }),
     hostAccess,
   };
+};
+
+/**
+ * The host-command port for IP_RUNBOOK_COMMANDS (spec 119, ADR-0075), or null when it is unset.
+ * `fake` is the demo's: one runbook account on one demo VM. `ssh` logs in as each host's runbook
+ * account through host access, read per call so a change in the app applies at once; a host
+ * without one is simply not a target. The key is read at the moment of use and never logged.
+ */
+export const buildHostCommand = (
+  config: Config,
+  options: { readonly clock: () => Date; readonly hostAccess?: HostAccessService | undefined },
+): HostCommandPort | null => {
+  if (config.runbookCommands === null) return null;
+  if (config.runbookCommands === "fake") return createDemoHostCommand({ clock: options.clock });
+  const hostAccess = options.hostAccess;
+  if (!hostAccess) throw new Error("IP_RUNBOOK_COMMANDS=ssh needs host access (IP_HYGIENE)");
+  const runners = async (): Promise<SshCommandTargetConfig[]> =>
+    (await hostAccess.targets()).flatMap((t) =>
+      t.runbook
+        ? [
+            {
+              entity: t.entity,
+              address: t.address,
+              port: t.port,
+              user: t.runbook.user,
+              privateKey: () =>
+                resolveIdentity(
+                  hostAccess.readKey((t.runbook as NonNullable<typeof t.runbook>).keyRef),
+                ),
+              ...knownOf(t),
+            },
+          ]
+        : [],
+    );
+  return createSshHostCommand({ targets: runners, clock: options.clock });
 };

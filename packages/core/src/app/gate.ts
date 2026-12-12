@@ -17,6 +17,7 @@ import {
   type BlastRadiusView,
   isDrillPlanAction,
   isExtPlanAction,
+  isHostCommandPlanAction,
   isHousekeepingPlanAction,
   isIacPlanAction,
   isNetworkPlanAction,
@@ -34,6 +35,7 @@ import {
   GateError,
   isDrillTarget,
   isExtTarget,
+  isHostCommandTarget,
   isIacTarget,
   isLive,
   isMountTarget,
@@ -77,6 +79,7 @@ import type {
 } from "./gate-family.js";
 import { timeoutParam } from "./gate-family.js";
 import { createHostFamily, type HostGateOptions } from "./gate-host.js";
+import { createHostCommandFamily, type HostCommandGateOptions } from "./gate-host-command.js";
 import { createHousekeepingFamily, type HousekeepingGateOptions } from "./gate-housekeeping.js";
 import { createIacFamily, type IacGateOptions } from "./gate-iac.js";
 import { createNetworkFamily, type NetworkGateOptions } from "./gate-network.js";
@@ -204,6 +207,8 @@ export interface GateOptions {
   readonly iac?: IacGateOptions;
   /** Pass-through tools (spec 078); absent: `ext.call` is refused as unsupported. */
   readonly ext?: ExtGateOptions;
+  /** Runbook host commands (spec 119); absent: `host.command` is refused as unsupported. */
+  readonly hostCommand?: HostCommandGateOptions;
   /** Hypervisor host housekeeping (spec 110); absent: `node.updates.refresh` is refused as unsupported. */
   readonly housekeeping?: HousekeepingGateOptions;
   /**
@@ -474,6 +479,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "dns.sync":
       case "iac.apply":
       case "ext.call":
+      case "host.command":
       case "node.updates.refresh":
         throw workloadNotYet(action);
       case "vm.start":
@@ -627,6 +633,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "dns.sync":
       case "iac.apply":
       case "ext.call":
+      case "host.command":
       case "node.updates.refresh":
         return false;
       case "vm.start":
@@ -658,6 +665,7 @@ export const createGate = (opts: GateOptions): Gate => {
       isNetworkTarget(plan.target) ||
       isIacTarget(plan.target) ||
       isExtTarget(plan.target) ||
+      isHostCommandTarget(plan.target) ||
       isNodeTarget(plan.target) ||
       plan.vmid === null
     ) {
@@ -683,6 +691,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "dns.sync":
       case "iac.apply":
       case "ext.call":
+      case "host.command":
       case "node.updates.refresh":
       case "drill.restore":
       case "drill.start":
@@ -1084,6 +1093,7 @@ export const createGate = (opts: GateOptions): Gate => {
         case "dns.sync":
         case "iac.apply":
         case "ext.call":
+        case "host.command":
         case "node.updates.refresh":
           throw workloadNotYet(action);
         case "vm.start":
@@ -1202,6 +1212,7 @@ export const createGate = (opts: GateOptions): Gate => {
     ...(opts.network ? [createNetworkFamily(kit, opts.network)] : []),
     ...(opts.iac ? [createIacFamily(kit, opts.iac)] : []),
     ...(opts.ext ? [createExtFamily(kit, opts.ext)] : []),
+    ...(opts.hostCommand ? [createHostCommandFamily(kit, opts.hostCommand)] : []),
     ...(opts.housekeeping
       ? [createHousekeepingFamily(kit, { ...opts.housekeeping, adapter })]
       : []),
@@ -1212,6 +1223,12 @@ export const createGate = (opts: GateOptions): Gate => {
     if (found) return found;
     if (action.startsWith("drill.")) {
       throw new GateError("unsupported", "restore drills are not configured");
+    }
+    if (action === "host.command") {
+      throw new GateError(
+        "unsupported",
+        "host commands are off (set IP_RUNBOOK_COMMANDS); docs/runbooks.md",
+      );
     }
     if (action.startsWith("host.")) {
       throw new GateError("unsupported", "host patching is not configured");
@@ -1268,6 +1285,7 @@ export const createGate = (opts: GateOptions): Gate => {
       isDrillTarget(target) ||
       isMountTarget(target) ||
       isExtTarget(target) ||
+      isHostCommandTarget(target) ||
       isNodeTarget(target)
     ) {
       return null;
@@ -1301,6 +1319,7 @@ export const createGate = (opts: GateOptions): Gate => {
       isNetworkPlanAction(action) ||
       isIacPlanAction(action) ||
       isExtPlanAction(action) ||
+      isHostCommandPlanAction(action) ||
       isHousekeepingPlanAction(action) ||
       !hypervisor.capabilities().snapshots.create
     ) {
@@ -1319,6 +1338,7 @@ export const createGate = (opts: GateOptions): Gate => {
       isNetworkTarget(t) ||
       isIacTarget(t) ||
       isExtTarget(t) ||
+      isHostCommandTarget(t) ||
       isNodeTarget(t)
     )
       throw new GateError("unsupported", NO_SAFETY_SNAPSHOT);
@@ -1349,6 +1369,13 @@ export const createGate = (opts: GateOptions): Gate => {
         throw new GateError("bad-input", `action must be one of ${PLAN_ACTIONS.join(", ")}`);
       }
       const action = input.action as PlanAction;
+      // A command changes a host: only an operator, through a runbook run, plans one (ADR-0075).
+      if (isHostCommandPlanAction(action) && caller.actor.kind !== "operator") {
+        throw new GateError(
+          "not-operator",
+          "only an operator's runbook run can plan a host command",
+        );
+      }
       const id = newId("plan");
       const risky = risk[action] === true;
       if (risky) guardable(action);
@@ -1419,6 +1446,10 @@ export const createGate = (opts: GateOptions): Gate => {
     async applyChange(caller, id, applyOpts = {}) {
       const waitSec = Math.min(Math.max(applyOpts.waitSec ?? DEFAULT_WAIT_SEC, 0), MAX_WAIT_SEC);
       const plan = await withExpiry(await load(id));
+      // A host command changes a host: an operator applies it (ADR-0075).
+      if (isHostCommandPlanAction(plan.action) && caller.actor.kind !== "operator") {
+        throw new GateError("not-operator", "only an operator can apply a host command");
+      }
       // A deploy changes a host: an operator applies it. An agent may plan one, never apply it.
       if (isStackPlanAction(plan.action) && caller.actor.kind !== "operator") {
         throw new GateError("not-operator", "only an operator can apply a deploy");

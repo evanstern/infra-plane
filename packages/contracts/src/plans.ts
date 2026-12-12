@@ -10,6 +10,11 @@ import {
   stackPlanTargetSchema,
 } from "./deploys.js";
 import {
+  hostCommandFingerprintSchema,
+  hostCommandPlanTargetSchema,
+  isHostCommandPlanAction,
+} from "./host-command.js";
+import {
   HOUSEKEEPING_NODE_PATTERN,
   isHousekeepingPlanAction,
   nodePlanTargetSchema,
@@ -57,6 +62,7 @@ export const PLAN_ACTIONS = [
   "dns.sync",
   "iac.apply",
   "ext.call",
+  "host.command",
   "node.updates.refresh",
 ] as const;
 /**
@@ -155,6 +161,7 @@ export const planTargetSchema = z.union([
   networkPlanTargetSchema,
   iacPlanTargetSchema,
   extPlanTargetSchema,
+  hostCommandPlanTargetSchema,
   nodePlanTargetSchema,
 ]);
 
@@ -207,6 +214,7 @@ export const planFingerprintSchema = z.union([
   networkFingerprintSchema,
   iacFingerprintSchema,
   extFingerprintSchema,
+  hostCommandFingerprintSchema,
   nodeRefreshFingerprintSchema,
 ]);
 
@@ -406,6 +414,21 @@ export const refinePlanChange = (
         path: ["params"],
         message: `${v.action} takes params.proposal, or params.workspace and params.revision`,
       });
+    }
+  } else if (isHostCommandPlanAction(v.action)) {
+    // A runbook command names its host and runs only from a runbook run (spec 119): `host` is the
+    // entity; the text, timeout and the run step ride in params.
+    for (const k of ["vmid", "workloadId"] as const) {
+      if (v[k] !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: [k],
+          message: `${v.action} takes host (vm:<vmid> or node:<name>), not ${k}`,
+        });
+      }
+    }
+    if (v.host === undefined) {
+      ctx.addIssue({ code: "custom", path: ["host"], message: `host is required for ${v.action}` });
     }
   } else if (isHousekeepingPlanAction(v.action)) {
     // A package-list refresh names its hypervisor node in params (spec 110); no VM, host or workload.

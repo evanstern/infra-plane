@@ -146,6 +146,32 @@ export const backupSourceContract = (
       expect(Date.now() - started).toBeLessThan(2500);
     });
 
+    it("6. reports well-formed jobs when the source has the jobs capability", async (ctx) => {
+      if (h.source.capabilities().jobs !== true) ctx.skip();
+      const report = await h.source.listJobs?.(future(5000));
+      expect(report).toBeDefined();
+      if (!report) return;
+      const ids = report.jobs.map((j) => j.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      for (const j of report.jobs) {
+        expect(j.id.length).toBeGreaterThan(0);
+        expect(typeof j.enabled).toBe("boolean");
+        expect(["all", "list", "pool", "other"]).toContain(j.selection);
+        for (const k of j.subjects) expect(k).toMatch(/^vm:[1-9][0-9]*$/);
+      }
+      for (const k of report.uncovered) expect(k).toMatch(/^vm:[1-9][0-9]*$/);
+    });
+
+    it("7. a source without the jobs capability has no listJobs, or it throws Invalid", async () => {
+      if (h.source.capabilities().jobs === true || h.source.listJobs === undefined) return;
+      const err = await h.source.listJobs(future(5000)).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(err).toBeInstanceOf(PortError);
+      expect((err as PortError).code).toBe("Invalid");
+    });
+
     it("5. leaves the source byte-for-byte unchanged", async (ctx) => {
       const snapshot = h.snapshot;
       if (!snapshot) return ctx.skip();

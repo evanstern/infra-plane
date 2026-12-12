@@ -22,7 +22,7 @@ export const FINDING_KINDS = [
 ] as const;
 export const FINDING_SEVERITIES = ["warning", "critical"] as const;
 export const HOST_STATUSES = ["up", "down", "paused", "unknown"] as const;
-export const HEALTH_SOURCE_KINDS = ["gatus", "beszel", "fake"] as const;
+export const HEALTH_SOURCE_KINDS = ["gatus", "beszel", "hypervisor", "fake"] as const;
 
 export const checkStateSchema = z.enum(CHECK_STATES);
 export const checkKindSchema = z.enum(CHECK_KINDS);
@@ -113,7 +113,10 @@ export const healthReportQuerySchema = z.object({
 });
 export type HealthReportQuery = z.infer<typeof healthReportQuerySchema>;
 
-/** A source in the deployment file (`IP_HEALTH_SOURCES_FILE`); credentials are env var names. */
+/**
+ * A source in the deployment file (`IP_HEALTH_SOURCES_FILE`); credentials are env var names. Kind
+ * `hypervisor` (spec 106) names no URL or credential: it reads through `IP_HYPERVISOR`.
+ */
 export const healthSourceConfigSchema = z.object({
   name: z.string().min(1),
   kind: z.enum(HEALTH_SOURCE_KINDS),

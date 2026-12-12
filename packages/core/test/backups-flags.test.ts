@@ -265,3 +265,38 @@ describe("ordering", () => {
     expect(sorted).toEqual(["vm:3", "vm:2", "vm:4", "vm:1"]);
   });
 });
+
+describe("unscheduled flag (spec 109)", () => {
+  const withInput = (
+    over: { subject?: Subject; unscheduled?: boolean },
+    backups: Backup[] = [backup(1)],
+  ) =>
+    computeSubjectState({
+      subject: over.subject ?? subject(),
+      backups,
+      proofs: [proof(1)],
+      now,
+      proofMaxAgeDays: 180,
+      stale: false,
+      ...(over.unscheduled === undefined ? {} : { unscheduled: over.unscheduled }),
+    });
+
+  it("flags a VM subject whose schedules are known and uncovered", () => {
+    expect(withInput({ unscheduled: true }).flags).toEqual(["unscheduled"]);
+  });
+  it("does not flag when absent or false", () => {
+    expect(withInput({}).flags).toEqual([]);
+    expect(withInput({ unscheduled: false }).flags).toEqual([]);
+  });
+  it("never flags a service or an orphaned VM", () => {
+    const svc = subject({ key: "service:db", kind: "service", name: "db" });
+    expect(withInput({ subject: svc, unscheduled: true }).flags).toEqual([]);
+    expect(
+      withInput({ subject: subject({ origin: "orphaned" }), unscheduled: true }).flags,
+    ).toEqual([]);
+  });
+  it("sorts between overdue and size-drop", () => {
+    const s = withInput({ unscheduled: true }, []);
+    expect(s.flags).toEqual(["no-backup", "unscheduled"]);
+  });
+});

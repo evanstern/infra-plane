@@ -21,6 +21,7 @@ export const ACTION_TEXT: Record<string, string> = {
   "snapshot.delete": "Delete snapshots of the VM",
   "vm.backup": "Back up the VM to a backup storage",
   "host.patch": "Install pending package updates on the VM",
+  "host.command": "Run a shell command on the host",
   "stack.deploy": "Deploy the stack",
   "stack.rollback": "Roll the stack back to an earlier revision",
 };
@@ -603,6 +604,12 @@ export function PlanCard({
                 <span className="font-mono">{plan.target.server}</span>, called through the gateway.
                 infra-plane cannot undo it.
               </span>
+            ) : plan.target.kind === "host-command" ? (
+              <span data-slot="host-command-target">
+                host <span className="font-mono">{plan.target.entity}</span>, as the account{" "}
+                <span className="font-mono">{plan.target.account}</span>, for a runbook run. The
+                exact command is shown below. infra-plane cannot undo it.
+              </span>
             ) : plan.target.kind === "network" ? (
               <>
                 {plan.target.role === "proxy" ? "proxy" : "DNS"} instance{" "}
@@ -784,6 +791,15 @@ export function PlanCard({
                 <dt className="text-fg-muted">Saved plan</dt>
                 <dd className="font-mono">{plan.fingerprint.planHash.slice(0, 12)}</dd>
               </>
+            ) : "commandSha256" in plan.fingerprint ? (
+              <>
+                <dt className="text-fg-muted">Command</dt>
+                <dd className="font-mono">{plan.fingerprint.commandSha256.slice(0, 12)}</dd>
+                <dt className="text-fg-muted">Account</dt>
+                <dd className="font-mono">{plan.fingerprint.account}</dd>
+                <dt className="text-fg-muted">Timeout</dt>
+                <dd className="font-mono">{plan.fingerprint.timeoutSec} s</dd>
+              </>
             ) : "argsSha256" in plan.fingerprint ? (
               <>
                 <dt className="text-fg-muted">Tool</dt>
@@ -837,7 +853,9 @@ export function PlanCard({
                       ? "instance"
                       : "argsSha256" in plan.fingerprint
                         ? "tool's offer"
-                        : "VM"}{" "}
+                        : "commandSha256" in plan.fingerprint
+                          ? "command or account"
+                          : "VM"}{" "}
             no longer matches this state.
           </p>
         </section>

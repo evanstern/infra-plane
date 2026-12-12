@@ -36,6 +36,8 @@ export const RISKY_ACTIONS: Readonly<Record<PlanAction, boolean>> = {
   // A pass-through call has no snapshot and no inverse: infra-plane cannot undo what another
   // server did (ADR-0071). It is unguarded, and the plan says so.
   "ext.call": false,
+  // A command has no snapshot and no inverse that infra-plane knows (ADR-0075); the plan says so.
+  "host.command": false,
   // A refresh of the package lists changes no package and no VM (ADR-0093); there is nothing to undo.
   "node.updates.refresh": false,
 };

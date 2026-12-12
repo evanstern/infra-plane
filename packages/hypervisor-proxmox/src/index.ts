@@ -11,9 +11,11 @@ import type {
 } from "@infra-plane/core";
 import { isPortError, PortError } from "@infra-plane/core";
 import * as actions from "./actions.js";
+import * as backupJobs from "./backup-jobs.js";
 import * as backups from "./backups.js";
 import { createPveClient, type PveClient, type PveClientOptions } from "./client.js";
 import { type ConsoleCredential, openConsole } from "./console.js";
+import * as load from "./load.js";
 import * as pickers from "./pickers.js";
 import * as resources from "./resources.js";
 import * as snapshots from "./snapshots.js";
@@ -26,6 +28,7 @@ export {
   type PveFormValue,
 } from "./client.js";
 export type { ConsoleCredential } from "./console.js";
+export { createProxmoxStorage, type ProxmoxStorageOptions } from "./storage.js";
 export {
   createProxmoxHousekeeping,
   type ProxmoxHousekeepingOptions,
@@ -66,6 +69,9 @@ const BASE_CAPABILITIES: HypervisorCapabilities = {
   templates: true,
   storages: true,
   bridges: true,
+  backupJobs: true,
+  load: true,
+  nodeMetrics: true,
 };
 
 interface ResourceRow {
@@ -178,9 +184,14 @@ export const createProxmoxHypervisor = (opts: ProxmoxHypervisorOptions): Hypervi
     taskLog: (task, o) => tasks.taskLog(client, task, o),
 
     backupDisks: (ref) => backups.backupDisks(client, ref),
+    listBackupJobs: () => backupJobs.listBackupJobs(client),
     vmResources: (ref) => resources.vmResources(client, ref, clock()),
     vmMetrics: (ref, timeframe) => resources.vmMetrics(client, ref, timeframe, clock()),
     resizeDisk: (ref, disk, newSizeGiB) => resources.resizeDisk(client, ref, disk, newSizeGiB),
+
+    currentLoad: (deadline) => load.currentLoad(client, deadline, clock()),
+    nodeResources: (node) => load.nodeResources(client, node, clock()),
+    nodeMetrics: (node, timeframe) => load.nodeMetrics(client, node, timeframe, clock()),
 
     listTemplates: () => pickers.listTemplates(client),
     listStorages: () => pickers.listStorages(client),

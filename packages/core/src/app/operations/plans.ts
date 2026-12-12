@@ -6,6 +6,7 @@
 // A GateError becomes an OperationRefusal, so the audit wrapper records it as `refused`.
 import {
   isExtPlanAction,
+  isHostCommandPlanAction,
   planChangeShape,
   planIdSchema,
   refinePlanChange,
@@ -72,6 +73,7 @@ export const planChange = defineOperation({
     "fixed patch script, after a safety snapshot of the VM; refused when none are pending, for " +
     "a node, and for a host with no patch account; a reboot it may need is planned separately). " +
     "Only an operator approves a patch plan, on the plan page. " +
+    "The action host.command exists only for an operator's runbook run and is refused here. " +
     "Stack actions, when deploy runners are configured (with host and stack from get_stack): " +
     "stack.deploy ({revision?}; deploys the declared revision of the stack through its runner; " +
     "the plan shows the previews the runner offers) and stack.rollback ({revision}; returns to a " +
@@ -173,6 +175,13 @@ export const planChange = defineOperation({
     if (isExtPlanAction(args.action)) {
       throw new OperationRefusal(
         "forbidden: ext.call plans are made by calling the ext.<server>.<tool> tool itself",
+        "forbidden",
+      );
+    }
+    // A host command is planned only by an operator's runbook run; no tool makes one (ADR-0075).
+    if (isHostCommandPlanAction(args.action)) {
+      throw new OperationRefusal(
+        "forbidden: host.command plans are made only by an operator's runbook run",
         "forbidden",
       );
     }

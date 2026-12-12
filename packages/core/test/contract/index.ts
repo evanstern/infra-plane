@@ -45,6 +45,7 @@ export {
   gatewayCallerAuthContract,
 } from "./gateway-caller-auth.contract.js";
 export { type HostActionsHarness, hostActionsContract } from "./host-actions.contract.js";
+export { type HostCommandHarness, hostCommandContract } from "./host-command.contract.js";
 export { type HostFactsHarness, hostFactsContract } from "./host-facts.contract.js";
 export {
   type HousekeepingFixtures,
