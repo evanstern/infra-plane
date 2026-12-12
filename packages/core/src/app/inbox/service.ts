@@ -26,6 +26,7 @@ import { effectiveStatus, GateError, type PlanRecord } from "../../domain/plan.j
 import { isPortError } from "../../ports/errors.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import type { BackupService } from "../backups.js";
+import type { DriftService } from "../drift.js";
 import type { HealthService } from "../health.js";
 import type { InventoryService } from "../inventory.js";
 import { INBOX_KINDS } from "./kinds.js";
@@ -113,6 +114,8 @@ export interface InboxServiceOptions {
   readonly inventory: Pick<InventoryService, "snapshot">;
   /** The health service (spec 045); without it the check kinds collect nothing. */
   readonly health?: Pick<HealthService, "report">;
+  /** The drift service (spec 056); without it the drift kind collects nothing. */
+  readonly drift?: Pick<DriftService, "report">;
   /** Defaults to the built kinds; a slice (or a test) passes its own list. */
   readonly kinds?: readonly InboxKind[];
 }
@@ -120,7 +123,7 @@ export interface InboxServiceOptions {
 const REPORT_BACKUPS = "/estate/reports/backups";
 
 export const createInboxService = (opts: InboxServiceOptions): InboxService => {
-  const { store, clock, backups, inventory, health } = opts;
+  const { store, clock, backups, inventory, health, drift } = opts;
   const kinds = opts.kinds ?? INBOX_KINDS;
 
   const pendingPlans = async (now: Date): Promise<PlanRecord[]> => {
@@ -159,12 +162,15 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
   const gather = async () => {
     const now = clock();
     if (backups.state().readAt === null) await backups.refreshNow().catch(() => undefined);
+    // A drift report that cannot be built leaves its kind quiet; it never takes the Inbox down.
+    const driftReport = drift ? await drift.report().catch(() => undefined) : undefined;
     const ctx: CollectContext = {
       now,
       pendingPlans: await pendingPlans(now),
       backups: backups.state(),
       inventory: inventory.snapshot(),
       ...(health ? { health: health.report() } : {}),
+      ...(driftReport ? { drift: driftReport } : {}),
       store,
     };
     const collected = await Promise.all(kinds.map((k) => k.collect(ctx)));

@@ -24,6 +24,7 @@ import type { AuditService } from "../audit-service.js";
 import type { BackupService } from "../backups.js";
 import type { CatalogService } from "../catalog.js";
 import type { CoverageService } from "../coverage.js";
+import type { DriftService } from "../drift.js";
 import type { Gate } from "../gate.js";
 import type { HealthService } from "../health.js";
 import type { InboxService } from "../inbox/service.js";
@@ -53,6 +54,8 @@ export interface OperationServices {
   readonly catalog?: CatalogService;
   /** The coverage matrix over the catalog and the other services (spec 046). */
   readonly coverage?: CoverageService;
+  /** The drift service; present when a desired-state source is configured (spec 056). */
+  readonly drift?: DriftService;
   readonly inbox: InboxService;
   readonly timeline: TimelineService;
 }

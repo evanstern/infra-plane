@@ -114,6 +114,7 @@ export type GateErrorCode = Extract<
   | "catalog.not_found"
   | "catalog.read_only"
   | "catalog.invalid"
+  | "drift.not_found"
 >;
 
 /** A refusal by the write gate. Surfaces map it to their own refusal (and audit it). */
