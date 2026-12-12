@@ -5,8 +5,8 @@ import { createDemoMounts } from "@infra-plane/mount-fake";
 import { createDemoStorage } from "@infra-plane/storage-fake";
 import { createMemoryStore } from "@infra-plane/store-memory";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type Harness, ORIGIN, signIn, startHarness } from "./harness.js";
 import { seedDemoCapacityHistory } from "../src/storage-wiring.js";
+import { type Harness, ORIGIN, signIn, startHarness } from "./harness.js";
 
 const enc = encodeURIComponent;
 interface Operator {

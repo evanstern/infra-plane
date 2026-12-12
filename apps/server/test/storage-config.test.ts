@@ -2,13 +2,13 @@
 // storage service, the health report, the gate, the Q&A sources and the operations. The file is
 // read through the injected reader; no NAS or host is ever contacted.
 import { createAuditService } from "@infra-plane/core";
+import { createFakeHypervisor } from "@infra-plane/hypervisor-fake";
 import { createMemoryStore } from "@infra-plane/store-memory";
 import { describe, expect, it } from "vitest";
 import { buildDomainServices } from "../src/app.js";
 import { ConfigError, type Env, loadConfig } from "../src/config.js";
 import { buildQaPorts } from "../src/qa-wiring.js";
 import { buildStorage, seedDemoCapacityHistory } from "../src/storage-wiring.js";
-import { createFakeHypervisor } from "@infra-plane/hypervisor-fake";
 
 const base: Env = {
   IP_PUBLIC_URL: "http://localhost:8080",
