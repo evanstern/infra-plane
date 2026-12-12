@@ -9,8 +9,8 @@
 
 ## Phase 2: UI, evals, docs
 
-- [ ] T005 Contracts and API: request field, answer view, `GET /api/settings/sources`
-- [ ] T006 Web: personal-sources toggle in Ask and the panel; Settings > Sources table
-- [ ] T007 Demo golden cases (on and off); `pnpm eval:demo`
-- [ ] T008 Docs: `docs/mcp-sources.md`, deploy variables
-- [ ] T009 e2e; screens 1440 and 390, light and dark; Biome, `pnpm check`, token check
+- [x] T005 Contracts and API: request field, answer view, `GET /api/settings/sources`
+- [x] T006 Web: personal-sources toggle in Ask and the panel; Settings > Sources table
+- [x] T007 Demo golden cases (on and off); `pnpm eval:demo`
+- [x] T008 Docs: `docs/mcp-sources.md`, deploy variables
+- [x] T009 e2e; screens 1440 and 390, light and dark; Biome, `pnpm check`, token check
