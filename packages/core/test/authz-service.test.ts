@@ -8,6 +8,7 @@ import {
   createParentage,
   type Identity,
 } from "../src/index.js";
+import type { StoredRecord } from "../src/ports/record-store.js";
 import { roleRule } from "./support/authz-rule.js";
 import { createMiniStore } from "./support/mini-store.js";
 
@@ -215,7 +216,11 @@ describe("authorization service: decisions", () => {
     expect(err.message).toContain("operator role");
     expect(err.message).not.toContain("viewer-binding");
     const entries = (
-      await store.query<{ tool: string; outcome: string }>("audit", {}, { limit: 10 })
+      await store.query<StoredRecord & { tool: string; outcome: string }>(
+        "audit",
+        {},
+        { limit: 10 },
+      )
     ).items;
     expect(entries.map((e) => `${e.tool}:${e.outcome}`)).toEqual(["authz.denied:refused"]);
     expect((await audit.verify()).intact).toBe(true);

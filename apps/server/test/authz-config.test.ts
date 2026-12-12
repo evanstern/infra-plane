@@ -83,7 +83,7 @@ describe("authorization start-up", () => {
     const config = loadConfig(env, read);
     const store = createMemoryStore();
     const clock = () => new Date("2026-01-01T00:00:00Z");
-    const audit = createAuditService({ store, clock });
+    const audit = createAuditService(store, clock);
     return { built: buildAuthorization(config, { store, audit, clock }) };
   };
 
