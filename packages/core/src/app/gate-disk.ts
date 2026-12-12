@@ -11,6 +11,7 @@ import {
   isIacTarget,
   isMountTarget,
   isNetworkTarget,
+  isNodeTarget,
   isStackTarget,
   isWorkloadTarget,
   newStep,
@@ -58,6 +59,7 @@ export const createDiskFamily = (kit: GateKit, deps: DiskFamilyDeps): ActionFami
       isNetworkTarget(plan.target) ||
       isIacTarget(plan.target) ||
       isExtTarget(plan.target) ||
+      isNodeTarget(plan.target) ||
       plan.vmid === null
     ) {
       throw new Error(`plan ${plan.id} is not a VM plan`);
