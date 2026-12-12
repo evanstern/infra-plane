@@ -295,3 +295,13 @@ and the memory store (README, "Development").
 The storage service has one poll interval for both. The deployment file's per-probe `every` is
 therefore not independent: the shortest `every` among the probes sets the interval (60 s when there
 is no probe), and instances are read on it too. `probes[].timeout` is per probe.
+
+## D37. The chart block draws a time axis and a legend (TASK-43 fix)
+
+`ChartBlock` placed points by index, so 30 days of samples and a 40-day forecast of two points got
+equal-width slots and the forecast looked like a spike. The plot now keys rows on `x`: the epoch
+when every point's `t` parses as a date (numeric time-scale axis, equal time is equal width), the
+label otherwise (the old category axis). The end-of-line labels collided with each other and the
+line, so they are replaced by a legend row above the plot (stroke and dash swatch plus label; no
+new tokens). `chartRows` is exported for tests; the payload contract is unchanged. The status line
+reads "Fills around <date>" instead of "Fits until about <date>".

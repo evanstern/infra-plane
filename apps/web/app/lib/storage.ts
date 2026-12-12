@@ -77,7 +77,7 @@ export function forecastText(f: {
   }
   if (f.state === "full") return "Full: use is at or over the limit";
   if (f.fillDate === null) return "No fill date: use is flat or shrinking";
-  return `Fits until about ${f.fillDate.slice(0, 10)}`;
+  return `Fills around ${f.fillDate.slice(0, 10)}`;
 }
 
 export interface SubjectView {

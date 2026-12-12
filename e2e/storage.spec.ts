@@ -49,7 +49,7 @@ test.describe("storage health walk", () => {
     await expect(
       page.locator('[data-slot="capacity-chart"] [data-slot="chart-block"]'),
     ).toBeVisible();
-    await expect(page.getByText(/Fits until about \d{4}-\d{2}-\d{2}/)).toBeVisible();
+    await expect(page.getByText(/Fills around \d{4}-\d{2}-\d{2}/)).toBeVisible();
     await expect(
       page.locator('[data-slot="capacity-chart"] [data-slot="status-badge"][data-state="filling"]'),
     ).toBeVisible();

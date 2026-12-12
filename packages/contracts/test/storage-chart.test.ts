@@ -38,6 +38,12 @@ describe("storageChart", () => {
     expect(c?.lastValueText).toBe("120 GB of 200 GB used (60%)");
   });
 
+  it("keeps the forecast on the samples' clock: its points are real timestamps, last sample to fill date", () => {
+    const f = storageChart(detail())?.series[1]?.points ?? [];
+    expect(f[0]?.t).toBe(at(2));
+    expect(Date.parse(f.at(-1)?.t ?? "") - Date.parse(f[0]?.t ?? "")).toBe(10 * 86_400_000);
+  });
+
   it("has no forecast series without a fill date, and no chart without samples", () => {
     expect(storageChart(detail({ fillDate: null, slopeBytesPerDay: null }))?.series).toHaveLength(
       1,

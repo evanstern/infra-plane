@@ -96,7 +96,7 @@ describe("Share page", () => {
     expect(screen.getByText(/220 GB \(55%\)/)).toBeTruthy();
     // The capacity chart: a chart block, the fill date in words, and the dashed forecast series.
     expect(document.querySelector('[data-slot="chart-block"]')).not.toBeNull();
-    expect(screen.getByText(/Fits until about 2026-12-21/)).toBeTruthy();
+    expect(screen.getByText(/Fills around 2026-12-21/)).toBeTruthy();
     const mounts = screen.getByRole("table", { name: "Client mounts" });
     expect(within(mounts).getByRole("link", { name: "app-01.example.internal" })).toBeTruthy();
     const badges = Array.from(mounts.querySelectorAll('[data-slot="status-badge"]'));
