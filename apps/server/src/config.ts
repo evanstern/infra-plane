@@ -2,7 +2,11 @@
 // Every secret may come from `X_FILE` instead of `X`; setting both is an error.
 // Error messages name the variable and the rule, never the value.
 import { readFileSync } from "node:fs";
-import { type HealthSourceConfig, healthSourceConfigSchema } from "@infra-plane/contracts";
+import {
+  type HealthSourceConfig,
+  HOST_ENTITY_PATTERN,
+  healthSourceConfigSchema,
+} from "@infra-plane/contracts";
 import { isValidTimeZone, type SubjectsConfig } from "@infra-plane/core";
 import { z } from "zod";
 
@@ -38,6 +42,28 @@ export type HealthConfig =
       readonly file: string;
       readonly sources: readonly HealthSourceConfig[];
       readonly pollSeconds: number;
+    };
+
+/** One target of the hygiene hosts file (spec 048, ADR-0028). */
+export interface HygieneTargetEntry {
+  /** `vm:<vmid>` or `node:<name>`. */
+  readonly entity: string;
+  readonly address: string;
+  readonly port: number;
+  readonly user: string;
+  /** Name of the environment variable that holds the private key, or the path of a file holding it. */
+  readonly identityEnv: string;
+  readonly knownHostsPath: string;
+  readonly sudo: boolean;
+}
+
+/** Host hygiene (spec 048): none (the feature is absent), the demo's fake hosts, or a hosts file. */
+export type HygieneConfig =
+  | { readonly source: "fake" }
+  | {
+      readonly source: "file";
+      readonly file: string;
+      readonly targets: readonly HygieneTargetEntry[];
     };
 
 export interface Config {
@@ -97,6 +123,8 @@ export interface Config {
   readonly runtime: RuntimeConfig | null;
   /** Health sources (spec 045). Null when neither IP_HEALTH nor IP_HEALTH_SOURCES_FILE is set. */
   readonly health: HealthConfig | null;
+  /** Host hygiene (spec 048). Null when neither IP_HYGIENE nor IP_HYGIENE_HOSTS_FILE is set. */
+  readonly hygiene: HygieneConfig | null;
   /** Backup visibility (spec 030). */
   readonly backup: {
     /** Path of the declared list; null when none is configured. */
@@ -239,6 +267,8 @@ const schema = z.object({
     .min(5, { error: "must be a whole number from 5 to 3600" })
     .max(3600, { error: "must be a whole number from 5 to 3600" })
     .default(60),
+  IP_HYGIENE: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_HYGIENE_HOSTS_FILE: optional,
   IP_BACKUP_SUBJECTS_FILE: optional,
   IP_BACKUP_ARCHIVE_DIR: optional,
   IP_BACKUP_REFRESH_SEC: z.coerce
@@ -327,6 +357,28 @@ const runtimeHostsFileSchema = z
   )
   .min(1, "must list at least one host");
 
+/**
+ * The hygiene hosts file (spec 048). Strict. The private key never appears here: `identityEnv`
+ * names the environment variable that holds it (or the path of a file that does).
+ */
+const hygieneHostsFileSchema = z
+  .array(
+    z
+      .object({
+        entity: z.string().regex(HOST_ENTITY_PATTERN, "must be vm:<vmid> or node:<name>"),
+        address: z.string().min(1, "must not be empty"),
+        port: z.number().int().min(1).max(65535).default(22),
+        user: z.string().min(1, "must not be empty"),
+        identityEnv: z
+          .string()
+          .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be an environment variable name"),
+        knownHostsPath: z.string().min(1, "must not be empty"),
+        sudo: z.boolean().default(false),
+      })
+      .strict(),
+  )
+  .min(1, "must list at least one target");
+
 /** True when the URL path ends in `/chat/completions` (a trailing slash is tolerated). */
 const endsInChatCompletions = (url: string): boolean => {
   try {
@@ -409,6 +461,55 @@ const readRuntimeHosts = (
     }
   });
   return problems.length > start ? null : hosts.map((h) => ({ ...h }) as RuntimeHostEntry);
+};
+
+/**
+ * Parses and checks the hygiene hosts file; problems name the file, the target and the rule,
+ * never a credential. Each identity is named by an environment variable that must be set.
+ */
+const readHygieneTargets = (
+  file: string,
+  read: ReadSecretFile,
+  env: Readonly<Record<string, string | undefined>>,
+  problems: string[],
+): HygieneTargetEntry[] | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_HYGIENE_HOSTS_FILE: ${file}: ${where}${msg}`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add("", `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = hygieneHostsFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const i = issue.path[0];
+      const entry = typeof i === "number" && Array.isArray(raw) ? (raw[i] as unknown) : undefined;
+      const nm =
+        entry &&
+        typeof entry === "object" &&
+        typeof (entry as { entity?: unknown }).entity === "string"
+          ? ` "${(entry as { entity: string }).entity}"`
+          : "";
+      const where =
+        typeof i === "number"
+          ? `[${i}]${nm}: ${issue.path.slice(1).join(".")}${issue.path.length > 1 ? ": " : ""}`
+          : "";
+      add(where, issue.message);
+    }
+    return null;
+  }
+  const seen = new Set<string>();
+  parsed.data.forEach((t, i) => {
+    const at = `[${i}] "${t.entity}": `;
+    if (seen.has(t.entity)) add(at, "duplicate entity");
+    seen.add(t.entity);
+    if ((env[t.identityEnv] ?? "") === "") add(at, `identityEnv ${t.identityEnv} is not set`);
+  });
+  return problems.length > start ? null : parsed.data.map((t) => ({ ...t }));
 };
 
 /**
@@ -665,6 +766,19 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       };
     }
   }
+  let hygiene: HygieneConfig | null = null;
+  const hygieneFile = e.IP_HYGIENE_HOSTS_FILE;
+  if (e.IP_HYGIENE !== undefined && hygieneFile !== undefined) {
+    problems.push("IP_HYGIENE: not allowed together with IP_HYGIENE_HOSTS_FILE; choose one");
+  } else if (e.IP_HYGIENE === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_HYGIENE: fake is not allowed when NODE_ENV=production");
+    }
+    hygiene = { source: "fake" };
+  } else if (hygieneFile !== undefined) {
+    const targets = readHygieneTargets(hygieneFile, read, values, problems);
+    if (targets) hygiene = { source: "file", file: hygieneFile, targets };
+  }
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -689,6 +803,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     fakeSource,
     runtime,
     health,
+    hygiene,
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
     qaMaxTurns: e.IP_QA_MAX_TURNS,
     qaJudgeMaxTokens: e.IP_QA_JUDGE_MAX_TOKENS,

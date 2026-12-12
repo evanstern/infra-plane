@@ -5,8 +5,8 @@ Commit each task as `TASK-42 T0xx: <summary>`. Tests first where behaviour chang
 
 ## Phase 1: Port, adapters, config
 
-- [ ] T001 Tests: host-facts contracts, host-fake, host-ssh parser fixtures (apt, dnf, with and without sudo), error mapping, read-only script assertion, no secrets in output; config parsing and refusals
-- [ ] T002 Port, contracts, `packages/host-fake`, `packages/host-ssh`, config (`IP_HYGIENE_HOSTS_FILE`, `IP_HYGIENE=fake`), ADR, `docs/host-hygiene.md`, deploy docs
+- [x] T001 Tests: host-facts contracts, host-fake, host-ssh parser fixtures (apt, dnf, with and without sudo), error mapping, read-only script assertion, no secrets in output; config parsing and refusals
+- [x] T002 Port, contracts, `packages/host-fake`, `packages/host-ssh`, config (`IP_HYGIENE_HOSTS_FILE`, `IP_HYGIENE=fake`), ADR, `docs/host-hygiene.md`, deploy docs
 
 ## Phase 2: Core, job, inbox, operations, API
 
