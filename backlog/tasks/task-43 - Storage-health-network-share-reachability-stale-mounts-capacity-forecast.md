@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T00:52:27Z'
+updated_date: '2026-12-12T00:54:14Z'
 labels:
   - placeholder
   - roadmap
@@ -36,6 +36,22 @@ ordinal: 42000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Storage port takes several adapters and instances; shares are entities grouped by instance in the tree; Settings lists instances
+- [ ] #2 Declared client mounts are probed; stale, missing, read-only and unreachable mounts show as checks on share and VM Health tabs and the Health report
+- [ ] #3 Remount is a gated plan (preview, approval, audit, Timeline event), built and tested against fakes only
+- [ ] #4 Capacity forecast for shares, volumes and VM disks with chart and fill date; storage.will-fill Inbox kind; Storage report
+- [ ] #5 First real storage adapter is the operator's pick, plus fakes; no adapter writes to the NAS
+- [ ] #6 Open questions Q-A, Q-B, Q-C answered by the operator
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 060 (specs/060-storage-health). Phases: 1 ADR-0032, contracts, ports, Capacity family; 2 adapters (fakes, Synology, SSH probe); 3 core (forecast, samples, service + check source, remount gate, ops, inbox, Q&A); 4 server/API; 5 web, e2e, docs. sonnet-implementer per phase (1+2 grouped, 4+5 grouped: recorded call). Q-A adapter, Q-B mount probe/remount, Q-C forecast asked by decision card 2026-12-12; building on recommended answers.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
