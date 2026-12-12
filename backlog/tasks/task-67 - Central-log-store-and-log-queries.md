@@ -1,10 +1,11 @@
 ---
 id: TASK-67
 title: Central log store and log queries
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:52:59Z'
+updated_date: '2026-12-12T01:52:32Z'
 labels:
   - placeholder
   - roadmap
