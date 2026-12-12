@@ -111,6 +111,27 @@ export const ERROR_CODES = {
     retryable: false,
     message: "The run has already finished.",
   },
+  // Storage health (spec 060).
+  "storage.bad_share": {
+    status: 400,
+    retryable: false,
+    message: "That is not a valid share key.",
+  },
+  "storage.unknown_share": {
+    status: 404,
+    retryable: false,
+    message: "That share is not known.",
+  },
+  "storage.unknown_instance": {
+    status: 404,
+    retryable: false,
+    message: "That storage instance is not configured.",
+  },
+  "storage.no_remount": {
+    status: 409,
+    retryable: false,
+    message: "This mount probe cannot remount.",
+  },
 } as const satisfies Record<
   string,
   { readonly status: number; readonly retryable: boolean; readonly message: string }

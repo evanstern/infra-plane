@@ -4,13 +4,15 @@
 //
 // Entity keys: `vm:<vmid>`, `node:<name>`, `host:<runtime host>` (a runtime host that is not
 // placed on a VM; one that is, is its VM), `stack:<host>/<stack>`, `workload:<host>/<id>`.
+// `share:<instance>/<share>` (spec 060) is a root: it has no parent to roll up to.
 // `service:` keys do not exist until TASK-46, so a `service` name rule places nothing.
 
 export type ParsedEntity =
   | { readonly kind: "vm"; readonly vmid: number }
   | { readonly kind: "node" | "host"; readonly name: string }
   | { readonly kind: "stack"; readonly host: string; readonly name: string }
-  | { readonly kind: "workload"; readonly host: string; readonly id: string };
+  | { readonly kind: "workload"; readonly host: string; readonly id: string }
+  | { readonly kind: "share"; readonly instance: string; readonly name: string };
 
 const POSITIVE_INT = /^[1-9][0-9]*$/;
 
@@ -23,6 +25,11 @@ export const parseHealthEntityKey = (key: string): ParsedEntity | null => {
   if (rest === "") return null;
   if (kind === "vm") return POSITIVE_INT.test(rest) ? { kind, vmid: Number(rest) } : null;
   if (kind === "node" || kind === "host") return { kind, name: rest };
+  if (kind === "share") {
+    const slash = rest.indexOf("/");
+    if (slash <= 0 || slash === rest.length - 1) return null;
+    return { kind, instance: rest.slice(0, slash), name: rest.slice(slash + 1) };
+  }
   if (kind === "stack" || kind === "workload") {
     const slash = rest.indexOf("/");
     if (slash <= 0 || slash === rest.length - 1) return null;
