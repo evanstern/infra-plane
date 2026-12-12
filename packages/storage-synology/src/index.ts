@@ -1,0 +1,285 @@
+// Synology storage adapter (ADR-0032, spec 060 R2): reads volumes and shares from the DSM web API
+// with a read-only account. Read-only: the only calls are login, SYNO.Storage.CGI.Storage
+// load_info, SYNO.Core.Share list and logout. Every failure leaves as a PortError; neither the
+// password nor the session id appears in a message or a request URL. Field names are recorded in
+// specs/060-storage-health/deviations.md as assumptions to verify against a live DSM.
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
+import {
+  PortError,
+  type ShareProtocol,
+  type StorageCapabilities,
+  type StoragePort,
+  type StorageShare,
+  type StorageVolume,
+  type VolumeStatus,
+} from "@infra-plane/core";
+
+export interface SynologyStorageOptions {
+  /** The instance name from configuration; no `/`. */
+  readonly instance: string;
+  /** Origin of DSM, for example "https://nas.example.internal:5001". */
+  readonly baseUrl: string;
+  /** A read-only DSM account. */
+  readonly username: string;
+  readonly password: string;
+  /** PEM bundle that signed the server certificate (as the hypervisor adapter takes it). */
+  readonly ca?: string;
+  readonly insecureTls?: boolean;
+  /** Reported on every share; DSM's share list does not say. Default `["other"]`. */
+  readonly protocols?: readonly ShareProtocol[];
+}
+
+export interface SynologyStorage extends StoragePort {
+  /** Logs the session out, when there is one. */
+  dispose(): Promise<void>;
+}
+
+const SESSION = "infra-plane";
+const MB = 1_048_576;
+const ENTRY = "/webapi/entry.cgi";
+
+interface DsmReply {
+  readonly success: boolean;
+  readonly data?: unknown;
+  readonly code?: number;
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  v !== null && typeof v === "object" && !Array.isArray(v);
+
+const num = (v: unknown): number | null => {
+  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : null;
+};
+
+const statusOf = (v: unknown): VolumeStatus =>
+  v === "normal" || v === "degraded" || v === "crashed" ? v : "unknown";
+
+export const createSynologyStorage = (opts: SynologyStorageOptions): SynologyStorage => {
+  if (opts.instance === "" || opts.instance.includes("/"))
+    throw new PortError("Invalid", "a storage instance name is not empty and has no slash");
+  const base = new URL(opts.baseUrl);
+  const secure = base.protocol === "https:";
+  const prefix = base.pathname.replace(/\/+$/, "");
+  const caps: StorageCapabilities = { volumes: true, shares: true, quotas: true };
+  const protocols: readonly ShareProtocol[] = opts.protocols ?? ["other"];
+  let sid: string | null = null;
+
+  const timeoutLeft = (deadline: Date): number => {
+    const left = deadline.getTime() - Date.now();
+    if (left <= 0) throw new PortError("Unreachable", `${opts.instance} read past its deadline`);
+    return left;
+  };
+
+  /** One POST to entry.cgi; the form body carries every parameter, so none is in the URL. */
+  const call = (params: Record<string, string>, timeoutMs: number): Promise<DsmReply> =>
+    new Promise((resolve, reject) => {
+      const body = new URLSearchParams(params).toString();
+      const common = {
+        method: "POST",
+        hostname: base.hostname,
+        port: base.port === "" ? (secure ? 443 : 80) : Number(base.port),
+        path: `${prefix}${ENTRY}`,
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+          "Content-Length": String(Buffer.byteLength(body)),
+        },
+      };
+      const req = secure
+        ? httpsRequest({
+            ...common,
+            ...(opts.ca !== undefined ? { ca: opts.ca } : {}),
+            rejectUnauthorized: opts.insecureTls !== true,
+          })
+        : httpRequest(common);
+      const fail = (e: PortError) => reject(e);
+      const timer = setTimeout(() => req.destroy(new Error("timeout")), timeoutMs);
+      req.on("response", (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (c: Buffer) => chunks.push(c));
+        res.on("error", () => {
+          clearTimeout(timer);
+          fail(new PortError("Unreachable", `${opts.instance} connection failed`));
+        });
+        res.on("end", () => {
+          clearTimeout(timer);
+          const status = res.statusCode ?? 0;
+          if (status >= 500)
+            return fail(new PortError("Unreachable", `${opts.instance} answered ${status}`));
+          if (status < 200 || status >= 300)
+            return fail(
+              new PortError("Invalid", `${opts.instance} answered ${status} for the web API`),
+            );
+          let parsed: unknown;
+          try {
+            parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+          } catch {
+            return fail(
+              new PortError("Invalid", `${opts.instance} returned an unreadable response`),
+            );
+          }
+          if (!isRecord(parsed) || typeof parsed.success !== "boolean")
+            return fail(
+              new PortError("Invalid", `${opts.instance} returned an unexpected response shape`),
+            );
+          const code =
+            isRecord(parsed.error) && typeof parsed.error.code === "number"
+              ? parsed.error.code
+              : undefined;
+          resolve({
+            success: parsed.success,
+            ...(parsed.data !== undefined ? { data: parsed.data } : {}),
+            ...(code !== undefined ? { code } : {}),
+          });
+        });
+      });
+      req.on("error", () => {
+        clearTimeout(timer);
+        fail(new PortError("Unreachable", `${opts.instance} unreachable`));
+      });
+      req.end(body);
+    });
+
+  const login = async (deadline: Date): Promise<string> => {
+    const reply = await call(
+      {
+        api: "SYNO.API.Auth",
+        version: "6",
+        method: "login",
+        account: opts.username,
+        passwd: opts.password,
+        session: SESSION,
+        format: "sid",
+      },
+      timeoutLeft(deadline),
+    );
+    if (!reply.success) {
+      const c = reply.code ?? 0;
+      if (c >= 400 && c <= 410)
+        throw new PortError("Forbidden", `${opts.instance} refused the credential (DSM ${c})`);
+      throw new PortError("Invalid", `${opts.instance} refused the login (DSM ${c})`);
+    }
+    const got = isRecord(reply.data) ? reply.data.sid : undefined;
+    if (typeof got !== "string" || got === "")
+      throw new PortError("Invalid", `${opts.instance} returned no session`);
+    sid = got;
+    return got;
+  };
+
+  /** A data call with the session; on DSM 119 (session gone) logs in again once and retries. */
+  const data = async (params: Record<string, string>, deadline: Date): Promise<unknown> => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const id = sid ?? (await login(deadline));
+      const reply = await call({ ...params, _sid: id }, timeoutLeft(deadline));
+      if (reply.success) return reply.data;
+      const c = reply.code ?? 0;
+      if (c === 119 || c === 106) {
+        sid = null;
+        if (attempt === 0) continue;
+        throw new PortError("Forbidden", `${opts.instance} would not keep a session (DSM ${c})`);
+      }
+      if (c === 105 || (c >= 400 && c <= 410))
+        throw new PortError("Forbidden", `${opts.instance} refused the request (DSM ${c})`);
+      throw new PortError("Invalid", `${opts.instance} returned an error (DSM ${c})`);
+    }
+    throw new PortError("Forbidden", `${opts.instance} would not keep a session`);
+  };
+
+  interface RawVolume {
+    readonly volume: StorageVolume;
+    readonly path: string | null;
+  }
+
+  const readVolumes = async (deadline: Date): Promise<RawVolume[]> => {
+    const d = await data(
+      { api: "SYNO.Storage.CGI.Storage", version: "1", method: "load_info" },
+      deadline,
+    );
+    const list = isRecord(d) ? d.volumes : undefined;
+    if (!Array.isArray(list))
+      throw new PortError("Invalid", `${opts.instance} returned an unexpected volume list`);
+    const at = new Date();
+    const out: RawVolume[] = [];
+    const seen = new Set<string>();
+    for (const raw of list) {
+      if (!isRecord(raw) || typeof raw.id !== "string" || raw.id === "" || seen.has(raw.id))
+        continue;
+      seen.add(raw.id);
+      const size = isRecord(raw.size) ? raw.size : {};
+      out.push({
+        path: typeof raw.vol_path === "string" ? raw.vol_path : null,
+        volume: {
+          id: raw.id,
+          name:
+            typeof raw.display_name === "string" && raw.display_name !== ""
+              ? raw.display_name
+              : raw.id,
+          status: statusOf(raw.status),
+          totalBytes: num(size.total),
+          usedBytes: num(size.used),
+          at,
+        },
+      });
+    }
+    return out;
+  };
+
+  return {
+    instance: opts.instance,
+    kind: "synology",
+    capabilities: () => ({ ...caps }),
+    async listVolumes(deadline) {
+      return (await readVolumes(deadline)).map((v) => v.volume);
+    },
+    async listShares(deadline) {
+      const volumes = await readVolumes(deadline);
+      const byPath = new Map(volumes.flatMap((v) => (v.path ? [[v.path, v.volume.id]] : [])));
+      const d = await data(
+        {
+          api: "SYNO.Core.Share",
+          version: "1",
+          method: "list",
+          additional: JSON.stringify(["vol_path", "share_quota", "quota_value"]),
+        },
+        deadline,
+      );
+      const list = isRecord(d) ? d.shares : undefined;
+      if (!Array.isArray(list))
+        throw new PortError("Invalid", `${opts.instance} returned an unexpected share list`);
+      const at = new Date();
+      const out: StorageShare[] = [];
+      const seen = new Set<string>();
+      for (const raw of list) {
+        if (!isRecord(raw) || typeof raw.name !== "string" || raw.name === "" || seen.has(raw.name))
+          continue;
+        seen.add(raw.name);
+        const quotaMb = num(raw.quota_value);
+        const usedMb = num(raw.share_quota_used);
+        out.push({
+          name: raw.name,
+          volumeId: typeof raw.vol_path === "string" ? (byPath.get(raw.vol_path) ?? null) : null,
+          protocols: [...protocols],
+          usedBytes: usedMb === null ? null : Math.round(usedMb * MB),
+          quotaBytes: quotaMb === null || quotaMb === 0 ? null : Math.round(quotaMb * MB),
+          at,
+        });
+      }
+      return out;
+    },
+    async dispose() {
+      const id = sid;
+      sid = null;
+      if (id === null) return;
+      try {
+        await call(
+          { api: "SYNO.API.Auth", version: "6", method: "logout", session: SESSION, _sid: id },
+          3000,
+        );
+      } catch {
+        // A logout that fails leaves a session that DSM expires on its own.
+      }
+    },
+  };
+};

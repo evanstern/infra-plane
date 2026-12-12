@@ -9,6 +9,7 @@ import { CheckHistoryBody } from "./check-history-body";
 import { DriftBody } from "./drift-body";
 import { DrillLeftoverBody } from "./drill-leftover-body";
 import { HygieneBody } from "./hygiene-body";
+import { StorageWillFillBody } from "./storage-will-fill-body";
 
 export type EvidenceBody = ComponentType<{ item: InboxItem }>;
 
@@ -29,6 +30,8 @@ registerEvidenceBody("schedule.failed", ScheduleFailedBody);
 // The check kinds of spec 045 show the check's recent results.
 registerEvidenceBody("check.down", CheckHistoryBody);
 registerEvidenceBody("check.silent", CheckHistoryBody);
+// Storage that will fill shows its capacity chart with the forecast (spec 060).
+registerEvidenceBody("storage.will-fill", StorageWillFillBody);
 
 // The drift kind of spec 056 shows the stack's declared and running images side by side.
 registerEvidenceBody("drift.detected", DriftBody);

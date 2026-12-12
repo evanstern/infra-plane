@@ -3,7 +3,16 @@
 import { z } from "zod";
 
 export const CHECK_STATES = ["up", "down", "flapping", "silent"] as const;
-export const CHECK_KINDS = ["http", "tcp", "dns", "container", "detector", "other"] as const;
+export const CHECK_KINDS = [
+  "http",
+  "tcp",
+  "dns",
+  "container",
+  "share",
+  "volume",
+  "detector",
+  "other",
+] as const;
 export const FINDING_KINDS = [
   "silent",
   "never-fails",

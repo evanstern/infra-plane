@@ -127,6 +127,7 @@ describe("Q&A wiring", () => {
       sourceBackups: () => createFakeSource({ name: "backups", kind: "live" }),
       sourceRuntime: () => createFakeSource({ name: "runtime", kind: "live" }),
       sourceHealth: () => createFakeSource({ name: "health", kind: "live" }),
+      sourceStorage: () => createFakeSource({ name: "storage", kind: "live" }),
       sourceAlerts: () => createFakeSource({ name: "alerts", kind: "live" }),
       sourceHistory: () => createFakeSource({ name: "history", kind: "document" }),
     });
@@ -140,6 +141,7 @@ describe("Q&A wiring", () => {
       sourceBackups: () => createFakeSource({ name: "backups", kind: "live" }),
       sourceRuntime: () => createFakeSource({ name: "runtime", kind: "live" }),
       sourceHealth: () => createFakeSource({ name: "health", kind: "live" }),
+      sourceStorage: () => createFakeSource({ name: "storage", kind: "live" }),
       sourceAlerts: () => createFakeSource({ name: "alerts", kind: "live" }),
       sourceHistory: () => createFakeSource({ name: "history", kind: "document" }),
     });
@@ -160,6 +162,7 @@ describe("Q&A wiring", () => {
       sourceBackups: () => createFakeSource({ name: "backups", kind: "live" }),
       sourceRuntime: () => createFakeSource({ name: "runtime", kind: "live" }),
       sourceHealth: () => createFakeSource({ name: "health", kind: "live" }),
+      sourceStorage: () => createFakeSource({ name: "storage", kind: "live" }),
       sourceAlerts: () => createFakeSource({ name: "alerts", kind: "live" }),
       sourceHistory: () => createFakeSource({ name: "history", kind: "document" }),
     });

@@ -30,11 +30,11 @@ import {
   buildRunFollower,
   ensureConfiguredAgentRuntime,
 } from "./agent-runtime-wiring.js";
-import { buildMonitoring } from "./alerts-wiring.js";
 import { buildDomainServices, createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { RECORD_TYPES } from "./record-types.js";
 import { buildRuntime } from "./runtime-wiring.js";
+import { seedDemoCapacityHistory } from "./storage-wiring.js";
 
 const HMR_PORT = 24678;
 const DEV_RESERVED = ["/api", "/auth", "/mcp", "/healthz", "/readyz"] as const;
@@ -109,7 +109,17 @@ const main = async (): Promise<void> => {
 
   // Workload-runtime hosts (spec 044): IP_RUNTIME=fake gives the demo's fake hosts.
   const runtime = buildRuntime(config, { clock })?.inventory;
-  const { inventory, gate, backups, dependencyWiring, drills, drillJob } = buildDomainServices({
+  const {
+    inventory,
+    gate,
+    backups,
+    dependencyWiring,
+    drills,
+    drillJob,
+    monitoring,
+    storage,
+    builtStorage,
+  } = buildDomainServices({
     config,
     store,
     hypervisor,
@@ -127,17 +137,15 @@ const main = async (): Promise<void> => {
   });
   await ensureConfiguredAgentRuntime(config, agent);
   const follower = buildRunFollower(config, agent);
-  // Health (spec 045): IP_HEALTH=fake gives the demo's fake sources.
-  const monitoring = buildMonitoring(config, {
-    clock,
-    store,
-    backups,
-    vms: inventory,
-    ...(runtime ? { runtime } : {}),
-  });
-  const health = monitoring.health?.service;
-  const alerts = monitoring.alerts ?? undefined;
-  const detectors = monitoring.detectors ?? undefined;
+  // Health (spec 045) is built with the domain services (with the storage check source and the
+  // detectors): IP_HEALTH=fake gives the demo's fake sources, IP_STORAGE=fake (spec 060) the demo's
+  // fake instances and mounts, whose capacity history is seeded here.
+  if (builtStorage && config.storage?.source === "fake") {
+    await seedDemoCapacityHistory(store, clock());
+  }
+  const health = monitoring?.health?.service;
+  const alerts = monitoring?.alerts ?? undefined;
+  const detectors = monitoring?.detectors ?? undefined;
   const app = createApp({
     config,
     store,
@@ -152,6 +160,7 @@ const main = async (): Promise<void> => {
     ...agent,
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
+    ...(storage ? { storage } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(drills ? { drills: drills.service } : {}),
@@ -162,6 +171,7 @@ const main = async (): Promise<void> => {
   runtime?.start();
   follower.start();
   health?.start();
+  storage?.start();
   alerts?.start();
   const hono = getRequestListener(app.fetch);
 
@@ -190,6 +200,7 @@ const main = async (): Promise<void> => {
     runtime?.stop();
     follower.stop();
     health?.stop();
+    storage?.stop();
     alerts?.stop();
     server.close(() => {
       void Promise.allSettled([vite.close(), store.close()]).finally(() => process.exit(0));

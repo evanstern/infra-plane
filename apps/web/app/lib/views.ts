@@ -20,6 +20,9 @@ export type ViewKind =
   | "stack-tab"
   | "service"
   | "service-tab"
+  | "share"
+  | "share-tab"
+  | "storage"
   | "backups"
   | "backup-subject"
   | "health"
@@ -133,14 +136,43 @@ export const serviceView: ViewHandle = (data, { params }) => {
   return { key: `service:${name}`, name: shown, icon: "view", kind: "service", subject: shown };
 };
 
+/** A share's name from its page's key params (`<instance>/<share>`). */
+const shareName = (params: Readonly<Record<string, string | undefined>>): string =>
+  `${params.instance ?? ""}/${params.share ?? ""}`;
+
+export const shareView: ViewHandle = (_data, { params }) => {
+  const name = shareName(params);
+  return { key: `share:${name}`, name, icon: "view", kind: "share", subject: name };
+};
+
+/** The view of one share tab, named "nas-a/media · Health tab". */
+export function shareTabView(tab: string): ViewHandle {
+  return (_data, { params }) => {
+    const name = shareName(params);
+    const label = TAB_LABELS[tab] ?? tab;
+    return {
+      key: `share:${name}:${tab}`,
+      name: `${name} · ${label} tab`,
+      icon: "view",
+      kind: "share-tab",
+      subject: name,
+      tab,
+    };
+  };
+}
+
+export const storageReportView: ViewHandle = () => {
+  return { key: "estate:storage", name: "Storage", icon: "view", kind: "storage" };
+};
+
 const TAB_LABELS: Record<string, string> = {
+  dependencies: "Dependencies",
   docs: "Docs",
   backups: "Backups",
   snapshots: "Snapshots",
   changes: "Changes",
   logs: "Logs",
   health: "Health",
-  dependencies: "Dependencies",
   overview: "Overview",
 };
 
@@ -372,6 +404,22 @@ export function suggestionsFor(view: ViewInfo): string[] {
         return [`What do the latest ${s} logs show?`, `Are there errors in the ${s} logs?`];
       }
       return [`What is ${s} for?`, `What do the docs say about ${s}?`];
+    case "share":
+      return [
+        `When will ${s} fill?`,
+        `Which hosts mount ${s}, and are the mounts healthy?`,
+        `What do the docs say about ${s}?`,
+      ];
+    case "share-tab":
+      if (view.tab === "health") {
+        return [`Are the mounts of ${s} healthy?`, `Which checks cover ${s}?`];
+      }
+      if (view.tab === "changes") {
+        return [`What changed on ${s} recently?`, `When was ${s} last remounted?`];
+      }
+      return [`When will ${s} fill?`, `Which hosts mount ${s}?`];
+    case "storage":
+      return ["Which storage will fill soonest?", "Are any mounts stale?"];
     case "backups":
       return ["Which backups failed recently?", "How are backups scheduled?"];
     case "backup-subject":
