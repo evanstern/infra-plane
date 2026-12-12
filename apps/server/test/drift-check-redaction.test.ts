@@ -38,7 +38,8 @@ const ATTR_AFTER = ["placeholder", "attr", "after", "7e2a"].join("-");
 const NEVER = [ENV_SECRET, FILE_SECRET, ATTR_BEFORE, ATTR_AFTER];
 
 const H = "docker-example-01";
-const NOW = new Date("2026-12-12T12:00:00.000Z");
+// The terraform runner checks deadlines against the real clock, so NOW must be real time.
+const NOW = new Date(Math.floor(Date.now() / 1000) * 1000);
 const compose = (tag: string, extra = "") =>
   `services:\n  web:\n    image: registry.example.internal/shop/web:${tag}\n${extra}`;
 
