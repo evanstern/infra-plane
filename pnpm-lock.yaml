@@ -522,6 +522,16 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/desired-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/health-fake:
     dependencies:
       '@infra-plane/core':
