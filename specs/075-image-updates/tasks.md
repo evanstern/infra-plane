@@ -23,7 +23,7 @@
 ## Phase 2: Adapters
 
 - [x] T004 [P] packages/image-updates-fake (demo seeds per SC-001)
-- [ ] T005 packages/image-updates-renovate: search + get PR, body parser (R1, renovate and dependabot), path → stack mapping; fixture tests
+- [x] T005 packages/image-updates-renovate: search + get PR, body parser (R1, renovate and dependabot), path → stack mapping; fixture tests
 - [ ] T006 packages/image-updates-registry: OCI tags list with token challenge (R2), budget, cache, release-note URL templates; tests on a fake registry server
 
 ## Phase 3: Core
