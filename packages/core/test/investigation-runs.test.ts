@@ -187,6 +187,25 @@ describe("startInvestigation", () => {
   });
 });
 
+describe("choosing a runtime with an investigator beside a general one", () => {
+  it("a check with no runtime named goes to the general runtime; an investigation to the investigator", async () => {
+    const t = await setup();
+    const g = await t.runtimes.add("op-1", { name: "gen", kind: "fake" });
+    const i = await t.runtimes.add("op-1", { name: "inv", kind: "fake", role: "investigator" });
+    const check = await t.svc.start(operator, { task: "Check it" });
+    expect(check.runtimeId).toBe(g.runtime.id);
+    const inv = await t.svc.startInvestigation(operator, { subject: "vm:101", context: {} });
+    expect(inv.runtimeId).toBe(i.runtime.id);
+  });
+
+  it("two general runtimes still need one named", async () => {
+    const t = await setup();
+    await t.runtimes.add("op-1", { name: "gen-1", kind: "fake" });
+    await t.runtimes.add("op-1", { name: "gen-2", kind: "fake" });
+    await refused(t.svc.start(operator, { task: "Check it" }), "bad-input");
+  });
+});
+
 describe("recordHypothesis and recordRunbook", () => {
   const withRun = async () => {
     const t = await setup();

@@ -317,7 +317,13 @@ export const createAgentRunService = (opts: AgentRunServiceOptions): AgentRunSer
       }
       return r;
     }
-    const active = (await runtimes.list()).filter((r) => r.revokedAt === null && !wrongRole(r));
+    let active = (await runtimes.list()).filter((r) => r.revokedAt === null && !wrongRole(r));
+    // A check with no runtime named goes to the general runtime when an investigator runtime
+    // exists beside it (spec 053): the investigator is chosen only for an investigation.
+    if (role === undefined && active.length > 1) {
+      const general = active.filter((r) => roleOf(r) === "general");
+      if (general.length > 0) active = general;
+    }
     if (active.length === 0) {
       throw new GateError(
         "precheck-failed",
