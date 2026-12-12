@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T05:24:57Z'
+updated_date: '2026-12-12T05:49:54Z'
 labels:
   - placeholder
   - roadmap
@@ -38,6 +38,21 @@ ordinal: 40000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The Expiry report lists certificates, domains and VPN keys soonest first, with source, entity and days left
+- [ ] #2 Items enter the Inbox at noticeDays (When you can), soonDays (This week) and expiry (Cannot wait); tunnels down raise tunnel.down
+- [ ] #3 One push per item per threshold through alert routes; renewal clears it
+- [ ] #4 Sources tls, rdap, tailscale and fake are configured by IP_EXPIRY_FILE with docs per adapter; windows are also editable in Settings, audited
+- [ ] #5 No secret value or key material appears in any response, record, log or audit entry
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 065 (specs/065-expiry-watch), ADR-0044: ExpirySourcePort with tls, rdap, tailscale (read only) and fake adapters, several instances; expiry.collect job storing readings; Expiry and Check states; windows per kind from file, overridable in Settings; Inbox kinds expiry.upcoming/expiring/expired and tunnel.down; expiry detector kind pushes at 7 days and at expiry; Expiry report, Health tab section, matrix column; list_expiry tool. Two phases dispatched to sonnet.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
