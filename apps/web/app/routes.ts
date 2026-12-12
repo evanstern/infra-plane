@@ -63,6 +63,8 @@ export default [
   route("estate/reports/health", "routes/estate.reports.health.tsx"),
   route("estate/reports/drift", "routes/estate.reports.drift.tsx"),
   route("secrets", "routes/secrets.tsx"),
+  // Available image updates (spec 075): reached from an Inbox item and the stack page.
+  route("updates", "routes/updates.tsx"),
   route("estate/reports/hygiene", "routes/estate.reports.hygiene.tsx"),
   route("estate/reports/logs", "routes/estate.reports.logs.tsx"),
 

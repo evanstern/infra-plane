@@ -26,6 +26,7 @@ export const TIMELINE_KINDS = [
   "network.synced",
   "network.sync-failed",
   "incident",
+  "image.bump-opened",
 ] as const;
 export const timelineKindSchema = z.enum(TIMELINE_KINDS);
 export type TimelineKind = z.infer<typeof timelineKindSchema>;

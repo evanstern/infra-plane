@@ -107,6 +107,10 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "routes.up_to_date": [409, false],
   "dns.up_to_date": [409, false],
   "network.unknown_instance": [404, false],
+  "image.up_to_date": [409, false],
+  "image.not_literal": [422, false],
+  "image.has_proposal": [409, false],
+  "image.unknown": [404, false],
 };
 
 describe("error registry", () => {

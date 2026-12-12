@@ -8,6 +8,7 @@ import type {
   ForecastDetail,
   HealthReportView,
   HygieneReportView,
+  ImageUpdateView,
   SecretInventory,
   StorageSubject,
 } from "@infra-plane/contracts";
@@ -67,6 +68,10 @@ export interface CollectContext {
    * D3). Absent: the 15 minute default.
    */
   readonly incidentSuggestAfterMs?: number;
+  /** Image updates in the Inbox (spec 075); absent when no image-update source is configured. */
+  readonly imageUpdates?: readonly ImageUpdateView[];
+  /** Image updates a pending `stack.deploy` plan carries, by plan id (spec 075, SPEC 3.2). */
+  readonly imageUpdatesByPlan?: ReadonlyMap<string, readonly ImageUpdateView[]>;
   /** For a kind that needs more than the above (later slices). */
   readonly store?: RecordStorePort;
 }

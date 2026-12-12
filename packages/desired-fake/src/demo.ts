@@ -31,6 +31,15 @@ const shopCompose = (tag: string): string =>
     "",
   ].join("\n");
 
+/**
+ * The declared files of the demo at their current revisions, by path. The demo forge holds the same
+ * files on its base branch, so a bump pull request (spec 075) has files to change.
+ */
+export const DEMO_DECLARED_FILES: readonly { readonly path: string; readonly content: string }[] = [
+  { path: "shop/compose.yaml", content: shopCompose("4.2.0") },
+  { path: "proxy/compose.yaml", content: proxyCompose("2.7") },
+];
+
 export const createDemoDesiredState = (id = "demo-repo"): FakeDesiredState =>
   createFakeDesiredState({
     id,

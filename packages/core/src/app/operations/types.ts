@@ -42,6 +42,7 @@ import type { GatewayService } from "../gateway/relay.js";
 import type { HealthService } from "../health.js";
 import type { HostAccessService } from "../hygiene/host-access.js";
 import type { HygieneService } from "../hygiene/service.js";
+import type { ImageUpdatesService } from "../image-updates/service.js";
 import type { InboxService } from "../inbox/service.js";
 import type { IncidentService } from "../incidents/service.js";
 import type { InventoryService } from "../inventory.js";
@@ -104,6 +105,8 @@ export interface OperationServices {
   readonly dependencies?: DependencyService;
   /** The network service; present when proxy or DNS instances are configured (spec 074). */
   readonly network?: NetworkService;
+  /** The image-updates service; present when an image-update source is configured (spec 075). */
+  readonly imageUpdates?: ImageUpdatesService;
   readonly inbox: InboxService;
   /** Incidents and postmortem drafts (spec 066). */
   readonly incidents?: IncidentService;

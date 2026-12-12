@@ -41,6 +41,7 @@ import type { DrillService } from "../drills/service.js";
 import type { ExpiryService } from "../expiry/service.js";
 import type { HealthService } from "../health.js";
 import type { HygieneService } from "../hygiene/service.js";
+import type { ImageUpdatesService } from "../image-updates/service.js";
 import type { InventoryService } from "../inventory.js";
 import type { NetworkService } from "../network/service.js";
 import type { SecretsService } from "../secrets.js";
@@ -173,6 +174,8 @@ export interface InboxServiceOptions {
   readonly network?: Pick<NetworkService, "drift">;
   /** The "Declare incident" suggestion threshold in ms (spec 066 D3); default 15 minutes. */
   readonly incidentSuggestAfterMs?: number;
+  /** The image-updates service (spec 075); without it `image.update` collects nothing. */
+  readonly imageUpdates?: Pick<ImageUpdatesService, "active" | "absorbedBy">;
   /** Defaults to the built kinds; a slice (or a test) passes its own list. */
   readonly kinds?: readonly InboxKind[];
 }
@@ -271,6 +274,12 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
       ...(opts.network ? { networkDrift: await opts.network.drift().catch(() => []) } : {}),
       ...(opts.incidentSuggestAfterMs !== undefined
         ? { incidentSuggestAfterMs: opts.incidentSuggestAfterMs }
+        : {}),
+      ...(opts.imageUpdates
+        ? {
+            imageUpdates: await opts.imageUpdates.active().catch(() => []),
+            imageUpdatesByPlan: await opts.imageUpdates.absorbedBy().catch(() => new Map()),
+          }
         : {}),
       store,
     };

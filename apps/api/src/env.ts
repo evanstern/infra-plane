@@ -28,6 +28,8 @@ import type {
   HygieneService,
   HypervisorPort,
   IdentityPort,
+  ImageBumpProposer,
+  ImageUpdatesService,
   InboxService,
   IncidentService,
   InventoryService,
@@ -113,6 +115,10 @@ export interface ApiServices {
   readonly deploys?: DeployService;
   /** Proxy routes and DNS records; absent when no instance is configured (spec 074). */
   readonly network?: NetworkService;
+  /** Available image updates; absent when no image-update source is configured (spec 075). */
+  readonly imageUpdates?: ImageUpdatesService;
+  /** Prepares the confirm card of "Open bump PR" (spec 075). */
+  readonly imageBumps: ImageBumpProposer;
   /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
   readonly dependencies?: DependencyService;
   readonly inbox: InboxService;

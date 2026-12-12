@@ -41,6 +41,8 @@ export interface SchedulerWiringDeps {
   readonly networkJob?: JobKind;
   /** The `incident.draft` job kind (spec 066). */
   readonly incidentJob?: JobKind;
+  /** The `image-updates.read` job kind; present when an image-update source is configured (spec 075). */
+  readonly imageUpdatesJob?: JobKind;
   /** The `drift.check` job kind; present when a desired-state source or an IaC workspace is configured (spec 073). */
   readonly driftCheckJob?: JobKind;
 }
@@ -100,6 +102,7 @@ export const buildScheduler = (d: SchedulerWiringDeps): SchedulerService =>
         ...(d.networkJob ? [d.networkJob] : []),
         ...(d.driftCheckJob ? [d.driftCheckJob] : []),
         ...(d.incidentJob ? [d.incidentJob] : []),
+        ...(d.imageUpdatesJob ? [d.imageUpdatesJob] : []),
       ],
       sources: buildSourceProbes(d),
       ...(d.jobServices ? { services: d.jobServices } : {}),

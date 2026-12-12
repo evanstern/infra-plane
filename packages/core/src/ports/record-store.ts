@@ -35,6 +35,8 @@ export type RecordType =
   | "dns-managed"
   | "incident"
   | "postmortem"
+  | "image-update-check"
+  | "image-update"
   | "expiry-reading"
   | "expiry-windows"
   | "mcp-upstream";

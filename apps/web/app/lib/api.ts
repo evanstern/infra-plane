@@ -92,6 +92,9 @@ import {
   hostAccessViewSchema,
   hygieneEntityViewSchema,
   hygieneReportSchema,
+  type ImageSourceState,
+  type ImageUpdatesResponse,
+  type ImageUpdateView,
   type InboxItemResponseView,
   type InboxItemView,
   type InboxListView,
@@ -102,6 +105,8 @@ import {
   type Inventory,
   type InventoryNode,
   type InventoryVm,
+  imageUpdatesResponseSchema,
+  imageUpdateViewSchema,
   inboxItemResponseSchema,
   inboxListSchema,
   inboxQuietSchema,
@@ -1579,6 +1584,29 @@ export async function getPostmortem(id: string): Promise<PostmortemView | null> 
   }
 }
 
+// ---- Image updates (spec 075): findings, their sources, and the bump pull request's confirm card ----
+
+export type { ImageSourceState, ImageUpdatesResponse, ImageUpdateView };
+
+/** GET /api/image-updates: the findings with summary and proposal, each source's state, the last read. */
+export function getImageUpdates(): Promise<ImageUpdatesResponse> {
+  return request("/api/image-updates", null, imageUpdatesResponseSchema);
+}
+
+/** GET /api/image-updates/:id: one finding; null when it is gone (resolved at the last read). */
+export async function getImageUpdate(id: string): Promise<ImageUpdateView | null> {
+  try {
+    return await request(
+      `/api/image-updates/${encodeURIComponent(id)}`,
+      null,
+      imageUpdateViewSchema,
+    );
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
 export function editPostmortem(
   id: string,
   input: PostmortemEditRequest,
@@ -1609,4 +1637,16 @@ export function unfilePostmortem(id: string, csrf: string | null): Promise<Postm
   return request(`${incidentPath(id)}/postmortem/file`, csrf, postmortemViewSchema, {
     method: "DELETE",
   });
+}
+/**
+ * "Open bump PR": prepares the confirm card (the file diff) on an answer of the operator. Nothing is
+ * written to the forge until the confirmation is settled with `settleConfirmation`. Operator only.
+ */
+export function proposeImageBump(id: string, csrf: string | null): Promise<CaptureSubmitResponse> {
+  return request(
+    `/api/image-updates/${encodeURIComponent(id)}/bump`,
+    csrf,
+    captureSubmitResponseSchema,
+    { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
+  );
 }

@@ -11,6 +11,7 @@ import { DriftBody } from "./drift-body";
 import { DrillLeftoverBody } from "./drill-leftover-body";
 import { HygieneBody } from "./hygiene-body";
 import { IacDriftedBody } from "./iac-drifted-body";
+import { ImageUpdateBody } from "./image-update-body";
 import { IncidentOpenBody } from "./incident-body";
 import { NetworkOutOfSyncBody } from "./network-body";
 import { ResearchOpenBody } from "./research-open-body";
@@ -60,3 +61,5 @@ registerEvidenceBody("network.out-of-sync", NetworkOutOfSyncBody);
 registerEvidenceBody("iac.drifted", IacDriftedBody);
 // An open incident of spec 066 shows the chart of the first member that has one.
 registerEvidenceBody("incident.open", IncidentOpenBody);
+// The image update kind of spec 075 shows the tags, stacks, the model's summary and the pull request.
+registerEvidenceBody("image.update", ImageUpdateBody);
