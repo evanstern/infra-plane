@@ -6,5 +6,5 @@ Commit each task as `TASK-116 T0xx: <summary>`. Tests first.
 - [x] T001 ADR-0080 (and index row)
 - [x] T002 Tests: approve enabled, destructive unchanged, closed by default, labelled params, preview lines
 - [x] T003 Build: plan card, chat block, plan page, gallery, docs; token check
-- [ ] T004 e2e updates; run the affected e2e specs locally against the demo
+- [x] T004 e2e updates; run the affected e2e specs locally against the demo
 - [ ] T005 `pnpm check` and record totals here
