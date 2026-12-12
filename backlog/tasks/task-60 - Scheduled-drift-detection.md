@@ -1,10 +1,11 @@
 ---
 id: TASK-60
 title: Scheduled drift detection
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:52:58Z'
+updated_date: '2026-12-12T04:59:51Z'
 labels:
   - placeholder
   - roadmap
@@ -19,23 +20,24 @@ ordinal: 59000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-**Outcome.** Drift is noticed without anyone running anything: scheduled checks compare IaC, config management and each host against the repo and show the differences.
-
-**Scope (from the design research feature map):**
-- IaC refresh-only plan, config-management check-mode diff, compose file on host vs repo (D2).
-- Opt-in reconciliation per stack: detect, propose, approve, apply (D3).
-
-**Builds on:** the scheduler (TASK-38), the runner (TASK-59), the write gate.
-
-**New ports or adapters:** an IaC runner adapter (shared with TASK-63).
-
-**Open questions for the spec:**
-- Whether reconciliation (D3) is in this slice or a later one.
-
-**Readiness:** buildable on APIs that exist today.
-
-**Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
+Scheduled drift detection with opt-in reconcile. Spec: specs/073-scheduled-drift. A drift.check job kind gathers stack drift (spec 056), config-management drift (spec 058 runner check-diff at the last deployed revision) and IaC drift (new iac-runner port: terraform CLI adapter running terraform or tofu with a refresh-only plan, plus a fake), stores a drift-check record and raises Inbox items. Stacks opted in (config or the stack page) get one stack.deploy plan to the declared revision; only the operator approves. Operator answer 2026-12-12: Terraform/OpenTofu, with reconcile.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Phase 1: drift-check contracts, iac-runner port and contract suite
+- [ ] #2 Phase 2: iac-fake and iac-terraform adapters
+- [ ] #3 Phase 3: drift.check job, records, reconcile, Inbox kinds, operations, redaction
+- [ ] #4 Phase 4: config IP_IAC_FILE/IP_IAC, wiring, routes, demo
+- [ ] #5 Phase 5: Drift report, stack config diff, reconcile switch, evidence body
+- [ ] #6 Phase 6: e2e and docs per adapter; CI check, e2e, gitleaks and deny-list green
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 073 phases 1-6, dispatched to sonnet implementers (phases 1-3, then 4-6).
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
