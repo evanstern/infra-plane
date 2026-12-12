@@ -83,7 +83,8 @@ describe("with the demo's fake brokers", () => {
     const entries = (await h.audits()).filter((e) => e.planId === applied.id);
     for (const tool of ["apply_change.intent", "apply_change.outcome"]) {
       const entry = entries.find((e) => e.tool === tool);
-      const credential = (entry?.args as { credential?: Record<string, unknown> }).credential;
+      const credential = (entry?.args as { credential?: Record<string, unknown> } | undefined)
+        ?.credential;
       expect(credential, tool).toMatchObject({ id, kind: "proxmox" });
       expect(Date.parse(String(credential?.expiresAt))).toBeGreaterThan(Date.now());
     }

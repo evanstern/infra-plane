@@ -70,16 +70,19 @@ describe("applying with a minting broker", () => {
       kind: "proxmox",
       expiresAt: new Date(Date.parse("2026-01-01T00:00:00.000Z") + 900_000).toISOString(),
     };
-    expect((intent?.args as { credential?: unknown }).credential).toMatchObject({
+    expect((intent?.args as { credential?: unknown } | undefined)?.credential).toMatchObject({
       id: expected.id,
       kind: "proxmox",
     });
-    expect((outcome?.args as { credential?: unknown }).credential).toMatchObject({
+    expect((outcome?.args as { credential?: unknown } | undefined)?.credential).toMatchObject({
       id: expected.id,
       kind: "proxmox",
     });
     expect(
-      Date.parse((outcome?.args as { credential: { expiresAt: string } }).credential.expiresAt),
+      Date.parse(
+        (outcome?.args as { credential: { expiresAt: string } } | undefined)?.credential
+          .expiresAt ?? "",
+      ),
     ).toBeGreaterThan(Date.parse("2026-01-01T00:00:00.000Z"));
 
     const view = await service.view();
@@ -125,7 +128,9 @@ describe("applying with a minting broker", () => {
     expect(broker.revoked()).toEqual(["fake-proxmox-1", "fake-proxmox-2"]);
     // The audit entry names the first.
     const outcome = (await h.auditEntries()).find((e) => e.tool === "apply_change.outcome");
-    expect((outcome?.args as { credential: { id: string } }).credential.id).toBe("fake-proxmox-1");
+    expect((outcome?.args as { credential: { id: string } } | undefined)?.credential.id).toBe(
+      "fake-proxmox-1",
+    );
   });
 
   it("asks for the VM's path only, and adds the storage of a backup", async () => {
