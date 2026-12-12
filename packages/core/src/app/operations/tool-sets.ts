@@ -78,6 +78,8 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_alert_groups",
     "get_alert_group",
     "list_detectors",
+    "list_incidents",
+    "get_incident",
     "schedule_list",
     "schedule_runs",
   ],
@@ -124,6 +126,21 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "host_access_disable",
   "host_access_enable",
   "host_access_reset",
+  // Incidents (spec 066 D6, SC-004): an operator declares, acknowledges, notes, resolves, edits
+  // and files; no agent key changes an incident. `incident_note_remove`, `incident_delete` and
+  // `postmortem_unfile` are the inverses the Undo of a note, a declaration and a filing call.
+  "incident_declare",
+  "incident_acknowledge",
+  "incident_note_add",
+  "incident_note_remove",
+  "incident_members_set",
+  "incident_plan_link",
+  "incident_resolve",
+  "incident_reopen",
+  "incident_delete",
+  "postmortem_edit",
+  "postmortem_file",
+  "postmortem_unfile",
   // Backup skip list (spec 081): an operator edits which disks a VM backup skips.
   "backup_skip_set",
   "backup_skip_remove",
@@ -209,6 +226,7 @@ export const portFeatures = (
         | "dependencies"
         | "hygiene"
         | "hostAccess"
+        | "incidents"
         | "backupSkip"
         | "expiry"
         | "gateway"
@@ -257,6 +275,8 @@ export const portFeatures = (
   ...(services.hostAccess
     ? { hostAccess: { configured: true, write: !services.hostAccess.readOnly } }
     : {}),
+  // The incident service exists whenever the record store does (spec 066).
+  ...(services.incidents ? { incidents: { configured: true } } : {}),
   // The skip list exists on the server whatever the hypervisor (spec 081).
   ...(services.backupSkip ? { backupSkip: { configured: true } } : {}),
   // The expiry service exists when an expiry source is configured (spec 065).
