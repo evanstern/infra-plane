@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T00:47:41Z'
+updated_date: '2026-12-12T00:50:16Z'
 labels:
   - placeholder
   - roadmap
@@ -69,6 +69,8 @@ Phase 3 (T005-T009) done: d7a578c..dc60d11. Dispatch: tier=sonnet pinned=claude-
 
 Main merge (TASK-38, TASK-54): 3a01452; gallery count 68. Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Follow-up card TASK-103 (patch a VM through a gated plan), per the operator's report-only answer.
+
+CI gitleaks fix: fake key and secret test values built at runtime (2955b5a). Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
