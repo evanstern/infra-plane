@@ -20,7 +20,7 @@
 
 ## Phase 3: Web and UI
 
-- [ ] T008 packages/ui: Run family pill and tool row; gallery; tests
+- [x] T008 packages/ui: Run family pill and tool row; gallery; tests
 - [ ] T009 Web: Agents page, run page (events, tool rows, plan link, waiting notice, Cancel)
 - [ ] T010 Web: Settings > Agent runtimes (add, key shown once, revoke); "Check this VM" on the
       VM page with the "starts a run" mark, disabled with a reason when no runtime exists
