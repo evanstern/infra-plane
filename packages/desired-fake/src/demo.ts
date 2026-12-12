@@ -6,14 +6,14 @@ import { createFakeDesiredState, type FakeDesiredState } from "./fake.js";
 
 /** The two revisions of the demo shop (spec 058): web 4.1.0, then web 4.2.0 (the declared one). */
 export const DEMO_SHOP_REVISIONS = {
-  first: "demo-shop-rev-1",
-  second: "demo-shop-rev-2",
+  first: "shop-rev-1",
+  second: "shop-rev-2",
 } as const;
 
 /** The two revisions of the demo proxy (spec 058): caddy 2, then caddy 2.7 (the declared one). */
 export const DEMO_PROXY_REVISIONS = {
-  first: "demo-proxy-rev-1",
-  second: "demo-proxy-rev-2",
+  first: "proxy-rev-1",
+  second: "proxy-rev-2",
 } as const;
 
 const proxyCompose = (tag: string): string =>

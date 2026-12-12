@@ -232,7 +232,7 @@ describe("deploy wiring", () => {
     await seedDemoDeploys(config, w.service, clock);
     await seedDemoDeploys(config, w.service, clock);
     expect(await w.service.list("docker-example-01", "shop")).toMatchObject([
-      { revision: "demo-shop-rev-1", outcome: "succeeded", previousRevision: null },
+      { revision: "shop-rev-1", outcome: "succeeded", previousRevision: null },
     ]);
     expect(await w.service.list("docker-example-01", "proxy")).toHaveLength(1);
     // Nothing is seeded outside the demo.
@@ -247,7 +247,7 @@ describe("deploy wiring", () => {
     const w = buildDeployWiring(config, { store: store(), clock });
     expect(await w?.service.info("docker-example-01", "shop")).toEqual({
       runner: { id: "demo-runner", kind: "fake", previews: ["compose-diff", "check-diff"] },
-      declaredRevision: "demo-shop-rev-2",
+      declaredRevision: "shop-rev-2",
       history: true,
     });
     expect(await w?.service.info("docker-example-01", "blog")).toEqual({
