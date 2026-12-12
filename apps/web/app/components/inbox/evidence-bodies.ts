@@ -15,6 +15,7 @@ import { NetworkOutOfSyncBody } from "./network-body";
 import { ResearchOpenBody } from "./research-open-body";
 import { SecretBody } from "./secret-body";
 import { StorageWillFillBody } from "./storage-will-fill-body";
+import { VmProposalBody } from "./vm-proposal-body";
 
 export type EvidenceBody = ComponentType<{ item: InboxItem }>;
 
@@ -57,3 +58,5 @@ registerEvidenceBody("deploy.failed", DeployFailedBody);
 registerEvidenceBody("network.out-of-sync", NetworkOutOfSyncBody);
 // The IaC kind of spec 073 lists the workspace's resources that differ (names only, no values).
 registerEvidenceBody("iac.drifted", IacDriftedBody);
+// The VM proposal kind of spec 076 shows the proposal, its pull request and the plan as proposed.
+registerEvidenceBody("vm.proposal", VmProposalBody);

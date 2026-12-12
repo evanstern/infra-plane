@@ -96,6 +96,31 @@ Each entry is a call the spec set left open or a place the build departs from it
   created by default (as for every other job kind). An operator creates one on the Schedules page,
   and the quickstart and the e2e walk do the same, then "Run now".
 
+## Phase 5 (T012)
+
+- **D30. Routes.** The form is `/provision` (optional `?node=` preselects the node picker) and the
+  proposal page is `/estate/vms/proposals/:id`, the address D18's Inbox link points at. The form is
+  not a top bar section and has no tree column (like `/updates`), so it has no Tree button.
+- **D31. "New VM" entry points.** A node page's header action (shown only when a profile exists)
+  and a "New VM" link under the estate tree and in its drawer (one `GET /api/provisioning/profiles`
+  read by the shell while the tree is shown). The top bar did not grow.
+- **D32. Preview is explicit; any edit clears it.** The form never plans on typing (a plan costs
+  an IaC run); changing a value, or the profile, drops the preview and any pending confirm card, so
+  what is shown is always what "Open draft PR" would open. Required fields are checked before a
+  round trip; every other refusal is the server's and names the field (`details.field`).
+- **D33. Amber is drawn through the status badge.** The design-system token gate reserves amber for
+  a fixed list of files, so "outside the new file" and "destroys or replaces" use the existing
+  `Marker destructive` pill (status-badge.tsx), never a warn token in new files. The `iac-plan`
+  preview in `packages/ui` now shows the counts line, a status line when the plan is risky, and a
+  pill on each destroy or replace row.
+- **D34. Templates on the node page.** The node layout loader reads `GET /api/hypervisor/templates`
+  (failure leaves the section out); the Overview shows the section only when the hypervisor reports
+  templates. Clone names come from the inventory; a clone the inventory does not list shows as
+  `VM <id>`; lineage the hypervisor cannot report shows "unknown", never "none".
+- **D35. "Plan apply".** The proposal page's button posts `iac.apply` with `{proposal}` to
+  `/api/plans` and opens the plan page, where approve and apply are the operator's. The plan
+  page itself needed no change beyond the preview table.
+
 ## What phase 4 must wire
 
 - **Server config:** `profiles[]` in the IaC file (zod-validated with `provisioningProfilesSchema`),

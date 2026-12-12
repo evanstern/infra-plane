@@ -275,6 +275,19 @@ export const secretsView: ViewHandle = () => {
   return { key: "secrets", name: "Secrets", icon: "view", kind: "secrets" };
 };
 
+export const provisionView: ViewHandle = () => {
+  return { key: "provision", name: "New VM", icon: "view", kind: "other" };
+};
+
+export const vmProposalView: ViewHandle = (_data, { params }) => {
+  return {
+    key: `vm-proposal:${params.id ?? ""}`,
+    name: "VM proposal",
+    icon: "view",
+    kind: "other",
+  };
+};
+
 export const backupSubjectView: ViewHandle = (_data, { params }) => {
   const key = params.key ?? "";
   return {

@@ -78,6 +78,7 @@ import {
   type HostAccessResetResult,
   type HostAccessTestResult,
   type HostAccessView,
+  type HvTemplatesResponse,
   type HygieneEntityView,
   type HygieneReportView,
   healthReportSchema,
@@ -85,6 +86,7 @@ import {
   hostAccessResetResultSchema,
   hostAccessTestResultSchema,
   hostAccessViewSchema,
+  hvTemplatesResponseSchema,
   hygieneEntityViewSchema,
   hygieneReportSchema,
   type InboxItemResponseView,
@@ -124,10 +126,13 @@ import {
   type PlanStatus,
   type PlanStepView,
   type PlanView,
+  type ProvisioningProfilesResponse,
+  type ProvisioningProfileView,
   patternReportSchema,
   planDetailSchema,
   planPageSchema,
   planSchema,
+  provisioningProfilesResponseSchema,
   type QueryDraft,
   queryDraftSchema,
   type ReconcileView,
@@ -190,7 +195,13 @@ import {
   testSendResultSchema,
   timelinePageSchema,
   type VerifyResult,
+  type VmPreview,
+  type VmProposalsResponse,
+  type VmProposalView,
   verifyResultSchema,
+  vmPreviewSchema,
+  vmProposalSchema,
+  vmProposalsResponseSchema,
 } from "@infra-plane/contracts";
 
 // The wire shapes are declared once, in `@infra-plane/contracts` (ADR-0021). The names the screens
@@ -1348,4 +1359,79 @@ export function createNetworkPlan(
       params: { [action === "route.sync" ? "proxy" : "dns"]: instance },
     }),
   });
+}
+
+// ---- Provision a VM through IaC (spec 076): profiles, preview, the draft pull request's confirm card, proposals ----
+
+export type {
+  HvTemplatesResponse,
+  ProvisioningProfilesResponse,
+  ProvisioningProfileView,
+  VmPreview,
+  VmProposalsResponse,
+  VmProposalView,
+};
+
+/** GET /api/provisioning/profiles: each profile with its fields and the options its pickers offer. */
+export function getProvisioningProfiles(): Promise<ProvisioningProfilesResponse> {
+  return request("/api/provisioning/profiles", null, provisioningProfilesResponseSchema);
+}
+
+/** Renders the file, the cloud-init preview and the speculative plan. Nothing is written anywhere. */
+export function previewVm(
+  profile: string,
+  values: Readonly<Record<string, unknown>>,
+  csrf: string | null,
+): Promise<VmPreview> {
+  return request("/api/provisioning/preview", csrf, vmPreviewSchema, jsonPost({ profile, values }));
+}
+
+/**
+ * "Open draft PR": prepares the confirm card (the file diff, the plan, the cloud-init) on an answer
+ * of the operator. Nothing is written to the forge until the confirmation is settled with
+ * `settleConfirmation`. Operator only.
+ */
+export function proposeVm(
+  profile: string,
+  values: Readonly<Record<string, unknown>>,
+  csrf: string | null,
+): Promise<CaptureSubmitResponse> {
+  return request(
+    "/api/provisioning/propose",
+    csrf,
+    captureSubmitResponseSchema,
+    jsonPost({ profile, values }),
+  );
+}
+
+export function getVmProposals(): Promise<VmProposalsResponse> {
+  return request("/api/vm-proposals", null, vmProposalsResponseSchema);
+}
+
+/** One proposal; null when there is none with that id. */
+export async function getVmProposal(id: string): Promise<VmProposalView | null> {
+  try {
+    return await request(`/api/vm-proposals/${encodeURIComponent(id)}`, null, vmProposalSchema);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** The hypervisor's VM templates with the VMs cloned from them (`supported` false: it cannot say). */
+export function getHypervisorTemplates(): Promise<HvTemplatesResponse> {
+  return request("/api/hypervisor/templates", null, hvTemplatesResponseSchema);
+}
+
+/** Plans the apply of a merged proposal (`iac.apply`). Nothing runs until an operator approves and applies it. */
+export function createIacApplyPlan(proposalId: string, csrf: string | null): Promise<Plan> {
+  return request(
+    "/api/plans",
+    csrf,
+    planSchema,
+    jsonPost({
+      action: "iac.apply",
+      params: { proposal: proposalId },
+    }),
+  );
 }

@@ -39,7 +39,7 @@
 
 ## Phase 5: Web
 
-- [ ] T012 New VM form and preview, confirm card, templates on node pages, proposal evidence, apply preview; tests
+- [x] T012 New VM form and preview, confirm card, templates on node pages, proposal evidence, apply preview; tests
 
 ## Phase 6: E2E and docs
 
