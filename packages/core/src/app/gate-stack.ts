@@ -228,7 +228,8 @@ export const createStackFamily = (
   ): Promise<DeployPreview> => {
     try {
       const p = await runner.preview(req, kind, deadline);
-      const cut = capped(redactSecrets(p.text));
+      // A check-mode diff can hold a declared file line, so secret-named assignments lose their value too.
+      const cut = capped(redactSecrets(redactSecretAssignments(p.text)));
       return {
         kind,
         ok: p.ok,

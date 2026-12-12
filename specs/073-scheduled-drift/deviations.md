@@ -56,3 +56,23 @@ reads it.
 The store has no delete, so `drift-check` records follow the `host-facts` ring pattern: 60 slots,
 run number N written over slot N % 60. A check's id is `drift-check:<N>`, which resolves until its
 slot is reused. `reconcile-setting` records are one per stack, id `reconcile-setting:<host>/<stack>`.
+
+## D8 - Plan check-diff previews also lose literal secret assignments (T008)
+
+The redaction test (FR-012) found that a runner's `check-diff` preview stored on a `stack.deploy`
+plan was redacted for secret patterns and env values only, so a diff line such as a secret-named
+assignment with a literal value stayed readable on the plan a reconcile proposes. The stack family
+(`gate-stack.ts`, `runnerPreview`) now also applies `redactSecretAssignments`, as `compose-diff`
+already did. The drift-check service applies the same two passes to the diff it stores.
+
+## D9 - Evidence kind on the wire is a per-row `kind` (T007)
+
+The surfaces file says `drift.detected` evidence "gains `evidence: ("stack"|"config")[]`". An Inbox
+item already has an `evidence` array of rows, so the kinds ride on each row as an optional `kind`
+(`stack` or `config`), and the item's rank reason names them. Other kinds' rows carry none.
+
+## D10 - T007 golden change is the `get_drift` description only (T007)
+
+`list_drift_checks` needs the drift-check service, which the server wires in T009, so the tools/list
+goldens gain it there; T007 changes only the extended `get_drift` description in
+`mcp-tools-list.drift.golden.json`.

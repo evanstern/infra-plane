@@ -53,7 +53,11 @@ export const iacDrifted: InboxKind = {
           since: null,
           sinceWord: "found",
           deadline: null,
-          rankReason: `This week: ${w.resources.length === 0 ? "some resources" : `${w.resources.length} resource${w.resources.length === 1 ? "" : "s"}`} of the ${w.id} workspace no longer match what its tool recorded; the next check may change that.`,
+          rankReason: `This week: the ${w.id} workspace has ${
+            w.resources.length === 0
+              ? "resources"
+              : `${w.resources.length} resource${w.resources.length === 1 ? "" : "s"}`
+          } that no longer match what its tool recorded; the next check may change that.`,
           fingerprint: fingerprintOf([
             "iac.drifted",
             w.id,
