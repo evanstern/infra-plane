@@ -30,6 +30,40 @@ jobs:
       - run: pnpm check
       - run: bash scripts/check-compose.sh
 
+  # Unit tests with the clock moved forward (spec 104): a test that pins a clock but lets a fake or
+  # adapter compare a deadline with real time fails here at PR time, not months later on main.
+  # store-postgres tests start Postgres through Testcontainers on the runner's Docker, as in `check`.
+  clock-shift:
+    name: clock shift
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+      - run: pnpm turbo run build
+      # CLOCK_SHIFT_MS and NODE_OPTIONS are part of the turbo test hash, so each shift really runs.
+      - name: Unit tests, clock +2 hours
+        env:
+          CLOCK_SHIFT_MS: "7200000"
+          NODE_OPTIONS: --require ${{ github.workspace }}/scripts/clock-shift.cjs
+        run: pnpm test
+      - name: Unit tests, clock +3 days
+        env:
+          CLOCK_SHIFT_MS: "259200000"
+          NODE_OPTIONS: --require ${{ github.workspace }}/scripts/clock-shift.cjs
+        run: pnpm test
+
   # Browser walk of the quickstart against the demo stack (fake hypervisor, fake issuer).
   e2e:
     runs-on: ubuntu-latest

@@ -394,6 +394,10 @@ IP_DEV_STORE=memory pnpm dev
 Sign in as `operator@example.internal`. Leave out `IP_DEV_STORE=memory` to use PostgreSQL at
 `IP_DATABASE_URL` instead (the dev server migrates it on start).
 
+Tests: `pnpm test` runs the unit suites through Turborepo. How to pin a clock in a test without
+leaving a time bomb, and how to run the suite with the clock shifted, is in
+[`docs/testing.md`](docs/testing.md).
+
 ## License
 
 [MIT](LICENSE).
