@@ -34,6 +34,7 @@ import type { DriftService } from "../drift.js";
 import type { DrillService } from "../drills/service.js";
 import type { Gate } from "../gate.js";
 import type { HealthService } from "../health.js";
+import type { HostAccessService } from "../hygiene/host-access.js";
 import type { HygieneService } from "../hygiene/service.js";
 import type { InboxService } from "../inbox/service.js";
 import type { InventoryService } from "../inventory.js";
@@ -61,6 +62,8 @@ export interface OperationServices {
   readonly health?: HealthService;
   /** The host hygiene service; present when a hygiene source is configured (spec 048). */
   readonly hygiene?: HygieneService;
+  /** Host access settings (spec 064); present with host hygiene, read-only under the demo. */
+  readonly hostAccess?: HostAccessService;
   /** The restore-drill service; present when drills are configured (spec 049). */
   readonly drills?: DrillService;
   /** The keep rule of safety snapshots (spec 050 D5); the defaults when absent. */

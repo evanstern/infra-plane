@@ -19,6 +19,7 @@ import type {
   DrillService,
   Gate,
   HealthService,
+  HostAccessService,
   HygieneService,
   HypervisorPort,
   IdentityPort,
@@ -73,6 +74,8 @@ export interface AppDeps {
   readonly detectors?: DetectorService;
   /** Host hygiene service (spec 048); createApp builds it from the configuration when omitted. */
   readonly hygiene?: HygieneService;
+  /** Host access settings (spec 064); createApp takes the host ports' service when omitted. */
+  readonly hostAccess?: HostAccessService;
   /** Restore drills (spec 049); absent when IP_DRILL is unset. Start-up builds it for the gate; createApp builds it from the configuration when omitted. */
   readonly drills?: DrillService;
   /** The `drill.propose` job kind (spec 049); built with the drill service and given to the scheduler. */

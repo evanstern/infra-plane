@@ -21,6 +21,7 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   schedule: ["conditionalWrite"],
   "schedule-run": ["conditionalWrite"],
   "host-facts": ["conditionalWrite"],
+  "host-access": ["conditionalWrite"],
   "agent-runtime": ["conditionalWrite"],
   "agent-run": ["conditionalWrite"],
   // Written once and never updated (D1): no compare-and-set, but it must not be a lossy store.
