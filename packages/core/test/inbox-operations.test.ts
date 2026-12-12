@@ -41,6 +41,7 @@ const setup = () => {
   const inbox = createInboxService({
     store,
     clock,
+    hypervisorLabel: "Test hypervisor",
     backups: { state: () => backups, refreshNow: async () => undefined },
     inventory: {
       snapshot: () => ({ nodes: [], vms: [], confirmedAt: ago(HOUR), stale: false }),

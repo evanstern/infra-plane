@@ -236,6 +236,7 @@ describe("storage.will-fill through the Inbox service", () => {
     createInboxService({
       store: createMiniStore(),
       clock: () => NOW,
+      hypervisorLabel: "Test hypervisor",
       backups: { state: () => backupState([]), refreshNow: async () => undefined },
       inventory: { snapshot: () => ({ nodes: [], vms: [], confirmedAt: ago(HOUR), stale: false }) },
       ...(storage ? { storage } : {}),

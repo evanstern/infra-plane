@@ -148,8 +148,8 @@ export interface InboxServiceOptions {
   readonly clock: () => Date;
   readonly backups: Pick<BackupService, "state" | "refreshNow">;
   readonly inventory: Pick<InventoryService, "snapshot">;
-  /** The hypervisor product named in the Quiet panel, for example "Proxmox". Absent: "Hypervisor". */
-  readonly hypervisorLabel?: string;
+  /** The hypervisor product named in the Quiet panel, for example "Proxmox". Required: no default. */
+  readonly hypervisorLabel: string;
   /** The agent runs held in input-required, for `run.waiting` (spec 052). Absent: none. */
   readonly runs?: Pick<AgentRunService, "waiting">;
   /** The health service (spec 045); without it the check kinds collect nothing. */
@@ -461,7 +461,7 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
       }
 
       const inv = ctx.inventory;
-      const product = opts.hypervisorLabel ?? "Hypervisor";
+      const product = opts.hypervisorLabel;
       const sources: SourceLine[] = [
         {
           name: "hypervisor",
