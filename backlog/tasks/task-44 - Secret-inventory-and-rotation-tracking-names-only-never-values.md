@@ -1,11 +1,11 @@
 ---
 id: TASK-44
 title: Secret inventory and rotation tracking (names only, never values)
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T01:27:16Z'
+updated_date: '2026-12-12T03:39:53Z'
 labels:
   - placeholder
   - roadmap
@@ -41,10 +41,10 @@ ordinal: 43000
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Phase 1: strict no-value contracts, secret-source port and contract suite
-- [ ] #2 Phase 2: fake, vaultwarden (bw serve) and stack-refs adapters
-- [ ] #3 Phase 3: inventory service, list_secrets, inbox kind, config, routes, redaction test
-- [ ] #4 Phase 4: /secrets page, Secrets tab, Secret family
-- [ ] #5 Phase 5: e2e and docs per adapter; CI check, e2e, gitleaks and deny-list green
+- [x] #2 Phase 2: fake, vaultwarden (bw serve) and stack-refs adapters
+- [x] #3 Phase 3: inventory service, list_secrets, inbox kind, config, routes, redaction test
+- [x] #4 Phase 4: /secrets page, Secrets tab, Secret family
+- [x] #5 Phase 5: e2e and docs per adapter; CI check, e2e, gitleaks and deny-list green
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -62,4 +62,14 @@ Spec: specs/057-secret-inventory. Operator 2026-12-12 01:13Z: 'Yes, all four' (s
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 T001-T004 (9881de6..593d432), deviations D1-D9; bw serve response shape is an assumption (D6) to verify before any live run.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phases 3-4 (T005-T008) and 5-6 (T009-T012) dispatched to sonnet; deviations D10-D24. e2e run against the dev server here (no Docker daemon); CI runs it on the demo compose.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Secret inventory by name (spec 057). A secret-source port with adapters chosen in a sources file (IP_SECRETS_FILE): stack-refs lists the secret names stacks reference (env keys matching patterns, env_file, compose secrets, secret paths) through the desired-state sources, vaultwarden reads item metadata through bw serve (opt in), fake is the demo (IP_SECRETS=fake). An inventory service maps references to manager entries, applies rotation rules and flags overdue, due, unmanaged and unknown. list_secrets for agents, a secret.rotation-overdue Inbox kind, GET /api/secrets, a /secrets page from the user menu, a Secrets tab on stacks and services, the Secret status family and a secrets assist profile that refuses value requests. No value is ever read, stored, logged or returned; a redaction test covers the service, API, operation, Inbox, audit log and console. docs/secrets.md has every key, an example and a verify step per adapter.
+<!-- SECTION:FINAL_SUMMARY:END -->
