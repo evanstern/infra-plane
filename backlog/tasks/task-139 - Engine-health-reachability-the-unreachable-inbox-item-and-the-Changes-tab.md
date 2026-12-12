@@ -1,9 +1,11 @@
 ---
 id: TASK-139
 title: 'Engine health: reachability, the unreachable inbox item, and the Changes tab'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T10:44:32Z'
+updated_date: '2026-12-12T12:21:46Z'
 labels:
   - roadmap
   - context-engines
@@ -31,3 +33,9 @@ From TASK-135 (design round, decision record docs/decisions/task-135-context-eng
 - [ ] #4 While an engine is unreachable its capabilities show as unknown with the last known value, and Retrieval and Settings still render.
 - [ ] #5 Engine state changes and engine plans appear on the Changes tab and on the Timeline.
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 085 (specs/085-engine-health). Q14 answered: 3 failures in a row; slow at half the deadline; This week; limits are settings. Built on task-138-wip; implementation dispatched to sonnet-implementer.
+<!-- SECTION:PLAN:END -->
