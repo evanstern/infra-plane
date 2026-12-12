@@ -29,7 +29,7 @@
 
 ## Phase 3: Core alerts
 
-- [ ] T007 Placement (R3) tests then implementation
+- [x] T007 Placement (R3) tests then implementation
 - [ ] T008 Dedupe and grouping (R4), including down-check folding, tests then implementation
 - [ ] T009 Routing (R5) and the delivery queue with backoff and `notification` records, tests then implementation
 - [ ] T010 Alert service: intake, stale resolution, evaluation loop, group views; tests
