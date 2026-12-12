@@ -1,9 +1,11 @@
 ---
 id: TASK-130
 title: 'Backups tab: a backup with a passed restore proof still reads unverified'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T06:17:00Z'
+updated_date: '2026-12-12T21:37:21Z'
 labels:
   - web
   - bug
@@ -24,3 +26,9 @@ Found 2026-12-12 in live test 9, the first real restore drill. The drill of a VM
 - [ ] #2 The source's own verification state has a label that cannot be read as the restore result
 - [ ] #3 A source that never reports verification does not show a warning-style badge for that reason alone
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/102-backup-proof-label: Restore proof column per backup row; source verification renamed Source check with neutral not checked; report page and design page follow.
+<!-- SECTION:PLAN:END -->
