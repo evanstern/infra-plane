@@ -32,6 +32,8 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_workload_logs",
     "get_health_report",
     "get_entity_health",
+    "get_host_hygiene",
+    "list_host_hygiene",
     "query_audit",
     "verify_audit",
     "ask_question",
@@ -108,7 +110,9 @@ export type PortFeatures = Readonly<Record<string, unknown>>;
 /** The features of the ports the services hold. */
 export const portFeatures = (
   services: Pick<OperationServices, "hypervisor"> &
-    Partial<Pick<OperationServices, "runtime" | "health" | "catalog" | "alerts" | "detectors">>,
+    Partial<
+      Pick<OperationServices, "runtime" | "health" | "catalog" | "hygiene" | "alerts" | "detectors">
+    >,
 ): PortFeatures => ({
   hypervisor: services.hypervisor.capabilities(),
   // The runtime "port" is present when the inventory service exists, i.e. hosts are configured.
@@ -118,6 +122,8 @@ export const portFeatures = (
   // The alert and detector services exist when alerts are configured (spec 059).
   ...(services.alerts ? { alerts: { groups: true } } : {}),
   ...(services.detectors ? { detectors: { list: true } } : {}),
+  // The hygiene service exists when a host-facts source is configured (spec 048).
+  ...(services.hygiene ? { hygiene: { hosts: true } } : {}),
   // The catalog service exists when a catalog is configured; `write` says its adapter can write (spec 046).
   ...(services.catalog
     ? { catalog: { configured: true, write: services.catalog.writable() } }

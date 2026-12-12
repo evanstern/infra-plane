@@ -14,6 +14,7 @@ import type {
   DetectorService,
   Gate,
   HealthService,
+  HygieneService,
   HypervisorPort,
   IdentityPort,
   InboxService,
@@ -56,6 +57,8 @@ export interface ApiServices {
   readonly alerts?: AlertService;
   /** The detector service; present with the alert service. */
   readonly detectors?: DetectorService;
+  /** The host hygiene service; absent when no hygiene source is configured (spec 048). */
+  readonly hygiene?: HygieneService;
   /** The service catalog; absent when none is configured (spec 046). */
   readonly catalog?: CatalogService;
   /** The coverage matrix; absent when no catalog is configured (spec 046). */

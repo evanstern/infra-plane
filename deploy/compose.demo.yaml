@@ -107,6 +107,8 @@ services:
       # token "demo-token", a default route and one detector of each kind on demo entities.
       IP_ALERTS: fake
       IP_ALERTS_CONTROL_PORT: "9503"
+      # Host hygiene (spec 048): fake host facts placed on the fake VMs.
+      IP_HYGIENE: fake
       # Service catalog (spec 046): the demo's in-memory catalog, placed on the fake runtime's stacks.
       IP_CATALOG: fake
       # Cited Q&A without a real model or knowledge source: the scripted demo model, and a

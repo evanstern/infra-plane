@@ -21,6 +21,7 @@ import {
   type Gate,
   GateError,
   type HealthService,
+  type HostFactsPort,
   type IdentityPort,
   type InventoryService,
   type OperationRegistry,
@@ -40,6 +41,7 @@ import { buildAgentServices } from "../src/agent-runtime-wiring.js";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { AppEnv } from "../src/env.js";
+import { type BuiltHygiene, buildHygiene } from "../src/hygiene-wiring.js";
 import type { QaPorts } from "../src/qa-wiring.js";
 import { buildScheduler } from "../src/scheduler-wiring.js";
 import type { WebOptions } from "../src/web.js";
@@ -70,6 +72,8 @@ export interface Harness {
   readonly agent: { agentRuntimes: AgentRuntimeService; agentRuns: AgentRunService };
   /** The health service the app serves: the one given, or the one createApp built over the runtime. */
   readonly health: HealthService | null;
+  /** Host hygiene (spec 048): the service, job kind and port, when the harness was given a port. */
+  readonly hygiene: BuiltHygiene | null;
   /** Moves the app clock (sessions, keys, probe cache) forward. */
   advance(ms: number): void;
   setStoreUp(up: boolean): void;
@@ -100,6 +104,8 @@ export const startHarness = async (
       alerts: AlertService;
       detectors?: DetectorService;
     };
+    /** A host-facts port (spec 048); absent means host hygiene is off. */
+    hygienePort?: HostFactsPort;
     /** The service catalog and its coverage matrix (spec 046); absent means no catalog. */
     catalog?: CatalogService;
     coverage?: CoverageService;
@@ -195,6 +201,9 @@ export const startHarness = async (
   });
   await backups.refreshNow();
   const alertServices = opts.alerts?.({ store, clock, backups });
+  const hygiene = opts.hygienePort
+    ? buildHygiene(config, { clock, store, inventory, port: opts.hygienePort })
+    : null;
   const scheduler = buildScheduler({
     store,
     hypervisor,
@@ -202,6 +211,7 @@ export const startHarness = async (
     probes: opts.qa?.probes ?? {},
     clock,
     timeZone: config.timeZone,
+    ...(hygiene ? { hygieneJob: hygiene.job } : {}),
   });
   const stopTicker = opts.ticker ? startTicker({ service: scheduler }) : () => undefined;
   const agent = buildAgentServices({
@@ -227,6 +237,7 @@ export const startHarness = async (
     ...(opts.health ? { health: opts.health } : {}),
     ...(alertServices ? { alerts: alertServices.alerts } : {}),
     ...(alertServices?.detectors ? { detectors: alertServices.detectors } : {}),
+    ...(hygiene ? { hygiene: hygiene.service } : {}),
     ...(opts.catalog ? { catalog: opts.catalog } : {}),
     ...(opts.coverage ? { coverage: opts.coverage } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),
@@ -271,6 +282,7 @@ export const startHarness = async (
     runtime: opts.runtime ?? null,
     agent,
     health: opts.health ?? null,
+    hygiene,
     advance: (ms) => {
       offset += ms;
     },

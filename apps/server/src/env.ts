@@ -15,6 +15,7 @@ import type {
   DetectorService,
   Gate,
   HealthService,
+  HygieneService,
   HypervisorPort,
   IdentityPort,
   InboxService,
@@ -54,6 +55,8 @@ export interface AppDeps {
   readonly alerts?: AlertService;
   /** Detector service, the `detectors` health source; absent with the alert service. */
   readonly detectors?: DetectorService;
+  /** Host hygiene service (spec 048); createApp builds it from the configuration when omitted. */
+  readonly hygiene?: HygieneService;
   /** Service catalog (spec 046); createApp builds it from the configuration when omitted. */
   readonly catalog?: CatalogService;
   /** Coverage matrix over the catalog; createApp builds it when a catalog exists and this is omitted. */

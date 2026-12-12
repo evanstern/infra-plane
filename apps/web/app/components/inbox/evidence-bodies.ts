@@ -6,6 +6,7 @@ import { ScheduleFailedBody } from "~/components/schedules/failed-run-body";
 import type { InboxItem } from "~/lib/api";
 import { AlertGroupBody } from "./alert-group-body";
 import { CheckHistoryBody } from "./check-history-body";
+import { HygieneBody } from "./hygiene-body";
 
 export type EvidenceBody = ComponentType<{ item: InboxItem }>;
 
@@ -29,3 +30,5 @@ registerEvidenceBody("check.silent", CheckHistoryBody);
 
 // Alert groups (spec 059) list their alerts and last pushes.
 registerEvidenceBody("alert.group", AlertGroupBody);
+// The hygiene kind of spec 048 shows the host's pending updates and reboot reason.
+registerEvidenceBody("hygiene.attention", HygieneBody);

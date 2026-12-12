@@ -4,6 +4,7 @@ export * from "./backup-source.js";
 export * from "./check-source.js";
 export * from "./context-source.js";
 export * from "./errors.js";
+export * from "./host-facts.js";
 export * from "./hypervisor.js";
 export * from "./identity.js";
 export * from "./llm-provider.js";

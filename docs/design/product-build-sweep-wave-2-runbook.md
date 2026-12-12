@@ -82,21 +82,21 @@ after 73), knowledge 49 to 52, and 79, 80, 84. Parked cards (78, 81, 82, 83, 85,
 
 ## Execution log
 
-| Lane | Task    | Spec | Status      | Dispatches                       | PR  | Merged | Notes                                                                          |
-| ---- | ------- | ---- | ----------- | -------------------------------- | --- | ------ | ------------------------------------------------------------------------------ |
-| A    | TASK-38 | 047  | PR open     | sonnet x5 (3 phases; main merge) |     |        | Card questions answered from ADR-0008/0012/0014; job kinds read or record only |
-| A    | TASK-42 |      | not started |                                  |     |        |                                                                                |
-| A    | TASK-40 |      | not started |                                  |     |        |                                                                                |
-| A    | TASK-64 |      | not started |                                  |     |        |                                                                                |
-| A    | TASK-37 |      | not started |                                  |     |        |                                                                                |
-| B    | TASK-54 | 052  | not started |                                  |     |        |                                                                                |
-| B    | TASK-56 |      | not started |                                  |     |        |                                                                                |
-| B    | TASK-58 |      | not started |                                  |     |        |                                                                                |
-| C    | TASK-47 | 055  | not started |                                  |     |        |                                                                                |
-| C    | TASK-48 |      | not started |                                  |     |        |                                                                                |
-| C    | TASK-44 |      | not started |                                  |     |        |                                                                                |
-| C    | TASK-59 |      | not started |                                  |     |        |                                                                                |
-| D    | TASK-68 | 059  | not started |                                  |     |        |                                                                                |
-| D    | TASK-43 |      | not started |                                  |     |        |                                                                                |
-| D    | TASK-67 |      | not started |                                  |     |        |                                                                                |
-| D    | TASK-65 |      | not started |                                  |     |        |                                                                                |
+| Lane | Task    | Spec | Status      | Dispatches                          | PR  | Merged     | Notes                                                                          |
+| ---- | ------- | ---- | ----------- | ----------------------------------- | --- | ---------- | ------------------------------------------------------------------------------ |
+| A    | TASK-38 | 047  | merged      | sonnet x7 (3 phases; 4 main merges) | #55 | 2026-12-12 | Card questions answered from ADR-0008/0012/0014; job kinds read or record only |
+| A    | TASK-42 | 048  | PR open     | sonnet x4 (3 phases; main merge)    |     |            | Operator: agentless SSH, report only (TASK-104 patching); ADR-0029             |
+| A    | TASK-40 |      | not started |                                     |     |            |                                                                                |
+| A    | TASK-64 |      | not started |                                     |     |            |                                                                                |
+| A    | TASK-37 |      | not started |                                     |     |            |                                                                                |
+| B    | TASK-54 | 052  | not started |                                     |     |            |                                                                                |
+| B    | TASK-56 |      | not started |                                     |     |            |                                                                                |
+| B    | TASK-58 |      | not started |                                     |     |            |                                                                                |
+| C    | TASK-47 | 055  | not started |                                     |     |            |                                                                                |
+| C    | TASK-48 |      | not started |                                     |     |            |                                                                                |
+| C    | TASK-44 |      | not started |                                     |     |            |                                                                                |
+| C    | TASK-59 |      | not started |                                     |     |            |                                                                                |
+| D    | TASK-68 | 059  | not started |                                     |     |            |                                                                                |
+| D    | TASK-43 |      | not started |                                     |     |            |                                                                                |
+| D    | TASK-67 |      | not started |                                     |     |            |                                                                                |
+| D    | TASK-65 |      | not started |                                     |     |            |                                                                                |

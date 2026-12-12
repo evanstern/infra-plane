@@ -19,6 +19,7 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "notification",
   "schedule",
   "schedule-run",
+  "host-facts",
   "agent-runtime",
   "agent-run",
 ];

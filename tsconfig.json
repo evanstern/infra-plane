@@ -41,6 +41,12 @@
       "path": "packages/runtime-docker"
     },
     {
+      "path": "packages/host-fake"
+    },
+    {
+      "path": "packages/host-ssh"
+    },
+    {
       "path": "packages/store-postgres"
     },
     {

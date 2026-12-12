@@ -1,0 +1,16 @@
+@@collector 1
+@@uid 0
+@@os
+ID=debian
+@@pm none
+@@passwd
+root:x:0:0:root:/root:/bin/bash
+opsuser:x:1000:1000::/home/opsuser:/bin/bash
+@@shadow ok
+root:set
+opsuser:$6$saltsalt$Zm9yZ2VkaGFzaGJvZHl0aGF0bXVzdG5vdGFwcGVhcg
+@@keys opsuser
+K @@keys root
+@@keys root
+K ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHleEZ1DFKugPd+/MKL67gyGVsBX7KYb5zbB8oRIDXqs deploy@example.internal
+@@end
