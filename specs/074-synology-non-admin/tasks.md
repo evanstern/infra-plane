@@ -2,9 +2,9 @@
 
 ## Phase 1: Adapter
 
-- [ ] T001 Fixture server: refuse `session`, add the non-admin mode and `list_share`
-- [ ] T002 Login and logout without a session name (D1, SC1)
-- [ ] T003 File Station mode (D2 to D8, SC2), admin mode unchanged (SC3)
+- [x] T001 Fixture server: refuse `session`, add the non-admin mode and `list_share`
+- [x] T002 Login and logout without a session name (D1, SC1)
+- [x] T003 File Station mode (D2 to D8, SC2), admin mode unchanged (SC3)
 - [ ] T004 Service-level test for a File Station instance (SC4)
 
 ## Phase 2: Docs and gates
