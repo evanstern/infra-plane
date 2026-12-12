@@ -28,6 +28,8 @@ export const ENTITY_TABS: Record<EntityKind, readonly EntityTab[]> = {
     { id: "overview", label: "Overview", path: "" },
     { id: "backups", label: "Backups", path: "backups" },
     { id: "snapshots", label: "Snapshots", path: "snapshots" },
+    // Spec 062: shown only when the hypervisor adapter reports resources.
+    { id: "resources", label: "Resources", path: "resources" },
     { id: "health", label: "Health", path: "health" },
     { id: "changes", label: "Changes", path: "changes" },
   ],

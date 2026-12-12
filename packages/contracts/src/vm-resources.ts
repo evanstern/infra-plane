@@ -126,3 +126,34 @@ export const vmTranscodesSchema = z.object({
   readAt: z.string(),
 });
 export type VmTranscodesView = z.infer<typeof vmTranscodesSchema>;
+
+/** GET /api/vms/capabilities: what the hypervisor adapter offers, so the page shows only what works. */
+export const vmCapabilitiesSchema = z.object({
+  resources: z.boolean(),
+  metrics: z.boolean(),
+  resizeDisk: z.boolean(),
+  console: z.boolean(),
+});
+export type VmCapabilitiesView = z.infer<typeof vmCapabilitiesSchema>;
+
+/**
+ * What the resource routes answer: the view with `supported: true`, or `supported: false` and the
+ * reason a capability is missing (never an error).
+ */
+const readOf = <T extends z.ZodRawShape>(shape: T) =>
+  z.union([
+    z.object({ supported: z.literal(true), ...shape }),
+    z.object({ supported: z.literal(false), reason: z.string() }),
+  ]);
+export const vmResourcesReadSchema = readOf(vmResourcesSchema.shape);
+export const metricSeriesReadSchema = readOf(metricSeriesSchema.shape);
+export const hintsReadSchema = readOf({
+  vmid: z.number(),
+  hints: z.array(hintSchema),
+  readAt: z.string(),
+});
+export const vmTranscodesReadSchema = readOf(vmTranscodesSchema.shape);
+export type VmResourcesRead = z.infer<typeof vmResourcesReadSchema>;
+export type MetricSeriesRead = z.infer<typeof metricSeriesReadSchema>;
+export type HintsRead = z.infer<typeof hintsReadSchema>;
+export type VmTranscodesRead = z.infer<typeof vmTranscodesReadSchema>;

@@ -3,7 +3,11 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CHART_SERIES, CHART_THRESHOLD_STROKE } from "../src/components/ds/chart-block";
+import {
+  CHART_SERIES,
+  CHART_THRESHOLD_STROKE,
+  chartTickLabel,
+} from "../src/components/ds/chart-block";
 import {
   DIAGRAM_NARROW_PX,
   DiagramBlock,
@@ -110,6 +114,14 @@ const staysInFrame = (container: HTMLElement) => {
   expect(f?.className).toContain("overflow-hidden");
   expect(container.querySelector("[data-slot=block-body]")?.className).toContain("min-w-0");
 };
+
+describe("chart axis labels", () => {
+  it("labels days by default and the time of day (UTC) for series within a day or two", () => {
+    expect(chartTickLabel("2026-12-12T03:30:00.000Z", "date")).toBe("12-12");
+    expect(chartTickLabel("2026-12-12T03:30:00.000Z", "time")).toBe("03:30");
+    expect(chartTickLabel("not a time", "time")).toBe("not a time");
+  });
+});
 
 describe("chart block", () => {
   it("prints the last value as text, with the unit formatted, and a data table behind a disclosure", () => {

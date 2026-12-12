@@ -85,11 +85,12 @@ describe("user menu", () => {
 });
 
 describe("entity tabs", () => {
-  it("orders the VM tabs as SPEC 7.2 does: Overview, Backups, Snapshots, Health, Changes", () => {
+  it("orders the VM tabs as SPEC 7.2 does: Overview, Backups, Snapshots, Resources, Health, Changes", () => {
     expect(ENTITY_TABS.vm.map((t) => t.id)).toEqual([
       "overview",
       "backups",
       "snapshots",
+      "resources",
       "health",
       "changes",
     ]);

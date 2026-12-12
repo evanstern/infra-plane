@@ -49,6 +49,20 @@ interface Resources {
   readAt: string;
 }
 
+describe("capabilities", () => {
+  it("states what the adapter offers", async () => {
+    const op = await signInOperator();
+    const res = await api(op, "GET", "/api/vms/capabilities");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      resources: true,
+      metrics: true,
+      resizeDisk: true,
+      console: true,
+    });
+  });
+});
+
 describe("resource reads", () => {
   it("serves allocation with the passed-through GPU, and audits the read", async () => {
     const op = await signInOperator();

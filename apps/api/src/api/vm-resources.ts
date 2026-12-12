@@ -3,12 +3,17 @@
 // GET /api/vms/:vmid/resources                       → allocation (get_vm_resources)
 // GET /api/vms/:vmid/metrics?timeframe=hour|day|week → metric series (get_vm_metrics)
 // GET /api/vms/:vmid/hints                           → right-sizing hints (get_rightsizing_hints)
+// GET /api/vms/capabilities                          → what the adapter offers
 // GET /api/vms/:vmid/transcodes                      → transcodes of media servers on the VM
 //
 // Each answers `{ supported: true, ...view }` or `{ supported: false, reason }` (a missing
 // capability is stated, never an error); an unknown VM is 404. Every read is audited as the
 // operation of the same name. Disk growth is a plan: POST /api/plans { action: "vm.disk.grow" }.
-import { metricsQuerySchema, vmidParamSchema } from "@infra-plane/contracts";
+import {
+  metricsQuerySchema,
+  type VmCapabilitiesView,
+  vmidParamSchema,
+} from "@infra-plane/contracts";
 import type { ViewResult } from "@infra-plane/core";
 import { Hono } from "hono";
 import type { ApiEnv } from "../env.js";
@@ -22,6 +27,19 @@ const flat = <T extends object>(r: ViewResult<T>) =>
 
 export const vmResourceRoutes = (): Hono<ApiEnv> => {
   const r = new Hono<ApiEnv>();
+  // What the adapter offers; declared before the `/:vmid/...` routes (the page shows only what works).
+  r.get("/capabilities", (c) =>
+    audited(c, "vms.capabilities", {}, async () => {
+      const caps = c.get("services").hypervisor.capabilities();
+      return c.json({
+        resources: caps.resources === true,
+        metrics: caps.metrics === true,
+        resizeDisk: caps.resizeDisk === true,
+        console: caps.console === true,
+      } satisfies VmCapabilitiesView);
+    }),
+  );
+
   const rawVmid = (raw: string): number => (/^\d+$/.test(raw) ? Number(raw) : Number.NaN);
 
   r.get("/:vmid/resources", async (c) => {

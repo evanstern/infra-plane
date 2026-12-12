@@ -17,9 +17,13 @@ export const CHART_THRESHOLD_STROKE = "var(--chart-threshold)";
 const fmtValue = (v: number, unit: string): string =>
   unit === "bytes" ? formatBytes(v) : unit ? `${v} ${unit}` : String(v);
 
-const fmtTick = (t: string): string => {
+/** Tick labels: the day (MM-DD) by default, or the time of day (HH:MM, UTC) for series that span hours. */
+export type ChartAxis = "date" | "time";
+
+export const chartTickLabel = (t: string, axis: ChartAxis): string => {
   const d = new Date(t);
-  return Number.isNaN(d.getTime()) ? t : d.toISOString().slice(5, 10);
+  if (Number.isNaN(d.getTime())) return t;
+  return axis === "time" ? d.toISOString().slice(11, 16) : d.toISOString().slice(5, 10);
 };
 
 /**
@@ -27,7 +31,14 @@ const fmtTick = (t: string): string => {
  * legend, the newest value is printed as text, and the data is a table behind a disclosure. No
  * ok, danger or warn hue is used: crossing a threshold is a sentence, not a colour.
  */
-export function ChartBlock({ payload }: { payload: ChartPayload }) {
+export function ChartBlock({
+  payload,
+  axis = "date",
+}: {
+  payload: ChartPayload;
+  /** `time` for a series within a day or two (VM metrics); the default labels days. */
+  axis?: ChartAxis;
+}) {
   const series = payload.series;
   const times = [...new Set(series.flatMap((s) => s.points.map((p) => p.t)))].sort(
     (a, b) => Date.parse(a) - Date.parse(b),
@@ -64,7 +75,7 @@ export function ChartBlock({ payload }: { payload: ChartPayload }) {
             <CartesianGrid vertical={false} stroke="var(--border)" />
             <XAxis
               dataKey="t"
-              tickFormatter={fmtTick}
+              tickFormatter={(t: string) => chartTickLabel(t, axis)}
               tick={{ fill: "var(--fg-muted)", fontSize: 11 }}
               tickLine={false}
               axisLine={{ stroke: "var(--border-strong)" }}
