@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T07:47:59Z'
+updated_date: '2026-12-12T07:59:05Z'
 labels:
   - placeholder
   - roadmap
@@ -35,6 +35,20 @@ ordinal: 69000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 An operator declares an incident from an alert group or any Inbox item; a critical alert group open over 15 minutes suggests it; agents cannot create or change incidents
+- [ ] #2 The incident page shows evidence, events as a Timeline group, notes, linked plans and the resolution; open incidents are one Cannot wait Inbox item that carries their alerts
+- [ ] #3 On resolve a cited postmortem draft is created; the operator edits it and files it to the knowledge store, and the page shows its URN
+- [ ] #4 Every incident change is versioned and audited, with preview and inverse
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 066 (specs/066-incidents), ADR-0045: incident records (versioned, audited), operator-declared from alert groups or any Inbox item with a suggestion on critical groups open 15 min; auto-join by entity; incident.open Inbox item; incident page; Timeline kind and group; postmortem drafted by the assistant on resolve with citations, edited and filed to the knowledge store. Two phases to sonnet.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
