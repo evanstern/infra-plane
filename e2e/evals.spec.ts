@@ -35,12 +35,13 @@ test.describe("answer quality", () => {
     await expect(row).toBeVisible();
     await expect(row).toHaveAttribute("data-state", "finished", { timeout: 90_000 });
 
-    // The four rates are numbers, and with the fakes every case passes.
+    // The five rates are numbers, and with the fakes every case passes.
     for (const label of [
       "Citation precision",
       "Citation recall",
       "Abstention accuracy",
       "Judge-verified",
+      "Provenance accuracy",
     ]) {
       await expect(runs.getByRole("columnheader", { name: label })).toBeVisible();
     }

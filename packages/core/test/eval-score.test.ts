@@ -1,5 +1,5 @@
 // Spec 068 T002: each of the five metrics on hand-built answer records, and micro-averaged totals.
-import type { GoldenCase, Level3Reason, Level3Verdict } from "@infra-plane/contracts";
+import type { GoldenCase, Level3Reason, Level3Verdict, Provenance } from "@infra-plane/contracts";
 import { describe, expect, it } from "vitest";
 import { checkThresholds, scoreCase, scoreTotals } from "../src/app/evals/score.js";
 import { ANSWER_SCHEMA_VERSION, type AnswerRecord } from "../src/domain/answer.js";
@@ -43,6 +43,7 @@ const answer = (cites: readonly Cite[], over: Partial<AnswerRecord> = {}): Answe
     uncited: false,
     droppedMarkers: 0,
     heading: false,
+    provenance: null,
     citations: [
       {
         handle: c.handle,
@@ -328,5 +329,76 @@ describe("thresholds", () => {
       metric: "meanAnswerMs",
       got: "50 ms",
     });
+  });
+});
+
+describe("provenance accuracy (spec 069 T008)", () => {
+  const withProvenance = (values: readonly (Provenance | null)[]): AnswerRecord => {
+    const a = answer(
+      values.map((_, i) => ({
+        handle: `S${i + 1}`,
+        item: "runbook",
+        level3: "supported" as const,
+      })),
+    );
+    return {
+      ...a,
+      sentences: a.sentences.map((s, i) => ({ ...s, provenance: values[i] ?? null })),
+    };
+  };
+  const declared = (map: Record<string, Provenance>): GoldenCase =>
+    answerCase({ mustCite: ["runbook"], expectProvenance: map });
+
+  it("scores each declared phrase by the sentence that contains it", () => {
+    const a = withProvenance(["documented", "inferred"]);
+    const score = scoreCase(
+      declared({ "statement 0": "documented", "statement 1": "inferred" }),
+      a,
+    );
+    expect(score.provenance).toEqual({ declared: 2, correct: 2, wrong: [] });
+    expect(score.passed).toBe(true);
+  });
+
+  it("fails the case and names the phrase when the value differs", () => {
+    const a = withProvenance(["documented", "documented"]);
+    const score = scoreCase(
+      declared({ "statement 0": "documented", "statement 1": "inferred" }),
+      a,
+    );
+    expect(score.provenance).toEqual({ declared: 2, correct: 1, wrong: ["statement 1"] });
+    expect(score.failures).toContain("wrong-provenance");
+    expect(score.passed).toBe(false);
+  });
+
+  it("counts a phrase no sentence contains as wrong, and an abstention as all wrong", () => {
+    const a = withProvenance(["documented"]);
+    expect(scoreCase(declared({ "not there": "documented" }), a).provenance?.wrong).toEqual([
+      "not there",
+    ]);
+    expect(scoreCase(declared({ x: "observed", y: "inferred" }), abstained()).provenance).toEqual({
+      declared: 2,
+      correct: 0,
+      wrong: ["x", "y"],
+    });
+  });
+
+  it("is null for a case that declares nothing, and totals pool declared phrases", () => {
+    const a = withProvenance(["documented", "inferred"]);
+    expect(scoreCase(answerCase(), a).provenance).toBeNull();
+    const s1 = scoreCase(declared({ "statement 0": "documented" }), a);
+    const s2 = scoreCase(declared({ "statement 0": "observed", "statement 1": "inferred" }), a);
+    const none = scoreCase(answerCase(), a);
+    expect(scoreTotals([s1, s2, none]).provenanceAccuracy).toBeCloseTo(2 / 3);
+    expect(scoreTotals([none]).provenanceAccuracy).toBeNull();
+  });
+
+  it("gates on minProvenanceAccuracy and names the cases", () => {
+    const a = withProvenance(["documented"]);
+    const bad = scoreCase(declared({ "statement 0": "observed" }), a);
+    const totals = scoreTotals([bad]);
+    const failures = checkThresholds(totals, [bad], { minProvenanceAccuracy: 1 });
+    expect(failures).toEqual([
+      { metric: "provenanceAccuracy", want: ">= 100.0%", got: "0.0%", caseIds: ["c1"] },
+    ]);
   });
 });

@@ -40,6 +40,7 @@ import { type Actor, type AuditSurface, actorKeyOf } from "../domain/audit.js";
 import { checkSentence } from "../domain/citation-checks.js";
 import { allocateHandles } from "../domain/handles.js";
 import { newId, parseId } from "../domain/ids.js";
+import { deriveProvenance, liveSideOf } from "../domain/provenance.js";
 import { createSentenceSplitter, isHeadingLine, stripHeading } from "../domain/sentences.js";
 import type { ContextSourcePort } from "../ports/context-source.js";
 import { isPortError } from "../ports/errors.js";
@@ -244,6 +245,24 @@ export interface Qa {
 }
 
 const NOOP: QaEmit = () => undefined;
+
+/** The sentence as the wire carries it: the stream part and the answer view share this. */
+export const sentenceView = (
+  s: SentenceEntry,
+  handles: ReadonlyMap<string, HandleEntry>,
+): SentenceView => ({
+  index: s.index,
+  text: s.text,
+  uncited: s.uncited,
+  heading: s.heading,
+  // Records written before spec 069 have no provenance.
+  provenance: s.provenance ?? null,
+  ...(s.disagreement ? { disagreement: s.disagreement } : {}),
+  citations: s.citations.flatMap((c) => {
+    const h = handles.get(c.handle);
+    return h ? [citationView(h, c)] : [];
+  }),
+});
 
 export const citationView = (h: HandleEntry, c: CitationEntry): CitationView => ({
   handle: h.handle,
@@ -781,15 +800,39 @@ export const createQa = (opts: QaOptions): Qa => {
         // A heading makes no claim: a label with no citations, never flagged uncited.
         const heading = isHeadingLine(text);
         const checked = heading
-          ? { text: stripHeading(text), uncited: false, droppedMarkers: 0, citations: [] }
+          ? {
+              text: stripHeading(text),
+              uncited: false,
+              droppedMarkers: 0,
+              citations: [],
+              inferred: false,
+              disagreement: null,
+            }
           : checkSentence(text, supplied);
         if (checked.text.trim() === "") return;
+        const disagreement = checked.disagreement
+          ? { ...checked.disagreement, live: liveSideOf(checked.disagreement, handles) }
+          : undefined;
         const entry: SentenceEntry = {
           index: sentences.length,
           text: checked.text,
           uncited: checked.uncited,
           droppedMarkers: checked.droppedMarkers,
           heading,
+          // Level 3 is still checking: kinds decide now, and the judge settles it later.
+          provenance: deriveProvenance(
+            {
+              heading,
+              citations: checked.citations.map((x) => ({
+                handle: x.handle,
+                level3: x.level2 === "fail" ? ("unsupported" as const) : ("checking" as const),
+              })),
+              inferred: checked.inferred,
+              ...(disagreement ? { disagreement } : {}),
+            },
+            handles,
+          ),
+          ...(disagreement ? { disagreement } : {}),
           // A quote that fails level 2 marks its citation unsupported before display.
           citations: checked.citations.map((x) => ({
             ...x,
@@ -798,19 +841,7 @@ export const createQa = (opts: QaOptions): Qa => {
           })),
         };
         sentences.push(entry);
-        send({
-          type: "sentence",
-          data: {
-            index: entry.index,
-            text: entry.text,
-            uncited: entry.uncited,
-            heading: entry.heading,
-            citations: entry.citations.flatMap((x) => {
-              const h = handleOf.get(x.handle);
-              return h ? [citationView(h, x)] : [];
-            }),
-          },
-        });
+        send({ type: "sentence", data: sentenceView(entry, handleOf) });
       };
 
       let streamError: unknown = null;

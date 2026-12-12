@@ -11,6 +11,7 @@ const sentence: SentenceView = {
   text: "Restores take ten minutes [S1] and nightly [S2].",
   uncited: false,
   heading: false,
+  provenance: null,
   citations: ["S1", "S2"].map((handle) => ({
     handle,
     source: "docs",

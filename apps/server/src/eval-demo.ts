@@ -97,6 +97,7 @@ export const formatReport = (set: GoldenSet, outcome: DemoEvalOutcome): string =
     `  citation recall      ${pct(t.citationRecall)}`,
     `  abstention accuracy  ${pct(t.abstentionAccuracy)}`,
     `  judge-verified rate  ${pct(t.judgeVerifiedRate)}`,
+    `  provenance accuracy  ${pct(t.provenanceAccuracy)}`,
     `  not-verified reasons ${JSON.stringify(t.citations.reasons)}`,
     `  mean answer ms       ${t.answerLatency?.meanMs ?? "n/a"}`,
     `  mean judge ms        ${t.judgeLatency?.meanMs ?? "n/a"}`,
@@ -104,6 +105,9 @@ export const formatReport = (set: GoldenSet, outcome: DemoEvalOutcome): string =
   for (const c of result.cases.filter((x) => !x.passed)) {
     const detail = [
       ...(c.mustCite.missing.length > 0 ? [`missing ${c.mustCite.missing.join(", ")}`] : []),
+      ...(c.provenance && c.provenance.wrong.length > 0
+        ? [`wrong provenance for ${c.provenance.wrong.join(", ")}`]
+        : []),
       ...(c.errorCode ? [`code ${c.errorCode}`] : []),
     ].join("; ");
     lines.push(

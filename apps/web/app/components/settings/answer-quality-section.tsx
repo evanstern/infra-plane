@@ -22,6 +22,7 @@ import {
 } from "~/lib/api";
 import {
   casePrecision,
+  caseProvenance,
   caseRecall,
   evalConversationPath,
   failureText,
@@ -111,6 +112,7 @@ function RunDetail({ run }: { run: EvalRunView }) {
               <TableHead>Outcome</TableHead>
               <TableHead>Precision</TableHead>
               <TableHead>Recall</TableHead>
+              <TableHead>Provenance</TableHead>
               <TableHead>Result</TableHead>
               <TableHead>Answer</TableHead>
             </TableRow>
@@ -123,6 +125,7 @@ function RunDetail({ run }: { run: EvalRunView }) {
                 <TableCell>{outcomeText(c)}</TableCell>
                 <TableCell className="tabular-nums">{casePrecision(c)}</TableCell>
                 <TableCell className="tabular-nums">{caseRecall(c)}</TableCell>
+                <TableCell className="tabular-nums">{caseProvenance(c)}</TableCell>
                 <TableCell className="whitespace-normal text-sm">
                   {c.passed ? "Passed" : `Failed: ${failureText(c)}`}
                 </TableCell>
@@ -365,7 +368,7 @@ export function AnswerQualitySection() {
         {trendSets.map((set) => (
           <section key={set} data-slot="eval-trend" aria-label={`Trend of ${set}`}>
             <h3 className="mb-2 text-base font-semibold">Trend of {set}</h3>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
               {RATES.map((rate) => (
                 <RateTrend
                   key={rate.key}

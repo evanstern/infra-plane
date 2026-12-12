@@ -11,6 +11,7 @@ import {
   assistProfileIdSchema,
   CONFIRMATION_STATES,
   confirmationRecordRowSchema,
+  disagreementSchema,
   displayPartSchema,
   LEVEL3_REASONS,
   LEVEL3_STATES,
@@ -18,6 +19,7 @@ import {
   type Level3Reason,
   type Level3State,
   type Level3Verdict,
+  provenanceSchema,
   sourceRefSchema,
   toolStepViewSchema,
 } from "@infra-plane/contracts";
@@ -101,6 +103,10 @@ export const sentenceEntrySchema = z.object({
   citations: z.array(citationEntrySchema),
   /** A section label that makes no claim (spec 016). Records written before this read as false. */
   heading: z.boolean().default(false),
+  /** Where the sentence stands on its sources (spec 069). Records written before this read as null. */
+  provenance: provenanceSchema.nullable().default(null),
+  /** Two sources the model marked as disagreeing (spec 069); absent on most sentences. */
+  disagreement: disagreementSchema.optional(),
 });
 export type SentenceEntry = z.infer<typeof sentenceEntrySchema>;
 

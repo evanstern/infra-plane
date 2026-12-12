@@ -5,6 +5,7 @@ import {
   conversationRecordSchema,
   handleNumber,
   isHandle,
+  sentenceEntrySchema,
   truncateQuestion,
 } from "../src/domain/answer.js";
 
@@ -111,5 +112,30 @@ describe("answer schemas", () => {
     expect(isHandle("S0")).toBe(false);
     expect(isHandle("s1")).toBe(false);
     expect(handleNumber("S12")).toBe(12);
+  });
+});
+
+describe("sentence entries (spec 069)", () => {
+  it("reads a record from before provenance with null provenance and no disagreement", () => {
+    const old = {
+      index: 0,
+      text: "Restores take ten minutes [S1].",
+      uncited: false,
+      droppedMarkers: 0,
+      citations: [],
+    };
+    const parsed = sentenceEntrySchema.parse(old);
+    expect(parsed.provenance).toBeNull();
+    expect(parsed.disagreement).toBeUndefined();
+  });
+  it("accepts provenance and a disagreement and refuses an unknown value", () => {
+    const base = { index: 0, text: "x", uncited: false, droppedMarkers: 0, citations: [] };
+    const ok = sentenceEntrySchema.parse({
+      ...base,
+      provenance: "observed",
+      disagreement: { a: "S1", b: "S2", live: "S2" },
+    });
+    expect(ok.disagreement).toEqual({ a: "S1", b: "S2", live: "S2" });
+    expect(sentenceEntrySchema.safeParse({ ...base, provenance: "guess" }).success).toBe(false);
   });
 });

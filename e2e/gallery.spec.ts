@@ -49,10 +49,10 @@ for (const theme of ["light", "dark"] as const) {
     await signIn(page, "/design");
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
 
-    // Every state in every family shows, in both frames, with its icon and label (75 with the Coverage family of spec 046, the Run family of spec 052, the Hygiene family of spec 048, the Hypothesis family of spec 053 and the Drift family of spec 056).
+    // Every state in every family shows, in both frames, with its icon and label (79 with the Provenance family and the sources-disagree marker of spec 069, 75 with the Coverage family of spec 046, the Run family of spec 052, the Hygiene family of spec 048, the Hypothesis family of spec 053 and the Drift family of spec 056).
     for (const frame of ["frame-light", "frame-dark"]) {
       const states = page.locator(`#states [data-testid=${frame}] [data-slot=status-badge]`);
-      await expect(states).toHaveCount(75);
+      await expect(states).toHaveCount(79);
     }
     await expect(page.getByTestId("greyscale")).toHaveCount(2);
 

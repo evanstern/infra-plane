@@ -11,14 +11,16 @@ export type RateKey =
   | "citationPrecision"
   | "citationRecall"
   | "abstentionAccuracy"
-  | "judgeVerifiedRate";
+  | "judgeVerifiedRate"
+  | "provenanceAccuracy";
 
-/** The four rates of a run, in the order the table and the trend show them. */
+/** The rates of a run, in the order the table and the trend show them. */
 export const RATES: readonly { key: RateKey; label: string }[] = [
   { key: "citationPrecision", label: "Citation precision" },
   { key: "citationRecall", label: "Citation recall" },
   { key: "abstentionAccuracy", label: "Abstention accuracy" },
   { key: "judgeVerifiedRate", label: "Judge-verified" },
+  { key: "provenanceAccuracy", label: "Provenance accuracy" },
 ];
 
 /** "87.5%", or "n/a" when the rate had no data. */
@@ -42,6 +44,7 @@ const FAILURE_TEXT: Record<EvalFailure, string> = {
   "missing-phrase": "A required phrase is missing",
   "unsupported-citation": "A citation was ruled unsupported",
   "judge-unsettled": "The judge did not settle in time",
+  "wrong-provenance": "A sentence carried the wrong provenance",
   timeout: "The case ran out of time",
   cancelled: "The run was cancelled",
 };
@@ -51,6 +54,9 @@ export const failureText = (c: EvalCaseScore): string => {
   if (c.passed) return "-";
   const parts = c.failures.map((f) => FAILURE_TEXT[f]);
   if (c.mustCite.missing.length > 0) parts.push(`missing: ${c.mustCite.missing.join(", ")}`);
+  if (c.provenance && c.provenance.wrong.length > 0) {
+    parts.push(`provenance: ${c.provenance.wrong.join(", ")}`);
+  }
   if (c.errorCode) parts.push(`code ${c.errorCode}`);
   return parts.join("; ");
 };
@@ -68,6 +74,12 @@ export const casePrecision = (c: EvalCaseScore): string => {
 /** Recall of one case: required sources cited over required; "n/a" with none required. */
 export const caseRecall = (c: EvalCaseScore): string =>
   c.mustCite.required === 0 ? "n/a" : pct(c.mustCite.cited / c.mustCite.required);
+
+/** Provenance of one case: declared phrases right over declared; "n/a" when it declares none. */
+export const caseProvenance = (c: EvalCaseScore): string =>
+  !c.provenance || c.provenance.declared === 0
+    ? "n/a"
+    : pct(c.provenance.correct / c.provenance.declared);
 
 export interface TrendPoint {
   readonly at: string;

@@ -85,6 +85,26 @@ const answerText = (a: AnswerRecord): string =>
         .toLowerCase()
     : "";
 
+/**
+ * Provenance of the phrases a case declares (spec 069 D7): each phrase is found in the first
+ * claim sentence that contains it (case-insensitive) and scores when that sentence carries the
+ * declared value. A phrase no sentence contains, or an answer that does not stand, scores wrong.
+ * Null when the case declares none.
+ */
+const scoreProvenance = (c: GoldenCase, a: AnswerRecord | null): EvalCaseScore["provenance"] => {
+  const declared = Object.entries(c.expectProvenance ?? {});
+  if (declared.length === 0) return null;
+  const sentences = a && standing(a) ? a.sentences.filter((s) => !s.heading) : [];
+  const wrong = declared
+    .filter(([phrase, value]) => {
+      const needle = phrase.toLowerCase();
+      const hit = sentences.find((s) => s.text.toLowerCase().includes(needle));
+      return hit?.provenance !== value;
+    })
+    .map(([phrase]) => phrase);
+  return { declared: declared.length, correct: declared.length - wrong.length, wrong };
+};
+
 /** Scores one case from its answer record (null when the turn never produced one). */
 export const scoreCase = (
   c: GoldenCase,
@@ -112,6 +132,7 @@ export const scoreCase = (
     citations: a ? countCitations(a) : emptyCounts(),
     mustCite: { required, cited: 0, missing: [...c.mustCite] },
     phrasesMissing: [...c.mustContain],
+    provenance: scoreProvenance(c, null),
     passed: false,
     failures: [failure],
   });
@@ -132,6 +153,7 @@ export const scoreCase = (
   const text = answerText(answer);
   const phrasesMissing = c.mustContain.filter((p) => !text.includes(p.toLowerCase()));
 
+  const provenance = scoreProvenance(c, answer);
   const failures: EvalFailure[] = [];
   if (!abstentionCorrect) failures.push("wrong-abstention");
   if (answered && c.expect === "answer") {
@@ -139,6 +161,7 @@ export const scoreCase = (
     if (phrasesMissing.length > 0) failures.push("missing-phrase");
     if (citations.unsupported > 0) failures.push("unsupported-citation");
     if (citations.checking > 0) failures.push("judge-unsettled");
+    if (provenance && provenance.wrong.length > 0) failures.push("wrong-provenance");
   } else if (!abstentionCorrect && c.expect === "answer") {
     // Abstained although an answer was expected: the required items were not cited either.
     if (missing.length > 0) failures.push("missing-citation");
@@ -152,6 +175,7 @@ export const scoreCase = (
     citations,
     mustCite: { required, cited: required - missing.length, missing },
     phrasesMissing,
+    provenance,
     passed: failures.length === 0,
     failures,
   };
@@ -174,6 +198,8 @@ export const scoreTotals = (cases: readonly EvalCaseScore[]): EvalTotals => {
   let required = 0;
   let cited = 0;
   let correct = 0;
+  let provDeclared = 0;
+  let provCorrect = 0;
   const answerMs: number[] = [];
   const judgeMs: number[] = [];
   for (const c of cases) {
@@ -188,6 +214,8 @@ export const scoreTotals = (cases: readonly EvalCaseScore[]): EvalTotals => {
     required += c.mustCite.required;
     cited += c.mustCite.cited;
     if (c.abstentionCorrect) correct++;
+    provDeclared += c.provenance?.declared ?? 0;
+    provCorrect += c.provenance?.correct ?? 0;
     if (c.answerMs !== null) answerMs.push(c.answerMs);
     if (c.judgeMs !== null) judgeMs.push(c.judgeMs);
   }
@@ -200,6 +228,7 @@ export const scoreTotals = (cases: readonly EvalCaseScore[]): EvalTotals => {
     citationRecall: ratio(cited, required),
     abstentionAccuracy: ratio(correct, cases.length),
     judgeVerifiedRate: ratio(judged, citations.total),
+    provenanceAccuracy: ratio(provCorrect, provDeclared),
     citations,
     answerLatency: latency(answerMs),
     judgeLatency: latency(judgeMs),
@@ -249,6 +278,12 @@ export const checkThresholds = (
     t.minJudgeVerifiedRate,
     totals.judgeVerifiedRate,
     ids((c) => c.citations.notVerified + c.citations.checking > 0),
+  );
+  min(
+    "provenanceAccuracy",
+    t.minProvenanceAccuracy,
+    totals.provenanceAccuracy,
+    ids((c) => (c.provenance?.wrong.length ?? 0) > 0),
   );
   const parse = totals.citations.reasons.parse ?? 0;
   if (t.maxParseReasons !== undefined && parse > t.maxParseReasons) {

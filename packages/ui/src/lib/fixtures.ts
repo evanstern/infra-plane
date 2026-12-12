@@ -266,7 +266,7 @@ const chatSentence = (
   index: number,
   text: string,
   citations: SentenceView["citations"],
-): SentenceView => ({ index, text, citations, uncited: false, heading: false });
+): SentenceView => ({ index, text, citations, uncited: false, heading: false, provenance: null });
 
 /** The conversations the rail lists: ages and turn counts are written out, not computed. */
 export const chatRailItems: RailItem[] = [

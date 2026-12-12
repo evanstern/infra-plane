@@ -102,6 +102,7 @@ const record = (): AnswerRecord => ({
     uncited: false,
     droppedMarkers: 0,
     heading: false,
+    provenance: null,
     citations: [
       {
         handle: `S${n}`,

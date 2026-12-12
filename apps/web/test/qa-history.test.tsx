@@ -33,6 +33,7 @@ const answer = (over: Partial<AnswerView>): AnswerView => ({
       text: "Restores take ten minutes [S1].",
       uncited: false,
       heading: false,
+      provenance: null,
       citations: [
         {
           handle: "S1",
