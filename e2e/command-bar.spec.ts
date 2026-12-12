@@ -42,6 +42,15 @@ test("goes to demo-web by typing", async ({ page }) => {
   await expect(page).toHaveURL(/\/estate\/vms\/9001$/);
 });
 
+test("jump to vm-9001 lists demo-web under Go to and opens it (spec 095)", async ({ page }) => {
+  await signIn(page, "/inbox");
+  await page.keyboard.press(`${MODIFIER}+k`);
+  await field(page).fill("jump to vm-9001");
+  await expect(page.getByRole("option").first()).toContainText("demo-web");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/estate\/vms\/9001$/);
+});
+
 test("Run reboot lands on the prompt and sends nothing but reads", async ({ page }) => {
   const writes: string[] = [];
   page.on("request", (r) => {
