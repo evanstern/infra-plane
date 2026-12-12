@@ -26,6 +26,14 @@ export function formatRemaining(ms: number): string {
   return `${m}m ${String(s).padStart(2, "0")}s`;
 }
 
+/** The approve button's label: it names what the plan does, so a delete never reads as a rollback. */
+export function approveLabelOf(plan: PlanDetail): string {
+  if (!plan.destructive) return "Approve";
+  if (plan.action === "snapshot.rollback") return "Approve rollback";
+  if (plan.action === "snapshot.delete") return "Approve delete";
+  return "Approve";
+}
+
 export function expectedResult(plan: PlanDetail): string {
   if (plan.expectedResult) return plan.expectedResult;
   const snap = typeof plan.params.name === "string" ? plan.params.name : "";
@@ -463,7 +471,7 @@ export function PlanCard({
             status={plan.status}
             expiresAt={plan.expiresAt}
             scope={plan.id}
-            approveLabel={plan.destructive ? "Approve rollback" : "Approve"}
+            approveLabel={approveLabelOf(plan)}
             busy={busy}
             onApprove={onApprove}
             onReject={onReject}
