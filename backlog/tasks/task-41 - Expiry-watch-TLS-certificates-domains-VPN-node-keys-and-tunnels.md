@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T05:24:47Z'
+updated_date: '2026-12-12T05:24:57Z'
 labels:
   - placeholder
   - roadmap
@@ -47,4 +47,6 @@ Product design (TASK-96): Lives in the matrix's Expiry column, the Expiry report
 Operator answer 2026-12-12 05:24Z (decision card): first VPN source is the Tailscale API, read only (node key expiry, last seen); Headscale and WireGuard later as more adapters behind the same port.
 
 Operator answer 2026-12-12 05:24Z (decision card): warn only; certificate renewal becomes a later card (renew by approved plan).
+
+Operator answer 2026-12-12 05:24Z (decision card): Inbox item from 30 days out (This week from 7), push through alert routes at 7 days and at expiry; windows configurable per kind.
 <!-- SECTION:NOTES:END -->
