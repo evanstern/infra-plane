@@ -62,6 +62,10 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "logs.store_refused": [502, true],
   "logs.no_native": [409, false],
   "logs.draft_failed": [502, true],
+  "storage.bad_share": [400, false],
+  "storage.unknown_share": [404, false],
+  "storage.unknown_instance": [404, false],
+  "storage.no_remount": [409, false],
   "drift.not_found": [404, false],
 };
 

@@ -59,6 +59,22 @@ const liveRows = (s: PromptSource): { name: string; node: string; status: string
     return node && status && name ? [{ name, node, status }] : [];
   });
 
+/** The live source that says where VM `name` runs, and the node it names: a VM sheet or an inventory row. */
+const liveNodeOf = (
+  name: string,
+  live: readonly PromptSource[],
+): { handle: string; node: string } | null => {
+  for (const s of live) {
+    const sheet = /^VM (\S+) \(vmid \d+\) on node (\S+)/m.exec(s.text);
+    if (sheet?.[1] === name && sheet[2]) return { handle: s.handle, node: sheet[2] };
+  }
+  for (const s of live) {
+    const row = liveRows(s).find((r) => r.name === name);
+    if (row) return { handle: s.handle, node: row.node };
+  }
+  return null;
+};
+
 const firstSentence = (text: string): string =>
   (text.split(/(?<=\.)\s/)[0] ?? text).trim().replace(/\.$/, "");
 const lastSentence = (text: string): string =>
@@ -85,6 +101,37 @@ export const demoAnswer = (question: string, sources: readonly PromptSource[]): 
   // A claim the cited source does not support: level 3 marks it unsupported.
   if (/\bgpu\b/.test(q) && sources[0]) {
     return [`demo-web has a dedicated GPU attached [${sources[0].handle}].`];
+  }
+
+  // The roster document names a node that live state contradicts: one sentence with both sides
+  // and the disagreement marker (spec 069 D4).
+  if (/\broster\b/.test(q)) {
+    const rosterDoc = docs.find((d) => /\bplaces \S+ on node-[a-z0-9]+/.test(d.text));
+    const places = rosterDoc ? /\bplaces (\S+) on (node-[a-z0-9]+)/.exec(rosterDoc.text) : null;
+    if (rosterDoc && places) {
+      const vm = places[1] as string;
+      const where = liveNodeOf(vm, live);
+      if (where && where.node !== places[2]) {
+        return [
+          `${vm} is on ${places[2]} in the roster and on ${where.node} live [${rosterDoc.handle} differs ${where.handle}].`,
+        ];
+      }
+    }
+  }
+
+  // A claim reasoned from a cited fact: the sentence the model owns carries the inference marker
+  // (spec 069 D3).
+  if (/\bnext\b/.test(q) && /\bbackups?\b/.test(q)) {
+    const runbook = docs.find((d) => /\bnightly\b/.test(d.text));
+    if (runbook) {
+      const fact = (runbook.text.split(/(?<=\.)\s/).find((x) => /\bnightly\b/.test(x)) ?? "")
+        .trim()
+        .replace(/\.$/, "");
+      return [
+        `${fact} [${runbook.handle}].`,
+        `So the next backups of demo-web and demo-db run at 02:00 [${runbook.handle}] [inferred].`,
+      ];
+    }
   }
 
   // A follow-up about the earlier runbook: cites the first and last document handles. When the

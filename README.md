@@ -97,6 +97,25 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
 - **Read-only.** infra-plane reads the store and never writes to it. The deployment file, label
   mapping and a sample collector setup are in [`docs/logs.md`](docs/logs.md); the decision is
   [ADR-0033](docs/adr/0033-log-query-port.md).
+## What storage health does
+
+- **Shares, mounts and capacity in one place.** A Shares group in the estate tree, a page per
+  share (instance, volume, use, quota, the hosts that mount it, a capacity chart with the forecast
+  as a dashed line) and a Storage report of every share, volume and VM disk.
+- **A stale mount is a down check.** Declared client mounts are probed (SSH, read-only); a mount
+  that does not answer is down on the share's and the VM's Health tabs and in the Health report. A
+  host that cannot be reached is silent, never up.
+- **Remount goes through the gate.** "Remount" makes a plan with a preview; approved, it runs one
+  narrow `sudo` command on the client host and probes again. Agents may propose it, never approve.
+- **"Will fill" reaches the Inbox.** A least-squares line over 30 days of samples (infra-plane
+  keeps its own history) gives a fill date; a share filling within 90 days is an item under "This
+  week" with the chart as its evidence.
+- **Several NASes, any vendor.** Instances come from a deployment file; Synology (read-only) is the
+  first adapter of the Storage port, SSH the first of the mount-probe port. The file format, the
+  Synology account, the SSH probe and the remount script are in
+  [`docs/storage.md`](docs/storage.md); the decision is
+  [ADR-0032](docs/adr/0032-storage-and-mount-probe-ports.md). The walk-through is
+  [`specs/060-storage-health/quickstart.md`](specs/060-storage-health/quickstart.md).
 
 ## Alerts and silent-failure detectors
 
@@ -257,6 +276,7 @@ export IP_HYPERVISOR=fake
 export IP_RUNTIME=fake   # optional: demo workload-runtime hosts (stacks, logs, restart plans)
 export IP_HEALTH=fake    # optional: demo check and metrics sources (the Health report)
 export IP_LOGS=fake      # optional: demo log store (the Logs report); needs IP_LLM_KIND=fake to draft
+export IP_STORAGE=fake   # optional: demo NAS instances, mounts and capacity history (Shares, Storage report)
 export IP_DESIRED_STATE=fake   # optional: demo declarations (the Drift report; needs IP_RUNTIME=fake)
 IP_DEV_STORE=memory pnpm dev
 ```

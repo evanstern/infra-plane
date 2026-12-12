@@ -47,6 +47,11 @@ export {
   metricsSourceContract,
 } from "./metrics-source.contract.js";
 export {
+  type MountProbeFixtures,
+  type MountProbeHarness,
+  mountProbeContract,
+} from "./mount-probe.contract.js";
+export {
   type NotifierHarness,
   notifierContract,
   sampleNotification,
@@ -61,3 +66,8 @@ export {
   type ServiceCatalogHarness,
   serviceCatalogContract,
 } from "./service-catalog.contract.js";
+export {
+  type StorageFixtures,
+  type StorageHarness,
+  storageContract,
+} from "./storage.contract.js";

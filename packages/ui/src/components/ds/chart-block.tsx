@@ -17,17 +17,19 @@ export const CHART_THRESHOLD_STROKE = "var(--chart-threshold)";
 const fmtValue = (v: number, unit: string): string =>
   unit === "bytes" ? formatBytes(v) : unit ? `${v} ${unit}` : String(v);
 
-const fmtTick = (t: string): string => {
+const fmtTick = (t: string | number): string => {
   const d = new Date(t);
-  return Number.isNaN(d.getTime()) ? t : d.toISOString().slice(5, 10);
+  return Number.isNaN(d.getTime()) ? String(t) : d.toISOString().slice(5, 10);
 };
+
+type Series = ChartPayload["series"];
 
 const DAY_MS = 86_400_000;
 
 /** Tick label by span: HH:mm (UTC) up to two days, MM-DD beyond. */
-export const fmtSpanTick = (t: string, spanMs: number): string => {
+export const fmtSpanTick = (t: string | number, spanMs: number): string => {
   const d = new Date(t);
-  if (Number.isNaN(d.getTime())) return t;
+  if (Number.isNaN(d.getTime())) return String(t);
   const iso = d.toISOString();
   return spanMs <= 2 * DAY_MS ? iso.slice(11, 16) : iso.slice(5, 10);
 };
@@ -35,9 +37,55 @@ export const fmtSpanTick = (t: string, spanMs: number): string => {
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 /**
- * Up to two series and one threshold (spec 041). Each line is labelled at its end, there is no
- * legend, the newest value is printed as text, and the data is a table behind a disclosure. No
- * ok, danger or warn hue is used: crossing a threshold is a sentence, not a colour.
+ * Rows for the plot, one per distinct timestamp, oldest first. When every `t` parses as a date the
+ * rows carry the epoch in `x` and the plot uses a time scale, so equal time is equal width (a
+ * forecast of 40 days beside 30 days of samples takes 4/7 of the width, not one tick). Otherwise
+ * `x` is the label and the axis is categorical, as before.
+ */
+export function chartRows(series: Series): {
+  rows: Record<string, string | number>[];
+  timeScale: boolean;
+} {
+  const times = [...new Set(series.flatMap((s) => s.points.map((p) => p.t)))];
+  const timeScale = times.length > 0 && times.every((t) => !Number.isNaN(Date.parse(t)));
+  if (timeScale) times.sort((a, b) => Date.parse(a) - Date.parse(b));
+  const rows = times.map((t) => {
+    const row: Record<string, string | number> = { t, x: timeScale ? Date.parse(t) : t };
+    series.forEach((s, i) => {
+      const p = s.points.find((q) => q.t === t);
+      if (p) row[`s${i}`] = p.v;
+    });
+    return row;
+  });
+  return { rows, timeScale };
+}
+
+/** One legend entry: a short swatch in the series' stroke and dash, then its label. */
+function LegendItem({ index, label }: { index: number; label: string }) {
+  const style = CHART_SERIES[index] ?? CHART_SERIES[0];
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <svg width="20" height="8" aria-hidden="true">
+        <line
+          x1="0"
+          y1="4"
+          x2="20"
+          y2="4"
+          stroke={style.color}
+          strokeWidth={2}
+          strokeDasharray={style.dash}
+        />
+      </svg>
+      <span>{label}</span>
+    </span>
+  );
+}
+
+/**
+ * Up to two series and one threshold (spec 041). A legend row above the plot names each line by
+ * its stroke and dash, the points sit on a time scale when the timestamps parse, the newest value
+ * is printed as text, and the data is a table behind a disclosure. No ok, danger or warn hue is
+ * used: crossing a threshold is a sentence, not a colour.
  */
 export function ChartBlock({
   payload,
@@ -50,26 +98,14 @@ export function ChartBlock({
 }) {
   const counts = variant === "counts";
   const series = payload.series;
-  const times = [...new Set(series.flatMap((s) => s.points.map((p) => p.t)))].sort(
-    (a, b) => Date.parse(a) - Date.parse(b),
-  );
-  const data = times.map((t) => {
-    const row: Record<string, string | number> = { t };
-    series.forEach((s, i) => {
-      const p = s.points.find((q) => q.t === t);
-      if (p) row[`s${i}`] = p.v;
-    });
-    return row;
-  });
+  const { rows: data, timeScale } = chartRows(series);
   const config: ChartConfig = Object.fromEntries(
     series.map((s, i) => [`s${i}`, { label: s.label, color: CHART_SERIES[i]?.color }]),
   );
   const first = series[0];
   const last = first?.points[first.points.length - 1];
-  const spanMs =
-    times.length > 1
-      ? Date.parse(times[times.length - 1] as string) - Date.parse(times[0] as string)
-      : 0;
+  const xs = data.map((row) => Date.parse(String(row.t))).filter((n) => !Number.isNaN(n));
+  const spanMs = xs.length > 1 ? Math.max(...xs) - Math.min(...xs) : 0;
   const lastText = last ? fmtValue(last.v, payload.unit) : payload.lastValueText;
   return (
     <div data-slot="chart-block" className="grid min-w-0 gap-2 px-2.5 py-2">
@@ -99,12 +135,29 @@ export function ChartBlock({
         ) : null}
       </p>
       {series.length > 0 ? (
+        <div
+          data-slot="chart-legend"
+          className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg"
+        >
+          {series.map((s, i) => (
+            <LegendItem key={s.label} index={i} label={s.label} />
+          ))}
+        </div>
+      ) : null}
+      {series.length > 0 ? (
         <ChartContainer config={config} className="aspect-[2/1] max-h-48">
           <LineChart data={data} margin={{ top: 16, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--border)" />
             <XAxis
-              dataKey="t"
-              tickFormatter={counts ? (t: string) => fmtSpanTick(t, spanMs) : fmtTick}
+              dataKey="x"
+              {...(timeScale
+                ? {
+                    type: "number" as const,
+                    scale: "time" as const,
+                    domain: ["dataMin", "dataMax"],
+                  }
+                : {})}
+              tickFormatter={counts ? (t: string | number) => fmtSpanTick(t, spanMs) : fmtTick}
               tick={{ fill: "var(--fg-muted)", fontSize: 11 }}
               tickLine={false}
               axisLine={{ stroke: "var(--border-strong)" }}
@@ -135,7 +188,6 @@ export function ChartBlock({
             ) : null}
             {series.map((s, i) => {
               const style = CHART_SERIES[i] ?? CHART_SERIES[0];
-              const lastIndex = data.length - 1;
               return (
                 <Line
                   key={s.label}
@@ -147,30 +199,6 @@ export function ChartBlock({
                   dot={false}
                   isAnimationActive={false}
                   connectNulls
-                  label={({
-                    x,
-                    y,
-                    index,
-                  }: {
-                    x?: number | string;
-                    y?: number | string;
-                    index?: number;
-                  }) =>
-                    index === lastIndex && x !== undefined && y !== undefined ? (
-                      <text
-                        key="end"
-                        x={x}
-                        y={Number(y) - 8}
-                        textAnchor="end"
-                        fontSize={11}
-                        fill="var(--fg)"
-                      >
-                        {s.label}
-                      </text>
-                    ) : (
-                      <g key={`g${index}`} />
-                    )
-                  }
                 />
               );
             })}

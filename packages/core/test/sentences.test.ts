@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   createSentenceSplitter,
   isHeadingLine,
+  parseDisagreements,
+  parseInferred,
   parseMarkers,
   splitSentences,
   stripHeading,
@@ -213,5 +215,53 @@ describe("isHeadingLine and stripHeading", () => {
     expect(stripHeading("**Backups:**")).toBe("Backups:");
     expect(stripHeading("__Backups__")).toBe("Backups");
     expect(stripHeading("###  Backups  ")).toBe("Backups");
+  });
+});
+
+describe("spec 069 markers", () => {
+  it("finds exactly [inferred] and [Sa differs Sb]", () => {
+    expect(parseInferred("So it follows [S1] [inferred].")).toEqual([19]);
+    expect(parseDisagreements("Two views [S2 differs S5].")).toEqual([
+      { a: "S2", b: "S5", start: 10, end: 25 },
+    ]);
+  });
+  it.each(["[Inferred]", "[inferred ]", "[ inferred]", "[inferred", "(inferred)"])(
+    "treats %s as plain text for inference",
+    (bad) => {
+      expect(parseInferred(`text ${bad} more`)).toEqual([]);
+    },
+  );
+  it.each([
+    "[S2 differs S]",
+    "[S2 Differs S5]",
+    "[S2  differs S5]",
+    "[s2 differs s5]",
+    "[S2 differs S5",
+    "[S2 vs S5]",
+    "[S2 differs S5a]",
+  ])("treats %s as plain text for disagreement", (bad) => {
+    expect(parseDisagreements(`text ${bad} more`)).toEqual([]);
+  });
+  it("keeps both markers with the sentence they trail", () => {
+    expect(splitSentences("It follows [S1]. [inferred] Next one.")).toEqual([
+      "It follows [S1]. [inferred]",
+      "Next one.",
+    ]);
+    expect(splitSentences("A says x, B says y. [S1 differs S2] Next one.")).toEqual([
+      "A says x, B says y. [S1 differs S2]",
+      "Next one.",
+    ]);
+  });
+  it("waits for a marker split across chunks", () => {
+    const sp = createSentenceSplitter();
+    const out: string[] = [];
+    for (const d of ["It follows [S1]. [infe", "rred] Next", " one. [S1 diff", "ers S2] End."]) {
+      out.push(...sp.push(d));
+    }
+    out.push(...sp.flush());
+    expect(out).toEqual(["It follows [S1]. [inferred]", "Next one. [S1 differs S2]", "End."]);
+  });
+  it("leaves a near-miss bracket alone when it turns out to be text", () => {
+    expect(splitSentences("Done. [Inferred] Next.")).toEqual(["Done.", "[Inferred] Next."]);
   });
 });

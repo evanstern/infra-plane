@@ -2,6 +2,7 @@
 // and the snooze, dismiss and undo requests.
 import { z } from "zod";
 import { actorSchema } from "./actor.js";
+import { chartPayloadSchema } from "./display.js";
 
 export const INBOX_GROUPS = ["cannot-wait", "this-week", "when-you-can"] as const;
 export const inboxGroupSchema = z.enum(INBOX_GROUPS);
@@ -46,6 +47,8 @@ export const inboxItemSchema = z.object({
   report: inboxLinkSchema,
   /** What the product cannot do yet, if anything. */
   note: z.string().nullable(),
+  /** The item's body, for a kind that has one (spec 060: the chart of `storage.will-fill`). */
+  body: z.object({ kind: z.literal("chart"), chart: chartPayloadSchema }).optional(),
 });
 export type InboxItemView = z.infer<typeof inboxItemSchema>;
 

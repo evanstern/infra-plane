@@ -1,7 +1,8 @@
 // Sentence splitter and citation-marker parser (research R6).
 //
 // A sentence ends at `.`, `?` or `!` followed by whitespace, at a blank line, or at a list-item
-// end. Markers match `\[S(\d+)\]` exactly; every other bracket form is plain text.
+// end. Markers match `\[S(\d+)\]` exactly, plus `[inferred]` and `[Sa differs Sb]` (spec 069);
+// every other bracket form is plain text.
 
 export const MARKER_PATTERN = "\\[S(\\d+)\\]";
 
@@ -19,9 +20,48 @@ export const parseMarkers = (text: string): Marker[] =>
     end: (m.index ?? 0) + m[0].length,
   }));
 
-const LEADING_MARKER = /^\[S\d+\]/;
+/** The inference marker (spec 069 D3): exactly this text, lower case. */
+export const INFERRED_MARKER = "[inferred]";
+/** `[S2 differs S5]` (spec 069 D4): single spaces, upper-case S, digits only. */
+export const DISAGREEMENT_PATTERN = "\\[S(\\d+) differs S(\\d+)\\]";
+
+export interface DisagreementMarker {
+  readonly a: string;
+  readonly b: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+export const parseDisagreements = (text: string): DisagreementMarker[] =>
+  [...text.matchAll(new RegExp(DISAGREEMENT_PATTERN, "g"))].map((m) => ({
+    a: `S${m[1]}`,
+    b: `S${m[2]}`,
+    start: m.index ?? 0,
+    end: (m.index ?? 0) + m[0].length,
+  }));
+
+/** Start offsets of each `[inferred]` in the text. */
+export const parseInferred = (text: string): number[] =>
+  [...text.matchAll(/\[inferred\]/g)].map((m) => m.index ?? 0);
+
+/** A marker that leads the text: `[Sn]`, `[inferred]` or `[Sa differs Sb]`. */
+const LEADING_MARKER = /^(?:\[S\d+\]|\[inferred\]|\[S\d+ differs S\d+\])/;
 /** A prefix that could still grow into a marker once more text arrives. */
-const MARKER_PREFIX = /^\[(?:S\d*)?$/;
+const markerPrefix = (body: string): boolean => {
+  if (!body.startsWith("[")) return false;
+  const rest = body.slice(1);
+  if (rest === "") return true;
+  if (INFERRED_MARKER.slice(1).startsWith(rest)) return true;
+  const m = /^S\d*(.*)$/.exec(rest);
+  if (!m) return false;
+  const tail = m[1] ?? "";
+  // "[S12" is a prefix of both forms; " differs S" and the second handle follow a first digit.
+  if (tail === "") return true;
+  if (!/^S\d+/.test(rest)) return false;
+  const joined = " differs S";
+  if (joined.startsWith(tail)) return true;
+  return /^ differs S\d*$/.test(tail);
+};
 
 const LIST_START = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/;
 /** A prefix that could still grow into a list marker once more text arrives. */
@@ -95,7 +135,7 @@ const cut = (buf: string, final: boolean): Cut | null => {
           continue;
         }
         // "[", "[S" or "[S12" may still become a marker: wait for more text.
-        if (MARKER_PREFIX.test(tail)) return null;
+        if (markerPrefix(tail)) return null;
         break;
       }
     } else if (ch === "\n") {
@@ -131,7 +171,7 @@ const takeLeadingMarkers = (rest: string, final: boolean): Taken | null => {
       tail = body.slice(m[0].length);
       continue;
     }
-    if (!final && (body === "" || MARKER_PREFIX.test(body))) return null;
+    if (!final && (body === "" || markerPrefix(body))) return null;
     return { markers, rest: tail };
   }
 };

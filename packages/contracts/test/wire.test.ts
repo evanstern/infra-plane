@@ -17,6 +17,7 @@ import {
   LEVEL3_VERDICTS,
   PLAN_ACTIONS,
   PLAN_STATUSES,
+  PROVENANCE_VALUES,
   parseStreamError,
   planChangeRequestSchema,
   planDetailSchema,
@@ -26,6 +27,7 @@ import {
   qaStreamChunkSchema,
   recordProofRequestSchema,
   restoreProofSchema,
+  sentenceViewSchema,
   snapshotListSchema,
   subjectDetailSchema,
   subjectKeySchema,
@@ -57,6 +59,7 @@ const sentence = {
   citations: [citation],
   uncited: false,
   heading: false,
+  provenance: "documented",
 };
 
 // One recorded example per chunk of the answer stream (spec 028, ADR-0018).
@@ -87,7 +90,7 @@ describe("the enums", () => {
     expect(LEVEL3_STATES).toEqual(["pending", "running", "finished", "deadline"]);
     expect(ANSWER_STATES).toHaveLength(5);
     expect(PLAN_STATUSES).toHaveLength(7);
-    expect(PLAN_ACTIONS).toHaveLength(11);
+    expect(PLAN_ACTIONS).toHaveLength(12);
     expect(PLAN_ACTIONS).toContain("snapshot.delete");
     expect(PLAN_ACTIONS).toContain("vm.backup");
   });
@@ -568,5 +571,40 @@ describe("tool steps (spec 038)", () => {
     expect(qaStreamChunkSchema.safeParse({ type: "data-tool", id: "x", data: noId }).success).toBe(
       false,
     );
+  });
+});
+
+describe("sentence provenance (spec 069)", () => {
+  it("lists the three provenance values", () => {
+    expect([...PROVENANCE_VALUES]).toEqual(["documented", "observed", "inferred"]);
+  });
+
+  it("accepts a sentence with provenance and a disagreement", () => {
+    expect(sentenceViewSchema.safeParse(sentence).success).toBe(true);
+    const withDisagreement = {
+      ...sentence,
+      provenance: "observed",
+      disagreement: { a: "S2", b: "S5", live: "S5" },
+    };
+    expect(sentenceViewSchema.parse(withDisagreement).disagreement).toEqual({
+      a: "S2",
+      b: "S5",
+      live: "S5",
+    });
+    expect(
+      sentenceViewSchema.safeParse({
+        ...sentence,
+        disagreement: { a: "S2", b: "S5", live: null },
+      }).success,
+    ).toBe(true);
+  });
+
+  it("allows null provenance and rejects an unknown value or a missing field", () => {
+    expect(sentenceViewSchema.safeParse({ ...sentence, provenance: null }).success).toBe(true);
+    expect(sentenceViewSchema.safeParse({ ...sentence, provenance: "guessed" }).success).toBe(
+      false,
+    );
+    const { provenance: _omitted, ...without } = sentence;
+    expect(sentenceViewSchema.safeParse(without).success).toBe(false);
   });
 });

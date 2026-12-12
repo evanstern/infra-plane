@@ -111,6 +111,9 @@ export const placeEntities = (
             ]
           : null;
       }
+      case "share":
+        // A NAS share is not a log source of its own (spec 060); the log store cannot place it.
+        return null;
       case "service": {
         const s = world.services.find((x) => x.name === e.name);
         if (!s) return null;

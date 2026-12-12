@@ -17,6 +17,7 @@ import type {
   DocumentService,
   DriftService,
   DrillService,
+  EvalService,
   Gate,
   HealthService,
   HygieneService,
@@ -34,6 +35,7 @@ import type {
   ReportService,
   RuntimeInventoryService,
   SchedulerService,
+  StorageService,
   TimelineService,
 } from "@infra-plane/core";
 import type { FakeLogStore } from "@infra-plane/logs-fake";
@@ -69,6 +71,8 @@ export interface AppDeps {
   readonly operations?: import("./agent-runtime-wiring.js").OperationsBinding;
   /** Health service; absent when no health source and no runtime is configured (spec 045). Start-up builds and starts it. */
   readonly health?: HealthService;
+  /** Storage service; absent when no storage is configured (spec 060). Start-up builds and starts it. */
+  readonly storage?: StorageService;
   /** Alert service; absent when alerts are not configured (spec 059). Start-up builds and starts it. */
   readonly alerts?: AlertService;
   /** Detector service, the `detectors` health source; absent with the alert service. */
@@ -99,6 +103,8 @@ export interface AppDeps {
   readonly scheduler?: SchedulerService;
   /** The report service (spec 054); createApp builds one when omitted. */
   readonly reports?: ReportService;
+  /** The answer-quality eval service (spec 068); createApp builds one when omitted. */
+  readonly evals?: EvalService;
   /** Start-up passes the late binding of the scheduler it built; createApp binds its report service to it. */
   readonly reportBinding?: ReportBinding;
   /** Confirm, cancel and undo of record writes; createApp builds one over the operation registry when omitted (tests inject one with record operations). */
@@ -135,6 +141,8 @@ export interface AppServices extends AppDeps {
   readonly dependencies?: DependencyService;
   /** Agent reports: weekly digests (spec 054). */
   readonly reports: ReportService;
+  /** Answer-quality evals: golden sets and their runs (spec 068). */
+  readonly evals: EvalService;
   /** Runbook search and document reads over the document sources (spec 053). */
   readonly documents: DocumentService;
 }

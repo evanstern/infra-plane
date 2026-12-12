@@ -23,6 +23,7 @@ const sentence = (index: number, handles: string[]): SentenceView => ({
   citations: handles.map(cite),
   uncited: false,
   heading: false,
+  provenance: null,
 });
 
 const verdict = (

@@ -42,6 +42,7 @@ import type { Qa } from "../qa.js";
 import type { QaReview } from "../qa-review.js";
 import type { RuntimeInventoryService } from "../runtime-inventory.js";
 import type { SchedulerService } from "../scheduler/service.js";
+import type { StorageService } from "../storage/service.js";
 import type { TimelineService } from "../timeline.js";
 
 /** The services operations read, as the core's own interface (was McpServices in apps/mcp). */
@@ -72,6 +73,8 @@ export interface OperationServices {
   readonly logs?: LogService;
   /** The coverage matrix over the catalog and the other services (spec 046). */
   readonly coverage?: CoverageService;
+  /** The storage service; present when storage is configured (spec 060). */
+  readonly storage?: StorageService;
   /** The drift service; present when a desired-state source is configured (spec 056). */
   readonly drift?: DriftService;
   /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */

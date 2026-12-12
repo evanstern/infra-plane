@@ -108,7 +108,7 @@
   },
   "reservedHues": {
     "warn": {
-      "states": ["destructive"],
+      "states": ["destructive", "full"],
       "files": [
         "packages/ui/src/styles/tokens.css",
         "packages/ui/src/lib/states.ts",
@@ -134,7 +134,8 @@
         "Run",
         "Drift",
         "Update",
-        "Hygiene"
+        "Hygiene",
+        "Capacity"
       ]
     },
     {

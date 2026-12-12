@@ -85,6 +85,11 @@ services:
       # apps/server/src/index.ts and packages/logs-fake). 9504 and 9505 are the storage and mount
       # controls.
       - "127.0.0.1:9506:9506"
+      # Out-of-band control of the fake storage instances and the fake mount probe (spec 060:
+      # volume status and use, a stale mount, a remount outcome; see packages/storage-fake and
+      # packages/mount-fake).
+      - "127.0.0.1:9504:9504"
+      - "127.0.0.1:9505:9505"
     environment:
       # The image sets NODE_ENV=production, which forbids plain-HTTP OIDC. The demo needs it.
       NODE_ENV: development
@@ -120,6 +125,11 @@ services:
       # Restore drills (spec 049): a fake pool of throwaway targets; the fake VMs' backups restore
       # into it, and no hypervisor is touched.
       IP_DRILL: fake
+      # Storage health (spec 060): two fake storage instances (five shares), a fake mount probe
+      # with three client mounts on the fake VMs, and 60 days of seeded capacity history.
+      IP_STORAGE: fake
+      IP_STORAGE_CONTROL_PORT: "9504"
+      IP_MOUNT_CONTROL_PORT: "9505"
       # Service catalog (spec 046): the demo's in-memory catalog, placed on the fake runtime's stacks.
       IP_CATALOG: fake
       # Desired vs actual (spec 056): a fake declared source for the demo stacks, with one image

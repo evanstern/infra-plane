@@ -15,6 +15,7 @@ import type {
   DetectorService,
   DriftService,
   DrillService,
+  EvalService,
   Gate,
   HealthService,
   HygieneService,
@@ -31,6 +32,7 @@ import type {
   ReportService,
   RuntimeInventoryService,
   SchedulerService,
+  StorageService,
   TimelineService,
 } from "@infra-plane/core";
 import type { SessionManager, SessionRecord } from "./auth/session.js";
@@ -61,6 +63,8 @@ export interface ApiServices {
   readonly health?: HealthService;
   /** The log service; absent when no log store is configured (spec 061). */
   readonly logs?: LogService;
+  /** The storage service; absent when no storage is configured (spec 060). */
+  readonly storage?: StorageService;
   /** The alert service; absent when alerts are not configured: every alert route is 404 (spec 059). */
   readonly alerts?: AlertService;
   /** The detector service; present with the alert service. */
@@ -89,6 +93,8 @@ export interface ApiServices {
   readonly timeline: TimelineService;
   /** Agent reports: weekly digests (spec 054). */
   readonly reports: ReportService;
+  /** Answer-quality evals: golden sets and their runs (spec 068). */
+  readonly evals: EvalService;
 }
 
 export interface ApiEnv {

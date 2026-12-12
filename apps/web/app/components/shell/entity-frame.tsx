@@ -8,7 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@infra-plane/ui/components/ui/dropdown-menu";
 import { cn } from "@infra-plane/ui/lib/utils";
-import { Boxes, ChevronDown, Container, Monitor, Server } from "lucide-react";
+import { Boxes, ChevronDown, Container, HardDrive, Monitor, Server } from "lucide-react";
 import { useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { type EntityKind, type EntityTab, visibleTabs } from "~/lib/entity-tabs";
@@ -20,6 +20,7 @@ const KIND_ICONS: Record<EntityKind, typeof Server> = {
   vm: Monitor,
   stack: Container,
   service: Boxes,
+  share: HardDrive,
 };
 
 export interface Crumb {

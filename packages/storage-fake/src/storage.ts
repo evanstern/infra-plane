@@ -1,0 +1,139 @@
+// In-memory storage port (ADR-0032): serves the contract suite, the tests of the layers above and
+// the demo stack. Control methods change it out of band, like an incident would.
+import {
+  PortError,
+  type ShareProtocol,
+  type StorageCapabilities,
+  type StoragePort,
+  type StorageShare,
+  type StorageVolume,
+  type VolumeStatus,
+} from "@infra-plane/core";
+
+export interface FakeVolumeSeed {
+  readonly id: string;
+  readonly name: string;
+  readonly status?: VolumeStatus;
+  readonly totalBytes: number | null;
+  readonly usedBytes: number | null;
+}
+
+export interface FakeShareSeed {
+  readonly name: string;
+  readonly volumeId: string | null;
+  readonly protocols?: readonly ShareProtocol[];
+  readonly usedBytes: number | null;
+  readonly quotaBytes?: number | null;
+}
+
+export interface FakeStorageSeed {
+  /** The instance name from configuration; no `/`. */
+  readonly instance: string;
+  readonly kind?: string;
+  readonly volumes: readonly FakeVolumeSeed[];
+  readonly shares: readonly FakeShareSeed[];
+  readonly clock?: () => Date;
+}
+
+export interface FakeStorage extends StoragePort {
+  setVolumeStatus(id: string, status: VolumeStatus): void;
+  setVolumeUse(id: string, usedBytes: number | null): void;
+  setShareUse(name: string, usedBytes: number | null): void;
+  setShareQuota(name: string, quotaBytes: number | null): void;
+  /** While on, every call throws Unreachable. */
+  setUnreachable(on: boolean): void;
+  /** While on, every call throws Forbidden. */
+  setForbidden(on: boolean): void;
+  dropCapability(capability: keyof StorageCapabilities): void;
+}
+
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+
+export const createFakeStorage = (seed: FakeStorageSeed): FakeStorage => {
+  if (seed.instance === "" || seed.instance.includes("/"))
+    throw new PortError("Invalid", "a storage instance name is not empty and has no slash");
+  const clock = seed.clock ?? (() => new Date());
+  const caps: Mutable<StorageCapabilities> = { volumes: true, shares: true, quotas: true };
+  let unreachable = false;
+  let forbidden = false;
+  const volumes = new Map<string, Mutable<FakeVolumeSeed>>();
+  for (const v of seed.volumes) volumes.set(v.id, { ...v });
+  const shares = new Map<string, Mutable<FakeShareSeed>>();
+  for (const s of seed.shares) shares.set(s.name, { ...s });
+
+  const volume = (id: string) => {
+    const v = volumes.get(id);
+    if (!v) throw new PortError("Invalid", `no volume ${id} in ${seed.instance}`);
+    return v;
+  };
+  const share = (name: string) => {
+    const s = shares.get(name);
+    if (!s) throw new PortError("Invalid", `no share ${name} in ${seed.instance}`);
+    return s;
+  };
+  const gate = (deadline: Date): void => {
+    if (unreachable) throw new PortError("Unreachable", `${seed.instance} cannot be reached`);
+    if (forbidden) throw new PortError("Forbidden", `${seed.instance} refused the credential`);
+    if (deadline.getTime() <= clock().getTime())
+      throw new PortError("Unreachable", `${seed.instance} read past its deadline`);
+  };
+
+  return {
+    instance: seed.instance,
+    kind: seed.kind ?? "fake",
+    capabilities: () => ({ ...caps }),
+    async listVolumes(deadline) {
+      gate(deadline);
+      if (!caps.volumes)
+        throw new PortError("Unsupported", `${seed.instance} does not report volumes`);
+      const at = clock();
+      return [...volumes.values()].map(
+        (v): StorageVolume => ({
+          id: v.id,
+          name: v.name,
+          status: v.status ?? "normal",
+          totalBytes: v.totalBytes,
+          usedBytes: v.usedBytes,
+          at,
+        }),
+      );
+    },
+    async listShares(deadline) {
+      gate(deadline);
+      if (!caps.shares)
+        throw new PortError("Unsupported", `${seed.instance} does not report shares`);
+      const at = clock();
+      return [...shares.values()].map(
+        (s): StorageShare => ({
+          name: s.name,
+          volumeId: s.volumeId,
+          protocols: [...(s.protocols ?? ["nfs"])],
+          usedBytes: s.usedBytes,
+          quotaBytes: caps.quotas ? (s.quotaBytes ?? null) : null,
+          at,
+        }),
+      );
+    },
+    setVolumeStatus(id, status) {
+      volume(id).status = status;
+    },
+    setVolumeUse(id, usedBytes) {
+      volume(id).usedBytes = usedBytes;
+    },
+    setShareUse(name, usedBytes) {
+      share(name).usedBytes = usedBytes;
+    },
+    setShareQuota(name, quotaBytes) {
+      share(name).quotaBytes = quotaBytes;
+    },
+    setUnreachable(on) {
+      unreachable = on;
+    },
+    setForbidden(on) {
+      forbidden = on;
+    },
+    dropCapability(capability) {
+      caps[capability] = false;
+    },
+  };
+};

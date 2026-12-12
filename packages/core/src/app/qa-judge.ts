@@ -6,6 +6,7 @@
 //
 // The answer record is updated by compare-and-set after each verdict.
 import type { AnswerRecord, Level3Reason, Level3Verdict } from "../domain/answer.js";
+import { deriveProvenance } from "../domain/provenance.js";
 import { isPortError } from "../ports/errors.js";
 import type { LlmProviderPort } from "../ports/llm-provider.js";
 import type { RecordStorePort } from "../ports/record-store.js";
@@ -185,8 +186,17 @@ export const judgeAnswer = async (
   }
   closed = true;
   await chain;
+  // Provenance settles once every verdict is in (spec 069 D2): a sentence whose only live
+  // citation was ruled unsupported falls back to documented, or to none.
   await write((r) => ({
     ...r,
+    sentences: r.sentences.map((s) => ({
+      ...s,
+      provenance: deriveProvenance(
+        { ...s, inferred: s.provenance === "inferred" && !s.disagreement },
+        r.handles,
+      ),
+    })),
     level3: outcome === "deadline" ? "deadline" : "finished",
     finishedAt: deps.clock().toISOString(),
   }));

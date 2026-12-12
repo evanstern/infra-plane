@@ -47,10 +47,18 @@ import {
   drillsResponseSchema,
   type EntityHealthView,
   type ErrorCode,
+  type EvalRunList,
+  type EvalRunView,
+  type EvalSetList,
   entityHealthSchema,
   errorEnvelopeSchema,
+  evalRunListSchema,
+  evalRunViewSchema,
+  evalSetListSchema,
   type FactDisagreement,
+  type ForecastDetail,
   factDisagreementSchema,
+  forecastDetailSchema,
   type HealthReportView,
   type HygieneEntityView,
   type HygieneReportView,
@@ -80,6 +88,8 @@ import {
   logPageSchema,
   logQueryPageSchema,
   logStoreViewSchema,
+  type MountProbeStatusView,
+  mountProbeStatusSchema,
   type NewSinceQuery,
   type NotificationSettingsView,
   notificationSettingsViewSchema,
@@ -116,21 +126,29 @@ import {
   type ScheduleUpdateRequest,
   type ScheduleView,
   type SchemaOf,
+  type ShareDetail,
+  type ShareView,
   type SnapshotListView,
   type SnapshotView,
   type StackDetail,
   type StackDrift,
   type StartInvestigationRequest,
   type StartRunRequest,
+  type StorageInstanceView,
+  type StorageReport,
   type SubjectDetailView,
   scheduleDeleteResponseSchema,
   scheduleListSchema,
   scheduleRunSchema,
   scheduleRunsPageSchema,
   scheduleSchema,
+  shareDetailSchema,
+  shareViewSchema,
   snapshotListSchema,
   stackDetailSchema,
   stackDriftSchema,
+  storageInstanceViewSchema,
+  storageReportSchema,
   subjectDetailSchema,
   type TestSendResult,
   type TimelinePage,
@@ -703,6 +721,33 @@ export function writeReport(csrf: string | null): Promise<Report> {
 
 export const reportPath = (id: string): string => `/agents/reports/${encodeURIComponent(id)}`;
 
+// ---- Answer-quality evals (spec 068) ----
+
+export type { EvalRunList, EvalRunView, EvalSetList };
+
+export function listEvalSets(): Promise<EvalSetList> {
+  return request("/api/evals/sets", null, evalSetListSchema);
+}
+
+export function listEvalRuns(): Promise<EvalRunList> {
+  return request("/api/evals/runs?limit=100", null, evalRunListSchema);
+}
+
+export function getEvalRun(id: string): Promise<EvalRunView> {
+  return request(`/api/evals/runs/${encodeURIComponent(id)}`, null, evalRunViewSchema);
+}
+
+/** Starts a run and returns at once with the run in state `running`. */
+export function startEvalRun(set: string, csrf: string | null): Promise<EvalRunView> {
+  return request("/api/evals/runs", csrf, evalRunViewSchema, jsonPost({ set }));
+}
+
+export function cancelEvalRun(id: string, csrf: string | null): Promise<EvalRunView> {
+  return request(`/api/evals/runs/${encodeURIComponent(id)}/cancel`, csrf, evalRunViewSchema, {
+    method: "POST",
+  });
+}
+
 // ---- Unified health (spec 045) ----
 
 export type HealthReport = HealthReportView;
@@ -852,6 +897,21 @@ export function getNewSince(query: NewSinceQuery = {}): Promise<PatternReport> {
   const qs = p.toString();
   return request(`/api/logs/new-since${qs ? `?${qs}` : ""}`, null, patternReportSchema);
 }
+// ---- Storage health (spec 060) ----
+
+export type { ForecastDetail, MountProbeStatusView, ShareDetail, ShareView, StorageInstanceView };
+export type StorageReportView = StorageReport;
+
+/** A deployment with no storage answers 404 on every storage route; that reads as none. */
+async function orAbsent<T>(read: () => Promise<T>, absent: T): Promise<T> {
+  try {
+    return await read();
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return absent;
+    throw e;
+  }
+}
+
 // ---- Desired vs actual (spec 056) ----
 
 export type { DriftReport, FactDisagreement, StackDrift };
@@ -875,6 +935,51 @@ export async function getStackDrift(host: string, stack: string): Promise<StackD
   }
 }
 
+export const getStorageInstances = (): Promise<StorageInstanceView[]> =>
+  orAbsent(() => request("/api/storage/instances", null, storageInstanceViewSchema.array()), []);
+
+export const getStorageProbes = (): Promise<MountProbeStatusView[]> =>
+  orAbsent(() => request("/api/storage/probes", null, mountProbeStatusSchema.array()), []);
+
+export const getStorageShares = (): Promise<ShareView[]> =>
+  orAbsent(() => request("/api/storage/shares", null, shareViewSchema.array()), []);
+
+/** The report, or null when no storage is configured. */
+export const getStorageReport = (): Promise<StorageReportView | null> =>
+  orAbsent(() => request("/api/storage/report", null, storageReportSchema), null);
+
+/** One share with its forecast; null when storage is absent or the share is not known. */
+export const getStorageShare = (instance: string, share: string): Promise<ShareDetail | null> =>
+  orAbsent(
+    () =>
+      request(
+        `/api/storage/shares/${encodeURIComponent(instance)}/${encodeURIComponent(share)}`,
+        null,
+        shareDetailSchema,
+      ),
+    null,
+  );
+
+/** The forecast of a share, volume or VM disk; null when there is none to read. */
+export const getStorageForecast = (subject: string): Promise<ForecastDetail | null> =>
+  orAbsent(
+    () =>
+      request(`/api/storage/forecast/${encodeURIComponent(subject)}`, null, forecastDetailSchema),
+    null,
+  );
+
+/** "Remount" on a declared client mount: a plan, never a write on click. */
+export function createRemountPlan(
+  params: { host: string; mountPoint: string; share: string },
+  csrf: string | null,
+): Promise<Plan> {
+  return request("/api/plans", csrf, planSchema, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action: "storage.remount", params }),
+  });
+}
+
 /** GET /api/services/:name/disagreements: catalog facts that live state contradicts. */
 export function getServiceDisagreements(name: string): Promise<FactDisagreement[]> {
   return request(
@@ -883,6 +988,7 @@ export function getServiceDisagreements(name: string): Promise<FactDisagreement[
     factDisagreementSchema.array(),
   );
 }
+
 // ---- Dependency map (spec 055) ----
 
 export type { BlastRadiusView, DependenciesResponse, DependencyGraphView };

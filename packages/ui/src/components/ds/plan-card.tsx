@@ -53,6 +53,8 @@ export function expectedResult(plan: PlanDetail): string {
       return "The snapshots named in the plan are deleted. They cannot be restored.";
     case "vm.backup":
       return "A new backup of the VM exists on the backup storage. The VM keeps running.";
+    case "storage.remount":
+      return "The mount answers and reads ok after a lazy unmount and a mount. Processes holding files on it lose them.";
     default:
       return "";
   }
@@ -105,9 +107,11 @@ const targetName = (plan: PlanDetail): string =>
 const targetLabel = (plan: PlanDetail) =>
   plan.target.kind === "workload"
     ? `${plan.target.workloadName} (on ${plan.target.host})`
-    : plan.target.kind === "drill"
-      ? `${plan.target.name} (drill target ${plan.target.targetId})`
-      : `${plan.target.name} (VMID ${plan.target.vmid})`;
+    : plan.target.kind === "mount"
+      ? plan.target.name
+      : plan.target.kind === "drill"
+        ? `${plan.target.name} (drill target ${plan.target.targetId})`
+        : `${plan.target.name} (VMID ${plan.target.vmid})`;
 
 /**
  * The amber band of a destructive plan. The one place the hue is drawn, so the plan page and the
@@ -320,6 +324,30 @@ export function PlanCard({
             <span className="font-medium">{targetName(plan)}</span>{" "}
             {plan.target.kind === "workload" ? (
               <>on host {plan.target.host}</>
+            ) : plan.target.kind === "mount" ? (
+              <span data-slot="mount-target">
+                at mount point <span className="font-mono">{plan.target.mountPoint}</span> of share{" "}
+                <Link
+                  to={`/estate/shares/${plan.target.share
+                    .split("/")
+                    .map((part) => encodeURIComponent(part))
+                    .join("/")}`}
+                  className="font-mono underline"
+                >
+                  {plan.target.share}
+                </Link>{" "}
+                on host <span className="font-mono">{plan.target.host}</span>
+                {plan.target.vmid !== null ? (
+                  <>
+                    {" "}
+                    (
+                    <Link to={`/estate/vms/${plan.target.vmid}`} className="font-mono underline">
+                      VMID {plan.target.vmid}
+                    </Link>
+                    )
+                  </>
+                ) : null}
+              </span>
             ) : plan.target.kind === "drill" ? (
               <>drill target {plan.target.targetId}</>
             ) : (
@@ -414,6 +442,17 @@ export function PlanCard({
                 <dt className="text-fg-muted">Image digest</dt>
                 <dd className="font-mono">{plan.fingerprint.imageDigest ?? "none"}</dd>
               </>
+            ) : "mountPoint" in plan.fingerprint ? (
+              <>
+                <dt className="text-fg-muted">State</dt>
+                <dd className="font-mono">{plan.fingerprint.state}</dd>
+                <dt className="text-fg-muted">Mount point</dt>
+                <dd className="font-mono">{plan.fingerprint.mountPoint}</dd>
+                <dt className="text-fg-muted">Share</dt>
+                <dd className="font-mono">{plan.fingerprint.share}</dd>
+                <dt className="text-fg-muted">Source</dt>
+                <dd className="font-mono">{plan.fingerprint.source ?? "none"}</dd>
+              </>
             ) : "backupExists" in plan.fingerprint ? (
               <>
                 <dt className="text-fg-muted">Backup</dt>
@@ -444,9 +483,11 @@ export function PlanCard({
             Apply is refused if the{" "}
             {"workloadId" in plan.fingerprint
               ? "workload"
-              : "backupExists" in plan.fingerprint
-                ? "backup"
-                : "VM"}{" "}
+              : "mountPoint" in plan.fingerprint
+                ? "mount"
+                : "backupExists" in plan.fingerprint
+                  ? "backup"
+                  : "VM"}{" "}
             no longer matches this state.
           </p>
         </section>

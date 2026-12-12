@@ -31,6 +31,7 @@ const answerSeed = (over: Partial<AnswerRecord>): AnswerRecord => ({
       uncited: false,
       droppedMarkers: 0,
       heading: false,
+      provenance: null,
       citations: [
         { handle: "S1", level1: "pass", level2: "n/a", level3: "checking", level3Reason: null },
         { handle: "S2", level1: "pass", level2: "n/a", level3: "supported", level3Reason: null },
