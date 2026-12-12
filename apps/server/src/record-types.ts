@@ -13,4 +13,6 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "answer",
   "restore-proof",
   "inbox-disposition",
+  "agent-runtime",
+  "agent-run",
 ];

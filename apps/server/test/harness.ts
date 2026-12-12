@@ -3,11 +3,14 @@
 import { createArchiveBackupSource } from "@infra-plane/backup-archive";
 import { createHypervisorBackupSource } from "@infra-plane/backup-hypervisor";
 import {
+  type AgentRunService,
+  type AgentRuntimeService,
   type AuditEntry,
   type BackupService,
   type BackupSourcePort,
   type CatalogService,
   type CoverageService,
+  createAgentKeyService,
   createAuditService,
   createBackupService,
   createGate,
@@ -29,6 +32,7 @@ import { FAKE_OPERATOR_GROUP, type FakeIssuer, startFakeIssuer } from "@infra-pl
 import { createOidcIdentity } from "@infra-plane/identity-oidc";
 import { createMemoryStore } from "@infra-plane/store-memory";
 import type { Hono } from "hono";
+import { buildAgentServices } from "../src/agent-runtime-wiring.js";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { AppEnv } from "../src/env.js";
@@ -55,6 +59,8 @@ export interface Harness {
   readonly backups: BackupService;
   /** The workload-runtime inventory, when the harness was started with one. */
   readonly runtime: RuntimeInventoryService | null;
+  /** The agent runtime and run services the app serves; `agentRuns.poll()` is one follower tick. */
+  readonly agent: { agentRuntimes: AgentRuntimeService; agentRuns: AgentRunService };
   /** The health service the app serves: the one given, or the one createApp built over the runtime. */
   readonly health: HealthService | null;
   /** Moves the app clock (sessions, keys, probe cache) forward. */
@@ -84,6 +90,8 @@ export const startHarness = async (
     coverage?: CoverageService;
     /** A registry holding record operations: the confirmations service settles over it. */
     recordRegistry?: OperationRegistry;
+    /** IP_AGENT_RUNTIME=fake: the scripted agent runtime is offered and configured (spec 052). */
+    agentRuntime?: "fake";
   } = {},
 ): Promise<Harness> => {
   const issuer = await startFakeIssuer({
@@ -106,6 +114,7 @@ export const startHarness = async (
     IP_OIDC_OPERATOR_GROUP: FAKE_OPERATOR_GROUP,
     IP_OIDC_ALLOW_INSECURE_HTTP: "true",
     IP_HYPERVISOR: "fake",
+    ...(opts.agentRuntime ? { IP_AGENT_RUNTIME: opts.agentRuntime } : {}),
   });
   const identity = await createOidcIdentity({
     issuerUrl: config.oidc.issuer,
@@ -165,7 +174,15 @@ export const startHarness = async (
     },
   });
   await backups.refreshNow();
+  const agent = buildAgentServices({
+    config,
+    store,
+    clock,
+    gate,
+    agentKeys: createAgentKeyService(store, clock),
+  });
   const app = createApp({
+    ...agent,
     config,
     store,
     identity,
@@ -218,6 +235,7 @@ export const startHarness = async (
     gate,
     backups,
     runtime: opts.runtime ?? null,
+    agent,
     health: opts.health ?? null,
     advance: (ms) => {
       offset += ms;

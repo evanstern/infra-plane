@@ -39,6 +39,7 @@ import {
 } from "@infra-plane/core";
 import { createMcpHandler, type McpServices } from "@infra-plane/mcp";
 import { Hono } from "hono";
+import { buildAgentServices } from "./agent-runtime-wiring.js";
 import { buildBackupService } from "./backups-wiring.js";
 import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
@@ -191,6 +192,17 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       inventory: domain.inventory,
       clock: deps.clock,
     });
+  const agentKeys = createAgentKeyService(deps.store, deps.clock);
+  const agent =
+    deps.agentRuntimes && deps.agentRuns
+      ? { agentRuntimes: deps.agentRuntimes, agentRuns: deps.agentRuns }
+      : buildAgentServices({
+          config: deps.config,
+          store: deps.store,
+          clock: deps.clock,
+          gate: deps.gate ?? domain.gate,
+          agentKeys,
+        });
   const inbox =
     deps.inbox ??
     createInboxService({
@@ -198,6 +210,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       clock: deps.clock,
       backups,
       inventory: domain.inventory,
+      runs: agent.agentRuns,
       ...(health ? { health } : {}),
     });
   // Service catalog (spec 046): the configured one, and the coverage matrix over it. Both read the
@@ -241,7 +254,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       clock: deps.clock,
       publicUrl: deps.config.publicUrl,
     }),
-    agentKeys: createAgentKeyService(deps.store, deps.clock),
+    agentKeys,
+    ...agent,
     inventory: domain.inventory,
     gate: deps.gate ?? domain.gate,
     backups,

@@ -1,4 +1,5 @@
 export * from "./app/agent-keys.js";
+export * from "./app/agent-runs/index.js";
 export * from "./app/assist/index.js";
 export * from "./app/audit-service.js";
 export * from "./app/backups.js";
