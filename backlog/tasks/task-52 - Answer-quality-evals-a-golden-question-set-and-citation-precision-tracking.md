@@ -1,10 +1,11 @@
 ---
 id: TASK-52
 title: 'Answer-quality evals: a golden question set and citation-precision tracking'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:52:56Z'
+updated_date: '2026-12-12T03:13:16Z'
 labels:
   - placeholder
   - roadmap
@@ -33,6 +34,20 @@ ordinal: 51000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A demo golden set runs in CI against fakes and fails below its thresholds, naming the case
+- [ ] #2 Citation precision and recall, abstention accuracy, judge-verified rate and latency are scored per case and per run
+- [ ] #3 The operator runs a site set from Settings and sees metrics and a trend across runs, with no site data in the repo
+- [ ] #4 Judge replies in common non-canonical shapes parse; parse is recorded only for unreadable replies
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/068-answer-evals. Phase 1 scoring, runner, judge parse, demo set and CI; phase 2 records, API, Settings page, e2e. Open questions (metric set; where real-gateway runs live) asked by decision card 2026-12-12; draft follows the recommended answers.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
