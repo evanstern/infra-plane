@@ -26,8 +26,8 @@
 ## Phase 3: Core
 
 - [x] T006 Gate family `stack` (deploy, rollback; previews; fingerprint R5; streaming R4); tests
-- [ ] T007 Deploy records, Timeline source events, `list_deploys`, `plan_change` stack actions, Inbox kind `deploy.failed`; golden tool lists; tests
-- [ ] T008 Redaction test (FR-006, SC-002)
+- [x] T007 Deploy records, Timeline source events, `list_deploys`, `plan_change` stack actions, Inbox kind `deploy.failed`; golden tool lists; tests
+- [x] T008 Redaction test (FR-006, SC-002)
 
 ## Phase 4: Server and API
 

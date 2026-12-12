@@ -307,6 +307,12 @@ importers:
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@infra-plane/deploy-exec':
+        specifier: workspace:*
+        version: link:../../packages/deploy-exec
+      '@infra-plane/deploy-fake':
+        specifier: workspace:*
+        version: link:../../packages/deploy-fake
       '@infra-plane/desired-fake':
         specifier: workspace:*
         version: link:../../packages/desired-fake
