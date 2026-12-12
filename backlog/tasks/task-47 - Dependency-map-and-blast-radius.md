@@ -1,10 +1,11 @@
 ---
 id: TASK-47
 title: Dependency map and blast radius
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:52:55Z'
+updated_date: '2026-12-12T00:14:02Z'
 labels:
   - placeholder
   - roadmap
@@ -35,8 +36,26 @@ ordinal: 46000
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Phase 1: dependency contracts, catalog dependsOn, plan blastRadius
+- [ ] #2 Phase 2: sources, graph, blast radius, plan_change stores it, operations
+- [ ] #3 Phase 3: catalog adapters, demo data, wiring, HTTP routes
+- [ ] #4 Phase 4: blast radius list on plan page and block, Dependencies tab, Depends on rows
+- [ ] #5 Phase 5: /estate/map with view handle and assist profile
+- [ ] #6 Phase 6: e2e and docs; CI check, e2e, gitleaks and deny-list green
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec set at specs/055-dependency-map (orchestrator-authored, on the recommended answer to the W2-OC-1 card: discover infrastructure links, declare service links in the catalog). One sonnet-implementer per phase or phase pair. Merges only after the operator answers the card.
+<!-- SECTION:PLAN:END -->
+
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Product design (TASK-96): Lives on the Dependencies tab, as the blast radius list on the plan page and plan block, and as the Estate map view (docs/design/product/SPEC.md sections 7.2, 8.1, 14.3). Carries the blast radius list (docs/design/design-system/additions-proposal.md section 4.6); the diagram block is TASK-95's.
+
+Spec: specs/055-dependency-map
 <!-- SECTION:NOTES:END -->
