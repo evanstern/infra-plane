@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T04:12:06Z'
+updated_date: '2026-12-12T04:42:13Z'
 labels:
   - placeholder
   - roadmap
@@ -75,6 +75,8 @@ Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 (review fixes: ADR-0033 Loki first, stale-results notice after Draft, counts chart; served= from the implementer's report)
 
 Merged origin/main (alerts, drift, drills, dependencies) as a union; logs demo control port moved to 9506 (9503 alerts; 9504 and 9505 reserved for storage and mount). pnpm check green except store-postgres#test (no Docker). e2e logs, gallery, alerts specs pass against a native demo stack.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
