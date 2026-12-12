@@ -68,10 +68,11 @@ export const qaRoutes = (): Hono<ApiEnv> => {
           profileId: b.profileId ?? null,
           context: b.context ?? null,
           leftOut: b.leftOut ?? null,
+          personalSources: b.personalSources ?? null,
         },
       },
       async (actor, produced) => {
-        const { question, conversationId, profileId, context, leftOut } = parseInput(
+        const { question, conversationId, profileId, context, leftOut, personalSources } = parseInput(
           turnRequestSchema,
           raw,
         );
@@ -82,6 +83,7 @@ export const qaRoutes = (): Hono<ApiEnv> => {
           profileId: profileId ?? "base",
           context: context ?? {},
           leftOut: leftOut ?? false,
+          personalSources: personalSources ?? false,
         });
         produced.target = {
           answerId: claim.answer.id,

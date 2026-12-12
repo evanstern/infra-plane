@@ -166,6 +166,8 @@ export const answerRecordSchema = z.object({
     routed: z.array(z.string()),
     timedOut: z.array(z.string()),
     failed: z.array(z.string()),
+    /** Personal sources the operator switched on for this turn (spec 071). Older records read as []. */
+    optedIn: z.array(z.string()).default([]),
   }),
   handles: z.array(handleEntrySchema),
   sentences: z.array(sentenceEntrySchema),
