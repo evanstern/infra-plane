@@ -3,11 +3,11 @@ id: TASK-53
 title: >-
   Knowledge capture: lessons, decisions and runbook changes from chat, as
   artifacts
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T05:13:33Z'
+updated_date: '2026-12-12T06:11:59Z'
 labels:
   - placeholder
   - roadmap
@@ -40,10 +40,10 @@ ordinal: 52000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A lesson and a decision captured from a conversation land in the knowledge store after one confirmation, with Undo, and are audited
-- [ ] #2 A runbook change opens a draft pull request through the forge port after a diff confirmation; the conversation links to it
-- [ ] #3 An abstained answer can open a research item in the inbox
-- [ ] #4 ADR-0051 is Accepted; the GitHub change adapter passes its contract tests
+- [x] #1 A lesson and a decision captured from a conversation land in the knowledge store after one confirmation, with Undo, and are audited
+- [x] #2 A runbook change opens a draft pull request through the forge port after a diff confirmation; the conversation links to it
+- [x] #3 An abstained answer can open a research item in the inbox
+- [x] #4 ADR-0051 is Accepted; the GitHub change adapter passes its contract tests
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -60,4 +60,16 @@ Product design (TASK-96): Lives as a 'Capture' action on a conversation in Ask a
 Dispatch: tier=sonnet pinned=sonnet served=claude-sonnet-5-5
 
 Operator answers 2026-12-12 05:03Z (decision cards): confirm card with Undo; research items in the inbox. Phase 1 (T001-T005) done; check baseline only.
+
+Dispatch: tier=sonnet pinned=sonnet served=claude-sonnet-5-5
+
+Dispatch: tier=sonnet pinned=sonnet served=claude-sonnet-5-5
+
+Phase 2 (T006-T010) done; second dispatch merged TASK-49 and regenerated a hand-edited pnpm-lock.yaml with pnpm install. Check 247/248 (store-postgres baseline).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Knowledge capture (spec 072, ADR-0051 amends ADR-0011 §8 for knowledge writes). Capture on a conversation drafts a lesson, decision or runbook change; lessons and decisions go to the knowledge store (KnowledgeStorePort; Akashic and fake adapters) after one confirmation showing the exact entry, with 15-minute Undo; runbook changes open a draft pull request through ForgeChangePort (GitHub and fake) after a diff confirmation. Abstained answers can open a research.open inbox item. IP_KNOWLEDGE_STORE, IP_CHANGE_REPOS; docs/knowledge-capture.md; e2e and screens.
+<!-- SECTION:FINAL_SUMMARY:END -->
