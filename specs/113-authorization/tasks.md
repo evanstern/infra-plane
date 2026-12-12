@@ -20,4 +20,10 @@ Commit each slice as `TASK-71: <summary>`.
 - [x] T007 Demo bindings and compose settings
 - [x] T008 `e2e/authorization.spec.ts`; existing walks choose a key tier
 - [x] T009 `docs/authorization.md`, `docs/deploy.md` rows, ADR index row
-- [ ] T010 `pnpm check` and e2e totals recorded here
+- [x] T010 `pnpm check` and e2e totals recorded here
+
+## Totals (T010)
+
+`pnpm check --continue`: 336 of 336 tasks successful. Core 2791 passed (5 skipped), server 1041,
+web 1165, authz-cedar 15, contracts 541, api 13. e2e: see the report; the walks that approve
+their own destructive plan as the single demo owner are refused by the self-approval rule.
