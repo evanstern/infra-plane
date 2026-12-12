@@ -12,6 +12,7 @@ import { DrillLeftoverBody } from "./drill-leftover-body";
 import { HygieneBody } from "./hygiene-body";
 import { IacDriftedBody } from "./iac-drifted-body";
 import { NetworkOutOfSyncBody } from "./network-body";
+import { ResearchOpenBody } from "./research-open-body";
 import { SecretBody } from "./secret-body";
 import { StorageWillFillBody } from "./storage-will-fill-body";
 
@@ -45,6 +46,9 @@ registerEvidenceBody("alert.group", AlertGroupBody);
 registerEvidenceBody("hygiene.attention", HygieneBody);
 // The drill kind of spec 049 names the target left behind and the plan whose teardown failed.
 registerEvidenceBody("drill.leftover", DrillLeftoverBody);
+
+// A research item of spec 072 shows the question, the sources searched and why it abstained.
+registerEvidenceBody("research.open", ResearchOpenBody);
 // The secret kind of spec 057 shows the secret's rule, age and the stacks that reference it.
 registerEvidenceBody("secret.rotation-overdue", SecretBody);
 // The deploy kind of spec 058 shows the failed deploy's revisions and the runner's last events.

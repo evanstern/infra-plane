@@ -29,6 +29,7 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "network-sync",
   "dns-managed",
   "eval-run",
+  "research-item",
   "drift-check",
   "reconcile-setting",
 ];

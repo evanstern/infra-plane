@@ -24,6 +24,10 @@ import {
   backupCapabilitiesSchema,
   backupStateSchema,
   blastRadiusSchema,
+  type CaptureDraft,
+  type CaptureDraftRequest,
+  type CaptureOptions,
+  type CaptureSubmitResponse,
   type CatalogEntryView,
   type CatalogList,
   type CatalogPutRequest,
@@ -31,6 +35,9 @@ import {
   type Coverage,
   type CreatedAgentKey,
   type CreatedAgentRuntime,
+  captureDraftSchema,
+  captureOptionsSchema,
+  captureSubmitResponseSchema,
   catalogEntrySchema,
   catalogListSchema,
   confirmationViewSchema,
@@ -126,6 +133,7 @@ import {
   type ReconcileView,
   type RecordProofRequest,
   type RecordsResponse,
+  type ResearchOpened,
   type RestoreProofView,
   type RoutesResponse,
   type RunList,
@@ -133,6 +141,7 @@ import {
   type RunView,
   reconcileViewSchema,
   recordsResponseSchema,
+  researchOpenedSchema,
   restoreProofSchema,
   revokedAgentKeySchema,
   revokedAgentRuntimeSchema,
@@ -523,6 +532,57 @@ export function settleConfirmation(
     headers: { "content-type": "application/json" },
     body: JSON.stringify(action === "confirm" && reason ? { reason } : {}),
   });
+}
+
+/** The capture kinds this deployment offers, and the repositories a runbook change may target (spec 072). */
+export function getCaptureOptions(): Promise<CaptureOptions> {
+  return request("/api/qa/capture", null, captureOptionsSchema);
+}
+
+/** The assistant's draft of a capture from a conversation, for the operator to edit. */
+export function draftCapture(
+  conversationId: string,
+  body: CaptureDraftRequest,
+  csrf: string | null,
+): Promise<CaptureDraft> {
+  return request(
+    `/api/qa/conversations/${encodeURIComponent(conversationId)}/capture/draft`,
+    csrf,
+    captureDraftSchema,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    },
+  );
+}
+
+/** Puts the edited draft on the conversation as one confirmation to settle. */
+export function submitCapture(
+  conversationId: string,
+  body: { answerId?: string; draft: CaptureDraft },
+  csrf: string | null,
+): Promise<CaptureSubmitResponse> {
+  return request(
+    `/api/qa/conversations/${encodeURIComponent(conversationId)}/capture`,
+    csrf,
+    captureSubmitResponseSchema,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    },
+  );
+}
+
+/** Opens a research item in the inbox for an abstained answer (spec 072 D5). */
+export function openResearchItem(answerId: string, csrf: string | null): Promise<ResearchOpened> {
+  return request(
+    `/api/qa/answers/${encodeURIComponent(answerId)}/research`,
+    csrf,
+    researchOpenedSchema,
+    { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
+  );
 }
 
 export function applyPlan(id: string, csrf: string | null): Promise<Plan> {

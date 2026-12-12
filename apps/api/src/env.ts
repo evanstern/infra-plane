@@ -31,6 +31,7 @@ import type {
   LogService,
   NetworkService,
   Qa,
+  QaCapture,
   QaConfirmations,
   QaReview,
   Reconciler,
@@ -111,6 +112,8 @@ export interface ApiServices {
   readonly agentRuns: AgentRunService;
   /** Confirm, cancel and undo of a record write the assistant asked for (spec 040). */
   readonly qaConfirmations: QaConfirmations;
+  /** Capture from a conversation: draft, submit, open a research item (spec 072). */
+  readonly qaCapture: QaCapture;
   readonly timeline: TimelineService;
   /** Agent reports: weekly digests (spec 054). */
   readonly reports: ReportService;

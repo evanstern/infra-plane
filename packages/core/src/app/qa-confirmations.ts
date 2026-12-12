@@ -40,6 +40,10 @@ export interface QaConfirmations {
   undo(actor: Actor, answerId: string, confirmationId: string): Promise<ConfirmationView>;
 }
 
+/** A settled link is a path of this app, or an https URL, or a knowledge URN (shown, not followed). */
+const settledLinkOk = (href: string): boolean =>
+  href.startsWith("/") || /^https?:\/\//.test(href) || href.startsWith("urn:infra-plane:");
+
 export const createQaConfirmations = (opts: QaConfirmationsOptions): QaConfirmations => {
   const { store, clock, registry } = opts;
 
@@ -148,6 +152,11 @@ export const createQaConfirmations = (opts: QaConfirmationsOptions): QaConfirmat
     if (op.mark === "run" && href !== null) {
       await settle(answerId, "confirmed", { link: { href, label: "Open the run" } });
     }
+    // A capture links the pull request or the entry's URN (spec 072).
+    const settled = op.settledLink?.(value) ?? null;
+    if (settled !== null && settledLinkOk(settled.href)) {
+      await settle(answerId, "confirmed", { link: settled });
+    }
     if (op.inverse) {
       const parsed = op.input.safeParse(confirmation.input);
       if (parsed.success) {
@@ -157,7 +166,11 @@ export const createQaConfirmations = (opts: QaConfirmationsOptions): QaConfirmat
         };
         const cur = await getAnswerRecord(store, answerId);
         if (cur?.confirmation) {
-          return confirmationView(await settle(answerId, "confirmed", { undo }));
+          const undoUntil =
+            op.undoWindowMs === undefined
+              ? {}
+              : { undoUntil: new Date(clock().getTime() + op.undoWindowMs).toISOString() };
+          return confirmationView(await settle(answerId, "confirmed", { undo, ...undoUntil }));
         }
       }
     }
@@ -175,6 +188,12 @@ export const createQaConfirmations = (opts: QaConfirmationsOptions): QaConfirmat
     const { answer, confirmation } = await load(actor, answerId, confirmationId);
     if (confirmation.state !== "confirmed" || !confirmation.undo) {
       throw new QaError("not-pending", "there is nothing to undo");
+    }
+    if (
+      confirmation.undoUntil !== undefined &&
+      clock().getTime() >= Date.parse(confirmation.undoUntil)
+    ) {
+      throw new QaError("expired", "Undo is no longer offered; remove the entry where it lives");
     }
     const inverse = registry.get(confirmation.undo.operation);
     // Undo runs a record write only; an inverse of any other effect never runs from here.

@@ -8,6 +8,7 @@ export * from "./alerts.js";
 export * from "./assist.js";
 export * from "./audit.js";
 export * from "./backups.js";
+export * from "./capture.js";
 export * from "./catalog.js";
 export * from "./coverage.js";
 export * from "./dependencies.js";

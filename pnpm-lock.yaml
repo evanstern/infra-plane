@@ -367,6 +367,12 @@ importers:
       '@infra-plane/identity-oidc':
         specifier: workspace:*
         version: link:../../packages/identity-oidc
+      '@infra-plane/knowledge-akashic':
+        specifier: workspace:*
+        version: link:../../packages/knowledge-akashic
+      '@infra-plane/knowledge-fake':
+        specifier: workspace:*
+        version: link:../../packages/knowledge-fake
       '@infra-plane/llm-fake':
         specifier: workspace:*
         version: link:../../packages/llm-fake
@@ -895,6 +901,38 @@ importers:
       '@infra-plane/identity-fake':
         specifier: workspace:*
         version: link:../identity-fake
+
+  packages/knowledge-akashic:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+      '@infra-plane/source-akashic':
+        specifier: workspace:*
+        version: link:../source-akashic
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@modelcontextprotocol/client':
+        specifier: 2.5.0
+        version: 2.5.0
+      '@modelcontextprotocol/server':
+        specifier: 2.5.0
+        version: 2.5.0
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
+  packages/knowledge-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
 
   packages/llm-fake:
     dependencies:
