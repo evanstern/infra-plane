@@ -11,6 +11,6 @@ Commit as `TASK-113 T0xx: <summary>`. Tests first.
 ## Phase 2: Web
 
 - [x] T003 Web tests, then build: Settings → Host access (table, source badges, status, add and edit form with key names only, test connection, disable, enable, reset), read-only note in fake mode
-- [ ] T004 e2e (not run locally)
+- [x] T004 e2e (not run locally)
 - [ ] T005 Screenshots into `specs/064-host-access-settings/screens/`
 - [ ] T006 `pnpm check` and record totals
