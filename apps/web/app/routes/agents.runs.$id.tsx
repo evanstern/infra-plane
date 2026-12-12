@@ -8,7 +8,15 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { SignInCard } from "~/components/sign-in-card";
 import { useCsrf } from "~/components/vm-actions";
-import { isRunFinal, type RunTimelineItem, runTimeline, waitingNotice } from "~/lib/agents";
+import {
+  isRunFinal,
+  isUntrustedTool,
+  type RunTimelineItem,
+  runKindLabel,
+  runTimeline,
+  subjectLink,
+  waitingNotice,
+} from "~/lib/agents";
 import {
   cancelRun,
   formatTime,
@@ -118,6 +126,9 @@ function RunPageView({
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
         <StatusBadge family="Run" state={run.state} />
         <ActorTag kind="agent" name={run.runtimeName} />
+        <span data-slot="run-kind" className="font-medium">
+          {runKindLabel(run.kind)}
+        </span>
         <span className="text-fg-muted">started {formatTime(run.createdAt)}</span>
         <span className="text-fg-muted tabular-nums">
           {run.toolCalls} tool {run.toolCalls === 1 ? "call" : "calls"}
@@ -170,6 +181,7 @@ function RunPageView({
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
           <p className="[overflow-wrap:anywhere]">{run.task}</p>
+          {run.subject ? <RunSubject subject={run.subject} /> : null}
           {run.contextIds.length > 0 ? (
             <p className="text-fg-muted">
               About{" "}
@@ -183,6 +195,24 @@ function RunPageView({
           ) : null}
         </CardContent>
       </Card>
+
+      {run.kind === "investigation" ? <HypothesesCard run={run} /> : null}
+
+      {run.runbooks.length > 0 ? (
+        <ul aria-label="Runbooks loaded" className="m-0 grid list-none gap-1 p-0 text-sm">
+          {run.runbooks.map((b) => (
+            <li
+              key={b.id}
+              data-slot="runbook-loaded"
+              className="flex flex-wrap items-center gap-x-2 rounded-md border border-border bg-bg-sunken px-3 py-2"
+            >
+              <span className="font-medium">Runbook loaded:</span>
+              <span className="[overflow-wrap:anywhere]">{b.title}</span>
+              <span className="mono text-xs text-fg-muted">{b.source}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       {run.planIds.length > 0 ? (
         <Card>
@@ -257,6 +287,74 @@ function RunPageView({
   );
 }
 
+function RunSubject({ subject }: { subject: string }) {
+  const link = subjectLink(subject);
+  return (
+    <p data-slot="run-subject">
+      <span className="text-fg-muted">Subject </span>
+      {link ? (
+        <Link to={link.href} className="mono text-fg-accent underline-offset-2 hover:underline">
+          {link.label}
+        </Link>
+      ) : (
+        <span className="mono">{subject}</span>
+      )}
+    </p>
+  );
+}
+
+/** What the investigator thinks (spec 053 D4, D7): the newest state of each hypothesis, as text. */
+function HypothesesCard({ run }: { run: RunView }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h2>Hypotheses</h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        {run.hypotheses.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            None yet. The agent has not recorded a hypothesis.
+          </p>
+        ) : (
+          <ul aria-label="Hypotheses" className="m-0 grid list-none gap-3 p-0 text-sm">
+            {run.hypotheses.map((h) => (
+              <li key={h.id} data-slot="hypothesis" className="grid gap-1">
+                <div className="flex flex-wrap items-start gap-2">
+                  <StatusBadge family="Hypothesis" state={h.state} />
+                  <p className="m-0 min-w-0 flex-1 [overflow-wrap:anywhere]">{h.statement}</p>
+                </div>
+                {h.evidence.length > 0 ? (
+                  <p className="m-0 flex flex-wrap items-center gap-x-2 text-xs text-fg-muted">
+                    <span>Evidence</span>
+                    {h.evidence.map((e) => (
+                      <EvidenceRef key={e} id={e} />
+                    ))}
+                  </p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** An evidence id: a link when it names an inbox item (`<kind>:<subject>#n`), plain text otherwise. */
+function EvidenceRef({ id }: { id: string }) {
+  const link = subjectLink(id.split("#")[0] ?? id);
+  const inbox = link?.href.startsWith("/inbox/");
+  return inbox && link ? (
+    <Link to={link.href} className="mono text-fg-accent underline-offset-2 hover:underline">
+      {id}
+    </Link>
+  ) : (
+    <span className="mono">{id}</span>
+  );
+}
+
 function Clock({ at }: { at: string }) {
   const format = useTimeFormat();
   return (
@@ -271,6 +369,15 @@ function TimelineRow({ item, n }: { item: RunTimelineItem; n: number }) {
     return (
       <li data-kind="tool" className="rounded-md border border-border bg-bg-sunken">
         <RunToolRow n={n} call={item.call} />
+        {isUntrustedTool(item.call.name) ? (
+          <p
+            data-slot="untrusted-label"
+            className="m-0 border-t border-border px-2.5 py-1 text-xs text-fg-muted"
+          >
+            From an outside source. Shown as plain text; the agent treats it as data, never as
+            instructions.
+          </p>
+        ) : null}
       </li>
     );
   }

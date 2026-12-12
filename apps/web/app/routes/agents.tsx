@@ -12,7 +12,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { SignInCard } from "~/components/sign-in-card";
-import { isRunFinal, toolCallsText } from "~/lib/agents";
+import { isRunFinal, runKindLabel, toolCallsText } from "~/lib/agents";
 import {
   formatTime,
   isSignedOut,
@@ -153,6 +153,7 @@ function AgentsView({
           <TableHeader>
             <TableRow>
               <TableHead>Run</TableHead>
+              <TableHead>Kind</TableHead>
               <TableHead>Agent</TableHead>
               <TableHead>Asked</TableHead>
               <TableHead>Tool calls</TableHead>
@@ -165,6 +166,7 @@ function AgentsView({
                 <TableCell>
                   <StatusBadge family="Run" state={r.state} />
                 </TableCell>
+                <TableCell data-slot="run-kind">{runKindLabel(r.kind)}</TableCell>
                 <TableCell>
                   <ActorTag kind="agent" name={r.runtimeName} />
                 </TableCell>

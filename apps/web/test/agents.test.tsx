@@ -433,6 +433,7 @@ describe("Settings > Agent runtimes", () => {
     expect(post?.body).toEqual({
       name: "hermes-example",
       kind: "hermes",
+      role: "general",
       baseUrl: "https://hermes.example.internal",
       apiKeyEnv: "HERMES_API_KEY",
     });

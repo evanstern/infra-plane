@@ -16,7 +16,7 @@
 
 ## Phase 2: Web and UI
 
-- [ ] T007 Web: Investigate on alert inbox items; Settings role choice; run page Hypotheses,
+- [x] T007 Web: Investigate on alert inbox items; Settings role choice; run page Hypotheses,
       Runbook loaded, subject; kind on the Agents page
 - [ ] T008 Chat: `start_investigation` offered with the "starts a run" mark, confirmation,
       link to the run
