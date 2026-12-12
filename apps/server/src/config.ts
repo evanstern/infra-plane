@@ -238,6 +238,22 @@ export interface Config {
     readonly apiUrl: string;
   } | null;
   /**
+   * Knowledge capture (spec 072): where lessons and decisions are written. Null when
+   * IP_KNOWLEDGE_STORE is unset; the demo (`fakeSource`) wires the fake store itself. `akashic`
+   * uses the connection in `akashic`.
+   */
+  readonly knowledge: { readonly store: "akashic" | "fake" } | null;
+  /**
+   * Runbook changes (spec 072 D4, D6): the repositories a draft pull request may target, with the
+   * token that writes to them. Null when IP_CHANGE_REPOS is unset; the demo wires the fake forge.
+   * The token is a secret.
+   */
+  readonly change: {
+    readonly repos: readonly string[];
+    readonly token: string;
+    readonly apiUrl: string;
+  } | null;
+  /**
    * MCP search/fetch servers configured as context sources (spec 071), from IP_MCP_SOURCES_FILE.
    * Empty when unset. Each token comes from the variable its entry names (or that variable's
    * `_FILE` twin) and is a secret.
@@ -399,6 +415,12 @@ const schema = z.object({
   // The history source (spec 070): comma-separated `owner/name` repositories, a read-only token,
   // and the API root (a GitHub Enterprise host is `https://<host>/api/v3`).
   IP_HISTORY_REPOS: optional,
+  // Knowledge capture (spec 072): where lessons and decisions go (`akashic` or `fake`), and the
+  // repositories a runbook change may open a draft pull request against (needs a write token).
+  IP_KNOWLEDGE_STORE: z
+    .enum(["akashic", "fake"], { error: 'must be "akashic" or "fake"' })
+    .optional(),
+  IP_CHANGE_REPOS: optional,
   IP_GITHUB_TOKEN: optional,
   IP_GITHUB_API_URL: optional,
   // Golden sets of a deployment (spec 068): comma-separated `name=path` pairs. Each path is a
@@ -750,49 +772,84 @@ const defaultRead: ReadSecretFile = (path) => readFileSync(path, "utf8");
 const HISTORY_REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
 
 /**
- * Reads IP_HISTORY_REPOS, IP_GITHUB_TOKEN and IP_GITHUB_API_URL (spec 070 D5). A malformed entry
- * or a missing token refuses start-up; problems name the variable and the rule, never a value.
+ * Reads a comma-separated `owner/name` list from `name` (IP_HISTORY_REPOS or IP_CHANGE_REPOS) with
+ * the GitHub token and API root they share (spec 070 D5, spec 072 D6). A malformed entry or a
+ * missing token refuses start-up; problems name the variable and the rule, never a value.
  */
-const readHistory = (
+const readRepoList = (
+  name: "IP_HISTORY_REPOS" | "IP_CHANGE_REPOS",
+  list: string | undefined,
   e: {
-    readonly IP_HISTORY_REPOS?: string | undefined;
     readonly IP_GITHUB_TOKEN?: string | undefined;
     readonly IP_GITHUB_API_URL?: string | undefined;
   },
+  tokenNeed: string,
   problems: string[],
-): Config["history"] => {
-  const list = e.IP_HISTORY_REPOS;
-  if (list === undefined) {
-    if (e.IP_GITHUB_API_URL !== undefined || e.IP_GITHUB_TOKEN !== undefined) {
-      problems.push(
-        "IP_HISTORY_REPOS: is required when IP_GITHUB_TOKEN or IP_GITHUB_API_URL is set",
-      );
-    }
-    return null;
-  }
+  /** The shared token and API root were already checked for the other list. */
+  sharedChecked = false,
+): { repos: string[]; token: string; apiUrl: string } | null => {
+  if (list === undefined) return null;
   const start = problems.length;
   const repos: string[] = [];
   const entries = list.split(",").map((x) => x.trim());
   entries.forEach((entry, i) => {
     if (!HISTORY_REPO.test(entry)) {
-      problems.push(
-        `IP_HISTORY_REPOS: entry ${i + 1} must be owner/name, for example example/infra`,
-      );
+      problems.push(`${name}: entry ${i + 1} must be owner/name, for example example/infra`);
     } else if (repos.includes(entry)) {
-      problems.push(`IP_HISTORY_REPOS: entry ${i + 1} is listed twice`);
+      problems.push(`${name}: entry ${i + 1} is listed twice`);
     } else {
       repos.push(entry);
     }
   });
-  if (e.IP_GITHUB_TOKEN === undefined) {
-    problems.push("IP_GITHUB_TOKEN: is required when IP_HISTORY_REPOS is set (a read-only token)");
+  if (e.IP_GITHUB_TOKEN === undefined && !sharedChecked) {
+    problems.push(`IP_GITHUB_TOKEN: is required when ${name} is set (${tokenNeed})`);
   }
   const apiUrl = (e.IP_GITHUB_API_URL ?? "https://api.github.com").replace(/\/+$/, "");
-  if (!httpUrl.safeParse(apiUrl).success) {
+  if (!httpUrl.safeParse(apiUrl).success && !sharedChecked) {
     problems.push("IP_GITHUB_API_URL: must be an http(s) URL");
   }
   if (problems.length > start || e.IP_GITHUB_TOKEN === undefined) return null;
   return { repos, token: e.IP_GITHUB_TOKEN, apiUrl };
+};
+
+/**
+ * Reads IP_HISTORY_REPOS and IP_CHANGE_REPOS with IP_GITHUB_TOKEN and IP_GITHUB_API_URL. A token
+ * or API root with neither list refuses start-up. The API URL problem is reported once.
+ */
+const readGithub = (
+  e: {
+    readonly IP_HISTORY_REPOS?: string | undefined;
+    readonly IP_CHANGE_REPOS?: string | undefined;
+    readonly IP_GITHUB_TOKEN?: string | undefined;
+    readonly IP_GITHUB_API_URL?: string | undefined;
+  },
+  problems: string[],
+): { history: Config["history"]; change: Config["change"] } => {
+  if (
+    e.IP_HISTORY_REPOS === undefined &&
+    e.IP_CHANGE_REPOS === undefined &&
+    (e.IP_GITHUB_API_URL !== undefined || e.IP_GITHUB_TOKEN !== undefined)
+  ) {
+    problems.push(
+      "IP_HISTORY_REPOS: is required when IP_GITHUB_TOKEN or IP_GITHUB_API_URL is set (or set IP_CHANGE_REPOS)",
+    );
+  }
+  const history = readRepoList(
+    "IP_HISTORY_REPOS",
+    e.IP_HISTORY_REPOS,
+    e,
+    "a read-only token",
+    problems,
+  );
+  const change = readRepoList(
+    "IP_CHANGE_REPOS",
+    e.IP_CHANGE_REPOS,
+    e,
+    "a token with Contents and Pull requests write",
+    problems,
+    e.IP_HISTORY_REPOS !== undefined,
+  );
+  return { history, change };
 };
 
 /** Names the built-in sources use; an MCP source may not take one (spec 071 D3). */
@@ -1498,7 +1555,23 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   } else if (e.IP_FAKE_SOURCE_CONTROL_PORT !== undefined) {
     problems.push("IP_FAKE_SOURCE_CONTROL_PORT: is only allowed with IP_FAKE_SOURCE=true");
   }
-  const history = readHistory(e, problems);
+  const { history, change } = readGithub(e, problems);
+  let knowledge: Config["knowledge"] = null;
+  if (e.IP_KNOWLEDGE_STORE === "akashic") {
+    if (akashic === null) {
+      problems.push(
+        "IP_KNOWLEDGE_STORE: akashic needs the Akashic connection; set IP_AKASHIC_URL (and IP_AKASHIC_TOKEN when the endpoint needs one)",
+      );
+    } else {
+      knowledge = { store: "akashic" };
+    }
+  } else if (e.IP_KNOWLEDGE_STORE === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_KNOWLEDGE_STORE: fake is not allowed when NODE_ENV=production");
+    } else {
+      knowledge = { store: "fake" };
+    }
+  }
   const mcpSources =
     e.IP_MCP_SOURCES_FILE === undefined
       ? []
@@ -1755,6 +1828,8 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     akashic,
     fakeSource,
     history,
+    knowledge,
+    change,
     mcpSources,
     evalSets,
     runtime,

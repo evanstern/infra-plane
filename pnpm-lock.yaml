@@ -349,6 +349,12 @@ importers:
       '@infra-plane/identity-oidc':
         specifier: workspace:*
         version: link:../../packages/identity-oidc
+      '@infra-plane/knowledge-akashic':
+        specifier: workspace:*
+        version: link:../../packages/knowledge-akashic
+      '@infra-plane/knowledge-fake':
+        specifier: workspace:*
+        version: link:../../packages/knowledge-fake
       '@infra-plane/llm-fake':
         specifier: workspace:*
         version: link:../../packages/llm-fake

@@ -128,6 +128,12 @@ const capture = async (
   };
 };
 
+/** Undo of a capture is offered for 15 minutes (spec 072 D2). */
+export const UNDO_WINDOW_MS = 15 * 60_000;
+
+const urnLink = (r: Record<string, unknown>) =>
+  typeof r.urn === "string" ? { href: r.urn, label: r.urn } : null;
+
 const knowledgeAudit = {
   target: (a: { conversationId: string }) => ({ conversationId: a.conversationId }),
   resultTarget: (r: Record<string, unknown>) => ({
@@ -147,6 +153,8 @@ export const knowledgeCaptureLesson = defineOperation({
   audit: knowledgeAudit,
   preview: (ctx, a) => capturePreview(ctx, { type: "lesson", ...a }),
   inverse: { operation: UNDO_CAPTURE_OPERATION_ID, input: (_a, r) => ({ urn: r.urn }) },
+  undoWindowMs: UNDO_WINDOW_MS,
+  settledLink: urnLink,
   run: (ctx, a) => capture(ctx, { type: "lesson", ...a }),
 });
 
@@ -161,6 +169,8 @@ export const knowledgeCaptureDecision = defineOperation({
   audit: knowledgeAudit,
   preview: (ctx, a) => capturePreview(ctx, { type: "decision", ...a }),
   inverse: { operation: UNDO_CAPTURE_OPERATION_ID, input: (_a, r) => ({ urn: r.urn }) },
+  undoWindowMs: UNDO_WINDOW_MS,
+  settledLink: urnLink,
   run: (ctx, a) => capture(ctx, { type: "decision", ...a }),
 });
 
@@ -234,6 +244,8 @@ export const forgeOpenRunbookChange = defineOperation({
       prNumber: r.number,
     }),
   },
+  settledLink: (r) =>
+    typeof r.url === "string" ? { href: r.url, label: `Pull request #${String(r.number)}` } : null,
   preview: async ({ services }, a) => {
     const change = forgeOf(services, a.repo);
     const before = await change.port.readFile(

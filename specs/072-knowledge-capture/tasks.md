@@ -10,7 +10,7 @@
 
 ## Phase 2: Wiring, UI, inbox, docs
 
-- [ ] T006 Config and wiring; startup validation
+- [x] T006 Config and wiring; startup validation
 - [ ] T007 Web: Capture menu, draft editor, confirmations (diff for runbook), settled line, Undo
 - [ ] T008 `research.open` inbox kind and the abstain action
 - [ ] T009 Docs: `docs/knowledge-capture.md`, deploy variables, token scopes

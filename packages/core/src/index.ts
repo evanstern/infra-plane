@@ -43,6 +43,7 @@ export * from "./app/knowledge-draft.js";
 export * from "./app/operations/index.js";
 export * from "./app/plan-display.js";
 export * from "./app/qa.js";
+export * from "./app/qa-capture.js";
 export * from "./app/qa-confirmations.js";
 export * from "./app/qa-freshness.js";
 export * from "./app/qa-judge.js";

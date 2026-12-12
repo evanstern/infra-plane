@@ -341,6 +341,13 @@ export interface Operation<I = unknown, O = Record<string, unknown>> {
   readonly preview?: (ctx: OperationContext, input: I) => Promise<RecordPreview>;
   /** `record` operations only: how to undo the write; absent means no Undo. */
   readonly inverse?: OperationInverse<I, O>;
+  /** How long after the write Undo is offered, in ms (spec 072: 15 minutes); absent: no limit. */
+  readonly undoWindowMs?: number;
+  /**
+   * `record` operations only: where the write's result lives (spec 072): a pull request URL or the
+   * new entry's URN. The confirmation's settled line shows it. A null result shows none.
+   */
+  readonly settledLink?: (result: O) => { readonly href: string; readonly label: string } | null;
   readonly audit?: OperationAudit<I, O>;
   run(ctx: OperationContext, input: I): Promise<O>;
 }

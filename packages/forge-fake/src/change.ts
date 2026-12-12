@@ -7,6 +7,7 @@ import {
   type OpenPullRequestRequest,
   PortError,
 } from "@infra-plane/core";
+import { DEMO_FORGE_REPO, DEMO_RUNBOOK_CONTENT, DEMO_RUNBOOK_PATH } from "./demo.js";
 
 export interface FakeOpenedPullRequest extends OpenPullRequestRequest {
   readonly number: number;
@@ -31,6 +32,13 @@ export interface FakeForgeChangeOptions {
   /** Files already on the default branch. */
   readonly files?: readonly { repo: string; path: string; content: string }[];
 }
+
+/** The demo's change side: `example/infra` holding the demo runbook file. */
+export const createDemoForgeChange = (): FakeForgeChange =>
+  createFakeForgeChange({
+    repos: [DEMO_FORGE_REPO],
+    files: [{ repo: DEMO_FORGE_REPO, path: DEMO_RUNBOOK_PATH, content: DEMO_RUNBOOK_CONTENT }],
+  });
 
 export const FAKE_CHANGE_URL = "https://forge.example.internal";
 

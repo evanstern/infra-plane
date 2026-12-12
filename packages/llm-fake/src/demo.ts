@@ -210,6 +210,54 @@ export const demoVerdict = (claim: string, excerpt: string): "SUPPORTED" | "UNSU
   return want.filter((w) => have.has(w)).length / want.length >= 0.6 ? "SUPPORTED" : "UNSUPPORTED";
 };
 
+/** The system prompt the core's capture drafting sends (spec 072 D1). */
+const DRAFT_MARKER = "You turn a finished conversation about an infrastructure environment";
+
+const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
+
+/**
+ * The scripted draft of a capture: a JSON object built from the conversation in the prompt, so the
+ * demo can show the draft editor and the confirmation. The last question and answer carry it.
+ */
+const demoDraft = (system: string, user: string): string => {
+  const conversation = user.slice(user.indexOf("Conversation:\n") + "Conversation:\n".length);
+  const turns = [
+    ...conversation.matchAll(
+      /Question: ([^\n]*)\nAnswer: ([\s\S]*?)(?=\n\nQuestion: |\n\nFile: |$)/g,
+    ),
+  ];
+  const last = turns[turns.length - 1];
+  const question = oneLine(last?.[1] ?? "the question");
+  const answer = oneLine(last?.[2] ?? "");
+  const short = question.length > 80 ? `${question.slice(0, 79)}…` : question;
+  const firstSentence = answer.split(/(?<=[.!?])\s/)[0] ?? answer;
+  if (system.includes("Write a decision record")) {
+    return JSON.stringify({
+      title: `Decision: ${short}`,
+      body: "",
+      tags: ["demo", "decision"],
+      context: question,
+      options: [],
+      choice: firstSentence,
+      reasons: answer === firstSentence ? [] : [answer],
+    });
+  }
+  if (system.includes("Write the new content of one runbook file")) {
+    const file = /\n\nFile: ([^\n]+)/.exec(user)?.[1] ?? "runbook.md";
+    const current = /Current content:\n"""\n([\s\S]*)\n"""/.exec(user)?.[1] ?? `# ${file}\n`;
+    return JSON.stringify({
+      title: `Runbook: ${short}`,
+      body: `Adds what the conversation found about: ${question}`,
+      content: `${current.trimEnd()}\n\n## Lesson from a conversation\n\n${answer || question}\n`,
+    });
+  }
+  return JSON.stringify({
+    title: `Lesson: ${short}`,
+    body: answer || question,
+    tags: ["demo", "lesson"],
+  });
+};
+
 const pause = (ms: number, deadline: Date): Promise<void> =>
   new Promise((resolve, reject) => {
     const remaining = deadline.getTime() - Date.now();
@@ -237,6 +285,10 @@ export const createDemoLlm = (options: DemoLlmOptions = {}): LlmProviderPort => 
       const m = /^Claim:\n([\s\S]*)\n\nExcerpt:\n([\s\S]*)$/.exec(user);
       await pause(judgeDelay, req.deadline);
       yield m ? demoVerdict(m[1] as string, m[2] as string) : "UNSUPPORTED";
+      return { stopReason: "stop" };
+    }
+    if (req.messages[0]?.content.includes(DRAFT_MARKER)) {
+      yield demoDraft(req.messages[0].content, user);
       return { stopReason: "stop" };
     }
     const { sources, question } = readPrompt(user);

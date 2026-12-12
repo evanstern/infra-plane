@@ -122,6 +122,8 @@ export const startHarness = async (
     coverage?: CoverageService;
     /** The drift service (spec 056); absent means no desired-state source. */
     drift?: DriftService;
+    /** Knowledge capture ports (spec 072); absent means createApp builds them from the config. */
+    capture?: import("../src/capture-wiring.js").CaptureServices;
     /** A registry holding record operations: the confirmations service settles over it. */
     recordRegistry?: OperationRegistry;
     /** Start the scheduler's ticker (off by default so no test sees a run it did not ask for). */
@@ -290,6 +292,7 @@ export const startHarness = async (
     ...(opts.coverage ? { coverage: opts.coverage } : {}),
     ...(opts.drift ? { drift: opts.drift } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),
+    ...(opts.capture ? { capture: opts.capture } : {}),
     ...(opts.recordRegistry
       ? {
           qaConfirmations: createQaConfirmations({
