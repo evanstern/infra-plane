@@ -19,6 +19,7 @@ import type {
   IdentityPort,
   InboxService,
   InventoryService,
+  LogService,
   Qa,
   QaConfirmations,
   QaReview,
@@ -27,6 +28,7 @@ import type {
   SchedulerService,
   TimelineService,
 } from "@infra-plane/core";
+import type { FakeLogStore } from "@infra-plane/logs-fake";
 import type { Config } from "./config.js";
 import type { QaPorts } from "./qa-wiring.js";
 
@@ -58,6 +60,10 @@ export interface AppDeps {
   readonly catalog?: CatalogService;
   /** Coverage matrix over the catalog; createApp builds it when a catalog exists and this is omitted. */
   readonly coverage?: CoverageService;
+  /** The log service (spec 061); createApp builds it from the configuration when omitted. */
+  readonly logs?: LogService;
+  /** Demo only: the fake store start-up built for its control port, so the app serves the same one. */
+  readonly logsFakeStore?: FakeLogStore;
   /** Cited Q&A ports; createApp builds them from the configuration when omitted. */
   readonly qa?: QaPorts;
   /** The Q&A service; createApp builds one when omitted (start-up builds it to drain it on shutdown). */

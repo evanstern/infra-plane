@@ -334,6 +334,15 @@ importers:
       '@infra-plane/llm-openai':
         specifier: workspace:*
         version: link:../../packages/llm-openai
+      '@infra-plane/logs-fake':
+        specifier: workspace:*
+        version: link:../../packages/logs-fake
+      '@infra-plane/logs-loki':
+        specifier: workspace:*
+        version: link:../../packages/logs-loki
+      '@infra-plane/logs-victoria':
+        specifier: workspace:*
+        version: link:../../packages/logs-victoria
       '@infra-plane/mcp':
         specifier: workspace:*
         version: link:../mcp
@@ -361,6 +370,9 @@ importers:
       '@infra-plane/source-hypervisor':
         specifier: workspace:*
         version: link:../../packages/source-hypervisor
+      '@infra-plane/source-logs':
+        specifier: workspace:*
+        version: link:../../packages/source-logs
       '@infra-plane/source-runtime':
         specifier: workspace:*
         version: link:../../packages/source-runtime

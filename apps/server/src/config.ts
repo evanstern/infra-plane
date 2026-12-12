@@ -6,6 +6,8 @@ import {
   type HealthSourceConfig,
   HOST_ENTITY_PATTERN,
   healthSourceConfigSchema,
+  type LogsConfig,
+  logsConfigSchema,
 } from "@infra-plane/contracts";
 import { isValidTimeZone, type SubjectsConfig } from "@infra-plane/core";
 import { z } from "zod";
@@ -43,6 +45,11 @@ export type HealthConfig =
       readonly sources: readonly HealthSourceConfig[];
       readonly pollSeconds: number;
     };
+
+/** The central log store (spec 061): none, the demo's fake store, or a deployment file. */
+export type LogsStoreConfig =
+  | { readonly source: "fake" }
+  | { readonly source: "file"; readonly file: string; readonly config: LogsConfig };
 
 /** One target of the hygiene hosts file (spec 048, ADR-0029). */
 export interface HygieneTargetEntry {
@@ -142,6 +149,8 @@ export interface Config {
   readonly runbookMatch: string;
   /** Health sources (spec 045). Null when neither IP_HEALTH nor IP_HEALTH_SOURCES_FILE is set. */
   readonly health: HealthConfig | null;
+  /** The central log store (spec 061). Null when neither IP_LOGS nor IP_LOGS_FILE is set. */
+  readonly logs: LogsStoreConfig | null;
   /** Host hygiene (spec 048). Null when neither IP_HYGIENE nor IP_HYGIENE_HOSTS_FILE is set. */
   readonly hygiene: HygieneConfig | null;
   /** The service catalog (spec 046). Null when neither IP_CATALOG nor IP_CATALOG_FILE is set. */
@@ -297,6 +306,8 @@ const schema = z.object({
     .min(5, { error: "must be a whole number from 5 to 3600" })
     .max(3600, { error: "must be a whole number from 5 to 3600" })
     .default(60),
+  IP_LOGS: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_LOGS_FILE: optional,
   IP_HYGIENE: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_HYGIENE_HOSTS_FILE: optional,
   IP_CATALOG: z
@@ -625,6 +636,52 @@ const readHealthSources = (
   return problems.length > start ? null : sources;
 };
 
+/**
+ * Parses and checks the log store file (spec 061); problems name the file and the rule, never a
+ * credential. Each credential is named by an environment variable that must be set.
+ */
+const readLogsFile = (
+  file: string,
+  read: ReadSecretFile,
+  env: Readonly<Record<string, string | undefined>>,
+  problems: string[],
+): LogsConfig | null => {
+  const start = problems.length;
+  const add = (msg: string) => problems.push(`IP_LOGS_FILE: ${file}: ${msg}`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add(`the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = logsConfigSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      add(`${issue.path.join(".")}${issue.path.length > 0 ? ": " : ""}${issue.message}`);
+    }
+    return null;
+  }
+  const st = parsed.data.store;
+  if (st.kind === "fake") add("store: kind fake is only for the demo (IP_LOGS=fake)");
+  else if (st.url === undefined) add("store: url is required");
+  else if (!httpUrl.safeParse(st.url).success) add("store: url must be an http(s) URL");
+  if ((st.usernameEnv === undefined) !== (st.passwordEnv === undefined)) {
+    add("store: usernameEnv and passwordEnv must be set together");
+  }
+  if (st.tokenEnv !== undefined && st.usernameEnv !== undefined) {
+    add("store: tokenEnv is not used with usernameEnv and passwordEnv");
+  }
+  for (const k of ["tokenEnv", "usernameEnv", "passwordEnv"] as const) {
+    const name = st[k];
+    if (name === undefined) continue;
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
+      add(`store: ${k} must be an environment variable name`);
+    else if ((env[name] ?? "") === "") add(`store: ${k} ${name} is not set`);
+  }
+  return problems.length > start ? null : parsed.data;
+};
+
 export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaultRead): Config => {
   const { values, problems } = resolveFiles(env, read);
   // Empty strings count as unset, so `X=` in a compose file means "use the default".
@@ -800,6 +857,19 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       };
     }
   }
+  let logs: LogsStoreConfig | null = null;
+  const logsFile = e.IP_LOGS_FILE;
+  if (e.IP_LOGS !== undefined && logsFile !== undefined) {
+    problems.push("IP_LOGS: not allowed together with IP_LOGS_FILE; choose one");
+  } else if (e.IP_LOGS === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_LOGS: fake is not allowed when NODE_ENV=production");
+    }
+    logs = { source: "fake" };
+  } else if (logsFile !== undefined) {
+    const cfg = readLogsFile(logsFile, read, values, problems);
+    if (cfg) logs = { source: "file", file: logsFile, config: cfg };
+  }
   let hygiene: HygieneConfig | null = null;
   const hygieneFile = e.IP_HYGIENE_HOSTS_FILE;
   if (e.IP_HYGIENE !== undefined && hygieneFile !== undefined) {
@@ -873,6 +943,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     agentPollSeconds: e.IP_AGENT_POLL_SECONDS,
     runbookMatch: e.IP_RUNBOOK_MATCH,
     health,
+    logs,
     hygiene,
     catalog,
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,

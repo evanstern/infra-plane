@@ -17,6 +17,7 @@ import type {
   IdentityPort,
   InboxService,
   InventoryService,
+  LogService,
   Qa,
   QaConfirmations,
   QaReview,
@@ -51,6 +52,8 @@ export interface ApiServices {
   readonly runtime?: RuntimeInventoryService;
   /** The health service; absent when no health source and no runtime is configured (spec 045). */
   readonly health?: HealthService;
+  /** The log service; absent when no log store is configured (spec 061). */
+  readonly logs?: LogService;
   /** The host hygiene service; absent when no hygiene source is configured (spec 048). */
   readonly hygiene?: HygieneService;
   /** The service catalog; absent when none is configured (spec 046). */

@@ -35,6 +35,7 @@ import {
   type HealthService,
   type HygieneService,
   type InventoryService,
+  type LogService,
   type OperationServices,
   operationRegistry,
   type Qa,
@@ -48,6 +49,7 @@ import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { buildHealth } from "./health-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
+import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
 import { readiness } from "./readiness.js";
@@ -256,7 +258,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
           ...(health ? { health } : {}),
         })
       : undefined);
-  const qaPorts =
+  const qaBase =
     deps.qa ??
     buildQaPorts(
       deps.config,
@@ -266,6 +268,25 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       runtime ?? undefined,
       health ?? undefined,
     );
+  // The central log store (spec 061): the configured service, and its live Q&A source when this
+  // function built the Q&A ports. Start-up that hands in its own ports adds the source itself.
+  const builtLogs = deps.logs
+    ? null
+    : buildLogs(deps.config, {
+        clock: deps.clock,
+        inventory: domain.inventory,
+        llm: qaBase.llm,
+        ...(runtime ? { runtime } : {}),
+        ...(catalog ? { catalog } : {}),
+        ...(deps.logsFakeStore ? { fakeStore: deps.logsFakeStore } : {}),
+      });
+  const logs: LogService | undefined = deps.logs ?? builtLogs?.service;
+  const qaPorts = deps.qa
+    ? qaBase
+    : withLogsSource(qaBase, builtLogs, {
+        clock: deps.clock,
+        uiBaseUrl: deps.config.publicUrl,
+      });
   const services: AppServices = {
     ...deps,
     sessions: createSessionManager({
@@ -281,6 +302,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
     ...(hygiene ? { hygiene } : {}),
+    ...(logs ? { logs } : {}),
     ...(catalog ? { catalog } : {}),
     ...(coverage ? { coverage } : {}),
     qa: qaPorts,
