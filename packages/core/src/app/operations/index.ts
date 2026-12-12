@@ -32,6 +32,7 @@ import {
   scheduleRuns,
   scheduleUpdate,
 } from "./schedules.js";
+import { listSecrets } from "./secrets.js";
 import { show } from "./show.js";
 import { listSnapshots } from "./snapshots.js";
 import { listTimeline } from "./timeline.js";
@@ -70,6 +71,7 @@ export const operationRegistry = createRegistry([
   getHealthReport,
   getEntityHealth,
   getDrift,
+  listSecrets,
   getHostHygiene,
   listHostHygiene,
   listDrills,
