@@ -1,10 +1,8 @@
 # Feature Specification: Ask the history
 
 **Feature branch:** `claude/project-thread-k8jklu` · **Card:** TASK-50 · **Spec:** 070
-**Status:** Draft. Open questions asked by decision card (W3-OC-1): which forge first
-(recommended: GitHub, Forgejo second); overlap with Akashic (recommended: ADRs and board tasks
-stay in Akashic, the new source adds commits and pull requests). Built on the recommended
-answers.
+**Status:** Final. Operator answers, 2026-12-12 (decision cards): GitHub first (Forgejo a later
+adapter), and ADRs and board tasks stay in Akashic (W3-OC-1).
 
 ## Context
 

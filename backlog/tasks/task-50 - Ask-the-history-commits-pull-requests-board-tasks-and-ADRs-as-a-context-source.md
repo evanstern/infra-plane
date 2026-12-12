@@ -3,11 +3,11 @@ id: TASK-50
 title: >-
   Ask the history: commits, pull requests, board tasks and ADRs as a context
   source
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T04:22:55Z'
+updated_date: '2026-12-12T04:45:03Z'
 labels:
   - placeholder
   - roadmap
@@ -64,4 +64,12 @@ Phase 1 (T001-T005) done; check 183/184 (store-postgres baseline).
 Dispatch: tier=sonnet pinned=sonnet served=claude-sonnet-5-5
 
 Phase 2 (T006-T010) done; check 183/184 (store-postgres baseline); eval:demo 15/15. New assist profile estate.changes on all Changes tabs; VM Changes tab no longer carries the VM-specific tools (follow-up if wanted). Merge waits on Evan's two decision cards (forge first; Akashic overlap).
+
+Operator answers 2026-12-12 04:32Z (decision cards): GitHub first; keep ADRs and tasks in Akashic.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Ask the history (spec 070). New ForgeHistoryPort with GitHub (REST, configurable base URL) and fake adapters; a history context source cites commits and pull requests (versions by sha and head sha + updated time, stale detection, 60 s cache, rate limit = failed source). ADRs and board tasks stay in Akashic. IP_HISTORY_REPOS, IP_GITHUB_TOKEN, IP_GITHUB_API_URL validated at startup; docs/history-source.md. Changes tabs get the estate.changes profile with a why-chip. Demo eval case and e2e.
+<!-- SECTION:FINAL_SUMMARY:END -->
