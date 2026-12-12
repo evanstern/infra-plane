@@ -902,6 +902,42 @@ importers:
         specifier: workspace:*
         version: link:../identity-fake
 
+  packages/image-updates-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/image-updates-registry:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/image-updates-renovate:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@infra-plane/desired-fake':
+        specifier: workspace:*
+        version: link:../desired-fake
+      '@infra-plane/forge-fake':
+        specifier: workspace:*
+        version: link:../forge-fake
+
   packages/knowledge-akashic:
     dependencies:
       '@infra-plane/core':

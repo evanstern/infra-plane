@@ -179,6 +179,15 @@
       "path": "packages/proxy-fake"
     },
     {
+      "path": "packages/image-updates-fake"
+    },
+    {
+      "path": "packages/image-updates-renovate"
+    },
+    {
+      "path": "packages/image-updates-registry"
+    },
+    {
       "path": "packages/proxy-traefik-file"
     },
     {

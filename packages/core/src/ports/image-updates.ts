@@ -14,6 +14,15 @@ import type {
 } from "@infra-plane/contracts";
 import { PortError } from "./errors.js";
 
+// Adapters import only the core, so the neutral nouns they build findings from are re-exported.
+export type {
+  ImageNotChecked,
+  ImageNotes,
+  ImageProposal,
+  ImageUpdateType,
+  ImageUse,
+} from "@infra-plane/contracts";
+
 export interface ImageSourceDescription {
   /** The source's id from configuration. */
   readonly id: string;
