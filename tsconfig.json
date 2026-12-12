@@ -92,6 +92,9 @@
       "path": "packages/source-health"
     },
     {
+      "path": "packages/source-storage"
+    },
+    {
       "path": "packages/source-fake"
     },
     {

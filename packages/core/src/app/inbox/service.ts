@@ -29,8 +29,9 @@ import type { AgentRunService } from "../agent-runs/runs.js";
 import type { BackupService } from "../backups.js";
 import type { HealthService } from "../health.js";
 import type { InventoryService } from "../inventory.js";
+import type { StorageService } from "../storage/service.js";
 import { INBOX_KINDS } from "./kinds.js";
-import type { CollectContext, InboxKind } from "./types.js";
+import type { CollectContext, InboxKind, StorageFact } from "./types.js";
 
 const DAY_MS = 86_400_000;
 const PAGE = 100;
@@ -116,6 +117,8 @@ export interface InboxServiceOptions {
   readonly runs?: Pick<AgentRunService, "waiting">;
   /** The health service (spec 045); without it the check kinds collect nothing. */
   readonly health?: Pick<HealthService, "report">;
+  /** The storage service (spec 060); without it `storage.will-fill` collects nothing. */
+  readonly storage?: Pick<StorageService, "report" | "forecast">;
   /** Defaults to the built kinds; a slice (or a test) passes its own list. */
   readonly kinds?: readonly InboxKind[];
 }
@@ -158,6 +161,25 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
     return out;
   };
 
+  /** The filling and full subjects with their forecasts; a storage read that fails gives none. */
+  const storageFacts = async (): Promise<StorageFact[]> => {
+    if (!opts.storage) return [];
+    try {
+      const report = await opts.storage.report();
+      const facts: StorageFact[] = [];
+      for (const subject of report.subjects) {
+        if (subject.capacity !== "filling" && subject.capacity !== "full") continue;
+        const instance = "instance" in subject ? subject.instance : null;
+        const stale =
+          instance !== null && report.instances.some((i) => i.name === instance && !i.reachable);
+        facts.push({ subject, forecast: await opts.storage.forecast(subject.key), stale });
+      }
+      return facts;
+    } catch {
+      return [];
+    }
+  };
+
   /** Every item, ranked, before dispositions; plus the context the kinds saw. */
   const gather = async () => {
     const now = clock();
@@ -169,6 +191,7 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
       inventory: inventory.snapshot(),
       ...(opts.runs ? { waitingRuns: await opts.runs.waiting() } : {}),
       ...(health ? { health: health.report() } : {}),
+      ...(opts.storage ? { storage: await storageFacts() } : {}),
       store,
     };
     const collected = await Promise.all(kinds.map((k) => k.collect(ctx)));

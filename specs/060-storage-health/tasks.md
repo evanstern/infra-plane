@@ -33,7 +33,7 @@
 - [x] T009 Samples (sampling loop, VM disk samples from hypervisor + metrics, retention) tests then implementation
 - [x] T010 Storage service (instances, last-good, mounts, views, report) and `storage` check source (R6) joined to the health service; tests
 - [x] T011 Gate family `storage.remount` (preview, apply, re-probe, Timeline event); operations `list_storage`, `get_share`, `get_storage_forecast`, `propose_remount`; golden tool list; tests
-- [ ] T012 Inbox kind `storage.will-fill`; packages/source-storage; tests
+- [x] T012 Inbox kind `storage.will-fill`; packages/source-storage; tests
 
 ## Phase 4: Server and API
 

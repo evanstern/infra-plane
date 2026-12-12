@@ -122,3 +122,90 @@ web phase. T018 extends it rather than starting it.
 The Dockerfile had no `openssh-client`. It is installed in the runtime stage with `apt-get`, as the
 only added package, before `USER node`. Not built locally (no Docker in the sweep); the layer is the
 standard Debian package install on the pinned `node:26-slim` base.
+
+## D16. Forecast details the research leaves open (R5, T008)
+
+R5 gives the history minimum as "at least 7 days span and at least 24 samples"; the samples count is
+an internal default (`minSamples`, 24), not a config key, because the deployment file carries only
+`minDays`. Two choices R5 does not state: a subject at or past `fullPct` is `full` whatever its
+history (it is a fact, not a forecast), and the live reading counts as one more point once it is
+newer than the newest stored sample, so a share that is already full is named full on the first poll
+and `usedPct` is never older than the last read. A fill date that the fitted line placed before the
+newest sample is moved to the newest sample.
+
+## D17. A source check can name its own entity (R6, T010)
+
+R6 places a mount check on the share "and also on the VM through the host's placement". The health
+service places a check on one entity from its group and name, so one check could not be on both.
+`SourceCheck` (core check-source port) gains two optional fields: `entity` (the key the source
+places the check on; null leaves it unplaced; absent keeps placement by group and name) and
+`alsoEntities` (more entities whose entity view and roll-up include the check; it still lists once
+in the report). The storage service sets `entity` to the share key and `alsoEntities` to `vm:<id>`
+for a mount, and `entity: null` with `alsoEntities` of the shares on it for a volume. No adapter
+changes; the health service uses the fields when present.
+
+## D18. `storage.remount` takes its mount in `params`; the plan target is a `mount` (R3, T011)
+
+The contract names the params `{ host, mountPoint, share }` and the plans API, so the plan request
+carries them in `params` and refuses a top-level `host`, `vmid` or `workloadId` for this action
+(`refinePlanChange`). The plan target is a new variant `{ kind: "mount", host, mountPoint, share,
+name: "<host>:<mountPoint>", vmid }` and the fingerprint
+`{ host, mountPoint, share, source, state, targetCounter }` (drift on every field but `state`);
+both are in `PLAN_ACTIONS`' union types on the wire. `vmid` is the declared mount's VM or null. The
+plan is not destructive: a lazy unmount then mount costs open files, which the preview says in
+words, but nothing is lost. The plan card, the plan list and the chat plan block got the minimum
+branch for the new target (host and share, no node); phase 5 gives the card its own treatment.
+
+## D19. A remount plan and its drift check read the mount (T011)
+
+Plan time and the pre-claim drift check each probe the declared mount once, through the storage
+service's `reprobe`, to capture the source and state. A host the probe cannot read refuses the plan
+or the apply with `unreachable` (and any other probe error with `precheck-failed`). Apply runs the
+probe's remount, then probes again, and the step succeeds only when the mount reads `ok`; a remount
+that ran but left the mount `stale`, `missing` or `read-only` ends `failed`; a re-probe that cannot
+read the host ends `unknown`. Each probe also appends a check result, so the health view moves with
+the plan.
+
+## D20. An applied remount is a `storage.remount` Timeline event (T011)
+
+`apply_change.outcome` entries whose target is a mount map to kind `storage.remount` (summary
+"Remounted <mount point> on <host>: <outcome>", entity the share) instead of `change.applied`; the
+proposal and approval entries keep `plan.proposed` and `plan.approved` on the share's entity. The
+audit source's kind list and its `kinds` filter treat the two as separate kinds.
+
+## D21. A mount no probe has read yet is listed `unreachable` (T010)
+
+A declared mount before its first probe appears on its share with state `unreachable` and the
+current time; it gives no check result, so the check is silent until a probe reads it.
+
+## D22. Inbox items can carry a body; the fingerprint of `storage.will-fill` (T012)
+
+The contract gives the item "body: the chart block". The Inbox item had no body, so the domain item
+and the wire item gain an optional `body: { kind: "chart", chart }` (the chart payload of the
+display contract); the other kinds set none. The kind reads `CollectContext.storage`, a list of
+filling or full subjects with their forecasts that the Inbox service builds from the storage
+service (a failing read gives none). The item has no `since` (the fact has no start), the
+fingerprint is the state plus the fill month, so a dismissal holds until the state changes or the
+fill date moves to another month, and a volume, which has no page, opens the Storage report.
+
+## D23. The golden tool list is in the core until the server wires storage (T011)
+
+`packages/core/test/fixtures/storage-tools.golden.json` pins the four storage tools (name,
+description, hints, requirement, input schema) and their place in the agent set. The server-level
+`tools/list` goldens do not change: with no storage configured the tools are left out. Phase 4
+adds a server golden with storage configured.
+
+## D24. The service's probe status has no wire schema yet (T010)
+
+`StorageService.probes()` returns `MountProbeStatus` (name, kind, remount capability, declared
+mounts, reachable, last read, error) for the Settings section, and `list_storage` serves it. The
+contracts file has no schema for it; phase 4 adds `mountProbeStatusSchema` with the routes.
+
+## D25. Sampling starts after the first read, and skips unreachable instances (T009, T010)
+
+The service starts its sampling loop when its first poll has finished, and samples only instances
+that were read at the last poll, so an outage does not write flat copies of the last good value
+that would bend the forecast. VM disk samples need the VM's disk size and a metrics disk percent;
+`vmMetrics` is a function option so the composition root can read the health report after the
+health service exists (the health service takes the storage check source, so it cannot be built
+first).

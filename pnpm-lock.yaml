@@ -768,6 +768,25 @@ importers:
         specifier: workspace:*
         version: link:../runtime-fake
 
+  packages/source-storage:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@infra-plane/mount-fake':
+        specifier: workspace:*
+        version: link:../mount-fake
+      '@infra-plane/storage-fake':
+        specifier: workspace:*
+        version: link:../storage-fake
+      '@infra-plane/store-memory':
+        specifier: workspace:*
+        version: link:../store-memory
+
   packages/storage-fake:
     dependencies:
       '@infra-plane/core':
