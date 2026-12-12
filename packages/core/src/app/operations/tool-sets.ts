@@ -41,9 +41,11 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_storage_forecast",
     "propose_remount",
     "get_drift",
+    "list_drift_checks",
     "list_secrets",
     "get_host_hygiene",
     "list_host_hygiene",
+    "host_access_list",
     "list_drills",
     "list_deploys",
     "list_routes",
@@ -107,6 +109,11 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "inbox_undo",
   // The service catalog write (spec 046): an operator edits an entry through the web form.
   "update_service",
+  // Host access (spec 064): an operator edits how infra-plane logs in to hosts.
+  "host_access_set",
+  "host_access_disable",
+  "host_access_enable",
+  "host_access_reset",
   // Starts an agent run (spec 053 D3): an operator's decision, confirmed in chat or pressed on an
   // inbox item. No agent key starts a run, the investigator's included.
   "start_investigation",
@@ -170,10 +177,12 @@ export const portFeatures = (
         | "storage"
         | "dependencies"
         | "hygiene"
+        | "hostAccess"
         | "alerts"
         | "detectors"
         | "drills"
         | "drift"
+        | "driftChecks"
         | "logs"
         | "secrets"
         | "deploys"
@@ -197,6 +206,8 @@ export const portFeatures = (
     : {}),
   // The drift service exists when a desired-state source is configured (spec 056).
   ...(services.drift ? { drift: { sources: true } } : {}),
+  // The drift-check service exists when a desired-state source or an IaC workspace is configured (spec 073).
+  ...(services.driftChecks ? { driftChecks: { configured: true } } : {}),
   // The secrets service exists when a secret source is configured (spec 057).
   ...(services.secrets ? { secrets: { sources: true } } : {}),
   // The dependency service exists whenever the hypervisor is configured (spec 055).
@@ -206,6 +217,10 @@ export const portFeatures = (
   ...(services.detectors ? { detectors: { list: true } } : {}),
   // The hygiene service exists when a host-facts source is configured (spec 048).
   ...(services.hygiene ? { hygiene: { hosts: true } } : {}),
+  // Host access exists with hygiene; `write` is false under the demo (spec 064).
+  ...(services.hostAccess
+    ? { hostAccess: { configured: true, write: !services.hostAccess.readOnly } }
+    : {}),
   // The log service exists when a log store is configured; `native` and `draft` say what it can do (spec 061).
   ...(services.logs
     ? {

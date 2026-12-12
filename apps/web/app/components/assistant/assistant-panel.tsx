@@ -54,7 +54,8 @@ export function AssistantPanel() {
   }, [visible]);
 
   const suggestions = useMemo(
-    () => suggestionsForProfile(a.profileId, a.profile, suggestionsFor(a.view)),
+    () =>
+      suggestionsForProfile(a.profileId, a.profile, suggestionsFor(a.view), a.view.subject ?? null),
     [a.profileId, a.profile, a.view],
   );
   const placement: Placement = a.sheet

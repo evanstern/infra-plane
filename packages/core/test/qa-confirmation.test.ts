@@ -111,11 +111,15 @@ describe("the request", () => {
     expect(t.ops.stored.size).toBe(0);
   });
 
-  it("the production record operations are the operator-only inbox, schedule, start_investigation and update_service writes, each with a preview", () => {
+  it("the production record operations are the operator-only inbox, schedule, start_investigation, update_service and host_access writes, each with a preview", () => {
     const records = operationRegistry.list.filter(
       (o) => o.effect === "record" && OPERATOR_ONLY_OPERATIONS.includes(o.id),
     );
     expect(records.map((o) => o.id).sort()).toEqual([
+      "host_access_disable",
+      "host_access_enable",
+      "host_access_reset",
+      "host_access_set",
       "inbox_dismiss",
       "inbox_snooze",
       "inbox_undo",

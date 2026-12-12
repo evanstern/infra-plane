@@ -27,6 +27,9 @@ export type RecordType =
   | "eval-run"
   | "host-facts"
   | "deploy"
+  | "drift-check"
+  | "reconcile-setting"
+  | "host-access"
   | "network-sync"
   | "dns-managed";
 

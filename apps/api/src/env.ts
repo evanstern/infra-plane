@@ -2,6 +2,7 @@
 // package's own interface (spec 027, FR-004). The composition root builds one services object
 // and hands it to createApiApp and createAuthApp; this package constructs no adapter and reads no
 // environment. The server's AppServices and Config satisfy these structurally.
+import type { SourceSettingsEntry } from "@infra-plane/contracts";
 import type {
   AgentKeyService,
   AgentRunService,
@@ -14,11 +15,13 @@ import type {
   DependencyService,
   DeployService,
   DetectorService,
+  DriftCheckService,
   DriftService,
   DrillService,
   EvalService,
   Gate,
   HealthService,
+  HostAccessService,
   HygieneService,
   HypervisorPort,
   IdentityPort,
@@ -30,6 +33,7 @@ import type {
   Qa,
   QaConfirmations,
   QaReview,
+  Reconciler,
   RecordStorePort,
   ReportService,
   RuntimeInventoryService,
@@ -68,12 +72,16 @@ export interface ApiServices {
   readonly logs?: LogService;
   /** The storage service; absent when no storage is configured (spec 060). */
   readonly storage?: StorageService;
+  /** The configured context sources with their last search outcome (spec 071 D8); empty when absent. */
+  readonly sourceSettings?: () => readonly SourceSettingsEntry[];
   /** The alert service; absent when alerts are not configured: every alert route is 404 (spec 059). */
   readonly alerts?: AlertService;
   /** The detector service; present with the alert service. */
   readonly detectors?: DetectorService;
   /** The host hygiene service; absent when no hygiene source is configured (spec 048). */
   readonly hygiene?: HygieneService;
+  /** Host access settings (spec 064); absent when hygiene is not configured. */
+  readonly hostAccess?: HostAccessService;
   /** The restore-drill service; absent when drills are not configured (spec 049). */
   readonly drills?: DrillService;
   /** The keep rule of safety snapshots (spec 050 D5); the defaults when absent. */
@@ -84,6 +92,10 @@ export interface ApiServices {
   readonly coverage?: CoverageService;
   /** The drift service; absent when no desired-state source is configured (spec 056). */
   readonly drift?: DriftService;
+  /** Scheduled drift checks; absent when no desired-state source and no IaC workspace is configured (spec 073). */
+  readonly driftChecks?: DriftCheckService;
+  /** The per-stack reconcile setting; present with the drift checks (spec 073). */
+  readonly reconciler?: Reconciler;
   /** The secret inventory; absent when no secret source is configured (spec 057). */
   readonly secrets?: SecretsService;
   /** Deploy records and the runner per stack; absent when no deploy runner is configured (spec 058). */

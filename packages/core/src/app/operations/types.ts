@@ -32,9 +32,11 @@ import type { DeployService } from "../deploys.js";
 import type { DetectorService } from "../detectors/service.js";
 import type { DocumentService } from "../documents.js";
 import type { DriftService } from "../drift.js";
+import type { DriftCheckService } from "../drift-checks/service.js";
 import type { DrillService } from "../drills/service.js";
 import type { Gate } from "../gate.js";
 import type { HealthService } from "../health.js";
+import type { HostAccessService } from "../hygiene/host-access.js";
 import type { HygieneService } from "../hygiene/service.js";
 import type { InboxService } from "../inbox/service.js";
 import type { InventoryService } from "../inventory.js";
@@ -66,6 +68,8 @@ export interface OperationServices {
   readonly health?: HealthService;
   /** The host hygiene service; present when a hygiene source is configured (spec 048). */
   readonly hygiene?: HygieneService;
+  /** Host access settings (spec 064); present with host hygiene, read-only under the demo. */
+  readonly hostAccess?: HostAccessService;
   /** The restore-drill service; present when drills are configured (spec 049). */
   readonly drills?: DrillService;
   /** The deploy records; present when deploy runners are configured (spec 058). */
@@ -82,6 +86,8 @@ export interface OperationServices {
   readonly storage?: StorageService;
   /** The drift service; present when a desired-state source is configured (spec 056). */
   readonly drift?: DriftService;
+  /** The scheduled drift checks; present when a desired-state source or an IaC workspace is configured (spec 073). */
+  readonly driftChecks?: DriftCheckService;
   /** The secret inventory; present when a secret source is configured (spec 057). */
   readonly secrets?: SecretsService;
   /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */

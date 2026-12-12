@@ -33,6 +33,7 @@ export const inboxItemJson = (i: InboxItem): InboxItemView => ({
     source: r.source,
     at: iso(r.at),
     stale: r.stale,
+    ...(r.kind ? { kind: r.kind } : {}),
   })),
   report: { ...i.report },
   note: i.note,
@@ -75,6 +76,8 @@ export const inboxQuietJson = (q: InboxQuiet): InboxQuietView => ({
   sources: q.sources.map((s) => ({
     name: s.name,
     kind: s.kind,
+    reads: s.reads,
+    label: s.label,
     check: s.check,
     lastReadAt: isoOrNull(s.lastReadAt),
     reason: s.reason,

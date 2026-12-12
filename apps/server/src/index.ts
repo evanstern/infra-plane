@@ -46,6 +46,7 @@ import { drain } from "./drain.js";
 import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { assertNoPoolConflicts } from "./drill-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
+import { buildDriftChecks } from "./iac-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { buildQaPorts } from "./qa-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
@@ -143,6 +144,7 @@ const main = async (): Promise<void> => {
     drillJob,
     deploys,
     network: networkWiring,
+    deployRunners,
     monitoring,
     storage,
     builtStorage,
@@ -265,6 +267,17 @@ const main = async (): Promise<void> => {
     }) ?? undefined;
   // The demo's earlier deploys, so a first deploy has a revision pair (IP_DEPLOY=fake only).
   if (deploys) await seedDemoDeploys(config, deploys, clock);
+  // Scheduled drift checks (spec 073): stack, config and IaC evidence, and the opt-in reconcile.
+  const driftChecksBuilt =
+    buildDriftChecks(config, {
+      store,
+      clock,
+      gate,
+      ...(drift ? { drift } : {}),
+      ...(deploys ? { deploys } : {}),
+      ...(deployRunners ? { deployRunners } : {}),
+    }) ?? undefined;
+  const driftChecks = driftChecksBuilt?.service;
   // Secret inventory (spec 057): names, folders and ages; no value is ever read.
   const secrets =
     buildSecrets(config, {
@@ -289,6 +302,8 @@ const main = async (): Promise<void> => {
     inventory,
     ...(hostPorts ? { port: hostPorts.facts, actions: hostPorts.actions } : {}),
   });
+  // Host access (spec 064): prime the effective targets so the first plan sees the app's hosts.
+  await hostPorts?.hostAccess.targets();
   const hygiene = hygieneBuilt?.service;
   const inbox = createInboxService({
     store,
@@ -301,6 +316,7 @@ const main = async (): Promise<void> => {
     ...(hygiene ? { hygiene } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(drift ? { drift } : {}),
+    ...(driftChecks ? { driftChecks } : {}),
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
@@ -354,6 +370,7 @@ const main = async (): Promise<void> => {
     ...(hygieneBuilt ? { hygieneJob: hygieneBuilt.job } : {}),
     ...(drillJob ? { drillJob } : {}),
     ...(networkWiring ? { networkJob: networkWiring.job } : {}),
+    ...(driftChecksBuilt ? { driftCheckJob: driftChecksBuilt.job } : {}),
   });
   const interrupted = await scheduler.recover();
   if (interrupted > 0)
@@ -374,6 +391,7 @@ const main = async (): Promise<void> => {
     qaReview: createQaReview(store),
     inbox,
     ...(drift ? { drift } : {}),
+    ...(driftChecks ? { driftChecks } : {}),
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
@@ -400,14 +418,18 @@ const main = async (): Promise<void> => {
     ...(storage ? { storage } : {}),
     ...(builtCatalog ? { catalog: builtCatalog.catalog, coverage: builtCatalog.coverage } : {}),
     ...(drift ? { drift } : {}),
+    ...(driftChecks ? { driftChecks } : {}),
+    ...(driftChecksBuilt ? { reconciler: driftChecksBuilt.reconciler } : {}),
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
     ...(networkWiring ? { networkJob: networkWiring.job } : {}),
     catalogHolder,
+    ...(deployRunners ? { deployRunners } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),
+    ...(hostPorts ? { hostAccess: hostPorts.hostAccess } : {}),
     ...(logs ? { logs } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(drillJob ? { drillJob } : {}),

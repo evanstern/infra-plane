@@ -13,8 +13,16 @@ import {
 import { Client } from "ssh2";
 import { COLLECTOR_PATH, COLLECTOR_SCRIPT } from "./collector.js";
 import { mapSshError, type SshFailureState } from "./errors.js";
-import { checkHostKey, type HostKeyStatus, parseKnownHosts } from "./known-hosts.js";
+import { checkHostKey, type HostKeyStatus, type parseKnownHosts } from "./known-hosts.js";
 import { parseCollectorOutput } from "./parse.js";
+import {
+  createTargetSource,
+  type KeySource,
+  KeyUnavailable,
+  loadKnownHosts,
+  resolvePrivateKey,
+  type TargetProvider,
+} from "./targets.js";
 
 /** One host to collect from. `privateKey` is the key text, resolved from the target's identityEnv. */
 export interface SshTargetConfig {
@@ -22,8 +30,12 @@ export interface SshTargetConfig {
   readonly address: string;
   readonly port: number;
   readonly user: string;
-  readonly privateKey: string;
-  readonly knownHostsPath: string;
+  /** The key text, or a resolver read at each call (spec 064): a missing variable fails this host only. */
+  readonly privateKey: KeySource;
+  /** The known-hosts file (the hosts file's host) ... */
+  readonly knownHostsPath?: string | undefined;
+  /** ... or the lines themselves (an app host). Lines win when both are given. */
+  readonly knownHosts?: readonly string[] | undefined;
   readonly sudo: boolean;
 }
 
@@ -128,7 +140,8 @@ export const ssh2Exec: SshExec = (req) =>
   });
 
 export interface SshHostFactsOptions {
-  readonly targets: readonly SshTargetConfig[];
+  /** A fixed list, or a provider read at each call so a change applies without a restart. */
+  readonly targets: TargetProvider<SshTargetConfig>;
   readonly clock?: () => Date;
   /** The SSH transport. Default: the ssh2 client. Tests inject recorded output. */
   readonly exec?: SshExec;
@@ -143,27 +156,44 @@ export const createSshHostFacts = (opts: SshHostFactsOptions): HostFactsPort => 
   const clock = opts.clock ?? (() => new Date());
   const exec = opts.exec ?? ssh2Exec;
   const readFile = opts.readFile ?? ((p: string) => readFileSync(p, "utf8"));
-  const byEntity = new Map(opts.targets.map((t) => [t.entity, t]));
+  const source = createTargetSource(opts.targets);
   return {
     kind: "ssh",
-    targets: () => opts.targets.map((t) => ({ entity: t.entity })),
+    targets: () => source.current().map((t) => ({ entity: t.entity })),
+    // A fixed list has nothing to re-read; only a provider gets `refresh`.
+    ...(typeof opts.targets === "function"
+      ? {
+          refresh: async (): Promise<void> => {
+            await source.load();
+          },
+        }
+      : {}),
     async collect(target: HostTarget, deadline: Date): Promise<HostFacts> {
-      const cfg = byEntity.get(target.entity);
+      const cfg = (await source.load()).find((t) => t.entity === target.entity);
       if (!cfg) throw new HostFactsError("unsupported", "the target is not configured");
       if (deadline.getTime() <= clock().getTime()) {
         throw new HostFactsError("timeout", "the collection did not finish before its deadline");
       }
       let known: ReturnType<typeof parseKnownHosts>;
       try {
-        known = parseKnownHosts(readFile(cfg.knownHostsPath));
+        known = loadKnownHosts(cfg, readFile);
       } catch {
-        throw new HostFactsError("host-key-mismatch", "the known-hosts file cannot be read");
+        throw new HostFactsError("host-key-mismatch", "the known-hosts entries cannot be read");
+      }
+      let privateKey: string;
+      try {
+        privateKey = await resolvePrivateKey(cfg.privateKey);
+      } catch (err) {
+        throw new HostFactsError(
+          "unauthorized",
+          err instanceof KeyUnavailable ? err.message : "the credential cannot be read",
+        );
       }
       const res = await exec({
         address: cfg.address,
         port: cfg.port,
         user: cfg.user,
-        privateKey: cfg.privateKey,
+        privateKey,
         command: cfg.sudo ? `sudo -n ${COLLECTOR_PATH}` : "sh -s",
         stdin: cfg.sudo ? null : COLLECTOR_SCRIPT,
         deadline,

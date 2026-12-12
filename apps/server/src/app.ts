@@ -28,6 +28,7 @@ import {
   createQa,
   createQaConfirmations,
   createQaReview,
+  type DeployRunners,
   type DeployService,
   type DetectorService,
   type DrillService,
@@ -58,7 +59,9 @@ import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { buildEvals } from "./evals-wiring.js";
 import { type BuiltHostPorts, buildHostPorts } from "./host-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
+import { buildDriftChecks } from "./iac-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
+import { sourceSettingsOf } from "./mcp-sources-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildNetworkWiring, type NetworkWiring } from "./network-wiring.js";
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
@@ -150,6 +153,8 @@ export const buildDomainServices = (
   deploys: DeployService | null;
   /** Null when no proxy or DNS instance is configured (spec 074). */
   network: NetworkWiring | null;
+  /** The deploy runners, for each stack's check mode (spec 073); null with `deploys`. */
+  deployRunners: DeployRunners | null;
 } => {
   const runtime =
     deps.runtime ?? buildRuntime(deps.config, { clock: deps.clock })?.inventory ?? null;
@@ -204,7 +209,7 @@ export const buildDomainServices = (
   });
   const hostPorts =
     deps.hostPorts === undefined
-      ? buildHostPorts(deps.config, { clock: deps.clock })
+      ? buildHostPorts(deps.config, { clock: deps.clock, store: deps.store })
       : deps.hostPorts;
   // Deploy runners (spec 058): the gate's stack family and the deploy records share them.
   const deployWiring = buildDeployWiring(deps.config, { store: deps.store, clock: deps.clock });
@@ -268,6 +273,7 @@ export const buildDomainServices = (
     hostPorts,
     deploys: deployWiring?.service ?? null,
     network: networkWiring,
+    deployRunners: deployWiring?.runners ?? null,
   };
 };
 
@@ -318,6 +324,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     hostPorts?: BuiltHostPorts | null;
     deploys?: DeployService | null;
     network?: NetworkWiring | null;
+    deployRunners?: DeployRunners | null;
   } =
     deps.inventory && deps.gate
       ? { inventory: deps.inventory, gate: deps.gate }
@@ -375,15 +382,33 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     })?.service ??
     undefined;
   // Deploy records and runners (spec 058): handed in, built with the gate, or built here.
+  const localDeploy =
+    (deps.deploys ?? domain.deploys)
+      ? null
+      : buildDeployWiring(deps.config, {
+          store: deps.store,
+          clock: deps.clock,
+          catalog: () => catalogRef,
+        });
   const deploys: DeployService | undefined =
-    deps.deploys ??
-    domain.deploys ??
-    buildDeployWiring(deps.config, {
-      store: deps.store,
-      clock: deps.clock,
-      catalog: () => catalogRef,
-    })?.service ??
-    undefined;
+    deps.deploys ?? domain.deploys ?? localDeploy?.service ?? undefined;
+  const deployRunners =
+    deps.deployRunners ?? domain.deployRunners ?? localDeploy?.runners ?? undefined;
+  // Scheduled drift checks (spec 073): handed in, or built over the drift, deploy and IaC ports.
+  const builtDriftChecks =
+    deps.driftChecks && deps.reconciler
+      ? null
+      : buildDriftChecks(deps.config, {
+          store: deps.store,
+          clock: deps.clock,
+          gate: deps.gate ?? domain.gate,
+          ...(drift ? { drift } : {}),
+          ...(deploys ? { deploys } : {}),
+          ...(deployRunners ? { deployRunners } : {}),
+        });
+  const driftChecks = deps.driftChecks ?? builtDriftChecks?.service;
+  const reconciler = deps.reconciler ?? builtDriftChecks?.reconciler;
+  const driftCheckJob = deps.driftCheckJob ?? builtDriftChecks?.job;
   const known = deps.health ?? domain.health;
   const monitoring =
     known !== undefined || domain.health === null
@@ -431,6 +456,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
           : {}),
       });
   const hygiene: HygieneService | undefined = deps.hygiene ?? builtHygiene?.service;
+  const hostAccess = deps.hostAccess ?? domain.hostPorts?.hostAccess;
   const inbox =
     deps.inbox ??
     createInboxService({
@@ -438,10 +464,12 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       clock: deps.clock,
       backups,
       inventory: domain.inventory,
+      hypervisorLabel: deps.config.hypervisor.kind === "proxmox" ? "Proxmox" : "Demo hypervisor",
       runs: agent.agentRuns,
       ...(health ? { health } : {}),
       ...(storage ? { storage } : {}),
       ...(drift ? { drift } : {}),
+      ...(driftChecks ? { driftChecks } : {}),
       ...(secrets ? { secrets } : {}),
       ...(deploys ? { deploys } : {}),
       ...(network ? { network } : {}),
@@ -543,11 +571,14 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),
+    ...(hostAccess ? { hostAccess } : {}),
     ...(logs ? { logs } : {}),
     ...(drills ? { drills } : {}),
     ...(catalog ? { catalog } : {}),
     ...(coverage ? { coverage } : {}),
     ...(drift ? { drift } : {}),
+    ...(driftChecks ? { driftChecks } : {}),
+    ...(reconciler ? { reconciler } : {}),
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
@@ -584,10 +615,12 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         ...(builtHygiene ? { hygieneJob: builtHygiene.job } : {}),
         ...(drillJob ? { drillJob } : {}),
         ...(networkJob ? { networkJob } : {}),
+        ...(driftCheckJob ? { driftCheckJob } : {}),
       }),
     timeline,
     reports,
     qaService,
+    sourceSettings: () => sourceSettingsOf(qaPorts.sources),
     evals:
       deps.evals ??
       buildEvals({ config: deps.config, store: deps.store, clock: deps.clock, qa: qaService }),

@@ -3,6 +3,7 @@
 // app.ts).
 
 import type { SessionManager, SessionRecord } from "@infra-plane/api";
+import type { SourceSettingsEntry } from "@infra-plane/contracts";
 import type {
   AgentKeyService,
   AgentRunService,
@@ -13,14 +14,17 @@ import type {
   CatalogService,
   CoverageService,
   DependencyService,
+  DeployRunners,
   DeployService,
   DetectorService,
   DocumentService,
+  DriftCheckService,
   DriftService,
   DrillService,
   EvalService,
   Gate,
   HealthService,
+  HostAccessService,
   HygieneService,
   HypervisorPort,
   IdentityPort,
@@ -33,6 +37,7 @@ import type {
   Qa,
   QaConfirmations,
   QaReview,
+  Reconciler,
   RecordStorePort,
   ReportService,
   RuntimeInventoryService,
@@ -82,6 +87,8 @@ export interface AppDeps {
   readonly detectors?: DetectorService;
   /** Host hygiene service (spec 048); createApp builds it from the configuration when omitted. */
   readonly hygiene?: HygieneService;
+  /** Host access settings (spec 064); createApp takes the host ports' service when omitted. */
+  readonly hostAccess?: HostAccessService;
   /** Restore drills (spec 049); absent when IP_DRILL is unset. Start-up builds it for the gate; createApp builds it from the configuration when omitted. */
   readonly drills?: DrillService;
   /** The `drill.propose` job kind (spec 049); built with the drill service and given to the scheduler. */
@@ -106,6 +113,14 @@ export interface AppDeps {
   readonly catalogHolder?: { current: CatalogService | undefined };
   /** The `network.read` job kind; present with the network service. */
   readonly networkJob?: JobKind;
+  /** Scheduled drift checks (spec 073); createApp builds them from the configuration when omitted. */
+  readonly driftChecks?: DriftCheckService;
+  /** The opt-in reconcile setting and hook (spec 073); built with the drift checks. */
+  readonly reconciler?: Reconciler;
+  /** The `drift.check` job kind (spec 073); built with the drift checks and given to the scheduler. */
+  readonly driftCheckJob?: JobKind;
+  /** The deploy runners, for each stack's check mode in a drift check (spec 073); omitted: built with the gate. */
+  readonly deployRunners?: DeployRunners;
   /** Cited Q&A ports; createApp builds them from the configuration when omitted. */
   readonly qa?: QaPorts;
   /** The Q&A service; createApp builds one when omitted (start-up builds it to drain it on shutdown). */
@@ -158,6 +173,8 @@ export interface AppServices extends AppDeps {
   readonly evals: EvalService;
   /** Runbook search and document reads over the document sources (spec 053). */
   readonly documents: DocumentService;
+  /** Settings > Sources: the configured MCP sources and their last search outcome (spec 071). */
+  readonly sourceSettings: () => readonly SourceSettingsEntry[];
 }
 
 export interface AppEnv {

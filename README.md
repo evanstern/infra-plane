@@ -214,6 +214,27 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   [`docs/deploy-runners.md`](docs/deploy-runners.md), written so an AI setup flow can follow it.
   The walk-through is [`specs/058-deploy-stack/quickstart.md`](specs/058-deploy-stack/quickstart.md).
 
+## Scheduled drift checks
+
+- **Drift found without anyone running anything.** A "Drift check" schedule on Agents compares each
+  stack's declaration with its host and what runs, asks each stack's deploy runner for its
+  check-mode diff at the last deployed revision, and asks each configured IaC workspace for a
+  refresh-only plan. The Drift report shows **Last checked** with a link to the run, a Config column
+  and an **Infrastructure** section; the Inbox holds one `drift.detected` item per drifted stack
+  (naming its evidence) and one `iac.drifted` item per drifted workspace.
+- **Reads, never applies.** A check stores names only: resource addresses, actions and attribute
+  names, never a value. The IaC runner has no apply method; credentials reach the tool as
+  environment variables you name, and their values are redacted.
+- **Opt-in reconcile, through the gate.** For a stack you opt in (the `reconcile` list of the IaC
+  file, or the Reconcile switch on the stack page, which wins), a check that finds stack or config
+  drift proposes one deploy plan to the declared revision. It waits in the Inbox, shows "via
+  drift.check", and only an operator approves and applies it. One open plan per stack.
+- **Flexible runners.** IaC workspaces are chosen in an IaC file (`IP_IAC_FILE`): the `terraform`
+  adapter runs `terraform` or `tofu`. Every key, a copy-paste example and how to verify are in
+  [`docs/iac-runners.md`](docs/iac-runners.md) and [`docs/drift-checks.md`](docs/drift-checks.md),
+  written so an AI setup flow can follow them. The walk-through is
+  [`specs/073-scheduled-drift/quickstart.md`](specs/073-scheduled-drift/quickstart.md).
+
 ## Proxy routes and DNS records
 
 - **From the repository, through the gate.** Reverse-proxy routes and DNS records are declared in
@@ -325,6 +346,7 @@ export IP_LOGS=fake      # optional: demo log store (the Logs report); needs IP_
 export IP_STORAGE=fake   # optional: demo NAS instances, mounts and capacity history (Shares, Storage report)
 export IP_DESIRED_STATE=fake   # optional: demo declarations (the Drift report; needs IP_RUNTIME=fake)
 export IP_DEPLOY=fake    # optional: demo deploy runners (the stack Deploy action; needs IP_DESIRED_STATE=fake)
+export IP_IAC=fake       # optional: demo IaC workspaces (scheduled drift checks; add a Drift check schedule on Agents)
 export IP_NETWORK=fake   # optional: demo proxy and DNS server (the Routes and DNS records tabs; needs IP_CATALOG=fake)
 IP_DEV_STORE=memory pnpm dev
 ```

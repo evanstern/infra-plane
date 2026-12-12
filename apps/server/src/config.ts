@@ -104,9 +104,14 @@ export interface HygienePatchEntry {
   readonly identityEnv: string;
 }
 
-/** Host hygiene (spec 048): none (the feature is absent), the demo's fake hosts, or a hosts file. */
+/**
+ * Host hygiene (spec 048): none (the feature is absent), the demo's fake hosts, SSH with hosts set
+ * up in the app (spec 064), or a hosts file (which implies SSH; the app may layer over it).
+ */
 export type HygieneConfig =
   | { readonly source: "fake" }
+  /** SSH collection and patching with hosts defined only in the app (spec 064, IP_HYGIENE=ssh). */
+  | { readonly source: "ssh" }
   | {
       readonly source: "file";
       readonly file: string;
@@ -181,6 +186,21 @@ export type DesiredStateConfig =
       readonly file: string;
       readonly sources: readonly DesiredStateSourceEntry[];
     };
+
+/** One entry of the MCP sources file (spec 071 D3). The token is read from the named variable. */
+export interface McpSourceEntry {
+  readonly name: string;
+  readonly url: string;
+  /** Name of the environment variable that holds the bearer token. */
+  readonly tokenEnv: string;
+  readonly kind: "document";
+  /** True: searched only when the operator opts in for a question (spec 071 D4). */
+  readonly personal: boolean;
+  readonly maxResults?: number;
+  readonly timeoutMs?: number;
+  /** The bearer token. A secret: never logged or returned. */
+  readonly token: string;
+}
 
 /** One source of the secrets file (spec 057, docs/secrets.md). */
 export interface SecretSourceEntry {
@@ -287,6 +307,31 @@ export type DeployConfig =
       readonly runners: readonly DeployRunnerSettings[];
     };
 
+/** One IaC workspace of the IaC file (spec 073, docs/iac-runners.md). */
+export interface IacWorkspaceSettings {
+  readonly id: string;
+  readonly adapter: "terraform" | "fake";
+  /** The directory the plan runs in (terraform). */
+  readonly root?: string;
+  /** `terraform` (default) or `tofu`, or a path to either. */
+  readonly binary?: string;
+  readonly varFiles?: readonly string[];
+  /** Names of environment variables the tool may see; their values are redacted from output. */
+  readonly env?: readonly string[];
+  readonly timeoutSec?: number;
+}
+
+/** IaC drift (spec 073): none, the demo's fake workspaces, or an IaC file. */
+export type IacConfig =
+  | { readonly source: "fake" }
+  | {
+      readonly source: "file";
+      readonly file: string;
+      readonly workspaces: readonly IacWorkspaceSettings[];
+      /** `host/stack` keys opted in to reconcile by configuration (docs/drift-checks.md). */
+      readonly reconcile: readonly string[];
+    };
+
 export interface Config {
   readonly port: number;
   /** Origin and base path the browser uses, without a trailing slash. */
@@ -339,6 +384,21 @@ export interface Config {
    */
   readonly fakeSource: { readonly controlPort: number | null } | null;
   /**
+   * The history source (spec 070): repositories whose commits and pull requests answer "why is it
+   * configured like this". Null when IP_HISTORY_REPOS is unset. The token is a secret.
+   */
+  readonly history: {
+    readonly repos: readonly string[];
+    readonly token: string;
+    readonly apiUrl: string;
+  } | null;
+  /**
+   * MCP search/fetch servers configured as context sources (spec 071), from IP_MCP_SOURCES_FILE.
+   * Empty when unset. Each token comes from the variable its entry names (or that variable's
+   * `_FILE` twin) and is a secret.
+   */
+  readonly mcpSources: readonly McpSourceEntry[];
+  /**
    * Golden sets for answer-quality runs (spec 068), loaded at start-up from IP_EVAL_SETS. Empty
    * when unset. The repo's demo set is not here: it is offered whenever `fakeSource` is set.
    */
@@ -382,6 +442,8 @@ export interface Config {
   readonly secrets: SecretsConfig | null;
   /** Deploy runners (spec 058). Null when neither IP_DEPLOY nor IP_DEPLOY_FILE is set. */
   readonly deploy: DeployConfig | null;
+  /** IaC drift workspaces and reconcile keys (spec 073). Null when neither IP_IAC nor IP_IAC_FILE is set. */
+  readonly iac: IacConfig | null;
   /** Proxy routes and DNS records (spec 074). Null when neither IP_NETWORK nor IP_NETWORK_FILE is set. */
   readonly network: NetworkConfig | null;
   /**
@@ -415,6 +477,7 @@ const SECRET_VARS = [
   "IP_PVE_TOKEN_SECRET",
   "IP_LLM_API_KEY",
   "IP_AKASHIC_TOKEN",
+  "IP_GITHUB_TOKEN",
 ] as const;
 
 export class ConfigError extends Error {
@@ -495,6 +558,14 @@ const schema = z.object({
   IP_AKASHIC_URL: optional,
   IP_AKASHIC_TOKEN: optional,
   IP_FAKE_SOURCE: bool,
+  // MCP search/fetch sources (spec 071): a JSON file of entries; each names the variable that holds
+  // its bearer token (`tokenEnv`), never the token. See docs/mcp-sources.md.
+  IP_MCP_SOURCES_FILE: optional,
+  // The history source (spec 070): comma-separated `owner/name` repositories, a read-only token,
+  // and the API root (a GitHub Enterprise host is `https://<host>/api/v3`).
+  IP_HISTORY_REPOS: optional,
+  IP_GITHUB_TOKEN: optional,
+  IP_GITHUB_API_URL: optional,
   // Golden sets of a deployment (spec 068): comma-separated `name=path` pairs. Each path is a
   // golden set JSON file outside the repo; the name must equal the file's own `name`. Checked at
   // start-up; changing a file takes a restart. Example: IP_EVAL_SETS=site=/etc/ip/evals/site.json
@@ -554,7 +625,7 @@ const schema = z.object({
   IP_STORAGE_FILE: optional,
   IP_ALERTS: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_ALERTS_FILE: optional,
-  IP_HYGIENE: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_HYGIENE: z.enum(["fake", "ssh"], { error: 'must be "fake" or "ssh"' }).optional(),
   IP_HYGIENE_HOSTS_FILE: optional,
   IP_DRILL: z.enum(["fake", "proxmox"], { error: 'must be "fake" or "proxmox"' }).optional(),
   IP_DRILL_VMID_RANGE: optional,
@@ -573,6 +644,8 @@ const schema = z.object({
   IP_SECRETS_FILE: optional,
   IP_DEPLOY: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_DEPLOY_FILE: optional,
+  IP_IAC: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_IAC_FILE: optional,
   IP_NETWORK: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
   IP_NETWORK_FILE: optional,
   IP_DEPENDENCY_SOURCES: optional,
@@ -767,6 +840,9 @@ const SECRETS_DOC = "docs/secrets.md";
 
 const DEPLOY_DOC = "docs/deploy-runners.md";
 
+const IAC_DOC = "docs/iac-runners.md";
+const DRIFT_CHECKS_DOC = "docs/drift-checks.md";
+
 const envName = z
   .string()
   .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be an environment variable name");
@@ -833,6 +909,60 @@ const DEPLOY_KIND_KEYS = {
   fake: [],
 } as const;
 const DEPLOY_COMMON_KEYS = ["env", "tokenEnv", "redact", "deadlineSec", "keyFile", "cwd"] as const;
+
+const whole = (what: string) => ({ error: `must be a whole number of ${what}` });
+
+/**
+ * The IaC file (spec 073). Strict, so a misspelled key is an error. No key holds a value: the
+ * tool's credentials are named by `env` and read from the deployment's environment. Which keys an
+ * adapter may use is checked after parsing.
+ */
+const iacFileSchema = z
+  .object({
+    workspaces: z
+      .array(
+        z
+          .object({
+            id: z
+              .string()
+              .regex(
+                /^[A-Za-z0-9][A-Za-z0-9_.-]*$/,
+                "must start with a letter or digit and use only letters, digits, _ . -",
+              ),
+            adapter: z.enum(["terraform", "fake"], { error: 'must be "terraform" or "fake"' }),
+            root: z.string().min(1, "must not be empty").optional(),
+            binary: z
+              .string()
+              .regex(/^[\w./+@-]+$/, "must be a program name or path such as terraform or tofu")
+              .refine((b) => !b.startsWith("-"), "must not start with -")
+              .optional(),
+            varFiles: argList.optional(),
+            env: z.array(envName).optional(),
+            timeoutSec: z
+              .number(whole("seconds from 1 to 86400"))
+              .int(whole("seconds from 1 to 86400"))
+              .min(1, whole("seconds from 1 to 86400"))
+              .max(86400, whole("seconds from 1 to 86400"))
+              .optional(),
+          })
+          .strict(),
+      )
+      .default([]),
+    reconcile: z
+      .array(
+        z
+          .string()
+          .regex(/^[^/\s]+\/[^/\s]+$/, "must be host/stack, such as docker-example-01/shop"),
+      )
+      .default([]),
+  })
+  .strict();
+
+/** Keys an adapter may use besides `id` and `adapter`. */
+const IAC_ADAPTER_KEYS = {
+  terraform: ["root", "binary", "varFiles", "env", "timeoutSec"],
+  fake: [],
+} as const;
 
 /**
  * The hygiene hosts file (spec 048). Strict. The private key never appears here: `identityEnv`
@@ -978,6 +1108,171 @@ const endsInChatCompletions = (url: string): boolean => {
 };
 
 const defaultRead: ReadSecretFile = (path) => readFileSync(path, "utf8");
+
+/** A repository as the history source names it: `owner/name`, GitHub's own character sets. */
+const HISTORY_REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
+
+/**
+ * Reads IP_HISTORY_REPOS, IP_GITHUB_TOKEN and IP_GITHUB_API_URL (spec 070 D5). A malformed entry
+ * or a missing token refuses start-up; problems name the variable and the rule, never a value.
+ */
+const readHistory = (
+  e: {
+    readonly IP_HISTORY_REPOS?: string | undefined;
+    readonly IP_GITHUB_TOKEN?: string | undefined;
+    readonly IP_GITHUB_API_URL?: string | undefined;
+  },
+  problems: string[],
+): Config["history"] => {
+  const list = e.IP_HISTORY_REPOS;
+  if (list === undefined) {
+    if (e.IP_GITHUB_API_URL !== undefined || e.IP_GITHUB_TOKEN !== undefined) {
+      problems.push(
+        "IP_HISTORY_REPOS: is required when IP_GITHUB_TOKEN or IP_GITHUB_API_URL is set",
+      );
+    }
+    return null;
+  }
+  const start = problems.length;
+  const repos: string[] = [];
+  const entries = list.split(",").map((x) => x.trim());
+  entries.forEach((entry, i) => {
+    if (!HISTORY_REPO.test(entry)) {
+      problems.push(
+        `IP_HISTORY_REPOS: entry ${i + 1} must be owner/name, for example example/infra`,
+      );
+    } else if (repos.includes(entry)) {
+      problems.push(`IP_HISTORY_REPOS: entry ${i + 1} is listed twice`);
+    } else {
+      repos.push(entry);
+    }
+  });
+  if (e.IP_GITHUB_TOKEN === undefined) {
+    problems.push("IP_GITHUB_TOKEN: is required when IP_HISTORY_REPOS is set (a read-only token)");
+  }
+  const apiUrl = (e.IP_GITHUB_API_URL ?? "https://api.github.com").replace(/\/+$/, "");
+  if (!httpUrl.safeParse(apiUrl).success) {
+    problems.push("IP_GITHUB_API_URL: must be an http(s) URL");
+  }
+  if (problems.length > start || e.IP_GITHUB_TOKEN === undefined) return null;
+  return { repos, token: e.IP_GITHUB_TOKEN, apiUrl };
+};
+
+/** Names the built-in sources use; an MCP source may not take one (spec 071 D3). */
+const RESERVED_SOURCE_NAMES: readonly string[] = [
+  "akashic",
+  "docs",
+  "hypervisor",
+  "backups",
+  "runtime",
+  "health",
+  "alerts",
+  "storage",
+  "history",
+  "logs",
+];
+/** The name `IP_FAKE_SOURCE=true` gives the fake personal notes source. */
+const FAKE_NOTES_SOURCE_NAME = "notes";
+
+const mcpSourcesFileSchema = z
+  .array(
+    z
+      .object({
+        name: hostName,
+        url: httpUrl,
+        tokenEnv: z
+          .string({ error: "is required" })
+          .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be an environment variable name"),
+        kind: z.literal("document", { error: 'must be "document"' }),
+        personal: z.boolean({ error: "is required and must be true or false" }),
+        maxResults: z.number().int().min(1).max(50).optional(),
+        timeoutMs: z.number().int().min(100).max(60000).optional(),
+      })
+      .strict(),
+  )
+  .min(1, "must list at least one source");
+
+/**
+ * Parses and checks the MCP sources file (spec 071 D3); problems name the file, the source, the
+ * key and the variable, never a token. A token comes from its variable, or from `<variable>_FILE`
+ * (a secret file), and one that is unset refuses start-up.
+ */
+const readMcpSources = (
+  file: string,
+  read: ReadSecretFile,
+  env: Readonly<Record<string, string | undefined>>,
+  fakeSourceOn: boolean,
+  problems: string[],
+): McpSourceEntry[] | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_MCP_SOURCES_FILE: ${file}: ${where}${msg}`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add("", `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = mcpSourcesFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const i = issue.path[0];
+      const entry = typeof i === "number" && Array.isArray(raw) ? (raw[i] as unknown) : undefined;
+      const nm =
+        entry && typeof entry === "object" && typeof (entry as { name?: unknown }).name === "string"
+          ? ` "${(entry as { name: string }).name}"`
+          : "";
+      const where =
+        typeof i === "number"
+          ? `[${i}]${nm}: ${issue.path.slice(1).join(".")}${issue.path.length > 1 ? ": " : ""}`
+          : "";
+      add(where, issue.message);
+    }
+    return null;
+  }
+  const out: McpSourceEntry[] = [];
+  const seen = new Set<string>();
+  parsed.data.forEach((s, i) => {
+    const at = `[${i}] "${s.name}": `;
+    if (seen.has(s.name)) add(at, "duplicate source name");
+    seen.add(s.name);
+    if (RESERVED_SOURCE_NAMES.includes(s.name)) add(at, "name is used by a built-in source");
+    if (fakeSourceOn && s.name === FAKE_NOTES_SOURCE_NAME) {
+      add(at, `name is used by the demo source (IP_FAKE_SOURCE=true)`);
+    }
+    let token = env[s.tokenEnv];
+    const fileVar = `${s.tokenEnv}_FILE`;
+    const path = env[fileVar];
+    if (token !== undefined && token !== "" && path !== undefined && path !== "") {
+      add(at, `set either ${s.tokenEnv} or ${fileVar}, not both`);
+      return;
+    }
+    if ((token === undefined || token === "") && path !== undefined && path !== "") {
+      try {
+        token = read(path).replace(/\r?\n$/, "");
+      } catch {
+        add(at, `${fileVar}: the file cannot be read`);
+        return;
+      }
+    }
+    if (token === undefined || token === "") {
+      add(at, `tokenEnv ${s.tokenEnv} is not set`);
+      return;
+    }
+    out.push({
+      name: s.name,
+      url: s.url,
+      tokenEnv: s.tokenEnv,
+      kind: s.kind,
+      personal: s.personal,
+      ...(s.maxResults !== undefined ? { maxResults: s.maxResults } : {}),
+      ...(s.timeoutMs !== undefined ? { timeoutMs: s.timeoutMs } : {}),
+      token,
+    });
+  });
+  return problems.length > start ? null : out;
+};
 
 /** The name that the repo's demo golden set goes by; a deployment's set may not take it. */
 export const DEMO_EVAL_SET_NAME = "demo";
@@ -1738,6 +2033,85 @@ const readDeployFile = (
   return problems.length > start ? null : { source: "file", file, runners };
 };
 
+/**
+ * Parses and checks the IaC file (spec 073); problems name the file, the workspace and the key,
+ * and point at docs/iac-runners.md (workspaces) or docs/drift-checks.md (reconcile). Nothing here is
+ * a value: the tool's credentials are named by `env`.
+ */
+const readIacFile = (
+  file: string,
+  read: ReadSecretFile,
+  env: Readonly<Record<string, string | undefined>>,
+  hasDeploy: boolean,
+  problems: string[],
+): Extract<IacConfig, { source: "file" }> | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string, doc = IAC_DOC) =>
+    problems.push(`IP_IAC_FILE: ${file}: ${where}${msg} (see ${doc})`);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(read(file));
+  } catch (err) {
+    add("", `the file ${err instanceof SyntaxError ? "is not valid JSON" : "cannot be read"}`);
+    return null;
+  }
+  const parsed = iacFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const [top, i] = issue.path;
+      if (top === "workspaces" && typeof i === "number") {
+        const rest = issue.path.slice(2).join(".");
+        add(`workspaces[${i}]: ${rest}${rest ? ": " : ""}`, issue.message);
+      } else if (top === "reconcile" && typeof i === "number") {
+        add(`reconcile[${i}]: `, issue.message, DRIFT_CHECKS_DOC);
+      } else {
+        const where = issue.path.join(".");
+        add(where ? `${where}: ` : "", issue.message);
+      }
+    }
+    return null;
+  }
+  const { workspaces: list, reconcile } = parsed.data;
+  if (list.length === 0 && reconcile.length === 0) {
+    add("", "list at least one workspace, or a reconcile entry");
+  }
+  if (reconcile.length > 0 && !hasDeploy) {
+    add(
+      "reconcile: ",
+      "reconcile proposes deploy plans, so it needs deploy runners; set IP_DEPLOY_FILE (docs/deploy-runners.md)",
+      DRIFT_CHECKS_DOC,
+    );
+  }
+  const seen = new Set<string>();
+  const workspaces: IacWorkspaceSettings[] = [];
+  list.forEach((w, i) => {
+    const at = `workspaces[${i}] "${w.id}": `;
+    if (seen.has(w.id)) add(at, "duplicate workspace id");
+    seen.add(w.id);
+    const allowed = new Set<string>(IAC_ADAPTER_KEYS[w.adapter]);
+    for (const key of Object.keys(w)) {
+      if (["id", "adapter"].includes(key)) continue;
+      if (!allowed.has(key)) add(at, `${key} is not used by adapter ${w.adapter}`);
+    }
+    if (w.adapter === "terraform" && w.root === undefined) {
+      add(at, "root is required (the directory the plan runs in)");
+    }
+    if (w.adapter === "fake" && env.NODE_ENV === "production") {
+      add(at, "adapter fake is not allowed when NODE_ENV=production");
+    }
+    workspaces.push({
+      id: w.id,
+      adapter: w.adapter,
+      ...(w.root !== undefined ? { root: w.root } : {}),
+      ...(w.binary !== undefined ? { binary: w.binary } : {}),
+      ...(w.varFiles !== undefined ? { varFiles: w.varFiles } : {}),
+      ...(w.env !== undefined ? { env: w.env } : {}),
+      ...(w.timeoutSec !== undefined ? { timeoutSec: w.timeoutSec } : {}),
+    });
+  });
+  return problems.length > start ? null : { source: "file", file, workspaces, reconcile };
+};
+
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /**
@@ -1974,6 +2348,11 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   } else if (e.IP_FAKE_SOURCE_CONTROL_PORT !== undefined) {
     problems.push("IP_FAKE_SOURCE_CONTROL_PORT: is only allowed with IP_FAKE_SOURCE=true");
   }
+  const history = readHistory(e, problems);
+  const mcpSources =
+    e.IP_MCP_SOURCES_FILE === undefined
+      ? []
+      : (readMcpSources(e.IP_MCP_SOURCES_FILE, read, values, fakeSource !== null, problems) ?? []);
   const evalSets =
     e.IP_EVAL_SETS === undefined
       ? []
@@ -2089,7 +2468,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   }
   let hygiene: HygieneConfig | null = null;
   const hygieneFile = e.IP_HYGIENE_HOSTS_FILE;
-  if (e.IP_HYGIENE !== undefined && hygieneFile !== undefined) {
+  if (e.IP_HYGIENE === "fake" && hygieneFile !== undefined) {
     problems.push("IP_HYGIENE: not allowed together with IP_HYGIENE_HOSTS_FILE; choose one");
   } else if (e.IP_HYGIENE === "fake") {
     if (e.NODE_ENV === "production") {
@@ -2099,6 +2478,8 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   } else if (hygieneFile !== undefined) {
     const targets = readHygieneTargets(hygieneFile, read, values, problems);
     if (targets) hygiene = { source: "file", file: hygieneFile, targets };
+  } else if (e.IP_HYGIENE === "ssh") {
+    hygiene = { source: "ssh" };
   }
   let drill: DrillConfig | null = null;
   if (e.IP_DRILL === undefined) {
@@ -2221,6 +2602,18 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   } else if (deployFile !== undefined) {
     deploy = readDeployFile(deployFile, read, values, desiredState !== null, problems);
   }
+  let iac: IacConfig | null = null;
+  const iacFile = e.IP_IAC_FILE;
+  if (e.IP_IAC !== undefined && iacFile !== undefined) {
+    problems.push(`IP_IAC: not allowed together with IP_IAC_FILE; choose one (see ${IAC_DOC})`);
+  } else if (e.IP_IAC === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_IAC: fake is not allowed when NODE_ENV=production");
+    }
+    iac = { source: "fake" };
+  } else if (iacFile !== undefined) {
+    iac = readIacFile(iacFile, read, values, deploy !== null, problems);
+  }
   let network: NetworkConfig | null = null;
   const networkFile = e.IP_NETWORK_FILE;
   if (e.IP_NETWORK !== undefined && networkFile !== undefined) {
@@ -2280,6 +2673,8 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     llm,
     akashic,
     fakeSource,
+    history,
+    mcpSources,
     evalSets,
     runtime,
     agentRuntime: e.IP_AGENT_RUNTIME === "fake" ? { kind: "fake" } : null,
@@ -2299,6 +2694,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     desiredState,
     secrets,
     deploy,
+    iac,
     network,
     dependencySources,
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,

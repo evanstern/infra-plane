@@ -28,8 +28,13 @@ export interface FakeDeployRunnerSeed {
   readonly previews?: readonly DeployPreviewKind[];
   /** The events a deploy streams, in order. Default a short ansible-like run. */
   readonly script?: readonly FakeScriptEvent[];
-  /** Text of each preview it makes itself (check-diff, dry-run). */
-  readonly previewText?: Partial<Record<DeployPreviewKind, string>>;
+  /**
+   * Text of each preview it makes itself (check-diff, dry-run). A function decides from the
+   * request, so a demo can report a stack in sync once it runs the declared revision.
+   */
+  readonly previewText?: Partial<
+    Record<DeployPreviewKind, string | ((req: DeployRequest) => string)>
+  >;
   /** Values it redacts from everything it emits, as a real runner redacts its env values. */
   readonly secrets?: readonly string[];
   /** Pause between events, so a demo streams visibly. Default 0. */
@@ -140,7 +145,9 @@ export const createFakeDeployRunner = (seed: FakeDeployRunnerSeed): FakeDeployRu
       if (reason !== undefined) {
         return { kind, ok: false, text: "", error: redact(reason), truncated: false };
       }
-      const text = seed.previewText?.[kind] ?? DEFAULT_PREVIEW_TEXT[kind] ?? "";
+      const given = seed.previewText?.[kind];
+      const text =
+        (typeof given === "function" ? given(req) : given) ?? DEFAULT_PREVIEW_TEXT[kind] ?? "";
       return { kind, ok: true, text: redact(text), error: null, truncated: false };
     },
 

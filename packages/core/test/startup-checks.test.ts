@@ -32,6 +32,7 @@ const routing = (over: Record<string, { ownerId: string; store: RecordStorePort 
     schedule: s,
     "schedule-run": s,
     "host-facts": s,
+    "host-access": s,
     "agent-runtime": s,
     "agent-run": s,
     "capacity-sample": s,
@@ -40,6 +41,8 @@ const routing = (over: Record<string, { ownerId: string; store: RecordStorePort 
     "network-sync": s,
     "dns-managed": s,
     "eval-run": s,
+    "drift-check": s,
+    "reconcile-setting": s,
     ...over,
   } as Parameters<typeof checkRecordOwnership>[0];
 };

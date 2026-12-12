@@ -119,6 +119,22 @@
       "expectProvenance": {
         "in the roster": "observed"
       }
+    },
+    {
+      "id": "history-why-configured",
+      "question": "Why is demo-web configured like this?",
+      "expect": "answer",
+      "mustCite": ["adr-0002", "pr:example/infra#11"],
+      "mustContain": ["Pull request #11"],
+      "tags": ["document", "history"]
+    },
+    {
+      "id": "personal-notes",
+      "question": "Where is my spare disk kept?",
+      "expect": "answer",
+      "mustCite": ["notes:note-spare"],
+      "mustContain": ["closet"],
+      "tags": ["document", "personal"]
     }
   ]
 }

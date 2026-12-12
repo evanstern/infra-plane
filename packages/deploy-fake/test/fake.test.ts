@@ -20,6 +20,24 @@ describe("deploy-fake", () => {
     expect(r.previewCalls.map((c) => c.kind)).toEqual(["check-diff"]);
   });
 
+  it("the demo runner reports no check-mode difference once a check runs at the last demo revision", async () => {
+    const r = createDemoDeployRunner({ eventDelayMs: 0 });
+    const at = (revision: string, previousRevision: string) => ({
+      ...req,
+      revision,
+      previousRevision,
+    });
+    // A scheduled check asks at the last deployed revision (both revisions equal).
+    expect(
+      (await r.preview(at("shop-rev-1", "shop-rev-1"), "check-diff", future())).text,
+    ).toContain("shop/web:4.2.0");
+    expect((await r.preview(at("shop-rev-2", "shop-rev-2"), "check-diff", future())).text).toBe("");
+    // A plan's own preview (two different revisions) keeps the scripted diff.
+    expect(
+      (await r.preview(at("shop-rev-2", "shop-rev-1"), "check-diff", future())).text,
+    ).toContain("shop/web:4.2.0");
+  });
+
   it("streams a half-run log while held, and finishes on release", async () => {
     const r = createFakeDeployRunner({ id: "x" });
     const seen: string[] = [];

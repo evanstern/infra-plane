@@ -20,6 +20,7 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "schedule",
   "schedule-run",
   "host-facts",
+  "host-access",
   "agent-runtime",
   "agent-run",
   "capacity-sample",
@@ -28,4 +29,6 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "network-sync",
   "dns-managed",
   "eval-run",
+  "drift-check",
+  "reconcile-setting",
 ];

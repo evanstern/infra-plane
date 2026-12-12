@@ -40,11 +40,15 @@ import {
   type DependenciesResponse,
   type DependencyGraphView,
   type DeploysResponse,
+  type DriftChecksResponse,
+  type DriftCheckView,
   type DriftReport,
   type DrillsResponse,
   dependenciesResponseSchema,
   dependencyGraphSchema,
   deploysResponseSchema,
+  driftCheckSchema,
+  driftChecksResponseSchema,
   driftReportSchema,
   drillsResponseSchema,
   type EntityHealthView,
@@ -62,9 +66,18 @@ import {
   factDisagreementSchema,
   forecastDetailSchema,
   type HealthReportView,
+  type HostAccessFields,
+  type HostAccessList,
+  type HostAccessResetResult,
+  type HostAccessTestResult,
+  type HostAccessView,
   type HygieneEntityView,
   type HygieneReportView,
   healthReportSchema,
+  hostAccessListSchema,
+  hostAccessResetResultSchema,
+  hostAccessTestResultSchema,
+  hostAccessViewSchema,
   hygieneEntityViewSchema,
   hygieneReportSchema,
   type InboxItemResponseView,
@@ -110,6 +123,7 @@ import {
   planSchema,
   type QueryDraft,
   queryDraftSchema,
+  type ReconcileView,
   type RecordProofRequest,
   type RecordsResponse,
   type RestoreProofView,
@@ -118,6 +132,7 @@ import {
   type RuntimeHostState,
   type RunView,
   recordsResponseSchema,
+  reconcileViewSchema,
   restoreProofSchema,
   revokedAgentKeySchema,
   revokedAgentRuntimeSchema,
@@ -138,6 +153,7 @@ import {
   type ShareView,
   type SnapshotListView,
   type SnapshotView,
+  type SourceSettingsList,
   type StackDetail,
   type StackDrift,
   type StartInvestigationRequest,
@@ -154,6 +170,7 @@ import {
   shareDetailSchema,
   shareViewSchema,
   snapshotListSchema,
+  sourceSettingsListSchema,
   stackDetailSchema,
   stackDriftSchema,
   storageInstanceViewSchema,
@@ -1045,6 +1062,14 @@ export function createDrillCleanupPlan(targetId: string, csrf: string | null): P
   });
 }
 
+// ---- Settings > Sources (spec 071) ----
+
+export type { SourceSettingsList };
+
+export function getSourceSettings(): Promise<SourceSettingsList> {
+  return request("/api/settings/sources", null, sourceSettingsListSchema);
+}
+
 // ---- Patching (spec 063) ----
 
 /** "Plan security updates" / "Plan all updates": a `host.patch` plan for a VM; nothing runs until approved. */
@@ -1059,6 +1084,86 @@ export function createHostPatchPlan(
 /** "Plan a reboot": the existing `vm.reboot` plan, which an operator approves on its own. */
 export function createRebootPlan(vmid: number, csrf: string | null): Promise<Plan> {
   return createPlan("vm.reboot", vmid, {}, csrf);
+}
+
+// ---- Host access (spec 064) ----
+
+export type { HostAccessFields, HostAccessList, HostAccessTestResult, HostAccessView };
+
+const hostAccessPath = (entity: string) => `/api/host-access/${encodeURIComponent(entity)}`;
+
+/** GET /api/host-access: the effective hosts, each field with its source, and `mode`/`readOnly`. */
+export function getHostAccess(): Promise<HostAccessList> {
+  return request("/api/host-access", null, hostAccessListSchema);
+}
+
+/**
+ * PUT /api/host-access/:entity. `expectedVersion` is the version the editor saw (null creates). A
+ * stale version answers 409 `host_access.conflict` with the stored host in `details.current`.
+ */
+export function putHostAccess(
+  entity: string,
+  fields: HostAccessFields,
+  expectedVersion: number | null,
+  csrf: string | null,
+): Promise<HostAccessView> {
+  return request(
+    hostAccessPath(entity),
+    csrf,
+    hostAccessViewSchema,
+    jsonPost({ ...fields, expectedVersion }),
+  );
+}
+
+const hostAccessToggle = (
+  entity: string,
+  verb: "disable" | "enable",
+  expectedVersion: number | null,
+  csrf: string | null,
+) =>
+  request(
+    `${hostAccessPath(entity)}/${verb}`,
+    csrf,
+    hostAccessViewSchema,
+    jsonPost({ expectedVersion }),
+  );
+
+/** POST /api/host-access/:entity/disable. */
+export function disableHostAccess(entity: string, version: number | null, csrf: string | null) {
+  return hostAccessToggle(entity, "disable", version, csrf);
+}
+
+/** POST /api/host-access/:entity/enable. */
+export function enableHostAccess(entity: string, version: number | null, csrf: string | null) {
+  return hostAccessToggle(entity, "enable", version, csrf);
+}
+
+/** DELETE /api/host-access/:entity: drops the app record. `host` is null when the host is gone. */
+export function resetHostAccess(
+  entity: string,
+  version: number | null,
+  csrf: string | null,
+): Promise<HostAccessResetResult> {
+  return request(hostAccessPath(entity), csrf, hostAccessResetResultSchema, {
+    ...jsonPost({ expectedVersion: version }),
+    method: "DELETE",
+  });
+}
+
+/** POST /api/host-access/:entity/test: one read-only collection; nothing is stored. */
+export function testHostAccess(entity: string, csrf: string | null): Promise<HostAccessTestResult> {
+  return request(`${hostAccessPath(entity)}/test`, csrf, hostAccessTestResultSchema, {
+    method: "POST",
+  });
+}
+
+/** The stored host a 409 `host_access.conflict` carries, or null. */
+export function hostAccessConflictCurrent(error: unknown): HostAccessView | null {
+  if (!(error instanceof ApiError) || error.code !== "host_access.conflict") return null;
+  const details = error.details;
+  if (typeof details !== "object" || details === null) return null;
+  const parsed = hostAccessViewSchema.safeParse((details as { current?: unknown }).current);
+  return parsed.success ? parsed.data : null;
 }
 
 // ---- Secret inventory (spec 057): names, sources, ages and states; never a value ----
@@ -1104,6 +1209,52 @@ export function createStackPlan(
       stack,
       params: revision === undefined ? {} : { revision },
     }),
+  });
+}
+
+// ---- Scheduled drift checks (spec 073): the latest runs, one run, and the per-stack reconcile switch ----
+
+export type { DriftChecksResponse, DriftCheckView, ReconcileView };
+
+/** GET /api/drift-checks: the latest checks, newest first, counts only. No source answers an empty list. */
+export function getDriftChecks(limit = 10): Promise<DriftChecksResponse> {
+  return request(`/api/drift-checks?limit=${limit}`, null, driftChecksResponseSchema);
+}
+
+/** GET /api/drift-checks/:id: one run with its findings; null when its id is unknown (or reused). */
+export async function getDriftCheck(id: string): Promise<DriftCheckView | null> {
+  try {
+    return await request(`/api/drift-checks/${encodeURIComponent(id)}`, null, driftCheckSchema);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+const reconcilePath = (host: string, stack: string): string =>
+  `/api/stacks/${encodeURIComponent(host)}/${encodeURIComponent(stack)}/reconcile`;
+
+/** The stack's reconcile setting and what applies; null when drift checks are not configured. */
+export async function getReconcile(host: string, stack: string): Promise<ReconcileView | null> {
+  try {
+    return await request(reconcilePath(host, stack), null, reconcileViewSchema);
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 404 || e.status === 422)) return null;
+    throw e;
+  }
+}
+
+/** PUT: switches reconcile on or off for the stack. Operator only; it records a setting, nothing runs. */
+export function setReconcile(
+  host: string,
+  stack: string,
+  enabled: boolean,
+  csrf: string | null,
+): Promise<ReconcileView> {
+  return request(reconcilePath(host, stack), csrf, reconcileViewSchema, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ enabled }),
   });
 }
 

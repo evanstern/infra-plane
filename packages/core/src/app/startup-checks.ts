@@ -21,6 +21,7 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   schedule: ["conditionalWrite"],
   "schedule-run": ["conditionalWrite"],
   "host-facts": ["conditionalWrite"],
+  "host-access": ["conditionalWrite"],
   "agent-runtime": ["conditionalWrite"],
   "agent-run": ["conditionalWrite"],
   "capacity-sample": ["conditionalWrite"],
@@ -33,6 +34,10 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "dns-managed": ["conditionalWrite"],
   // Updated as each case is scored (spec 068), so compare-and-set is needed.
   "eval-run": ["conditionalWrite"],
+  // A check is written into a ring slot over the oldest (spec 073), so compare-and-set is needed.
+  "drift-check": ["conditionalWrite"],
+  // One record per stack, switched on and off in place (spec 073).
+  "reconcile-setting": ["conditionalWrite"],
 };
 
 /** Refuses a routing table that splits plan/approval/target-counter or lacks capabilities. */

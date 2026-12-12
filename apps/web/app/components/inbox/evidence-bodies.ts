@@ -10,6 +10,7 @@ import { DeployFailedBody } from "./deploy-failed-body";
 import { DriftBody } from "./drift-body";
 import { DrillLeftoverBody } from "./drill-leftover-body";
 import { HygieneBody } from "./hygiene-body";
+import { IacDriftedBody } from "./iac-drifted-body";
 import { NetworkOutOfSyncBody } from "./network-body";
 import { SecretBody } from "./secret-body";
 import { StorageWillFillBody } from "./storage-will-fill-body";
@@ -50,3 +51,5 @@ registerEvidenceBody("secret.rotation-overdue", SecretBody);
 registerEvidenceBody("deploy.failed", DeployFailedBody);
 // The network kind of spec 074 lists the routes or records that differ from the repository.
 registerEvidenceBody("network.out-of-sync", NetworkOutOfSyncBody);
+// The IaC kind of spec 073 lists the workspace's resources that differ (names only, no values).
+registerEvidenceBody("iac.drifted", IacDriftedBody);

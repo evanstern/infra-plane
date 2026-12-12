@@ -1,0 +1,4 @@
+{
+  "message": "API rate limit exceeded for example.",
+  "documentation_url": "https://docs.github.example.internal/rest/rate-limit"
+}

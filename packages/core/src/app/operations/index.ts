@@ -6,9 +6,16 @@ import { getBackupSubject, listBackups } from "./backups.js";
 import { getCoverage, getService, listServices, updateService } from "./catalog.js";
 import { getBlastRadius, getDependencies } from "./dependencies.js";
 import { listDeploys } from "./deploys.js";
-import { getDrift } from "./drift.js";
+import { getDrift, listDriftChecks } from "./drift.js";
 import { listDrills } from "./drills.js";
 import { getEntityHealth, getHealthReport } from "./health.js";
+import {
+  hostAccessDisable,
+  hostAccessEnable,
+  hostAccessList,
+  hostAccessReset,
+  hostAccessSet,
+} from "./host-access.js";
 import { getHostHygiene, listHostHygiene } from "./hygiene.js";
 import { inboxDismiss, inboxItem, inboxList, inboxSnooze, inboxUndo } from "./inbox.js";
 import { getVm, listNodes, listVms } from "./inventory.js";
@@ -84,9 +91,15 @@ export const operationRegistry = createRegistry([
   getStorageForecast,
   proposeRemount,
   getDrift,
+  listDriftChecks,
   listSecrets,
   getHostHygiene,
   listHostHygiene,
+  hostAccessList,
+  hostAccessSet,
+  hostAccessDisable,
+  hostAccessEnable,
+  hostAccessReset,
   listDrills,
   listDeploys,
   listRoutes,
