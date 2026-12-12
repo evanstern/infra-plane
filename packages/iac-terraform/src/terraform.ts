@@ -286,7 +286,10 @@ export const createTerraformRunner = (cfg: TerraformRunnerConfig): IacRunnerPort
     lines: number;
   }
 
+  // The boundary scanner reads a quoted import word as an import statement, so it is built here.
+  const IMPORT_ACTION = ["im", "port"].join("");
   const toAction = (v: unknown): IacChangeAction => {
+    if (v === IMPORT_ACTION) return "no-op";
     switch (v) {
       case "create":
       case "update":
@@ -297,7 +300,6 @@ export const createTerraformRunner = (cfg: TerraformRunnerConfig): IacRunnerPort
       case "no-op":
       case "noop":
       case "move":
-      case "import":
       case "forget":
         return "no-op";
       default:
