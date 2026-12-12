@@ -75,6 +75,20 @@ describe("requests and views", () => {
     );
   });
 
+  it("the drill account is a user and a key reference, like the patch account", () => {
+    const ok = hostAccessPutRequestSchema.safeParse({
+      expectedVersion: null,
+      drill: { user: "ip-drill", keyRef: { kind: "env", name: "IP_KEY_DRILL" } },
+    });
+    expect(ok.success).toBe(true);
+    expect(
+      hostAccessPutRequestSchema.safeParse({
+        expectedVersion: null,
+        drill: { user: "ip-drill", keyRef: { kind: "env", name: "IP_KEY_DRILL" }, extra: 1 },
+      }).success,
+    ).toBe(false);
+  });
+
   it("a view's status is one of the four words", () => {
     const base = {
       entity: "vm:9001",
@@ -84,6 +98,7 @@ describe("requests and views", () => {
       port: 22,
       hygiene: { user: "u", keyRef: { kind: "env", name: "k" }, sudo: false },
       patch: null,
+      drill: null,
       knownHosts: [],
       knownHostsPath: null,
       enabled: true,
@@ -95,6 +110,8 @@ describe("requests and views", () => {
         hygieneSudo: null,
         patchUser: null,
         patchKey: null,
+        drillUser: null,
+        drillKey: null,
         knownHosts: null,
         enabled: "file",
       },

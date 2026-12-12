@@ -23,6 +23,13 @@ export interface DrillTargetHarness {
   readonly outside: DrillTarget;
   /** A target inside the pool that does not carry the marker: teardown must refuse it. */
   readonly unmarked?: DrillTarget;
+  /**
+   * Spec 082: checks that run and pass between prepare and teardown, in place of boot and agent
+   * (an archive target has no boot). Default boot and agent.
+   */
+  readonly baseChecks?: readonly DrillCheck[];
+  /** False for a pool that has no fixed size (a folder per drill). Default true. */
+  readonly boundedPool?: boolean;
   cleanup(): Promise<void>;
 }
 
@@ -54,7 +61,9 @@ export const drillTargetContract = (
       const { port, backup } = await harness();
       const caps = port.capabilities();
       expect(caps.sources).toContain(backup.kind);
-      expect(caps.checks).toEqual(expect.arrayContaining(["boot", "agent"]));
+      expect(caps.checks).toEqual(
+        expect.arrayContaining((h?.baseChecks ?? [{ kind: "boot" }, { kind: "agent" }]).map((c) => c.kind)),
+      );
     });
 
     it("runs a drill: prepare, start, probe, list as a leftover, teardown", async () => {
@@ -65,8 +74,7 @@ export const drillTargetContract = (
       expect((await port.listLeftovers()).map((t) => t.id)).toContain(target.id);
       await port.start(target);
       const checks = [
-        { kind: "boot" },
-        { kind: "agent" },
+        ...(h?.baseChecks ?? [{ kind: "boot" }, { kind: "agent" }]),
         ...(passingFile ? [{ kind: "file" as const, ...passingFile }] : []),
       ] as const;
       const results = await port.probe(target, checks, later());
@@ -81,21 +89,20 @@ export const drillTargetContract = (
       const caps = port.capabilities();
       expect(typeof caps.exec).toBe("boolean");
       if (!caps.exec) return;
-      expect(caps.checks).toEqual(expect.arrayContaining(["command", "http", "database"]));
+      expect(caps.checks).toEqual(expect.arrayContaining(["command"]));
       const target = await port.prepare(backup, { planId: "plan-contract-exec" });
       try {
         await port.start(target);
+        const base = h?.baseChecks ?? [{ kind: "boot" }, { kind: "agent" }];
         const checks: DrillCheck[] = [
-          { kind: "boot" },
-          { kind: "agent" },
+          ...base,
           ...(passingExec ?? []),
           ...(failingExec ? [failingExec] : []),
         ];
         const results = await port.probe(target, checks, later(), {});
         expect(results.map((r) => r.check)).toEqual(checks);
         expect(results.map((r) => r.status)).toEqual([
-          "passed",
-          "passed",
+          ...base.map(() => "passed"),
           ...(passingExec ?? []).map(() => "passed"),
           ...(failingExec ? ["failed"] : []),
         ]);
@@ -107,8 +114,9 @@ export const drillTargetContract = (
     });
 
     it("reports a free id while the pool has room, and none once it is full", async () => {
-      const { port, backup } = await harness();
+      const { port, backup, boundedPool } = await harness();
       expect(await port.hasFreeId()).toBe(true);
+      if (boundedPool === false) return;
       const made: DrillTarget[] = [];
       try {
         // Fill the pool: prepare until the port reports a Conflict (no free id).

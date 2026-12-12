@@ -176,3 +176,31 @@ describe("/api/host-access", () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe("/api/host-access: the drill account (spec 082)", () => {
+  it("stores and serves a drill account like the patch account, naming its missing key", async () => {
+    const drill = { user: "ip-drill", keyRef: { kind: "env", name: "IP_KEY_DRILL" } };
+    const res = await call(h, "PUT", "/api/host-access/vm:9007", hostBody(null, { patch: undefined, drill }));
+    expect(res.status).toBe(200);
+    const view = (await res.json()) as {
+      drill: unknown;
+      status: string;
+      sources: { drillUser: string; drillKey: string };
+    };
+    expect(view.drill).toEqual(drill);
+    expect(view.sources).toMatchObject({ drillUser: "app", drillKey: "app" });
+    expect(view.status).toBe("key-not-available:IP_KEY_DRILL");
+    const list = hostAccessListSchema.parse(await (await call(h, "GET", "/api/host-access")).json());
+    expect(list.hosts.find((x) => x.entity === "vm:9007")?.drill).toEqual(drill);
+  });
+
+  it("refuses a half drill account as 400", async () => {
+    const res = await call(
+      h,
+      "PUT",
+      "/api/host-access/vm:9007",
+      hostBody(1, { drill: { user: "ip-drill" } }),
+    );
+    expect(res.status).toBe(400);
+  });
+});

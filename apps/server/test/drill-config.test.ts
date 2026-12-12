@@ -158,8 +158,8 @@ describe("drill declarations file", () => {
       problemsOf({ ...base, IP_DRILL: "fake", IP_DRILLS_FILE: FILE }, () =>
         JSON.stringify([entry]),
       );
-    expect(p({ subject: "service:web" })).toMatch(
-      /\[0\] "service:web": subject: must be vm:<vmid>/,
+    expect(p({ subject: "node:web" })).toMatch(
+      /\[0\] "node:web": subject: must be vm:<vmid> or service:<name>/,
     );
     expect(p({ subject: "vm:0" })).toContain("subject");
     expect(p({ subject: "vm:9001", bootTimeoutSec: 1 })).toContain("bootTimeoutSec");
