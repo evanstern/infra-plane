@@ -1,15 +1,15 @@
 ---
-id: TASK-128
+id: TASK-133
 title: Renew a certificate through an approved plan
 status: To Do
 assignee: []
-created_date: '2026-12-12T05:49:54Z'
+created_date: '2026-12-12T07:02:53Z'
 labels:
   - roadmap
   - placeholder
 dependencies:
   - TASK-41
-ordinal: 122000
+ordinal: 125000
 ---
 
 ## Description

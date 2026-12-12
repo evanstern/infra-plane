@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T07:02:11Z'
+updated_date: '2026-12-12T07:03:00Z'
 labels:
   - placeholder
   - roadmap
@@ -76,5 +76,5 @@ Phase 2: report, Health section, matrix Expiry column (links to the report), Set
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Expiry watch (spec 065, ADR-0044): an ExpirySourcePort with tls, rdap, tailscale (read only) and fake adapters, several instances by IP_EXPIRY_FILE, docs per adapter; expiry.collect job storing readings; Expiry and Check states; windows per kind from file, overridable in Settings (audited, operator-only); Inbox kinds expiry.upcoming/expiring/expired and tunnel.down; expiry detector kind pushes at soonDays and at expiry through alert routes; Expiry report, Health tab section, matrix column; list_expiry tool. Warn only; renewal is TASK-128.
+Expiry watch (spec 065, ADR-0044): an ExpirySourcePort with tls, rdap, tailscale (read only) and fake adapters, several instances by IP_EXPIRY_FILE, docs per adapter; expiry.collect job storing readings; Expiry and Check states; windows per kind from file, overridable in Settings (audited, operator-only); Inbox kinds expiry.upcoming/expiring/expired and tunnel.down; expiry detector kind pushes at soonDays and at expiry through alert routes; Expiry report, Health tab section, matrix column; list_expiry tool. Warn only; renewal is TASK-133.
 <!-- SECTION:FINAL_SUMMARY:END -->

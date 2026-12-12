@@ -131,7 +131,7 @@ The parked cards (78, 81, 82, 83, 85, 87) stay parked.
 | ---- | -------- | ---- | ----------- | ---------- | --- | ------- | ---------------------------------------------------------------------------------------- |
 | A    | TASK-104 | 063  | done        | sonnet x2  | 72  | 1634879 | ADR-0042. e2e hang fixed: start-up never gave hygiene the actions port                   |
 | A    | TASK-125 | 064  | PR open     | sonnet x2  | 77  |         | Added 2026-12-12 on Evan's word; ADR-0043. Was TASK-113 (id clash with main)             |
-| A    | TASK-41  | 065  | PR open     | sonnet x3  |     |         | ADR-0044. Tailscale read only first; warn only (renewal TASK-128); Inbox 30 days, push 7 |
+| A    | TASK-41  | 065  | PR open     | sonnet x3  |     |         | ADR-0044. Tailscale read only first; warn only (renewal TASK-133); Inbox 30 days, push 7 |
 | A    | TASK-70  |      | not started |            |     |         |                                                                                          |
 | A    | TASK-105 |      | not started |            |     |         |                                                                                          |
 | A    | TASK-106 |      | not started |            |     |         |                                                                                          |
