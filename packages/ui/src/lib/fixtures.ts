@@ -139,19 +139,19 @@ export const planBackup: PlanDetail = {
   ...base,
   id: "plan-demo-0004",
   action: "vm.backup",
-  params: { storage: "demo-backup-store", mode: "snapshot" },
+  params: { storage: "demo-backup-store", mode: "snapshot", compress: "zstd" },
   requestedBy: {
     kind: "operator",
     subject: "demo-operator",
     issuer: "https://idp.example.internal",
   },
   expectedResult:
-    "VM demo-web (9001) will be backed up to storage demo-backup-store in snapshot mode; the VM keeps running. The newest backup is 12.4 GiB.",
+    "VM demo-web (9001) will be backed up to storage demo-backup-store in snapshot mode, compressed with zstd; the VM keeps running. The newest backup is 12.4 GiB.",
   steps: [
     {
       index: 0,
       kind: "vm.backup",
-      params: { storage: "demo-backup-store", mode: "snapshot" },
+      params: { storage: "demo-backup-store", mode: "snapshot", compress: "zstd" },
       status: "pending",
       taskRef: null,
       startedAt: null,

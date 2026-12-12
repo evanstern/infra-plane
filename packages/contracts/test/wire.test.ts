@@ -453,6 +453,10 @@ describe("the backup wire schemas", () => {
       true,
     );
     expect(vmBackupParamsSchema.safeParse({ mode: "stop" }).success).toBe(false);
+    for (const compress of ["zstd", "gzip", "lzo", "none"]) {
+      expect(vmBackupParamsSchema.safeParse({ compress }).success).toBe(true);
+    }
+    expect(vmBackupParamsSchema.safeParse({ compress: "bzip2" }).success).toBe(false);
   });
 });
 
