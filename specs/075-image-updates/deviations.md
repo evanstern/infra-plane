@@ -117,6 +117,15 @@ Phases 1 to 3 (T001 to T010) are D1 to D12; phases 4 to 6 (T011 to T014) follow 
   the one pull request for the update. After a confirm the page reads again, so every copy shows
   "Review pull request".
 
+- **D24 (T013): how the walk was run.** The spec walks the compose demo; here it ran against the dev
+  server (`apps/server/dist/dev.js`, `IP_DEV_STORE=memory`, the demo fakes `IP_RUNTIME`,
+  `IP_HEALTH`, `IP_CATALOG`, `IP_DESIRED_STATE`, `IP_DEPLOY`, `IP_LLM_KIND`, `IP_FAKE_SOURCE` and
+  `IP_IMAGE_UPDATES` set to their fakes) on port 8081 with the fake issuer on 9410, a temporary
+  `issuer.localhost` hosts line and a temporary Playwright config with the local Chromium. Three
+  tests passed on a fresh server. Like the other walks it runs once per fresh stack: it opens the
+  demo's one bump pull request, and a second run finds the item already at "Review pull request".
+  The compose demo itself was not started (no Docker here).
+
 ## What phase 4 must wire
 
 - `IP_IMAGE_UPDATES_FILE` (`imageUpdatesFileSchema` in contracts) and `IP_IMAGE_UPDATES=fake`

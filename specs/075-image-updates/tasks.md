@@ -43,5 +43,5 @@
 
 ## Phase 6: E2E and docs
 
-- [ ] T013 e2e/image-updates.spec.ts (quickstart 1 to 3)
+- [x] T013 e2e/image-updates.spec.ts (quickstart 1 to 3)
 - [ ] T014 docs/image-updates.md (keys, example, verify per adapter); README; deploy.md
