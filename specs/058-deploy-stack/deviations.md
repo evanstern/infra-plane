@@ -48,3 +48,31 @@
   keys, redact patterns) and throw `PortError Invalid` naming the key and `docs/deploy-runners.md`;
   the zod parse of `IP_DEPLOY_FILE` is T009.
 - **D17. ADR.** ADR-0060 records the port and the family.
+
+## Phase 4 (T009)
+
+- **D18. Response of `GET /api/deploys`.** Beyond `deploys`, the body carries `runner` (id, kind,
+  previews, or null), `declaredRevision` and `history` (whether the source can serve an old
+  revision), so the stack page can offer Deploy only where a runner serves the stack, say which
+  config key would enable it, and disable a rollback with the reason. The deploy service gained
+  `info(host, stack)` for it (it needs the runners and the declared sources, so
+  `createDeployService` takes both as optional options). `list_deploys` still answers `deploys`
+  only.
+- **D19. `POST /api/plans` takes `stack`.** The route passed `host` and `workloadId` to the gate
+  but not `stack`, so a stack plan could not be made over HTTP; it does now, and its audit entry
+  carries the stack.
+- **D20. Deploy file.** `tokenEnv` takes one variable name or a list (the exec runners take a
+  list); a named variable must be set, like the Vaultwarden token. Keys a runner kind does not use
+  are errors. A deploy file needs a desired-state source (declared files and revisions come from
+  it). `IP_DEPLOY=fake` does not, so tests can run it alone. Runner settings the config schema
+  cannot see (a template in a runner's own key) are checked when the runner is built at start-up
+  (D16).
+- **D21. Demo.** `IP_DEPLOY=fake` builds two fake runners: `demo-runner` serves `*/shop` and
+  `demo-failing-runner` serves `*/proxy` and fails after its first event, so quickstart 5 needs no
+  control port. The demo desired-state fake gained two revisions of the proxy. At start-up (index
+  and dev server) one earlier succeeded deploy of each stack's first revision is recorded when the
+  stack has none, so the first deploy shows a revision pair and the history has an earlier entry to
+  roll back to.
+- **D22. Goldens.** No existing harness configures deploys, so none of the seven existing tool-list
+  goldens changed; a new `mcp-tools-list.deploys.golden.json` (the default list plus
+  `list_deploys`) is checked by `deploy-api.test.ts`.

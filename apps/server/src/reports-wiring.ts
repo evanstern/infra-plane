@@ -5,9 +5,11 @@ import {
   type AgentRunService,
   type BackupService,
   type CoverageService,
+  type DeployService,
   createAlertEventSource,
   createAuditEventSource,
   createBackupEventSource,
+  createDeployEventSource,
   createReportEventSource,
   createReportService,
   createScheduleEventSource,
@@ -27,6 +29,7 @@ export const buildTimeline = (
   store: RecordStorePort,
   backups: Pick<BackupService, "runs">,
   alerts = false,
+  deploys?: Pick<DeployService, "all">,
 ): TimelineService =>
   createTimelineService({
     sources: [
@@ -35,6 +38,7 @@ export const buildTimeline = (
       createScheduleEventSource(store),
       createReportEventSource(store),
       ...(alerts ? [createAlertEventSource(store)] : []),
+      ...(deploys ? [createDeployEventSource(deploys)] : []),
     ],
   });
 

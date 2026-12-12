@@ -31,6 +31,7 @@ import {
   ensureConfiguredAgentRuntime,
 } from "./agent-runtime-wiring.js";
 import { buildMonitoring } from "./alerts-wiring.js";
+import { seedDemoDeploys } from "./deploy-wiring.js";
 import { buildDomainServices, createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { RECORD_TYPES } from "./record-types.js";
@@ -109,15 +110,18 @@ const main = async (): Promise<void> => {
 
   // Workload-runtime hosts (spec 044): IP_RUNTIME=fake gives the demo's fake hosts.
   const runtime = buildRuntime(config, { clock })?.inventory;
-  const { inventory, gate, backups, dependencyWiring, drills, drillJob } = buildDomainServices({
-    config,
-    store,
-    hypervisor,
-    audit,
-    clock,
-    ...(runtime ? { runtime } : {}),
-  });
+  const { inventory, gate, backups, dependencyWiring, drills, drillJob, deploys } =
+    buildDomainServices({
+      config,
+      store,
+      hypervisor,
+      audit,
+      clock,
+      ...(runtime ? { runtime } : {}),
+    });
   await gate.recover();
+  // The demo's earlier deploys, so a first deploy has a revision pair (IP_DEPLOY=fake only).
+  if (deploys) await seedDemoDeploys(config, deploys, clock);
   const agent = buildAgentServices({
     config,
     store,
@@ -156,6 +160,7 @@ const main = async (): Promise<void> => {
     ...(detectors ? { detectors } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(drillJob ? { drillJob } : {}),
+    ...(deploys ? { deploys } : {}),
     web: { loadHandler: async () => web },
   });
   backups.start();

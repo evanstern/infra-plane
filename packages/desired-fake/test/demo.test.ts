@@ -60,3 +60,19 @@ describe("demo shop revisions (spec 058)", () => {
     expect(now[0]?.content).toContain("web:4.2.0");
   });
 });
+
+describe("the demo's deployable stacks (spec 058)", () => {
+  it("serves two revisions of the shop and the proxy; the last is the declared one", async () => {
+    const d = createDemoDesiredState();
+    for (const [stack, first, second] of [
+      ["shop", "demo-shop-rev-1", "demo-shop-rev-2"],
+      ["proxy", "demo-proxy-rev-1", "demo-proxy-rev-2"],
+    ] as const) {
+      const ref = { host: "docker-example-01", stack };
+      expect((await d.revision(ref)).revision).toBe(second);
+      expect((await d.files(ref, first))[0]?.content).not.toEqual(
+        (await d.files(ref, second))[0]?.content,
+      );
+    }
+  });
+});

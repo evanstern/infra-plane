@@ -31,7 +31,7 @@
 
 ## Phase 4: Server and API
 
-- [ ] T009 Config `IP_DEPLOY_FILE`, `IP_DEPLOY=fake`; wiring; routes; demo compose; tests
+- [x] T009 Config `IP_DEPLOY_FILE`, `IP_DEPLOY=fake`; wiring; routes; demo compose; tests
 
 ## Phase 5: Web
 

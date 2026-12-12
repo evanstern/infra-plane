@@ -75,8 +75,26 @@ export type DeployRecordView = z.infer<typeof deployRecordSchema>;
 export const deploysQuerySchema = z.object({ stack: z.string().min(1) });
 export type DeploysQuery = z.infer<typeof deploysQuerySchema>;
 
-/** GET /api/deploys: newest first. */
-export const deploysResponseSchema = z.object({ deploys: z.array(deployRecordSchema) });
+/** The runner that serves a stack: its id, kind and the previews it offers. */
+export const deployRunnerInfoSchema = z.object({
+  id: z.string(),
+  kind: z.string(),
+  previews: z.array(deployPreviewKindSchema),
+});
+export type DeployRunnerInfo = z.infer<typeof deployRunnerInfoSchema>;
+
+/**
+ * GET /api/deploys: the stack's deploys newest first, with what the page needs to offer Deploy and
+ * Roll back: the runner that serves the stack (null when none does), the revision the source
+ * declares now (null when it holds no files for the stack) and whether the source can serve an old
+ * revision (null when unknown).
+ */
+export const deploysResponseSchema = z.object({
+  deploys: z.array(deployRecordSchema),
+  runner: deployRunnerInfoSchema.nullable(),
+  declaredRevision: z.string().nullable(),
+  history: z.boolean().nullable(),
+});
 export type DeploysResponse = z.infer<typeof deploysResponseSchema>;
 
 /** The stack plan target (spec 058): one stack on one runtime host, at a revision. */

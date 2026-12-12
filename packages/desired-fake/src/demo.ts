@@ -10,6 +10,17 @@ export const DEMO_SHOP_REVISIONS = {
   second: "demo-shop-rev-2",
 } as const;
 
+/** The two revisions of the demo proxy (spec 058): caddy 2, then caddy 2.7 (the declared one). */
+export const DEMO_PROXY_REVISIONS = {
+  first: "demo-proxy-rev-1",
+  second: "demo-proxy-rev-2",
+} as const;
+
+const proxyCompose = (tag: string): string =>
+  ["services:", "  edge:", `    image: registry.example.internal/mirror/caddy:${tag}`, ""].join(
+    "\n",
+  );
+
 const shopCompose = (tag: string): string =>
   [
     "services:",
@@ -32,6 +43,16 @@ export const createDemoDesiredState = (id = "demo-repo"): FakeDesiredState =>
         {
           revision: DEMO_SHOP_REVISIONS.second,
           files: [{ path: "shop/compose.yaml", content: shopCompose("4.2.0") }],
+        },
+      ],
+      "docker-example-01/proxy": [
+        {
+          revision: DEMO_PROXY_REVISIONS.first,
+          files: [{ path: "proxy/compose.yaml", content: proxyCompose("2") }],
+        },
+        {
+          revision: DEMO_PROXY_REVISIONS.second,
+          files: [{ path: "proxy/compose.yaml", content: proxyCompose("2.7") }],
         },
       ],
     },

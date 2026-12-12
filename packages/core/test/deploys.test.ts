@@ -244,3 +244,50 @@ describe("agents and deploys", () => {
     expect((await h.gate.applyChange(opCaller, a.id, { waitSec: 10 })).outcome).toBe("succeeded");
   });
 });
+
+describe("stack info (GET /api/deploys)", () => {
+  const desiredWith = (history: boolean) => {
+    const d = createStubDesired("repo", [declared("repo", H, "shop")]);
+    d.revisions[`${H}/shop`] = [{ revision: "rev2", files: [] }];
+    d.history = history;
+    return d;
+  };
+
+  it("names the runner that serves the stack and the declared revision", async () => {
+    const runner = createStubDeployRunner("stub-runner");
+    const svc = createDeployService({
+      store: createMiniStore(),
+      runners: createDeployRunners([{ runner, stacks: [`${H}/*`] }]),
+      desired: [desiredWith(true)],
+    });
+    expect(await svc.info(H, "shop")).toEqual({
+      runner: { id: "stub-runner", kind: "stub", previews: ["compose-diff", "check-diff"] },
+      declaredRevision: "rev2",
+      history: true,
+    });
+  });
+
+  it("reports no runner for an unserved stack and an unknown source answer as null", async () => {
+    const svc = createDeployService({
+      store: createMiniStore(),
+      runners: createDeployRunners([]),
+      desired: [createStubDesired("repo", [])],
+    });
+    expect(await svc.info(H, "shop")).toEqual({
+      runner: null,
+      declaredRevision: null,
+      history: null,
+    });
+    expect(await createDeployService({ store: createMiniStore() }).info(H, "shop")).toMatchObject({
+      runner: null,
+    });
+  });
+
+  it("says when the source cannot serve an old revision", async () => {
+    const svc = createDeployService({
+      store: createMiniStore(),
+      desired: [desiredWith(false)],
+    });
+    expect((await svc.info(H, "shop")).history).toBe(false);
+  });
+});

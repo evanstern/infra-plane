@@ -6,13 +6,16 @@
 import {
   DEPLOY_LAST_EVENTS,
   type DeployOutcome,
+  type DeployRunnerInfo,
   type DeployRecordView,
   type RunnerEventView,
 } from "@infra-plane/contracts";
 import { newId } from "../domain/ids.js";
 import { redactSecrets } from "../domain/redact.js";
 import { isPortError } from "../ports/errors.js";
+import type { DesiredStatePort } from "../ports/desired-state.js";
 import type { RecordStorePort, StoredRecord } from "../ports/record-store.js";
+import type { DeployRunners } from "./deploy-runners.js";
 import type { DeployJournal } from "./gate-stack.js";
 
 /** The stored shape: the view, plus the store's own fields and the `host/stack` key to filter on. */
@@ -20,7 +23,19 @@ export interface DeployRecord extends StoredRecord, Omit<DeployRecordView, "id">
   readonly stackKey: string;
 }
 
+/** What a stack page needs to offer Deploy and Roll back (GET /api/deploys). */
+export interface StackDeployInfo {
+  /** The runner that serves the stack; null when none does. */
+  readonly runner: DeployRunnerInfo | null;
+  /** The revision the declared source holds now; null when no source holds files for the stack. */
+  readonly declaredRevision: string | null;
+  /** Whether that source can serve an older revision; null when unknown. */
+  readonly history: boolean | null;
+}
+
 export interface DeployService extends DeployJournal {
+  /** The runner and declared revision for a stack. Never throws for a source that cannot answer. */
+  info(host: string, stack: string): Promise<StackDeployInfo>;
   /** The stack's deploys, newest first (at most `limit`, default 50). */
   list(host: string, stack: string, limit?: number): Promise<DeployRecordView[]>;
   /** Every stack whose latest deploy failed: that latest record, newest first. */
@@ -64,6 +79,10 @@ const keep = (events: readonly RunnerEventView[]): RunnerEventView[] =>
 export const createDeployService = (opts: {
   readonly store: RecordStorePort;
   readonly clock?: () => Date;
+  /** The configured runners; without them `info` reports no runner. */
+  readonly runners?: Pick<DeployRunners, "runnerFor">;
+  /** The desired-state sources `info` reads the declared revision from. */
+  readonly desired?: readonly DesiredStatePort[];
 }): DeployService => {
   const { store } = opts;
   const clock = opts.clock ?? (() => new Date());
@@ -112,6 +131,30 @@ export const createDeployService = (opts: {
   };
 
   const service: DeployService = {
+    async info(host, stack) {
+      const runner = opts.runners?.runnerFor(host, stack) ?? null;
+      const described = runner?.describe();
+      let declaredRevision: string | null = null;
+      let history: boolean | null = null;
+      for (const source of opts.desired ?? []) {
+        if (source.describe().role !== "declared") continue;
+        try {
+          const r = await source.revision({ host, stack });
+          declaredRevision = r.revision;
+          history = r.history;
+          break;
+        } catch {
+          // A source that does not hold the stack, or cannot be read, leaves the answer unknown.
+        }
+      }
+      return {
+        runner: described
+          ? { id: described.id, kind: described.kind, previews: [...described.previews] }
+          : null,
+        declaredRevision,
+        history,
+      };
+    },
     history: (host, stack) => query({ stackKey: stackKeyOf(host, stack) }, 500),
     list: (host, stack, limit = 50) => query({ stackKey: stackKeyOf(host, stack) }, limit),
     all: () => query({}, PAGE * MAX_PAGES),

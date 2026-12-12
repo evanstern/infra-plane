@@ -40,6 +40,7 @@ import { buildDomainServices, buildQaService, createApp } from "./app.js";
 import { buildCatalog } from "./catalog-wiring.js";
 import { type Config, loadConfig } from "./config.js";
 import { drain } from "./drain.js";
+import { seedDemoDeploys } from "./deploy-wiring.js";
 import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { assertNoPoolConflicts } from "./drill-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
@@ -127,14 +128,15 @@ const main = async (): Promise<void> => {
   }
 
   // Plans left applying by a previous process are closed as unknown, never retried (FR-014).
-  const { inventory, gate, backups, dependencyWiring, drills, drillJob } = buildDomainServices({
-    config,
-    store,
-    hypervisor,
-    audit,
-    clock,
-    ...(runtime ? { runtime } : {}),
-  });
+  const { inventory, gate, backups, dependencyWiring, drills, drillJob, deploys } =
+    buildDomainServices({
+      config,
+      store,
+      hypervisor,
+      audit,
+      clock,
+      ...(runtime ? { runtime } : {}),
+    });
 
   // Health (spec 045): sources, joined with the runtime inventory and the hypervisor's VMs. The
   // service exists when a health source or a runtime host is configured (D16). Credentials are read
@@ -214,6 +216,8 @@ const main = async (): Promise<void> => {
       ...(runtime ? { runtime } : {}),
       catalog: () => catalogRef,
     }) ?? undefined;
+  // The demo's earlier deploys, so a first deploy has a revision pair (IP_DEPLOY=fake only).
+  if (deploys) await seedDemoDeploys(config, deploys, clock);
   // Secret inventory (spec 057): names, folders and ages; no value is ever read.
   const secrets =
     buildSecrets(config, {
@@ -244,6 +248,7 @@ const main = async (): Promise<void> => {
     ...(drills ? { drills: drills.service } : {}),
     ...(drift ? { drift } : {}),
     ...(secrets ? { secrets } : {}),
+    ...(deploys ? { deploys } : {}),
   });
   const builtCatalog = buildCatalog(config, {
     clock,
@@ -281,7 +286,7 @@ const main = async (): Promise<void> => {
     inventory,
     gate,
     backups,
-    timeline: buildTimeline(store, backups, alerts !== undefined),
+    timeline: buildTimeline(store, backups, alerts !== undefined, deploys ?? undefined),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     qaService,
@@ -289,6 +294,7 @@ const main = async (): Promise<void> => {
     inbox,
     ...(drift ? { drift } : {}),
     ...(secrets ? { secrets } : {}),
+    ...(deploys ? { deploys } : {}),
     scheduler,
   }));
   const app = createApp({
@@ -308,6 +314,7 @@ const main = async (): Promise<void> => {
     ...(builtCatalog ? { catalog: builtCatalog.catalog, coverage: builtCatalog.coverage } : {}),
     ...(drift ? { drift } : {}),
     ...(secrets ? { secrets } : {}),
+    ...(deploys ? { deploys } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),
