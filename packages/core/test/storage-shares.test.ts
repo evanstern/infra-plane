@@ -7,8 +7,12 @@ import type { StorageAccessMode, StorageShare } from "../src/ports/storage.js";
 import { createMiniStore } from "./support/mini-store.js";
 import { createStubStorage, type StubStorage } from "./support/stub-storage.js";
 
-const operator: Actor = { kind: "operator", id: "op-1" } as Actor;
-const agent: Actor = { kind: "agent", id: "key-1" } as Actor;
+const operator: Actor = {
+  kind: "operator",
+  subject: "op-1",
+  issuer: "https://issuer.example.internal",
+};
+const agent = { kind: "agent", keyId: "key-1" } as unknown as Actor;
 const T0 = Date.parse("2026-12-12T10:00:00Z");
 
 const share = (name: string, used: number): StorageShare => ({
@@ -44,10 +48,7 @@ const nas = (shares: StorageShare[], mode: StorageAccessMode | null): Tuned => {
   return s;
 };
 
-const setup = (
-  port: Tuned,
-  declared: { instance: string; name: string; note?: string }[] = [],
-) => {
+const setup = (port: Tuned, declared: { instance: string; name: string; note?: string }[] = []) => {
   let now = T0;
   const store = createMiniStore();
   const svc = createStorageService({
@@ -59,7 +60,13 @@ const setup = (
     setTimer: () => ({}),
     clearTimer: () => undefined,
   });
-  return { svc, store, advance: (ms: number) => void (now += ms) };
+  return {
+    svc,
+    store,
+    advance: (ms: number) => {
+      now += ms;
+    },
+  };
 };
 
 const code = async (p: Promise<unknown>): Promise<string> => {
@@ -140,9 +147,9 @@ describe("declared shares", () => {
     const { svc } = setup(port, [{ instance: "nas-a", name: "typo" }]);
     expect((await svc.instanceShares("nas-a")).entries[0]?.reason?.code).toBe("not-scanned");
     await svc.refreshNow();
-    expect((await svc.instanceShares("nas-a")).entries.find((e) => e.name === "typo")?.reason?.code).toBe(
-      "not-found",
-    );
+    expect(
+      (await svc.instanceShares("nas-a")).entries.find((e) => e.name === "typo")?.reason?.code,
+    ).toBe("not-found");
   });
 
   it("shows it once, as a normal share, when it appears (merged by name)", async () => {
@@ -167,9 +174,16 @@ describe("declared shares", () => {
     await svc.refreshNow();
     expect(await code(svc.declareShare(agent, "nas-a", { name: "x" }))).toBe("not-operator");
     const entry = await svc.declareShare(operator, "nas-a", { name: "downloads", note: "n" });
-    expect(entry).toMatchObject({ declared: "app", visibility: "not-visible", note: "n", version: 1 });
+    expect(entry).toMatchObject({
+      declared: "app",
+      visibility: "not-visible",
+      note: "n",
+      version: 1,
+    });
     expect(svc.instances()[0]?.hiddenCount).toBe(1);
-    expect(await code(svc.declareShare(operator, "nas-a", { name: "a/b" }))).toBe("storage.bad_share");
+    expect(await code(svc.declareShare(operator, "nas-a", { name: "a/b" }))).toBe(
+      "storage.bad_share",
+    );
     expect(await code(svc.removeDeclaredShare(agent, "nas-a", "downloads"))).toBe("not-operator");
     await svc.removeDeclaredShare(operator, "nas-a", "downloads");
     expect((await svc.instanceShares("nas-a")).entries.map((e) => e.name)).toEqual(["media"]);

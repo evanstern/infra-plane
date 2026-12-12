@@ -227,7 +227,11 @@ describe("spec 082: re-scan and declared shares over HTTP", () => {
       note: "later",
     });
     expect(add.status).toBe(200);
-    expect(await add.json()).toMatchObject({ name: "archive", declared: "app", visibility: "not-visible" });
+    expect(await add.json()).toMatchObject({
+      name: "archive",
+      declared: "app",
+      visibility: "not-visible",
+    });
     expect((await lastAudit("storage.declare_share"))?.outcome).toBe("succeeded");
     const bad = await call(h, op, "/api/storage/instances/nas-a/declared-shares", "POST", {
       name: "a/b",
@@ -236,7 +240,12 @@ describe("spec 082: re-scan and declared shares over HTTP", () => {
     const del = await call(h, op, "/api/storage/instances/nas-a/declared-shares/archive", "DELETE");
     expect(del.status).toBe(200);
     expect(await del.json()).toEqual({ instance: "nas-a", name: "archive", removed: true });
-    const file = await call(h, op, "/api/storage/instances/nas-b/declared-shares/downloads", "DELETE");
+    const file = await call(
+      h,
+      op,
+      "/api/storage/instances/nas-b/declared-shares/downloads",
+      "DELETE",
+    );
     expect(file.status).toBe(409);
     expect(((await file.json()) as { error: { code: string } }).error.code).toBe(
       "storage.share_from_file",

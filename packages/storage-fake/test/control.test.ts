@@ -87,8 +87,11 @@ describe("spec 082 controls", () => {
     expect((await s.listShares(far())).map((x) => x.name)).toEqual(["media"]);
     expect(s.accessMode?.()).toBe("admin");
     expect(
-      (await call(control, "/storage/nas-example/shares/downloads/hidden", "POST", { hidden: false }))
-        .status,
+      (
+        await call(control, "/storage/nas-example/shares/downloads/hidden", "POST", {
+          hidden: false,
+        })
+      ).status,
     ).toBe(204);
     expect((await s.listShares(far())).map((x) => x.name)).toEqual(["media", "downloads"]);
     expect(
@@ -97,7 +100,9 @@ describe("spec 082 controls", () => {
     expect(s.accessMode?.()).toBe("fileStation");
     expect(s.capabilities().quotas).toBe(false);
     expect((await s.listShares(far()))[0]?.quotaBytes).toBeNull();
-    expect((await call(control, "/storage/nas-example/mode", "POST", { mode: "x" })).status).toBe(400);
+    expect((await call(control, "/storage/nas-example/mode", "POST", { mode: "x" })).status).toBe(
+      400,
+    );
     await s.refresh?.();
     expect(s.refreshes).toBe(1);
   });
