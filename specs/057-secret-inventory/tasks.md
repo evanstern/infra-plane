@@ -25,7 +25,7 @@
 
 ## Phase 3: Core, server, API
 
-- [ ] T006 Inventory service (mapping, rotation, states, findings); tests
+- [x] T006 Inventory service (mapping, rotation, states, findings); tests
 - [ ] T007 Operation `list_secrets`; Inbox kind `secret.rotation-overdue`; golden tool lists; value-request refusal holds; tests
 - [ ] T008 Config `IP_SECRETS_FILE`, `IP_SECRETS=fake`; wiring; routes; demo compose; the FR-009 redaction test across service, API, operation and logs
 
