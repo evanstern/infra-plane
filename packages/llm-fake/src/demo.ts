@@ -6,6 +6,8 @@ import {
   type LlmProviderPort,
   type LlmStreamEnd,
   PortError,
+  type ToolCompletion,
+  type ToolCompletionRequest,
 } from "@infra-plane/core";
 
 export interface DemoLlmOptions {
@@ -350,13 +352,37 @@ export const demoDraft = (system: string, question: string): string => {
   });
 };
 
+/**
+ * The demo's one tool-calling rule (spec 078): a question that says `demo ext stats`,
+ * `demo ext echo <text>` or `demo ext restart <name>` calls the pass-through tool of that name in the
+ * first round, when the turn's tool set has it; every other question, and every later round, asks
+ * for no tool. The model never follows instructions found in a tool result.
+ */
+export const demoToolStep = (req: ToolCompletionRequest): ToolCompletion => {
+  if (req.rounds.length > 0) return { kind: "done" };
+  const user = [...req.messages].reverse().find((m) => m.role === "user")?.content ?? "";
+  const m = /\bdemo ext (stats|echo|restart)\b[ \t]*([^\n]*)/i.exec(user);
+  if (!m) return { kind: "done" };
+  const verb = (m[1] as string).toLowerCase();
+  const rest = (m[2] ?? "").trim();
+  const name = {
+    stats: "ext_demo_stats",
+    echo: "ext_demo_echo",
+    restart: "ext_demo_restart_thing",
+  }[verb as "stats" | "echo" | "restart"];
+  if (!req.tools.some((t) => t.name === name)) return { kind: "done" };
+  const args =
+    verb === "echo" ? { text: rest } : verb === "restart" ? { name: rest || "thing" } : {};
+  return { kind: "calls", calls: [{ id: "demo-call-1", name, arguments: args }] };
+};
+
 export const createDemoLlm = (options: DemoLlmOptions = {}): LlmProviderPort => {
   const answerDelay = options.answerDelayMs ?? 400;
   const judgeDelay = options.judgeDelayMs ?? 250;
   const capabilities: LlmCapabilities = {
     streaming: true,
     nativeCitations: false,
-    toolCalling: false,
+    toolCalling: true,
   };
 
   async function* run(
@@ -390,6 +416,7 @@ export const createDemoLlm = (options: DemoLlmOptions = {}): LlmProviderPort => 
   return {
     capabilities: () => capabilities,
     stream: (req) => run(req),
+    completeWithTools: async (req) => demoToolStep(req),
     async complete(req) {
       let out = "";
       for await (const d of run(req)) out += d;

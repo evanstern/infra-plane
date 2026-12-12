@@ -145,8 +145,30 @@ An assistant helping an operator set this up should work through these steps and
 "which MCP servers are behind the gateway" with each server's policy and status. The edits are
 operator-only: `gateway_upstream_set`, `_disable`, `_enable` and `_reset`.
 
+## Pass-through tools
+
+The assistant and agent keys can use an upstream's tools as infra-plane tools named
+`ext.<server>.<tool>` (on `/mcp` and to the model: `ext_<server>_<tool>`).
+
+- **Offer them.** In Settings -> MCP servers, turn on "Offer to the assistant" for a tool the policy
+  already allows, and pick its effect. `change` (default) makes every call a plan the operator
+  approves; `read` runs at once, so only choose it for a tool you know is safe. A server's own
+  `readOnlyHint` is not believed. A tool whose input schema is not an object schema is not offered
+  and Settings says why.
+- **Who sees them.** The in-app assistant sees offered tools under "Tools here", grouped by server.
+  An agent key sees them on `/mcp` only when its tool set has `ext:*` or `ext:<server>` (the key
+  form's "Pass-through tools" field) and its `upstreams` names the server. The default tool set has
+  none. With no gateway configured there are none.
+- **Calls and audit.** Calls use the gateway relay in process, so policy and audit match the
+  gateway route; the entry names the surface (`assistant` or `mcp`) and the operation. A change
+  call proposes an `ext.call` plan (no inverse, unguarded) and runs only after approval.
+- **Results.** Untrusted data: a flat JSON array shows as a table (200 rows), anything else as text
+  (32 KB, with a notice). The tool set is fixed for the turn, so a result cannot add or call tools.
+- **Limits.** Arguments are checked against the tool's schema (a JSON Schema subset) before relay;
+  errors are `ext.not_offered`, `ext.schema_invalid`, `ext.arguments_invalid`. In-process calls
+  send no `initialize`, so servers that require a session are not supported.
+
 ## Not in this card
 
 stdio servers (run a stdio-to-HTTP bridge on the private network), OIDC access tokens as the caller
-(a later adapter behind `GatewayCallerAuthPort`), and pass-through tools inside infra-plane's own tool
-set (TASK-102).
+(a later adapter behind `GatewayCallerAuthPort`).
