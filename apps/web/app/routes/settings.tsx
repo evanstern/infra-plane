@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouteLoaderData } from "react-router";
 import { AgentRuntimesSettings } from "~/components/agents/agent-runtimes";
 import { useOptionalAssistant } from "~/components/assistant/assistant-provider";
+import { LogsSettings } from "~/components/logs/logs-settings";
 import { AnswerQualitySection } from "~/components/settings/answer-quality-section";
 import { NotificationsSection } from "~/components/settings/notifications-section";
 import { SourcesSection } from "~/components/settings/sources-section";
@@ -112,6 +113,7 @@ export default function SettingsPage() {
       </Card>
       <NotificationsSection csrf={root?.csrf ?? null} />
       <AgentRuntimesSettings />
+      <LogsSettings />
       <StorageSettings />
       <SourcesSection />
       <AnswerQualitySection />

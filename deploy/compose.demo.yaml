@@ -81,6 +81,10 @@ services:
       - "127.0.0.1:9502:9502"
       # Out-of-band control of the demo alerts (lapse or ping the demo heartbeat; spec 059).
       - "127.0.0.1:9503:9503"
+      # Out-of-band control of the fake log store (add a line, go unreachable; see
+      # apps/server/src/index.ts and packages/logs-fake). 9504 and 9505 are the storage and mount
+      # controls.
+      - "127.0.0.1:9506:9506"
       # Out-of-band control of the fake storage instances and the fake mount probe (spec 060:
       # volume status and use, a stale mount, a remount outcome; see packages/storage-fake and
       # packages/mount-fake).
@@ -108,6 +112,10 @@ services:
       # Unified health (spec 045): fake check and metrics sources placed on the fake VMs and the
       # fake runtime hosts' stacks.
       IP_HEALTH: fake
+      # Central log store (spec 061): a fake store with two days of lines on the demo entities; the
+      # scripted demo model drafts queries from questions.
+      IP_LOGS: fake
+      IP_LOGS_CONTROL_PORT: "9506"
       # Alerts and detectors (spec 059): a fake notifier, a sender "demo" with the public demo
       # token "demo-token", a default route and one detector of each kind on demo entities.
       IP_ALERTS: fake
@@ -127,6 +135,13 @@ services:
       # Desired vs actual (spec 056): a fake declared source for the demo stacks, with one image
       # bumped, one unit left out and one stack undeclared.
       IP_DESIRED_STATE: fake
+      # Secret inventory (spec 057): a fake source of names, folders and ages (placeholders, no
+      # value) with demo rotation rules, so every state shows and one item is overdue.
+      IP_SECRETS: fake
+      # Deploy a stack (spec 058): fake deploy runners for the demo's shop (works) and proxy (fails
+      # after its first event), over the fake declared source's two revisions of each. Nothing runs
+      # and no host is contacted.
+      IP_DEPLOY: fake
       # Cited Q&A without a real model or knowledge source: the scripted demo model, and a
       # scripted document source with a placeholder corpus, next to the live hypervisor source.
       IP_LLM_KIND: fake

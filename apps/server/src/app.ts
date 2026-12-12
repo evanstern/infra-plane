@@ -28,6 +28,7 @@ import {
   createQa,
   createQaConfirmations,
   createQaReview,
+  type DeployService,
   type DetectorService,
   type DrillService,
   type Gate,
@@ -35,6 +36,7 @@ import {
   type HygieneService,
   type InventoryService,
   type JobKind,
+  type LogService,
   type OperationServices,
   operationRegistry,
   type Qa,
@@ -48,11 +50,14 @@ import { type BuiltMonitoring, buildMonitoring } from "./alerts-wiring.js";
 import { buildBackupService } from "./backups-wiring.js";
 import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
 import { buildDependencies, type DependencyWiring } from "./dependencies-wiring.js";
-import { buildDrift } from "./drift-wiring.js";
+import { buildDeployWiring } from "./deploy-wiring.js";
+import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { buildEvals } from "./evals-wiring.js";
+import { type BuiltHostPorts, buildHostPorts } from "./host-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
+import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { sourceSettingsOf } from "./mcp-sources-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
@@ -60,6 +65,7 @@ import { readiness } from "./readiness.js";
 import { buildReports, buildTimeline } from "./reports-wiring.js";
 import { buildRuntime } from "./runtime-wiring.js";
 import { buildScheduler } from "./scheduler-wiring.js";
+import { buildSecrets } from "./secrets-wiring.js";
 import { type BuiltStorage, buildStorage } from "./storage-wiring.js";
 import { mountWeb } from "./web.js";
 
@@ -107,7 +113,7 @@ export const buildDomainServices = (
     | "dependencyWiring"
     | "alerts"
     | "detectors"
-  > & { readonly drillPort?: BuiltDrills["port"] },
+  > & { readonly drillPort?: BuiltDrills["port"]; readonly hostPorts?: BuiltHostPorts | null },
 ): {
   inventory: InventoryService;
   gate: Gate;
@@ -131,6 +137,10 @@ export const buildDomainServices = (
   drills: BuiltDrills | null;
   /** The `drill.propose` job kind; null when drills are not configured. */
   drillJob: JobKind | null;
+  /** The host-facts and host-actions ports (spec 063), shared by the gate and hygiene; null without hygiene. */
+  hostPorts: BuiltHostPorts | null;
+  /** Null when no deploy runner is configured (spec 058). */
+  deploys: DeployService | null;
 } => {
   const runtime =
     deps.runtime ?? buildRuntime(deps.config, { clock: deps.clock })?.inventory ?? null;
@@ -183,12 +193,19 @@ export const buildDomainServices = (
     clock: deps.clock,
     ...(deps.drillPort ? { port: deps.drillPort } : {}),
   });
+  const hostPorts =
+    deps.hostPorts === undefined
+      ? buildHostPorts(deps.config, { clock: deps.clock })
+      : deps.hostPorts;
+  // Deploy runners (spec 058): the gate's stack family and the deploy records share them.
+  const deployWiring = buildDeployWiring(deps.config, { store: deps.store, clock: deps.clock });
   const gate = createGate({
     store: deps.store,
     hypervisor: deps.hypervisor,
     audit: deps.audit,
     clock: deps.clock,
     adapter: deps.config.hypervisor.kind,
+    ...(deployWiring ? { stack: deployWiring.stack } : {}),
     planTtlMinutes: deps.config.planTtlMinutes,
     ...(deps.config.backup.vmStorage !== undefined
       ? { backupDefaultStorage: deps.config.backup.vmStorage }
@@ -207,6 +224,7 @@ export const buildDomainServices = (
           },
         }
       : {}),
+    ...(hostPorts ? { hostPatch: { actions: hostPorts.actions, facts: hostPorts.facts } } : {}),
     onApplied: () => {
       void inventory.refreshNow().catch(() => undefined);
       void backups.refreshNow().catch(() => undefined);
@@ -227,6 +245,8 @@ export const buildDomainServices = (
     detectors,
     drills,
     drillJob: drills ? drills.job({ gate, backups }) : null,
+    hostPorts,
+    deploys: deployWiring?.service ?? null,
   };
 };
 
@@ -271,6 +291,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     detectors?: DetectorService | null;
     drills?: BuiltDrills | null;
     drillJob?: JobKind | null;
+    hostPorts?: BuiltHostPorts | null;
+    deploys?: DeployService | null;
   } =
     deps.inventory && deps.gate
       ? { inventory: deps.inventory, gate: deps.gate }
@@ -306,6 +328,26 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       ...(runtime ? { runtime } : {}),
       catalog: () => catalogRef,
     }) ??
+    undefined;
+  // Secret inventory (spec 057): stack-refs reads the same desired-state sources, and the catalog
+  // resolves a service to its stack, so both are reached through the references above.
+  const secrets =
+    deps.secrets ??
+    buildSecrets(deps.config, {
+      clock: deps.clock,
+      desired: () => buildDesiredPorts(deps.config, { catalog: () => catalogRef }),
+      catalog: () => catalogRef,
+    }) ??
+    undefined;
+  // Deploy records and runners (spec 058): handed in, built with the gate, or built here.
+  const deploys: DeployService | undefined =
+    deps.deploys ??
+    domain.deploys ??
+    buildDeployWiring(deps.config, {
+      store: deps.store,
+      clock: deps.clock,
+      catalog: () => catalogRef,
+    })?.service ??
     undefined;
   const known = deps.health ?? domain.health;
   const monitoring =
@@ -346,6 +388,10 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         clock: deps.clock,
         store: deps.store,
         inventory: domain.inventory,
+        // The facts port the write gate shares, so a patch and the hygiene view see one host state.
+        ...(domain.hostPorts
+          ? { port: domain.hostPorts.facts, actions: domain.hostPorts.actions }
+          : {}),
       });
   const hygiene: HygieneService | undefined = deps.hygiene ?? builtHygiene?.service;
   const inbox =
@@ -359,6 +405,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       ...(health ? { health } : {}),
       ...(storage ? { storage } : {}),
       ...(drift ? { drift } : {}),
+      ...(secrets ? { secrets } : {}),
+      ...(deploys ? { deploys } : {}),
       ...(hygiene ? { hygiene } : {}),
       ...(drills ? { drills } : {}),
     });
@@ -388,7 +436,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         })
       : undefined);
   dependencyWiring.bindCatalog(catalog);
-  const qaPorts =
+  const qaBase =
     deps.qa ??
     buildQaPorts(
       deps.config,
@@ -400,7 +448,26 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       storage ?? undefined,
       alerts ? { service: alerts, ...(detectors ? { detectors } : {}) } : undefined,
     );
-  const timeline = buildTimeline(deps.store, backups, alerts !== null);
+  // The central log store (spec 061): the configured service, and its live Q&A source when this
+  // function built the Q&A ports. Start-up that hands in its own ports adds the source itself.
+  const builtLogs = deps.logs
+    ? null
+    : buildLogs(deps.config, {
+        clock: deps.clock,
+        inventory: domain.inventory,
+        llm: qaBase.llm,
+        ...(runtime ? { runtime } : {}),
+        ...(catalog ? { catalog } : {}),
+        ...(deps.logsFakeStore ? { fakeStore: deps.logsFakeStore } : {}),
+      });
+  const logs: LogService | undefined = deps.logs ?? builtLogs?.service;
+  const qaPorts = deps.qa
+    ? qaBase
+    : withLogsSource(qaBase, builtLogs, {
+        clock: deps.clock,
+        uiBaseUrl: deps.config.publicUrl,
+      });
+  const timeline = buildTimeline(deps.store, backups, alerts !== null, deploys);
   const reports =
     deps.reports ??
     buildReports({
@@ -437,10 +504,13 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),
+    ...(logs ? { logs } : {}),
     ...(drills ? { drills } : {}),
     ...(catalog ? { catalog } : {}),
     ...(coverage ? { coverage } : {}),
     ...(drift ? { drift } : {}),
+    ...(secrets ? { secrets } : {}),
+    ...(deploys ? { deploys } : {}),
     dependencies: dependencyWiring.service,
     qa: qaPorts,
     qaReview: createQaReview(deps.store),

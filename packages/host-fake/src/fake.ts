@@ -26,6 +26,8 @@ export interface FakeHostFacts extends HostFactsPort {
   setError(entity: string, word: HostErrorWord | null): void;
   /** Replaces what the target reports. */
   setFacts(seed: FakeHostSeed): void;
+  /** What the target reports now, without a collection; undefined for an unknown target. */
+  seedOf(entity: string): FakeHostSeed | undefined;
 }
 
 export const createFakeHostFacts = (opts: FakeHostFactsOptions): FakeHostFacts => {
@@ -41,6 +43,10 @@ export const createFakeHostFacts = (opts: FakeHostFactsOptions): FakeHostFacts =
     },
     setFacts(seed) {
       seeds.set(seed.entity, seed);
+    },
+    seedOf: (entity) => {
+      const seed = seeds.get(entity);
+      return seed ? structuredClone(seed) : undefined;
     },
     async collect(target: HostTarget, deadline: Date): Promise<HostFacts> {
       if (deadline.getTime() <= clock().getTime()) {

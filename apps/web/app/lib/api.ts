@@ -39,10 +39,12 @@ import {
   createdAgentRuntimeSchema,
   type DependenciesResponse,
   type DependencyGraphView,
+  type DeploysResponse,
   type DriftReport,
   type DrillsResponse,
   dependenciesResponseSchema,
   dependencyGraphSchema,
+  deploysResponseSchema,
   driftReportSchema,
   drillsResponseSchema,
   type EntityHealthView,
@@ -76,12 +78,24 @@ import {
   inboxListSchema,
   inboxQuietSchema,
   inventorySchema,
+  type LogCountInput,
+  type LogCounts,
+  type LogDraftInput,
+  type LogNativeInput,
   type LogPage,
+  type LogQueryInput,
+  type LogQueryPage,
+  type LogStoreView,
+  logCountsSchema,
   logPageSchema,
+  logQueryPageSchema,
+  logStoreViewSchema,
   type MountProbeStatusView,
   mountProbeStatusSchema,
+  type NewSinceQuery,
   type NotificationSettingsView,
   notificationSettingsViewSchema,
+  type PatternReport,
   type PlanAction,
   type PlanDetailView,
   type PlanOutcome,
@@ -89,9 +103,12 @@ import {
   type PlanStatus,
   type PlanStepView,
   type PlanView,
+  patternReportSchema,
   planDetailSchema,
   planPageSchema,
   planSchema,
+  type QueryDraft,
+  queryDraftSchema,
   type RecordProofRequest,
   type RestoreProofView,
   type RunList,
@@ -111,6 +128,7 @@ import {
   type ScheduleUpdateRequest,
   type ScheduleView,
   type SchemaOf,
+  type SecretInventory,
   type ShareDetail,
   type ShareView,
   type SnapshotListView,
@@ -128,6 +146,7 @@ import {
   scheduleRunSchema,
   scheduleRunsPageSchema,
   scheduleSchema,
+  secretInventorySchema,
   shareDetailSchema,
   shareViewSchema,
   snapshotListSchema,
@@ -848,6 +867,42 @@ export function conflictCurrent(error: unknown): CatalogEntry | null {
   return parsed.success ? parsed.data : null;
 }
 
+// ---- Central log store (spec 061) ----
+
+export type LogStore = LogStoreView;
+export type { LogCounts, LogQueryPage, PatternReport, QueryDraft };
+
+/** GET /api/logs/store. 404 (no store configured) and any failure give null: the feature is absent. */
+export function getLogStore(): Promise<LogStore | null> {
+  return request("/api/logs/store", null, logStoreViewSchema).catch((e: unknown) => {
+    if (e instanceof ApiError && e.status === 401) throw e;
+    return null;
+  });
+}
+
+export function queryLogs(input: LogQueryInput, csrf: string | null): Promise<LogQueryPage> {
+  return request("/api/logs/query", csrf, logQueryPageSchema, jsonPost(input));
+}
+
+export function queryLogsNative(input: LogNativeInput, csrf: string | null): Promise<LogQueryPage> {
+  return request("/api/logs/native", csrf, logQueryPageSchema, jsonPost(input));
+}
+
+export function countLogs(input: LogCountInput, csrf: string | null): Promise<LogCounts> {
+  return request("/api/logs/count", csrf, logCountsSchema, jsonPost(input));
+}
+
+export function draftLogQuery(input: LogDraftInput, csrf: string | null): Promise<QueryDraft> {
+  return request("/api/logs/draft", csrf, queryDraftSchema, jsonPost(input));
+}
+
+export function getNewSince(query: NewSinceQuery = {}): Promise<PatternReport> {
+  const p = new URLSearchParams();
+  if (query.entity) p.set("entity", query.entity);
+  if (query.hours) p.set("hours", String(query.hours));
+  const qs = p.toString();
+  return request(`/api/logs/new-since${qs ? `?${qs}` : ""}`, null, patternReportSchema);
+}
 // ---- Storage health (spec 060) ----
 
 export type { ForecastDetail, MountProbeStatusView, ShareDetail, ShareView, StorageInstanceView };
@@ -993,4 +1048,66 @@ export type { SourceSettingsList };
 
 export function getSourceSettings(): Promise<SourceSettingsList> {
   return request("/api/settings/sources", null, sourceSettingsListSchema);
+}
+
+// ---- Patching (spec 063) ----
+
+/** "Plan security updates" / "Plan all updates": a `host.patch` plan for a VM; nothing runs until approved. */
+export function createHostPatchPlan(
+  vmid: number,
+  scope: "all" | "security",
+  csrf: string | null,
+): Promise<Plan> {
+  return createPlan("host.patch", vmid, { scope }, csrf);
+}
+
+/** "Plan a reboot": the existing `vm.reboot` plan, which an operator approves on its own. */
+export function createRebootPlan(vmid: number, csrf: string | null): Promise<Plan> {
+  return createPlan("vm.reboot", vmid, {}, csrf);
+}
+
+// ---- Secret inventory (spec 057): names, sources, ages and states; never a value ----
+
+export type { SecretInventory };
+
+/** GET /api/secrets, or one stack's or service's rows with `entity`. No source answers an empty inventory. */
+export function getSecrets(entity?: string): Promise<SecretInventory> {
+  const q = entity ? `?entity=${encodeURIComponent(entity)}` : "";
+  return request(`/api/secrets${q}`, null, secretInventorySchema);
+}
+
+// ---- Deploys (spec 058): history, and the plans a deploy and a rollback make ----
+
+export type { DeploysResponse };
+
+/** GET /api/deploys: the stack's deploys, newest first, with the runner that serves it. */
+export function getDeploys(host: string, stack: string): Promise<DeploysResponse> {
+  return request(
+    `/api/deploys?stack=${encodeURIComponent(`${host}/${stack}`)}`,
+    null,
+    deploysResponseSchema,
+  );
+}
+
+/**
+ * "Deploy" on a stack, and "Roll back to this" on one of its deploys: a plan, never a write on
+ * click. `revision` is the revision to return to for a rollback; a deploy goes to the declared one.
+ */
+export function createStackPlan(
+  action: "stack.deploy" | "stack.rollback",
+  host: string,
+  stack: string,
+  csrf: string | null,
+  revision?: string,
+): Promise<Plan> {
+  return request("/api/plans", csrf, planSchema, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      action,
+      host,
+      stack,
+      params: revision === undefined ? {} : { revision },
+    }),
+  });
 }

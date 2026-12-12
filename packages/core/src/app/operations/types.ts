@@ -28,6 +28,7 @@ import type { BackupService } from "../backups.js";
 import type { CatalogService } from "../catalog.js";
 import type { CoverageService } from "../coverage.js";
 import type { DependencyService } from "../dependencies/service.js";
+import type { DeployService } from "../deploys.js";
 import type { DetectorService } from "../detectors/service.js";
 import type { DocumentService } from "../documents.js";
 import type { DriftService } from "../drift.js";
@@ -37,10 +38,12 @@ import type { HealthService } from "../health.js";
 import type { HygieneService } from "../hygiene/service.js";
 import type { InboxService } from "../inbox/service.js";
 import type { InventoryService } from "../inventory.js";
+import type { LogService } from "../logs/service.js";
 import type { Qa } from "../qa.js";
 import type { QaReview } from "../qa-review.js";
 import type { RuntimeInventoryService } from "../runtime-inventory.js";
 import type { SchedulerService } from "../scheduler/service.js";
+import type { SecretsService } from "../secrets.js";
 import type { StorageService } from "../storage/service.js";
 import type { TimelineService } from "../timeline.js";
 
@@ -64,16 +67,22 @@ export interface OperationServices {
   readonly hygiene?: HygieneService;
   /** The restore-drill service; present when drills are configured (spec 049). */
   readonly drills?: DrillService;
+  /** The deploy records; present when deploy runners are configured (spec 058). */
+  readonly deploys?: DeployService;
   /** The keep rule of safety snapshots (spec 050 D5); the defaults when absent. */
   readonly safetyKeepRule?: KeepRule;
   /** The service catalog; present when one is configured (spec 046). */
   readonly catalog?: CatalogService;
+  /** The log service; present when a log store is configured (spec 061). */
+  readonly logs?: LogService;
   /** The coverage matrix over the catalog and the other services (spec 046). */
   readonly coverage?: CoverageService;
   /** The storage service; present when storage is configured (spec 060). */
   readonly storage?: StorageService;
   /** The drift service; present when a desired-state source is configured (spec 056). */
   readonly drift?: DriftService;
+  /** The secret inventory; present when a secret source is configured (spec 057). */
+  readonly secrets?: SecretsService;
   /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
   readonly dependencies?: DependencyService;
   readonly inbox: InboxService;

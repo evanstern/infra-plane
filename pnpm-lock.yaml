@@ -307,6 +307,12 @@ importers:
       '@infra-plane/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@infra-plane/deploy-exec':
+        specifier: workspace:*
+        version: link:../../packages/deploy-exec
+      '@infra-plane/deploy-fake':
+        specifier: workspace:*
+        version: link:../../packages/deploy-fake
       '@infra-plane/desired-fake':
         specifier: workspace:*
         version: link:../../packages/desired-fake
@@ -355,6 +361,15 @@ importers:
       '@infra-plane/llm-openai':
         specifier: workspace:*
         version: link:../../packages/llm-openai
+      '@infra-plane/logs-fake':
+        specifier: workspace:*
+        version: link:../../packages/logs-fake
+      '@infra-plane/logs-loki':
+        specifier: workspace:*
+        version: link:../../packages/logs-loki
+      '@infra-plane/logs-victoria':
+        specifier: workspace:*
+        version: link:../../packages/logs-victoria
       '@infra-plane/mcp':
         specifier: workspace:*
         version: link:../mcp
@@ -379,6 +394,12 @@ importers:
       '@infra-plane/runtime-fake':
         specifier: workspace:*
         version: link:../../packages/runtime-fake
+      '@infra-plane/secrets-fake':
+        specifier: workspace:*
+        version: link:../../packages/secrets-fake
+      '@infra-plane/secrets-vaultwarden':
+        specifier: workspace:*
+        version: link:../../packages/secrets-vaultwarden
       '@infra-plane/source-akashic':
         specifier: workspace:*
         version: link:../../packages/source-akashic
@@ -397,6 +418,9 @@ importers:
       '@infra-plane/source-hypervisor':
         specifier: workspace:*
         version: link:../../packages/source-hypervisor
+      '@infra-plane/source-logs':
+        specifier: workspace:*
+        version: link:../../packages/source-logs
       '@infra-plane/source-mcp':
         specifier: workspace:*
         version: link:../../packages/source-mcp
@@ -618,6 +642,26 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/deploy-exec:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/deploy-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/desired-fake:
     dependencies:
       '@infra-plane/core':
@@ -808,6 +852,36 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/logs-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/logs-loki:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/logs-victoria:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/metrics-beszel:
     dependencies:
       '@infra-plane/core':
@@ -869,6 +943,26 @@ importers:
         version: link:../config
 
   packages/runtime-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/secrets-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/secrets-vaultwarden:
     dependencies:
       '@infra-plane/core':
         specifier: workspace:*
@@ -964,6 +1058,19 @@ importers:
       '@infra-plane/hypervisor-fake':
         specifier: workspace:*
         version: link:../hypervisor-fake
+
+  packages/source-logs:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@infra-plane/logs-fake':
+        specifier: workspace:*
+        version: link:../logs-fake
 
   packages/source-mcp:
     dependencies:

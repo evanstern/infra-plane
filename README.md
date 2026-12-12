@@ -84,6 +84,19 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   [ADR-0027](docs/adr/0027-health-source-ports.md). The walk-through is
   [`specs/045-unified-health/quickstart.md`](specs/045-unified-health/quickstart.md).
 
+## What the log store adds
+
+- **One place to search.** The Logs report (`/estate/reports/logs`) queries a central log store
+  that the operator deploys (Loki first, VictoriaLogs second): entity, terms, level and window,
+  a count chart, the lines, and the store's native query shown beside the fields. The query is in
+  the address, so the assistant's log block opens the same query.
+- **Questions in words, shown before they run.** A question drafts the fields; nothing is read
+  from the store until you press Run.
+- **New since yesterday.** Patterns that appeared in the last 24 hours, and patterns that rose
+  tenfold, each with an example line and a link that queries it.
+- **Read-only.** infra-plane reads the store and never writes to it. The deployment file, label
+  mapping and a sample collector setup are in [`docs/logs.md`](docs/logs.md); the decision is
+  [ADR-0033](docs/adr/0033-log-query-port.md).
 ## What storage health does
 
 - **Shares, mounts and capacity in one place.** A Shares group in the estate tree, a page per
@@ -116,6 +129,7 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   are in [`docs/alerts.md`](docs/alerts.md); the decision is
   [ADR-0030](docs/adr/0030-alert-intake-and-notifier-ports.md). The walk-through is
   [`specs/059-alerts-and-detectors/quickstart.md`](specs/059-alerts-and-detectors/quickstart.md).
+
 ## What service pages and coverage do
 
 - **Every service has a page.** At `/estate/services/<name>`: purpose, where it runs, the backup
@@ -169,6 +183,36 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   is in [`docs/desired-state.md`](docs/desired-state.md), written so an AI setup flow can follow it.
   The walk-through is
   [`specs/056-desired-vs-actual/quickstart.md`](specs/056-desired-vs-actual/quickstart.md).
+
+## Secret inventory
+
+- **Names, never values.** The Secrets page (`/secrets`, in the user menu) lists the secrets your
+  stacks use by name only: where each is referenced, its entry in your secrets manager (folder,
+  created and revised times), its age, its rotation rule and a state, worst first: overdue, due,
+  unmanaged, unknown, no rule, fresh. A value written in a Compose file is flagged as a finding.
+  No page, API or tool can show a secret's value; asking the assistant for one is refused.
+- **Stacks and Inbox.** A stack or service page with secrets has a Secrets tab. An overdue secret
+  is one `secret.rotation-overdue` Inbox item under When you can, whose action opens the rule's
+  runbook. "Which secrets are overdue?" in Ask calls `list_secrets`.
+- **Flexible sources, read only.** Sources are chosen in a secrets file (`IP_SECRETS_FILE`):
+  `stack-refs` reads secret names from your Compose files through the desired-state sources,
+  `vaultwarden` reads entry names and times through `bw serve`, and `fake` is the demo. Mapping and
+  rotation rules, every key, a copy-paste example and how to verify each adapter are in
+  [`docs/secrets.md`](docs/secrets.md), written so an AI setup flow can follow it. The walk-through
+  is [`specs/057-secret-inventory/quickstart.md`](specs/057-secret-inventory/quickstart.md).
+
+## Deploy a stack
+
+- **Through the gate, never around it.** A stack page has a Deploy action that plans a deploy of
+  the declared revision. The plan shows the revision pair, a compose diff, a check-mode preview
+  and the exact command line. Agents can propose it; only the operator approves and applies. The
+  Changes tab keeps a deploy history, and each earlier revision offers a rollback, which is also a
+  plan. A failed deploy is one `deploy.failed` Inbox item with the last redacted runner events.
+- **Flexible runners.** Runners are chosen in a deploy file (`IP_DEPLOY_FILE`): `ansible`,
+  `compose` and `script` run your own tool without a shell, and `fake` is the demo. Every key, a
+  copy-paste example and how to verify each runner are in
+  [`docs/deploy-runners.md`](docs/deploy-runners.md), written so an AI setup flow can follow it.
+  The walk-through is [`specs/058-deploy-stack/quickstart.md`](specs/058-deploy-stack/quickstart.md).
 
 ## Change timeline
 
@@ -261,8 +305,10 @@ export IP_OIDC_OPERATOR_GROUP=infra-plane-operators IP_OIDC_ALLOW_INSECURE_HTTP=
 export IP_HYPERVISOR=fake
 export IP_RUNTIME=fake   # optional: demo workload-runtime hosts (stacks, logs, restart plans)
 export IP_HEALTH=fake    # optional: demo check and metrics sources (the Health report)
+export IP_LOGS=fake      # optional: demo log store (the Logs report); needs IP_LLM_KIND=fake to draft
 export IP_STORAGE=fake   # optional: demo NAS instances, mounts and capacity history (Shares, Storage report)
 export IP_DESIRED_STATE=fake   # optional: demo declarations (the Drift report; needs IP_RUNTIME=fake)
+export IP_DEPLOY=fake    # optional: demo deploy runners (the stack Deploy action; needs IP_DESIRED_STATE=fake)
 IP_DEV_STORE=memory pnpm dev
 ```
 

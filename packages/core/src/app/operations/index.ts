@@ -5,6 +5,7 @@ import { queryAudit, verifyAudit } from "./audit.js";
 import { getBackupSubject, listBackups } from "./backups.js";
 import { getCoverage, getService, listServices, updateService } from "./catalog.js";
 import { getBlastRadius, getDependencies } from "./dependencies.js";
+import { listDeploys } from "./deploys.js";
 import { getDrift } from "./drift.js";
 import { listDrills } from "./drills.js";
 import { getEntityHealth, getHealthReport } from "./health.js";
@@ -12,6 +13,7 @@ import { getHostHygiene, listHostHygiene } from "./hygiene.js";
 import { inboxDismiss, inboxItem, inboxList, inboxSnooze, inboxUndo } from "./inbox.js";
 import { getVm, listNodes, listVms } from "./inventory.js";
 import { findRunbook, getDocument, reportHypothesis, startInvestigation } from "./investigation.js";
+import { countLogs, draftLogQuery, logPatterns, queryLogs, queryLogsNative } from "./logs.js";
 import { applyChange, getPlan, getTaskLog, listPlans, planChange } from "./plans.js";
 import {
   askQuestion,
@@ -32,6 +34,7 @@ import {
   scheduleRuns,
   scheduleUpdate,
 } from "./schedules.js";
+import { listSecrets } from "./secrets.js";
 import { show } from "./show.js";
 import { listSnapshots } from "./snapshots.js";
 import { getShare, getStorageForecast, listStorage, proposeRemount } from "./storage.js";
@@ -68,6 +71,11 @@ export const operationRegistry = createRegistry([
   listRuntimeHosts,
   getStack,
   getWorkloadLogs,
+  queryLogs,
+  countLogs,
+  logPatterns,
+  draftLogQuery,
+  queryLogsNative,
   getHealthReport,
   getEntityHealth,
   listStorage,
@@ -75,9 +83,11 @@ export const operationRegistry = createRegistry([
   getStorageForecast,
   proposeRemount,
   getDrift,
+  listSecrets,
   getHostHygiene,
   listHostHygiene,
   listDrills,
+  listDeploys,
   queryAudit,
   verifyAudit,
   askQuestion,

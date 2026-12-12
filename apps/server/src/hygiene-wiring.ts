@@ -2,21 +2,19 @@
 // service over it and the stored facts, and the `hygiene.collect` job kind. The core sees only
 // HostFactsPort. Unset configuration builds nothing: the feature is absent (the routes answer empty
 // and `configured: false`, the operations are left out, no job kind is offered). Private keys are
-// read from the variable each target names (the key itself, or the path of a file holding it),
-// once, here; they are never logged or put in an error, and an unset variable refuses start-up by
-// its name only (config.ts).
+// read in host-wiring.ts, which builds the facts port and the write port together.
 import {
   createHygieneCollectJob,
   createHygieneService,
+  type HostActionsPort,
   type HostFactsPort,
   type HygieneService,
   type InventoryService,
   type JobKind,
   type RecordStorePort,
 } from "@infra-plane/core";
-import { createDemoHostFacts } from "@infra-plane/host-fake";
-import { createSshHostFacts, resolveIdentity, type SshTargetConfig } from "@infra-plane/host-ssh";
 import type { Config, Env } from "./config.js";
+import { buildHostPorts } from "./host-wiring.js";
 
 export interface BuiltHygiene {
   readonly port: HostFactsPort;
@@ -31,8 +29,13 @@ export interface HygieneWiringOptions {
   readonly inventory: Pick<InventoryService, "snapshot">;
   /** Where each target's key variable is read from. Default: process.env. */
   readonly env?: Env;
-  /** A port to use in place of the configured one (tests). */
+  /**
+   * The facts port to use in place of building one from the configuration: the one the write gate
+   * shares (host-wiring.ts), or a test's.
+   */
   readonly port?: HostFactsPort;
+  /** The host-actions port the write gate shares: its targets are the hosts that can be patched. */
+  readonly actions?: Pick<HostActionsPort, "targets">;
 }
 
 /** The hygiene service and job for the configuration, or null when hygiene is not configured. */
@@ -42,37 +45,18 @@ export const buildHygiene = (
 ): BuiltHygiene | null => {
   const hc = config.hygiene;
   if (hc === null && !options.port) return null;
-  const env = options.env ?? process.env;
-  let port: HostFactsPort;
-  if (options.port) {
-    port = options.port;
-  } else if (hc?.source === "fake") {
-    port = createDemoHostFacts({ clock: options.clock });
-  } else if (hc?.source === "file") {
-    const targets: SshTargetConfig[] = hc.targets.map((t) => {
-      const value = env[t.identityEnv];
-      if (value === undefined || value === "") {
-        throw new Error(`hygiene credential variable ${t.identityEnv} is not set`);
-      }
-      return {
-        entity: t.entity,
-        address: t.address,
-        port: t.port,
-        user: t.user,
-        privateKey: resolveIdentity(value),
-        knownHostsPath: t.knownHostsPath,
-        sudo: t.sudo,
-      };
-    });
-    port = createSshHostFacts({ targets, clock: options.clock });
-  } else {
-    return null;
-  }
+  // The port the host ports built (shared with the write gate), or the one a test hands in.
+  const port: HostFactsPort | undefined =
+    options.port ??
+    buildHostPorts(config, { clock: options.clock, ...(options.env ? { env: options.env } : {}) })
+      ?.facts;
+  if (!port) return null;
   const service = createHygieneService({
     store: options.store,
     port,
     inventory: options.inventory,
     clock: options.clock,
+    ...(options.actions ? { actions: options.actions } : {}),
   });
   const job = createHygieneCollectJob({
     port,

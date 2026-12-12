@@ -1,0 +1,17 @@
+@@patch 1
+@@scope security
+@@pm apt
+@@rc 0
+@@changed
+P openssl 3.0.2-0ubuntu1.14 3.0.2-0ubuntu1.15
+P libssl3 3.0.2-0ubuntu1.14 3.0.2-0ubuntu1.15
+P tzdata 2024a-0ubuntu0.22.04.1 2024b-0ubuntu0.22.04.1
+@@log
+L Reading package lists...
+L Building dependency tree...
+L The following packages will be upgraded:
+L   libssl3 openssl tzdata
+L 3 upgraded, 0 newly installed, 0 to remove and 9 not upgraded.
+L Setting up openssl (3.0.2-0ubuntu1.15) ...
+@@reboot no
+@@end
