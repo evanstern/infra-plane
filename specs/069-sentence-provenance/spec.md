@@ -1,9 +1,8 @@
 # Feature Specification: Sentence provenance
 
 **Feature branch:** `claude/project-thread-k8jklu` · **Card:** TASK-51 · **Spec:** 069
-**Status:** Draft. Open questions asked by decision card (W3-OC-1): extend or supersede
-ADR-0010 (recommended: extend, new ADR-0050); how an inferred sentence differs from an uncited
-claim (recommended: the model marks inferences). Built on the recommended answers.
+**Status:** Final. Operator answers, 2026-12-12 (decision cards): a new ADR-0050 that extends
+ADR-0010, and the model marks inferences with `[inferred]` (W3-OC-1).
 
 ## Context
 

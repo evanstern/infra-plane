@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T03:39:04Z'
+updated_date: '2026-12-12T03:50:20Z'
 labels:
   - placeholder
   - roadmap
@@ -52,4 +52,8 @@ Spec specs/069-sentence-provenance. Phase 1 (T001-T005) model, parser, derivatio
 
 <!-- SECTION:NOTES:BEGIN -->
 Product design (TASK-96): Lives on each answer sentence in Ask and the assistant panel as a provenance mark: documented, observed or inferred (docs/design/product/SPEC.md section 14.5). Needs a state family or mark this design does not define; propose it in this card's spec (docs/design/design-system/additions-proposal.md section 5).
+
+Dispatch: tier=sonnet pinned=sonnet served=claude-sonnet-5-5
+
+Operator answers 2026-12-12 (decision cards): new ADR-0050 extends ADR-0010; model marks inferences. Phase 1 (T001-T005) done, check 167/168 (store-postgres baseline).
 <!-- SECTION:NOTES:END -->
