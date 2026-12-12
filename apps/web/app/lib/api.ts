@@ -3,6 +3,8 @@ import {
   type ActorView,
   type AddAgentRuntimeRequest,
   type AgentKeyView,
+  type AgentReportList,
+  type AgentReportView,
   type AgentRuntimeList,
   type AgentRuntimeView,
   type ApprovalVia,
@@ -10,6 +12,8 @@ import {
   type AuditEntryView,
   type AuditPage,
   agentKeyListSchema,
+  agentReportListSchema,
+  agentReportSchema,
   agentRuntimeListSchema,
   auditPageSchema,
   type BackupCapabilitiesView,
@@ -644,6 +648,27 @@ export function cancelRun(id: string, csrf: string | null): Promise<RunView> {
 }
 
 export const runPath = (id: string): string => `/agents/runs/${encodeURIComponent(id)}`;
+
+// ---- Agent reports (spec 054) ----
+
+export type ReportList = AgentReportList;
+export type Report = AgentReportView;
+
+export function listReports(cursor?: string | null): Promise<ReportList> {
+  const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+  return request(`/api/agents/reports${q}`, null, agentReportListSchema);
+}
+
+export function getReport(id: string): Promise<Report> {
+  return request(`/api/agents/reports/${encodeURIComponent(id)}`, null, agentReportSchema);
+}
+
+/** "Write now": a digest of the last seven days, all sections. */
+export function writeReport(csrf: string | null): Promise<Report> {
+  return request("/api/agents/reports", csrf, agentReportSchema, jsonPost({}));
+}
+
+export const reportPath = (id: string): string => `/agents/reports/${encodeURIComponent(id)}`;
 
 // ---- Unified health (spec 045) ----
 

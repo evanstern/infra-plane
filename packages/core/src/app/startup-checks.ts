@@ -19,6 +19,8 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "host-facts": ["conditionalWrite"],
   "agent-runtime": ["conditionalWrite"],
   "agent-run": ["conditionalWrite"],
+  // Written once and never updated (D1): no compare-and-set, but it must not be a lossy store.
+  "agent-report": ["conditionalWrite"],
 };
 
 /** Refuses a routing table that splits plan/approval/target-counter or lacks capabilities. */

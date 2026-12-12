@@ -42,6 +42,7 @@ import { type BuiltDrills, buildDrills } from "../src/drill-wiring.js";
 import type { AppEnv } from "../src/env.js";
 import { type BuiltHygiene, buildHygiene } from "../src/hygiene-wiring.js";
 import type { QaPorts } from "../src/qa-wiring.js";
+import { createReportBinding } from "../src/reports-wiring.js";
 import { buildScheduler } from "../src/scheduler-wiring.js";
 import type { WebOptions } from "../src/web.js";
 import { buildWebLoadContext } from "../src/web-context.js";
@@ -207,10 +208,12 @@ export const startHarness = async (
     },
   });
   await backups.refreshNow();
+  const reportBinding = createReportBinding();
   const hygiene = opts.hygienePort
     ? buildHygiene(config, { clock, store, inventory, port: opts.hygienePort })
     : null;
   const scheduler = buildScheduler({
+    jobServices: reportBinding.services,
     store,
     hypervisor,
     gate,
@@ -240,6 +243,7 @@ export const startHarness = async (
     gate,
     backups,
     scheduler,
+    reportBinding,
     audit,
     clock,
     ...(opts.runtime ? { runtime: opts.runtime } : {}),
