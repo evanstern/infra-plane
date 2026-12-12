@@ -1,3 +1,22 @@
 # Deviations (spec 074)
 
-None yet. Implementers append D1 onward.
+- **D1 (T001): preview kinds.** The network previews reuse the stack plan's preview shape
+  (`deployPreviewSchema`) rather than a second schema. `DEPLOY_PREVIEW_KINDS` gains `route-diff`
+  (a per-file unified diff) and `record-table` (tab-separated rows
+  `op, name, type, before, after`, read by `parseRecordTable`). The deploy-runner contract still
+  holds: a runner refuses every kind it does not declare. The UI lists both kinds in its heading
+  tables.
+- **D2 (T003): target ports.** R6 says `service:<name>` resolves through the runtime's published
+  port. The workload-runtime port publishes no port, so a `service:` or `stack:` target needs the
+  route's declared `port`; without it the route is `unresolved` with that reason. The host's
+  address comes from an injected `TargetResolver` (`placementHost`, `addressOf`) that the server
+  wiring supplies (T011).
+- **D3 (T002): new error codes.** Beyond `routes.up_to_date` and `dns.up_to_date`, the registry
+  gains `network.unknown_instance` (404) for an unknown proxy or DNS id.
+- **D4 (T002): `dnsRecordType`.** `RecordType` is taken by the record store, so the DNS record types
+  are `DnsRecordType`, `DNS_RECORD_TYPES` and `dnsRecordTypeSchema`.
+- **D5 (T005): the ssh transport is SFTP.** The ssh transport uses SFTP file operations (read
+  directory, write a temporary file, rename, remove) confined to one directory, not an exec
+  command, so there is no command string or shell to interpolate into. It lives in `host-ssh`; the
+  `traefik-file` adapter takes it as an injected `ManagedDirTransport`, so the adapter stays a pure
+  adapter over the core port.
