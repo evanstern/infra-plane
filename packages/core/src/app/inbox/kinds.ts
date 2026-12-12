@@ -11,6 +11,7 @@ import { deployFailed } from "./kinds/deploy-failed.js";
 import { driftDetected } from "./kinds/drift-detected.js";
 import { drillLeftover } from "./kinds/drill-leftover.js";
 import { hygieneAttention } from "./kinds/hygiene-attention.js";
+import { networkOutOfSync } from "./kinds/network-out-of-sync.js";
 import { planPending } from "./kinds/plan-pending.js";
 import { runWaiting } from "./kinds/run-waiting.js";
 import { scheduleFailed } from "./kinds/schedule-failed.js";
@@ -37,5 +38,6 @@ export const INBOX_KINDS: readonly InboxKind[] = [
   hygieneAttention,
   runWaiting,
   storageWillFill,
+  networkOutOfSync,
   secretRotationOverdue,
 ];

@@ -39,6 +39,7 @@ import type { HygieneService } from "../hygiene/service.js";
 import type { InboxService } from "../inbox/service.js";
 import type { InventoryService } from "../inventory.js";
 import type { LogService } from "../logs/service.js";
+import type { NetworkService } from "../network/service.js";
 import type { Qa } from "../qa.js";
 import type { QaReview } from "../qa-review.js";
 import type { RuntimeInventoryService } from "../runtime-inventory.js";
@@ -85,6 +86,8 @@ export interface OperationServices {
   readonly secrets?: SecretsService;
   /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
   readonly dependencies?: DependencyService;
+  /** The network service; present when proxy or DNS instances are configured (spec 074). */
+  readonly network?: NetworkService;
   readonly inbox: InboxService;
   readonly scheduler: SchedulerService;
   readonly timeline: TimelineService;

@@ -7,6 +7,8 @@ export const PREVIEW_TITLE: Record<DeployPreviewKind, string> = {
   "compose-diff": "Compose diff",
   "check-diff": "Check-mode diff",
   "dry-run": "Dry run",
+  "route-diff": "Route diff",
+  "record-table": "DNS records",
 };
 
 /** One line on where each preview comes from, so the operator knows what it can and cannot prove. */
@@ -14,6 +16,9 @@ export const PREVIEW_NOTE: Record<DeployPreviewKind, string> = {
   "compose-diff": "The declared files at the target revision against the last deployed revision.",
   "check-diff": "What the runner's check mode reports it would change. Nothing was changed.",
   "dry-run": "What the runner's dry run reports. Nothing was changed.",
+  "route-diff": "The route files the repository declares against the files the proxy serves now.",
+  "record-table":
+    "The DNS records the repository declares against the records the server holds now.",
 };
 
 export interface ParsedDiff {

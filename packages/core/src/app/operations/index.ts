@@ -14,6 +14,7 @@ import { inboxDismiss, inboxItem, inboxList, inboxSnooze, inboxUndo } from "./in
 import { getVm, listNodes, listVms } from "./inventory.js";
 import { findRunbook, getDocument, reportHypothesis, startInvestigation } from "./investigation.js";
 import { countLogs, draftLogQuery, logPatterns, queryLogs, queryLogsNative } from "./logs.js";
+import { listDnsRecords, listRoutes } from "./network.js";
 import { applyChange, getPlan, getTaskLog, listPlans, planChange } from "./plans.js";
 import {
   askQuestion,
@@ -88,6 +89,8 @@ export const operationRegistry = createRegistry([
   listHostHygiene,
   listDrills,
   listDeploys,
+  listRoutes,
+  listDnsRecords,
   queryAudit,
   verifyAudit,
   askQuestion,
