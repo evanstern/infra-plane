@@ -560,7 +560,14 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         clock: deps.clock,
         uiBaseUrl: deps.config.publicUrl,
       });
-  const timeline = buildTimeline(deps.store, backups, alerts !== null, deploys, network, imageUpdates);
+  const timeline = buildTimeline(
+    deps.store,
+    backups,
+    alerts !== null,
+    deploys,
+    network,
+    imageUpdates,
+  );
   // VM resource views, media-server transcodes and operator console sessions (spec 062).
   const vmResources =
     deps.vmResources ??
