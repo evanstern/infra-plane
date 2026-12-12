@@ -17,6 +17,7 @@ export {
   checkSourceContract,
 } from "./check-source.contract.js";
 export { contextSourceContract } from "./context-source.contract.js";
+export { type HostFactsHarness, hostFactsContract } from "./host-facts.contract.js";
 export { hypervisorContract } from "./hypervisor.contract.js";
 export {
   type ContractUser,

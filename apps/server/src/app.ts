@@ -33,6 +33,7 @@ import {
   createTimelineService,
   type Gate,
   type HealthService,
+  type HygieneService,
   type InventoryService,
   type OperationServices,
   operationRegistry,
@@ -46,6 +47,7 @@ import { buildBackupService } from "./backups-wiring.js";
 import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { buildHealth } from "./health-wiring.js";
+import { buildHygiene } from "./hygiene-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
 import { readiness } from "./readiness.js";
@@ -210,6 +212,15 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
           gate: deps.gate ?? domain.gate,
           agentKeys,
         });
+  // Host hygiene (spec 048): the configured service, and the job kind the scheduler offers with it.
+  const builtHygiene = deps.hygiene
+    ? null
+    : buildHygiene(deps.config, {
+        clock: deps.clock,
+        store: deps.store,
+        inventory: domain.inventory,
+      });
+  const hygiene: HygieneService | undefined = deps.hygiene ?? builtHygiene?.service;
   const inbox =
     deps.inbox ??
     createInboxService({
@@ -219,6 +230,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       inventory: domain.inventory,
       runs: agent.agentRuns,
       ...(health ? { health } : {}),
+      ...(hygiene ? { hygiene } : {}),
     });
   // Service catalog (spec 046): the configured one, and the coverage matrix over it. Both read the
   // services above; a catalog handed in without coverage gets the default coverage service.
@@ -268,6 +280,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     backups,
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
+    ...(hygiene ? { hygiene } : {}),
     ...(catalog ? { catalog } : {}),
     ...(coverage ? { coverage } : {}),
     qa: qaPorts,
@@ -296,6 +309,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         probes: qaPorts.probes,
         clock: deps.clock,
         timeZone: deps.config.timeZone,
+        ...(builtHygiene ? { hygieneJob: builtHygiene.job } : {}),
       }),
     timeline: createTimelineService({
       sources: [

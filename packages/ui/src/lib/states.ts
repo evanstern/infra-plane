@@ -19,6 +19,7 @@ export type Family =
   | "Restore proof"
   | "Check"
   | "Coverage"
+  | "Hygiene"
   | "Run"
   | "Hypothesis";
 
@@ -71,6 +72,9 @@ export type IconKey =
   | "BellOff"
   | "SquareX"
   | "CircleMinus"
+  | "ArrowUpCircle"
+  | "ShieldAlert"
+  | "RotateCcw"
   | "Send"
   | "Hand";
 
@@ -185,6 +189,16 @@ export const STATES: readonly StateEntry[] = [
   entry("Coverage", "gap", "SquareX", "action", "solid"),
   entry("Coverage", "not-applicable", "CircleMinus", "neutral", "pale", {
     label: "not applicable",
+  }),
+
+  // Hygiene (additions-proposal §5, spec 048 D5): a host's worst state; no danger hue.
+  entry("Hygiene", "current", "CircleCheck:ring", "ok", "mid", { label: "up to date" }),
+  entry("Hygiene", "updates", "ArrowUpCircle", "info", "mid", { label: "updates pending" }),
+  entry("Hygiene", "security", "ShieldAlert", "action", "solid", { label: "security updates" }),
+  entry("Hygiene", "reboot", "RotateCcw", "action", "solid", { label: "reboot required" }),
+  entry("Hygiene", "unknown", "CircleHelp", "unknown", "pale", {
+    label: "not collected",
+    dashed: true,
   }),
 
   // Run (additions-proposal §1.2, spec 052): the A2A task states of ADR-0008.

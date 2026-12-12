@@ -1,0 +1,9 @@
+@@collector 1
+@@uid 0
+@@os
+ID=debian
+VERSION_ID="12"
+@@pm apt
+@@updates
+Listing...
+curl/stable-security 7.88.1-10+deb12u5 amd64 [upgradable from: 7.88.1-10+deb12u4]

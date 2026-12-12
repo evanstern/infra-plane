@@ -6,6 +6,8 @@ import {
   createJobRegistry,
   createSchedulerService,
   type HypervisorPort,
+  JOB_KINDS,
+  type JobKind,
   type RecordStorePort,
   type SchedulerService,
   type SourceProbe,
@@ -19,6 +21,8 @@ export interface SchedulerWiringDeps {
   readonly probes: QaProbes;
   readonly clock: () => Date;
   readonly timeZone: string;
+  /** The `hygiene.collect` job kind; present only when host hygiene is configured (spec 048). */
+  readonly hygieneJob?: JobKind;
 }
 
 /** The probes of the sources this deployment has, reusing the readiness and quiet-panel checks. */
@@ -61,5 +65,8 @@ export const buildScheduler = (d: SchedulerWiringDeps): SchedulerService =>
     store: d.store,
     clock: d.clock,
     timeZone: d.timeZone,
-    jobs: createJobRegistry({ sources: buildSourceProbes(d) }),
+    jobs: createJobRegistry({
+      kinds: d.hygieneJob ? [...JOB_KINDS, d.hygieneJob] : JOB_KINDS,
+      sources: buildSourceProbes(d),
+    }),
   });

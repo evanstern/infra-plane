@@ -5,6 +5,7 @@ import type { ComponentType } from "react";
 import { ScheduleFailedBody } from "~/components/schedules/failed-run-body";
 import type { InboxItem } from "~/lib/api";
 import { CheckHistoryBody } from "./check-history-body";
+import { HygieneBody } from "./hygiene-body";
 
 export type EvidenceBody = ComponentType<{ item: InboxItem }>;
 
@@ -25,3 +26,5 @@ registerEvidenceBody("schedule.failed", ScheduleFailedBody);
 // The check kinds of spec 045 show the check's recent results.
 registerEvidenceBody("check.down", CheckHistoryBody);
 registerEvidenceBody("check.silent", CheckHistoryBody);
+// The hygiene kind of spec 048 shows the host's pending updates and reboot reason.
+registerEvidenceBody("hygiene.attention", HygieneBody);

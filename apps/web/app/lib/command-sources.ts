@@ -19,6 +19,7 @@ export interface Report {
 /** The built reports, under the Reports heading. A card adds one by adding a row. */
 export const REPORTS: readonly Report[] = [
   { id: "backups", name: "Backups", to: "/estate/reports/backups", available: true },
+  { id: "hygiene", name: "Hygiene", to: "/estate/reports/hygiene", available: true },
 ];
 
 export function reportTargets(): GoTarget[] {

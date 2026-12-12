@@ -1,0 +1,22 @@
+@@collector 1
+@@uid 1001
+@@os
+ID=debian
+VERSION_ID="12"
+PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"
+@@pm apt
+@@updates
+Listing...
+@@updates-rc 0
+@@reboot no
+@@passwd
+root:x:0:0:root:/root:/bin/bash
+daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin
+opsuser:x:1000:1000:Ops User:/home/opsuser:/bin/bash
+svc-hygiene:x:1001:1001::/home/svc-hygiene:/bin/sh
+@@shadow unreadable
+@@keys-unreadable root
+@@keys-unreadable opsuser
+@@keys svc-hygiene
+K ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILTaKeiJyLiXBxLq6jueyQquaY/+u6Hg066qaLhN8IJI backup@example.internal
+@@end
