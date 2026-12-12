@@ -41,6 +41,7 @@ import type { HypervisorAction, HypervisorPort, TaskRef, Vm, VmRef } from "../po
 import type { RecordStorePort, StoredRecord } from "../ports/record-store.js";
 import type { WorkloadRuntimePort } from "../ports/workload-runtime.js";
 import type { AuditService } from "./audit-service.js";
+import { createDiskFamily } from "./gate-disk.js";
 import { createDrillFamily, type DrillGateOptions } from "./gate-drill.js";
 import type {
   ActionFamily,
@@ -132,6 +133,8 @@ export interface GateOptions {
   >;
   /** Restore drills (spec 049); absent: `drill.run` and `drill.cleanup` are refused as unsupported. */
   readonly drill?: DrillGateOptions;
+  /** Largest size a `vm.disk.grow` plan may ask for, in GiB (spec 062); absent: no ceiling. */
+  readonly diskCeilingGiB?: number | undefined;
   /** Called after every apply ends (for example to refresh the inventory). */
   readonly onApplied?: (plan: PlanRecord) => void;
 }
@@ -344,7 +347,9 @@ export const createGate = (opts: GateOptions): Gate => {
 
   /** The workload actions belong to the workload family; the VM family never sees them. */
   const workloadNotYet = (action: PlanAction): Error =>
-    new Error(`${action} is not a VM action (it belongs to the workload family)`);
+    new Error(
+      `${action} is not handled by the VM family (it belongs to the workload, drill or disk family)`,
+    );
 
   const prepare = (action: PlanAction, raw: Readonly<Record<string, unknown>>): Prepared => {
     switch (action) {
@@ -622,13 +627,21 @@ export const createGate = (opts: GateOptions): Gate => {
   };
 
   /** Runs one step to a final status. Never retries the action call itself. */
-  const runVmStep = async (plan: PlanRecord, step: PlanStep): Promise<PlanStep["status"]> => {
+  const runVmStep = (plan: PlanRecord, step: PlanStep): Promise<PlanStep["status"]> =>
+    followTask(plan, step, (ref) => callStep(ref, step));
+
+  /** Starts one hypervisor task for a VM step and follows it to a final status. */
+  const followTask = async (
+    plan: PlanRecord,
+    step: PlanStep,
+    start: (ref: VmRef) => Promise<TaskRef>,
+  ): Promise<PlanStep["status"]> => {
     const { target } = vmOf(plan);
     const ref: VmRef = { node: target.node, vmid: target.vmid };
     await setStep(plan.id, step.index, { status: "running", startedAt: iso() });
     let task: TaskRef;
     try {
-      task = await callStep(ref, step);
+      task = await start(ref);
     } catch (e) {
       // A refusal means it did not run; a timeout or lost connection means it may have.
       const status = isPortError(e) && DEFINITE_FAILURES.has(e.code) ? "failed" : "unknown";
@@ -789,7 +802,8 @@ export const createGate = (opts: GateOptions): Gate => {
 
   const vmFamily: ActionFamily = {
     noun: "VM",
-    owns: (action) => !action.startsWith("workload.") && !action.startsWith("drill."),
+    owns: (action) =>
+      !action.startsWith("workload.") && !action.startsWith("drill.") && action !== "vm.disk.grow",
 
     async plan(input: PlanInput, id: string): Promise<PlannedChange> {
       const action = input.action;
@@ -919,6 +933,15 @@ export const createGate = (opts: GateOptions): Gate => {
   const families: ActionFamily[] = [
     createWorkloadFamily(kit, opts.runtimes ?? new Map()),
     ...(opts.drill ? [createDrillFamily(kit, { ...opts.drill, hypervisor, adapter })] : []),
+    createDiskFamily(kit, {
+      hypervisor,
+      adapter,
+      ceilingGiB: opts.diskCeilingGiB,
+      locate,
+      hv,
+      counter: vmCounter,
+      follow: followTask,
+    }),
     vmFamily,
   ];
   const familyFor = (action: PlanAction): ActionFamily => {
