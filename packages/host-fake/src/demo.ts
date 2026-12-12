@@ -6,6 +6,7 @@
 // Keys are shared across hosts so the key table has something to show.
 import type { HostFacts } from "@infra-plane/core";
 import { createFakeHostActions, type FakeHostActions } from "./actions.js";
+import { createFakeHostCommand, type FakeHostCommand } from "./command.js";
 import {
   createFakeHostFacts,
   demoFingerprint,
@@ -164,3 +165,22 @@ export const createDemoHostActions = (opts: {
   fake.setError("vm:9004", "unreachable");
   return fake;
 };
+
+/** The demo runbook account's user name (spec 119); a placeholder, like every demo value. */
+export const DEMO_RUNBOOK_ACCOUNT = "ip-runbook";
+
+/**
+ * The demo host commands (ADR-0075, spec 119): `vm:9004` has a runbook account, and the one command
+ * the demo runbook runs there returns a fixed output. Any other command prints `ok`.
+ */
+export const DEMO_RUNBOOK_COMMAND = "uptime";
+export const createDemoHostCommand = (opts: { clock?: () => Date } = {}): FakeHostCommand =>
+  createFakeHostCommand({
+    targets: [{ entity: "vm:9004", account: DEMO_RUNBOOK_ACCOUNT }],
+    outputs: {
+      [DEMO_RUNBOOK_COMMAND]: {
+        stdout: " 10:04:12 up 3 days,  4:21,  0 users,  load average: 0.01, 0.02, 0.00\n",
+      },
+    },
+    ...(opts.clock ? { clock: opts.clock } : {}),
+  });

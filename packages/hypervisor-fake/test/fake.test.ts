@@ -357,3 +357,40 @@ describe("templates, storages, bridges and addVm (spec 076)", () => {
     expect(() => hv.addVm({ name: "x", node: "no-node", status: "running" })).toThrow(/node/);
   });
 });
+
+describe("fake load and node history (spec 106)", () => {
+  const fixedClock = () => new Date("2026-01-01T00:00:00Z");
+
+  it("currentLoad serves a sample per node and visible VM", async () => {
+    const hv = createFakeHypervisor({ clock: fixedClock });
+    const samples = await hv.currentLoad(new Date("2026-01-01T00:01:00Z"));
+    const entities = samples.map((s) => s.entity);
+    expect(entities).toContain("node:node-a");
+    expect(entities).toContain("vm:9001");
+    // Templates and containers are hidden.
+    expect(entities).not.toContain("vm:9100");
+    expect(entities).not.toContain("vm:9101");
+    expect(samples.find((s) => s.entity === "vm:9001")).toMatchObject({
+      status: "up",
+      cpuPct: 20,
+      memPct: 50,
+    });
+    expect(samples.find((s) => s.entity === "vm:9004")?.status).toBe("down");
+    await expect(hv.currentLoad(new Date("2025-12-31T00:00:00Z"))).rejects.toMatchObject({
+      code: "Unreachable",
+    });
+  });
+
+  it("nodeResources and nodeMetrics are deterministic under the injected clock", async () => {
+    const hv = createFakeHypervisor({ clock: fixedClock });
+    const r = await hv.nodeResources("node-a");
+    expect(r).toMatchObject({ node: "node-a", cores: 16, memoryMiB: 64 * 1024 });
+    const a = await hv.nodeMetrics("node-a", "week");
+    const b = await hv.nodeMetrics("node-a", "week");
+    expect(a.points).toHaveLength(336);
+    expect(a.points).toEqual(b.points);
+    expect(a.points.at(-1)?.at.getTime()).toBe(fixedClock().getTime());
+    await expect(hv.nodeMetrics("nope", "day")).rejects.toMatchObject({ code: "NotFound" });
+    await expect(hv.nodeResources("nope")).rejects.toMatchObject({ code: "NotFound" });
+  });
+});

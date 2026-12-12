@@ -31,6 +31,9 @@ const cell = (index: number, tool: string, effect: "read" | "change", valid = tr
   reason: valid ? null : 'unknown tool "nope"',
   effect: valid ? effect : null,
   line: 3 + index * 4,
+  kind: "tool" as const,
+  host: null,
+  timeoutSec: null,
 });
 
 const RUNBOOK: RunbookView = {
@@ -55,6 +58,7 @@ const RUNBOOK: RunbookView = {
   runnableSteps: 2,
   invalidSteps: 1,
   truncated: false,
+  hostCommands: "on" as const,
 };
 
 const blank = (index: number, tool: string | null, over: Partial<RunbookStepView> = {}) =>
@@ -104,6 +108,7 @@ const freshRun = (over: Partial<RunbookRunView> = {}): RunbookRunView => ({
 
 interface Api {
   run: RunbookRunView | null;
+  runbook?: RunbookView;
   currentVersion: string;
   calls: { method: string; path: string; body: unknown }[];
 }
@@ -146,7 +151,7 @@ function fakeApi(over: Partial<Api> = {}): Api & { fetch: typeof fetch } {
       };
       return json(list);
     }
-    if (path.startsWith("/api/runbooks/get")) return json(RUNBOOK);
+    if (path.startsWith("/api/runbooks/get")) return json(api.runbook ?? RUNBOOK);
     if (path.startsWith("/api/runbooks/runs?")) {
       return json({
         runs: api.run
@@ -362,6 +367,66 @@ describe("Runbook page", () => {
     const banner = await screen.findByRole("status");
     expect(banner.textContent).toMatch(/document changed since this run started/);
     expect(screen.getByText(/pinned to version/)).toBeTruthy();
+  });
+});
+
+const COMMAND_CELL = {
+  ...cell(0, "", "change"),
+  tool: null,
+  input: null,
+  kind: "command" as const,
+  host: "{{entity}}",
+  timeoutSec: 30,
+  title: "Check uptime",
+};
+const COMMAND_RUNBOOK: RunbookView = {
+  ...RUNBOOK,
+  segments: [{ kind: "cell", cell: COMMAND_CELL as never }],
+  runnableSteps: 1,
+  invalidSteps: 0,
+};
+
+describe("Runbook page command steps", () => {
+  const path = `/agents/runbooks/${encodeURIComponent(ID)}`;
+  it("shows a command step with its host and says when host commands are off", async () => {
+    mount(path, fakeApi({ runbook: { ...COMMAND_RUNBOOK, hostCommands: "off" } }));
+    await screen.findByRole("heading", { name: RUNBOOK.title, level: 1 });
+    expect(document.querySelector("[data-slot=command-host]")?.textContent).toContain("{{entity}}");
+    expect(document.querySelector("[data-slot=host-commands-off]")?.textContent).toMatch(/off/i);
+  });
+
+  it("shows the output panels with the exit code once a command step has run", async () => {
+    const step = blank(0, null, {
+      state: "succeeded",
+      kind: "command",
+      host: "vm:9004",
+      account: "ip-runbook",
+      exitCode: 0,
+      durationMs: 12,
+      stdout: " 10:00 up 3 days, load average: 0.10",
+      stderr: "",
+      outputTruncated: false,
+    } as never);
+    const run = freshRun({ steps: [step], nextStep: null, state: "finished" as never });
+    mount(`${path}?run=${encodeURIComponent(run.id)}`, fakeApi({ run, runbook: COMMAND_RUNBOOK }));
+    await screen.findByRole("heading", { name: RUNBOOK.title, level: 1 });
+    expect(document.querySelector("[data-slot=exit-code]")?.textContent).toContain("0");
+    expect(document.querySelector("[data-slot=output-stdout]")?.textContent).toContain(
+      "load average",
+    );
+  });
+
+  it("links to Settings, Host access when the host has no runbook account", async () => {
+    const step = blank(0, null, {
+      kind: "command",
+      host: "vm:9004",
+      blocked: "no runbook account on this host, set it up in Settings › Host access",
+    } as never);
+    const run = freshRun({ steps: [step], nextStep: 0 });
+    mount(`${path}?run=${encodeURIComponent(run.id)}`, fakeApi({ run, runbook: COMMAND_RUNBOOK }));
+    await screen.findByRole("heading", { name: RUNBOOK.title, level: 1 });
+    const note = document.querySelector("[data-slot=command-blocked]") as HTMLElement;
+    expect(note.querySelector("a")?.getAttribute("href")).toBe("/settings");
   });
 });
 

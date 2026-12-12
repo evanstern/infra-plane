@@ -100,8 +100,8 @@ describe("workload plans on the wire", () => {
     expect(PLAN_ACTIONS.slice(7, 9)).toEqual(["workload.restart", "workload.stop"]);
     // Spec 049 adds the drill actions after them; spec 062 vm.disk.grow, spec 058 the stack
     // actions, spec 060 storage.remount, then spec 063 host.patch; spec 074 appends route.sync
-    // and dns.sync, spec 076 iac.apply, spec 078 ext.call.
-    expect(PLAN_ACTIONS.slice(-11)).toEqual([
+    // and dns.sync, spec 076 iac.apply, spec 078 ext.call, spec 119 host.command (last).
+    expect(PLAN_ACTIONS.slice(-12)).toEqual([
       "drill.run",
       "drill.cleanup",
       "vm.disk.grow",
@@ -113,6 +113,7 @@ describe("workload plans on the wire", () => {
       "dns.sync",
       "iac.apply",
       "ext.call",
+      "host.command",
     ]);
     expect(planActionSchema.safeParse("workload.stop").success).toBe(true);
   });

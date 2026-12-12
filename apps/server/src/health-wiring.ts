@@ -10,6 +10,7 @@ import {
   createHealthService,
   type HealthService,
   type HealthThresholds,
+  type HypervisorPort,
   type MetricsSourceConfig,
   type MetricsSourcePort,
   type PlacementRules,
@@ -24,6 +25,7 @@ import {
 } from "@infra-plane/health-fake";
 import { createGatusCheckSource } from "@infra-plane/health-gatus";
 import { createBeszelMetricsSource } from "@infra-plane/metrics-beszel";
+import { createHypervisorMetricsSource } from "@infra-plane/metrics-hypervisor";
 import type { Config, Env } from "./config.js";
 
 export interface BuiltHealth {
@@ -41,6 +43,11 @@ export interface HealthWiringOptions {
   readonly runtime?: RuntimeInventoryService;
   /** The hypervisor's VMs, for placing checks and hosts by VM name. */
   readonly vms?: { snapshot(): { readonly vms: readonly Vm[] } };
+  /**
+   * The hypervisor the app runs on (spec 106): a source of kind `hypervisor` reads load through it.
+   * Start-up refuses such a source when it is absent or reports no `load` capability.
+   */
+  readonly hypervisor?: HypervisorPort;
   /** The storage service (spec 060); its `storage` check source joins the report. */
   readonly storage?: StorageService;
   /** Where each source's credential variables are read from. Default: process.env. */
@@ -84,6 +91,23 @@ const optionsOf = (s: HealthSourceConfig) => ({
   ...(s.thresholds ? { thresholds: definedOnly(s.thresholds) } : {}),
 });
 
+const HYPERVISOR_SOURCE_DOCS = 'see docs/health-sources.md, "Hypervisor"';
+
+/** The `hypervisor` source over the app's own hypervisor; throws when it cannot report load. */
+const hypervisorSource = (name: string, hypervisor: HypervisorPort | undefined) => {
+  if (hypervisor === undefined) {
+    throw new Error(
+      `health source "${name}": kind hypervisor needs a configured hypervisor (IP_HYPERVISOR); ${HYPERVISOR_SOURCE_DOCS}`,
+    );
+  }
+  if (hypervisor.capabilities().load !== true || hypervisor.currentLoad === undefined) {
+    throw new Error(
+      `health source "${name}": the configured hypervisor does not report load; ${HYPERVISOR_SOURCE_DOCS}`,
+    );
+  }
+  return createHypervisorMetricsSource({ name, hypervisor });
+};
+
 /** The health service for the configuration, or null when no source and no runtime is configured. */
 export const buildHealth = (config: Config, options: HealthWiringOptions): BuiltHealth | null => {
   const hc = config.health;
@@ -100,10 +124,21 @@ export const buildHealth = (config: Config, options: HealthWiringOptions): Built
     const demo = createDemoHealth({ clock: options.clock });
     checkSources.push({ port: demo.checks });
     metricsSources.push({ port: demo.metrics });
+    // Spec 106: the demo also reads load from the fake hypervisor, beside the fake Beszel.
+    if (options.hypervisor?.capabilities().load === true) {
+      metricsSources.push({ port: hypervisorSource("demo-hypervisor", options.hypervisor) });
+    }
     fakeChecks.push(demo.checks);
     fakeMetrics.push(demo.metrics);
   } else if (hc?.source === "file") {
     for (const s of hc.sources) {
+      if (s.kind === "hypervisor") {
+        metricsSources.push({
+          port: hypervisorSource(s.name, options.hypervisor),
+          ...(s.thresholds ? { thresholds: definedOnly(s.thresholds) } : {}),
+        });
+        continue;
+      }
       const url = s.url as string;
       if (s.kind === "gatus") {
         const token = secretOf(env, s.tokenEnv);
