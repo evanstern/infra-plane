@@ -17,7 +17,8 @@ export type RecordType =
   | "schedule"
   | "schedule-run"
   | "agent-runtime"
-  | "agent-run";
+  | "agent-run"
+  | "agent-report";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {

@@ -2,7 +2,7 @@
 
 ## Phase 1: Core, job, API
 
-- [ ] T001 Contracts: agent-report schema, report views; record type `agent-report`; tests
+- [x] T001 Contracts: agent-report schema, report views; record type `agent-report`; tests
 - [ ] T002 Core: gather the five sections through existing services, with source refs, dedup
       and bounds; tests with fakes
 - [ ] T003 Core: summarize through the LLM port with citations, drop uncited sentences, no-model
