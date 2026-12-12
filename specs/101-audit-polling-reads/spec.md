@@ -24,7 +24,8 @@ decisions. ADR-0009 says every tool call is written to the audit log, so the rul
     approvals and applies, refusals at the MCP door) writes `change`. `kind` is a required field
     of `AuditInput`, so no caller is left out silently.
 - **D2. Repeated reads are written once per window.** In `createAuditService`, a row with
-  `kind: "read"` and outcome `succeeded` is not written when a row with the same actor key,
+  `kind: "read"` and outcome `allowed` or `succeeded` is not written when a row with the same
+  actor key, outcome,
   surface, `via`, tool, target and args (canonical JSON) was written less than the window ago.
   The window is measured from the last row actually written, so a page left open for an hour
   writes one row every window, which still shows who watched what.

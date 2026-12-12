@@ -139,11 +139,15 @@ export const createAuditService = (
 
   return {
     record: (input) => {
-      if (input.kind !== "read" || input.outcome !== "succeeded" || windowMs <= 0) {
+      // A read's intent row (`allowed`, written before the operation runs) and its result row
+      // (`succeeded`) are each collapsed on their own (ADR-0085). Refused and failed reads are not.
+      const collapsible = input.outcome === "allowed" || input.outcome === "succeeded";
+      if (input.kind !== "read" || !collapsible || windowMs <= 0) {
         return write(input);
       }
       const key = canonicalJson([
         actorKeyOf(input.actor),
+        input.outcome,
         input.surface,
         input.via ?? null,
         input.tool,

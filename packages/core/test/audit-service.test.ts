@@ -216,6 +216,31 @@ describe("audit read window (spec 101 D2)", () => {
     expect(store.rows).toHaveLength(6);
   });
 
+  it("collapses the allowed and succeeded rows of a repeated read, each once per window (spec 101 D2)", async () => {
+    const store = fakeStore();
+    const t = clockAt("2026-12-12T10:00:00.000Z");
+    const svc = createAuditService(store, t.clock, { readWindowSec: 600 });
+    for (let i = 0; i < 90; i++) {
+      await svc.record({ ...read, outcome: "allowed" });
+      await svc.record(read);
+      t.advance(2000);
+    }
+    const outcomes = store.rows.map((r) => (r as AuditEntry).outcome).sort();
+    expect(outcomes).toEqual(["allowed", "succeeded"]);
+    expect(await svc.verify()).toEqual({ intact: true });
+  });
+
+  it("writes a refused read every time, even inside the window (spec 101 D2)", async () => {
+    const store = fakeStore();
+    const t = clockAt("2026-12-12T10:00:00.000Z");
+    const svc = createAuditService(store, t.clock, { readWindowSec: 600 });
+    for (let i = 0; i < 5; i++) {
+      await svc.record({ ...read, outcome: "refused", reason: "no" });
+      t.advance(1000);
+    }
+    expect(store.rows).toHaveLength(5);
+  });
+
   it("writes every read when the window is 0", async () => {
     const store = fakeStore();
     const t = clockAt("2026-12-12T10:00:00.000Z");
