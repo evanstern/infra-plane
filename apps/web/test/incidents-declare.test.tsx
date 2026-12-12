@@ -129,7 +129,8 @@ describe("Declare incident from an Inbox item", () => {
     expect(declared).toEqual([]);
 
     await user.clear(title);
-    await user.type(title, "demo-db backup is broken");
+    await user.click(title);
+    await user.paste("demo-db backup is broken");
     await user.selectOptions(within(dialog).getByLabelText("Severity"), "warning");
     await user.click(within(dialog).getByRole("button", { name: "Declare" }));
     await waitFor(() =>

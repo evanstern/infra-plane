@@ -147,7 +147,8 @@ describe("incident page", () => {
     );
     await user.click(screen.getByRole("button", { name: "Acknowledge" }));
     const form = screen.getByRole("form", { name: "Acknowledge" });
-    await user.type(within(form).getByLabelText("Note (optional)"), "Looking at the proxy");
+    await user.click(within(form).getByLabelText("Note (optional)"));
+    await user.paste("Looking at the proxy");
     await user.click(within(form).getByRole("button", { name: "Acknowledge incident" }));
     await waitFor(() =>
       expect(fns.acknowledgeIncident).toHaveBeenCalledWith(
@@ -200,7 +201,8 @@ describe("incident page", () => {
       }),
     );
     const form = screen.getByRole("form", { name: "Add a note" });
-    await user.type(within(form).getByLabelText("Add a note"), "Restarting nginx");
+    await user.click(within(form).getByLabelText("Add a note"));
+    await user.paste("Restarting nginx");
     await user.click(within(form).getByRole("button", { name: "Add note" }));
     await waitFor(() =>
       expect(fns.addIncidentNote).toHaveBeenCalledWith(INCIDENT_ID, "Restarting nginx", 1, "tok-1"),
@@ -245,7 +247,8 @@ describe("incident page", () => {
         plans: [{ planId: "plan-7", linkedAt: "2026-12-12T08:20:00.000Z", by: OPERATOR }],
       }),
     );
-    await user.type(screen.getByLabelText("Link an existing plan"), "plan-7");
+    await user.click(screen.getByLabelText("Link an existing plan"));
+    await user.paste("plan-7");
     await user.click(screen.getByRole("button", { name: "Link plan" }));
     const plans = await screen.findByRole("list", { name: "Plans" });
     expect(within(plans).getByRole("link", { name: "plan-7" }).getAttribute("href")).toBe(
@@ -277,7 +280,8 @@ describe("incident page", () => {
     expect(screen.getByRole("alert").textContent).toMatch(/resolved/i);
 
     fns.resolveIncident.mockResolvedValue(resolved({ hasDraft: false }));
-    await user.type(within(form).getByLabelText("Resolution"), "Restarted the proxy.");
+    await user.click(within(form).getByLabelText("Resolution"));
+    await user.paste("Restarted the proxy.");
     await user.click(within(form).getByRole("button", { name: "Resolve incident" }));
     await waitFor(() =>
       expect(fns.resolveIncident).toHaveBeenCalledWith(
@@ -328,7 +332,8 @@ describe("incident page", () => {
       incidentFixture({ version: 3, title: "demo-web is down (updated)" }),
     );
     const form = screen.getByRole("form", { name: "Add a note" });
-    await user.type(within(form).getByLabelText("Add a note"), "x");
+    await user.click(within(form).getByLabelText("Add a note"));
+    await user.paste("x");
     await user.click(within(form).getByRole("button", { name: "Add note" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/changed/);
     expect(
