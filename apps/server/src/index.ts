@@ -61,6 +61,7 @@ import { buildDriftChecks } from "./iac-wiring.js";
 import { buildImageUpdatesWiring } from "./image-updates-wiring.js";
 import { buildIncidents } from "./incidents-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
+import { startConfiguredProvisioningControl } from "./provisioning-control.js";
 import { buildQaPorts } from "./qa-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
 import { buildTimeline, createReportBinding } from "./reports-wiring.js";
@@ -159,6 +160,7 @@ const main = async (): Promise<void> => {
     drillJob,
     deploys,
     network: networkWiring,
+    provisioning: provisioningWiring,
     deployRunners,
     monitoring,
     storage,
@@ -308,6 +310,7 @@ const main = async (): Promise<void> => {
       ...(drift ? { drift } : {}),
       ...(deploys ? { deploys } : {}),
       ...(deployRunners ? { deployRunners } : {}),
+      ...(provisioningWiring ? { runners: provisioningWiring.runners } : {}),
     }) ?? undefined;
   const driftChecks = driftChecksBuilt?.service;
   // Secret inventory (spec 057): names, folders and ages; no value is ever read.
@@ -363,6 +366,7 @@ const main = async (): Promise<void> => {
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
+    ...(provisioningWiring ? { provisioning: provisioningWiring.service } : {}),
     ...(imageUpdates ? { imageUpdates } : {}),
     incidentSuggestAfterMs: config.incident.suggestAfterMinutes * 60_000,
   });
@@ -445,6 +449,7 @@ const main = async (): Promise<void> => {
     ...(networkWiring ? { networkJob: networkWiring.job } : {}),
     ...(driftChecksBuilt ? { driftCheckJob: driftChecksBuilt.job } : {}),
     incidentJob: incidentsBuilt.job,
+    ...(provisioningWiring ? { provisioningJob: provisioningWiring.job } : {}),
     ...(imageUpdatesWiring ? { imageUpdatesJob: imageUpdatesWiring.job } : {}),
   });
   // Expiry watch (spec 065): the collect schedule exists from the first start (never re-created).
@@ -469,6 +474,7 @@ const main = async (): Promise<void> => {
       alerts !== undefined,
       deploys ?? undefined,
       network,
+      provisioningWiring?.service,
       imageUpdates,
     ),
     ...(alerts ? { alerts } : {}),
@@ -482,6 +488,7 @@ const main = async (): Promise<void> => {
     ...(secrets ? { secrets } : {}),
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
+    ...(provisioningWiring ? { provisioning: provisioningWiring.service } : {}),
     ...(imageUpdates ? { imageUpdates } : {}),
     scheduler,
     ...(logs ? { logs } : {}),
@@ -517,6 +524,13 @@ const main = async (): Promise<void> => {
     ...(deploys ? { deploys } : {}),
     ...(network ? { network } : {}),
     ...(networkWiring ? { networkJob: networkWiring.job } : {}),
+    ...(provisioningWiring
+      ? {
+          provisioning: provisioningWiring.service,
+          provisioningJob: provisioningWiring.job,
+          iacRunners: provisioningWiring.runners,
+        }
+      : {}),
     ...(imageUpdates ? { imageUpdates } : {}),
     ...(imageUpdatesWiring ? { imageUpdatesJob: imageUpdatesWiring.job } : {}),
     catalogHolder,
@@ -539,6 +553,8 @@ const main = async (): Promise<void> => {
     scheduler,
     reportBinding,
   });
+  // Demo only: a port that merges a fake pull request (IP_IAC=fake; spec 076 quickstart step 3).
+  const provisioningControl = await startConfiguredProvisioningControl(provisioningWiring?.demo);
   backups.start();
   const stopTicker = startTicker({
     service: scheduler,
@@ -583,6 +599,7 @@ const main = async (): Promise<void> => {
     void runtimeControl?.close();
     void fakeControl?.close();
     void sourceControl?.close();
+    void provisioningControl?.close();
     void logsControl?.close();
     void mcpUpstreamControl?.close();
     server.close(() => {

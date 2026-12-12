@@ -162,6 +162,9 @@ describe("ten sample questions (SC-002)", () => {
     store,
     world: async () => world,
     clock: () => NOW,
+    // The model's deadline is the pinned clock plus the timeout, and the fake compares it with the
+    // real time. A 10 s default made this block fail for good once real time passed NOW + 10 s.
+    timeoutMs: 100 * 365 * 24 * 3_600_000,
     llm,
     timezone: "Europe/Berlin",
   });

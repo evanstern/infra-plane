@@ -154,6 +154,7 @@ describe("the request", () => {
       "schedule_update",
       "start_investigation",
       "update_service",
+      "vm_propose",
     ]);
     for (const op of records) {
       // start_investigation is a record write marked "starts a run" (spec 053 D3).

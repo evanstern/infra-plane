@@ -3,7 +3,7 @@
 number: 0061
 title: IaC-runner port, read only
 date: 2026-12-12
-status: Accepted
+status: Accepted (partly superseded by 0064)
 tags: [architecture, ports, drift, iac, safety]
 ---
 

@@ -18,6 +18,8 @@ export interface HypervisorContractFixtures {
   memoryBlocked: VmRef;
   locked: VmRef;
   missing: VmRef;
+  /** A VM template the adapter lists, when it can list templates (spec 076). */
+  template?: VmRef;
 }
 
 export interface HypervisorContractHarness {
@@ -333,6 +335,63 @@ export const hypervisorContract = (
 
     // Resource, metrics, resize and console cases skip when the adapter reports the capability
     // false (spec 062); the cases that write or open a session also skip on a read-only run.
+    // Templates, storages and bridges (spec 076, ADR-0064): read only; cases skip when the adapter
+    // reports the capability false, and a call with the capability false throws Invalid.
+    describe("12. templates, storages and bridges", () => {
+      it("listTemplates returns well-formed templates that listVms excludes", async (ctx) => {
+        if (h.hv.capabilities().templates !== true) ctx.skip();
+        const templates = (await h.hv.listTemplates?.()) ?? [];
+        const keys = templates.map((t) => `${t.node}/${t.vmid}`);
+        expect(new Set(keys).size).toBe(keys.length);
+        for (const t of templates) {
+          expect(t.name.length).toBeGreaterThan(0);
+          expect(t.vmid).toBeGreaterThan(0);
+          expect(t.clones === null || t.clones.every((c) => Number.isInteger(c))).toBe(true);
+        }
+        const vmKeys = (await h.hv.listVms()).map((v) => `${v.ref.node}/${v.ref.vmid}`);
+        for (const k of keys) expect(vmKeys).not.toContain(k);
+        if (h.fixtures.template) {
+          expect(keys).toContain(`${h.fixtures.template.node}/${h.fixtures.template.vmid}`);
+        }
+      });
+
+      it("listStorages returns storages with content kinds, unique per node", async (ctx) => {
+        if (h.hv.capabilities().storages !== true) ctx.skip();
+        const storages = (await h.hv.listStorages?.()) ?? [];
+        const keys = storages.map((x) => `${x.node}/${x.id}`);
+        expect(new Set(keys).size).toBe(keys.length);
+        for (const x of storages) {
+          expect(x.id.length).toBeGreaterThan(0);
+          expect(x.content.every((c) => c.length > 0)).toBe(true);
+        }
+      });
+
+      it("listBridges returns bridges, unique per node", async (ctx) => {
+        if (h.hv.capabilities().bridges !== true) ctx.skip();
+        const bridges = (await h.hv.listBridges?.()) ?? [];
+        const keys = bridges.map((x) => `${x.node}/${x.name}`);
+        expect(new Set(keys).size).toBe(keys.length);
+        for (const b of bridges) expect(b.name.length).toBeGreaterThan(0);
+      });
+
+      it("a method whose capability is false is absent or throws Invalid", async () => {
+        const caps = h.hv.capabilities();
+        const calls: [
+          string,
+          "templates" | "storages" | "bridges",
+          (() => Promise<unknown>) | undefined,
+        ][] = [
+          ["listTemplates", "templates", h.hv.listTemplates?.bind(h.hv)],
+          ["listStorages", "storages", h.hv.listStorages?.bind(h.hv)],
+          ["listBridges", "bridges", h.hv.listBridges?.bind(h.hv)],
+        ];
+        for (const [, cap, fn] of calls) {
+          if (caps[cap] === true || fn === undefined) continue;
+          await expectPortError(fn(), "Invalid");
+        }
+      });
+    });
+
     describe("11. resources, metrics, resize and console", () => {
       type Cap = "resources" | "metrics" | "resizeDisk" | "console";
       const gated = (title: string, needs: Cap, writes: boolean, fn: () => Promise<void>): void => {

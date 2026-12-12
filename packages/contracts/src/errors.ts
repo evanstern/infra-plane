@@ -435,6 +435,42 @@ export const ERROR_CODES = {
     message: "This update already has a pull request.",
   },
   "image.unknown": { status: 404, retryable: false, message: "That image update is not known." },
+  // Provision a VM through IaC (spec 076).
+  "vm.name_taken": {
+    status: 409,
+    retryable: false,
+    message: "A VM or an open proposal already uses that name.",
+  },
+  "vm.field_invalid": {
+    status: 400,
+    retryable: false,
+    message: "A field of the new VM is not valid.",
+  },
+  "vm.template_missing": {
+    status: 409,
+    retryable: false,
+    message: "The profile's template file is missing on its base branch.",
+  },
+  "iac.behind": {
+    status: 409,
+    retryable: false,
+    message: "The workspace checkout is behind the merge revision.",
+  },
+  "iac.plan_stale": {
+    status: 409,
+    retryable: false,
+    message: "The saved plan is stale; plan again.",
+  },
+  "iac.plan_failed": {
+    status: 502,
+    retryable: false,
+    message: "The IaC tool could not plan the change.",
+  },
+  "iac.apply_unsupported": {
+    status: 422,
+    retryable: false,
+    message: "This IaC runner cannot plan or apply.",
+  },
 } as const satisfies Record<
   string,
   { readonly status: number; readonly retryable: boolean; readonly message: string }

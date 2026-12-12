@@ -17,6 +17,7 @@ import { NetworkOutOfSyncBody } from "./network-body";
 import { ResearchOpenBody } from "./research-open-body";
 import { SecretBody } from "./secret-body";
 import { StorageWillFillBody } from "./storage-will-fill-body";
+import { VmProposalBody } from "./vm-proposal-body";
 
 export type EvidenceBody = ComponentType<{ item: InboxItem }>;
 
@@ -61,5 +62,7 @@ registerEvidenceBody("network.out-of-sync", NetworkOutOfSyncBody);
 registerEvidenceBody("iac.drifted", IacDriftedBody);
 // An open incident of spec 066 shows the chart of the first member that has one.
 registerEvidenceBody("incident.open", IncidentOpenBody);
+// The VM proposal kind of spec 076 shows the proposal, its pull request and the plan as proposed.
+registerEvidenceBody("vm.proposal", VmProposalBody);
 // The image update kind of spec 075 shows the tags, stacks, the model's summary and the pull request.
 registerEvidenceBody("image.update", ImageUpdateBody);

@@ -16,6 +16,7 @@ import {
   type LucideIcon,
   Network,
   Rocket,
+  Server,
   ShieldCheck,
   Siren,
   Wrench,
@@ -48,6 +49,9 @@ const KIND_ICONS: Record<TimelineKind, { icon: LucideIcon; label: string }> = {
   "network.synced": { icon: Network, label: "Routes or DNS synced" },
   "network.sync-failed": { icon: Network, label: "Routes or DNS sync failed" },
   incident: { icon: Siren, label: "Incident" },
+  "vm.proposed": { icon: Server, label: "VM proposed" },
+  "iac.applied": { icon: Server, label: "IaC changes applied" },
+  "iac.apply-failed": { icon: Server, label: "IaC apply failed" },
   "image.bump-opened": { icon: GitPullRequest, label: "Image bump pull request opened" },
 };
 

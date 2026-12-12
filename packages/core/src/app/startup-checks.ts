@@ -35,6 +35,9 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "dns-managed": ["conditionalWrite"],
   incident: ["conditionalWrite"],
   postmortem: ["conditionalWrite"],
+  // A proposal is updated as its pull request moves and as it is applied; an apply is written once (spec 076).
+  "vm-proposal": ["conditionalWrite"],
+  "iac-apply": [],
   // A ring of reads, and one record per finding that is updated as a summary or a bump arrives (spec 075).
   "image-update-check": ["conditionalWrite"],
   "image-update": ["conditionalWrite"],

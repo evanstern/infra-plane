@@ -39,7 +39,9 @@ export type RecordType =
   | "image-update"
   | "expiry-reading"
   | "expiry-windows"
-  | "mcp-upstream";
+  | "mcp-upstream"
+  | "vm-proposal"
+  | "iac-apply";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {

@@ -11,6 +11,7 @@ import type {
   ImageUpdateView,
   SecretInventory,
   StorageSubject,
+  VmProposalView,
 } from "@infra-plane/contracts";
 import type { InboxGroup, InboxItem } from "../../domain/inbox.js";
 import type { PlanRecord } from "../../domain/plan.js";
@@ -68,6 +69,8 @@ export interface CollectContext {
    * D3). Absent: the 15 minute default.
    */
   readonly incidentSuggestAfterMs?: number;
+  /** VM proposals (spec 076); absent without a provisioning service. */
+  readonly vmProposals?: readonly VmProposalView[];
   /** Image updates in the Inbox (spec 075); absent when no image-update source is configured. */
   readonly imageUpdates?: readonly ImageUpdateView[];
   /** Image updates a pending `stack.deploy` plan carries, by plan id (spec 075, SPEC 3.2). */

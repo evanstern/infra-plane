@@ -34,6 +34,7 @@ export * from "./logs-url.js";
 export * from "./mcp-gateway.js";
 export * from "./network.js";
 export * from "./plans.js";
+export * from "./provisioning.js";
 export * from "./qa.js";
 export * from "./runtime.js";
 export * from "./schedules.js";
