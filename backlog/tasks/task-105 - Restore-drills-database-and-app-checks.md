@@ -1,11 +1,11 @@
 ---
 id: TASK-105
 title: 'Restore drills: database and app checks'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-12T01:31:16Z'
-updated_date: '2026-12-12T10:17:27Z'
+updated_date: '2026-12-12T11:54:14Z'
 labels:
   - roadmap
   - slice
@@ -26,11 +26,11 @@ ordinal: 103000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A drill runs declared command, http and database checks in the restored VM through the guest agent, with the network links still down
-- [ ] #2 Database checks use local user login by default and an optional secret reference resolved at apply time; no secret value is stored, logged or shown
-- [ ] #3 Advisory checks can fail without failing the proof; each check retries until its window ends
-- [ ] #4 IP_DRILLS_FILE is schema-checked at startup with errors naming the docs section; docs give a copy-paste example per check kind and engine
-- [ ] #5 The Backups tab, plan preview and proof list show the new checks
+- [x] #1 A drill runs declared command, http and database checks in the restored VM through the guest agent, with the network links still down
+- [x] #2 Database checks use local user login by default and an optional secret reference resolved at apply time; no secret value is stored, logged or shown
+- [x] #3 Advisory checks can fail without failing the proof; each check retries until its window ends
+- [x] #4 IP_DRILLS_FILE is schema-checked at startup with errors naming the docs section; docs give a copy-paste example per check kind and engine
+- [x] #5 The Backups tab, plan preview and proof list show the new checks
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -50,3 +50,9 @@ Phase 1 judgment calls: secret passed via guest-agent input-data read into the e
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 2 (T003-T006): web, e2e 197/197, screens. Judgment calls: plan preview built in the UI from step params (packages/ui/src/lib/drill-checks.ts mirrors core describers); results as plain text with (advisory), no new tokens.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Drill database and app checks (spec 067, ADR-0046): restore drills now run declared command, http and database checks inside the restored VM through the guest agent, with the network links still down. Database engines are drivers (postgres, mysql/mariadb, sqlite); http uses curl or wget in the guest. Checks log in as a local user by default; a secret reference (env var filled from Vaultwarden) is opt-in and reaches the guest only through the exec input, never stored, logged or shown. Checks retry within a window; advisory checks can fail without failing the proof. IP_DRILLS_FILE is schema-checked at startup with errors naming the docs. The Backups tab, plan preview and proof list show the new checks.
+<!-- SECTION:FINAL_SUMMARY:END -->
