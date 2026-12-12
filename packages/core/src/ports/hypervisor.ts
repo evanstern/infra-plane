@@ -82,6 +82,86 @@ export interface HypervisorCapabilities {
   readonly configDigest: boolean;
   readonly taskLog: boolean;
   readonly backups: { readonly list: boolean; readonly create: boolean };
+  /**
+   * Spec 062 (ADR-0034). Absent reads as false. Each gates one optional method below; calling a
+   * method whose capability is false throws `Invalid`.
+   */
+  readonly resources?: boolean;
+  readonly metrics?: boolean;
+  readonly resizeDisk?: boolean;
+  readonly console?: boolean;
+}
+
+export type HvDeviceKind = "gpu" | "usb" | "other";
+
+export interface HvDisk {
+  /** The hypervisor's disk key, for example "scsi0". */
+  readonly id: string;
+  readonly sizeGiB: number;
+  readonly storage: string | null;
+  readonly bus: string;
+}
+
+export interface HvDevice {
+  readonly id: string;
+  readonly kind: HvDeviceKind;
+  /** The device's name where the hypervisor can say it, else its address. */
+  readonly name: string;
+}
+
+/** A VM's allocation (spec 062). */
+export interface VmResources {
+  readonly ref: VmRef;
+  readonly cores: number;
+  readonly sockets: number;
+  readonly memoryMiB: number;
+  /** Minimum balloon size; null when ballooning is off. */
+  readonly balloonMiB: number | null;
+  readonly disks: readonly HvDisk[];
+  readonly devices: readonly HvDevice[];
+  readonly readAt: Date;
+}
+
+export type MetricTimeframe = "hour" | "day" | "week";
+
+export interface MetricPoint {
+  readonly at: Date;
+  /** Percent of all vCPUs, 0 to 100. */
+  readonly cpuPct: number | null;
+  /** Percent of allocated memory, 0 to 100. */
+  readonly memPct: number | null;
+  readonly diskReadBps: number | null;
+  readonly diskWriteBps: number | null;
+  readonly netInBps: number | null;
+  readonly netOutBps: number | null;
+}
+
+/** History of one VM, oldest point first. */
+export interface VmMetrics {
+  readonly ref: VmRef;
+  readonly timeframe: MetricTimeframe;
+  readonly points: readonly MetricPoint[];
+  readonly readAt: Date;
+}
+
+/**
+ * A live byte channel to a VM console. The server pipes it to the operator's browser and sees
+ * nothing else: no ticket, credential or hypervisor address crosses this interface.
+ */
+export interface ConsoleStream {
+  /** Sends one frame to the VM. */
+  send(data: Uint8Array): void;
+  /** Frames from the VM, in order. */
+  onMessage(listener: (data: Uint8Array) => void): void;
+  /** The channel ended, by either side; `reason` is a short code or null. Fires once. */
+  onClose(listener: (reason: string | null) => void): void;
+  close(): void;
+}
+
+/** An opened console session. `connect()` is called once; `close()` ends everything and is idempotent. */
+export interface ConsoleHandle {
+  connect(): Promise<ConsoleStream>;
+  close(): Promise<void>;
 }
 
 export type HypervisorAction =
@@ -136,4 +216,19 @@ export interface HypervisorPort {
   backup(ref: VmRef, opts: { storage: string; mode: "snapshot" }): Promise<TaskRef>;
   taskStatus(task: TaskRef): Promise<TaskState>;
   taskLog(task: TaskRef, opts: { fromLine: number }): Promise<TaskLogPage>;
+  /** Present when capabilities().resources. Throws NotFound for a missing VM. */
+  vmResources?(ref: VmRef): Promise<VmResources>;
+  /** Present when capabilities().metrics. Throws NotFound for a missing VM. */
+  vmMetrics?(ref: VmRef, timeframe: MetricTimeframe): Promise<VmMetrics>;
+  /**
+   * Present when capabilities().resizeDisk. Grow only, to an absolute size: Invalid when the size
+   * is not larger than the current one, NotFound for an unknown disk.
+   */
+  resizeDisk?(ref: VmRef, disk: string, newSizeGiB: number): Promise<TaskRef>;
+  /**
+   * Present when capabilities().console. Signs in and prepares a session (Forbidden when the
+   * console credential is refused, Conflict when the VM is not running); the handle holds every
+   * ticket and credential inside the adapter.
+   */
+  openConsole?(ref: VmRef): Promise<ConsoleHandle>;
 }

@@ -54,6 +54,7 @@ import type { HypervisorAction, HypervisorPort, TaskRef, Vm, VmRef } from "../po
 import type { RecordStorePort, StoredRecord } from "../ports/record-store.js";
 import type { WorkloadRuntimePort } from "../ports/workload-runtime.js";
 import type { AuditService } from "./audit-service.js";
+import { createDiskFamily } from "./gate-disk.js";
 import { createDrillFamily, type DrillGateOptions } from "./gate-drill.js";
 import type {
   ActionFamily,
@@ -159,6 +160,8 @@ export interface GateOptions {
   readonly blastRadius?: (entity: string, action: PlanAction) => Promise<BlastRadiusView>;
   /** Restore drills (spec 049); absent: `drill.run` and `drill.cleanup` are refused as unsupported. */
   readonly drill?: DrillGateOptions;
+  /** Largest size a `vm.disk.grow` plan may ask for, in GiB (spec 062); absent: no ceiling. */
+  readonly diskCeilingGiB?: number | undefined;
   /** Host patching (spec 063); absent: `host.patch` is refused as unsupported. */
   readonly hostPatch?: HostGateOptions;
   /** Stack deploys (spec 058); absent: `stack.deploy` and `stack.rollback` are refused as unsupported. */
@@ -417,6 +420,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "host.patch":
       case "stack.deploy":
       case "stack.rollback":
+      case "vm.disk.grow":
       case "route.sync":
       case "dns.sync":
         throw workloadNotYet(action);
@@ -566,6 +570,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "host.patch":
       case "stack.deploy":
       case "stack.rollback":
+      case "vm.disk.grow":
       case "route.sync":
       case "dns.sync":
         return false;
@@ -615,6 +620,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "hygiene.recollect":
       case "stack.deploy":
       case "stack.rollback":
+      case "vm.disk.grow":
       case "route.sync":
       case "dns.sync":
       case "drill.restore":
@@ -725,13 +731,21 @@ export const createGate = (opts: GateOptions): Gate => {
   };
 
   /** Runs one step to a final status. Never retries the action call itself. */
-  const runVmStep = async (plan: PlanRecord, step: PlanStep): Promise<PlanStep["status"]> => {
+  const runVmStep = (plan: PlanRecord, step: PlanStep): Promise<PlanStep["status"]> =>
+    followTask(plan, step, (ref) => callStep(ref, step));
+
+  /** Starts one hypervisor task for a VM step and follows it to a final status. */
+  const followTask = async (
+    plan: PlanRecord,
+    step: PlanStep,
+    start: (ref: VmRef) => Promise<TaskRef>,
+  ): Promise<PlanStep["status"]> => {
     const { target } = vmOf(plan);
     const ref: VmRef = { node: target.node, vmid: target.vmid };
     await setStep(plan.id, step.index, { status: "running", startedAt: iso() });
     let task: TaskRef;
     try {
-      task = await callStep(ref, step);
+      task = await start(ref);
     } catch (e) {
       // A refusal means it did not run; a timeout or lost connection means it may have.
       const status = isPortError(e) && DEFINITE_FAILURES.has(e.code) ? "failed" : "unknown";
@@ -898,6 +912,7 @@ export const createGate = (opts: GateOptions): Gate => {
       !action.startsWith("drill.") &&
       !action.startsWith("host.") &&
       !action.startsWith("stack.") &&
+      action !== "vm.disk.grow" &&
       !action.startsWith("route.") &&
       !action.startsWith("dns."),
 
@@ -954,6 +969,7 @@ export const createGate = (opts: GateOptions): Gate => {
         case "host.patch":
         case "stack.deploy":
         case "stack.rollback":
+        case "vm.disk.grow":
         case "route.sync":
         case "dns.sync":
           throw workloadNotYet(action);
@@ -1054,6 +1070,15 @@ export const createGate = (opts: GateOptions): Gate => {
     createWorkloadFamily(kit, opts.runtimes ?? new Map()),
     createStorageFamily(kit, opts.storage),
     ...(opts.drill ? [createDrillFamily(kit, { ...opts.drill, hypervisor, adapter })] : []),
+    createDiskFamily(kit, {
+      hypervisor,
+      adapter,
+      ceilingGiB: opts.diskCeilingGiB,
+      locate,
+      hv,
+      counter: vmCounter,
+      follow: followTask,
+    }),
     ...(opts.hostPatch
       ? [withVmGuardStep(createHostFamily(kit, { ...opts.hostPatch, hypervisor, adapter }))]
       : []),

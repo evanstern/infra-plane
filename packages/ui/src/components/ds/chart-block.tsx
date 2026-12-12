@@ -90,8 +90,12 @@ function LegendItem({ index, label }: { index: number; label: string }) {
 export function ChartBlock({
   payload,
   variant = "default",
+  axis = "date",
 }: {
   payload: ChartPayload;
+  /** `time` labels the x ticks with the time of day (UTC), for a series within a day or two
+   * (VM metrics); the default labels days. */
+  axis?: "date" | "time";
   /** `counts`: whole-number counts per bucket (step line, integer y ticks, span-aware x ticks,
    * "n lines in the latest bucket"). The default is the look every other chart has. */
   variant?: "default" | "counts";
@@ -157,7 +161,13 @@ export function ChartBlock({
                     domain: ["dataMin", "dataMax"],
                   }
                 : {})}
-              tickFormatter={counts ? (t: string | number) => fmtSpanTick(t, spanMs) : fmtTick}
+              tickFormatter={
+                axis === "time"
+                  ? (t: string | number) => fmtSpanTick(t, 0)
+                  : counts
+                    ? (t: string | number) => fmtSpanTick(t, spanMs)
+                    : fmtTick
+              }
               tick={{ fill: "var(--fg-muted)", fontSize: 11 }}
               tickLine={false}
               axisLine={{ stroke: "var(--border-strong)" }}

@@ -157,6 +157,8 @@ export type GateErrorCode = Extract<
   | "runtime.unreachable"
   | "health.bad_entity"
   | "hygiene.bad_entity"
+  | "vm.disk_shrink"
+  | "vm.disk_ceiling"
   | "catalog.conflict"
   | "catalog.not_found"
   | "catalog.read_only"

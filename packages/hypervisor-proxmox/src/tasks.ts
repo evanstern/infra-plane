@@ -1,5 +1,6 @@
 import { PortError, type TaskLogPage, type TaskRef, type TaskState } from "@infra-plane/core";
 import type { PveClient } from "./client.js";
+import { isSyncRef } from "./resources.js";
 
 const LOG_LIMIT = 500;
 
@@ -17,6 +18,7 @@ const taskPath = (task: TaskRef): string =>
   `/nodes/${encodeURIComponent(nodeOfUpid(task))}/tasks/${encodeURIComponent(task)}`;
 
 export const taskStatus = async (client: PveClient, task: TaskRef): Promise<TaskState> => {
+  if (isSyncRef(task)) return { status: "ok", exitMessage: null };
   const data = (await client.get(`${taskPath(task)}/status`)) as {
     status?: string;
     exitstatus?: string;
@@ -34,6 +36,7 @@ export const taskLog = async (
   task: TaskRef,
   opts: { fromLine: number },
 ): Promise<TaskLogPage> => {
+  if (isSyncRef(task)) return { lines: [], nextLine: opts.fromLine };
   const data = (await client.get(`${taskPath(task)}/log`, {
     start: opts.fromLine,
     limit: LOG_LIMIT,

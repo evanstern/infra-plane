@@ -5,9 +5,9 @@
   "type": "module",
   "dependencies": {
     "@hono/node-server": "2.1.11",
-    "@infra-plane/alerts-intake": "workspace:*",
     "@infra-plane/agent-runtime-fake": "workspace:*",
     "@infra-plane/agent-runtime-hermes": "workspace:*",
+    "@infra-plane/alerts-intake": "workspace:*",
     "@infra-plane/api": "workspace:*",
     "@infra-plane/backup-archive": "workspace:*",
     "@infra-plane/backup-hypervisor": "workspace:*",
@@ -43,6 +43,8 @@
     "@infra-plane/logs-loki": "workspace:*",
     "@infra-plane/logs-victoria": "workspace:*",
     "@infra-plane/mcp": "workspace:*",
+    "@infra-plane/media-emby": "workspace:*",
+    "@infra-plane/media-fake": "workspace:*",
     "@infra-plane/metrics-beszel": "workspace:*",
     "@infra-plane/mount-fake": "workspace:*",
     "@infra-plane/mount-ssh": "workspace:*",
@@ -81,6 +83,8 @@
   },
   "devDependencies": {
     "@infra-plane/config": "workspace:*",
-    "ai": "7.1.4"
+    "@types/ws": "8.18.2",
+    "ai": "7.1.4",
+    "ws": "8.23.1"
   }
 }
