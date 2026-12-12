@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T05:49:54Z'
+updated_date: '2026-12-12T06:12:47Z'
 labels:
   - placeholder
   - roadmap
@@ -64,4 +64,7 @@ Operator answer 2026-12-12 05:24Z (decision card): first VPN source is the Tails
 Operator answer 2026-12-12 05:24Z (decision card): warn only; certificate renewal becomes a later card (renew by approved plan).
 
 Operator answer 2026-12-12 05:24Z (decision card): Inbox item from 30 days out (This week from 7), push through alert routes at 7 days and at expiry; windows configurable per kind.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 1 judgment calls: second record type expiry-windows; error codes expiry.conflict/invalid/not_configured; detectors generated per item and threshold (unplaced) so each threshold pushes; discover refused as not available yet; tunnel never seen = Check silent; item ids <source>:<kind>:<subject>.
 <!-- SECTION:NOTES:END -->
