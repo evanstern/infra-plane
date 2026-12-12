@@ -1,22 +1,22 @@
 : keepalive
 
-event: message.delta
-data: {"delta": "Reading "}
+id: 0
+data: {"event": "message.delta", "run_id": "run_example_1", "seq": 0, "delta": "Reading "}
 
-event: message.delta
-data: {"delta": "the state."}
+id: 1
+data: {"event": "message.delta", "run_id": "run_example_1", "seq": 1, "delta": "the state."}
 
-event: tool.started
-data: {"tool": "get_vm", "arguments": {"vmid": 101}, "tool_call_id": "c1"}
+id: 2
+data: {"event": "tool.started", "run_id": "run_example_1", "seq": 2, "tool": "get_vm", "preview": "{\"vmid\": 101}", "tool_call_id": "c1"}
 
 : keepalive
 
-event: tool.completed
-data: {"tool": "get_vm", "tool_call_id": "c1", "result": "state read"}
+id: 3
+data: {"event": "tool.completed", "run_id": "run_example_1", "seq": 3, "tool": "get_vm", "duration": 0.2, "error": false, "preview": "state read", "tool_call_id": "c1"}
 
-event: message.delta
-data: {"delta": "Nothing needs a change."}
+id: 4
+data: {"event": "message.delta", "run_id": "run_example_1", "seq": 4, "delta": "Nothing needs a change."}
 
-event: run.completed
-data: {"output": "Nothing needs a change."}
+id: 5
+data: {"event": "run.completed", "run_id": "run_example_1", "seq": 5, "output": "Nothing needs a change."}
 

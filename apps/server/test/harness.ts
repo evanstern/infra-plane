@@ -130,6 +130,8 @@ export const startHarness = async (
     timeZone?: string;
     /** IP_AGENT_RUNTIME=fake: the scripted agent runtime is offered and configured (spec 052). */
     agentRuntime?: "fake";
+    /** Cap on stored task-log lines per step (spec 051 reaches the truncated frame with it). */
+    taskLogMaxLines?: number;
   } = {},
 ): Promise<Harness> => {
   const issuer = await startFakeIssuer({
@@ -215,6 +217,7 @@ export const startHarness = async (
     clock,
     adapter: "fake",
     pollMs: 10,
+    ...(opts.taskLogMaxLines === undefined ? {} : { taskLogMaxLines: opts.taskLogMaxLines }),
     blastRadius: dependencyWiring.blastRadiusForPlan,
     ...(drills
       ? {

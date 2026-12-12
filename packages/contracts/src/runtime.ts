@@ -77,6 +77,13 @@ export const runtimeLogLineSchema = z.object({
 });
 export type RuntimeLogLineView = z.infer<typeof runtimeLogLineSchema>;
 
+/**
+ * The `end` frame of the workload log stream (`.../logs/stream`): the server sends `{}`. The
+ * stream's `error` frame carries a `code`, so the one schema covers both closing frames.
+ */
+export const workloadLogEndFrameSchema = z.object({ code: z.string().optional() });
+export type WorkloadLogEndFrame = z.infer<typeof workloadLogEndFrameSchema>;
+
 export const stackSummarySchema = z.object({
   name: z.string(),
   workloads: z.number(),
