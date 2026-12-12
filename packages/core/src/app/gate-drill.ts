@@ -32,6 +32,7 @@ import type {
 import { isPortError } from "../ports/errors.js";
 import type { HypervisorBackup, HypervisorPort } from "../ports/hypervisor.js";
 import type { BackupService } from "./backups.js";
+import { describeCheck, isExecCheck, isRequired, labelOfCheck } from "./drills/checks.js";
 import type {
   ActionFamily,
   GateKit,
@@ -53,6 +54,11 @@ export interface DrillGateOptions {
   /** The declared checks of a subject (`vm:<vmid>`), or the boot and agent checks alone. */
   readonly checksFor: (subject: string) => DrillChecks;
   readonly backups: Pick<BackupService, "state" | "recordDrillProof">;
+  /**
+   * Resolves a secret reference (`secret.env`) at apply time (spec 067 D4). Undefined or empty
+   * means "not set". Absent: no reference resolves.
+   */
+  readonly resolveSecret?: (name: string) => string | undefined;
 }
 
 /** The step kinds the gate runs after a halt (spec 049 D4). */
@@ -67,6 +73,7 @@ export interface DrillRestoreMessage {
 /** The longest a step message of the drill family may be. */
 const MESSAGE_LIMIT = 4000;
 const DETAIL_LIMIT = 200;
+const EVIDENCE_LIMIT = 1024;
 const BACKUP_ID_MAX = 2000;
 
 const RESTORE = 0;
@@ -81,8 +88,6 @@ const cleanupCounter = (targetId: string): TargetCounterRef => ({
   id: `urn:infra-plane:target-counter:drill:target:${encodeURIComponent(targetId)}`,
   target: { kind: "drill", targetId },
 });
-
-const labelOfCheck = (c: DrillCheck): string => (c.kind === "file" ? `file ${c.path}` : c.kind);
 
 /** Backups a drill may restore: completed, and not failed by the hypervisor's own verification. */
 const restorable = (b: HypervisorBackup): boolean =>
@@ -110,6 +115,7 @@ interface StoredCheck {
   readonly check: DrillCheck;
   readonly status: DrillCheckResult["status"];
   readonly detail: string;
+  readonly evidence?: string;
 }
 
 /** The results the check step stored, or null when it never ran. */
@@ -119,19 +125,29 @@ export const checkResultsOf = (plan: Pick<PlanRecord, "steps">): StoredCheck[] |
   return v && Array.isArray(v.results) ? (v.results as StoredCheck[]) : null;
 };
 
-/** The checks as bounded JSON: details are cut, and dropped altogether when still too long. */
-const boundedResults = (results: readonly DrillCheckResult[]): string => {
+/** The checks as bounded JSON: evidence is dropped first, then details, when too long. */
+const boundedResults = (
+  results: readonly DrillCheckResult[],
+  secrets: readonly string[],
+): string => {
+  const scrub = (t: string): string => {
+    let out = redactSecrets(t);
+    for (const v of secrets) if (v !== "") out = out.split(v).join("[redacted]");
+    return out;
+  };
   const cut = results.map((r) => ({
     check: r.check,
     status: r.status,
-    detail: redactSecrets(r.detail).slice(0, DETAIL_LIMIT),
+    detail: scrub(r.detail).slice(0, DETAIL_LIMIT),
+    ...(r.evidence === undefined ? {} : { evidence: scrub(r.evidence).slice(0, EVIDENCE_LIMIT) }),
   }));
   const full = JSON.stringify({ results: cut });
   if (full.length <= MESSAGE_LIMIT) return full;
-  return JSON.stringify({ results: cut.map((r) => ({ ...r, detail: "" })) }).slice(
-    0,
-    MESSAGE_LIMIT,
-  );
+  const noEvidence = JSON.stringify({ results: cut.map(({ evidence: _e, ...r }) => r) });
+  if (noEvidence.length <= MESSAGE_LIMIT) return noEvidence;
+  return JSON.stringify({
+    results: cut.map(({ evidence: _e, ...r }) => ({ ...r, detail: "" })),
+  }).slice(0, MESSAGE_LIMIT);
 };
 
 export const createDrillFamily = (
@@ -223,6 +239,12 @@ export const createDrillFamily = (
       }
     }
     const source = backupSource();
+    if (!port.capabilities().exec && opts.checksFor(`vm:${vmid}`).checks.some(isExecCheck)) {
+      throw new GateError(
+        "unsupported",
+        `the ${port.kind} drill adapter cannot run commands in the guest, so the declared command, http and database checks cannot run`,
+      );
+    }
     if (!(await pool(() => port.hasFreeId()))) {
       throw new GateError("precheck-failed", "no free drill VM id: the pool is full");
     }
@@ -237,7 +259,9 @@ export const createDrillFamily = (
       storage: backup.storage,
     };
     const params = { backupId: backup.id, backupSource: source, bootTimeoutSec, checks };
-    const names = checks.map(labelOfCheck).join(", ");
+    const names = checks
+      .map((c) => (isExecCheck(c) ? describeCheck(c) : labelOfCheck(c)))
+      .join("; ");
     return {
       target: { adapter: opts.adapter, node: vm.ref.node, vmid, name: vm.name },
       vmid,
@@ -328,15 +352,26 @@ export const createDrillFamily = (
       backupSource: string;
       backupId: string;
     };
-    const passed = results.length > 0 && results.every((r) => r.status === "passed");
+    // A failed advisory check is listed and does not fail the proof (spec 067 D6).
+    const passed =
+      results.length > 0 && results.every((r) => r.status === "passed" || !isRequired(r.check));
     const input: RecordProofInput = {
       backupSourceName: p.backupSource,
       backupId: p.backupId,
       performedAt: kit.clock(),
       restoredTo: target.label,
-      checks: results.map((r) => `${labelOfCheck(r.check)}: ${r.status}`).join("\n"),
+      checks: results
+        .map(
+          (r) => `${labelOfCheck(r.check)}: ${r.status}${isRequired(r.check) ? "" : " (advisory)"}`,
+        )
+        .join("\n"),
       outcome: passed ? "passed" : "failed",
-      evidence: results.map((r) => `${labelOfCheck(r.check)}: ${r.detail}`).join("\n"),
+      evidence: results
+        .map(
+          (r) =>
+            `${labelOfCheck(r.check)}: ${r.detail}${r.evidence ? `\n${r.evidence.replace(/^/gm, "  ")}` : ""}`,
+        )
+        .join("\n"),
     };
     let proof: RestoreProof;
     try {
@@ -406,14 +441,22 @@ export const createDrillFamily = (
           if (!target) return finish(plan, step, "failed", "there is no drill target to check");
           const p = step.params as { checks: DrillCheck[]; bootTimeoutSec: number };
           const deadline = new Date(kit.clock().getTime() + p.bootTimeoutSec * 1000);
+          // Secret references resolve now, at apply time; the values live only in this call.
+          const secrets: Record<string, string> = {};
+          for (const c of p.checks) {
+            const env = "secret" in c ? c.secret?.env : undefined;
+            const v = env === undefined ? undefined : opts.resolveSecret?.(env);
+            if (env !== undefined && v !== undefined && v !== "") secrets[env] = v;
+          }
           try {
             const results = await port.probe(
               { id: target.targetId, label: target.label },
               p.checks,
               deadline,
+              secrets,
             );
             // A failed check is a result; the step succeeded and the record step writes the proof.
-            return finish(plan, step, "succeeded", boundedResults(results));
+            return finish(plan, step, "succeeded", boundedResults(results, Object.values(secrets)));
           } catch (e) {
             return finish(plan, step, stepStatusOf(e), `checks did not run: ${kit.errText(e)}`);
           }

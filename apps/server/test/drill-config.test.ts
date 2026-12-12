@@ -1,6 +1,9 @@
 // Spec 049 T001: restore-drill configuration (IP_DRILL, IP_DRILL_VMID_RANGE, IP_DRILL_NODE,
 // IP_DRILL_STORAGE, IP_DRILLS_FILE). The file is read through the injected reader; no host is
 // contacted.
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { ConfigError, type Env, loadConfig } from "../src/config.js";
 
@@ -139,11 +142,12 @@ describe("drill declarations file", () => {
     ]);
     expect(c.drill?.declarationsFile).toBe(FILE);
     expect(c.drill?.declarations).toEqual([
-      { subject: "vm:9001", bootTimeoutSec: 300, files: [] },
+      { subject: "vm:9001", bootTimeoutSec: 300, files: [], checks: [] },
       {
         subject: "vm:9002",
         bootTimeoutSec: 120,
         files: [{ path: "/etc/app/app.conf", sha256: "ab".repeat(32) }, { path: "/var/db/app.db" }],
+        checks: [],
       },
     ]);
   });
@@ -173,7 +177,7 @@ describe("drill declarations file", () => {
   it("refuses unknown keys and duplicate subjects", () => {
     const read = (v: unknown) => () => JSON.stringify(v);
     const env = { ...base, IP_DRILL: "fake", IP_DRILLS_FILE: FILE };
-    expect(problemsOf(env, read([{ subject: "vm:9001", checks: [] }]))).toContain("checks");
+    expect(problemsOf(env, read([{ subject: "vm:9001", database: [] }]))).toContain("database");
     expect(problemsOf(env, read([{ subject: "vm:9001" }, { subject: "vm:9001" }]))).toContain(
       '[1] "vm:9001": duplicate subject',
     );
@@ -232,5 +236,152 @@ describe("drill declarations file", () => {
         `${name}: is only used with IP_DRILL`,
       );
     }
+  });
+});
+
+describe("drill declarations: in-guest checks (spec 067)", () => {
+  const sub = (checks: unknown[], over: object = {}) => [
+    { subject: "vm:9001", bootTimeoutSec: 120, checks, ...over },
+  ];
+  const problems = (checks: unknown[], over: object = {}): string =>
+    problemsOf({ ...base, IP_DRILL: "fake", IP_DRILLS_FILE: FILE }, () =>
+      JSON.stringify(sub(checks, over)),
+    );
+
+  it("parses the three kinds with every option, keeping order", () => {
+    const checks = [
+      {
+        kind: "database",
+        engine: "postgres",
+        database: "shop",
+        query: "select count(*) from orders",
+        runAs: "postgres",
+        rowsAtLeast: 1,
+        retrySec: 60,
+        timeoutSec: 10,
+      },
+      { kind: "http", url: "http://localhost:8080/health", status: 200, bodyMatches: "ok" },
+      {
+        kind: "command",
+        argv: ["systemctl", "is-active", "app"],
+        stdoutMatches: "^active",
+        required: false,
+      },
+      {
+        kind: "database",
+        engine: "mysql",
+        query: "select 1",
+        secret: { env: "MYSQL_DRILL_PASSWORD" },
+      },
+    ];
+    const cfg = withDrills(sub(checks));
+    expect(cfg.drill?.declarations[0]?.checks).toEqual(checks);
+  });
+
+  it("defaults to no checks", () => {
+    expect(withDrills(sub([])).drill?.declarations[0]?.checks).toEqual([]);
+  });
+
+  it("accepts 127.0.0.1 and [::1] hosts", () => {
+    expect(() =>
+      withDrills(
+        sub([
+          { kind: "http", url: "http://127.0.0.1:3000/" },
+          { kind: "http", url: "https://[::1]/up" },
+        ]),
+      ),
+    ).not.toThrow();
+  });
+
+  it("refuses an http host that is not the guest, naming subject, check and docs", () => {
+    const text = problems([
+      { kind: "command", argv: ["true"] },
+      { kind: "http", url: "http://app.example.internal/health" },
+    ]);
+    expect(text).toContain('"vm:9001"');
+    expect(text).toContain("checks[1] (http)");
+    expect(text).toContain("localhost, 127.0.0.1 or [::1]");
+    expect(text).toContain('docs/restore-drills.md, "HTTP checks"');
+  });
+
+  it("refuses credentials in a URL", () => {
+    expect(problems([{ kind: "http", url: "http://user:pw@localhost/" }])).toContain(
+      "must not hold a user name or password",
+    );
+  });
+
+  it("refuses an unknown kind and an unknown key", () => {
+    expect(problems([{ kind: "ssh" }])).toContain('kind must be "command", "http" or "database"');
+    const t = problems([{ kind: "command", argv: ["true"], shell: "x" }]);
+    expect(t).toContain("checks[0] (command)");
+    expect(t).toContain('"Command checks"');
+  });
+
+  it("refuses a shell string for argv, an empty argv, and a bad runAs", () => {
+    expect(problems([{ kind: "command", argv: "ls -l" }])).toContain("checks[0] (command)");
+    expect(problems([{ kind: "command", argv: [] }])).toContain(
+      "must list the program and its arguments",
+    );
+    expect(problems([{ kind: "command", argv: ["id"], runAs: "root; rm" }])).toContain(
+      "must be a local user name",
+    );
+  });
+
+  it("refuses an unknown engine, naming the engines", () => {
+    const t = problems([{ kind: "database", engine: "oracle", query: "select 1" }]);
+    expect(t).toContain("must be one of: postgres, mysql, sqlite");
+    expect(t).toContain('"Database checks"');
+  });
+
+  it("sqlite needs a file and takes no secret; rowsAtLeast and valueMatches exclude each other", () => {
+    expect(problems([{ kind: "database", engine: "sqlite", query: "select 1" }])).toContain(
+      "sqlite needs the database file path",
+    );
+    expect(
+      problems([
+        { kind: "database", engine: "sqlite", database: "/x", query: "q", secret: { env: "X" } },
+      ]),
+    ).toContain("sqlite has no password");
+    expect(
+      problems([
+        {
+          kind: "database",
+          engine: "postgres",
+          query: "q",
+          rowsAtLeast: 1,
+          valueMatches: "^1$",
+        },
+      ]),
+    ).toContain("choose rowsAtLeast or valueMatches");
+  });
+
+  it("refuses a secret that is not an environment variable name (a value pasted by mistake)", () => {
+    const t = problems([
+      { kind: "database", engine: "mysql", query: "q", secret: { env: "my pass word" } },
+    ]);
+    expect(t).toContain("must be an environment variable name");
+    expect(t).not.toContain("my pass word");
+  });
+
+  it("refuses a bad regular expression and a retrySec above bootTimeoutSec", () => {
+    expect(problems([{ kind: "http", url: "http://localhost/", bodyMatches: "(" }])).toContain(
+      "must be a valid regular expression",
+    );
+    expect(
+      problems([{ kind: "command", argv: ["true"], retrySec: 500 }], { bootTimeoutSec: 120 }),
+    ).toContain("must not be above the subject's bootTimeoutSec (120)");
+  });
+
+  it("the demo declarations file loads", () => {
+    const text = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "../../../deploy/demo/drills.json"),
+      "utf8",
+    );
+    const cfg = loadConfig({ ...base, IP_DRILL: "fake", IP_DRILLS_FILE: FILE }, () => text);
+    expect(cfg.drill?.declarations[0]?.checks.map((c) => c.kind)).toEqual([
+      "database",
+      "http",
+      "command",
+    ]);
   });
 });

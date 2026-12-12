@@ -41,6 +41,7 @@ const drill = (over: Partial<DrillView> = {}): DrillView => ({
   createdAt: "2026-12-11T11:00:00Z",
   endedAt: "2026-12-11T11:05:00Z",
   proof: { id: "proof-1", outcome: "passed", performedAt: "2026-12-11T11:04:00Z" },
+  checks: [],
   failedChecks: [],
   teardownFailed: false,
   ...over,
@@ -122,6 +123,7 @@ describe("Drills section", () => {
             subject: "vm:9001",
             bootTimeoutSec: 120,
             files: [{ path: "/etc/hostname" }, { path: "/srv/data.db", sha256: "a".repeat(64) }],
+            checks: [],
           },
         ],
       }),
@@ -135,6 +137,94 @@ describe("Drills section", () => {
     getDrills.mockResolvedValue(response());
     renderAt(<DrillsSection subject="vm:9001" vmid={9001} nowMs={NOW_MS} />, "/x");
     expect(await screen.findByText(/boot and guest agent only/i)).toBeTruthy();
+  });
+
+  it("lists each declared in-guest check with kind, summary, login and advisory", async () => {
+    getDrills.mockResolvedValue(
+      response({
+        declared: [
+          {
+            subject: "vm:9001",
+            bootTimeoutSec: 60,
+            files: [],
+            checks: [
+              {
+                kind: "database",
+                summary: "postgres shop: select count(*) from orders",
+                login: "as local user postgres",
+                required: true,
+              },
+              {
+                kind: "http",
+                summary: "GET http://localhost:8080/health, expect 200",
+                login: null,
+                required: true,
+              },
+              {
+                kind: "command",
+                summary: "run systemctl is-active backup-agent",
+                login: "with secret SVC_TOKEN",
+                required: false,
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    renderAt(<DrillsSection subject="vm:9001" vmid={9001} nowMs={NOW_MS} />, "/x");
+    const s = await section();
+    expect(within(s).queryByText(/boot and guest agent only/i)).toBeNull();
+    const items = within(within(s).getByRole("list", { name: "Declared checks" })).getAllByRole(
+      "listitem",
+    );
+    expect(items).toHaveLength(4);
+    expect(items[1]?.textContent).toContain("database");
+    expect(items[1]?.textContent).toContain("postgres shop: select count(*) from orders");
+    expect(items[1]?.textContent).toContain("as local user postgres");
+    expect(items[1]?.textContent).not.toContain("advisory");
+    expect(items[2]?.textContent).toContain("http");
+    expect(items[3]?.textContent).toContain("with secret SVC_TOKEN");
+    expect(items[3]?.textContent).toContain("advisory");
+  });
+
+  it("lists the latest drill's check results with status and detail", async () => {
+    getDrills.mockResolvedValue(
+      response({
+        drills: [
+          drill({
+            checks: [
+              {
+                name: "database postgres",
+                kind: "database",
+                status: "passed",
+                required: true,
+                detail: "1 row, first cell 42",
+              },
+              {
+                name: "command systemctl",
+                kind: "command",
+                status: "failed",
+                required: false,
+                detail: "exit 3, expected 0",
+              },
+            ],
+            failedChecks: ["command systemctl"],
+          }),
+        ],
+      }),
+    );
+    renderAt(<DrillsSection subject="vm:9001" vmid={9001} nowMs={NOW_MS} />, "/x");
+    const s = await section();
+    const rows = within(within(s).getByRole("list", { name: "Latest drill checks" })).getAllByRole(
+      "listitem",
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.textContent).toContain("database postgres");
+    expect(rows[0]?.textContent).toContain("passed");
+    expect(rows[0]?.textContent).toContain("1 row, first cell 42");
+    expect(rows[1]?.textContent).toContain("failed");
+    expect(rows[1]?.textContent).toContain("advisory");
+    expect(rows[1]?.textContent).toContain("exit 3, expected 0");
   });
 
   it("shows an empty state when nothing has run, and still offers Plan a drill", async () => {
@@ -293,5 +383,44 @@ describe("proof list", () => {
     expect((await screen.findByRole("link", { name: "by drill" })).getAttribute("href")).toBe(
       "/plans/urn%3Aexample%3Aplan%3Ad1",
     );
+  });
+
+  it("lists each check of a drill proof with its result, and the detail behind them", async () => {
+    const state = backupSubjects[2];
+    const proof = {
+      id: "p",
+      version: 1,
+      createdAt: "2026-12-07T03:00:00Z",
+      subject: "vm:9001",
+      backupSourceName: "archive-example-01",
+      backupId: "b1",
+      backupAt: "2026-12-07T03:00:00Z",
+      performedAt: "2026-12-07T04:00:00Z",
+      restoredTo: "drill-9901",
+      checks:
+        "boot: passed\ndatabase postgres: passed\nhttp http://localhost:8080/health: passed\ncommand systemctl: failed (advisory)",
+      outcome: "passed",
+      evidence:
+        "database postgres: 1 row, first cell 42\nhttp http://localhost:8080/health: status 200\ncommand systemctl: exit 3, expected 0",
+      author: { kind: "drill", planId: "urn:example:plan:d1" },
+    };
+    const detail = { subject: state?.subject, state, recent: backupRecent, proofs: [proof] };
+    renderAt(
+      <BackupSubjectView
+        loaderData={{ key: "vm:9001", detail: detail as never, canBackUp: false }}
+        embedded
+      />,
+      "/x",
+    );
+    const list = await screen.findByRole("list", { name: "Proof checks" });
+    const items = within(list).getAllByRole("listitem");
+    expect(items.map((i) => i.textContent)).toEqual([
+      "boot: passed",
+      "database postgres: passed",
+      "http http://localhost:8080/health: passed",
+      "command systemctl: failed (advisory)",
+    ]);
+    expect(screen.getByText(/command systemctl: exit 3, expected 0/)).toBeTruthy();
+    expect(screen.getByText(/database postgres: 1 row, first cell 42/)).toBeTruthy();
   });
 });

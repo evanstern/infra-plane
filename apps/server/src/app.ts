@@ -318,6 +318,7 @@ export const buildDomainServices = (
           drill: {
             port: drills.port,
             checksFor: (subject: string) => drills.service.checksFor(subject),
+            resolveSecret: drills.resolveSecret,
             backups,
           },
         }

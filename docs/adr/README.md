@@ -52,6 +52,7 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0043](0043-configuration-layering.md)                 | Configuration layering: file baseline, app overlay, secrets by reference             | Accepted           |
 | [0044](0044-expiry-source-port.md)                     | Expiry source port, several adapters and instances, readings as records              | Accepted           |
 | [0045](0045-incidents-and-postmortems.md)              | Incidents are records declared by an operator; postmortems are filed as knowledge    | Accepted           |
+| [0046](0046-drill-checks-in-guest.md)                  | Drill checks run in the guest through the guest agent                                | Accepted           |
 | [0050](0050-sentence-provenance.md)                    | Sentence provenance and source disagreement                                          | Accepted           |
 | [0051](0051-knowledge-capture-approval.md)             | Knowledge capture is approved by one confirmation with Undo                          | Accepted           |
 | [0060](0060-deploy-runner-port.md)                     | Deploy-runner port and the stack action family                                       | Accepted           |
