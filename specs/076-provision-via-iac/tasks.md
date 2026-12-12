@@ -44,4 +44,4 @@
 ## Phase 6: E2E and docs
 
 - [x] T013 e2e/provisioning.spec.ts (quickstart 1 to 3)
-- [ ] T014 docs/provisioning.md; docs/iac-runners.md (apply capability, keeping the checkout current); README; deploy.md
+- [x] T014 docs/provisioning.md; docs/iac-runners.md (apply capability, keeping the checkout current); README; deploy.md

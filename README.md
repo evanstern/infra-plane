@@ -223,7 +223,7 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   and an **Infrastructure** section; the Inbox holds one `drift.detected` item per drifted stack
   (naming its evidence) and one `iac.drifted` item per drifted workspace.
 - **Reads, never applies.** A check stores names only: resource addresses, actions and attribute
-  names, never a value. The IaC runner has no apply method; credentials reach the tool as
+  names, never a value. A check never applies; credentials reach the tool as
   environment variables you name, and their values are redacted.
 - **Opt-in reconcile, through the gate.** For a stack you opt in (the `reconcile` list of the IaC
   file, or the Reconcile switch on the stack page, which wins), a check that finds stack or config
@@ -234,6 +234,20 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   [`docs/iac-runners.md`](docs/iac-runners.md) and [`docs/drift-checks.md`](docs/drift-checks.md),
   written so an AI setup flow can follow them. The walk-through is
   [`specs/073-scheduled-drift/quickstart.md`](specs/073-scheduled-drift/quickstart.md).
+
+## Provision a VM through IaC
+
+A person fills a form (**New VM** on a node page); infra-plane renders a new file from your template,
+shows the rendered file, the cloud-init and what your IaC tool would do (a speculative plan), and,
+once the operator confirms a card, opens a **draft pull request** on the forge. People review and
+merge it there: infra-plane never merges. After the merge, the proposal's Inbox item offers
+**Plan apply**; the operator approves the saved plan, and only then is it applied, exactly as
+planned. Profiles (the form's fields and the template) live in the IaC file's `profiles` list, and
+the apply capability is the `terraform` object of the same file. Every key, a copy-paste example and
+how to verify (preview only first; one apply needs the operator's go-ahead) are in
+[`docs/provisioning.md`](docs/provisioning.md) and [`docs/iac-runners.md`](docs/iac-runners.md),
+written so an AI setup flow can follow them. The demo (`IP_IAC=fake`) runs the whole walk against
+fakes: [`specs/076-provision-via-iac/quickstart.md`](specs/076-provision-via-iac/quickstart.md).
 
 ## Proxy routes and DNS records
 
