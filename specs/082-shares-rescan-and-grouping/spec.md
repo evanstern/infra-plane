@@ -1,6 +1,6 @@
 # Feature Specification: Shares re-scan, declared shares, permission reasons, grouping
 
-**Feature Branch**: `claude/project-thread-7hqide` (task TASK-145)
+**Feature Branch**: `claude/project-thread-7hqide` (task TASK-146)
 
 **Created**: 2026-12-12
 

@@ -1,6 +1,6 @@
 # Implementation Plan: Shares re-scan, declared shares, permission reasons, grouping
 
-**Spec**: [spec.md](spec.md). Task TASK-145. No ADR (D8): this extends ADR-0032 and follows ADR-0043.
+**Spec**: [spec.md](spec.md). Task TASK-146. No ADR (D8): this extends ADR-0032 and follows ADR-0043.
 
 ## Summary
 

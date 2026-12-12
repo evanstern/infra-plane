@@ -1,6 +1,6 @@
-# Tasks: Shares re-scan, declared shares, permission reasons, grouping (spec 082, TASK-145)
+# Tasks: Shares re-scan, declared shares, permission reasons, grouping (spec 082, TASK-146)
 
-Commit as `TASK-145 T0xx: <summary>`. No push. No real NAS is contacted.
+Commit as `TASK-146 T0xx: <summary>`. No push. No real NAS is contacted.
 
 - [x] T001 spec, plan, tasks, deviations (D1 cause and fix)
 - [x] T002 Contracts: instance view fields, declared shares, entries, reasons, rescan, file `shares`, `storage.share_from_file`
