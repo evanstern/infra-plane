@@ -1,10 +1,10 @@
 ---
 id: TASK-102
 title: Pass-through MCP tools (level 3) behind the auth gateway
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-11T19:44:33Z'
-updated_date: '2026-12-12T08:29:22Z'
+updated_date: '2026-12-12T09:22:49Z'
 labels:
   - roadmap
   - assistant
@@ -31,14 +31,30 @@ ordinal: 101000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A pass-through tool is callable only through the gateway, and every call is in the audit log with the server, the tool and the actor
-- [ ] #2 A pass-through tool not configured as read produces a plan and never runs without approval
-- [ ] #3 A pass-through result renders as a table or text and cannot add, remove or call a tool by its content
-- [ ] #4 With no gateway configured, no ext tool appears in any tool set
+- [x] #1 A pass-through tool is callable only through the gateway, and every call is in the audit log with the server, the tool and the actor
+- [x] #2 A pass-through tool not configured as read produces a plan and never runs without approval
+- [x] #3 A pass-through result renders as a table or text and cannot add, remove or call a tool by its content
+- [x] #4 With no gateway configured, no ext tool appears in any tool set
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 078 plan.md/tasks.md T001-T012: contracts, gateway ext catalog and callExt, ext gate family, per-request ext operations, surfaces (/mcp per key, assistant, Settings), demo config and e2e, docs, ADR-0071.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Spec 078 (specs/078-pass-through-tools). No open questions: card scope + capabilities.md + TASK-73 default-policy card settle them. ADR-0071.
+
+Built per specs/078-pass-through-tools; deviations in deviations.md. Check green (303 tasks), full e2e 202 passed on the native demo stack after merging main. Screenshots in /mnt/project-files/lane-d-passthrough/.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Pass-through tools ext.<server>.<tool>: operator-offered per tool with an effect, called only through the in-process gateway relay with surface and operation in the audit entry, change tools make an ext.call plan (no inverse, unguarded), results render as table or text and are wrapped untrusted, the tool set is fixed per turn, keys need ext:* or ext:<server> plus the server in upstreams, and no gateway means no ext tool. Tests: unit, server, web, e2e (user stories 1-3 and injection).
+<!-- SECTION:FINAL_SUMMARY:END -->
