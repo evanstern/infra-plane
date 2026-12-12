@@ -48,12 +48,16 @@ function outcomePill(
   return null;
 }
 
-/** `vm:101` and `node:<name>` have estate pages; other keys render as text, never a dead link. */
+/** `vm:101`, `node:<name>` and `share:<instance>/<share>` have estate pages; other keys render as text, never a dead link. */
 export function entityPath(entity: string): string | null {
   const vm = /^vm:([1-9][0-9]*)$/.exec(entity);
   if (vm) return `/estate/vms/${vm[1]}`;
   const node = /^node:(.+)$/.exec(entity);
-  return node?.[1] ? `/estate/nodes/${encodeURIComponent(node[1])}` : null;
+  if (node?.[1]) return `/estate/nodes/${encodeURIComponent(node[1])}`;
+  const share = /^share:([^/]+)\/(.+)$/.exec(entity);
+  return share?.[1] && share[2]
+    ? `/estate/shares/${encodeURIComponent(share[1])}/${encodeURIComponent(share[2])}`
+    : null;
 }
 
 /**

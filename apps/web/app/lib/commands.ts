@@ -105,6 +105,7 @@ export const RUN_COMMANDS: Record<EntityKind, readonly RunCommand[]> = {
   node: [],
   stack: [],
   service: [],
+  share: [],
   vm: [
     ...vmPowerCommands,
     {

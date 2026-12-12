@@ -41,6 +41,8 @@ export function expectedResult(plan: PlanDetail): string {
       return `The VM is at the state of snapshot ${snap}. A safety snapshot of the current state exists.`;
     case "vm.backup":
       return "A new backup of the VM exists on the backup storage. The VM keeps running.";
+    case "storage.remount":
+      return "The mount answers and reads ok after a lazy unmount and a mount. Processes holding files on it lose them.";
     default:
       return "";
   }
@@ -82,7 +84,9 @@ const targetName = (plan: PlanDetail): string =>
 const targetLabel = (plan: PlanDetail) =>
   plan.target.kind === "workload"
     ? `${plan.target.workloadName} (on ${plan.target.host})`
-    : `${plan.target.name} (VMID ${plan.target.vmid})`;
+    : plan.target.kind === "mount"
+      ? plan.target.name
+      : `${plan.target.name} (VMID ${plan.target.vmid})`;
 
 /**
  * The amber band of a destructive plan. The one place the hue is drawn, so the plan page and the
@@ -296,9 +300,29 @@ export function PlanCard({
             {plan.target.kind === "workload" ? (
               <>on host {plan.target.host}</>
             ) : plan.target.kind === "mount" ? (
-              <>
-                mount of share {plan.target.share} on host {plan.target.host}
-              </>
+              <span data-slot="mount-target">
+                at mount point <span className="font-mono">{plan.target.mountPoint}</span> of share{" "}
+                <Link
+                  to={`/estate/shares/${plan.target.share
+                    .split("/")
+                    .map((part) => encodeURIComponent(part))
+                    .join("/")}`}
+                  className="font-mono underline"
+                >
+                  {plan.target.share}
+                </Link>{" "}
+                on host <span className="font-mono">{plan.target.host}</span>
+                {plan.target.vmid !== null ? (
+                  <>
+                    {" "}
+                    (
+                    <Link to={`/estate/vms/${plan.target.vmid}`} className="font-mono underline">
+                      VMID {plan.target.vmid}
+                    </Link>
+                    )
+                  </>
+                ) : null}
+              </span>
             ) : (
               <>
                 <Link to={`/estate/vms/${plan.target.vmid}`} className="font-mono underline">

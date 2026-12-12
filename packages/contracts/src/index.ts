@@ -18,5 +18,6 @@ export * from "./qa.js";
 export * from "./runtime.js";
 export * from "./schedules.js";
 export * from "./storage.js";
+export * from "./storage-chart.js";
 export * from "./timeline.js";
 export * from "./util.js";

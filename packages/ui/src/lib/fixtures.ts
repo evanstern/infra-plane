@@ -82,6 +82,48 @@ export const planBackup: PlanDetail = {
   ],
 };
 
+export const planRemount: PlanDetail = {
+  ...base,
+  id: "plan-demo-0005",
+  action: "storage.remount",
+  target: {
+    kind: "mount",
+    host: "app-01.example.internal",
+    mountPoint: "/mnt/media",
+    share: "nas-a/media",
+    name: "app-01.example.internal:/mnt/media",
+    vmid: 9001,
+  },
+  vmid: null,
+  params: { host: "app-01.example.internal", mountPoint: "/mnt/media", share: "nas-a/media" },
+  requestedBy: {
+    kind: "operator",
+    subject: "demo-operator",
+    issuer: "https://idp.example.internal",
+  },
+  fingerprint: {
+    host: "app-01.example.internal",
+    mountPoint: "/mnt/media",
+    share: "nas-a/media",
+    source: "nas-a.example.internal:/volume1/media",
+    state: "stale",
+    targetCounter: 0,
+  },
+  steps: [
+    {
+      index: 0,
+      kind: "storage.remount",
+      params: { host: "app-01.example.internal", mountPoint: "/mnt/media", share: "nas-a/media" },
+      status: "pending",
+      taskRef: null,
+      startedAt: null,
+      endedAt: null,
+      message: null,
+    },
+  ],
+  expectedResult: "",
+};
+
 export const planRollback: PlanDetail = {
   ...base,
   id: "plan-demo-0002",

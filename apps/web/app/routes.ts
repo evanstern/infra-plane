@@ -38,6 +38,13 @@ export default [
     route("logs", "routes/estate.services.$service.logs.tsx"),
     route("docs", "routes/estate.services.$service.docs.tsx"),
   ]),
+  // Shares (spec 060): the key is `share:<instance>/<share>`, so the address has both segments.
+  route("estate/shares/:instance/:share", "routes/estate.shares.$instance.$share.tsx", [
+    index("routes/estate.shares.$instance.$share._index.tsx"),
+    route("health", "routes/estate.shares.$instance.$share.health.tsx"),
+    route("dependencies", "routes/estate.shares.$instance.$share.dependencies.tsx"),
+    route("changes", "routes/estate.shares.$instance.$share.changes.tsx"),
+  ]),
   route("estate/reports/backups", "routes/estate.reports.backups.tsx"),
   route("estate/reports/backups/:key", "routes/estate.reports.backups.$key.tsx"),
   route("estate/reports/health", "routes/estate.reports.health.tsx"),

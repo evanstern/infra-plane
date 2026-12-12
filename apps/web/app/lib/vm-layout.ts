@@ -1,4 +1,4 @@
-import type { StackSummary } from "@infra-plane/contracts";
+import type { ForecastDetail, StackSummary } from "@infra-plane/contracts";
 import type { Inventory } from "~/lib/api";
 import type { PillSpec } from "~/lib/runtime";
 
@@ -18,4 +18,6 @@ export interface VmLayoutData {
   stacks: VmStackRow[];
   /** An agent runtime is configured, so "Check this VM" can start a run (spec 052). */
   hasAgentRuntime: boolean;
+  /** The disk's capacity forecast where samples exist (spec 060); null otherwise. */
+  diskForecast: ForecastDetail | null;
 }
