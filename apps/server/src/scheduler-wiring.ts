@@ -26,6 +26,8 @@ export interface SchedulerWiringDeps {
   readonly jobServices?: JobServices;
   /** The `hygiene.collect` job kind; present only when host hygiene is configured (spec 048). */
   readonly hygieneJob?: JobKind;
+  /** The `drill.propose` job kind; present only when restore drills are configured (spec 049). */
+  readonly drillJob?: JobKind;
 }
 
 /** The probes of the sources this deployment has, reusing the readiness and quiet-panel checks. */
@@ -69,7 +71,11 @@ export const buildScheduler = (d: SchedulerWiringDeps): SchedulerService =>
     clock: d.clock,
     timeZone: d.timeZone,
     jobs: createJobRegistry({
-      kinds: d.hygieneJob ? [...JOB_KINDS, d.hygieneJob] : JOB_KINDS,
+      kinds: [
+        ...JOB_KINDS,
+        ...(d.hygieneJob ? [d.hygieneJob] : []),
+        ...(d.drillJob ? [d.drillJob] : []),
+      ],
       sources: buildSourceProbes(d),
       ...(d.jobServices ? { services: d.jobServices } : {}),
     }),

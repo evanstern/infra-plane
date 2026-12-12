@@ -22,7 +22,21 @@ export const PLAN_ACTIONS = [
   "vm.backup",
   "workload.restart",
   "workload.stop",
+  "drill.run",
+  "drill.cleanup",
 ] as const;
+/**
+ * The steps of the drill family (spec 049). They are step kinds only: a plan is never requested
+ * with one, so they are not in PLAN_ACTIONS.
+ */
+export const DRILL_STEP_KINDS = [
+  "drill.restore",
+  "drill.start",
+  "drill.check",
+  "drill.record",
+  "drill.teardown",
+] as const;
+export const PLAN_STEP_KINDS = [...PLAN_ACTIONS, ...DRILL_STEP_KINDS] as const;
 export const PLAN_OUTCOMES = ["succeeded", "failed", "unknown"] as const;
 export const STEP_STATUSES = [
   "pending",
@@ -36,12 +50,14 @@ export const VM_STATUSES = ["running", "stopped", "paused", "unknown"] as const;
 
 export const planStatusSchema = z.enum(PLAN_STATUSES);
 export const planActionSchema = z.enum(PLAN_ACTIONS);
+export const planStepKindSchema = z.enum(PLAN_STEP_KINDS);
 export const planOutcomeSchema = z.enum(PLAN_OUTCOMES);
 export const stepStatusSchema = z.enum(STEP_STATUSES);
 export const vmStatusSchema = z.enum(VM_STATUSES);
 
 export type PlanStatus = z.infer<typeof planStatusSchema>;
 export type PlanAction = z.infer<typeof planActionSchema>;
+export type PlanStepKind = z.infer<typeof planStepKindSchema>;
 export type PlanOutcome = z.infer<typeof planOutcomeSchema>;
 export type StepStatus = z.infer<typeof stepStatusSchema>;
 export type VmStatus = z.infer<typeof vmStatusSchema>;
@@ -57,7 +73,7 @@ export type VmBackupParams = z.infer<typeof vmBackupParamsSchema>;
 
 export const planStepSchema = z.object({
   index: z.number(),
-  kind: planActionSchema,
+  kind: planStepKindSchema,
   params,
   status: stepStatusSchema,
   taskRef: z.string().nullable(),
@@ -76,8 +92,24 @@ export const vmPlanTargetSchema = z.object({
   name: z.string(),
 });
 
-/** A plan's target: a VM or, since spec 044, a workload (research R4). */
-export const planTargetSchema = z.union([vmPlanTargetSchema, workloadPlanTargetSchema]);
+/**
+ * The target of a `drill.cleanup` plan (spec 049): a throwaway target by its id in the drill pool.
+ * `name` is its label, so readers that show a name need no special case; `vmid` is always null.
+ */
+export const drillPlanTargetSchema = z.object({
+  kind: z.literal("drill"),
+  targetId: z.string(),
+  name: z.string(),
+  vmid: z.null(),
+});
+export type DrillPlanTarget = z.infer<typeof drillPlanTargetSchema>;
+
+/** A plan's target: a VM or, since spec 044, a workload (research R4); a drill target since spec 049. */
+export const planTargetSchema = z.union([
+  vmPlanTargetSchema,
+  workloadPlanTargetSchema,
+  drillPlanTargetSchema,
+]);
 
 export const fingerprintSchema = z.object({
   status: vmStatusSchema,
@@ -89,8 +121,23 @@ export const fingerprintSchema = z.object({
   snapshotPresent: z.boolean().nullable(),
 });
 
-/** A plan's fingerprint: VM-shaped or, for a workload plan, the workload fingerprint. */
-export const planFingerprintSchema = z.union([fingerprintSchema, workloadFingerprintSchema]);
+/**
+ * The fingerprint of a drill plan (spec 049): the backup to restore and whether it still exists.
+ * A `drill.cleanup` plan carries a null backup id and `backupExists: false`.
+ */
+export const drillFingerprintSchema = z.object({
+  backupId: z.string().nullable(),
+  backupExists: z.boolean(),
+  targetCounter: z.number(),
+});
+export type DrillFingerprint = z.infer<typeof drillFingerprintSchema>;
+
+/** A plan's fingerprint: VM-shaped, the workload fingerprint, or the drill fingerprint. */
+export const planFingerprintSchema = z.union([
+  fingerprintSchema,
+  workloadFingerprintSchema,
+  drillFingerprintSchema,
+]);
 
 /** A plan as `planJson` serves it: every timestamp an ISO string. */
 export const planSchema = z.object({
@@ -130,7 +177,7 @@ export type ApprovalVia = z.infer<typeof approvalViaSchema>;
 export const planRawChangeSchema = z.object({
   action: planActionSchema,
   params,
-  steps: z.array(z.object({ index: z.number(), kind: planActionSchema, params })),
+  steps: z.array(z.object({ index: z.number(), kind: planStepKindSchema, params })),
   command: z.string().optional(),
   diff: z.string().optional(),
 });
@@ -174,6 +221,11 @@ export const WORKLOAD_PLAN_ACTIONS = ["workload.restart", "workload.stop"] as co
 export const isWorkloadPlanAction = (action: string): boolean =>
   (WORKLOAD_PLAN_ACTIONS as readonly string[]).includes(action);
 
+/** The restore-drill actions (spec 049): `drill.run` names a VM, `drill.cleanup` a target by param. */
+export const DRILL_PLAN_ACTIONS = ["drill.run", "drill.cleanup"] as const;
+export const isDrillPlanAction = (action: string): boolean =>
+  (DRILL_PLAN_ACTIONS as readonly string[]).includes(action);
+
 /**
  * The shape of a plan request: VM actions name a `vmid`, the two workload actions (spec 044,
  * D4/D14) name a runtime `host` and a `workloadId`. Kept unrefined so a surface can extend it.
@@ -196,7 +248,18 @@ export const refinePlanChange = (
   },
   ctx: z.core.$RefinementCtx,
 ): void => {
-  if (isWorkloadPlanAction(v.action)) {
+  if (v.action === "drill.cleanup") {
+    // A clean-up names its target in params.targetId; no VM, host or workload.
+    for (const k of ["vmid", "host", "workloadId"] as const) {
+      if (v[k] !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: [k],
+          message: `drill.cleanup takes params.targetId, not ${k}`,
+        });
+      }
+    }
+  } else if (isWorkloadPlanAction(v.action)) {
     for (const k of ["host", "workloadId"] as const) {
       if (v[k] === undefined)
         ctx.addIssue({ code: "custom", path: [k], message: `${k} is required for ${v.action}` });

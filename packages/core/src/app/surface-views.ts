@@ -259,7 +259,10 @@ export const restoreProofJson = (p: RestoreProof | ServedProof) =>
     checks: p.checks,
     outcome: p.outcome,
     evidence: p.evidence,
-    author: { kind: p.author.kind, actor: p.author.actor },
+    author:
+      p.author.kind === "drill"
+        ? { kind: "drill" as const, planId: p.author.planId }
+        : { kind: "operator" as const, actor: p.author.actor },
     ...((p as Partial<ServedProof>).backupGone === undefined
       ? {}
       : { backupGone: (p as ServedProof).backupGone }),

@@ -87,7 +87,7 @@ describe("the enums", () => {
     expect(LEVEL3_STATES).toEqual(["pending", "running", "finished", "deadline"]);
     expect(ANSWER_STATES).toHaveLength(5);
     expect(PLAN_STATUSES).toHaveLength(7);
-    expect(PLAN_ACTIONS).toHaveLength(8);
+    expect(PLAN_ACTIONS).toHaveLength(10);
     expect(PLAN_ACTIONS).toContain("vm.backup");
   });
 });

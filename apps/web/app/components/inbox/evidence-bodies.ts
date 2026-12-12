@@ -5,6 +5,7 @@ import type { ComponentType } from "react";
 import { ScheduleFailedBody } from "~/components/schedules/failed-run-body";
 import type { InboxItem } from "~/lib/api";
 import { CheckHistoryBody } from "./check-history-body";
+import { DrillLeftoverBody } from "./drill-leftover-body";
 import { HygieneBody } from "./hygiene-body";
 
 export type EvidenceBody = ComponentType<{ item: InboxItem }>;
@@ -28,3 +29,5 @@ registerEvidenceBody("check.down", CheckHistoryBody);
 registerEvidenceBody("check.silent", CheckHistoryBody);
 // The hygiene kind of spec 048 shows the host's pending updates and reboot reason.
 registerEvidenceBody("hygiene.attention", HygieneBody);
+// The drill kind of spec 049 names the target left behind and the plan whose teardown failed.
+registerEvidenceBody("drill.leftover", DrillLeftoverBody);

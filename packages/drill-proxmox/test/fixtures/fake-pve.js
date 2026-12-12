@@ -1,0 +1,150 @@
+// Stateful stand-in for the Proxmox VE API, shaped after recorded responses of the endpoints the
+// drill adapter uses. It records every request, so tests assert the exact sequence. No real host
+// data: node, storage and VM names are invented.
+import { PortError } from "@infra-plane/core";
+export const NODE = "node-a";
+export const BACKUP_VOLID = "backups:backup/vzdump-qemu-9001-2026_12_01-03_00_00.vma.zst";
+const upid = (type, vmid) =>
+  `UPID:${NODE}:0000AAAA:0000BBBB:6573F000:${type}:${vmid}:infra-plane@pve!ci:`;
+export const createFakePve = (seed = []) => {
+  const calls = [];
+  const vms = new Map(seed.map((v) => [v.vmid, v]));
+  const tasks = new Map();
+  let bootLeft = 0;
+  let macSeq = 0;
+  const vmFrom = (path) => {
+    const m = /\/qemu\/(\d+)/.exec(path);
+    const vm = m ? vms.get(Number(m[1])) : undefined;
+    if (!vm) throw new PortError("NotFound", `Configuration file does not exist`);
+    return vm;
+  };
+  const newTask = (type, vmid, exit = "OK") => {
+    const id = upid(type, vmid);
+    tasks.set(id, exit);
+    return id;
+  };
+  const fx = {
+    calls,
+    vms,
+    restoredConfig: {
+      net0: "virtio=AA:00:00:00:00:01,bridge=vmbr0,firewall=1",
+      net1: "virtio=AA:00:00:00:00:02,bridge=vmbr1",
+      tags: "prod",
+      scsi0: "local-lvm:vm-disk-0,size=8G",
+    },
+    restoredFiles: { "/etc/app/app.conf": "demo content" },
+    restoredAgent: true,
+    restoreExit: "OK",
+    bootPolls: 0,
+    async get(path, query) {
+      calls.push({ method: "GET", path, params: query });
+      if (path === "/cluster/resources") {
+        return [...vms.values()].map((v) => ({
+          type: "qemu",
+          vmid: v.vmid,
+          node: v.node,
+          name: v.name,
+          status: v.status,
+          ...(v.config.tags ? { tags: v.config.tags } : {}),
+        }));
+      }
+      const task = /\/tasks\/([^/]+)\/status$/.exec(path);
+      if (task) {
+        return {
+          status: "stopped",
+          exitstatus: tasks.get(decodeURIComponent(task[1] ?? "")) ?? "OK",
+        };
+      }
+      const vm = vmFrom(path);
+      if (path.endsWith("/config")) return { ...vm.config, digest: "d1" };
+      if (path.endsWith("/status/current")) {
+        if (vm.status === "running" && bootLeft > 0) {
+          bootLeft--;
+          return { status: "stopped" };
+        }
+        return { status: vm.status };
+      }
+      if (path.endsWith("/agent/file-read")) {
+        const file = String(query?.file);
+        const content = vm.files[file];
+        if (!vm.agent || content === undefined) {
+          throw new PortError("Unreachable", "hypervisor error 500: no such file");
+        }
+        return { content, truncated: 0 };
+      }
+      throw new PortError("NotFound", `no route GET ${path}`);
+    },
+    async post(path, form) {
+      calls.push({ method: "POST", path, params: form });
+      if (path === `/nodes/${NODE}/qemu`) {
+        const vmid = Number(form?.vmid);
+        if (vms.has(vmid)) throw new PortError("Invalid", "VM already exists");
+        const config = {};
+        for (const [k, v] of Object.entries(fx.restoredConfig)) {
+          // unique=1 gives every device a fresh MAC address.
+          config[k] =
+            form?.unique === 1
+              ? v.replace(
+                  /AA:00:00:00:00:\d\d/,
+                  `BB:00:00:00:00:${String(++macSeq).padStart(2, "0")}`,
+                )
+              : v;
+        }
+        vms.set(vmid, {
+          vmid,
+          node: NODE,
+          name: "restored",
+          status: "stopped",
+          config,
+          files: { ...fx.restoredFiles },
+          agent: fx.restoredAgent,
+        });
+        return newTask("qmrestore", vmid, fx.restoreExit);
+      }
+      const vm = vmFrom(path);
+      if (path.endsWith("/config")) {
+        for (const [k, v] of Object.entries(form ?? {})) vm.config[k] = String(v);
+        return null;
+      }
+      if (path.endsWith("/status/start")) {
+        vm.status = "running";
+        bootLeft = fx.bootPolls;
+        return newTask("qmstart", vm.vmid);
+      }
+      if (path.endsWith("/status/stop")) {
+        vm.status = "stopped";
+        return newTask("qmstop", vm.vmid);
+      }
+      if (path.endsWith("/agent/ping")) {
+        if (vm.status !== "running" || !vm.agent) {
+          throw new PortError(
+            "Unreachable",
+            "hypervisor error 500: QEMU guest agent is not running",
+          );
+        }
+        return null;
+      }
+      throw new PortError("NotFound", `no route POST ${path}`);
+    },
+    async delete(path, query) {
+      calls.push({ method: "DELETE", path, params: query });
+      const vm = vmFrom(path);
+      if (vm.status === "running") throw new PortError("Conflict", "VM is running");
+      vms.delete(vm.vmid);
+      return newTask("qmdestroy", vm.vmid);
+    },
+  };
+  return fx;
+};
+/** A VM that is not a drill VM, for pool-conflict and refusal tests. */
+export const ordinaryVm = (vmid) => ({
+  vmid,
+  node: NODE,
+  name: `ordinary-${vmid}`,
+  status: "running",
+  config: { net0: "virtio=CC:00:00:00:00:01,bridge=vmbr0", tags: "prod" },
+  files: {},
+  agent: true,
+});
+/** "METHOD /path" lines, for comparing the request sequence. */
+export const sequence = (calls) => calls.map((c) => `${c.method} ${c.path}`);
