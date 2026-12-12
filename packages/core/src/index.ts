@@ -77,6 +77,7 @@ export * from "./domain/handles.js";
 export * from "./domain/ids.js";
 export * from "./domain/inbox.js";
 export * from "./domain/plan.js";
+export * from "./domain/provenance.js";
 export * from "./domain/redact.js";
 export * from "./domain/restore-proof.js";
 export * from "./domain/risk.js";
