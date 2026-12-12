@@ -333,8 +333,12 @@ export const createAgentRunService = (opts: AgentRunServiceOptions): AgentRunSer
     try {
       ref = (await port.resume(ref, decisionMessage(planId, outcome))).ref;
     } catch (err) {
-      // The runtime was not paused (it moved on by itself): nothing to resume.
       if (!isPortError(err, "Conflict")) throw err;
+      // Still working (a runtime that cannot take a resume mid-turn): keep the hold so the next
+      // tick retries, otherwise the agent would never learn the decision. Anything else means it
+      // moved on by itself: nothing to resume.
+      const live = await port.get(ref);
+      if (live.state === "submitted" || live.state === "working") return;
     }
     await update(run.id, (r) =>
       isRunFinal(r.state) || r.waitingOnPlanId !== planId

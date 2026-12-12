@@ -300,6 +300,25 @@ describe("plan pause", () => {
     expect(await t.svc.get(run.id)).toMatchObject({ state: "completed", result: "Handled." });
   });
 
+  it("keeps the hold while the runtime is still working, and resumes once it can", async () => {
+    const t = await setup();
+    const run = await proposeAndPoll(t, "completed");
+    t.stub.state = "working"; // the stub answers Conflict to a resume mid-turn
+    t.plans.set("plan-1", { status: "approved", expiresAt: "2026-12-11T10:15:00Z" });
+    await t.svc.poll();
+    await t.svc.poll();
+    expect(t.stub.resumes).toEqual([]);
+    expect(await t.svc.get(run.id)).toMatchObject({
+      state: "input-required",
+      waitingOnPlanId: "plan-1",
+    });
+    t.stub.state = "completed";
+    await t.svc.poll();
+    expect(t.stub.resumes).toHaveLength(1);
+    expect(t.stub.resumes[0]).toContain("plan-1");
+    expect(await t.svc.get(run.id)).toMatchObject({ state: "working", waitingOnPlanId: null });
+  });
+
   it("lets a runtime failure end a held run", async () => {
     const t = await setup();
     const run = await proposeAndPoll(t, "input-required");

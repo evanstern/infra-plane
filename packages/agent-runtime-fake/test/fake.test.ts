@@ -57,6 +57,12 @@ describe("scripted agent runtime", () => {
     expect((await rt.get(ref)).state).toBe("completed");
     await rt.resume(ref, "plan rejected");
     expect((await rt.get(ref)).state).toBe("working");
+    // The turn does not end again: the run completes and stays completed (no second plan).
+    for (let i = 0; i < 6; i++) await rt.events(ref);
+    expect((await rt.get(ref)).state).toBe("completed");
+    const { events } = await rt.events(ref);
+    expect(events.filter((e) => e.type === "plan.proposed")).toHaveLength(1);
+    await expect(rt.resume(ref, "again")).rejects.toBeInstanceOf(PortError);
   });
 
   it("fails a run when the plan cannot be made", async () => {
