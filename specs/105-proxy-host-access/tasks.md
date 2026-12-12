@@ -15,6 +15,6 @@
 
 ## Phase 1
 
-- [ ] T001 host-ssh: target provider, known-hosts lines, lazy private key (D1); tests
+- [x] T001 host-ssh: target provider, known-hosts lines, lazy private key (D1); tests
 - [ ] T002 network-wiring + app.ts: resolve through host access per call (D2 to D4); tests SC1 to SC4
 - [ ] T003 docs/proxy-routes.md (R7); full check

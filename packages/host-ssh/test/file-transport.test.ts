@@ -12,6 +12,8 @@ import {
   type SshFileTargetConfig,
 } from "../src/index.js";
 
+type SftpOpenRequestLike = Parameters<OpenSftp>[0];
+
 const future = () => new Date(Date.now() + 10_000);
 const hostKey = utils.generateKeyPairSync("ed25519");
 const otherHostKey = utils.generateKeyPairSync("ed25519");
@@ -182,6 +184,66 @@ describe("ssh managed-directory transport (fake session)", () => {
       .list(new Date(Date.now() - 1))
       .catch((x: unknown) => x);
     expect(isNetworkError(e, "timeout")).toBe(true);
+  });
+
+  it("awaits a target provider at the start of every session, with a lazy key and known-hosts lines", async () => {
+    const m = memorySession();
+    const seen: SftpOpenRequestLike[] = [];
+    let calls = 0;
+    let keyReads = 0;
+    const t = createSshManagedDir({
+      target: async () => {
+        calls++;
+        return {
+          address: `host-${calls}.example.internal`,
+          port: 2200 + calls,
+          user: "svc-routes",
+          privateKey: () => {
+            keyReads++;
+            return `key-${calls}`;
+          },
+          knownHosts: ["[a]:1 ssh-ed25519 AAAA"],
+        };
+      },
+      dir: "/d",
+      prefix: "ip-",
+      openSftp: async (req) => {
+        seen.push(req);
+        return m.s;
+      },
+      readFile: () => {
+        throw new Error("the path must not be read when lines are given");
+      },
+    });
+    await t.list(future());
+    await t.list(future());
+    expect(calls).toBe(2);
+    expect(keyReads).toBe(2);
+    expect(seen.map((r) => [r.address, r.port, r.privateKey])).toEqual([
+      ["host-1.example.internal", 2201, "key-1"],
+      ["host-2.example.internal", 2202, "key-2"],
+    ]);
+  });
+
+  it("refuses a target with neither known-hosts lines nor a path, and passes a provider error on", async () => {
+    const none = createSshManagedDir({
+      target: () => Promise.resolve({ address: "h", port: 22, user: "u", privateKey: "k" }),
+      dir: "/d",
+      prefix: "ip-",
+      openSftp: async () => memorySession().s,
+    });
+    expect(isNetworkError(await none.list(future()).catch((e: unknown) => e), "refused")).toBe(
+      true,
+    );
+    const boom = createSshManagedDir({
+      target: () => Promise.reject(new NetworkError("refused", "no such host")),
+      dir: "/d",
+      prefix: "ip-",
+      openSftp: async () => memorySession().s,
+    });
+    const e = await boom.list(future()).catch((x: unknown) => x);
+    expect(isNetworkError(e, "refused")).toBe(true);
+    expect((e as Error).message).toBe("no such host");
   });
 
   it("maps an unreadable known-hosts file to refused", async () => {
