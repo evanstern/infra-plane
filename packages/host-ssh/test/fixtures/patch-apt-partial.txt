@@ -1,0 +1,13 @@
+@@patch 1
+@@scope all
+@@pm apt
+@@rc 100
+@@changed
+P curl 7.81.0-1ubuntu1.15 7.81.0-1ubuntu1.16
+P - -
+@@log
+L Reading package lists...
+L Unpacking curl (7.81.0-1ubuntu1.16) over (7.81.0-1ubuntu1.15) ...
+L E: Sub-process /usr/bin/dpkg returned an error code (1)
+@@reboot no
+@@end
