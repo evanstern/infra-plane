@@ -3,10 +3,21 @@
 // one pair. For the demo (IP_HYGIENE=fake) the two are the fake adapters over the same fake hosts, so
 // a patch changes what the next collection reports. For a hosts file, the facts port reads as the
 // read-only account and the actions port logs in as each target's patch account, only for targets
-// whose entry has `patch`. Private keys are read from the variable each account names (the key
-// itself, or the path of a file holding it), once, here; they are never logged or put in an error,
-// and an unset variable refuses start-up by its name only (config.ts).
-import type { HostActionsPort, HostFactsPort } from "@infra-plane/core";
+// whose entry has `patch`. Spec 064: both SSH ports read their targets through the host access
+// service, which layers the app's records over the hosts file, so a change applies on the next
+// collection or patch with no restart. Private keys are read from the variable each account names
+// (the key itself, or the path of a file holding it) at the moment of use; they are never logged
+// or put in an error. A hosts-file host with an unset variable still refuses start-up by its name
+// (config.ts); an app host with one is "key not available" and stops nothing else.
+import {
+  createHostAccessService,
+  createReadOnlyHostAccess,
+  type EffectiveHostAccess,
+  type HostAccessService,
+  type HostActionsPort,
+  type HostFactsPort,
+  type RecordStorePort,
+} from "@infra-plane/core";
 import { createDemoHostActions, createDemoHostFacts } from "@infra-plane/host-fake";
 import {
   createSshHostActions,
@@ -20,21 +31,17 @@ import type { Config, Env } from "./config.js";
 export interface BuiltHostPorts {
   readonly facts: HostFactsPort;
   readonly actions: HostActionsPort;
+  /** The host access settings (spec 064): the effective targets both ports read, per call. */
+  readonly hostAccess: HostAccessService;
 }
 
 export interface HostPortsOptions {
   readonly clock: () => Date;
   /** Where each account's key variable is read from. Default: process.env. */
   readonly env?: Env;
+  /** The record store the app's host access records live in; required for SSH. */
+  readonly store?: RecordStorePort;
 }
-
-const identityOf = (env: Env, name: string, what: string): string => {
-  const value = env[name];
-  if (value === undefined || value === "") {
-    throw new Error(`${what} credential variable ${name} is not set`);
-  }
-  return resolveIdentity(value);
-};
 
 /** The host ports for the configuration, or null when hygiene is not configured. */
 export const buildHostPorts = (
@@ -45,34 +52,59 @@ export const buildHostPorts = (
   if (hc === null) return null;
   if (hc.source === "fake") {
     const facts = createDemoHostFacts({ clock: options.clock });
-    return { facts, actions: createDemoHostActions({ facts, clock: options.clock }) };
+    return {
+      facts,
+      actions: createDemoHostActions({ facts, clock: options.clock }),
+      hostAccess: createReadOnlyHostAccess(),
+    };
   }
+  if (!options.store) throw new Error("host access needs the record store");
   const env = options.env ?? process.env;
-  const readers: SshTargetConfig[] = hc.targets.map((t) => ({
-    entity: t.entity,
-    address: t.address,
-    port: t.port,
-    user: t.user,
-    privateKey: identityOf(env, t.identityEnv, "hygiene"),
-    knownHostsPath: t.knownHostsPath,
-    sudo: t.sudo,
-  }));
-  const patchers: SshPatchTargetConfig[] = hc.targets.flatMap((t) =>
-    t.patch
-      ? [
-          {
-            entity: t.entity,
-            address: t.address,
-            port: t.port,
-            user: t.patch.user,
-            privateKey: identityOf(env, t.patch.identityEnv, "patch"),
-            knownHostsPath: t.knownHostsPath,
-          },
-        ]
-      : [],
-  );
+  const hostAccess = createHostAccessService({
+    store: options.store,
+    clock: options.clock,
+    fileTargets: hc.source === "file" ? hc.targets : [],
+    readEnv: (name) => env[name],
+  });
+  const knownOf = (t: EffectiveHostAccess) => ({
+    ...(t.knownHosts.length > 0 ? { knownHosts: t.knownHosts } : {}),
+    ...(t.knownHostsPath !== null && t.knownHosts.length === 0
+      ? { knownHostsPath: t.knownHostsPath }
+      : {}),
+  });
+  const readers = async (): Promise<SshTargetConfig[]> =>
+    (await hostAccess.targets()).map((t) => ({
+      entity: t.entity,
+      address: t.address,
+      port: t.port,
+      user: t.hygiene.user,
+      privateKey: () => resolveIdentity(hostAccess.readKey(t.hygiene.keyRef)),
+      sudo: t.hygiene.sudo,
+      ...knownOf(t),
+    }));
+  const patchers = async (): Promise<SshPatchTargetConfig[]> =>
+    (await hostAccess.targets()).flatMap((t) =>
+      t.patch
+        ? [
+            {
+              entity: t.entity,
+              address: t.address,
+              port: t.port,
+              user: t.patch.user,
+              privateKey: () =>
+                resolveIdentity(
+                  hostAccess.readKey((t.patch as NonNullable<typeof t.patch>).keyRef),
+                ),
+              ...knownOf(t),
+            },
+          ]
+        : [],
+    );
+  const facts = createSshHostFacts({ targets: readers, clock: options.clock });
+  hostAccess.bindFacts(facts);
   return {
-    facts: createSshHostFacts({ targets: readers, clock: options.clock }),
+    facts,
     actions: createSshHostActions({ targets: patchers, clock: options.clock }),
+    hostAccess,
   };
 };

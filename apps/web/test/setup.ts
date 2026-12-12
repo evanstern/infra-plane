@@ -1,5 +1,9 @@
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach, beforeEach, vi } from "vitest";
+
+// The first render in a file waits on route modules compiled cold; on a loaded CI runner that can
+// pass Testing Library's 1 s default for findBy* and waitFor (PR 77: two files' first tests).
+configure({ asyncUtilTimeout: 5000 });
 
 // Testing Library only unmounts between tests on its own when the runner exposes globals.
 afterEach(cleanup);

@@ -214,7 +214,8 @@ and `IP_HYGIENE`: the feature is absent. A target whose entity is not in the inv
 and the run summary names it.
 
 `IP_HYGIENE=fake` configures the demo: fake facts on the fake hypervisor's VMs. It is refused with
-`NODE_ENV=production`, and together with `IP_HYGIENE_HOSTS_FILE`.
+`NODE_ENV=production`, and together with `IP_HYGIENE_HOSTS_FILE`. `IP_HYGIENE=ssh` turns on SSH
+with hosts set up only in the app ("Set up hosts in the app").
 
 ## 5. Patching
 
@@ -409,6 +410,107 @@ A patch fails with one of the same five words as a collection (`unreachable`, `u
 `host-key-mismatch`, `unsupported`) fails the step. A lost connection or a timeout leaves it
 unknown, because the host may be partly patched: check it before planning again. A host key
 mismatch is never auto-accepted.
+
+## Set up hosts in the app
+
+The hosts file (section 4) is the baseline for config-as-code. From spec 064 you can also set up,
+change, disable and reset hosts in the app, under Settings, "Host access", or through the API
+(`/api/host-access`) and the operations `host_access_list` (read, offered to agents),
+`host_access_set`, `host_access_disable`, `host_access_enable` and `host_access_reset` (operator
+only, audited, each with a preview and an undo). A change applies on the next collection or patch;
+nothing restarts.
+
+### Turn it on
+
+- `IP_HYGIENE=ssh` turns on SSH collection and patching with hosts defined only in the app, and no
+  file. Any deployment with `IP_HYGIENE_HOSTS_FILE` already has it on.
+- `IP_HYGIENE=fake` is the demo: the section is shown read-only, and a write is refused with a
+  message.
+
+### How the app and the file layer
+
+- A host in the file keeps the file's fields. An app record for the same entity overrides them one
+  field at a time: address, port, the hygiene user, key name and sudo flag, the patch user and key
+  name, the known-hosts lines, and the enabled flag. The view shows each field's source, `file` or
+  `app`.
+- An app record for an entity the file lacks adds a host. It must give an address, a hygiene user
+  and key name, and the known-hosts lines.
+- The app can disable a file host (collection and patching stop; enabling restores both) but cannot
+  delete it. "Reset" drops the app's settings: a file host falls back to the file's entry, and an
+  app-only host is removed.
+- A field the file sets can be replaced in the app but not unset; to remove a file host's patch
+  account, edit the file.
+
+### Keys are named, never pasted
+
+The app stores the **name** of the environment variable that holds each key, for example
+`IP_KEY_HYGIENE`, never the key. Names are upper case letters, digits and underscores. The variable
+holds the private key text, or the path of a file holding it, exactly as `identityEnv` does in the
+file. The key itself stays in Vaultwarden and reaches infra-plane as a deployment secret
+(`docs/deploy.md`). To use a new key:
+
+1. Put the private key in the vault, and expose it to the infra-plane container as an environment
+   variable with a new name (for example `IP_KEY_VM5`). Restart the deployment once for that.
+2. Enter that name in the app. A name the deployment does not define shows the host as
+   `key not available: IP_KEY_VM5`; patching that host is refused with the same words, and every
+   other host keeps working.
+
+For a hosts-file host, an unset variable still stops start-up and names the variable.
+
+### Known-hosts lines
+
+Paste the host's public key lines in OpenSSH `known_hosts` form, one per line, up to 20:
+
+```
+vm-5.example.internal ssh-ed25519 AAAA...example
+[vm-5.example.internal]:2222 ssh-ed25519 AAAA...example
+```
+
+Any key type is accepted. `@cert-authority` and `@revoked` lines, comments and blank lines are
+refused. Check each fingerprint against the host before you trust it, as in section 3. A host with
+no lines and no file path is `host key unknown`, and its collection is refused as
+`host-key-mismatch`. For a file host the adapter keeps reading the file's path unless the app holds
+lines for it.
+
+### Status words
+
+| Status                     | Meaning                                                                    |
+| -------------------------- | -------------------------------------------------------------------------- |
+| `ok`                       | The host is enabled, its keys are set in the deployment, and it has a key. |
+| `key-not-available:<NAME>` | The variable `<NAME>` (the hygiene or the patch key) is unset or empty.    |
+| `host-key-unknown`         | No known-hosts lines and no known-hosts file path.                         |
+| `disabled`                 | Switched off in the app; not collected and not patched.                    |
+
+"Test connection" runs one read-only collection for the host, stores nothing, and shows the result
+word (`ok` or one of the five words in "Why a collection failed") and the time.
+
+### Step by step (for a person or an AI-guided setup)
+
+Each step has a check, so a guide can stop and ask when one fails.
+
+1. **Confirm the mode.** `GET /api/host-access` must answer `readOnly: false`. If it says
+   `readOnly: true`, set `IP_HYGIENE=ssh` (or a hosts file) and restart once.
+2. **Make the account.** On the host, create the read-only account (section 1), and optionally the
+   sudo rule (section 2). For patching, create the patch account and install the patch script
+   (section 5). Check: `ssh <account>@<host>` works with the new key from a trusted machine.
+3. **Supply the keys.** Put each private key in the vault, expose it to infra-plane as an
+   environment variable (see "Keys are named"), and restart once. Check: the variable name is in
+   the deployment's configuration; do not read the value.
+4. **Collect the host's public key.** Run `ssh-keyscan -t ed25519 <address>` from a trusted
+   machine and verify the fingerprint on the host
+   (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`). Check: the two fingerprints match.
+5. **Add the host.** In Settings, Host access, choose "Add host" and enter the entity
+   (`vm:<vmid>` or `node:<name>`), address, port, the hygiene user and key name, the optional patch
+   user and key name, and the known-hosts line from step 4. Check: the row appears with source
+   badges `app` and a status of `ok`. `key not available` means step 3 is incomplete;
+   `host key unknown` means step 4 is.
+6. **Test it.** Press "Test connection". Check: the result is `ok`. A word means the cause in "Why
+   a collection failed".
+7. **Use it.** The next scheduled "Collect host hygiene" includes the host; the VM's Health tab
+   offers patching when the patch account is set.
+
+To stop using a host without losing its settings, disable it. To go back to the file's entry, or
+to remove an app-only host, reset it; the operator is shown a preview first.
 
 ## Why a collection failed
 
