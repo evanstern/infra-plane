@@ -7,6 +7,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
 const MOUNT_CONTROL = process.env.IP_MOUNT_CONTROL_URL ?? "http://127.0.0.1:9505";
+const STORAGE_CONTROL = process.env.IP_STORAGE_CONTROL_URL ?? "http://127.0.0.1:9504";
 const WEB_HOST = "web-01.example.internal";
 const MEDIA = "/estate/shares/nas-a/media";
 
@@ -22,6 +23,102 @@ async function setMountState(mountPoint: string, state: string): Promise<void> {
   );
   expect(res.status).toBe(204);
 }
+
+async function storageControl(path: string, body: object): Promise<void> {
+  const res = await fetch(`${STORAGE_CONTROL}${path}`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+  expect(res.status).toBe(204);
+}
+
+// Spec 082: re-scan, declared shares with permission reasons, grouping by instance. The demo's
+// nas-b is a plain reader (File Station mode) and declares `downloads`, which it cannot read.
+test.describe("shares re-scan, declared shares and grouping (spec 082)", () => {
+  test.describe.configure({ mode: "serial" });
+
+  test("story 3: the Shares page groups shares by instance, and the breadcrumb follows", async ({
+    page,
+  }) => {
+    await signIn(page, "/estate/shares");
+    await expect(page.getByRole("heading", { name: "Shares", level: 1 })).toBeVisible();
+    const a = page.locator('[data-instance="nas-a"]');
+    const b = page.locator('[data-instance="nas-b"]');
+    await expect(a.getByRole("link", { name: "media" })).toBeVisible();
+    await expect(a.getByRole("link", { name: "data" })).toBeVisible();
+    await expect(b.getByRole("link", { name: "backups" })).toBeVisible();
+    await expect(b.getByRole("link", { name: "photos" })).toBeVisible();
+    await expect(a.getByRole("link", { name: "backups" })).toHaveCount(0);
+    await expect(a.getByText(/Last scanned/)).toBeVisible();
+    await expect(a.getByText(/Next scan/)).toBeVisible();
+    await expect(page.getByRole("tree").getByRole("treeitem", { name: /^nas-b/ })).toBeVisible();
+
+    await b.getByRole("link", { name: "backups" }).click();
+    await expect(page).toHaveURL("/estate/shares/nas-b/backups");
+    const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
+    await expect(crumbs.getByRole("link")).toHaveText(["Estate", "Shares", "nas-b", "backups"]);
+    await crumbs.getByRole("link", { name: "nas-b" }).click();
+    await expect(page).toHaveURL("/estate/shares/nas-b");
+    await expect(page.getByRole("heading", { name: "nas-b", level: 1 })).toBeVisible();
+  });
+
+  test("story 2: a declared share the account cannot read shows the reason; granting it and re-scanning shows it normally", async ({
+    page,
+  }) => {
+    await signIn(page, "/estate/shares/nas-b");
+    const row = page.locator('[data-share="share:nas-b/downloads"]');
+    await expect(row.getByText("Not visible")).toBeVisible();
+    await expect(row.locator('[data-slot="share-reason"]')).toContainText("infra-plane-ro");
+    await expect(row.locator('[data-slot="share-reason"]')).toContainText("Read only");
+    await expect(page.getByText("Only shares this account can read are listed.")).toBeVisible();
+    try {
+      await storageControl("/storage/nas-b/shares/downloads/hidden", { hidden: false });
+      await page.getByRole("button", { name: "Re-scan nas-b" }).click();
+      await expect(row.getByRole("link", { name: "downloads" })).toBeVisible();
+      await expect(row.getByText("Not visible")).toHaveCount(0);
+      await expect(row).toContainText("Declared (file)");
+    } finally {
+      await storageControl("/storage/nas-b/shares/downloads/hidden", { hidden: true });
+    }
+    await page.getByRole("button", { name: "Re-scan nas-b" }).click();
+    await expect(row.getByText("Not visible")).toBeVisible();
+  });
+
+  test("story 1: a change on the NAS shows after a re-scan, and Last scanned moves", async ({
+    page,
+  }) => {
+    await signIn(page, "/estate/shares");
+    const data = page.locator('[data-share="share:nas-a/data"]');
+    await expect(data).toContainText("600 GB");
+    const before = await page
+      .locator('[data-instance="nas-a"] [data-slot="last-scanned"]')
+      .textContent();
+    try {
+      await storageControl("/storage/nas-a/shares/data/use", { usedBytes: 700_000_000_000 });
+      await page.waitForTimeout(1100);
+      await page.getByRole("button", { name: "Re-scan nas-a" }).click();
+      await expect(data).toContainText("700 GB");
+      await expect(
+        page.locator('[data-instance="nas-a"] [data-slot="last-scanned"]'),
+      ).not.toHaveText(before ?? "");
+    } finally {
+      await storageControl("/storage/nas-a/shares/data/use", { usedBytes: 600_000_000_000 });
+    }
+    await page.getByRole("button", { name: "Re-scan all" }).click();
+    await expect(data).toContainText("600 GB");
+  });
+
+  test("an operator adds a share, sees it not visible, and removes it", async ({ page }) => {
+    await signIn(page, "/estate/shares/nas-a");
+    await page.getByLabel("Share name").fill("archive");
+    await page.getByRole("button", { name: "Add a share" }).click();
+    const row = page.locator('[data-share="share:nas-a/archive"]');
+    await expect(row.getByText("Not visible")).toBeVisible();
+    await expect(row).toContainText("Declared (app)");
+    await page.getByRole("button", { name: "Remove the declaration of archive" }).click();
+    await expect(row).toHaveCount(0);
+  });
+});
 
 test.describe("storage health walk", () => {
   test("quickstart 2: the tree groups Shares by instance and Settings lists both", async ({
