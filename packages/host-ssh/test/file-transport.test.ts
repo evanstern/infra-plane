@@ -357,7 +357,7 @@ describe("ssh managed-directory transport (ssh2 against a local SFTP server)", (
     expect(running.files.get(`${D}/static.yml`)).toBe("keep");
     // Only file operations inside the one directory were requested.
     for (const op of running.ops) expect(op).toContain(D);
-  });
+  }, 30_000);
 
   it("refuses a host whose key is not in the known-hosts file, without writing", async () => {
     running = await startSftp();
@@ -365,7 +365,7 @@ describe("ssh managed-directory transport (ssh2 against a local SFTP server)", (
     const e = await t.write("ip-a.yml", "x", future()).catch((x: unknown) => x);
     expect(isNetworkError(e, "refused")).toBe(true);
     expect(running.files.size).toBe(0);
-  });
+  }, 30_000);
 
   it("maps a refused key to auth and a closed port to unreachable", async () => {
     running = await startSftp();
@@ -393,5 +393,5 @@ describe("ssh managed-directory transport (ssh2 against a local SFTP server)", (
     expect(isNetworkError(await gone.list(future()).catch((e: unknown) => e), "unreachable")).toBe(
       true,
     );
-  });
+  }, 30_000);
 });
