@@ -25,6 +25,6 @@
 - [x] T010 Web: Settings > Agent runtimes (add, key shown once, revoke); "Check this VM" on the
       VM page with the "starts a run" mark, disabled with a reason when no runtime exists
 - [x] T011 e2e: start, follow, plan pause, approve, complete with the fake runtime; inbox item
-- [ ] T012 Screens: Agents page, run page waiting and completed, Settings runtimes; 1440 and
+- [x] T012 Screens: Agents page, run page waiting and completed, Settings runtimes; 1440 and
       390; light and dark
 - [ ] T013 Biome, `pnpm check`, token check, deny-list
