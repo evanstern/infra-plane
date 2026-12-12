@@ -28,7 +28,7 @@
 ## Phase 3: Core
 
 - [x] T007 Network service (rows, states, fingerprint R5); records `network-sync`, `dns-managed`
-- [ ] T008 Gate family `network` (previews, fingerprint, operator-only apply, blast radius, read-back); Timeline events
+- [x] T008 Gate family `network` (previews, fingerprint, operator-only apply, blast radius, read-back); Timeline events
 - [ ] T009 Inbox kind `network.out-of-sync`; job kind `network.read`; operations `list_routes`, `list_dns_records`, `plan_change` actions; golden tool lists; tests
 - [ ] T010 Redaction test (FR-009)
 

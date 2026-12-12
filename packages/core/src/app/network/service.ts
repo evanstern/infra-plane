@@ -101,6 +101,8 @@ export interface InstanceDrift {
 }
 
 export interface NetworkService {
+  /** The catalog service an instance is mapped to; null when it has none or is unknown. */
+  serviceOf(instance: string): string | null;
   proxyIds(): readonly string[];
   dnsIds(): readonly string[];
   /** Rows and sources for one proxy (or all). Never throws for an instance that cannot be read. */
@@ -358,6 +360,7 @@ export const createNetworkService = (opts: NetworkServiceOptions): NetworkServic
   };
 
   const service: NetworkService = {
+    serviceOf: (id) => proxyById.get(id)?.service ?? dnsById.get(id)?.service ?? null,
     proxyIds: () => [...proxyById.keys()],
     dnsIds: () => [...dnsById.keys()],
 

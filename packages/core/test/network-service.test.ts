@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { createNetworkService, type NetworkService } from "../src/app/network/service.js";
 import { isGateError } from "../src/domain/plan.js";
+import type { StoredRecord } from "../src/ports/record-store.js";
 import { createMiniStore, type MiniStore } from "./support/mini-store.js";
 import { type StubDns, type StubProxy, stubDns, stubProxy } from "./support/stub-network.js";
 
@@ -262,12 +263,12 @@ describe("records", () => {
       adopt: true,
       previous: "192.0.2.31",
     });
-    expect(r.svc.managedKeys("lan").sort()).toEqual([
+    expect([...r.svc.managedKeys("lan")].sort()).toEqual([
       "shop.example.internal A",
       "web.example.internal CNAME",
       "wiki.example.internal A",
     ]);
-    const persisted = await r.store.get<{ names: string[] }>(
+    const persisted = await r.store.get<StoredRecord & { names: string[] }>(
       "dns-managed",
       "urn:infra-plane:dns-managed:lan",
     );
