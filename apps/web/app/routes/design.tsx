@@ -11,6 +11,7 @@ import { ActorTag } from "@infra-plane/ui/components/ds/actor-tag";
 import { AuditRow, IntegrityBanner } from "@infra-plane/ui/components/ds/audit-row";
 import { BackupFlagBadge, VerificationBadge } from "@infra-plane/ui/components/ds/backup-badges";
 import { BackupRow } from "@infra-plane/ui/components/ds/backup-row";
+import { BlastRadiusList } from "@infra-plane/ui/components/ds/blast-radius-list";
 import { CitationChip, type CitationState } from "@infra-plane/ui/components/ds/citation-chip";
 import { Confirmation } from "@infra-plane/ui/components/ds/confirmation";
 import { ContextChip } from "@infra-plane/ui/components/ds/context-chip";
@@ -44,6 +45,9 @@ import {
   auditEntries,
   backupRecent,
   backupSubjects,
+  blastRadiusIncomplete,
+  blastRadiusNone,
+  blastRadiusSix,
   chatAnswered,
   chatPlanCompact,
   chatPlanFull,
@@ -727,6 +731,17 @@ function PlanInChatDemo() {
   );
 }
 
+function BlastRadiusDemo() {
+  return (
+    <div className="grid max-w-xl gap-4">
+      <BlastRadiusList radius={blastRadiusSix} />
+      <BlastRadiusList radius={blastRadiusSix} collapseAfter={5} />
+      <BlastRadiusList radius={blastRadiusIncomplete} />
+      <BlastRadiusList radius={blastRadiusNone} />
+    </div>
+  );
+}
+
 function ConfirmationDemo() {
   const noop = () => undefined;
   const props = { actor: GALLERY_ACTOR, nowMs: NOW, onConfirm: noop, onCancel: noop, onUndo: noop };
@@ -842,6 +857,16 @@ function BackupFlagFamily() {
     <div className="flex flex-wrap items-center gap-2">
       {STATES.filter((s) => s.family === "Backup flag").map((s) => (
         <StatusBadge key={s.state} family="Backup flag" state={s.state} />
+      ))}
+    </div>
+  );
+}
+
+function DriftFamily() {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {STATES.filter((s) => s.family === "Drift").map((s) => (
+        <StatusBadge key={s.state} family="Drift" state={s.state} />
       ))}
     </div>
   );
@@ -1009,6 +1034,14 @@ export default function DesignPage() {
         </Section>
 
         <Section
+          id="drift"
+          title="Drift family"
+          lede="In sync, drifted, missing and unknown: a stack's Declared, On host and Running columns on the Drift report. Drifted and missing share the action hue and differ by icon; unknown is dashed."
+        >
+          <DriftFamily />
+        </Section>
+
+        <Section
           id="diff"
           title="Diff view"
           lede="A change as a file name line and hunks. Removed lines carry a minus mark, strike-through and a hidden word; added lines carry a plus mark and the ok fill. No red or amber."
@@ -1131,6 +1164,14 @@ export default function DesignPage() {
           lede="A record write the assistant asked for. Inline, with no border, no fill and no band, so it never reads as a plan. Pending, then the one settled line: confirmed with Undo, undone, or cancelled."
         >
           <ConfirmationDemo />
+        </Section>
+
+        <Section
+          id="blast-radius"
+          title="Blast radius list"
+          lede="What a plan takes down with its target: a count, a row per entity with its relation and one sentence, and what is not touched. Collapsed after five rows in chat; a missing source is named."
+        >
+          <BlastRadiusDemo />
         </Section>
 
         <Section

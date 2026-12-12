@@ -16,6 +16,12 @@
       "path": "../../packages/catalog-akashic"
     },
     {
+      "path": "../../packages/desired-fake"
+    },
+    {
+      "path": "../../packages/desired-iac-dir"
+    },
+    {
       "path": "../../packages/core"
     },
     {
@@ -82,6 +88,12 @@
       "path": "../../packages/source-runtime"
     },
     {
+      "path": "../../packages/drill-fake"
+    },
+    {
+      "path": "../../packages/drill-proxmox"
+    },
+    {
       "path": "../../packages/health-fake"
     },
     {
@@ -110,6 +122,18 @@
     },
     {
       "path": "../../packages/source-logs"
+    },
+    {
+      "path": "../../packages/alerts-intake"
+    },
+    {
+      "path": "../../packages/notifier-fake"
+    },
+    {
+      "path": "../../packages/notifier-gotify"
+    },
+    {
+      "path": "../../packages/source-alerts"
     }
   ]
 }

@@ -114,9 +114,11 @@ test.describe("unified timeline", () => {
       const before = await rows(page).count();
       await older.click();
       await expect(async () => expect(await rows(page).count()).toBeGreaterThan(before)).toPass();
+      // Keyed on the event id: two distinct events may share a time and text.
       const keys = await rows(page).evaluateAll((els) =>
-        els.map((e) => `${e.querySelector("time")?.getAttribute("datetime")}|${e.textContent}`),
+        els.map((e) => e.getAttribute("data-event-id")),
       );
+      expect(keys.every((k) => k !== null && k !== "")).toBe(true);
       expect(new Set(keys).size).toBe(keys.length);
     }
   });

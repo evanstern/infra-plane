@@ -1,0 +1,19 @@
+{
+  "version": "4",
+  "status": "resolved",
+  "alerts": [
+    {
+      "status": "resolved",
+      "labels": {
+        "alertname": "HighLoad",
+        "severity": "critical",
+        "instance": "node-a.example.internal:9100",
+        "entity": "node:node-a"
+      },
+      "annotations": { "summary": "Load above 8 for 10 minutes" },
+      "startsAt": "2026-12-11T10:00:00.000Z",
+      "endsAt": "2026-12-11T10:20:00.000Z",
+      "fingerprint": "3a1b2c4d5e6f7081"
+    }
+  ]
+}

@@ -98,6 +98,19 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   mapping and a sample collector setup are in [`docs/logs.md`](docs/logs.md); the decision is
   [ADR-0033](docs/adr/0033-log-query-port.md).
 
+## Alerts and silent-failure detectors
+
+- **Alerts in, pushes out.** Monitors post alerts (a generic format or Alertmanager's webhook) to
+  a token-protected endpoint. infra-plane groups them per entity, shows each group in the Inbox
+  and pushes it through a notifier (Gotify first). A down check joins the group of its entity.
+- **Silence is a failure too.** Heartbeat, activity and freshness detectors turn a job that
+  stopped checking in, a workload that went idle or a backup that stopped running into a down
+  check, an Inbox item and a push.
+- **Configured in a file.** The file format, how to point a sender or Gotify at it, and the demo
+  are in [`docs/alerts.md`](docs/alerts.md); the decision is
+  [ADR-0030](docs/adr/0030-alert-intake-and-notifier-ports.md). The walk-through is
+  [`specs/059-alerts-and-detectors/quickstart.md`](specs/059-alerts-and-detectors/quickstart.md).
+
 ## What service pages and coverage do
 
 - **Every service has a page.** At `/estate/services/<name>`: purpose, where it runs, the backup
@@ -117,6 +130,40 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   the Akashic entry format are in [`docs/service-catalog.md`](docs/service-catalog.md); the
   decision is [ADR-0028](docs/adr/0028-service-catalog-port.md). The walk-through is
   [`specs/046-entity-pages-coverage/quickstart.md`](specs/046-entity-pages-coverage/quickstart.md).
+
+## What the dependency map does
+
+- **A blast radius on every plan.** The plan page and the chat plan block list what a change takes
+  with it: the runtime host on a VM, its stacks and workloads, the services placed there and the
+  services that declared they depend on one of those. A snapshot or backup says "No downtime
+  expected". The list is stored with the plan, so what was approved is what was shown.
+- **A Dependencies tab.** A stack or service with at least one link has a tab with what it needs
+  and what needs it, each row tagged Discovered or Declared.
+- **The map.** `/estate/map` draws nodes, VMs, runtime hosts, stacks and services in columns;
+  select one to highlight what goes with it. Below 700 px it becomes the selected entity's list.
+- **Declare what no port can see.** "Depends on" rows on a service's edit form write the catalog.
+- **Choose the sources.** `IP_DEPENDENCY_SOURCES` picks `hypervisor`, `runtime` and `catalog`;
+  the default is every source that is configured. Agents ask through `get_dependencies` and
+  `get_blast_radius`. Setup, one section per source: [`docs/dependencies.md`](docs/dependencies.md).
+  The walk-through is
+  [`specs/055-dependency-map/quickstart.md`](specs/055-dependency-map/quickstart.md).
+## Desired vs actual
+
+- **Where the estate has walked away from its repository.** The Drift report
+  (`/estate/reports/drift`) lists each stack with a Declared, On host (when a source reads the
+  host's disk) and Running pill, worst first; a row expands to its findings (running but declared
+  nowhere, declared but not running, an image that differs, a unit that is extra or missing, a
+  different host). A stack's Changes tab shows the declared and running image per unit, and a
+  service's Docs tab lists catalog facts that live state contradicts.
+- **Inbox and assistant.** A drifted stack is one `drift.detected` Inbox item under This week.
+  "Is anything drifted?" in Ask calls `get_drift`.
+- **Flexible sources, read only.** Sources are chosen in a sources file (`IP_DESIRED_STATE_FILE`):
+  `iac-dir` reads Compose files from a repository checkout through path patterns such as
+  `services/{host}/{stack}/compose.yaml`, `catalog` reads declared placement from the service
+  catalog, and `fake` is the demo. Every key, a copy-paste example and how to verify each adapter
+  is in [`docs/desired-state.md`](docs/desired-state.md), written so an AI setup flow can follow it.
+  The walk-through is
+  [`specs/056-desired-vs-actual/quickstart.md`](specs/056-desired-vs-actual/quickstart.md).
 
 ## Change timeline
 
@@ -210,6 +257,7 @@ export IP_HYPERVISOR=fake
 export IP_RUNTIME=fake   # optional: demo workload-runtime hosts (stacks, logs, restart plans)
 export IP_HEALTH=fake    # optional: demo check and metrics sources (the Health report)
 export IP_LOGS=fake      # optional: demo log store (the Logs report); needs IP_LLM_KIND=fake to draft
+export IP_DESIRED_STATE=fake   # optional: demo declarations (the Drift report; needs IP_RUNTIME=fake)
 IP_DEV_STORE=memory pnpm dev
 ```
 

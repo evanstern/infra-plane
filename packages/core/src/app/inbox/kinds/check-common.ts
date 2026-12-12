@@ -20,7 +20,7 @@ export const HEALTH_REPORT: InboxLink = {
 export const checkHref = (checkId: string): string =>
   `${HEALTH_REPORT.href}#${encodeURIComponent(checkId)}`;
 
-interface EntityPage {
+export interface EntityPage {
   readonly kind: string;
   readonly id: string;
   readonly name: string;
@@ -28,7 +28,7 @@ interface EntityPage {
 }
 
 /** The page an entity key has (a VM, node or stack); null for a host, a workload or no entity. */
-const pageOf = (key: string | null, ctx: CollectContext): EntityPage | null => {
+export const pageOf = (key: string | null, ctx: CollectContext): EntityPage | null => {
   if (key === null) return null;
   const at = key.indexOf(":");
   const kind = key.slice(0, at);

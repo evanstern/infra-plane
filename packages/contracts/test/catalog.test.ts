@@ -15,6 +15,7 @@ const entry = {
   docs: [{ title: "Runbook", ref: "akashic:11111111-0000-4000-8000-000000000001" }],
   backup: { expected: "subject", subject: "service:shop" },
   notes: "",
+  dependsOn: [],
   version: 1,
   updatedAt: "2026-12-11T10:00:00.000Z",
   updatedBy: null,

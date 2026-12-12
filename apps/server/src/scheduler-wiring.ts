@@ -5,9 +5,13 @@ import {
   type BackupService,
   createJobRegistry,
   createSchedulerService,
+  createSnapshotsProposeCleanupJob,
+  type Gate,
   type HypervisorPort,
   JOB_KINDS,
   type JobKind,
+  type JobServices,
+  type KeepRule,
   type RecordStorePort,
   type SchedulerService,
   type SourceProbe,
@@ -17,12 +21,20 @@ import type { QaProbes } from "./qa-wiring.js";
 export interface SchedulerWiringDeps {
   readonly store: RecordStorePort;
   readonly hypervisor: HypervisorPort;
+  /** The gate `snapshots.propose-cleanup` proposes its plans through (spec 050). */
+  readonly gate: Pick<Gate, "planChange" | "listPlans">;
+  /** The keep rule of safety snapshots (IP_SAFETY_SNAPSHOT_KEEP, IP_SAFETY_SNAPSHOT_MAX_AGE_DAYS). */
+  readonly safetyRule: KeepRule;
   readonly backups: Pick<BackupService, "refreshNow" | "state">;
   readonly probes: QaProbes;
   readonly clock: () => Date;
   readonly timeZone: string;
+  /** What `digest.weekly` writes through (spec 054); absent: that job kind fails its run. */
+  readonly jobServices?: JobServices;
   /** The `hygiene.collect` job kind; present only when host hygiene is configured (spec 048). */
   readonly hygieneJob?: JobKind;
+  /** The `drill.propose` job kind; present only when restore drills are configured (spec 049). */
+  readonly drillJob?: JobKind;
 }
 
 /** The probes of the sources this deployment has, reusing the readiness and quiet-panel checks. */
@@ -66,7 +78,18 @@ export const buildScheduler = (d: SchedulerWiringDeps): SchedulerService =>
     clock: d.clock,
     timeZone: d.timeZone,
     jobs: createJobRegistry({
-      kinds: d.hygieneJob ? [...JOB_KINDS, d.hygieneJob] : JOB_KINDS,
+      kinds: [
+        ...JOB_KINDS,
+        // Always offered: a hypervisor is always configured (spec 050 D5).
+        createSnapshotsProposeCleanupJob({
+          gate: d.gate,
+          hypervisor: d.hypervisor,
+          rule: d.safetyRule,
+        }),
+        ...(d.hygieneJob ? [d.hygieneJob] : []),
+        ...(d.drillJob ? [d.drillJob] : []),
+      ],
       sources: buildSourceProbes(d),
+      ...(d.jobServices ? { services: d.jobServices } : {}),
     }),
   });

@@ -6,10 +6,14 @@
 import { Hono } from "hono";
 import { agentKeyRoutes } from "./api/agent-keys.js";
 import { agentRoutes } from "./api/agents.js";
+import { alertsMachineRoutes, alertsRoutes } from "./api/alerts.js";
 import { assistRoutes } from "./api/assist.js";
 import { auditRoutes } from "./api/audit.js";
 import { backupRoutes } from "./api/backups.js";
 import { catalogRoutes, coverageRoutes } from "./api/catalog.js";
+import { dependencyRoutes } from "./api/dependencies.js";
+import { driftRoutes } from "./api/drift.js";
+import { drillRoutes } from "./api/drills.js";
 import { healthRoutes } from "./api/health.js";
 import { hygieneRoutes } from "./api/hygiene.js";
 import { inboxRoutes } from "./api/inbox.js";
@@ -35,6 +39,10 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
     await next();
   });
 
+  // Machine endpoints carry the sender's own bearer token, so they sit before the session and
+  // Authorization checks below (spec 059).
+  app.route("/alerts", alertsMachineRoutes());
+
   app.use("*", async (c, next) => {
     if (c.req.header("authorization") !== undefined) {
       await services.audit.record({
@@ -55,10 +63,14 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.use("*", requireSession, requireCsrf());
 
   app.route("/agent-keys", agentKeyRoutes());
+  app.route("/alerts", alertsRoutes());
   app.route("/agents", agentRoutes());
   app.route("/assist", assistRoutes());
   app.route("/backups", backupRoutes());
   app.route("/coverage", coverageRoutes());
+  app.route("/drift", driftRoutes());
+  app.route("/", dependencyRoutes());
+  app.route("/drills", drillRoutes());
   app.route("/health", healthRoutes());
   app.route("/hygiene", hygieneRoutes());
   app.route("/inbox", inboxRoutes());

@@ -1,8 +1,12 @@
 // The operations API: types, registry, the audit-wrapping invoker, and every operation.
 
+import { getAlertGroup, listAlertGroups, listDetectors } from "./alerts.js";
 import { queryAudit, verifyAudit } from "./audit.js";
 import { getBackupSubject, listBackups } from "./backups.js";
 import { getCoverage, getService, listServices, updateService } from "./catalog.js";
+import { getBlastRadius, getDependencies } from "./dependencies.js";
+import { getDrift } from "./drift.js";
+import { listDrills } from "./drills.js";
 import { getEntityHealth, getHealthReport } from "./health.js";
 import { getHostHygiene, listHostHygiene } from "./hygiene.js";
 import { inboxDismiss, inboxItem, inboxList, inboxSnooze, inboxUndo } from "./inbox.js";
@@ -71,8 +75,10 @@ export const operationRegistry = createRegistry([
   queryLogsNative,
   getHealthReport,
   getEntityHealth,
+  getDrift,
   getHostHygiene,
   listHostHygiene,
+  listDrills,
   queryAudit,
   verifyAudit,
   askQuestion,
@@ -85,12 +91,17 @@ export const operationRegistry = createRegistry([
   getCoverage,
   updateService,
   listTimeline,
+  getDependencies,
+  getBlastRadius,
   show,
   inboxList,
   inboxItem,
   inboxSnooze,
   inboxDismiss,
   inboxUndo,
+  listAlertGroups,
+  getAlertGroup,
+  listDetectors,
   findRunbook,
   getDocument,
   reportHypothesis,

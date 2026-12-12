@@ -5,16 +5,19 @@ import type { CoverageRow, TimelineEventView } from "@infra-plane/contracts";
 import {
   type CatalogEntry,
   type EntityHealth,
+  type FactDisagreement,
   getBackupSubject,
   getCoverage,
   getInventory,
   getLogStore,
   getRuntimeHosts,
   getService,
+  getServiceDisagreements,
   getStackDetail,
   type LogStore,
   listTimeline,
 } from "~/lib/api";
+import { hasDependencyEdges, loadDependenciesOrNull } from "~/lib/dependencies";
 import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
 import { parseStackKey } from "~/lib/runtime";
 import {
@@ -42,6 +45,8 @@ export interface ServiceLayoutData {
   health: EntityHealth | null;
   /** The backup subject the Backups tab shows; null when there is none. */
   backupKey: string | null;
+  /** Catalog facts that live state contradicts (spec 056); empty when none, or when it could not be read. */
+  disagreements: FactDisagreement[];
   /** The last few changes on the service (or its stack), newest first, for the Overview. */
   recent: TimelineEventView[];
   /** The log store (spec 061); null when none is configured. */
@@ -61,6 +66,7 @@ const EMPTY = (name: string): ServiceLayoutData => ({
   row: null,
   health: null,
   backupKey: null,
+  disagreements: [],
   recent: [],
   logStore: null,
 });
@@ -72,25 +78,37 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
   const placement = entry.placement;
   const placeKey = placementEntityKey(placement);
   const subject = backupSubjectKey(entry);
-  const [coverage, inventory, hosts, ownHealth, placedHealth, backupKnown, recent, logStore] =
-    await Promise.all([
-      getCoverage().catch(() => null),
-      getInventory().catch(() => null),
-      getRuntimeHosts().catch(() => []),
-      loadEntityHealthOrNull(`service:${name}`),
-      placeKey ? loadEntityHealthOrNull(placeKey) : Promise.resolve(null),
-      subject
-        ? getBackupSubject(subject).then(
-            () => true,
-            () => false,
-          )
-        : Promise.resolve(false),
-      listTimeline({ entity: changesEntityKey(entry), limit: RECENT_CHANGES }).then(
-        (page) => page.events,
-        () => [],
-      ),
-      getLogStore(),
-    ]);
+  const [
+    coverage,
+    inventory,
+    hosts,
+    ownHealth,
+    placedHealth,
+    backupKnown,
+    recent,
+    deps,
+    disagreements,
+    logStore,
+  ] = await Promise.all([
+    getCoverage().catch(() => null),
+    getInventory().catch(() => null),
+    getRuntimeHosts().catch(() => []),
+    loadEntityHealthOrNull(`service:${name}`),
+    placeKey ? loadEntityHealthOrNull(placeKey) : Promise.resolve(null),
+    subject
+      ? getBackupSubject(subject).then(
+          () => true,
+          () => false,
+        )
+      : Promise.resolve(false),
+    listTimeline({ entity: changesEntityKey(entry), limit: RECENT_CHANGES }).then(
+      (page) => page.events,
+      () => [],
+    ),
+    loadDependenciesOrNull(`service:${name}`),
+    getServiceDisagreements(name).catch((): FactDisagreement[] => []),
+    getLogStore(),
+  ]);
 
   let stack: StackLayoutData | null = null;
   let placementMissing = false;
@@ -135,7 +153,8 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
       backups: backupKey !== null,
       health: health !== null,
       logs: stack?.host.capabilities.logs === true || logStore !== null,
-      docs: entry.docs.length > 0,
+      docs: entry.docs.length > 0 || disagreements.length > 0,
+      dependencies: hasDependencyEdges(deps),
     }),
     stack,
     placementMissing,
@@ -143,6 +162,7 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
     row: coverage?.rows.find((r) => r.service === name) ?? null,
     health,
     backupKey,
+    disagreements,
     recent,
     logStore,
   };

@@ -175,6 +175,6 @@ message, redacted, in the query box. A LogQL query must be a log query, not a me
 
 `IP_LOGS=fake` configures a fake store with two days of lines on the demo stacks and VMs, and the
 scripted demo model drafts queries from questions even when no model is configured. The demo
-compose sets it (`deploy/compose.demo.yaml`), with `IP_LOGS_CONTROL_PORT` for a port that adds a
+compose sets it (`deploy/compose.demo.yaml`), with `IP_LOGS_CONTROL_PORT` (9506 there) for a port that adds a
 line or makes the store unreachable. It is refused with `IP_LOGS_FILE` and when
 `NODE_ENV=production`. The walk-through is `specs/061-log-store/quickstart.md`.

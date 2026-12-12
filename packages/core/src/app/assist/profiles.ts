@@ -59,6 +59,7 @@ const VM_PLAN_KINDS: readonly PlanAction[] = [
   "vm.reboot",
   "snapshot.create",
   "snapshot.rollback",
+  "snapshot.delete",
   "vm.backup",
 ];
 
@@ -133,6 +134,40 @@ export const ASSIST_PROFILES: readonly AssistProfile[] = [
       "power, snapshot or backup change is proposed as a plan the operator approves. To find out " +
       "why the VM is down or unhealthy, offer start_investigation with subject vm:<vmid>; the " +
       "operator confirms before an agent run starts.",
+  }),
+  profile({
+    id: "estate.map",
+    name: "Dependency map",
+    tools: ["get_dependencies", "get_blast_radius"],
+    writes: none,
+    intents: ["select", "navigate"],
+    suggestions: [
+      { prompt: "What breaks if this goes away?", effect: "read" },
+      { prompt: "What does this need?", effect: "read" },
+    ],
+    preamble:
+      "The operator is looking at the dependency map. Read what the selected entity needs and " +
+      "what its blast radius is, and cite the sources the answer was read from. A source that " +
+      "was missing means the list may be incomplete; say so.",
+    limit: "On the map the assistant only reads; a change is planned from the entity's own page.",
+  }),
+  profile({
+    id: "estate.drift",
+    name: "Drift report",
+    tools: ["get_drift"],
+    writes: none,
+    intents: ["navigate"],
+    suggestions: [
+      { prompt: "Is anything drifted?", effect: "read" },
+      { prompt: "Which stacks run an image the repository does not declare?", effect: "read" },
+      { prompt: "Which source could not be read?", effect: "read" },
+    ],
+    preamble:
+      "The drift report compares what the declared sources say each stack should be with what " +
+      "runs, per stack and per unit. Read it, explain each finding with the source and file it " +
+      "names, and say which sources could not be read. Fixing a drift is the operator's change " +
+      "in the repository or on the host; nothing here changes either.",
+    limit: "The assistant reads the drift report; it never edits the repository or a host.",
   }),
   profile({
     id: "estate.report.backups",

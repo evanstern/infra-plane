@@ -1,0 +1,15 @@
+# A placeholder stack: two images and one unit that is built, not pulled.
+name: web
+services:
+  app:
+    image: example.internal/web:1.0
+    ports:
+      - "8080:8080"
+  db:
+    image: "example.internal/db:16"
+    volumes:
+      - db_data:/var/lib/data
+  worker:
+    build: .
+volumes:
+  db_data: {}

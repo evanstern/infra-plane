@@ -1,0 +1,18 @@
+: open
+
+id: 0
+data: {"event": "message.delta", "run_id": "run_example1", "timestamp": 1797043181.04, "delta": "Let me plan. ", "seq": 0}
+
+id: 1
+data: {"event": "tool.started", "run_id": "run_example1", "timestamp": 1797043181.27, "tool": "mcp__infra_plane__plan_change", "preview": "", "tool_call_id": "c1", "seq": 1}
+
+id: 2
+data: {"event": "tool.completed", "run_id": "run_example1", "timestamp": 1797043181.62, "tool": "mcp__infra_plane__plan_change", "duration": 0, "error": false, "tool_call_id": "c1", "preview": "", "seq": 2}
+
+id: 3
+data: {"event": "message.delta", "run_id": "run_example1", "timestamp": 1797043181.87, "delta": "\n\nDone.", "seq": 3}
+
+id: 4
+data: {"event": "run.completed", "run_id": "run_example1", "timestamp": 1797043183.11, "output": "Done.", "usage": {"input_tokens": 2, "output_tokens": 2, "total_tokens": 4}, "runtime": {"provider": "", "model": "", "route_source": "global"}, "completed": true, "partial": false, "interrupted": false, "seq": 4}
+
+: stream closed

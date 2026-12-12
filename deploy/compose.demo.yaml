@@ -79,9 +79,12 @@ services:
       # Out-of-band control of the fake runtime hosts (stop, start, emit a log line, change an
       # image, go unreachable; see apps/server/src/index.ts and packages/runtime-fake).
       - "127.0.0.1:9502:9502"
-      # Out-of-band control of the fake log store (add a line, go unreachable; see
-      # apps/server/src/index.ts and packages/logs-fake).
+      # Out-of-band control of the demo alerts (lapse or ping the demo heartbeat; spec 059).
       - "127.0.0.1:9503:9503"
+      # Out-of-band control of the fake log store (add a line, go unreachable; see
+      # apps/server/src/index.ts and packages/logs-fake). 9504 and 9505 are the storage and mount
+      # controls.
+      - "127.0.0.1:9506:9506"
     environment:
       # The image sets NODE_ENV=production, which forbids plain-HTTP OIDC. The demo needs it.
       NODE_ENV: development
@@ -107,11 +110,21 @@ services:
       # Central log store (spec 061): a fake store with two days of lines on the demo entities; the
       # scripted demo model drafts queries from questions.
       IP_LOGS: fake
-      IP_LOGS_CONTROL_PORT: "9503"
+      IP_LOGS_CONTROL_PORT: "9506"
+      # Alerts and detectors (spec 059): a fake notifier, a sender "demo" with the public demo
+      # token "demo-token", a default route and one detector of each kind on demo entities.
+      IP_ALERTS: fake
+      IP_ALERTS_CONTROL_PORT: "9503"
       # Host hygiene (spec 048): fake host facts placed on the fake VMs.
       IP_HYGIENE: fake
+      # Restore drills (spec 049): a fake pool of throwaway targets; the fake VMs' backups restore
+      # into it, and no hypervisor is touched.
+      IP_DRILL: fake
       # Service catalog (spec 046): the demo's in-memory catalog, placed on the fake runtime's stacks.
       IP_CATALOG: fake
+      # Desired vs actual (spec 056): a fake declared source for the demo stacks, with one image
+      # bumped, one unit left out and one stack undeclared.
+      IP_DESIRED_STATE: fake
       # Cited Q&A without a real model or knowledge source: the scripted demo model, and a
       # scripted document source with a placeholder corpus, next to the live hypervisor source.
       IP_LLM_KIND: fake

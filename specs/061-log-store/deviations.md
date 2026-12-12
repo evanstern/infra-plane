@@ -193,7 +193,7 @@ starts at point minus step. The first and last buckets can include lines up to o
   `error`, a window, a CPU/memory/disk pointer). With `IP_LOGS=fake` and no configured model, the
   demo model is used for drafting. A real model, when configured, is used for drafting in the demo.
 - `IP_LOGS_CONTROL_PORT` (demo only, with `IP_LOGS=fake`) starts the logs-fake control port;
-  the demo compose publishes 9503.
+  the demo compose publishes 9506 (9503 is the demo alerts control, 9504 and 9505 storage and mount).
 - A store that cannot be reached answers 503 `unreachable` (the existing code, naming the store),
   not 502; 502 is `logs.store_refused` and `logs.draft_failed`.
 - The HTTP routes read through the `api` surface (limit up to 5,000); the web client always sends

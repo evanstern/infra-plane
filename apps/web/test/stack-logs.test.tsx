@@ -115,4 +115,40 @@ describe("Logs tab", () => {
     await screen.findByText(/stream ended/i);
     expect(screen.getByRole("button", { name: "Follow" })).toBeTruthy();
   });
+
+  it("an end frame closes the stream with no reason shown", async () => {
+    renderLogs(`${BASE}/logs`);
+    const user = userEvent.setup();
+    await screen.findByText("request 2 served");
+    await user.click(screen.getByRole("button", { name: "Follow" }));
+    const source = FakeEventSource.last;
+    source?.emit("end", {});
+    await screen.findByText("The stream ended.");
+    expect(source?.closed).toBe(true);
+    expect(screen.getByRole("button", { name: "Follow" })).toBeTruthy();
+  });
+
+  it("an end or error frame that is not JSON still ends the stream, with no reason", async () => {
+    renderLogs(`${BASE}/logs`);
+    const user = userEvent.setup();
+    await screen.findByText("request 2 served");
+    await user.click(screen.getByRole("button", { name: "Follow" }));
+    const source = FakeEventSource.last;
+    source?.listeners.get("end")?.(new MessageEvent("end", { data: "garbage" }));
+    await screen.findByText("The stream ended.");
+    expect(source?.closed).toBe(true);
+  });
+
+  it("skips a line frame that is not JSON or does not match, and keeps following", async () => {
+    renderLogs(`${BASE}/logs`);
+    const user = userEvent.setup();
+    await screen.findByText("request 2 served");
+    await user.click(screen.getByRole("button", { name: "Follow" }));
+    const source = FakeEventSource.last;
+    source?.listeners.get("line")?.(new MessageEvent("line", { data: "{nope" }));
+    source?.emit("line", { text: 5 });
+    source?.emit("line", line(4));
+    await screen.findByText("request 4 served");
+    expect(source?.closed).toBe(false);
+  });
 });

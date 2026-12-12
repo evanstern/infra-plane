@@ -14,6 +14,7 @@ import {
   isSignedOut,
   loadSignedIn,
 } from "~/lib/api";
+import { hasDependencyEdges, loadDependenciesOrNull } from "~/lib/dependencies";
 import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
 import { parseStackKey, stackAddress, stackFlagPill } from "~/lib/runtime";
 import type { StackLayoutData } from "~/lib/stack-layout";
@@ -33,12 +34,14 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
     const key = params.stack;
     const parsed = parseStackKey(key);
     if (!parsed) return { key, host: null, detail: null, vm: null, tabs: [] as string[] };
-    const [hosts, detail, inventory, health, logStore] = await Promise.all([
+    const [hosts, detail, inventory, health, deps, logStore] = await Promise.all([
       getRuntimeHosts(),
       getStackDetail(parsed.host, parsed.stack),
       getInventory().catch(() => null),
       // The Health tab shows only when something reports on the stack (SPEC 7.2).
       loadEntityHealthOrNull(`stack:${key}`),
+      // The Dependencies tab shows only when the stack has an edge (spec 055).
+      loadDependenciesOrNull(`stack:${key}`),
       // With a log store the Logs tab reads it (spec 061); none: the tab reads the runtime.
       getLogStore(),
     ]);
@@ -56,6 +59,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
             "overview",
             ...(hasHealthContent(health) ? ["health"] : []),
             "changes",
+            ...(hasDependencyEdges(deps) ? ["dependencies"] : []),
             ...(host.capabilities.logs || logStore ? ["logs"] : []),
           ]
         : [],

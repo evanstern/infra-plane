@@ -1,0 +1,36 @@
+// The body of GET /api/drills and list_drills (spec 049).
+import type { DrillsResponse } from "@infra-plane/contracts";
+import type { DrillService } from "./service.js";
+
+export const drillsResponseOf = async (
+  drills: DrillService,
+  subject?: string,
+): Promise<DrillsResponse> => {
+  const [listed, leftovers] = await Promise.all([drills.list(subject), drills.leftovers()]);
+  return {
+    configured: true,
+    declared: drills
+      .declared()
+      .filter((d) => subject === undefined || d.subject === subject)
+      .map((d) => ({
+        subject: d.subject,
+        bootTimeoutSec: d.bootTimeoutSec,
+        files: d.files.map((f) => (f.sha256 === undefined ? { path: f.path } : { ...f })),
+      })),
+    drills: [...listed.drills],
+    leftovers: leftovers.map((l) => ({
+      targetId: l.targetId,
+      label: l.label,
+      planId: l.planId,
+      at: l.at === null ? null : l.at.toISOString(),
+    })),
+  };
+};
+
+/** The body when drills are not configured. */
+export const NO_DRILLS: DrillsResponse = {
+  configured: false,
+  declared: [],
+  drills: [],
+  leftovers: [],
+};
