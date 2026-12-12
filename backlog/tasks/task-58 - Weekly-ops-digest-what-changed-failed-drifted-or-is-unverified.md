@@ -1,10 +1,11 @@
 ---
 id: TASK-58
 title: 'Weekly ops digest: what changed, failed, drifted, or is unverified'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:52:57Z'
+updated_date: '2026-12-12T00:57:05Z'
 labels:
   - placeholder
   - roadmap
@@ -35,6 +36,20 @@ ordinal: 57000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A scheduled digest.weekly job stores an agent-report digest shown under Agents > Reports and on the Timeline
+- [ ] #2 Every fact cites its source, and overview sentences without a citation are dropped
+- [ ] #3 Without an LLM provider the digest is written with facts only and says so
+- [ ] #4 Write now produces a digest for the last seven days
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/054-weekly-digest. Phase 1 core, job, API; phase 2 web, e2e, screens. Storage settled by ADR-0011 (agent-report record). Who writes it asked by decision card 2026-12-12; draft follows the recommended answer (infra-plane's own record-only scheduled job; Q1 stays open).
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
