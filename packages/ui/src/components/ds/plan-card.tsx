@@ -463,6 +463,11 @@ export function PlanCard({
           ) : null}
           <span className="text-sm text-fg-muted">Requested by</span>
           <ActorTag {...requested} />
+          {typeof plan.params.requester === "string" ? (
+            <span data-slot="requester" className="text-sm text-fg-muted">
+              via <span className="font-mono">{plan.params.requester}</span>
+            </span>
+          ) : null}
           <span className="text-sm text-fg-muted">at {formatTime(plan.createdAt, timeFormat)}</span>
         </div>
 

@@ -52,6 +52,7 @@ import { buildDependencies } from "../src/dependencies-wiring.js";
 import { type BuiltDrills, buildDrills } from "../src/drill-wiring.js";
 import type { AppEnv } from "../src/env.js";
 import { type BuiltHygiene, buildHygiene } from "../src/hygiene-wiring.js";
+import { buildDriftChecks } from "../src/iac-wiring.js";
 import type { QaPorts } from "../src/qa-wiring.js";
 import { createReportBinding } from "../src/reports-wiring.js";
 import { buildScheduler } from "../src/scheduler-wiring.js";
@@ -290,6 +291,15 @@ export const startHarness = async (
         ...(opts.hostActionsPort ? { actions: opts.hostActionsPort } : {}),
       })
     : null;
+  // Scheduled drift checks (spec 073): built from the config (IP_IAC), the drift service and deploys.
+  const driftChecks = buildDriftChecks(config, {
+    store,
+    clock,
+    gate,
+    ...(opts.drift ? { drift: opts.drift } : {}),
+    ...(deployService ? { deploys: deployService } : {}),
+    ...(opts.deploy ? { deployRunners: opts.deploy.runners } : {}),
+  });
   // Host access (spec 064): over the harness store, with the harness's own facts port for "test".
   const hostAccess = opts.hygienePort
     ? createHostAccessService({
@@ -312,6 +322,7 @@ export const startHarness = async (
     timeZone: config.timeZone,
     ...(hygiene ? { hygieneJob: hygiene.job } : {}),
     ...(drills ? { drillJob: drills.job({ gate, backups }) } : {}),
+    ...(driftChecks ? { driftCheckJob: driftChecks.job } : {}),
   });
   const stopTicker = opts.ticker ? startTicker({ service: scheduler }) : () => undefined;
   const agent = buildAgentServices({
@@ -347,6 +358,9 @@ export const startHarness = async (
     ...(opts.catalog ? { catalog: opts.catalog } : {}),
     ...(opts.coverage ? { coverage: opts.coverage } : {}),
     ...(opts.drift ? { drift: opts.drift } : {}),
+    ...(driftChecks
+      ? { driftChecks: driftChecks.service, reconciler: driftChecks.reconciler }
+      : {}),
     ...(opts.secrets ? { secrets: opts.secrets } : {}),
     ...(deployService ? { deploys: deployService } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),

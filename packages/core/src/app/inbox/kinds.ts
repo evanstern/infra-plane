@@ -11,6 +11,7 @@ import { deployFailed } from "./kinds/deploy-failed.js";
 import { driftDetected } from "./kinds/drift-detected.js";
 import { drillLeftover } from "./kinds/drill-leftover.js";
 import { hygieneAttention } from "./kinds/hygiene-attention.js";
+import { iacDrifted } from "./kinds/iac-drifted.js";
 import { planPending } from "./kinds/plan-pending.js";
 import { researchOpen } from "./kinds/research-open.js";
 import { runWaiting } from "./kinds/run-waiting.js";
@@ -34,6 +35,7 @@ export const INBOX_KINDS: readonly InboxKind[] = [
   checkDown,
   checkSilent,
   driftDetected,
+  iacDrifted,
   alertGroup,
   hygieneAttention,
   runWaiting,

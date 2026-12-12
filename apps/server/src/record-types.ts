@@ -28,4 +28,6 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "deploy",
   "eval-run",
   "research-item",
+  "drift-check",
+  "reconcile-setting",
 ];
