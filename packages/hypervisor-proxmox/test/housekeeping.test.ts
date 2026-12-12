@@ -32,7 +32,8 @@ hostHousekeepingContract("proxmox (fixture server)", async () => {
     unreachable: () => build("http://127.0.0.1:1"),
     forbidden: () => build(fixture.baseUrl, "wrong-secret"),
     settle: async (p, task) =>
-      (await waitForTask({ taskStatus: (t) => p.taskStatus(t) } as never, task)).status === "ok"
+      (await waitForTask({ taskStatus: (t: string) => p.taskStatus(t) } as never, task)).status ===
+      "ok"
         ? "ok"
         : "failed",
     cleanup: () => fixture.close(),

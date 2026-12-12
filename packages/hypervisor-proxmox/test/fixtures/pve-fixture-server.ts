@@ -454,7 +454,10 @@ export const startPveFixture = async (): Promise<PveFixture> => {
       if (what === "disks/smart" && method === "GET") {
         const disk = housekeeping.disks[node]?.find((d) => d.devpath === query.get("disk"));
         if (!disk) return fail(res, 500, "no such disk");
-        return reply(res, { health: housekeeping.smart[disk.devpath] ?? "UNKNOWN", type: "ata" });
+        return reply(res, {
+          health: housekeeping.smart[String(disk.devpath)] ?? "UNKNOWN",
+          type: "ata",
+        });
       }
       if (what === "firewall/options" && method === "GET") {
         return reply(res, { enable: housekeeping.nodeFirewall[node] ?? 1 });
