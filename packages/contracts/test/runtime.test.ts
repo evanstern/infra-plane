@@ -102,7 +102,7 @@ describe("workload plans on the wire", () => {
     // actions, spec 060 storage.remount, then spec 063 host.patch; spec 074 appends route.sync
     // and dns.sync, spec 076 iac.apply, spec 078 ext.call, spec 119 host.command, spec 110
     // node.updates.refresh, spec 111 cert.renew (last).
-    expect(PLAN_ACTIONS.slice(-13)).toEqual([
+    expect(PLAN_ACTIONS.slice(-14)).toEqual([
       "drill.run",
       "drill.cleanup",
       "vm.disk.grow",
