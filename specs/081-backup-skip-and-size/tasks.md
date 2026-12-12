@@ -13,7 +13,7 @@
 
 ## Phase 3: Gentler backups
 
-- [ ] T006 Fleecing parameter and its checks (D12, D13, SC6)
+- [x] T006 Fleecing parameter and its checks (D12, D13, SC6)
 
 ## Phase 4: Web, docs and gates
 

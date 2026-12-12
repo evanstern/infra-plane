@@ -577,6 +577,8 @@ export interface Config {
      * override (spec 081 D8, IP_BACKUP_WARN_SIZE_GB in units of 10^9 bytes); null: off.
      */
     readonly warnSizeBytes: number | null;
+    /** A local storage for fleecing during a backup (spec 081 D12); undefined: no fleecing. */
+    readonly fleecingStorage: string | undefined;
     readonly stepDeadlineMs: number;
   };
 }
@@ -820,6 +822,13 @@ const schema = z.object({
     .default(30),
   IP_BACKUP_VM_STORAGE: optional,
   IP_BACKUP_SKIP_FILE: optional,
+  IP_BACKUP_FLEECING_STORAGE: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/, {
+      error: "must be a storage id: letters, digits, . - _, at most 100 characters",
+    })
+    .optional(),
   IP_BACKUP_WARN_SIZE_GB: z.coerce
     .number({ error: "must be a number from 0 to 100000 (0 turns the warning off)" })
     .min(0, { error: "must be a number from 0 to 100000 (0 turns the warning off)" })
@@ -3388,6 +3397,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       skipFile: skipFile ?? null,
       skipEntries,
       warnSizeBytes: e.IP_BACKUP_WARN_SIZE_GB === 0 ? null : e.IP_BACKUP_WARN_SIZE_GB * 1e9,
+      fleecingStorage: e.IP_BACKUP_FLEECING_STORAGE,
       stepDeadlineMs: e.IP_BACKUP_STEP_DEADLINE_MIN * 60_000,
     },
   };

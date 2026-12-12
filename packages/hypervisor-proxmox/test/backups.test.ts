@@ -244,4 +244,70 @@ describe("proxmox backups", () => {
       expect(text).not.toContain("SERIAL123");
     });
   });
+  describe("fleecing (spec 081 D12, D13, D14)", () => {
+    const withFleecing = (fleecingStorage: string) =>
+      createProxmoxHypervisor({
+        baseUrl: fixture.baseUrl,
+        tokenId: FIXTURE_TOKEN_ID,
+        tokenSecret: FIXTURE_TOKEN_SECRET,
+        fleecingStorage,
+      });
+    const check = (adapter: typeof hv) =>
+      adapter.precheck(
+        { node: "pve-a", vmid: 101 },
+        { kind: "vm.backup", storage: "backups", mode: "snapshot" },
+      );
+    const reasonOf = (r: { ok: boolean; reason?: string }) => (r.ok ? "" : (r.reason ?? ""));
+
+    afterEach(() => fixture.permissions.clear());
+
+    it("SC6: sends the fleecing option only when a storage is configured, and never bwlimit", async () => {
+      const key = "POST /nodes/pve-a/vzdump";
+      await hv.backup({ node: "pve-a", vmid: 101 }, { storage: "backups", mode: "snapshot" });
+      const plain = fixture.bodies.get(key) ?? "";
+      expect(plain).not.toContain("fleecing");
+      expect(plain).not.toContain("bwlimit");
+      await withFleecing("local-lvm").backup(
+        { node: "pve-a", vmid: 101 },
+        { storage: "backups", mode: "snapshot" },
+      );
+      const fleeced = new URLSearchParams(fixture.bodies.get(key) ?? "");
+      expect(fleeced.get("fleecing")).toBe("enabled=1,storage=local-lvm");
+      expect(fleeced.get("vmid")).toBe("101");
+      expect(fleeced.get("storage")).toBe("backups");
+      expect(fleeced.has("bwlimit")).toBe(false);
+    });
+
+    it("passes the precheck with an active fleecing storage and the right", async () => {
+      expect((await check(withFleecing("local-lvm"))).ok).toBe(true);
+    });
+
+    it("refuses a fleecing storage that is not active or not known, naming it", async () => {
+      for (const name of ["cold", "nowhere"]) {
+        const r = reasonOf(await check(withFleecing(name)));
+        expect(r).toContain(`fleecing storage "${name}"`);
+        expect(r).toContain("pve-a");
+      }
+    });
+
+    it("refuses without Datastore.AllocateSpace on the fleecing storage, in the form of spec 079 D3", async () => {
+      fixture.permissions.set("/storage/local-lvm", { "Datastore.Audit": 1 });
+      const r = reasonOf(await check(withFleecing("local-lvm")));
+      expect(r).toContain("Datastore.AllocateSpace on /storage/local-lvm");
+      expect(r).toContain("administrator");
+      fixture.permissions.set("/vms/101", {});
+      const both = reasonOf(await check(withFleecing("local-lvm")));
+      expect(both).toContain("VM.Backup on /vms/101");
+      expect(both).toContain("Datastore.AllocateSpace on /storage/local-lvm");
+    });
+
+    it("the unconfigured precheck is unchanged: it does not read the fleecing storage", async () => {
+      fixture.permissions.set("/storage/local-lvm", {});
+      expect((await check(hv)).ok).toBe(true);
+    });
+
+    it("refuses a storage id that could carry another option", () => {
+      expect(() => withFleecing("a,storage=b")).toThrow(/storage id/);
+    });
+  });
 });
