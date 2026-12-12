@@ -1,0 +1,33 @@
+---
+id: TASK-139
+title: 'Engine health: reachability, the unreachable inbox item, and the Changes tab'
+status: To Do
+assignee: []
+created_date: '2026-12-12T10:44:32Z'
+labels:
+  - roadmap
+  - context-engines
+milestone: m-2
+dependencies:
+  - TASK-136
+ordinal: 130000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+**Outcome.** An engine that stops answering is never silent. Its state turns unreachable from the outcomes of the searches infra-plane already makes, one Inbox item opens, the tree row takes the flag, and the engine page opens with a banner that says since when and why, with "Test the connection". The Health tab shows 24 hours of reachability and the last search, fetch and version calls. The Changes tab shows the timeline filtered to the engine, including the moment it became unreachable. No port change.
+
+**Depends on.** CE-1, TASK-98 (Inbox item registry; done), TASK-69 (timeline; done), TASK-66 (health view and Check family; done).
+
+From TASK-135 (design round, decision record docs/decisions/task-135-context-engines.md, SPEC.md §7.4). Card CE-4 in docs/design/context-engines/CARDS.md. Write the Spec Kit spec when its turn comes.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 After the limit set in the spec (SPEC §17 Q14), an engine whose searches fail is shown unreachable in the list, the tree and its page, and exactly one inbox item of the new kind exists for it; the item closes itself when a search answers.
+- [ ] #2 The banner and the item's evidence name the first failure, the count of failures in a row and the error, with no endpoint credentials in either.
+- [ ] #3 The Health tab's strip and rows are built only from recorded search, fetch and version calls, and have a text equivalent.
+- [ ] #4 While an engine is unreachable its capabilities show as unknown with the last known value, and Retrieval and Settings still render.
+- [ ] #5 Engine state changes and engine plans appear on the Changes tab and on the Timeline.
+<!-- AC:END -->
