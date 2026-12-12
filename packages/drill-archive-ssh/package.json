@@ -1,0 +1,31 @@
+{
+  "name": "@infra-plane/drill-archive-ssh",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "@infra-plane/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@infra-plane/core": "workspace:*",
+    "@infra-plane/host-ssh": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "lint": "biome check ."
+  },
+  "devDependencies": {
+    "@infra-plane/config": "workspace:*",
+    "ssh2": "1.17.0",
+    "@types/ssh2": "1.15.6"
+  }
+}

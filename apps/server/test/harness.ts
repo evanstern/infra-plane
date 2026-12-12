@@ -155,6 +155,12 @@ export const startHarness = async (
     hostActionsPort?: import("@infra-plane/core").HostActionsPort;
     /** A drill-target port (spec 049); absent means restore drills are off. */
     drillPort?: import("@infra-plane/core").DrillTargetPort;
+    /** An archive drill port (spec 082); reads archives from `archiveDir`. */
+    drillArchivePort?: import("@infra-plane/core").DrillArchivePort;
+    drillArchiveMaxGb?: number;
+    /** Declared drill checks per subject (spec 067) and the environment secret references read. */
+    drillDeclarations?: readonly import("../src/config.js").DrillSubjectEntry[];
+    drillEnv?: Readonly<Record<string, string | undefined>>;
     /** The service catalog and its coverage matrix (spec 046); absent means no catalog. */
     catalog?: CatalogService;
     coverage?: CoverageService;
@@ -262,9 +268,38 @@ export const startHarness = async (
     clock,
     sources: config.dependencySources,
   });
-  const drills = opts.drillPort
-    ? buildDrills(config, { store, clock, port: opts.drillPort })
-    : null;
+  const declared = opts.drillDeclarations ?? [];
+  const drills =
+    opts.drillPort || opts.drillArchivePort
+      ? buildDrills(
+          {
+            ...config,
+            drill: opts.drillPort
+              ? {
+                  source: "fake",
+                  declarationsFile: null,
+                  declarations: declared.filter((d) => d.subject.startsWith("vm:")),
+                }
+              : null,
+            drillArchive: opts.drillArchivePort
+              ? {
+                  source: "fake",
+                  maxGb: opts.drillArchiveMaxGb ?? 50,
+                  declarationsFile: null,
+                  declarations: declared.filter((d) => d.subject.startsWith("service:")),
+                }
+              : null,
+          },
+          {
+            store,
+            clock,
+            ...(opts.drillPort ? { port: opts.drillPort } : {}),
+            ...(opts.drillArchivePort ? { archivePort: opts.drillArchivePort } : {}),
+            ...(opts.archiveDir ? { archiveDir: opts.archiveDir } : {}),
+            ...(opts.drillEnv ? { env: opts.drillEnv } : {}),
+          },
+        )
+      : null;
   const deployService = opts.deploy
     ? createDeployService({
         store,
@@ -305,15 +340,7 @@ export const startHarness = async (
     ...(opts.diskCeilingGiB !== undefined ? { diskCeilingGiB: opts.diskCeilingGiB } : {}),
     ...(opts.taskLogMaxLines === undefined ? {} : { taskLogMaxLines: opts.taskLogMaxLines }),
     blastRadius: dependencyWiring.blastRadiusForPlan,
-    ...(drills
-      ? {
-          drill: {
-            port: drills.port,
-            checksFor: (subject: string) => drills.service.checksFor(subject),
-            backups,
-          },
-        }
-      : {}),
+    ...(drills ? { drill: drills.gateOptions(backups) } : {}),
     ...(opts.runtime ? { runtimes: opts.runtime.runtimes() } : {}),
     ...(opts.storage ? { storage: opts.storage } : {}),
     ...(opts.hygienePort && opts.hostActionsPort

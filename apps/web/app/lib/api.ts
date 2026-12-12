@@ -1171,6 +1171,15 @@ export function createDrillPlan(vmid: number, csrf: string | null): Promise<Plan
   return createPlan("drill.run", vmid, {}, csrf);
 }
 
+/** "Plan a drill" for a service (spec 082): a `drill.run` plan naming `service:<name>`. */
+export function createServiceDrillPlan(subject: string, csrf: string | null): Promise<Plan> {
+  return request("/api/plans", csrf, planSchema, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action: "drill.run", params: { subject } }),
+  });
+}
+
 /** "Plan a drill clean-up": a `drill.cleanup` plan for a target a drill left behind. */
 export function createDrillCleanupPlan(targetId: string, csrf: string | null): Promise<Plan> {
   return request("/api/plans", csrf, planSchema, {

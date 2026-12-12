@@ -3,12 +3,20 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useCsrf } from "~/components/vm-actions";
-import { createDrillCleanupPlan, createDrillPlan, planPath } from "~/lib/api";
+import {
+  createDrillCleanupPlan,
+  createDrillPlan,
+  createServiceDrillPlan,
+  planPath,
+} from "~/lib/api";
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : "Unexpected error");
 
-/** Plans a `drill.run` for a VM: on a click, or once on arrival with `?plan=drill.run`. */
-export function useDrillPlan(vmid: number, arrive: boolean) {
+/**
+ * Plans a `drill.run` for a VM (a vmid) or a service (`service:<name>`, spec 082): on a click, or
+ * once on arrival with `?plan=drill.run`.
+ */
+export function useDrillPlan(target: number | string, arrive: boolean) {
   const csrf = useCsrf();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -20,7 +28,10 @@ export function useDrillPlan(vmid: number, arrive: boolean) {
     setBusy(true);
     setError(null);
     try {
-      const created = await createDrillPlan(vmid, csrf);
+      const created =
+        typeof target === "number"
+          ? await createDrillPlan(target, csrf)
+          : await createServiceDrillPlan(target, csrf);
       await navigate(planPath(created.id));
     } catch (e) {
       setError(messageOf(e));

@@ -177,6 +177,22 @@ export function HostAccessForm({
         >
           <Input {...text("patchKey")} placeholder="IP_KEY_PATCH" autoComplete="off" />
         </Field>
+        <Field
+          id={id("drillUser")}
+          label="Drill user (optional)"
+          error={errors.drillUser}
+          hint="For restore drills of service archives: an unprivileged user that owns the drill base folder."
+        >
+          <Input {...text("drillUser")} placeholder="ip-drill" />
+        </Field>
+        <Field
+          id={id("drillKey")}
+          label="Key variable name"
+          error={errors.drillKey}
+          hint={<KeyHelp />}
+        >
+          <Input {...text("drillKey")} placeholder="IP_KEY_DRILL" autoComplete="off" />
+        </Field>
       </div>
       <Field
         id={id("knownHosts")}

@@ -31,7 +31,15 @@ import {
   type StorageConfigFile,
   storageConfigFileSchema,
 } from "@infra-plane/contracts";
-import { type DesiredStateRole, isValidTimeZone, type SubjectsConfig } from "@infra-plane/core";
+import {
+  archiveBaseProblem,
+  DATABASE_ENGINES,
+  type DesiredStateRole,
+  type DrillExecCheck,
+  isValidTimeZone,
+  LOCAL_HTTP_HOSTS,
+  type SubjectsConfig,
+} from "@infra-plane/core";
 import { compilePattern } from "@infra-plane/desired-iac-dir";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
@@ -146,6 +154,11 @@ export interface HygieneTargetEntry {
    * patch script. Absent: the host cannot be patched from infra-plane. The key is never in the file.
    */
   readonly patch?: HygienePatchEntry;
+  /**
+   * The drill account (spec 082, ADR-0047): an unprivileged account that owns the archive drill
+   * base folder. Absent: the host cannot be an archive drill host. The key is never in the file.
+   */
+  readonly drill?: HygienePatchEntry;
 }
 
 /** The patch account of a hygiene target: its user, and the variable that holds its private key. */
@@ -178,6 +191,8 @@ export interface DrillSubjectEntry {
     readonly path: string;
     readonly sha256?: string;
   }[];
+  /** In-guest checks (spec 067): command, http and database, in declared order. */
+  readonly checks: readonly DrillExecCheck[];
 }
 
 /** The inclusive VM id range the drill adapter may use and touch. */
@@ -208,6 +223,27 @@ export type DrillConfig = {
       readonly memoryMib: number | null;
       /** The budget of the restore task in minutes (spec 080 D4). */
       readonly restoreTimeoutMin: number;
+    }
+);
+
+/**
+ * Archive drills (spec 082, ADR-0047): none, the demo's fake pool, or scratch folders on a drill
+ * host reached over SSH through host access. Service declarations come from IP_DRILLS_FILE.
+ */
+export type DrillArchiveConfig = {
+  readonly declarationsFile: string | null;
+  /** The `service:<name>` entries of the declarations file. */
+  readonly declarations: readonly DrillSubjectEntry[];
+  /** Archives larger than this many GB are refused at plan time (IP_DRILL_ARCHIVE_MAX_GB). */
+  readonly maxGb: number;
+} & (
+  | { readonly source: "fake" }
+  | {
+      readonly source: "ssh";
+      /** The drill host entity (`vm:<vmid>` or `node:<name>`). */
+      readonly host: string;
+      /** The absolute base folder on it. */
+      readonly base: string;
     }
 );
 
@@ -552,6 +588,8 @@ export interface Config {
   readonly hygiene: HygieneConfig | null;
   /** Restore drills (spec 049). Null when IP_DRILL is unset: the feature is absent. */
   readonly drill: DrillConfig | null;
+  /** Archive drills (spec 082). Null when IP_DRILL_ARCHIVE is unset. */
+  readonly drillArchive: DrillArchiveConfig | null;
   /** The keep rule of safety snapshots (spec 050 D5): how many per VM, and how old at most. */
   readonly safetySnapshots: { readonly keep: number; readonly maxAgeDays: number };
   /** The service catalog (spec 046). Null when neither IP_CATALOG nor IP_CATALOG_FILE is set. */
@@ -801,6 +839,10 @@ const schema = z.object({
   IP_DRILL_MEMORY_MIB: optional,
   IP_DRILL_RESTORE_TIMEOUT_MIN: optional,
   IP_DRILLS_FILE: optional,
+  IP_DRILL_ARCHIVE: z.enum(["fake", "ssh"], { error: 'must be "fake" or "ssh"' }).optional(),
+  IP_DRILL_ARCHIVE_HOST: optional,
+  IP_DRILL_ARCHIVE_BASE: optional,
+  IP_DRILL_ARCHIVE_MAX_GB: optional,
   IP_CATALOG: z
     .enum(["akashic", "file", "fake"], {
       error: 'must be "akashic", "file" or "fake"',
@@ -1234,6 +1276,15 @@ const hygieneHostsFileSchema = z
           })
           .strict()
           .optional(),
+        drill: z
+          .object({
+            user: z.string().min(1, "must not be empty"),
+            identityEnv: z
+              .string()
+              .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be an environment variable name"),
+          })
+          .strict()
+          .optional(),
       })
       .strict(),
   )
@@ -1243,10 +1294,154 @@ const hygieneHostsFileSchema = z
  * The drill declarations file (spec 049 D3). Strict, so a misspelled key is an error. Checks are
  * data only; nothing here is a credential.
  */
+const DRILL_DOCS = "docs/restore-drills.md";
+const ARCHIVE_DOCS = `see ${DRILL_DOCS}, "Archive drills"`;
+const docsFor = (kind: string): string =>
+  `see ${DRILL_DOCS}, "${kind === "command" ? "Command" : kind === "http" ? "HTTP" : kind === "database" ? "Database" : "In-guest"} checks"`;
+
+// biome-ignore lint/suspicious/noControlCharactersInRegex: refusing control characters is the point
+const NO_CONTROL = /^[^\u0000-\u001f]+$/;
+const regexText = z
+  .string()
+  .min(1, "must not be empty")
+  .max(200, "must be at most 200 characters")
+  .refine((v) => {
+    try {
+      new RegExp(v);
+      return true;
+    } catch {
+      return false;
+    }
+  }, "must be a valid regular expression");
+const secondsField = (lo: number, hi: number) =>
+  z
+    .number()
+    .int()
+    .min(lo, `must be a whole number from ${lo} to ${hi}`)
+    .max(hi, `must be a whole number from ${lo} to ${hi}`);
+const userName = z.string().regex(/^[a-z_][a-z0-9_-]{0,31}$/, "must be a local user name");
+const execCommon = {
+  required: z.boolean().optional(),
+  retrySec: secondsField(0, 3600).optional(),
+  timeoutSec: secondsField(1, 600).optional(),
+};
+const secretRef = z
+  .object({
+    env: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be an environment variable name"),
+  })
+  .strict();
+const drillHttpUrl = z.string().superRefine((v, ctx) => {
+  let u: URL;
+  try {
+    u = new URL(v);
+  } catch {
+    ctx.addIssue({ code: "custom", message: "must be a URL such as http://localhost:8080/health" });
+    return;
+  }
+  if (u.protocol !== "http:" && u.protocol !== "https:") {
+    ctx.addIssue({ code: "custom", message: "must start with http:// or https://" });
+  } else if (!LOCAL_HTTP_HOSTS.includes(u.hostname === "::1" ? "[::1]" : u.hostname)) {
+    ctx.addIssue({
+      code: "custom",
+      message: "must name the guest itself: localhost, 127.0.0.1 or [::1]",
+    });
+  } else if (u.username !== "" || u.password !== "") {
+    ctx.addIssue({ code: "custom", message: "must not hold a user name or password" });
+  }
+});
+
+const commandCheck = z
+  .object({
+    kind: z.literal("command"),
+    ...execCommon,
+    argv: z
+      .array(
+        z
+          .string()
+          .min(1, "an argument must not be empty")
+          .max(2048)
+          // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing NUL is the point
+          .regex(/^[^\u0000]+$/, "must not contain NUL"),
+      )
+      .min(1, "must list the program and its arguments")
+      .max(64, "must list at most 64 arguments"),
+    runAs: userName.optional(),
+    exitCode: secondsField(0, 255).optional(),
+    stdoutMatches: regexText.optional(),
+  })
+  .strict();
+const httpCheck = z
+  .object({
+    kind: z.literal("http"),
+    ...execCommon,
+    url: drillHttpUrl,
+    status: z.number().int().min(100).max(599).optional(),
+    bodyMatches: regexText.optional(),
+  })
+  .strict();
+const databaseCheck = z
+  .object({
+    kind: z.literal("database"),
+    ...execCommon,
+    engine: z.string().refine((v) => DATABASE_ENGINES.includes(v), {
+      error: `must be one of: ${DATABASE_ENGINES.join(", ")}`,
+    }),
+    database: z
+      .string()
+      .min(1)
+      .max(1024)
+      .regex(NO_CONTROL, "must not contain control characters")
+      .optional(),
+    user: z
+      .string()
+      .min(1)
+      .max(63)
+      .regex(/^[A-Za-z0-9_.@-]+$/, "must be a login name")
+      .optional(),
+    query: z.string().min(1, "must not be empty").max(4000, "must be at most 4000 characters"),
+    runAs: userName.optional(),
+    secret: secretRef.optional(),
+    rowsAtLeast: z.number().int().min(0).max(1_000_000).optional(),
+    valueMatches: regexText.optional(),
+  })
+  .strict()
+  .superRefine((c, ctx) => {
+    if (c.engine === "sqlite" && c.database === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["database"],
+        message: "sqlite needs the database file path",
+      });
+    }
+    if (c.engine === "sqlite" && c.secret !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["secret"],
+        message: "sqlite has no password; remove the secret",
+      });
+    }
+    if (c.rowsAtLeast !== undefined && c.valueMatches !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["valueMatches"],
+        message: "choose rowsAtLeast or valueMatches, not both",
+      });
+    }
+  });
+
+const drillCheckSchema = z.discriminatedUnion("kind", [commandCheck, httpCheck, databaseCheck], {
+  error: 'kind must be "command", "http" or "database"',
+});
+
 const drillsFileSchema = z.array(
   z
     .object({
-      subject: z.string().regex(/^vm:[1-9][0-9]*$/, "must be vm:<vmid>"),
+      subject: z
+        .string()
+        .regex(
+          /^(vm:[1-9][0-9]*|service:[A-Za-z0-9][A-Za-z0-9._-]{0,127})$/,
+          "must be vm:<vmid> or service:<name>",
+        ),
       bootTimeoutSec: z
         .number()
         .int()
@@ -1261,8 +1456,7 @@ const drillsFileSchema = z.array(
                 .string()
                 .min(1, "must not be empty")
                 .max(1024, "must be at most 1024 characters")
-                // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing control characters is the point
-                .regex(/^[^\u0000-\u001f]+$/, "must not contain control characters"),
+                .regex(NO_CONTROL, "must not contain control characters"),
               sha256: z
                 .string()
                 .regex(/^[0-9a-fA-F]{64}$/, "must be 64 hexadecimal characters")
@@ -1273,8 +1467,20 @@ const drillsFileSchema = z.array(
         )
         .max(50, "must list at most 50 files")
         .default([]),
+      checks: z.array(drillCheckSchema).max(30, "must list at most 30 checks").default([]),
     })
-    .strict(),
+    .strict()
+    .superRefine((d, ctx) => {
+      d.checks.forEach((c, i) => {
+        if (c.retrySec !== undefined && c.retrySec > d.bootTimeoutSec) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["checks", i, "retrySec"],
+            message: `must not be above the subject's bootTimeoutSec (${d.bootTimeoutSec})`,
+          });
+        }
+      });
+    }),
 );
 
 /** Parses an optional whole number within bounds, or returns the rule it breaks. */
@@ -1329,6 +1535,24 @@ const readDrillDeclarations = (
         typeof (entry as { subject?: unknown }).subject === "string"
           ? ` "${(entry as { subject: string }).subject}"`
           : "";
+      if (
+        typeof i === "number" &&
+        issue.path[1] === "checks" &&
+        typeof issue.path[2] === "number"
+      ) {
+        // A check problem names the subject, the check index and kind, and the docs section.
+        const checks = (entry as { checks?: unknown } | undefined)?.checks;
+        const one = Array.isArray(checks)
+          ? (checks[issue.path[2]] as { kind?: unknown } | undefined)
+          : undefined;
+        const kind = typeof one?.kind === "string" ? one.kind : "";
+        const field = issue.path.slice(3).join(".");
+        add(
+          `[${i}]${nm}: checks[${issue.path[2]}]${kind ? ` (${kind})` : ""}: `,
+          `${field ? `${field}: ` : ""}${issue.message}; ${docsFor(kind)}`,
+        );
+        continue;
+      }
       const where =
         typeof i === "number"
           ? `[${i}]${nm}: ${issue.path.slice(1).join(".")}${issue.path.length > 1 ? ": " : ""}`
@@ -1341,6 +1565,19 @@ const readDrillDeclarations = (
   parsed.data.forEach((d, i) => {
     if (seen.has(d.subject)) add(`[${i}] "${d.subject}": `, "duplicate subject");
     seen.add(d.subject);
+    if (!d.subject.startsWith("service:")) return;
+    // An archive drill runs file and command checks only (spec 082 D2).
+    d.checks.forEach((c, j) => {
+      const at = `[${i}] "${d.subject}": checks[${j}] (${c.kind}): `;
+      if (c.kind !== "command") {
+        add(at, `not supported for an archive drill; ${ARCHIVE_DOCS}`);
+      } else if (c.runAs !== undefined) {
+        add(
+          at,
+          `runAs: not supported for an archive drill (commands run as the drill account); ${ARCHIVE_DOCS}`,
+        );
+      }
+    });
   });
   return problems.length > start
     ? null
@@ -1351,6 +1588,7 @@ const readDrillDeclarations = (
           path: f.path,
           ...(f.sha256 ? { sha256: f.sha256 } : {}),
         })),
+        checks: d.checks as readonly DrillExecCheck[],
       }));
 };
 
@@ -1514,6 +1752,24 @@ const readMcpSources = (
         entry && typeof entry === "object" && typeof (entry as { name?: unknown }).name === "string"
           ? ` "${(entry as { name: string }).name}"`
           : "";
+      if (
+        typeof i === "number" &&
+        issue.path[1] === "checks" &&
+        typeof issue.path[2] === "number"
+      ) {
+        // A check problem names the subject, the check index and kind, and the docs section.
+        const checks = (entry as { checks?: unknown } | undefined)?.checks;
+        const one = Array.isArray(checks)
+          ? (checks[issue.path[2]] as { kind?: unknown } | undefined)
+          : undefined;
+        const kind = typeof one?.kind === "string" ? one.kind : "";
+        const field = issue.path.slice(3).join(".");
+        add(
+          `[${i}]${nm}: checks[${issue.path[2]}]${kind ? ` (${kind})` : ""}: `,
+          `${field ? `${field}: ` : ""}${issue.message}; ${docsFor(kind)}`,
+        );
+        continue;
+      }
       const where =
         typeof i === "number"
           ? `[${i}]${nm}: ${issue.path.slice(1).join(".")}${issue.path.length > 1 ? ": " : ""}`
@@ -1774,6 +2030,24 @@ const readHygieneTargets = (
         typeof (entry as { entity?: unknown }).entity === "string"
           ? ` "${(entry as { entity: string }).entity}"`
           : "";
+      if (
+        typeof i === "number" &&
+        issue.path[1] === "checks" &&
+        typeof issue.path[2] === "number"
+      ) {
+        // A check problem names the subject, the check index and kind, and the docs section.
+        const checks = (entry as { checks?: unknown } | undefined)?.checks;
+        const one = Array.isArray(checks)
+          ? (checks[issue.path[2]] as { kind?: unknown } | undefined)
+          : undefined;
+        const kind = typeof one?.kind === "string" ? one.kind : "";
+        const field = issue.path.slice(3).join(".");
+        add(
+          `[${i}]${nm}: checks[${issue.path[2]}]${kind ? ` (${kind})` : ""}: `,
+          `${field ? `${field}: ` : ""}${issue.message}; ${docsFor(kind)}`,
+        );
+        continue;
+      }
       const where =
         typeof i === "number"
           ? `[${i}]${nm}: ${issue.path.slice(1).join(".")}${issue.path.length > 1 ? ": " : ""}`
@@ -1791,12 +2065,16 @@ const readHygieneTargets = (
     if (t.patch && (env[t.patch.identityEnv] ?? "") === "") {
       add(at, `patch.identityEnv ${t.patch.identityEnv} is not set`);
     }
+    if (t.drill && (env[t.drill.identityEnv] ?? "") === "") {
+      add(at, `drill.identityEnv ${t.drill.identityEnv} is not set`);
+    }
   });
   if (problems.length > start) return null;
   // `patch` is left out, not undefined, for a target that has none.
-  return parsed.data.map(({ patch, ...t }) => ({
+  return parsed.data.map(({ patch, drill, ...t }) => ({
     ...t,
     ...(patch ? { patch: { ...patch } } : {}),
+    ...(drill ? { drill: { ...drill } } : {}),
   }));
 };
 
@@ -1832,6 +2110,24 @@ const readHealthSources = (
         entry && typeof entry === "object" && typeof (entry as { name?: unknown }).name === "string"
           ? ` "${(entry as { name: string }).name}"`
           : "";
+      if (
+        typeof i === "number" &&
+        issue.path[1] === "checks" &&
+        typeof issue.path[2] === "number"
+      ) {
+        // A check problem names the subject, the check index and kind, and the docs section.
+        const checks = (entry as { checks?: unknown } | undefined)?.checks;
+        const one = Array.isArray(checks)
+          ? (checks[issue.path[2]] as { kind?: unknown } | undefined)
+          : undefined;
+        const kind = typeof one?.kind === "string" ? one.kind : "";
+        const field = issue.path.slice(3).join(".");
+        add(
+          `[${i}]${nm}: checks[${issue.path[2]}]${kind ? ` (${kind})` : ""}: `,
+          `${field ? `${field}: ` : ""}${issue.message}; ${docsFor(kind)}`,
+        );
+        continue;
+      }
       const where =
         typeof i === "number"
           ? `[${i}]${nm}: ${issue.path.slice(1).join(".")}${issue.path.length > 1 ? ": " : ""}`
@@ -1966,6 +2262,24 @@ const readMcpUpstreamsFile = (
       const i = issue.path[0];
       const entry = typeof i === "number" ? items[i] : undefined;
       const nm = isObj(entry) && typeof entry.name === "string" ? ` "${entry.name}"` : "";
+      if (
+        typeof i === "number" &&
+        issue.path[1] === "checks" &&
+        typeof issue.path[2] === "number"
+      ) {
+        // A check problem names the subject, the check index and kind, and the docs section.
+        const checks = (entry as { checks?: unknown } | undefined)?.checks;
+        const one = Array.isArray(checks)
+          ? (checks[issue.path[2]] as { kind?: unknown } | undefined)
+          : undefined;
+        const kind = typeof one?.kind === "string" ? one.kind : "";
+        const field = issue.path.slice(3).join(".");
+        add(
+          `[${i}]${nm}: checks[${issue.path[2]}]${kind ? ` (${kind})` : ""}: `,
+          `${field ? `${field}: ` : ""}${issue.message}; ${docsFor(kind)}`,
+        );
+        continue;
+      }
       const where =
         typeof i === "number"
           ? `[${i}]${nm}: ${issue.path.slice(1).join(".")}${issue.path.length > 1 ? ": " : ""}`
@@ -3190,6 +3504,8 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     hygiene = { source: "ssh" };
   }
   let drill: DrillConfig | null = null;
+  let drillArchive: DrillArchiveConfig | null = null;
+  const archiveKind = e.IP_DRILL_ARCHIVE;
   if (e.IP_DRILL === undefined) {
     for (const k of [
       "IP_DRILL_VMID_RANGE",
@@ -3198,21 +3514,47 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       "IP_DRILL_POOL",
       "IP_DRILL_MEMORY_MIB",
       "IP_DRILL_RESTORE_TIMEOUT_MIN",
-      "IP_DRILLS_FILE",
     ] as const) {
       if (e[k] !== undefined) problems.push(`${k}: is only used with IP_DRILL`);
     }
-  } else {
+  }
+  if (archiveKind === undefined) {
+    for (const k of [
+      "IP_DRILL_ARCHIVE_HOST",
+      "IP_DRILL_ARCHIVE_BASE",
+      "IP_DRILL_ARCHIVE_MAX_GB",
+    ] as const) {
+      if (e[k] !== undefined) problems.push(`${k}: is only used with IP_DRILL_ARCHIVE`);
+    }
+  }
+  if (e.IP_DRILLS_FILE !== undefined && e.IP_DRILL === undefined && archiveKind === undefined) {
+    problems.push("IP_DRILLS_FILE: is only used with IP_DRILL or IP_DRILL_ARCHIVE");
+  }
+  // The declarations file is read once; each adapter takes the subjects that are its own.
+  let allDeclarations: DrillSubjectEntry[] = [];
+  if (e.IP_DRILLS_FILE !== undefined && (e.IP_DRILL !== undefined || archiveKind !== undefined)) {
+    allDeclarations = readDrillDeclarations(e.IP_DRILLS_FILE, read, problems) ?? [];
+    allDeclarations.forEach((d, i) => {
+      const service = d.subject.startsWith("service:");
+      if (service && archiveKind === undefined) {
+        problems.push(
+          `IP_DRILLS_FILE: ${e.IP_DRILLS_FILE}: [${i}] "${d.subject}": needs IP_DRILL_ARCHIVE (restore drills of services); ${ARCHIVE_DOCS}`,
+        );
+      }
+      if (!service && e.IP_DRILL === undefined) {
+        problems.push(
+          `IP_DRILLS_FILE: ${e.IP_DRILLS_FILE}: [${i}] "${d.subject}": needs IP_DRILL (restore drills of VMs)`,
+        );
+      }
+    });
+  }
+  if (e.IP_DRILL !== undefined) {
     if (e.IP_DRILL === "fake" && e.NODE_ENV === "production") {
       problems.push("IP_DRILL: fake is not allowed when NODE_ENV=production");
     }
-    let declarations: DrillSubjectEntry[] = [];
-    if (e.IP_DRILLS_FILE !== undefined) {
-      declarations = readDrillDeclarations(e.IP_DRILLS_FILE, read, problems) ?? [];
-    }
     const declared = {
       declarationsFile: e.IP_DRILLS_FILE ?? null,
-      declarations,
+      declarations: allDeclarations.filter((d) => d.subject.startsWith("vm:")),
     };
     if (e.IP_DRILL === "fake") {
       for (const k of [
@@ -3266,6 +3608,67 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
           pool: pool !== null && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(pool) ? pool : null,
           memoryMib,
           restoreTimeoutMin: restoreMin ?? 120,
+          ...declared,
+        };
+      }
+    }
+  }
+  if (archiveKind !== undefined) {
+    const before = problems.length;
+    if (archiveKind === "fake" && e.NODE_ENV === "production") {
+      problems.push("IP_DRILL_ARCHIVE: fake is not allowed when NODE_ENV=production");
+    }
+    if (e.IP_BACKUP_ARCHIVE_DIR === undefined) {
+      problems.push(
+        `IP_DRILL_ARCHIVE: needs IP_BACKUP_ARCHIVE_DIR (the archives a drill restores); ${ARCHIVE_DOCS}`,
+      );
+    }
+    let maxGb = 50;
+    if (e.IP_DRILL_ARCHIVE_MAX_GB !== undefined) {
+      const n = /^[1-9][0-9]{0,4}$/.test(e.IP_DRILL_ARCHIVE_MAX_GB)
+        ? Number(e.IP_DRILL_ARCHIVE_MAX_GB)
+        : 0;
+      if (n < 1 || n > 10000) {
+        problems.push(
+          "IP_DRILL_ARCHIVE_MAX_GB: must be a whole number of GB from 1 to 10000 (default 50)",
+        );
+      } else maxGb = n;
+    }
+    const declared = {
+      declarationsFile: e.IP_DRILLS_FILE ?? null,
+      declarations: allDeclarations.filter((d) => d.subject.startsWith("service:")),
+      maxGb,
+    };
+    if (archiveKind === "fake") {
+      for (const k of ["IP_DRILL_ARCHIVE_HOST", "IP_DRILL_ARCHIVE_BASE"] as const) {
+        if (e[k] !== undefined) problems.push(`${k}: is only used with IP_DRILL_ARCHIVE=ssh`);
+      }
+      if (problems.length === before) drillArchive = { source: "fake", ...declared };
+    } else {
+      if (hygiene === null || hygiene.source === "fake") {
+        problems.push(
+          `IP_DRILL_ARCHIVE: ssh needs IP_HYGIENE=ssh or IP_HYGIENE_HOSTS_FILE (the drill host is reached through host access); ${ARCHIVE_DOCS}`,
+        );
+      }
+      for (const k of ["IP_DRILL_ARCHIVE_HOST", "IP_DRILL_ARCHIVE_BASE"] as const) {
+        if (e[k] === undefined) {
+          problems.push(`${k}: is required when IP_DRILL_ARCHIVE=ssh; ${ARCHIVE_DOCS}`);
+        }
+      }
+      if (
+        e.IP_DRILL_ARCHIVE_HOST !== undefined &&
+        !HOST_ENTITY_PATTERN.test(e.IP_DRILL_ARCHIVE_HOST)
+      ) {
+        problems.push(`IP_DRILL_ARCHIVE_HOST: must be vm:<vmid> or node:<name>; ${ARCHIVE_DOCS}`);
+      }
+      const bad =
+        e.IP_DRILL_ARCHIVE_BASE === undefined ? null : archiveBaseProblem(e.IP_DRILL_ARCHIVE_BASE);
+      if (bad !== null) problems.push(`IP_DRILL_ARCHIVE_BASE: ${bad}; ${ARCHIVE_DOCS}`);
+      if (problems.length === before && e.IP_DRILL_ARCHIVE_HOST && e.IP_DRILL_ARCHIVE_BASE) {
+        drillArchive = {
+          source: "ssh",
+          host: e.IP_DRILL_ARCHIVE_HOST,
+          base: e.IP_DRILL_ARCHIVE_BASE,
           ...declared,
         };
       }
@@ -3464,6 +3867,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     alerts,
     hygiene,
     drill,
+    drillArchive,
     safetySnapshots: {
       keep: e.IP_SAFETY_SNAPSHOT_KEEP,
       maxAgeDays: e.IP_SAFETY_SNAPSHOT_MAX_AGE_DAYS,
