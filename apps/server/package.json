@@ -8,6 +8,8 @@
     "@infra-plane/api": "workspace:*",
     "@infra-plane/backup-archive": "workspace:*",
     "@infra-plane/backup-hypervisor": "workspace:*",
+    "@infra-plane/catalog-akashic": "workspace:*",
+    "@infra-plane/catalog-file": "workspace:*",
     "@infra-plane/contracts": "workspace:*",
     "@infra-plane/core": "workspace:*",
     "@infra-plane/health-fake": "workspace:*",

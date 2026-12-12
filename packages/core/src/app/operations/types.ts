@@ -22,6 +22,8 @@ import type { RecordStorePort } from "../../ports/record-store.js";
 import type { AgentKeyService } from "../agent-keys.js";
 import type { AuditService } from "../audit-service.js";
 import type { BackupService } from "../backups.js";
+import type { CatalogService } from "../catalog.js";
+import type { CoverageService } from "../coverage.js";
 import type { Gate } from "../gate.js";
 import type { HealthService } from "../health.js";
 import type { InboxService } from "../inbox/service.js";
@@ -48,6 +50,10 @@ export interface OperationServices {
   readonly runtime?: RuntimeInventoryService;
   /** The health service; present when a health source or a runtime host is configured (spec 045). */
   readonly health?: HealthService;
+  /** The service catalog; present when one is configured (spec 046). */
+  readonly catalog?: CatalogService;
+  /** The coverage matrix over the catalog and the other services (spec 046). */
+  readonly coverage?: CoverageService;
   readonly inbox: InboxService;
   readonly scheduler: SchedulerService;
   readonly timeline: TimelineService;

@@ -18,6 +18,8 @@ export type ViewKind =
   | "vm-tab"
   | "stack"
   | "stack-tab"
+  | "service"
+  | "service-tab"
   | "backups"
   | "backup-subject"
   | "health"
@@ -124,7 +126,14 @@ export const stackView: ViewHandle = (data, { params }) => {
   return { key: `stack:${key}`, name, icon: "view", kind: "stack", subject: name };
 };
 
+export const serviceView: ViewHandle = (data, { params }) => {
+  const name = params.service ?? "";
+  const shown = nameOf(record(data)?.entry) ?? name;
+  return { key: `service:${name}`, name: shown, icon: "view", kind: "service", subject: shown };
+};
+
 const TAB_LABELS: Record<string, string> = {
+  docs: "Docs",
   backups: "Backups",
   snapshots: "Snapshots",
   changes: "Changes",
@@ -169,6 +178,30 @@ export function stackTabView(tab: string): ViewHandle {
       icon: "view",
       kind: "stack-tab",
       subject: stack,
+      tab,
+    };
+  };
+}
+
+/** The view of one service tab, named "shop · Docs tab". The name comes from the layout's entry. */
+export function serviceTabView(tab: string): ViewHandle {
+  return (data, { params, ancestors }) => {
+    const key = params.service ?? "";
+    let service = key;
+    for (const s of [data, ...ancestors]) {
+      const name = nameOf(record(s)?.entry);
+      if (name) {
+        service = name;
+        break;
+      }
+    }
+    const label = TAB_LABELS[tab] ?? tab;
+    return {
+      key: `service:${key}:${tab}`,
+      name: `${service} · ${label} tab`,
+      icon: "view",
+      kind: "service-tab",
+      subject: service,
       tab,
     };
   };
@@ -308,6 +341,23 @@ export function suggestionsFor(view: ViewInfo): string[] {
         return [`What changed in ${s} recently?`, `Who last restarted or stopped ${s}?`];
       }
       return [`Which workloads does ${s} run?`, `Is anything in ${s} stopped or unhealthy?`];
+    case "service":
+      return [
+        `What is ${s} for?`,
+        `Is ${s} backed up and restore-tested?`,
+        `What do the docs say about ${s}?`,
+      ];
+    case "service-tab":
+      if (view.tab === "changes") {
+        return [`What changed in ${s} recently?`, `Who last changed ${s}?`];
+      }
+      if (view.tab === "backups") {
+        return [`When was ${s} last backed up?`, `Has a restore of ${s} been tested?`];
+      }
+      if (view.tab === "logs") {
+        return [`What do the latest ${s} logs show?`, `Are there errors in the ${s} logs?`];
+      }
+      return [`What is ${s} for?`, `What do the docs say about ${s}?`];
     case "backups":
       return ["Which backups failed recently?", "How are backups scheduled?"];
     case "backup-subject":
