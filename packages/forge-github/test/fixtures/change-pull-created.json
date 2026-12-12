@@ -1,0 +1,12 @@
+{
+  "number": 42,
+  "state": "open",
+  "draft": true,
+  "title": "Update the example runbook",
+  "html_url": "https://github.example.internal/example/infra/pull/42",
+  "head": {
+    "ref": "infra-plane/runbook-example",
+    "sha": "4444444444444444444444444444444444444444"
+  },
+  "base": { "ref": "main" }
+}

@@ -23,6 +23,7 @@ import type {
   DriftService,
   DrillService,
   EvalService,
+  ForgeChangeConfig,
   Gate,
   HealthService,
   HostAccessService,
@@ -33,8 +34,10 @@ import type {
   InventoryService,
   JobKind,
   KeepRule,
+  KnowledgeStorePort,
   LogService,
   Qa,
+  QaCapture,
   QaConfirmations,
   QaReview,
   Reconciler,
@@ -105,6 +108,8 @@ export interface AppDeps {
   readonly logsFakeStore?: FakeLogStore;
   /** Drift service (spec 056); createApp builds it from the configuration when omitted. */
   readonly drift?: DriftService;
+  /** Knowledge capture ports (spec 072); createApp builds them from the configuration when omitted. */
+  readonly capture?: import("./capture-wiring.js").CaptureServices;
   /** Secret inventory (spec 057); createApp builds it from the configuration when omitted. */
   readonly secrets?: SecretsService;
   /** Deploy records and runners (spec 058); createApp builds them from the configuration when omitted. */
@@ -177,6 +182,12 @@ export interface AppServices extends AppDeps {
   readonly evals: EvalService;
   /** Runbook search and document reads over the document sources (spec 053). */
   readonly documents: DocumentService;
+  /** Capture from a conversation: draft, submit, open a research item (spec 072). */
+  readonly qaCapture: QaCapture;
+  /** Where lessons and decisions are written (spec 072); absent: those captures are off. */
+  readonly knowledgeStore?: KnowledgeStorePort;
+  /** The forge write side and the repositories a runbook change may target (spec 072). */
+  readonly forgeChange?: ForgeChangeConfig;
   /** Settings > Sources: the configured MCP sources and their last search outcome (spec 071). */
   readonly sourceSettings: () => readonly SourceSettingsEntry[];
 }

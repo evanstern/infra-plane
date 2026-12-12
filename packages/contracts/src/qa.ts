@@ -8,7 +8,7 @@ import {
   type UiIntentPart,
   uiIntentPartSchema,
 } from "./assist.js";
-import { displayDataPartSchema, displayPartSchema } from "./display.js";
+import { diffPayloadSchema, displayDataPartSchema, displayPartSchema } from "./display.js";
 
 export const ANSWER_STATES = [
   "streaming",
@@ -152,6 +152,24 @@ export const confirmationRecordRowSchema = z.object({
 export type ConfirmationRecordRow = z.infer<typeof confirmationRecordRowSchema>;
 
 /**
+ * The exact lesson or decision a capture would write (spec 072): shown on the confirmation so the
+ * operator checks what lands in the knowledge store. Built from the operation's own preview.
+ */
+export const confirmationEntrySchema = z.object({
+  type: z.enum(["lesson", "decision"]),
+  title: z.string(),
+  body: z.string(),
+  tags: z.array(z.string()),
+  sources: z.array(z.object({ ref: z.string(), title: z.string().optional() })),
+  /** Decisions only. */
+  context: z.string().optional(),
+  options: z.array(z.string()).optional(),
+  choice: z.string().optional(),
+  reasons: z.array(z.string()).optional(),
+});
+export type ConfirmationEntry = z.infer<typeof confirmationEntrySchema>;
+
+/**
  * The `data-confirmation` part and the answer view's `confirmation`. Built from the operation's
  * own preview, never from model text. `pending` past `expiresAt` reads as expired.
  */
@@ -175,8 +193,16 @@ export const confirmationViewSchema = z.object({
   message: z.string().optional(),
   /** Set when the write starts an agent run (spec 053): the card shows the "starts a run" mark. */
   mark: z.literal("run").optional(),
-  /** Where the write's result lives, once confirmed (spec 053: the new run's page). */
+  /** Where the write's result lives, once confirmed (spec 053: the new run's page; spec 072: the pull request or the entry's URN). */
   link: z.object({ href: z.string(), label: z.string() }).optional(),
+  /** Undo is offered until this ISO time (spec 072); absent: no limit. */
+  undoUntil: z.string().optional(),
+  /** The exact entry a knowledge capture writes (spec 072); absent on other confirmations. */
+  entry: confirmationEntrySchema.optional(),
+  /** The file change a runbook change makes, as a `diff` block payload (spec 072). */
+  diff: diffPayloadSchema.optional(),
+  /** A line shown after the summary, for example that closing the pull request is done on the forge. */
+  note: z.string().optional(),
 });
 export type ConfirmationView = z.infer<typeof confirmationViewSchema>;
 

@@ -13,6 +13,7 @@ import { drillLeftover } from "./kinds/drill-leftover.js";
 import { hygieneAttention } from "./kinds/hygiene-attention.js";
 import { iacDrifted } from "./kinds/iac-drifted.js";
 import { planPending } from "./kinds/plan-pending.js";
+import { researchOpen } from "./kinds/research-open.js";
 import { runWaiting } from "./kinds/run-waiting.js";
 import { scheduleFailed } from "./kinds/schedule-failed.js";
 import { secretRotationOverdue } from "./kinds/secret-rotation-overdue.js";
@@ -39,5 +40,6 @@ export const INBOX_KINDS: readonly InboxKind[] = [
   hygieneAttention,
   runWaiting,
   storageWillFill,
+  researchOpen,
   secretRotationOverdue,
 ];

@@ -20,6 +20,13 @@ import { getHostHygiene, listHostHygiene } from "./hygiene.js";
 import { inboxDismiss, inboxItem, inboxList, inboxSnooze, inboxUndo } from "./inbox.js";
 import { getVm, listNodes, listVms } from "./inventory.js";
 import { findRunbook, getDocument, reportHypothesis, startInvestigation } from "./investigation.js";
+import {
+  forgeOpenRunbookChange,
+  inboxOpenResearch,
+  knowledgeCaptureDecision,
+  knowledgeCaptureLesson,
+  knowledgeUndoCapture,
+} from "./knowledge.js";
 import { countLogs, draftLogQuery, logPatterns, queryLogs, queryLogsNative } from "./logs.js";
 import { applyChange, getPlan, getTaskLog, listPlans, planChange } from "./plans.js";
 import {
@@ -54,6 +61,13 @@ export * from "./display-kinds.js";
 export * from "./displays.js";
 export { START_INVESTIGATION_OPERATION_ID } from "./investigation.js";
 export * from "./invoke.js";
+export {
+  CAPTURE_DECISION_OPERATION_ID,
+  CAPTURE_LESSON_OPERATION_ID,
+  OPEN_RESEARCH_OPERATION_ID,
+  OPEN_RUNBOOK_CHANGE_OPERATION_ID,
+  UNDO_CAPTURE_OPERATION_ID,
+} from "./knowledge.js";
 export { APPLY_CHANGE_OPERATION_ID, PLAN_CHANGE_OPERATION_ID } from "./plans.js";
 export * from "./registry.js";
 export { SHOW_OPERATION_ID, show } from "./show.js";
@@ -138,5 +152,10 @@ export const operationRegistry = createRegistry([
   scheduleResume,
   scheduleDelete,
   scheduleRunNow,
+  knowledgeCaptureLesson,
+  knowledgeCaptureDecision,
+  knowledgeUndoCapture,
+  forgeOpenRunbookChange,
+  inboxOpenResearch,
   ...uiOperations,
 ]);

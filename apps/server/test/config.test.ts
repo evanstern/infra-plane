@@ -358,6 +358,81 @@ describe("loadConfig", () => {
       });
     });
 
+    describe("knowledge capture (spec 072)", () => {
+      it("is off by default", () => {
+        const c = loadConfig(base);
+        expect(c.knowledge).toBeNull();
+        expect(c.change).toBeNull();
+      });
+
+      it("reads IP_KNOWLEDGE_STORE=akashic with the Akashic connection", () => {
+        const c = loadConfig({
+          ...base,
+          IP_KNOWLEDGE_STORE: "akashic",
+          IP_AKASHIC_URL: "http://akashic.example.internal:8000/mcp",
+        });
+        expect(c.knowledge).toEqual({ store: "akashic" });
+      });
+
+      it("refuses akashic without IP_AKASHIC_URL, and an unknown store", () => {
+        expect(failure({ ...base, IP_KNOWLEDGE_STORE: "akashic" }).message).toContain(
+          "IP_KNOWLEDGE_STORE",
+        );
+        expect(failure({ ...base, IP_KNOWLEDGE_STORE: "other" }).message).toContain(
+          "IP_KNOWLEDGE_STORE",
+        );
+      });
+
+      it("allows the fake store outside production and refuses it in production", () => {
+        expect(loadConfig({ ...base, IP_KNOWLEDGE_STORE: "fake" }).knowledge).toEqual({
+          store: "fake",
+        });
+        const err = failure({ ...base, NODE_ENV: "production", IP_KNOWLEDGE_STORE: "fake" });
+        expect(err.message).toContain("IP_KNOWLEDGE_STORE");
+        expect(err.message).toContain("production");
+      });
+
+      it("reads IP_CHANGE_REPOS with the shared token and API root", () => {
+        const c = loadConfig({
+          ...base,
+          IP_CHANGE_REPOS: "example/infra, example/runbooks",
+          IP_GITHUB_TOKEN: "ghp-tok",
+          IP_GITHUB_API_URL: "https://github.example.internal/api/v3/",
+        });
+        expect(c.change).toEqual({
+          repos: ["example/infra", "example/runbooks"],
+          token: "ghp-tok",
+          apiUrl: "https://github.example.internal/api/v3",
+        });
+        expect(c.history).toBeNull();
+      });
+
+      it("shares one token between the history and change lists", () => {
+        const c = loadConfig({
+          ...base,
+          IP_HISTORY_REPOS: "example/infra",
+          IP_CHANGE_REPOS: "example/infra",
+          IP_GITHUB_TOKEN: "ghp-tok",
+        });
+        expect(c.history?.repos).toEqual(["example/infra"]);
+        expect(c.change?.repos).toEqual(["example/infra"]);
+      });
+
+      it("refuses change repositories without a token, a malformed entry, and a bare token", () => {
+        expect(failure({ ...base, IP_CHANGE_REPOS: "example/infra" }).message).toContain(
+          "IP_GITHUB_TOKEN",
+        );
+        const bad = failure({
+          ...base,
+          IP_CHANGE_REPOS: "secretish",
+          IP_GITHUB_TOKEN: "t",
+        });
+        expect(bad.message).toContain("IP_CHANGE_REPOS");
+        expect(bad.message).not.toContain("secretish");
+        expect(failure({ ...base, IP_GITHUB_TOKEN: "t" }).message).toContain("IP_CHANGE_REPOS");
+      });
+    });
+
     it("refuses a source control port without the demo source, and the demo source with Akashic", () => {
       expect(failure({ ...base, IP_FAKE_SOURCE_CONTROL_PORT: "9501" }).message).toContain(
         "IP_FAKE_SOURCE_CONTROL_PORT",

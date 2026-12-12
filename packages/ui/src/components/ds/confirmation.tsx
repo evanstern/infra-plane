@@ -1,9 +1,10 @@
-import type { ConfirmationView } from "@infra-plane/contracts";
+import type { ConfirmationEntry, ConfirmationView } from "@infra-plane/contracts";
 import { Check, Pencil } from "lucide-react";
 import { useId, useState } from "react";
 import { Link } from "react-router";
 import { cn } from "../../lib/utils";
 import { ActorTag, type ActorTagProps } from "./actor-tag";
+import { DiffBlock } from "./diff-block";
 import { StatePill } from "./display-blocks";
 import { EffectMark } from "./effect-mark";
 
@@ -24,6 +25,114 @@ export function AsksFirstMark() {
 
 /** "Snooze 2 items until Monday 09:00?" as what was written: the same words, closed with a stop. */
 const writtenText = (summary: string): string => summary.replace(/\?\s*$/, "").trim();
+
+/** A list under a label, for the decision fields of an entry. */
+function EntryList({ label, items }: { label: string; items: readonly string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <div>
+      <dt className="font-medium text-fg-muted">{label}</dt>
+      <dd className="m-0">
+        <ul className="m-0 grid list-disc gap-0.5 pl-5">
+          {items.map((i) => (
+            <li key={i} className="[overflow-wrap:anywhere]">
+              {i}
+            </li>
+          ))}
+        </ul>
+      </dd>
+    </div>
+  );
+}
+
+/**
+ * The exact lesson or decision a capture writes (spec 072): title, body, decision fields, tags and
+ * source links, as they will be stored. Plain text with its line breaks; nothing is rendered as markup.
+ */
+export function EntryPreview({ entry }: { entry: ConfirmationEntry }) {
+  return (
+    <div
+      data-slot="confirmation-entry"
+      className="grid gap-1.5 rounded-md border border-border bg-bg-subtle p-2 text-sm"
+    >
+      <p className="m-0 font-bold [overflow-wrap:anywhere]">
+        <span className="mr-2 font-normal text-fg-muted">{entry.type}</span>
+        {entry.title}
+      </p>
+      <dl className="m-0 grid gap-1.5">
+        {entry.type === "decision" ? (
+          <>
+            {entry.context ? (
+              <div>
+                <dt className="font-medium text-fg-muted">Context</dt>
+                <dd className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                  {entry.context}
+                </dd>
+              </div>
+            ) : null}
+            <EntryList label="Options" items={entry.options ?? []} />
+            {entry.choice ? (
+              <div>
+                <dt className="font-medium text-fg-muted">Choice</dt>
+                <dd className="m-0 [overflow-wrap:anywhere]">{entry.choice}</dd>
+              </div>
+            ) : null}
+            <EntryList label="Reasons" items={entry.reasons ?? []} />
+          </>
+        ) : null}
+        {entry.body.trim() !== "" ? (
+          <div>
+            <dt className="font-medium text-fg-muted">
+              {entry.type === "decision" ? "Notes" : "Body"}
+            </dt>
+            <dd className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{entry.body}</dd>
+          </div>
+        ) : null}
+        <div>
+          <dt className="font-medium text-fg-muted">Tags</dt>
+          <dd className="m-0 mono">{entry.tags.length > 0 ? entry.tags.join(", ") : "none"}</dd>
+        </div>
+        <EntryList
+          label="Sources"
+          items={entry.sources.map((s) => (s.title ? `${s.title}: ${s.ref}` : s.ref))}
+        />
+      </dl>
+    </div>
+  );
+}
+
+/** Where a settled write's result lives: a link for a path or a URL, plain code for a URN. */
+function SettledLink({ link }: { link: { href: string; label: string } }) {
+  if (link.href.startsWith("/")) {
+    return (
+      <Link
+        to={link.href}
+        data-slot="confirmation-link"
+        className="font-medium text-fg-accent underline-offset-2 hover:underline"
+      >
+        {link.label}
+      </Link>
+    );
+  }
+  if (/^https?:\/\//.test(link.href)) {
+    return (
+      <a
+        href={link.href}
+        target="_blank"
+        rel="noreferrer noopener"
+        data-slot="confirmation-link"
+        className="font-medium text-fg-accent underline-offset-2 hover:underline"
+      >
+        {link.label}
+      </a>
+    );
+  }
+  return (
+    <code data-slot="confirmation-urn" className="mono text-fg-muted [overflow-wrap:anywhere]">
+      {link.label}
+    </code>
+  );
+}
 
 export interface ConfirmationProps {
   confirmation: ConfirmationView;
@@ -63,6 +172,9 @@ export function Confirmation({
   const expired = c.state === "pending" && nowMs > 0 && nowMs >= Date.parse(c.expiresAt);
   const needReason = c.reasonRequired && reason.trim() === "";
   const written = writtenText(c.summary);
+  // Undo is offered for a window after the write (spec 072): the server refuses it after that too.
+  const undoOpen =
+    c.canUndo && (c.undoUntil === undefined || nowMs === 0 || nowMs < Date.parse(c.undoUntil));
   return (
     <fieldset
       data-slot="confirmation"
@@ -76,6 +188,12 @@ export function Confirmation({
             <span className="font-bold">{c.summary}</span>{" "}
             {c.mark === "run" ? <EffectMark effect="run" /> : <AsksFirstMark />}
           </p>
+          {c.entry ? <EntryPreview entry={c.entry} /> : null}
+          {c.diff ? (
+            <div data-slot="confirmation-diff" className="min-w-0 rounded-md border border-border">
+              <DiffBlock payload={c.diff} />
+            </div>
+          ) : null}
           <ul
             aria-label="Records that will be written"
             className="m-0 grid list-none gap-1 p-0 text-sm"
@@ -96,7 +214,9 @@ export function Confirmation({
           <p className="m-0 text-sm text-fg-muted">
             {c.mark === "run"
               ? "Starts an agent run that reads and proposes plans. It cannot change anything, so there is no plan to approve yet."
-              : "A record of infra-plane's own. Nothing outside it changes, so there is no plan."}
+              : c.note
+                ? c.note
+                : "A record of infra-plane's own. Nothing outside it changes, so there is no plan."}
           </p>
           <div className="flex flex-wrap items-center gap-1.5">
             <label className="sr-only" htmlFor={reasonId}>
@@ -156,7 +276,7 @@ export function Confirmation({
             <span>
               <ActorTag {...actor} /> <span className="text-fg-muted">via assistant</span> wrote:{" "}
               {written}. The reason is in the audit log.
-              {c.canUndo ? (
+              {undoOpen ? (
                 <>
                   {" "}
                   <button
@@ -172,15 +292,10 @@ export function Confirmation({
               {c.link ? (
                 <>
                   {" "}
-                  <Link
-                    to={c.link.href}
-                    data-slot="confirmation-link"
-                    className="font-medium text-fg-accent underline-offset-2 hover:underline"
-                  >
-                    {c.link.label}
-                  </Link>
+                  <SettledLink link={c.link} />
                 </>
               ) : null}
+              {c.diff && c.note ? <span className="text-fg-muted"> {c.note}</span> : null}
               {c.message ? <span className="text-fg-muted"> {c.message}</span> : null}
             </span>
           )}

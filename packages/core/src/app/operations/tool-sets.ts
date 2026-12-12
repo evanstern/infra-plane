@@ -125,6 +125,13 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "schedule_resume",
   "schedule_delete",
   "schedule_run_now",
+  // Knowledge capture (spec 072, ADR-0051): the operator confirms the exact entry or the diff.
+  // The forge's review is the gate for a runbook change; no agent key writes knowledge.
+  "knowledge_capture_lesson",
+  "knowledge_capture_decision",
+  "knowledge_undo_capture",
+  "forge_open_runbook_change",
+  "inbox_open_research",
   // A native query (the store's own language) is harder to bound than a neutral one (spec 061 R7):
   // the operator runs it through the web app; no agent key is offered it.
   "query_logs_native",
