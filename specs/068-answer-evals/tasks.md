@@ -16,4 +16,4 @@
 - [x] T007 Web: Settings > Answer quality with runs, metrics, trend and case table
 - [x] T008 e2e: run the demo set from Settings and see its metrics
 - [x] T009 Screens; 1440 and 390; light and dark
-- [ ] T010 Biome, `pnpm check`, token check, deny-list
+- [x] T010 Biome, `pnpm check`, token check, deny-list
