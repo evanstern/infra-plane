@@ -12,6 +12,7 @@
 // POST /api/agents/investigations { subject, runtimeId? } → 201 RunView (the open one when there is)
 // GET  /api/agents/runs/:id               → RunView
 // POST /api/agents/runs/:id/cancel        → RunView
+// GET  /api/agents/runs/:id/pull-requests → { pullRequests }   (fix pull requests of the run, spec 117 D10)
 // GET  /api/agents/reports ?limit&cursor  → { reports, nextCursor }   (agent.report.list)
 // GET  /api/agents/reports/:id            → AgentReportView            (agent.report.get)
 // POST /api/agents/reports { sections? }  → 201 AgentReportView        (agent.report.write; the
@@ -28,6 +29,7 @@ import {
   REPORTS_LIMIT_DEFAULT,
   type RevokedAgentRuntime,
   type RunList,
+  type RunPullRequestList,
   type RunView,
   reportIdParamSchema,
   reportListQuerySchema,
@@ -43,6 +45,7 @@ import {
   agentRuntimeView,
   GateError,
   investigateSubject,
+  listRunPullRequests,
   runSummaryView,
   runView,
 } from "@infra-plane/core";
@@ -194,6 +197,19 @@ export const agentRoutes = (): Hono<ApiEnv> => {
       return c.json(
         runView(await c.get("services").agentRuns.get(id)) satisfies DeepReadonly<RunView>,
       );
+    });
+  });
+
+  r.get("/runs/:id/pull-requests", (c) => {
+    const id = c.req.param("id");
+    return audited(c, "agent.run.pull_requests", { target: { agentRunId: id } }, async () => {
+      parseInput(runIdParamSchema, c.req.param());
+      const services = c.get("services");
+      // 404 for an unknown run, as the run itself would.
+      await services.agentRuns.get(id);
+      return c.json({
+        pullRequests: await listRunPullRequests(services.store, id),
+      } satisfies DeepReadonly<RunPullRequestList>);
     });
   });
 

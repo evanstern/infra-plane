@@ -24,6 +24,10 @@ describe("buildCaptureServices", () => {
     const c = buildCaptureServices(loadConfig({ ...base, IP_FAKE_SOURCE: "true" }));
     expect(c.knowledgeStore?.capabilities().write).toBe(true);
     expect(c.forgeChange?.repos).toEqual(["example/infra"]);
+    // The demo's agent pull requests go to the same fake forge and demo repository (spec 117 D13).
+    expect(c.agentPr?.repos).toEqual(["example/infra"]);
+    expect(c.agentPr?.port).toBe(c.forgeChange?.port);
+    expect(c.agentPr?.dailyMax).toBe(10);
     const file = await c.forgeChange?.port.readFile(
       { repo: "example/infra", ref: "main", path: DEMO_RUNBOOK_PATH },
       new Date(Date.now() + 1000),
@@ -44,6 +48,21 @@ describe("buildCaptureServices", () => {
     expect(c.knowledgeStore?.kind).toBe("akashic");
     expect(c.forgeChange?.port.name).toBe("github");
     expect(c.forgeChange?.repos).toEqual(["example/infra"]);
+  });
+
+  it("wires the GitHub agent PR side from IP_AGENT_PR_REPOS only, apart from the change side", () => {
+    const c = buildCaptureServices(
+      loadConfig({
+        ...base,
+        IP_AGENT_PR_REPOS: "example/infra",
+        IP_AGENT_PR_DAILY_MAX: "3",
+        IP_GITHUB_TOKEN: "ghp-tok",
+      }),
+    );
+    expect(c.agentPr?.port.name).toBe("github");
+    expect(c.agentPr?.repos).toEqual(["example/infra"]);
+    expect(c.agentPr?.dailyMax).toBe(3);
+    expect(c.forgeChange).toBeUndefined();
   });
 
   it("leaves the forge side off when only the knowledge store is set", () => {

@@ -536,6 +536,19 @@ export interface Config {
     readonly apiUrl: string;
   } | null;
   /**
+   * Agent-authored fix pull requests (spec 117 D2, D7): the repositories an agent (or an operator)
+   * may open a draft fix pull request against, with the token that writes to them and the daily
+   * cap per agent key. Null when IP_AGENT_PR_REPOS is unset; the demo wires the fake forge. The
+   * token is a secret.
+   */
+  readonly agentPr: {
+    readonly repos: readonly string[];
+    readonly token: string;
+    readonly apiUrl: string;
+  } | null;
+  /** Pull requests one agent key may open per rolling 24 hours; 0 is no cap (IP_AGENT_PR_DAILY_MAX). */
+  readonly agentPrDailyMax: number;
+  /**
    * MCP search/fetch servers configured as context sources (spec 071), from IP_MCP_SOURCES_FILE.
    * Empty when unset. Each token comes from the variable its entry names (or that variable's
    * `_FILE` twin) and is a secret.
@@ -801,6 +814,15 @@ const schema = z.object({
     .enum(["akashic", "fake", "none"], { error: 'must be "akashic", "fake" or "none"' })
     .optional(),
   IP_CHANGE_REPOS: optional,
+  // Repositories an agent may open draft fix pull requests against (spec 117); separate from
+  // IP_CHANGE_REPOS. Same token as the other lists.
+  IP_AGENT_PR_REPOS: optional,
+  IP_AGENT_PR_DAILY_MAX: z.coerce
+    .number({ error: "must be a whole number from 0 to 1000 (0 is no cap)" })
+    .int({ error: "must be a whole number from 0 to 1000 (0 is no cap)" })
+    .min(0, { error: "must be a whole number from 0 to 1000 (0 is no cap)" })
+    .max(1000, { error: "must be a whole number from 0 to 1000 (0 is no cap)" })
+    .default(10),
   IP_GITHUB_TOKEN: optional,
   IP_GITHUB_API_URL: optional,
   // Golden sets of a deployment (spec 068): comma-separated `name=path` pairs. Each path is a
@@ -1678,7 +1700,7 @@ const HISTORY_REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$
  * missing token refuses start-up; problems name the variable and the rule, never a value.
  */
 const readRepoList = (
-  name: "IP_HISTORY_REPOS" | "IP_CHANGE_REPOS",
+  name: "IP_HISTORY_REPOS" | "IP_CHANGE_REPOS" | "IP_AGENT_PR_REPOS",
   list: string | undefined,
   e: {
     readonly IP_GITHUB_TOKEN?: string | undefined;
@@ -1721,14 +1743,16 @@ const readGithub = (
   e: {
     readonly IP_HISTORY_REPOS?: string | undefined;
     readonly IP_CHANGE_REPOS?: string | undefined;
+    readonly IP_AGENT_PR_REPOS?: string | undefined;
     readonly IP_GITHUB_TOKEN?: string | undefined;
     readonly IP_GITHUB_API_URL?: string | undefined;
   },
   problems: string[],
-): { history: Config["history"]; change: Config["change"] } => {
+): { history: Config["history"]; change: Config["change"]; agentPr: Config["agentPr"] } => {
   if (
     e.IP_HISTORY_REPOS === undefined &&
     e.IP_CHANGE_REPOS === undefined &&
+    e.IP_AGENT_PR_REPOS === undefined &&
     (e.IP_GITHUB_API_URL !== undefined || e.IP_GITHUB_TOKEN !== undefined)
   ) {
     problems.push(
@@ -1750,7 +1774,15 @@ const readGithub = (
     problems,
     e.IP_HISTORY_REPOS !== undefined,
   );
-  return { history, change };
+  const agentPr = readRepoList(
+    "IP_AGENT_PR_REPOS",
+    e.IP_AGENT_PR_REPOS,
+    e,
+    "a token with Contents and Pull requests write",
+    problems,
+    e.IP_HISTORY_REPOS !== undefined || e.IP_CHANGE_REPOS !== undefined,
+  );
+  return { history, change, agentPr };
 };
 
 /** Names the built-in sources use; an MCP source may not take one (spec 071 D3). */
@@ -3356,7 +3388,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
   } else if (e.IP_FAKE_SOURCE_CONTROL_PORT !== undefined) {
     problems.push("IP_FAKE_SOURCE_CONTROL_PORT: is only allowed with IP_FAKE_SOURCE=true");
   }
-  const { history, change } = readGithub(e, problems);
+  const { history, change, agentPr } = readGithub(e, problems);
   let knowledge: Config["knowledge"] = null;
   if (e.IP_KNOWLEDGE_STORE === "akashic") {
     if (akashic === null) {
@@ -3977,6 +4009,8 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     history,
     knowledge,
     change,
+    agentPr,
+    agentPrDailyMax: e.IP_AGENT_PR_DAILY_MAX,
     mcpSources,
     evalSets,
     runtime,

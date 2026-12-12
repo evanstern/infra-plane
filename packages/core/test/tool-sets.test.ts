@@ -125,12 +125,12 @@ describe("default agent tool set", () => {
             !INVESTIGATOR_ONLY_OPERATIONS.includes(id),
         ),
     );
-    // 41 before the four storage operations (spec 060), 45 before the four log operations (spec 061), 51 with list_secrets (spec 057) and list_deploys (spec 058), 52 with host_access_list (spec 064), 53 with list_drift_checks (spec 073), 55 with list_routes and list_dns_records (spec 074), 59 with the four resource, transcode, console and grow operations (spec 062), 60 with gateway_upstreams_list (spec 077), 61 with list_expiry (spec 065), 62 with list_image_updates (spec 075), 64 with vm_preview and list_vm_proposals (spec 076; vm_propose is operator-only), 65 with backup_skip_list (spec 081), plus list_incidents and get_incident (spec 066), 69 with search_engine and fetch_engine_item (spec 083), 70 with storage_rescan (spec 082).
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(70);
+    // 41 before the four storage operations (spec 060), 45 before the four log operations (spec 061), 51 with list_secrets (spec 057) and list_deploys (spec 058), 52 with host_access_list (spec 064), 53 with list_drift_checks (spec 073), 55 with list_routes and list_dns_records (spec 074), 59 with the four resource, transcode, console and grow operations (spec 062), 60 with gateway_upstreams_list (spec 077), 61 with list_expiry (spec 065), 62 with list_image_updates (spec 075), 64 with vm_preview and list_vm_proposals (spec 076; vm_propose is operator-only), 65 with backup_skip_list (spec 081), plus list_incidents and get_incident (spec 066), 69 with search_engine and fetch_engine_item (spec 083), 70 with storage_rescan (spec 082), 71 with forge_open_fix_pr (spec 117).
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(71);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 
-  it("offers all 35 when the hypervisor has every feature and a runtime, health, catalog, dependency and drift service exist (no alerts), and drops get_task_log without taskLog", () => {
+  it("offers all 36 when the hypervisor has every feature and a runtime, health, catalog, dependency and drift service exist (no alerts), and drops get_task_log without taskLog", () => {
     const full = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
       runtime: {} as never,
@@ -139,7 +139,7 @@ describe("default agent tool set", () => {
       dependencies: {} as never,
       drift: {} as never,
     });
-    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(35);
+    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(36);
     // The two host hygiene operations (spec 048) need a hygiene service as well.
     const withHygiene = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
@@ -149,8 +149,8 @@ describe("default agent tool set", () => {
       dependencies: {} as never,
       hygiene: {} as never,
     });
-    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withHygiene)).toHaveLength(36);
-    // With the alert and detector services (spec 059) the three alert reads join: 35.
+    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withHygiene)).toHaveLength(37);
+    // With the alert and detector services (spec 059) the three alert reads join: 36.
     const withAlerts = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
       runtime: {} as never,
@@ -162,7 +162,7 @@ describe("default agent tool set", () => {
     const withIds = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withAlerts).map(
       (o) => o.id,
     );
-    expect(withIds).toHaveLength(35);
+    expect(withIds).toHaveLength(36);
     expect(withIds).toEqual(
       expect.arrayContaining(["list_alert_groups", "get_alert_group", "list_detectors"]),
     );
@@ -181,12 +181,12 @@ describe("default agent tool set", () => {
     ).toEqual(
       expect.arrayContaining(["query_logs", "count_logs", "log_patterns", "draft_log_query"]),
     );
-    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withLogs)).toHaveLength(40);
+    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withLogs)).toHaveLength(41);
     const off = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: false }) } as never,
     });
     const ids = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, off).map((o) => o.id);
-    expect(ids).toHaveLength(23);
+    expect(ids).toHaveLength(24);
     expect(ids).not.toContain("get_task_log");
   });
 
@@ -201,7 +201,7 @@ describe("default agent tool set", () => {
     const without = portFeatures({ hypervisor: hv, runtime: {} as never, health: {} as never });
     const ids = (f: typeof without) =>
       resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, f).map((o) => o.id);
-    expect(ids(without)).toHaveLength(29);
+    expect(ids(without)).toHaveLength(30);
     for (const id of ["list_services", "get_service", "get_coverage"]) {
       expect(ids(without)).not.toContain(id);
       expect(ids(withCatalog)).toContain(id);
@@ -215,7 +215,7 @@ describe("default agent tool set", () => {
       runtime: {} as never,
     });
     const ids = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, none).map((o) => o.id);
-    expect(ids).toHaveLength(27);
+    expect(ids).toHaveLength(28);
     expect(ids).not.toContain("get_health_report");
     expect(ids).not.toContain("get_entity_health");
   });
@@ -225,7 +225,7 @@ describe("default agent tool set", () => {
       hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
     });
     const ids = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, none).map((o) => o.id);
-    expect(ids).toHaveLength(24);
+    expect(ids).toHaveLength(25);
     for (const id of ["list_runtime_hosts", "get_stack", "get_workload_logs"]) {
       expect(ids).not.toContain(id);
       expect(operationRegistry.get(id)?.effect).toBe("read");
@@ -238,7 +238,7 @@ describe("resolveKeyToolSet", () => {
   it("null and undefined mean the default set", () => {
     for (const id of [null, undefined]) {
       const r = resolveKeyToolSet(operationRegistry, id, full);
-      expect(r.operations).toHaveLength(24);
+      expect(r.operations).toHaveLength(25);
       expect(r.warning).toBeUndefined();
       expect(r.registry.get("whoami")).toBeDefined();
     }

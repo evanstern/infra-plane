@@ -267,6 +267,7 @@ describe("/api", () => {
         "id",
         "lastUsedAt",
         "name",
+        "prRepos",
         "prefix",
         "revokedAt",
         "toolSet",

@@ -87,6 +87,8 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_incident",
     "schedule_list",
     "schedule_runs",
+    // Opens a draft fix pull request (spec 117); refused when IP_AGENT_PR_REPOS is unset.
+    "forge_open_fix_pr",
   ],
 };
 

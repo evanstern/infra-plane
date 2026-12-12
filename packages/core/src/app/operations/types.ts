@@ -135,6 +135,16 @@ export interface OperationServices {
   readonly knowledgeStore?: KnowledgeStorePort;
   /** The forge write side and the repositories a runbook change may target (spec 072 D4, D6). */
   readonly forgeChange?: ForgeChangeConfig;
+  /** The forge write side for agent fix pull requests; absent: the operation refuses (spec 117 D2). */
+  readonly agentPr?: AgentPrConfig;
+}
+
+export interface AgentPrConfig {
+  readonly port: ForgeChangePort;
+  /** `owner/name` of every repository a fix pull request may target (IP_AGENT_PR_REPOS). */
+  readonly repos: readonly string[];
+  /** Pull requests one agent key may open per rolling 24 hours; 0 is no cap. */
+  readonly dailyMax: number;
 }
 
 export interface ForgeChangeConfig {

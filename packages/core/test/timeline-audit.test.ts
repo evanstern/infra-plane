@@ -72,6 +72,37 @@ describe("audit event source", () => {
     expect(events[1]?.summary).toBe("Proposed disk grow of vm:101");
   });
 
+  it("maps a settled fix pull request, with its actor, link and a context entity (spec 117 D11)", async () => {
+    const { add, list } = setup();
+    const args = {
+      title: "Pin the relay image",
+      contextIds: ["opaque-ref", "vm:101"],
+      files: [{ path: "a.yaml", content: "x" }],
+    };
+    // The intent entry has no pull request yet and maps to nothing.
+    await add({ tool: "forge_open_fix_pr", actor: agent, outcome: "allowed", args }, 1);
+    await add(
+      {
+        tool: "forge_open_fix_pr",
+        actor: agent,
+        args,
+        target: { repo: "demo/infra", prNumber: 7, prUrl: "https://forge.example.internal/pr/7" },
+      },
+      2,
+    );
+    const events = await list({ kinds: ["fix-pr.opened"] });
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      kind: "fix-pr.opened",
+      actor: agent,
+      entity: "vm:101",
+      link: "https://forge.example.internal/pr/7",
+      summary: "Pull request opened in demo/infra: Pin the relay image",
+    });
+    expect(await list({ actor: "agent:key-example-01" })).toHaveLength(1);
+    expect(await list({ actor: "agent:someone-else" })).toHaveLength(0);
+  });
+
   it("maps each tool to its kind, entity, link and summary", async () => {
     const { add, list } = setup();
     const plan = await add(
@@ -354,6 +385,7 @@ describe("audit event source", () => {
         "apply_change.outcome",
         "approve",
         "backups.record_proof",
+        "forge_open_fix_pr",
         "plan_change",
         "reject",
         ...SCHEDULE_TOOLS,

@@ -796,6 +796,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(transcodes ? { transcodes } : {}),
     ...(capture.knowledgeStore ? { knowledgeStore: capture.knowledgeStore } : {}),
     ...(capture.forgeChange ? { forgeChange: capture.forgeChange } : {}),
+    ...(capture.agentPr ? { agentPr: capture.agentPr } : {}),
     qaCapture: createQaCapture({
       store: deps.store,
       registry: operationRegistry,

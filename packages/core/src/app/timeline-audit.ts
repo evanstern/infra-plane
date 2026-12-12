@@ -20,6 +20,8 @@ const TOOL_KINDS = {
   "backups.record_proof": "restore-proof.recorded",
   "agent_key.create": "agent-key.created",
   "agent_key.revoke": "agent-key.revoked",
+  // An agent's or operator's draft fix pull request (spec 117 D11); only the settled entry maps.
+  forge_open_fix_pr: "fix-pr.opened",
   // Schedule writes (spec 047 D8): the API audits `schedule.<verb>`, the operation layer
   // `schedule_<verb>`. `run_now` is left out: the run itself is the schedule-runs event.
   "schedule.create": "schedule.change",
@@ -159,6 +161,30 @@ const mapEntry = (entry: AuditEntry): TimelineEvent | null => {
   let kind: TimelineKind = TOOL_KINDS[tool];
   let link: string | null = planLink(entry.planId);
   let summary: string;
+
+  if (tool === "forge_open_fix_pr") {
+    const url = str(entry.target?.prUrl);
+    if (url === null) return null; // the intent entry has no pull request yet
+    const args = asRecord(entry.args);
+    const ids = Array.isArray(args.contextIds) ? args.contextIds : [];
+    const ctxEntity =
+      ids.map((i) => (typeof i === "string" ? parseEntityKey(i) : null)).find((k) => k !== null) ??
+      null;
+    return {
+      id: eventId(entry.id),
+      at: isoOf(entry.at),
+      kind: "fix-pr.opened",
+      actor: entry.actor,
+      via: (entry as { via?: unknown }).via === "assistant" ? "assistant" : null,
+      summary: oneLine(
+        `Pull request opened in ${str(entry.target?.repo) ?? "a repository"}: ${str(args.title) ?? "a fix"}`,
+      ),
+      entity: ctxEntity,
+      outcome: null,
+      link: url,
+      source: AUDIT_SOURCE_NAME,
+    };
+  }
 
   const verb = scheduleVerbOf(tool);
   if (verb !== null) {

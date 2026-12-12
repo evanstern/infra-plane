@@ -23,6 +23,8 @@ export interface AgentKeyRecord extends StoredRecord {
   readonly toolSet?: string | null;
   /** Gateway upstream names the key may reach, or `*` (spec 077 D4); absent on old records. */
   readonly upstreams?: readonly string[];
+  /** Repositories the key may open fix pull requests against (spec 117 D2); absent or empty: all. */
+  readonly prRepos?: readonly string[];
 }
 
 /** The public view of a key: everything except the hash. */
@@ -38,6 +40,8 @@ export interface AgentKeyView {
   readonly toolSet: string | null;
   /** Gateway upstreams the key may reach: names, or `*`. Absent or empty means none (spec 077 D4). */
   readonly upstreams?: readonly string[];
+  /** Repositories the key may open fix pull requests against; empty means the deployment list. */
+  readonly prRepos?: readonly string[];
 }
 
 export interface AgentKeyService {
@@ -47,6 +51,7 @@ export interface AgentKeyService {
     createdBy: string,
     toolSet?: string | null,
     upstreams?: readonly string[],
+    prRepos?: readonly string[],
   ): Promise<{ key: AgentKeyView; secret: string }>;
   list(): Promise<AgentKeyView[]>;
   /** Idempotent: revoking a revoked key returns it unchanged. Null when the id is unknown. */
@@ -84,6 +89,7 @@ const toView = (r: AgentKeyRecord): AgentKeyView => ({
   lastUsedAt: r.lastUsedAt,
   toolSet: r.toolSet ?? null,
   upstreams: r.upstreams ?? [],
+  prRepos: r.prRepos ?? [],
 });
 
 export class AgentKeyNameError extends Error {
@@ -110,7 +116,7 @@ export const createAgentKeyService = (
   };
 
   return {
-    async create(name, createdBy, toolSet = null, upstreams = []) {
+    async create(name, createdBy, toolSet = null, upstreams = [], prRepos = []) {
       const trimmed = name.trim();
       if (trimmed === "" || trimmed.length > MAX_NAME) {
         throw new AgentKeyNameError(`key name must be 1 to ${MAX_NAME} characters`);
@@ -129,6 +135,7 @@ export const createAgentKeyService = (
         lastUsedAt: null,
         toolSet,
         upstreams: [...new Set(upstreams.map((u) => u.trim()).filter((u) => u !== ""))],
+        prRepos: [...new Set(prRepos.map((u) => u.trim()).filter((u) => u !== ""))],
       };
       await store.put("agent-key", record);
       return { key: toView(record), secret };
