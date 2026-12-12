@@ -34,6 +34,8 @@ const TOOL_KINDS = {
   schedule_pause: "schedule.change",
   schedule_resume: "schedule.change",
   schedule_delete: "schedule.change",
+  // One item per finished run of a runbook (spec 118 D9), linking to the run.
+  "runbook.run.finished": "runbook.run",
 } as const satisfies Record<string, TimelineKind>;
 
 type MappedTool = keyof typeof TOOL_KINDS;
@@ -182,6 +184,28 @@ const mapEntry = (entry: AuditEntry): TimelineEvent | null => {
       entity: ctxEntity,
       outcome: null,
       link: url,
+      source: AUDIT_SOURCE_NAME,
+    };
+  }
+
+  if (tool === "runbook.run.finished") {
+    const title = str(asRecord(entry.args).runbookTitle);
+    const runId = str(entry.target?.runId);
+    const runbookId = str(entry.target?.runbookId);
+    const ent = str(entry.target?.entity);
+    return {
+      id: eventId(entry.id),
+      at: isoOf(entry.at),
+      kind: "runbook.run",
+      actor: entry.actor,
+      via: (entry as { via?: unknown }).via === "assistant" ? "assistant" : null,
+      summary: oneLine(`Finished a run of ${title ? `runbook ${title}` : "a runbook"}`),
+      entity: ent === null ? null : parseEntityKey(ent),
+      outcome: "ok",
+      link:
+        runId && runbookId
+          ? `/agents/runbooks/${encodeURIComponent(runbookId)}?run=${encodeURIComponent(runId)}`
+          : null,
       source: AUDIT_SOURCE_NAME,
     };
   }

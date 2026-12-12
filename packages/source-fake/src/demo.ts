@@ -38,6 +38,56 @@ export const DEMO_CORPUS: readonly FakeItemSeed[] = [
     hitWords: ["restart", "reboot", "restarting", "rebooting"],
   },
   {
+    id: "runbook-snapshot-vm",
+    title: "Runbook: snapshot a VM",
+    locator: "runbooks/snapshot-vm.md",
+    url: "https://example.internal/docs/runbooks/snapshot-vm",
+    // An executable runbook (spec 118). Its hit words are the fence word only, so questions in
+    // the other walks never retrieve it; the Runbooks list finds it by searching for that word.
+    content: `# Runbook: snapshot a VM
+
+Take a snapshot of a VM before a change, after reading its state. Run it from the VM's Docs tab.
+
+\`\`\`infra-plane-params
+entity:
+  description: The VM to snapshot, as vm:<id>
+snapshot:
+  description: Name of the snapshot to take
+  default: runbook-snapshot
+\`\`\`
+
+## 1. Read the VM
+
+\`\`\`infra-plane tool=get_vm title="Read the VM"
+vmid: "{{vmid}}"
+\`\`\`
+
+## 2. See the snapshots it already has
+
+\`\`\`infra-plane tool=list_snapshots title="List snapshots"
+vmid: "{{vmid}}"
+\`\`\`
+
+## 3. Take the snapshot
+
+This proposes a plan. Approve it on its plan page; the run waits for the result.
+
+\`\`\`infra-plane tool=plan_change title="Take the snapshot"
+action: snapshot.create
+vmid: "{{vmid}}"
+params:
+  name: "{{snapshot}}"
+\`\`\`
+
+## 4. A step that cannot run
+
+\`\`\`infra-plane tool=not_a_tool title="Unknown tool"
+a: 1
+\`\`\`
+`,
+    hitWords: ["infra", "plane"],
+  },
+  {
     id: "network",
     title: "Network layout",
     locator: "docs/network.md",

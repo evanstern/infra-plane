@@ -89,6 +89,10 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "schedule_runs",
     // Opens a draft fix pull request (spec 117); refused when IP_AGENT_PR_REPOS is unset.
     "forge_open_fix_pr",
+    // Runbooks and their runs (spec 118 D7): agents read; only an operator runs.
+    "runbook_list",
+    "runbook_get",
+    "runbook_get_run",
   ],
 };
 
@@ -167,6 +171,11 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   "schedule_resume",
   "schedule_delete",
   "schedule_run_now",
+  // Executable runbooks (spec 118 D7): an operator starts, steps and skips a run; an agent
+  // running a runbook is a later card.
+  "runbook_start_run",
+  "runbook_run_step",
+  "runbook_skip_step",
   // Knowledge capture (spec 072, ADR-0051): the operator confirms the exact entry or the diff.
   // The forge's review is the gate for a runbook change; no agent key writes knowledge.
   "knowledge_capture_lesson",

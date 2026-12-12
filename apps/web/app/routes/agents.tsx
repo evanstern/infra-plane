@@ -12,6 +12,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { ReportsSection } from "~/components/reports/reports-section";
+import { RunbooksSection } from "~/components/runbooks/runbooks-section";
 import { SchedulesSection } from "~/components/schedules/schedules-section";
 import { SignInCard } from "~/components/sign-in-card";
 import { isRunFinal, runKindLabel, toolCallsText } from "~/lib/agents";
@@ -30,6 +31,7 @@ import {
   type ScheduleList,
   type SignedOut,
 } from "~/lib/api";
+import { getRunbooks, type RunbookListView } from "~/lib/runbooks";
 import { agentsView } from "~/lib/views";
 import type { Route } from "./+types/agents";
 
@@ -62,12 +64,13 @@ async function loadRuns(): Promise<RunsData> {
  */
 export async function clientLoader() {
   return loadSignedIn(async () => {
-    const [runs, schedules, reports] = await Promise.allSettled([
+    const [runs, schedules, reports, runbooks] = await Promise.allSettled([
       loadRuns(),
       getSchedules(),
       listReports(),
+      getRunbooks(),
     ]);
-    for (const r of [runs, schedules, reports]) {
+    for (const r of [runs, schedules, reports, runbooks]) {
       if (r.status === "rejected" && r.reason instanceof ApiError && r.reason.status === 401) {
         throw r.reason;
       }
@@ -76,10 +79,12 @@ export async function clientLoader() {
       runs: runs.status === "fulfilled" ? runs.value : null,
       schedules: schedules.status === "fulfilled" ? schedules.value : null,
       reports: reports.status === "fulfilled" ? reports.value : null,
+      runbooks: runbooks.status === "fulfilled" ? runbooks.value : null,
     } satisfies {
       runs: RunsData | null;
       schedules: ScheduleList | null;
       reports: ReportList | null;
+      runbooks: RunbookListView | null;
     };
   });
 }
@@ -136,6 +141,18 @@ function AgentsView({
           </h2>
           <p data-slot="schedules-unavailable" className="text-sm text-fg-muted">
             Schedules could not be loaded. Reload the page to try again.
+          </p>
+        </section>
+      )}
+      {loaderData.runbooks ? (
+        <RunbooksSection initial={loaderData.runbooks} />
+      ) : (
+        <section aria-labelledby="runbooks-heading" className="space-y-2">
+          <h2 id="runbooks-heading" className="text-lg font-semibold">
+            Runbooks
+          </h2>
+          <p data-slot="runbooks-unavailable" className="text-sm text-fg-muted">
+            Runbooks could not be loaded. Reload the page to try again.
           </p>
         </section>
       )}

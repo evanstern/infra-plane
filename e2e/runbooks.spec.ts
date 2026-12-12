@@ -1,0 +1,85 @@
+// End-to-end walk of specs/118-executable-runbooks (SC8), against the demo stack:
+//   docker compose -f deploy/compose.demo.yaml up -d --build --wait
+// From the Docs tab of the stopped VM demo-off (9004) it runs the demo runbook "Runbook: snapshot a
+// VM": two read steps, one write step that proposes a plan (a snapshot, which leaves the VM
+// stopped and on node-b), and one block that cannot run. The snapshot name is unique per run, so a
+// second walk on the same stack does not collide. CI only; not run locally.
+import { expect, type Page, test } from "@playwright/test";
+
+const TITLE = "Runbook: snapshot a VM";
+const SNAPSHOT = `e2e-rb-${Date.now().toString(36)}`;
+
+async function signIn(page: Page, returnTo: string): Promise<void> {
+  await page.goto(`/auth/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
+  await expect(page.getByRole("main")).toBeVisible();
+}
+
+const step = (page: Page, n: number) => page.locator("[data-slot=runbook-step]").nth(n);
+
+test.describe("runbooks walk", () => {
+  test("run the demo runbook from a VM's Docs tab to a finished run", async ({ page }) => {
+    test.setTimeout(180_000);
+    await signIn(page, "/estate/vms/9004");
+
+    // The Docs tab lists the runbook with a Run action.
+    await page
+      .getByRole("navigation", { name: "Tabs" })
+      .getByRole("link", { name: "Docs", exact: true })
+      .click();
+    const list = page.getByRole("list", { name: "Runbooks" });
+    await expect(list.getByRole("link", { name: TITLE })).toBeVisible();
+
+    // Run asks for the parameters, with `entity` already filled.
+    await list.getByRole("button", { name: `Run ${TITLE}` }).click();
+    const form = page.getByRole("form", { name: "Run runbook" });
+    await expect(form.getByLabel("entity")).toHaveValue("vm:9004");
+    await form.getByLabel("snapshot").fill(SNAPSHOT);
+    await form.getByRole("button", { name: "Start run" }).click();
+
+    // The run page: three runnable steps and the one that cannot run.
+    await expect(page).toHaveURL(/\/agents\/runbooks\/.+\?run=/);
+    await expect(page.getByRole("heading", { name: TITLE, level: 1 })).toBeVisible();
+    await expect(page.locator("[data-slot=runbook-step]")).toHaveCount(4);
+    await expect(step(page, 3)).toContainText("This step cannot run");
+
+    // Consecutive reads run on and stop before the write.
+    await page.getByRole("button", { name: "Run to next write" }).click();
+    await expect(step(page, 0)).toHaveAttribute("data-state", "succeeded");
+    await expect(step(page, 1)).toHaveAttribute("data-state", "succeeded");
+    await expect(step(page, 2)).toHaveAttribute("data-state", "pending");
+
+    // The write previews first; confirming proposes the plan and the step waits for it.
+    await step(page, 2).getByRole("button", { name: "Run step" }).click();
+    await expect(step(page, 2).locator("[data-slot=step-preview]")).toContainText(
+      "snapshot.create",
+    );
+    await expect(step(page, 2)).toHaveAttribute("data-state", "pending");
+    await step(page, 2).getByRole("button", { name: "Confirm and propose the plan" }).click();
+    await expect(step(page, 2)).toHaveAttribute("data-state", "waiting-plan");
+    const runUrl = page.url();
+
+    // The plan is approved and applied on its own page, as any plan is.
+    await step(page, 2).getByRole("link", { name: "Open the plan to approve it" }).click();
+    await page.waitForURL(/\/plans\/[^/]+$/);
+    await page.getByRole("button", { name: "Approve" }).click();
+    await expect(page.getByLabel("Plan status: approved")).toBeVisible();
+    await page.getByRole("button", { name: "Apply" }).click();
+    await expect(page.getByLabel("Plan status: applied")).toBeVisible({ timeout: 40_000 });
+
+    // Back on the run, the step records the plan's final state and the run is finished.
+    await page.goto(runUrl);
+    await expect(step(page, 2)).toHaveAttribute("data-state", "succeeded", { timeout: 20_000 });
+    await expect(page.locator("[data-slot=run-banner]")).toContainText("Run finished");
+
+    // The Timeline shows the run as one item.
+    await page.goto("/timeline?kind=runbook.run");
+    await expect(
+      page.getByText("Finished a run of runbook Runbook: snapshot a VM").first(),
+    ).toBeVisible();
+
+    // The Agents page lists the runbook with its last run.
+    await page.goto("/agents");
+    const table = page.getByRole("table", { name: "Runbooks" });
+    await expect(table.getByRole("row", { name: new RegExp(TITLE) })).not.toContainText("never");
+  });
+});

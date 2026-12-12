@@ -73,6 +73,7 @@ export * from "./app/qa-tools.js";
 export * from "./app/reports/index.js";
 export * from "./app/rightsizing.js";
 export * from "./app/run-pull-requests.js";
+export * from "./app/runbooks/index.js";
 export * from "./app/runtime-inventory.js";
 export * from "./app/runtime-logs.js";
 export * from "./app/runtime-views.js";

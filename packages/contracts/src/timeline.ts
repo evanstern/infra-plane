@@ -18,6 +18,7 @@ export const TIMELINE_KINDS = [
   "notification.sent",
   "schedule.run",
   "schedule.change",
+  "runbook.run",
   "storage.remount",
   "report.written",
   "deploy.started",

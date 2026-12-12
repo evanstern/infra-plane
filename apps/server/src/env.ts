@@ -52,6 +52,7 @@ import type {
   Reconciler,
   RecordStorePort,
   ReportService,
+  RunbookService,
   RuntimeInventoryService,
   SchedulerService,
   SecretsService,
@@ -231,6 +232,8 @@ export interface AppServices extends AppDeps {
   readonly evals: EvalService;
   /** Runbook search and document reads over the document sources (spec 053). */
   readonly documents: DocumentService;
+  /** Executable runbooks and their runs (spec 118). */
+  readonly runbooks: RunbookService;
   /** Capture from a conversation: draft, submit, open a research item (spec 072). */
   readonly qaCapture: QaCapture;
   /** Where lessons and decisions are written (spec 072); absent: those captures are off. */

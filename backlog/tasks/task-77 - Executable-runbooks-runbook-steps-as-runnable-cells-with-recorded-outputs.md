@@ -1,10 +1,11 @@
 ---
 id: TASK-77
 title: 'Executable runbooks: runbook steps as runnable cells with recorded outputs'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:53:01Z'
+updated_date: '2026-12-12T15:18:35Z'
 labels:
   - placeholder
   - roadmap
@@ -37,4 +38,8 @@ ordinal: 76000
 
 <!-- SECTION:NOTES:BEGIN -->
 Product design (TASK-96): Lives on the Agents page under Runbooks and as a runbook page; an entity's Docs tab links a runbook with a Run action (docs/design/product/SPEC.md sections 7.2, 10, 14.4). Uses the steps pattern and tool row from TASK-92.
+
+Claimed by lane D. Spec 118 (specs/118-executable-runbooks), ADR-0074. Open questions (format; what a cell may run) put to Evan by decision cards 2026-12-12; building on the recommendations: Markdown with fenced infra-plane cells; infra-plane tools only (writes become plans).
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 <!-- SECTION:NOTES:END -->

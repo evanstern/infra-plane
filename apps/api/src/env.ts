@@ -45,6 +45,7 @@ import type {
   Reconciler,
   RecordStorePort,
   ReportService,
+  RunbookService,
   RuntimeInventoryService,
   SchedulerService,
   SecretsService,
@@ -142,6 +143,8 @@ export interface ApiServices {
   /** Transcodes of the media servers placed on a VM; absent when none is configured (spec 062). */
   readonly transcodes?: VmTranscodesService;
   readonly scheduler: SchedulerService;
+  /** Executable runbooks and their runs (spec 118). */
+  readonly runbooks: RunbookService;
   /** Configured agent runtimes and the runs started on them (spec 052). */
   readonly agentRuntimes: AgentRuntimeService;
   readonly agentRuns: AgentRunService;

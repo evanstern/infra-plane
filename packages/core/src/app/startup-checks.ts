@@ -43,6 +43,8 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "iac-apply": [],
   // A ring of engine calls per engine, written over by compare-and-set (spec 082 D2).
   "engine-call": ["conditionalWrite"],
+  // A run is updated as each step finishes and as its plan settles (spec 118).
+  "runbook-run": ["conditionalWrite"],
   // A ring of reads, and one record per finding that is updated as a summary or a bump arrives (spec 075).
   "image-update-check": ["conditionalWrite"],
   "image-update": ["conditionalWrite"],

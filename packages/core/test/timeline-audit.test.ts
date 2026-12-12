@@ -24,6 +24,7 @@ const SCHEDULE_TOOLS = [
   "schedule_pause",
   "schedule_resume",
   "schedule_delete",
+  "runbook.run.finished",
 ];
 const target = { adapter: "stub", node: "node-a", vmid: 101, name: "vm-example-01" };
 

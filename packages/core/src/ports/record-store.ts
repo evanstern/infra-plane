@@ -44,7 +44,8 @@ export type RecordType =
   | "mcp-upstream"
   | "vm-proposal"
   | "iac-apply"
-  | "engine-call";
+  | "engine-call"
+  | "runbook-run";
 
 /** Every stored record has a store-independent id and a version for compare-and-set. */
 export interface StoredRecord {

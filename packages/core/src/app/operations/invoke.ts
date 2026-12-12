@@ -67,6 +67,10 @@ export interface InvokeOptions {
   readonly reason?: string;
   /** The turn's display state, in the chat tool loop (spec 039). */
   readonly displays?: DisplayHost;
+  /** Merged into the audit `target` of every entry of the call (a runbook run's id, spec 118 D9). */
+  readonly targetExtra?: Readonly<Record<string, unknown>>;
+  /** Called with the id of the call's outcome entry (spec 118 D5). */
+  readonly onOutcomeEntry?: (entryId: string) => void;
 }
 
 export const invokeOperation = async (
@@ -81,11 +85,13 @@ export const invokeOperation = async (
   if (!parsed.success) return { kind: "invalid", issues: parsed.error.issues };
   const input = parsed.data;
   const { audit } = opts.services;
+  const withExtra = (t: Readonly<Record<string, unknown>> | null) =>
+    opts.targetExtra === undefined ? t : { ...(t ?? {}), ...opts.targetExtra };
   const base = {
     surface: opts.surface,
     tool: op.id,
     args: input,
-    target: op.audit?.target?.(input) ?? null,
+    target: withExtra(op.audit?.target?.(input) ?? null),
     planId: op.audit?.planId?.(input) ?? null,
     ...(opts.via === undefined ? {} : { via: opts.via }),
     ...(opts.conversationId === undefined ? {} : { conversationId: opts.conversationId }),
@@ -119,23 +125,27 @@ export const invokeOperation = async (
       result.id.startsWith("urn:infra-plane:plan:")
         ? result.id
         : null;
-    await audit.record({
+    const done = await audit.record({
       ...base,
       ...(created ? { planId: created } : {}),
-      ...(op.audit?.resultTarget ? { target: op.audit.resultTarget(result) ?? base.target } : {}),
+      ...(op.audit?.resultTarget
+        ? { target: withExtra(op.audit.resultTarget(result)) ?? base.target }
+        : {}),
       actor: opts.actor,
       outcome: "succeeded",
     });
+    opts.onOutcomeEntry?.(done.id);
     return { kind: "ok", value: result };
   } catch (err) {
     const refused = err instanceof OperationRefusal;
     const reason = err instanceof Error ? err.message : "tool failed";
-    await audit.record({
+    const entry = await audit.record({
       ...base,
       actor: opts.actor,
       outcome: refused ? "refused" : "failed",
       reason,
     });
+    opts.onOutcomeEntry?.(entry.id);
     if (err instanceof OperationRefusal) {
       return { kind: "refused", code: err.code, message: reason, detail: err.detail };
     }

@@ -53,6 +53,7 @@ import type { NetworkService } from "../network/service.js";
 import type { ProvisioningService } from "../provisioning/service.js";
 import type { Qa } from "../qa.js";
 import type { QaReview } from "../qa-review.js";
+import type { RunbookService } from "../runbooks/service.js";
 import type { RuntimeInventoryService } from "../runtime-inventory.js";
 import type { SchedulerService } from "../scheduler/service.js";
 import type { SecretsService } from "../secrets.js";
@@ -129,6 +130,8 @@ export interface OperationServices {
   readonly agentRuns?: AgentRunService;
   /** Runbook search and document reads over the document sources (spec 053 D5). */
   readonly documents?: DocumentService;
+  /** Executable runbooks and their runs (spec 118). */
+  readonly runbooks?: RunbookService;
   /** VM resource views (spec 062); the operations build one over the hypervisor when absent. */
   readonly vmResources?: VmResourcesService;
   /** Where lessons and decisions are written (spec 072 D3); absent: those captures are off. */

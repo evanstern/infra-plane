@@ -34,6 +34,7 @@ import {
   createQaCapture,
   createQaConfirmations,
   createQaReview,
+  createRunbookService,
   createVmProposer,
   createVmResourcesService,
   createVmTranscodes,
@@ -739,6 +740,12 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
   // A scheduler built at start-up (before this app) runs `digest.weekly` through its binding.
   deps.reportBinding?.bind(reports);
   const qaService: Qa = deps.qaService ?? buildQaService(deps, qaPorts, () => services);
+  const documents = createDocumentService({
+    sources: qaPorts.sources,
+    deadlineMs: qaPorts.sourceDeadlineMs,
+    clock: deps.clock,
+    runbookMatch: deps.config.runbookMatch,
+  });
   const services: AppServices = {
     ...deps,
     sessions: createSessionManager({
@@ -812,11 +819,14 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         services: () => services,
         clock: deps.clock,
       }),
-    documents: createDocumentService({
-      sources: qaPorts.sources,
-      deadlineMs: qaPorts.sourceDeadlineMs,
+    documents,
+    // Executable runbooks (spec 118): runs are records; every step is an operation call.
+    runbooks: createRunbookService({
+      store: deps.store,
+      documents,
+      registry: operationRegistry,
+      services: () => services,
       clock: deps.clock,
-      runbookMatch: deps.config.runbookMatch,
     }),
     scheduler:
       deps.scheduler ??
