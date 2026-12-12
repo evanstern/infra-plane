@@ -218,7 +218,7 @@ describe("judgeAnswer, sentences with several citations", () => {
           ...first,
           citations: first.citations.map((c) =>
             c.handle === "S1"
-              ? { ...c, level1: "fail" as const, level3: "not-verified" as const }
+              ? { ...c, level2: "fail" as const, level3: "not-verified" as const }
               : c,
           ),
         },
