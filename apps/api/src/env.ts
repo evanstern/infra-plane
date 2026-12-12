@@ -12,6 +12,7 @@ import type {
   CoverageService,
   Gate,
   HealthService,
+  HygieneService,
   HypervisorPort,
   IdentityPort,
   InboxService,
@@ -51,6 +52,8 @@ export interface ApiServices {
   readonly runtime?: RuntimeInventoryService;
   /** The health service; absent when no health source and no runtime is configured (spec 045). */
   readonly health?: HealthService;
+  /** The host hygiene service; absent when no hygiene source is configured (spec 048). */
+  readonly hygiene?: HygieneService;
   /** The service catalog; absent when none is configured (spec 046). */
   readonly catalog?: CatalogService;
   /** The coverage matrix; absent when no catalog is configured (spec 046). */

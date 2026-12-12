@@ -21,7 +21,7 @@ const collect = async (ctx = ctxOf()): Promise<InboxItem[]> =>
 const ofKind = (items: InboxItem[], kind: string) => items.filter((i) => i.kind === kind);
 
 describe("the kind registry", () => {
-  it("has the nine kinds (six of D2, schedule.failed, the two check kinds of spec 045, and run.waiting of spec 052) with unique ids", () => {
+  it("has the ten kinds (six of D2, schedule.failed, the two check kinds of spec 045, hygiene.attention of spec 048, and run.waiting of spec 052) with unique ids", () => {
     expect(INBOX_KINDS.map((k) => k.id)).toEqual([
       "plan.pending",
       "backup.verification-failed",
@@ -32,6 +32,7 @@ describe("the kind registry", () => {
       "schedule.failed",
       "check.down",
       "check.silent",
+      "hygiene.attention",
       "run.waiting",
     ]);
   });

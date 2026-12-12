@@ -133,6 +133,10 @@ export const confirmationRecordSchema = z.object({
   /** The inverse to run on Undo, resolved when the write was made. */
   undo: z.object({ operation: z.string(), input: z.unknown() }).optional(),
   message: z.string().optional(),
+  /** "run" when the operation starts an agent run (spec 053 D3). */
+  mark: z.literal("run").optional(),
+  /** Where the confirmed write's result lives (spec 053: the new run's page). */
+  link: z.object({ href: z.string(), label: z.string() }).optional(),
 });
 export type ConfirmationRecord = z.infer<typeof confirmationRecordSchema>;
 

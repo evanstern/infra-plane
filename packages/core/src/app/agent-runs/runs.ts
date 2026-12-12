@@ -6,9 +6,16 @@
 // is only a clock, is seen like any other decision. Approval stays an operator action on the plan
 // page (R5): nothing here approves.
 import {
+  DEFAULT_RUN_KIND,
+  HYPOTHESES_MAX,
+  type HypothesisState,
+  type HypothesisView,
   isRunFinal,
   RUN_EVENTS_MAX,
+  RUNBOOKS_MAX,
+  type RunbookRefView,
   type RunEventView,
+  type RunKind,
   type RunState,
 } from "@infra-plane/contracts";
 import type { Actor } from "../../domain/audit.js";
@@ -22,7 +29,8 @@ import {
 import type { AgentRunEvent, AgentRunStatus, AgentRuntimePort } from "../../ports/agent-runtime.js";
 import { isPortError, type PortError } from "../../ports/errors.js";
 import type { RecordStorePort, StoredRecord } from "../../ports/record-store.js";
-import type { AgentRuntimeService } from "./runtimes.js";
+import { buildInvestigationTask, type InvestigationContext } from "./investigation-task.js";
+import { type AgentRuntimeRecord, type AgentRuntimeService, roleOf } from "./runtimes.js";
 
 /** Consecutive failed reads of a runtime after which the run is failed. */
 export const RUN_MAX_POLL_FAILURES = 10;
@@ -38,6 +46,14 @@ export interface AgentRunRecord extends StoredRecord {
   readonly externalRef: string | null;
   readonly task: string;
   readonly contextIds: readonly string[];
+  /** Absent in records made before kinds existed: a check (spec 053 D2). */
+  readonly kind?: RunKind;
+  /** What an investigation is about; absent or null for a check. */
+  readonly subject?: string | null;
+  /** Absent in older records: none. At most HYPOTHESES_MAX. */
+  readonly hypotheses?: readonly HypothesisView[];
+  /** Runbooks fetched; at most RUNBOOKS_MAX. */
+  readonly runbooks?: readonly RunbookRefView[];
   readonly idempotencyKey: string;
   readonly state: RunState;
   readonly startedBy: Actor;
@@ -63,6 +79,32 @@ export interface StartRunInput {
   readonly idempotencyKey?: string | undefined;
 }
 
+export interface StartInvestigationInput {
+  /** An inbox item id or an entity id. */
+  readonly subject: string;
+  /** Default: the one active runtime with the investigator role. */
+  readonly runtimeId?: string | undefined;
+  /** What the task template says about the subject: a title, evidence ids, entity references. */
+  readonly context?: InvestigationContext | undefined;
+}
+
+/** What `report_hypothesis` writes. */
+export interface HypothesisInput {
+  readonly runId: string;
+  readonly id?: string | undefined;
+  readonly statement: string;
+  readonly state: HypothesisState;
+  readonly evidence: readonly string[];
+}
+
+export interface RunbookInput {
+  readonly id: string;
+  readonly title: string;
+  readonly source: string;
+  /** Narrows to one run; without it the caller's only open investigation is used. */
+  readonly runId?: string | undefined;
+}
+
 export interface RunListPage {
   readonly items: AgentRunRecord[];
   readonly nextCursor: string | null;
@@ -83,6 +125,25 @@ export interface AgentRunService {
     limit?: number;
     cursor?: string;
   }): Promise<RunListPage>;
+  /**
+   * Starts a run of kind investigation on an investigator runtime (spec 053 D2). One open
+   * investigation per subject: a second start returns the open one. Throws GateError
+   * precheck-failed (no investigator runtime, or the named one is not), bad-input, not-found.
+   */
+  startInvestigation(actor: Actor, input: StartInvestigationInput): Promise<AgentRunRecord>;
+  /**
+   * `report_hypothesis` (spec 053 D4): writes to a run started on the calling key's runtime that is
+   * not final, and to nothing else. With `id` updates that hypothesis (the newest state wins),
+   * otherwise adds one. Throws GateError forbidden (not that runtime's run, or no runtime owns the
+   * key), not-found, agent.run_finished, bad-input (50 per run).
+   */
+  recordHypothesis(keyId: string, input: HypothesisInput): Promise<HypothesisView>;
+  /**
+   * Notes a runbook the caller fetched on its open investigation (spec 053 D5), at most
+   * RUNBOOKS_MAX per run. Returns the ids of the runs it was recorded on (none when the caller has
+   * no single open investigation).
+   */
+  recordRunbook(keyId: string, input: RunbookInput): Promise<string[]>;
   /** Runs held in input-required: the inbox's `run.waiting` items. */
   waiting(): Promise<AgentRunRecord[]>;
   /** Throws GateError not-found, or agent.run_finished when the run is final. */
@@ -146,6 +207,22 @@ const eventOf = (e: AgentRunEvent): RunEventView => {
     case "error":
       return { seq: e.seq, at, type: "error", message: e.message };
   }
+};
+
+const hypothesisFields = (input: HypothesisInput) => ({
+  statement: input.statement.trim(),
+  state: input.state,
+  evidence: [...input.evidence],
+});
+
+/** `h1`, `h2`, ...: one past the highest numbered id on the run. */
+const nextHypothesisId = (list: readonly HypothesisView[]): string => {
+  let max = 0;
+  for (const h of list) {
+    const m = /^h(\d+)$/.exec(h.id);
+    if (m?.[1]) max = Math.max(max, Number(m[1]));
+  }
+  return `h${max + 1}`;
 };
 
 const lastSeq = (r: AgentRunRecord): number => r.events[r.events.length - 1]?.seq ?? r.cursor;
@@ -235,15 +312,33 @@ export const createAgentRunService = (opts: AgentRunServiceOptions): AgentRunSer
     }
   };
 
-  const chooseRuntime = async (runtimeId: string | undefined) => {
+  const chooseRuntime = async (
+    runtimeId: string | undefined,
+    role?: "investigator",
+  ): Promise<AgentRuntimeRecord> => {
+    const wrongRole = (r: AgentRuntimeRecord) => role !== undefined && roleOf(r) !== role;
     if (runtimeId !== undefined) {
       const r = await runtimes.get(runtimeId);
       if (!r) throw new GateError("not-found", "no such agent runtime");
+      if (wrongRole(r)) {
+        throw new GateError("precheck-failed", `that agent runtime does not have the ${role} role`);
+      }
       return r;
     }
-    const active = (await runtimes.list()).filter((r) => r.revokedAt === null);
+    let active = (await runtimes.list()).filter((r) => r.revokedAt === null && !wrongRole(r));
+    // A check with no runtime named goes to the general runtime when an investigator runtime
+    // exists beside it (spec 053): the investigator is chosen only for an investigation.
+    if (role === undefined && active.length > 1) {
+      const general = active.filter((r) => roleOf(r) === "general");
+      if (general.length > 0) active = general;
+    }
     if (active.length === 0) {
-      throw new GateError("precheck-failed", "no agent runtime is configured");
+      throw new GateError(
+        "precheck-failed",
+        role === undefined
+          ? "no agent runtime is configured"
+          : `no agent runtime with the ${role} role is configured`,
+      );
     }
     if (active.length > 1) {
       throw new GateError("bad-input", "more than one agent runtime exists; name one");
@@ -251,8 +346,21 @@ export const createAgentRunService = (opts: AgentRunServiceOptions): AgentRunSer
     return active[0] as (typeof active)[number];
   };
 
-  const startOnce = async (actor: Actor, input: StartRunInput): Promise<AgentRunRecord> => {
-    const runtime = await chooseRuntime(input.runtimeId);
+  /** What makes a start an investigation: the subject and the task built once the id is known. */
+  interface InvestigationStart {
+    readonly subject: string;
+    readonly context: InvestigationContext | undefined;
+  }
+
+  const startOnce = async (
+    actor: Actor,
+    input: StartRunInput,
+    investigation?: InvestigationStart,
+  ): Promise<AgentRunRecord> => {
+    const runtime = await chooseRuntime(
+      input.runtimeId,
+      investigation === undefined ? undefined : "investigator",
+    );
     if (runtime.revokedAt !== null) {
       throw new GateError("precheck-failed", "that agent runtime has been revoked");
     }
@@ -267,23 +375,38 @@ export const createAgentRunService = (opts: AgentRunServiceOptions): AgentRunSer
       if (same) return same;
     }
     const contextIds = [...(input.contextIds ?? [])];
+    // The id exists before the task does: an investigation's task names its run id, which the
+    // agent passes back to report_hypothesis.
+    const id = newId("agent-run");
+    const task =
+      investigation === undefined
+        ? input.task
+        : buildInvestigationTask({
+            runId: id,
+            subject: investigation.subject,
+            ...(investigation.context ? { context: investigation.context } : {}),
+          });
     let status: AgentRunStatus;
     try {
       const port = await runtimes.port(runtime.id);
-      status = await port.submit(input.task, { contextIds }, `${runtime.id}:${key}`);
+      status = await port.submit(task, { contextIds }, `${runtime.id}:${key}`);
     } catch (err) {
       return refusal(err, "the runtime refused the task");
     }
     const now = clock();
     const record: AgentRunRecord = {
-      id: newId("agent-run"),
+      id,
       version: 1,
       createdAt: now,
       runtimeId: runtime.id,
       runtimeName: runtime.name,
       externalRef: status.ref,
-      task: input.task,
+      task,
       contextIds,
+      kind: investigation === undefined ? DEFAULT_RUN_KIND : "investigation",
+      subject: investigation?.subject ?? null,
+      hypotheses: [],
+      runbooks: [],
       idempotencyKey: key,
       state: status.state,
       startedBy: actor,
@@ -387,6 +510,28 @@ export const createAgentRunService = (opts: AgentRunServiceOptions): AgentRunSer
     });
   };
 
+  /** The runtime whose key this is; GateError forbidden when none (a key made by hand). */
+  const runtimeOfKey = async (keyId: string): Promise<AgentRuntimeRecord> => {
+    const runtime = (await runtimes.list()).find((r) => r.keyId === keyId && r.revokedAt === null);
+    if (!runtime) throw new GateError("forbidden", "this key does not belong to an agent runtime");
+    return runtime;
+  };
+
+  /** A run started on this runtime and not final; anything else is refused. */
+  const ownedOpenRun = async (
+    runtime: AgentRuntimeRecord,
+    runId: string,
+  ): Promise<AgentRunRecord> => {
+    const run = await load(runId);
+    if (run.runtimeId !== runtime.id) {
+      throw new GateError("forbidden", "that run was not started on this runtime");
+    }
+    if (isRunFinal(run.state)) {
+      throw new GateError("agent.run_finished", "the run has already finished");
+    }
+    return run;
+  };
+
   const advance = async (id: string): Promise<void> => {
     const run = await load(id);
     if (isRunFinal(run.state) || run.externalRef === null) return;
@@ -416,6 +561,107 @@ export const createAgentRunService = (opts: AgentRunServiceOptions): AgentRunSer
       } finally {
         if (startLocks.get(lockKey) === run) startLocks.delete(lockKey);
       }
+    },
+
+    async startInvestigation(actor, input) {
+      const subject = input.subject.trim();
+      if (subject === "" || subject.length > 400) {
+        throw new GateError("bad-input", "the subject must be 1 to 400 characters");
+      }
+      // One open investigation per subject, whatever its runtime: starts for one subject queue.
+      const lockKey = `investigation|${subject}`;
+      const prev = startLocks.get(lockKey) ?? Promise.resolve();
+      const run = prev
+        .catch(() => undefined)
+        .then(async () => {
+          const open = await store.query<AgentRunRecord>(
+            "agent-run",
+            { where: { subject, state: NON_FINAL } },
+            { limit: 20 },
+          );
+          const same = open.items.find((r) => (r.kind ?? DEFAULT_RUN_KIND) === "investigation");
+          if (same) return same;
+          return startOnce(
+            actor,
+            {
+              runtimeId: input.runtimeId,
+              task: "",
+              contextIds: input.context?.contextIds ?? [],
+            },
+            { subject, context: input.context },
+          );
+        });
+      startLocks.set(lockKey, run);
+      try {
+        return await run;
+      } finally {
+        if (startLocks.get(lockKey) === run) startLocks.delete(lockKey);
+      }
+    },
+
+    async recordHypothesis(keyId, input) {
+      const runtime = await runtimeOfKey(keyId);
+      const run = await ownedOpenRun(runtime, input.runId);
+      let saved: HypothesisView | undefined;
+      await update(run.id, (r) => {
+        if (isRunFinal(r.state)) {
+          throw new GateError("agent.run_finished", "the run has already finished");
+        }
+        const list = [...(r.hypotheses ?? [])];
+        const at = clock().toISOString();
+        if (input.id !== undefined) {
+          const i = list.findIndex((h) => h.id === input.id);
+          if (i < 0) throw new GateError("not-found", "no such hypothesis on this run");
+          saved = { ...(list[i] as HypothesisView), ...hypothesisFields(input), updatedAt: at };
+          list[i] = saved;
+        } else {
+          if (list.length >= HYPOTHESES_MAX) {
+            throw new GateError(
+              "bad-input",
+              `a run keeps at most ${HYPOTHESES_MAX} hypotheses; update one by id`,
+            );
+          }
+          saved = { id: nextHypothesisId(list), ...hypothesisFields(input), updatedAt: at };
+          list.push(saved);
+        }
+        return { ...r, hypotheses: list };
+      });
+      return saved as HypothesisView;
+    },
+
+    async recordRunbook(keyId, input) {
+      const runtime = await runtimeOfKey(keyId);
+      let targets: AgentRunRecord[];
+      if (input.runId !== undefined) {
+        targets = [await ownedOpenRun(runtime, input.runId)];
+      } else {
+        const open = await store.query<AgentRunRecord>(
+          "agent-run",
+          { where: { runtimeId: runtime.id, state: NON_FINAL } },
+          { limit: 20 },
+        );
+        const investigations = open.items.filter(
+          (r) => (r.kind ?? DEFAULT_RUN_KIND) === "investigation",
+        );
+        targets = investigations.length === 1 ? investigations : [];
+      }
+      const recorded: string[] = [];
+      for (const t of targets) {
+        const done = await update(t.id, (r) => {
+          const list = [...(r.runbooks ?? [])];
+          if (isRunFinal(r.state) || list.some((b) => b.id === input.id)) return null;
+          if (list.length >= RUNBOOKS_MAX) return null;
+          list.push({
+            id: input.id,
+            title: input.title,
+            source: input.source,
+            loadedAt: clock().toISOString(),
+          });
+          return { ...r, runbooks: list };
+        });
+        if (done) recorded.push(t.id);
+      }
+      return recorded;
     },
 
     get: load,

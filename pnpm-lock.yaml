@@ -310,6 +310,12 @@ importers:
       '@infra-plane/health-gatus':
         specifier: workspace:*
         version: link:../../packages/health-gatus
+      '@infra-plane/host-fake':
+        specifier: workspace:*
+        version: link:../../packages/host-fake
+      '@infra-plane/host-ssh':
+        specifier: workspace:*
+        version: link:../../packages/host-ssh
       '@infra-plane/hypervisor-fake':
         specifier: workspace:*
         version: link:../../packages/hypervisor-fake
@@ -567,6 +573,38 @@ importers:
       '@infra-plane/config':
         specifier: workspace:*
         version: link:../config
+
+  packages/host-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@infra-plane/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+
+  packages/host-ssh:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+      ssh2:
+        specifier: 1.17.0
+        version: 1.17.0
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@infra-plane/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@types/ssh2':
+        specifier: 1.15.6
+        version: 1.15.6
 
   packages/hypervisor-fake:
     dependencies:

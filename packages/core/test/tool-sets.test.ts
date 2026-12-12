@@ -7,6 +7,7 @@ import {
   DEFAULT_AGENT_TOOL_SET,
   defineOperation,
   hasFeature,
+  INVESTIGATOR_ONLY_OPERATIONS,
   OPERATOR_ONLY_OPERATIONS,
   operationRegistry,
   portFeatures,
@@ -71,6 +72,7 @@ describe("default agent tool set", () => {
       "inbox_dismiss",
       "inbox_undo",
       "update_service",
+      "start_investigation",
       "schedule_create",
       "schedule_update",
       "schedule_pause",
@@ -85,10 +87,14 @@ describe("default agent tool set", () => {
       operationRegistry.list
         .map((o) => o.id)
         .filter(
-          (id) => id !== "show" && !id.startsWith("ui.") && !OPERATOR_ONLY_OPERATIONS.includes(id),
+          (id) =>
+            id !== "show" &&
+            !id.startsWith("ui.") &&
+            !OPERATOR_ONLY_OPERATIONS.includes(id) &&
+            !INVESTIGATOR_ONLY_OPERATIONS.includes(id),
         ),
     );
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(32);
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(34);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 
@@ -100,6 +106,15 @@ describe("default agent tool set", () => {
       catalog: { writable: () => true } as never,
     });
     expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, full)).toHaveLength(32);
+    // The two host hygiene operations (spec 048) need a hygiene service as well.
+    const withHygiene = portFeatures({
+      hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
+      runtime: {} as never,
+      health: {} as never,
+      catalog: { writable: () => true } as never,
+      hygiene: {} as never,
+    });
+    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withHygiene)).toHaveLength(34);
     const off = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: false }) } as never,
     });

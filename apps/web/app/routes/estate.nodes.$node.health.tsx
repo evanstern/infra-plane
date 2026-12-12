@@ -16,6 +16,6 @@ export function HydrateFallback() {
   return <p className="text-sm text-muted-foreground">Loading...</p>;
 }
 
-export default function NodeHealthTab({ loaderData }: Route.ComponentProps) {
-  return <EntityHealthTab loaderData={loaderData} />;
+export default function NodeHealthTab({ loaderData, params }: Route.ComponentProps) {
+  return <EntityHealthTab loaderData={loaderData} hygieneEntity={`node:${params.node}`} />;
 }

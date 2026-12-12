@@ -11,8 +11,10 @@ import type {
   BackupService,
   CatalogService,
   CoverageService,
+  DocumentService,
   Gate,
   HealthService,
+  HygieneService,
   HypervisorPort,
   IdentityPort,
   InboxService,
@@ -48,8 +50,12 @@ export interface AppDeps {
   /** Agent runtimes and runs (spec 052); createApp builds them when omitted (start-up builds them to run the follower). */
   readonly agentRuntimes?: AgentRuntimeService;
   readonly agentRuns?: AgentRunService;
+  /** Where the agent services get the operation services for the demo agent's tool calls. */
+  readonly operations?: import("./agent-runtime-wiring.js").OperationsBinding;
   /** Health service; absent when no health source and no runtime is configured (spec 045). Start-up builds and starts it. */
   readonly health?: HealthService;
+  /** Host hygiene service (spec 048); createApp builds it from the configuration when omitted. */
+  readonly hygiene?: HygieneService;
   /** Service catalog (spec 046); createApp builds it from the configuration when omitted. */
   readonly catalog?: CatalogService;
   /** Coverage matrix over the catalog; createApp builds it when a catalog exists and this is omitted. */
@@ -96,6 +102,8 @@ export interface AppServices extends AppDeps {
   readonly timeline: TimelineService;
   /** Agent reports: weekly digests (spec 054). */
   readonly reports: ReportService;
+  /** Runbook search and document reads over the document sources (spec 053). */
+  readonly documents: DocumentService;
 }
 
 export interface AppEnv {

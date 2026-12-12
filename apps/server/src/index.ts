@@ -37,6 +37,7 @@ import { buildDomainServices, buildQaService, createApp } from "./app.js";
 import { type Config, loadConfig } from "./config.js";
 import { drain } from "./drain.js";
 import { buildHealth } from "./health-wiring.js";
+import { buildHygiene } from "./hygiene-wiring.js";
 import { buildQaPorts } from "./qa-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
 import { buildTimeline, createReportBinding } from "./reports-wiring.js";
@@ -167,6 +168,9 @@ const main = async (): Promise<void> => {
   });
   await ensureConfiguredAgentRuntime(config, agent);
   const follower = buildRunFollower(config, agent);
+  // Host hygiene (spec 048): the facts port named by the configuration, its service and job kind.
+  const hygieneBuilt = buildHygiene(config, { clock, store, inventory });
+  const hygiene = hygieneBuilt?.service;
   const inbox = createInboxService({
     store,
     clock,
@@ -174,6 +178,7 @@ const main = async (): Promise<void> => {
     inventory,
     runs: agent.agentRuns,
     ...(health ? { health } : {}),
+    ...(hygiene ? { hygiene } : {}),
   });
   // One scheduler service: the API routes and the schedule operations read and write through it,
   // and the ticker runs what is due. Runs left running by a stopped process close as interrupted.
@@ -186,6 +191,7 @@ const main = async (): Promise<void> => {
     clock,
     timeZone: config.timeZone,
     jobServices: reportBinding.services,
+    ...(hygieneBuilt ? { hygieneJob: hygieneBuilt.job } : {}),
   });
   const interrupted = await scheduler.recover();
   if (interrupted > 0)
@@ -218,6 +224,7 @@ const main = async (): Promise<void> => {
     ...agent,
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
+    ...(hygiene ? { hygiene } : {}),
     qa: qaPorts,
     qaService,
     inbox,

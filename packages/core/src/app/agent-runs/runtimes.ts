@@ -3,18 +3,26 @@
 // and issues an ADR-0013 agent key for it with the agent tool set (ADR-0022). The key's secret is
 // returned once. Adapters are built lazily from the record by a factory per kind, so the core never
 // names an adapter package.
-import { AGENT_RUNTIME_KINDS, secretNameSchema } from "@infra-plane/contracts";
+import {
+  AGENT_RUNTIME_KINDS,
+  DEFAULT_RUNTIME_ROLE,
+  RUNTIME_ROLES,
+  type RuntimeRole,
+  secretNameSchema,
+} from "@infra-plane/contracts";
 import { newId } from "../../domain/ids.js";
 import { GateError } from "../../domain/plan.js";
 import type { AgentRuntimePort } from "../../ports/agent-runtime.js";
 import { isPortError } from "../../ports/errors.js";
 import type { RecordStorePort, StoredRecord } from "../../ports/record-store.js";
 import type { AgentKeyService } from "../agent-keys.js";
-import { DEFAULT_AGENT_TOOL_SET } from "../operations/tool-sets.js";
+import { DEFAULT_AGENT_TOOL_SET, INVESTIGATOR_TOOL_SET } from "../operations/tool-sets.js";
 
 export interface AgentRuntimeRecord extends StoredRecord {
   readonly name: string;
   readonly kind: string;
+  /** What the runtime's key may do (spec 053 D1); absent in records made before roles: general. */
+  readonly role?: RuntimeRole;
   readonly baseUrl: string | null;
   /** The environment variable or secret that holds the runtime's own API key; never the key. */
   readonly apiKeyEnv: string | null;
@@ -37,7 +45,17 @@ export interface AddAgentRuntimeInput {
   readonly kind: string;
   readonly baseUrl?: string | undefined;
   readonly apiKeyEnv?: string | undefined;
+  /** Default `general`. */
+  readonly role?: string | undefined;
 }
+
+/** A runtime's role; a record without one is `general`. */
+export const roleOf = (r: Pick<AgentRuntimeRecord, "role">): RuntimeRole =>
+  r.role ?? DEFAULT_RUNTIME_ROLE;
+
+/** The tool set id a role's key carries. */
+export const toolSetForRole = (role: RuntimeRole): string =>
+  role === "investigator" ? INVESTIGATOR_TOOL_SET.id : DEFAULT_AGENT_TOOL_SET.id;
 
 export interface AgentRuntimeService {
   /** Adapter kinds this deployment can add. */
@@ -119,9 +137,14 @@ export const createAgentRuntimeService = (
     if (remote && (input.baseUrl === undefined || !isHttpUrl(input.baseUrl))) {
       throw new GateError("bad-input", `runtime kind ${input.kind} needs an http(s) baseUrl`);
     }
+    const role = input.role ?? DEFAULT_RUNTIME_ROLE;
+    if (!(RUNTIME_ROLES as readonly string[]).includes(role)) {
+      throw new GateError("bad-input", `runtime role must be one of ${RUNTIME_ROLES.join(", ")}`);
+    }
     return {
       name,
       kind: input.kind,
+      role,
       baseUrl: remote ? (input.baseUrl as string).replace(/\/+$/, "") : undefined,
       apiKeyEnv: input.apiKeyEnv,
     };
@@ -135,7 +158,7 @@ export const createAgentRuntimeService = (
     const { key, secret } = await agentKeys.create(
       `runtime: ${input.name}`,
       createdBy,
-      DEFAULT_AGENT_TOOL_SET.id,
+      toolSetForRole(input.role as RuntimeRole),
     );
     const record: AgentRuntimeRecord = {
       id: newId("agent-runtime"),
@@ -143,6 +166,7 @@ export const createAgentRuntimeService = (
       createdAt: clock(),
       name: input.name,
       kind: input.kind,
+      role: input.role as RuntimeRole,
       baseUrl: input.baseUrl ?? null,
       apiKeyEnv: input.apiKeyEnv ?? null,
       keyId: key.id,

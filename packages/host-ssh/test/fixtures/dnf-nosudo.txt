@@ -1,0 +1,22 @@
+@@collector 1
+@@uid 1001
+@@os
+ID="fedora"
+VERSION_ID="40"
+PRETTY_NAME="Fedora Linux 40 (Server Edition)"
+@@pm dnf
+@@updates
+@@updates-rc 1
+@@updates-security
+@@updates-security-rc 1
+@@reboot-info
+No core libraries or services have been updated since boot-up.
+Reboot should not be necessary.
+@@reboot-rc 0
+@@passwd
+root:x:0:0:root:/root:/bin/bash
+opsuser:x:1000:1000:Ops User:/home/opsuser:/bin/bash
+@@shadow unreadable
+@@keys-unreadable root
+@@keys-unreadable opsuser
+@@end

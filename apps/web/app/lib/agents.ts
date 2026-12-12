@@ -84,3 +84,43 @@ export const vmContextId = (vmid: number): string => `vm:${vmid}`;
 export function toolCallsText(n: number): string {
   return `${n} tool ${n === 1 ? "call" : "calls"}`;
 }
+
+/** Inbox kinds an investigation can start from (spec 053 D3): the alert kinds. */
+export const INVESTIGATE_KINDS: readonly string[] = [
+  "check.down",
+  "check.silent",
+  "backup.verification-failed",
+  "backup.behind",
+];
+
+export const canInvestigate = (kind: string): boolean => INVESTIGATE_KINDS.includes(kind);
+
+/** Where a run's subject links to: an inbox item page, or the entity page for `vm:<vmid>`. */
+export function subjectLink(subject: string): { href: string; label: string } | null {
+  const i = subject.indexOf(":");
+  if (i <= 0) return null;
+  const kind = subject.slice(0, i);
+  if (canInvestigate(kind))
+    return { href: `/inbox/${encodeURIComponent(subject)}`, label: subject };
+  if (kind === "vm") {
+    return { href: `/estate/vms/${encodeURIComponent(subject.slice(i + 1))}`, label: subject };
+  }
+  return null;
+}
+
+/** What the Agents page row and run page call a run's kind. */
+export const runKindLabel = (kind: RunView["kind"]): string =>
+  kind === "investigation" ? "Investigation" : "Check";
+
+/**
+ * Tools whose results carry text from outside infra-plane (spec 053 D6, I6): logs and documents.
+ * The run page labels these rows and shows their text as plain text only.
+ */
+export const UNTRUSTED_TOOLS: readonly string[] = [
+  "get_workload_logs",
+  "get_task_log",
+  "get_document",
+  "find_runbook",
+];
+
+export const isUntrustedTool = (name: string): boolean => UNTRUSTED_TOOLS.includes(name);

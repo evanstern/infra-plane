@@ -1,0 +1,2 @@
+bash: line 1: sh: command not found
+Welcome to the appliance console. Type help for commands.

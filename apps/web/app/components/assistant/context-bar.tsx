@@ -29,7 +29,7 @@ function ToolRows({
         <li
           key={t.id}
           data-slot="tool-li"
-          data-effect={t.effect}
+          data-effect={t.mark ?? t.effect}
           data-in-turn={t.inTurn ? "true" : "false"}
           className="flex min-h-[26px] items-center gap-2 border-t border-border py-0.5 text-xs first:border-t-0"
         >
@@ -43,7 +43,7 @@ function ToolRows({
             </span>
           ) : null}
           {t.inTurn ? null : <span className="text-[11px]">not in a turn</span>}
-          <EffectMark effect={t.effect} className="ml-auto" />
+          <EffectMark effect={t.mark ?? t.effect} className="ml-auto" />
         </li>
       ))}
     </ul>
