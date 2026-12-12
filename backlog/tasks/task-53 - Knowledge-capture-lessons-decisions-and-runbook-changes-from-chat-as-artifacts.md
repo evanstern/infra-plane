@@ -3,10 +3,11 @@ id: TASK-53
 title: >-
   Knowledge capture: lessons, decisions and runbook changes from chat, as
   artifacts
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:52:56Z'
+updated_date: '2026-12-12T05:00:31Z'
 labels:
   - placeholder
   - roadmap
@@ -36,6 +37,20 @@ ordinal: 52000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A lesson and a decision captured from a conversation land in the knowledge store after one confirmation, with Undo, and are audited
+- [ ] #2 A runbook change opens a draft pull request through the forge port after a diff confirmation; the conversation links to it
+- [ ] #3 An abstained answer can open a research item in the inbox
+- [ ] #4 ADR-0051 is Accepted; the GitHub change adapter passes its contract tests
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/072-knowledge-capture. Phase 1 (T001-T005) knowledge-store and forge-change ports, Akashic and GitHub adapters, operations, ADR-0051; phase 2 (T006-T010) wiring, Capture UI, research inbox kind, docs, e2e. Built on recommended answers pending decision cards (confirm card with Undo; research items in the inbox).
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
