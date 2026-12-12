@@ -43,7 +43,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Backdate demo backup fixtures past the archive in-progress window
-        run: bash scripts/backdate-demo-backups.sh
+        run: find deploy/demo/backups -type f -exec touch -t 202612010300 {} +
       - run: docker compose -f deploy/compose.demo.yaml up -d --build --wait
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e
