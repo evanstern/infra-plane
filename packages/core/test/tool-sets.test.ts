@@ -83,6 +83,7 @@ describe("default agent tool set", () => {
       "schedule_resume",
       "schedule_delete",
       "schedule_run_now",
+      "query_logs_native",
     ]);
     for (const id of OPERATOR_ONLY_OPERATIONS) expect(operationRegistry.get(id)).toBeDefined();
     // `show` is registered for the chat set only; no agent key sees it (spec 039). The `ui`
@@ -98,9 +99,8 @@ describe("default agent tool set", () => {
             !INVESTIGATOR_ONLY_OPERATIONS.includes(id),
         ),
     );
-    // 41 before the four storage operations (spec 060), list_secrets, list_deploys and
-    // host_access_list (spec 064).
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(48);
+    // 41 before the four storage operations (spec 060), 45 before the four log operations (spec 061), 51 with list_secrets (spec 057) and list_deploys (spec 058), 52 with host_access_list (spec 064).
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(52);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 
@@ -140,6 +140,22 @@ describe("default agent tool set", () => {
     expect(withIds).toEqual(
       expect.arrayContaining(["list_alert_groups", "get_alert_group", "list_detectors"]),
     );
+    // The four log operations (spec 061) need a log service, and draft_log_query a model as well.
+    const withLogs = portFeatures({
+      hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
+      runtime: {} as never,
+      health: {} as never,
+      catalog: { writable: () => true } as never,
+      dependencies: {} as never,
+      hygiene: {} as never,
+      logs: { view: () => ({ nativeQuery: true }), draftAvailable: true } as never,
+    });
+    expect(
+      resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withLogs).map((o) => o.id),
+    ).toEqual(
+      expect.arrayContaining(["query_logs", "count_logs", "log_patterns", "draft_log_query"]),
+    );
+    expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withLogs)).toHaveLength(40);
     const off = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: false }) } as never,
     });

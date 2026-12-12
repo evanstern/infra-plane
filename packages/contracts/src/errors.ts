@@ -198,6 +198,32 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That is not a valid host entity (vm:<vmid> or node:<name>).",
   },
+  // Central log store (spec 061).
+  "logs.bad_query": {
+    status: 400,
+    retryable: false,
+    message: "That log query is not valid.",
+  },
+  "logs.unplaced_entity": {
+    status: 400,
+    retryable: false,
+    message: "That entity cannot be placed on the log store's labels.",
+  },
+  "logs.store_refused": {
+    status: 502,
+    retryable: true,
+    message: "The log store refused the query.",
+  },
+  "logs.no_native": {
+    status: 409,
+    retryable: false,
+    message: "This log store does not run native queries.",
+  },
+  "logs.draft_failed": {
+    status: 502,
+    retryable: true,
+    message: "Could not read that question.",
+  },
   // Desired vs actual (spec 056).
   "drift.not_found": {
     status: 404,

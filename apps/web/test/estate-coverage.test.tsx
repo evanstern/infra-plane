@@ -127,6 +127,7 @@ describe("Estate Reports row (spec 056)", () => {
       ["Health report", "/estate/reports/health"],
       ["Storage report", "/estate/reports/storage"],
       ["Drift report", "/estate/reports/drift"],
+      ["Logs report", "/estate/reports/logs"],
     ]);
   });
 
@@ -143,6 +144,7 @@ describe("Estate Reports row (spec 056)", () => {
       ["Health report", "/estate/reports/health"],
       ["Storage report", "/estate/reports/storage"],
       ["Drift report", "/estate/reports/drift"],
+      ["Logs report", "/estate/reports/logs"],
     ]);
   });
 });

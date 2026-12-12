@@ -26,6 +26,7 @@ import type {
   InboxService,
   InventoryService,
   KeepRule,
+  LogService,
   Qa,
   QaConfirmations,
   QaReview,
@@ -63,6 +64,8 @@ export interface ApiServices {
   readonly runtime?: RuntimeInventoryService;
   /** The health service; absent when no health source and no runtime is configured (spec 045). */
   readonly health?: HealthService;
+  /** The log service; absent when no log store is configured (spec 061). */
+  readonly logs?: LogService;
   /** The storage service; absent when no storage is configured (spec 060). */
   readonly storage?: StorageService;
   /** The alert service; absent when alerts are not configured: every alert route is 404 (spec 059). */
