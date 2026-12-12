@@ -19,7 +19,7 @@
 
 - [x] T001 Port: `load` and `nodeMetrics` capabilities, types, contract suite (D1)
 - [x] T002 Proxmox adapter + fixture routes (D2); fake hypervisor (D3)
-- [ ] T003 `packages/metrics-hypervisor` and `HostSample.entity` placement (D4, D5)
+- [x] T003 `packages/metrics-hypervisor` and `HostSample.entity` placement (D4, D5)
 
 ## Phase 2: App
 

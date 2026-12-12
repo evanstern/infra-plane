@@ -1234,6 +1234,19 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/metrics-hypervisor:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@infra-plane/hypervisor-fake':
+        specifier: workspace:*
+        version: link:../hypervisor-fake
+
   packages/mount-fake:
     dependencies:
       '@infra-plane/core':
