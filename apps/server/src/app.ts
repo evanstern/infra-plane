@@ -15,18 +15,17 @@ import {
   SESSION_COOKIE,
 } from "@infra-plane/api";
 import {
+  type AlertService,
   type BackupService,
   CHAT_BASE_TOOL_SET,
   createAgentKeyService,
-  createAuditEventSource,
-  createBackupEventSource,
   createGate,
   createInboxService,
   createInventoryService,
   createQa,
   createQaConfirmations,
   createQaReview,
-  createTimelineService,
+  type DetectorService,
   type Gate,
   type HealthService,
   type InventoryService,
@@ -37,9 +36,9 @@ import {
 } from "@infra-plane/core";
 import { createMcpHandler, type McpServices } from "@infra-plane/mcp";
 import { Hono } from "hono";
+import { buildMonitoring, timelineFor } from "./alerts-wiring.js";
 import { buildBackupService } from "./backups-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
-import { buildHealth } from "./health-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
 import { readiness } from "./readiness.js";
@@ -78,7 +77,16 @@ const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T> =>
 export const buildDomainServices = (
   deps: Pick<
     AppDeps,
-    "config" | "store" | "hypervisor" | "audit" | "clock" | "inventory" | "runtime" | "health"
+    | "config"
+    | "store"
+    | "hypervisor"
+    | "audit"
+    | "clock"
+    | "inventory"
+    | "runtime"
+    | "health"
+    | "alerts"
+    | "detectors"
   >,
 ): {
   inventory: InventoryService;
@@ -88,19 +96,14 @@ export const buildDomainServices = (
   runtime: RuntimeInventoryService | null;
   /** Null when no health source and no runtime is configured. Start-up starts and stops it. */
   health: HealthService | null;
+  /** Null when alerts are not configured. Start-up starts and stops it. */
+  alerts: AlertService | null;
+  detectors: DetectorService | null;
 } => {
   const runtime =
     deps.runtime ?? buildRuntime(deps.config, { clock: deps.clock })?.inventory ?? null;
   const inventory =
     deps.inventory ?? createInventoryService(deps.hypervisor, { clock: deps.clock });
-  const health =
-    deps.health ??
-    buildHealth(deps.config, {
-      clock: deps.clock,
-      vms: inventory,
-      ...(runtime ? { runtime } : {}),
-    })?.service ??
-    null;
   const backups = buildBackupService({
     config: deps.config,
     store: deps.store,
@@ -108,6 +111,19 @@ export const buildDomainServices = (
     inventory,
     clock: deps.clock,
   });
+  const monitoring =
+    deps.health && (deps.alerts || deps.config.alerts === null)
+      ? null
+      : buildMonitoring(deps.config, {
+          clock: deps.clock,
+          store: deps.store,
+          backups,
+          vms: inventory,
+          ...(runtime ? { runtime } : {}),
+        });
+  const health = deps.health ?? monitoring?.health?.service ?? null;
+  const alerts = deps.alerts ?? monitoring?.alerts ?? null;
+  const detectors = deps.detectors ?? monitoring?.detectors ?? null;
   const gate = createGate({
     store: deps.store,
     hypervisor: deps.hypervisor,
@@ -126,7 +142,7 @@ export const buildDomainServices = (
       void runtime?.refreshNow().catch(() => undefined);
     },
   });
-  return { inventory, gate, backups, runtime, health };
+  return { inventory, gate, backups, runtime, health, alerts, detectors };
 };
 
 /**
@@ -164,20 +180,13 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     backups?: BackupService;
     runtime?: RuntimeInventoryService | null;
     health?: HealthService | null;
+    alerts?: AlertService | null;
+    detectors?: DetectorService | null;
   } =
     deps.inventory && deps.gate
       ? { inventory: deps.inventory, gate: deps.gate }
       : buildDomainServices(deps);
   const runtime = deps.runtime ?? domain.runtime ?? null;
-  const health =
-    deps.health ??
-    domain.health ??
-    buildHealth(deps.config, {
-      clock: deps.clock,
-      vms: domain.inventory,
-      ...(runtime ? { runtime } : {}),
-    })?.service ??
-    null;
   const backups =
     deps.backups ??
     domain.backups ??
@@ -188,6 +197,20 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       inventory: domain.inventory,
       clock: deps.clock,
     });
+  const known = deps.health ?? domain.health;
+  const monitoring =
+    known !== undefined || domain.health === null
+      ? null
+      : buildMonitoring(deps.config, {
+          clock: deps.clock,
+          store: deps.store,
+          backups,
+          vms: domain.inventory,
+          ...(runtime ? { runtime } : {}),
+        });
+  const health = deps.health ?? domain.health ?? monitoring?.health?.service ?? null;
+  const alerts = deps.alerts ?? domain.alerts ?? monitoring?.alerts ?? null;
+  const detectors = deps.detectors ?? domain.detectors ?? monitoring?.detectors ?? null;
   const qaPorts =
     deps.qa ??
     buildQaPorts(
@@ -197,6 +220,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       backups,
       runtime ?? undefined,
       health ?? undefined,
+      alerts ? { service: alerts, ...(detectors ? { detectors } : {}) } : undefined,
     );
   const services: AppServices = {
     ...deps,
@@ -211,6 +235,8 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     backups,
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
+    ...(alerts ? { alerts } : {}),
+    ...(detectors ? { detectors } : {}),
     qa: qaPorts,
     qaReview: createQaReview(deps.store),
     inbox:
@@ -230,9 +256,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         services: () => services,
         clock: deps.clock,
       }),
-    timeline: createTimelineService({
-      sources: [createAuditEventSource(deps.store), createBackupEventSource(backups)],
-    }),
+    timeline: timelineFor(deps.store, backups, alerts !== null),
     qaService: deps.qaService ?? buildQaService(deps, qaPorts, () => services),
   };
   const storeUp = storeProbe(deps.store, deps.clock);

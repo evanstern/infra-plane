@@ -24,9 +24,9 @@ import { createFakeHypervisor } from "@infra-plane/hypervisor-fake";
 import { createOidcIdentity } from "@infra-plane/identity-oidc";
 import { createMemoryStore } from "@infra-plane/store-memory";
 import { createPostgresStore, migrate } from "@infra-plane/store-postgres";
+import { buildMonitoring } from "./alerts-wiring.js";
 import { buildDomainServices, createApp } from "./app.js";
 import { loadConfig } from "./config.js";
-import { buildHealth } from "./health-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
 import { buildRuntime } from "./runtime-wiring.js";
 
@@ -113,11 +113,16 @@ const main = async (): Promise<void> => {
   });
   await gate.recover();
   // Health (spec 045): IP_HEALTH=fake gives the demo's fake sources.
-  const health = buildHealth(config, {
+  const monitoring = buildMonitoring(config, {
     clock,
+    store,
+    backups,
     vms: inventory,
     ...(runtime ? { runtime } : {}),
-  })?.service;
+  });
+  const health = monitoring.health?.service;
+  const alerts = monitoring.alerts ?? undefined;
+  const detectors = monitoring.detectors ?? undefined;
   const app = createApp({
     config,
     store,
@@ -130,11 +135,14 @@ const main = async (): Promise<void> => {
     backups,
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
+    ...(alerts ? { alerts } : {}),
+    ...(detectors ? { detectors } : {}),
     web: { loadHandler: async () => web },
   });
   backups.start();
   runtime?.start();
   health?.start();
+  alerts?.start();
   const hono = getRequestListener(app.fetch);
 
   const server = createServer((req, res) => {
@@ -161,6 +169,7 @@ const main = async (): Promise<void> => {
     backups.stop();
     runtime?.stop();
     health?.stop();
+    alerts?.stop();
     server.close(() => {
       void Promise.allSettled([vite.close(), store.close()]).finally(() => process.exit(0));
     });

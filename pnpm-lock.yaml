@@ -277,6 +277,9 @@ importers:
       '@hono/node-server':
         specifier: 2.1.11
         version: 2.1.11(hono@5.0.0)
+      '@infra-plane/alerts-intake':
+        specifier: workspace:*
+        version: link:../../packages/alerts-intake
       '@infra-plane/api':
         specifier: workspace:*
         version: link:../api
@@ -322,6 +325,12 @@ importers:
       '@infra-plane/metrics-beszel':
         specifier: workspace:*
         version: link:../../packages/metrics-beszel
+      '@infra-plane/notifier-fake':
+        specifier: workspace:*
+        version: link:../../packages/notifier-fake
+      '@infra-plane/notifier-gotify':
+        specifier: workspace:*
+        version: link:../../packages/notifier-gotify
       '@infra-plane/runtime-docker':
         specifier: workspace:*
         version: link:../../packages/runtime-docker
@@ -331,6 +340,9 @@ importers:
       '@infra-plane/source-akashic':
         specifier: workspace:*
         version: link:../../packages/source-akashic
+      '@infra-plane/source-alerts':
+        specifier: workspace:*
+        version: link:../../packages/source-alerts
       '@infra-plane/source-backups':
         specifier: workspace:*
         version: link:../../packages/source-backups
@@ -355,6 +367,9 @@ importers:
       hono:
         specifier: 5.0.0
         version: 5.0.0
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
       zod:
         specifier: 4.6.7
         version: 4.6.7

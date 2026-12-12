@@ -2,8 +2,14 @@
 // Every secret may come from `X_FILE` instead of `X`; setting both is an error.
 // Error messages name the variable and the rule, never the value.
 import { readFileSync } from "node:fs";
-import { type HealthSourceConfig, healthSourceConfigSchema } from "@infra-plane/contracts";
+import {
+  type AlertsConfig,
+  alertsConfigSchema,
+  type HealthSourceConfig,
+  healthSourceConfigSchema,
+} from "@infra-plane/contracts";
 import type { SubjectsConfig } from "@infra-plane/core";
+import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 
 /** One host of the runtime hosts file (spec 044, research R7). */
@@ -39,6 +45,11 @@ export type HealthConfig =
       readonly sources: readonly HealthSourceConfig[];
       readonly pollSeconds: number;
     };
+
+/** Alerts and detectors (spec 059): none, the demo's fake notifier and senders, or a file. */
+export type AlertsSettings =
+  | { readonly source: "fake" }
+  | { readonly source: "file"; readonly file: string; readonly config: AlertsConfig };
 
 export interface Config {
   readonly port: number;
@@ -95,6 +106,8 @@ export interface Config {
   readonly runtime: RuntimeConfig | null;
   /** Health sources (spec 045). Null when neither IP_HEALTH nor IP_HEALTH_SOURCES_FILE is set. */
   readonly health: HealthConfig | null;
+  /** Alerts and detectors (spec 059). Null when neither IP_ALERTS nor IP_ALERTS_FILE is set. */
+  readonly alerts: AlertsSettings | null;
   /** Backup visibility (spec 030). */
   readonly backup: {
     /** Path of the declared list; null when none is configured. */
@@ -236,6 +249,8 @@ const schema = z.object({
     .min(5, { error: "must be a whole number from 5 to 3600" })
     .max(3600, { error: "must be a whole number from 5 to 3600" })
     .default(60),
+  IP_ALERTS: z.enum(["fake"], { error: 'must be "fake"' }).optional(),
+  IP_ALERTS_FILE: optional,
   IP_BACKUP_SUBJECTS_FILE: optional,
   IP_BACKUP_ARCHIVE_DIR: optional,
   IP_BACKUP_REFRESH_SEC: z.coerce
@@ -487,6 +502,63 @@ const readHealthSources = (
   return problems.length > start ? null : sources;
 };
 
+const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/**
+ * Parses and checks the alerts file (YAML or JSON); problems name the file, the entry and the
+ * rule, never a credential. Each token is named by an environment variable that must be set; the
+ * value is read later, once, by the wiring.
+ */
+const readAlertsFile = (
+  file: string,
+  read: ReadSecretFile,
+  env: Readonly<Record<string, string | undefined>>,
+  problems: string[],
+): AlertsConfig | null => {
+  const start = problems.length;
+  const add = (where: string, msg: string) =>
+    problems.push(`IP_ALERTS_FILE: ${file}: ${where}${msg}`);
+  let raw: unknown;
+  try {
+    raw = parseYaml(read(file)) ?? {};
+  } catch (err) {
+    add(
+      "",
+      `the file ${err instanceof Error && err.name.startsWith("YAML") ? "is not valid YAML or JSON" : "cannot be read"}`,
+    );
+    return null;
+  }
+  const parsed = alertsConfigSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const where = issue.path.length > 0 ? `${issue.path.join(".")}: ` : "";
+      add(where, issue.message);
+    }
+    return null;
+  }
+  const c = parsed.data;
+  const needEnv = (at: string, name: string | undefined) => {
+    if (name === undefined) return;
+    if (!ENV_NAME.test(name)) add(at, "must name an environment variable");
+    else if (env[name] === undefined) add(at, `${name} is not set`);
+  };
+  c.senders.forEach((s, i) => {
+    needEnv(`senders[${i}] "${s.name}": tokenEnv: `, s.tokenEnv);
+  });
+  c.notifiers.forEach((n, i) => {
+    const at = `notifiers[${i}] "${n.name}": `;
+    if (n.kind === "fake") {
+      add(at, "kind fake is only for the demo (IP_ALERTS=fake)");
+      return;
+    }
+    if (n.url === undefined) add(at, "url is required");
+    else if (!httpUrl.safeParse(n.url).success) add(at, "url must be an http(s) URL");
+    if (n.tokenEnv === undefined) add(at, "tokenEnv is required");
+    needEnv(`${at}tokenEnv: `, n.tokenEnv);
+  });
+  return problems.length > start ? null : c;
+};
+
 export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaultRead): Config => {
   const { values, problems } = resolveFiles(env, read);
   // Empty strings count as unset, so `X=` in a compose file means "use the default".
@@ -659,6 +731,19 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       };
     }
   }
+  let alerts: AlertsSettings | null = null;
+  const alertsFile = e.IP_ALERTS_FILE;
+  if (e.IP_ALERTS !== undefined && alertsFile !== undefined) {
+    problems.push("IP_ALERTS: not allowed together with IP_ALERTS_FILE; choose one");
+  } else if (e.IP_ALERTS === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_ALERTS: fake is not allowed when NODE_ENV=production");
+    }
+    alerts = { source: "fake" };
+  } else if (alertsFile !== undefined) {
+    const parsedAlerts = readAlertsFile(alertsFile, read, values, problems);
+    if (parsedAlerts) alerts = { source: "file", file: alertsFile, config: parsedAlerts };
+  }
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -682,6 +767,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     fakeSource,
     runtime,
     health,
+    alerts,
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
     qaMaxTurns: e.IP_QA_MAX_TURNS,
     qaJudgeMaxTokens: e.IP_QA_JUDGE_MAX_TOKENS,

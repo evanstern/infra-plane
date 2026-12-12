@@ -5,8 +5,10 @@
 import type { SessionManager, SessionRecord } from "@infra-plane/api";
 import type {
   AgentKeyService,
+  AlertService,
   AuditService,
   BackupService,
+  DetectorService,
   Gate,
   HealthService,
   HypervisorPort,
@@ -40,6 +42,10 @@ export interface AppDeps {
   readonly runtime?: RuntimeInventoryService;
   /** Health service; absent when no health source and no runtime is configured (spec 045). Start-up builds and starts it. */
   readonly health?: HealthService;
+  /** Alert service; absent when alerts are not configured (spec 059). Start-up builds and starts it. */
+  readonly alerts?: AlertService;
+  /** Detector service, the `detectors` health source; absent with the alert service. */
+  readonly detectors?: DetectorService;
   /** Cited Q&A ports; createApp builds them from the configuration when omitted. */
   readonly qa?: QaPorts;
   /** The Q&A service; createApp builds one when omitted (start-up builds it to drain it on shutdown). */
