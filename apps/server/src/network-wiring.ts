@@ -18,8 +18,8 @@ import {
   isHostKeyNotAvailable,
   type JobKind,
   type ManagedDirTransport,
-  NetworkError,
   type NetworkDnsInstance,
+  NetworkError,
   type NetworkGateOptions,
   type NetworkProxyInstance,
   type NetworkService,
@@ -256,7 +256,10 @@ const sshTransport = (
               `proxy ${entry.id}: the key of host ${host} is not available (variable ${e.keyName})`,
             );
           }
-          throw new NetworkError("refused", `proxy ${entry.id}: the key of host ${host} is unusable`);
+          throw new NetworkError(
+            "refused",
+            `proxy ${entry.id}: the key of host ${host} is unusable`,
+          );
         }
       },
       ...knownOf(t),
@@ -271,10 +274,7 @@ const sshTransport = (
   });
 };
 
-const proxyOf = (
-  entry: NetworkProxyEntry,
-  options: NetworkWiringOptions,
-): NetworkProxyInstance => {
+const proxyOf = (entry: NetworkProxyEntry, options: NetworkWiringOptions): NetworkProxyInstance => {
   if (entry.adapter === "fake") {
     return { port: createDemoProxy(entry.id), service: entry.service ?? null };
   }
