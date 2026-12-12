@@ -2,8 +2,9 @@
 // (IP_MCP_UPSTREAMS=fake, control port 9508):
 //   docker compose -f deploy/compose.demo.yaml up -d --build --wait
 // The demo upstream is in-process: `demo` has three tools (echo and stats read-only, restart_thing
-// not; the demo config names echo and stats in allowTools under allowList) and one resource. Nothing leaves the process. The walks undo what they change, so the suite
-// can run again on the same stack.
+// not; the demo config names all three in allowTools under allowList, spec 078) and one resource.
+// Nothing leaves the process. The walks undo what they change, so the suite can run again on the
+// same stack.
 import { expect, type Page, test } from "@playwright/test";
 
 // The demo compose file publishes the control port on 9508 (spec 077 D11).
@@ -72,7 +73,7 @@ test.describe("MCP auth gateway", () => {
     await fetch(`${CONTROL}/upstream/slow`, { method: "DELETE" });
   });
 
-  test("story 1: an agent key reaches the demo upstream; a write tool is refused until allowed", async ({
+  test("story 1: an agent key reaches the demo upstream; a tool outside allowTools is refused", async ({
     page,
   }) => {
     await signIn(page);
@@ -81,7 +82,7 @@ test.describe("MCP auth gateway", () => {
     const bare = await createKey(page, `e2e-gw-bare-${stamp}`, "");
     await fetch(`${CONTROL}/upstream/calls`, { method: "DELETE" });
 
-    // The agent sees the upstream's tools, minus the one the policy forbids.
+    // The agent sees the upstream's tools the policy names.
     const init = await gw(key, "demo", "initialize", {
       protocolVersion: "2025-06-18",
       capabilities: {},
@@ -90,7 +91,7 @@ test.describe("MCP auth gateway", () => {
     expect(init.status).toBe(200);
     const list = await gw(key, "demo", "tools/list", undefined, 2);
     const names = ((list.body?.result?.tools ?? []) as { name: string }[]).map((t) => t.name);
-    expect(names).toEqual(["echo", "stats"]);
+    expect(names).toEqual(["echo", "stats", "restart_thing"]);
     const echoed = await gw(
       key,
       "demo",
@@ -101,15 +102,9 @@ test.describe("MCP auth gateway", () => {
     expect(JSON.stringify(echoed.body?.result)).toContain("hi");
 
     // A tool that is not in allowTools is refused, and the upstream never sees it.
-    const refused = await gw(
-      key,
-      "demo",
-      "tools/call",
-      { name: "restart_thing", arguments: {} },
-      4,
-    );
+    const refused = await gw(key, "demo", "tools/call", { name: "wipe_thing", arguments: {} }, 4);
     expect(errCode(refused)).toBe("gateway.tool_not_allowed");
-    expect((await upstreamCalls()).map((c) => c.tool)).not.toContain("restart_thing");
+    expect((await upstreamCalls()).map((c) => c.tool)).not.toContain("wipe_thing");
 
     // A key that does not list the upstream, and a request without a key.
     const denied = await gw(bare, "demo", "ping");
@@ -130,26 +125,44 @@ test.describe("MCP auth gateway", () => {
     await expect(table.getByText(/\bhi\b/)).toHaveCount(0);
     await expect(table.getByText("ui", { exact: true })).toHaveCount(0);
 
-    // The tool the policy forbids is not in the list; naming it in allowTools allows it (Settings → MCP servers), and Reset undoes it.
+    // Taking restart_thing out of allowTools (Settings -> MCP servers) refuses it; Reset undoes it.
+    // The list takes one tool per line, and Save is asynchronous: wait for the form to close
+    // before calling, and Reset in `finally` so a failure cannot leave the override behind for the
+    // stories that follow.
     await page.goto("/settings");
     await row(page, "demo").getByRole("button", { name: "Edit" }).click();
-    await section(page).getByLabel("Allowed tools").fill("restart_thing");
-    await page.getByRole("button", { name: "Save server" }).click();
-    await expect(row(page, "demo")).toContainText("restart_thing");
-    const allowed = await gw(
+    try {
+      await section(page).getByLabel("Allowed tools").fill("echo\nstats");
+      await page.getByRole("button", { name: "Save server" }).click();
+      await expect(page.getByRole("button", { name: "Save server" })).toHaveCount(0);
+      const blocked = await gw(
+        key,
+        "demo",
+        "tools/call",
+        { name: "restart_thing", arguments: { name: "x" } },
+        5,
+      );
+      expect(errCode(blocked)).toBe("gateway.tool_not_allowed");
+    } finally {
+      await page.goto("/settings");
+      await expect(row(page, "demo")).toBeVisible();
+      const reset = row(page, "demo").getByRole("button", { name: "Reset" });
+      if (await reset.isVisible()) {
+        await reset.click();
+        const confirm = page.getByRole("button", { name: "Reset to file values" });
+        await confirm.click();
+        await expect(confirm).toHaveCount(0);
+        await expect(reset).toHaveCount(0);
+      }
+    }
+    const again = await gw(
       key,
       "demo",
       "tools/call",
       { name: "restart_thing", arguments: { name: "x" } },
-      5,
+      6,
     );
-    expect(JSON.stringify(allowed.body?.result)).toContain("restarted x");
-    await row(page, "demo").getByRole("button", { name: "Reset" }).click();
-    await page.getByRole("button", { name: "Reset to file values" }).click();
-    await expect(row(page, "demo")).not.toContainText("restart_thing");
-    // The tool cache holds the verdict for up to 60 s, but the allow-list is not cached: refused again.
-    const again = await gw(key, "demo", "tools/call", { name: "restart_thing", arguments: {} }, 6);
-    expect(errCode(again)).toBe("gateway.tool_not_allowed");
+    expect(JSON.stringify(again.body?.result)).toContain("restarted x");
   });
 
   test("story 2: Settings lists the demo server from config, Check shows the tools, a missing header is reported", async ({
@@ -166,14 +179,7 @@ test.describe("MCP auth gateway", () => {
     await expect(echo).toContainText("allowed");
     const restart = page.getByTestId("tool-restart_thing");
     await expect(restart).toContainText("not read-only");
-    await expect(restart).toContainText("blocked");
-    // The one-click Allow names the tool in allowTools (Reset undoes it).
-    await restart.getByRole("button", { name: "Allow restart_thing" }).click();
-    await expect(demo).toContainText("restart_thing");
-    await demo.getByRole("button", { name: "Reset" }).click();
-    await page.getByRole("button", { name: "Reset to file values" }).click();
-    await expect(demo).not.toContainText("restart_thing");
-    await demo.getByRole("button", { name: "Check" }).click();
+    await expect(restart).toContainText("allowed");
     await expect(demo).toContainText("3");
 
     // Add a server whose header variable is not set: Check says so before connecting.

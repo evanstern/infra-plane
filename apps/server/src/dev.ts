@@ -19,6 +19,7 @@ import {
   createAgentKeyService,
   createAuditService,
   createConsoleSessions,
+  type GatewayService,
   type RecordRouting,
   type RecordStorePort,
   type WebLoadContext,
@@ -116,6 +117,7 @@ const main = async (): Promise<void> => {
   const runtime = buildRuntime(config, { clock })?.inventory;
   // The catalog is built inside createApp; the network service resolves targets through this.
   const catalogHolder: { current: CatalogService | undefined } = { current: undefined };
+  const gatewayHolder: { current: GatewayService | undefined } = { current: undefined };
   const {
     inventory,
     gate,
@@ -133,6 +135,7 @@ const main = async (): Promise<void> => {
     expiry,
   } = buildDomainServices({
     catalogHolder,
+    gatewayHolder,
     config,
     store,
     hypervisor,
@@ -193,6 +196,7 @@ const main = async (): Promise<void> => {
         }
       : {}),
     catalogHolder,
+    gatewayHolder,
     ...(deployRunners ? { deployRunners } : {}),
     web: { loadHandler: async () => web },
   });

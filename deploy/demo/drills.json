@@ -1,0 +1,44 @@
+[
+  {
+    "subject": "vm:9001",
+    "bootTimeoutSec": 60,
+    "checks": [
+      {
+        "kind": "database",
+        "engine": "postgres",
+        "database": "shop",
+        "runAs": "postgres",
+        "query": "select count(*) from orders",
+        "rowsAtLeast": 1
+      },
+      {
+        "kind": "http",
+        "url": "http://localhost:8080/health",
+        "status": 200,
+        "bodyMatches": "ok"
+      },
+      {
+        "kind": "command",
+        "argv": ["systemctl", "is-active", "backup-agent"],
+        "stdoutMatches": "^active",
+        "required": false,
+        "retrySec": 10
+      }
+    ]
+  },
+  {
+    "subject": "service:db",
+    "bootTimeoutSec": 60,
+    "files": [
+      {
+        "path": "/data/db.sqlite"
+      }
+    ],
+    "checks": [
+      {
+        "kind": "command",
+        "argv": ["ls", "data"]
+      }
+    ]
+  }
+]

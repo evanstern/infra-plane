@@ -37,11 +37,13 @@ export const makeDisplaySource = (input: {
 export const displaySourcesOf = (
   registry: OperationRegistry,
   steps: readonly ToolCallRecord[],
+  /** This turn's pass-through operations: not in the static registry (spec 078). */
+  extOperations: readonly AnyOperation[] = [],
 ): DisplaySource[] =>
   steps.flatMap((s) => {
     if (s.state !== "succeeded" || s.handle === null || s.asOf === undefined) return [];
     const src = makeDisplaySource({
-      op: registry.get(s.operation),
+      op: registry.get(s.operation) ?? extOperations.find((o) => o.id === s.operation),
       handle: s.handle,
       callId: s.callId,
       arguments: s.arguments,

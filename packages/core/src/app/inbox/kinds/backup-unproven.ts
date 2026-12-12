@@ -30,7 +30,8 @@ export const backupUnproven: InboxKind = {
           href: `${subjectPaths(state).backupsHref}#restore-proof`,
         },
         secondary:
-          ctx.drillsConfigured && state.subject.kind === "vm"
+          (ctx.drillsConfigured && state.subject.kind === "vm") ||
+          (ctx.drillArchiveConfigured && state.subject.kind === "service")
             ? {
                 label: "Plan a drill",
                 href: `${subjectPaths(state).backupsHref}?plan=drill.run#drills`,

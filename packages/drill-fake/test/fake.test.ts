@@ -1,10 +1,16 @@
 import { createHash } from "node:crypto";
-import { type DrillBackup, isPortError } from "@infra-plane/core";
+import { type DrillVmBackup, isPortError } from "@infra-plane/core";
 import { describe, expect, it } from "vitest";
-import { createFakeDrillTarget, FAKE_DRILL_BACKUPS, FAKE_DRILL_POOL } from "../src/index.js";
+import {
+  createFakeDrillTarget,
+  FAKE_DRILL_BACKUPS,
+  FAKE_DRILL_POOL,
+  FAKE_EXEC_MISSING,
+  fakeExit,
+} from "../src/index.js";
 
 const later = () => new Date(Date.now() + 60_000);
-const backup = (id: string): DrillBackup => ({
+const backup = (id: string): DrillVmBackup => ({
   kind: "hypervisor-vm",
   id,
   vmid: 9001,
@@ -151,5 +157,96 @@ describe("fake drill target demo seeding", () => {
     await expect(strict.prepare(backup("hv:unknown"), { planId: "p" })).rejects.toSatisfy(
       (e: unknown) => isPortError(e, "NotFound"),
     );
+  });
+});
+
+describe("fake drill target: in-guest checks (spec 067)", () => {
+  const DB = {
+    kind: "database",
+    engine: "postgres",
+    query: "select count(*) from orders",
+  } as const;
+  const HTTP = { kind: "http", url: "http://localhost:8080/health", bodyMatches: "ok" } as const;
+  const probe = async (
+    checks: Parameters<ReturnType<typeof createFakeDrillTarget>["probe"]>[1],
+    opts: Parameters<typeof createFakeDrillTarget>[0] = {},
+    backupId: string = FAKE_DRILL_BACKUPS.passes,
+    secrets: Record<string, string> = {},
+  ) => {
+    const port = createFakeDrillTarget(opts);
+    const t = await port.prepare(backup(backupId), { planId: "p" });
+    await port.start(t);
+    return port.probe(t, [{ kind: "boot" }, { kind: "agent" }, ...checks], later(), secrets);
+  };
+
+  it("reports the exec capability", () => {
+    expect(createFakeDrillTarget().capabilities().exec).toBe(true);
+  });
+
+  it("the demo guest passes a database and an http check, and fails the advisory command", async () => {
+    const res = await probe([
+      DB,
+      HTTP,
+      {
+        kind: "command",
+        argv: ["systemctl", "is-active", "backup-agent"],
+        required: false,
+        retrySec: 0,
+      },
+    ]);
+    expect(res.slice(2).map((r) => [r.status, r.detail])).toEqual([
+      ["passed", "1 row, first value 1824"],
+      ["passed", "status 200, body matched"],
+      ["failed", "exit 3, expected 0"],
+    ]);
+  });
+
+  it("a missing client fails with its name", async () => {
+    const res = await probe([DB], { exec: [{ when: "psql", steps: [FAKE_EXEC_MISSING] }] });
+    expect(res[2]).toMatchObject({ status: "failed", detail: "psql not found" });
+  });
+
+  it("a slow service passes on a retry, without really waiting", async () => {
+    const t0 = Date.now();
+    const res = await probe([{ ...HTTP, retrySec: 60 }], {
+      exec: [{ when: "localhost:8080", steps: [fakeExit(7), fakeExit(7), fakeExit(0, "ok\n200")] }],
+    });
+    expect(res[2]?.status).toBe("passed");
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
+
+  it("without a guest agent every in-guest check is not-run, or failed when no agent check ran", async () => {
+    const res = await probe([DB, HTTP], {}, FAKE_DRILL_BACKUPS.noAgent);
+    expect(res.map((r) => r.status)).toEqual(["passed", "failed", "not-run", "not-run"]);
+    const port = createFakeDrillTarget();
+    const t = await port.prepare(backup(FAKE_DRILL_BACKUPS.noAgent), { planId: "p" });
+    const bare = await port.probe(t, [{ ...DB, retrySec: 4 }], later());
+    expect(bare[0]).toMatchObject({ status: "failed", detail: "the guest agent did not answer" });
+  });
+
+  it("hands the secret to the command's environment only", async () => {
+    const seen: string[] = [];
+    const res = await probe(
+      [{ ...DB, secret: { env: "PG_DRILL_PASSWORD" }, retrySec: 0 }],
+      {
+        exec: [
+          {
+            when: "psql",
+            steps: [
+              (req) => {
+                seen.push(JSON.stringify(req.env), req.argv.join(" "));
+                return fakeExit(0, "7\n");
+              },
+            ],
+          },
+        ],
+      },
+      FAKE_DRILL_BACKUPS.passes,
+      { PG_DRILL_PASSWORD: "fake-pw-value" },
+    );
+    expect(res[2]?.status).toBe("passed");
+    expect(seen[0]).toContain("fake-pw-value");
+    expect(seen[1]).not.toContain("fake-pw-value");
+    expect(JSON.stringify(res)).not.toContain("fake-pw-value");
   });
 });

@@ -31,7 +31,11 @@ import { SizeTrend } from "@infra-plane/ui/components/ds/size-trend";
 import { StaleMarker } from "@infra-plane/ui/components/ds/stale-marker";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { SuggestionChip } from "@infra-plane/ui/components/ds/suggestion-chip";
-import { TimelineRow } from "@infra-plane/ui/components/ds/timeline-row";
+import {
+  groupTimelineEvents,
+  TimelineIncidentGroup,
+  TimelineRow,
+} from "@infra-plane/ui/components/ds/timeline-row";
 import { StepsLine, type ToolStep } from "@infra-plane/ui/components/ds/tool-steps";
 import { Wordmark, WordmarkMark } from "@infra-plane/ui/components/ds/wordmark";
 import { Label } from "@infra-plane/ui/components/ui/label";
@@ -275,6 +279,44 @@ const timelineDemo: TimelineEventView[] = [
     outcome: "unknown",
     link: null,
     source: "audit",
+  },
+];
+
+/** The incident group row (spec 066 D8): an incident's events under one header. */
+const incidentGroupDemo: TimelineEventView[] = [
+  {
+    id: "i1",
+    at: "2026-12-09T12:20:00Z",
+    kind: "incident",
+    actor: { kind: "operator", subject: "ada", issuer: "https://idp.example.internal" },
+    via: null,
+    summary: "Incident acknowledged: demo-web is down",
+    entity: "vm:101",
+    outcome: null,
+    link: "/incidents/01930000-0000-7000-8000-000000000001",
+    source: "incidents",
+    incident: {
+      id: "01930000-0000-7000-8000-000000000001",
+      title: "demo-web is down",
+      link: "/incidents/01930000-0000-7000-8000-000000000001",
+    },
+  },
+  {
+    id: "i2",
+    at: "2026-12-09T12:05:00Z",
+    kind: "alert.fired",
+    actor: { kind: "system" },
+    via: null,
+    summary: "Alert HttpDown fired on vm:101",
+    entity: "vm:101",
+    outcome: null,
+    link: "/inbox/alert.group%3Agroup-1",
+    source: "alerts",
+    incident: {
+      id: "01930000-0000-7000-8000-000000000001",
+      title: "demo-web is down",
+      link: "/incidents/01930000-0000-7000-8000-000000000001",
+    },
   },
 ];
 
@@ -954,6 +996,16 @@ function EngineFamilies() {
   );
 }
 
+function IncidentFamily() {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {STATES.filter((s) => s.family === "Incident").map((s) => (
+        <StatusBadge key={s.state} family="Incident" state={s.state} />
+      ))}
+    </div>
+  );
+}
+
 function CoverageDemo() {
   const rows: {
     column: string;
@@ -1156,6 +1208,14 @@ export default function DesignPage() {
         </Section>
 
         <Section
+          id="incident"
+          title="Incident family"
+          lede="Open, acknowledged and resolved: an incident's state on the Inbox item, the incident page and the Timeline group. Open is the one that needs action."
+        >
+          <IncidentFamily />
+        </Section>
+
+        <Section
           id="diff"
           title="Diff view"
           lede="A change as a file name line and hunks. Removed lines carry a minus mark, strike-through and a hidden word; added lines carry a plus mark and the ok fill. No red or amber."
@@ -1196,12 +1256,20 @@ export default function DesignPage() {
         <Section
           id="timeline"
           title="Timeline rows"
-          lede="Time, actor with via assistant, kind icon, summary, entity and a link. Failed, running and unknown outcomes use the state pills. An entity with no page is plain text."
+          lede="Time, actor with via assistant, kind icon, summary, entity and a link. Failed, running and unknown outcomes use the state pills. An entity with no page is plain text. An incident's events sit together under one group row that links to the incident."
         >
           <ol className="m-0 list-none p-0">
-            {timelineDemo.map((event) => (
-              <TimelineRow key={event.id} event={event} />
-            ))}
+            {groupTimelineEvents([...incidentGroupDemo, ...timelineDemo]).map((entry) =>
+              entry.kind === "incident" ? (
+                <TimelineIncidentGroup
+                  key={`incident:${entry.incident.id}`}
+                  incident={entry.incident}
+                  events={entry.events}
+                />
+              ) : (
+                <TimelineRow key={entry.event.id} event={entry.event} />
+              ),
+            )}
           </ol>
         </Section>
 

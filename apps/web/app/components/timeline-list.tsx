@@ -4,7 +4,12 @@ import {
   type TimelineKind,
   type TimelinePage,
 } from "@infra-plane/contracts";
-import { TimelineRow, timelineKindLabel } from "@infra-plane/ui/components/ds/timeline-row";
+import {
+  groupTimelineEvents,
+  TimelineIncidentGroup,
+  TimelineRow,
+  timelineKindLabel,
+} from "@infra-plane/ui/components/ds/timeline-row";
 import { Button } from "@infra-plane/ui/components/ui/button";
 import { Input } from "@infra-plane/ui/components/ui/input";
 import { Label } from "@infra-plane/ui/components/ui/label";
@@ -251,14 +256,24 @@ export function TimelineList({
             </div>
           ) : null}
           <ol className="m-0 list-none border-t border-border p-0">
-            {events.map((event) => (
-              <TimelineRow
-                key={event.id}
-                event={event}
-                showEntity={!entity}
-                selected={selected.includes(event.id)}
-              />
-            ))}
+            {groupTimelineEvents(events).map((entry) =>
+              entry.kind === "incident" ? (
+                <TimelineIncidentGroup
+                  key={`incident:${entry.incident.id}`}
+                  incident={entry.incident}
+                  events={entry.events}
+                  selectedIds={selected}
+                  showEntity={!entity}
+                />
+              ) : (
+                <TimelineRow
+                  key={entry.event.id}
+                  event={entry.event}
+                  showEntity={!entity}
+                  selected={selected.includes(entry.event.id)}
+                />
+              ),
+            )}
           </ol>
         </>
       )}

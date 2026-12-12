@@ -127,25 +127,25 @@ The parked cards (78, 81, 82, 83, 85, 87) stay parked.
 
 ## Execution log
 
-| Lane | Task     | Spec | Status      | Dispatches | PR  | Merged  | Notes                                                                                    |
-| ---- | -------- | ---- | ----------- | ---------- | --- | ------- | ---------------------------------------------------------------------------------------- |
-| A    | TASK-104 | 063  | done        | sonnet x2  | 72  | 1634879 | ADR-0042. e2e hang fixed: start-up never gave hygiene the actions port                   |
-| A    | TASK-125 | 064  | done        | sonnet x2  | 77  | f8f8791 | Added 2026-12-12 on Evan's word; ADR-0043. Was TASK-113 (id clash with main)             |
-| A    | TASK-41  | 065  | PR open     | sonnet x3  | 86  |         | ADR-0044. Tailscale read only first; warn only (renewal TASK-133); Inbox 30 days, push 7 |
-| A    | TASK-70  |      | not started |            |     |         |                                                                                          |
-| A    | TASK-105 |      | not started |            |     |         |                                                                                          |
-| A    | TASK-106 |      | not started |            |     |         |                                                                                          |
-| B    | TASK-52  |      | not started |            |     |         |                                                                                          |
-| B    | TASK-51  |      | not started |            |     |         |                                                                                          |
-| B    | TASK-50  |      | not started |            |     |         |                                                                                          |
-| B    | TASK-49  |      | not started |            |     |         |                                                                                          |
-| B    | TASK-53  |      | not started |            |     |         |                                                                                          |
-| C    | TASK-60  | 073  | merged      | sonnet x2  | #78 | ecae1c6 | Operator: Terraform/OpenTofu, with reconcile; ADR-0061                                   |
-| C    | TASK-62  | 074  | merged      | sonnet x2  | #85 | 0a2a880 | Operator: Traefik files + Pi-hole; ADR-0062; follow-up TASK-132                          |
-| C    | TASK-61  | 075  | merged      | sonnet x2  | #88 | 5d23fbc | Operator: Renovate PRs + registry check; ADR-0063                                        |
-| C    | TASK-63  | 076  | merging     | sonnet x2  |     |         | Operator: draft PR, then apply by plan; ADR-0064                                         |
-| D    | TASK-73  |      | not started |            |     |         |                                                                                          |
-| D    | TASK-102 |      | not started |            |     |         |                                                                                          |
-| D    | TASK-55  |      | not started |            |     |         |                                                                                          |
-| D    | TASK-57  |      | not started |            |     |         |                                                                                          |
-| D    | TASK-77  |      | not started |            |     |         |                                                                                          |
+| Lane | Task     | Spec | Status      | Dispatches | PR  | Merged  | Notes                                                                                             |
+| ---- | -------- | ---- | ----------- | ---------- | --- | ------- | ------------------------------------------------------------------------------------------------- |
+| A    | TASK-104 | 063  | done        | sonnet x2  | 72  | 1634879 | ADR-0042. e2e hang fixed: start-up never gave hygiene the actions port                            |
+| A    | TASK-125 | 064  | done        | sonnet x2  | 77  | f8f8791 | Added 2026-12-12 on Evan's word; ADR-0043. Was TASK-113 (id clash with main)                      |
+| A    | TASK-41  | 065  | done        | sonnet x3  | 86  | b799efa | ADR-0044. Tailscale read only first; warn only (renewal TASK-133); Inbox 30 days, push 7          |
+| A    | TASK-70  | 066  | done        | sonnet x3  | 90  | 91822fa | ADR-0045. You declare, alerts suggest; filed to Akashic via the knowledge store; assistant drafts |
+| A    | TASK-105 | 067  | done        | sonnet x2  | 97  | d54de4a | ADR-0046. Local user login first, secret refs opt-in                                              |
+| A    | TASK-106 | 082  | PR open     | sonnet x2  |     |         | ADR-0047. Archive folder first; scratch folder on a drill host over SSH                           |
+| B    | TASK-52  |      | not started |            |     |         |                                                                                                   |
+| B    | TASK-51  |      | not started |            |     |         |                                                                                                   |
+| B    | TASK-50  |      | not started |            |     |         |                                                                                                   |
+| B    | TASK-49  |      | not started |            |     |         |                                                                                                   |
+| B    | TASK-53  |      | not started |            |     |         |                                                                                                   |
+| C    | TASK-60  | 073  | merged      | sonnet x2  | #78 | ecae1c6 | Operator: Terraform/OpenTofu, with reconcile; ADR-0061                                            |
+| C    | TASK-62  | 074  | merged      | sonnet x2  | #85 | 0a2a880 | Operator: Traefik files + Pi-hole; ADR-0062; follow-up TASK-132                                   |
+| C    | TASK-61  | 075  | merged      | sonnet x2  | #88 | 5d23fbc | Operator: Renovate PRs + registry check; ADR-0063                                                 |
+| C    | TASK-63  | 076  | merging     | sonnet x2  |     |         | Operator: draft PR, then apply by plan; ADR-0064                                                  |
+| D    | TASK-73  |      | not started |            |     |         |                                                                                                   |
+| D    | TASK-102 |      | not started |            |     |         |                                                                                                   |
+| D    | TASK-55  |      | not started |            |     |         |                                                                                                   |
+| D    | TASK-57  |      | not started |            |     |         |                                                                                                   |
+| D    | TASK-77  |      | not started |            |     |         |                                                                                                   |

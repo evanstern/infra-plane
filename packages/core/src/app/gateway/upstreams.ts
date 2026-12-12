@@ -34,6 +34,7 @@ import {
   listAllTools,
   type UpstreamEnvReader,
 } from "./client.js";
+import { extStateOf } from "./ext.js";
 import { toolDecision } from "./policy.js";
 
 /** The stored form of an app override. `removed` marks a reset (the store cannot delete). */
@@ -88,6 +89,7 @@ const EMPTY_SOURCES: McpUpstreamSources = {
   timeoutMs: null,
   policy: null,
   allowTools: null,
+  offered: null,
 };
 
 const present = (f: McpUpstreamFields): boolean => Object.keys(f).length > 0;
@@ -122,6 +124,7 @@ export const mergeUpstream = (
   const timeoutMs = pick(app.timeoutMs, file?.timeoutMs, DEFAULT_UPSTREAM_TIMEOUT_MS);
   const policy = pick(app.policy, file?.policy, DEFAULT_TOOL_POLICY);
   const allowTools = pick(app.allowTools, file?.allowTools, []);
+  const offered = pick(app.offered, file?.offered, []);
 
   const headerViews = headers.v.map((h) => {
     const value = h.valueRef.kind === "env" ? readEnv(h.valueRef.name) : undefined;
@@ -150,6 +153,7 @@ export const mergeUpstream = (
     timeoutMs: timeoutMs.v,
     policy: policy.v,
     allowTools: [...allowTools.v],
+    offered: offered.v.map((o) => ({ tool: o.tool, effect: o.effect })),
     sources: {
       ...EMPTY_SOURCES,
       url: url.s,
@@ -160,6 +164,7 @@ export const mergeUpstream = (
       timeoutMs: timeoutMs.s,
       policy: policy.s,
       allowTools: allowTools.s,
+      offered: offered.s,
     },
     status,
     toolCount: memory.toolCount,
@@ -179,6 +184,7 @@ export const mergeUpstream = (
           timeoutMs: timeoutMs.v,
           policy: policy.v,
           allowTools: allowTools.v,
+          offered: offered.v,
         };
   return { view, effective };
 };
@@ -416,7 +422,16 @@ export const createGatewayUpstreams = (
       ): McpUpstreamCheckResult => {
         const toolCount = extra.tools ? extra.tools.length : mem(name).toolCount;
         memory.set(name, { toolCount, lastCheck: { result, at, detail } });
-        return { name, result, detail, at, missingHeaders: [], tools: [], ...extra };
+        return {
+          name,
+          result,
+          detail,
+          at,
+          missingHeaders: [],
+          tools: [],
+          missingOffered: [],
+          ...extra,
+        };
       };
       if (!up) return finish("error", "The server has no URL.");
       if (!up.enabled) return finish("disabled", null);
@@ -450,9 +465,14 @@ export const createGatewayUpstreams = (
         );
         const tools = await listAllTools(port, built.target, session);
         return finish("ok", null, {
+          missingOffered: up.offered
+            .map((o) => o.tool)
+            .filter((n) => !tools.some((t) => t.name === n)),
           tools: tools.map((t) => {
             const d = toolDecision(up.policy, up.allowTools, t.name, t);
+            const o = up.offered.find((x) => x.tool === t.name);
             return {
+              offer: o ? { effect: o.effect, state: extStateOf(up, t).state } : null,
               name: t.name,
               description: t.description,
               readOnlyHint: t.readOnlyHint,

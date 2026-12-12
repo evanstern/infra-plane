@@ -8,7 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HostAccessSection } from "../app/components/settings/host-access-section";
 import { ApiError } from "../app/lib/api";
-import { fieldsFromForm, formFromHost } from "../app/lib/host-access";
+import { fieldsFromForm, formFromHost, overrideNames } from "../app/lib/host-access";
 
 const getHostAccess = vi.fn();
 const putHostAccess = vi.fn();
@@ -48,6 +48,8 @@ const allSources = (s: "file" | "app" | null) => ({
   hygieneKey: s,
   hygieneSudo: s,
   patchUser: null,
+  drillUser: null,
+  drillKey: null,
   patchKey: null,
   knownHosts: s,
   enabled: s,
@@ -61,6 +63,7 @@ const fileHost: HostAccessView = {
   port: 22,
   hygiene: { user: "ip-hygiene", keyRef: { kind: "env", name: "IP_KEY_HYGIENE" }, sudo: false },
   patch: null,
+  drill: null,
   knownHosts: [],
   knownHostsPath: "/etc/ip/known_hosts",
   enabled: true,
@@ -76,16 +79,24 @@ const appHost: HostAccessView = {
   port: 2222,
   hygiene: { user: "ip-hygiene", keyRef: { kind: "env", name: "IP_KEY_HYGIENE" }, sudo: true },
   patch: { user: "ip-patch", keyRef: { kind: "env", name: "IP_KEY_PATCH" } },
+  drill: { user: "ip-drill", keyRef: { kind: "env", name: "IP_KEY_DRILL" } },
   knownHosts: [LINE],
   knownHostsPath: null,
   enabled: true,
-  sources: { ...allSources("app"), patchUser: "app", patchKey: "app" },
+  sources: {
+    ...allSources("app"),
+    patchUser: "app",
+    patchKey: "app",
+    drillUser: "app",
+    drillKey: "app",
+  },
   status: "key-not-available:IP_KEY_PATCH",
   overrides: {
     address: "vm-5.example.internal",
     port: 2222,
     hygiene: { user: "ip-hygiene", keyRef: { kind: "env", name: "IP_KEY_HYGIENE" }, sudo: true },
     patch: { user: "ip-patch", keyRef: { kind: "env", name: "IP_KEY_PATCH" } },
+    drill: { user: "ip-drill", keyRef: { kind: "env", name: "IP_KEY_DRILL" } },
     knownHosts: [LINE],
   },
 };
@@ -113,12 +124,15 @@ describe("the table", () => {
     expect(r1.getByText(/ip-hygiene/)).toBeTruthy();
     expect(r1.getByText(/IP_KEY_HYGIENE/)).toBeTruthy();
     expect(r1.getByText("no patching")).toBeTruthy();
+    expect(r1.getByText("no archive drills")).toBeTruthy();
     expect(r1.getAllByText("file").length).toBeGreaterThan(0);
 
     const r2 = within(rowOf("vm:9005"));
     expect(r2.getByText("vm-5.example.internal:2222")).toBeTruthy();
     expect(r2.getByText(/ip-patch/)).toBeTruthy();
     expect(r2.getByText("IP_KEY_PATCH")).toBeTruthy();
+    expect(r2.getByText("ip-drill")).toBeTruthy();
+    expect(r2.getByText("IP_KEY_DRILL")).toBeTruthy();
     expect(r2.getAllByText("app").length).toBeGreaterThan(0);
     expect(r2.getByText(/key not available: IP_KEY_PATCH/)).toBeTruthy();
   });
@@ -231,13 +245,33 @@ describe("the form", () => {
     await show(list());
     await user.click(screen.getByRole("button", { name: /Add host/ }));
     const form = await screen.findByRole("form", { name: "Host access" });
-    expect(within(form).getAllByLabelText("Key variable name").length).toBe(2);
+    expect(within(form).getAllByLabelText("Key variable name").length).toBe(3);
     expect(form.textContent).toContain(
       "The name of the environment variable that holds the private key. The key itself stays in your deployment config (from Vaultwarden); never paste a key here.",
     );
     const link = within(form).getAllByRole("link", { name: /docs\/host-hygiene\.md/ })[0];
     expect(link?.getAttribute("href")).toContain("docs/host-hygiene.md");
     expect(form.querySelector('input[type="password"]')).toBeNull();
+  });
+
+  it("has the drill account fields, filled from the host, and sends them on save", async () => {
+    const user = userEvent.setup();
+    await show(list());
+    putHostAccess.mockResolvedValue(appHost);
+    await user.click(within(rowOf("vm:9005")).getByRole("button", { name: /Edit/ }));
+    const form = await screen.findByRole("form", { name: "Host access" });
+    const drillUser = within(form).getByLabelText("Drill user (optional)") as HTMLInputElement;
+    expect(drillUser.value).toBe("ip-drill");
+    expect(form.textContent).toContain("owns the drill base folder");
+    const keys = within(form).getAllByLabelText("Key variable name") as HTMLInputElement[];
+    expect(keys[2]?.value).toBe("IP_KEY_DRILL");
+    await user.clear(keys[2] as HTMLElement);
+    await user.type(keys[2] as HTMLElement, "IP_KEY_DRILL_2");
+    await user.click(within(form).getByRole("button", { name: "Save host" }));
+    await waitFor(() => expect(putHostAccess).toHaveBeenCalledTimes(1));
+    expect(putHostAccess.mock.calls[0]?.[1]).toMatchObject({
+      drill: { user: "ip-drill", keyRef: { kind: "env", name: "IP_KEY_DRILL_2" } },
+    });
   });
 
   it("refuses a bad key name and a bad known-hosts line, and sends nothing", async () => {
@@ -328,6 +362,46 @@ describe("fieldsFromForm", () => {
   it("allows an empty known-hosts box for a host that has a file path", () => {
     const r = fieldsFromForm(formFromHost(fileHost), fileHost);
     expect(r.ok).toBe(true);
+  });
+
+  it("sends the drill account when both fields are filled, and drops it when both are empty", () => {
+    const filled = {
+      ...formFromHost(appHost),
+      drillUser: "ip-drill-2",
+      drillKey: "IP_KEY_DRILL_2",
+    };
+    const r = fieldsFromForm(filled, appHost);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.fields.drill).toEqual({
+        user: "ip-drill-2",
+        keyRef: { kind: "env", name: "IP_KEY_DRILL_2" },
+      });
+    }
+    const cleared = fieldsFromForm(
+      { ...formFromHost(appHost), drillUser: "", drillKey: "" },
+      appHost,
+    );
+    expect(cleared.ok).toBe(true);
+    if (cleared.ok) expect(cleared.fields.drill).toBeUndefined();
+  });
+
+  it("reads the drill account into the form", () => {
+    expect(formFromHost(appHost)).toMatchObject({
+      drillUser: "ip-drill",
+      drillKey: "IP_KEY_DRILL",
+    });
+    expect(formFromHost(fileHost)).toMatchObject({ drillUser: "", drillKey: "" });
+  });
+
+  it("wants both drill fields or neither", () => {
+    const r = fieldsFromForm({ ...formFromHost(fileHost), drillKey: "IP_KEY_DRILL" }, fileHost);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.drillUser).toMatch(/both a user and a key variable name/);
+  });
+
+  it("names the drill account among what a reset drops", () => {
+    expect(overrideNames(appHost.overrides)).toContain("the drill account");
   });
 
   it("wants both patch fields or neither", () => {

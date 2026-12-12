@@ -331,6 +331,12 @@ importers:
       '@infra-plane/dns-pihole':
         specifier: workspace:*
         version: link:../../packages/dns-pihole
+      '@infra-plane/drill-archive-fake':
+        specifier: workspace:*
+        version: link:../../packages/drill-archive-fake
+      '@infra-plane/drill-archive-ssh':
+        specifier: workspace:*
+        version: link:../../packages/drill-archive-ssh
       '@infra-plane/drill-fake':
         specifier: workspace:*
         version: link:../../packages/drill-fake
@@ -779,6 +785,35 @@ importers:
       '@infra-plane/config':
         specifier: workspace:*
         version: link:../config
+
+  packages/drill-archive-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/drill-archive-ssh:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+      '@infra-plane/host-ssh':
+        specifier: workspace:*
+        version: link:../host-ssh
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/ssh2':
+        specifier: 1.15.6
+        version: 1.15.6
+      ssh2:
+        specifier: 1.17.0
+        version: 1.17.0
 
   packages/drill-fake:
     dependencies:
