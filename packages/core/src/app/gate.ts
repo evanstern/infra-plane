@@ -61,6 +61,7 @@ import type {
   TargetCounterRef,
 } from "./gate-family.js";
 import { timeoutParam } from "./gate-family.js";
+import { createHostFamily, type HostGateOptions } from "./gate-host.js";
 import { createStackFamily, type StackGateOptions } from "./gate-stack.js";
 import { createStorageFamily, type StorageRemounts } from "./gate-storage.js";
 import { createWorkloadFamily } from "./gate-workload.js";
@@ -155,6 +156,8 @@ export interface GateOptions {
   readonly blastRadius?: (entity: string, action: PlanAction) => Promise<BlastRadiusView>;
   /** Restore drills (spec 049); absent: `drill.run` and `drill.cleanup` are refused as unsupported. */
   readonly drill?: DrillGateOptions;
+  /** Host patching (spec 063); absent: `host.patch` is refused as unsupported. */
+  readonly hostPatch?: HostGateOptions;
   /** Stack deploys (spec 058); absent: `stack.deploy` and `stack.rollback` are refused as unsupported. */
   readonly stack?: StackGateOptions;
   /**
@@ -387,6 +390,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "storage.remount":
       case "drill.run":
       case "drill.cleanup":
+      case "host.patch":
       case "stack.deploy":
       case "stack.rollback":
         throw workloadNotYet(action);
@@ -533,6 +537,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "storage.remount":
       case "drill.run":
       case "drill.cleanup":
+      case "host.patch":
       case "stack.deploy":
       case "stack.rollback":
         return false;
@@ -577,6 +582,8 @@ export const createGate = (opts: GateOptions): Gate => {
       case "storage.remount":
       case "drill.run":
       case "drill.cleanup":
+      case "host.patch":
+      case "hygiene.recollect":
       case "stack.deploy":
       case "stack.rollback":
       case "drill.restore":
@@ -858,6 +865,7 @@ export const createGate = (opts: GateOptions): Gate => {
       !action.startsWith("workload.") &&
       !action.startsWith("storage.") &&
       !action.startsWith("drill.") &&
+      !action.startsWith("host.") &&
       !action.startsWith("stack."),
 
     async plan(input: PlanInput): Promise<PlannedChange> {
@@ -910,6 +918,7 @@ export const createGate = (opts: GateOptions): Gate => {
         case "storage.remount":
         case "drill.run":
         case "drill.cleanup":
+        case "host.patch":
         case "stack.deploy":
         case "stack.rollback":
           throw workloadNotYet(action);
@@ -996,10 +1005,23 @@ export const createGate = (opts: GateOptions): Gate => {
     setStep,
     errText,
   };
+  /**
+   * The risky-action guard puts a VM step (`snapshot.create`) in front of a family's own steps. A
+   * family that is not the VM family hands that step to the VM family to run (spec 063), so it
+   * knows nothing about the guard.
+   */
+  const withVmGuardStep = (family: ActionFamily): ActionFamily => ({
+    ...family,
+    runStep: (plan, step) =>
+      step.kind === "snapshot.create" ? vmFamily.runStep(plan, step) : family.runStep(plan, step),
+  });
   const families: ActionFamily[] = [
     createWorkloadFamily(kit, opts.runtimes ?? new Map()),
     createStorageFamily(kit, opts.storage),
     ...(opts.drill ? [createDrillFamily(kit, { ...opts.drill, hypervisor, adapter })] : []),
+    ...(opts.hostPatch
+      ? [withVmGuardStep(createHostFamily(kit, { ...opts.hostPatch, hypervisor, adapter }))]
+      : []),
     ...(opts.stack ? [createStackFamily(kit, opts.stack, opts.runtimes ?? new Map())] : []),
     vmFamily,
   ];
@@ -1008,6 +1030,9 @@ export const createGate = (opts: GateOptions): Gate => {
     if (found) return found;
     if (action.startsWith("drill.")) {
       throw new GateError("unsupported", "restore drills are not configured");
+    }
+    if (action.startsWith("host.")) {
+      throw new GateError("unsupported", "host patching is not configured");
     }
     if (action.startsWith("stack.")) {
       throw new GateError("unsupported", "stack deploys are not configured (set IP_DEPLOY_FILE)");

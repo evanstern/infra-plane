@@ -11,6 +11,7 @@ import {
   type HygieneRow,
 } from "@infra-plane/contracts";
 import { GateError } from "../../domain/plan.js";
+import type { HostActionsPort } from "../../ports/host-actions.js";
 import type { HostFactsPort } from "../../ports/host-facts.js";
 import type { RecordStorePort } from "../../ports/record-store.js";
 import type { InventoryService } from "../inventory.js";
@@ -30,6 +31,8 @@ export interface HygieneServiceOptions {
   readonly port: Pick<HostFactsPort, "targets">;
   readonly inventory: Pick<InventoryService, "snapshot">;
   readonly clock: () => Date;
+  /** The host-actions port (spec 063): its targets say which hosts can be patched. Optional. */
+  readonly actions?: Pick<HostActionsPort, "targets">;
 }
 
 /** The inventory name of a `vm:<vmid>` or `node:<name>` entity; null when it is not there. */
@@ -63,6 +66,9 @@ const loadOf = (records: readonly HostFactsRecord[]): Loaded => {
 export const createHygieneService = (opts: HygieneServiceOptions): HygieneService => {
   const records = createHostFactsStore(opts.store);
 
+  const patchable = (entity: string): { patchable: boolean } | Record<string, never> =>
+    opts.actions ? { patchable: opts.actions.targets().some((t) => t.entity === entity) } : {};
+
   const viewOf = async (entity: string): Promise<HygieneEntityView> => {
     const { facts, lastAttempt } = loadOf(await records.recent(entity));
     return {
@@ -72,6 +78,7 @@ export const createHygieneService = (opts: HygieneServiceOptions): HygieneServic
       state: deriveHygieneState(facts, opts.clock()),
       facts,
       lastAttempt,
+      ...patchable(entity),
     };
   };
 
@@ -87,6 +94,7 @@ export const createHygieneService = (opts: HygieneServiceOptions): HygieneServic
     accounts: v.facts?.accounts ? v.facts.accounts.length : null,
     keys: v.facts?.keys ? v.facts.keys.length : null,
     lastAttempt: v.lastAttempt,
+    ...(v.patchable !== undefined ? { patchable: v.patchable } : {}),
   });
 
   const keyTable = (views: readonly HygieneEntityView[]): HygieneKeyRow[] => {

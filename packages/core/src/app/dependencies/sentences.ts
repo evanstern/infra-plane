@@ -14,6 +14,8 @@ export const blastEffectOf = (action: PlanAction | undefined): BlastEffect => {
     // Drill actions act on a disposable restore target, never on a mapped entity (D20).
     case "drill.run":
     case "drill.cleanup":
+    // A patch changes packages, not availability: a reboot it may need is planned on its own.
+    case "host.patch":
       return "none";
     default:
       return "unavailable";

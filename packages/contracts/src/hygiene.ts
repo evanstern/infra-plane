@@ -36,6 +36,11 @@ export const hygieneEntityViewSchema = z
     /** The facts of the latest good collection; null when there has been none. */
     facts: hostFactsSchema.nullable(),
     lastAttempt: hygieneAttemptSchema.nullable(),
+    /**
+     * True when the host has a patch account (spec 063), so "Plan security updates" can be offered.
+     * Absent from a service that has no host-actions port; read as false.
+     */
+    patchable: z.boolean().optional(),
   })
   .strict();
 export type HygieneEntityView = z.infer<typeof hygieneEntityViewSchema>;
@@ -55,6 +60,8 @@ export const hygieneRowSchema = z
     accounts: z.number().int().nullable(),
     keys: z.number().int().nullable(),
     lastAttempt: hygieneAttemptSchema.nullable(),
+    /** True when the host has a patch account (spec 063); absent reads as false. */
+    patchable: z.boolean().optional(),
   })
   .strict();
 export type HygieneRow = z.infer<typeof hygieneRowSchema>;

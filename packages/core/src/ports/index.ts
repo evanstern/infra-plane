@@ -7,6 +7,7 @@ export * from "./deploy-runner.js";
 export * from "./desired-state.js";
 export * from "./drill-target.js";
 export * from "./errors.js";
+export * from "./host-actions.js";
 export * from "./host-facts.js";
 export * from "./hypervisor.js";
 export * from "./identity.js";
