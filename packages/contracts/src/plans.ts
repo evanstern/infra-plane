@@ -10,6 +10,7 @@ import {
   stackPlanTargetSchema,
 } from "./deploys.js";
 import { workloadFingerprintSchema, workloadPlanTargetSchema } from "./runtime.js";
+import { mountFingerprintSchema, mountPlanTargetSchema, remountParamsSchema } from "./storage.js";
 
 export const PLAN_STATUSES = [
   "pending",
@@ -34,6 +35,7 @@ export const PLAN_ACTIONS = [
   "drill.cleanup",
   "stack.deploy",
   "stack.rollback",
+  "storage.remount",
 ] as const;
 /**
  * The steps of the drill family (spec 049). They are step kinds only: a plan is never requested
@@ -115,12 +117,13 @@ export const drillPlanTargetSchema = z.object({
 export type DrillPlanTarget = z.infer<typeof drillPlanTargetSchema>;
 
 /**
- * A plan's target: a VM or, since spec 044, a workload (research R4); a drill target since spec
- * 049; a stack since spec 058.
+ * A plan's target: a VM, a workload (spec 044, research R4), a client mount (spec 060), a drill
+ * target (spec 049) or a stack (spec 058).
  */
 export const planTargetSchema = z.union([
   vmPlanTargetSchema,
   workloadPlanTargetSchema,
+  mountPlanTargetSchema,
   drillPlanTargetSchema,
   stackPlanTargetSchema,
 ]);
@@ -146,10 +149,14 @@ export const drillFingerprintSchema = z.object({
 });
 export type DrillFingerprint = z.infer<typeof drillFingerprintSchema>;
 
-/** A plan's fingerprint: VM-shaped, the workload, the drill or the stack fingerprint. */
+/**
+ * A plan's fingerprint: VM-shaped, the workload fingerprint, the mount fingerprint, the drill
+ * fingerprint or the stack fingerprint.
+ */
 export const planFingerprintSchema = z.union([
   fingerprintSchema,
   workloadFingerprintSchema,
+  mountFingerprintSchema,
   drillFingerprintSchema,
   stackFingerprintSchema,
 ]);
@@ -243,6 +250,10 @@ export const WORKLOAD_PLAN_ACTIONS = ["workload.restart", "workload.stop"] as co
 export const isWorkloadPlanAction = (action: string): boolean =>
   (WORKLOAD_PLAN_ACTIONS as readonly string[]).includes(action);
 
+export const STORAGE_PLAN_ACTIONS = ["storage.remount"] as const;
+export const isStoragePlanAction = (action: string): boolean =>
+  (STORAGE_PLAN_ACTIONS as readonly string[]).includes(action);
+
 /** The restore-drill actions (spec 049): `drill.run` names a VM, `drill.cleanup` a target by param. */
 export const DRILL_PLAN_ACTIONS = ["drill.run", "drill.cleanup"] as const;
 export const isDrillPlanAction = (action: string): boolean =>
@@ -308,6 +319,23 @@ export const refinePlanChange = (
         code: "custom",
         path: ["params", "revision"],
         message: "stack.rollback takes params.revision: the revision to return to",
+      });
+    }
+  } else if (isStoragePlanAction(v.action)) {
+    // A remount names its mount in `params` ({ host, mountPoint, share }), not at the top level.
+    for (const k of ["vmid", "host", "workloadId"] as const) {
+      if (v[k] !== undefined)
+        ctx.addIssue({
+          code: "custom",
+          path: [k],
+          message: `${v.action} takes host, mountPoint and share in params, not ${k}`,
+        });
+    }
+    if (!remountParamsSchema.safeParse(v.params ?? {}).success) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["params"],
+        message: `${v.action} needs params { host, mountPoint, share }`,
       });
     }
   } else if (v.action === "drill.cleanup") {

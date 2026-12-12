@@ -65,9 +65,27 @@ export interface WorkloadPlanTarget {
   readonly vmid: number | null;
 }
 
-export type PlanTarget = VmPlanTarget | WorkloadPlanTarget | DrillPlanTarget | StackPlanTarget;
+/** The mount target (spec 060): one declared client mount of a share. `vmid` is null when unplaced. */
+export interface MountPlanTarget {
+  readonly kind: "mount";
+  readonly host: string;
+  readonly mountPoint: string;
+  /** `<instance>/<share>`. */
+  readonly share: string;
+  /** `<host>:<mountPoint>`. */
+  readonly name: string;
+  readonly vmid: number | null;
+}
+
+export type PlanTarget =
+  | VmPlanTarget
+  | WorkloadPlanTarget
+  | MountPlanTarget
+  | DrillPlanTarget
+  | StackPlanTarget;
 
 export const isWorkloadTarget = (t: PlanTarget): t is WorkloadPlanTarget => t.kind === "workload";
+export const isMountTarget = (t: PlanTarget): t is MountPlanTarget => t.kind === "mount";
 export const isDrillTarget = (t: PlanTarget): t is DrillPlanTarget => t.kind === "drill";
 export const isStackTarget = (t: PlanTarget): t is StackPlanTarget => t.kind === "stack";
 
@@ -147,6 +165,10 @@ export type GateErrorCode = Extract<
   | "deploy.no_runner"
   | "deploy.up_to_date"
   | "deploy.bad_entity"
+  | "storage.bad_share"
+  | "storage.unknown_share"
+  | "storage.unknown_instance"
+  | "storage.no_remount"
   | "forbidden"
 >;
 

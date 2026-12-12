@@ -3,9 +3,11 @@
 import type {
   DeployRecordView,
   DriftReport,
+  ForecastDetail,
   HealthReportView,
   HygieneReportView,
   SecretInventory,
+  StorageSubject,
 } from "@infra-plane/contracts";
 import type { InboxGroup, InboxItem } from "../../domain/inbox.js";
 import type { PlanRecord } from "../../domain/plan.js";
@@ -14,6 +16,14 @@ import type { AgentRunRecord } from "../agent-runs/runs.js";
 import type { BackupState } from "../backups.js";
 import type { DrillLeftover } from "../drills/service.js";
 import type { InventorySnapshot } from "../inventory.js";
+
+/** A storage subject with its forecast, for `storage.will-fill` (spec 060). */
+export interface StorageFact {
+  readonly subject: StorageSubject;
+  readonly forecast: ForecastDetail;
+  /** The subject's instance could not be read at the last poll; the numbers are its last good ones. */
+  readonly stale: boolean;
+}
 
 /** What a kind reads: the state of the built services at one moment. */
 export interface CollectContext {
@@ -26,6 +36,8 @@ export interface CollectContext {
   readonly waitingRuns?: readonly AgentRunRecord[];
   /** The health report (spec 045); absent when no health service exists. */
   readonly health?: HealthReportView;
+  /** Storage subjects that are filling or full, with their forecasts; absent without storage. */
+  readonly storage?: readonly StorageFact[];
   /** The drift report (spec 056); absent when no desired-state source is configured. */
   readonly drift?: DriftReport;
   /** The secret inventory (spec 057); absent when no secret source is configured. */

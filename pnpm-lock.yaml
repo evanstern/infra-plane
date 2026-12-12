@@ -361,6 +361,12 @@ importers:
       '@infra-plane/metrics-beszel':
         specifier: workspace:*
         version: link:../../packages/metrics-beszel
+      '@infra-plane/mount-fake':
+        specifier: workspace:*
+        version: link:../../packages/mount-fake
+      '@infra-plane/mount-ssh':
+        specifier: workspace:*
+        version: link:../../packages/mount-ssh
       '@infra-plane/notifier-fake':
         specifier: workspace:*
         version: link:../../packages/notifier-fake
@@ -400,6 +406,15 @@ importers:
       '@infra-plane/source-runtime':
         specifier: workspace:*
         version: link:../../packages/source-runtime
+      '@infra-plane/source-storage':
+        specifier: workspace:*
+        version: link:../../packages/source-storage
+      '@infra-plane/storage-fake':
+        specifier: workspace:*
+        version: link:../../packages/storage-fake
+      '@infra-plane/storage-synology':
+        specifier: workspace:*
+        version: link:../../packages/storage-synology
       '@infra-plane/store-memory':
         specifier: workspace:*
         version: link:../../packages/store-memory
@@ -803,6 +818,26 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/mount-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/mount-ssh:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/notifier-fake:
     dependencies:
       '@infra-plane/core':
@@ -962,6 +997,45 @@ importers:
       '@infra-plane/runtime-fake':
         specifier: workspace:*
         version: link:../runtime-fake
+
+  packages/source-storage:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+      '@infra-plane/mount-fake':
+        specifier: workspace:*
+        version: link:../mount-fake
+      '@infra-plane/storage-fake':
+        specifier: workspace:*
+        version: link:../storage-fake
+      '@infra-plane/store-memory':
+        specifier: workspace:*
+        version: link:../store-memory
+
+  packages/storage-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/storage-synology:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
 
   packages/store-memory:
     dependencies:

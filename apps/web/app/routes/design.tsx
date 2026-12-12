@@ -25,6 +25,7 @@ import { LogStream } from "@infra-plane/ui/components/ds/log-stream";
 import { PlanBlock, PlanBlockCompact, PlanRow } from "@infra-plane/ui/components/ds/plan-block";
 import { PlanCard } from "@infra-plane/ui/components/ds/plan-card";
 import { ProofForm } from "@infra-plane/ui/components/ds/proof-form";
+import { ProvenanceMark, SourcesDisagreeMark } from "@infra-plane/ui/components/ds/provenance";
 import { RunToolRow } from "@infra-plane/ui/components/ds/run-tool-row";
 import { SizeTrend } from "@infra-plane/ui/components/ds/size-trend";
 import { StaleMarker } from "@infra-plane/ui/components/ds/stale-marker";
@@ -353,6 +354,43 @@ function CitationDemo() {
         </span>
       ))}
     </p>
+  );
+}
+
+/** Spec 069: the Provenance family after a sentence's chips, and the disagreement mark that opens both excerpts. */
+function ProvenanceDemo() {
+  const a = {
+    handle: "demo-runbook#1",
+    source: "runbooks/demo-web.md: Restart",
+    version: "v14",
+    updatedAt: "2026-12-01T09:00:00Z",
+    kind: "document" as const,
+    snippet: "demo-web listens on port 8080.",
+  };
+  const b = {
+    handle: "demo-live#1",
+    source: "demo-live: get_vm",
+    version: "live",
+    updatedAt: "2026-12-09T10:00:00Z",
+    kind: "live" as const,
+    snippet: "demo-web listens on port 9090.",
+  };
+  return (
+    <div className="grid max-w-[66ch] gap-2 text-md leading-[1.7]" data-slot="provenance-demo">
+      <p>
+        A runbook says it <ProvenanceMark value="documented" />
+      </p>
+      <p>
+        Live state says it <ProvenanceMark value="observed" />
+      </p>
+      <p>
+        The assistant reasoned it from the cited facts <ProvenanceMark value="inferred" />
+      </p>
+      <p>
+        The runbook says 8080 and live state says 9090 <ProvenanceMark value="observed" />
+        <SourcesDisagreeMark a={a} b={b} live="demo-live#1" />
+      </p>
+    </div>
   );
 }
 
@@ -1123,6 +1161,7 @@ export default function DesignPage() {
           lede="Supported, unsupported, checking and stale. Hover or focus a chip for its card."
         >
           <CitationDemo />
+          <ProvenanceDemo />
         </Section>
 
         <Section

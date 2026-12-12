@@ -379,3 +379,46 @@ describe("health service", () => {
     ).toThrow(/duplicate/);
   });
 });
+
+describe("health service: checks that name their own entity (spec 060)", () => {
+  it("uses a source's entity and also-entities instead of placement, for views and roll-up", async () => {
+    const now = new Date(T0);
+    const src = createStubCheckSource("storage", [
+      sourceCheck(now, "mount:app-01:/mnt/media", "app-01", "mount /mnt/media", "--", {
+        kind: "share",
+        entity: "share:nas-a/media",
+        alsoEntities: ["vm:9001"],
+      }),
+      sourceCheck(now, "volume:nas-a/volume_1", "nas-a", "volume 1", "++", {
+        kind: "volume",
+        entity: null,
+        alsoEntities: ["share:nas-a/media"],
+      }),
+    ]);
+    const svc = createHealthService(
+      { checkSources: [{ port: src }] },
+      {
+        clock: () => now,
+        vms: { snapshot: () => ({ vms: [vm(9001, "demo-web")] }) },
+      },
+    );
+    await svc.refreshNow();
+    const r = svc.report();
+    const mount = r.checks.find((c) => c.id === "storage:mount:app-01:/mnt/media");
+    expect(mount).toMatchObject({ entity: "share:nas-a/media", kind: "share", state: "down" });
+    expect(r.checks.find((c) => c.id === "storage:volume:nas-a/volume_1")?.entity).toBeNull();
+    expect(
+      svc
+        .entity("share:nas-a/media")
+        .checks.map((c) => c.id)
+        .sort(),
+    ).toEqual(["storage:mount:app-01:/mnt/media", "storage:volume:nas-a/volume_1"]);
+    expect(svc.entity("vm:9001").checks.map((c) => c.id)).toEqual([
+      "storage:mount:app-01:/mnt/media",
+    ]);
+    expect(svc.entity("vm:9001").worst).toBe("down");
+    const worst = svc.worstByEntity();
+    expect(worst.get("share:nas-a/media")).toBe("down");
+    expect(worst.get("vm:9001")).toBe("down");
+  });
+});

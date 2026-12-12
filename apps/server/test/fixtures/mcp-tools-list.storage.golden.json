@@ -1,0 +1,787 @@
+[
+  {
+    "name": "whoami",
+    "description": "Returns the id and name of the agent key this session authenticates with.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "list_nodes",
+    "description": "Lists the hypervisor nodes with their status.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "list_vms",
+    "description": "Lists the VMs (QEMU, no templates). `stale` is true when the hypervisor was unreachable; `confirmedAt` is when the data was last confirmed.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "node": {
+          "description": "Only VMs on this node.",
+          "type": "string"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "get_vm",
+    "description": "Reads one VM fresh from the hypervisor, including its config fingerprint.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "vmid": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["vmid"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "plan_change",
+    "description": "Plans a change to a VM, a workload or a client mount. Nothing changes until an operator approves the plan in the UI and apply_change runs it. VM actions (with vmid): vm.start, vm.shutdown ({timeoutSec?}), vm.reboot ({timeoutSec?}), snapshot.create ({name, description?, includeMemory?}), snapshot.rollback ({name}; takes a safety snapshot first), snapshot.delete ({names}: 1 to 20 snapshot names of the VM; destructive, so an operator approves it on the plan page only), vm.backup ({storage?, mode?: \"snapshot\"}; backs up a running VM to the named or default storage). Workload actions (with host and workloadId from get_stack): workload.restart ({timeoutSec?}), workload.stop ({timeoutSec?}; refused unless the workload is running). Mount action: storage.remount (params {host, mountPoint, share} of a declared client mount; propose_remount is the shorter way). Restore drills, when configured: drill.run (with vmid; {backupId?}; restores a backup of the VM into a throwaway VM, checks it, records a restore proof and removes it) and drill.cleanup ({targetId}; no vmid; removes a throwaway VM a drill left behind). Stack actions, when deploy runners are configured (with host and stack from get_stack): stack.deploy ({revision?}; deploys the declared revision of the stack through its runner; the plan shows the previews the runner offers) and stack.rollback ({revision}; returns to a revision deployed before). You can plan these; only an operator can approve and apply them. Plans expire.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "vm.start",
+            "vm.shutdown",
+            "vm.reboot",
+            "snapshot.create",
+            "snapshot.rollback",
+            "snapshot.delete",
+            "vm.backup",
+            "workload.restart",
+            "workload.stop",
+            "drill.run",
+            "drill.cleanup",
+            "stack.deploy",
+            "stack.rollback",
+            "storage.remount"
+          ],
+          "description": "The change to plan."
+        },
+        "vmid": {
+          "description": "The VM's id (VM actions).",
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "host": {
+          "description": "The runtime host's name (workload and stack actions).",
+          "type": "string",
+          "minLength": 1
+        },
+        "workloadId": {
+          "description": "The workload's id on that host (workload actions).",
+          "type": "string",
+          "minLength": 1
+        },
+        "stack": {
+          "description": "The stack's name on that host (stack actions).",
+          "type": "string",
+          "minLength": 1
+        },
+        "params": {
+          "description": "Action parameters; see the tool description.",
+          "anyOf": [
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": ["action"]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "get_plan",
+    "description": "Reads a plan: status, steps with task refs, outcome and expiry.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "planId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["planId"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "apply_change",
+    "description": "Applies an APPROVED plan. Refused for pending, rejected, expired, invalid or already applied plans, and when the VM changed since planning. Runs on the server: returns when the plan is final or after waitSec (default 20, max 60); if still applying, poll get_plan.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "planId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "waitSec": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60
+        }
+      },
+      "required": ["planId"]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "get_task_log",
+    "description": "Reads the hypervisor task log of a plan's step (default: the latest step that started). Lines captured during apply carry at, the server's receive time; later lines have at null. Pass nextLine back as fromLine to read on.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "planId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "fromLine": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["planId"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "list_plans",
+    "description": "Lists plans, newest first, optionally by status, VM or creation time.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected", "expired", "invalid", "applying", "applied"]
+        },
+        "vmid": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "from": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "to": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "cursor": {
+          "type": "string"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "list_snapshots",
+    "description": "Lists a VM's snapshots, newest first: name, takenAt, description, includesMemory, parent, and whether it is a safety snapshot (infra-plane took it before a risky change), the plan that took it (planId) and whether it is past the keep rule (pastKeepRule).",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "vmid": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["vmid"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "list_backups",
+    "description": "Lists backup state per subject (VMs and declared services): flags such as no-backup, overdue, verification-failed, size-drop, unproven and proof-stale, the newest backups, restore-proof age, and each backup source's reachability. Flagged subjects come first. Set flaggedOnly to list only subjects that carry a flag.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "flaggedOnly": {
+          "description": "Only subjects that carry at least one flag.",
+          "type": "boolean"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "get_backup_subject",
+    "description": "Reads one subject's backups: its state and flags, the recent backups with verification, and every restore proof. The key is vm:<vmid> or service:<name>.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^(vm:[1-9][0-9]*|service:.+)$",
+          "description": "The subject key, vm:<vmid> or service:<name>."
+        }
+      },
+      "required": ["key"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "get_health_report",
+    "description": "Reads the health report: every check (monitor checks and container health checks) with its state (up, down, flapping, silent), where it sits, and its recent history, worst first; the findings (checks that need attention, disk pressure, uncapped logs); host metrics; and every source with its last read time and error. `state` keeps only checks in that state; `findingsOnly` leaves out the checks and metrics.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "state": {
+          "description": "Only checks in this state: up, down, flapping or silent.",
+          "type": "string",
+          "enum": ["up", "down", "flapping", "silent"]
+        },
+        "findingsOnly": {
+          "description": "True to return only the findings and the sources.",
+          "type": "boolean"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "get_entity_health",
+    "description": "Reads the health of one entity and everything below it: its checks, findings and host metrics, and `worst`, the worst check state (down, flapping, silent, up) or null when it has none. The entity is a key such as vm:<vmid>, host:<name>, stack:<host>/<stack> or workload:<host>/<id>.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The entity key, for example stack:docker-example-01/shop or vm:9001."
+        }
+      },
+      "required": ["entity"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "list_storage",
+    "description": "Lists the storage instances (adapter, reachable, last read time, error code), the mount probes, and every share with its volume, use, quota, Capacity state (ok, filling, full, unknown), fill date and the client mounts that use it with their probed state. `instance` keeps only that instance's shares. An unreachable instance keeps its last good read.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "instance": {
+          "description": "Only this storage instance's shares.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "get_share",
+    "description": "Reads one share: its volume, use and quota, Capacity state and fill date, the client mounts with their probed state, and its forecast with the samples behind it. `share` is <instance>/<share> or the entity key share:<instance>/<share>.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "share": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The share, <instance>/<share>, from list_storage."
+        }
+      },
+      "required": ["share"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "get_storage_forecast",
+    "description": "Reads the capacity forecast of one subject: a share (share:<instance>/<share>), a volume (volume:<instance>/<id>) or a VM disk (vm:<vmid>/disk). It is the least-squares line of used bytes over the window: samples, span, slope per day, the date it reaches the total, percent used and the Capacity state; with the samples behind it.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "description": "share:<instance>/<share>, volume:<instance>/<id> or vm:<vmid>/disk."
+        }
+      },
+      "required": ["subject"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "propose_remount",
+    "description": "Plans a remount of one declared client mount (host and mount point, as list_storage shows them). Nothing changes until an operator approves the plan in the UI and apply_change runs it; the apply unmounts the mount lazily, mounts it again and probes it. Refused when the mount is not declared or its probe cannot remount.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "host": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The client host, as declared."
+        },
+        "mountPoint": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The mount point on that host, for example /mnt/media."
+        }
+      },
+      "required": ["host", "mountPoint"]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "query_audit",
+    "description": "Queries the audit log, newest first, 50 per page. Filters: from/to (ISO-8601), actor (actorKey: operator:<issuer>|<subject>, agent:<keyId>, system, anonymous), vmid, outcome (allowed, refused, succeeded, failed, unknown), planId. Pass nextCursor back as cursor.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "actor": {
+          "type": "string"
+        },
+        "vmid": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "planId": {
+          "type": "string"
+        },
+        "cursor": {
+          "type": "string"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "verify_audit",
+    "description": "Verifies the audit hash chain. Returns { intact: true } or { intact: false, firstBrokenSeq, reason } naming the first entry that was altered or removed.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "ask_question",
+    "description": "Asks a question in plain language. Answers from the knowledge sources and live state with [Sn] citation markers, or abstains. Pass conversationId to continue a conversation you started. Level-3 verdicts are `checking` here and finish later (see the stored answer).",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "question": {
+          "type": "string",
+          "description": "The question, 1 to 2000 characters."
+        },
+        "conversationId": {
+          "description": "Continue this conversation.",
+          "type": ["string", "null"]
+        }
+      },
+      "required": ["question"]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "get_answer",
+    "description": "Reads one stored answer you asked: sentences with [Sn] markers, each citation with its final level-3 result, sources searched and timed out. A retracted or abstained turn returns its abstention and no sentences.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "answerId": {
+          "type": "string",
+          "description": "The answer id."
+        }
+      },
+      "required": ["answerId"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "get_answer_freshness",
+    "description": "Reads the freshness of each cited reference of one answer you asked: fresh, stale (with the cited and current versions), unknown, or as-of for live state.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "answerId": {
+          "type": "string",
+          "description": "The answer id."
+        }
+      },
+      "required": ["answerId"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "list_conversations",
+    "description": "Lists the conversations your key started, newest first: first question, turn count, last turn time. Pass the returned nextCursor to read the next page.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "cursor": {
+          "description": "Cursor of the next page.",
+          "type": "string"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "get_conversation",
+    "description": "Reads every turn of a conversation your key started, in order. Refused for another actor's conversation.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "conversationId": {
+          "type": "string",
+          "description": "The conversation id."
+        }
+      },
+      "required": ["conversationId"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "list_timeline",
+    "description": "List recent changes across the estate, newest first: plans, applied changes, backup runs, restore proofs and agent keys. Filter by time window, entity, kind and actor.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "entity": {
+          "type": "string"
+        },
+        "kinds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "actor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "cursor": {
+          "type": "string"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "get_dependencies",
+    "description": "Reads what an entity needs and what needs it: the runtime host a VM carries, the stacks that share a volume or a network, the services placed on a stack and the links an operator declared between services. Each edge says whether it was discovered or declared. `missing` names a source that could not be read, so the answer may be incomplete.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "minLength": 1,
+          "description": "An entity key: vm:<vmid>, node:<name>, host:<name>, stack:<host>/<stack>, workload:<host>/<id> or service:<name>."
+        }
+      },
+      "required": ["entity"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "get_blast_radius",
+    "description": "Reads what an action on an entity would take with it: every entity that needs it, directly or through another, with the relation it was reached by, the hop count and a sentence on what happens to it, then how many entities are not touched. Without `action` the entity is taken as gone (unavailable). `complete` is false when a source could not be read; `missing` says which.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "minLength": 1,
+          "description": "An entity key: vm:<vmid>, node:<name>, host:<name>, stack:<host>/<stack>, workload:<host>/<id> or service:<name>."
+        },
+        "action": {
+          "description": "A plan action, for example vm.reboot.",
+          "type": "string",
+          "enum": [
+            "vm.start",
+            "vm.shutdown",
+            "vm.reboot",
+            "snapshot.create",
+            "snapshot.rollback",
+            "snapshot.delete",
+            "vm.backup",
+            "workload.restart",
+            "workload.stop",
+            "drill.run",
+            "drill.cleanup",
+            "stack.deploy",
+            "stack.rollback",
+            "storage.remount"
+          ]
+        }
+      },
+      "required": ["entity"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "inbox_list",
+    "description": "Lists what needs the operator: items ranked in three groups (cannot-wait, this-week, when-you-can), oldest first within a group, with counts and a summary of snoozed and dismissed items. Each item names its pill, entity, next action and the reason for its rank.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "inbox_item",
+    "description": "Reads one inbox item with its evidence rows (each with its source and age), its rank reason, and the snooze or dismissal in force if any.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400,
+          "description": "The item id, <kind>:<subject>, as inbox_list shows it."
+        }
+      },
+      "required": ["itemId"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "schedule_list",
+    "description": "Lists the schedules infra-plane runs: title, job kind, cadence in words, next run, whether it is paused, and its newest run. Also lists the job kinds a schedule can run.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "schedule_runs",
+    "description": "Lists the runs of one schedule, newest first: state, start time, lateness, summary and the detail rows the job recorded. Pass nextCursor back as cursor for the next page.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "scheduleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The schedule id, as schedule_list shows it."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "cursor": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["scheduleId"]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  }
+]

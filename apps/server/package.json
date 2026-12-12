@@ -33,6 +33,8 @@
     "@infra-plane/llm-openai": "workspace:*",
     "@infra-plane/mcp": "workspace:*",
     "@infra-plane/metrics-beszel": "workspace:*",
+    "@infra-plane/mount-fake": "workspace:*",
+    "@infra-plane/mount-ssh": "workspace:*",
     "@infra-plane/notifier-fake": "workspace:*",
     "@infra-plane/notifier-gotify": "workspace:*",
     "@infra-plane/runtime-docker": "workspace:*",
@@ -46,6 +48,9 @@
     "@infra-plane/source-health": "workspace:*",
     "@infra-plane/source-hypervisor": "workspace:*",
     "@infra-plane/source-runtime": "workspace:*",
+    "@infra-plane/source-storage": "workspace:*",
+    "@infra-plane/storage-fake": "workspace:*",
+    "@infra-plane/storage-synology": "workspace:*",
     "@infra-plane/store-memory": "workspace:*",
     "@infra-plane/store-postgres": "workspace:*",
     "hono": "5.0.0",
@@ -56,6 +61,7 @@
     "build": "tsc -b",
     "typecheck": "tsc -p tsconfig.test.json",
     "test": "vitest run",
+    "eval:demo": "node dist/eval-demo-cli.js",
     "lint": "biome check ."
   },
   "devDependencies": {

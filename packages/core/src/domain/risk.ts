@@ -23,4 +23,5 @@ export const RISKY_ACTIONS: Readonly<Record<PlanAction, boolean>> = {
   // A deploy is undone by a rollback plan (spec 058), not by a VM snapshot.
   "stack.deploy": false,
   "stack.rollback": false,
+  "storage.remount": false,
 };

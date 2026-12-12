@@ -18,6 +18,7 @@ export const TIMELINE_KINDS = [
   "notification.sent",
   "schedule.run",
   "schedule.change",
+  "storage.remount",
   "report.written",
   "deploy.started",
   "deploy.succeeded",
@@ -31,11 +32,12 @@ export const timelineOutcomeSchema = z.enum(TIMELINE_OUTCOMES);
 export type TimelineOutcome = z.infer<typeof timelineOutcomeSchema>;
 
 /**
- * `vm:<vmid>`, `node:<name>`, `service:<name>`, `stack:<host>/<stack>` or `workload:<host>/<id>`
- * (spec 044: the host is a runtime host name, which has no `/`).
+ * `vm:<vmid>`, `node:<name>`, `service:<name>`, `stack:<host>/<stack>`, `workload:<host>/<id>` or
+ * `share:<instance>/<share>` (spec 044: the host is a runtime host name, which has no `/`; spec 060:
+ * the instance is a storage instance name, which has no `/`).
  */
 export const ENTITY_KEY_RE =
-  /^(vm:[1-9][0-9]*|node:.+|service:.+|stack:[^/]+\/.+|workload:[^/]+\/.+)$/;
+  /^(vm:[1-9][0-9]*|node:.+|service:.+|stack:[^/]+\/.+|workload:[^/]+\/.+|share:[^/]+\/.+)$/;
 export const entityKeySchema = z.string().regex(ENTITY_KEY_RE);
 export type EntityKey = z.infer<typeof entityKeySchema>;
 

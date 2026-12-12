@@ -23,10 +23,13 @@ const REQUIRED: Record<RecordType, readonly (keyof StoreCapabilities)[]> = {
   "host-facts": ["conditionalWrite"],
   "agent-runtime": ["conditionalWrite"],
   "agent-run": ["conditionalWrite"],
+  "capacity-sample": ["conditionalWrite"],
   // Written once and never updated (D1): no compare-and-set, but it must not be a lossy store.
   "agent-report": ["conditionalWrite"],
   // A running deploy is updated as events arrive (spec 058).
   deploy: ["conditionalWrite"],
+  // Updated as each case is scored (spec 068), so compare-and-set is needed.
+  "eval-run": ["conditionalWrite"],
 };
 
 /** Refuses a routing table that splits plan/approval/target-counter or lacks capabilities. */

@@ -15,6 +15,7 @@ import {
   type BlastRadiusView,
   isDrillPlanAction,
   isStackPlanAction,
+  isStoragePlanAction,
   isWorkloadPlanAction,
 } from "@infra-plane/contracts";
 import type { Actor } from "../domain/audit.js";
@@ -26,6 +27,7 @@ import {
   GateError,
   isDrillTarget,
   isLive,
+  isMountTarget,
   isStackTarget,
   isWorkloadTarget,
   newStep,
@@ -60,6 +62,7 @@ import type {
 } from "./gate-family.js";
 import { timeoutParam } from "./gate-family.js";
 import { createStackFamily, type StackGateOptions } from "./gate-stack.js";
+import { createStorageFamily, type StorageRemounts } from "./gate-storage.js";
 import { createWorkloadFamily } from "./gate-workload.js";
 
 export type { ApprovalVia };
@@ -142,6 +145,8 @@ export interface GateOptions {
     string,
     { readonly port: WorkloadRuntimePort; readonly vmid: number | null }
   >;
+  /** The storage service's remount side, for `storage.remount` plans (spec 060); absent: refused. */
+  readonly storage?: StorageRemounts;
   /**
    * Computes the blast radius of a plan's target (spec 055, research R3): `entity` is `vm:<vmid>` or
    * `workload:<host>/<id>`. Called once, when the plan is made; a throw is swallowed and the plan
@@ -371,14 +376,15 @@ export const createGate = (opts: GateOptions): Gate => {
     readonly snapshotNames: readonly string[] | null;
   }
 
-  /** The workload actions belong to the workload family; the VM family never sees them. */
+  /** The workload and storage actions belong to their own families; the VM family never sees them. */
   const workloadNotYet = (action: PlanAction): Error =>
-    new Error(`${action} is not a VM action (it belongs to the workload family)`);
+    new Error(`${action} is not a VM action (it belongs to another action family)`);
 
   const prepare = (action: PlanAction, raw: Readonly<Record<string, unknown>>): Prepared => {
     switch (action) {
       case "workload.restart":
       case "workload.stop":
+      case "storage.remount":
       case "drill.run":
       case "drill.cleanup":
       case "stack.deploy":
@@ -524,6 +530,7 @@ export const createGate = (opts: GateOptions): Gate => {
     switch (action) {
       case "workload.restart":
       case "workload.stop":
+      case "storage.remount":
       case "drill.run":
       case "drill.cleanup":
       case "stack.deploy":
@@ -552,6 +559,7 @@ export const createGate = (opts: GateOptions): Gate => {
   const vmOf = (plan: PlanRecord) => {
     if (
       isWorkloadTarget(plan.target) ||
+      isMountTarget(plan.target) ||
       isDrillTarget(plan.target) ||
       isStackTarget(plan.target) ||
       plan.vmid === null
@@ -566,6 +574,7 @@ export const createGate = (opts: GateOptions): Gate => {
     switch (step.kind) {
       case "workload.restart":
       case "workload.stop":
+      case "storage.remount":
       case "drill.run":
       case "drill.cleanup":
       case "stack.deploy":
@@ -847,6 +856,7 @@ export const createGate = (opts: GateOptions): Gate => {
     noun: "VM",
     owns: (action) =>
       !action.startsWith("workload.") &&
+      !action.startsWith("storage.") &&
       !action.startsWith("drill.") &&
       !action.startsWith("stack."),
 
@@ -897,6 +907,7 @@ export const createGate = (opts: GateOptions): Gate => {
       switch (action) {
         case "workload.restart":
         case "workload.stop":
+        case "storage.remount":
         case "drill.run":
         case "drill.cleanup":
         case "stack.deploy":
@@ -987,6 +998,7 @@ export const createGate = (opts: GateOptions): Gate => {
   };
   const families: ActionFamily[] = [
     createWorkloadFamily(kit, opts.runtimes ?? new Map()),
+    createStorageFamily(kit, opts.storage),
     ...(opts.drill ? [createDrillFamily(kit, { ...opts.drill, hypervisor, adapter })] : []),
     ...(opts.stack ? [createStackFamily(kit, opts.stack, opts.runtimes ?? new Map())] : []),
     vmFamily,
@@ -1009,7 +1021,7 @@ export const createGate = (opts: GateOptions): Gate => {
     target: PlanRecord["target"],
   ): Promise<BlastRadiusView | null> => {
     // A drill target is a disposable restore VM, not an entity of the map: no radius (D20).
-    if (!opts.blastRadius || isDrillTarget(target)) return null;
+    if (!opts.blastRadius || isDrillTarget(target) || isMountTarget(target)) return null;
     const entity = isWorkloadTarget(target)
       ? `workload:${target.host}/${target.workloadId}`
       : isStackTarget(target)
@@ -1033,6 +1045,7 @@ export const createGate = (opts: GateOptions): Gate => {
     // Only a VM can take a snapshot today; a risky workload or drill action is refused until one can.
     if (
       isWorkloadPlanAction(action) ||
+      isStoragePlanAction(action) ||
       isDrillPlanAction(action) ||
       isStackPlanAction(action) ||
       !hypervisor.capabilities().snapshots.create
@@ -1044,7 +1057,7 @@ export const createGate = (opts: GateOptions): Gate => {
   /** Puts the safety snapshot step in front of a risky plan's steps, prechecked like any step. */
   const withSafetyStep = async (planned: PlannedChange, planId: string): Promise<PlannedChange> => {
     const t = planned.target;
-    if (isWorkloadTarget(t) || isDrillTarget(t) || isStackTarget(t))
+    if (isWorkloadTarget(t) || isDrillTarget(t) || isStackTarget(t) || isMountTarget(t))
       throw new GateError("unsupported", NO_SAFETY_SNAPSHOT);
     const safety = {
       name: `${SAFETY_SNAPSHOT_PREFIX}${randomBytes(4).toString("hex")}`,

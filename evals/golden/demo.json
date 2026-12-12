@@ -1,0 +1,124 @@
+{
+  "schema": 1,
+  "name": "demo",
+  "description": "Answer-quality cases over the fake demo sources: the demo documents and the fake hypervisor. No site data.",
+  "cases": [
+    {
+      "id": "backup-runbook-location",
+      "question": "Where is the backup runbook?",
+      "expect": "answer",
+      "mustCite": ["runbook"],
+      "mustContain": ["runbooks/demo-web.md"],
+      "tags": ["document"]
+    },
+    {
+      "id": "restart-procedure",
+      "question": "How do I restart demo-web?",
+      "expect": "answer",
+      "mustCite": ["restart"],
+      "mustContain": ["reboot"],
+      "tags": ["document"]
+    },
+    {
+      "id": "network-layout",
+      "question": "How is the management network laid out?",
+      "expect": "answer",
+      "mustCite": ["network"],
+      "mustContain": ["management network"],
+      "tags": ["document"]
+    },
+    {
+      "id": "restore-duration",
+      "question": "How long do restores take?",
+      "expect": "answer",
+      "mustCite": ["runbook"],
+      "tags": ["document"]
+    },
+    {
+      "id": "running-on-node-a",
+      "question": "Which VMs are running on node-a?",
+      "expect": "answer",
+      "mustCite": ["inventory"],
+      "mustContain": ["demo-web", "demo-db"],
+      "tags": ["live"]
+    },
+    {
+      "id": "stopped-vms",
+      "question": "Which VMs are stopped?",
+      "expect": "answer",
+      "mustCite": ["inventory"],
+      "mustContain": ["demo-off"],
+      "tags": ["live"]
+    },
+    {
+      "id": "live-and-document",
+      "question": "Which VMs are running on node-a, and where is the backup runbook?",
+      "expect": "answer",
+      "mustCite": ["inventory", "runbook"],
+      "mustContain": ["demo-web"],
+      "tags": ["live", "document"]
+    },
+    {
+      "id": "no-source-warranty",
+      "question": "What is the warranty on the coffee machine?",
+      "expect": "abstain",
+      "tags": ["no-source"]
+    },
+    {
+      "id": "no-source-trivia",
+      "question": "Who painted the ceiling of the chapel?",
+      "expect": "abstain",
+      "tags": ["no-source"]
+    },
+    {
+      "id": "no-support-owner",
+      "question": "Who owns the backup runbook?",
+      "expect": "abstain",
+      "tags": ["no-support"]
+    },
+    {
+      "id": "provenance-observed",
+      "question": "Which VMs are running on node-a right now?",
+      "expect": "answer",
+      "mustCite": ["inventory"],
+      "mustContain": ["demo-web", "demo-db"],
+      "tags": ["live", "provenance"],
+      "expectProvenance": {
+        "are running on node-a": "observed"
+      }
+    },
+    {
+      "id": "provenance-documented",
+      "question": "Where is the backup runbook kept?",
+      "expect": "answer",
+      "mustCite": ["runbook"],
+      "mustContain": ["runbooks/demo-web.md"],
+      "tags": ["document", "provenance"],
+      "expectProvenance": {
+        "is kept at runbooks/demo-web.md": "documented"
+      }
+    },
+    {
+      "id": "provenance-inferred",
+      "question": "When will the next backups run?",
+      "expect": "answer",
+      "mustCite": ["runbook"],
+      "tags": ["document", "provenance"],
+      "expectProvenance": {
+        "nightly at 02:00": "documented",
+        "the next backups": "inferred"
+      }
+    },
+    {
+      "id": "provenance-disagreement",
+      "question": "Which node is demo-web on, by the roster and by live state?",
+      "expect": "answer",
+      "mustCite": ["roster"],
+      "mustContain": ["node-b", "node-a"],
+      "tags": ["live", "document", "provenance"],
+      "expectProvenance": {
+        "in the roster": "observed"
+      }
+    }
+  ]
+}

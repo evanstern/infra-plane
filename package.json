@@ -19,8 +19,9 @@
     "demo:qa": "node scripts/demo-qa.mjs",
     "demo:mcp": "node scripts/demo-mcp.mjs",
     "demo:tamper": "node scripts/demo-tamper.mjs",
+    "eval:demo": "turbo run eval:demo",
     "e2e": "playwright test",
-    "check": "turbo run lint lint:root boundaries tokens build typecheck test"
+    "check": "turbo run lint lint:root boundaries tokens build typecheck test eval:demo"
   },
   "volta": {
     "node": "26.14.0",

@@ -13,13 +13,14 @@ const ACTION_LABEL: Record<PlanRecord["action"], string> = {
   "vm.backup": "Back up",
   "workload.restart": "Restart",
   "workload.stop": "Stop",
+  "storage.remount": "Remount",
   "drill.run": "Restore drill of",
   "drill.cleanup": "Clean up a drill VM:",
   "stack.deploy": "Deploy",
   "stack.rollback": "Roll back",
 };
 
-/** The name a plan's target goes by: a VM's name, a workload's, a stack's. */
+/** The name a plan's target goes by: a VM's name, a workload's, a stack's or a mount's. */
 const targetNameOf = (plan: PlanRecord): string => planTargetName(plan.target);
 
 /** The plan as it will run: its action, parameters and steps. Adapter text is not invented. */

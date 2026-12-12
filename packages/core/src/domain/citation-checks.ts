@@ -6,7 +6,7 @@
 // whitespace and quote normalisation. A quote that occurs in no cited chunk marks every citation
 // of the sentence "fail"; with quotes that all match, citations are "pass"; with no long quote,
 // "n/a".
-import { parseMarkers } from "./sentences.js";
+import { parseDisagreements, parseMarkers } from "./sentences.js";
 
 export const MIN_QUOTE_LENGTH = 12;
 
@@ -26,6 +26,10 @@ export interface CheckedSentence {
   readonly droppedMarkers: number;
   /** One entry per distinct valid handle, in order of first appearance. */
   readonly citations: readonly CheckedCitation[];
+  /** The sentence carried `[inferred]`; the marker is stripped from `text` (spec 069 D3). */
+  readonly inferred: boolean;
+  /** The first valid `[Sa differs Sb]`, stripped from `text`; both handles then cite (D4). */
+  readonly disagreement: { readonly a: string; readonly b: string } | null;
 }
 
 /** Straightens curly quotes and collapses whitespace. */
@@ -57,10 +61,33 @@ export const checkSentence = (
   text: string,
   supplied: ReadonlyMap<string, string | null>,
 ): CheckedSentence => {
-  // Level 1, right to left so earlier offsets stay valid while markers are cut out.
-  const markers = parseMarkers(text);
-  let out = text;
+  // Spec 069: the inference and disagreement markers come off the text first. A disagreement
+  // marker whose handles were not both supplied (or that names one handle twice) is dropped and
+  // counted, like a failing `[Sn]`.
   let dropped = 0;
+  const isValid = (d: { a: string; b: string }): boolean =>
+    supplied.has(d.a) && supplied.has(d.b) && d.a !== d.b;
+  let body = text;
+  for (const d of [...parseDisagreements(text)].reverse()) {
+    if (!isValid(d)) dropped++;
+    const from = body[d.start - 1] === " " ? d.start - 1 : d.start;
+    body = body.slice(0, from) + body.slice(d.end);
+  }
+  // The earliest valid marker wins; a later one is stripped without a second entry.
+  const firstValid = parseDisagreements(text).find(isValid);
+  const disagreement = firstValid ? { a: firstValid.a, b: firstValid.b } : null;
+  const inferred = body.includes("[inferred]");
+  if (inferred) body = body.replace(/ ?\[inferred\]/g, "");
+  // Both sides of a disagreement cite: add the markers the model did not write.
+  if (disagreement) {
+    for (const h of [disagreement.a, disagreement.b]) {
+      if (!body.includes(`[${h}]`)) body = `${body.replace(/\s+$/, "")} [${h}]`;
+    }
+  }
+
+  // Level 1, right to left so earlier offsets stay valid while markers are cut out.
+  const markers = parseMarkers(body);
+  let out = body;
   const valid: string[] = [];
   for (const m of [...markers].reverse()) {
     if (supplied.has(m.handle)) continue;
@@ -72,7 +99,15 @@ export const checkSentence = (
     if (supplied.has(m.handle) && !valid.includes(m.handle)) valid.push(m.handle);
   }
   if (valid.length === 0) {
-    return { text: out, uncited: true, droppedMarkers: dropped, citations: [] };
+    return {
+      text: out,
+      // An owned inference is not an unsupported claim (spec 069 D3).
+      uncited: !inferred,
+      droppedMarkers: dropped,
+      citations: [],
+      inferred,
+      disagreement: null,
+    };
   }
 
   // Level 2.
@@ -87,5 +122,7 @@ export const checkSentence = (
     uncited: false,
     droppedMarkers: dropped,
     citations: valid.map((handle) => ({ handle, level1: "pass" as const, level2 })),
+    inferred,
+    disagreement,
   };
 };

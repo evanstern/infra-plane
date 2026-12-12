@@ -1,7 +1,7 @@
 // The Inbox's pure rules (spec 034): items, ranking, the fact fingerprint and dispositions.
 // No I/O and no clock; callers pass `now`.
 import { createHash } from "node:crypto";
-import { INBOX_GROUPS, type InboxGroupView } from "@infra-plane/contracts";
+import { type ChartPayload, INBOX_GROUPS, type InboxGroupView } from "@infra-plane/contracts";
 import type { StoredRecord } from "../ports/record-store.js";
 import type { Actor } from "./audit.js";
 import { canonicalJson } from "./audit.js";
@@ -37,6 +37,9 @@ export interface InboxLink {
   readonly href: string;
 }
 
+/** What an item shows beneath its facts: a chart of the data it rests on (spec 060). */
+export type InboxBody = { readonly kind: "chart"; readonly chart: ChartPayload };
+
 export interface InboxItem {
   /** `<kind>:<subject>` (D3). */
   readonly id: string;
@@ -59,6 +62,8 @@ export interface InboxItem {
   readonly report: InboxLink;
   /** What the product cannot do yet, if anything. */
   readonly note: string | null;
+  /** The item's body, for a kind that has one; absent for the others. */
+  readonly body?: InboxBody;
 }
 
 export type DispositionKind = "snooze" | "dismiss" | "cleared";

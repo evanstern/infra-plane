@@ -22,11 +22,15 @@ RUN mkdir /out \
  && cp -a --parents package.json pnpm-workspace.yaml node_modules \
       apps/*/package.json apps/*/node_modules apps/*/dist apps/web/build \
       packages/*/package.json packages/*/node_modules packages/*/dist \
-      packages/store-postgres/migrations /out/
+      packages/store-postgres/migrations evals/golden /out/
 
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
+# The mount probe (spec 060, ADR-0032) runs the system ssh client; it is the only extra package.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssh-client \
+ && rm -rf /var/lib/apt/lists/*
 COPY --from=build --chown=node:node /out/ ./
 USER node
 EXPOSE 8080

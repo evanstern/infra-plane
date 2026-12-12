@@ -1,0 +1,31 @@
+{
+  "name": "@infra-plane/source-storage",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "@infra-plane/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@infra-plane/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@infra-plane/config": "workspace:*",
+    "@infra-plane/mount-fake": "workspace:*",
+    "@infra-plane/storage-fake": "workspace:*",
+    "@infra-plane/store-memory": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "lint": "biome check ."
+  }
+}
