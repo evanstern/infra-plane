@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T07:59:05Z'
+updated_date: '2026-12-12T08:25:02Z'
 labels:
   - placeholder
   - roadmap
@@ -60,4 +60,7 @@ Operator answer 2026-12-12 07:47Z (decision card): the operator declares inciden
 Operator answer 2026-12-12 07:47Z (decision card): a postmortem draft is a record in infra-plane; filing sends it to Akashic through the knowledge store port (TASK-53), so it becomes citable.
 
 Operator answer 2026-12-12 07:47Z (decision card): when an incident is resolved the assistant drafts the postmortem from its timeline, evidence and notes, with citations; the operator edits and files it.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 1 (T001-T002, back end) judgment calls by the implementer: extra inverse ops incident_note_remove, incident_delete, postmortem_unfile; status-split Inbox actions; UUIDv7 ids; new knowledge record type postmortem; incident service always built, so list_incidents and get_incident appear in every MCP golden.
 <!-- SECTION:NOTES:END -->
