@@ -1,11 +1,11 @@
 ---
 id: TASK-41
 title: 'Expiry watch: TLS certificates, domains, VPN node keys and tunnels'
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T06:12:47Z'
+updated_date: '2026-12-12T07:02:11Z'
 labels:
   - placeholder
   - roadmap
@@ -41,11 +41,11 @@ ordinal: 40000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The Expiry report lists certificates, domains and VPN keys soonest first, with source, entity and days left
-- [ ] #2 Items enter the Inbox at noticeDays (When you can), soonDays (This week) and expiry (Cannot wait); tunnels down raise tunnel.down
-- [ ] #3 One push per item per threshold through alert routes; renewal clears it
-- [ ] #4 Sources tls, rdap, tailscale and fake are configured by IP_EXPIRY_FILE with docs per adapter; windows are also editable in Settings, audited
-- [ ] #5 No secret value or key material appears in any response, record, log or audit entry
+- [x] #1 The Expiry report lists certificates, domains and VPN keys soonest first, with source, entity and days left
+- [x] #2 Items enter the Inbox at noticeDays (When you can), soonDays (This week) and expiry (Cannot wait); tunnels down raise tunnel.down
+- [x] #3 One push per item per threshold through alert routes; renewal clears it
+- [x] #4 Sources tls, rdap, tailscale and fake are configured by IP_EXPIRY_FILE with docs per adapter; windows are also editable in Settings, audited
+- [x] #5 No secret value or key material appears in any response, record, log or audit entry
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -67,4 +67,14 @@ Operator answer 2026-12-12 05:24Z (decision card): Inbox item from 30 days out (
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 1 judgment calls: second record type expiry-windows; error codes expiry.conflict/invalid/not_configured; detectors generated per item and threshold (unplaced) so each threshold pushes; discover refused as not available yet; tunnel never seen = Check silent; item ids <source>:<kind>:<subject>.
+
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 2: report, Health section, matrix Expiry column (links to the report), Settings windows (hidden when not configured; a read-only flag needs a contract change), Expiry state pills (gallery 92 before main merge). e2e found two phase-1 bugs (duplicate rows after a failed read; fake 'now' parse), fixed. Fix pass: generated expiry detectors no longer appear as check.* or alert.group Inbox items; the demo routes unplaced detector alerts to a second fake notifier demo-expiry-push so alerts e2e counts stay exact. Known: Timeline and the Health report still list the generated expiry detectors as checks. Local: check 264/264, e2e 174/174.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Expiry watch (spec 065, ADR-0044): an ExpirySourcePort with tls, rdap, tailscale (read only) and fake adapters, several instances by IP_EXPIRY_FILE, docs per adapter; expiry.collect job storing readings; Expiry and Check states; windows per kind from file, overridable in Settings (audited, operator-only); Inbox kinds expiry.upcoming/expiring/expired and tunnel.down; expiry detector kind pushes at soonDays and at expiry through alert routes; Expiry report, Health tab section, matrix column; list_expiry tool. Warn only; renewal is TASK-128.
+<!-- SECTION:FINAL_SUMMARY:END -->
