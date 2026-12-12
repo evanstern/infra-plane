@@ -12,8 +12,8 @@
 
 ## Phase 2: Marks, web, evals
 
-- [ ] T006 UI: Provenance family, `sources-disagree`, contrast pairs; token check passes
-- [ ] T007 UI and web: mark in Ask and the assistant panel; side-by-side disagreement view;
+- [x] T006 UI: Provenance family, `sources-disagree`, contrast pairs; token check passes
+- [x] T007 UI and web: mark in Ask and the assistant panel; side-by-side disagreement view;
       design page entry
 - [ ] T008 Evals: provenance accuracy metric; four demo cases; thresholds; `pnpm eval:demo`
 - [ ] T009 e2e: provenance marks and disagreement view on the demo
