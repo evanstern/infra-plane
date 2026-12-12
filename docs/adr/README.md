@@ -58,3 +58,4 @@ Each file records one decision: its context, the decision, and its consequences.
 | [0062](0062-proxy-routes-and-dns-ports.md)             | Proxy-routes and dns-records ports and the network gate family                       | Accepted           |
 | [0063](0063-image-updates-port.md)                     | Image-updates port, with Renovate pull requests and a registry check                 | Accepted           |
 | [0070](0070-mcp-auth-gateway.md)                       | MCP auth gateway, closed by default, hash-only audit                                 | Accepted           |
+| [0072](0072-more-agent-runtimes.md)                    | More agent runtimes behind an unchanged port: Paperclip polled, OpenClaw streamed    | Accepted           |
