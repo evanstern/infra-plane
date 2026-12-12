@@ -21,6 +21,7 @@ import {
   CHAT_BASE_TOOL_SET,
   type CoverageService,
   createAgentKeyService,
+  createConsoleSessions,
   createDocumentService,
   createGate,
   createInboxService,
@@ -28,6 +29,8 @@ import {
   createQa,
   createQaConfirmations,
   createQaReview,
+  createVmResourcesService,
+  createVmTranscodes,
   type DetectorService,
   type DrillService,
   type Gate,
@@ -49,6 +52,7 @@ import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
 import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { buildHygiene } from "./hygiene-wiring.js";
+import { buildMedia } from "./media-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
 import { readiness } from "./readiness.js";
@@ -152,6 +156,7 @@ export const buildDomainServices = (
     clock: deps.clock,
     adapter: deps.config.hypervisor.kind,
     planTtlMinutes: deps.config.planTtlMinutes,
+    ...(deps.config.diskCeilingGiB !== null ? { diskCeilingGiB: deps.config.diskCeilingGiB } : {}),
     ...(deps.config.backup.vmStorage !== undefined
       ? { backupDefaultStorage: deps.config.backup.vmStorage }
       : {}),
@@ -327,6 +332,23 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       alerts ? { service: alerts, ...(detectors ? { detectors } : {}) } : undefined,
     );
   const timeline = buildTimeline(deps.store, backups, alerts !== null);
+  // VM resource views, media-server transcodes and operator console sessions (spec 062).
+  const vmResources =
+    deps.vmResources ??
+    createVmResourcesService({ hypervisor: deps.hypervisor, clock: deps.clock });
+  const placements = deps.transcodes ? null : buildMedia(deps.config, { clock: deps.clock });
+  const transcodes =
+    deps.transcodes ??
+    (placements
+      ? createVmTranscodes({
+          placements,
+          clock: deps.clock,
+          ...(runtime ? { runtime } : {}),
+        })
+      : undefined);
+  const consoleSessions =
+    deps.consoleSessions ??
+    createConsoleSessions({ hypervisor: deps.hypervisor, audit: deps.audit, clock: deps.clock });
   const reports =
     deps.reports ??
     buildReports({
@@ -366,6 +388,9 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     qa: qaPorts,
     qaReview: createQaReview(deps.store),
     inbox,
+    vmResources,
+    consoleSessions,
+    ...(transcodes ? { transcodes } : {}),
     qaConfirmations:
       deps.qaConfirmations ??
       createQaConfirmations({

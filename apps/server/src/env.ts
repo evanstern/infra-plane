@@ -11,6 +11,7 @@ import type {
   AuditService,
   BackupService,
   CatalogService,
+  ConsoleSessions,
   CoverageService,
   DetectorService,
   DocumentService,
@@ -31,6 +32,8 @@ import type {
   RuntimeInventoryService,
   SchedulerService,
   TimelineService,
+  VmResourcesService,
+  VmTranscodesService,
 } from "@infra-plane/core";
 import type { Config } from "./config.js";
 import type { QaPorts } from "./qa-wiring.js";
@@ -86,6 +89,12 @@ export interface AppDeps {
   readonly reportBinding?: ReportBinding;
   /** Confirm, cancel and undo of record writes; createApp builds one over the operation registry when omitted (tests inject one with record operations). */
   readonly qaConfirmations?: QaConfirmations;
+  /** VM resource views (spec 062); createApp builds one over the hypervisor when omitted. */
+  readonly vmResources?: VmResourcesService;
+  /** Transcodes of the configured media servers (spec 062); absent when none is configured. */
+  readonly transcodes?: VmTranscodesService;
+  /** Operator console sessions (spec 062); createApp builds the service over the hypervisor when omitted. */
+  readonly consoleSessions?: ConsoleSessions;
   /** UI bridge options; omit to serve the built web app (tests may inject a handler). */
   readonly web?: import("./web.js").WebOptions | false;
 }
@@ -106,6 +115,8 @@ export interface AppServices extends AppDeps {
   readonly qaReview: QaReview;
   /** The Inbox: ranked items from plans and backups, with snooze and dismiss. */
   readonly inbox: InboxService;
+  readonly vmResources: VmResourcesService;
+  readonly consoleSessions: ConsoleSessions;
   /** Schedules and their runs (spec 047). The ticker is started by start-up, not here. */
   readonly scheduler: SchedulerService;
   /** Settles the record writes the assistant asked for (spec 040). */
