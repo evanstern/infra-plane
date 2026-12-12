@@ -23,6 +23,7 @@ export type ViewKind =
   | "backups"
   | "backup-subject"
   | "health"
+  | "drift"
   | "plans"
   | "plan"
   | "timeline"
@@ -218,6 +219,10 @@ export const dependencyMapView: ViewHandle = () => {
 
 export const healthReportView: ViewHandle = () => {
   return { key: "estate:health", name: "Health", icon: "view", kind: "health" };
+};
+
+export const driftReportView: ViewHandle = () => {
+  return { key: "estate:drift", name: "Drift", icon: "view", kind: "drift" };
 };
 
 export const hygieneReportView: ViewHandle = () => {

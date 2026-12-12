@@ -18,6 +18,7 @@ import {
   createInventoryService,
   createQaConfirmations,
   type DetectorService,
+  type DriftService,
   type Gate,
   GateError,
   type HealthService,
@@ -116,6 +117,8 @@ export const startHarness = async (
     /** The service catalog and its coverage matrix (spec 046); absent means no catalog. */
     catalog?: CatalogService;
     coverage?: CoverageService;
+    /** The drift service (spec 056); absent means no desired-state source. */
+    drift?: DriftService;
     /** A registry holding record operations: the confirmations service settles over it. */
     recordRegistry?: OperationRegistry;
     /** Start the scheduler's ticker (off by default so no test sees a run it did not ask for). */
@@ -277,6 +280,7 @@ export const startHarness = async (
     ...(drills ? { drills: drills.service } : {}),
     ...(opts.catalog ? { catalog: opts.catalog } : {}),
     ...(opts.coverage ? { coverage: opts.coverage } : {}),
+    ...(opts.drift ? { drift: opts.drift } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),
     ...(opts.recordRegistry
       ? {

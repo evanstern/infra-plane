@@ -32,6 +32,7 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "get_workload_logs",
     "get_health_report",
     "get_entity_health",
+    "get_drift",
     "get_host_hygiene",
     "list_host_hygiene",
     "list_drills",
@@ -156,6 +157,7 @@ export const portFeatures = (
         | "alerts"
         | "detectors"
         | "drills"
+        | "drift"
       >
     >,
 ): PortFeatures => ({
@@ -164,6 +166,8 @@ export const portFeatures = (
   ...(services.runtime ? { runtime: { hosts: true } } : {}),
   // The health service exists when a health source or a runtime host is configured (spec 045).
   ...(services.health ? { health: { sources: true } } : {}),
+  // The drift service exists when a desired-state source is configured (spec 056).
+  ...(services.drift ? { drift: { sources: true } } : {}),
   // The dependency service exists whenever the hypervisor is configured (spec 055).
   ...(services.dependencies ? { dependencies: { graph: true } } : {}),
   // The alert and detector services exist when alerts are configured (spec 059).

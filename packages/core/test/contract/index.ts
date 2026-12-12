@@ -22,6 +22,10 @@ export {
   checkSourceContract,
 } from "./check-source.contract.js";
 export { contextSourceContract } from "./context-source.contract.js";
+export {
+  type DesiredStateHarness,
+  desiredStateContract,
+} from "./desired-state.contract.js";
 export { type DrillTargetHarness, drillTargetContract } from "./drill-target.contract.js";
 export { type HostFactsHarness, hostFactsContract } from "./host-facts.contract.js";
 export { hypervisorContract } from "./hypervisor.contract.js";

@@ -357,3 +357,15 @@ describe("service views (spec 046)", () => {
     }
   });
 });
+
+describe("driftReportView (spec 056)", () => {
+  it("names the Drift report", async () => {
+    const { driftReportView } = await import("../app/lib/views");
+    expect(driftReportView(undefined, { params: {}, ancestors: [] })).toEqual({
+      key: "estate:drift",
+      name: "Drift",
+      icon: "view",
+      kind: "drift",
+    });
+  });
+});
