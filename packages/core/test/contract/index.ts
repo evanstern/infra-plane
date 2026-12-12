@@ -34,6 +34,7 @@ export { type DrillTargetHarness, drillTargetContract } from "./drill-target.con
 export { type HostActionsHarness, hostActionsContract } from "./host-actions.contract.js";
 export { type HostFactsHarness, hostFactsContract } from "./host-facts.contract.js";
 export { hypervisorContract } from "./hypervisor.contract.js";
+export { type IacRunnerHarness, iacRunnerContract } from "./iac-runner.contract.js";
 export {
   type ContractUser,
   type IdentityContractHarness,

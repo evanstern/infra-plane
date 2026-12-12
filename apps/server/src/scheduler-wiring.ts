@@ -35,6 +35,8 @@ export interface SchedulerWiringDeps {
   readonly hygieneJob?: JobKind;
   /** The `drill.propose` job kind; present only when restore drills are configured (spec 049). */
   readonly drillJob?: JobKind;
+  /** The `drift.check` job kind; present when a desired-state source or an IaC workspace is configured (spec 073). */
+  readonly driftCheckJob?: JobKind;
 }
 
 /** The probes of the sources this deployment has, reusing the readiness and quiet-panel checks. */
@@ -88,6 +90,7 @@ export const buildScheduler = (d: SchedulerWiringDeps): SchedulerService =>
         }),
         ...(d.hygieneJob ? [d.hygieneJob] : []),
         ...(d.drillJob ? [d.drillJob] : []),
+        ...(d.driftCheckJob ? [d.driftCheckJob] : []),
       ],
       sources: buildSourceProbes(d),
       ...(d.jobServices ? { services: d.jobServices } : {}),

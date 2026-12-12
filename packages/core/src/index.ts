@@ -25,6 +25,7 @@ export * from "./app/detectors/service.js";
 export * from "./app/documents.js";
 export * from "./app/drift.js";
 export * from "./app/drift-catalog-source.js";
+export * from "./app/drift-checks/index.js";
 export { normalizeImageRef } from "./app/drift-image.js";
 export { isDrifted } from "./app/drift-join.js";
 export * from "./app/drills/index.js";

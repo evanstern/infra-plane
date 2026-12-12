@@ -2,6 +2,7 @@
 // catalog facts that live state contradicts. Runtime-neutral: nothing here names a repository
 // layout or a container engine.
 import { z } from "zod";
+import { iacWorkspaceFindingSchema, lastDriftCheckSchema } from "./iac-findings.js";
 
 /** The Drift pill family's states (additions-proposal §1). */
 export const DRIFT_STATES = ["in-sync", "drifted", "missing", "unknown"] as const;
@@ -76,6 +77,10 @@ export const driftReportSchema = z.object({
   stacks: z.array(stackDriftSchema),
   sources: z.array(driftSourceStatusSchema),
   readAt: z.string(),
+  /** The latest scheduled check (spec 073); absent or null before the first one. */
+  lastCheck: lastDriftCheckSchema.nullable().optional(),
+  /** The latest IaC workspace findings (spec 073); absent when no check has run. */
+  workspaces: z.array(iacWorkspaceFindingSchema).optional(),
 });
 export type DriftReport = z.infer<typeof driftReportSchema>;
 
@@ -95,3 +100,11 @@ export const driftStackParamSchema = z.object({
   host: z.string().min(1),
   stack: z.string().min(1),
 });
+
+/**
+ * The kinds of evidence a `drift.detected` Inbox item can rest on (spec 073): the spec 056 join
+ * (`stack`) and a scheduled check's runner diff (`config`).
+ */
+export const DRIFT_EVIDENCE_KINDS = ["stack", "config"] as const;
+export const driftEvidenceKindSchema = z.enum(DRIFT_EVIDENCE_KINDS);
+export type DriftEvidenceKind = z.infer<typeof driftEvidenceKindSchema>;

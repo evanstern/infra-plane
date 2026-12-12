@@ -414,7 +414,7 @@
   },
   {
     "name": "get_drift",
-    "description": "Reads desired vs actual: what the declared sources (an infrastructure repository, the service catalog) say each stack should be, what is on each host's disk when a source reads it, and what runs. With no arguments it lists every stack worst first, each with a state per column (in-sync, drifted, missing, unknown) and its findings (undeclared, not-running, image-differs, unit-missing, unit-extra, host-differs, on-host-differs, conflicting-declarations, unresolved-variable), plus every source with its last read and any file it could not read. With host and stack it reads that one stack, with its per-unit images.",
+    "description": "Reads desired vs actual: what the declared sources (an infrastructure repository, the service catalog) say each stack should be, what is on each host's disk when a source reads it, and what runs. With no arguments it lists every stack worst first, each with a state per column (in-sync, drifted, missing, unknown) and its findings (undeclared, not-running, image-differs, unit-missing, unit-extra, host-differs, on-host-differs, conflicting-declarations, unresolved-variable), plus every source with its last read and any file it could not read. With host and stack it reads that one stack, with its per-unit images. When scheduled drift checks are configured the full report also carries lastCheck (the latest check's id, time and outcome) and workspaces (the latest infrastructure-as-code findings: resource addresses, actions and attribute names, never values).",
     "inputSchema": {
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -428,6 +428,27 @@
           "description": "The stack's name; with host, one stack.",
           "type": "string",
           "minLength": 1
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "list_drift_checks",
+    "description": "Lists the latest scheduled drift checks, newest first: when each ran, whether it succeeded, and counts of stacks checked, stacks drifted, stacks with config-management drift, infrastructure workspaces drifted or failed, and deploy plans proposed by reconcile. Counts only; read get_drift for the findings. It never starts a check.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "limit": {
+          "description": "How many checks to list; default 10.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
         }
       }
     },

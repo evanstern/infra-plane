@@ -136,3 +136,15 @@ describe("PlanCard blast radius", () => {
     expect(screen.queryByText(/Blast radius/)).toBeNull();
   });
 });
+
+describe("PlanCard, requester word (spec 073)", () => {
+  it("names the scheduled check that proposed the plan, and shows nothing otherwise", () => {
+    const { unmount } = renderCard({
+      plan: { ...planBackup, params: { ...planBackup.params, requester: "drift.check" } } as never,
+    });
+    expect(document.querySelector("[data-slot=requester]")?.textContent).toBe("via drift.check");
+    unmount();
+    renderCard({ plan: planBackup as never });
+    expect(document.querySelector("[data-slot=requester]")).toBeNull();
+  });
+});

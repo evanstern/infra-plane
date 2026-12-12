@@ -16,6 +16,7 @@ import type {
   DependencyService,
   DeployService,
   DetectorService,
+  DriftCheckService,
   DriftService,
   DrillService,
   EvalService,
@@ -32,6 +33,7 @@ import type {
   Qa,
   QaConfirmations,
   QaReview,
+  Reconciler,
   RecordStorePort,
   ReportService,
   RuntimeInventoryService,
@@ -92,6 +94,10 @@ export interface ApiServices {
   readonly coverage?: CoverageService;
   /** The drift service; absent when no desired-state source is configured (spec 056). */
   readonly drift?: DriftService;
+  /** Scheduled drift checks; absent when no desired-state source and no IaC workspace is configured (spec 073). */
+  readonly driftChecks?: DriftCheckService;
+  /** The per-stack reconcile setting; present with the drift checks (spec 073). */
+  readonly reconciler?: Reconciler;
   /** The secret inventory; absent when no secret source is configured (spec 057). */
   readonly secrets?: SecretsService;
   /** Deploy records and the runner per stack; absent when no deploy runner is configured (spec 058). */

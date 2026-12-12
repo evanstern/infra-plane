@@ -1,7 +1,12 @@
 // The Inbox's pure rules (spec 034): items, ranking, the fact fingerprint and dispositions.
 // No I/O and no clock; callers pass `now`.
 import { createHash } from "node:crypto";
-import { type ChartPayload, INBOX_GROUPS, type InboxGroupView } from "@infra-plane/contracts";
+import {
+  type ChartPayload,
+  type DriftEvidenceKind,
+  INBOX_GROUPS,
+  type InboxGroupView,
+} from "@infra-plane/contracts";
 import type { StoredRecord } from "../ports/record-store.js";
 import type { Actor } from "./audit.js";
 import { canonicalJson } from "./audit.js";
@@ -30,6 +35,8 @@ export interface EvidenceRow {
   readonly at: Date;
   /** The fact is past its freshness limit (its source could not be read). */
   readonly stale: boolean;
+  /** `drift.detected` only (spec 073): which kind of evidence the row is. */
+  readonly kind?: DriftEvidenceKind;
 }
 
 export interface InboxLink {

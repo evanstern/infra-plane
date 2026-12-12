@@ -355,6 +355,12 @@ importers:
       '@infra-plane/hypervisor-proxmox':
         specifier: workspace:*
         version: link:../../packages/hypervisor-proxmox
+      '@infra-plane/iac-fake':
+        specifier: workspace:*
+        version: link:../../packages/iac-fake
+      '@infra-plane/iac-terraform':
+        specifier: workspace:*
+        version: link:../../packages/iac-terraform
       '@infra-plane/identity-fake':
         specifier: workspace:*
         version: link:../../packages/identity-fake
@@ -829,6 +835,29 @@ importers:
       '@types/ws':
         specifier: 8.18.2
         version: 8.18.2
+
+  packages/iac-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/iac-terraform:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+      '@infra-plane/deploy-exec':
+        specifier: workspace:*
+        version: link:../deploy-exec
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
 
   packages/identity-fake:
     dependencies:

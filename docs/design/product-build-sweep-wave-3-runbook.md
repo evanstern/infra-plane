@@ -140,7 +140,7 @@ The parked cards (78, 81, 82, 83, 85, 87) stay parked.
 | B    | TASK-50  |      | not started |            |     |         |                                                                              |
 | B    | TASK-49  |      | not started |            |     |         |                                                                              |
 | B    | TASK-53  |      | not started |            |     |         |                                                                              |
-| C    | TASK-60  |      | not started |            |     |         |                                                                              |
+| C    | TASK-60  | 073  | merging     | sonnet x2  | #78 |         | Operator: Terraform/OpenTofu, with reconcile; ADR-0061                       |
 | C    | TASK-62  |      | not started |            |     |         |                                                                              |
 | C    | TASK-61  |      | not started |            |     |         |                                                                              |
 | C    | TASK-63  |      | not started |            |     |         |                                                                              |
