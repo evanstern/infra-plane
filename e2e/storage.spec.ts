@@ -61,7 +61,7 @@ test.describe("storage health walk", () => {
   test("quickstart 4 and 5: a stale mount is down on the Health tabs; Remount is a plan that heals it", async ({
     page,
   }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(300_000);
     await setMountState("/mnt/media", "stale");
     await signIn(page, MEDIA);
 
@@ -74,20 +74,24 @@ test.describe("storage health walk", () => {
       ).toBeVisible({ timeout: 3_000 });
     }).toPass({ timeout: 90_000 });
 
-    // The share's Health tab and the VM's show the check down.
+    // The share's Health tab and the VM's show the check down. Follow the tab link and wait for
+    // the URL: a reload straight after the click would reload the page being left, and the tab
+    // would never load. The check is down only after two consecutive failed results (one per 60 s
+    // storage poll, and the table already shows the first), and the Health service reads them on
+    // its own 60 s interval, so the tab can lag the table by up to two minutes; each retry reloads.
     await page
       .getByRole("navigation", { name: "Tabs" })
       .getByRole("link", { name: "Health" })
       .click();
-    const shareChecks = page.getByRole("region", { name: "Checks", exact: true });
-    await expect(shareChecks.locator('[data-state="down"]').first()).toBeVisible();
+    await expect(page).toHaveURL(`${MEDIA}/health`);
+    const downCheck = (p: Page) =>
+      p.getByRole("region", { name: "Checks", exact: true }).locator('[data-state="down"]').first();
+    await expect(async () => {
+      await page.reload();
+      await expect(downCheck(page)).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 150_000 });
     await page.goto("/estate/vms/9001/health");
-    await expect(
-      page
-        .getByRole("region", { name: "Checks", exact: true })
-        .locator('[data-state="down"]')
-        .first(),
-    ).toBeVisible();
+    await expect(downCheck(page)).toBeVisible();
 
     // Remount: a plan appears, approve it, apply it; the mount reads ok.
     await page.goto(MEDIA);
