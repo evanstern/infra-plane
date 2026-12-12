@@ -23,6 +23,7 @@ import type {
   QaReview,
   RecordStorePort,
   RuntimeInventoryService,
+  SchedulerService,
   TimelineService,
 } from "@infra-plane/core";
 import type { Config } from "./config.js";
@@ -60,6 +61,8 @@ export interface AppDeps {
   readonly qaService?: Qa;
   /** The Inbox service; createApp builds one when omitted (start-up builds it to share with the operations). */
   readonly inbox?: InboxService;
+  /** The scheduler service; createApp builds one when omitted (start-up builds it to recover and tick). */
+  readonly scheduler?: SchedulerService;
   /** Confirm, cancel and undo of record writes; createApp builds one over the operation registry when omitted (tests inject one with record operations). */
   readonly qaConfirmations?: QaConfirmations;
   /** UI bridge options; omit to serve the built web app (tests may inject a handler). */
@@ -82,6 +85,8 @@ export interface AppServices extends AppDeps {
   readonly qaReview: QaReview;
   /** The Inbox: ranked items from plans and backups, with snooze and dismiss. */
   readonly inbox: InboxService;
+  /** Schedules and their runs (spec 047). The ticker is started by start-up, not here. */
+  readonly scheduler: SchedulerService;
   /** Settles the record writes the assistant asked for (spec 040). */
   readonly qaConfirmations: QaConfirmations;
   /** The unified change timeline over the audit and backup event sources. */

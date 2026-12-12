@@ -29,6 +29,7 @@ import {
   createQa,
   createQaConfirmations,
   createQaReview,
+  createScheduleEventSource,
   createTimelineService,
   type Gate,
   type HealthService,
@@ -49,6 +50,7 @@ import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js
 import { buildQaPorts, type QaPorts } from "./qa-wiring.js";
 import { readiness } from "./readiness.js";
 import { buildRuntime } from "./runtime-wiring.js";
+import { buildScheduler } from "./scheduler-wiring.js";
 import { mountWeb } from "./web.js";
 
 export type { AppDeps, AppEnv, AppServices } from "./env.js";
@@ -285,8 +287,22 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       clock: deps.clock,
       runbookMatch: deps.config.runbookMatch,
     }),
+    scheduler:
+      deps.scheduler ??
+      buildScheduler({
+        store: deps.store,
+        hypervisor: deps.hypervisor,
+        backups,
+        probes: qaPorts.probes,
+        clock: deps.clock,
+        timeZone: deps.config.timeZone,
+      }),
     timeline: createTimelineService({
-      sources: [createAuditEventSource(deps.store), createBackupEventSource(backups)],
+      sources: [
+        createAuditEventSource(deps.store),
+        createBackupEventSource(backups),
+        createScheduleEventSource(deps.store),
+      ],
     }),
     qaService: deps.qaService ?? buildQaService(deps, qaPorts, () => services),
   };

@@ -11,35 +11,64 @@ import {
 } from "@infra-plane/ui/components/ui/table";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
+import { SchedulesSection } from "~/components/schedules/schedules-section";
 import { SignInCard } from "~/components/sign-in-card";
 import { isRunFinal, runKindLabel, toolCallsText } from "~/lib/agents";
 import {
+  ApiError,
   formatTime,
+  getSchedules,
   isSignedOut,
   listAgentRuntimes,
   listRuns,
   loadSignedIn,
   type RunList,
   runPath,
+  type ScheduleList,
   type SignedOut,
 } from "~/lib/api";
+import { agentsView } from "~/lib/views";
 import type { Route } from "./+types/agents";
+
+export const handle = { view: agentsView };
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Agents - infra-plane" }];
 }
 
+interface RunsData {
+  page: RunList;
+  hasRuntime: boolean;
+}
+
+async function loadRuns(): Promise<RunsData> {
+  const [page, hasRuntime] = await Promise.all([
+    listRuns(),
+    // Without the list the empty state simply does not say whether a runtime exists.
+    listAgentRuntimes().then(
+      (l) => l.runtimes.some((r) => r.revokedAt === null),
+      () => true,
+    ),
+  ]);
+  return { page, hasRuntime };
+}
+
+/**
+ * Both sections load independently: one API failing leaves the other section showing (its own
+ * notice replaces the failed one). A 401 from either is still a sign-out for the whole page.
+ */
 export async function clientLoader() {
   return loadSignedIn(async () => {
-    const [page, runtimes] = await Promise.all([
-      listRuns(),
-      // Without the list the empty state simply does not say whether a runtime exists.
-      listAgentRuntimes().then(
-        (l) => l.runtimes.some((r) => r.revokedAt === null),
-        () => true,
-      ),
-    ]);
-    return { page, hasRuntime: runtimes };
+    const [runs, schedules] = await Promise.allSettled([loadRuns(), getSchedules()]);
+    for (const r of [runs, schedules]) {
+      if (r.status === "rejected" && r.reason instanceof ApiError && r.reason.status === 401) {
+        throw r.reason;
+      }
+    }
+    return {
+      runs: runs.status === "fulfilled" ? runs.value : null,
+      schedules: schedules.status === "fulfilled" ? schedules.value : null,
+    } satisfies { runs: RunsData | null; schedules: ScheduleList | null };
   });
 }
 clientLoader.hydrate = true as const;
@@ -58,21 +87,60 @@ export default function AgentsPage({ loaderData }: Route.ComponentProps) {
   return <AgentsView loaderData={loaderData} />;
 }
 
-const REFRESH_MS = 3000;
-
 function AgentsView({
   loaderData,
 }: {
   loaderData: Exclude<Route.ComponentProps["loaderData"], SignedOut>;
 }) {
-  const [page, setPage] = useState<RunList>(loaderData.page);
+  return (
+    <section className="space-y-8">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="text-2xl font-semibold">Agents</h1>
+        <Link
+          to="/agent-keys"
+          className="text-sm text-fg-accent underline-offset-2 hover:underline"
+        >
+          Agent keys
+        </Link>
+      </div>
+      {loaderData.runs ? (
+        <RunsSection initial={loaderData.runs} />
+      ) : (
+        <section aria-labelledby="runs-heading" className="space-y-2">
+          <h2 id="runs-heading" className="text-lg font-semibold">
+            Runs
+          </h2>
+          <p data-slot="runs-unavailable" className="text-sm text-fg-muted">
+            Runs could not be loaded. Reload the page to try again.
+          </p>
+        </section>
+      )}
+      {loaderData.schedules ? (
+        <SchedulesSection initial={loaderData.schedules} />
+      ) : (
+        <section aria-labelledby="schedules-heading" className="space-y-2">
+          <h2 id="schedules-heading" className="text-lg font-semibold">
+            Schedules
+          </h2>
+          <p data-slot="schedules-unavailable" className="text-sm text-fg-muted">
+            Schedules could not be loaded. Reload the page to try again.
+          </p>
+        </section>
+      )}
+    </section>
+  );
+}
+
+const REFRESH_MS = 3000;
+
+function RunsSection({ initial }: { initial: RunsData }) {
+  const [page, setPage] = useState<RunList>(initial.page);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    setPage(loaderData.page);
-  }, [loaderData]);
-
+    setPage(initial.page);
+  }, [initial]);
   const live = page.runs.some((r) => !isRunFinal(r.state));
   useEffect(() => {
     if (!live) return;
@@ -108,18 +176,10 @@ function AgentsView({
   }, [page.nextCursor]);
 
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Agents</h1>
-        <Link
-          to="/agent-keys"
-          className="text-sm text-fg-accent underline-offset-2 hover:underline"
-        >
-          Agent keys
-        </Link>
-      </div>
-
-      <h2 className="text-lg font-semibold">Runs</h2>
+    <section aria-labelledby="runs-heading" className="space-y-4">
+      <h2 id="runs-heading" className="text-lg font-semibold">
+        Runs
+      </h2>
 
       {error ? (
         <p role="alert" className="text-sm text-destructive">
@@ -133,7 +193,7 @@ function AgentsView({
           className="max-w-xl space-y-2 rounded-md border bg-bg-sunken p-4 text-sm"
         >
           <p className="font-medium">No agent runs yet.</p>
-          {loaderData.hasRuntime ? (
+          {initial.hasRuntime ? (
             <p className="text-fg-muted">
               Open a VM and choose "Check this VM". The agent reads what it needs and, if a change
               is needed, proposes a plan for you to approve.

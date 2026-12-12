@@ -45,6 +45,8 @@ export const DEFAULT_AGENT_TOOL_SET: ToolSet = {
     "list_timeline",
     "inbox_list",
     "inbox_item",
+    "schedule_list",
+    "schedule_runs",
   ],
 };
 
@@ -87,6 +89,12 @@ export const OPERATOR_ONLY_OPERATIONS: readonly string[] = [
   // Starts an agent run (spec 053 D3): an operator's decision, confirmed in chat or pressed on an
   // inbox item. No agent key starts a run, the investigator's included.
   "start_investigation",
+  "schedule_create",
+  "schedule_update",
+  "schedule_pause",
+  "schedule_resume",
+  "schedule_delete",
+  "schedule_run_now",
 ];
 
 /**

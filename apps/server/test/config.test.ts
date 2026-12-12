@@ -61,6 +61,16 @@ describe("loadConfig", () => {
     );
   });
 
+  it("reads IP_TIMEZONE, defaults to UTC, and refuses an unknown zone", () => {
+    expect(loadConfig(base).timeZone).toBe("UTC");
+    expect(loadConfig({ ...base, IP_TIMEZONE: "Europe/Berlin" }).timeZone).toBe("Europe/Berlin");
+    expect(loadConfig({ ...base, IP_TIMEZONE: "" }).timeZone).toBe("UTC");
+    const err = failure({ ...base, IP_TIMEZONE: "Mars/Olympus" });
+    expect(err.message).toContain("IP_TIMEZONE");
+    expect(err.message).toContain("IANA");
+    expect(err.message).not.toContain("Mars/Olympus");
+  });
+
   it("names the variable but never the value of a short secret", () => {
     const err = failure({ ...base, IP_SESSION_SECRET: "short-but-secret" });
     expect(err.message).toContain("IP_SESSION_SECRET");

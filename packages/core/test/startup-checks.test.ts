@@ -25,6 +25,8 @@ const routing = (over: Record<string, { ownerId: string; store: RecordStorePort 
     answer: s,
     "restore-proof": s,
     "inbox-disposition": s,
+    schedule: s,
+    "schedule-run": s,
     "agent-runtime": s,
     "agent-run": s,
     ...over,
@@ -81,5 +83,15 @@ describe("checkRecordOwnership", () => {
     expect(() =>
       checkRecordOwnership(routing({ conversation: other, answer: other })),
     ).not.toThrow();
+  });
+
+  it("requires conditional writes for schedule and schedule-run", () => {
+    const weak = { ownerId: "weak", store: storeWith({ conditionalWrite: false }) };
+    expect(() => checkRecordOwnership(routing({ schedule: weak }))).toThrow(
+      /schedule lacks required capabilities: conditionalWrite/,
+    );
+    expect(() => checkRecordOwnership(routing({ "schedule-run": weak }))).toThrow(
+      /schedule-run lacks required capabilities: conditionalWrite/,
+    );
   });
 });

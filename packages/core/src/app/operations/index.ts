@@ -17,6 +17,16 @@ import {
 } from "./qa.js";
 import { createRegistry } from "./registry.js";
 import { getStack, getWorkloadLogs, listRuntimeHosts } from "./runtime.js";
+import {
+  scheduleCreate,
+  scheduleDelete,
+  scheduleList,
+  schedulePause,
+  scheduleResume,
+  scheduleRunNow,
+  scheduleRuns,
+  scheduleUpdate,
+} from "./schedules.js";
 import { show } from "./show.js";
 import { listSnapshots } from "./snapshots.js";
 import { listTimeline } from "./timeline.js";
@@ -76,5 +86,13 @@ export const operationRegistry = createRegistry([
   getDocument,
   reportHypothesis,
   startInvestigation,
+  scheduleList,
+  scheduleRuns,
+  scheduleCreate,
+  scheduleUpdate,
+  schedulePause,
+  scheduleResume,
+  scheduleDelete,
+  scheduleRunNow,
   ...uiOperations,
 ]);

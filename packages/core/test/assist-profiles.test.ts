@@ -110,20 +110,28 @@ describe("tool set per turn (AC #1)", () => {
 });
 
 describe("record operations (sanctioned move, operator answer 2)", () => {
-  it("appear only in the inbox, inbox.item and estate.vm profiles, never in an agent or chat.base set", () => {
+  it("appear only in the inbox and inbox.item profiles (the schedule writes in none), never in an agent or chat.base set", () => {
     const all = operationRegistry.list.filter((o) => o.effect === "record").map((o) => o.id);
     // report_hypothesis is the agent's own record write (spec 053): the investigator's key only.
     expect(all.filter((id) => !OPERATOR_ONLY_OPERATIONS.includes(id))).toEqual([
       "report_hypothesis",
     ]);
     const records = all.filter((id) => OPERATOR_ONLY_OPERATIONS.includes(id));
-    expect(records.sort()).toEqual([
-      "inbox_dismiss",
-      "inbox_snooze",
-      "inbox_undo",
-      "start_investigation",
-      "update_service",
-    ]);
+    expect(records.sort()).toEqual(
+      [
+        "inbox_dismiss",
+        "inbox_snooze",
+        "inbox_undo",
+        "schedule_create",
+        "schedule_delete",
+        "schedule_pause",
+        "schedule_resume",
+        "schedule_run_now",
+        "schedule_update",
+        "start_investigation",
+        "update_service",
+      ].sort(),
+    );
     for (const op of records) expect(OPERATOR_ONLY_OPERATIONS).toContain(op);
     for (const p of ASSIST_PROFILES) {
       const has = ids(p.id).filter((i) => records.includes(i));

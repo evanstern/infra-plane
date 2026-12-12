@@ -21,6 +21,7 @@ import type {
   QaReview,
   RecordStorePort,
   RuntimeInventoryService,
+  SchedulerService,
   TimelineService,
 } from "@infra-plane/core";
 import type { SessionManager, SessionRecord } from "./auth/session.js";
@@ -54,6 +55,7 @@ export interface ApiServices {
   /** The coverage matrix; absent when no catalog is configured (spec 046). */
   readonly coverage?: CoverageService;
   readonly inbox: InboxService;
+  readonly scheduler: SchedulerService;
   /** Configured agent runtimes and the runs started on them (spec 052). */
   readonly agentRuntimes: AgentRuntimeService;
   readonly agentRuns: AgentRunService;

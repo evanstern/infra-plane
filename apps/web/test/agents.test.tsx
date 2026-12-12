@@ -250,6 +250,15 @@ describe("Agents page", () => {
     expect(within(row).getByText("1 tool call")).toBeTruthy();
   });
 
+  it("puts Runs before Schedules and keeps Runs when the schedules API fails", async () => {
+    mount("/agents", fakeApi());
+    const runs = await screen.findByRole("heading", { level: 2, name: "Runs" });
+    const schedules = screen.getByRole("heading", { level: 2, name: "Schedules" });
+    expect(runs.compareDocumentPosition(schedules) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText(/Schedules could not be loaded/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Check VM vm-example-01/ })).toBeTruthy();
+  });
+
   it("says there are no runs and points to the VM page, or to Settings without a runtime", async () => {
     mount("/agents", fakeApi({ runs: [] }));
     expect(await screen.findByText("No agent runs yet.")).toBeTruthy();

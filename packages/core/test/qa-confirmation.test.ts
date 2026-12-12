@@ -111,7 +111,7 @@ describe("the request", () => {
     expect(t.ops.stored.size).toBe(0);
   });
 
-  it("the production record operations are the operator-only inbox trio and update_service, each with a preview", () => {
+  it("the production record operations are the operator-only inbox, schedule, start_investigation and update_service writes, each with a preview", () => {
     const records = operationRegistry.list.filter(
       (o) => o.effect === "record" && OPERATOR_ONLY_OPERATIONS.includes(o.id),
     );
@@ -119,6 +119,12 @@ describe("the request", () => {
       "inbox_dismiss",
       "inbox_snooze",
       "inbox_undo",
+      "schedule_create",
+      "schedule_delete",
+      "schedule_pause",
+      "schedule_resume",
+      "schedule_run_now",
+      "schedule_update",
       "start_investigation",
       "update_service",
     ]);
