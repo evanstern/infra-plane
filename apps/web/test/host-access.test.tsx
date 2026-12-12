@@ -1,0 +1,337 @@
+// Spec 064 T003: Settings → Host access. The table (columns, source marks, status), the read-only
+// notes, the add/edit form (key NAMES only, client checks, version sent, conflict kept open), and
+// the row actions (test, disable, enable, reset with its confirm text). The api module's host
+// access calls are mocked; nothing else is.
+import type { HostAccessList, HostAccessView } from "@infra-plane/contracts";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { HostAccessSection } from "../app/components/settings/host-access-section";
+import { ApiError } from "../app/lib/api";
+import { fieldsFromForm, formFromHost } from "../app/lib/host-access";
+
+const getHostAccess = vi.fn();
+const putHostAccess = vi.fn();
+const disableHostAccess = vi.fn();
+const enableHostAccess = vi.fn();
+const resetHostAccess = vi.fn();
+const testHostAccess = vi.fn();
+vi.mock("../app/lib/api", async (orig) => ({
+  ...(await orig<typeof import("../app/lib/api")>()),
+  getHostAccess: (...a: unknown[]) => getHostAccess(...a),
+  putHostAccess: (...a: unknown[]) => putHostAccess(...a),
+  disableHostAccess: (...a: unknown[]) => disableHostAccess(...a),
+  enableHostAccess: (...a: unknown[]) => enableHostAccess(...a),
+  resetHostAccess: (...a: unknown[]) => resetHostAccess(...a),
+  testHostAccess: (...a: unknown[]) => testHostAccess(...a),
+}));
+
+beforeEach(() => {
+  for (const m of [
+    getHostAccess,
+    putHostAccess,
+    disableHostAccess,
+    enableHostAccess,
+    resetHostAccess,
+    testHostAccess,
+  ]) {
+    m.mockReset();
+  }
+});
+afterEach(cleanup);
+
+const LINE = `vm-5.example.internal ssh-ed25519 ${"E".repeat(43)}`;
+const allSources = (s: "file" | "app" | null) => ({
+  address: s,
+  port: s,
+  hygieneUser: s,
+  hygieneKey: s,
+  hygieneSudo: s,
+  patchUser: null,
+  patchKey: null,
+  knownHosts: s,
+  enabled: s,
+});
+
+const fileHost: HostAccessView = {
+  entity: "vm:9001",
+  origin: "file",
+  version: null,
+  address: "vm-1.example.internal",
+  port: 22,
+  hygiene: { user: "ip-hygiene", keyRef: { kind: "env", name: "IP_KEY_HYGIENE" }, sudo: false },
+  patch: null,
+  knownHosts: [],
+  knownHostsPath: "/etc/ip/known_hosts",
+  enabled: true,
+  sources: allSources("file"),
+  status: "ok",
+  overrides: {},
+};
+const appHost: HostAccessView = {
+  entity: "vm:9005",
+  origin: "app",
+  version: 2,
+  address: "vm-5.example.internal",
+  port: 2222,
+  hygiene: { user: "ip-hygiene", keyRef: { kind: "env", name: "IP_KEY_HYGIENE" }, sudo: true },
+  patch: { user: "ip-patch", keyRef: { kind: "env", name: "IP_KEY_PATCH" } },
+  knownHosts: [LINE],
+  knownHostsPath: null,
+  enabled: true,
+  sources: { ...allSources("app"), patchUser: "app", patchKey: "app" },
+  status: "key-not-available:IP_KEY_PATCH",
+  overrides: {
+    address: "vm-5.example.internal",
+    port: 2222,
+    hygiene: { user: "ip-hygiene", keyRef: { kind: "env", name: "IP_KEY_HYGIENE" }, sudo: true },
+    patch: { user: "ip-patch", keyRef: { kind: "env", name: "IP_KEY_PATCH" } },
+    knownHosts: [LINE],
+  },
+};
+
+const list = (over: Partial<HostAccessList> = {}): HostAccessList => ({
+  mode: "ssh",
+  readOnly: false,
+  note: null,
+  hosts: [fileHost, appHost],
+  ...over,
+});
+
+async function show(l: HostAccessList) {
+  getHostAccess.mockResolvedValue(l);
+  render(<HostAccessSection csrf="tok-1" />);
+  await screen.findByRole("heading", { name: "Host access" });
+}
+const rowOf = (entity: string) => screen.getByRole("row", { name: new RegExp(entity) });
+
+describe("the table", () => {
+  it("shows one row per host with address, accounts, source marks and status", async () => {
+    await show(list());
+    const r1 = within(rowOf("vm:9001"));
+    expect(r1.getByText("vm-1.example.internal:22")).toBeTruthy();
+    expect(r1.getByText(/ip-hygiene/)).toBeTruthy();
+    expect(r1.getByText(/IP_KEY_HYGIENE/)).toBeTruthy();
+    expect(r1.getByText("no patching")).toBeTruthy();
+    expect(r1.getAllByText("file").length).toBeGreaterThan(0);
+
+    const r2 = within(rowOf("vm:9005"));
+    expect(r2.getByText("vm-5.example.internal:2222")).toBeTruthy();
+    expect(r2.getByText(/ip-patch/)).toBeTruthy();
+    expect(r2.getByText("IP_KEY_PATCH")).toBeTruthy();
+    expect(r2.getAllByText("app").length).toBeGreaterThan(0);
+    expect(r2.getByText(/key not available: IP_KEY_PATCH/)).toBeTruthy();
+  });
+
+  it("words each status", async () => {
+    await show(
+      list({
+        hosts: [
+          { ...fileHost, status: "host-key-unknown" },
+          { ...appHost, enabled: false, status: "disabled" },
+        ],
+      }),
+    );
+    expect(within(rowOf("vm:9001")).getByText(/host key unknown/)).toBeTruthy();
+    expect(within(rowOf("vm:9005")).getByText(/disabled/)).toBeTruthy();
+  });
+});
+
+describe("read-only", () => {
+  it("says so in demo mode, with no edit actions", async () => {
+    await show(list({ mode: "fake", readOnly: true, hosts: [] }));
+    expect(screen.getByText("Host access is read-only in demo mode")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Add host/ })).toBeNull();
+  });
+
+  it("says hygiene is not configured when there is none", async () => {
+    await show(list({ mode: "none", readOnly: true, hosts: [] }));
+    expect(screen.getByText("Host hygiene is not configured")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Add host/ })).toBeNull();
+  });
+
+  it("keeps the table but drops the actions when hosts are listed read-only", async () => {
+    await show(list({ mode: "fake", readOnly: true }));
+    expect(rowOf("vm:9001")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Test connection/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Disable/ })).toBeNull();
+  });
+});
+
+describe("row actions", () => {
+  it("tests a connection and shows the word and the time inline", async () => {
+    const user = userEvent.setup();
+    await show(list());
+    testHostAccess.mockResolvedValue({
+      entity: "vm:9005",
+      result: "ok",
+      detail: null,
+      at: "2026-12-12T10:00:00Z",
+    });
+    await user.click(within(rowOf("vm:9005")).getByRole("button", { name: /Test connection/ }));
+    expect(testHostAccess).toHaveBeenCalledWith("vm:9005", "tok-1");
+    const status = await within(rowOf("vm:9005")).findByRole("status");
+    expect(status.textContent).toMatch(/ok/);
+  });
+
+  it("disables with the record's version and reloads", async () => {
+    const user = userEvent.setup();
+    await show(list());
+    disableHostAccess.mockResolvedValue({ ...appHost, enabled: false });
+    await user.click(within(rowOf("vm:9005")).getByRole("button", { name: /Disable/ }));
+    await waitFor(() => expect(disableHostAccess).toHaveBeenCalledWith("vm:9005", 2, "tok-1"));
+    await waitFor(() => expect(getHostAccess).toHaveBeenCalledTimes(2));
+  });
+
+  it("offers Enable on a disabled host", async () => {
+    const user = userEvent.setup();
+    await show(list({ hosts: [{ ...appHost, enabled: false, status: "disabled" }] }));
+    enableHostAccess.mockResolvedValue(appHost);
+    await user.click(screen.getByRole("button", { name: /Enable/ }));
+    await waitFor(() => expect(enableHostAccess).toHaveBeenCalledWith("vm:9005", 2, "tok-1"));
+  });
+
+  it("confirms a reset of an app-only host by naming that it is removed", async () => {
+    const user = userEvent.setup();
+    await show(list());
+    resetHostAccess.mockResolvedValue({ entity: "vm:9005", removed: {}, host: null });
+    await user.click(within(rowOf("vm:9005")).getByRole("button", { name: /Reset/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toMatch(/only in the app/);
+    expect(dialog.textContent).toMatch(/removed/);
+    expect(resetHostAccess).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: /Remove host/ }));
+    await waitFor(() => expect(resetHostAccess).toHaveBeenCalledWith("vm:9005", 2, "tok-1"));
+  });
+
+  it("confirms a reset of a file host by naming what is dropped", async () => {
+    const user = userEvent.setup();
+    const overridden: HostAccessView = {
+      ...fileHost,
+      version: 3,
+      patch: { user: "ip-patch", keyRef: { kind: "env", name: "IP_KEY_PATCH" } },
+      overrides: { patch: { user: "ip-patch", keyRef: { kind: "env", name: "IP_KEY_PATCH" } } },
+    };
+    await show(list({ hosts: [overridden] }));
+    await user.click(screen.getByRole("button", { name: /Reset/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toMatch(/the patch account/);
+    expect(dialog.textContent).toMatch(/hosts file/);
+  });
+
+  it("offers no Reset for a file host the app holds no record for", async () => {
+    await show(list());
+    expect(within(rowOf("vm:9001")).queryByRole("button", { name: /Reset/ })).toBeNull();
+  });
+});
+
+describe("the form", () => {
+  it("explains the key name field, links the docs and has no secret input", async () => {
+    const user = userEvent.setup();
+    await show(list());
+    await user.click(screen.getByRole("button", { name: /Add host/ }));
+    const form = await screen.findByRole("form", { name: "Host access" });
+    expect(within(form).getAllByLabelText("Key variable name").length).toBe(2);
+    expect(form.textContent).toContain(
+      "The name of the environment variable that holds the private key. The key itself stays in your deployment config (from Vaultwarden); never paste a key here.",
+    );
+    const link = within(form).getAllByRole("link", { name: /docs\/host-hygiene\.md/ })[0];
+    expect(link?.getAttribute("href")).toContain("docs/host-hygiene.md");
+    expect(form.querySelector('input[type="password"]')).toBeNull();
+  });
+
+  it("refuses a bad key name and a bad known-hosts line, and sends nothing", async () => {
+    const user = userEvent.setup();
+    await show(list());
+    await user.click(screen.getByRole("button", { name: /Add host/ }));
+    const form = await screen.findByRole("form", { name: "Host access" });
+    await user.type(within(form).getByLabelText("Entity"), "vm:9006");
+    await user.type(within(form).getByLabelText("Address"), "vm-6.example.internal");
+    await user.type(within(form).getByLabelText("Hygiene user"), "ip-hygiene");
+    await user.type(
+      within(form).getAllByLabelText("Key variable name")[0] as HTMLElement,
+      "not a name",
+    );
+    await user.type(within(form).getByLabelText("Known hosts"), "garbage");
+    await user.click(within(form).getByRole("button", { name: "Save host" }));
+    expect(putHostAccess).not.toHaveBeenCalled();
+    expect(within(form).getAllByText(/environment variable name/).length).toBeGreaterThan(0);
+    expect(form.textContent).toContain("must be an OpenSSH known_hosts line");
+  });
+
+  it("creates a host with a null version", async () => {
+    const user = userEvent.setup();
+    await show(list());
+    putHostAccess.mockResolvedValue(appHost);
+    await user.click(screen.getByRole("button", { name: /Add host/ }));
+    const form = await screen.findByRole("form", { name: "Host access" });
+    await user.type(within(form).getByLabelText("Entity"), "vm:9006");
+    await user.type(within(form).getByLabelText("Address"), "vm-6.example.internal");
+    await user.type(within(form).getByLabelText("Hygiene user"), "ip-hygiene");
+    await user.type(
+      within(form).getAllByLabelText("Key variable name")[0] as HTMLElement,
+      "IP_KEY_HYGIENE",
+    );
+    await user.type(within(form).getByLabelText("Known hosts"), LINE);
+    await user.click(within(form).getByRole("button", { name: "Save host" }));
+    await waitFor(() => expect(putHostAccess).toHaveBeenCalledTimes(1));
+    const [entity, fields, version, csrf] = putHostAccess.mock.calls[0] as unknown[];
+    expect(entity).toBe("vm:9006");
+    expect(version).toBeNull();
+    expect(csrf).toBe("tok-1");
+    expect(fields).toMatchObject({
+      address: "vm-6.example.internal",
+      port: 22,
+      hygiene: { user: "ip-hygiene", keyRef: { kind: "env", name: "IP_KEY_HYGIENE" } },
+      knownHosts: [LINE],
+    });
+  });
+
+  it("edits with the version it saw, and on a conflict says so and stays open", async () => {
+    const user = userEvent.setup();
+    await show(list());
+    putHostAccess.mockRejectedValue(
+      new ApiError("Request failed (409)", 409, "host_access.conflict", { current: appHost }),
+    );
+    await user.click(within(rowOf("vm:9005")).getByRole("button", { name: /Edit/ }));
+    const form = await screen.findByRole("form", { name: "Host access" });
+    const address = within(form).getByLabelText("Address");
+    await user.clear(address);
+    await user.type(address, "vm-55.example.internal");
+    await user.click(within(form).getByRole("button", { name: "Save host" }));
+    await waitFor(() => expect(putHostAccess).toHaveBeenCalled());
+    expect(putHostAccess.mock.calls[0]?.[2]).toBe(2);
+    expect((await within(form).findByRole("alert")).textContent).toContain(
+      "Someone changed this host; reload",
+    );
+    expect(screen.getByRole("form", { name: "Host access" })).toBeTruthy();
+    expect((within(form).getByLabelText("Address") as HTMLInputElement).value).toBe(
+      "vm-55.example.internal",
+    );
+  });
+});
+
+describe("fieldsFromForm", () => {
+  it("keeps a file host's values out of the record unless the editor changes them", () => {
+    const form = { ...formFromHost(fileHost), patchUser: "ip-patch", patchKey: "IP_KEY_PATCH" };
+    form.knownHosts = LINE;
+    const r = fieldsFromForm(form, fileHost);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.fields.address).toBeUndefined();
+    expect(r.fields.patch).toEqual({
+      user: "ip-patch",
+      keyRef: { kind: "env", name: "IP_KEY_PATCH" },
+    });
+  });
+
+  it("allows an empty known-hosts box for a host that has a file path", () => {
+    const r = fieldsFromForm(formFromHost(fileHost), fileHost);
+    expect(r.ok).toBe(true);
+  });
+
+  it("wants both patch fields or neither", () => {
+    const r = fieldsFromForm({ ...formFromHost(fileHost), patchUser: "ip-patch" }, fileHost);
+    expect(r.ok).toBe(false);
+  });
+});

@@ -448,6 +448,20 @@
     }
   },
   {
+    "name": "host_access_list",
+    "description": "Lists how infra-plane logs in to each host: address, port, the read-only hygiene account and the optional patch account, each with the name of the key it uses (never the key itself), the known-hosts state, whether the host is enabled, where each field comes from (the hosts file or the app), and a status: ok, key-not-available:<NAME>, host-key-unknown or disabled.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
     "name": "query_audit",
     "description": "Queries the audit log, newest first, 50 per page. Filters: from/to (ISO-8601), actor (actorKey: operator:<issuer>|<subject>, agent:<keyId>, system, anonymous), vmid, outcome (allowed, refused, succeeded, failed, unknown), planId. Pass nextCursor back as cursor.",
     "inputSchema": {

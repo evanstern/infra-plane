@@ -255,10 +255,11 @@ export const createHostFamily = (
         `the ${actions.kind} adapter cannot patch with scope ${scope}`,
       );
     }
+    await actions.refresh?.();
     if (!actions.targets().some((t) => t.entity === entity)) {
       throw new GateError(
         "unsupported",
-        `patching is not set up for ${entity}: add a patch account to its entry in the hygiene hosts file (docs/host-hygiene.md)`,
+        `patching is not set up for ${entity}: add a patch account to its entry in the app (Settings, Host access) or in the hygiene hosts file (docs/host-hygiene.md)`,
       );
     }
     const vm = (await hv(() => hypervisor.listVms())).find((v) => v.ref.vmid === vmid);

@@ -72,6 +72,10 @@ describe("default agent tool set", () => {
       "inbox_dismiss",
       "inbox_undo",
       "update_service",
+      "host_access_set",
+      "host_access_disable",
+      "host_access_enable",
+      "host_access_reset",
       "start_investigation",
       "schedule_create",
       "schedule_update",
@@ -95,8 +99,8 @@ describe("default agent tool set", () => {
             !INVESTIGATOR_ONLY_OPERATIONS.includes(id),
         ),
     );
-    // 41 before the four storage operations (spec 060), 45 before the four log operations (spec 061), 51 with list_secrets (spec 057) and list_deploys (spec 058).
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(55);
+    // 41 before the four storage operations (spec 060), 45 before the four log operations (spec 061), 51 with list_secrets (spec 057) and list_deploys (spec 058), 52 with host_access_list (spec 064), 56 with the four resource, transcode, console and grow operations.
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(56);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 

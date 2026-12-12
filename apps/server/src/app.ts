@@ -198,7 +198,7 @@ export const buildDomainServices = (
   });
   const hostPorts =
     deps.hostPorts === undefined
-      ? buildHostPorts(deps.config, { clock: deps.clock })
+      ? buildHostPorts(deps.config, { clock: deps.clock, store: deps.store })
       : deps.hostPorts;
   // Deploy runners (spec 058): the gate's stack family and the deploy records share them.
   const deployWiring = buildDeployWiring(deps.config, { store: deps.store, clock: deps.clock });
@@ -398,6 +398,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
           : {}),
       });
   const hygiene: HygieneService | undefined = deps.hygiene ?? builtHygiene?.service;
+  const hostAccess = deps.hostAccess ?? domain.hostPorts?.hostAccess;
   const inbox =
     deps.inbox ??
     createInboxService({
@@ -525,6 +526,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),
+    ...(hostAccess ? { hostAccess } : {}),
     ...(logs ? { logs } : {}),
     ...(drills ? { drills } : {}),
     ...(catalog ? { catalog } : {}),
