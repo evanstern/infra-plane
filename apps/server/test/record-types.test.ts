@@ -13,6 +13,8 @@ describe("server record routing", () => {
     expect(RECORD_TYPES).toContain("conversation");
     expect(RECORD_TYPES).toContain("answer");
     expect(RECORD_TYPES).toContain("host-facts");
+    expect(RECORD_TYPES).toContain("network-sync");
+    expect(RECORD_TYPES).toContain("dns-managed");
     expect(() => checkRecordOwnership(routing)).not.toThrow();
   });
 });

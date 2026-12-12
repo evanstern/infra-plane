@@ -34,6 +34,7 @@ import {
   type IdentityPort,
   type InventoryService,
   type LogService,
+  type NetworkService,
   type OperationRegistry,
   type OperationServices,
   type RecordStorePort,
@@ -151,6 +152,8 @@ export const startHarness = async (
     secrets?: SecretsService;
     /** Deploy runners and the declared sources they read (spec 058); absent means deploys are off. */
     deploy?: { runners: DeployRunners; desired: readonly DesiredStatePort[] };
+    /** Proxy routes and DNS records (spec 074); absent means no instance is configured. */
+    network?: (ctx: { store: RecordStorePort; clock: () => Date }) => NetworkService;
     /** A registry holding record operations: the confirmations service settles over it. */
     recordRegistry?: OperationRegistry;
     /** Start the scheduler's ticker (off by default so no test sees a run it did not ask for). */
@@ -250,6 +253,7 @@ export const startHarness = async (
         desired: opts.deploy.desired,
       })
     : null;
+  const network = opts.network?.({ store, clock });
   const gate = createGate({
     store,
     hypervisor,
@@ -265,6 +269,7 @@ export const startHarness = async (
           },
         }
       : {}),
+    ...(network ? { network: { network } } : {}),
     pollMs: 10,
     ...(opts.taskLogMaxLines === undefined ? {} : { taskLogMaxLines: opts.taskLogMaxLines }),
     blastRadius: dependencyWiring.blastRadiusForPlan,
@@ -376,6 +381,7 @@ export const startHarness = async (
       : {}),
     ...(opts.secrets ? { secrets: opts.secrets } : {}),
     ...(deployService ? { deploys: deployService } : {}),
+    ...(network ? { network } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),
     ...(opts.capture ? { capture: opts.capture } : {}),
     ...(opts.recordRegistry

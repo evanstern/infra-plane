@@ -20,7 +20,8 @@
   ],
   "dependencies": {
     "@infra-plane/contracts": "workspace:*",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "yaml": "2.9.1"
   },
   "scripts": {
     "build": "tsc -b",

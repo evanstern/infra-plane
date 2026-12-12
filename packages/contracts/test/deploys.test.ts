@@ -49,10 +49,16 @@ const fingerprint = {
 
 describe("deploy wire schemas", () => {
   it("add the two stack actions before storage.remount", () => {
-    expect(PLAN_ACTIONS.slice(-4, -2)).toEqual(["stack.deploy", "stack.rollback"]);
+    expect(PLAN_ACTIONS.slice(-6, -4)).toEqual(["stack.deploy", "stack.rollback"]);
     expect(isStackPlanAction("stack.deploy")).toBe(true);
     expect(isStackPlanAction("workload.restart")).toBe(false);
-    expect(DEPLOY_PREVIEW_KINDS).toEqual(["compose-diff", "check-diff", "dry-run"]);
+    expect(DEPLOY_PREVIEW_KINDS).toEqual([
+      "compose-diff",
+      "check-diff",
+      "dry-run",
+      "route-diff",
+      "record-table",
+    ]);
   });
 
   it("accept a deploy record and refuse an unknown outcome or more than 20 events", () => {
@@ -140,7 +146,11 @@ describe("plan requests for stacks", () => {
 describe("deploy error codes", () => {
   it("are appended last as 409 and 400", () => {
     const keys = Object.keys(ERROR_CODES);
-    expect(keys.slice(-3)).toEqual(["deploy.no_runner", "deploy.up_to_date", "deploy.bad_entity"]);
+    expect(keys.slice(-6, -3)).toEqual([
+      "deploy.no_runner",
+      "deploy.up_to_date",
+      "deploy.bad_entity",
+    ]);
     expect(ERROR_CODES["deploy.no_runner"].status).toBe(409);
     expect(ERROR_CODES["deploy.up_to_date"].status).toBe(409);
     expect(ERROR_CODES["deploy.bad_entity"].status).toBe(400);

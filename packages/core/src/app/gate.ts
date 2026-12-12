@@ -14,6 +14,7 @@ import {
   type ApprovalVia,
   type BlastRadiusView,
   isDrillPlanAction,
+  isNetworkPlanAction,
   isStackPlanAction,
   isStoragePlanAction,
   isWorkloadPlanAction,
@@ -28,6 +29,7 @@ import {
   isDrillTarget,
   isLive,
   isMountTarget,
+  isNetworkTarget,
   isStackTarget,
   isWorkloadTarget,
   newStep,
@@ -62,6 +64,7 @@ import type {
 } from "./gate-family.js";
 import { timeoutParam } from "./gate-family.js";
 import { createHostFamily, type HostGateOptions } from "./gate-host.js";
+import { createNetworkFamily, type NetworkGateOptions } from "./gate-network.js";
 import { createStackFamily, type StackGateOptions } from "./gate-stack.js";
 import { createStorageFamily, type StorageRemounts } from "./gate-storage.js";
 import { createWorkloadFamily } from "./gate-workload.js";
@@ -160,6 +163,8 @@ export interface GateOptions {
   readonly hostPatch?: HostGateOptions;
   /** Stack deploys (spec 058); absent: `stack.deploy` and `stack.rollback` are refused as unsupported. */
   readonly stack?: StackGateOptions;
+  /** Proxy routes and DNS records (spec 074); absent: `route.sync` and `dns.sync` are refused as unsupported. */
+  readonly network?: NetworkGateOptions;
   /**
    * Which plan actions are risky and get a safety snapshot step first (spec 050 D3). Defaults to
    * RISKY_ACTIONS; tests inject a table to prove the guard gives a risky kind its step.
@@ -168,6 +173,25 @@ export interface GateOptions {
   /** Called after every apply ends (for example to refresh the inventory). */
   readonly onApplied?: (plan: PlanRecord) => void;
 }
+
+/** Merges the radii of several targets into one: entries once each, the first target names it. */
+const mergeRadii = (views: readonly BlastRadiusView[]): BlastRadiusView | null => {
+  const first = views[0];
+  if (!first) return null;
+  const seen = new Set<string>();
+  const entries = views
+    .flatMap((v) => v.entries)
+    .filter((e) => !seen.has(e.key) && seen.add(e.key));
+  const missing = new Map(views.flatMap((v) => v.missing).map((m) => [JSON.stringify(m), m]));
+  return {
+    ...first,
+    entries,
+    untouched: Math.min(...views.map((v) => v.untouched)),
+    truncated: views.some((v) => v.truncated),
+    complete: views.every((v) => v.complete),
+    missing: [...missing.values()],
+  };
+};
 
 export interface Gate {
   planChange(caller: GateCaller, input: PlanChangeInput): Promise<PlanRecord>;
@@ -393,6 +417,8 @@ export const createGate = (opts: GateOptions): Gate => {
       case "host.patch":
       case "stack.deploy":
       case "stack.rollback":
+      case "route.sync":
+      case "dns.sync":
         throw workloadNotYet(action);
       case "vm.start":
         return {
@@ -540,6 +566,8 @@ export const createGate = (opts: GateOptions): Gate => {
       case "host.patch":
       case "stack.deploy":
       case "stack.rollback":
+      case "route.sync":
+      case "dns.sync":
         return false;
       case "vm.start":
         return caps.power.start;
@@ -567,6 +595,7 @@ export const createGate = (opts: GateOptions): Gate => {
       isMountTarget(plan.target) ||
       isDrillTarget(plan.target) ||
       isStackTarget(plan.target) ||
+      isNetworkTarget(plan.target) ||
       plan.vmid === null
     ) {
       throw new Error(`plan ${plan.id} is not a VM plan`);
@@ -586,6 +615,8 @@ export const createGate = (opts: GateOptions): Gate => {
       case "hygiene.recollect":
       case "stack.deploy":
       case "stack.rollback":
+      case "route.sync":
+      case "dns.sync":
       case "drill.restore":
       case "drill.start":
       case "drill.check":
@@ -866,7 +897,9 @@ export const createGate = (opts: GateOptions): Gate => {
       !action.startsWith("storage.") &&
       !action.startsWith("drill.") &&
       !action.startsWith("host.") &&
-      !action.startsWith("stack."),
+      !action.startsWith("stack.") &&
+      !action.startsWith("route.") &&
+      !action.startsWith("dns."),
 
     async plan(input: PlanInput): Promise<PlannedChange> {
       const action = input.action;
@@ -921,6 +954,8 @@ export const createGate = (opts: GateOptions): Gate => {
         case "host.patch":
         case "stack.deploy":
         case "stack.rollback":
+        case "route.sync":
+        case "dns.sync":
           throw workloadNotYet(action);
         case "vm.start":
           expectedResult = "The VM will be running.";
@@ -1023,6 +1058,7 @@ export const createGate = (opts: GateOptions): Gate => {
       ? [withVmGuardStep(createHostFamily(kit, { ...opts.hostPatch, hypervisor, adapter }))]
       : []),
     ...(opts.stack ? [createStackFamily(kit, opts.stack, opts.runtimes ?? new Map())] : []),
+    ...(opts.network ? [createNetworkFamily(kit, opts.network)] : []),
     vmFamily,
   ];
   const familyFor = (action: PlanAction): ActionFamily => {
@@ -1034,6 +1070,12 @@ export const createGate = (opts: GateOptions): Gate => {
     if (action.startsWith("host.")) {
       throw new GateError("unsupported", "host patching is not configured");
     }
+    if (action.startsWith("route.") || action.startsWith("dns.")) {
+      throw new GateError(
+        "unsupported",
+        "proxy routes and DNS records are not configured (set IP_NETWORK_FILE)",
+      );
+    }
     if (action.startsWith("stack.")) {
       throw new GateError("unsupported", "stack deploys are not configured (set IP_DEPLOY_FILE)");
     }
@@ -1044,7 +1086,22 @@ export const createGate = (opts: GateOptions): Gate => {
   const radiusOf = async (
     action: PlanAction,
     target: PlanRecord["target"],
+    entities: readonly string[] = [],
   ): Promise<BlastRadiusView | null> => {
+    if (isNetworkTarget(target)) {
+      // The services behind the changed routes or names (spec 074): one radius per service, merged.
+      const fn = opts.blastRadius;
+      if (!fn || entities.length === 0) return null;
+      const views: BlastRadiusView[] = [];
+      for (const e of entities.slice(0, 10)) {
+        try {
+          views.push(await fn(e, action));
+        } catch {
+          // a service the graph lacks adds nothing
+        }
+      }
+      return mergeRadii(views);
+    }
     // A drill target is a disposable restore VM, not an entity of the map: no radius (D20).
     if (!opts.blastRadius || isDrillTarget(target) || isMountTarget(target)) return null;
     const entity = isWorkloadTarget(target)
@@ -1073,6 +1130,7 @@ export const createGate = (opts: GateOptions): Gate => {
       isStoragePlanAction(action) ||
       isDrillPlanAction(action) ||
       isStackPlanAction(action) ||
+      isNetworkPlanAction(action) ||
       !hypervisor.capabilities().snapshots.create
     ) {
       throw new GateError("unsupported", NO_SAFETY_SNAPSHOT);
@@ -1082,7 +1140,13 @@ export const createGate = (opts: GateOptions): Gate => {
   /** Puts the safety snapshot step in front of a risky plan's steps, prechecked like any step. */
   const withSafetyStep = async (planned: PlannedChange, planId: string): Promise<PlannedChange> => {
     const t = planned.target;
-    if (isWorkloadTarget(t) || isDrillTarget(t) || isStackTarget(t) || isMountTarget(t))
+    if (
+      isWorkloadTarget(t) ||
+      isDrillTarget(t) ||
+      isStackTarget(t) ||
+      isMountTarget(t) ||
+      isNetworkTarget(t)
+    )
       throw new GateError("unsupported", NO_SAFETY_SNAPSHOT);
     const safety = {
       name: `${SAFETY_SNAPSHOT_PREFIX}${randomBytes(4).toString("hex")}`,
@@ -1117,7 +1181,7 @@ export const createGate = (opts: GateOptions): Gate => {
       const built = await familyFor(action).plan({ ...input, action }, id);
       const planned = risky ? await withSafetyStep(built, id) : built;
       const now = clock();
-      const blastRadius = await radiusOf(action, planned.target);
+      const blastRadius = await radiusOf(action, planned.target, planned.blastEntities);
       const plan: PlanRecord = {
         id,
         version: 1,
@@ -1181,6 +1245,10 @@ export const createGate = (opts: GateOptions): Gate => {
       // A deploy changes a host: an operator applies it. An agent may plan one, never apply it.
       if (isStackPlanAction(plan.action) && caller.actor.kind !== "operator") {
         throw new GateError("not-operator", "only an operator can apply a deploy");
+      }
+      // A sync changes a proxy or a DNS server: an operator applies it (spec 074 FR-003).
+      if (isNetworkPlanAction(plan.action) && caller.actor.kind !== "operator") {
+        throw new GateError("not-operator", "only an operator can apply a route or DNS sync");
       }
       const refusal = applyRefusal(plan.status);
       if (refusal) throw refusal;

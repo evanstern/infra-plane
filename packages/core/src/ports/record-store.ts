@@ -31,6 +31,8 @@ export type RecordType =
   | "drift-check"
   | "reconcile-setting"
   | "host-access"
+  | "network-sync"
+  | "dns-managed"
   | "expiry-reading"
   | "expiry-windows";
 

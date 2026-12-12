@@ -319,6 +319,12 @@ importers:
       '@infra-plane/desired-iac-dir':
         specifier: workspace:*
         version: link:../../packages/desired-iac-dir
+      '@infra-plane/dns-fake':
+        specifier: workspace:*
+        version: link:../../packages/dns-fake
+      '@infra-plane/dns-pihole':
+        specifier: workspace:*
+        version: link:../../packages/dns-pihole
       '@infra-plane/drill-fake':
         specifier: workspace:*
         version: link:../../packages/drill-fake
@@ -412,6 +418,12 @@ importers:
       '@infra-plane/notifier-gotify':
         specifier: workspace:*
         version: link:../../packages/notifier-gotify
+      '@infra-plane/proxy-fake':
+        specifier: workspace:*
+        version: link:../../packages/proxy-fake
+      '@infra-plane/proxy-traefik-file':
+        specifier: workspace:*
+        version: link:../../packages/proxy-traefik-file
       '@infra-plane/runtime-docker':
         specifier: workspace:*
         version: link:../../packages/runtime-docker
@@ -658,6 +670,9 @@ importers:
       '@infra-plane/contracts':
         specifier: workspace:*
         version: link:../contracts
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -704,6 +719,26 @@ importers:
       yaml:
         specifier: 2.9.1
         version: 2.9.1
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/dns-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/dns-pihole:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
     devDependencies:
       '@infra-plane/config':
         specifier: workspace:*
@@ -1042,6 +1077,26 @@ importers:
         version: link:../config
 
   packages/notifier-gotify:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/proxy-fake:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/proxy-traefik-file:
     dependencies:
       '@infra-plane/core':
         specifier: workspace:*

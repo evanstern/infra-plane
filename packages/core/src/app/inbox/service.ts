@@ -42,6 +42,7 @@ import type { ExpiryService } from "../expiry/service.js";
 import type { HealthService } from "../health.js";
 import type { HygieneService } from "../hygiene/service.js";
 import type { InventoryService } from "../inventory.js";
+import type { NetworkService } from "../network/service.js";
 import type { SecretsService } from "../secrets.js";
 import type { StorageService } from "../storage/service.js";
 import { INBOX_KINDS } from "./kinds.js";
@@ -167,6 +168,8 @@ export interface InboxServiceOptions {
   readonly drills?: Pick<DrillService, "leftovers">;
   /** The deploy records (spec 058); without them the deploy kind collects nothing. */
   readonly deploys?: Pick<DeployService, "failures">;
+  /** The network service (spec 074); without it `network.out-of-sync` collects nothing. */
+  readonly network?: Pick<NetworkService, "drift">;
   /** Defaults to the built kinds; a slice (or a test) passes its own list. */
   readonly kinds?: readonly InboxKind[];
 }
@@ -262,6 +265,7 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
           }
         : {}),
       ...(opts.deploys ? { failedDeploys: await opts.deploys.failures().catch(() => []) } : {}),
+      ...(opts.network ? { networkDrift: await opts.network.drift().catch(() => []) } : {}),
       store,
     };
     const collected = await Promise.all(kinds.map((k) => k.collect(ctx)));

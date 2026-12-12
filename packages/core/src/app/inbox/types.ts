@@ -18,6 +18,7 @@ import type { AgentRunRecord } from "../agent-runs/runs.js";
 import type { BackupState } from "../backups.js";
 import type { DrillLeftover } from "../drills/service.js";
 import type { InventorySnapshot } from "../inventory.js";
+import type { InstanceDrift } from "../network/service.js";
 
 /** A storage subject with its forecast, for `storage.will-fill` (spec 060). */
 export interface StorageFact {
@@ -59,6 +60,8 @@ export interface CollectContext {
   readonly drillsConfigured?: boolean;
   /** Stacks whose latest deploy failed (spec 058); absent when deploys are not configured. */
   readonly failedDeploys?: readonly DeployRecordView[];
+  /** Proxy and DNS instances out of sync with the repository (spec 074); absent without a network service. */
+  readonly networkDrift?: readonly InstanceDrift[];
   /** For a kind that needs more than the above (later slices). */
   readonly store?: RecordStorePort;
 }

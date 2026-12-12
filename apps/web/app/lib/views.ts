@@ -180,6 +180,8 @@ const TAB_LABELS: Record<string, string> = {
   logs: "Logs",
   health: "Health",
   secrets: "Secrets",
+  routes: "Routes",
+  "dns-records": "DNS records",
   overview: "Overview",
 };
 

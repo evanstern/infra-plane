@@ -149,6 +149,10 @@ services:
       # after its first event), over the fake declared source's two revisions of each. Nothing runs
       # and no host is contacted.
       IP_DEPLOY: fake
+      # Proxy routes and DNS records (spec 074): a fake proxy (one changed, one missing, one extra
+      # route) and a fake DNS server (one missing, one unmanaged record), mapped to the demo's
+      # proxy and dns services. Nothing is written to a real proxy or DNS server.
+      IP_NETWORK: fake
       # Scheduled drift checks (spec 073): two fake IaC workspaces, one in sync and one drifted
       # (placeholder resource names). Nothing runs and no repository is read. Reconcile is switched
       # per stack in the app (quickstart 3).
