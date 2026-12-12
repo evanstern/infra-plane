@@ -46,6 +46,7 @@ import { drain } from "./drain.js";
 import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { assertNoPoolConflicts } from "./drill-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
+import { hypervisorLabel } from "./hypervisor-label.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { buildQaPorts } from "./qa-wiring.js";
 import { RECORD_TYPES } from "./record-types.js";
@@ -290,6 +291,7 @@ const main = async (): Promise<void> => {
   const inbox = createInboxService({
     store,
     clock,
+    hypervisorLabel: hypervisorLabel(config),
     backups,
     inventory,
     runs: agent.agentRuns,

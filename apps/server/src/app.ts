@@ -57,6 +57,7 @@ import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { buildEvals } from "./evals-wiring.js";
 import { type BuiltHostPorts, buildHostPorts } from "./host-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
+import { hypervisorLabel } from "./hypervisor-label.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { sourceSettingsOf } from "./mcp-sources-wiring.js";
 import { cachedProbe, storeGuard, storeProbe } from "./middleware/store-guard.js";
@@ -402,7 +403,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       clock: deps.clock,
       backups,
       inventory: domain.inventory,
-      hypervisorLabel: deps.config.hypervisor.kind === "proxmox" ? "Proxmox" : "Demo hypervisor",
+      hypervisorLabel: hypervisorLabel(deps.config),
       runs: agent.agentRuns,
       ...(health ? { health } : {}),
       ...(storage ? { storage } : {}),
