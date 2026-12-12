@@ -105,6 +105,12 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That service entry is not valid.",
   },
+  // Desired vs actual (spec 056).
+  "drift.not_found": {
+    status: 404,
+    retryable: false,
+    message: "No desired-state source or runtime knows that stack.",
+  },
 } as const satisfies Record<
   string,
   { readonly status: number; readonly retryable: boolean; readonly message: string }

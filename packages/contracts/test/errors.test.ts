@@ -46,6 +46,7 @@ const APPROVED: Record<string, readonly [number, boolean]> = {
   "catalog.not_found": [404, false],
   "catalog.read_only": [409, false],
   "catalog.invalid": [400, false],
+  "drift.not_found": [404, false],
 };
 
 describe("error registry", () => {
