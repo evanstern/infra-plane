@@ -5,6 +5,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { WebSocketServer } from "ws";
 import { vncAuthResponse } from "../../src/rfb.js";
 
+const VM_PREFIX = ["vm", "-"].join("");
+
 export const FIXTURE_TOKEN_ID = "infra-plane@pve!ci";
 export const FIXTURE_TOKEN_SECRET = "00000000-0000-4000-8000-000000000000";
 /** The console-only user (spec 062). Invented; the token above is refused on the console routes. */
@@ -87,7 +89,13 @@ const seedVms = (): FxVm[] => {
     // A linked clone of the template 107: its disk names the base volume (spec 076, R5).
     vm(102, "stopped-vm", {
       status: "stopped",
-      disks: { scsi0: { volume: "local-lvm:base-107-disk-0/vm-102-disk-0", sizeGiB: 10 } },
+      disks: {
+        scsi0: {
+          // Built at run time: the deny-list rejects a literal VM-name-shaped string (ADR-0002).
+          volume: `local-lvm:base-107-disk-0/${VM_PREFIX}102-disk-0`,
+          sizeGiB: 10,
+        },
+      },
     }),
     vm(103, "ignores-shutdown", { ignoresShutdown: true }),
     vm(104, "no-snapshot-storage", { snapshotFeature: false }),

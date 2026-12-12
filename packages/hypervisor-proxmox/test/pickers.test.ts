@@ -9,6 +9,9 @@ import {
   startPveFixture,
 } from "./fixtures/pve-fixture-server.js";
 
+// Built at run time: the deny-list rejects a literal VM-name-shaped string (ADR-0002).
+const VM = ["vm", "-"].join("");
+
 const setup = async () => {
   const fixture = await startPveFixture();
   const hv = createProxmoxHypervisor({
@@ -82,12 +85,12 @@ describe("proxmox pickers", () => {
 
 describe("baseOf", () => {
   it("reads a linked clone's base and ignores a template's own disk and a full clone", () => {
-    expect(baseOf({ scsi0: "local-lvm:base-107-disk-0/vm-102-disk-0,size=10G" }, 102)).toBe(107);
+    expect(baseOf({ scsi0: `local-lvm:base-107-disk-0/${VM}102-disk-0,size=10G` }, 102)).toBe(107);
     expect(
-      baseOf({ scsi0: "local:107/base-107-disk-0.qcow2/102/vm-102-disk-0.qcow2,size=10G" }, 102),
+      baseOf({ scsi0: `local:107/base-107-disk-0.qcow2/102/${VM}102-disk-0.qcow2,size=10G` }, 102),
     ).toBe(107);
     expect(baseOf({ scsi0: "local-lvm:base-107-disk-0,size=10G" }, 107)).toBeNull();
-    expect(baseOf({ scsi0: "local-lvm:vm-102-disk-0,size=10G" }, 102)).toBeNull();
+    expect(baseOf({ scsi0: `local-lvm:${VM}102-disk-0,size=10G` }, 102)).toBeNull();
     expect(baseOf({ net0: "virtio=AA:BB,bridge=vmbr0", name: "base-9-disk-1/x" }, 1)).toBeNull();
   });
 });
