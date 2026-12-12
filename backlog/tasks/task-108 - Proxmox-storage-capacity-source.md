@@ -1,10 +1,11 @@
 ---
 id: TASK-108
 title: Proxmox storage capacity source
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T02:53:12Z'
-updated_date: '2026-12-12T02:53:23Z'
+updated_date: '2026-12-12T20:55:32Z'
 labels:
   - proxmox
   - roadmap
@@ -29,3 +30,9 @@ ordinal: 106000
 
 **Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec specs/108-proxmox-storage, ADR-0091 (operator pick: storage port, Proxmox adapter): pools as storage-port volumes, optional history capability for forecast backfill, storage file kind proxmox through the hypervisor connection, fake history, docs.
+<!-- SECTION:PLAN:END -->
