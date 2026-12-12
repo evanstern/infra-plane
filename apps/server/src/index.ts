@@ -41,7 +41,7 @@ import { buildDomainServices, buildQaService, createApp } from "./app.js";
 import { buildCatalog } from "./catalog-wiring.js";
 import { type Config, loadConfig } from "./config.js";
 import { drain } from "./drain.js";
-import { buildDrift } from "./drift-wiring.js";
+import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { assertNoPoolConflicts } from "./drill-wiring.js";
 import { buildHygiene } from "./hygiene-wiring.js";
 import { buildQaPorts } from "./qa-wiring.js";
@@ -49,6 +49,7 @@ import { RECORD_TYPES } from "./record-types.js";
 import { buildTimeline, createReportBinding } from "./reports-wiring.js";
 import { buildRuntime } from "./runtime-wiring.js";
 import { buildScheduler } from "./scheduler-wiring.js";
+import { buildSecrets } from "./secrets-wiring.js";
 import { seedDemoCapacityHistory } from "./storage-wiring.js";
 
 const createHypervisor = (config: Config): HypervisorPort => {
@@ -251,6 +252,13 @@ const main = async (): Promise<void> => {
       ...(runtime ? { runtime } : {}),
       catalog: () => catalogRef,
     }) ?? undefined;
+  // Secret inventory (spec 057): names, folders and ages; no value is ever read.
+  const secrets =
+    buildSecrets(config, {
+      clock,
+      desired: () => buildDesiredPorts(config, { catalog: () => catalogRef }),
+      catalog: () => catalogRef,
+    }) ?? undefined;
   const agent = buildAgentServices({
     config,
     store,
@@ -279,6 +287,7 @@ const main = async (): Promise<void> => {
     ...(hygiene ? { hygiene } : {}),
     ...(drills ? { drills: drills.service } : {}),
     ...(drift ? { drift } : {}),
+    ...(secrets ? { secrets } : {}),
   });
   const builtCatalog = buildCatalog(config, {
     clock,
@@ -323,6 +332,7 @@ const main = async (): Promise<void> => {
     qaReview: createQaReview(store),
     inbox,
     ...(drift ? { drift } : {}),
+    ...(secrets ? { secrets } : {}),
     scheduler,
     ...(runtime ? { runtime } : {}),
     ...(health ? { health } : {}),
@@ -345,6 +355,7 @@ const main = async (): Promise<void> => {
     ...(storage ? { storage } : {}),
     ...(builtCatalog ? { catalog: builtCatalog.catalog, coverage: builtCatalog.coverage } : {}),
     ...(drift ? { drift } : {}),
+    ...(secrets ? { secrets } : {}),
     ...(alerts ? { alerts } : {}),
     ...(detectors ? { detectors } : {}),
     ...(hygiene ? { hygiene } : {}),

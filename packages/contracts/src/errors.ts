@@ -183,6 +183,12 @@ export const ERROR_CODES = {
     retryable: false,
     message: "No desired-state source or runtime knows that stack.",
   },
+  // Secret inventory (spec 057).
+  "secrets.bad_entity": {
+    status: 400,
+    retryable: false,
+    message: "That is not a valid stack or service key.",
+  },
 } as const satisfies Record<
   string,
   { readonly status: number; readonly retryable: boolean; readonly message: string }

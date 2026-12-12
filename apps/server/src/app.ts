@@ -48,7 +48,7 @@ import { type BuiltMonitoring, buildMonitoring } from "./alerts-wiring.js";
 import { buildBackupService } from "./backups-wiring.js";
 import { buildCatalog, buildCoverage } from "./catalog-wiring.js";
 import { buildDependencies, type DependencyWiring } from "./dependencies-wiring.js";
-import { buildDrift } from "./drift-wiring.js";
+import { buildDesiredPorts, buildDrift } from "./drift-wiring.js";
 import { type BuiltDrills, buildDrills } from "./drill-wiring.js";
 import type { AppDeps, AppEnv, AppServices } from "./env.js";
 import { buildEvals } from "./evals-wiring.js";
@@ -60,6 +60,7 @@ import { readiness } from "./readiness.js";
 import { buildReports, buildTimeline } from "./reports-wiring.js";
 import { buildRuntime } from "./runtime-wiring.js";
 import { buildScheduler } from "./scheduler-wiring.js";
+import { buildSecrets } from "./secrets-wiring.js";
 import { type BuiltStorage, buildStorage } from "./storage-wiring.js";
 import { mountWeb } from "./web.js";
 
@@ -316,6 +317,16 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       catalog: () => catalogRef,
     }) ??
     undefined;
+  // Secret inventory (spec 057): stack-refs reads the same desired-state sources, and the catalog
+  // resolves a service to its stack, so both are reached through the references above.
+  const secrets =
+    deps.secrets ??
+    buildSecrets(deps.config, {
+      clock: deps.clock,
+      desired: () => buildDesiredPorts(deps.config, { catalog: () => catalogRef }),
+      catalog: () => catalogRef,
+    }) ??
+    undefined;
   const known = deps.health ?? domain.health;
   const monitoring =
     known !== undefined || domain.health === null
@@ -372,6 +383,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       ...(health ? { health } : {}),
       ...(storage ? { storage } : {}),
       ...(drift ? { drift } : {}),
+      ...(secrets ? { secrets } : {}),
       ...(hygiene ? { hygiene } : {}),
       ...(drills ? { drills } : {}),
     });
@@ -454,6 +466,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     ...(catalog ? { catalog } : {}),
     ...(coverage ? { coverage } : {}),
     ...(drift ? { drift } : {}),
+    ...(secrets ? { secrets } : {}),
     dependencies: dependencyWiring.service,
     qa: qaPorts,
     qaReview: createQaReview(deps.store),

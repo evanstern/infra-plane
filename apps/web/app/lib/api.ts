@@ -111,6 +111,7 @@ import {
   type ScheduleUpdateRequest,
   type ScheduleView,
   type SchemaOf,
+  type SecretInventory,
   type ShareDetail,
   type ShareView,
   type SnapshotListView,
@@ -127,6 +128,7 @@ import {
   scheduleRunSchema,
   scheduleRunsPageSchema,
   scheduleSchema,
+  secretInventorySchema,
   shareDetailSchema,
   shareViewSchema,
   snapshotListSchema,
@@ -999,4 +1001,14 @@ export function createHostPatchPlan(
 /** "Plan a reboot": the existing `vm.reboot` plan, which an operator approves on its own. */
 export function createRebootPlan(vmid: number, csrf: string | null): Promise<Plan> {
   return createPlan("vm.reboot", vmid, {}, csrf);
+}
+
+// ---- Secret inventory (spec 057): names, sources, ages and states; never a value ----
+
+export type { SecretInventory };
+
+/** GET /api/secrets, or one stack's or service's rows with `entity`. No source answers an empty inventory. */
+export function getSecrets(entity?: string): Promise<SecretInventory> {
+  const q = entity ? `?entity=${encodeURIComponent(entity)}` : "";
+  return request(`/api/secrets${q}`, null, secretInventorySchema);
 }

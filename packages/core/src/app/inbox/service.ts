@@ -32,6 +32,7 @@ import type { DrillService } from "../drills/service.js";
 import type { HealthService } from "../health.js";
 import type { HygieneService } from "../hygiene/service.js";
 import type { InventoryService } from "../inventory.js";
+import type { SecretsService } from "../secrets.js";
 import type { StorageService } from "../storage/service.js";
 import { INBOX_KINDS } from "./kinds.js";
 import type { CollectContext, InboxKind, StorageFact } from "./types.js";
@@ -124,6 +125,8 @@ export interface InboxServiceOptions {
   readonly storage?: Pick<StorageService, "report" | "forecast">;
   /** The drift service (spec 056); without it the drift kind collects nothing. */
   readonly drift?: Pick<DriftService, "report">;
+  /** The secrets service (spec 057); without it the secret kind collects nothing. */
+  readonly secrets?: Pick<SecretsService, "inventory">;
   /** The host hygiene service (spec 048); without it the hygiene kind collects nothing. */
   readonly hygiene?: Pick<HygieneService, "report">;
   /** The restore-drill service (spec 049); without it no drill item or action appears. */
@@ -195,6 +198,10 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
     if (backups.state().readAt === null) await backups.refreshNow().catch(() => undefined);
     // A drift report that cannot be built leaves its kind quiet; it never takes the Inbox down.
     const driftReport = drift ? await drift.report().catch(() => undefined) : undefined;
+    // Likewise an unreadable inventory leaves the secret kind quiet.
+    const secretInventory = opts.secrets
+      ? await opts.secrets.inventory().catch(() => undefined)
+      : undefined;
     const ctx: CollectContext = {
       now,
       pendingPlans: await pendingPlans(now),
@@ -204,6 +211,7 @@ export const createInboxService = (opts: InboxServiceOptions): InboxService => {
       ...(health ? { health: health.report() } : {}),
       ...(opts.storage ? { storage: await storageFacts() } : {}),
       ...(driftReport ? { drift: driftReport } : {}),
+      ...(secretInventory ? { secrets: secretInventory } : {}),
       ...(hygiene ? { hygiene: await hygiene.report() } : {}),
       ...(opts.drills
         ? {

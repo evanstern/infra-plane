@@ -171,6 +171,26 @@ export const ASSIST_PROFILES: readonly AssistProfile[] = [
     limit: "The assistant reads the drift report; it never edits the repository or a host.",
   }),
   profile({
+    id: "secrets",
+    name: "Secrets",
+    tools: ["list_secrets"],
+    writes: none,
+    intents: ["navigate"],
+    suggestions: [
+      { prompt: "Which secrets are overdue?", effect: "read" },
+      { prompt: "Which secrets have no rotation rule?", effect: "read" },
+      { prompt: "Is a value written in a compose file?", effect: "read" },
+    ],
+    preamble:
+      "The Secrets page lists the secrets the estate uses by name only: where each is referenced, " +
+      "its entry in the secrets manager, its age and rotation rule, and its state. Read it and " +
+      "answer from it. No tool reads a secret's value, so a request for a value (a password, a " +
+      "token, a key) is refused: say that only names, sources and ages are known, and point at " +
+      "the secrets manager. Rotating a secret is the operator's change there; nothing here " +
+      "changes it.",
+    limit: "The assistant reads names, ages and states; it never reads or shows a secret's value.",
+  }),
+  profile({
     id: "estate.report.backups",
     name: "Backups report",
     tools: ["list_backups", "get_backup_subject"],

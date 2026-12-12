@@ -44,6 +44,12 @@
       "path": "packages/health-fake"
     },
     {
+      "path": "packages/secrets-fake"
+    },
+    {
+      "path": "packages/secrets-vaultwarden"
+    },
+    {
       "path": "packages/storage-fake"
     },
     {
