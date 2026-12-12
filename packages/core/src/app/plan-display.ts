@@ -3,7 +3,7 @@
 import type { DisplayPart, PlanPayload, PlanRawChange } from "@infra-plane/contracts";
 import { isStackTarget, type PlanRecord, planTargetName } from "../domain/plan.js";
 
-const ACTION_LABEL: Record<PlanRecord["action"], string> = {
+export const ACTION_LABEL: Record<PlanRecord["action"], string> = {
   "vm.start": "Start",
   "vm.shutdown": "Shut down",
   "vm.reboot": "Reboot",
