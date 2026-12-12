@@ -24,7 +24,7 @@
 
 - [x] T004 iac-fake: speculative plan, plan, apply (adds a VM to a shared fake hypervisor when wired), revision
 - [x] T005 iac-terraform: speculative plan in a temp copy (R2), saved plan and apply (R3), JSON progress (R1), revision; tests with fake tool scripts
-- [ ] T006 Hypervisor fake and Proxmox adapter: templates (lineage R5), storages, bridges; tests on recorded responses
+- [x] T006 Hypervisor fake and Proxmox adapter: templates (lineage R5), storages, bridges; tests on recorded responses
 
 ## Phase 3: Core
 
