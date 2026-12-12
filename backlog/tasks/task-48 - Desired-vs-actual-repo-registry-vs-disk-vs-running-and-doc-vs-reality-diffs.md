@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T01:19:52Z'
+updated_date: '2026-12-12T01:27:16Z'
 labels:
   - placeholder
   - roadmap
@@ -64,4 +64,7 @@ Phases 1-3 (T001-T008, 2b93f65..a9f6cbd), deviations D1-D13. Rulings: D1-D4 acce
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phases 4-5 (T009-T012, 2342914..9473705), deviations D14-D20. 2026-12-12 01:13Z Evan answered the W2-OC-1 card: 'Yes, all four' (config-first recommendations for 47, 48, 44, 59). Follow-up: the loaded Estate page lacks the Reports link row (only in its loading fallback, since TASK-66).
+
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+D21 fix (1f2fc5a): Estate shows the Reports links once loaded.
 <!-- SECTION:NOTES:END -->
