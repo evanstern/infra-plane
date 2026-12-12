@@ -61,3 +61,35 @@
 - **D13. No evidence body registered for `drift.detected`.** The Inbox shows rows only for a kind
   without a body, which is enough here; the Drift pill family and its states are phase 4 (until
   then the pill falls back to the neutral entry).
+
+## Phases 4 and 5
+
+- **D14. The assist profile is `estate.drift`, with an empty strict context.** The Drift report
+  takes no ids (it is the whole report), so the profile's context is `{}` and its one view tool is
+  `get_drift`; the context read is `get_drift` with no input, so the assistant starts from the
+  report's facts. Intents: `navigate` only (the page has no filter). The profile's tool set drops
+  `get_drift` when no desired-state source is configured, like every other tool that needs a port.
+  The web names it "Drift report" in `PROFILE_NAMES`.
+- **D15. The Drift family's icons and rungs.** `in-sync` is a ring check on the ok hue, mid rung
+  (label "in sync"); `drifted` and `missing` are solid on the action hue with the `CircleAlert`
+  and `CircleDashed` icons (the same hue as the Backup flag and Plan icons they share, so the
+  Inbox view set's solid-icon rule holds); `unknown` is the dashed help icon, pale. No new icon or
+  token. `missing` is not on the danger hue (reserved for listed destructive states). The gallery
+  lists the family under its own section; the status badge count in `e2e/gallery.spec.ts` is 61.
+- **D16. The service layout loads the disagreements.** `ServiceLayoutData` gains
+  `disagreements: FactDisagreement[]` (a failed read is `[]`), and the Docs tab is listed when the
+  entry has document references or any disagreement, so a service with no references still shows
+  "Disagrees with live state". The Docs tab hides the references list when there are none.
+- **D17. The Stack Changes tab loader returns the drift with the timeline.** `loadStackChanges`
+  (in `lib/`, not the route module) returns `{ ...timeline, drift }`; `drift` is `null` when no
+  source or runtime knows the stack or the read fails, and the section is then left out.
+- **D18. The evidence body of `drift.detected` is registered (supersedes D13).** It reads the
+  stack named by the item id (`drift.detected:<host>/<stack>`) and shows the per-unit table
+  "Declared vs running" under the evidence rows.
+- **D19. The Reports link row of the Estate page.** The Estate route's Reports row exists only in
+  the route's `HydrateFallback` (it was added there with the Health report); the Drift link joins
+  it there and in the command bar's Reports group. The loaded Estate page has no such row, so
+  the e2e reaches the report by address. Putting the row on the loaded page is a separate change.
+- **D20. Docs.** `docs/desired-state.md` documents the `iac-dir` `host` key and the `fake` adapter
+  in the file as well as the shortcut, the same as the config schema; the Estate page, the command
+  bar and the `get_drift` tool are named under "Turn it on".

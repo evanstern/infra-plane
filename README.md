@@ -104,6 +104,24 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   decision is [ADR-0028](docs/adr/0028-service-catalog-port.md). The walk-through is
   [`specs/046-entity-pages-coverage/quickstart.md`](specs/046-entity-pages-coverage/quickstart.md).
 
+## Desired vs actual
+
+- **Where the estate has walked away from its repository.** The Drift report
+  (`/estate/reports/drift`) lists each stack with a Declared, On host (when a source reads the
+  host's disk) and Running pill, worst first; a row expands to its findings (running but declared
+  nowhere, declared but not running, an image that differs, a unit that is extra or missing, a
+  different host). A stack's Changes tab shows the declared and running image per unit, and a
+  service's Docs tab lists catalog facts that live state contradicts.
+- **Inbox and assistant.** A drifted stack is one `drift.detected` Inbox item under This week.
+  "Is anything drifted?" in Ask calls `get_drift`.
+- **Flexible sources, read only.** Sources are chosen in a sources file (`IP_DESIRED_STATE_FILE`):
+  `iac-dir` reads Compose files from a repository checkout through path patterns such as
+  `services/{host}/{stack}/compose.yaml`, `catalog` reads declared placement from the service
+  catalog, and `fake` is the demo. Every key, a copy-paste example and how to verify each adapter
+  is in [`docs/desired-state.md`](docs/desired-state.md), written so an AI setup flow can follow it.
+  The walk-through is
+  [`specs/056-desired-vs-actual/quickstart.md`](specs/056-desired-vs-actual/quickstart.md).
+
 ## Change timeline
 
 - **One list of changes.** The Timeline page shows plans proposed, approved and applied, backup
@@ -195,6 +213,7 @@ export IP_OIDC_OPERATOR_GROUP=infra-plane-operators IP_OIDC_ALLOW_INSECURE_HTTP=
 export IP_HYPERVISOR=fake
 export IP_RUNTIME=fake   # optional: demo workload-runtime hosts (stacks, logs, restart plans)
 export IP_HEALTH=fake    # optional: demo check and metrics sources (the Health report)
+export IP_DESIRED_STATE=fake   # optional: demo declarations (the Drift report; needs IP_RUNTIME=fake)
 IP_DEV_STORE=memory pnpm dev
 ```
 

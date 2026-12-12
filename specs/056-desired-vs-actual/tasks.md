@@ -30,10 +30,10 @@
 
 ## Phase 4: Web
 
-- [ ] T009 Drift family pills; `/estate/reports/drift` with sources line; Estate reports row link; `handle.view`; assist profile `estate.drift`; tests
-- [ ] T010 Stack Changes tab section; service Docs tab disagreements; tests
+- [x] T009 Drift family pills; `/estate/reports/drift` with sources line; Estate reports row link; `handle.view`; assist profile `estate.drift`; tests
+- [x] T010 Stack Changes tab section; service Docs tab disagreements; tests
 
 ## Phase 5: E2E and docs
 
-- [ ] T011 e2e/drift.spec.ts (quickstart 1 to 4)
-- [ ] T012 docs/desired-state.md per FR-011 (one section per adapter: reads, keys, example, verify); README; deploy.md
+- [x] T011 e2e/drift.spec.ts (quickstart 1 to 4)
+- [x] T012 docs/desired-state.md per FR-011 (one section per adapter: reads, keys, example, verify); README; deploy.md
