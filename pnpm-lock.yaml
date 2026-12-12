@@ -532,6 +532,19 @@ importers:
         specifier: workspace:*
         version: link:../config
 
+  packages/desired-iac-dir:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/health-fake:
     dependencies:
       '@infra-plane/core':

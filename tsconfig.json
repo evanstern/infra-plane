@@ -17,6 +17,12 @@
       "path": "packages/runtime-fake"
     },
     {
+      "path": "packages/desired-fake"
+    },
+    {
+      "path": "packages/desired-iac-dir"
+    },
+    {
       "path": "packages/catalog-file"
     },
     {
