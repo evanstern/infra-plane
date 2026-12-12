@@ -58,7 +58,7 @@ afterAll(async () => {
 describe("tool sets over MCP (T010)", () => {
   it("an adapter with taskLog off drops get_task_log and nothing else", async () => {
     const names = await toolNames(secret);
-    expect(names).toHaveLength(29);
+    expect(names).toHaveLength(31);
     expect(names).not.toContain("get_task_log");
     expect(names).toContain("list_plans");
   });
