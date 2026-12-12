@@ -1,0 +1,14 @@
+{
+  "sha": "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b",
+  "html_url": "https://github.example.internal/example/infra/commit/1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b",
+  "commit": {
+    "message": "Pin the demo-web image to a fixed tag\n\nA floating tag broke demo-web on restart.",
+    "author": { "date": "2026-03-02T09:30:00Z" },
+    "committer": { "date": "2026-03-02T09:31:00Z" }
+  },
+  "author": null,
+  "files": [
+    { "filename": "stacks/demo-web.yaml" },
+    { "filename": "docs/adr/0003-backup-window.md" }
+  ]
+}

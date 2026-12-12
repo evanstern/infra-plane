@@ -1,0 +1,16 @@
+{
+  "total_count": 1,
+  "items": [
+    {
+      "sha": "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b",
+      "html_url": "https://github.example.internal/example/infra/commit/1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b",
+      "commit": {
+        "message": "Pin the demo-web image to a fixed tag",
+        "author": { "date": "2026-03-02T09:30:00Z" },
+        "committer": { "date": "2026-03-02T09:31:00Z" }
+      },
+      "author": { "login": "example-user" },
+      "repository": { "full_name": "example/infra" }
+    }
+  ]
+}

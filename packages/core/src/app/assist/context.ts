@@ -37,6 +37,12 @@ const READS: Record<AssistProfileId, (c: Record<string, unknown>) => ContextRead
   inbox: (c) => (c.itemId ? [{ operation: "inbox_item", input: { itemId: c.itemId } }] : []),
   "inbox.item": (c) => [{ operation: "inbox_item", input: { itemId: c.itemId } }],
   "estate.vm": (c) => [{ operation: "get_vm", input: { vmid: c.vmid } }],
+  "estate.changes": (c) => [
+    {
+      operation: "list_timeline",
+      input: { entity: c.entity, limit: TIMELINE_CONTEXT_LIMIT },
+    },
+  ],
   "estate.drift": () => [{ operation: "get_drift", input: {} }],
   secrets: () => [{ operation: "list_secrets", input: {} }],
   "estate.map": (c) =>

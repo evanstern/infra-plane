@@ -119,6 +119,14 @@
       "expectProvenance": {
         "in the roster": "observed"
       }
+    },
+    {
+      "id": "history-why-configured",
+      "question": "Why is demo-web configured like this?",
+      "expect": "answer",
+      "mustCite": ["adr-0002", "pr:example/infra#11"],
+      "mustContain": ["Pull request #11"],
+      "tags": ["document", "history"]
     }
   ]
 }
