@@ -2,7 +2,11 @@ import type { TimelineEventView } from "@infra-plane/contracts";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
-import { TimelineRow } from "../src/components/ds/timeline-row";
+import {
+  groupTimelineEvents,
+  TimelineIncidentGroup,
+  TimelineRow,
+} from "../src/components/ds/timeline-row";
 
 const base: TimelineEventView = {
   id: "e1",
@@ -105,5 +109,44 @@ describe("TimelineRow", () => {
   ] as const)("shows a %s outcome with a state pill", (outcome, state) => {
     const { container } = row({ outcome });
     expect(container.querySelector(`[data-slot=status-badge][data-state=${state}]`)).not.toBeNull();
+  });
+});
+
+describe("incident groups (spec 066 D8)", () => {
+  const incident = { id: "inc-1", title: "demo-web is down", link: "/incidents/inc-1" };
+  const ev = (id: string, over: Partial<TimelineEventView> = {}): TimelineEventView => ({
+    ...base,
+    id,
+    summary: `Summary ${id}`,
+    ...over,
+  });
+
+  it("groups the events of one incident where its newest event sits and keeps the others single", () => {
+    const entries = groupTimelineEvents([
+      ev("a"),
+      ev("b", { incident }),
+      ev("c"),
+      ev("d", { incident }),
+    ]);
+    expect(entries.map((e) => e.kind)).toEqual(["event", "incident", "event"]);
+    const group = entries[1];
+    expect(group?.kind === "incident" && group.events.map((e) => e.id)).toEqual(["b", "d"]);
+  });
+
+  it("draws the group header with a link to the incident and its events nested", () => {
+    const { container } = render(
+      <MemoryRouter>
+        <ol>
+          <TimelineIncidentGroup incident={incident} events={[ev("b", { incident })]} />
+        </ol>
+      </MemoryRouter>,
+    );
+    const li = container.querySelector("[data-slot=timeline-incident-group]");
+    expect(li?.getAttribute("data-incident-id")).toBe("inc-1");
+    expect(screen.getByRole("link", { name: "demo-web is down" }).getAttribute("href")).toBe(
+      "/incidents/inc-1",
+    );
+    expect(screen.getByText("1 event")).toBeTruthy();
+    expect(li?.querySelector("[data-slot=timeline-row]")?.getAttribute("data-event-id")).toBe("b");
   });
 });

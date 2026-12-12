@@ -34,11 +34,13 @@ import {
   ShieldAlert,
   ShieldQuestion,
   ShieldX,
+  Siren,
   SkipForward,
   SquareX,
   TrendingDown,
   TrendingUp,
   TriangleAlert,
+  UserCheck,
 } from "lucide-react";
 import type { IconKey } from "../../lib/states";
 
@@ -152,6 +154,8 @@ const ICONS: Record<IconKey, React.ComponentType<LucideProps>> = {
   FileText,
   Lightbulb,
   GitCompareArrows,
+  Siren,
+  UserCheck,
 };
 
 /** Draws the icon for a state-table key. The icon is decorative: the label carries the meaning. */

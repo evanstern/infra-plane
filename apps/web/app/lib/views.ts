@@ -335,6 +335,20 @@ export const planView: ViewHandle = (_data, { params }) => {
   return { key: `plan:${id}`, name: `Plan ${id}`, icon: "plans", kind: "plan", subject: id };
 };
 
+/** "Incident · <title>". The title comes from the page's loader. */
+export const incidentView: ViewHandle = (data, { params }) => {
+  const id = params.id ?? "";
+  const title = record(record(data)?.incident)?.title;
+  const name = typeof title === "string" && title !== "" ? title : "Incident";
+  return {
+    key: `incident:${id}`,
+    name: `Incident · ${name}`,
+    icon: "view",
+    kind: "other",
+    subject: name,
+  };
+};
+
 export const timelineView: ViewHandle = () => {
   return { key: "timeline", name: "Timeline", icon: "view", kind: "timeline" };
 };

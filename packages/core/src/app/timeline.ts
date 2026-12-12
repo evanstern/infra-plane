@@ -64,6 +64,8 @@ export interface TimelineService {
 
 export interface TimelineServiceOptions {
   readonly sources: readonly EventSource[];
+  /** Adds the incident an event belongs to (spec 066 D8); applied to the page served. */
+  readonly decorate?: (events: readonly TimelineEvent[]) => Promise<TimelineEvent[]>;
 }
 
 const invalid = (param: string, why: string): TimelineError =>
@@ -160,8 +162,9 @@ export const createTimelineService = (opts: TimelineServiceOptions): TimelineSer
     );
 
     const merged = mergeNewestFirst(lists, limit + 1);
-    const events = merged.slice(0, limit);
-    const last = events[events.length - 1];
+    const page = merged.slice(0, limit);
+    const events = opts.decorate ? await opts.decorate(page).catch(() => page) : page;
+    const last = page[page.length - 1];
     return {
       events,
       nextCursor: merged.length > limit && last ? encodeCursor(last) : null,

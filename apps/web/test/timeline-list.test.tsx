@@ -1,6 +1,6 @@
 // Spec 043 phase 4: the timeline list. api is mocked; the address carries the filters.
 import type { TimelineEventView, TimelinePage } from "@infra-plane/contracts";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -65,6 +65,33 @@ describe("TimelineList", () => {
     mount();
     expect(screen.getByText("Summary a")).toBeTruthy();
     expect(screen.getByText("Summary b")).toBeTruthy();
+  });
+
+  it("draws the events of an incident as one group row with a link to the incident", () => {
+    const incident = { id: "inc-1", title: "demo-web is down", link: "/incidents/inc-1" };
+    mount({
+      initial: page([
+        ev("a"),
+        ev("b", { incident, kind: "incident", link: "/incidents/inc-1" }),
+        ev("c", { incident, kind: "alert.fired" }),
+      ]),
+    });
+    const group = screen.getByRole("link", { name: "demo-web is down" });
+    expect(group.getAttribute("href")).toBe("/incidents/inc-1");
+    const nested = screen.getByRole("list", { name: "Events of demo-web is down" });
+    expect(within(nested).getByText("Summary b")).toBeTruthy();
+    expect(within(nested).getByText("Summary c")).toBeTruthy();
+    expect(screen.getByText("2 events")).toBeTruthy();
+    expect(within(nested).queryByText("Summary a")).toBeNull();
+  });
+
+  it("offers the incident kind as a filter", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("checkbox", { name: "Incident" }));
+    expect(new URLSearchParams(screen.getByTestId("loc").textContent ?? "").getAll("kind")).toEqual(
+      ["incident"],
+    );
   });
 
   it("reads filters from the address", () => {

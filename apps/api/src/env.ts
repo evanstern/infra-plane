@@ -10,6 +10,7 @@ import type {
   AlertService,
   AuditService,
   BackupService,
+  BackupSkipService,
   CatalogService,
   ConsoleSessions,
   CoverageService,
@@ -31,6 +32,7 @@ import type {
   ImageBumpProposer,
   ImageUpdatesService,
   InboxService,
+  IncidentService,
   InventoryService,
   KeepRule,
   LogService,
@@ -94,6 +96,8 @@ export interface ApiServices {
   readonly hygiene?: HygieneService;
   /** Host access settings (spec 064); absent when hygiene is not configured. */
   readonly hostAccess?: HostAccessService;
+  /** The backup skip list (spec 081); the server always builds it. */
+  readonly backupSkip?: BackupSkipService;
   /** The MCP auth gateway (spec 077); its upstream settings are served at /api/mcp-upstreams. */
   readonly gateway?: GatewayService;
   /** The restore-drill service; absent when drills are not configured (spec 049). */
@@ -127,6 +131,8 @@ export interface ApiServices {
   /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
   readonly dependencies?: DependencyService;
   readonly inbox: InboxService;
+  /** Incidents and postmortem drafts (spec 066). */
+  readonly incidents: IncidentService;
   /** VM allocation, metric series and right-sizing hints (spec 062). */
   readonly vmResources: VmResourcesService;
   /** Operator console sessions (spec 062). */

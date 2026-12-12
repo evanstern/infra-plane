@@ -3,7 +3,12 @@
 // params, locating the target and its prechecks, the fingerprint and its drift fields, the
 // per-target counter, and running one step. The VM family is the gate's original handling,
 // moved behind this interface with no change in behaviour.
-import type { DeployPreview } from "@infra-plane/contracts";
+import type {
+  BackupEstimateView,
+  BackupPlanDisks,
+  DeployPreview,
+  PlanWarning,
+} from "@infra-plane/contracts";
 import type { PlanFingerprint } from "../domain/fingerprint.js";
 import {
   GateError,
@@ -36,6 +41,11 @@ export interface PlannedChange {
   readonly previews?: readonly DeployPreview[];
   /** Network plans (spec 074): catalog entity keys (`service:<name>`) whose blast radius the plan carries. */
   readonly blastEntities?: readonly string[];
+  /** Spec 081 D9: warnings an approval must override. */
+  readonly warnings?: readonly PlanWarning[];
+  /** Spec 081 D6 and D7: a backup plan's disks and its size estimate. */
+  readonly backupDisks?: BackupPlanDisks;
+  readonly backupEstimate?: BackupEstimateView;
 }
 
 export interface ActionFamily {

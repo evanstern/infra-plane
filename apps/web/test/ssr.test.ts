@@ -25,7 +25,9 @@ describe.skipIf(!built)("web SSR bundle", () => {
       createWebHandler: () => WebRequestHandler;
     };
     handle = createWebHandler();
-  });
+    // The bundle grows with every route; importing it while the whole check runs in parallel
+    // passed 10 s locally. Loading is not what this suite measures.
+  }, 60_000);
   const get = (path: string, ctx: WebLoadContext) =>
     handle(new Request(`http://localhost${path}`), ctx);
 

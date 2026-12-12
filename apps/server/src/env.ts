@@ -11,6 +11,7 @@ import type {
   AlertService,
   AuditService,
   BackupService,
+  BackupSkipService,
   CatalogService,
   ConsoleSessions,
   CoverageService,
@@ -35,6 +36,7 @@ import type {
   ImageBumpProposer,
   ImageUpdatesService,
   InboxService,
+  IncidentService,
   InventoryService,
   JobKind,
   KeepRule,
@@ -106,6 +108,8 @@ export interface AppDeps {
   readonly hygiene?: HygieneService;
   /** Host access settings (spec 064); createApp takes the host ports' service when omitted. */
   readonly hostAccess?: HostAccessService;
+  /** The backup skip list (spec 081); createApp builds it from the configuration when omitted. */
+  readonly backupSkip?: BackupSkipService;
   /** The MCP auth gateway (spec 077); createApp builds it from the configuration when omitted. */
   readonly gateway?: GatewayService;
   /** The demo's in-process MCP upstream, built at start-up so its control port and the app share it. */
@@ -160,6 +164,10 @@ export interface AppDeps {
   readonly qaService?: Qa;
   /** The Inbox service; createApp builds one when omitted (start-up builds it to share with the operations). */
   readonly inbox?: InboxService;
+  /** Incidents and postmortem drafts (spec 066); createApp builds them when omitted. */
+  readonly incidents?: IncidentService;
+  /** The `incident.draft` job kind; built with the incident service and given to the scheduler. */
+  readonly incidentJob?: JobKind;
   /** The scheduler service; createApp builds one when omitted (start-up builds it to recover and tick). */
   readonly scheduler?: SchedulerService;
   /** The report service (spec 054); createApp builds one when omitted. */
@@ -198,6 +206,8 @@ export interface AppServices extends AppDeps {
   readonly qaReview: QaReview;
   /** The Inbox: ranked items from plans and backups, with snooze and dismiss. */
   readonly inbox: InboxService;
+  /** Incidents and postmortem drafts (spec 066). */
+  readonly incidents: IncidentService;
   readonly vmResources: VmResourcesService;
   readonly consoleSessions: ConsoleSessions;
   /** Schedules and their runs (spec 047). The ticker is started by start-up, not here. */
