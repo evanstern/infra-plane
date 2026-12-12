@@ -1,12 +1,16 @@
 // The dependency service (spec 055): the one door to the graph. Sources are read from existing
 // services; nothing is stored. A later card adds a source by appending to the list.
 import {
+  type BlastRadiusView,
   DEPENDENCY_ENTITY_KEY_RE,
   type DependenciesResponse,
   type DependencyGraphView,
+  type PlanAction,
 } from "@infra-plane/contracts";
 import { GateError } from "../../domain/plan.js";
+import { blastRadiusOf } from "./blast-radius.js";
 import { buildGraph } from "./graph.js";
+import { blastEffectOf } from "./sentences.js";
 import {
   catalogSource,
   type DependencyInputs,
@@ -23,6 +27,16 @@ export interface DependencyService {
    * unparseable key, `dependencies.not_found` for one the graph does not hold.
    */
   dependencies(entity: string): Promise<DependenciesResponse>;
+  /**
+   * What `entity` takes with it when `action` runs on it (default: it goes away). Throws the same
+   * two GateErrors as `dependencies`.
+   */
+  blastRadius(entity: string, action?: PlanAction): Promise<BlastRadiusView>;
+  /**
+   * For a plan (research R3): never throws and never refuses an entity the graph lacks; sources
+   * that failed are named in `missing` and `complete` is false.
+   */
+  blastRadiusForPlan(entity: string, action: PlanAction): Promise<BlastRadiusView>;
 }
 
 export interface DependencyServiceOptions extends DependencyInputs {
@@ -42,19 +56,29 @@ export const createDependencyService = (opts: DependencyServiceOptions): Depende
     ];
   };
   const graph = (): Promise<DependencyGraphView> => buildGraph(sources(), opts.clock());
+  /** The graph, once `entity` is known to be a key it holds. */
+  const known = async (entity: string): Promise<DependencyGraphView> => {
+    if (!DEPENDENCY_ENTITY_KEY_RE.test(entity)) {
+      throw new GateError("dependencies.bad_entity", "That is not a valid entity key.");
+    }
+    const g = await graph();
+    if (!g.entities.some((e) => e.key === entity)) {
+      throw new GateError("dependencies.not_found", "That entity is not in the dependency graph.");
+    }
+    return g;
+  };
   return {
     graph,
-    async dependencies(entity) {
-      if (!DEPENDENCY_ENTITY_KEY_RE.test(entity)) {
-        throw new GateError("dependencies.bad_entity", "That is not a valid entity key.");
-      }
+    async blastRadius(entity, action) {
+      const g = await known(entity);
+      return blastRadiusOf(g, entity, blastEffectOf(action), opts.clock());
+    },
+    async blastRadiusForPlan(entity, action) {
       const g = await graph();
-      if (!g.entities.some((e) => e.key === entity)) {
-        throw new GateError(
-          "dependencies.not_found",
-          "That entity is not in the dependency graph.",
-        );
-      }
+      return blastRadiusOf(g, entity, blastEffectOf(action), opts.clock());
+    },
+    async dependencies(entity) {
+      const g = await known(entity);
       return {
         entity: entity as DependenciesResponse["entity"],
         needs: g.edges.filter((e) => e.from === entity),

@@ -293,3 +293,28 @@ describe("dependency graph", () => {
     await expect(svc.dependencies("nope")).rejects.toBeInstanceOf(GateError);
   });
 });
+
+describe("blast radius through the service", () => {
+  it("answers for an entity, defaulting to unavailable, and for an action", async () => {
+    const svc = make();
+    const down = await svc.blastRadius("vm:9001");
+    expect(down.effect).toBe("unavailable");
+    expect(down.entries.map((e) => e.key)).toContain("host:docker-example-01");
+    expect((await svc.blastRadius("vm:9001", "vm.shutdown")).effect).toBe("stopped");
+    expect((await svc.blastRadius("vm:9001", "snapshot.create")).entries).toEqual([]);
+  });
+
+  it("refuses a bad or unknown key; the plan variant never refuses and reports missing sources", async () => {
+    const svc = make({ runtime: undefined });
+    await expect(svc.blastRadius("nope")).rejects.toMatchObject({
+      code: "dependencies.bad_entity",
+    });
+    await expect(svc.blastRadius("vm:424242")).rejects.toMatchObject({
+      code: "dependencies.not_found",
+    });
+    const r = await svc.blastRadiusForPlan("vm:424242", "vm.reboot");
+    expect(r.entries).toEqual([]);
+    expect(r.complete).toBe(false);
+    expect(r.missing.map((m) => m.source)).toEqual(["runtime"]);
+  });
+});

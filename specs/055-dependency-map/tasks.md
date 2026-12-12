@@ -21,7 +21,7 @@
 ## Phase 2: Core
 
 - [x] T003 Dependency sources (hypervisor, runtime, catalog) and the graph builder per R2, with `missing` on a failed source; fixture-graph tests (shared volume, shared network, declared cycle, no runtime)
-- [ ] T004 Blast radius per FR-003, FR-004 and R4 (effects table, 200 cap, untouched count); tests
+- [x] T004 Blast radius per FR-003, FR-004 and R4 (effects table, 200 cap, untouched count); tests
 - [ ] T005 `plan_change` stores `blastRadius` for VM and workload plans (R3); old plans unaffected; tests
 - [ ] T006 Operations `get_dependencies`, `get_blast_radius` (read; offered with the hypervisor); golden tool lists and tool-set counts; tests
 
