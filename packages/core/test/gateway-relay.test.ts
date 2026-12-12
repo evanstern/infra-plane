@@ -120,7 +120,8 @@ describe("user story 1: an agent reaches an upstream", () => {
     ]);
     expect(es[0]?.actor).toEqual({ kind: "agent", keyId: t.keys.reach.key.id });
     expect(es[2]?.target).toMatchObject({ upstream: "demo", tool: "echo" });
-    expect(typeof (es[2]?.target as { durationMs: number }).durationMs).toBe("number");
+    const target = es[2]?.target as { durationMs: number } | undefined;
+    expect(typeof target?.durationMs).toBe("number");
   });
 
   it("refuses a tool that is not read-only: the upstream never sees it, and it is audited", async () => {

@@ -57,7 +57,7 @@ function PolicyMark({ policy }: { policy: McpUpstreamView["policy"] }) {
     return (
       <span
         data-testid="policy-all-warning"
-        className="inline-block rounded border border-ic-warn bg-bg-warn-soft px-1.5 text-xs font-medium whitespace-nowrap text-fg-warn"
+        className="inline-block rounded border-2 px-1.5 text-xs font-bold whitespace-nowrap"
       >
         all tools (warning)
       </span>

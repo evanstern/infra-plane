@@ -1,4 +1,5 @@
 ---
+
 number: 0070
 title: MCP auth gateway, two ports, a separate route, closed by default, a tool policy and a hash-only audit
 date: 2026-12-12
