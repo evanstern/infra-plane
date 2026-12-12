@@ -1,11 +1,11 @@
 ---
 id: TASK-54
 title: Agent-runtime port and the first adapter (Hermes)
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T00:08:11Z'
+updated_date: '2026-12-12T00:18:21Z'
 labels:
   - placeholder
   - roadmap
@@ -40,10 +40,10 @@ ordinal: 53000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A run started from a VM page is followed through its A2A states on the Agents and run pages
-- [ ] #2 A plan_change by the agent pauses the run in input-required with an inbox item; approval resumes it
-- [ ] #3 Runtimes are configured in Settings with a key issued once; none is assumed
-- [ ] #4 The Hermes adapter maps statuses, events, idempotency and resume, proven on fixtures
+- [x] #1 A run started from a VM page is followed through its A2A states on the Agents and run pages
+- [x] #2 A plan_change by the agent pauses the run in input-required with an inbox item; approval resumes it
+- [x] #3 Runtimes are configured in Settings with a key issued once; none is assumed
+- [x] #4 The Hermes adapter maps statuses, events, idempotency and resume, proven on fixtures
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -64,4 +64,14 @@ Phase 1 (T001-T006) done: 7de175c..43b9f7e. pnpm check green except store-postgr
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 Phase 2 (T007) done: 6ff4359. packages/agent-runtime-hermes over fixtures (49 tests); stateless chain ref <id>~<id>; SSE read to end per poll with a 1.5 s window; assumed SSE field names in src/fields.ts; resume continues a completed Hermes run with previous_response_id. Review finding for phase 3: releaseHold drops the hold on a resume Conflict even when the runtime is still working, so an approval reached mid-turn would be lost; fix to keep the hold and retry.
+
+Operator answers 2026-12-12 (decision cards): first adapter Hermes Agent; first agent task Check a VM.
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+Phase 3 (T008-T013) done: ed544dd..fbe9e2c, including the releaseHold Conflict fix. Full check 110/111 (store-postgres needs Docker). Screens in specs/052-agent-runtime/screens (24, reviewed). e2e/agents.spec.ts proven by CI.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Agent-runtime port (ADR-0008) in A2A states with a scripted fake and a Hermes Agent adapter (fixture-tested, stateless chain ref, resume via previous_response_id). Core run service and follower: an agent's plan_change holds the run in input-required with a run.waiting inbox item until the operator decides the plan, then resumes it. Settings > Agent runtimes issues a per-runtime agent key once (key value by env-var name only). First agent task: Check this VM on the VM page, followed on the Agents and run pages. No live runtime run; MCP tools/list unchanged.
+<!-- SECTION:FINAL_SUMMARY:END -->

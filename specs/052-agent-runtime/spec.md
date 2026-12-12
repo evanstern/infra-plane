@@ -1,8 +1,8 @@
 # Feature Specification: Agent-runtime port and the first adapter
 
 **Feature branch:** `claude/project-thread-k8jklu` · **Card:** TASK-54 · **Spec:** 052
-**Status:** Draft. Open questions W2-OC-1 and W2-OC-2 are on decision cards to the operator; this
-draft follows the recommended answers and is revised if the operator picks otherwise.
+**Status:** Final. Operator answers, 2026-12-12 (decision cards): first adapter Hermes Agent
+(W2-OC-2); first agent task "Check a VM" (W2-OC-1).
 
 ## Context
 
