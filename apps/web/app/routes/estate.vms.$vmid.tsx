@@ -6,6 +6,7 @@ import { EntityFrame } from "~/components/shell/entity-frame";
 import { TreeButton } from "~/components/shell/tree-drawer";
 import { SignInCard } from "~/components/sign-in-card";
 import { VmActions } from "~/components/vm-actions";
+import { ConsoleAction } from "~/components/vm-console";
 import {
   getBackupCapabilities,
   getBackups,
@@ -20,6 +21,7 @@ import { hasHygieneContent, loadHygieneOrNull } from "~/lib/hygiene";
 import { stackFlagPill } from "~/lib/runtime";
 import { vmView } from "~/lib/views";
 import type { VmLayoutData, VmStackRow } from "~/lib/vm-layout";
+import { getVmCapabilities } from "~/lib/vm-resources";
 import type { Route } from "./+types/estate.vms.$vmid";
 
 export const handle = { view: vmView, assist: "estate.vm" as const };
@@ -32,7 +34,7 @@ export function meta({ params }: Route.MetaArgs) {
 // shows only when the VM has something to show on it, so the loader reports the tab ids.
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return loadSignedIn(async () => {
-    const [inventory, canBackUp, subjects, hosts, hasAgentRuntime, health, hygiene] =
+    const [inventory, canBackUp, subjects, hosts, hasAgentRuntime, health, hygiene, caps] =
       await Promise.all([
         getInventory(),
         getBackupCapabilities().then(
@@ -55,12 +57,16 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
         loadEntityHealthOrNull(`vm:${params.vmid}`),
         // Collected host hygiene also fills the tab (spec 048); a failed read leaves it to health.
         loadHygieneOrNull(`vm:${params.vmid}`),
+        // What the adapter offers (spec 062): the Resources tab and the Console action show only
+        // where it works; a failed read hides both.
+        getVmCapabilities().catch(() => null),
       ]);
     const vm = inventory.vms.find((v) => String(v.vmid) === params.vmid) ?? null;
     const tabs = vm
       ? [
           "overview",
           "snapshots",
+          ...(caps?.resources ? ["resources"] : []),
           ...(hasHealthContent(health) || hasHygieneContent(hygiene) ? ["health"] : []),
           "changes",
           ...(subjects.includes(`vm:${vm.vmid}`) ? ["backups"] : []),
@@ -87,6 +93,7 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
       canBackUp,
       tabs,
       hasAgentRuntime,
+      canConsole: caps?.console === true,
     };
   });
 }
@@ -103,7 +110,8 @@ export function HydrateFallback() {
 
 export default function VmLayout({ loaderData }: Route.ComponentProps) {
   if (isSignedOut(loaderData)) return <SignInCard />;
-  const { vm, stale, confirmedAt, vmid, canBackUp, tabs, stacks, hasAgentRuntime } = loaderData;
+  const { vm, stale, confirmedAt, vmid, canBackUp, tabs, stacks, hasAgentRuntime, canConsole } =
+    loaderData;
 
   if (!vm) {
     return (
@@ -118,7 +126,15 @@ export default function VmLayout({ loaderData }: Route.ComponentProps) {
     );
   }
 
-  const context: VmLayoutData = { vm, stale, confirmedAt, canBackUp, stacks, hasAgentRuntime };
+  const context: VmLayoutData = {
+    vm,
+    stale,
+    confirmedAt,
+    canBackUp,
+    stacks,
+    hasAgentRuntime,
+    canConsole,
+  };
   return (
     <div className="space-y-6">
       <EntityFrame
@@ -149,6 +165,7 @@ export default function VmLayout({ loaderData }: Route.ComponentProps) {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <ExplainButton kind="VM" name={vm.name} />
+            <ConsoleAction vm={vm} canConsole={canConsole} />
             <VmActions vm={vm} stale={stale} showDetails={false} canBackUp={canBackUp} />
           </div>
         }

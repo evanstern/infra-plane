@@ -207,6 +207,35 @@ describe("fake hypervisor: resources, metrics, resize and console (spec 062)", (
     expect(hv.openConsoles()).toBe(0);
   });
 
+  it("answers ClientInit with a ServerInit and the first update request with one raw frame", async () => {
+    const hv = createFakeHypervisor();
+    const handle = await hv.openConsole?.(web);
+    const stream = await handle?.connect();
+    const frames: Uint8Array[] = [];
+    stream?.onMessage((d) => frames.push(d));
+    const tick = () => new Promise((r) => setTimeout(r, 10));
+    await tick();
+    stream?.send(new TextEncoder().encode("RFB 003.008\n"));
+    await tick();
+    stream?.send(Uint8Array.of(1));
+    await tick();
+    stream?.send(Uint8Array.of(1));
+    await tick();
+    const init = frames[3] as Uint8Array;
+    const iv = new DataView(init.buffer, init.byteOffset, init.byteLength);
+    expect([iv.getUint16(0), iv.getUint16(2)]).toEqual([640, 400]);
+    expect(new TextDecoder().decode(init.slice(24))).toBe("fake console of VM 9001");
+    stream?.send(Uint8Array.of(3, 0, 0, 0, 0, 0, 2, 128, 1, 144));
+    await tick();
+    stream?.send(Uint8Array.of(3, 1, 0, 0, 0, 0, 2, 128, 1, 144));
+    await tick();
+    expect(frames).toHaveLength(5);
+    const update = frames[4] as Uint8Array;
+    expect(update[0]).toBe(0);
+    expect(update.length).toBe(16 + 640 * 400 * 4);
+    await handle?.close();
+  });
+
   it("refuses a console on a stopped VM and closes one when the VM stops", async () => {
     const hv = createFakeHypervisor();
     await expect(hv.openConsole?.(off)).rejects.toMatchObject({ code: "Conflict" });

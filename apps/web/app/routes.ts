@@ -19,6 +19,8 @@ export default [
     index("routes/estate.vms.$vmid._index.tsx"),
     route("backups", "routes/estate.vms.$vmid.backups.tsx"),
     route("snapshots", "routes/estate.vms.$vmid.snapshots.tsx"),
+    route("resources", "routes/estate.vms.$vmid.resources.tsx"),
+    route("console", "routes/estate.vms.$vmid.console.tsx"),
     route("health", "routes/estate.vms.$vmid.health.tsx"),
     route("changes", "routes/estate.vms.$vmid.changes.tsx"),
   ]),

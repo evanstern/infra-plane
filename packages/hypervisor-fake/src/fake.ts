@@ -306,12 +306,55 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
   const consoles = new Set<OpenConsole>();
   const clientFrames = new Map<number, Uint8Array[]>();
 
+  const FRAME_W = 640;
+  const FRAME_H = 400;
+  /** ServerInit: 640x400, 32 bpp true colour (red 16, green 8, blue 0), and the screen's name. */
+  const serverInit = (vmid: number): Uint8Array => {
+    const name = new TextEncoder().encode(`fake console of VM ${vmid}`);
+    const out = new Uint8Array(24 + name.length);
+    const v = new DataView(out.buffer);
+    v.setUint16(0, FRAME_W);
+    v.setUint16(2, FRAME_H);
+    out.set([32, 24, 0, 1], 4);
+    v.setUint16(8, 255);
+    v.setUint16(10, 255);
+    v.setUint16(12, 255);
+    out.set([16, 8, 0], 14);
+    v.setUint32(20, name.length);
+    out.set(name, 24);
+    return out;
+  };
+  /** One raw rectangle covering the screen: a dark terminal with a few rows of "text". */
+  const framebufferUpdate = (): Uint8Array => {
+    const out = new Uint8Array(16 + FRAME_W * FRAME_H * 4);
+    const v = new DataView(out.buffer);
+    v.setUint16(2, 1);
+    v.setUint16(8, FRAME_W);
+    v.setUint16(10, FRAME_H);
+    v.setInt32(12, 0);
+    for (let y = 0; y < FRAME_H; y++) {
+      const row = Math.floor(y / 16);
+      const inText = y % 16 >= 4 && y % 16 < 12;
+      const textEnd = 40 + ((row * 97) % 400);
+      for (let x = 0; x < FRAME_W; x++) {
+        const lit = y < 16 ? 1 : inText && x >= 8 && x < textEnd && (x >> 3) % 7 !== 6 ? 2 : 0;
+        const [r, g, b] = lit === 1 ? [40, 90, 150] : lit === 2 ? [170, 210, 170] : [14, 20, 28];
+        const o = 16 + (y * FRAME_W + x) * 4;
+        out[o] = b;
+        out[o + 1] = g;
+        out[o + 2] = r;
+      }
+    }
+    return out;
+  };
+
   const makeStream = (vmid: number): { stream: ConsoleStream; entry: OpenConsole } => {
     const messageListeners: ((d: Uint8Array) => void)[] = [];
     const closeListeners: ((r: string | null) => void)[] = [];
     const pending: Uint8Array[] = [];
     let closedWith: { reason: string | null } | null = null;
     let sentCount = 0;
+    let framed = false;
     const deliver = (data: Uint8Array): void => {
       if (closedWith) return;
       if (messageListeners.length === 0) pending.push(data);
@@ -337,6 +380,13 @@ export const createFakeHypervisor = (opts: FakeOptions = {}): FakeHypervisor => 
         // client's version reply gets one security type, None; its choice gets SecurityResult OK.
         if (sentCount === 1) setTimeout(() => deliver(new Uint8Array([1, 1])), 0).unref();
         if (sentCount === 2) setTimeout(() => deliver(new Uint8Array([0, 0, 0, 0])), 0).unref();
+        // ClientInit gets a ServerInit, and the first FramebufferUpdateRequest one raw frame, so a
+        // real RFB client reaches "connected" and shows a screen (demo and screenshots).
+        if (sentCount === 3) setTimeout(() => deliver(serverInit(vmid)), 0).unref();
+        if (sentCount > 3 && data[0] === 3 && !framed) {
+          framed = true;
+          setTimeout(() => deliver(framebufferUpdate()), 0).unref();
+        }
       },
       onMessage(listener) {
         messageListeners.push(listener);
