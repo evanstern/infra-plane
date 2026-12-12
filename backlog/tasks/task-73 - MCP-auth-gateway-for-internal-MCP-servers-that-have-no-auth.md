@@ -4,7 +4,7 @@ title: MCP auth gateway for internal MCP servers that have no auth
 status: Done
 assignee: []
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-12T08:09:24Z'
+updated_date: '2026-12-12T08:18:53Z'
 labels:
   - placeholder
   - roadmap
@@ -48,6 +48,8 @@ Product design (TASK-96): Lives in Settings as the list of MCP servers behind th
 Spec 077 (specs/077-mcp-auth-gateway). Evan 2026-12-12 05:56Z: caller auth = agent keys first, OIDC later. Proxy only; re-export is TASK-102. ADR-0070.
 
 Spec 077 (specs/077-mcp-auth-gateway) built on this branch; deviations in specs/077-mcp-auth-gateway/deviations.md.
+Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
+
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
