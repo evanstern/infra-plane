@@ -91,12 +91,16 @@ import {
   type InboxItemView,
   type InboxListView,
   type InboxQuietView,
+  type IncidentAcknowledgeRequest,
+  type IncidentDeclareRequest,
+  type IncidentView,
   type Inventory,
   type InventoryNode,
   type InventoryVm,
   inboxItemResponseSchema,
   inboxListSchema,
   inboxQuietSchema,
+  incidentViewSchema,
   inventorySchema,
   type LogCountInput,
   type LogCounts,
@@ -124,10 +128,13 @@ import {
   type PlanStatus,
   type PlanStepView,
   type PlanView,
+  type PostmortemEditRequest,
+  type PostmortemView,
   patternReportSchema,
   planDetailSchema,
   planPageSchema,
   planSchema,
+  postmortemViewSchema,
   type QueryDraft,
   queryDraftSchema,
   type ReconcileView,
@@ -1347,5 +1354,127 @@ export function createNetworkPlan(
       action,
       params: { [action === "route.sync" ? "proxy" : "dns"]: instance },
     }),
+  });
+}
+
+// ---- Incidents and postmortem drafts (spec 066) ----
+
+export type { IncidentView, PostmortemView };
+
+const incidentPath = (id: string) => `/api/incidents/${encodeURIComponent(id)}`;
+
+const incidentWrite = (path: string, csrf: string | null, body: unknown, method = "POST") =>
+  request(path, csrf, incidentViewSchema, { ...jsonPost(body), method });
+
+export function getIncident(id: string): Promise<IncidentView> {
+  return request(incidentPath(id), null, incidentViewSchema);
+}
+
+/** Declares an incident from an Inbox item id or an alert group id (D2). Operator only. */
+export function declareIncident(
+  input: IncidentDeclareRequest,
+  csrf: string | null,
+): Promise<IncidentView> {
+  return incidentWrite("/api/incidents", csrf, input);
+}
+
+export function acknowledgeIncident(
+  id: string,
+  input: IncidentAcknowledgeRequest,
+  csrf: string | null,
+): Promise<IncidentView> {
+  return incidentWrite(`${incidentPath(id)}/acknowledge`, csrf, input);
+}
+
+export function addIncidentNote(
+  id: string,
+  text: string,
+  version: number,
+  csrf: string | null,
+): Promise<IncidentView> {
+  return incidentWrite(`${incidentPath(id)}/notes`, csrf, { text, expectedVersion: version });
+}
+
+/** Removes (or adds) members of the incident: alert groups, Inbox items and Timeline events. */
+export function setIncidentMembers(
+  id: string,
+  input: {
+    add?: { kind: IncidentView["members"][number]["kind"]; id: string }[];
+    remove?: { kind: IncidentView["members"][number]["kind"]; id: string }[];
+  },
+  version: number,
+  csrf: string | null,
+): Promise<IncidentView> {
+  return incidentWrite(`${incidentPath(id)}/members`, csrf, { ...input, expectedVersion: version });
+}
+
+export function linkIncidentPlan(
+  id: string,
+  planId: string,
+  version: number,
+  csrf: string | null,
+): Promise<IncidentView> {
+  return incidentWrite(`${incidentPath(id)}/plans`, csrf, { planId, expectedVersion: version });
+}
+
+export function resolveIncident(
+  id: string,
+  resolution: string,
+  version: number,
+  csrf: string | null,
+): Promise<IncidentView> {
+  return incidentWrite(`${incidentPath(id)}/resolve`, csrf, {
+    resolution,
+    expectedVersion: version,
+  });
+}
+
+export function reopenIncident(
+  id: string,
+  version: number,
+  csrf: string | null,
+): Promise<IncidentView> {
+  return incidentWrite(`${incidentPath(id)}/reopen`, csrf, { expectedVersion: version });
+}
+
+/** The postmortem draft, or null when the incident has none yet (404 `postmortem.not_found`). */
+export async function getPostmortem(id: string): Promise<PostmortemView | null> {
+  try {
+    return await request(`${incidentPath(id)}/postmortem`, null, postmortemViewSchema);
+  } catch (e) {
+    if (e instanceof ApiError && e.code === "postmortem.not_found") return null;
+    throw e;
+  }
+}
+
+export function editPostmortem(
+  id: string,
+  input: PostmortemEditRequest,
+  csrf: string | null,
+): Promise<PostmortemView> {
+  return request(`${incidentPath(id)}/postmortem`, csrf, postmortemViewSchema, {
+    ...jsonPost(input),
+    method: "PUT",
+  });
+}
+
+/** Files the draft to the knowledge store. A filed one is replaced only with `confirmReplace`. */
+export function filePostmortem(
+  id: string,
+  input: { confirmReplace?: boolean },
+  csrf: string | null,
+): Promise<PostmortemView> {
+  return request(
+    `${incidentPath(id)}/postmortem/file`,
+    csrf,
+    postmortemViewSchema,
+    jsonPost(input),
+  );
+}
+
+/** The inverse of filing: deletes the filed record from the knowledge store. */
+export function unfilePostmortem(id: string, csrf: string | null): Promise<PostmortemView> {
+  return request(`${incidentPath(id)}/postmortem/file`, csrf, postmortemViewSchema, {
+    method: "DELETE",
   });
 }

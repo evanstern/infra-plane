@@ -1,3 +1,4 @@
+import type { AlertSeverity } from "@infra-plane/contracts";
 import { StaleMarker } from "@infra-plane/ui/components/ds/stale-marker";
 import { StatusBadge } from "@infra-plane/ui/components/ds/status-badge";
 import { Button, buttonVariants } from "@infra-plane/ui/components/ui/button";
@@ -13,9 +14,11 @@ import { formatAgo, formatTime } from "@infra-plane/ui/lib/format";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useAssistant } from "~/components/assistant/assistant-provider";
+import { DeclareIncidentDialog } from "~/components/incidents/declare-dialog";
 import { canInvestigate } from "~/lib/agents";
 import type { InboxItemResponse } from "~/lib/api";
 import { sinceText } from "~/lib/inbox";
+import { canDeclareFrom, defaultSeverity, isDeclareSuggestion } from "~/lib/incidents";
 import { type Disposition, DispositionForm } from "./disposition-form";
 import { evidenceBodyFor } from "./evidence-bodies";
 import { InvestigateAction } from "./investigate-action";
@@ -35,6 +38,8 @@ export function EvidenceView({
   hasInvestigator = false,
   onDispose,
   onUndo,
+  onDeclare,
+  declareOnArrival = false,
 }: {
   item: InboxItemResponse["item"];
   disposition: InboxItemResponse["disposition"];
@@ -44,11 +49,17 @@ export function EvidenceView({
   /** Resolves when the write is done; a rejection's message shows in the form. */
   onDispose: (disposition: Disposition) => Promise<void>;
   onUndo: () => Promise<void>;
+  /** Declares an incident from this item (spec 066 D2); resolves once it is declared. */
+  onDeclare?: (input: { title: string; severity: AlertSeverity }) => Promise<void>;
+  /** The page arrived through the suggestion's link (`?declare=incident`): the dialog opens. */
+  declareOnArrival?: boolean;
 }) {
   const assistant = useAssistant();
   const [mode, setMode] = useState<"snooze" | "dismiss" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [declaring, setDeclaring] = useState(declareOnArrival);
+  const canDeclare = onDeclare !== undefined && canDeclareFrom(item.kind) && !disposition;
   const Body = evidenceBodyFor(item.kind);
 
   async function run(work: () => Promise<void>, closeForm: boolean) {
@@ -114,7 +125,11 @@ export function EvidenceView({
         <Link to={item.action.href} className={buttonVariants({ variant: "default" })}>
           {item.action.label}
         </Link>
-        {item.secondary ? (
+        {item.secondary && isDeclareSuggestion(item.secondary) && canDeclare ? (
+          <Button type="button" variant="outline" onClick={() => setDeclaring(true)}>
+            {item.secondary.label}
+          </Button>
+        ) : item.secondary ? (
           <Link to={item.secondary.href} className={buttonVariants({ variant: "outline" })}>
             {item.secondary.label}
           </Link>
@@ -205,10 +220,25 @@ export function EvidenceView({
             </Button>
           </>
         )}
+        {canDeclare && !isDeclareSuggestion(item.secondary) ? (
+          <Button type="button" variant="outline" onClick={() => setDeclaring(true)}>
+            Declare incident
+          </Button>
+        ) : null}
         <Button type="button" variant="ghost" onClick={(e) => assistant.openPanel(e.currentTarget)}>
           Ask about this
         </Button>
       </div>
+      {onDeclare ? (
+        <DeclareIncidentDialog
+          open={declaring}
+          onOpenChange={setDeclaring}
+          itemTitle={item.title}
+          entityName={item.entity.name}
+          defaultSeverity={defaultSeverity(item)}
+          onDeclare={onDeclare}
+        />
+      ) : null}
     </article>
   );
 }
