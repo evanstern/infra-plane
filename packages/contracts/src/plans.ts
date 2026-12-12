@@ -24,6 +24,7 @@ export const PLAN_ACTIONS = [
   "workload.stop",
   "drill.run",
   "drill.cleanup",
+  "vm.disk.grow",
 ] as const;
 /**
  * The steps of the drill family (spec 049). They are step kinds only: a plan is never requested

@@ -145,6 +145,27 @@ export const ERROR_CODES = {
     retryable: false,
     message: "That is not a valid host entity (vm:<vmid> or node:<name>).",
   },
+  // VM console and resources (spec 062).
+  "vm.disk_shrink": {
+    status: 422,
+    retryable: false,
+    message: "A disk can only be grown, not shrunk.",
+  },
+  "vm.disk_ceiling": {
+    status: 422,
+    retryable: false,
+    message: "That size is above the configured disk ceiling.",
+  },
+  "console.unavailable": {
+    status: 409,
+    retryable: false,
+    message: "A console is not available for this VM.",
+  },
+  "console.busy": {
+    status: 409,
+    retryable: false,
+    message: "You already have a console open on this VM.",
+  },
 } as const satisfies Record<
   string,
   { readonly status: number; readonly retryable: boolean; readonly message: string }

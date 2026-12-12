@@ -24,3 +24,4 @@ export * from "./runtime.js";
 export * from "./schedules.js";
 export * from "./timeline.js";
 export * from "./util.js";
+export * from "./vm-resources.js";

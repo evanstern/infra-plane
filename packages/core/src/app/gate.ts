@@ -352,6 +352,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "workload.stop":
       case "drill.run":
       case "drill.cleanup":
+      case "vm.disk.grow":
         throw workloadNotYet(action);
       case "vm.start":
         return {
@@ -480,6 +481,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "workload.stop":
       case "drill.run":
       case "drill.cleanup":
+      case "vm.disk.grow":
         return false;
       case "vm.start":
         return caps.power.start;
@@ -513,6 +515,7 @@ export const createGate = (opts: GateOptions): Gate => {
       case "workload.stop":
       case "drill.run":
       case "drill.cleanup":
+      case "vm.disk.grow":
       case "drill.restore":
       case "drill.start":
       case "drill.check":
@@ -832,6 +835,7 @@ export const createGate = (opts: GateOptions): Gate => {
         case "workload.stop":
         case "drill.run":
         case "drill.cleanup":
+        case "vm.disk.grow":
           throw workloadNotYet(action);
         case "vm.start":
           expectedResult = "The VM will be running.";

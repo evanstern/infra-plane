@@ -18,7 +18,7 @@ and run red.
 ## Phase 1: Decision, contracts, ports, fakes
 
 - [x] T001 docs/adr/0034-vm-console-and-resource-capabilities.md (Accepted; extends ADR-0005, ADR-0009; records R1's evidence and Q-A) and README index
-- [ ] T002 Contracts: vm-resources wire schemas, `vm.disk.grow` plan action, codes `vm.disk_shrink`, `vm.disk_ceiling`, `console.unavailable`, `console.busy`; tests
+- [x] T002 Contracts: vm-resources wire schemas, `vm.disk.grow` plan action, codes `vm.disk_shrink`, `vm.disk_ceiling`, `console.unavailable`, `console.busy`; tests
 - [ ] T003 Hypervisor port additions and capabilities; contract suite cases; hypervisor-fake implements all (R6, including a fake RFB websocket)
 - [ ] T004 Media-server port, contract suite, packages/media-fake
 

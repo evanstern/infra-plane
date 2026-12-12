@@ -99,7 +99,7 @@ describe("workload plans on the wire", () => {
   it("list the two actions after the VM ones", () => {
     expect(PLAN_ACTIONS.slice(6, 8)).toEqual(["workload.restart", "workload.stop"]);
     // Spec 049 adds the drill actions after them.
-    expect(PLAN_ACTIONS.slice(-2)).toEqual(["drill.run", "drill.cleanup"]);
+    expect(PLAN_ACTIONS.slice(8, 10)).toEqual(["drill.run", "drill.cleanup"]);
     expect(planActionSchema.safeParse("workload.stop").success).toBe(true);
   });
 
