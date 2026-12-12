@@ -80,6 +80,7 @@ export function TimelineRow({
   return (
     <li
       data-slot="timeline-row"
+      data-event-id={event.id}
       data-kind={event.kind}
       data-selected={selected ? "" : undefined}
       className={cn(

@@ -114,10 +114,11 @@ test.describe("unified timeline", () => {
       const before = await rows(page).count();
       await older.click();
       await expect(async () => expect(await rows(page).count()).toBeGreaterThan(before)).toPass();
-      const keys = await rows(page).evaluateAll((els) =>
-        els.map((e) => `${e.querySelector("time")?.getAttribute("datetime")}|${e.textContent}`),
+      const ids = await rows(page).evaluateAll((els) =>
+        els.map((e) => e.getAttribute("data-event-id") ?? ""),
       );
-      expect(new Set(keys).size).toBe(keys.length);
+      expect(ids.every((id) => id.length > 0)).toBe(true);
+      expect(new Set(ids).size).toBe(ids.length);
     }
   });
 });
