@@ -1,5 +1,5 @@
 // End-to-end walk of specs/076-provision-via-iac/quickstart.md steps 1 to 3, against the demo stack
-// (IP_IAC=fake, IP_HYPERVISOR=fake, IP_PROVISIONING_CONTROL_PORT=9507):
+// (IP_IAC=fake, IP_HYPERVISOR=fake, IP_PROVISIONING_CONTROL_PORT=9510):
 //   docker compose -f deploy/compose.demo.yaml up -d --build --wait
 // The fake forge holds the pull request and the fake IaC runner plans and applies it; nothing runs
 // and no host, forge or backend is contacted. The demo control port stands in for the forge's merge
@@ -10,7 +10,7 @@ import { expect, type Page, test } from "@playwright/test";
 const RUN = Date.now().toString(36);
 const NAME = `e2e-vm-${RUN}`;
 const TITLE = `E2E vm proposals ${RUN}`;
-const CONTROL = `http://127.0.0.1:${process.env.IP_PROVISIONING_CONTROL_PORT ?? "9507"}`;
+const CONTROL = `http://127.0.0.1:${process.env.IP_PROVISIONING_CONTROL_PORT ?? "9510"}`;
 
 async function signIn(page: Page, returnTo: string): Promise<void> {
   await page.goto(`/auth/sign-in?returnTo=${encodeURIComponent(returnTo)}`);

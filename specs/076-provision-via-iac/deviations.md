@@ -81,7 +81,7 @@ Each entry is a call the spec set left open or a place the build departs from it
   fake history forge, not the capture wiring's, so provisioning pull request numbers start at 1 and
   do not collide with the demo history's pull requests. Merging is `ProvisioningDemo.merge`: it
   records the pull request merged in the history fake with merge commit `demo-merge-<n>` and
-  commits the file into the fake checkout. `IP_PROVISIONING_CONTROL_PORT` (demo compose: 9507)
+  commits the file into the fake checkout. `IP_PROVISIONING_CONTROL_PORT` (demo compose: 9510)
   exposes `POST /pulls/<n>/merge` and `/close`; it is refused without `IP_IAC=fake`.
 - **D26. Demo apply.** The fake runner's `onApply` reads `name`, `node`, `cores` and `memory` from
   the rendered demo file and calls `addVm` on the shared fake hypervisor. The demo profile lives in

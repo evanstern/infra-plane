@@ -522,7 +522,7 @@ refused with `iac.behind` otherwise; see
 `IP_CHANGE_REPOS` with forge credentials as for the other change proposals; the tool and a
 writable `planDir` inside the container; and the **vm-proposals.read** schedule (added on
 **Agents**) so merged proposals are noticed. The demo compose file also sets
-`IP_PROVISIONING_CONTROL_PORT=9507` (loopback only). Format, every key and the verification order
+`IP_PROVISIONING_CONTROL_PORT=9510` (loopback only). Format, every key and the verification order
 are in [`provisioning.md`](provisioning.md).
 
 ## Proxy routes and DNS records
