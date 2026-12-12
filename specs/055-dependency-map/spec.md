@@ -161,6 +161,15 @@ the list, citing the sources read.
   goes away?" and "What does this need?".
 - **FR-012**: Runtime-neutral: nothing in core names Docker; volume and network sharing come from
   the runtime port's existing volume and network lists.
+- **FR-014**: Each dependency source is switched on in config (`IP_DEPENDENCY_SOURCES`, a comma
+  list of `hypervisor`, `runtime`, `catalog`; default: every source whose port is configured).
+  An unknown name fails startup with a message naming `docs/dependencies.md`. Each edge shows its
+  origin in the UI (Discovered or Declared), so a later `inferred` source is told apart. (Operator,
+  2026-12-12: "more configuration with very good documentation to assist AI setup flows. More
+  adapters, and less assumptions.")
+- **FR-015**: `docs/dependencies.md` documents each source as its own section: what it reads, its
+  config key, a copy-paste example, and how to verify it (the `/api/map` `missing` list and the
+  map page), written so an AI setup flow can follow it step by step.
 - **FR-013**: No new write to any real host. The only write is the catalog edit (record write,
   operator only, as built).
 

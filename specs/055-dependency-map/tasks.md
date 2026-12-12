@@ -30,6 +30,10 @@
 - [x] T007 catalog-file and catalog-akashic store `dependsOn`; demo catalog declares one link; runtime-fake demo has two stacks sharing a volume and a network (keep existing e2e counts true or update them); tests
 - [x] T008 Server wiring; routes per contract; tests
 
+## Phase 3b: Config (operator amendment 2026-12-12)
+
+- [ ] T008a `IP_DEPENDENCY_SOURCES` per FR-014 (config schema, startup error naming the doc, wiring filters sources); tests
+
 ## Phase 4: Web, plans and tabs
 
 - [ ] T009 `BlastRadiusList` (additions §4.6) on the plan page and in the plan block (collapsed after five); gallery entry; tests
@@ -43,4 +47,4 @@
 ## Phase 6: E2E and docs
 
 - [ ] T013 e2e/dependencies.spec.ts (quickstart 1 to 4; sign in with returnTo at the target page)
-- [ ] T014 docs: dependencies and blast radius (`docs/dependencies.md`), service catalog `dependsOn` in `docs/service-catalog.md`, README
+- [ ] T014 docs per FR-015: `docs/dependencies.md` (one section per source: reads, config key, example, verify), service catalog `dependsOn` in `docs/service-catalog.md`, README
