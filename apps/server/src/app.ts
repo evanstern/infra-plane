@@ -76,6 +76,7 @@ import { buildHygiene } from "./hygiene-wiring.js";
 import { hypervisorLabel } from "./hypervisor-label.js";
 import { buildDriftChecks } from "./iac-wiring.js";
 import { buildImageUpdatesWiring } from "./image-updates-wiring.js";
+import { buildIncidents } from "./incidents-wiring.js";
 import { buildLogs, withLogsSource } from "./logs-wiring.js";
 import { sourceSettingsOf } from "./mcp-sources-wiring.js";
 import { buildMedia } from "./media-wiring.js";
@@ -613,6 +614,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       ...(hygiene ? { hygiene } : {}),
       ...(expiry ? { expiry } : {}),
       ...(drills ? { drills } : {}),
+      incidentSuggestAfterMs: deps.config.incident.suggestAfterMinutes * 60_000,
     });
   // Service catalog (spec 046): the configured one, and the coverage matrix over it. Both read the
   // services above; a catalog handed in without coverage gets the default coverage service.
@@ -644,6 +646,22 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
       : undefined);
   dependencyWiring.bindCatalog(catalog);
   const capture = deps.capture ?? buildCaptureServices(deps.config);
+  // Incidents (spec 066): handed in by start-up, or built here over the Inbox and the model.
+  const builtIncidents = deps.incidents
+    ? null
+    : buildIncidents(deps.config, {
+        store: deps.store,
+        clock: deps.clock,
+        audit: deps.audit,
+        inbox,
+        llm: qaBase.llm,
+        knowledgeStore: capture.knowledgeStore,
+      });
+  const incidents =
+    deps.incidents ?? (builtIncidents as NonNullable<typeof builtIncidents>).service;
+  const incidentJob = deps.incidentJob ?? builtIncidents?.job;
+  // D4: a new alert group on an entity of an open incident joins it.
+  alerts?.onGroupOpened((g) => incidents.joinGroup(g));
   // The central log store (spec 061): the configured service, and its live Q&A source when this
   // function built the Q&A ports. Start-up that hands in its own ports adds the source itself.
   const builtLogs = deps.logs
@@ -757,6 +775,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
     qa: qaPorts,
     qaReview: createQaReview(deps.store),
     inbox,
+    incidents,
     vmResources,
     consoleSessions,
     ...(transcodes ? { transcodes } : {}),
@@ -802,6 +821,7 @@ export const createApp = (deps: AppDeps): Hono<AppEnv> => {
         ...(drillJob ? { drillJob } : {}),
         ...(networkJob ? { networkJob } : {}),
         ...(driftCheckJob ? { driftCheckJob } : {}),
+        ...(incidentJob ? { incidentJob } : {}),
         ...(provisioningJob ? { provisioningJob } : {}),
         ...(imageUpdatesJob ? { imageUpdatesJob } : {}),
       }),

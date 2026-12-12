@@ -136,6 +136,11 @@ services:
       # token "demo-token", a default route and one detector of each kind on demo entities.
       IP_ALERTS: fake
       IP_ALERTS_CONTROL_PORT: "9503"
+      # Incidents (spec 066): a critical alert group offers "Declare incident" after one minute
+      # (the shortest the setting allows, so the walk does not wait the default fifteen), and
+      # postmortems are filed in a fake knowledge store that lives with the process.
+      IP_INCIDENT_SUGGEST_AFTER_MINUTES: "1"
+      IP_INCIDENT_KNOWLEDGE_STORE: fake
       # Host hygiene (spec 048): fake host facts placed on the fake VMs.
       IP_HYGIENE: fake
       # Restore drills (spec 049): a fake pool of throwaway targets; the fake VMs' backups restore

@@ -508,6 +508,15 @@ export interface Config {
    * when unset. The repo's demo set is not here: it is offered whenever `fakeSource` is set.
    */
   readonly evalSets: readonly GoldenSet[];
+  /**
+   * Incidents (spec 066): how long a critical alert group stays open before it offers "Declare
+   * incident" (D3), and which knowledge store postmortems are filed in (D10). `store` null: the one
+   * IP_KNOWLEDGE_STORE configures; "none": postmortems stay in infra-plane.
+   */
+  readonly incident: {
+    readonly suggestAfterMinutes: number;
+    readonly store: "akashic" | "fake" | "none" | null;
+  };
   /** Per-source deadline for search and fetch. */
   readonly sourceDeadlineMs: number;
   /** Turn limit per conversation. */
@@ -702,6 +711,17 @@ const schema = z.object({
   // repositories a runbook change may open a draft pull request against (needs a write token).
   IP_KNOWLEDGE_STORE: z
     .enum(["akashic", "fake"], { error: 'must be "akashic" or "fake"' })
+    .optional(),
+  // Incidents (spec 066): minutes a critical alert group is open before it offers "Declare
+  // incident", and the store postmortems are filed in (default: IP_KNOWLEDGE_STORE's).
+  IP_INCIDENT_SUGGEST_AFTER_MINUTES: z.coerce
+    .number({ error: "must be a whole number from 1 to 1440" })
+    .int({ error: "must be a whole number from 1 to 1440" })
+    .min(1, { error: "must be a whole number from 1 to 1440" })
+    .max(1440, { error: "must be a whole number from 1 to 1440" })
+    .default(15),
+  IP_INCIDENT_KNOWLEDGE_STORE: z
+    .enum(["akashic", "fake", "none"], { error: 'must be "akashic", "fake" or "none"' })
     .optional(),
   IP_CHANGE_REPOS: optional,
   IP_GITHUB_TOKEN: optional,
@@ -2963,6 +2983,18 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
       knowledge = { store: "fake" };
     }
   }
+  let incidentStore: Config["incident"]["store"] = null;
+  if (e.IP_INCIDENT_KNOWLEDGE_STORE === "akashic") {
+    if (akashic === null) {
+      problems.push(
+        "IP_INCIDENT_KNOWLEDGE_STORE: akashic needs the Akashic connection; set IP_AKASHIC_URL (and IP_AKASHIC_TOKEN when the endpoint needs one)",
+      );
+    } else incidentStore = "akashic";
+  } else if (e.IP_INCIDENT_KNOWLEDGE_STORE === "fake") {
+    if (e.NODE_ENV === "production") {
+      problems.push("IP_INCIDENT_KNOWLEDGE_STORE: fake is not allowed when NODE_ENV=production");
+    } else incidentStore = "fake";
+  } else if (e.IP_INCIDENT_KNOWLEDGE_STORE === "none") incidentStore = "none";
   const mcpSources =
     e.IP_MCP_SOURCES_FILE === undefined
       ? []
@@ -3439,6 +3471,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     network,
     imageUpdates,
     dependencySources,
+    incident: { suggestAfterMinutes: e.IP_INCIDENT_SUGGEST_AFTER_MINUTES, store: incidentStore },
     sourceDeadlineMs: e.IP_SOURCE_DEADLINE_MS,
     qaMaxTurns: e.IP_QA_MAX_TURNS,
     qaJudgeMaxTokens: e.IP_QA_JUDGE_MAX_TOKENS,

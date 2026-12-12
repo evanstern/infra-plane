@@ -32,6 +32,7 @@ import type {
   ImageBumpProposer,
   ImageUpdatesService,
   InboxService,
+  IncidentService,
   InventoryService,
   KeepRule,
   LogService,
@@ -130,6 +131,8 @@ export interface ApiServices {
   /** The dependency map and blast radius; present whenever the hypervisor is (spec 055). */
   readonly dependencies?: DependencyService;
   readonly inbox: InboxService;
+  /** Incidents and postmortem drafts (spec 066). */
+  readonly incidents: IncidentService;
   /** VM allocation, metric series and right-sizing hints (spec 062). */
   readonly vmResources: VmResourcesService;
   /** Operator console sessions (spec 062). */

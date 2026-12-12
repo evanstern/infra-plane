@@ -25,6 +25,7 @@ export const TIMELINE_KINDS = [
   "deploy.failed",
   "network.synced",
   "network.sync-failed",
+  "incident",
   "image.bump-opened",
   "vm.proposed",
   "iac.applied",
@@ -62,6 +63,8 @@ export const timelineEventSchema = z.object({
   outcome: timelineOutcomeSchema.nullable(),
   link: z.string().nullable(),
   source: z.string(),
+  /** The incident this event belongs to, when it is a member's or the incident's own (spec 066 D8). */
+  incident: z.object({ id: z.string(), title: z.string(), link: z.string() }).optional(),
 });
 export type TimelineEventView = z.infer<typeof timelineEventSchema>;
 
