@@ -18,3 +18,10 @@ fixed script and cannot run argv lists. The entry schema therefore accepts `acco
 The new plan action `cert.renew`, the `cert-renewal` preview kind and the `cert.renewed` timeline kind
 are contract changes that every exhaustive table in core (risk, plan display, gate switches) needs to
 compile, so the contracts and those table rows are part of the T001 commit; the family itself is T003.
+
+## D4. "No shell" is single-quoting inside the port's one command line (T002)
+
+The spec 119 host-command port hands its one command text to the host's `/bin/sh -c`. The adapter
+single-quotes every argv word (an embedded quote becomes `'\''`), so no word is split, expanded or
+interpolated, but the host does start a shell process to run the quoted line. A transport that
+execs argv without any shell would need a second SSH runner, which plan D2 rules out.

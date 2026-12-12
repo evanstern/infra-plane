@@ -5,13 +5,13 @@
 // is a result: the run stops there and the caller reads the exit code. Adapters throw only
 // PortError (Unreachable | NotFound | Forbidden | Invalid | Unsupported) and never put a
 // credential, a key or a host string in a message.
-import type { CertRenewalResult } from "@infra-plane/contracts";
+import type { CertRenewalEntry, CertRenewalResult, CertRenewalStep } from "@infra-plane/contracts";
 
 export {
   CERT_RENEWAL_OUTPUT_TAIL_MAX,
   CERT_RENEWAL_TIMEOUT_DEFAULT_SEC,
 } from "@infra-plane/contracts";
-export type { CertRenewalResult };
+export type { CertRenewalEntry, CertRenewalResult, CertRenewalStep };
 
 /** One declared renewal, as the port lists it. */
 export interface CertRenewalTarget {
