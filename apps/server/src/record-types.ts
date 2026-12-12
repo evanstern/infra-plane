@@ -46,4 +46,5 @@ export const RECORD_TYPES: readonly RecordType[] = [
   "engine-call",
   "runbook-run",
   "host-command-run",
+  "credential",
 ];

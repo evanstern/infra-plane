@@ -133,3 +133,4 @@ export const createVaultwardenSecretSource = (opts: VaultwardenOptions): SecretS
     },
   };
 };
+export { createVaultwardenRootSecret, parseRootRef, type VaultwardenRootOptions } from "./root.js";

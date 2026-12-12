@@ -307,6 +307,12 @@ importers:
       '@infra-plane/backup-hypervisor':
         specifier: workspace:*
         version: link:../../packages/backup-hypervisor
+      '@infra-plane/broker-github-app':
+        specifier: workspace:*
+        version: link:../../packages/broker-github-app
+      '@infra-plane/broker-proxmox':
+        specifier: workspace:*
+        version: link:../../packages/broker-proxmox
       '@infra-plane/catalog-akashic':
         specifier: workspace:*
         version: link:../../packages/catalog-akashic
@@ -697,6 +703,29 @@ importers:
       '@infra-plane/hypervisor-fake':
         specifier: workspace:*
         version: link:../hypervisor-fake
+
+  packages/broker-github-app:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
+
+  packages/broker-proxmox:
+    dependencies:
+      '@infra-plane/core':
+        specifier: workspace:*
+        version: link:../core
+      '@infra-plane/hypervisor-proxmox':
+        specifier: workspace:*
+        version: link:../hypervisor-proxmox
+    devDependencies:
+      '@infra-plane/config':
+        specifier: workspace:*
+        version: link:../config
 
   packages/catalog-akashic:
     dependencies:

@@ -59,6 +59,7 @@ import type { Hono } from "hono";
 import { buildAgentServices } from "../src/agent-runtime-wiring.js";
 import { buildBackupSkip, createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
+import { type BuiltCredentials, buildCredentials } from "../src/credentials-wiring.js";
 import { buildDependencies } from "../src/dependencies-wiring.js";
 import { buildDesiredPorts } from "../src/drift-wiring.js";
 import { type BuiltDrills, buildDrills } from "../src/drill-wiring.js";
@@ -111,6 +112,8 @@ export interface Harness {
   readonly audit: ReturnType<typeof createAuditService>;
   readonly consoleSessions: ConsoleSessions;
   readonly clock: () => Date;
+  /** The credential broker built from the config (spec 115); its fakes are set under `IP_BROKER_*=fake`. */
+  readonly credentials: BuiltCredentials;
   /** Moves the app clock (sessions, keys, probe cache) forward. */
   advance(ms: number): void;
   setStoreUp(up: boolean): void;
@@ -329,7 +332,10 @@ export const startHarness = async (
   // The gateway the gate's ext family calls, reached late (spec 078); createApp sets it.
   const gatewayHolder: { current: GatewayService | undefined } = { current: undefined };
   const hostCommand = opts.hostCommandPort ?? buildHostCommand(config, { clock });
+  // The credential broker the config names (spec 115), shared by the gate and the app like start-up.
+  const credentials = buildCredentials(config, { store, audit, clock });
   const gate = createGate({
+    credentials: credentials.service,
     ext: { gateway: () => gatewayHolder.current },
     store,
     hypervisor,
@@ -430,6 +436,7 @@ export const startHarness = async (
     ...(driftChecks ? { driftCheckJob: driftChecks.job } : {}),
     ...(provisioning ? { provisioningJob: provisioning.job } : {}),
     ...(imageUpdates ? { imageUpdatesJob: imageUpdates.job } : {}),
+    ...(credentials.job ? { credentialsJob: credentials.job } : {}),
   });
   const stopTicker = opts.ticker ? startTicker({ service: scheduler }) : () => undefined;
   const agent = buildAgentServices({
@@ -459,6 +466,8 @@ export const startHarness = async (
     reportBinding,
     audit,
     clock,
+    credentials: credentials.service,
+    ...(credentials.job ? { credentialsJob: credentials.job } : {}),
     ...(opts.runtime ? { runtime: opts.runtime } : {}),
     ...(opts.health ? { health: opts.health } : {}),
     ...(opts.logs ? { logs: opts.logs } : {}),
@@ -537,6 +546,7 @@ export const startHarness = async (
     audit,
     consoleSessions,
     clock,
+    credentials,
     advance: (ms) => {
       offset += ms;
     },

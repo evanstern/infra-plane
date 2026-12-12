@@ -45,6 +45,8 @@ export interface SchedulerWiringDeps {
   readonly imageUpdatesJob?: JobKind;
   /** The `drift.check` job kind; present when a desired-state source or an IaC workspace is configured (spec 073). */
   readonly driftCheckJob?: JobKind;
+  /** The `credentials.revoke-retry` job kind; present only while a credential broker mints (spec 115). */
+  readonly credentialsJob?: JobKind;
   /** The `vm-proposals.read` job kind; present when a provisioning profile is configured (spec 076). */
   readonly provisioningJob?: JobKind;
 }
@@ -106,6 +108,7 @@ export const buildScheduler = (d: SchedulerWiringDeps): SchedulerService =>
         ...(d.incidentJob ? [d.incidentJob] : []),
         ...(d.provisioningJob ? [d.provisioningJob] : []),
         ...(d.imageUpdatesJob ? [d.imageUpdatesJob] : []),
+        ...(d.credentialsJob ? [d.credentialsJob] : []),
       ],
       sources: buildSourceProbes(d),
       ...(d.jobServices ? { services: d.jobServices } : {}),
