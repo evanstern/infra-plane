@@ -367,6 +367,15 @@ importers:
       '@infra-plane/identity-oidc':
         specifier: workspace:*
         version: link:../../packages/identity-oidc
+      '@infra-plane/image-updates-fake':
+        specifier: workspace:*
+        version: link:../../packages/image-updates-fake
+      '@infra-plane/image-updates-registry':
+        specifier: workspace:*
+        version: link:../../packages/image-updates-registry
+      '@infra-plane/image-updates-renovate':
+        specifier: workspace:*
+        version: link:../../packages/image-updates-renovate
       '@infra-plane/knowledge-akashic':
         specifier: workspace:*
         version: link:../../packages/knowledge-akashic

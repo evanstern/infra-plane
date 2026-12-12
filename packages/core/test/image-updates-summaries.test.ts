@@ -76,6 +76,15 @@ describe("summarizer", () => {
     expect(llm.calls).toHaveLength(2);
   });
 
+  it("redacts a credential-shaped string in the model's reply", async () => {
+    const llm = createStubLlm({
+      judge: () => `Done. password=${"x".repeat(8)} Bearer ${"y".repeat(10)}`,
+    });
+    const s = createImageSummarizer({ llm, model: "m", clock: () => NOW });
+    const out = await s.summarize(subject("notes"), null, later());
+    expect(out?.text).toBe("Done. [redacted] [redacted]");
+  });
+
   it("returns none for an empty reply and lets a model failure reach the caller", async () => {
     const empty = createImageSummarizer({
       llm: createStubLlm({ judge: () => "  " }),

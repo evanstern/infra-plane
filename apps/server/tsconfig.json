@@ -40,6 +40,15 @@
       "path": "../../packages/secrets-vaultwarden"
     },
     {
+      "path": "../../packages/image-updates-fake"
+    },
+    {
+      "path": "../../packages/image-updates-registry"
+    },
+    {
+      "path": "../../packages/image-updates-renovate"
+    },
+    {
       "path": "../../packages/proxy-fake"
     },
     {

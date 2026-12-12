@@ -5,6 +5,7 @@
 // instructions. A summary is shown marked as the model's, with a link to the notes it came from;
 // without a model or notes the raw notes are shown cut (`notesExcerpt`) or "no release notes".
 import type { ImageSummary, ImageUpdateFinding } from "@infra-plane/contracts";
+import { redactSecrets } from "../../domain/redact.js";
 import type { LlmProviderPort } from "../../ports/llm-provider.js";
 import { untrusted } from "../operations/untrusted.js";
 import type { ImageSummarizer } from "./service.js";
@@ -73,7 +74,7 @@ export const createImageSummarizer = (opts: ImageSummarizerOptions): ImageSummar
         maxTokens: SUMMARY_TOKENS,
         deadline: new Date(Math.min(deadline.getTime(), clock().getTime() + CALL_MS)),
       });
-      const out = reply.trim();
+      const out = redactSecrets(reply).trim();
       if (out === "") return null;
       return {
         text: cutAtWord(out, SUMMARY_OUTPUT_MAX),
