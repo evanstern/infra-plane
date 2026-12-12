@@ -7,7 +7,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-12T10:44:29Z'
-updated_date: '2026-12-12T11:42:27Z'
+updated_date: '2026-12-12T12:21:03Z'
 labels:
   - roadmap
   - context-engines
@@ -49,6 +49,10 @@ Implemented spec 082 on task-136-wip (commits T001, T002-T005, T006-T014, lint f
 Dispatch: tier=sonnet pinned=claude-sonnet-5-5 served=claude-sonnet-5-5
 
 served= is the implementer's own report: the subagent transcript is not readable from this cloud container.
+
+Dispatch: tier=haiku pinned=claude-haiku-5-5 served=claude-haiku-5-5
+
+Haiku dispatch: drift-check redaction test time bomb (fixed NOW 2026-12-12T12:00Z vs real-clock terraform deadlines) broke main CI from 12:10Z; fixed on this branch.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
