@@ -5,8 +5,8 @@ Commit each task as `TASK-40 T0xx: <summary>`. Tests first where behaviour chang
 
 ## Phase 1: Port, adapters, config
 
-- [ ] T001 Tests: drill-target contracts; `drill-fake` (pass, missing file, no agent, failed teardown); `drill-proxmox` request sequence against recorded fixtures, out-of-range and missing-marker refusals, link-down on every NIC; config parsing and refusals
-- [ ] T002 Port, `packages/drill-fake`, `packages/drill-proxmox`, config (`IP_DRILL*`, `IP_DRILLS_FILE`), ADR, `docs/restore-drills.md`
+- [x] T001 Tests: drill-target contracts; `drill-fake` (pass, missing file, no agent, failed teardown); `drill-proxmox` request sequence against recorded fixtures, out-of-range and missing-marker refusals, link-down on every NIC; config parsing and refusals
+- [x] T002 Port, `packages/drill-fake`, `packages/drill-proxmox`, config (`IP_DRILL*`, `IP_DRILLS_FILE`), ADR, `docs/restore-drills.md`
 
 ## Phase 2: Gate family, proof, job, inbox, operations, API
 
