@@ -3,10 +3,11 @@ id: TASK-63
 title: >-
   Provision VMs through the IaC runner: form, generated module, PR, plan,
   approve, apply
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-11T02:42:00Z'
-updated_date: '2026-12-11T19:52:58Z'
+updated_date: '2026-12-12T08:18:03Z'
 labels:
   - placeholder
   - roadmap
@@ -20,23 +21,24 @@ ordinal: 62000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-**Outcome.** A new VM is a form that produces an IaC change as a pull request, shows the plan, and applies after approval.
-
-**Scope (from the design research feature map):**
-- Provision via IaC (C6).
-- Clone and template management, cloud-init preview (C7).
-
-**Builds on:** the write gate, the forge adapter (TASK-53), the hypervisor port.
-
-**New ports or adapters:** an IaC runner adapter (Terraform or OpenTofu).
-
-**Open questions for the spec:**
-- Whether the runner drives OpenTofu unchanged (open question from the research).
-
-**Readiness:** needs a new component first.
-
-**Placeholder.** This card holds what is known so far. When its turn comes, write the spec with Spec Kit, settle the open questions, and replace this text with the real scope and acceptance criteria. Dependencies are proposed, not operator decisions; the only decided order is backup proof next (TASK-5).
+Provision a VM through IaC (spec specs/076-provision-via-iac). A New VM form driven by provisioning profiles in the IaC file (workspace, repo, path pattern, the operator's own template file with {{field}} placeholders, typed fields with hypervisor pickers) renders a file and a cloud-init preview and runs a speculative plan; vm_propose opens a draft PR through ForgeChangePort after a confirm card. After the operator merges it, an iac.apply gate plan (saved plan at the merge revision, fingerprinted, risky on destroy/replace) applies it after approval. IaC runner port gains capability-flagged speculativePlan/plan/apply/revision (ADR-0064); hypervisor port gains templates (with clone lineage), storages and bridges. Operator answer 2026-12-12: Draft PR, then apply by plan. Real applies need the operator's go-ahead.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Phase 1: contracts, port extensions and contract suites, rendering and escaping
+- [ ] #2 Phase 2: iac fake and terraform plan/apply, hypervisor templates, storages and bridges
+- [ ] #3 Phase 3: service, records, operations, iac gate family, Inbox kind, job, redaction
+- [ ] #4 Phase 4: config profiles, wiring, routes, demo
+- [ ] #5 Phase 5: New VM form, preview, confirm card, templates, proposal evidence, apply preview
+- [ ] #6 Phase 6: e2e and docs; CI check, e2e, gitleaks and deny-list green
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+Spec 076 phases 1-6, dispatched to sonnet implementers.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
