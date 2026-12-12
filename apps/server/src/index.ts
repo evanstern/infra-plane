@@ -228,7 +228,7 @@ const main = async (): Promise<void> => {
     clock,
     store,
     inventory,
-    ...(hostPorts ? { port: hostPorts.facts } : {}),
+    ...(hostPorts ? { port: hostPorts.facts, actions: hostPorts.actions } : {}),
   });
   const hygiene = hygieneBuilt?.service;
   const inbox = createInboxService({
