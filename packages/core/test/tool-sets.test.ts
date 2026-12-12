@@ -95,8 +95,8 @@ describe("default agent tool set", () => {
             !INVESTIGATOR_ONLY_OPERATIONS.includes(id),
         ),
     );
-    // 41 before the four storage operations (spec 060), 45 before the four log operations (spec 061).
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(49);
+    // 41 before the four storage operations (spec 060), 45 before the four log operations (spec 061), 49 before list_secrets (spec 057).
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(50);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 

@@ -56,6 +56,12 @@
       "path": "packages/logs-victoria"
     },
     {
+      "path": "packages/secrets-fake"
+    },
+    {
+      "path": "packages/secrets-vaultwarden"
+    },
+    {
       "path": "packages/storage-fake"
     },
     {

@@ -63,6 +63,12 @@ export {
   runtimeContract,
 } from "./runtime.contract.js";
 export {
+  assertNoValues,
+  type SecretSourceFixtures,
+  type SecretSourceHarness,
+  secretSourceContract,
+} from "./secret-source.contract.js";
+export {
   type ServiceCatalogHarness,
   serviceCatalogContract,
 } from "./service-catalog.contract.js";

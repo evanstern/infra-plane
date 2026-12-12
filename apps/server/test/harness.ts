@@ -31,6 +31,7 @@ import {
   type RecordStorePort,
   type RuntimeInventoryService,
   type SchedulerService,
+  type SecretsService,
   type StorageService,
   type SubjectsConfig,
   startTicker,
@@ -125,6 +126,8 @@ export const startHarness = async (
     coverage?: CoverageService;
     /** The drift service (spec 056); absent means no desired-state source. */
     drift?: DriftService;
+    /** The secret inventory (spec 057); absent means no secret source. */
+    secrets?: SecretsService;
     /** A registry holding record operations: the confirmations service settles over it. */
     recordRegistry?: OperationRegistry;
     /** Start the scheduler's ticker (off by default so no test sees a run it did not ask for). */
@@ -293,6 +296,7 @@ export const startHarness = async (
     ...(opts.catalog ? { catalog: opts.catalog } : {}),
     ...(opts.coverage ? { coverage: opts.coverage } : {}),
     ...(opts.drift ? { drift: opts.drift } : {}),
+    ...(opts.secrets ? { secrets: opts.secrets } : {}),
     ...(opts.qa ? { qa: opts.qa } : {}),
     ...(opts.recordRegistry
       ? {

@@ -66,12 +66,22 @@ describe("sections", () => {
 });
 
 describe("user menu", () => {
-  it("holds Audit, Agent keys and Settings, with no link to an unbuilt page", () => {
-    expect(userMenuEntries().map((e) => e.label)).toEqual(["Audit", "Agent keys", "Settings"]);
-    expect(userMenuEntries().map((e) => e.to)).toEqual(["/audit", "/agent-keys", "/settings"]);
+  it("holds Audit, Secrets, Agent keys and Settings, with no link to an unbuilt page", () => {
+    expect(userMenuEntries().map((e) => e.label)).toEqual([
+      "Audit",
+      "Secrets",
+      "Agent keys",
+      "Settings",
+    ]);
+    expect(userMenuEntries().map((e) => e.to)).toEqual([
+      "/audit",
+      "/secrets",
+      "/agent-keys",
+      "/settings",
+    ]);
   });
 
-  it("declares Policy and Secrets switched off, in the product order", () => {
+  it("declares Policy switched off and Secrets on (spec 057), in the product order", () => {
     expect(USER_MENU_ENTRIES.map((e) => e.id)).toEqual([
       "audit",
       "policy",
@@ -80,7 +90,7 @@ describe("user menu", () => {
       "settings",
     ]);
     expect(USER_MENU_ENTRIES.find((e) => e.id === "policy")?.available).toBe(false);
-    expect(USER_MENU_ENTRIES.find((e) => e.id === "secrets")?.available).toBe(false);
+    expect(USER_MENU_ENTRIES.find((e) => e.id === "secrets")?.available).toBe(true);
   });
 });
 

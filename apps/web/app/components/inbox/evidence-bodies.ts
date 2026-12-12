@@ -9,6 +9,7 @@ import { CheckHistoryBody } from "./check-history-body";
 import { DriftBody } from "./drift-body";
 import { DrillLeftoverBody } from "./drill-leftover-body";
 import { HygieneBody } from "./hygiene-body";
+import { SecretBody } from "./secret-body";
 import { StorageWillFillBody } from "./storage-will-fill-body";
 
 export type EvidenceBody = ComponentType<{ item: InboxItem }>;
@@ -41,3 +42,5 @@ registerEvidenceBody("alert.group", AlertGroupBody);
 registerEvidenceBody("hygiene.attention", HygieneBody);
 // The drill kind of spec 049 names the target left behind and the plan whose teardown failed.
 registerEvidenceBody("drill.leftover", DrillLeftoverBody);
+// The secret kind of spec 057 shows the secret's rule, age and the stacks that reference it.
+registerEvidenceBody("secret.rotation-overdue", SecretBody);

@@ -910,6 +910,16 @@ function DriftFamily() {
   );
 }
 
+function SecretFamily() {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {STATES.filter((s) => s.family === "Secret").map((s) => (
+        <StatusBadge key={s.state} family="Secret" state={s.state} />
+      ))}
+    </div>
+  );
+}
+
 function CoverageDemo() {
   const rows: {
     column: string;
@@ -1077,6 +1087,14 @@ export default function DesignPage() {
           lede="In sync, drifted, missing and unknown: a stack's Declared, On host and Running columns on the Drift report. Drifted and missing share the action hue and differ by icon; unknown is dashed."
         >
           <DriftFamily />
+        </Section>
+
+        <Section
+          id="secret"
+          title="Secret family"
+          lede="Overdue, due, unmanaged, unknown, no rule and fresh: a secret's rotation state on the Secrets page, worst first. The pill never shows a value, only the name's state."
+        >
+          <SecretFamily />
         </Section>
 
         <Section

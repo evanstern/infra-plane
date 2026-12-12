@@ -10,6 +10,20 @@
 /** `declared`: what should run. `on-host`: what is on the host's disk. */
 export type DesiredStateRole = "declared" | "on-host";
 
+/**
+ * A name a unit uses to get a secret (spec 057, R2): never a value. `via` says how it is declared.
+ * `inlineValue` is true when an environment entry has a literal value in the file rather than an
+ * interpolation; the value itself is dropped by the adapter.
+ */
+export interface DeclaredSecretRef {
+  /** The environment key, the env_file path, the compose secret's name or the mount target. */
+  readonly name: string;
+  readonly via: "env" | "env-file" | "compose-secret" | "mount";
+  readonly inlineValue: boolean;
+  /** For a mount, the host-side path when it is one; null otherwise. */
+  readonly from: string | null;
+}
+
 export interface DeclaredUnit {
   readonly name: string;
   /** The image reference as written (variables unresolved); null when the unit names none. */
@@ -18,6 +32,11 @@ export interface DeclaredUnit {
   readonly file: string;
   /** 1-based line of the unit in that file; null when the adapter cannot say. */
   readonly line: number | null;
+  /**
+   * Names of secrets the unit references (spec 057); omitted when the adapter reads none or the
+   * unit has none. Environment keys are listed whatever their name; a consumer filters them.
+   */
+  readonly secretRefs?: readonly DeclaredSecretRef[];
 }
 
 export interface DeclaredStack {

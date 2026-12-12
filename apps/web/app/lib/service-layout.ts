@@ -20,6 +20,7 @@ import {
 import { hasDependencyEdges, loadDependenciesOrNull } from "~/lib/dependencies";
 import { hasHealthContent, loadEntityHealthOrNull } from "~/lib/health";
 import { parseStackKey } from "~/lib/runtime";
+import { hasSecretRows, loadSecretsOrNull } from "~/lib/secrets";
 import {
   backupSubjectKey,
   changesEntityKey,
@@ -89,6 +90,7 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
     deps,
     disagreements,
     logStore,
+    secrets,
   ] = await Promise.all([
     getCoverage().catch(() => null),
     getInventory().catch(() => null),
@@ -108,6 +110,7 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
     loadDependenciesOrNull(`service:${name}`),
     getServiceDisagreements(name).catch((): FactDisagreement[] => []),
     getLogStore(),
+    loadSecretsOrNull(name),
   ]);
 
   let stack: StackLayoutData | null = null;
@@ -155,6 +158,7 @@ export async function loadServiceLayout(name: string): Promise<ServiceLayoutData
       logs: stack?.host.capabilities.logs === true || logStore !== null,
       docs: entry.docs.length > 0 || disagreements.length > 0,
       dependencies: hasDependencyEdges(deps),
+      secrets: hasSecretRows(secrets),
     }),
     stack,
     placementMissing,

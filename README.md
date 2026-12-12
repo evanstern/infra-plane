@@ -184,6 +184,23 @@ is [`specs/030-backup-proof/quickstart.md`](specs/030-backup-proof/quickstart.md
   The walk-through is
   [`specs/056-desired-vs-actual/quickstart.md`](specs/056-desired-vs-actual/quickstart.md).
 
+## Secret inventory
+
+- **Names, never values.** The Secrets page (`/secrets`, in the user menu) lists the secrets your
+  stacks use by name only: where each is referenced, its entry in your secrets manager (folder,
+  created and revised times), its age, its rotation rule and a state, worst first: overdue, due,
+  unmanaged, unknown, no rule, fresh. A value written in a Compose file is flagged as a finding.
+  No page, API or tool can show a secret's value; asking the assistant for one is refused.
+- **Stacks and Inbox.** A stack or service page with secrets has a Secrets tab. An overdue secret
+  is one `secret.rotation-overdue` Inbox item under When you can, whose action opens the rule's
+  runbook. "Which secrets are overdue?" in Ask calls `list_secrets`.
+- **Flexible sources, read only.** Sources are chosen in a secrets file (`IP_SECRETS_FILE`):
+  `stack-refs` reads secret names from your Compose files through the desired-state sources,
+  `vaultwarden` reads entry names and times through `bw serve`, and `fake` is the demo. Mapping and
+  rotation rules, every key, a copy-paste example and how to verify each adapter are in
+  [`docs/secrets.md`](docs/secrets.md), written so an AI setup flow can follow it. The walk-through
+  is [`specs/057-secret-inventory/quickstart.md`](specs/057-secret-inventory/quickstart.md).
+
 ## Change timeline
 
 - **One list of changes.** The Timeline page shows plans proposed, approved and applied, backup

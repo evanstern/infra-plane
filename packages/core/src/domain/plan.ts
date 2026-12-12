@@ -151,6 +151,7 @@ export type GateErrorCode = Extract<
   | "dependencies.bad_entity"
   | "dependencies.not_found"
   | "agent.run_finished"
+  | "secrets.bad_entity"
   | "storage.bad_share"
   | "storage.unknown_share"
   | "storage.unknown_instance"

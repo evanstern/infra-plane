@@ -6,3 +6,5 @@
 # log-store tests: fake query token strings used to test redaction (not secrets); the tree builds them at runtime; TASK-67
 f96e1490c3177bcec9a25dd505173e63205275e6:packages/core/test/support/stub-log-store.ts:generic-api-key:57
 f96e1490c3177bcec9a25dd505173e63205275e6:packages/core/test/logs-service.test.ts:generic-api-key:178
+# secret-inventory redaction test: a fake placeholder password in a test fixture (not a secret); the test builds it at run time since this fix; TASK-44
+8a5eee8dcbab3a64cb833a455d14413f07599722:apps/server/test/secrets-redaction.test.ts:generic-api-key:41

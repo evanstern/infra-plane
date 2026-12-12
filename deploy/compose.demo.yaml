@@ -135,6 +135,9 @@ services:
       # Desired vs actual (spec 056): a fake declared source for the demo stacks, with one image
       # bumped, one unit left out and one stack undeclared.
       IP_DESIRED_STATE: fake
+      # Secret inventory (spec 057): a fake source of names, folders and ages (placeholders, no
+      # value) with demo rotation rules, so every state shows and one item is overdue.
+      IP_SECRETS: fake
       # Cited Q&A without a real model or knowledge source: the scripted demo model, and a
       # scripted document source with a placeholder corpus, next to the live hypervisor source.
       IP_LLM_KIND: fake
