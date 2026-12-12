@@ -500,6 +500,9 @@ function RunPillsDemo() {
         {STATES.filter((s) => s.family === "Run").map((s) => (
           <StatusBadge key={s.state} family="Run" state={s.state} />
         ))}
+        {STATES.filter((s) => s.family === "Hypothesis").map((s) => (
+          <StatusBadge key={s.state} family="Hypothesis" state={s.state} />
+        ))}
       </div>
       <div className="grid max-w-2xl gap-1 rounded-md border border-border bg-bg-sunken py-1">
         <RunToolRow

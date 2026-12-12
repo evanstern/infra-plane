@@ -143,6 +143,11 @@ export const createQaConfirmations = (opts: QaConfirmationsOptions): QaConfirmat
     if (message !== null) {
       return confirmationView(await fail(answerId, message));
     }
+    // A write that starts a run links the run's page, so the answer can show where it went.
+    const href = typeof value.href === "string" && value.href.startsWith("/") ? value.href : null;
+    if (op.mark === "run" && href !== null) {
+      await settle(answerId, "confirmed", { link: { href, label: "Open the run" } });
+    }
     if (op.inverse) {
       const parsed = op.input.safeParse(confirmation.input);
       if (parsed.success) {

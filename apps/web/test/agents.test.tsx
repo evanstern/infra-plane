@@ -41,6 +41,10 @@ const RUN: RunView = {
   externalRef: "fake-run-1",
   task: "Check VM vm-example-01 (vmid 9001). Propose a plan only if a change is needed.",
   contextIds: ["vm:9001"],
+  kind: "check",
+  subject: null,
+  hypotheses: [],
+  runbooks: [],
   state: "input-required",
   startedBy: { kind: "operator", subject: "op-1", issuer: "https://issuer.example.internal" },
   planIds: ["plan-example-1"],
@@ -58,6 +62,7 @@ interface RuntimeRow {
   id: string;
   name: string;
   kind: string;
+  role: string;
   baseUrl: string | null;
   apiKeyEnv: string | null;
   keyId: string;
@@ -70,6 +75,7 @@ const RUNTIME: RuntimeRow = {
   id: "rt-1",
   name: "demo-agent",
   kind: "fake",
+  role: "general",
   baseUrl: null,
   apiKeyEnv: null,
   keyId: "key-1",
@@ -436,6 +442,7 @@ describe("Settings > Agent runtimes", () => {
     expect(post?.body).toEqual({
       name: "hermes-example",
       kind: "hermes",
+      role: "general",
       baseUrl: "https://hermes.example.internal",
       apiKeyEnv: "HERMES_API_KEY",
     });

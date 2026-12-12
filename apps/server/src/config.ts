@@ -171,6 +171,8 @@ export interface Config {
   readonly agentRuntime: { readonly kind: "fake" } | null;
   /** How often the follower reads runs that are not final. */
   readonly agentPollSeconds: number;
+  /** Text that marks a document as a runbook when in its title or path (spec 053 D5). */
+  readonly runbookMatch: string;
   /** Health sources (spec 045). Null when neither IP_HEALTH nor IP_HEALTH_SOURCES_FILE is set. */
   readonly health: HealthConfig | null;
   /** Host hygiene (spec 048). Null when neither IP_HYGIENE nor IP_HYGIENE_HOSTS_FILE is set. */
@@ -314,6 +316,8 @@ const schema = z.object({
     .min(1, { error: "must be a whole number from 1 to 60" })
     .max(60, { error: "must be a whole number from 1 to 60" })
     .default(2),
+  // A document is a runbook when this text (case-insensitive) is in its title or path (spec 053 D5).
+  IP_RUNBOOK_MATCH: z.string().trim().min(1).max(100).default("runbook"),
   IP_RUNTIME_POLL_SECONDS: z.coerce
     .number({ error: "must be a whole number from 5 to 3600" })
     .int({ error: "must be a whole number from 5 to 3600" })
@@ -1051,6 +1055,7 @@ export const loadConfig = (env: Env = process.env, read: ReadSecretFile = defaul
     runtime,
     agentRuntime: e.IP_AGENT_RUNTIME === "fake" ? { kind: "fake" } : null,
     agentPollSeconds: e.IP_AGENT_POLL_SECONDS,
+    runbookMatch: e.IP_RUNBOOK_MATCH,
     health,
     hygiene,
     drill,

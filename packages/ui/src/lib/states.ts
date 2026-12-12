@@ -20,7 +20,8 @@ export type Family =
   | "Check"
   | "Coverage"
   | "Hygiene"
-  | "Run";
+  | "Run"
+  | "Hypothesis";
 
 export type Hue =
   | "ok"
@@ -207,6 +208,11 @@ export const STATES: readonly StateEntry[] = [
   entry("Run", "completed", "CircleCheck:filled", "ok", "mid"),
   entry("Run", "failed", "CircleX:filled", "danger", "solid"),
   entry("Run", "canceled", "Ban", "neutral", "pale"),
+
+  // Hypothesis (spec 053 D4): what an investigator believes about its subject, newest state wins.
+  entry("Hypothesis", "open", "CircleHelp", "action", "solid"),
+  entry("Hypothesis", "supported", "CircleCheck:ring", "ok", "mid"),
+  entry("Hypothesis", "ruled-out", "CircleMinus", "neutral", "pale", { label: "ruled out" }),
 ];
 
 /**

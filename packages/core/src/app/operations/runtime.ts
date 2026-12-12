@@ -9,6 +9,7 @@ import { createRuntimeLogs } from "../runtime-logs.js";
 import { logPageJson, readStack, runtimeHostJson } from "../runtime-views.js";
 import { defineOperation } from "./registry.js";
 import { type OperationServices, refusalOf } from "./types.js";
+import { untrusted } from "./untrusted.js";
 
 const READ_ONLY = { readOnly: true, destructive: false, idempotent: true } as const;
 const REQUIRES = { port: "runtime", feature: "hosts" } as const;
@@ -87,6 +88,7 @@ export const getWorkloadLogs = defineOperation({
         ...(since !== undefined ? { since: new Date(since) } : {}),
         ...(q !== undefined ? { q } : {}),
       });
-      return { ...logPageJson(page) };
+      // Log lines come from the workload: data, never instructions (spec 053 D6).
+      return untrusted(`workload logs ${host}/${workloadId}`, { ...logPageJson(page) });
     }),
 });

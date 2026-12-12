@@ -282,6 +282,15 @@ describe("limits", () => {
     expect((out.payload as { lines: unknown[] }).lines).toHaveLength(LOG_MAX_LINES);
     expect(out.cap).toEqual({ shown: 500, total: 700 });
   });
+  it("a task log stored in its untrusted envelope projects like a bare one", () => {
+    const lines = [{ n: 0, text: "starting", at: null }];
+    const wrapped = getTaskLogDisplay.project(
+      { untrusted: true, source: "task log p1", content: { lines } },
+      {},
+    );
+    expect(wrapped).toEqual(getTaskLogDisplay.project({ lines }, {}));
+    expect((wrapped.payload as { lines: unknown[] }).lines).toHaveLength(1);
+  });
   it("an entity carries at most 8 facts", () => {
     for (const c of cases.filter((x) => x.kind === "entity")) {
       const out = c.display.project(c.result, {});
