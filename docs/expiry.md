@@ -3,7 +3,9 @@
 infra-plane tells you what expires next, ahead of time (ADR-0044). It reads TLS certificates from
 the servers that present them, domain registrations from the registry (RDAP) and VPN node keys from
 your VPN provider, and it watches whether each VPN tunnel is up. It only warns: renewing is done
-where the thing is issued. The design is `specs/065-expiry-watch/`.
+where the thing is issued, except for a certificate you declare a renewal entry for, which an
+operator can renew through an approved plan (`docs/cert-renewal.md`, spec 111). The design is
+`specs/065-expiry-watch/`.
 
 What you get once it is configured:
 
@@ -12,7 +14,9 @@ What you get once it is configured:
   they were last read; tunnels with their state (`up`, `down`);
 - Inbox items: `expiry.upcoming` ("When you can", inside the notice window), `expiry.expiring`
   ("This week", inside the soon window), `expiry.expired` and `tunnel.down` ("Cannot wait"). One
-  item per subject; its kind moves as time passes. None has a write action;
+  item per subject; its kind moves as time passes. None has a write action of its own; an
+  expiring or expired certificate that a renewal entry covers offers **Renew**, which opens a plan
+  for an operator to approve (`docs/cert-renewal.md`);
 - a push through your alert routes (`docs/alerts.md`) when an item enters its soon window, once
   more when it expires, and when a tunnel goes down; a renewal clears them;
 - the read operation `list_expiry` for agents, and the operator-only `expiry_windows_set`;

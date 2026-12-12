@@ -79,7 +79,7 @@ describe("list_cert_renewals", () => {
         kind: "stub",
       },
     ]);
-    const none = (await call({ item: "other" })) as { value: { renewals: unknown[] } };
+    const none = (await call({ item: "other" })) as unknown as { value: { renewals: unknown[] } };
     expect(none.value.renewals).toEqual([]);
     expect(entries.length).toBeGreaterThan(0);
   });

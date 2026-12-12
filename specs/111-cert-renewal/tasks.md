@@ -22,4 +22,4 @@
 - [x] T003 Gate family `cert`, expiry re-check (D3); SC2
 - [x] T004 Inbox and web Renew (D4)
 - [x] T005 Config, wiring, operation, demo, goldens (D5); e2e SC3
-- [ ] T006 Docs (D6); full check
+- [x] T006 Docs (D6); full check
