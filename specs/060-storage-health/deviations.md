@@ -216,3 +216,82 @@ first).
 input schema in every deployment, storage or not, and its description names the mount action. The
 two goldens (`mcp-tools-list.golden.json`, `mcp-tools-list.catalog.golden.json`) were regenerated
 with `UPDATE_GOLDEN=1`; nothing else in them moved.
+
+## D27. `IP_STORAGE_FILE` is JSON, not YAML (FR-003, T013)
+
+The contract shows the deployment file as YAML. No YAML parser is a dependency of this repository
+(the catalog file made the same call, spec 046), and adding one would touch the lockfile beyond the
+workspace links. JSON is YAML 1.2, so the same content written as JSON is valid in both; the loader
+reads JSON and `docs/storage.md` says so. A YAML reader can be added later without changing the
+schema, which is the contracts package's `storageConfigFileSchema`. The loader also refuses what the
+schema cannot: no instance, a duplicate instance, probe or mount, a mount that names an unlisted
+probe or instance, `kind: fake` in a file, and an unset credential or key-file variable (by name).
+
+## D28. A probes route and the `mountProbeStatusSchema` wire schema (D24, T013, T014)
+
+Settings lists mount probes (FR-009) and the contract's route table has no route for them. Added
+`GET /api/storage/probes` (audit tool `storage.probes`, 404 without storage like the others) answering
+`MountProbeStatusView[]`, with `mountProbeStatusSchema` in the contracts, the schema D24 left for
+this phase. The other five routes are as the contract has them.
+
+## D29. A near-flat slope no longer breaks the forecast (R5, T008, found in T014)
+
+`forecastOf` computed `new Date(first + reaches * DAY)` without a bound, so a slope close to zero
+(the demo's flat `scratch` share, with its ripple) put the crossing past the last representable date
+and `toISOString` threw `Invalid time value`, which made every storage read answer 500. A crossing
+that is not finite or past `8.64e15` ms now gives no fill date (state `ok`, or `full`); a test in
+`storage-forecast.test.ts` pins it.
+
+## D30. The chart builder moves to the contracts (T012, T015)
+
+The `storage.will-fill` Inbox kind built its chart payload inside the core. The Share page and the VM
+Overview draw the same chart from a forecast read, and the web app must not import the core's
+server code, so the pure builder is now `storageChart` (and `storageBytesText`) in
+`packages/contracts/src/storage-chart.ts`; the Inbox kind imports it, unchanged in output.
+
+## D31. Health is built with the domain services, and storage is bound late (T013)
+
+The storage service is a check source of the health service, and reads the health report's host
+metrics (VM disk percent) for its samples, so each needs the other. `buildDomainServices` builds
+storage first with `vmMetrics: () => health?.report().metrics ?? []` bound after health exists, then
+health with `storage.checkSource()` in its `checkSources`, then the gate with `storage`. A deployment
+with storage and no health source or runtime still gets a health service (it exists when storage is
+configured). `index.ts` and `dev.ts` took their health service from `buildDomainServices` instead of
+building a second one; the two were configured identically, so nothing else changes. `AppDeps`
+gains `storage?` (tests hand one in, as they do health).
+
+## D32. Remount is offered when any probe can remount (US3.3, T015)
+
+`ClientMountView` does not carry the probe that covers the mount, so the Share page cannot tell which
+probe's capability applies. The Remount button shows for a `stale`, `missing` or `read-only` mount
+when at least one configured probe reports `remount: true` (read from `GET /api/storage/probes`). A
+mount whose own probe cannot remount is refused by the plan with `storage.no_remount` (409), which
+the page shows.
+
+## D33. Mount states use the Check family (T015)
+
+No state family exists for a mount's state, and the spec adds only Capacity. A mount is shown as a
+Check pill (`ok` up, `stale`, `missing` and `read-only` down, `unreachable` silent) with the mount's
+own word as detail, the same mapping the storage check source uses. A share row in the tree carries
+a down mount (Check) or its Capacity when filling or full, whichever is more urgent; Capacity `ok`
+and `unknown` are never tree flags. `PillSpec` and `TreeFlag` widen to the two families.
+
+## D34. The Share page always shows its four tabs (T015)
+
+The contract lists Overview, Health, Dependencies and Changes, and Dependencies is an empty state
+naming TASK-47. The VM and node pages hide a tab with nothing to show; the Share page does not,
+because its Health tab is where a stale mount's check is, and an empty Health tab says so itself.
+
+## D35. Demo control ports and how the screenshots were taken (T013, T016)
+
+`IP_STORAGE_CONTROL_PORT` (9503) and `IP_MOUNT_CONTROL_PORT` (9504) are read in `index.ts` like the
+runtime's control port, are refused without `IP_STORAGE=fake`, and are published in
+`deploy/compose.demo.yaml`. `dev.ts` seeds the history and runs the fake storage but starts no control
+port. Screenshots in `/tmp/task43-shots/` come from `dev.js` with `IP_STORAGE=fake`, the fake issuer
+and the memory store (README, "Development").
+
+## D36. One poll interval for instances and probes (FR-003, T013)
+
+The storage service has one poll interval for both. The deployment file's per-probe `every` is
+therefore not independent: the shortest `every` among the probes sets the interval (60 s when there
+is no probe), and instances are read on it too. `probes[].timeout` is per probe.

@@ -37,12 +37,12 @@
 
 ## Phase 4: Server and API
 
-- [ ] T013 Config `IP_STORAGE_FILE`, `IP_STORAGE=fake`; wiring; demo compose; demo control
-- [ ] T014 Routes per contract; tests
+- [x] T013 Config `IP_STORAGE_FILE`, `IP_STORAGE=fake`; wiring; demo compose; demo control
+- [x] T014 Routes per contract; tests
 
 ## Phase 5: Web, e2e, docs
 
-- [ ] T015 Estate tree Shares group; Share page and tabs (entity-tabs registration); tests
-- [ ] T016 Storage report; VM Overview disk forecast; inbox evidence chart body; Settings Storage section; tests; screenshots 1440/390 light/dark
-- [ ] T017 e2e/storage.spec.ts (quickstart 2 to 6)
-- [ ] T018 docs/storage.md (file format, Synology read-only account, SSH probe, remount script and sudo rule) and README; biome format docs
+- [x] T015 Estate tree Shares group; Share page and tabs (entity-tabs registration); tests
+- [x] T016 Storage report; VM Overview disk forecast; inbox evidence chart body; Settings Storage section; tests; screenshots 1440/390 light/dark
+- [x] T017 e2e/storage.spec.ts (quickstart 2 to 6)
+- [x] T018 docs/storage.md (file format, Synology read-only account, SSH probe, remount script and sudo rule) and README; biome format docs

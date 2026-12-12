@@ -1,18 +1,138 @@
-# Storage health: the mount probe and the remount rule
+# Storage health: shares, mounts and the capacity forecast
 
 infra-plane watches shared storage from two sides (ADR-0032): the NAS (volumes, shares, capacity)
-and each client host (does the mount still answer?). This page covers the client side: how the SSH
-mount probe reads a host, and the one write the feature has, a remount through the gate. The rest
-of this page (the deployment file, the Synology account, the forecast) is written with the web
-phase of spec 060.
+and each client host (does the mount still answer?). It keeps its own capacity samples, fits a
+line to them and says when a share, a volume or a VM disk will fill. The one write the feature
+has is a remount on a client host, through the gate (ADR-0009). The design is
+`specs/060-storage-health/`.
+
+What you get once it is configured:
+
+- a **Shares** group in the estate tree (grouped by instance when there is more than one) and a
+  page per share, `/estate/shares/<instance>/<share>`, with Overview, Health, Dependencies and
+  Changes tabs;
+- the **Storage report**, `/estate/reports/storage`: every share, volume and VM disk with use,
+  Capacity state and fill date;
+- stale or missing mounts as checks in the Health report (and on the share's and the VM's Health
+  tabs), and a **Remount** action that makes a plan;
+- a `storage.will-fill` item in the Inbox, under "This week", with the chart as its evidence;
+- a **Storage** section in Settings (instances and mount probes), the read operations
+  `list_storage`, `get_share` and `get_storage_forecast`, and the plan operation `propose_remount`
+  for agents (they may propose a remount, never approve it);
+- storage as a live source for cited answers in the assistant.
+
+Without configuration the feature is absent: the routes answer 404 and the pages show nothing.
 
 Everything below uses placeholders; replace them in deployment configuration, never in this
-repository. Do not point a probe at a real host until the operator has said so for that host.
+repository. Do not point infra-plane at a real NAS or host until the operator has said so for that
+NAS or host. Development and tests use the fakes (`IP_STORAGE=fake`) and fixture servers only.
+
+## The deployment file
+
+Set `IP_STORAGE_FILE` to the path of a JSON file. (JSON is YAML 1.2, so the same file is valid
+YAML; no YAML parser is a dependency of this repository, so write it as JSON.) A problem names the
+file, the entry and the rule, never a credential. Every field except `instances` has a default.
+
+```json
+{
+  "sampling": { "every": "1h", "keepDays": 400 },
+  "forecast": { "windowDays": 30, "horizonDays": 90, "minDays": 7, "fullPct": 95 },
+  "instances": [
+    {
+      "name": "nas-a",
+      "kind": "synology",
+      "url": "https://nas.example.internal:5001",
+      "userEnv": "IP_NAS_A_USER",
+      "passwordEnv": "IP_NAS_A_PASSWORD",
+      "caFile": "/run/secrets/nas-ca.pem"
+    }
+  ],
+  "probes": [
+    {
+      "name": "ssh",
+      "kind": "ssh",
+      "user": "infra-plane",
+      "keyFileEnv": "IP_MOUNT_SSH_KEY_FILE",
+      "knownHostsFile": "/run/secrets/known_hosts",
+      "every": "60s",
+      "timeout": "5s"
+    }
+  ],
+  "mounts": [
+    {
+      "host": "app-01.example.internal",
+      "vm": 101,
+      "mountPoint": "/mnt/media",
+      "share": "nas-a/media",
+      "mode": "ro",
+      "probe": "ssh"
+    }
+  ]
+}
+```
+
+| Field                                | Meaning                                                                                                                                           |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sampling.every`                     | How often a capacity sample is written for each share, volume and VM disk. `<n>` with `ms`, `s`, `m`, `h` or `d`. Default `1h`.                   |
+| `sampling.keepDays`                  | Retention advisory. The record store has no delete yet, so nothing is pruned (spec 060, deviation D9). Default 400.                               |
+| `forecast.windowDays`                | Days of samples the line is fitted to. Default 30.                                                                                                |
+| `forecast.horizonDays`               | A fill date within this many days makes the state `filling`. Default 90.                                                                          |
+| `forecast.minDays`                   | Days between the first and last sample before a line is fitted; with fewer the state is `unknown`. Default 7.                                     |
+| `forecast.fullPct`                   | Percent used at or above which the state is `full`, whatever the trend. Default 95.                                                               |
+| `instances[].name`                   | Unique name, no `/`. It is part of the share key `share:<instance>/<share>`.                                                                      |
+| `instances[].kind`                   | `synology`. `fake` is refused here; it exists only through `IP_STORAGE=fake`. A second Synology is another entry; a new product is a new adapter. |
+| `instances[].url`                    | Origin of the NAS's web API, `http(s)`.                                                                                                           |
+| `instances[].userEnv`, `passwordEnv` | Names of the environment variables that hold the read-only account. An unset variable refuses start-up, by name.                                  |
+| `instances[].caFile`                 | PEM file of the private CA that signed the NAS certificate.                                                                                       |
+| `probes[].name`                      | Unique name; a mount names it in `probe`.                                                                                                         |
+| `probes[].kind`                      | `ssh`. `fake` is demo only.                                                                                                                       |
+| `probes[].user`, `knownHostsFile`    | The remote account and the known-hosts file the host key is checked against.                                                                      |
+| `probes[].keyFileEnv`                | Name of the environment variable that holds the **path** of the private key file (never the key).                                                 |
+| `probes[].every`, `timeout`          | Probe interval (the shortest one sets the poll interval of the whole service) and the bound on one `stat`. Defaults `60s` and `5s`.               |
+| `mounts[].host`                      | A plain host name the probe connects to.                                                                                                          |
+| `mounts[].vm`                        | The VM the host runs on, when it has one: the mount's check also shows on that VM.                                                                |
+| `mounts[].mountPoint`                | Absolute path, matching `^/[A-Za-z0-9._/-]+$`, no `..` segment.                                                                                   |
+| `mounts[].share`                     | `<instance>/<share>`; the instance must be listed.                                                                                                |
+| `mounts[].mode`                      | `rw` (default) or `ro`. A mount declared `rw` but mounted read-only is `read-only`.                                                               |
+| `mounts[].probe`                     | The name of a listed probe.                                                                                                                       |
+
+The credentials stay in Vaultwarden. The server reads each named variable once at start-up; they
+are never written to the file, logged or put in an error.
+
+Other variables: `IP_STORAGE=fake` (demo only: two fake instances, five shares, three mounts and 60
+days of seeded history; not allowed with `IP_STORAGE_FILE` or in production), and, with it,
+`IP_STORAGE_CONTROL_PORT` and `IP_MOUNT_CONTROL_PORT`, which open the demo control ports (storage:
+volume status and use; mounts: a stale mount, a host that does not answer, a remount outcome).
+
+## The Synology account (read-only)
+
+The Synology adapter reads volumes, shares and quotas through the DSM web API and **never writes**.
+Create a dedicated DSM account for it:
+
+1. Create a user, for example `infra-plane-ro`, with a long random password stored in Vaultwarden.
+2. Put it in no administrators group. Give it no read/write permission on any shared folder, and
+   no application permissions beyond the defaults.
+3. Allow it to sign in to the DSM web API from the infra-plane server only (the firewall or
+   "allowed IP" rules of the NAS).
+4. If DSM refuses the storage or share list to a user without administrator rights, grant the
+   narrowest role that allows it and record that in your deployment notes. A refusal reaches
+   infra-plane as `Forbidden` and is shown as "not reachable" with that reason, never as healthy.
+
+The adapter signs in with `SYNO.API.Auth`, reads `SYNO.Storage.CGI.Storage` (volumes) and
+`SYNO.Core.Share` (shares and quotas), and signs out. The exact field names are encoded from the
+documented shapes and have not been run against a live DSM (spec 060, deviation D1): check the
+first reading against your NAS before relying on it, and tell the operator what differs.
+
+An instance that cannot be read keeps its last good data. Its shares show the read time and a
+notice names the instance; nothing is shown as healthy because it could not be read.
 
 ## What the SSH probe runs
 
 The server image carries the system `ssh` client (the `openssh-client` package); the probe adds no
-npm dependency. For each client host it makes one non-interactive connection:
+npm dependency. Give the probe account a key that is allowed to run read-only commands on each
+client host, add the host keys to the known-hosts file (`StrictHostKeyChecking=yes` is always on,
+so an unknown host is refused), and mount both files into the server. For each client host it makes
+one non-interactive connection:
 
 ```text
 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=<file> \
@@ -73,3 +193,27 @@ infra-plane ALL=(root) NOPASSWD: /usr/local/sbin/infra-plane-remount
 
 `sudo -n` never prompts, so a missing rule fails at once with `Forbidden`. A script that exits
 non-zero (a mount that will not come back) is reported as a failed remount with its exit code.
+
+## The forecast and the Capacity state
+
+A sampling loop writes one `capacity-sample` record per share, volume and VM disk every
+`sampling.every`. A share's size is its quota, or its volume's size when it has none. A VM disk's
+size is the hypervisor's configured disk, and its use is the host-metrics source's disk percent.
+An instance that was not read at that moment is skipped, so an outage never writes flat copies that
+would bend the line.
+
+The forecast is a least-squares line through the used bytes of the last `forecast.windowDays`. It
+needs at least `forecast.minDays` days between the first and last sample and 24 samples; with less
+it says "Not enough history yet (n days)" and the state is `unknown`. A line that does not rise
+gives no fill date. Otherwise the fill date is where the line reaches the total.
+
+| State     | Meaning                                                               |
+| --------- | --------------------------------------------------------------------- |
+| `ok`      | A fit exists and the fill date is past the horizon (or there is none) |
+| `filling` | The fill date is within `forecast.horizonDays`                        |
+| `full`    | Use is at or above `forecast.fullPct`, whatever the trend             |
+| `unknown` | Not enough history                                                    |
+
+`full` uses the warn colour, not the danger colour. A `filling` or `full` subject is an Inbox item
+under "This week"; the item's evidence is the chart, with the samples solid, the forecast dashed
+to the fill date, and the total as the threshold.
