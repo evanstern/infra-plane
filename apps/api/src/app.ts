@@ -24,6 +24,7 @@ import { imageUpdateCheckRoutes, imageUpdateRoutes } from "./api/image-updates.j
 import { inboxRoutes } from "./api/inbox.js";
 import { inventoryRoutes } from "./api/inventory.js";
 import { logsRoutes } from "./api/logs.js";
+import { mcpUpstreamRoutes } from "./api/mcp-upstreams.js";
 import { networkRoutes } from "./api/network.js";
 import { planRoutes } from "./api/plans.js";
 import { qaRoutes } from "./api/qa.js";
@@ -95,6 +96,7 @@ export const createApiApp = (services: ApiServices): Hono<ApiEnv> => {
   app.route("/inbox", inboxRoutes());
   app.route("/inventory", inventoryRoutes());
   app.route("/logs", logsRoutes());
+  app.route("/mcp-upstreams", mcpUpstreamRoutes());
   app.route("/plans", planRoutes());
   app.route("/qa", qaRoutes());
   app.route("/schedules", scheduleRoutes());

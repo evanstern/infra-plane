@@ -46,6 +46,8 @@
     "@infra-plane/logs-loki": "workspace:*",
     "@infra-plane/logs-victoria": "workspace:*",
     "@infra-plane/mcp": "workspace:*",
+    "@infra-plane/mcp-upstream-fake": "workspace:*",
+    "@infra-plane/mcp-upstream-http": "workspace:*",
     "@infra-plane/media-emby": "workspace:*",
     "@infra-plane/media-fake": "workspace:*",
     "@infra-plane/metrics-beszel": "workspace:*",

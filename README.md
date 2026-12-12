@@ -366,6 +366,7 @@ export IP_RUNTIME=fake   # optional: demo workload-runtime hosts (stacks, logs, 
 export IP_HEALTH=fake    # optional: demo check and metrics sources (the Health report)
 export IP_MEDIA=fake     # optional: a demo media server on the GPU VM (transcodes on its Resources tab)
 export IP_LOGS=fake      # optional: demo log store (the Logs report); needs IP_LLM_KIND=fake to draft
+export IP_MCP_UPSTREAMS=fake   # optional: demo MCP server behind the auth gateway (/mcp/gateway/demo)
 export IP_STORAGE=fake   # optional: demo NAS instances, mounts and capacity history (Shares, Storage report)
 export IP_DESIRED_STATE=fake   # optional: demo declarations (the Drift report; needs IP_RUNTIME=fake)
 export IP_DEPLOY=fake    # optional: demo deploy runners (the stack Deploy action; needs IP_DESIRED_STATE=fake)
