@@ -62,7 +62,7 @@ describe("Q&A wiring", () => {
 
   it("adds the fake history source next to the demo documents under IP_FAKE_SOURCE", async () => {
     const qa = buildQaPorts(loadConfig({ ...base, IP_FAKE_SOURCE: "true" }), hv);
-    expect(qa.sources.map((s) => s.name)).toEqual(["docs", "history", "hypervisor"]);
+    expect(qa.sources.map((s) => s.name)).toEqual(["docs", "history", "notes", "hypervisor"]);
     const hits = await qa.sources[1]?.search(
       "why is demo-web configured like this",
       new Date(Date.now() + 2000),
@@ -130,6 +130,7 @@ describe("Q&A wiring", () => {
       sourceStorage: () => createFakeSource({ name: "storage", kind: "live" }),
       sourceAlerts: () => createFakeSource({ name: "alerts", kind: "live" }),
       sourceHistory: () => createFakeSource({ name: "history", kind: "document" }),
+      sourceMcp: (e) => createFakeSource({ name: e.name, kind: "document" }),
     });
     await qa.probes.gateway?.(new Date());
     await qa.probes.akashic?.(new Date());
@@ -144,6 +145,7 @@ describe("Q&A wiring", () => {
       sourceStorage: () => createFakeSource({ name: "storage", kind: "live" }),
       sourceAlerts: () => createFakeSource({ name: "alerts", kind: "live" }),
       sourceHistory: () => createFakeSource({ name: "history", kind: "document" }),
+      sourceMcp: (e) => createFakeSource({ name: e.name, kind: "document" }),
     });
     expect(bare.probes).toEqual({});
   });
@@ -165,6 +167,7 @@ describe("Q&A wiring", () => {
       sourceStorage: () => createFakeSource({ name: "storage", kind: "live" }),
       sourceAlerts: () => createFakeSource({ name: "alerts", kind: "live" }),
       sourceHistory: () => createFakeSource({ name: "history", kind: "document" }),
+      sourceMcp: (e) => createFakeSource({ name: e.name, kind: "document" }),
     });
     expect(qa.llm).toBe(real);
     expect(qa.sources).toEqual([docSource, liveSource]);
@@ -197,7 +200,7 @@ describe("Q&A wiring", () => {
       loadConfig({ ...base, IP_FAKE_SOURCE: "true", IP_LLM_KIND: "fake" }),
       hv,
     );
-    expect(qa.sources.map((s) => s.name)).toEqual(["docs", "history", "hypervisor"]);
+    expect(qa.sources.map((s) => s.name)).toEqual(["docs", "history", "notes", "hypervisor"]);
     expect(qa.sources[0]).toBe(qa.fakeSource);
     const hits = await qa.sources[0]?.search(
       "Where is the backup runbook?",

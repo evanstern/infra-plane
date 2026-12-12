@@ -85,6 +85,10 @@ describe("GET /api/inbox/quiet and /api/inbox/:item", () => {
     expect(res.status).toBe(200);
     const q = inboxQuietSchema.parse(await res.json());
     expect(q.sources.map((s) => s.name)).toContain("hypervisor");
+    expect(q.sources.map((s) => s.label)).toEqual([
+      "Demo hypervisor: VMs",
+      "Demo hypervisor: backups",
+    ]);
     expect(q.reporting.total).toBe(q.sources.length);
   });
 

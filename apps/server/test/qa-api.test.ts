@@ -57,7 +57,11 @@ describe("POST /api/qa/turns", () => {
     expect(names.indexOf("sentence")).toBeLessThan(names.indexOf("verdict"));
     const turn = events[0]?.data;
     expect(turn).toMatchObject({ turn: 1 });
-    expect(events[1]?.data).toEqual({ searched: ["docs", "hypervisor"], timedOut: [], failed: [] });
+    expect(events[1]?.data).toEqual({
+      searched: ["docs", "hypervisor"],
+      timedOut: [],
+      failed: [],
+    });
     const first = events.find((e) => e.event === "sentence")?.data;
     expect(first.text).toBe("Restores take ten minutes [S1].");
     expect(first.citations[0]).toMatchObject({

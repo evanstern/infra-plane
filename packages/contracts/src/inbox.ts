@@ -117,6 +117,8 @@ export const inboxQuietSchema = z.object({
     z.object({
       name: z.string(),
       kind: z.enum(["hypervisor", "archive"]),
+      reads: z.enum(["inventory", "backups"]),
+      label: z.string(),
       check: z.enum(QUIET_SOURCE_STATES),
       lastReadAt: z.string().nullable(),
       reason: z.string().nullable(),
