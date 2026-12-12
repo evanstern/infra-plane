@@ -291,7 +291,10 @@ describe("drift-check service", () => {
     const store = createMiniStore();
     const svc = createDriftCheckService({
       store,
-      clock: () => new Date((t += 1000)),
+      clock: () => {
+        t += 1000;
+        return new Date(t);
+      },
       drift: { report: async () => reportOf([]) },
     });
     for (let i = 0; i < DRIFT_CHECK_RETENTION + 3; i++) await svc.run();

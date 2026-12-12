@@ -215,7 +215,7 @@ describe("iac.drifted", () => {
   });
 });
 
-const valueOf = <T>(r: { kind: string } & Record<string, unknown>): T => {
+const okValue = <T>(r: { kind: string } & Record<string, unknown>): T => {
   if (r.kind !== "ok") throw new Error(`expected ok, got ${r.kind}`);
   return r.value as T;
 };
@@ -277,12 +277,12 @@ describe("operations", () => {
 
   it("get_drift carries lastCheck and workspaces once a check has run", async () => {
     const { call, driftChecks } = await setup();
-    const before = valueOf<DriftReport>(await call("get_drift", {}));
+    const before = okValue<DriftReport>(await call("get_drift", {}));
     expect(before.lastCheck).toBeNull();
     expect(before.workspaces).toEqual([]);
 
     const check = await driftChecks.run();
-    const after = valueOf<DriftReport>(await call("get_drift", {}));
+    const after = okValue<DriftReport>(await call("get_drift", {}));
     expect(after.lastCheck).toEqual({
       id: check.id,
       finishedAt: check.finishedAt,
@@ -309,10 +309,10 @@ describe("operations", () => {
 
   it("list_drift_checks returns summaries, newest first, and never starts a check", async () => {
     const { call, driftChecks } = await setup();
-    expect(valueOf(await call("list_drift_checks", {}))).toEqual({ checks: [] });
+    expect(okValue(await call("list_drift_checks", {}))).toEqual({ checks: [] });
     await driftChecks.run();
     await driftChecks.run();
-    const res = valueOf<{
+    const res = okValue<{
       checks: { id: string; stacksDrifted: number; workspacesDrifted: number }[];
     }>(await call("list_drift_checks", { limit: 1 }));
     expect(res.checks).toHaveLength(1);
