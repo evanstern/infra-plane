@@ -192,6 +192,7 @@ import {
   type RestoreProofView,
   type RoutesResponse,
   type RunList,
+  type RunPullRequestView,
   type RuntimeHostState,
   type RunView,
   reconcileViewSchema,
@@ -203,6 +204,7 @@ import {
   revokedAgentRuntimeSchema,
   routesResponseSchema,
   runListSchema,
+  runPullRequestListSchema,
   runSchema,
   runtimeHostListSchema,
   type ScheduleCreateRequest,
@@ -380,6 +382,7 @@ export function createAgentKey(
   csrf: string | null,
   upstreams: readonly string[] = [],
   extTools: readonly string[] = [],
+  prRepos: readonly string[] = [],
 ): Promise<CreatedAgentKey> {
   return request("/api/agent-keys", csrf, createdAgentKeySchema, {
     method: "POST",
@@ -388,6 +391,7 @@ export function createAgentKey(
       name,
       ...(upstreams.length > 0 ? { upstreams } : {}),
       ...(extTools.length > 0 ? { extTools } : {}),
+      ...(prRepos.length > 0 ? { prRepos } : {}),
     }),
   });
 }
@@ -802,6 +806,7 @@ export type {
   AgentRuntimeList,
   CreatedAgentRuntime,
   RunList,
+  RunPullRequestView,
   RunView,
   StartRunRequest,
 };
@@ -844,6 +849,16 @@ export function listRuns(cursor?: string | null): Promise<RunList> {
 
 export function getRun(id: string): Promise<RunView> {
   return request(`/api/agents/runs/${encodeURIComponent(id)}`, null, runSchema);
+}
+
+/** The fix pull requests a run opened (spec 117 D10), newest first. */
+export async function getRunPullRequests(id: string): Promise<RunPullRequestView[]> {
+  const res = await request(
+    `/api/agents/runs/${encodeURIComponent(id)}/pull-requests`,
+    null,
+    runPullRequestListSchema,
+  );
+  return res.pullRequests;
 }
 
 export function startRun(input: StartRunRequest, csrf: string | null): Promise<RunView> {

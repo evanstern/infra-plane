@@ -56,6 +56,7 @@ const KIND_ICONS: Record<TimelineKind, { icon: LucideIcon; label: string }> = {
   "iac.applied": { icon: Server, label: "IaC changes applied" },
   "iac.apply-failed": { icon: Server, label: "IaC apply failed" },
   "image.bump-opened": { icon: GitPullRequest, label: "Image bump pull request opened" },
+  "fix-pr.opened": { icon: GitPullRequest, label: "Pull request opened" },
   "engine.unreachable": { icon: CircleAlert, label: "Context engine became unreachable" },
   "engine.recovered": { icon: CircleCheck, label: "Context engine answering again" },
   "engine.slow": { icon: Hourglass, label: "Context engine became slow" },

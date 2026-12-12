@@ -67,6 +67,28 @@ describe("TimelineList", () => {
     expect(screen.getByText("Summary b")).toBeTruthy();
   });
 
+  it("draws a pull request opened by an agent, with its actor and an external link (spec 117 D11)", () => {
+    mount({
+      initial: page([
+        ev("pr", {
+          kind: "fix-pr.opened",
+          actor: { kind: "agent", keyId: "key-example-01" },
+          summary: "Pull request opened in demo/infra: Pin the relay image",
+          entity: null,
+          link: "https://forge.example.internal/demo/infra/pull/7",
+        }),
+      ]),
+    });
+    const row = document.querySelector("[data-kind='fix-pr.opened']");
+    expect(row?.textContent).toContain("Pull request opened");
+    expect(row?.textContent).toContain("Pin the relay image");
+    expect(
+      screen
+        .getByRole("link", { name: /Open: Pull request opened in demo\/infra/ })
+        .getAttribute("href"),
+    ).toBe("https://forge.example.internal/demo/infra/pull/7");
+  });
+
   it("draws the events of an incident as one group row with a link to the incident", () => {
     const incident = { id: "inc-1", title: "demo-web is down", link: "/incidents/inc-1" };
     mount({
