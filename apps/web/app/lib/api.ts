@@ -50,8 +50,20 @@ import {
   inboxListSchema,
   inboxQuietSchema,
   inventorySchema,
+  type LogCountInput,
+  type LogCounts,
+  type LogDraftInput,
+  type LogNativeInput,
   type LogPage,
+  type LogQueryInput,
+  type LogQueryPage,
+  type LogStoreView,
+  logCountsSchema,
   logPageSchema,
+  logQueryPageSchema,
+  logStoreViewSchema,
+  type NewSinceQuery,
+  type PatternReport,
   type PlanAction,
   type PlanDetailView,
   type PlanOutcome,
@@ -59,9 +71,12 @@ import {
   type PlanStatus,
   type PlanStepView,
   type PlanView,
+  patternReportSchema,
   planDetailSchema,
   planPageSchema,
   planSchema,
+  type QueryDraft,
+  queryDraftSchema,
   type RecordProofRequest,
   type RestoreProofView,
   type RunList,
@@ -721,4 +736,41 @@ export function conflictCurrent(error: unknown): CatalogEntry | null {
   if (typeof details !== "object" || details === null) return null;
   const parsed = catalogEntrySchema.safeParse((details as { current?: unknown }).current);
   return parsed.success ? parsed.data : null;
+}
+
+// ---- Central log store (spec 061) ----
+
+export type LogStore = LogStoreView;
+export type { LogCounts, LogQueryPage, PatternReport, QueryDraft };
+
+/** GET /api/logs/store. 404 (no store configured) and any failure give null: the feature is absent. */
+export function getLogStore(): Promise<LogStore | null> {
+  return request("/api/logs/store", null, logStoreViewSchema).catch((e: unknown) => {
+    if (e instanceof ApiError && e.status === 401) throw e;
+    return null;
+  });
+}
+
+export function queryLogs(input: LogQueryInput, csrf: string | null): Promise<LogQueryPage> {
+  return request("/api/logs/query", csrf, logQueryPageSchema, jsonPost(input));
+}
+
+export function queryLogsNative(input: LogNativeInput, csrf: string | null): Promise<LogQueryPage> {
+  return request("/api/logs/native", csrf, logQueryPageSchema, jsonPost(input));
+}
+
+export function countLogs(input: LogCountInput, csrf: string | null): Promise<LogCounts> {
+  return request("/api/logs/count", csrf, logCountsSchema, jsonPost(input));
+}
+
+export function draftLogQuery(input: LogDraftInput, csrf: string | null): Promise<QueryDraft> {
+  return request("/api/logs/draft", csrf, queryDraftSchema, jsonPost(input));
+}
+
+export function getNewSince(query: NewSinceQuery = {}): Promise<PatternReport> {
+  const p = new URLSearchParams();
+  if (query.entity) p.set("entity", query.entity);
+  if (query.hours) p.set("hours", String(query.hours));
+  const qs = p.toString();
+  return request(`/api/logs/new-since${qs ? `?${qs}` : ""}`, null, patternReportSchema);
 }

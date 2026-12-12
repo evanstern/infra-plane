@@ -176,10 +176,11 @@ export const demoDraft = (system: string, question: string): string => {
   const q = question.toLowerCase();
   const found = draftEntities(system).flatMap((e) => {
     for (const n of e.names) {
-      const at = q.search(
-        new RegExp(`(^|[^a-z0-9-])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9-])`),
-      );
-      if (at < 0) continue;
+      const m = new RegExp(
+        `(^|[^a-z0-9-])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9-])`,
+      ).exec(q);
+      if (!m) continue;
+      const at = m.index + (m[1]?.length ?? 0);
       const after =
         q
           .slice(at + n.length)

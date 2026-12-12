@@ -215,6 +215,10 @@ export const healthReportView: ViewHandle = () => {
   return { key: "estate:health", name: "Health", icon: "view", kind: "health" };
 };
 
+export const logsReportView: ViewHandle = () => {
+  return { key: "estate:logs", name: "Logs", icon: "view", kind: "other" };
+};
+
 export const hygieneReportView: ViewHandle = () => {
   return { key: "estate:hygiene", name: "Hygiene", icon: "view", kind: "other" };
 };
