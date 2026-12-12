@@ -94,11 +94,11 @@ describe("default agent tool set", () => {
             !INVESTIGATOR_ONLY_OPERATIONS.includes(id),
         ),
     );
-    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(35);
+    expect(DEFAULT_AGENT_TOOL_SET.operations).toHaveLength(38);
     expect(toolSets.get("agent.default")).toBe(DEFAULT_AGENT_TOOL_SET);
   });
 
-  it("offers all 32 when the hypervisor has every feature and a runtime, health and catalog service exist, and drops get_task_log without taskLog", () => {
+  it("offers all 32 when the hypervisor has every feature and a runtime, health and catalog service exist (no alerts), and drops get_task_log without taskLog", () => {
     const full = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
       runtime: {} as never,
@@ -115,6 +115,22 @@ describe("default agent tool set", () => {
       hygiene: {} as never,
     });
     expect(resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withHygiene)).toHaveLength(34);
+    // With the alert and detector services (spec 059) the three alert reads join: 35.
+    const withAlerts = portFeatures({
+      hypervisor: { capabilities: () => ({ taskLog: true }) } as never,
+      runtime: {} as never,
+      health: {} as never,
+      catalog: { writable: () => true } as never,
+      alerts: {} as never,
+      detectors: {} as never,
+    });
+    const withIds = resolveToolSet(operationRegistry, DEFAULT_AGENT_TOOL_SET, withAlerts).map(
+      (o) => o.id,
+    );
+    expect(withIds).toHaveLength(35);
+    expect(withIds).toEqual(
+      expect.arrayContaining(["list_alert_groups", "get_alert_group", "list_detectors"]),
+    );
     const off = portFeatures({
       hypervisor: { capabilities: () => ({ taskLog: false }) } as never,
     });

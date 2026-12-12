@@ -1,4 +1,5 @@
 // The Inbox's kind list (D1). A slice adds a kind with one module and one line here.
+import { alertGroup } from "./kinds/alert-group.js";
 import { backupBehind } from "./kinds/backup-behind.js";
 import { backupNoBackup } from "./kinds/backup-no-backup.js";
 import { backupRestoreFailed } from "./kinds/backup-restore-failed.js";
@@ -26,6 +27,7 @@ export const INBOX_KINDS: readonly InboxKind[] = [
   scheduleFailed,
   checkDown,
   checkSilent,
+  alertGroup,
   hygieneAttention,
   runWaiting,
 ];

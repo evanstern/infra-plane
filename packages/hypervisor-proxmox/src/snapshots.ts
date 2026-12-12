@@ -58,3 +58,16 @@ export const rollback = async (
       start: 0,
     }),
   );
+
+/** DELETE on the snapshot's own path; the hypervisor answers with the task's id. */
+export const deleteSnapshot = async (
+  client: PveClient,
+  ref: VmRef,
+  opts: { name: string },
+): Promise<TaskRef> => {
+  // "current" is the hypervisor's own pseudo-entry; deleting it is never what a caller means.
+  if (opts.name === "current") throw new PortError("Invalid", "current is not a snapshot");
+  const problem = snapshotNameProblem(opts.name);
+  if (problem !== null) throw new PortError("Invalid", problem);
+  return String(await client.delete(`${vmPath(ref)}/snapshot/${encodeURIComponent(opts.name)}`));
+};

@@ -5,6 +5,7 @@ import {
   type AgentRunService,
   type BackupService,
   type CoverageService,
+  createAlertEventSource,
   createAuditEventSource,
   createBackupEventSource,
   createReportEventSource,
@@ -25,6 +26,7 @@ import type { Config } from "./config.js";
 export const buildTimeline = (
   store: RecordStorePort,
   backups: Pick<BackupService, "runs">,
+  alerts = false,
 ): TimelineService =>
   createTimelineService({
     sources: [
@@ -32,6 +34,7 @@ export const buildTimeline = (
       createBackupEventSource(backups as BackupService),
       createScheduleEventSource(store),
       createReportEventSource(store),
+      ...(alerts ? [createAlertEventSource(store)] : []),
     ],
   });
 

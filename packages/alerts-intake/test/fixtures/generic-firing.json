@@ -1,0 +1,15 @@
+{
+  "alerts": [
+    {
+      "id": "disk-full",
+      "status": "firing",
+      "severity": "critical",
+      "name": "Disk almost full",
+      "summary": "92% used",
+      "entity": "vm:101",
+      "labels": { "mount": "/" },
+      "startedAt": "2026-12-11T10:00:00Z"
+    },
+    { "id": "backup-late", "status": "firing", "name": "Backup late" }
+  ]
+}

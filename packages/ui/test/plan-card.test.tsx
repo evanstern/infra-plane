@@ -63,6 +63,29 @@ describe("PlanCard", () => {
     expect(onApprove).toHaveBeenCalledExactlyOnceWith(3);
   });
 
+  it("labels the approve button by the plan action: rollback stays rollback, delete says delete", () => {
+    const deletePlan = {
+      ...planRollback,
+      action: "snapshot.delete",
+      params: { names: ["before-upgrade"] },
+    };
+    const { unmount } = renderCard({ plan: planRollback as never, onApprove: vi.fn() });
+    expect(screen.getByRole("button", { name: "Approve rollback" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Approve delete" })).toBeNull();
+    unmount();
+    renderCard({ plan: deletePlan as never, onApprove: vi.fn() });
+    expect(screen.getByRole("button", { name: "Approve delete" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Approve rollback" })).toBeNull();
+  });
+
+  it("falls back to plain Approve for any other destructive action", () => {
+    renderCard({
+      plan: { ...planRollback, action: "vm.shutdown" } as never,
+      onApprove: vi.fn(),
+    });
+    expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
+  });
+
   it("shows the approver identity and the outcome once decided and applied", () => {
     renderCard({ plan: planApplied as never });
     expect(screen.getByText("Approved by")).toBeTruthy();

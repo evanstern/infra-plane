@@ -9,6 +9,7 @@ const ACTION_LABEL: Record<PlanRecord["action"], string> = {
   "vm.reboot": "Reboot",
   "snapshot.create": "Create a snapshot of",
   "snapshot.rollback": "Roll back",
+  "snapshot.delete": "Delete snapshots of",
   "vm.backup": "Back up",
   "workload.restart": "Restart",
   "workload.stop": "Stop",
